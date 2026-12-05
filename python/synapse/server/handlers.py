@@ -95,6 +95,8 @@ from .handlers_graph_synth import GraphSynthHandlerMixin
 from .handlers_cache import CacheHandlerMixin
 # One build: add an explode control to an existing APEX rig (handlers_apex.py).
 from .handlers_apex import ApexHandlerMixin
+# One build from one line: lights by role, linked, boxed, with the rule on a sticky.
+from .handlers_light_role import LightRoleHandlerMixin
 # Live-path integrity envelope (observe-only, PATH-QUALIFIED IntegrityBlocks).
 # The module is import-safe standalone; its internals are guarded.
 from . import integrity_envelope as _envelope
@@ -177,6 +179,8 @@ _CMD_CATEGORY: Dict[str, AuditCategory] = {
     "spatial_trail": AuditCategory.PIPELINE,
     # One Python SOP SYNAPSE writes itself, after the node that packs a rig.
     "add_explode_control": AuditCategory.PIPELINE,
+    # Lights by role: light LOPs, one Python Script LOP for the links, boxes, a sticky.
+    "light_by_role": AuditCategory.PIPELINE,
     "create_material": AuditCategory.MATERIAL,
     "create_textured_material": AuditCategory.MATERIAL,
     "assign_material": AuditCategory.MATERIAL,
@@ -737,7 +741,7 @@ def _failure_receipt_data(exc: BaseException) -> Optional[Dict]:
     return data
 
 
-class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin):
+class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin):
     """
     Main command handler for the Synapse server.
 
@@ -1334,6 +1338,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         # live PATH-QUALIFIED IntegrityBlock envelope like any other mutation.
         reg.register("insert_cache", self._handle_insert_cache)
         reg.register("add_explode_control", self._handle_add_explode_control)
+        reg.register("light_by_role", self._handle_light_by_role)
 
         # Batch
         reg.register("batch_commands", self._handle_batch_commands)

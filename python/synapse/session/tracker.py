@@ -721,6 +721,17 @@ class SynapseBridge:
         # kinds=None -> DECISION default (back-compat). Routed on type inside recall.
         recalled = self._synapse.recall(query, kinds=type_enums or None, limit=5, tier=tier)
 
+        # A model picks the scope, and it picks wrong: a live test
+        # asked at scope project for a decision stored at scope scene and got
+        # nothing (2026-11-28). The scope stays a strict filter (an artist who
+        # names a scope gets that scope). An EMPTY scoped answer only checks
+        # this scene's other tier and says so, without returning its records.
+        elsewhere = None
+        if not recalled and tier is not None:
+            other = MemoryTier.SHOW if tier == MemoryTier.SHOT else MemoryTier.SHOT
+            if self._synapse.recall(query, kinds=type_enums or None, limit=1, tier=other):
+                elsewhere = "project" if other == MemoryTier.SHOW else "scene"
+
         # Prose-only match contract (SEAM-C): exactly {id, summary, content, date}.
         matches = [
             {
@@ -740,6 +751,24 @@ class SynapseBridge:
         }
         if invalid:
             out["invalid_kinds"] = invalid
+        if elsewhere:
+            out["matches_at_other_scope"] = elsewhere
+        if not matches:
+            # After a missed recall a small local model wrote a confident,
+            # false reason (2026-11-28). The miss now says what to do with it.
+            out["answer_rule"] = (
+                ("Nothing matches at scope %s, but a decision at scope %s does. "
+                 "Call synapse_recall again with scope all before answering."
+                 % (payload.get("scope"), elsewhere)) if elsewhere else
+                ("No stored decision matches this question. Tell the artist that "
+                 "no reason was recorded for it. Do not offer a reason of your own."))
+        else:
+            # After a hit a small local model went on to redo the decision it had
+            # just read (it called the build tool again) and never answered
+            # (light-by-role probe, 2026-12-05). A hit says to answer now.
+            out["answer_rule"] = (
+                "Answer the artist now with the stored reason, in its own words. "
+                "Do not call another tool or change the scene for this question.")
         return out
 
 

@@ -66,6 +66,9 @@ _ARTIST_COMMANDS: FrozenSet[str] = frozenset({
     # The explode control: creates and wires one Python SOP whose code SYNAPSE
     # generates, after the node that packs an APEX rig. Mutation tier.
     "add_explode_control",
+    # Lights by role: creates light LOPs, one Python Script LOP whose code
+    # SYNAPSE generates, boxes and a sticky. Mutation tier.
+    "light_by_role",
     "execute_python", "execute_vex",
     "create_usd_prim", "modify_usd_prim", "set_usd_attribute",
     "reference_usd",

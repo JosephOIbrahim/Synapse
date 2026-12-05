@@ -12,7 +12,7 @@ skip is not a pass. Run it for real via:
 
     python .synapse/hytest.py tests/test_apex_graph_read_hython.py
 
-Every ``apex`` call here is one the OVOID rig source already makes on
+Every ``apex`` call here is one the creature rig source already makes on
 22.0.466: ``addNode``, ``getPort``, ``addWire``, ``promoteInput``,
 ``promoteOutput``, ``setNodeTag``, ``saveToGeometry`` and
 ``apex.packToFolders``.
@@ -120,8 +120,8 @@ def test_a_packed_character_gives_up_its_graph():
 
 def test_a_scene_folder_is_opened_one_level_deeper():
     scene = hou.Geometry()
-    apex.packToFolders(scene, apex.Dict({"ovoid.char": _character_geometry()}))
+    apex.packToFolders(scene, apex.Dict({"creature.char": _character_geometry()}))
     summary = apex_graph.summarize(scene)
     assert summary is not None
-    assert [g["folder"] for g in summary["graphs"]] == ["ovoid.char/Base.rig"]
+    assert [g["folder"] for g in summary["graphs"]] == ["creature.char/Base.rig"]
     assert summary["graphs"][0]["control_count"] == 2

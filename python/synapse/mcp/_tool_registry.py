@@ -1346,6 +1346,29 @@ TOOL_DEFS: list[tuple] = [
      }, "required": ["node"]},
      False, False, True),
 
+    # -- Lights by role (one build from one line) --
+    # The artist names the subject and states the rule. The host builds the
+    # lights, writes the links (read back by computed membership), boxes the
+    # roles, puts the rule on a sticky and stores it as the reason. The schema
+    # carries no code, no node names and no positions. readOnlyHint=False,
+    # destructiveHint=False (one undo step), idempotentHint=True (a second call
+    # finds its boxes and changes nothing).
+    ("synapse_light_by_role", "light_by_role",
+     _filter_keys(("subject", "rule", "parent", "node")),
+     "Light a subject by role in one step. Builds set lights that skip the subject, hero "
+     "lights that light only the subject, a fill dome, the light links (checked on the "
+     "cooked stage) and a Karma render tail, boxes them SCENE / SET LIGHTS / HERO LIGHTS / "
+     "FILL + LINKS / RENDER, writes the rule on a sticky note and stores it as the reason "
+     "for later recall. One undo step. Use it when the artist asks to light something by "
+     "role or says which lights skip or light only a subject.",
+     {"type": "object", "properties": {
+         "subject": {"type": "string", "description": "The subject's prim name or path, e.g. TEAPOT"},
+         "rule": {"type": "string", "description": "The artist's own sentence, copied word for word"},
+         "parent": {"type": "string", "description": "LOP network (default /stage)"},
+         "node": {"type": "string", "description": "Node to build after (default: the display node)"},
+     }, "required": ["subject", "rule"]},
+     False, False, True),
+
     # -- Network Explain --
     ("houdini_network_explain", "network_explain", _network_explain_payload,
      "Walk a Houdini node network and produce a structured explanation: data flow order, "
@@ -1379,10 +1402,11 @@ TOOL_DEFS: list[tuple] = [
 
     ("synapse_recall", "recall",
      _filter_keys(("query", "scope")),
-     "Recall relevant memories for a given context or question.",
+     "Look up the stored reason for a past decision. Call it first when the artist "
+     "asks why something was added, changed or chosen.",
      {"type": "object", "properties": {
-         "query": {"type": "string", "description": "Context or question"},
-         "scope": {"type": "string", "enum": ["all", "scene", "project"], "description": "Filter canonical memory tiers; default all in the current project store."},
+         "query": {"type": "string", "description": "The subject in plain words, e.g. 'explode control'. Not a node path or node name."},
+         "scope": {"type": "string", "enum": ["all", "scene", "project"], "description": "Leave unset to search every decision. Set scene or project only when the artist names one."},
      }, "required": ["query"]},
      True, False, True),
 

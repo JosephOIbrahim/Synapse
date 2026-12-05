@@ -171,7 +171,7 @@ def _graph_geo(nodes, wires):
 
 
 # A six-node rig in the measured shape: two tagged controls, one untagged
-# TransformObject (OVOID has nine of those), one math node.
+# TransformObject (the creature has nine of those), one math node.
 RIG_NODES = [
     ("parms", "__parms__", ()),
     ("output", "__output__", ()),
@@ -214,7 +214,7 @@ def _character():
 
 
 def _scene():
-    return _Geo(prims=[_Folder(_character())], prim_names=("ovoid.char",),
+    return _Geo(prims=[_Folder(_character())], prim_names=("creature.char",),
                 point_count=1, point_attribs=("P",))
 
 
@@ -262,7 +262,7 @@ def test_points_are_nodes_and_prims_are_wires():
 def test_controls_are_the_tagged_nodes_not_every_transform():
     graph = apex_graph.read_graph(_rig())
     # Three TransformObject nodes, two of them tagged. Counting the callback
-    # would report 3; OVOID's real numbers are 58 transforms and 49 controls.
+    # would report 3; the creature's real numbers are 58 transforms and 49 controls.
     assert graph["callbacks"]["TransformObject"] == 3
     assert graph["control_count"] == 2
     assert graph["controls"] == ["placement", "body_cog"]
@@ -376,11 +376,11 @@ def test_a_character_holds_its_graph_in_a_folder():
 
 def test_a_scene_nests_the_character_one_folder_deeper():
     summary = apex_graph.summarize(_scene())
-    assert [g["folder"] for g in summary["graphs"]] == ["ovoid.char/Base.rig"]
+    assert [g["folder"] for g in summary["graphs"]] == ["creature.char/Base.rig"]
     assert summary["graphs"][0]["node_count"] == 6
     names = [f["name"] for f in summary["folders"]]
-    assert names == ["ovoid.char", "ovoid.char/Base.rig",
-                     "ovoid.char/Base.shp", "ovoid.char/Base.skel"]
+    assert names == ["creature.char", "creature.char/Base.rig",
+                     "creature.char/Base.shp", "creature.char/Base.skel"]
 
 
 def test_a_graph_handed_in_directly_is_read():
@@ -415,7 +415,7 @@ def test_a_node_with_no_graph_is_answered_from_upstream():
     found = apex_graph.find_graphs(invoke, _plain_reader)
     assert found["source"] == "/obj/rig/scene_animate"
     assert found["distance"] == 1
-    assert found["summary"]["graphs"][0]["folder"] == "ovoid.char/Base.rig"
+    assert found["summary"]["graphs"][0]["folder"] == "creature.char/Base.rig"
 
 
 def test_a_node_that_carries_the_graph_answers_for_itself():
@@ -518,7 +518,7 @@ def test_inspect_block_is_absent_for_ordinary_nodes():
 
 
 def test_inspect_block_reads_a_character_on_any_node_type():
-    # OVOID's character is assembled by a Python SOP, not an ``apex::`` node.
+    # the creature's character is assembled by a Python SOP, not an ``apex::`` node.
     data = _Node("/obj/rig/character_data", "python", _character())
     assert introspection._apex_block(data)["graphs"][0]["node_count"] == 6
 
@@ -550,7 +550,7 @@ def test_inspect_node_attaches_the_block_without_the_geometry_flag(monkeypatch):
 # The panel modules read through the same reader
 # ---------------------------------------------------------------------------
 
-# The fourteen callbacks OVOID's rig uses, measured on 22.0.466.
+# The fourteen callbacks the creature's rig uses, measured on 22.0.466.
 REAL_CALLBACKS = {
     "Multiply<Matrix4>": "math",
     "TransformObject": "transform",

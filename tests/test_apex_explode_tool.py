@@ -699,7 +699,7 @@ def test_a_character_is_a_rig_folder_with_a_shape_beside_it():
 def test_a_scene_does_not_count_as_a_character():
     """A scene holds its character one folder down. Fails if the tool would
     edit the rig inside a scene instead of where the character is packed."""
-    scene = _Packed([("ovoid", _character())])
+    scene = _Packed([("creature", _character())])
     assert plan.characters_in(scene) == []
 
 
@@ -993,7 +993,7 @@ class _Cooking:
 
 
 class _Network:
-    def __init__(self, path="/obj/OVOID_HERO_MODEL"):
+    def __init__(self, path="/obj/CREATURE_HERO_MODEL"):
         self._path = path
         self.nodes = []
         self.graph_class = _FakeGraph
@@ -1047,10 +1047,10 @@ def _scene(shape=None, rig=None):
     build = net.add("APEX_BUILD_MECHANICAL_RIG", geo=_rig())
     skel = net.add("APEX_REST_SKELETON", geo=_skeleton())
     packer = net.add("APEX_CHARACTER_DATA", geo=character, inputs=(cache, build, skel))
-    pose = net.add("ANIMATE_OVOID_APEX", geo=character, inputs=(packer,))
-    scene = net.add("APEX_PERFORMANCE_SCENE", geo=_Packed([("ovoid", character)]),
+    pose = net.add("ANIMATE_CREATURE_APEX", geo=character, inputs=(packer,))
+    scene = net.add("APEX_PERFORMANCE_SCENE", geo=_Packed([("creature", character)]),
                     inputs=(None, packer))
-    animate = net.add("ANIMATE_OVOID_SCENE", geo=_Packed([("ovoid", character)]),
+    animate = net.add("ANIMATE_CREATURE_SCENE", geo=_Packed([("creature", character)]),
                       inputs=(scene,))
     invoke = net.add("APEX_INVOKE_PERFORMANCE", geo=_Shape(), inputs=(animate,))
     return net, dict(packer=packer, pose=pose, scene=scene, animate=animate, invoke=invoke,

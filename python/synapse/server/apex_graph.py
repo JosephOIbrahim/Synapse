@@ -3,7 +3,7 @@
 Houdini stores an APEX graph as geometry, and a rigged character as a
 geometry of packed folders. This module reads both and returns plain dicts.
 
-Layout, measured on Houdini 22.0.466 (OVOID rig, 2026-11-27):
+Layout, measured on Houdini 22.0.466 (a production character rig, 2026-11-27):
 
   graph geometry
     one point per graph node    name:String  callback:String  tags:String[]
@@ -19,7 +19,7 @@ Layout, measured on Houdini 22.0.466 (OVOID rig, 2026-11-27):
   character geometry
     packed folders named ``Base.rig`` (the graph), ``Base.shp`` (the mesh)
     and ``Base.skel`` (the skeleton). A scene nests the character one folder
-    deeper: ``ovoid.char/Base.rig``.
+    deeper: ``creature.char/Base.rig``.
 
 Direction was checked on all 490 wires of that rig: nothing enters
 ``__parms__``, nothing leaves ``__output__``, and a topological sort consumes
