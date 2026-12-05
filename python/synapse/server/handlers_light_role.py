@@ -211,6 +211,22 @@ def _scene_chain(start) -> List[Any]:
     return list(reversed(chain))
 
 
+def _take_back(native, items, start):
+    """Destroy what a failed build made, newest first, and restore the display."""
+    gone = (native.ObjectWasDeleted, native.OperationFailed)
+    for item in items:
+        if item is None:
+            continue
+        try:
+            item.destroy()
+        except gone:
+            pass
+    try:
+        start.setDisplayFlag(True)
+    except gone:
+        pass
+
+
 def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
     """Main thread only. Build, link, read back, box, sticky; take back on failure."""
     parent = native.node(settings["parent"])
@@ -265,6 +281,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
             node.parm(key).set(value)
         return node
 
+    built = False
     try:
         with native.undos.group(UNDO_LABEL):
             tail = start
@@ -324,25 +341,13 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
                 if box_name == "FILL_AND_LINKS":
                     box.addItem(sticky)
                 box.fitAroundContents()
-    except Exception:
-        # Take back by hand: under the panel bridge's outer group this group
-        # has not reached the undo stack yet.
-        for item in [sticky] + boxes:
-            if item is not None:
-                try:
-                    item.destroy()
-                except Exception:  # noqa: BLE001 -- best effort, keep unwinding
-                    pass
-        for node in reversed(created):
-            try:
-                node.destroy()
-            except Exception:  # noqa: BLE001
-                pass
-        try:
-            start.setDisplayFlag(True)
-        except Exception:  # noqa: BLE001
-            pass
-        raise
+        built = True
+    finally:
+        if not built:
+            # Take back by hand: under the panel bridge's outer group this
+            # group has not reached the undo stack yet. The original error
+            # keeps propagating; a take-back step that fails is skipped.
+            _take_back(native, [sticky] + boxes + list(reversed(created)), start)
 
     return {
         "status": "built",
@@ -383,7 +388,7 @@ class LightRoleHandlerMixin:
             })
             result["decision"] = {"recorded": bool(stored.get("recorded")),
                                   "id": stored.get("id")}
-        except Exception as exc:  # noqa: BLE001 -- the build stands; say what did not
+        except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:  # the build stands; say what did not
             result["decision"] = {"recorded": False,
                                   "error": f"The lights were built but the rule was not stored: {exc}"}
         return result

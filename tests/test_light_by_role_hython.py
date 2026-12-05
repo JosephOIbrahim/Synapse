@@ -103,3 +103,14 @@ def test_one_undo_takes_the_build_back(net):
     hou.undos.performUndo()
     assert {n.name() for n in net.children()} == before
     assert not net.networkBoxes() and not net.stickyNotes()
+
+
+def test_links_that_do_not_read_back_leave_nothing_behind(net, monkeypatch):
+    before = {n.name() for n in net.children()}
+    display = net.displayNode().name()
+    monkeypatch.setattr(lr, "check_links", lambda *a: ["forced: hero light misses"])
+    with pytest.raises(SynapseUserError, match="did not read back"):
+        _build(net)
+    assert {n.name() for n in net.children()} == before
+    assert not net.networkBoxes() and not net.stickyNotes()
+    assert net.displayNode().name() == display
