@@ -185,6 +185,10 @@ _RECALL_FILLER = frozenset({
     "little", "lot", "got", "here", "then", "than", "if", "but", "not", "no",
     "yes", "ok", "okay", "hey", "well", "quite", "pretty", "sort", "maybe",
     "anything", "something", "everything", "ones",
+    # the product's own name rides on node names it builds
+    # (SYNAPSE_explode_control) and says nothing about which decision
+    "synapse",
+    "someone", "somebody", "anyone", "anybody", "everyone", "everybody",
 })
 
 # Spelling variants folded to one key, on the question and the record alike.
@@ -209,6 +213,8 @@ _RECALL_SYNONYMS_RAW = (
     ("background", "backdrop", "cyc"),
     ("fog", "atmosphere", "volumetric", "haze", "mist"),
     ("light", "lighting", "lit"),
+    # a rig's artist-facing handle: "the explode slider" is the explode control
+    ("control", "slider", "knob"),
 )
 
 
@@ -263,16 +269,34 @@ def _fold_recall_word(word: str) -> str:
 _RECALL_FILLER_KEYS = _RECALL_FILLER | {_fold_recall_word(w) for w in _RECALL_FILLER}
 
 
+_RECALL_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+
+
+def _recall_words(text: str) -> list:
+    """Whole words of ``text``, casefolded, with node-style names split into
+    their words: ``SYNAPSE_explode_control`` and ``explodeControl`` read as
+    "synapse explode control" / "explode control". A model asked "why is this
+    control here?" with the node selected sends the node's NAME, and as one
+    token that name answered nothing (T10, 2026-11-28). Splitting keeps the
+    whole-word guard: parts are whole words of the name."""
+    out = []
+    for word in re.findall(r"\w+", text):
+        for part in _RECALL_CAMEL.sub("_", word).split("_"):
+            if part:
+                out.append(part.casefold())
+    return out
+
+
 def _recall_tokens(text: str) -> list:
     """Every whole word of ``text`` in order, casefolded and folded."""
-    return [_fold_recall_word(w) for w in re.findall(r"\w+", text.casefold())]
+    return [_fold_recall_word(w) for w in _recall_words(text)]
 
 
 def _recall_terms(query: str) -> set:
     """The meaningful terms of a question: its words minus filler (checked
     before and after folding) and the stray letters of contractions."""
     return {
-        _fold_recall_word(w) for w in re.findall(r"\w+", query.casefold())
+        _fold_recall_word(w) for w in _recall_words(query)
         if w not in _RECALL_FILLER and (len(w) > 1 or w.isdigit())
     } - _RECALL_FILLER_KEYS
 
@@ -290,6 +314,17 @@ _RECALL_VALUE_WORDS = frozenset(_fold_recall_word(w) for w in (
 ))
 
 
+def _recall_is_inflected(word: str) -> bool:
+    """True when ``word`` is a real -ing/-ed/-ly form: the suffix leaves a
+    stem as long as _stem_recall_word requires before it strips one. "wing",
+    "ring", "red" and "bed" are words in their own right, not verb forms, and
+    a question about the wing control is about a wing (2026-12-05)."""
+    for suffix, keep in (("ing", 3), ("ed", 3), ("ly", 4)):
+        if word.endswith(suffix) and len(word) - len(suffix) >= keep:
+            return True
+    return False
+
+
 def _recall_split_terms(query: str) -> tuple:
     """(required terms, value terms, loose terms) of a question. A question
     made only of value words requires them all. Loose terms are the keys of
@@ -299,8 +334,8 @@ def _recall_split_terms(query: str) -> tuple:
     terms = _recall_terms(query)
     required = terms - _RECALL_VALUE_WORDS
     loose = {
-        _fold_recall_word(w) for w in re.findall(r"\w+", query.casefold())
-        if w.endswith(("ing", "ed", "ly"))
+        _fold_recall_word(w) for w in _recall_words(query)
+        if _recall_is_inflected(w)
     }
     if not required:
         return terms, set(), loose

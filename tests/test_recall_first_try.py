@@ -1,0 +1,89 @@
+"""The next artist asks why, and gets the stored reason on the first try.
+
+Pins the recall fixes made against the ad's memory beat (2026-12-05). Each
+case below is one way the T10 recall missed on the seat on 2026-11-28, or one
+way a looser match could start lying. A false hit is the same failure as a
+miss: the artist gets a confident reason that is not theirs.
+"""
+import pytest
+
+from synapse.memory import store
+from synapse.panel.system_prompt import build_system_prompt
+from synapse.mcp._tool_registry import TOOL_JSON
+from synapse.session import tracker
+
+DECISION = "Add explode control for supervisor review"
+REASON = "Supervisor requested visibility into OVOID's internal structure for review purposes"
+
+
+@pytest.fixture
+def bridge(monkeypatch, tmp_path):
+    monkeypatch.setattr(store, "HOU_AVAILABLE", False)
+    monkeypatch.setattr(tracker, "HOU_AVAILABLE", False)
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "jsonl")
+    memory = store.SynapseMemory(str(tmp_path))
+    obj = tracker.SynapseBridge.__new__(tracker.SynapseBridge)
+    obj._synapse = memory
+    obj._markdown_sync = None
+    obj._context_cache = None
+    stored = obj.handle_memory_decide(
+        {"decision": DECISION, "reasoning": REASON, "scope": "scene"})
+    assert stored["recorded"] is True
+    obj.stored_id = stored["id"]
+    yield obj
+    memory.save()
+
+
+@pytest.mark.parametrize("query", [
+    "explode control",                       # what the fixed prompt makes the model send
+    "Why did we add the explode control?",   # the ad's line
+    "why is SYNAPSE_explode_control here",   # T10 rehearsal 1: the node's name
+    "SYNAPSE_explode_control",
+    "explodeControl",
+    "explode slider",                        # the artist's word for it
+    "Why does OVOID have an explode slider?",
+    "Why did someone add the explode control?",
+])
+def test_the_stored_reason_comes_back(bridge, query):
+    result = bridge.handle_memory_recall({"query": query, "scope": "scene"})
+    assert result["found"] is True, result
+    assert result["matches"][0]["id"] == bridge.stored_id
+    assert "answer_rule" not in result
+
+
+@pytest.mark.parametrize("query", [
+    "Why did we add the wing control?",      # a control nobody recorded
+    "SYNAPSE_wing_control",
+    "synapse",                               # the product name alone
+    "Why did someone add the fog?",
+    "Why is the ring light here?",           # 'ring' looks like -ing; it is a subject
+])
+def test_an_unrecorded_subject_is_still_a_miss(bridge, query):
+    result = bridge.handle_memory_recall({"query": query, "scope": "scene"})
+    assert result["found"] is False and result["matches"] == []
+    assert "Do not offer a reason of your own" in result["answer_rule"]
+
+
+def test_a_wrong_scope_says_where_the_decision_is_without_widening(bridge):
+    # T10 rehearsal 2 asked at scope project for a scene decision.
+    result = bridge.handle_memory_recall(
+        {"query": "explode control", "scope": "project"})
+    assert result["found"] is False and result["matches"] == []
+    assert result["matches_at_other_scope"] == "scene"
+    assert "scope all" in result["answer_rule"]
+
+
+def test_the_prompt_sends_why_questions_to_recall_first():
+    prompt = build_system_prompt({"network": "/obj", "selection": []})
+    assert "call \\\nsynapse_recall" not in prompt  # no stray continuation text
+    assert "asks WHY something was added, changed or chosen" in prompt
+    assert "synapse_recall before anything else" in prompt
+    assert "never a node path or node name" in prompt
+    assert "never supply a reason yourself" in prompt
+    assert "it goes to synapse_recall" in prompt
+
+
+def test_the_recall_tool_says_when_to_call_it():
+    tool = TOOL_JSON["synapse_recall"]
+    assert "why something was added, changed or chosen" in tool["description"]
+    assert "Not a node path" in tool["inputSchema"]["properties"]["query"]["description"]

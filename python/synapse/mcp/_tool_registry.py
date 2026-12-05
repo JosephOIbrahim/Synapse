@@ -1379,9 +1379,10 @@ TOOL_DEFS: list[tuple] = [
 
     ("synapse_recall", "recall",
      _filter_keys(("query", "scope")),
-     "Recall relevant memories for a given context or question.",
+     "Look up the stored reason for a past decision. Call it first when the artist "
+     "asks why something was added, changed or chosen.",
      {"type": "object", "properties": {
-         "query": {"type": "string", "description": "Context or question"},
+         "query": {"type": "string", "description": "The subject in plain words, e.g. 'explode control'. Not a node path or node name."},
          "scope": {"type": "string", "enum": ["all", "scene", "project"], "description": "Filter canonical memory tiers; default all in the current project store."},
      }, "required": ["query"]},
      True, False, True),
