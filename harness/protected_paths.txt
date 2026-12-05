@@ -13,6 +13,8 @@
 #                                    (run.ts:64) - are NOT fenced by them. Said plainly here
 #                                    rather than left for a reader to discover.
 #   harness/verify/*_baseline.json   the suite floor a sprint must not lower (ratchet guardrail)
+#   harness/scorecard/**             the frozen self-improvement scorecard (Joe 2026-12-05): a loop
+#                                    that edits its own measure grades its own homework.
 #
 # Consumers (harness-review 2026-09-15, upgrade path 1h / finding FENCE-4):
 #   harness/protected_diff.py   the one "what did this cycle change?" checker - resolves the fork
@@ -30,3 +32,4 @@
 VERSION
 harness/state/**
 harness/verify/*_baseline.json
+harness/scorecard/**

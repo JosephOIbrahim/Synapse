@@ -30,7 +30,8 @@ def test_shipped_file_declares_exactly_the_review_set():
     """The review's protected set, verbatim. A fourth glob or a dropped one is a
     policy change and must show up here, not slip in."""
     globs = _mod().load(TXT)
-    assert globs == ["VERSION", "harness/state/**", "harness/verify/*_baseline.json"]
+    assert globs == ["VERSION", "harness/state/**", "harness/verify/*_baseline.json",
+                     "harness/scorecard/**"]
 
 
 def test_parse_skips_comments_and_blanks_and_normalises():
@@ -102,7 +103,8 @@ def test_cli_check_stdin_hit_exit_1():
 def test_cli_list_prints_the_set():
     r = _cli("--list")
     assert r.returncode == 0
-    assert r.stdout.splitlines() == ["VERSION", "harness/state/**", "harness/verify/*_baseline.json"]
+    assert r.stdout.splitlines() == ["VERSION", "harness/state/**", "harness/verify/*_baseline.json",
+                                       "harness/scorecard/**"]
 
 
 def test_cli_missing_or_empty_set_file_exit_2(tmp_path):

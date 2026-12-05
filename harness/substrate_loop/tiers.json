@@ -31,6 +31,44 @@
     "extra_args": ["--permission-prompts", "none", "--max-budget-usd", "0.50"]
   },
 
+  "_defaults": {
+    "_what": "run_cap_usd: the Claude spend cap for one run when the mission sets neither budget_usd nor reviewer_budget_usd. Local-model tiers spend nothing against it.",
+    "run_cap_usd": 20.0
+  },
+
+  "worker_opus": {
+    "_what": "Code tries: Claude Code on Opus 5.5 edits the candidate. Real spend; each try is capped here and the run by run_cap_usd.",
+    "backend": "claude-code",
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "max_turns": 30,
+    "timeout_s": 1800,
+    "extra_args": ["--permission-prompts", "none", "--max-budget-usd", "2.00"]
+  },
+
+  "worker_sonnet": {
+    "_what": "Knob tries: Claude Code on Sonnet 5.5 for small value changes (constants, thresholds, prompt wording). Cheaper per try than Opus.",
+    "backend": "claude-code",
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "max_turns": 15,
+    "timeout_s": 900,
+    "extra_args": ["--permission-prompts", "none", "--max-budget-usd", "0.50"]
+  },
+
+  "reviewer_opus": {
+    "_what": "Review of each kept change on Opus 5.5 (mission: \"reviewer_tier\": \"reviewer_opus\" with review_each_keep).",
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "max_budget_usd": 1.00
+  },
+
+  "mission_opus": {
+    "_what": "Mission planning and run review happen in the conducting Claude session on Opus 5.5. Recorded here so the model name lives in this file only; loop.py itself never calls it.",
+    "provider": "anthropic",
+    "model": "claude-opus-5-5"
+  },
+
   "reviewer": {
     "_what": "Only used when a mission sets review_each_keep. One short Claude call per kept change, capped per call.",
     "provider": "anthropic",

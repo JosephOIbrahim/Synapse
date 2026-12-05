@@ -4,6 +4,7 @@
     python harness/substrate_loop/loop.py run    --mission salus_lint
     python harness/substrate_loop/loop.py status
     python harness/substrate_loop/loop.py stop
+    python harness/substrate_loop/loop.py release --run <run dir>   # plan; --execute to ship
 
 One mission at a time, against one memory-substrate repo (Moneta, SALUS,
 Hanish, Octavius, the shim). Each iteration:
@@ -39,6 +40,7 @@ sys.path.insert(0, str(HERE))
 
 import houdini_guard
 import metrics
+import release
 import workers
 
 SYNAPSE_ROOT = HERE.parents[1]
@@ -146,6 +148,11 @@ def load_config(mission_arg: str) -> tuple[dict, dict, dict, dict]:
     mission.setdefault("on_houdini", "pause")
     mission.setdefault("worker_tier", "worker")
     mission.setdefault("max_files", 3)
+    mission.setdefault("reviewer_tier", "reviewer")
+    # The run's Claude spend cap: the mission's own, else the tiers default ($20).
+    cap = mission.get("budget_usd", mission.get("reviewer_budget_usd",
+                                                tiers.get("_defaults", {}).get("run_cap_usd")))
+    mission["budget_usd"] = float(cap) if cap is not None else None
     mission["forbid_added"] = DEFAULT_FORBID + mission.get("forbid_added", [])
     if "gates" in mission:  # a fix mission targets a red suite, so it names its own gates
         target["gates"] = mission["gates"]
@@ -348,8 +355,8 @@ def doctor(mission, target, tiers, targets, quiet=False) -> list[str]:
                 problems.append("`claude` is not on PATH")
             else:
                 say(f"claude: {out.strip()}")
-    if mission.get("review_each_keep") and "reviewer" not in tiers:
-        problems.append("review_each_keep is on but tiers.json has no 'reviewer'")
+    if mission.get("review_each_keep") and mission["reviewer_tier"] not in tiers:
+        problems.append(f"review_each_keep is on but tiers.json has no {mission['reviewer_tier']!r}")
     if STOP_FILE.exists():
         problems.append(f"{STOP_FILE.name} file is present - delete it to allow a run")
     for p in problems:
@@ -376,7 +383,8 @@ class Run:
         self.ledger = self.dir / "ledger.tsv"
         self.state = {"mission": mission["id"], "target": mission["target"], "status": "STARTING",
                       "branch": self.branch, "started": now(), "iteration": 0, "kept": 0,
-                      "discarded": 0, "worker_errors": 0, "paused_s": 0, "claude_cost_usd": 0.0}
+                      "discarded": 0, "worker_errors": 0, "paused_s": 0, "claude_cost_usd": 0.0,
+                      "metric_kind": mission["metric"]["kind"]}
         self.deadends: list[str] = []
         self.last_failure = ""
         self.watch = targets.get("houdini_processes", houdini_guard.DEFAULT_PROCESSES)
@@ -424,7 +432,7 @@ class Run:
             return f"no progress in {no_progress} iterations"
         if self.state["worker_errors"] >= b["worker_errors"]:
             return f"{self.state['worker_errors']} worker errors in a row"
-        cap = self.m.get("reviewer_budget_usd")
+        cap = self.m.get("budget_usd")
         if cap is not None and self.state["claude_cost_usd"] >= cap:
             return f"Claude spend cap (${cap})"
         return ""
@@ -547,7 +555,7 @@ class Run:
             git(self.wt, "add", "-A")
             diff = git(self.wt, "diff", "--cached")
             try:
-                keep, reason, cost = workers.review(self.tiers["reviewer"], self.m["objective"], diff)
+                keep, reason, cost = workers.review(self.tiers[self.m["reviewer_tier"]], self.m["objective"], diff)
                 self.state["claude_cost_usd"] += cost
             except workers.WorkerError as exc:
                 keep, reason = False, f"review unavailable ({exc}); held back, not kept"
@@ -634,14 +642,55 @@ def cmd_status() -> int:
     return 0
 
 
+def cmd_release(a) -> int:
+    """Joe's closing step for a run that kept something (release.py). Plan unless --execute."""
+    if not a.run:
+        print("--run <run dir name> is required")
+        return 2
+    run_dir = RUNS / a.run
+    try:
+        state = load_json(run_dir / "state.json")
+        targets = load_json(HERE / "targets.json")
+        name = state["target"]
+        target = dict(targets["targets"][name])
+        target["repo"] = expand(target["repo"])
+        p = release.plan(name, target, run_dir)
+    except (OSError, KeyError, ValueError, release.ReleaseRefused) as exc:
+        print(f"NO RELEASE: {exc}")
+        return 2
+    print(f"release plan: {name} ({p['repo']}) -> origin/{p['branch']}, version by {p['version_mode']} "
+          f"({p['bump']}), {p['state']['kept']} kept change(s), metric {p['state'].get('baseline')} -> "
+          f"{p['state'].get('best')}")
+    if not a.execute:
+        print("plan only. Add --execute (and --scorecard-ok) to tag, document, push and release.")
+        return 0
+
+    def gates_ok(wt):
+        ok, gate, out = run_gates({**target, "downstream": []}, wt)
+        return ok, (f"{gate}: {out}" if not ok else "")
+    try:
+        res = release.execute(p, gates_ok=gates_ok, scorecard_ok=bool(a.scorecard_ok),
+                              scorecard_note=a.scorecard_ok or "", runs_dir=RUNS)
+    except release.ReleaseRefused as exc:
+        print(f"RELEASE STOPPED: {exc}")
+        return 2
+    print(json.dumps(res, indent=2))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=["doctor", "run", "status", "stop"])
+    ap.add_argument("command", choices=["doctor", "run", "status", "stop", "release"])
     ap.add_argument("--mission", help="name in missions/ or a path to a mission .json")
+    ap.add_argument("--run", help="release: the run folder name under runs/")
+    ap.add_argument("--execute", action="store_true", help="release: do it (default: plan only)")
+    ap.add_argument("--scorecard-ok", help="release: what the scorecard compared, e.g. 'recall 15/23 -> 15/23'")
     a = ap.parse_args(argv)
 
     if a.command == "status":
         return cmd_status()
+    if a.command == "release":
+        return cmd_release(a)
     if a.command == "stop":
         RUNS.mkdir(exist_ok=True)
         STOP_FILE.write_text(now() + "\n")

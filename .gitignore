@@ -253,3 +253,7 @@ rag/corpus/h22_prose/*.jsonl
 # drafts and probe output onto master. Ignored at every depth.
 .scratch/
 
+
+# Scorecard fixtures that quote private material (Joe 2026-12-05: it never goes into any repo).
+# Kept on this machine only; the committed questions.json / prompts.json are neutral.
+harness/scorecard/fixtures_private/

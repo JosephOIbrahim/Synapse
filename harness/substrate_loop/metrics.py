@@ -9,15 +9,21 @@ Kinds:
     mypy           count of `error:` lines from mypy over `args` paths
     pytest_failed  failed + errored tests from a pytest run (`cmd`) - the target of a fix mission
     command        any command; `regex` captures one float from its output
+    scorecard      one headline from harness/scorecard/run.py on the candidate
+                   (`key`, default recall_first_try_rate; `parts`, default
+                   recall); evolve split only, unmeasured -> MetricUnreadable
 
 Unmeasured is not zero. A metric that cannot be read raises MetricUnreadable,
 and the loop treats that candidate as discarded, never as an improvement.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 
 class MetricUnreadable(RuntimeError):
@@ -77,7 +83,36 @@ def _command(spec, cwd, env, timeout):
     return float(m.group(1)), out
 
 
-KINDS = {"ruff": _ruff, "mypy": _mypy, "pytest_failed": _pytest_failed, "command": _command}
+SCORECARD = Path(__file__).resolve().parents[1] / "scorecard" / "run.py"
+
+
+def _scorecard(spec, cwd, env, timeout):
+    """One headline number from harness/scorecard, on the candidate tree.
+
+    The scorer is THIS checkout's frozen copy; the candidate (cwd) is what it
+    scores. Always the evolve split: holdout items never reach a worker, and
+    `detail` (which the worker reads) is the evolve summary only.
+    """
+    if spec.get("split", "evolve") != "evolve":
+        raise MetricUnreadable("a scorecard metric scores the evolve split only; holdout never reaches a worker")
+    key = spec.get("key", "recall_first_try_rate")
+    with tempfile.TemporaryDirectory(prefix="scorecard_metric_") as td:
+        cmd = [sys.executable, "-B", str(SCORECARD), "--split", "evolve", "--repo", cwd, "--out", td,
+               "--parts", spec.get("parts", "recall")]
+        cmd += [str(a) for a in spec.get("args", [])]
+        out = _run(cmd, str(SCORECARD.parent), env, timeout)
+        card_path = Path(td) / "scorecard_evolve.json"
+        if not card_path.exists():
+            raise MetricUnreadable(f"scorecard wrote no result:\n{out[-800:]}")
+        card = json.loads(card_path.read_text(encoding="utf-8"))
+    value = card.get("headline", {}).get(key)
+    if value is None:
+        raise MetricUnreadable(f"scorecard headline {key!r} is unmeasured:\n{out[-800:]}")
+    return float(value), out
+
+
+KINDS = {"ruff": _ruff, "mypy": _mypy, "pytest_failed": _pytest_failed, "command": _command,
+         "scorecard": _scorecard}
 
 
 def measure(spec: dict, cwd: str, env: dict | None = None) -> tuple[float, str]:

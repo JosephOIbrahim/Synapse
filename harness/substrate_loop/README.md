@@ -91,6 +91,55 @@ Everything lives in `tiers.json`. A mission picks a tier with `"worker_tier"`.
 | `worker` (default) | the loop calls Ollama directly; the model returns edit blocks | none |
 | `worker_claude_code` | Claude Code itself, pointed at Ollama, edits the files | none |
 | `worker_haiku` | the same Claude Code worker on Haiku, for when a local model stalls | yes, capped |
+| `worker_opus` | Claude Code on Opus 5.5, for code changes | yes, $2.00 a try |
+| `worker_sonnet` | Claude Code on Sonnet 5.5, for small value changes (knobs, wording) | yes, $0.50 a try |
+
+**The run cap.** A run stops when its Claude spend reaches the mission's
+`budget_usd`. A mission that sets none gets `_defaults.run_cap_usd` from
+`tiers.json`: **$20**. Local-model tiers spend nothing against it.
+
+---
+
+## Improve SYNAPSE itself
+
+The `synapse` target points the loop at this repo. Its measure is the frozen
+scorecard: a mission sets `"metric": {"kind": "scorecard"}` and the loop scores
+each candidate with `harness/scorecard/run.py` on the **evolve** split only.
+
+- `harness/**`, `tests/**`, `docs/**` and `VERSION` are frozen for the worker.
+- `harness/scorecard/**` is also in `harness/protected_paths.txt`.
+- SYNAPSE never releases from the loop. A kept change lands only through Gate C.
+
+---
+
+## Ship a substrate run (Moneta, Hanish, Octavius)
+
+Joe's rule (2026-12-05): a repo that changes gets tags, mermaid diagrams, an
+ADHD-friendly README, a GitHub release and a push.
+
+```powershell
+python harness\substrate_loop\loop.py release --run <run dir>
+```
+
+That prints the plan and changes nothing. To ship it:
+
+```powershell
+python harness\substrate_loop\loop.py release --run <run dir> --execute --scorecard-ok "recall 18/30 -> 18/30"
+```
+
+**What it does, in order:**
+
+1. Refuses unless `origin/main` is still the commit the run started from.
+2. Bumps the version (Moneta and Hanish: `pyproject.toml`; Octavius: the newest tag).
+3. Rewrites only its own marked blocks in the README: the head block and the module diagram.
+4. Adds release notes, commits once, and runs the repo's own tests.
+5. Tags the old main `pre-selfimprove-<date>-<n>` and pushes that tag.
+6. Pushes to main as a fast-forward (never a force), then the version tag.
+7. Creates the GitHub release and writes one line per change to `runs\review_log.tsv`.
+
+**It stops, and pushes nothing, when** the run kept nothing, the scorecard check
+is missing, main moved, or the tests are red. SALUS and the shim have no
+release block: they stay branch-only.
 
 The `worker_claude_code` tier needs Ollama started with a bigger window:
 `$env:OLLAMA_CONTEXT_LENGTH=65536; ollama serve`. Run `ollama ps` and check the
@@ -124,7 +173,8 @@ harness\substrate_loop\
 ├── loop.py            # the runner: doctor · run · status · stop
 ├── workers.py         # lean Ollama worker, Claude Code worker, optional reviewer
 ├── houdini_guard.py   # fail-closed process check
-├── metrics.py         # ruff · mypy · pytest_failed · command
+├── metrics.py         # ruff · mypy · pytest_failed · command · scorecard
+├── release.py         # loop.py release: version, README blocks, notes, tag, push, GitHub release
 ├── targets.json       # the substrates, their gates, frozen paths, SYNAPSE downstream tests
 ├── tiers.json         # model names live HERE only
 ├── program.md         # the rules every worker reads (yours to edit)
