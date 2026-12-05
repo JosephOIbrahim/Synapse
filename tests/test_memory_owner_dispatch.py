@@ -193,7 +193,11 @@ def test_registered_memory_tool_route_keeps_owner_work_on_main(
     assert not errors
     assert phases == [("borrow", threading.main_thread().ident),
                       ("refresh", threading.main_thread().ident)]
-    assert calls == [(expected_backend, threading.main_thread().ident)]
+    # A recall that finds nothing at the asked scope makes one more, bounded
+    # lookup at the other scope (to say where the decision is, never to
+    # return it): both visits are owner work and both stay on main.
+    visits = 2 if tool_name == "synapse_recall" else 1
+    assert calls == [(expected_backend, threading.main_thread().ident)] * visits
     assert augmentation == []
     if requests:
         assert requests[0].tier == MemoryTier.SHOW
