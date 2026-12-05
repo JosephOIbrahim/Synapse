@@ -47,6 +47,7 @@ TOOL_NAMES = [
     "synapse_assess_cache",
     "synapse_insert_cache",
     "synapse_add_explode_control",
+    "synapse_light_by_role",
 ]
 
 # Dispatch entries for this group
@@ -79,4 +80,5 @@ DISPATCH_KEYS = {
     "synapse_assess_cache":      ("assess_cache",      "identity"),
     "synapse_insert_cache":      ("insert_cache",      "identity"),
     "synapse_add_explode_control": ("add_explode_control", "filter_keys:node,travel"),
+    "synapse_light_by_role": ("light_by_role", "filter_keys:subject,rule,parent,node"),
 }

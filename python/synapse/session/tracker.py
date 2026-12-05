@@ -762,6 +762,13 @@ class SynapseBridge:
                  % (payload.get("scope"), elsewhere)) if elsewhere else
                 ("No stored decision matches this question. Tell the artist that "
                  "no reason was recorded for it. Do not offer a reason of your own."))
+        else:
+            # After a hit the demo model went on to redo the decision it had
+            # just read (it called the build tool again) and never answered
+            # (light beat probe, 2026-12-05). A hit says to answer now.
+            out["answer_rule"] = (
+                "Answer the artist now with the stored reason, in its own words. "
+                "Do not call another tool or change the scene for this question.")
         return out
 
 

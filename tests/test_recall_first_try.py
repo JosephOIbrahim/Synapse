@@ -48,7 +48,7 @@ def test_the_stored_reason_comes_back(bridge, query):
     result = bridge.handle_memory_recall({"query": query, "scope": "scene"})
     assert result["found"] is True, result
     assert result["matches"][0]["id"] == bridge.stored_id
-    assert "answer_rule" not in result
+    assert "Do not call another tool" in result["answer_rule"]
 
 
 @pytest.mark.parametrize("query", [
@@ -87,3 +87,6 @@ def test_the_recall_tool_says_when_to_call_it():
     tool = TOOL_JSON["synapse_recall"]
     assert "why something was added, changed or chosen" in tool["description"]
     assert "Not a node path" in tool["inputSchema"]["properties"]["query"]["description"]
+    # 2026-12-05: "default all in the current project store" led the local
+    # model to pass scope=project for a scene decision and miss.
+    assert "Leave unset" in tool["inputSchema"]["properties"]["scope"]["description"]

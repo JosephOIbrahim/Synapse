@@ -188,6 +188,10 @@ _TOOL_TO_OPERATION: dict[str, str] = {
     # has always held for rig work. NOT read-only, NOT disk-writing.
     # Pinned by tests/test_apex_explode_tool.py.
     "synapse_add_explode_control": "build_rig_logic",
+    # Lights by role: one undo-grouped build of light LOPs, one Python
+    # Script LOP whose code the handler generates, boxes and a sticky.
+    # The REVIEW-gated build op, like the other generated builds.
+    "synapse_light_by_role": "build_from_manifest",
     "tops_pause_cook": "set_parameter",
     "tops_resume_cook": "set_parameter",
 }
@@ -538,6 +542,9 @@ def execute_through_bridge(
         # own result uses, not as a tool name and a payload.
         from synapse.server.apex_explode import UNDO_LABEL as _EXPLODE_UNDO
         summary = _EXPLODE_UNDO.split(": ", 1)[-1]
+    elif tool_name == "synapse_light_by_role":
+        from synapse.server.handlers_light_role import UNDO_LABEL as _LIGHT_UNDO
+        summary = _LIGHT_UNDO.split(": ", 1)[-1]
     op = Operation(
         agent_id=agent_id,
         operation_type=op_type,

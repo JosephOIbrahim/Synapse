@@ -69,6 +69,9 @@ SLOW_COMMANDS = {
     # result back (about 0.1 s on the demo rig). It carries the build budget so
     # a larger rig is not false-failed at the 10 s default.
     "add_explode_control": 30.0,
+    # Lights by role builds eleven nodes and cooks the links node to read
+    # them back. It carries the build budget.
+    "light_by_role": 30.0,
     # Copernicus (COPs) -- solvers and batch need longer timeouts
     "cops_reaction_diffusion": 60.0,
     "cops_growth_propagation": 60.0,

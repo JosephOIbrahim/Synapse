@@ -159,7 +159,9 @@ def test_handler_shape_is_unchanged(memory):
     bridge._context_cache = None
     ids = _deposit(memory)
     out = bridge.handle_memory_recall({"query": "What did we decide about the hero sphere color?"})
-    assert set(out) == {"query", "found", "count", "matches"}
+    # answer_rule joined 2026-12-05: a hit tells the model to answer now
+    # (tests/test_recall_first_try.py). The four original keys are unchanged.
+    assert set(out) == {"query", "found", "count", "matches", "answer_rule"}
     assert out["found"] is True
     assert out["matches"][0]["id"] == ids["sphere"].id
     miss = bridge.handle_memory_recall({"query": "Which fog density did we choose?"})

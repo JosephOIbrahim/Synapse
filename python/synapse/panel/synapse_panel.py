@@ -2451,9 +2451,11 @@ class SynapsePanel(QtWidgets.QWidget):
     # "add_explode" joined on 11/27 with synapse_add_explode_control, which
     # writes a node and matched none. It is that narrow on purpose: a bare
     # "add" would also credit tools that write memory, not the scene.
+    # "light_by_role" joined on 12/05 with synapse_light_by_role, which builds
+    # lights, boxes and a sticky and matched none.
     _MUTATORS = ("create", "set_", "assign", "build", "wire", "connect",
                  "render", "author", "delete", "apply", "configure",
-                 "trail", "assemble", "add_explode")
+                 "trail", "assemble", "add_explode", "light_by_role")
 
     def _turn_evidence(self):
         """(credit, flags, paths) from what the turn actually did.
