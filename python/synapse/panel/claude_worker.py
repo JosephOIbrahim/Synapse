@@ -232,6 +232,25 @@ class ClaudeWorker(QThread):
             return tools
         return [tool for tool in tools if tool.get("name") != "houdini_capture_viewport"]
 
+    def _fit_roster_to_window(self, tools):
+        """A small local model gets the short roster (worker_policy).
+
+        Runs on the worker thread: the Ollama window lookup is an HTTP call
+        to the daemon, made once per provider instance. Any failure keeps
+        the roster as it is."""
+        try:
+            from .worker_policy import fit_roster_to_window
+            lookup = getattr(self._provider, "context_window", None)
+            window = lookup() if callable(lookup) else None
+            fitted = fit_roster_to_window(tools, window)
+        except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
+            logger.debug("roster fit skipped: %s", exc)
+            return tools
+        if len(fitted) != len(tools):
+            logger.info("Model window %s tokens: offering %d of %d tools",
+                        window, len(fitted), len(tools))
+        return fitted
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -310,6 +329,7 @@ class ClaudeWorker(QThread):
             if not api_key:
                 error_message = self._provider.key_error_message()
             else:
+                self._tools = self._fit_roster_to_window(self._tools)
                 self._conversation_loop(api_key)
                 outcome = "completed"
 

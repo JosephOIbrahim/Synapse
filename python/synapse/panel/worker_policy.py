@@ -115,6 +115,53 @@ _WORKER_BUILDER_ALLOWLIST = frozenset({
 })
 
 
+# A model whose context window is this many tokens or fewer gets the short
+# roster below instead of every permitted tool. Measured 2026-12-05 on the
+# local demo model (qwen3-vl-synapse-demo:8b-8k, window 8,192): the full
+# worker roster is 104 tools, about 70,000 characters of schema. The request
+# overflowed the window and the model returned an empty reply, stopped at
+# its length limit, with no tool called. With the 13 tools below the prompt
+# was about 6,400 tokens and the model called the right tool on 15 of 15
+# "why" questions.
+SMALL_WINDOW_TOKENS = 16384
+
+# What an artist asks a small local model for on camera: look, remember,
+# build, organize, light. ADVERTISEMENT ONLY: it narrows what the model is
+# shown and never grants a tool (each one still passes
+# is_tool_allowed_for_worker, and the configured allowlist still caps it).
+COMPACT_WORKER_TOOLS = (
+    "synapse_inspect_scene",
+    "synapse_inspect_node",
+    "synapse_recall",
+    "synapse_decide",
+    "synapse_search",
+    "synapse_solaris_build_graph",
+    "synapse_add_explode_control",
+    "houdini_layout_network",
+    "houdini_configure_light_linking",
+    "houdini_create_node",
+    "houdini_connect_nodes",
+    "houdini_set_parm",
+    "houdini_get_parm",
+)
+
+
+def fit_roster_to_window(tools, window):
+    """The roster to advertise to a model with ``window`` tokens of context.
+
+    Unknown window (None, 0) or a window above SMALL_WINDOW_TOKENS: ``tools``
+    unchanged. Otherwise only the COMPACT_WORKER_TOOLS among ``tools``, in
+    ``tools`` order; if none of them is present (a custom allowlist), the
+    roster is left as it is rather than emptied."""
+    if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
+        return list(tools)
+    if window > SMALL_WINDOW_TOKENS:
+        return list(tools)
+    keep = set(COMPACT_WORKER_TOOLS)
+    compact = [t for t in tools if t.get("name") in keep]
+    return compact or list(tools)
+
+
 def resolve_mode(profile: str | None = None) -> str:
     """Resolve the active worker tool mode from the environment.
 
