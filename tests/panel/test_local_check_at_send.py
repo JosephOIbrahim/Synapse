@@ -49,18 +49,36 @@ def test_an_unchecked_local_service_is_checked_and_reads_local(monkeypatch):
 
 
 def test_a_fresh_check_is_not_repeated(monkeypatch):
-    monkeypatch.setattr(cn, "check_connection", lambda *a: (_ for _ in ()).throw(AssertionError("checked")))
+    calls = []
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: calls.append(spec) or _result(spec))
     fresh = cn.ConnectionFacts(LOCAL, PROPS, time.time())
     conn = _connection(LOCAL, fresh)
     _panel().check(conn)
-    assert conn.facts is fresh
+    assert calls == [] and conn.facts is fresh
 
 
 def test_a_remote_service_is_never_checked_here(monkeypatch):
-    monkeypatch.setattr(cn, "check_connection", lambda *a: (_ for _ in ()).throw(AssertionError("checked")))
+    calls = []
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: calls.append(spec) or _result(spec))
     conn = _connection(REMOTE)
+    before = conn.facts
     _panel().check(conn)
-    assert conn.facts.location != "Local"
+    assert calls == [] and conn.facts is before
+
+
+def test_send_checks_before_it_routes():
+    # The check must run on the connection the task uses, before routing reads it.
+    import ast
+    import inspect
+    import textwrap
+    tree = ast.parse(textwrap.dedent(inspect.getsource(sp.SynapsePanel._send)))
+    order = [n.func.attr for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+             and n.func.attr in ("_prepare_connection", "_check_local_at_send", "_route_connection")]
+    lines = {name: min(n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
+                       and isinstance(n.func, ast.Attribute) and n.func.attr == name) for name in set(order)}
+    assert set(lines) == {"_prepare_connection", "_check_local_at_send", "_route_connection"}
+    assert lines["_prepare_connection"] < lines["_check_local_at_send"] < lines["_route_connection"]
 
 
 def test_a_failed_check_changes_nothing(monkeypatch):
