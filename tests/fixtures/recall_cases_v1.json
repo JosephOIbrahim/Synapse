@@ -3738,6 +3738,150 @@
    "before": [
     "R0"
    ]
+  },
+  {
+   "question": "why is SYNAPSE_light_1 here",
+   "records": [
+    [
+     "SYNAPSE_light_1 is the key",
+     "the lead asked for a hard key"
+    ],
+    [
+     "light_11 is the kicker behind the set",
+     "separates the hero from the wall"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is light_1 here",
+   "records": [
+    [
+     "light_1 is the key"
+    ],
+    [
+     "SYNAPSE_light_11 added as the kicker"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is SYNAPSE_cam_1 here",
+   "records": [
+    [
+     "SYNAPSE_cam_1 is the hero camera"
+    ],
+    [
+     "cam_11 is the witness camera"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is wing_R here",
+   "records": [
+    [
+     "wing_R scaled up"
+    ],
+    [
+     "SYNAPSE_wing_ring is red"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is SYNAPSE_light_1 here",
+   "records": [
+    [
+     "light_11 is the kicker behind the set"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_wing_R here",
+   "records": [
+    [
+     "wing_ring is red"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is synapseHandL here",
+   "records": [
+    [
+     "IK handle sits on the wrist"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_render_settings here",
+   "records": [
+    [
+     "render_set is the comp set"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_shot_01 here",
+   "records": [
+    [
+     "shot_011 is cut"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_explode_control here",
+   "records": [
+    [
+     "explode_control added to the rig"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is explode_control here",
+   "records": [
+    [
+     "SYNAPSE_explode_control added to the rig"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
   }
  ]
 }

@@ -424,7 +424,8 @@ def _recall_spellings(word: str, parts: list) -> list:
     out = [(low.replace("_", ""), _fold_recall_word(low))]
     if len(parts) > 2 and parts[0] == "synapse":
         rest = low[len("synapse"):].lstrip("_")
-        out.append((rest.replace("_", ""), _fold_recall_word(rest)))
+        # As written only (no fold): folded, SYNAPSE_light_1 met light_11.
+        out.append((rest.replace("_", ""), None))
     return out
 
 
@@ -481,10 +482,12 @@ def _recall_names_in(words: list, names: dict) -> tuple:
     for _, keys, _ in words:
         for one, folded in keys:
             spelt.add(one)
-            folds.setdefault(folded, set()).add(one)
+            if folded is not None:
+                folds.setdefault(folded, set()).add(one)
     terms, literal = [], 0
     for term, (keys, run) in names.items():
-        if any(one in spelt or any(r.startswith(lead) for r in folds.get(folded, ()))
+        if any(one in spelt or (folded is not None and any(
+                r.startswith(lead) for r in folds.get(folded, ())))
                for one, folded, lead in keys):
             literal += 1
             terms.append(term)
