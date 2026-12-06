@@ -316,6 +316,15 @@ def test_the_last_message_is_never_dropped():
             assert fitted[0]["role"] == "user" and isinstance(fitted[0]["content"], str)
 
 
+def test_with_no_room_at_all_the_question_and_the_newest_pair_are_sent():
+    messages = _session()
+    for fitted in (tr.fit_history_to_window(messages, WINDOW, 10 ** 9),
+                   tr.fit_history_to_window(messages, None, 0, 0)):
+        assert len(fitted) == 3 and _paired(fitted)
+        assert fitted[0] == messages[0] and fitted[1] == messages[-2]
+        assert fitted[2]["content"][0]["tool_use_id"] == "call_4"
+
+
 @pytest.mark.parametrize("messages", [
     None, [], "text", [None, 3, "x"], [{"role": "user"}], [{"role": "user", "content": [None, 3, {}]}],
     [{"role": "user", "content": [{"type": "tool_result", "content": [None, 3, {"type": "text"}]}]}],
@@ -354,10 +363,15 @@ def _worker_methods():
     tree = ast.parse(source.read_text(encoding="utf-8"))
     found = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in _METHODS]
     assert sorted(n.name for n in found) == sorted(_METHODS)
+    constants = [n for n in tree.body if isinstance(n, ast.Assign)
+                 and getattr(n.targets[0], "id", "") in ("_OVERFLOW_REFITS", "_NOT_LOADED_SOURCE")]
+    assert len(constants) == 2
+    found = constants + found
     ns = {"USAGE_SINK": None, "_MAX_TOOL_ITERATIONS": 400, "logger": Mock(), "json": json,
           "_SHORT_ROSTER_NOTE": " [short roster]", "_window_too_small": lambda *a: None,
           "__package__": "synapse.panel", "__name__": "synapse.panel.claude_worker"}
     exec(compile(ast.Module(body=found, type_ignores=[]), str(source), "exec"), ns)
+    assert ns["_OVERFLOW_REFITS"] == 3
     return ns
 
 
@@ -369,10 +383,13 @@ class _Service:
     does."""
 
     def __init__(self, window, replies, density=3.1, reported=True, source="reported by the service",
-                 numbers=True):
+                 numbers=True, assumed=False):
         self.window, self.replies, self.density = window, list(replies), density
-        self.reported, self.source, self.numbers = reported, source, numbers
+        self.reported, self.source, self.numbers, self.assumed = reported, source, numbers, assumed
         self.accepted, self.refused = [], []
+
+    def small_window_assumed(self):
+        return self.assumed
 
     def context_window(self):
         return self.reported if self.reported is not True else self.window
@@ -401,8 +418,8 @@ def _worker(service, messages, results, system, tools):
     ns = _worker_methods()
     worker = types.SimpleNamespace(
         _abort=False, _messages=copy.deepcopy(messages), _tools=tools, _system=system,
-        _provider=service, activity_changed=Mock(), token_received=Mock(), tool_status=Mock(),
-        _OVERFLOW_REFITS=3)
+        _provider=service, activity_changed=Mock(), token_received=Mock(), tool_status=Mock())
+    worker.log = ns["logger"]
     for name in ("_messages_for_send", "_refit_after_overflow", "_fit_roster_to_window"):
         setattr(worker, name, functools.partial(ns[name], worker))
     results = list(results)
@@ -487,8 +504,8 @@ def test_dense_text_is_refused_then_fits(panel, density):
     assert worker._messages[-1]["content"][0]["text"] == "Done."
     assert len(service.accepted) == 3 and all(count <= WINDOW for count, _ in service.accepted)
     assert len(service.refused) <= 3 * 2                  # at most three refits a request
-    if density < 2:
-        assert service.refused and worker._fit_cap_chars < tr.window_char_budget(WINDOW, 0)
+    assert service.refused or density > 2           # near 1 character a token the estimate cannot hold
+    assert worker._fit_cap_chars is None                  # a cap is for the request that was refused
     assert _result_sizes(worker._messages) == [9000, 9000]
     for _, sent in service.accepted:
         assert _paired(sent) and sent[0]["content"] == "Read the point positions."
@@ -542,37 +559,116 @@ def test_a_model_that_is_not_loaded_yet_is_not_cut_to_its_placeholder(panel):
     assert worker._window == 4096 and worker._messages_for_send(system) is not worker._messages
 
 
-def test_a_refusal_without_counts_halves_the_budget_and_gives_up_after_three(panel):
+def test_a_cap_from_one_refusal_does_not_starve_the_next_request(panel):
+    """One request is refused and cut hard. The requests after it are fitted
+    to the window again, not to that cap."""
+    system, tools = panel
+    service = _Service(WINDOW, [_use(0), _use(1), _use(2), _DONE])
+    base = service.tokens
+    seen = []
+
+    def tokens(messages, tools_, system_):
+        seen.append(1)
+        return base(messages, tools_, system_) + (9000 if len(seen) == 2 else 0)   # the second request only
+    service.tokens = tokens
+    worker, run = _worker(service, [{"role": "user", "content": "Inspect three nodes."}],
+                          [_words(3000, 1), _words(3000, 2), _words(3000, 3)], system, tools)
+    run()
+    assert len(service.refused) == 1 and len(service.accepted) == 4
+    assert _result_sizes(service.accepted[1][1])[0] < 3000          # the refused request, sent cut
+    assert service.accepted[-1][1] == worker._messages[:-1]         # the later ones, whole
+    assert worker._fit_cap_chars is None
+
+
+def test_a_refusal_without_counts_halves_what_was_sent(panel):
     system, tools = panel
     service = _Service(WINDOW, [], numbers=False)
     service.tokens = lambda *a: WINDOW + 1                   # nothing ever fits
-    worker, run = _worker(service, _session(), [], system, tools)
+    worker, run = _worker(service, _tasks(12), [], system, tools)
+    sizes = []
+    send = worker._messages_for_send
+
+    def recording(system_):
+        sent = send(system_)
+        sizes.append(tr.history_chars(sent))
+        return sent
+    worker._messages_for_send = recording
     with pytest.raises(ContextWindowExceeded):
         run()
-    assert len(service.refused) == 4
-    first = tr.history_chars(tr.fit_history_to_window(_session(), WINDOW, _overhead()[2]))
-    assert worker._fit_cap_chars <= first // 8
-    # No window and no counts: what was sent is still halved each time.
+    assert 2 <= len(service.refused) == len(sizes) <= 4     # the first send and at most three refits
+    assert sizes[1] <= sizes[0] // 2 and all(later < earlier for earlier, later in zip(sizes, sizes[1:]))
+    # No window either: what was sent is still halved.
     blind = _Service(WINDOW, [], reported=None, numbers=False)
     blind.tokens = lambda *a: WINDOW + 1
-    worker, run = _worker(blind, _session(), [], system, tools)
+    worker, run = _worker(blind, _tasks(12), [], system, tools)
     with pytest.raises(ContextWindowExceeded):
         run()
-    assert len(blind.refused) == 4 and worker._window is None
-    assert worker._fit_cap_chars <= tr.history_chars(_session()) // 8
+    assert 2 <= len(blind.refused) <= 4 and worker._window is None
 
 
-def test_a_request_with_nothing_left_to_cut_is_not_sent_again(panel):
+def test_a_request_with_nothing_left_to_cut_is_sent_once(panel):
+    """A typed question larger than the window cannot be cut. It is refused
+    once and reported, not sent four times."""
     system, tools = panel
     service = _Service(WINDOW, [])
-    service.tokens = lambda *a: WINDOW + 1
-    worker, run = _worker(service, [], [], system, tools)
-    worker._sent_chars = (0, 0)
-    assert worker._refit_after_overflow(ContextWindowExceeded("x", 20_000, WINDOW), 0) is False
-    assert worker._refit_after_overflow(ContextWindowExceeded("x", 20_000, WINDOW), 3) is False
-    assert worker._refit_after_overflow(ModelRequestFailed("x"), 0) is False
-    worker._sent_chars = (9000, 0)
-    assert worker._refit_after_overflow(ContextWindowExceeded("x", 20_000, WINDOW), 2) is True
+    worker, run = _worker(service, [{"role": "user", "content": _words(90_000)}], [], system, tools)
+    with pytest.raises(ContextWindowExceeded):
+        run()
+    assert len(service.refused) == 1
+
+
+def test_a_stopped_task_is_not_sent_again(panel):
+    system, tools = panel
+    service = _Service(WINDOW, [], density=1.0)
+    worker, run = _worker(service, _session(), [], system, tools)
+    refuse = service.stream
+
+    def stream(**kwargs):
+        worker._abort = True                    # the artist pressed Stop while the request was out
+        return refuse(**kwargs)
+    service.stream = stream
+    with pytest.raises(ContextWindowExceeded):
+        run()
+    assert len(service.refused) == 1
+
+
+def test_the_refit_decides_from_the_refusal_alone(panel):
+    system, tools = panel
+    service = _Service(WINDOW, [])
+    worker, _ = _worker(service, _session(), [], system, tools)
+    refit = worker._refit_after_overflow
+    over = ContextWindowExceeded("SECRET-TEXT from the service", 20_000, WINDOW)
+    assert refit(over, 0) is False                           # nothing was sent yet
+    worker._messages_for_send(system)
+    assert refit(ModelRequestFailed("x"), 0) is False
+    assert refit(over, 3) is False and refit(over, 2) is True
+    # The refusal's words are not logged; the two counts are.
+    logged = " ".join(repr(call) for call in worker.log.info.call_args_list)
+    assert "SECRET-TEXT" not in logged and "20000" in logged
+
+
+def test_an_assumed_window_shortens_the_roster_but_cuts_no_history(panel):
+    """A local endpoint whose window nobody reports is treated as small for
+    the roster. Its history is not cut to that guess: a large model keeps
+    all of it, and a small one says so itself."""
+    system, tools = panel
+    stored = _session(big=60_000)
+    large = _Service(131_072, [_DONE], reported=None, source=None, assumed=True)
+    worker, run = _worker(large, stored, [], system, tools)
+    assert worker._window is None and len(worker._tools) < len(tools)
+    run()
+    assert large.refused == [] and large.accepted[0][1] == stored
+    small = _Service(WINDOW, [_DONE], reported=None, source=None, assumed=True)
+    worker, run = _worker(small, stored, [], system, tools)
+    run()
+    assert len(small.refused) == 1 and worker._window == WINDOW
+    assert small.accepted[0][0] <= WINDOW and small.accepted[0][1][0] == stored[0]
+
+
+def test_the_placeholder_wording_is_the_provider_s():
+    from synapse.panel.providers import ollama_provider as op
+    marker = _worker_methods()["_NOT_LOADED_SOURCE"]
+    assert marker and marker in Path(op.__file__).read_text(encoding="utf-8")
 
 
 def test_any_other_failure_is_not_sent_again(panel):
@@ -612,9 +708,16 @@ def test_a_context_refusal_is_recognised():
     assert "SECRET-TEXT" not in message and "exceeds" not in message
     assert np._context_overflow(_response(400, {"error": {"code": "context_length_exceeded"}})) == (None, None)
     assert "tokens" not in np._overflow_message((None, None))
-    # A long body is still read.
+    # A long body is still read, and no more than 65,536 bytes are asked for.
     long = {"error": dict(_REFUSAL["error"], message="m" * 30_000)}
     assert np._context_overflow(_response(400, long)) == (20023, 16384)
+    asked = []
+    raw = json.dumps(_REFUSAL).encode("utf-8")
+    np._context_overflow(types.SimpleNamespace(status=400, read=lambda *n: asked.append(n) or raw))
+    assert asked == [(65536,)]
+    # A request exactly the size of the window is refused by some servers.
+    same = {"error": dict(_REFUSAL["error"], n_prompt_tokens=16384)}
+    assert np._context_overflow(_response(400, same)) == (16384, 16384)
 
 
 @pytest.mark.parametrize("status,body", [
@@ -630,7 +733,7 @@ def test_any_other_refusal_keeps_the_plain_message(status, body):
 
 @pytest.mark.parametrize("request_tokens,window_tokens", [
     ("<b>9</b>", 16384), (20023, True), (10 ** 3900, 16384), (20023, 10 ** 12), (5, 16384),
-    (16384, 16384), (-1, 16384), (20023.5, 16384), (20023, 0), (None, None),
+    (16383, 16384), (-1, 16384), (20023.5, 16384), (20023, 0), (None, None),
 ])
 def test_figures_that_make_no_sense_are_not_repeated(request_tokens, window_tokens):
     from synapse.panel.providers import nemotron_provider as np

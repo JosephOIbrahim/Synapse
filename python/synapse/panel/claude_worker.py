@@ -140,6 +140,13 @@ _SHORT_ROSTER_NOTE = (
     "available with this model.")
 
 
+#: Times one request is fitted again after the service refuses it for size.
+_OVERFLOW_REFITS = 3
+#: How a provider marks a window that is a default, reported while the model
+#: is not loaded (providers/ollama_provider.py).
+_NOT_LOADED_SOURCE = "not loaded yet"
+
+
 def _window_too_small(window, source, system, tools):
     """A sentence for the artist when a REPORTED window is smaller than the
     shortest request SYNAPSE can send, else None. An assumed window (a model
@@ -267,6 +274,7 @@ class ClaudeWorker(QThread):
             from .worker_policy import fit_roster_to_window
             lookup = getattr(self._provider, "context_window", None)
             window = lookup() if callable(lookup) else None
+            reported = window
             if window is None:
                 # Nobody reports this model's window. A provider may say to
                 # treat it as small (a local custom endpoint).
@@ -276,12 +284,15 @@ class ClaudeWorker(QThread):
                     window = SMALL_WINDOW_TOKENS
             fitted = fit_roster_to_window(tools, window)
             # Kept for _messages_for_send: every request is fitted to this window.
-            # A model that is not loaded yet reports a default, not its window,
-            # so that figure fits nothing; the service's own refusal sets it.
+            # Only a window the provider REPORTS is used. An assumed one (it
+            # only shortens the roster) and the default a model reports while
+            # it is not loaded yet are not the model's window: history cut to
+            # them stays cut on a model that could hold it. For those the
+            # service's own refusal names the window (_refit_after_overflow).
             source = getattr(self._provider, "context_window_source", None)
             source = source() if callable(source) else source
-            placeholder = isinstance(source, str) and "not loaded yet" in source
-            self._window = None if placeholder else window
+            placeholder = isinstance(source, str) and _NOT_LOADED_SOURCE in source
+            self._window = None if placeholder else reported
         except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
             logger.debug("roster fit skipped: %s", exc)
             return tools
@@ -346,32 +357,36 @@ class ClaudeWorker(QThread):
             logger.debug("history fit skipped: %s", exc)
             return self._messages
 
-    #: Times one request is fitted again after the service refuses it for size.
-    _OVERFLOW_REFITS = 3
-
     def _refit_after_overflow(self, exc, tries):
         """True when a request the service refused as larger than the model's
         window should be sent again, fitted tighter.
 
         The fit is an estimate; the refusal carries the service's own count.
-        The window it names replaces the one SYNAPSE assumed, and what was
-        sent is cut by the share the count says has to go
-        (core.tool_results.cap_after_refusal). The tighter fit holds for the
-        rest of this task."""
-        from synapse.core.tool_results import cap_after_refusal
+        The window it names replaces the one SYNAPSE had, and what was sent
+        is cut by the share the count says has to go
+        (core.tool_results.cap_after_refusal). False when the task was
+        stopped, after ``_OVERFLOW_REFITS`` tries, and when the tighter fit
+        would send nothing less (there is nothing left to cut)."""
+        from synapse.core.tool_results import cap_after_refusal, fit_history_to_window, history_chars
         from synapse.model_access import ContextWindowExceeded
-        if not isinstance(exc, ContextWindowExceeded) or tries >= self._OVERFLOW_REFITS:
+        if not isinstance(exc, ContextWindowExceeded) or tries >= _OVERFLOW_REFITS:
+            return False
+        if getattr(self, "_abort", False):
             return False
         sent = getattr(self, "_sent_chars", None)
         if not sent or sent[0] <= 0:
-            return False                # nothing of the conversation left to cut
+            return False
         request, window = exc.request_tokens, exc.window_tokens
         if request and window:
             self._window = window
-        self._fit_cap_chars = cap_after_refusal(sent[0], sent[1], request, window)
+        cap = cap_after_refusal(sent[0], sent[1], request, window)
+        tighter = fit_history_to_window(self._messages, getattr(self, "_window", None), sent[1], cap)
+        if history_chars(tighter) >= sent[0]:
+            return False
+        self._fit_cap_chars = cap
         logger.info("Model service refused the request for size (%s of %s tokens); "
                     "fitting the conversation again within %d characters",
-                    request, window, self._fit_cap_chars)
+                    request, window, cap)
         return True
 
     def abort(self) -> None:
@@ -661,6 +676,9 @@ class ClaudeWorker(QThread):
                                         report(getattr(self._provider, "reported_model", None))
                                 except Exception:
                                     pass  # A display meter must not mask a request failure.
+                        # Accepted. The cap a refusal set was for this request;
+                        # the next one starts from the window again.
+                        self._fit_cap_chars = None
                         break
                     except _ModelRequestFailed as exc:   # only a size refusal is retried
                         if not callable(refit) or not refit(exc, overflow_tries):

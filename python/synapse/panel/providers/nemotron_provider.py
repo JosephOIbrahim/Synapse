@@ -146,7 +146,7 @@ def _token_figure(value):
 def _context_overflow(response):
     """``(request_tokens, window_tokens)`` when a refused request was larger than
     the model's context window, else None. Both numbers are None unless the
-    service gave both and the request is the larger.
+    service gave both and the request is not the smaller.
 
     Reads the OpenAI-style error body a llama.cpp server sends
     (``error.type == "exceed_context_size_error"`` with ``n_prompt_tokens`` and
@@ -166,11 +166,11 @@ def _context_overflow(response):
                    for kind in kinds):
             return None
         request, window = _token_figure(error.get("n_prompt_tokens")), _token_figure(error.get("n_ctx"))
-        if request is None or window is None or request <= window:
+        if request is None or window is None or request < window:
             return (None, None)
         return (request, window)
-    except Exception:  # noqa: BLE001 -- unknown body: the caller reports the status alone
-        return None
+    except (ValueError, TypeError, AttributeError, OSError, http.client.HTTPException):
+        return None             # an unreadable body: the caller reports the status alone
 
 
 def _overflow_message(over):
