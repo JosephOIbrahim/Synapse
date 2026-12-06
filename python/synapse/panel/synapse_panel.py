@@ -3756,6 +3756,16 @@ class SynapsePanel(QtWidgets.QWidget):
             if self._send(text):
                 self._input.clear()
 
+    def _busy_message(self):
+        """Why a send was refused while a task runs. The worker registry is
+        one per Houdini process, so the running task is this panel's own or
+        another SYNAPSE panel's in the same Houdini; say which."""
+        worker = getattr(self, "_worker", None)
+        if worker is not None and worker in _ACTIVE_PANEL_WORKERS:
+            return "Your last request is still running. Wait for it to finish, or press Stop."
+        return ("Another SYNAPSE panel in this Houdini is still running a task. "
+                "Wait for it to finish before starting another.")
+
     def _send(self, text):
         if (text or "").strip().lower() == "/render":
             self._open_render_workspace()
@@ -3783,8 +3793,7 @@ class SynapsePanel(QtWidgets.QWidget):
         if _low == "/spatial":
             return bool(self._run_spatial())
         if _ACTIVE_PANEL_WORKERS:
-            self._chat.append_system_message(
-                "A SYNAPSE panel task is still running on this workstation. Wait for it to finish before starting another.")
+            self._chat.append_system_message(self._busy_message())
             return False
         worker = getattr(self, "_worker", None)
         if worker is not None and worker.isRunning():
@@ -3832,8 +3841,7 @@ class SynapsePanel(QtWidgets.QWidget):
         admission = _ACTIVE_PANEL_WORKERS.reserve()
         if admission is None:
             connection.release()
-            self._chat.append_system_message(
-                "A SYNAPSE panel task is still running on this workstation. Wait for it to finish before starting another.")
+            self._chat.append_system_message(self._busy_message())
             return False
         self._worker_admission = admission
         try:
