@@ -38,7 +38,8 @@ from urllib.parse import urlsplit
 
 from . import model_facts as _facts
 from .base import StreamProvider
-from synapse.model_access import guarded_stream, stream_spec, before_stream_send, ModelRequestFailed
+from synapse.model_access import (guarded_stream, stream_spec, before_stream_send, ModelRequestFailed,
+                                  ContextWindowExceeded)
 from synapse.panel.connections import validate_endpoint
 
 logger = logging.getLogger(__name__)
@@ -128,6 +129,56 @@ class _ThinkFilter:
         self._buf = ""
         self._in_think = False
         return out, unclosed
+
+
+#: Most of a refusal body this module reads. The body is never shown or logged.
+_REFUSAL_BODY_BYTES = 65536
+#: No real model has a window or a request this large; a larger figure is not repeated.
+_MAX_TOKEN_FIGURE = 10 ** 9
+
+
+def _token_figure(value):
+    if isinstance(value, int) and not isinstance(value, bool) and 0 < value <= _MAX_TOKEN_FIGURE:
+        return value
+    return None
+
+
+def _context_overflow(response):
+    """``(request_tokens, window_tokens)`` when a refused request was larger than
+    the model's context window, else None. Both numbers are None unless the
+    service gave both and the request is the larger.
+
+    Reads the OpenAI-style error body a llama.cpp server sends
+    (``error.type == "exceed_context_size_error"`` with ``n_prompt_tokens`` and
+    ``n_ctx``) and the ``context_length_exceeded`` code other services use. Only
+    the error kind and the two bounded whole numbers leave this function; the
+    body's text is not kept (model_access.ModelRequestFailed carries SYNAPSE's
+    words only)."""
+    try:
+        if getattr(response, "status", None) not in (400, 413):
+            return None
+        body = json.loads(response.read(_REFUSAL_BODY_BYTES).decode("utf-8", "replace"))
+        error = body.get("error") if isinstance(body, dict) else None
+        if not isinstance(error, dict):
+            return None
+        kinds = (error.get("type"), error.get("code"))
+        if not any(isinstance(kind, str) and kind in ("exceed_context_size_error", "context_length_exceeded")
+                   for kind in kinds):
+            return None
+        request, window = _token_figure(error.get("n_prompt_tokens")), _token_figure(error.get("n_ctx"))
+        if request is None or window is None or request <= window:
+            return (None, None)
+        return (request, window)
+    except Exception:  # noqa: BLE001 -- unknown body: the caller reports the status alone
+        return None
+
+
+def _overflow_message(over):
+    request, window = over
+    size = " ({:,} tokens against {:,})".format(request, window) if request and window else ""
+    return ("This request is larger than the model's context window%s, and shortening the "
+            "conversation did not make it fit. Load the model with a larger context, or start "
+            "a new conversation." % size)
 
 
 def _to_openai_tools(tools):
@@ -406,6 +457,11 @@ class NemotronProvider(StreamProvider):
             conn.request("POST", path, body=payload, headers=headers)
             response = conn.getresponse()
             if response.status != 200:
+                over = _context_overflow(response)
+                if over is not None:
+                    logger.warning("Model service refused the request: larger than its "
+                                   "context window (%s of %s tokens)", over[0], over[1])
+                    raise ContextWindowExceeded(_overflow_message(over), over[0], over[1])
                 raise ModelRequestFailed("Model service error %s. Check model access and service limits." % response.status)
             return self._parse_sse_stream(response, emit_token, should_abort)
         finally:

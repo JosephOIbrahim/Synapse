@@ -275,6 +275,13 @@ class ClaudeWorker(QThread):
                     from .worker_policy import SMALL_WINDOW_TOKENS
                     window = SMALL_WINDOW_TOKENS
             fitted = fit_roster_to_window(tools, window)
+            # Kept for _messages_for_send: every request is fitted to this window.
+            # A model that is not loaded yet reports a default, not its window,
+            # so that figure fits nothing; the service's own refusal sets it.
+            source = getattr(self._provider, "context_window_source", None)
+            source = source() if callable(source) else source
+            placeholder = isinstance(source, str) and "not loaded yet" in source
+            self._window = None if placeholder else window
         except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
             logger.debug("roster fit skipped: %s", exc)
             return tools
@@ -314,6 +321,58 @@ class ClaudeWorker(QThread):
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    def _messages_for_send(self, system):
+        """The conversation as this request sends it: fitted to the model's
+        context window (core.tool_results.fit_history_to_window). The stored
+        conversation is not changed, so a model with a larger window still
+        gets all of it. An unknown window, or any failure, sends it whole."""
+        try:
+            from synapse.core.tool_results import fit_history_to_window, history_chars
+            overhead = len(system) if isinstance(system, str) else 0
+            overhead += len(json.dumps(self._tools, default=str)) if self._tools else 0
+            fitted = fit_history_to_window(
+                self._messages, getattr(self, "_window", None), overhead,
+                getattr(self, "_fit_cap_chars", None))
+            # What _refit_after_overflow works from if the service refuses this.
+            self._sent_chars = (history_chars(fitted), overhead)
+            if fitted is not self._messages:
+                logger.info(
+                    "Model window %s tokens: conversation shortened for this "
+                    "request (%d of %d messages sent)",
+                    getattr(self, "_window", None), len(fitted), len(self._messages))
+            return fitted
+        except Exception as exc:  # noqa: BLE001 -- unknown: send it whole
+            logger.debug("history fit skipped: %s", exc)
+            return self._messages
+
+    #: Times one request is fitted again after the service refuses it for size.
+    _OVERFLOW_REFITS = 3
+
+    def _refit_after_overflow(self, exc, tries):
+        """True when a request the service refused as larger than the model's
+        window should be sent again, fitted tighter.
+
+        The fit is an estimate; the refusal carries the service's own count.
+        The window it names replaces the one SYNAPSE assumed, and what was
+        sent is cut by the share the count says has to go
+        (core.tool_results.cap_after_refusal). The tighter fit holds for the
+        rest of this task."""
+        from synapse.core.tool_results import cap_after_refusal
+        from synapse.model_access import ContextWindowExceeded
+        if not isinstance(exc, ContextWindowExceeded) or tries >= self._OVERFLOW_REFITS:
+            return False
+        sent = getattr(self, "_sent_chars", None)
+        if not sent or sent[0] <= 0:
+            return False                # nothing of the conversation left to cut
+        request, window = exc.request_tokens, exc.window_tokens
+        if request and window:
+            self._window = window
+        self._fit_cap_chars = cap_after_refusal(sent[0], sent[1], request, window)
+        logger.info("Model service refused the request for size (%s of %s tokens); "
+                    "fitting the conversation again within %d characters",
+                    request, window, self._fit_cap_chars)
+        return True
 
     def abort(self) -> None:
         """Signal the worker to stop at the next safe point."""
@@ -568,29 +627,45 @@ class ClaudeWorker(QThread):
                     system = (system + "\n\n" if system else "") + _last_round_directive
 
                 self.activity_changed.emit("Waiting for model response…")
-                stream_t0 = _perf() if _perf is not None else None
-                try:
-                    stop_reason, content_blocks = self._provider.stream(
-                        messages=self._messages,
-                        tools=self._tools,
-                        system=system,
-                        api_key=api_key,
-                        emit_token=_emit_token,
-                        should_abort=lambda: self._abort,
-                    )
-                finally:
-                    ledger["stream_ms"].append(
-                        round((_perf() - stream_t0) * 1000.0, 3)
-                        if stream_t0 is not None else None)
-                    # A interrupted/failed stream can already have measured tokens.
-                    if USAGE_SINK is not None:
+                # Fitted to the model's window for this request; the stored
+                # conversation stays whole. A request the service still refuses
+                # for size is fitted again from the service's own count.
+                # (getattr: stand-in workers in tests.)
+                from synapse.model_access import ModelRequestFailed as _ModelRequestFailed
+                fit_history = getattr(self, "_messages_for_send", None)
+                refit = getattr(self, "_refit_after_overflow", None)
+                overflow_tries = 0
+                while True:
+                    to_send = fit_history(system) if callable(fit_history) else self._messages
+                    try:
+                        stream_t0 = _perf() if _perf is not None else None
                         try:
-                            USAGE_SINK.add(getattr(self._provider, "last_usage", None))
-                            report = getattr(USAGE_SINK, "set_reported_model", None)
-                            if callable(report):
-                                report(getattr(self._provider, "reported_model", None))
-                        except Exception:
-                            pass  # A display meter must not mask a request failure.
+                            stop_reason, content_blocks = self._provider.stream(
+                                messages=to_send,
+                                tools=self._tools,
+                                system=system,
+                                api_key=api_key,
+                                emit_token=_emit_token,
+                                should_abort=lambda: self._abort,
+                            )
+                        finally:
+                            ledger["stream_ms"].append(
+                                round((_perf() - stream_t0) * 1000.0, 3)
+                                if stream_t0 is not None else None)
+                            # A interrupted/failed stream can already have measured tokens.
+                            if USAGE_SINK is not None:
+                                try:
+                                    USAGE_SINK.add(getattr(self._provider, "last_usage", None))
+                                    report = getattr(USAGE_SINK, "set_reported_model", None)
+                                    if callable(report):
+                                        report(getattr(self._provider, "reported_model", None))
+                                except Exception:
+                                    pass  # A display meter must not mask a request failure.
+                        break
+                    except _ModelRequestFailed as exc:   # only a size refusal is retried
+                        if not callable(refit) or not refit(exc, overflow_tries):
+                            raise
+                        overflow_tries += 1
 
                 # Fold this call's real usage into the task total BEFORE the abort
                 # check — those tokens were billed even if the turn is aborting, and

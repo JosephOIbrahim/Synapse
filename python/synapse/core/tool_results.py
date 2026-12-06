@@ -213,6 +213,238 @@ def cap_history(messages, limit=_MAX_TOOL_RESULT_CHARS):
     return out
 
 
+# 12/06: a model with a 16,384-token window built a light, then inspected it. The 31,827-character
+# result (10,212 tokens by the model server's count) made the next request 20,023 tokens. The server
+# refused it and every later request in that conversation, because the result stayed in the history.
+# So each request is fitted to the window just before it is sent; the stored history is left whole.
+#
+# The fit works on an ESTIMATE. Characters per token run from about 1 (lists of floats) to 4 (prose);
+# 3.1 was measured on that result and 3.0 is used here. When the estimate is wrong the server says so
+# with its own count, and the worker fits again under a ``cap_chars`` worked out from that count
+# (panel/claude_worker.py). The estimate decides how much is cut the first time, never whether the
+# request finally fits.
+_FIT_CHARS_PER_TOKEN = 3.0
+#: The system prompt and tool schemas are denser prose: 3.6 measured (claude_worker._window_too_small).
+_FIT_OVERHEAD_CHARS_PER_TOKEN = 3.6
+#: Tokens kept free for the model's reply.
+_FIT_REPLY_TOKENS = 1024
+#: An earlier tool result is shortened to this many characters when the history is still too long.
+_FIT_STUB_CHARS = 600
+#: No single tool result is cut below this many characters by the per-result limit.
+_FIT_MIN_RESULT_CHARS = 2000
+#: What a chat template adds around each message, tool call and tool result, in characters
+#: (role markers, ids, call wrappers). 150 small calls rendered at about 60 tokens a call more
+#: than their text.
+_FIT_MESSAGE_FRAME_CHARS = 12
+_FIT_BLOCK_FRAME_CHARS = 90
+
+
+def _fit_note(kept, total):
+    return ("\n[SYNAPSE kept the first %d of %d characters of this tool result so the conversation fits "
+            "this model's context window. Call the tool again with a narrower request if you need the rest.]"
+            % (kept, total))
+
+
+def _result_chars(content):
+    """Characters a tool result's ``content`` is sent as (a list is joined the way the providers join it)."""
+    if isinstance(content, str):
+        return len(content)
+    if not isinstance(content, list):
+        return 0 if content is None else len(str(content))
+    total = 0
+    for block in content:
+        if isinstance(block, dict):
+            kind = block.get("type")
+            if kind == "text":
+                total += len(block.get("text") or "")
+            elif kind != "image":           # an image's cost is not text; the server's count covers it
+                total += len(json.dumps(block, default=str))
+        else:
+            total += len(str(block))
+    return total
+
+
+def _message_chars(message):
+    """Estimated characters one message costs: its text plus what the chat template wraps around it."""
+    if not isinstance(message, dict):
+        return 0
+    content = message.get("content")
+    total = _FIT_MESSAGE_FRAME_CHARS
+    if isinstance(content, str):
+        return total + len(content)
+    if not isinstance(content, list):
+        return total
+    for block in content:
+        if not isinstance(block, dict):
+            continue
+        kind = block.get("type")
+        if kind == "text":
+            total += len(block.get("text") or "")
+        elif kind == "tool_use":
+            total += (_FIT_BLOCK_FRAME_CHARS + len(block.get("name") or "")
+                      + len(json.dumps(block.get("input"), default=str)))
+        elif kind == "tool_result":
+            total += _FIT_BLOCK_FRAME_CHARS + _result_chars(block.get("content"))
+    return total
+
+
+def history_chars(messages):
+    """Estimated characters a conversation costs the model's window (images not counted)."""
+    return sum(_message_chars(m) for m in messages or [] if isinstance(m, dict))
+
+
+def window_char_budget(window, overhead_chars=0, cap_chars=None):
+    """Characters of history a model with ``window`` tokens can be sent, or None when nothing bounds it.
+
+    ``overhead_chars`` is the system prompt plus the tool schemas, which are sent with every request.
+    ``cap_chars`` is a ceiling learned from a refusal by the model service; it applies even when the
+    window is unknown."""
+    cap = cap_chars if isinstance(cap_chars, int) and not isinstance(cap_chars, bool) and cap_chars >= 0 else None
+    if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
+        return cap
+    overhead_tokens = max(int(overhead_chars or 0), 0) / _FIT_OVERHEAD_CHARS_PER_TOKEN
+    room = max(int((window - _FIT_REPLY_TOKENS - overhead_tokens) * _FIT_CHARS_PER_TOKEN), 0)
+    return room if cap is None else min(room, cap)
+
+
+def cap_after_refusal(sent_chars, overhead_chars, request_tokens, window_tokens):
+    """The ``cap_chars`` for the next try after the model service refused a request for size.
+
+    ``sent_chars`` is ``history_chars`` of what was sent. With the service's two counts, the history
+    is cut by the share of its tokens that has to go for the request to come in a tenth under the
+    window; the system prompt and tools cannot be cut, so they are taken out of the request first
+    (estimated, and never taken as more than nine tenths of it). Without the counts it is halved."""
+    sent = max(int(sent_chars or 0), 0)
+    if not (request_tokens and window_tokens):
+        return sent // 2
+    overhead_tokens = max(int(overhead_chars or 0), 0) / _FIT_OVERHEAD_CHARS_PER_TOKEN
+    history_tokens = max(request_tokens - overhead_tokens, request_tokens * 0.1)
+    keep = 1.0 - (request_tokens - 0.9 * window_tokens) / history_tokens
+    return max(int(sent * min(max(keep, 0.0), 0.9)), 0)
+
+
+def _cut_text(text, limit):
+    """``text`` cut to ``limit`` characters plus the note, or None when that would not make it shorter."""
+    if not isinstance(text, str):
+        return None
+    note = _fit_note(limit, len(text))
+    if len(text) <= limit + len(note):
+        return None
+    return text[:limit] + note
+
+
+def _shorten_block(block, limit):
+    """A tool_result block with its text cut to ``limit`` characters, or the same block when nothing was cut."""
+    if not (isinstance(block, dict) and block.get("type") == "tool_result"):
+        return block
+    content = block.get("content")
+    if isinstance(content, str):
+        cut = _cut_text(content, limit)
+        return block if cut is None else dict(block, content=cut)
+    if isinstance(content, list):
+        parts, changed = [], False
+        for part in content:
+            cut = (_cut_text(part.get("text"), limit)
+                   if isinstance(part, dict) and part.get("type") == "text" else None)
+            if cut is not None:
+                part, changed = dict(part, text=cut), True
+            parts.append(part)
+        return dict(block, content=parts) if changed else block
+    return block
+
+
+def _shorten_results(message, limit):
+    """``message`` with every tool result longer than ``limit`` cut to ``limit`` characters and a note."""
+    content = message.get("content") if isinstance(message, dict) else None
+    if not (isinstance(message, dict) and message.get("role") == "user" and isinstance(content, list)):
+        return message
+    blocks = [_shorten_block(block, limit) for block in content]
+    if all(new is old for new, old in zip(blocks, content)):
+        return message
+    return dict(message, content=blocks)
+
+
+def _is_typed(message):
+    return isinstance(message, dict) and message.get("role") == "user" and isinstance(message.get("content"), str)
+
+
+def _is_call(message):
+    content = message.get("content") if isinstance(message, dict) else None
+    return (isinstance(message, dict) and message.get("role") == "assistant" and isinstance(content, list)
+            and any(isinstance(b, dict) and b.get("type") == "tool_use" for b in content))
+
+
+def _is_answer(message):
+    content = message.get("content") if isinstance(message, dict) else None
+    return (isinstance(message, dict) and message.get("role") == "user" and isinstance(content, list)
+            and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content))
+
+
+def _stub_oldest_first(fitted, budget):
+    """Shorten tool results to the stub one at a time, oldest first, until ``fitted`` is within ``budget``."""
+    total = history_chars(fitted)
+    for index, message in enumerate(fitted):
+        if total <= budget:
+            break
+        content = message.get("content") if isinstance(message, dict) else None
+        if not (isinstance(message, dict) and message.get("role") == "user" and isinstance(content, list)):
+            continue
+        for position in range(len(content)):
+            if total <= budget:
+                break
+            block = _shorten_block(fitted[index]["content"][position], _FIT_STUB_CHARS)
+            if block is fitted[index]["content"][position]:
+                continue
+            before = _message_chars(fitted[index])
+            blocks = list(fitted[index]["content"])
+            blocks[position] = block
+            fitted[index] = dict(fitted[index], content=blocks)
+            total += _message_chars(fitted[index]) - before
+    return total
+
+
+def fit_history_to_window(messages, window, overhead_chars=0, cap_chars=None):
+    """A copy of ``messages`` that fits a model with ``window`` tokens; ``messages`` itself when it already fits.
+
+    Four steps, each taken only if the one before was not enough:
+      1. every tool result is cut to half the room there is (never below ``_FIT_MIN_RESULT_CHARS``);
+      2. whole earlier tasks are dropped from the front, always at a message the artist typed;
+      3. tool results are shortened to ``_FIT_STUB_CHARS`` one at a time, oldest first;
+      4. inside the task that is left, the oldest tool calls are dropped together with their results.
+    A tool call is never separated from its result, the first message sent is one the artist typed
+    whenever the conversation began with one, and the last message is never dropped. An unknown window
+    (None, 0) with no ``cap_chars`` changes nothing. Nothing here raises on a malformed message."""
+    budget = window_char_budget(window, overhead_chars, cap_chars)
+    if budget is None or not isinstance(messages, list) or history_chars(messages) <= budget:
+        return messages
+    per_result = max(_FIT_MIN_RESULT_CHARS, budget // 2)
+    fitted = [_shorten_results(m, per_result) for m in messages]
+    if history_chars(fitted) <= budget:
+        return fitted
+    # 2. Earlier tasks go before anything in the current one is cut further.
+    starts = [i for i, m in enumerate(fitted) if i > 0 and _is_typed(m)]
+    sizes = [_message_chars(m) for m in fitted]
+    remaining = sum(sizes)
+    start = 0
+    for candidate in starts:
+        if remaining <= budget:
+            break
+        remaining -= sum(sizes[start:candidate])
+        start = candidate
+    fitted = fitted[start:]
+    # 3. Then results become stubs, oldest first, the newest last.
+    total = _stub_oldest_first(fitted, budget)
+    # 4. Then the oldest call-and-result pairs of this task go.
+    index = 1 if fitted and _is_typed(fitted[0]) else 0
+    while total > budget and index + 2 < len(fitted):
+        if _is_call(fitted[index]) and _is_answer(fitted[index + 1]):
+            total -= _message_chars(fitted[index]) + _message_chars(fitted[index + 1])
+            del fitted[index:index + 2]
+        else:
+            index += 1
+    return fitted
+
+
 # TT-1: a tool can succeed and still report that part of its work did not land.
 # v5.95.0 taught 17 tools to say so, but most say it INSIDE a success payload,
 # where an envelope-only check (isError) reads it as a clean result. These are
