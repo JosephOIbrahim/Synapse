@@ -31,7 +31,8 @@ def settle():
 
 
 def render_row(scale):
-    """The footer's last row (Render alone on 9/30; Identify, Spatial, Render since 10/2)
+    """The footer's last row (Render alone on 9/30; Identify, Spatial, Render since 10/2;
+    Identify, Render since 5.105.1)
     adds exactly one row while its labels fit one row: its height plus the grid gap."""
     from synapse.panel.designsystem import tokens as t
     return t.scaled(t.FOOTER_HEIGHT, scale) + t.scaled(t.FOOTER_GAP, scale)
@@ -657,16 +658,18 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
     assert all(panel.rect().contains(bounds) for bounds in [left, right_hint])
     for button in links:
         expose_footer(panel, button)
-    # The footer's last row is Identify, Spatial, Render (10/2). It sits below
-    # every grid control, ends on the grid's outer edges, shows every label
-    # whole and stays reachable at every scale. While the three labels fit it
-    # is ONE row of equal cells; when they do not, it wraps and each row still
-    # shares the span equally, so a lone control spans the grid as Render did.
+    # The footer's last row is Identify, Render (Spatial left it 2026-12-06,
+    # Joe). It sits below every grid control, ends on the grid's outer edges,
+    # shows every label whole and stays reachable at every scale. While the
+    # labels fit it is ONE row of equal cells; when they do not, it wraps and
+    # each row still shares the span equally, so a lone control spans the grid
+    # as Render did.
     footer = panel._inset_footer.grid
     grid = [box(widget, panel) for widget in footer.grid_controls]
-    tail = (panel._identify_btn, panel._spatial_btn, panel._render_btn)
+    tail = (panel._identify_btn, panel._render_btn)
     assert footer.tail_controls == tail
-    assert [widget.text() for widget in tail] == ["Identify", "Spatial", "Render"]
+    assert not hasattr(panel, "_spatial_btn")
+    assert [widget.text() for widget in tail] == ["Identify", "Render"]
     assert all(widget.isVisible() for widget in tail)
     tail_boxes = [box(widget, panel) for widget in tail]
     left_edge, right_edge = min(b.left() for b in grid), max(b.right() for b in grid)
@@ -839,9 +842,9 @@ def test_inset_footer_reflows_live_labels_without_resizing(make_panel, scale, wi
         settle()
         controls = panel._inset_footer.controls
         grid = panel._inset_footer.grid.grid_controls
-        tail = (panel._identify_btn, panel._spatial_btn, panel._render_btn)
+        tail = (panel._identify_btn, panel._render_btn)
         assert len(grid) == 6 and controls[:6] == grid and controls[6:] == tail
-        assert [widget.text() for widget in tail] == ["Identify", "Spatial", "Render"]
+        assert [widget.text() for widget in tail] == ["Identify", "Render"]
         boxes = [box(widget, panel) for widget in controls]
         assert panel.width() == original_width
         assert len({bounds.width() for bounds in boxes[:6]}) == 1
@@ -860,8 +863,6 @@ def test_inset_footer_reflows_live_labels_without_resizing(make_panel, scale, wi
             assert boxes[3].center().x() == boxes[0].center().x()
             assert boxes[4].center().x() == boxes[1].center().x()
             assert boxes[5].center().x() == boxes[2].center().x()
-            # The row of three sits on the same three columns.
-            assert [b.center().x() for b in boxes[6:]] == [b.center().x() for b in boxes[:3]]
         assert boxes[5].right() == max(bounds.right() for bounds in boxes[:6])
         # The last row sits below the grid and ends on the grid's outer edges,
         # whatever the column count.
@@ -875,9 +876,8 @@ def test_install_insets_preserves_open_panel_objects_and_connections(make_panel,
     from synapse.panel.synapse_panel import SynapsePanel
     from synapse.panel.designsystem import components as c
     calls = []
-    # _on_spatial is patched with the rest: a real click would run the trail tool.
     for method in ("_open_palette", "_open_saved_recipes", "_open_notifications",
-                   "_open_connections", "_on_spatial", "_open_render_workspace"):
+                   "_open_connections", "_open_render_workspace"):
         monkeypatch.setattr(SynapsePanel, method, lambda self, checked=False, name=method: calls.append(name))
     panel = make_panel(1.25, 720, 1100)
     panel._input.setPlainText("Preserve this draft")
@@ -917,9 +917,8 @@ def test_install_insets_preserves_open_panel_objects_and_connections(make_panel,
     # Identify is disabled with nothing selected, so its click is not in the list.
     assert not panel._identify_btn.isEnabled()
     assert calls == ["_open_palette", "_open_saved_recipes", "_open_notifications",
-                     "_open_connections", "_on_spatial", "_open_render_workspace"]
-    assert panel._inset_footer.controls[-3:] == (
-        panel._identify_btn, panel._spatial_btn, panel._render_btn)
+                     "_open_connections", "_open_render_workspace"]
+    assert panel._inset_footer.controls[-2:] == (panel._identify_btn, panel._render_btn)
     assert not box(panel._attach_btn, panel).intersects(box(panel._send_btn, panel))
 
 
@@ -937,7 +936,7 @@ def test_short_footer_scrolls_keyboard_focus_and_recovers_full_grid(make_panel):
         panel._commands_btn.setFocus()
         settle()
         for button in (panel._commands_btn, panel._recipes_btn, panel._events_btn,
-                       panel._connection_status, panel._spatial_btn, panel._render_btn):
+                       panel._connection_status, panel._render_btn):
             for _ in range(20):
                 if _APP.focusWidget() is button:
                     break

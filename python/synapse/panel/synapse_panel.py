@@ -2850,8 +2850,9 @@ class SynapsePanel(QtWidgets.QWidget):
         c.apply_font_role(self._connection_status, "body", self._chrome_scale)
         self._connection_status.clicked.connect(self._open_connections)
         # Joe, 10/2: the footer's last row is the verbs that act on the scene
-        # with no conversation turn -- Identify, Spatial, Render -- one cell
-        # each on the grid's columns (arrangement B, the row of three).
+        # with no conversation turn, one cell each. Joe, 2026-12-06: Spatial
+        # left the row ("seems unnecessary"); /spatial and the model's own
+        # trail tool still run it (_on_spatial, _run_spatial).
         #
         # Identify (BP11-IDSURF) moved here from the rail: a zero-token bubble
         # under each selected node from exact local sources. Disabled with a
@@ -2860,13 +2861,6 @@ class SynapsePanel(QtWidgets.QWidget):
         self._identify_btn = c.Button("Identify", variant="ghost")
         self._identify_btn.setAccessibleName("Identify selected nodes")
         self._identify_btn.clicked.connect(self._on_identify)
-        # Spatial (D6 / R-10, R-11): read the camera's move and draw its path
-        # with the tool the model calls, and no model turn (_run_spatial).
-        from synapse.panel import spatial_action
-        self._spatial_btn = c.Button("Spatial", variant="ghost")
-        self._spatial_btn.setAccessibleName("Read the shot and draw the camera path")
-        self._spatial_btn.setToolTip(spatial_action.TOOLTIP)
-        self._spatial_btn.clicked.connect(self._on_spatial)
         # Render (Joe, 9/30) opens the same render workspace as Commands ->
         # Open the render workspace.
         self._render_btn = c.Button("Render", variant="ghost")

@@ -249,11 +249,10 @@ def install_footer(panel, column=None):
                 layout.takeAt(0)
             layout.deleteLater()
     # The last row (Joe, 10/2): the verbs that act on the scene with no
-    # conversation turn -- Identify, Spatial, Render -- one cell each on the
-    # grid's columns. A panel without one of them keeps the rest; Render alone
-    # is the 9/30 full-width row.
+    # conversation turn -- Identify and Render since 5.105.1 (Spatial left the
+    # row 2026-12-06; /spatial remains) -- one cell each. A panel without one
+    # of them keeps the rest; Render alone is the 9/30 full-width row.
     tail = tuple(control for control in (getattr(panel, "_identify_btn", None),
-                                         getattr(panel, "_spatial_btn", None),
                                          getattr(panel, "_render_btn", None))
                  if control is not None)
     footer = FooterViewport(controls, scale=panel._chrome_scale, tail=tail or None)
