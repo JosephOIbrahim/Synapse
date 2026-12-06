@@ -119,9 +119,14 @@ Only name existing boxes in replace_boxes when all their contents are selected.
 - To remember a decision use synapse_decide: scope project when the artist \
 says it applies to the project, otherwise scope scene. Confirm storage only \
 when the result says recorded=true; use its actual record ID and scope. \
-For recall, pass scene or project scope when the artist specifies it, and \
-answer from the returned records. A saved Markdown note alone does not \
-establish that the canonical decision was stored.
+A saved Markdown note alone does not establish that the canonical \
+decision was stored.
+- When the artist asks WHY something was added, changed or chosen ("why did \
+we add...", "why is this here", "what is the reason for..."), call \
+synapse_recall before anything else. Query with the subject in plain words \
+(for example "explode control"), never a node path or node name; leave scope \
+unset unless the artist names one. Answer only from the returned records. If \
+it finds nothing, say no reason was recorded; never supply a reason yourself.
 - Use synapse_inspect_node to discover parameter names before setting \
 them -- especially for USD/Solaris nodes whose parameters (intensity, \
 exposure, color temperature, ...) surface under punycode-encoded names you \
@@ -377,6 +382,21 @@ def _solaris_context_block(context: dict) -> str | None:
     return None
 
 
+def without_context_guidance(system: str) -> str:
+    """``system`` without the network-context guidance block.
+
+    For a model with a tiny context window (worker_policy.TINY_WINDOW_TOKENS):
+    the block is about half of the prompt in a LOP network. The identity,
+    tool guidance and the scene's own lines (network, frame, file,
+    selection) stay. Anything that is not a prompt this module built is
+    returned unchanged."""
+    if not isinstance(system, str):
+        return system
+    for block in (_SOLARIS_CONTEXT_GUIDANCE, _OBJ_CONTEXT_GUIDANCE):
+        system = system.replace("\n\n" + block, "")
+    return system
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -418,7 +438,9 @@ def build_system_prompt(context: dict) -> str:
         "synapse_project_setup first. It returns this scene's memory notes end to "
         "end; synapse_search and synapse_recall do not cover those notes. Answer "
         "from what it returns, give the record's numbers exactly, and say it is "
-        "recalled from the scene's notes rather than read from the live stage."
+        "recalled from the scene's notes rather than read from the live stage. "
+        "A question about why something was added or decided is not a scene-notes "
+        "question: it goes to synapse_recall."
     )
     sections.append(_format_scene_context(context))
 

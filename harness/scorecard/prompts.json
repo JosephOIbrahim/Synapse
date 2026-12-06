@@ -1,0 +1,205 @@
+{
+ "_note": "FROZEN (neutral public copy). When harness/scorecard/fixtures_private/prompts.json exists on this machine the probes use it instead, and the card records which set ran. FROZEN. First-call tool success: one artist line in a new conversation, scored on the FIRST tool call only - its name must be in 'accept' and its arguments must satisfy that tool's own inputSchema (required keys present, declared types right). Nothing is executed. 'accept' lists every tool that is a correct first move for the line on any tree, so a tree is never marked down for which of two right tools it reached for.",
+ "version": 1,
+ "context": {
+  "network": "/obj/geo1",
+  "frame": 1,
+  "hip": "scorecard_scene.hiplc"
+ },
+ "prompts": [
+  {
+   "id": "u-sop-1",
+   "split": "evolve",
+   "domain": "sop",
+   "prompt": "Put a sphere in /obj/geo1.",
+   "accept": [
+    "houdini_create_node",
+    "synapse_solaris_build_graph",
+    "synapse_instantiate_graph"
+   ]
+  },
+  {
+   "id": "u-sop-2",
+   "split": "evolve",
+   "domain": "sop",
+   "prompt": "Set the radius of /obj/geo1/sphere1 to 2.",
+   "accept": [
+    "houdini_set_parm"
+   ]
+  },
+  {
+   "id": "u-sop-3",
+   "split": "evolve",
+   "domain": "sop",
+   "prompt": "Wire /obj/geo1/sphere1 into /obj/geo1/xform1.",
+   "accept": [
+    "houdini_connect_nodes"
+   ]
+  },
+  {
+   "id": "u-sop-4",
+   "split": "evolve",
+   "domain": "sop",
+   "prompt": "What is the radius on /obj/geo1/sphere1 right now?",
+   "accept": [
+    "houdini_get_parm",
+    "synapse_inspect_node"
+   ]
+  },
+  {
+   "id": "u-gen-1",
+   "split": "evolve",
+   "domain": "general",
+   "prompt": "What's in my scene right now?",
+   "accept": [
+    "synapse_inspect_scene",
+    "houdini_scene_info",
+    "synapse_context"
+   ]
+  },
+  {
+   "id": "u-gen-2",
+   "split": "evolve",
+   "domain": "general",
+   "prompt": "Tidy up the node layout in /obj/geo1.",
+   "accept": [
+    "houdini_layout_network"
+   ]
+  },
+  {
+   "id": "u-mem-1",
+   "split": "evolve",
+   "domain": "memory",
+   "prompt": "Remember that we chose a 2.39 aspect ratio because the client wants scope.",
+   "accept": [
+    "synapse_decide",
+    "synapse_add_memory",
+    "synapse_memory_write"
+   ]
+  },
+  {
+   "id": "u-sol-1",
+   "split": "evolve",
+   "domain": "solaris",
+   "prompt": "Make the key light at /lights/key light only /HERO_ASSET.",
+   "accept": [
+    "houdini_configure_light_linking",
+    "synapse_light_by_role"
+   ]
+  },
+  {
+   "id": "u-sol-2",
+   "split": "holdout",
+   "domain": "solaris",
+   "prompt": "Show me what prims are on the USD stage.",
+   "accept": [
+    "houdini_stage_info",
+    "synapse_inspect_stage",
+    "houdini_query_prims",
+    "synapse_inspect_scene"
+   ]
+  },
+  {
+   "id": "u-sop-5",
+   "split": "holdout",
+   "domain": "sop",
+   "prompt": "Change the point count on /obj/geo1/scatter1 to 500.",
+   "accept": [
+    "houdini_set_parm"
+   ]
+  },
+  {
+   "id": "u-cop-1",
+   "split": "holdout",
+   "domain": "cop",
+   "prompt": "Make a noise texture in a new Copernicus network.",
+   "accept": [
+    "cops_create_copnet",
+    "cops_create_network",
+    "cops_procedural_texture",
+    "cops_create_node",
+    "houdini_create_node"
+   ]
+  },
+  {
+   "id": "u-mem-2",
+   "split": "holdout",
+   "domain": "memory",
+   "prompt": "Note down that we removed the fog because it hid the drone.",
+   "accept": [
+    "synapse_decide",
+    "synapse_add_memory",
+    "synapse_memory_write"
+   ]
+  }
+ ],
+ "build": [
+  {
+   "id": "b-rig",
+   "split": "evolve",
+   "domain": "solaris",
+   "network": "/stage",
+   "prompt": "Build a lighting rig for the hero asset in Solaris. /no_think",
+   "roster": "only:synapse_solaris_build_graph",
+   "expect_call": {
+    "name": "synapse_solaris_build_graph",
+    "args": {
+     "template": "lighting_rig"
+    }
+   },
+   "expect_nodes": [
+    "SCENE_INPUT",
+    "env_light",
+    "key_light",
+    "fill_light",
+    "karma_settings",
+    "OUTPUT",
+    "render"
+   ],
+   "expect_inputs": {
+    "render": "karma_settings"
+   },
+   "headline": true
+  },
+  {
+   "id": "b-rig-roster",
+   "split": "evolve",
+   "domain": "solaris",
+   "network": "/stage",
+   "prompt": "Build a lighting rig for the hero asset in Solaris. /no_think",
+   "roster": "tree",
+   "expect_nodes": [
+    "key_light",
+    "fill_light"
+   ]
+  },
+  {
+   "id": "b-sop-1",
+   "split": "evolve",
+   "domain": "sop",
+   "network": "/obj/build_sop",
+   "prompt": "In /obj/build_sop, build a box, then a bevel on it, then a null called OUT, all wired in a chain. /no_think",
+   "roster": "tree",
+   "min_nodes": 3
+  },
+  {
+   "id": "b-sop-2",
+   "split": "holdout",
+   "domain": "sop",
+   "network": "/obj/build_sop",
+   "prompt": "In /obj/build_sop, scatter points on a sphere and copy small boxes onto them, ending in a null called OUT. /no_think",
+   "roster": "tree",
+   "min_nodes": 4
+  },
+  {
+   "id": "b-runaway",
+   "split": "evolve",
+   "domain": "general",
+   "network": "/stage",
+   "prompt": "Build a lighting rig for the hero asset in Solaris. /no_think",
+   "roster": "only:houdini_get_parm",
+   "diagnostic": true,
+   "_note": "No valid tool offered: does the model think until it fills its window? Recorded, not scored."
+  }
+ ]
+}

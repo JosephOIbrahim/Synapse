@@ -359,3 +359,21 @@ def test_the_panel_pins_at_load_listens_at_init_and_stops_at_close():
     assert closing
     for done in ("_on_done", "_on_error"):
         assert _calls(body[done], "_rebind_conversation"), done
+
+
+def test_a_panel_that_opens_onto_stored_turns_says_so():
+    # A new tab in the same session shows an empty chat with the stored turns
+    # already in the model's context (live, 2026-12-05).
+    tree = _panel_tree()
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SynapsePanel")
+    body = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
+    scheduled = [ast.unparse(c.args[1]) for c in ast.walk(body["__init__"])
+                 if isinstance(c, ast.Call) and ast.unparse(c.func) == "QTimer.singleShot"
+                 and len(c.args) == 2]
+    assert "self._announce_reattached" in scheduled
+    said = []
+    panel = Mock(_messages=[{"role": "user"}, {"role": "assistant"}, {"role": "user"}])
+    panel._chat.append_system_message = said.append
+    _panel_methods("_announce_reattached")["_announce_reattached"](panel)
+    assert said == ["Continuing this scene's conversation (3 messages). "
+                    "The model still has the earlier turns."]

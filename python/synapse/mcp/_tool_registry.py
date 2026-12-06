@@ -1323,6 +1323,52 @@ TOOL_DEFS: list[tuple] = [
      }, "required": ["decision_id"]},
      False, False, False),
 
+    # -- APEX rig control (one build) --
+    # The one tool that reaches into a rig, by the recorded exception to boundary
+    # rule D-H22-3 (docs/SYNAPSE_H22_BOUNDARY.md section 6, 2026-11-27). It adds a
+    # control to a rig that exists; it builds none. The host generates the node's
+    # code, so the schema carries no code, no node names and no directions.
+    # readOnlyHint=False (it builds), destructiveHint=False (one undo step, the
+    # packed rig upstream untouched), idempotentHint=True (a second call finds
+    # its own node and changes nothing).
+    ("synapse_add_explode_control", "add_explode_control",
+     _filter_keys(("node", "travel")),
+     "Add an explode control to an APEX rig. SYNAPSE writes one Python SOP after the node "
+     "that packs the character (one undo step): it hands on a copy of the rig with one new "
+     "control, explode, and carries an explode slider (0 closed, 1 open). Pass the rig's node "
+     "or any node below it; pass no code and no directions. The directions are the asset's "
+     "own: each point of the rest shape needs a vector attribute explode_offset, its move at "
+     "full explode, and the tool refuses an asset that has none. The rig must already be "
+     "cooked; nothing is force-cooked. A second call reports the control is already there.",
+     {"type": "object", "properties": {
+         "node": {"type": "string", "description": "The rig's node, or any node below it (Scene Animate, Rig Pose, Scene Invoke). The control goes in after the node that first packs the character."},
+         "travel": {"type": "number", "description": "How far up the handle goes for a full explode, in scene units (default: a quarter of the asset's height)"},
+     }, "required": ["node"]},
+     False, False, True),
+
+    # -- Lights by role (one build from one line) --
+    # The artist names the subject and states the rule. The host builds the
+    # lights, writes the links (read back by computed membership), boxes the
+    # roles, puts the rule on a sticky and stores it as the reason. The schema
+    # carries no code, no node names and no positions. readOnlyHint=False,
+    # destructiveHint=False (one undo step), idempotentHint=True (a second call
+    # finds its boxes and changes nothing).
+    ("synapse_light_by_role", "light_by_role",
+     _filter_keys(("subject", "rule", "parent", "node")),
+     "Light a subject by role in one step. Builds set lights that skip the subject, hero "
+     "lights that light only the subject, a fill dome, the light links (checked on the "
+     "cooked stage) and a Karma render tail, boxes them SCENE / SET LIGHTS / HERO LIGHTS / "
+     "FILL + LINKS / RENDER, writes the rule on a sticky note and stores it as the reason "
+     "for later recall. One undo step. Use it when the artist asks to light something by "
+     "role or says which lights skip or light only a subject.",
+     {"type": "object", "properties": {
+         "subject": {"type": "string", "description": "The subject's prim name or path, e.g. TEAPOT"},
+         "rule": {"type": "string", "description": "The artist's own sentence, copied word for word"},
+         "parent": {"type": "string", "description": "LOP network (default /stage)"},
+         "node": {"type": "string", "description": "Node to build after (default: the display node)"},
+     }, "required": ["subject", "rule"]},
+     False, False, True),
+
     # -- Network Explain --
     ("houdini_network_explain", "network_explain", _network_explain_payload,
      "Walk a Houdini node network and produce a structured explanation: data flow order, "
@@ -1356,10 +1402,11 @@ TOOL_DEFS: list[tuple] = [
 
     ("synapse_recall", "recall",
      _filter_keys(("query", "scope")),
-     "Recall relevant memories for a given context or question.",
+     "Look up the stored reason for a past decision. Call it first when the artist "
+     "asks why something was added, changed or chosen.",
      {"type": "object", "properties": {
-         "query": {"type": "string", "description": "Context or question"},
-         "scope": {"type": "string", "enum": ["all", "scene", "project"], "description": "Filter canonical memory tiers; default all in the current project store."},
+         "query": {"type": "string", "description": "The subject in plain words, e.g. 'explode control'. Not a node path or node name."},
+         "scope": {"type": "string", "enum": ["all", "scene", "project"], "description": "Leave unset to search every decision. Set scene or project only when the artist names one."},
      }, "required": ["query"]},
      True, False, True),
 

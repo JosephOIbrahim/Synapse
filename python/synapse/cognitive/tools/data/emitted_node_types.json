@@ -1,6 +1,6 @@
 {
   "schema": "emitted_node_types/v1",
-  "generated_from_commit": "7cc1e42736932bcf147a6d076656958b08b1a88b",
+  "generated_from_commit": "77f5bbbb667a06354bedffe222627e47bfaffec8",
   "entries": [
     {
       "category": "apex_seed",
@@ -326,6 +326,13 @@
     },
     {
       "category": "createNode_literal",
+      "type_name": "domelight::3.0",
+      "source_files": [
+        "python/synapse/server/handlers_light_role.py"
+      ]
+    },
+    {
+      "category": "createNode_literal",
       "type_name": "dopnet",
       "source_files": [
         "python/synapse/routing/recipes/fx_recipes.py"
@@ -492,7 +499,8 @@
         "python/synapse/mcp/tool_impls/solaris/scene_template.py",
         "python/synapse/routing/hda_recipes.py",
         "python/synapse/routing/planner.py",
-        "python/synapse/routing/recipes/render_recipes.py"
+        "python/synapse/routing/recipes/render_recipes.py",
+        "python/synapse/server/handlers_light_role.py"
       ]
     },
     {
@@ -548,10 +556,11 @@
       ]
     },
     {
-      "category": "recipe_payload",
+      "category": "createNode_literal+recipe_payload",
       "type_name": "light::2.0",
       "source_files": [
-        "python/synapse/routing/hda_recipes.py"
+        "python/synapse/routing/hda_recipes.py",
+        "python/synapse/server/handlers_light_role.py"
       ]
     },
     {
@@ -638,7 +647,8 @@
         "python/synapse/routing/planner.py",
         "python/synapse/routing/recipes/fx_recipes.py",
         "python/synapse/routing/recipes/pipeline_recipes.py",
-        "python/synapse/routing/recipes/scene_recipes.py"
+        "python/synapse/routing/recipes/scene_recipes.py",
+        "python/synapse/server/handlers_light_role.py"
       ]
     },
     {
@@ -730,8 +740,16 @@
     },
     {
       "category": "createNode_literal",
+      "type_name": "python",
+      "source_files": [
+        "python/synapse/server/handlers_apex.py"
+      ]
+    },
+    {
+      "category": "createNode_literal",
       "type_name": "pythonscript",
       "source_files": [
+        "python/synapse/server/handlers_light_role.py",
         "python/synapse/server/handlers_render.py",
         "python/synapse/server/handlers_usd.py"
       ]

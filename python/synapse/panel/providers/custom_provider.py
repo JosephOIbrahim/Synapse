@@ -17,12 +17,27 @@ documented in docs/studio/EGRESS.md. No Qt, no hou.
 """
 from __future__ import annotations
 
+import logging
 import os
 from urllib.parse import urlsplit
 
-from .nemotron_provider import NemotronProvider
+from .nemotron_provider import NemotronProvider, _NOT_LOOKED_UP
+
+logger = logging.getLogger("synapse.panel.providers.custom")
 
 _DEFAULT_BASE_PATH = "/v1"
+
+
+def _parse_props_context(data):
+    """llama.cpp ``GET /props`` JSON -> the running context window, or None.
+    Only an int-and-not-bool > 0 is a window."""
+    if not isinstance(data, dict):
+        return None
+    settings = data.get("default_generation_settings")
+    n_ctx = settings.get("n_ctx") if isinstance(settings, dict) else None
+    if isinstance(n_ctx, int) and not isinstance(n_ctx, bool) and n_ctx > 0:
+        return n_ctx
+    return None
 
 
 class CustomProvider(NemotronProvider):
@@ -49,6 +64,51 @@ class CustomProvider(NemotronProvider):
         # nemotron ``_endpoint`` idiom — a trailing slash must not drop /v1).
         path = parts.path.rstrip("/") or _DEFAULT_BASE_PATH
         return scheme, host, path + "/chat/completions"
+
+    # -- context window of a local server (worker thread, once) -----------
+
+    _PROPS_TIMEOUT = 1.0
+
+    def _is_local(self) -> bool:
+        """True when the configured endpoint is this machine (loopback)."""
+        try:
+            from ..connections import is_loopback
+            scheme, host, _path = self._get_endpoint()
+            return bool(host) and is_loopback("%s://%s" % (scheme, host))
+        except Exception as exc:  # noqa: BLE001 -- unparseable address: not local
+            logger.debug("custom endpoint locality unknown: %s", exc)
+            return False
+
+    def _context_facts(self):
+        """The documented table first (``model_facts``). A model that is not
+        in it, served from this machine, is asked once: ``GET /props`` is the
+        llama.cpp server's own report of the window it runs with
+        (``default_generation_settings.n_ctx``). Loopback only: nothing new is
+        sent to a remote service, and the request carries no body and no key.
+        Any failure leaves the window unreported."""
+        if self._ctx_facts is not _NOT_LOOKED_UP:
+            return self._ctx_facts
+        facts = super()._context_facts()
+        if facts or not self._configured() or not self._is_local():
+            return facts
+        try:
+            from .metadata_probes import request_json
+            scheme, host, _path = self._get_endpoint()
+            data = request_json("%s://%s" % (scheme, host), "/props",
+                                timeout=self._PROPS_TIMEOUT)
+            window = _parse_props_context(data)
+            if window:
+                self._ctx_facts = (window, "llama.cpp /props")
+        except Exception as exc:  # noqa: BLE001 -- not a llama.cpp server, or down
+            logger.debug("custom /props unavailable: %s", exc)
+        return self._ctx_facts
+
+    def small_window_assumed(self) -> bool:
+        """A local model whose window nobody reports is treated as a small
+        one when the worker picks its tool roster. Local models are the ones
+        with small windows; a full roster that overflows one is refused by
+        the server (HTTP 400) and the artist gets nothing."""
+        return self.context_window() is None and self._configured() and self._is_local()
 
     def _system_directive(self):
         # Nemotron's "detailed thinking on/off" toggle is meaningless to an

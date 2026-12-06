@@ -766,6 +766,12 @@ class SynapsePanel(QtWidgets.QWidget):
             self._parked_previous = (_sess_scope == "previous_parked")
             if self._parked_previous:
                 QTimer.singleShot(0, self._announce_parked)
+            elif self._messages:
+                # A new tab in the same Houdini session opens with an empty
+                # chat view and the stored turns already in the model's
+                # context. Without a line saying so, the next answer reads as
+                # if the model made the earlier work up (live, 2026-12-05).
+                QTimer.singleShot(0, self._announce_reattached)
         except Exception:
             self._messages = []          # Anthropic-format conversation
             self._parked_previous = False
@@ -2448,9 +2454,14 @@ class SynapsePanel(QtWidgets.QWidget):
     # worker may call against this list. It is still a name heuristic: other
     # changing tools go uncredited, and crediting from the undo stack instead
     # of from names is the fix that is not made here.
+    # "add_explode" joined on 11/27 with synapse_add_explode_control, which
+    # writes a node and matched none. It is that narrow on purpose: a bare
+    # "add" would also credit tools that write memory, not the scene.
+    # "light_by_role" joined on 12/05 with synapse_light_by_role, which builds
+    # lights, boxes and a sticky and matched none.
     _MUTATORS = ("create", "set_", "assign", "build", "wire", "connect",
                  "render", "author", "delete", "apply", "configure",
-                 "trail", "assemble")
+                 "trail", "assemble", "add_explode", "light_by_role")
 
     def _turn_evidence(self):
         """(credit, flags, paths) from what the turn actually did.
@@ -3877,6 +3888,15 @@ class SynapsePanel(QtWidgets.QWidget):
                 "type /restore-session to bring it back.")
         except Exception:
             pass
+
+    def _announce_reattached(self):
+        """Say that this panel opened onto a stored conversation. Best-effort."""
+        try:
+            self._chat.append_system_message(
+                "Continuing this scene's conversation (%d messages). The "
+                "model still has the earlier turns." % len(self._messages))
+        except (RuntimeError, AttributeError, TypeError) as exc:  # the notice is cosmetic
+            logger.debug("reattach notice skipped: %s", exc)
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked previous-boot conversation back in as

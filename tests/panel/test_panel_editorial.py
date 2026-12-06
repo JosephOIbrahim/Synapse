@@ -304,12 +304,13 @@ def test_menu_selection_keeps_exact_saved_identity_and_other_provider_picks(make
     active = [picker.list.item(i) for i in range(picker.list.count())
               if picker.list.item(i).data(ROW).get("active")]
     assert len(active) == 1 and active[0].data(ROW)["model"] == "artist-retained-model"
-    picker.search.setText("Opus 5")
+    picker.search.setText("Opus 5.5")
     settle()
     assert panel._active_model() == "artist-retained-model"
     QtTest.QTest.keyClick(picker.search, QtCore.Qt.Key_Return)
     settle()
-    assert panel._active_model() == "claude-opus-5"
+    # "Opus 5" alone also matches Opus 5.5, which the registry lists first.
+    assert panel._active_model() == "claude-opus-5-5"
     assert all(panel._model_by_provider[key] == value for key, value in before.items() if key != "claude")
 
 

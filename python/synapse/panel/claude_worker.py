@@ -134,6 +134,38 @@ def _spawn_off_main_tool_thread(executor, request: ToolRequest) -> None:
     t.start()
 
 
+_SHORT_ROSTER_NOTE = (
+    "\n\nOnly the tools in this session's tool list exist. Where an instruction "
+    "above names another tool, use the nearest listed one, or say it is not "
+    "available with this model.")
+
+
+#: Times one request is fitted again after the service refuses it for size.
+_OVERFLOW_REFITS = 3
+#: How a provider marks a window that is a default, reported while the model
+#: is not loaded (providers/ollama_provider.py).
+_NOT_LOADED_SOURCE = "not loaded yet"
+
+
+def _window_too_small(window, source, system, tools):
+    """A sentence for the artist when a REPORTED window is smaller than the
+    shortest request SYNAPSE can send, else None. An assumed window (a model
+    not loaded yet) is not reported, so it never produces the sentence."""
+    if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
+        return None
+    src = source() if callable(source) else source
+    if not isinstance(src, str) or "not loaded yet" in src:
+        return None
+    # About 3.6 characters per token, measured on this prompt and roster.
+    need = int((len(system or "") + len(json.dumps(tools))) / 3.6)
+    if need < window:
+        return None
+    return ("This model is running with a {:,}-token context window. The shortest "
+            "request SYNAPSE can send is about {:,} tokens, so the model server cuts "
+            "it. Load the model with a larger context, 8,192 tokens or more.").format(
+                window, need)
+
+
 class ClaudeWorker(QThread):
     """Background worker that streams Claude API responses with tool-use loops.
 
@@ -232,9 +264,130 @@ class ClaudeWorker(QThread):
             return tools
         return [tool for tool in tools if tool.get("name") != "houdini_capture_viewport"]
 
+    def _fit_roster_to_window(self, tools):
+        """A small local model gets the short roster (worker_policy).
+
+        Runs on the worker thread: the Ollama window lookup is an HTTP call
+        to the daemon, made once per provider instance. Any failure keeps
+        the roster as it is."""
+        try:
+            from .worker_policy import fit_roster_to_window
+            lookup = getattr(self._provider, "context_window", None)
+            window = lookup() if callable(lookup) else None
+            reported = window
+            if window is None:
+                # Nobody reports this model's window. A provider may say to
+                # treat it as small (a local custom endpoint).
+                assumed = getattr(self._provider, "small_window_assumed", None)
+                if callable(assumed) and assumed():
+                    from .worker_policy import SMALL_WINDOW_TOKENS
+                    window = SMALL_WINDOW_TOKENS
+            fitted = fit_roster_to_window(tools, window)
+            # Kept for _messages_for_send: every request is fitted to this window.
+            # Only a window the provider REPORTS is used. An assumed one (it
+            # only shortens the roster) and the default a model reports while
+            # it is not loaded yet are not the model's window: history cut to
+            # them stays cut on a model that could hold it. For those the
+            # service's own refusal names the window (_refit_after_overflow).
+            source = getattr(self._provider, "context_window_source", None)
+            source = source() if callable(source) else source
+            placeholder = isinstance(source, str) and _NOT_LOADED_SOURCE in source
+            self._window = None if placeholder else reported
+        except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
+            logger.debug("roster fit skipped: %s", exc)
+            return tools
+        try:
+            from .worker_policy import TINY_WINDOW_TOKENS
+            if (isinstance(window, int) and not isinstance(window, bool)
+                    and 0 < window <= TINY_WINDOW_TOKENS):
+                from .system_prompt import without_context_guidance
+                system = getattr(self, "_system", "")
+                shorter = without_context_guidance(system)
+                if shorter != system:
+                    self._system = shorter
+                    logger.info(
+                        "Model window %s tokens: system prompt sent without "
+                        "the network guidance (%d of %d characters)",
+                        window, len(shorter), len(system))
+        except Exception as exc:  # noqa: BLE001 -- unknown: leave the prompt as is
+            logger.debug("system prompt fit skipped: %s", exc)
+        if len(fitted) != len(tools):
+            logger.info("Model window %s tokens: offering %d of %d tools",
+                        window, len(fitted), len(tools))
+            try:
+                # The prompt names tools by habit; some are not offered now.
+                system = getattr(self, "_system", "")
+                if isinstance(system, str) and system and _SHORT_ROSTER_NOTE not in system:
+                    self._system = system + _SHORT_ROSTER_NOTE
+            except (TypeError, AttributeError) as exc:  # leave the prompt as is
+                logger.debug("short roster note skipped: %s", exc)
+        try:
+            self._window_warning = _window_too_small(
+                window, getattr(self._provider, "context_window_source", None),
+                getattr(self, "_system", ""), fitted)
+        except (TypeError, ValueError, AttributeError) as exc:  # the warning is advice only
+            logger.debug("window check skipped: %s", exc)
+        return fitted
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    def _messages_for_send(self, system):
+        """The conversation as this request sends it: fitted to the model's
+        context window (core.tool_results.fit_history_to_window). The stored
+        conversation is not changed, so a model with a larger window still
+        gets all of it. An unknown window, or any failure, sends it whole."""
+        try:
+            from synapse.core.tool_results import fit_history_to_window, history_chars
+            overhead = len(system) if isinstance(system, str) else 0
+            overhead += len(json.dumps(self._tools, default=str)) if self._tools else 0
+            fitted = fit_history_to_window(
+                self._messages, getattr(self, "_window", None), overhead,
+                getattr(self, "_fit_cap_chars", None))
+            # What _refit_after_overflow works from if the service refuses this.
+            self._sent_chars = (history_chars(fitted), overhead)
+            if fitted is not self._messages:
+                logger.info(
+                    "Model window %s tokens: conversation shortened for this "
+                    "request (%d of %d messages sent)",
+                    getattr(self, "_window", None), len(fitted), len(self._messages))
+            return fitted
+        except Exception as exc:  # noqa: BLE001 -- unknown: send it whole
+            logger.debug("history fit skipped: %s", exc)
+            return self._messages
+
+    def _refit_after_overflow(self, exc, tries):
+        """True when a request the service refused as larger than the model's
+        window should be sent again, fitted tighter.
+
+        The fit is an estimate; the refusal carries the service's own count.
+        The window it names replaces the one SYNAPSE had, and what was sent
+        is cut by the share the count says has to go
+        (core.tool_results.cap_after_refusal). False when the task was
+        stopped, after ``_OVERFLOW_REFITS`` tries, and when the tighter fit
+        would send nothing less (there is nothing left to cut)."""
+        from synapse.core.tool_results import cap_after_refusal, fit_history_to_window, history_chars
+        from synapse.model_access import ContextWindowExceeded
+        if not isinstance(exc, ContextWindowExceeded) or tries >= _OVERFLOW_REFITS:
+            return False
+        if getattr(self, "_abort", False):
+            return False
+        sent = getattr(self, "_sent_chars", None)
+        if not sent or sent[0] <= 0:
+            return False
+        request, window = exc.request_tokens, exc.window_tokens
+        if request and window:
+            self._window = window
+        cap = cap_after_refusal(sent[0], sent[1], request, window)
+        tighter = fit_history_to_window(self._messages, getattr(self, "_window", None), sent[1], cap)
+        if history_chars(tighter) >= sent[0]:
+            return False
+        self._fit_cap_chars = cap
+        logger.info("Model service refused the request for size (%s of %s tokens); "
+                    "fitting the conversation again within %d characters",
+                    request, window, cap)
+        return True
 
     def abort(self) -> None:
         """Signal the worker to stop at the next safe point."""
@@ -310,12 +463,15 @@ class ClaudeWorker(QThread):
             if not api_key:
                 error_message = self._provider.key_error_message()
             else:
+                self._tools = self._fit_roster_to_window(self._tools)
                 self._conversation_loop(api_key)
                 outcome = "completed"
 
         except Exception as exc:
             logger.exception("ClaudeWorker fatal error")
             error_message = str(exc)
+            if getattr(self, "_window_warning", None):
+                error_message = "%s %s" % (error_message, self._window_warning)
         finally:
             if self._abort:
                 outcome = "stopped"
@@ -486,29 +642,48 @@ class ClaudeWorker(QThread):
                     system = (system + "\n\n" if system else "") + _last_round_directive
 
                 self.activity_changed.emit("Waiting for model response…")
-                stream_t0 = _perf() if _perf is not None else None
-                try:
-                    stop_reason, content_blocks = self._provider.stream(
-                        messages=self._messages,
-                        tools=self._tools,
-                        system=system,
-                        api_key=api_key,
-                        emit_token=_emit_token,
-                        should_abort=lambda: self._abort,
-                    )
-                finally:
-                    ledger["stream_ms"].append(
-                        round((_perf() - stream_t0) * 1000.0, 3)
-                        if stream_t0 is not None else None)
-                    # A interrupted/failed stream can already have measured tokens.
-                    if USAGE_SINK is not None:
+                # Fitted to the model's window for this request; the stored
+                # conversation stays whole. A request the service still refuses
+                # for size is fitted again from the service's own count.
+                # (getattr: stand-in workers in tests.)
+                from synapse.model_access import ModelRequestFailed as _ModelRequestFailed
+                fit_history = getattr(self, "_messages_for_send", None)
+                refit = getattr(self, "_refit_after_overflow", None)
+                overflow_tries = 0
+                while True:
+                    to_send = fit_history(system) if callable(fit_history) else self._messages
+                    try:
+                        stream_t0 = _perf() if _perf is not None else None
                         try:
-                            USAGE_SINK.add(getattr(self._provider, "last_usage", None))
-                            report = getattr(USAGE_SINK, "set_reported_model", None)
-                            if callable(report):
-                                report(getattr(self._provider, "reported_model", None))
-                        except Exception:
-                            pass  # A display meter must not mask a request failure.
+                            stop_reason, content_blocks = self._provider.stream(
+                                messages=to_send,
+                                tools=self._tools,
+                                system=system,
+                                api_key=api_key,
+                                emit_token=_emit_token,
+                                should_abort=lambda: self._abort,
+                            )
+                        finally:
+                            ledger["stream_ms"].append(
+                                round((_perf() - stream_t0) * 1000.0, 3)
+                                if stream_t0 is not None else None)
+                            # A interrupted/failed stream can already have measured tokens.
+                            if USAGE_SINK is not None:
+                                try:
+                                    USAGE_SINK.add(getattr(self._provider, "last_usage", None))
+                                    report = getattr(USAGE_SINK, "set_reported_model", None)
+                                    if callable(report):
+                                        report(getattr(self._provider, "reported_model", None))
+                                except Exception:
+                                    pass  # A display meter must not mask a request failure.
+                        # Accepted. The cap a refusal set was for this request;
+                        # the next one starts from the window again.
+                        self._fit_cap_chars = None
+                        break
+                    except _ModelRequestFailed as exc:   # only a size refusal is retried
+                        if not callable(refit) or not refit(exc, overflow_tries):
+                            raise
+                        overflow_tries += 1
 
                 # Fold this call's real usage into the task total BEFORE the abort
                 # check — those tokens were billed even if the turn is aborting, and
@@ -656,8 +831,9 @@ class ClaudeWorker(QThread):
                         logger.warning(
                             "Model hit its response token limit (stop_reason=%s) "
                             "before answering or completing a tool call", stop_reason)
-                        _emit_token("I ran out of response budget before acting -- "
-                                    "please send that again.")
+                        _emit_token(getattr(self, "_window_warning", None)
+                                    or "I ran out of response budget before acting -- "
+                                       "please send that again.")
                         return "truncated"
                     # PUX-05: text was shown ("Building the network now...") but the
                     # tool call after it was cut off and dropped above. Ending as

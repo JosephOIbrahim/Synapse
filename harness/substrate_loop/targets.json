@@ -1,0 +1,60 @@
+{
+  "_note": "The memory substrates the loop may improve. Repos are expected as siblings of the SYNAPSE checkout; set SUBSTRATE_ROOT if they live elsewhere. Gates must all pass, before and after every change. 'frozen' paths can never be edited by a worker. 'downstream' runs SYNAPSE's own tests against the candidate, with downstream_pythonpath put first so the candidate is what gets imported (checked every time via import_name). 'release' (Moneta, Hanish, Octavius only; Joe 2026-12-05) lets `loop.py release` ship a run that kept something straight to that branch: pre-tag, version bump by the named convention, README head block + mermaid, release notes, fast-forward push, tag, GitHub release. No 'release' block = branch-only.",
+
+  "houdini_processes": ["houdini", "houdinifx", "houdinicore", "happrentice", "hindie",
+                        "hython", "hbatch", "husk", "mantra"],
+
+  "targets": {
+    "moneta": {
+      "repo": "${SUBSTRATE_ROOT}/Moneta",
+      "gates": [{"name": "pytest", "cmd": ["{python}", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]}],
+      "frozen": ["tests/**", "ARCHITECTURE.md", "MONETA.md", "CLAUDE.md", "docs/**", "schema/**", "pyproject.toml"],
+      "import_name": "moneta",
+      "downstream_pythonpath": ["{worktree}/src"],
+      "downstream": [{"name": "moneta-integration", "cmd": ["{python}", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                      "tests/test_moneta_integration.py", "tests/test_moneta_substrate_truth.py"]}],
+      "release": {"branch": "main", "version": "pyproject", "bump": "patch", "package": "moneta"}
+    },
+    "salus": {
+      "repo": "${SUBSTRATE_ROOT}/SALUS",
+      "gates": [
+        {"name": "unit", "cmd": ["{python}", "-m", "unittest", "discover", "-s", "tests"]},
+        {"name": "determinism", "cmd": ["{python}", "verify/determinism.py"]},
+        {"name": "adapter-equivalence", "cmd": ["{python}", "verify/adapter_equivalence.py"]},
+        {"name": "success-signature", "cmd": ["{python}", "verify/success_signature.py"]}
+      ],
+      "frozen": ["tests/**", "verify/**", "harness/**", "BLUEPRINT.md", "DESIGN.md", "CLAUDE.md", "docs/**", "pyproject.toml"]
+    },
+    "hanish": {
+      "repo": "${SUBSTRATE_ROOT}/Hanish",
+      "gates": [{"name": "pytest", "cmd": ["{python}", "-m", "pytest", "-q", "-p", "no:cacheprovider"]}],
+      "frozen": ["tests/**", "harness/**", "HARNESS.md", "docs/**", "pyproject.toml"],
+      "import_name": "hanish",
+      "downstream_pythonpath": ["{worktree}"],
+      "downstream": [{"name": "hanish-worker", "cmd": ["{python}", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                      "tests/test_loop_hanish_worker.py"]}],
+      "release": {"branch": "main", "version": "pyproject", "bump": "patch", "package": "hanish"}
+    },
+    "octavius": {
+      "repo": "${SUBSTRATE_ROOT}/Octavius",
+      "gates": [{"name": "pytest", "cmd": ["{python}", "-m", "pytest", "-q", "-p", "no:cacheprovider"]}],
+      "frozen": ["tests/**", "ARCHITECTURE.md", "CLAUDE.md", "docs/**", "pyproject.toml"],
+      "release": {"branch": "main", "version": "tag", "bump": "patch", "package": "octavius"}
+    },
+    "salus-moneta-shim": {
+      "repo": "${SUBSTRATE_ROOT}/Salus-Moneta-Shim",
+      "gates": [{"name": "pytest", "cmd": ["{python}", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]}],
+      "frozen": ["tests/**", "README.md"]
+    },
+    "synapse": {
+      "_note": "SYNAPSE itself. repo is the checkout this loop runs from; the loop works in its own worktree and never touches that checkout's branch. Gates are the recall/memory/worker-policy tests plus the scorecard's own (about 10 s). No 'downstream': run_gates runs downstream checks in SYNAPSE_ROOT, which is not the candidate, so they would prove nothing. Missions measure with the 'scorecard' metric kind (evolve split only). No 'release' block: SYNAPSE ships through its own ritual at Gate C.",
+      "repo": "${SYNAPSE_ROOT}",
+      "gates": [{"name": "targeted-pytest", "cmd": ["{python}", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                 "tests/test_recall_natural_phrasing.py", "tests/test_memory_recall_honesty.py",
+                 "tests/test_recall_found_means_decision.py", "tests/test_recall_eval_cases.py",
+                 "tests/test_memory_owner_dispatch.py", "tests/test_worker_policy_demo.py",
+                 "tests/test_demo_memory_recall.py", "harness/scorecard/tests"]}],
+      "frozen": ["tests/**", "harness/**", "VERSION", "docs/**"]
+    }
+  }
+}

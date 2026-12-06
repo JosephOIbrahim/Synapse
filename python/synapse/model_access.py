@@ -52,6 +52,19 @@ class ModelRequestFailed(RuntimeError):
     """Only controlled text from SYNAPSE, never a transport response body."""
 
 
+class ContextWindowExceeded(ModelRequestFailed):
+    """The model service refused a request as larger than the model's context window.
+
+    ``request_tokens`` and ``window_tokens`` are the service's own counts, each a
+    bounded whole number or None. They are the only values taken from the
+    refusal; its text is not kept."""
+
+    def __init__(self, message, request_tokens=None, window_tokens=None):
+        super().__init__(message)
+        self.request_tokens = request_tokens
+        self.window_tokens = window_tokens
+
+
 def _unique_object(pairs):
     out = {}
     for key, value in pairs:

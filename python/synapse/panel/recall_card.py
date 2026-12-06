@@ -4,6 +4,7 @@ The pure adapter understands the STATUS/payload contract and the existing
 handlers_memory -> tracker found/matches response. Unknown is not a miss.
 """
 
+import re
 import json
 from collections.abc import Mapping
 
@@ -98,6 +99,15 @@ def latest_recall_result(messages):
     return latest
 
 
+def plain_deposit(text):
+    """The deposit as the card shows it: a stored ``**Label:**`` reads ``Label:``.
+
+    The card is plain text, so markdown emphasis marks would show as asterisks."""
+    if not isinstance(text, str):
+        return text
+    return re.sub(r"(?m)^\*\*([A-Z][A-Za-z ]{0,30}:)\*\*", r"\1", text)
+
+
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
 except ImportError:
@@ -155,7 +165,7 @@ if QtWidgets is not None:
 
         def set_result(self, result):
             view = recall_view(result)
-            self.body.setPlainText(view["deposit"])
+            self.body.setPlainText(plain_deposit(view["deposit"]))
             self.status.setText(view["status"])
             self.status.setProperty("status", view["status"])
             self.action.setEnabled(view["deposit"] != "UNKNOWN")

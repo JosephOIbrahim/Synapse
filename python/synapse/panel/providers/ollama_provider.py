@@ -93,6 +93,63 @@ def _parse_show_context(data):
     return None
 
 
+# With no modelfile num_ctx the daemon picks the running context itself
+# (OLLAMA_CONTEXT_LENGTH, or a default sized to the GPU). Measured 2026-12-05,
+# Ollama 0.40.21, 24 GB GPU: a stock model whose /api/show reports 262,144
+# ran at 32,768 (/api/ps). A smaller GPU gets a smaller default. Until the
+# model is loaded and /api/ps can say, assume this much and no more.
+UNPROVEN_WINDOW_TOKENS = 4096
+
+
+def _show_has_num_ctx(data):
+    """True when ``/api/show`` carries a modelfile ``num_ctx`` > 0."""
+    params = data.get("parameters") if isinstance(data, dict) else None
+    if not isinstance(params, str):
+        return False
+    for line in params.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "num_ctx":
+            try:
+                return int(parts[1]) > 0
+            except ValueError:
+                return False
+    return False
+
+
+def _show_is_remote(data, model):
+    """True for a model the daemon relays to a service: ``/api/show`` names a
+    ``remote_host`` / ``remote_model``, or the tag is ``cloud`` / ``*-cloud``
+    (the same reading as ``connections.location_at``)."""
+    if isinstance(data, dict) and (data.get("remote_host") or data.get("remote_model")):
+        return True
+    tag = (model or "").lower().rsplit(":", 1)[-1] if ":" in (model or "") else ""
+    return tag == "cloud" or tag.endswith("-cloud")
+
+
+def _parse_ps_context(data, model):
+    """``GET /api/ps`` JSON -> the context a LOADED ``model`` runs with, or
+    ``None`` (not loaded, unshaped, or not an int > 0)."""
+    if not isinstance(data, dict) or not isinstance(model, str) or not model:
+        return None
+    names = {model} if ":" in model else {model, model + ":latest"}
+    rows = data.get("models")
+    for row in rows if isinstance(rows, list) else ():
+        if isinstance(row, dict) and (row.get("name") in names or row.get("model") in names):
+            value = row.get("context_length")
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                return value
+            return None
+    return None
+
+
+def _env_context_length():
+    try:
+        value = int(os.environ.get("OLLAMA_CONTEXT_LENGTH", "").strip())
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
 class OllamaProvider(NemotronProvider):
     """Streams a local (or remote) Ollama OpenAI-compat endpoint into the
     Anthropic envelope via the inherited Nemotron transport."""
@@ -159,11 +216,13 @@ class OllamaProvider(NemotronProvider):
 
     def _context_facts(self):
         """``POST {OLLAMA_HOST}/api/show`` (body: the model name only) →
-        ``(window, "ollama /api/show")``, looked up ONCE per instance on the
-        worker thread; ``None`` when the daemon is down or the model is
+        ``(window, source)`` on the worker thread. A modelfile ``num_ctx`` or
+        a ``:cloud`` tag is looked up ONCE per instance. A stock local model
+        also asks ``GET /api/ps`` for the context it is loaded with, and is
+        asked again on the next call until the model is loaded; ``None`` when the daemon is down or the model is
         unshaped. Same connection-class-by-scheme idiom as ``available_models``
         — no raw TLS-connection literal in this file (the frozen egress pin);
-        the call is documented in docs/studio/EGRESS.md."""
+        both calls are documented in docs/studio/EGRESS.md."""
         if self._ctx_facts is not _NOT_LOOKED_UP:
             return self._ctx_facts
         self._ctx_facts = None
@@ -188,8 +247,41 @@ class OllamaProvider(NemotronProvider):
             finally:
                 conn.close()
             window = _parse_show_context(data)
-            if window:
+            if window and (_show_has_num_ctx(data) or _show_is_remote(data, self._model)):
+                # A cloud model runs on the service, not in this daemon: it
+                # never appears in /api/ps and its reported window is its own.
                 self._ctx_facts = (window, "ollama /api/show")
+            elif window:
+                # The architecture maximum is not the running window. Ask
+                # what the loaded model runs with (metadata only, no body).
+                running = None
+                try:
+                    if scheme == "http":
+                        conn = conn_cls(host, timeout=self._SHOW_TIMEOUT)
+                    else:
+                        conn = conn_cls(host, timeout=self._SHOW_TIMEOUT,
+                                        context=ssl.create_default_context())
+                    try:
+                        conn.request("GET", path + "/api/ps")
+                        resp = conn.getresponse()
+                        if resp.status == 200:
+                            running = _parse_ps_context(
+                                json.loads(resp.read().decode("utf-8", errors="replace")),
+                                self._model)
+                    finally:
+                        conn.close()
+                except Exception as exc:
+                    logger.debug("Ollama /api/ps unavailable: %s", exc)
+                if running:
+                    self._ctx_facts = (min(window, running), "ollama /api/ps")
+                else:
+                    # Not loaded yet: answer for this call only, so the next
+                    # turn asks again and gets the real figure.
+                    env = _env_context_length()
+                    self._ctx_facts = _NOT_LOOKED_UP
+                    return ((min(window, env), "OLLAMA_CONTEXT_LENGTH") if env else
+                            (min(window, UNPROVEN_WINDOW_TOKENS),
+                             "ollama default, model not loaded yet"))
         except Exception as exc:
             logger.debug("Ollama /api/show unavailable: %s", exc)
         return self._ctx_facts

@@ -197,6 +197,15 @@ class TestOperationCarriesDeclaredStage:
         assert op.touches_stage is True
         assert op.stage_path == "/stage"
 
+    def test_light_by_role_declares_its_lop_network(self, monkeypatch):
+        recorder = _RecordingBridge()
+        monkeypatch.setattr(bridge_adapter, "get_bridge", lambda: recorder)
+        for payload, stage in (({"subject": "TEAPOT", "rule": "r"}, "/stage"),
+                               ({"subject": "TEAPOT", "rule": "r", "parent": "/obj/lop1"}, "/obj/lop1")):
+            bridge_adapter.execute_through_bridge("synapse_light_by_role", object(), _command(payload))
+            op = recorder.ops[-1]
+            assert op.touches_stage is True and op.stage_path == stage
+
     def test_payload_stage_path_wins(self, monkeypatch):
         recorder = _RecordingBridge()
         monkeypatch.setattr(bridge_adapter, "get_bridge", lambda: recorder)

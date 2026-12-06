@@ -152,3 +152,112 @@ def test_registry_rows_and_labels():
     # the fallback GLM label is short + chip-safe (no slash, no raw tag colon)
     lbl = reg.model_label("ollama", reg.OLLAMA_MODEL)
     assert "/" not in lbl and ":" not in lbl and 0 < len(lbl) < 30
+
+
+# -- the running window, not the architecture maximum (2026-12-05) ------------
+
+class _FakeConn:
+    """Stands in for http.client.HTTPConnection: answers by path."""
+    answers = {}
+    asked = []
+
+    def __init__(self, host, timeout=None):
+        pass
+
+    def request(self, method, path, body=None, headers=None):
+        type(self).asked.append((method, path))
+        self._path = path
+
+    def getresponse(self):
+        import json as _json
+        import types
+        data = type(self).answers.get(self._path)
+        return types.SimpleNamespace(
+            status=200 if data is not None else 404,
+            read=lambda: _json.dumps(data).encode("utf-8"))
+
+    def close(self):
+        pass
+
+
+def _facts(monkeypatch, show, ps, env=None, model="stock:4b"):
+    import http.client
+    from synapse.panel.providers import ollama_provider as op
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
+    if env is None:
+        monkeypatch.delenv("OLLAMA_CONTEXT_LENGTH", raising=False)
+    else:
+        monkeypatch.setenv("OLLAMA_CONTEXT_LENGTH", env)
+    _FakeConn.answers = {"/api/show": show, "/api/ps": ps}
+    _FakeConn.asked = []
+    monkeypatch.setattr(http.client, "HTTPConnection", _FakeConn)
+    return op.OllamaProvider(model=model, max_tokens=64)
+
+
+STOCK = {"parameters": "temperature 1", "model_info": {"q.context_length": 262144}}
+
+
+def test_a_modelfile_num_ctx_is_the_window_and_ps_is_not_asked(monkeypatch):
+    prov = _facts(monkeypatch, {"parameters": "num_ctx 8192",
+                                "model_info": {"q.context_length": 262144}}, None)
+    assert (prov.context_window(), prov.context_window_source()) == (8192, "ollama /api/show")
+    assert ("GET", "/api/ps") not in _FakeConn.asked
+
+
+def test_a_loaded_stock_model_reports_the_context_it_runs_with(monkeypatch):
+    prov = _facts(monkeypatch, STOCK, {"models": [
+        {"name": "other:1b", "context_length": 2048},
+        {"name": "stock:4b", "model": "stock:4b", "context_length": 32768}]})
+    assert (prov.context_window(), prov.context_window_source()) == (32768, "ollama /api/ps")
+    asked = len(_FakeConn.asked)
+    assert prov.context_window() == 32768 and len(_FakeConn.asked) == asked  # looked up once
+
+
+def test_a_stock_model_not_loaded_yet_is_not_given_its_architecture_maximum(monkeypatch):
+    from synapse.panel.providers import ollama_provider as op
+    prov = _facts(monkeypatch, STOCK, {"models": []})
+    assert prov.context_window() == op.UNPROVEN_WINDOW_TOKENS
+    assert prov.context_window_source() == "ollama default, model not loaded yet"
+    # Not kept: once the model is loaded the next ask gets the real figure.
+    _FakeConn.answers["/api/ps"] = {"models": [{"name": "stock:4b", "context_length": 32768}]}
+    assert (prov.context_window(), prov.context_window_source()) == (32768, "ollama /api/ps")
+
+
+def test_the_daemon_setting_is_used_when_this_process_can_see_it(monkeypatch):
+    prov = _facts(monkeypatch, STOCK, {"models": []}, env="8192")
+    assert (prov.context_window(), prov.context_window_source()) == (8192, "OLLAMA_CONTEXT_LENGTH")
+    small = _facts(monkeypatch, {"model_info": {"n.context_length": 4096}}, None, env="8192")
+    assert small.context_window() == 4096  # never more than the architecture
+
+
+def test_ps_rows_are_matched_by_name_and_read_strictly():
+    from synapse.panel.providers.ollama_provider import _parse_ps_context as ps
+    rows = {"models": [{"name": "a:latest", "context_length": 4096},
+                       {"name": "b:7b", "context_length": True}]}
+    assert ps(rows, "a") == 4096 and ps(rows, "a:latest") == 4096
+    assert ps(rows, "b:7b") is None and ps(rows, "c") is None
+    for bad in (None, [], {"models": "x"}, {"models": [1]}):
+        assert ps(bad, "a") is None
+
+
+def test_a_cloud_tag_keeps_its_reported_window(monkeypatch):
+    # It runs on the service, never appears in /api/ps, and is not a 4,096 model.
+    prov = _facts(monkeypatch, {"parameters": None, "model_info": {"g.context_length": 1048576}},
+                  {"models": []}, model="big:cloud")
+    assert (prov.context_window(), prov.context_window_source()) == (1048576, "ollama /api/show")
+    assert ("GET", "/api/ps") not in _FakeConn.asked
+
+
+def test_a_relayed_model_is_read_from_show_and_a_cloudy_local_name_is_not(monkeypatch):
+    from synapse.panel.providers.ollama_provider import _show_is_remote as remote
+    assert remote({}, "big:cloud") and remote({}, "BIG:CLOUD") and remote({}, "oss:120b-cloud")
+    assert remote({"remote_host": "https://example.invalid"}, "plain:7b")
+    assert remote({"remote_model": "x"}, "plain")
+    for local in ("mine:cloudy", "cloud:7b", "cloud", "stock:4b", "", None):
+        assert not remote({}, local), local
+    show = {"model_info": {"g.context_length": 131072}}
+    prov = _facts(monkeypatch, show, {"models": []}, model="oss:120b-cloud")
+    assert prov.context_window() == 131072
+    local = _facts(monkeypatch, show, {"models": [{"name": "mine:cloudy", "context_length": 8192}]},
+                   model="mine:cloudy")
+    assert (local.context_window(), local.context_window_source()) == (8192, "ollama /api/ps")
