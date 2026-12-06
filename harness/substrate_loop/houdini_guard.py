@@ -24,9 +24,14 @@ import subprocess
 import sys
 
 DEFAULT_PROCESSES = (
-    "houdini", "houdinifx", "houdinicore", "happrentice", "hindie",
-    "hython", "hbatch", "husk", "mantra",
+    "houdini", "houdinifx", "houdinicore", "happrentice", "hindie", "hedu", "heducation",
+    "hython", "hython3.13", "hbatch", "hescape", "hmaster", "hmaster-ng",
+    "husk", "karma", "mantra",
 )
+# Names checked against Houdini 22.0.400's bin folder on Windows (2026-12-06):
+# karma.exe and husk.exe are separate images (karma launches husk), so both are
+# listed. hython3.13.exe is its own image name, so the bare "hython" entry does
+# not cover it. hmaster-ng is the PDG master's other name.
 
 CLEAR, RUNNING, UNKNOWN = "clear", "running", "unknown"
 

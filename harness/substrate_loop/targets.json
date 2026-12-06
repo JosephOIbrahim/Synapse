@@ -1,8 +1,9 @@
 {
   "_note": "The memory substrates the loop may improve. Repos are expected as siblings of the SYNAPSE checkout; set SUBSTRATE_ROOT if they live elsewhere. Gates must all pass, before and after every change. 'frozen' paths can never be edited by a worker. 'downstream' runs SYNAPSE's own tests against the candidate, with downstream_pythonpath put first so the candidate is what gets imported (checked every time via import_name). 'release' (Moneta, Hanish, Octavius only; Joe 2026-12-05) lets `loop.py release` ship a run that kept something straight to that branch: pre-tag, version bump by the named convention, README head block + mermaid, release notes, fast-forward push, tag, GitHub release. No 'release' block = branch-only.",
 
-  "houdini_processes": ["houdini", "houdinifx", "houdinicore", "happrentice", "hindie",
-                        "hython", "hbatch", "husk", "mantra"],
+  "houdini_processes": ["houdini", "houdinifx", "houdinicore", "happrentice", "hindie", "hedu", "heducation",
+                        "hython", "hython3.13", "hbatch", "hescape", "hmaster", "hmaster-ng",
+                        "husk", "karma", "mantra"],
 
   "targets": {
     "moneta": {
