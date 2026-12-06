@@ -1,0 +1,37 @@
+{
+  "version": "5.105.0",
+  "review": "REL-5.105.0-LANE-PLUS-TEXT-PLUS-TIP",
+  "reviewer": "Claude Code independent read-only review agents: five review passes over the lane as it stood before the recall rebuild and the window fit, the recall matcher's refuter rounds against a fixed case set, two challenge rounds on the window fit, four release-text rounds by two reviewers before the commit, and a review of the committed release tip 7ccd6bfa (all 2026-12-05 and 2026-12-06)",
+  "reviewed_date": "2026-12-06",
+  "verdict": "PASS",
+  "passed": true,
+  "commit_range": "d4dbf13ce6eba4a60fdefccca9b8e12c71d87596..7ccd6bfacbe8594eb8012df1a49e3f7359fc2f40",
+  "coverage": {
+    "code_reviewed_by_the_rounds": "the lane claude/release-candidate, 24 commits ending 9b809b11. Five review passes by role covered it as it stood at 12d91dd0 plus each pass's fixes (6abb4c44, 6ed74467, e5727856, 18e6eaa1, 4dbd0626, 2937c599). The recall matcher's rebuild (ea263ad0..78a8826a) was covered by its own refuter rounds against tests/fixtures/recall_cases_v1.json (281 cases), not by the five passes. The window fit (c2bbba6d, 9b809b11) was covered by two challenge rounds and a 31-wrong-versions check, not by the five passes. The APEX commits (e28d4c59..6b7ba783) predate the passes and were inside the range the passes read",
+    "merge": "8a9595ae merges 9b809b11 onto 21afdb37 with --no-ff; the merged tree's hash equals 9b809b11's tree (879a8ead)",
+    "release_text": "every release-text change in 7ccd6bfa, checked in four rounds before the commit (13, 5, 1 and 0 FIX) and in a review of the committed tip on 2026-12-06 (0 FIX)"
+  },
+  "finding_summary": {
+    "code_findings_fixed": "five review passes: 16, 17, 16 and 17 confirmed findings, then 4 blockers, fixed in the commits named above; window fit challenge round 1 refuted the first version, round 2 found five behaviours to correct, fixed in 9b809b11",
+    "text_findings_fixed": "release-text rounds 1 to 3: 13, 5 and 1 FIX, all fixed before the commit; round 4 and the committed-tip review: 0 FIX",
+    "accepted_limits": [
+      "the undo lane planned for this version is not in it",
+      "light by role builds one standard rig at node defaults and refuses when a node with one of its names already exists in the network",
+      "a record whose plain prose holds a name's words side by side answers a question about that name",
+      "the window fit was written after the five review passes and was not covered by them",
+      "the explode control and the rig read were measured under hython 22.0.466 and not run through the panel in a Houdini window",
+      "the substrate loop is included but is not cleared for unattended runs",
+      "the limits listed in docs/releases/v5.105.0.md, including 5.104.2's"
+    ],
+    "text_findings_accepted": [
+      "the README tag line and installer/README.md name v5.105.0 as published before the tag exists, as each earlier release's text did",
+      "one sentence in the notes' small-model limits breaks its line mid-sentence"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "stock_suite": "14,126 passed, 0 failed, 738 skipped, 11 deselected, 10 xfailed on 7ccd6bfa (2026-12-06), the same counts in each of 792 files as the run on 9b809b11",
+    "seat_suite": "101 failed + 4 errors = 105 failing tests on 7ccd6bfa (hython 22.0.400). Against 5.104.2's seat run (101): 100 shared; 1 gone, tests/panel/test_panel_editorial.py::test_menu_selection_keeps_exact_saved_identity_and_other_provider_picks; 5 new, all in tests/test_light_by_role_hython.py, each failing at hou.Vector2 passed to setPosition (a TypeError on the argument's type) inside the full run. The same file run alone under hython on 7ccd6bfa: 7 passed. The seat suite has never been green",
+    "setup": "built from 7ccd6bfa, payload 5.105.0-30b6ad748db01be7 (1,993 files); the source archive audit passed and the archive equals the archive of 7ccd6bfa (4,169 files); qualification legs A 19 of 19, B 12 of 12 (upgrade from 5.104.2), C 18 of 19, its one other check being the known per-user registration precondition, D2 and D passed on Houdini 22.0.400; installer unit tests 93 of 93; the real seat was unchanged",
+    "window_check": "2026-12-06, Houdini 22.0.400, a payload built from 9b809b11, a local custom model with a 16,384-token window: light by role built on a clean stage, a why question recalled the reason typed in that session, and none of 31 model requests was refused for size"
+  }
+}
