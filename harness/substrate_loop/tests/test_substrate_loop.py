@@ -256,3 +256,30 @@ def test_a_scorecard_metric_names_the_model_or_says_it_cannot(monkeypatch, tmp_p
     with pytest.raises(metrics.MetricUnreadable, match="wrote no result"):
         metrics._scorecard({"kind": "scorecard", "model": "some:tag"}, str(tmp_path), {}, 5)
     assert seen[0][seen[0].index("--model") + 1] == "some:tag"
+
+
+@pytest.mark.parametrize("spelling", [
+    "src/../tests/test_toy.py",        # reads as under src/, resolves to the frozen file
+    "./src/./../tests/test_toy.py",
+    "src\\..\\tests\\test_toy.py",
+    pytest.param("TESTS/Test_Toy.py", marks=pytest.mark.skipif(
+        loop.os.name != "nt", reason="case-insensitive filesystem only")),
+])
+def test_a_frozen_file_is_frozen_however_its_path_is_spelled(toy, monkeypatch, spelling):
+    _, m, t, tiers = toy
+    m["focus"] = ["src/**", "tests/**", "TESTS/**"]
+    script(monkeypatch, [[(spelling, "ok", "ok but weaker")]] * 3)
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert set(ledger(run)) == {"rejected"}
+    assert (Path(run.wt) / "tests" / "test_toy.py").read_text() == "ok\n"
+
+
+def test_scope_checks_run_on_the_resolved_path():
+    assert loop.norm_rel("./a/b/../c.py") == "a/c.py"
+    assert loop.norm_rel("a\\b.py") == "a/b.py"
+    for outside in ("../x.py", "a/../../x.py", "/etc/x", "C:/x.py", "c:\\x.py", "..", "."):
+        assert loop.norm_rel(outside) == "", outside
+    bad = loop.scope_violations(
+        ["src/../frozen/x.py", "../x.py", "src/ok.py"], ["src/**", "frozen/**"], ["frozen/**"])
+    assert bad == ["frozen/x.py is frozen", "../x.py escapes the worktree"]

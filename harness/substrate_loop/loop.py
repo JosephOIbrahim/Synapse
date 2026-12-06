@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -178,7 +179,20 @@ def _glob_re(glob: str) -> re.Pattern:
             out, i = out + "[^/]", i + 1
         else:
             out, i = out + re.escape(glob[i]), i + 1
-    return re.compile(out + r"\Z")
+    # Windows opens SCORE.py for score.py: a fence that compares case would
+    # let a case variant of a frozen path through.
+    return re.compile(out + r"\Z", re.IGNORECASE if os.name == "nt" else 0)
+
+
+def norm_rel(path: str) -> str:
+    """A worktree-relative path as the filesystem will resolve it: forward
+    slashes, no `.` or `..` segments. '' when it is absolute or leaves the
+    worktree. Every scope check runs on this, never on the text as given:
+    `src/../frozen/x.py` names frozen/x.py."""
+    p = posixpath.normpath(path.strip().replace("\\", "/"))
+    if p in (".", "..") or p.startswith(("../", "/")) or re.match(r"[A-Za-z]:", p):
+        return ""
+    return p
 
 
 def _match(path: str, globs: list[str]) -> bool:
@@ -188,8 +202,11 @@ def _match(path: str, globs: list[str]) -> bool:
 
 def scope_violations(paths: list[str], focus: list[str], frozen: list[str]) -> list[str]:
     bad = []
-    for p in paths:
-        if _match(p, frozen):
+    for raw in paths:
+        p = norm_rel(raw)
+        if not p:
+            bad.append(f"{raw} escapes the worktree")
+        elif _match(p, frozen):
             bad.append(f"{p} is frozen")
         elif not _match(p, focus):
             bad.append(f"{p} is outside the mission's focus")
@@ -221,10 +238,10 @@ def apply_edits(wt: str, edits, focus, frozen) -> tuple[list[str], str]:
     """Apply SEARCH/REPLACE blocks. Returns (touched paths, error or '')."""
     touched = []
     for path, search, replace in edits:
-        rel = path.replace("\\", "/").removeprefix("./")
-        bad = scope_violations([rel], focus, frozen)
+        bad = scope_violations([path], focus, frozen)
         if bad:
             return touched, "; ".join(bad)
+        rel = norm_rel(path)
         full = (Path(wt) / rel).resolve()
         if Path(wt).resolve() not in full.parents:
             return touched, f"{rel} escapes the worktree"
@@ -530,6 +547,11 @@ class Run:
             err = "; ".join(scope_violations(touched, self.m["focus"], self.t.get("frozen", [])))
         else:
             touched, err = apply_edits(self.wt, prop.edits, self.m["focus"], self.t.get("frozen", []))
+            if not err:
+                # The fence is what git says changed, for this backend too:
+                # the check above saw the paths as the reply spelled them.
+                err = "; ".join(scope_violations(
+                    changed_paths(self.wt), self.m["focus"], self.t.get("frozen", [])))
         if not err and not changed_paths(self.wt):
             err = "no change was made" if prop.edited_in_place or prop.edits else "reply had no edit blocks"
         if not err:
