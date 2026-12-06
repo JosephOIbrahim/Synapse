@@ -686,10 +686,9 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
     assert all(b.contains(text_box(w, panel)) for w, b in zip(tail, tail_boxes))
     assert all(not a.intersects(b) for i, a in enumerate(tail_boxes) for b in tail_boxes[i + 1:])
     if footer._columns == 3:
-        # Three columns: one row, and each cell sits on the grid column above it.
+        # Three columns: the two tail cells share one row, half the grid each
+        # (the edge and equal-width checks above hold them to the grid).
         assert len(tail_rows) == 1
-        assert [b.left() for b in tail_boxes] == [b.left() for b in grid[:3]]
-        assert [b.right() for b in tail_boxes] == [b.right() for b in grid[:3]]
     for widget in tail:
         expose_footer(panel, widget)
 
@@ -716,7 +715,10 @@ def test_connection_insets_align_to_actions_and_retain_evidence(make_panel, monk
     # Deliberately do not derive location from the model's name. The prepared
     # connection owns it, including while the selected next model differs.
     evidence = "Current task: ollama/cloud-sounding-name\nLocal: runtime evidence"
-    facts = SimpleNamespace(location="Local", description=evidence)
+    # A fresh check: between tasks the chip shows what the last check found
+    # (5.105.1), so the prepared facts carry when they were checked.
+    facts = SimpleNamespace(location="Local", description=evidence, spec=None,
+                            checked_at=1.0, fresh=lambda: True)
     connection = SimpleNamespace(facts=facts, provider=SimpleNamespace(resolve_key=lambda: "test"),
                                  release=lambda: None)
     monkeypatch.setattr(panel, "_prepare_connection", lambda: connection)
