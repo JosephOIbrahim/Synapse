@@ -461,10 +461,15 @@ def test_token_readout_worker_fontload_and_shelf_unchanged():
     # before QuickStart can retain its minimum width. Supersede only the shelf
     # pin with the reviewed source digest (universal newlines, UTF-8), never HEAD.
     # test_panel_shelf_open and test_bp2_paneltruth_float_fix prove the behavior.
+    # 5.105.1 (Joe's ruling, 2026-12-06): the panel opens in its own split beside
+    # the Network Editor instead of on top of it, and Houdini's copied editor is
+    # closed one event-loop turn later (an immediate close crashed 22.0.400).
+    # test_panel_opens_beside_network proves that behavior; the M6 creation path
+    # is unchanged.
     shelf = (ROOT / "houdini/scripts/python/synapse_shelf.py").read_text(encoding="utf-8")
     assert hashlib.sha256(shelf.encode("utf-8")).hexdigest() == (
-        "b46788aafd73f792b0dafa4474c97437d91d03766ad4a6752272888741be34a2"
-    ), "Shelf differs from the reviewed M6 interface-at-creation source"
+        "c95595fcb8d85ee85fb3b83cdfd89256b5a3ff24ae35bd6d5bc488687eac7f41"
+    ), "Shelf differs from the reviewed 5.105.1 open-beside-the-network source"
 
 
 def camera_census():

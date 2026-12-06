@@ -25,6 +25,7 @@ from .handler_helpers import (
     _apply_section_boxes,
 )
 from .solaris_graph_plan import resolve_plan, observed_inputs, observed_display
+from . import ui_hands
 # Rank table is the single source of truth for both wiring order (assemble) and
 # the M10 section bands here -- imported, never duplicated. Sibling data import,
 # no cycle (assemble -> handler_helpers, graph -> handler_helpers + assemble).
@@ -357,9 +358,67 @@ def _context_bounds(nodes):
         return None
 
 
+def _display_may_move(display_hou, display_before, display_known) -> bool:
+    """A build moves the display flag only when nothing was displayed, or when
+    its display node sits downstream of the node that was displayed -- it
+    extends the chain the artist is looking at. It never takes the flag to a
+    node that the displayed chain does not reach (an unconnected node, a side
+    branch), and never when the displayed node could not be read.
+    """
+    if not display_known:
+        return False
+    if display_before is None:
+        return True
+    try:
+        if display_hou.path() == display_before:
+            return True
+        return any(node.path() == display_before for node in display_hou.inputAncestors())
+    except Exception as exc:  # noqa: BLE001 -- unreadable: leave the flag alone
+        logger.debug("build_graph: display chain unreadable: %s", exc)
+        return False
+
+
+def _display_kept_reason(moved_or_not_ours, display_before, display_known):
+    """Why the build left the display flag where it was; None when it did not."""
+    if moved_or_not_ours:
+        return None
+    if not display_known:
+        return "the display flag was left alone: the displayed node could not be read"
+    return ("the display flag stayed on %s: the new node is not downstream of it"
+            % display_before)
+
+
+def _frame_if_untouched(parent_node, nodes, current):
+    """Frame the new nodes only when the artist's hands are off the network.
+
+    Returns ``(framed, reason)``. ``reason`` is None when framed, else the
+    plain-words cause. SYNAPSE never moves the artist's selection or view out
+    from under them: selection, current node and view must still be exactly
+    what SYNAPSE last saw (``ui_hands``), or the build leaves all three alone.
+    """
+    try:
+        if not nodes or not hou.isUIAvailable():
+            return False, "no Houdini window"
+        untouched, reason = ui_hands.artist_untouched()
+        if not untouched:
+            return False, reason
+        framed = _frame_new_nodes(parent_node, nodes, current)
+        # Whatever that left (it selects before it frames, so a failed framing
+        # can still have moved the selection) is the state SYNAPSE last saw;
+        # the view is re-read once the animated move has ended.
+        ui_hands.schedule_settle(ui_hands.mark_seen(), _FRAME_TRANSITION)
+        if framed:
+            return True, None
+        return False, "no Network Editor showing this network could be framed"
+    except Exception as exc:  # noqa: BLE001 -- cosmetic, never fatal
+        logger.debug("build_graph: framing skipped: %s", exc)
+        return False, "the selection and view could not be read"
+
+
 def _frame_new_nodes(parent_node, nodes, current) -> bool:
     """Best-effort: select ``nodes`` in every Network Editor showing
     ``parent_node``, make ``current`` the current node, and frame them.
+    Call it only through :func:`_frame_if_untouched`.
 
     Returns True only when at least one editor was framed. A no-op returning
     False when there is no UI (hython), no ``hou.ui``, no editor on this
@@ -1049,6 +1108,7 @@ class SolarisGraphMixin:
             parms_changed = False
             connections_changed = False   # did any wire actually move this build?
             connections_made = []
+            display_allowed = True
 
             # B5: reject unknown types BEFORE opening the undo group, so a bad
             # type costs nothing instead of rolling back a whole graph.
@@ -1294,7 +1354,13 @@ class SolarisGraphMixin:
                         # node -- it may already sit upstream of its own downstream
                         # chain (merge -> rendersettings -> rop), and stealing the
                         # flag would blank the viewport/export the artist set up.
+                        # Nor onto a node the displayed chain does not reach:
+                        # an unconnected or side-branch node would blank the
+                        # viewport the artist is looking at.
+                        display_allowed = _display_may_move(
+                            display_hou, display_before, display_known)
                         if (display_node_id not in existing_nids
+                                and display_allowed
                                 and hasattr(display_hou, "setDisplayFlag")):
                             try:
                                 display_hou.setDisplayFlag(True)
@@ -1418,13 +1484,14 @@ class SolarisGraphMixin:
             # undo group has closed (selection is not undoable, and a framing
             # failure must never roll back a good build). No-op in hython.
             framed = False
+            frame_skipped = "nothing new to frame" if frame else "frame was false"
             if frame and (nodes_created or moved):
                 frame_ids = [nid for nid in sorted_ids if nid not in existing_nids
                              and (nid in created_ids or id_to_hou[nid].path() in moved)]
                 current = (display_hou if display_node_id not in existing_nids
                            else (id_to_hou[frame_ids[-1]] if frame_ids else None))
-                framed = _frame_new_nodes(parent_node,
-                                          [id_to_hou[nid] for nid in frame_ids], current)
+                framed, frame_skipped = _frame_if_untouched(
+                    parent_node, [id_to_hou[nid] for nid in frame_ids], current)
 
             return {
                 "status": status,
@@ -1454,6 +1521,11 @@ class SolarisGraphMixin:
                 "ambiguous_merges": ambiguous_merges,
                 "badges": badge_report,
                 "framed": framed,
+                # why the build left the artist's selection and view alone
+                "frame_skipped": None if framed else frame_skipped,
+                "display_kept": _display_kept_reason(
+                    display_node_id in existing_nids or display_allowed,
+                    display_before, display_known),
                 "warnings": warnings,
                 "dry_run": False,
             }

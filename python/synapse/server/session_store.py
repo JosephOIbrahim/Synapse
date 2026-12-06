@@ -63,12 +63,31 @@ def _resolve_store_dir() -> str:
         try:
             hip_path = hou.hipFile.path()
             if hip_path:
-                hip_dir = os.path.dirname(hip_path)
-                if hip_dir and os.path.isdir(hip_dir):
-                    return os.path.join(hip_dir, "claude")
+                scene_dir = _scene_dir(hip_path)
+                if scene_dir:
+                    return os.path.join(scene_dir, "claude")
         except Exception:
             pass
     return os.path.join(tempfile.gettempdir(), "synapse_session")
+
+
+def _scene_dir(hip_path: str) -> Optional[str]:
+    """The folder whose ``claude/`` holds this scene's files, or None when
+    there is none (the caller then uses its temp folder).
+
+    For a saved scene that is the hip file's folder, as before. A scene that
+    was never saved reports a path under Houdini's own install folder
+    (``.../Houdini 22.0.400/bin/untitled.hip``), where a user may not write, so
+    it resolves to the launch session's per-user folder that scene memory uses.
+    Joining ``claude`` onto the hip path's own folder there is what made every
+    save on an untitled scene fail with "Access is denied" and lose the
+    conversation. One detector decides "never saved": the memory store's."""
+    from synapse.memory import scene_memory
+    from synapse.memory.store import hip_is_unsaved
+    if hip_is_unsaved(hip_path, hou):
+        return scene_memory.unsaved_memory_base()
+    hip_dir = os.path.dirname(hip_path)
+    return hip_dir if hip_dir and os.path.isdir(hip_dir) else None
 
 
 def conversation_path(path: Optional[str] = None) -> str:

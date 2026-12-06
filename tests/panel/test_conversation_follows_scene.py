@@ -82,6 +82,11 @@ def scenes(monkeypatch, tmp_path):
     monkeypatch.setattr(session_store, "hou", SimpleNamespace(
         hipFile=SimpleNamespace(path=lambda: current[0])))
     monkeypatch.setattr(sys.modules["hou"], "hipFileEventType", EVENTS, raising=False)
+    # A never-saved scene's store is the per-user session folder, not the hip
+    # path's own folder. Here that folder is `launch`, so no test reaches a
+    # real temp folder.
+    from synapse.memory import scene_memory
+    monkeypatch.setattr(scene_memory, "unsaved_memory_base", lambda: str(launch))
 
     def open_scene(name):
         current[0] = str(hips[name])

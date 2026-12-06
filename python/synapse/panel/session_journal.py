@@ -104,11 +104,17 @@ def _resolve_log_dir() -> str:
     if _HOU_AVAILABLE and hou is not None:
         try:
             from synapse.server.main_thread import run_on_main
-            hip_path = run_on_main(hou.hipFile.path, label="session_journal:scene_path")
-            if hip_path:
-                hip_dir = os.path.dirname(hip_path)
-                if hip_dir and os.path.isdir(hip_dir):
-                    return os.path.join(hip_dir, "claude")
+            # The same folder the conversation uses: an unsaved scene's path is
+            # under Houdini's install folder. Resolved in ONE main-thread call,
+            # because the unsaved check and its folder read hou as well.
+            from synapse.server.session_store import _scene_dir
+
+            def _resolve():
+                hip_path = hou.hipFile.path()
+                return _scene_dir(hip_path) if hip_path else None
+            scene_dir = run_on_main(_resolve, label="session_journal:scene_dir")
+            if scene_dir:
+                return os.path.join(scene_dir, "claude")
         except Exception:
             pass
     return os.path.join(tempfile.gettempdir(), "synapse_journal")

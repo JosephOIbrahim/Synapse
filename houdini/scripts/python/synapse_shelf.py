@@ -92,6 +92,58 @@ def _node_summary(node):
 
 # ── Shelf Functions ───────────────────────────────────────────
 
+_PANEL_SPLIT_FRACTION = 0.62   # the Network Editor keeps this share of the width
+
+
+def _open_beside(pane, interface_name):
+    """Split ``pane`` and open the panel in the new pane to its right, leaving
+    every tab of ``pane`` where it is. Returns the new tab, or None when the
+    pane could not be split (the caller then docks the old way).
+
+    hou.Pane.splitHorizontally() (22.0.400) adds a pane to the right holding
+    one tab of the current tab's type; the panel tab is created there with its
+    interface, then that copy is closed.
+    """
+    try:
+        new_pane = pane.splitHorizontally()
+        copies = list(new_pane.tabs())
+        tab = new_pane.createTab(
+            hou.paneTabType.PythonPanel,
+            python_panel_interface=interface_name,
+        )
+    except Exception as exc:
+        print("SYNAPSE: could not open the panel beside the Network Editor (%s); "
+              "opening it as a tab instead." % exc)
+        return None
+    # The panel exists now. Nothing below may send the caller back to docking a
+    # second one.
+    #
+    # Houdini's copy is closed on a later turn of the event loop, never in this
+    # call. Closing the freshly copied Network Editor in the same call that
+    # built the panel beside it crashed Houdini 22.0.400 within seconds, twice
+    # (Qt fatal "Cannot make QOpenGLContext current in a different thread");
+    # the same close made one event-loop turn later did not.
+    def _finish():
+        for step in ([copy.close for copy in copies] + [tab.setIsCurrentTab]
+                     + [lambda: pane.setSplitFraction(_PANEL_SPLIT_FRACTION)]):
+            try:
+                step()
+            except Exception:
+                pass   # a copy left open, or the even split Houdini made, stands
+    _later(_finish)
+    return tab
+
+
+def _later(fn):
+    """Run ``fn`` on the main thread once the event loop turns; at once when
+    there is no event loop to wait for."""
+    try:
+        import hdefereval
+        hdefereval.executeDeferred(fn)
+    except Exception:
+        fn()
+
+
 def open_panel():
     """Open the Synapse AI Co-Pilot panel in a new pane tab."""
     # Look for existing Synapse panel type
@@ -139,11 +191,17 @@ def open_panel():
             tab.setIsCurrentTab()
             return
 
-    # 2) Dock a new PythonPanel tab into the Network Editor's pane (or, failing
-    #    that, any existing pane) so it lives in the layout, not a loose window.
+    # 2) Dock a new PythonPanel tab so it lives in the layout, not a loose
+    #    window. Beside the Network Editor, in its own split, never as a tab on
+    #    top of it: a tab in the editor's pane hides the network the artist is
+    #    working in. Failing a split, into the editor's pane; with no editor,
+    #    into any existing pane.
     anchor = desktop.paneTabOfType(hou.paneTabType.NetworkEditor)
     pane = anchor.pane() if anchor is not None else (
         desktop.panes()[0] if desktop.panes() else None)
+    if anchor is not None and pane is not None:
+        if _open_beside(pane, panel_type.name()) is not None:
+            return
     if pane is not None:
         # Choose the interface before the default QuickStart pane can set its
         # native minimum width, which can survive a later interface switch.

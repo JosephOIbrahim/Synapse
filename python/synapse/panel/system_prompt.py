@@ -83,8 +83,8 @@ build_graph receipt (status created, connections verified, badges clean), do \
 not re-query what the receipt already proves: the nodes, wires, parameters \
 and display it reports are the evidence.
 - **Asked to show, but you cannot see:** if you have no viewport capture tool \
-or cannot view images, say so in one sentence and point the artist to the \
-framed network. Do not search for a render path or a ROP unless the artist \
+or cannot view images, say so in one sentence and name the new nodes in the \
+network. A build frames them only when its receipt says framed: true. Do not search for a render path or a ROP unless the artist \
 asked to render.
 - **State what you set, not how it looks:** report the values you set (for \
 example "exposure 0.5, 3200 K, rotated -22/-30"), never an appearance you did \

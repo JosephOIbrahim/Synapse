@@ -263,7 +263,7 @@ class TestHandlerFlags:
         sandwich = src.index("with cook_sandwich(", group)
         check = src.index("_cook_and_collect_badges(\n", sandwich)
         rollback = src.index("hou.undos.performUndo()", check)
-        frame = src.index("_frame_new_nodes(parent_node", rollback)
+        frame = src.index("_frame_if_untouched(", rollback)
         assert group < sandwich < check < rollback < frame
         # `if badge_check:` is a sibling of `with cook_sandwich(` (same indent),
         # i.e. it runs after the sandwich closed and restored the update mode,

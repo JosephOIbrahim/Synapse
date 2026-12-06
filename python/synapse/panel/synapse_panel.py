@@ -4155,6 +4155,14 @@ class SynapsePanel(QtWidgets.QWidget):
                                         provider=connection.provider)
             logger.info("Worker roster at send: %d tools",
                         len(getattr(self._worker, "_tools", None) or ()))
+        # The selection, current node and view as the artist left them when
+        # they sent. A build in this turn frames its nodes only while all three
+        # are still this; once the artist touches the network, it is theirs.
+        try:
+            from synapse.server import ui_hands
+            ui_hands.mark_seen()
+        except Exception:
+            logger.debug("ui_hands baseline not taken", exc_info=True)
         self._worker.token_received.connect(self._on_token)
         self._worker.stream_done.connect(self._on_done)
         self._worker.stream_error.connect(self._on_error)
