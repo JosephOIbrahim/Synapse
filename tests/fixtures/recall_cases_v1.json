@@ -1,0 +1,2209 @@
+{
+ "note": "Records are listed oldest first; R<n> is the n-th record. 'found' is what recall must return, best first. 'before' is what the matcher returned before node names were split (commit 6b7ba783), kept for comparison only.",
+ "cases": [
+  {
+   "question": "explodeControl",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "explodecontrol",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is explodeSeed here",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "explodeRing",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "explode_seed",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "noise_seed",
+   "records": [
+    [
+     "Noise amplitude 0.5 on the rock"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "what did we decide about the noise seed",
+   "records": [
+    [
+     "Noise seed locked at 42 for the rock"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "what did we decide about the noise seed",
+   "records": [
+    [
+     "Noise amplitude 0.5 on the rock"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "explodeSeed",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ],
+    [
+     "Noise seed locked at 42"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "polyReduce",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "polyreduce",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "polyReduce",
+   "records": [
+    [
+     "polyreduce at 50 percent on the rock"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "poly reduce",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "polyExtrude",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why only the hero sphere",
+   "records": [
+    [
+     "Hero sphere blue metallic"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "readOnly",
+   "records": [
+    [
+     "Read the cache from disk"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "read_only flag",
+   "records": [
+    [
+     "Read the cache from disk with a flag"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the wing ring red",
+   "records": [
+    [
+     "Wing control added"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "bed fly",
+   "records": [
+    [
+     "Bed sheet cloth sim at 5 substeps"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "fly_rig",
+   "records": [
+    [
+     "Rig the dragon with FK"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the rig fully FK",
+   "records": [
+    [
+     "Rig the dragon with FK"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the camera locked early",
+   "records": [
+    [
+     "Lock the shot camera at frame 1001"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the key light dimly lit",
+   "records": [
+    [
+     "Key light at 0.2 exposure"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why did we render the daily",
+   "records": [
+    [
+     "Render at half res"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why was the fog axed",
+   "records": [
+    [
+     "Fog removed from shot 10"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why was the fog sadly cut",
+   "records": [
+    [
+     "Fog removed from shot 10"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "openexr",
+   "records": [
+    [
+     "Write OpenEXR with DWAA"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "OpenEXR",
+   "records": [
+    [
+     "Write openexr with DWAA"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why OpenEXR compression",
+   "records": [
+    [
+     "Write OpenEXR with DWAA compression"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "materialx",
+   "records": [
+    [
+     "Use MaterialX standard surface on hero"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "MaterialX",
+   "records": [
+    [
+     "Use materialx standard surface on hero"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "material",
+   "records": [
+    [
+     "Use MaterialX for export"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "what shader on the hero",
+   "records": [
+    [
+     "Use MaterialX for export of hero"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "heroMaterialX",
+   "records": [
+    [
+     "Use MaterialX on the hero"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "srgb",
+   "records": [
+    [
+     "Texture input is sRGB"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "sRGB",
+   "records": [
+    [
+     "Texture input is srgb"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subd",
+   "records": [
+    [
+     "Hero uses subD level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "Hero uses subD level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why subD",
+   "records": [
+    [
+     "Use sub-surface scattering on the hero skin"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "lookdev",
+   "records": [
+    [
+     "lookDev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "lookDev",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "LookDev",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "lookdev",
+   "records": [
+    [
+     "LookDev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "How are we handling lookDev?",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "How are we handling lookdev?",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "How are we handling lookdev?",
+   "records": [
+    [
+     "lookDev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "How are we handling lookDev?",
+   "records": [
+    [
+     "lookDev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is subD only on the hero",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is subD fully applied",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why was subD added",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "keyLightR",
+   "records": [
+    [
+     "keyLightL at 2 stops over"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keyLightL at 2 stops over"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "keylightl",
+   "records": [
+    [
+     "keyLightL at 2 stops over"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keylightl at 2 stops over"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "arm_L",
+   "records": [
+    [
+     "arm_R control scaled up"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "arm_R",
+   "records": [
+    [
+     "arm_R control scaled up"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "wing_L",
+   "records": [
+    [
+     "wing rig added"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "lookdev",
+   "records": [
+    [
+     "Use lookDev turntable as the review format",
+     "reviewers know it"
+    ],
+    [
+     "Hero sphere is blue",
+     "matches the lookDev turntable"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "subd",
+   "records": [
+    [
+     "Hero uses subD level 2",
+     "smooth silhouette"
+    ],
+    [
+     "Displacement bound 0.1",
+     "because the subD level is 2"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "why subd",
+   "records": [
+    [
+     "Hero uses subd level 2",
+     "smooth silhouette"
+    ],
+    [
+     "Displacement bound 0.1",
+     "because the subd level is 2"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "explode control",
+   "records": [
+    [
+     "explodeControl added to the asset",
+     "layout check"
+    ],
+    [
+     "Camera pushed in",
+     "to see the explodeControl better"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": []
+  },
+  {
+   "question": "explodeControl",
+   "records": [
+    [
+     "explodeControl added to the asset",
+     "layout check"
+    ],
+    [
+     "Camera pushed in",
+     "to see the explodeControl better"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "explodecontrol",
+   "records": [
+    [
+     "explodeControl added to the asset",
+     "layout check"
+    ],
+    [
+     "Camera pushed in",
+     "to see the explodeControl better"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "hero sphere color",
+   "records": [
+    [
+     "Hero sphere is red",
+     "old"
+    ],
+    [
+     "Hero sphere is blue",
+     "new"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "hero sphere",
+   "records": [
+    [
+     "Hero sphere is blue"
+    ],
+    [
+     "Focus distance 2m",
+     "on the hero sphere"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "keyLight",
+   "records": [
+    [
+     "keyLight at 2 stops over the fill"
+    ],
+    [
+     "Fill at half",
+     "relative to keyLight"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "keylight",
+   "records": [
+    [
+     "keyLight at 2 stops over the fill"
+    ],
+    [
+     "Fill at half",
+     "relative to keyLight"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "key_light",
+   "records": [
+    [
+     "key_light at 2 stops over the fill"
+    ],
+    [
+     "Fill at half",
+     "relative to key_light"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "rimLight color",
+   "records": [
+    [
+     "rimLight is warm orange"
+    ],
+    [
+     "Fill at half",
+     "rimLight color stays"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "why is the explodeControl oddly placed",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why was explodeControl newly added",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is explode_control badly named",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "how are we handling the explodeControl",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is the aged copper used",
+   "records": [
+    [
+     "Aged copper on the statue"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why truly red",
+   "records": [
+    [
+     "Hero sphere is red"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the seed only 42",
+   "records": [
+    [
+     "Noise seed locked at 42"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "Rendering the hero sphere",
+   "records": [
+    [
+     "Hero sphere blue"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is renderSeed fixed",
+   "records": [
+    [
+     "Render at half res"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is heroRing shaded",
+   "records": [
+    [
+     "Hero sphere blue metallic"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the string light on",
+   "records": [
+    [
+     "Key light at 2 stops"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "hero assembly",
+   "records": [
+    [
+     "Hero sphere is blue"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "explodeSlider",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "SYNAPSE_explode_control",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "SYNAPSE_wing_control",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "explodeControlL",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "ExplodeControl",
+   "records": [
+    [
+     "Add explode control for the layout check",
+     "The lead asked to see the internal parts"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "ExplodeControl",
+   "records": [
+    [
+     "ExplodeControl added"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "explode control",
+   "records": [
+    [
+     "ExplodeControl added"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ],
+    [
+     "Use 4 sub steps on the cloth sim"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why subD",
+   "records": [
+    [
+     "Use 4 sub steps on the cloth sim"
+    ],
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R1"
+   ],
+   "before": [
+    "R1"
+   ]
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keylightl at 2 stops over"
+    ],
+    [
+     "Key light rig is three point"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "lookDev",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ],
+    [
+     "Look approved on the dev branch"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "wing_R",
+   "records": [
+    [
+     "wing_L control scaled up"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is footIkL offset",
+   "records": [
+    [
+     "footIkR offset by 2 units"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "legCtrlR",
+   "records": [
+    [
+     "legCtrlL scaled to 1.5"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "Hero uses subD level 2",
+     "smooth"
+    ],
+    [
+     "Displacement bound 0.1",
+     "the subD level is 2"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "SubD",
+   "records": [
+    [
+     "Hero uses subD level 2",
+     "smooth"
+    ],
+    [
+     "Displacement bound 0.1",
+     "the subD level is 2"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "why lookdev",
+   "records": [
+    [
+     "lookDev renders in Karma XPU",
+     "speed"
+    ],
+    [
+     "Hero sphere is blue",
+     "approved in lookDev"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "polyreduce",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock",
+     "speed"
+    ],
+    [
+     "Rock displacement off",
+     "polyReduce already ate the detail"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "why did we use polyreduce",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock",
+     "speed"
+    ],
+    [
+     "Rock displacement off",
+     "polyReduce already ate the detail"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "Why was lookDev moved?",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "What are we using for lookDev lighting?",
+   "records": [
+    [
+     "lookdev hdri is the studio softbox"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "Is subD being applied?",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is polyReduce running",
+   "records": [
+    [
+     "polyreduce at 50 percent"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the fog dimly lit",
+   "records": [
+    [
+     "Fog density 0.1"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the rim oddly bright",
+   "records": [
+    [
+     "Rim light at 3 stops"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the camera idly drifting",
+   "records": [
+    [
+     "Shot camera drift is intentional"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the lake iced over",
+   "records": [
+    [
+     "Lake surface uses frozen shader"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the ugly banding there",
+   "records": [
+    [
+     "Banding accepted in the sky"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why was the hero eyed up",
+   "records": [
+    [
+     "Hero sphere blue"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "explode_control_2",
+   "records": [
+    [
+     "Add explode control for the layout check"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is noiseSeed 42",
+   "records": [
+    [
+     "Noise seed locked at 42"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "noiseseed",
+   "records": [
+    [
+     "noiseSeed locked at 42"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is mtlX used",
+   "records": [
+    [
+     "Use mtlx export for lookdev"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "heroSphere",
+   "records": [
+    [
+     "Hero sphere is blue"
+    ],
+    [
+     "Hero cube is red"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "heroCube",
+   "records": [
+    [
+     "Hero sphere is blue"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "redBed",
+   "records": [
+    [
+     "Red carpet in the hall"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the bed red",
+   "records": [
+    [
+     "Bed sheet is red"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "flyCam",
+   "records": [
+    [
+     "Shot camera at 50mm"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the fly camera only orbiting",
+   "records": [
+    [
+     "Fly camera orbits the hero"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "ringLight",
+   "records": [
+    [
+     "Ring light behind the camera"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "ringLight",
+   "records": [
+    [
+     "Key light at 2 stops"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is the poly count low",
+   "records": [
+    [
+     "Poly count capped at 1M"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "polyCount",
+   "records": [
+    [
+     "Reduce count of scatter points"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "lookdev",
+   "records": [
+    [
+     "Hero sphere is blue",
+     "matches the lookDev turntable"
+    ],
+    [
+     "Use lookDev turntable as the review format",
+     "reviewers know it"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "subd",
+   "records": [
+    [
+     "Displacement bound 0.1",
+     "because the subD level is 2"
+    ],
+    [
+     "Hero uses subD level 2",
+     "smooth silhouette"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "How are we handling lookDev?",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "Why was lookDev moved?",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is subD only on the hero",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why was subD added",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "Is subD being applied?",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is polyReduce running",
+   "records": [
+    [
+     "polyreduce at 50 percent"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "lookdev",
+   "records": [
+    [
+     "Use lookDev turntable as the review format",
+     "reviewers know it"
+    ],
+    [
+     "Hero sphere is blue",
+     "matches the lookDev turntable"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "subd",
+   "records": [
+    [
+     "Hero uses subD level 2"
+    ],
+    [
+     "Displacement bound 0.1",
+     "because the subD level is 2"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "SubD",
+   "records": [
+    [
+     "Hero uses subD level 2"
+    ],
+    [
+     "Displacement bound 0.1",
+     "because the subD level is 2"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "why did we use polyreduce",
+   "records": [
+    [
+     "polyReduce at 50 percent on the rock"
+    ],
+    [
+     "Rock displacement off",
+     "polyReduce already ate the detail"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "keylight",
+   "records": [
+    [
+     "keyLight at 2 stops over"
+    ],
+    [
+     "Fill reduced",
+     "so the keyLight reads"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "explodecontrol",
+   "records": [
+    [
+     "explodeControl added to the asset"
+    ],
+    [
+     "Camera pushed in",
+     "to see the explodeControl better"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "keyLightR",
+   "records": [
+    [
+     "keyLightL at 2 stops over"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keyLightL at 2 stops over"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "arm_L",
+   "records": [
+    [
+     "arm_R control scaled up"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "arm_R",
+   "records": [
+    [
+     "arm_R control scaled up"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "legCtrlR",
+   "records": [
+    [
+     "legCtrlL scaled to 1.5"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "wing_R",
+   "records": [
+    [
+     "wing_L control scaled up"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why subD",
+   "records": [
+    [
+     "Use sub-surface scattering on the hero skin"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "light_2",
+   "records": [
+    [
+     "light_3 moved behind the set"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "lookDev",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ],
+    [
+     "Look approved on the dev branch"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ],
+    [
+     "Use 4 sub steps on the cloth sim"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keylightl at 2 stops over"
+    ],
+    [
+     "Key light rig is three point"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the key light dimly lit",
+   "records": [
+    [
+     "Key light at 0.2 exposure"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why was the fog axed",
+   "records": [
+    [
+     "Fog removed from shot 10"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the camera idly drifting",
+   "records": [
+    [
+     "Shot camera drift is intentional"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the ugly banding there",
+   "records": [
+    [
+     "Banding accepted in the sky"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "what did we decide about the noise seed",
+   "records": [
+    [
+     "Noise amplitude 0.5 on the rock"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is the wing control here",
+   "records": [
+    [
+     "Add explode control for the layout check"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is explodeControlA here",
+   "records": [
+    [
+     "Add explode control for the layout check"
+    ]
+   ],
+   "found": [],
+   "before": []
+  }
+ ]
+}

@@ -284,31 +284,41 @@ _RECALL_WHOLE_NAME = re.compile(
     "(" + "|".join(re.escape(n) for n in _RECALL_WHOLE_NAMES) + ")", re.IGNORECASE)
 
 
+def _recall_word_parts(word: str) -> tuple:
+    """(parts, one-word forms) of one written word, casefolded. A node-style
+    name splits into its words: ``SYNAPSE_explode_control`` and
+    ``explodeControl`` read as "synapse explode control" / "explode control".
+    A model asked "why is this control here?" with the node selected sends
+    the node's NAME, and as one token that name answered nothing (live seat
+    test, 2026-11-28). The one-word forms are the camel pieces that split:
+    a record that says "subD" also answers the word "subd"."""
+    parts, joined = [], []
+    for chunk in word.split("_"):
+        # A product name that camel-splits into another word stays whole,
+        # wherever it sits in the name: heroMaterialX, MaterialXLookdev.
+        # "MaterialX" as "material" + "x" answered any shader question.
+        for piece in _RECALL_WHOLE_NAME.split(chunk):
+            if piece.casefold() in _RECALL_WHOLE_NAMES:
+                parts.append(piece.casefold())
+            elif piece[:1].islower():
+                split = [p.casefold() for p in _RECALL_CAMEL.split(piece) if p]
+                parts.extend(split)
+                if len(split) > 1:
+                    joined.append(piece.casefold())
+            elif piece:
+                parts.append(piece.casefold())
+    return parts, joined
+
+
 def _recall_words(text: str, joined: bool = False) -> list:
-    """Whole words of ``text``, casefolded, with node-style names split into
-    their words: ``SYNAPSE_explode_control`` and ``explodeControl`` read as
-    "synapse explode control" / "explode control". A model asked "why is this
-    control here?" with the node selected sends the node's NAME, and as one
-    token that name answered nothing (live seat test, 2026-11-28). Splitting keeps the
-    whole-word guard: parts are whole words of the name."""
+    """Whole words of ``text``, casefolded, names split into their parts.
+    With ``joined`` a split name's one-word form follows its parts."""
     out = []
     for word in re.findall(r"\w+", text):
-        for chunk in word.split("_"):
-            # A product name that camel-splits into another word stays whole:
-            # "MaterialX" as "material" + "x" answered any shader question.
-            # wherever it sits in the name: heroMaterialX, MaterialXLookdev.
-            for piece in _RECALL_WHOLE_NAME.split(chunk):
-                if piece.casefold() in _RECALL_WHOLE_NAMES:
-                    out.append(piece.casefold())
-                elif piece[:1].islower():
-                    parts = [p.casefold() for p in _RECALL_CAMEL.split(piece) if p]
-                    out.extend(parts)
-                    if joined and len(parts) > 1:
-                        # A record also answers to the name written as one
-                        # word: "subD" is found by "subd", "lookDev" by "lookdev".
-                        out.append(piece.casefold())
-                elif piece:
-                    out.append(piece.casefold())
+        parts, whole = _recall_word_parts(word)
+        out.extend(parts)
+        if joined:
+            out.extend(whole)
     return out
 
 
@@ -318,15 +328,7 @@ def _recall_tokens(text: str, joined: bool = True) -> list:
     return [_fold_recall_word(w) for w in _recall_words(text, joined=joined)]
 
 
-def _recall_terms(query: str) -> set:
-    """The meaningful terms of a question: its words minus filler (checked
-    before and after folding) and the stray letters of contractions."""
-    return {
-        _fold_recall_word(w) for w in _recall_words(query)
-        if w not in _RECALL_FILLER and (len(w) > 1 or w.isdigit())
-    } - _RECALL_FILLER_KEYS
-
-
+# Words that ask for a VALUE rather than name a thing: "what focal length is
 # Words that ask for a VALUE rather than name a thing: "what focal length is
 # the shot camera?" is about the shot camera, and the record answers with
 # "50mm", not with "focal length". These terms help a record that has them
@@ -341,42 +343,93 @@ _RECALL_VALUE_WORDS = frozenset(_fold_recall_word(w) for w in (
 
 
 def _recall_is_inflected(word: str) -> bool:
-    """True when ``word`` is a real -ing/-ed/-ly form: the suffix leaves a
-    stem as long as _stem_recall_word requires before it strips one. "wing",
-    "ring", "red" and "bed" are words in their own right, not verb forms, and
-    a question about the wing control is about a wing (2026-12-05)."""
-    for suffix, keep in (("ing", 3), ("ed", 3), ("ly", 4)):
-        if word.endswith(suffix) and len(word) - len(suffix) >= keep:
-            return True
+    """True when ``word`` reads as an -ing/-ed/-ly form: the suffix leaves a
+    stem of some length. "wing", "ring", "red" and "bed" are words in their
+    own right, not verb forms, and a question about the wing control is
+    about a wing (2026-12-05). Only a word the question wrote on its own is
+    ever tested: a part of a node name is never a verb."""
+    for suffix, keep in (("ing", 3), ("ed", 2), ("ly", 2)):
+        stem = word[:-len(suffix)]
+        if word.endswith(suffix) and len(stem) >= keep:
+            # "seed", "feed", "reed": a two-letter stem ending in "e" is a
+            # noun in -eed, not a verb form ("axed", "aged" are).
+            return not (suffix == "ed" and len(stem) == 2 and stem.endswith("e"))
     return False
 
 
-# Short words the rule above reads as subjects and that are not: a question
-# holding one of them found nothing. Closed on purpose; "seed", "poly" and
-# "belly" are subjects and stay out.
-_RECALL_SHORT_ADVERBS = frozenset({"only", "fully", "oddly", "newly", "truly", "badly", "aged"})
+def _recall_question(query: str) -> tuple:
+    """(required terms, value terms, loose terms, names) of a question.
 
+    A plain word is a term: folded, minus filler and the stray letters of
+    contractions. A question made only of value words requires them all.
+    Loose terms are the keys of verb- and adverb-shaped plain words (-ing,
+    -ed, -ly): they stay required when the store knows them, but their
+    absence never trips the coverage guard, because "how are we handling
+    the X" is still a question about X.
 
-def _recall_split_terms(query: str) -> tuple:
-    """(required terms, value terms, loose terms) of a question. A question
-    made only of value words requires them all. Loose terms are the keys of
-    verb- and adverb-shaped words (-ing, -ed, -ly): they stay required when
-    the store knows them, but their absence never trips the coverage guard,
-    because "how are we handling the X" is still a question about X."""
-    terms = _recall_terms(query)
-    required = terms - _RECALL_VALUE_WORDS
-    # Only a word the question wrote on its own can be loose. A part split
-    # out of a node name (explodeSeed, noise_seed) is half of a subject: were
-    # it loose, the other half alone would find an unrelated record.
-    loose = set()
+    A node-style NAME (``keyLightL``, ``noise_seed``) is ONE required term,
+    ``names[term] = (name as one word, its parts)``. A record answers it by
+    holding the name as written in one word, or every one of its parts,
+    never some of them: ``keyLightR`` is not answered by a record about
+    ``keyLightL``, nor ``explodeSeed`` by one about an explode control. A
+    one-letter part stays (it is the side or the index); longer filler parts
+    ("synapse") go."""
+    plain, loose, names = set(), set(), {}
     for word in re.findall(r"\w+", query):
-        parts = _recall_words(word)
-        if len(parts) == 1 and (_recall_is_inflected(parts[0])
-                                or parts[0] in _RECALL_SHORT_ADVERBS):
-            loose.add(_fold_recall_word(parts[0]))
-    if not required:
-        return terms, set(), loose
-    return required, terms - required, loose
+        parts, _ = _recall_word_parts(word)
+        if len(parts) > 1:
+            kept = tuple(
+                _fold_recall_word(p) for p in parts
+                if len(p) == 1 or (p not in _RECALL_FILLER
+                                   and _fold_recall_word(p) not in _RECALL_FILLER_KEYS))
+            if kept:
+                names["name:" + word.replace("_", "").casefold()] = (
+                    word.replace("_", "").casefold(), kept)
+            continue
+        for w in parts:
+            if w in _RECALL_FILLER or not (len(w) > 1 or w.isdigit()):
+                continue
+            key = _fold_recall_word(w)
+            if key in _RECALL_FILLER_KEYS:
+                continue
+            plain.add(key)
+            if _recall_is_inflected(w):
+                loose.add(key)
+    required = plain - _RECALL_VALUE_WORDS
+    value = plain - required
+    if not required and not names:
+        required, value = plain, set()
+    return required | set(names), value, loose, names
+
+
+def _recall_name_keys(word: str) -> set:
+    """The one-word spellings a written word can be asked for by."""
+    keys = {c.casefold() for c in word.split("_") if c}
+    keys.add(word.replace("_", "").casefold())
+    return keys
+
+
+def _recall_read(text: str, names: dict) -> tuple:
+    """(tokens, literal) of a stretch of record text read for one question:
+    its folded words and one-word name forms, plus the term of every asked
+    name it answers. ``literal`` counts the asked names it holds as written
+    in one word."""
+    tokens, raw = [], set()
+    for word in re.findall(r"\w+", text):
+        parts, whole = _recall_word_parts(word)
+        tokens.extend(_fold_recall_word(p) for p in parts)
+        tokens.extend(_fold_recall_word(j) for j in whole)
+        if names:
+            raw |= _recall_name_keys(word)
+    have = set(tokens)
+    literal = 0
+    for term, (key, parts) in names.items():
+        if key in raw:
+            literal += 1
+            tokens.append(term)
+        elif all(p in have for p in parts):
+            tokens.append(term)
+    return tokens, literal
 
 
 def _recall_answered(terms: set, tokens) -> set:
@@ -400,15 +453,28 @@ _RECALL_SUBJECT_WORDS = 3
 _RECALL_REASONING = re.compile(r"\*\*Reasoning:\*\*", re.IGNORECASE)
 
 
-def _recall_score(terms: set, tokens: list, decision_tokens: list) -> tuple:
-    """(weighted terms answered, terms answered within the record's subject
-    words). A term the decision line answers counts twice; one only the
-    reasoning answers counts once, because the reasoning mentions neighbours
-    ("behind the plinth") that the decision is not about."""
-    answered = _recall_answered(terms, tokens)
-    in_decision = _recall_answered(terms, decision_tokens)
-    subject = [t for t in decision_tokens if t not in _RECALL_FILLER_KEYS][:_RECALL_SUBJECT_WORDS]
-    return len(answered) + len(in_decision), len(_recall_answered(terms, subject))
+def _recall_subject(decision_line: str, names: dict) -> list:
+    """What the opening subject words of a decision line answer: the first
+    few content words, the one-word forms of the names among them (which
+    take no place of their own), and the terms of the asked names found
+    there."""
+    window, side, raw = [], set(), set()
+    for word in re.findall(r"\w+", decision_line):
+        parts, whole = _recall_word_parts(word)
+        fresh = [t for t in (_fold_recall_word(p) for p in parts)
+                 if t not in _RECALL_FILLER_KEYS]
+        if not fresh:
+            continue
+        window.extend(fresh)
+        side.update(_fold_recall_word(j) for j in whole)
+        raw |= _recall_name_keys(word)
+        if len(window) >= _RECALL_SUBJECT_WORDS:
+            break
+    window = window[:_RECALL_SUBJECT_WORDS]
+    have = set(window)
+    return window + sorted(side) + [
+        term for term, (key, parts) in names.items()
+        if key in raw or all(p in have for p in parts)]
 
 
 def _recall_required(n_terms: int) -> int:
@@ -2240,51 +2306,37 @@ class SynapseMemory:
         # finds nothing rather than the nearest neighbour. A question with no
         # meaningful term finds nothing. Bounded typed-record lookup: no
         # vectors, no invented IDs.
-        # A question that spells a compound with an inner capital ("subD",
-        # "lookDev") is read as its words first; when that finds nothing it is
-        # read once more as written in one word, which is how a record that
-        # says "subd" spells it.
-        # Only when a record holds that one word as written: stemming the
-        # joined form of a name nobody recorded ("explodeRing" -> "explodering")
-        # can land on the stem of a word that was.
-        spellings = [q]
-        split_names = {w.casefold() for w in re.findall(r"\w+", q) if len(_recall_words(w)) > 1}
-        if split_names and split_names & {
-                w.casefold() for m in pool
-                for w in re.findall(r"\w+", m.content + " " + m.summary)}:
-            spellings.append(q.lower())
-        matches = []
-        for q in spellings:
-            if matches:
-                break
-            required, value, loose = _recall_split_terms(q)
-            if q is not spellings[0]:
-                # The one-word reading only looks a name up. A name that
-                # happens to end in -ing or -ed is not a verb to be dropped.
-                loose = set()
-            tokens = {m.id: _recall_tokens(m.content + " " + m.summary) for m in pool}
-            known = _recall_answered(required, (t for toks in tokens.values() for t in toks))
-            absent = required - known
-            if absent and absent <= loose:
-                required = known  # an unknown verb or adverb is not a subject
-                absent = set()
-            terms = required | value
-            need = _recall_required(len(required))
-            scored = []
-            if required and not absent:
-                for m in pool:
-                    if len(_recall_answered(required, tokens[m.id])) >= need:
-                        decision_line = _RECALL_REASONING.split(m.content, 1)[0]
-                        hits, subject = _recall_score(
-                            terms, tokens[m.id],
-                            # no one-word forms here: they would take places in
-                            # the short subject window the score reads
-                            _recall_tokens(decision_line, joined=False))
-                        scored.append((-hits, -subject, m))
-            # Stable: an equal score keeps the fresher-first, id-asc order
-            # above, so a changed decision outranks the one it replaced.
-            scored.sort(key=lambda row: row[:2])
-            matches = [row[2] for row in scored]
+        # A node-style name in the question is one term (see
+        # _recall_question). A record that holds the name as written ranks
+        # ahead of one that only holds its words: "lookDev" is the record
+        # that says "lookdev", before one about a look on the dev branch.
+        required, value, loose, names = _recall_question(q)
+        read = {m.id: _recall_read(m.content + " " + m.summary, names) for m in pool}
+        known = _recall_answered(required, (t for toks, _ in read.values() for t in toks))
+        absent = required - known
+        if absent and absent <= loose:
+            required = known  # an unknown verb or adverb is not a subject
+            absent = set()
+        terms = required | value
+        need = _recall_required(len(required))
+        scored = []
+        if required and not absent:
+            for m in pool:
+                tokens, literal = read[m.id]
+                if len(_recall_answered(required, tokens)) >= need:
+                    # A term the decision line answers counts twice; one only
+                    # the reasoning answers counts once, because the reasoning
+                    # mentions neighbours ("behind the plinth") that the
+                    # decision is not about.
+                    decision_line = _RECALL_REASONING.split(m.content, 1)[0]
+                    hits = (len(_recall_answered(terms, tokens))
+                            + len(_recall_answered(terms, _recall_read(decision_line, names)[0])))
+                    subject = len(_recall_answered(terms, _recall_subject(decision_line, names)))
+                    scored.append((-literal, -hits, -subject, m))
+        # Stable: an equal score keeps the fresher-first, id-asc order
+        # above, so a changed decision outranks the one it replaced.
+        scored.sort(key=lambda row: row[:3])
+        matches = [row[3] for row in scored]
         if not q:
             matches = pool
         return matches[:limit] if limit and limit > 0 else matches

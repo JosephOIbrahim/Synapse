@@ -103,11 +103,17 @@ def test_a_one_letter_name_part_is_not_a_word():
     assert store._recall_words("MaterialXLookdev") == ["materialx", "lookdev"]
     assert store._recall_words("heroMaterialX use_MATERIALX") == [
         "hero", "materialx", "use", "materialx"]
-    # A one-letter suffix on a node name still splits off (and is dropped as
-    # a term), so the name finds its decision.
+    # A one-letter suffix on a node name splits off and STAYS part of the
+    # name: it is the side or the index, and keyLightR is not keyLightL.
     assert store._recall_words("explodeControlA keyLightL") == [
         "explode", "control", "a", "key", "light", "l"]
-    assert store._recall_terms("explodeControlA") == store._recall_terms("explodeControl")
+    required, _, _, names = store._recall_question("why is keyLightL here")
+    assert required == {"name:keylightl"}
+    assert names["name:keylightl"][1] == ("key", "light", "l")
+    # the product's own prefix says nothing about which decision
+    assert store._recall_question("SYNAPSE_explode_control")[3][
+        "name:synapseexplodecontrol"][1] == tuple(
+            store._fold_recall_word(w) for w in ("explode", "control"))
     assert store._recall_words("explodeControl SYNAPSE_explode_control") == [
         "explode", "control", "synapse", "explode", "control"]
     assert store._fold_recall_word("materialx") != store._fold_recall_word("material")
