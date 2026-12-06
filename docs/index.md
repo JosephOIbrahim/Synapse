@@ -5,11 +5,11 @@ inspect the real nodes, and build confidence in the workflow.
 
 ## Start here
 
-📦 **Published release: [5.99.0](releases/v5.99.0.md)**.
+📦 **Published release: [5.105.1](releases/v5.105.1.md)**.
 [User instructions](../INSTRUCTIONS.md) · [Exact versions and tags](../TAGS.md).
 Public Setup remains unsigned. Its pinned native artifact activates only after
 checks on an exact supported host; explicit OFF and existing default-OFF choices
-remain OFF. [Policy and limits](releases/v5.99.0.md).
+remain OFF. [Native policy, as first published in 5.99.0](releases/v5.99.0.md) · [Current limits](releases/v5.105.1.md#limits).
 
 | Your next step | Read |
 |---|---|

@@ -2,6 +2,35 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.1 - SYNAPSE leaves your selection and view alone
+
+**Install this over 5.105.0.** The full note, with its limits, is
+[docs/releases/v5.105.1.md](docs/releases/v5.105.1.md).
+
+- **Framing only when untouched.** `synapse_solaris_build_graph` selects and frames its new
+  nodes only when the selection, the current node and every Network Editor's network and view
+  match what SYNAPSE recorded at the panel's send or after its own last framing, and no mouse
+  button is down (`artist_untouched` in `python/synapse/server/ui_hands.py`). Otherwise it
+  reports `frame_skipped`. Before any panel task in a Houdini session, a build from outside
+  the panel is never framed.
+- **Display flag on the displayed chain.** A build moves the display flag only onto a new node
+  downstream of the displayed one, or onto a new node when nothing was displayed. When that
+  rule keeps the flag where it is, the result says why in `display_kept`; a node that was
+  already there never takes the flag and reports nothing.
+- **Panel in its own split.** The shelf splits the Network Editor's pane and closes Houdini's
+  copy of the editor a moment later (closing it at once crashed 22.0.400).
+- **Unsaved scenes.** The panel's conversation and session journal for a never-saved scene go to
+  the launch's own folder scene memory uses (`untitled/sessions/<id>` under Houdini's temp
+  folder), not beside the untitled path in the folder Houdini was launched from.
+- **Local llama.cpp evidence.** A custom or Nemotron connection on a loopback address whose
+  `GET /props` reports a `.gguf` model file and an alias equal to the chosen model is Local: no
+  Allow prompt, and permitted under Local only. A stale local check runs again at send. The
+  chosen route reads `<model> · <location> · your chosen model` (plus "Its capabilities are
+  unknown" when they are); the chip keeps the last
+  check's location between tasks.
+- **Smaller.** A refused send names whose task is running; the Spatial footer button is gone
+  (`/spatial` remains).
+
 ## v5.105.0 - Light by role, recall on the first try, and small local models
 
 **Install this over 5.104.2.** Two new tools, a panel that fits a small local model, and recall

@@ -1,4 +1,4 @@
-# Start using SYNAPSE 5.99.0
+# Start using SYNAPSE 5.105.1
 
 [README](README.md) · [Versions and tags](TAGS.md) · [Full installation guide](docs/getting-started/installation.md)
 
@@ -8,10 +8,10 @@ Save your scene and close Houdini before installing. The native qualification ta
 
 | I want… | Use… |
 |---|---|
-| The packaged installation | [Windows Setup 5.99.0](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.99.0/SYNAPSE-5.99.0-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
-| A source installation | The [5.99.0 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.99.0/SYNAPSE-5.99.0-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
+| The packaged installation | [Windows Setup 5.105.1](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/SYNAPSE-5.105.1-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
+| A source installation | The [5.105.1 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/SYNAPSE-5.105.1-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
 
-🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.99.0/SHA256SUMS.txt). Do not bypass a security warning. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.99.0/installer-verification.json) states exactly which final-installer checks ran.
+🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/SHA256SUMS.txt). Do not bypass a security warning. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/installer-verification.json) states exactly which final-installer checks ran.
 
 ## 2. 🔌 Connect and check
 
@@ -38,6 +38,6 @@ In a scratch scene, send `make a box`. Inspect the nodes, change a parameter and
 
 Fresh installations receive ON only on the exact supported host after the same execution checks. Without an explicit ON choice, missing native artifacts or unsupported fresh hosts keep native mode OFF and report the reason. An explicit inherited ON choice requires qualification and refuses installation if unavailable. These checks use disposable data/keys and do not qualify every artist store, scene or future configuration.
 
-[Installer flow](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.99.0.md) · [Current status](docs/status.md).
+[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.105.1.md) · [Current status](docs/status.md).
 
-The previous [5.98.0 release](docs/releases/v5.98.0.md) remains unchanged.
+Earlier releases are listed in [Versions and tags](TAGS.md).

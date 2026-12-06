@@ -1,6 +1,6 @@
 """Both install pages date the panel to the current Setup version.
 
-Current Setup includes Spatial, the Render footer row and the scene-reading
+Current Setup includes /spatial, the Render footer row and the scene-reading
 Scatter recipe. Keep the version and named surfaces explicit on both pages.
 This wording check does not claim graphical runtime qualification.
 """
@@ -35,7 +35,7 @@ def test_installation_dates_the_panel_to_the_setup_version():
 
 def test_installation_names_features_in_the_pinned_setup():
     text = _flat(INSTALL)
-    for feature in ("Spatial", "Render footer row", "Scatter recipe"):
+    for feature in ("/spatial", "Render footer row", "Scatter recipe"):
         assert feature in text, feature
 
 

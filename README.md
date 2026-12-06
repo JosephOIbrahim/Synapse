@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.105.0 · Houdini 22.0.400 · Python 3.13 runtime<br>tags: v5.105.0 is Latest</sub></p>
+<p align="center"><sub>v5.105.1 · Houdini 22.0.400 · Python 3.13 runtime<br>tags: v5.105.1 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -21,7 +21,7 @@
 
 **[01 Install](#01-install)** · **[02 What it does](#02-what-it-does)** · **[03 Controls](#03-controls)** · **[04 When you get stuck](#04-when-you-get-stuck)** · **[05 Reference](#05-reference)**
 
-[What's new](docs/releases/v5.105.0.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
+[What's new](docs/releases/v5.105.1.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
 
 </div>
 
@@ -41,7 +41,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 ## 01 Install
 
-1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.0.
+1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.1.
 2. Restart Houdini. Open New Pane Tab, then Synapse.
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
@@ -54,13 +54,13 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 | You want | Get | Know this |
 |---|---|---|
-| An installer | [Windows Setup v5.105.0](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.0/SYNAPSE-5.105.0-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.0/SHA256SUMS.txt). |
-| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.0` | The annotated tag is the release's source. |
-| To check the tag | `git rev-parse 'v5.105.0^{commit}'` | Resolves the annotated tag to its source commit. |
+| An installer | [Windows Setup v5.105.1](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/SYNAPSE-5.105.1-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/SHA256SUMS.txt). |
+| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.1` | The annotated tag is the release's source. |
+| To check the tag | `git rev-parse 'v5.105.1^{commit}'` | Resolves the annotated tag to its source commit. |
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.105.0 note](docs/releases/v5.105.0.md) carries the test lines from before the release commit, which checks run after it, what they do not cover, and every limit. Setup includes the panel as of v5.105.0, including Spatial, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.1 note](docs/releases/v5.105.1.md) carries the test lines from before the release commit, which checks run after it, what they do not cover, and every limit. Setup includes the panel as of v5.105.1, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -318,7 +318,7 @@ flowchart LR
     accTitle: How a request is fitted to a small model's window
     accDescr: The panel learns the model's window from the service or SYNAPSE's model table. A window of 16,384 tokens or fewer gets the short tool list, and 8,192 or fewer gets that list less three tools. Each request sends a copy of the conversation, cut to fit when the window is known. If the service still refuses the request for size, the panel fits again from the service's own count, up to three times, then shows the refusal.
     W["Model window<br/>reported or known"] --> R{"16,384 tokens<br/>or fewer?"}
-    R -->|"yes"| S["Short tool list<br/>14 tools, 11 at 8,192"]
+    R -->|"yes"| S["Short tool list<br/>up to 14 tools, 11 at 8,192"]
     R -->|"no"| F["Full tool list"]
     S --> C["Send a copy of the<br/>conversation, fitted"]
     F --> C
@@ -349,7 +349,7 @@ flowchart LR
 - **Optional JEV assistance:** rank selected-network actions or measure routing. Your generation model stays selected.
 - **Local knowledge:** the [SideFX library](docs/studio/SIDEFX_LIBRARY.md), [project memory](docs/architecture/overview.md#project-and-scene-memory) and [checked lookdev suggestions](docs/development/rsi_stage0.md).
 
-[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.0.md) · [Changelog](CHANGELOG.md)
+[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.1.md) · [Changelog](CHANGELOG.md)
 
 ## 03 Controls
 
@@ -401,7 +401,17 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 Detail you can come back to. Each block opens in place.
 
 <details>
-<summary><strong>What's new in 5.105.0</strong></summary>
+<summary><strong>What's new in 5.105.1</strong></summary>
+
+**5.105.1 leaves your selection and your network view alone.**
+
+A Solaris graph build selects and frames its new nodes only when you have not touched the network since SYNAPSE last looked; otherwise it leaves the selection, the current node and the view where you put them, and says why. The display flag moves only onto a new node downstream of the one you were displaying, or onto a new node when nothing was displayed.
+
+Opened from the shelf, the panel gets its own split beside the Network Editor. An unsaved scene keeps its conversation for the Houdini launch, in that launch's own temp folder.
+
+A local llama.cpp model that reports its `.gguf` file and your chosen name reads **Local**: no Allow prompt, and it works under Local only, the same rule as Ollama. The Spatial button left the footer; `/spatial` remains.
+
+Still open: edits in the parameter pane are not seen, a build from outside the panel is not framed before the first panel task in a Houdini session, other builders still select or set the display flag, and project-rules approvals are lost on upgrade. [What changed in 5.105.1](docs/releases/v5.105.1.md) has the detail and every limit.
 
 **5.105.0 adds light by role, makes a stored reason easier to find, and fits the panel to small local models.**
 
@@ -537,7 +547,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.0.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.1.md) before relying on it.
 
 ### How SYNAPSE remembers
 
@@ -558,6 +568,8 @@ Native policy depends on the installation route. The [source package](packages/s
 5.104.2 changes no installer code and no file under `packages/`: `git diff --stat v5.104.1 724d766d -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
 
 5.105.0 changes no installer code and no file under `packages/` either: `git diff --stat v5.104.2 9b809b11 -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
+
+5.105.1 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.0 bde47cea -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`. It changes the shelf script `houdini/scripts/python/synapse_shelf.py`, which Setup installs.
 
 Explicit OFF and existing default-OFF choices stay OFF. Existing ON needs the same host, artifact and execution qualification. Memory status reports the module as `loaded`, `blocked` or `not_loaded`; a flag alone proves no execution. [Measured limits](docs/releases/v5.97.7.md#tests).
 
