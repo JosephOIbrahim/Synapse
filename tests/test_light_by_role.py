@@ -126,3 +126,26 @@ def test_the_rule_comes_back_on_the_first_try(bridge, query):
 def test_a_rule_nobody_stored_is_still_a_miss(bridge, query):
     result = bridge.handle_memory_recall({"query": query, "scope": "scene"})
     assert result["found"] is False and result["matches"] == []
+
+
+def test_a_rule_that_could_not_be_stored_does_not_fail_a_rig_that_built(monkeypatch):
+    # The rig is in the scene. A failed store is reported in the result, not
+    # as a failed tool call.
+    from synapse.core.errors import SynapseServiceError
+    from synapse.server import main_thread
+    built = {"status": "built", "subject": "/TEAPOT"}
+    monkeypatch.setattr(lr, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **kw: dict(built))
+
+    class Handler(lr.LightRoleHandlerMixin):
+        def _handle_memory_decide(self, payload):
+            raise SynapseServiceError("the store is not reachable")
+
+    result = Handler()._handle_light_by_role({"subject": "TEAPOT", "rule": RULE})
+    assert result["status"] == "built"
+    assert result["decision"]["recorded"] is False
+    assert "the rule was not stored" in result["decision"]["error"]
+
+
+def test_an_empty_node_reads_as_not_given():
+    assert lr.validate({"subject": "TEAPOT", "rule": RULE, "node": ""})["node"] is None

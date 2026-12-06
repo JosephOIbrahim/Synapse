@@ -84,6 +84,7 @@ list/metadata endpoints**:
 | `{custom base_url}` | `GET /models` | same, operator-configured |
 | `{custom base_url}` host, loopback only | `GET /props` | the local server's running context window (llama.cpp); empty body, no key; asked once per task on the worker thread. A remote custom endpoint is never asked |
 | `localhost:11434` (or `OLLAMA_HOST`) | `GET /api/tags` | local tag list — loopback by default |
+| `localhost:11434` (or `OLLAMA_HOST`) | `GET /api/ps` | the context a loaded model is running with; empty body, no key; asked on the worker thread for a local model with no modelfile `num_ctx`, up to three times per task until the model is loaded |
 
 **No prompt, no scene data, no chat history, no tool schema and no memory
 content is sent on this lane.** List requests have empty bodies. The bounded
@@ -176,7 +177,8 @@ anywhere in the codebase.
   `http://localhost:11434` (`POST /v1/chat/completions` for chat +
   `GET /api/tags` for the model menu + `POST /api/show` for the model's
   context length and capabilities — body: the model name only; connection checks
-  and local provenance rechecks can request this before each model payload)
+  and local provenance rechecks can request this before each model payload;
+  `GET /api/ps`, empty body, for the context a loaded model runs with)
   — plaintext HTTP, loopback by default.
   **Caveat:** `OLLAMA_HOST` can redirect this lane to a remote (TLS) host,
   at which point it is egress (see "Remote endpoints").

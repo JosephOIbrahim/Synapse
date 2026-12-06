@@ -772,7 +772,9 @@ class SynapseBridge:
             # stored with no reason, which must not be filled in.
             # Only a Reasoning label with nothing after it says that: a record
             # with no label can carry its reason in its prose.
-            no_reason = re.search(r"\*\*Reasoning:\*\*\s*(\*\*|\Z)",
+            # (the label store.decision() writes next, or the end; a reason
+            # may itself open with bold text)
+            no_reason = re.search(r"\*\*Reasoning:\*\*\s*(\*\*Alternatives Considered:\*\*|\Z)",
                                   matches[0]["content"] or "", re.IGNORECASE)
             out["answer_rule"] = (
                 ("A decision is stored but no reason was recorded with it. Tell "

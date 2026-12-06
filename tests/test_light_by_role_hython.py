@@ -113,6 +113,17 @@ def test_a_second_call_changes_nothing(net):
     assert len(net.children()) == before and len(net.stickyNotes()) == 1
 
 
+def test_lights_already_at_the_rig_prim_paths_are_not_authored_over(net):
+    upstream = net.createNode("light::2.0", "someone_elses_key")
+    upstream.parm("primpath").set(lr.SET_LIGHTS[0][1])
+    upstream.setInput(0, net.node("SCENE_INPUT"))
+    upstream.setDisplayFlag(True)
+    before = len(net.children())
+    with pytest.raises(SynapseUserError, match="already has prims at"):
+        _build(net)
+    assert len(net.children()) == before and not net.networkBoxes()
+
+
 def test_a_subject_that_is_not_there_builds_nothing(net):
     before = len(net.children())
     with pytest.raises(SynapseUserError):

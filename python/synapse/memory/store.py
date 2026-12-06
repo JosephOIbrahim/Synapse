@@ -275,6 +275,8 @@ _RECALL_FILLER_KEYS = _RECALL_FILLER | {_fold_recall_word(w) for w in _RECALL_FI
 _RECALL_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 # Names that are one word although their capitals say two. Closed and short.
 _RECALL_WHOLE_NAMES = ("materialx",)
+_RECALL_WHOLE_NAME = re.compile(
+    "(" + "|".join(re.escape(n) for n in _RECALL_WHOLE_NAMES) + ")", re.IGNORECASE)
 
 
 def _recall_words(text: str) -> list:
@@ -289,13 +291,12 @@ def _recall_words(text: str) -> list:
         for chunk in word.split("_"):
             # A product name that camel-splits into another word stays whole:
             # "MaterialX" as "material" + "x" answered any shader question.
-            low = chunk.casefold()
-            for name in _RECALL_WHOLE_NAMES:
-                if low.startswith(name):
-                    out.append(name)
-                    chunk = chunk[len(name):]
-                    break
-            out.extend(p.casefold() for p in _RECALL_CAMEL.split(chunk) if p)
+            # wherever it sits in the name: heroMaterialX, MaterialXLookdev.
+            for piece in _RECALL_WHOLE_NAME.split(chunk):
+                if piece.casefold() in _RECALL_WHOLE_NAMES:
+                    out.append(piece.casefold())
+                else:
+                    out.extend(p.casefold() for p in _RECALL_CAMEL.split(piece) if p)
     return out
 
 

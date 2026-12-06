@@ -98,6 +98,8 @@ def test_a_one_letter_name_part_is_not_a_word():
     # "MaterialX" as "material" + "x" answered any shader question.
     assert store._recall_words("MaterialX") == ["materialx"]
     assert store._recall_words("MaterialXLookdev") == ["materialx", "lookdev"]
+    assert store._recall_words("heroMaterialX use_MATERIALX") == [
+        "hero", "materialx", "use", "materialx"]
     # A one-letter suffix on a node name still splits off (and is dropped as
     # a term), so the name finds its decision.
     assert store._recall_words("explodeControlA keyLightL") == [
@@ -139,7 +141,9 @@ def test_a_reason_in_the_prose_or_on_the_next_line_is_still_a_reason(bridge):
         "type": "decision"})
     bridge._synapse.decision(decision="Plate goes behind the cyc",
                              reasoning="\nbecause the plate needs the bounce")
-    for query in ("turntable camera lens", "plate behind cyc"):
+    bridge._synapse.decision(decision="Rim goes warmer on the hero",
+                             reasoning="**Client note:** the rim read too cold")
+    for query in ("turntable camera lens", "plate behind cyc", "rim warmer hero"):
         result = bridge.handle_memory_recall({"query": query})
         assert result["found"] is True, result
         assert "with the stored reason" in result["answer_rule"], query

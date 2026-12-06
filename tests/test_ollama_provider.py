@@ -238,3 +238,11 @@ def test_ps_rows_are_matched_by_name_and_read_strictly():
     assert ps(rows, "b:7b") is None and ps(rows, "c") is None
     for bad in (None, [], {"models": "x"}, {"models": [1]}):
         assert ps(bad, "a") is None
+
+
+def test_a_cloud_tag_keeps_its_reported_window(monkeypatch):
+    # It runs on the service, never appears in /api/ps, and is not a 4,096 model.
+    prov = _facts(monkeypatch, {"parameters": None, "model_info": {"g.context_length": 1048576}},
+                  {"models": []}, model="big:cloud")
+    assert (prov.context_window(), prov.context_window_source()) == (1048576, "ollama /api/show")
+    assert ("GET", "/api/ps") not in _FakeConn.asked

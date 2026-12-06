@@ -257,3 +257,30 @@ def test_metric_unmeasured_is_unreadable(monkeypatch, tmp_path, card):
     monkeypatch.setattr(metrics, "_run", _fake_run(card, []))
     with pytest.raises(metrics.MetricUnreadable):
         metrics.measure({"kind": "scorecard", "model": "some:tag"}, cwd=str(tmp_path))
+
+
+def test_metric_takes_the_model_from_the_environment(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(metrics, "_run", _fake_run({"headline": {"recall_first_try_rate": 0.5}}, seen))
+    monkeypatch.setenv("SYNAPSE_SCORECARD_MODEL", "env:tag")
+    assert metrics.measure({"kind": "scorecard"}, cwd=str(tmp_path))[0] == 0.5
+    assert seen[0][seen[0].index("--model") + 1] == "env:tag"
+    monkeypatch.delenv("SYNAPSE_SCORECARD_MODEL")
+    with pytest.raises(metrics.MetricUnreadable, match="needs the local model"):
+        metrics.measure({"kind": "scorecard"}, cwd=str(tmp_path))
+
+
+def test_no_probe_function_uses_a_name_before_importing_it_locally():
+    # An import inside a function makes the name local to all of it, so a use
+    # earlier in the same function raises UnboundLocalError at run time.
+    import ast
+    here = Path(__file__).resolve().parents[1]
+    for path in sorted(here.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
+            for imp in [n for n in ast.walk(fn) if isinstance(n, (ast.Import, ast.ImportFrom))]:
+                for alias in imp.names:
+                    name = alias.asname or alias.name.split(".")[0]
+                    early = [n.lineno for n in ast.walk(fn)
+                             if isinstance(n, ast.Name) and n.id == name and n.lineno < imp.lineno]
+                    assert not early, (path.name, fn.name, name, early)

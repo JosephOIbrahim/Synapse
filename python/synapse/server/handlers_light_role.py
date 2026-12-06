@@ -50,7 +50,8 @@ except ImportError:  # pragma: no cover -- the no-hou test environment
     hou = None  # type: ignore[assignment]
     HOU_AVAILABLE = False
 
-from ..core.errors import HoudiniUnavailableError, NodeNotFoundError, SynapseUserError
+from ..core.errors import (HoudiniUnavailableError, NodeNotFoundError, SynapseError,
+                           SynapseUserError)
 from .handler_helpers import undo_receipt
 
 UNDO_LABEL = "SYNAPSE: light by role"
@@ -110,7 +111,7 @@ def validate(payload: Dict[str, Any]) -> Dict[str, Any]:
     parent = payload.get("parent") or "/stage"
     if not isinstance(parent, str) or not _PRIM_PATH.fullmatch(parent):
         raise SynapseUserError("parent must be a LOP network path such as /stage")
-    node = payload.get("node")
+    node = payload.get("node") or None  # "" reads as not given, like parent
     if node is not None and (not isinstance(node, str) or not node.startswith("/")):
         raise SynapseUserError("node must be an absolute node path")
     return {"subject": subject, "rule": rule.strip(), "parent": parent, "node": node}
@@ -261,6 +262,13 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
         raise SynapseUserError(f"{start.path()} has no stage to read; display it first")
     prims = [str(p.GetPath()) for p in stage.Traverse()]
     subject_path = resolve_subject(settings["subject"], prims)
+    # The rig writes its lights at fixed prim paths. Lights already at those
+    # paths (an upstream or referenced rig) would be authored over.
+    ours = [path for _, path in SET_LIGHTS + HERO_LIGHTS] + [FILL[1]]
+    there = sorted(set(ours) & set(prims))
+    if there:
+        raise SynapseUserError(
+            f"The stage already has prims at {', '.join(there)}; nothing was changed")
     subject_name = subject_path.rsplit("/", 1)[-1]
     # A set piece to check the set side against: any drawable prim outside
     # the subject. With none, only the subject side can be checked.
@@ -410,7 +418,7 @@ class LightRoleHandlerMixin:
             })
             result["decision"] = {"recorded": bool(stored.get("recorded")),
                                   "id": stored.get("id")}
-        except (RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:  # the build stands; say what did not
+        except (SynapseError, RuntimeError, OSError, ValueError, TypeError, KeyError) as exc:  # the build stands; say what did not
             result["decision"] = {"recorded": False,
                                   "error": f"The lights were built but the rule was not stored: {exc}"}
         return result

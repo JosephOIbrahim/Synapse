@@ -102,7 +102,7 @@ def _scorecard(spec, cwd, env, timeout):
                "--parts", spec.get("parts", "recall")]
         cmd += [str(a) for a in spec.get("args", [])]
         if "--model" not in cmd and "--no-model" not in cmd:
-            model = spec.get("model") or env.get("SYNAPSE_SCORECARD_MODEL") or os.environ.get(
+            model = spec.get("model") or (env or {}).get("SYNAPSE_SCORECARD_MODEL") or os.environ.get(
                 "SYNAPSE_SCORECARD_MODEL")
             if not model:
                 raise MetricUnreadable(

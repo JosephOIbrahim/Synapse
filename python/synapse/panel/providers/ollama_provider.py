@@ -206,11 +206,13 @@ class OllamaProvider(NemotronProvider):
 
     def _context_facts(self):
         """``POST {OLLAMA_HOST}/api/show`` (body: the model name only) →
-        ``(window, "ollama /api/show")``, looked up ONCE per instance on the
-        worker thread; ``None`` when the daemon is down or the model is
+        ``(window, source)`` on the worker thread. A modelfile ``num_ctx`` or
+        a ``:cloud`` tag is looked up ONCE per instance. A stock local model
+        also asks ``GET /api/ps`` for the context it is loaded with, and is
+        asked again on the next call until the model is loaded; ``None`` when the daemon is down or the model is
         unshaped. Same connection-class-by-scheme idiom as ``available_models``
         — no raw TLS-connection literal in this file (the frozen egress pin);
-        the call is documented in docs/studio/EGRESS.md."""
+        both calls are documented in docs/studio/EGRESS.md."""
         if self._ctx_facts is not _NOT_LOOKED_UP:
             return self._ctx_facts
         self._ctx_facts = None
@@ -235,7 +237,9 @@ class OllamaProvider(NemotronProvider):
             finally:
                 conn.close()
             window = _parse_show_context(data)
-            if window and _show_has_num_ctx(data):
+            if window and (_show_has_num_ctx(data) or ":cloud" in (self._model or "")):
+                # A :cloud tag runs on the service, not in this daemon: it
+                # never appears in /api/ps and its reported window is its own.
                 self._ctx_facts = (window, "ollama /api/show")
             elif window:
                 # The architecture maximum is not the running window. Ask
