@@ -97,13 +97,14 @@ def _read_state():
 
 def _mouse_button_down():
     """True while a mouse button is held: a drag or box-select is in flight and
-    its result is not in the selection yet."""
+    its result is not in the selection yet. True too when the mouse state
+    cannot be read: unreadable means "touched", like everything here."""
     try:
         from PySide6 import QtCore, QtWidgets
         return QtWidgets.QApplication.mouseButtons() != QtCore.Qt.MouseButton.NoButton
-    except Exception as exc:  # noqa: BLE001 -- no Qt: nothing to report
+    except Exception as exc:  # noqa: BLE001 -- unreadable: leave the network alone
         logger.debug("ui_hands: mouse state unreadable: %s", exc)
-        return False
+        return True
 
 
 def _same_bounds(a, b):
@@ -178,7 +179,8 @@ def artist_untouched():
         seen = _baseline
         view_is_moving = time.monotonic() < _settling_until
     if seen is None:
-        return False, "SYNAPSE has not seen this network's selection and view yet"
+        return False, ("no SYNAPSE panel turn has recorded the selection and view, "
+                       "so a build from outside the panel leaves them alone")
     if _mouse_button_down():
         return False, "a mouse button is down"
     now = _read_state()

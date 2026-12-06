@@ -468,7 +468,7 @@ def test_token_readout_worker_fontload_and_shelf_unchanged():
     # is unchanged.
     shelf = (ROOT / "houdini/scripts/python/synapse_shelf.py").read_text(encoding="utf-8")
     assert hashlib.sha256(shelf.encode("utf-8")).hexdigest() == (
-        "c95595fcb8d85ee85fb3b83cdfd89256b5a3ff24ae35bd6d5bc488687eac7f41"
+        "284ce9928e9cc5710032c47e99e033bec198dc817a54c191016a2919fb38c2a3"
     ), "Shelf differs from the reviewed 5.105.1 open-beside-the-network source"
 
 

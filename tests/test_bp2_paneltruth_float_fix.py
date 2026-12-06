@@ -182,6 +182,7 @@ def test_docks_into_network_editor_pane():
         net_pane = _Pane(ptt)
         net = _PaneTab(ptt.NetworkEditor, pane=net_pane)
         handles["net_pane"] = net_pane
+        handles["net"] = net
         return _Desktop(ptt, tabs=[net], panes=[net_pane])
 
     hou = _run(factory)
@@ -192,7 +193,9 @@ def test_docks_into_network_editor_pane():
     assert docked.creation_interface == hou._iface.name()  # selected at creation
     assert docked.activeInterface().name() == hou._iface.name()
     assert docked.set_ifaces == []                     # no default-then-switch
-    assert docked.surfaced == 1                         # brought forward
+    # 5.105.1: this fake pane cannot split, so the panel docks behind the
+    # Network Editor; the network stays the tab in front.
+    assert docked.surfaced == 0 and handles["net"].surfaced == 1
     assert hou._desktop.floated == []                   # never floated
 
 

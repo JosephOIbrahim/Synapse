@@ -116,8 +116,24 @@ def world(monkeypatch):
 
 class TestArtistUntouched:
     def test_never_seen_means_hands_off_the_ui(self, world):
-        assert ui_hands.artist_untouched() == (
-            False, "SYNAPSE has not seen this network's selection and view yet")
+        # Every build from outside the panel, not only the first: nothing but
+        # a panel send (or SYNAPSE's own framing) takes a baseline.
+        for _ in range(3):
+            assert ui_hands.artist_untouched() == (
+                False, "no SYNAPSE panel turn has recorded the selection and view, "
+                       "so a build from outside the panel leaves them alone")
+
+    def test_an_unreadable_mouse_counts_as_touched(self, world, monkeypatch):
+        import builtins
+        real_import = builtins.__import__
+
+        def no_qt(name, *args, **kwargs):
+            if name.startswith("PySide6"):
+                raise ImportError("no Qt here")
+            return real_import(name, *args, **kwargs)
+        monkeypatch.undo()   # the fixture's stub of _mouse_button_down
+        monkeypatch.setattr(builtins, "__import__", no_qt)
+        assert ui_hands._mouse_button_down() is True
 
     def test_nothing_changed_since_the_turn_began(self, world):
         assert ui_hands.mark_seen() > 0

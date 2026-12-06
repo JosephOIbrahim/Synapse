@@ -108,11 +108,28 @@ def test_second_click_surfaces_the_same_panel_and_splits_nothing():
     assert editor.current is True
 
 
-def test_a_pane_that_cannot_split_still_gets_a_docked_panel():
+def test_a_pane_that_cannot_split_still_gets_a_docked_panel_behind_the_network():
     shelf, desktop, network_pane, editor, tree = _open(can_split=False)
     assert len(desktop.pane_list) == 1
     assert [tab.kind for tab in network_pane.tab_list] == ["NetworkEditor", "TreeView", "PythonPanel"]
+    assert editor.current is True          # never on top of the network
     assert desktop.floated == []
+
+
+def test_a_split_whose_panel_fails_leaves_no_stray_copy(monkeypatch):
+    real = Pane.createTab
+
+    def refuse_in_new_pane(self, kind, python_panel_interface=None):
+        if self is not self.desktop.pane_list[0]:
+            raise RuntimeError("no panel here")
+        return real(self, kind, python_panel_interface)
+    monkeypatch.setattr(Pane, "createTab", refuse_in_new_pane)
+    shelf, desktop, network_pane, editor, tree = _open()
+    stray = desktop.pane_list[1]
+    assert stray.tab_list == []                           # Houdini's copy is closed
+    assert editor.current is True                         # the network stays in front
+    panels = [tab for tab in desktop.paneTabs() if tab.kind == "PythonPanel"]
+    assert len(panels) == 1 and panels[0].pane() is network_pane
 
 
 def test_a_copy_that_will_not_close_never_makes_a_second_panel(monkeypatch):

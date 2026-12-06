@@ -104,7 +104,10 @@ def test_first_creation_receives_synapse_interface(surface):
         assert created["pane"] is None and created["size"] == (320, 600)
     else:
         assert created["pane"].name == ("network" if surface == "network" else "other")
-        assert created["tab"].current_calls == 1
+        # 5.105.1: these fakes cannot split, so the panel docks in the editor's
+        # pane, BEHIND the Network Editor (never on top of the network); with
+        # no editor it is the tab in front.
+        assert created["tab"].current_calls == (0 if surface == "network" else 1)
     assert installs == [] and warnings == []
 
 

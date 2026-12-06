@@ -397,7 +397,9 @@ def _frame_if_untouched(parent_node, nodes, current):
     what SYNAPSE last saw (``ui_hands``), or the build leaves all three alone.
     """
     try:
-        if not nodes or not hou.isUIAvailable():
+        if not nodes:
+            return False, "nothing new to frame"
+        if not hou.isUIAvailable():
             return False, "no Houdini window"
         untouched, reason = ui_hands.artist_untouched()
         if not untouched:
@@ -931,6 +933,8 @@ class SolarisGraphMixin:
                 "merge_points": [path, ...],
                 "badges": {enabled, checked, warnings, errors_on_reused},
                 "framed": bool,
+                "frame_skipped": str | None,  # why the network was left alone
+                "display_kept": str | None,   # why the display flag stayed put
                 "warnings": [str, ...],
                 "dry_run": bool
             }

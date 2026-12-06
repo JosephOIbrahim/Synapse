@@ -104,6 +104,7 @@ def _open_beside(pane, interface_name):
     one tab of the current tab's type; the panel tab is created there with its
     interface, then that copy is closed.
     """
+    copies = []
     try:
         new_pane = pane.splitHorizontally()
         copies = list(new_pane.tabs())
@@ -114,6 +115,16 @@ def _open_beside(pane, interface_name):
     except Exception as exc:
         print("SYNAPSE: could not open the panel beside the Network Editor (%s); "
               "opening it as a tab instead." % exc)
+        # A split that worked leaves Houdini's copy of the editor in a pane of
+        # its own; close it (later, as below) so no stray split stays behind.
+        if copies:
+            def _drop_copies():
+                for copy in copies:
+                    try:
+                        copy.close()
+                    except Exception:
+                        pass   # the copy stays; nothing else depends on it
+            _later(_drop_copies)
         return None
     # The panel exists now. Nothing below may send the caller back to docking a
     # second one.
@@ -209,7 +220,10 @@ def open_panel():
             hou.paneTabType.PythonPanel,
             python_panel_interface=panel_type.name(),
         )
-        tab.setIsCurrentTab()
+        # Beside a Network Editor that could not be split, the panel is a tab
+        # behind it: the network stays in front. With no editor, it is the
+        # tab in front.
+        (anchor if anchor is not None else tab).setIsCurrentTab()
         return
 
     # 3) Float ONLY when there is no pane to dock into.
