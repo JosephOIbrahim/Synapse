@@ -384,16 +384,25 @@ def _recall_question(query: str) -> tuple:
             # The one-word spelling also with its LAST part folded
             # (keyLights -> keylight). Folding the whole word would read
             # "explodeRing" as a form of "explode".
-            keys, run, said = {key, "".join(parts[:-1]) + _fold_recall_word(parts[-1])}, tuple(
-                _fold_recall_word(p) for p in parts), parts
+            keys, run, said = {key}, tuple(_fold_recall_word(p) for p in parts), parts
             if parts[0] == "synapse":
                 # With one part left the words alone say too little
                 # (SYNAPSE_scene): only the name as written answers.
                 run, said = (run[1:], parts[1:]) if len(parts) > 2 else (None, ())
                 if said:
-                    keys |= {"".join(said), "".join(said[:-1]) + _fold_recall_word(said[-1])}
-            # and as a plain plural: "subDs" is "subd"
-            keys |= {k[:-1] for k in keys if len(k) > 3 and k.endswith("s") and not k.endswith("ss")}
+                    keys.add("".join(said))
+            if len(parts[-1]) > 1:
+                keys |= {"".join(parts[:-1]) + _fold_recall_word(parts[-1])}
+                if len(said) > 1:
+                    keys.add("".join(said[:-1]) + _fold_recall_word(said[-1]))
+                # and as a plain plural: "subDs" is "subd"
+                keys |= {k[:-1] for k in keys
+                         if len(k) > 3 and k.endswith("s") and not k.endswith("ss")}
+                # "~" marks a folded spelling: these also meet a record
+                # word's folded form (polyReduce and "polyreduced").
+                keys |= {"~" + k for k in keys}
+            # else the last part is a side or an index (hand_L, wall_s): the
+            # name answers only as written, never to "handle" or "wall".
             if run and all(len(p) == 1 or p in _RECALL_FILLER
                            or _fold_recall_word(p) in _RECALL_FILLER_KEYS for p in said):
                 run = None  # "is on", "to do", "scene a": prose says that all day
@@ -435,10 +444,15 @@ def _recall_name_words(text: str) -> list:
             continue
         parts, _ = _recall_word_parts(word)
         whole = word.replace("_", "").casefold()
-        keys = {whole, _fold_recall_word(whole)}
         if len(parts) > 2 and parts[0] == "synapse":
             parts = parts[1:]
-            keys |= {"".join(parts), _fold_recall_word("".join(parts))}
+            keys = {whole, "".join(parts)}
+        else:
+            keys = {whole}
+        # Its folded spelling, marked "~". A split name folds its last part
+        # only: the whole word folded would read "wingRing" as wing_R.
+        keys.add("~" + (_fold_recall_word(whole) if len(parts) == 1
+                        else "".join(parts[:-1]) + _fold_recall_word(parts[-1])))
         out.append((tuple(_fold_recall_word(p) for p in parts), keys, joins))
     return out
 
@@ -460,14 +474,18 @@ def _recall_has_run(words: list, run) -> bool:
 
 
 def _recall_names_in(words: list, names: dict) -> tuple:
-    """(terms of the asked names these words answer, how many literally)."""
-    held = set()
-    for _, keys, _ in words:
+    """(terms of the asked names these words answer, literal weight). A
+    record word written as a name (``bow_L``) weighs more than a plain word
+    that happens to spell it (``bowl``)."""
+    held, named = set(), set()
+    for parts, keys, _ in words:
         held |= keys
+        if len(parts) > 1:
+            named |= keys
     terms, literal = [], 0
     for term, (keys, run) in names.items():
         if keys & held:
-            literal += 1
+            literal += 2 if keys & named else 1
             terms.append(term)
         elif _recall_has_run(words, run):
             terms.append(term)
@@ -482,7 +500,7 @@ def _recall_read(text: str, names: dict) -> tuple:
     tokens, extra = [], []
     for word in re.findall(r"\w+", text):
         parts, whole = _recall_word_parts(word)
-        if len(parts) > 1 and parts[0] == "synapse":
+        if len(parts) > 2 and parts[0] == "synapse":
             parts = parts[1:]  # the prefix on a built node is not a mention of the product
         tokens.extend(_fold_recall_word(p) for p in parts)
         extra.extend(_fold_recall_word(j) for j in whole)

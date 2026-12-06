@@ -3129,6 +3129,225 @@
    ],
    "before": [],
    "known_limit": "The record holds the name's words side by side in ordinary prose. Nothing in the text tells that from the node."
+  },
+  {
+   "question": "why is hand_L here",
+   "records": [
+    [
+     "hand_L drives the finger curl"
+    ],
+    [
+     "The error handler retries twice"
+    ],
+    [
+     "IK handles are hidden in renders"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is hand_L here",
+   "records": [
+    [
+     "hand L control scaled up"
+    ],
+    [
+     "Add an IK handle on the wrist"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is ear_R here",
+   "records": [
+    [
+     "ear_R weights were repainted"
+    ],
+    [
+     "Earrings use the gold material"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "wing_R",
+   "records": [
+    [
+     "wing_R scaled up"
+    ],
+    [
+     "wingRing is red"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is hand_L here",
+   "records": [
+    [
+     "IK handle sits on the wrist"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is cyc_L here",
+   "records": [
+    [
+     "Walk cycle is 24 frames"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is temp_L here",
+   "records": [
+    [
+     "Temple set is dressed with moss"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is render_set here",
+   "records": [
+    [
+     "renderSettings holds the pixel samples"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is wall_s here",
+   "records": [
+    [
+     "wall_s is the south wall of the set"
+    ],
+    [
+     "Wall colour is white"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is lamp_S here",
+   "records": [
+    [
+     "lamp_S is the south lamp"
+    ],
+    [
+     "Lamp glass is frosted"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is cam_s here",
+   "records": [
+    [
+     "Shot cam at 50mm"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "ctrl_s",
+   "records": [
+    [
+     "Every ctrl is colour coded"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "what is the synapse port",
+   "records": [
+    [
+     "synapse_port = 9999 in the config"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "synapse panel",
+   "records": [
+    [
+     "synapsePanel docks right"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is bow_L here",
+   "records": [
+    [
+     "bow_L is the left bow of the boat"
+    ],
+    [
+     "Bowl of fruit sits on the table"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0"
+   ],
+   "known_limit": "The name written in one word is an ordinary word (bow_L reads as bowl). A record that says that word is returned too, after the record that writes the name."
+  },
+  {
+   "question": "why is plane_T here",
+   "records": [
+    [
+     "Planet texture is 8k"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [],
+   "known_limit": "The name written in one word is an ordinary word (plane_T reads as planet)."
   }
  ]
 }
