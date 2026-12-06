@@ -1,0 +1,43 @@
+{
+  "version": "5.105.1",
+  "review": "REL-5.105.1-LANE-PLUS-CHALLENGE-PLUS-TEXT-PLUS-TIP",
+  "reviewer": "Claude Code independent read-only review agents: two challenge rounds over the lane (one over the selection, display-flag, shelf and unsaved-scene changes; one over the Local evidence, the location chip and the check at send), three release-text rounds before the release commit, a review of the committed tip 1c815543, and a review of the text-only correction 1c39543e (all 2026-12-05 and 2026-12-06)",
+  "reviewed_date": "2026-12-06",
+  "verdict": "PASS",
+  "passed": true,
+  "commit_range": "66bd792d5f75d066c3599a904003975ccd9c3ca3..1c39543ed421347b8c2bedc64eb73ed83fc2d6b8",
+  "coverage": {
+    "code_reviewed_by_the_rounds": "the lane claude/selection-fix-51051, 14 commits on 66bd792d before the release commit, no merge commit. The first challenge round read the selection, display-flag, unsaved-scene and shelf changes (516b528f); three of its four should-fix findings are fixed in 35800a8b and the fourth is left for a later release. The second challenge round read the Local evidence, the short route line, the check at send and the chip between tasks (0f64d4ad, 4f24e2cf, 4c58ab31, 8c72964f); it found no blocker and three should-fix items, all fixed in 3bd4abf0. 47 wrong versions of the changes through 3bd4abf0 were each tried on a copy whose unchanged baseline passes, and each failed a test. 05e0564f and 0e157c1c (the busy message), 2ab70919 (the Spatial button removed) and d356ce7a (the editorial layout test) were not read by a challenge round; they are covered by their tests and the wrong-versions check. 66585e76 and bde47cea are text in code (a tool description and a docstring), read by the release-text rounds",
+    "release_text": "every release-text change in 1f6de7af, 66585e76, bde47cea and 1c815543, checked in three rounds before the release commit (5, 2 and 0 FIX); a review of the committed tip 1c815543 on 2026-12-06 (0 FIX, 6 NIT); three of those NITs corrected in 1c39543e, reviewed after its commit on 2026-12-06 (0 FIX, 3 NIT)"
+  },
+  "finding_summary": {
+    "code_findings_fixed": "challenge round 1: four should-fix findings, three fixed in 35800a8b; challenge round 2: three should-fix findings, all fixed in 3bd4abf0 (a model-list field no longer counts as evidence, unknown capabilities when tools are not reported, the check at send limited to custom and Nemotron, a failed check not repeated for three minutes); one except-ratchet red fixed in 8c72964f",
+    "text_findings_fixed": "release-text rounds 1 and 2: 5 and 2 FIX, all fixed before the release commit; round 3: 0 FIX; tip review of 1c815543: 0 FIX, 6 NIT, of which three (the split fraction, when 'Its capabilities are unknown' shows, and the scope of the check at send in the CHANGELOG) are corrected in 1c39543e, and the route-line examples now name <model> instead of the owner's local model; review of 1c39543e: 0 FIX, 3 NIT",
+    "accepted_limits": [
+      "the fourth should-fix finding of the first challenge round is left for a later release",
+      "a build from outside the panel is never framed before the first panel task in a Houdini session",
+      "parameter-pane edits are not seen by the framing check",
+      "recipes, light by role and the pipeline asset builders still select or set the display flag without the framing check",
+      "Local means a server on this machine's loopback address reported a .gguf file and the chosen alias; it cannot tell a port forward or relay from a local server",
+      "the Local evidence needs a llama.cpp build whose /props reports model_alias",
+      "the check at send runs on the panel's thread and can pause a send by about 2 s on 127.0.0.1, 4 s on localhost, up to about 5 s on a hung server",
+      "the location chip between tasks is the last check's result, not a live reading",
+      "project-rules approvals are lost on every upgrade (5.105.2 moves the rules file)",
+      "a handler-level test of the framing path is not written",
+      "the limits listed in docs/releases/v5.105.1.md"
+    ],
+    "text_findings_accepted": [
+      "the tip review's remaining NITs: the record and the release note number the two challenge rounds differently from 35800a8b's own subject ('second review round'); README's 'up to about three minutes' for a custom-model round where the notes say 85 to 190 s",
+      "the reflowed lines in docs/releases/v5.105.1.md and CHANGELOG.md break short",
+      "the README tag line and installer/README.md name v5.105.1 as published before the tag exists, as each earlier release's text did",
+      "the review of 1c39543e's NITs: the re-check at send also covers a custom or Nemotron loopback connection whose last check was not Local, and is skipped for three minutes after a failed check; the 62% split falls back to Houdini's even split if setting the fraction fails; 'the new part' and short line breaks"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "stock_suite": "14,229 passed, 0 failed, 737 skipped, 11 deselected, 10 xfailed on 1c815543 (2026-12-06). Against 5.105.0's run on ac3f5f2b (14,145 passed, 792 files): 800 files, 0 failed in both, and the new files are the lane's eight new test files",
+    "seat_suite": "on 1c815543 under hython 22.0.400: the first run stopped after about two minutes on a Windows access violation during garbage collection while tests/panel/test_font_scale.py built a panel (exit 139; that test passed on 5.105.0's seat run, and it did not recur). The second run: 99 failed + 4 errors = 103 failing tests, against 106 for 5.105.0's seat run: 103 shared, 0 new, 3 gone (tests/panel/test_doctor_button.py::test_deleted_panel_does_not_destroy_running_diagnostic, tests/panel/test_ollama_discovery.py::test_closing_parent_during_discovery_never_calls_deleted_qt, tests/panel/test_welcome_motion.py::test_event_loop_remains_responsive_during_motion). The seat suite has never been green",
+    "setup": "SYNAPSE-5.105.1-Setup.exe built from 1c815543, sha256 20f4b844d2ceca41feca74aab798f17bbee7366b43f8a59dcec9ff9fb3aff1f1, payload 5.105.1-72dfd2ca7f65cc5d (1,994 files); the source archive audit passed (4,178 files); qualification legs A 19 of 19, B 12 of 12 (upgrade from 5.105.0), C 18 of 19, its one other check being the known per-user registration precondition (as for 5.105.0), D2 and D passed on Houdini 22.0.400; installer unit tests 93 of 93; the real seat was unchanged",
+    "after_the_release_commit": "1c39543e changes only CHANGELOG.md and docs/releases/v5.105.1.md; on it, scripts/sync_version.py --check PASS, harness/notes/readme_check.py exit 0, and the 122 tests that read the changelog or release notes pass. The Setup payload (1,995 entries) carries neither file, so the Setup built from 1c815543 is the Setup for this tip; the source archive for the release page is built from the tag",
+    "window_check": "2026-12-06, a fresh scratch Houdini 22.0.400 loading d356ce7a with the owner's llama.cpp model on this machine: the shelf opened the panel in its own split; the chip read Not checked, then Local after a one-line task sent with no Allow prompt; the route line read '<model> · Local · your chosen model'; the footer showed Identify and Render. Not repeated after 3bd4abf0"
+  }
+}
