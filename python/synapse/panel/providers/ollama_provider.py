@@ -116,6 +116,16 @@ def _show_has_num_ctx(data):
     return False
 
 
+def _show_is_remote(data, model):
+    """True for a model the daemon relays to a service: ``/api/show`` names a
+    ``remote_host`` / ``remote_model``, or the tag is ``cloud`` / ``*-cloud``
+    (the same reading as ``connections.location_at``)."""
+    if isinstance(data, dict) and (data.get("remote_host") or data.get("remote_model")):
+        return True
+    tag = (model or "").lower().rsplit(":", 1)[-1] if ":" in (model or "") else ""
+    return tag == "cloud" or tag.endswith("-cloud")
+
+
 def _parse_ps_context(data, model):
     """``GET /api/ps`` JSON -> the context a LOADED ``model`` runs with, or
     ``None`` (not loaded, unshaped, or not an int > 0)."""
@@ -237,8 +247,8 @@ class OllamaProvider(NemotronProvider):
             finally:
                 conn.close()
             window = _parse_show_context(data)
-            if window and (_show_has_num_ctx(data) or ":cloud" in (self._model or "")):
-                # A :cloud tag runs on the service, not in this daemon: it
+            if window and (_show_has_num_ctx(data) or _show_is_remote(data, self._model)):
+                # A cloud model runs on the service, not in this daemon: it
                 # never appears in /api/ps and its reported window is its own.
                 self._ctx_facts = (window, "ollama /api/show")
             elif window:

@@ -87,6 +87,8 @@ def remote(tmp_path):
     repo = tmp_path / "moneta"
     sh(tmp_path, "git", "clone", "-q", str(origin), str(repo))
     sh(repo, "git", "checkout", "-q", "-b", "main")
+    sh(repo, "git", "config", "user.name", "t")  # no global identity is assumed
+    sh(repo, "git", "config", "user.email", "t@example.invalid")
     (repo / "src" / "moneta").mkdir(parents=True)
     (repo / "src" / "moneta" / "__init__.py").write_text("from . import api\n")
     (repo / "src" / "moneta" / "api.py").write_text("X = 1\n")

@@ -272,7 +272,12 @@ def _fold_recall_word(word: str) -> str:
 _RECALL_FILLER_KEYS = _RECALL_FILLER | {_fold_recall_word(w) for w in _RECALL_FILLER}
 
 
-_RECALL_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+# A lowerCamel node name splits where a capitalised word starts, or at a
+# final capital: explodeControl, keyLightL. A product name keeps its own
+# spelling whole, so "OpenEXR" still answers "openexr" and "sRGB" "srgb":
+# no split before a run of capitals, after a one-letter lead, or in a name
+# that starts with a capital.
+_RECALL_CAMEL = re.compile(r"(?<=[a-z0-9][a-z0-9])(?=[A-Z][a-z]|[A-Z]\Z)")
 # Names that are one word although their capitals say two. Closed and short.
 _RECALL_WHOLE_NAMES = ("materialx",)
 _RECALL_WHOLE_NAME = re.compile(
@@ -295,8 +300,10 @@ def _recall_words(text: str) -> list:
             for piece in _RECALL_WHOLE_NAME.split(chunk):
                 if piece.casefold() in _RECALL_WHOLE_NAMES:
                     out.append(piece.casefold())
-                else:
+                elif piece[:1].islower():
                     out.extend(p.casefold() for p in _RECALL_CAMEL.split(piece) if p)
+                elif piece:
+                    out.append(piece.casefold())
     return out
 
 

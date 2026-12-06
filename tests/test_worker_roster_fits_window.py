@@ -82,8 +82,12 @@ def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
         me = types.SimpleNamespace(
             _provider=types.SimpleNamespace(context_window=lambda w=window: w),
             _system=full)
-        fit(me, tools)
-        assert (me._system != full) is shortened, window
+        fitted = fit(me, tools)
+        assert (len(me._system) < len(full)) is shortened, window
+        # A cut roster is said to the model, once; a full one adds nothing.
+        cut = len(fitted) != len(tools)
+        assert me._system.count("Only the tools in this session's tool list exist") == int(cut), window
+        assert cut or me._system == full
 
 
 def test_a_large_or_unknown_window_keeps_every_tool(monkeypatch):
@@ -113,3 +117,45 @@ def test_the_worker_fits_its_roster_before_the_first_model_call():
     run = src[src.index("    def run(self)"):]
     run = run[:run.index("\n    def ", 1)]
     assert run.index("_fit_roster_to_window") < run.index("_conversation_loop(api_key)")
+
+
+def _worker_helpers():
+    """The two module-level helpers of claude_worker, loaded from source: the
+    module needs a Qt binding to import and the stock interpreter has none."""
+    import ast
+    import json
+    from pathlib import Path
+    from synapse import panel
+    tree = ast.parse((Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8"))
+    keep = [n for n in tree.body
+            if (isinstance(n, ast.FunctionDef) and n.name == "_window_too_small")
+            or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_SHORT_ROSTER_NOTE")]
+    ns = {"json": json}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), "claude_worker.py", "exec"), ns)
+    return ns
+
+
+def test_a_reported_window_under_the_shortest_request_gets_a_sentence(monkeypatch):
+    from synapse.panel import system_prompt as sp
+    ns = _worker_helpers()
+    tools = wp.fit_roster_to_window(_roster(monkeypatch), 4096)
+    system = sp.without_context_guidance(
+        sp.build_system_prompt({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"}))
+    said = ns["_window_too_small"](4096, "ollama /api/ps", system, tools)
+    assert said and "4,096-token" in said and "8,192 tokens or more" in said
+    # The same request fits an 8,192 window: the tier this release measured.
+    assert ns["_window_too_small"](8192, "ollama /api/show", system, tools) is None
+    # An assumed window is not a reported one, and an unknown one says nothing.
+    assert ns["_window_too_small"](4096, "ollama default, model not loaded yet", system, tools) is None
+    for window in (None, 0, True, "4096"):
+        assert ns["_window_too_small"](window, "ollama /api/ps", system, tools) is None
+
+
+def test_a_cut_roster_tells_the_model_other_tools_are_not_there():
+    from pathlib import Path
+    from synapse import panel
+    note = _worker_helpers()["_SHORT_ROSTER_NOTE"]
+    assert "Only the tools in this session's tool list exist" in note
+    src = (Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8")
+    fit = src[src.index("    def _fit_roster_to_window"):src.index("    def run(self)")]
+    assert "if len(fitted) != len(tools):" in fit and "system + _SHORT_ROSTER_NOTE" in fit

@@ -216,6 +216,7 @@ _DISK_WRITING_TOOLS = frozenset({
 _DECLARED_STAGE_TOOLS: dict[str, tuple[str, str]] = {
     "synapse_solaris_shotsetup_karma_xpu": ("stage", "/stage"),
     "synapse_matlib_bind": ("stage", "/stage"),
+    "synapse_light_by_role": ("parent", "/stage"),
 }
 
 # ── Tool name → inferred AgentID ─────────────────────────────────

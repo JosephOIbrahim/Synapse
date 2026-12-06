@@ -94,15 +94,25 @@ def bridge(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "HOU_AVAILABLE", False)
     monkeypatch.setattr(tracker, "HOU_AVAILABLE", False)
     monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "jsonl")
+    # Without this the store reads, or creates, ~/.synapse/encryption.key.
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("SYNAPSE_ENCRYPTION_KEY", Fernet.generate_key().decode())
     obj = tracker.SynapseBridge.__new__(tracker.SynapseBridge)
     obj._synapse = store.SynapseMemory(str(tmp_path))
     obj._markdown_sync = None
     obj._context_cache = None
-    # Exactly what the handler stores after a build that read back.
-    stored = obj.handle_memory_decide(
-        {"decision": lr.decision_text("TEAPOT"), "reasoning": RULE, "scope": "scene"})
-    assert stored["recorded"] is True
-    obj.stored_id = stored["id"]
+    # Stored by the handler itself, after a build that read back.
+    from synapse.server import main_thread
+    monkeypatch.setattr(lr, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(main_thread, "run_on_main",
+                        lambda fn, **kw: {"status": "built", "subject": "/TEAPOT"})
+
+    class Handler(lr.LightRoleHandlerMixin):
+        _handle_memory_decide = staticmethod(obj.handle_memory_decide)
+
+    result = Handler()._handle_light_by_role({"subject": "TEAPOT", "rule": RULE})
+    assert result["status"] == "built" and result["decision"]["recorded"] is True
+    obj.stored_id = result["decision"]["id"]
     yield obj
     obj._synapse.save()
 

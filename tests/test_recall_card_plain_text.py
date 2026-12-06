@@ -26,3 +26,15 @@ def test_only_the_label_markers_go():
     assert plain_deposit(stored) == (
         "Decision: Cache under **/cache/**\nReasoning: x**2 + y**2 reads right\n"
         "Alternatives Considered:\n- none")
+
+
+def test_the_card_shows_the_deposit_through_plain_deposit():
+    # The helper alone fixes nothing: the card has to call it.
+    import ast
+    from pathlib import Path
+    from synapse import panel
+    tree = ast.parse((Path(panel.__file__).parent / "recall_card.py").read_text(encoding="utf-8"))
+    shown = [ast.unparse(c.args[0]) for c in ast.walk(tree)
+             if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+             and c.func.attr == "setPlainText" and c.args]
+    assert any(s.startswith("plain_deposit(") for s in shown), shown

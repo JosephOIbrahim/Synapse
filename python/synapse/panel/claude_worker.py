@@ -134,6 +134,31 @@ def _spawn_off_main_tool_thread(executor, request: ToolRequest) -> None:
     t.start()
 
 
+_SHORT_ROSTER_NOTE = (
+    "\n\nOnly the tools in this session's tool list exist. Where an instruction "
+    "above names another tool, use the nearest listed one, or say it is not "
+    "available with this model.")
+
+
+def _window_too_small(window, source, system, tools):
+    """A sentence for the artist when a REPORTED window is smaller than the
+    shortest request SYNAPSE can send, else None. An assumed window (a model
+    not loaded yet) is not reported, so it never produces the sentence."""
+    if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
+        return None
+    src = source() if callable(source) else source
+    if not isinstance(src, str) or "not loaded yet" in src:
+        return None
+    # About 3.6 characters per token, measured on this prompt and roster.
+    need = int((len(system or "") + len(json.dumps(tools))) / 3.6)
+    if need < window:
+        return None
+    return ("This model is running with a {:,}-token context window. The shortest "
+            "request SYNAPSE can send is about {:,} tokens, so the model server cuts "
+            "it. Load the model with a larger context, 8,192 tokens or more.").format(
+                window, need)
+
+
 class ClaudeWorker(QThread):
     """Background worker that streams Claude API responses with tool-use loops.
 
@@ -271,6 +296,19 @@ class ClaudeWorker(QThread):
         if len(fitted) != len(tools):
             logger.info("Model window %s tokens: offering %d of %d tools",
                         window, len(fitted), len(tools))
+            try:
+                # The prompt names tools by habit; some are not offered now.
+                system = getattr(self, "_system", "")
+                if isinstance(system, str) and system and _SHORT_ROSTER_NOTE not in system:
+                    self._system = system + _SHORT_ROSTER_NOTE
+            except (TypeError, AttributeError) as exc:  # leave the prompt as is
+                logger.debug("short roster note skipped: %s", exc)
+        try:
+            self._window_warning = _window_too_small(
+                window, getattr(self._provider, "context_window_source", None),
+                getattr(self, "_system", ""), fitted)
+        except (TypeError, ValueError, AttributeError) as exc:  # the warning is advice only
+            logger.debug("window check skipped: %s", exc)
         return fitted
 
     # ------------------------------------------------------------------
@@ -358,6 +396,8 @@ class ClaudeWorker(QThread):
         except Exception as exc:
             logger.exception("ClaudeWorker fatal error")
             error_message = str(exc)
+            if getattr(self, "_window_warning", None):
+                error_message = "%s %s" % (error_message, self._window_warning)
         finally:
             if self._abort:
                 outcome = "stopped"
@@ -698,8 +738,9 @@ class ClaudeWorker(QThread):
                         logger.warning(
                             "Model hit its response token limit (stop_reason=%s) "
                             "before answering or completing a tool call", stop_reason)
-                        _emit_token("I ran out of response budget before acting -- "
-                                    "please send that again.")
+                        _emit_token(getattr(self, "_window_warning", None)
+                                    or "I ran out of response budget before acting -- "
+                                       "please send that again.")
                         return "truncated"
                     # PUX-05: text was shown ("Building the network now...") but the
                     # tool call after it was cut off and dropped above. Ending as

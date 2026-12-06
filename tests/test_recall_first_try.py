@@ -21,6 +21,9 @@ def bridge(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "HOU_AVAILABLE", False)
     monkeypatch.setattr(tracker, "HOU_AVAILABLE", False)
     monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "jsonl")
+    # Without this the store reads, or creates, ~/.synapse/encryption.key.
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("SYNAPSE_ENCRYPTION_KEY", Fernet.generate_key().decode())
     memory = store.SynapseMemory(str(tmp_path))
     obj = tracker.SynapseBridge.__new__(tracker.SynapseBridge)
     obj._synapse = memory
@@ -108,6 +111,16 @@ def test_a_one_letter_name_part_is_not_a_word():
     assert store._recall_words("explodeControl SYNAPSE_explode_control") == [
         "explode", "control", "synapse", "explode", "control"]
     assert store._fold_recall_word("materialx") != store._fold_recall_word("material")
+
+
+@pytest.mark.parametrize("stored, asked", [
+    ("OpenEXR", "openexr"), ("openexr", "OpenEXR"), ("ProRes", "prores"), ("sRGB", "srgb"),
+    ("KineFX", "kinefx"), ("OpenCL", "opencl"), ("4K", "4k"), ("iPhone", "iphone"),
+])
+def test_a_product_name_answers_in_either_case(stored, asked):
+    # Splitting node names must not split these: before the split both sides
+    # were one casefolded word, and they still are.
+    assert store._recall_words(stored) == store._recall_words(asked) == [asked.casefold()]
 
 
 def test_a_slider_is_a_control_and_the_verb_slide_is_not():

@@ -3895,8 +3895,8 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.append_system_message(
                 "Continuing this scene's conversation (%d messages). The "
                 "model still has the earlier turns." % len(self._messages))
-        except Exception:
-            pass
+        except (RuntimeError, AttributeError, TypeError) as exc:  # the notice is cosmetic
+            logger.debug("reattach notice skipped: %s", exc)
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked previous-boot conversation back in as

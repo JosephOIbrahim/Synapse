@@ -8,6 +8,7 @@ any gate, red gates discarded and reset, Houdini refused at start and paused or
 stopped mid-run, and the original checkout never touched.
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +31,8 @@ def sh(cwd, *args):
 @pytest.fixture
 def toy(tmp_path, monkeypatch):
     """A tiny substrate: src/toy.py holds a number; the metric is that number."""
+    # Run.fresh_bytecode() sets this in os.environ; record it so it is restored.
+    monkeypatch.setenv("PYTHONPYCACHEPREFIX", os.environ.get("PYTHONPYCACHEPREFIX", ""))
     repo = tmp_path / "toy"
     (repo / "src").mkdir(parents=True)
     (repo / "tests").mkdir()
@@ -283,3 +286,17 @@ def test_scope_checks_run_on_the_resolved_path():
     bad = loop.scope_violations(
         ["src/../frozen/x.py", "../x.py", "src/ok.py"], ["src/**", "frozen/**"], ["frozen/**"])
     assert bad == ["frozen/x.py is frozen", "../x.py escapes the worktree"]
+
+
+def test_a_path_the_filesystem_refuses_is_a_rejected_edit_not_a_crash(tmp_path):
+    (tmp_path / "src" / "pkg").mkdir(parents=True)
+    (tmp_path / "src" / "a.py").write_text("x = 1" + chr(10), encoding="utf-8")
+    for path, search in (("src/a.py/new.py", ""), ("src/pkg", "x")):
+        touched, err = loop.apply_edits(str(tmp_path), [(path, search, "y")], ["src/**"], [])
+        assert touched == [] and err, path
+
+
+def test_a_name_windows_would_trim_is_refused():
+    for spelling in ("tests./t.py", "tests /t.py", "src/t.py."):
+        assert loop.norm_rel(spelling) == "", spelling
+    assert loop.norm_rel("src/.hidden/t.py") == "src/.hidden/t.py"

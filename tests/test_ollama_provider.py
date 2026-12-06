@@ -246,3 +246,18 @@ def test_a_cloud_tag_keeps_its_reported_window(monkeypatch):
                   {"models": []}, model="big:cloud")
     assert (prov.context_window(), prov.context_window_source()) == (1048576, "ollama /api/show")
     assert ("GET", "/api/ps") not in _FakeConn.asked
+
+
+def test_a_relayed_model_is_read_from_show_and_a_cloudy_local_name_is_not(monkeypatch):
+    from synapse.panel.providers.ollama_provider import _show_is_remote as remote
+    assert remote({}, "big:cloud") and remote({}, "BIG:CLOUD") and remote({}, "oss:120b-cloud")
+    assert remote({"remote_host": "https://example.invalid"}, "plain:7b")
+    assert remote({"remote_model": "x"}, "plain")
+    for local in ("mine:cloudy", "cloud:7b", "cloud", "stock:4b", "", None):
+        assert not remote({}, local), local
+    show = {"model_info": {"g.context_length": 131072}}
+    prov = _facts(monkeypatch, show, {"models": []}, model="oss:120b-cloud")
+    assert prov.context_window() == 131072
+    local = _facts(monkeypatch, show, {"models": [{"name": "mine:cloudy", "context_length": 8192}]},
+                   model="mine:cloudy")
+    assert (local.context_window(), local.context_window_source()) == (8192, "ollama /api/ps")

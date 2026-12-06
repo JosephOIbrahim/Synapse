@@ -192,6 +192,9 @@ def norm_rel(path: str) -> str:
     p = posixpath.normpath(path.strip().replace("\\", "/"))
     if p in (".", "..") or p.startswith(("../", "/")) or re.match(r"[A-Za-z]:", p):
         return ""
+    # Windows drops a trailing dot or space from a name: "tests./x" is tests/x.
+    if any(seg != seg.rstrip(". ") for seg in p.split("/")):
+        return ""
     return p
 
 
@@ -216,7 +219,9 @@ def scope_violations(paths: list[str], focus: list[str], frozen: list[str]) -> l
 def changed_paths(wt: str) -> list[str]:
     # Not git(): it strips the output, and the first line's leading status
     # column (" M path") went with it, so the first path lost a character.
-    p = subprocess.run(["git", "-C", str(wt), "status", "--porcelain", "--untracked-files=all"],
+    # quotePath off: a non-ASCII name arrives as written, not as octal escapes.
+    p = subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(wt), "status",
+                        "--porcelain", "--untracked-files=all"],
                        capture_output=True, text=True, check=False)
     if p.returncode != 0:
         raise RuntimeError(f"git status failed: {p.stderr.strip()}")
@@ -245,17 +250,20 @@ def apply_edits(wt: str, edits, focus, frozen) -> tuple[list[str], str]:
         full = (Path(wt) / rel).resolve()
         if Path(wt).resolve() not in full.parents:
             return touched, f"{rel} escapes the worktree"
-        if not full.exists():
-            if search.strip():
-                return touched, f"{rel} does not exist"
-            full.parent.mkdir(parents=True, exist_ok=True)
-            full.write_text(replace + "\n", encoding="utf-8")
-        else:
-            body = full.read_text(encoding="utf-8")
-            count = body.count(search)
-            if count != 1:
-                return touched, f"SEARCH block matched {count} times in {rel} (must be exactly once)"
-            full.write_text(body.replace(search, replace, 1), encoding="utf-8")
+        try:
+            if not full.exists():
+                if search.strip():
+                    return touched, f"{rel} does not exist"
+                full.parent.mkdir(parents=True, exist_ok=True)
+                full.write_text(replace + "\n", encoding="utf-8")
+            else:
+                body = full.read_text(encoding="utf-8")
+                count = body.count(search)
+                if count != 1:
+                    return touched, f"SEARCH block matched {count} times in {rel} (must be exactly once)"
+                full.write_text(body.replace(search, replace, 1), encoding="utf-8")
+        except (OSError, UnicodeError) as exc:  # a path the filesystem refuses, a folder, bytes
+            return touched, f"{rel}: {exc}"
         touched.append(rel)
     return touched, ""
 
