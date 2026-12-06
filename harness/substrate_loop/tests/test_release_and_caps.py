@@ -74,7 +74,7 @@ def test_plan_refuses_synapse_and_branch_only_targets(tmp_path):
 def test_plan_refuses_runs_that_kept_nothing(tmp_path, state, why):
     d = _run_dir(tmp_path, **state)
     with pytest.raises(release.ReleaseRefused, match=why):
-        release.plan("moneta", {"repo": "x", "release": {"branch": "main"}}, d)
+        release.plan("moneta", {"repo": "C:/repos/Moneta", "release": {"branch": "main"}}, d)
 
 
 # ---------------------------------------------------------------- execute, end to end
@@ -115,6 +115,28 @@ def _plan(tmp_path, repo, base):
                                    "release": {"branch": "main", "version": "pyproject", "package": "moneta"}}, d)
 
 
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+NOW = datetime(2026, 12, 5, 12, 0, 0, tzinfo=timezone.utc)
+HEADLINE = {"recall_first_try_rate": 0.8, "false_recall": 1, "rig_wired_s_small": 10.0, "recall_first_try": "4/5"}
+
+
+def card(path, at="2026-12-05T10:00:00Z", **headline):
+    path.write_text(json.dumps({"schema": "synapse-scorecard/v1", "split": "evolve", "model": "m",
+                                "scorer": {"sha256": {"run.py": "aa"}}, "at": at,
+                                "headline": {**HEADLINE, **headline}}), encoding="utf-8")
+    return path
+
+
+def evidence(tmp_path, repo, p, **candidate_headline):
+    """Stamp release evidence the way `loop.py evidence` does, for the plan's run."""
+    head = sh(repo, "git", "rev-parse", p["state"]["branch"])
+    base = card(tmp_path / "base_card.json", at="2026-12-05T09:00:00Z")
+    cand = card(tmp_path / "cand_card.json", **candidate_headline)
+    return release.write_evidence(tmp_path / "runs" / p["state"]["run_dir"], head, cand, base,
+                                  now=NOW - timedelta(hours=1))
+
+
 def _runner(calls):
     def run(cmd, cwd=None, check=True):
         calls.append(cmd)
@@ -128,9 +150,8 @@ def test_execute_ships_straight_to_main(tmp_path, remote):
     origin, repo, base = remote
     p = _plan(tmp_path, repo, base)
     calls = []
-    res = release.execute(p, gates_ok=lambda wt: (True, ""), scorecard_ok=True,
-                          scorecard_note="recall 18/30 -> 18/30", runs_dir=tmp_path / "runs",
-                          run=_runner(calls), today="20261205")
+    res = release.execute(p, gates_ok=lambda wt: (True, ""), evidence_path=evidence(tmp_path, repo, p),
+                          runs_dir=tmp_path / "runs", run=_runner(calls), today="20261205", now=NOW)
     assert res["version"] == "1.3.1" and res["pre_tag"] == "pre-selfimprove-20261205-1"
     tags = sh(origin, "git", "tag", "--list").split()
     assert {"v1.3.0", "v1.3.1", "pre-selfimprove-20261205-1"} <= set(tags)
@@ -145,14 +166,14 @@ def test_execute_ships_straight_to_main(tmp_path, remote):
     assert not any("--force" in c or "-f" in c or any(a.startswith("+") for a in c) for c in pushes)
     assert any(c[0] == "gh" and "--verify-tag" in c for c in calls)
     rows = (tmp_path / "runs" / "review_log.tsv").read_text(encoding="utf-8").splitlines()
-    assert len(rows) == 2 and "recall 18/30 -> 18/30" in rows[1]  # header + one line for the one change
+    assert len(rows) == 2 and "recall_first_try_rate 0.8->0.8" in rows[1]  # header + one line per change
 
 
-def test_execute_refuses_without_a_scorecard_check(tmp_path, remote):
+def test_execute_refuses_without_evidence(tmp_path, remote):
     _, repo, base = remote
-    with pytest.raises(release.ReleaseRefused, match="scorecard"):
-        release.execute(_plan(tmp_path, repo, base), gates_ok=lambda wt: (True, ""), scorecard_ok=False,
-                        scorecard_note="", runs_dir=tmp_path / "runs", run=_runner([]), today="20261205")
+    with pytest.raises(release.ReleaseRefused, match="no release evidence"):
+        release.execute(_plan(tmp_path, repo, base), gates_ok=lambda wt: (True, ""), evidence_path=None,
+                        runs_dir=tmp_path / "runs", run=_runner([]), today="20261205", now=NOW)
 
 
 def test_execute_refuses_when_main_moved(tmp_path, remote):
@@ -163,19 +184,21 @@ def test_execute_refuses_when_main_moved(tmp_path, remote):
     sh(other, *GIT, "add", "-A")
     sh(other, *GIT, "commit", "-qm", "someone else")
     sh(other, "git", "push", "-q", "origin", "main")
+    p = _plan(tmp_path, repo, base)
     with pytest.raises(release.ReleaseRefused, match="main moved"):
-        release.execute(_plan(tmp_path, repo, base), gates_ok=lambda wt: (True, ""), scorecard_ok=True,
-                        scorecard_note="x", runs_dir=tmp_path / "runs", run=_runner([]), today="20261205")
+        release.execute(p, gates_ok=lambda wt: (True, ""), evidence_path=evidence(tmp_path, repo, p),
+                        runs_dir=tmp_path / "runs", run=_runner([]), today="20261205", now=NOW)
     assert "v1.3.1" not in sh(origin, "git", "tag", "--list").split()
 
 
 def test_execute_refuses_on_red_gates_before_any_push(tmp_path, remote):
     origin, repo, base = remote
     calls = []
+    p = _plan(tmp_path, repo, base)
     with pytest.raises(release.ReleaseRefused, match="gates fail"):
-        release.execute(_plan(tmp_path, repo, base), gates_ok=lambda wt: (False, "pytest: 1 failed"),
-                        scorecard_ok=True, scorecard_note="x", runs_dir=tmp_path / "runs",
-                        run=_runner(calls), today="20261205")
+        release.execute(p, gates_ok=lambda wt: (False, "pytest: 1 failed"),
+                        evidence_path=evidence(tmp_path, repo, p), runs_dir=tmp_path / "runs",
+                        run=_runner(calls), today="20261205", now=NOW)
     assert not [c for c in calls if "push" in c]
     assert sh(origin, "git", "rev-parse", "main") == base
 

@@ -17,14 +17,19 @@ What --execute does, in order; any refusal stops it with nothing pushed after:
 
   1. fetch; the run's base must still be the tip of origin/<branch> (main
      moved -> refuse: no rebase, no merge, no force)
-  2. the scorecard check passed (the caller says so with --scorecard-ok and
-     the before/after it compared; nothing is pushed without it)
+  2. the release gate (check_evidence): machine evidence for THIS run - the
+     stamp `loop.py evidence` writes, binding the run id, the target and the
+     candidate commit to two scorecard cards copied into the run folder, with
+     no headline metric regressed against the stored baseline. Free text,
+     another run's or commit's evidence, an edited card and stale evidence are
+     all refused. Only Moneta, Hanish and Octavius can ever pass.
   3. a release worktree at the run's last kept commit; bump the version by
      the repo's convention; README gets its ADHD-friendly head block and an
      import-graph mermaid diagram (created if missing, refreshed between
      markers, human text never rewritten); RELEASE_NOTES.md gets the run's
      changes with the metric before and after. One release commit.
-  4. the target's own gates on the release worktree
+  4. the target's own gates on the release worktree, then proof the gates
+     ran on the exact commit that is pushed (clean tree, HEAD unchanged)
   5. tag the current origin/<branch> pre-selfimprove-<date>-<n> and push it
   6. push the commits (fast-forward only) and the annotated vX.Y.Z tag
   7. gh release create, notes from step 3
@@ -37,15 +42,162 @@ never worked around.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
+import shutil
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
 class ReleaseRefused(RuntimeError):
     pass
+
+
+# ---------------------------------------------------------------- the gate
+
+#: The only repos a release can ever ship, whatever targets.json says. SALUS,
+#: the SALUS-Moneta shim and SYNAPSE are refused here even if a "release"
+#: block is added to them; SYNAPSE master stays behind Gate C.
+RELEASABLE = frozenset({"moneta", "hanish", "octavius"})
+EVIDENCE_SCHEMA = "substrate-release-evidence/v1"
+CARD_SCHEMA = "synapse-scorecard/v1"
+EVIDENCE_MAX_AGE = timedelta(hours=24)
+#: Headline counts where a higher number is worse.
+LOWER_IS_BETTER = frozenset({"roundtrip_false_recall", "false_recall", "empty_replies", "schema_tokens_8k"})
+#: Wall-clock headlines are noisy run to run; more than this much slower is a regression.
+LATENCY_TOLERANCE = 0.10
+LATENCY_PREFIXES = ("rig_wired_s_", "rig_wall_s_")
+SHA40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+def refuse_unreleasable(name: str, repo: str) -> None:
+    """Raise unless both the target name and the repo folder are Moneta, Hanish or Octavius."""
+    if name == "synapse":
+        raise ReleaseRefused("SYNAPSE releases through its own ritual when Joe lands a change at Gate C, never here")
+    folder = Path(str(repo)).name.lower()
+    if name.lower() not in RELEASABLE or folder not in RELEASABLE:
+        raise ReleaseRefused(f"{name} ({repo}) is not Moneta, Hanish or Octavius: never released from here")
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def headline_regressions(baseline: dict, candidate: dict) -> list[str]:
+    """Every numeric headline in the baseline, judged on the candidate. Fail closed:
+    a metric the candidate did not measure, or one with no rule, is a regression."""
+    numeric = {k: v for k, v in (baseline or {}).items() if _is_number(v)}
+    if not numeric:
+        return ["the baseline card has no numeric headline to compare"]
+    bad = []
+    for k, bv in sorted(numeric.items()):
+        cv = (candidate or {}).get(k)
+        if not _is_number(cv):
+            bad.append(f"{k}: unmeasured on the candidate (baseline {bv})")
+        elif k.endswith("_rate"):
+            if cv < bv:
+                bad.append(f"{k}: {bv} -> {cv}")
+        elif k in LOWER_IS_BETTER:
+            if cv > bv:
+                bad.append(f"{k}: {bv} -> {cv}")
+        elif k.startswith(LATENCY_PREFIXES):
+            if cv > bv * (1 + LATENCY_TOLERANCE):
+                bad.append(f"{k}: {bv}s -> {cv}s (over {int(LATENCY_TOLERANCE * 100)}% slower)")
+        else:
+            bad.append(f"{k}: no comparison rule for this headline")
+    return bad
+
+
+def _load_card(path: Path) -> dict:
+    try:
+        card = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReleaseRefused(f"scorecard card {path} is unreadable: {exc}")
+    if not isinstance(card, dict) or card.get("schema") != CARD_SCHEMA or not isinstance(card.get("headline"), dict):
+        raise ReleaseRefused(f"{path} is not a {CARD_SCHEMA} card with a headline")
+    return card
+
+
+def _parse_at(value) -> datetime:
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise ReleaseRefused(f"timestamp {value!r} is not YYYY-MM-DDTHH:MM:SSZ")
+
+
+def write_evidence(run_dir: Path, commit: str, candidate_card: Path, baseline_card: Path,
+                   now: datetime | None = None) -> Path:
+    """Stamp this run's evidence: copy both cards into the run folder and bind them
+    to the run id, target and candidate commit read from the run itself."""
+    state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+    if not SHA40.match(commit or ""):
+        raise ReleaseRefused(f"candidate commit {commit!r} is not a full SHA")
+    for card in (candidate_card, baseline_card):
+        _load_card(card)
+    store = run_dir / "scorecard"
+    store.mkdir(exist_ok=True)
+    cand, base = store / "candidate.json", store / "baseline.json"
+    shutil.copyfile(candidate_card, cand)
+    shutil.copyfile(baseline_card, base)
+    at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    evidence = {"schema": EVIDENCE_SCHEMA, "run": run_dir.name, "target": state["target"], "commit": commit,
+                "candidate_card": {"path": "scorecard/candidate.json", "sha256": sha256_file(cand)},
+                "baseline_card": {"path": "scorecard/baseline.json", "sha256": sha256_file(base)},
+                "at": at}
+    out = run_dir / "release_evidence.json"
+    out.write_text(json.dumps(evidence, indent=1), encoding="utf-8")
+    return out
+
+
+def check_evidence(path, *, run_dir: Path, target: str, commit: str, now: datetime | None = None) -> str:
+    """The release gate. Returns a one-line note of what was compared; raises otherwise."""
+    if not path:
+        raise ReleaseRefused("no release evidence: run `loop.py evidence` after scoring the candidate")
+    try:
+        ev = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ReleaseRefused(f"{path} is not machine evidence (not JSON); free text never releases")
+    if not isinstance(ev, dict) or ev.get("schema") != EVIDENCE_SCHEMA:
+        raise ReleaseRefused(f"{path} is not {EVIDENCE_SCHEMA} evidence")
+    if ev.get("run") != run_dir.name:
+        raise ReleaseRefused(f"evidence is for run {ev.get('run')!r}, not {run_dir.name!r}")
+    if ev.get("target") != target:
+        raise ReleaseRefused(f"evidence is for target {ev.get('target')!r}, not {target!r}")
+    if not SHA40.match(str(ev.get("commit") or "")) or ev["commit"] != commit:
+        raise ReleaseRefused(f"evidence scored commit {str(ev.get('commit'))[:12]!r}, "
+                             f"but the candidate is {commit[:12]}")
+    age = (now or datetime.now(timezone.utc)) - _parse_at(ev.get("at"))
+    if age > EVIDENCE_MAX_AGE or age < timedelta(minutes=-5):
+        raise ReleaseRefused(f"evidence is stale or from the future ({age}); score the candidate again")
+    cards = {}
+    for role in ("baseline_card", "candidate_card"):
+        ref = ev.get(role) or {}
+        card_path = (run_dir / str(ref.get("path") or "")).resolve()
+        if not card_path.is_relative_to(run_dir.resolve()) or not card_path.is_file():
+            raise ReleaseRefused(f"{role} must be stored in the run folder: {ref.get('path')!r}")
+        if sha256_file(card_path) != ref.get("sha256"):
+            raise ReleaseRefused(f"{role} changed after it was stamped (sha256 mismatch)")
+        cards[role] = _load_card(card_path)
+    base, cand = cards["baseline_card"], cards["candidate_card"]
+    for key in ("split", "model"):
+        if base.get(key) != cand.get(key):
+            raise ReleaseRefused(f"the cards differ in {key}: {base.get(key)!r} vs {cand.get(key)!r}")
+    if (base.get("scorer") or {}).get("sha256") != (cand.get("scorer") or {}).get("sha256"):
+        raise ReleaseRefused("the cards came from different scorer files: not comparable")
+    if _parse_at(cand.get("at")) < _parse_at(base.get("at")):
+        raise ReleaseRefused("the candidate card is older than the baseline card")
+    bad = headline_regressions(base["headline"], cand["headline"])
+    if bad:
+        raise ReleaseRefused("scorecard regressed against the stored baseline: " + "; ".join(bad))
+    shown = [f"{k} {base['headline'][k]}->{cand['headline'][k]}" for k in sorted(base["headline"])
+             if _is_number(base["headline"][k])]
+    return f"evidence {Path(path).name} @ {commit[:10]}: " + ", ".join(shown)
 
 
 def default_run(cmd, cwd=None, check=True) -> str:
@@ -193,6 +345,8 @@ def plan(target_name: str, target: dict, run_dir: Path) -> dict:
     rel = target.get("release")
     if target_name == "synapse":
         raise ReleaseRefused("SYNAPSE releases through its own ritual when Joe lands a change at Gate C, never here")
+    if rel:
+        refuse_unreleasable(target_name, target.get("repo", ""))
     if not rel:
         raise ReleaseRefused(f"{target_name} is branch-only (no 'release' block in targets.json): no release")
     state_file = run_dir / "state.json"
@@ -210,12 +364,10 @@ def plan(target_name: str, target: dict, run_dir: Path) -> dict:
             "state": state}
 
 
-def execute(p: dict, *, gates_ok, scorecard_ok: bool, scorecard_note: str, runs_dir: Path,
-            run=default_run, today: str | None = None) -> dict:
+def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
+            run=default_run, today: str | None = None, now: datetime | None = None) -> dict:
     """Carry out a plan. gates_ok(worktree) -> (bool, detail)."""
-    if not scorecard_ok:
-        raise ReleaseRefused("no scorecard check: run harness/scorecard/run.py before and after and "
-                             "pass --scorecard-ok with what it compared")
+    refuse_unreleasable(p["target"], p["repo"])
     repo, branch, st = p["repo"], p["branch"], p["state"]
     today = today or datetime.now(timezone.utc).strftime("%Y%m%d")
     run(["git", "-C", repo, "fetch", "origin", "--tags"])
@@ -229,6 +381,8 @@ def execute(p: dict, *, gates_ok, scorecard_ok: bool, scorecard_note: str, runs_
                if ln.strip()]
     if not commits:
         raise ReleaseRefused("the run's branch has no commits past its base")
+    scorecard_note = check_evidence(evidence_path, run_dir=runs_dir / st["run_dir"], target=p["target"],
+                                    commit=head, now=now)
 
     wt = runs_dir / f"release_{p['target']}_{today}"
     if wt.exists():
@@ -265,15 +419,22 @@ def execute(p: dict, *, gates_ok, scorecard_ok: bool, scorecard_note: str, runs_
          f"release: v{version}\n\nREADME head block, module diagram and release notes for the substrate "
          f"loop run {st['run_dir']} ({len(commits)} kept change(s))."])
 
+    release_head = run(["git", "-C", str(wt), "rev-parse", "HEAD"])
     ok, detail = gates_ok(str(wt))
     if not ok:
         raise ReleaseRefused(f"the repo's own gates fail on the release commit: {detail}")
+    # The gates must have judged exactly what is pushed: same HEAD, nothing left changed.
+    if run(["git", "-C", str(wt), "rev-parse", "HEAD"]) != release_head:
+        raise ReleaseRefused("HEAD moved while the gates ran: refusing to push an unjudged commit")
+    if run(["git", "-C", str(wt), "status", "--porcelain", "--untracked-files=no"]):
+        raise ReleaseRefused("the gates left tracked files changed: refusing to push an unjudged tree")
+    if run(["git", "-C", str(wt), "rev-parse", "HEAD^"]) != head:
+        raise ReleaseRefused("the release commit does not sit on the scored candidate commit")
 
     existing = run(["git", "-C", repo, "tag", "--list", f"pre-selfimprove-{today}-*"]).split()
     pre = f"pre-selfimprove-{today}-{len(existing) + 1}"
     run(["git", "-C", repo, "tag", pre, remote_tip])
     run(["git", "-C", repo, "push", "origin", f"refs/tags/{pre}"])
-    release_head = run(["git", "-C", str(wt), "rev-parse", "HEAD"])
     run(["git", "-C", str(wt), "push", "origin", f"HEAD:refs/heads/{branch}"])  # fast-forward or refused
     run(["git", "-C", str(wt), "tag", "-a", f"v{version}", "-m", f"v{version}"])
     run(["git", "-C", str(wt), "push", "origin", f"refs/tags/v{version}"])

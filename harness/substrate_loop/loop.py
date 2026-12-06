@@ -699,15 +699,15 @@ def cmd_release(a) -> int:
           f"({p['bump']}), {p['state']['kept']} kept change(s), metric {p['state'].get('baseline')} -> "
           f"{p['state'].get('best')}")
     if not a.execute:
-        print("plan only. Add --execute (and --scorecard-ok) to tag, document, push and release.")
+        print("plan only. Add --execute and --evidence <run>/release_evidence.json (written by "
+              "`loop.py evidence`) to tag, document, push and release.")
         return 0
 
     def gates_ok(wt):
         ok, gate, out = run_gates({**target, "downstream": []}, wt)
         return ok, (f"{gate}: {out}" if not ok else "")
     try:
-        res = release.execute(p, gates_ok=gates_ok, scorecard_ok=bool(a.scorecard_ok),
-                              scorecard_note=a.scorecard_ok or "", runs_dir=RUNS)
+        res = release.execute(p, gates_ok=gates_ok, evidence_path=a.evidence, runs_dir=RUNS)
     except release.ReleaseRefused as exc:
         print(f"RELEASE STOPPED: {exc}")
         return 2
@@ -715,19 +715,43 @@ def cmd_release(a) -> int:
     return 0
 
 
+def cmd_evidence(a) -> int:
+    """Stamp the release evidence for a run: both scorecard cards, bound to the run's
+    own id, target and branch head. The commit is read from the repo, never typed."""
+    if not (a.run and a.candidate_card and a.baseline_card):
+        print("--run, --candidate-card and --baseline-card are required")
+        return 2
+    run_dir = RUNS / a.run
+    try:
+        state = load_json(run_dir / "state.json")
+        target = load_json(HERE / "targets.json")["targets"][state["target"]]
+        release.refuse_unreleasable(state["target"], expand(target["repo"]))
+        commit = git(expand(target["repo"]), "rev-parse", state["branch"])
+        out = release.write_evidence(run_dir, commit, Path(a.candidate_card), Path(a.baseline_card))
+    except (OSError, KeyError, ValueError, RuntimeError, release.ReleaseRefused) as exc:
+        print(f"NO EVIDENCE: {exc}")
+        return 2
+    print(f"evidence written: {out} (commit {commit[:12]})")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=["doctor", "run", "status", "stop", "release"])
+    ap.add_argument("command", choices=["doctor", "run", "status", "stop", "release", "evidence"])
     ap.add_argument("--mission", help="name in missions/ or a path to a mission .json")
     ap.add_argument("--run", help="release: the run folder name under runs/")
     ap.add_argument("--execute", action="store_true", help="release: do it (default: plan only)")
-    ap.add_argument("--scorecard-ok", help="release: what the scorecard compared, e.g. 'recall 15/23 -> 15/23'")
+    ap.add_argument("--evidence", help="release: the run's release_evidence.json (from `loop.py evidence`)")
+    ap.add_argument("--candidate-card", help="evidence: the scorecard JSON scored on the candidate")
+    ap.add_argument("--baseline-card", help="evidence: the scorecard JSON scored before the run")
     a = ap.parse_args(argv)
 
     if a.command == "status":
         return cmd_status()
     if a.command == "release":
         return cmd_release(a)
+    if a.command == "evidence":
+        return cmd_evidence(a)
     if a.command == "stop":
         RUNS.mkdir(exist_ok=True)
         STOP_FILE.write_text(now() + "\n")
