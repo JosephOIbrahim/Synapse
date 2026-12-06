@@ -24,7 +24,8 @@ The full version-by-version history and per-tool capability detail. The [README]
   folder), not beside the untitled path in the folder Houdini was launched from.
 - **Local llama.cpp evidence.** A custom or Nemotron connection on a loopback address whose
   `GET /props` reports a `.gguf` model file and an alias equal to the chosen model is Local: no
-  Allow prompt, and permitted under Local only. A stale local check runs again at send. The
+  Allow prompt, and permitted under Local only. A stale check of such a connection runs again
+  at send. The
   chosen route reads `<model> · <location> · your chosen model` (plus "Its capabilities are
   unknown" when they are); the chip keeps the last
   check's location between tasks.
