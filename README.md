@@ -64,7 +64,7 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 ## 02 What it does
 
-Five workflows on one pattern. The bold line says what it does, Try shows how to start, the diagram is the whole mechanism, and Limits says what it does not do.
+Seven workflows on one pattern. The bold line says what it does, Try shows how to start, the diagram is the whole mechanism, and Limits says what it does not do.
 
 | | Workflow | You do | SYNAPSE does |
 |---|---|---|---|
@@ -73,6 +73,8 @@ Five workflows on one pattern. The bold line says what it does, Try shows how to
 | 02.3 | [Build from a verified recipe](#023-build-from-a-verified-recipe) | Ask in plain words | Reads the scene first; builds with fixed values, or answers UNKNOWN |
 | 02.4 | [See what nodes do](#024-see-what-nodes-do) | Select nodes, click Identify | A local bubble beside each node, with no model |
 | 02.5 | [Hands-off render](#025-hands-off-render) | Give an intent | Plans, renders, scores and retries within three bounds |
+| 02.6 | [Light a subject by role](#026-light-a-subject-by-role) | Name a subject and a rule | Builds a linked rig in one undo step and stores your reason |
+| 02.7 | [Small local models](#027-small-local-models) | Pick a local model | Sends a short tool list and fits each request to the window |
 
 ### 02.1 Build in plain words
 
@@ -270,6 +272,76 @@ flowchart LR
 
 <sub>Producer: the loop and the 10-iteration clamp are `python/synapse/autonomy/driver.py`; the 600-second default is `python/synapse/core/timeouts.py`; the tool contract is `python/synapse/mcp/_tool_registry.py`.</sub>
 
+### 02.6 Light a subject by role
+
+**`synapse_light_by_role` lights one subject the way you describe it, in one undo step, and stores your reason.**
+
+**Try** on a stage with one subject prim:
+
+```text
+light the hero by role: the set lights skip it, the hero lights hit only it
+```
+
+```mermaid
+flowchart LR
+    accTitle: Light by role builds a linked rig and stores the reason
+    accDescr: You name a subject and give a rule. SYNAPSE checks the subject and the network. If a node or light path it would use already exists, it refuses and changes nothing. Otherwise it builds set lights that skip the subject, hero lights that light only the subject, a fill dome and a Karma render tail, in one undo step. It reads the light links back from the cooked stage and takes the build out if they do not match. It stores your rule as a decision, so a later why question can recall it.
+    U["Subject and<br/>your rule"] --> C{"Names and paths<br/>free?"}
+    C -->|"no"| X["Refused<br/>nothing changed"]
+    C -->|"yes"| B["Set, hero and fill lights<br/>plus render tail, one undo step"]
+    B --> L{"Links read back<br/>from the stage?"}
+    L -->|"no"| O["Build taken out"]
+    L -->|"yes"| D["Rule stored<br/>as a decision"]
+    D --> W["Ask why later:<br/>recall answers"]
+    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
+    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    class U,W artist
+    class C,X,B,L,O,D synapse
+    linkStyle default stroke:#6A9BC3
+```
+
+**Limits**
+
+- It builds its standard rig: four set lights, three hero lights and a dome, at their node defaults and unplaced. There is no rim-only mode.
+- It refuses when a node it would name already exists in that network (`karma_settings`, `OUTPUT` among them), or when its light paths under `/lights` are taken.
+- Shadow links stay at their default, and the stored reason stays in memory after Ctrl+Z.
+
+<sub>Producer: `python/synapse/server/handlers_light_role.py`. Full limits: the [5.105.0 note](docs/releases/v5.105.0.md#limits).</sub>
+
+### 02.7 Small local models
+
+**A local model with a small context window gets a short tool list, and every request is fitted to its window.**
+
+```mermaid
+flowchart LR
+    accTitle: How a request is fitted to a small model's window
+    accDescr: The panel learns the model's window from the service or SYNAPSE's model table. A window of 16,384 tokens or fewer gets the short tool list, and 8,192 or fewer gets that list less three tools. Each request sends a copy of the conversation, cut to fit when the window is known. If the service still refuses the request for size, the panel fits again from the service's own count, up to three times, then shows the refusal.
+    W["Model window<br/>reported or known"] --> R{"16,384 tokens<br/>or fewer?"}
+    R -->|"yes"| S["Short tool list<br/>14 tools, 11 at 8,192"]
+    R -->|"no"| F["Full tool list"]
+    S --> C["Send a copy of the<br/>conversation, fitted"]
+    F --> C
+    C --> A{"Refused<br/>for size?"}
+    A -->|"no"| D["Reply"]
+    A -->|"yes, up to 3 times"| C
+    A -->|"a fourth time"| X["Refusal shown"]
+    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
+    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    class D,X artist
+    class W,R,S,F,C,A synapse
+    linkStyle default stroke:#6A9BC3
+```
+
+**Limits**
+
+- The window comes from Ollama, from `GET /props` on a custom endpoint on this machine, from SYNAPSE's model table, or from `OLLAMA_CONTEXT_LENGTH`. A remote custom endpoint is never asked.
+- Ollama cuts an oversized prompt without refusing it, so the refit never runs there.
+- A local model is slower: on the check seat a round of the custom model took up to about three minutes.
+
+<sub>Producer: `COMPACT_WORKER_TOOLS` in `python/synapse/panel/worker_policy.py`; `fit_history_to_window` in `python/synapse/core/tool_results.py`. Full limits: the [5.105.0 note](docs/releases/v5.105.0.md#limits).</sub>
+
 ### Models and clients
 
 - **Model choice:** Claude, Gemini, NVIDIA Nemotron, Ollama and custom OpenAI-compatible endpoints. Tool support varies.
@@ -288,7 +360,7 @@ flowchart LR
 | Make more room for my prompt | Drag Resize above the input box. |
 | Find an action | Commands below the input box. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
-| Read how the shot's camera moves | Spatial at the bottom of the panel, or send `/spatial`. It draws the path in one undo step, with no model call. |
+| Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
 | Ask what SYNAPSE remembers about this scene | Ask in plain words. It reads this scene's saved notes first, and it says the answer is recalled, not measured again. |
 | Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs beside Cloud relay. [Import flow and limits](docs/architecture/overview.md#world-labs-import). |
 | Connect the SideFX help library | Follow [Build and connect](docs/studio/SIDEFX_LIBRARY.md#build-and-connect); Scout searches the published local index. |
@@ -433,6 +505,8 @@ The configured stdio client forwards Houdini calls over WebSocket `/synapse` to 
 Setting `SYNAPSE_MCP_READ_ONLY=1` limits every `/mcp` and WebSocket caller, the panel included, to read-only tools; stop controls always pass ([read-only mode](docs/mcp/SETUP.md#read-only-mode)).
 
 [Execution diagrams and limits](docs/architecture/overview.md#execution-paths) · [External MCP setup](docs/mcp/SETUP.md) · [Source development and tests](docs/getting-started/installation.md#for-contributors)
+
+**Developer harnesses, not installed by Setup:** a scorecard (`harness/scorecard/`) that scores a tree on recall, tool use, latency and build time, and a substrate loop (`harness/substrate_loop/`) in which a local model proposes changes and keeps only strict gains on a branch. **The loop is not cleared for unattended runs**, and nothing in SYNAPSE starts it. Run their tests by path; the default suite does not.
 
 ### What CI runs
 
