@@ -78,7 +78,8 @@ def _scene_dir(hip_path: str) -> Optional[str]:
     For a saved scene that is the hip file's folder, as before. A scene that
     was never saved reports a path under Houdini's own install folder
     (``.../Houdini 22.0.400/bin/untitled.hip``), where a user may not write, so
-    it resolves to the launch session's per-user folder that scene memory uses.
+    it resolves to the launch session's own folder under Houdini's temp folder,
+    the one scene memory uses.
     Joining ``claude`` onto the hip path's own folder there is what made every
     save on an untitled scene fail with "Access is denied" and lose the
     conversation. One detector decides "never saved": the memory store's."""
