@@ -150,19 +150,42 @@ COMPACT_WORKER_TOOLS = (
     "houdini_get_parm",
 )
 
+# A window this small cannot hold the short roster, the system prompt and an
+# answer. Measured 2026-12-05 against a local 8B model with an 8,192-token
+# window (Ollama, chat template included), in a LOP network: the system
+# prompt was 4,398 tokens, about half of it the network-context guidance,
+# and the 14 tools about 4,900. Together they are more than the window; the
+# daemon cut the prompt to 4,098 tokens without saying so. With 12 tools the
+# prompt was 7,308 tokens, and in the live panel the model stopped at its
+# length limit before it called a tool. So a tiny window gets two cuts:
+# the three tools below (the largest schemas whose work another short-roster
+# tool covers: create_node and connect_nodes build a graph a node at a time,
+# light_by_role writes light links and boxes its own nodes), and the worker
+# sends the system prompt without the network-context guidance
+# (system_prompt.without_context_guidance).
+TINY_WINDOW_TOKENS = 8192
+TINY_WINDOW_DROPS = (
+    "synapse_solaris_build_graph",
+    "houdini_layout_network",
+    "houdini_configure_light_linking",
+)
+
 
 def fit_roster_to_window(tools, window):
     """The roster to advertise to a model with ``window`` tokens of context.
 
     Unknown window (None, 0) or a window above SMALL_WINDOW_TOKENS: ``tools``
     unchanged. Otherwise only the COMPACT_WORKER_TOOLS among ``tools``, in
-    ``tools`` order; if none of them is present (a custom allowlist), the
-    roster is left as it is rather than emptied."""
+    ``tools`` order, less TINY_WINDOW_DROPS when the window is
+    TINY_WINDOW_TOKENS or smaller; if none of them is present (a custom
+    allowlist), the roster is left as it is rather than emptied."""
     if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
         return list(tools)
     if window > SMALL_WINDOW_TOKENS:
         return list(tools)
     keep = set(COMPACT_WORKER_TOOLS)
+    if window <= TINY_WINDOW_TOKENS:
+        keep -= set(TINY_WINDOW_DROPS)
     compact = [t for t in tools if t.get("name") in keep]
     return compact or list(tools)
 

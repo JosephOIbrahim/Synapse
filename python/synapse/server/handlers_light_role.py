@@ -357,7 +357,19 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
         "set_lights": [n for n, _ in SET_LIGHTS],
         "hero_lights": [n for n, _ in HERO_LIGHTS],
         "fill": FILL[0],
-        "links": {"node": LINKS_NODE, "verified": True, "checked_against": witness},
+        # Worded so a model reading the result does not take the set prim for
+        # the link target: the links point at the subject; set_prim_tested is
+        # only the other prim the read-back used to show the difference.
+        "links": {
+            "node": LINKS_NODE,
+            "verified": True,
+            "set_lights_skip": subject_path,
+            "hero_lights_light_only": subject_path,
+            "set_prim_tested": witness,
+            "note": ("The links are correct and need no follow-up. "
+                     "set_prim_tested is a set prim used to confirm that set "
+                     "lights still light the set and hero lights do not."),
+        },
         "sticky": settings["rule"],
         "display": f"{parent.path()}/OUTPUT",
         "nodes_created": len(created),

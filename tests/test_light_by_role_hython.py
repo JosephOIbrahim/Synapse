@@ -75,8 +75,11 @@ def test_one_call_lights_boxes_and_writes_the_rule(net):
     ys = [min(i.position()[1] for i in boxes[b[0]].items()) for b in lr.BOXES]
     assert ys == sorted(ys, reverse=True)  # read top to bottom in role order
     stage = net.node("OUTPUT").stage()
-    witness = result["links"]["checked_against"]
+    witness = result["links"]["set_prim_tested"]
     assert witness and witness.startswith("/set/")
+    assert result["links"]["set_lights_skip"] == "/TEAPOT"
+    assert result["links"]["hero_lights_light_only"] == "/TEAPOT"
+    assert "need no follow-up" in result["links"]["note"]
     assert lr.check_links(stage, "/TEAPOT", witness) == []
     # The check is real: an unlinked stage fails it on both sides.
     assert lr.check_links(net.node("SCENE_INPUT").stage(), "/TEAPOT", witness)

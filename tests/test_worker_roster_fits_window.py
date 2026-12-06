@@ -23,11 +23,67 @@ def test_every_compact_tool_is_registered_and_permitted(monkeypatch):
 
 def test_a_small_window_gets_the_short_roster(monkeypatch):
     tools = _roster(monkeypatch)
-    fitted = wp.fit_roster_to_window(tools, 8192)
+    fitted = wp.fit_roster_to_window(tools, 16384)
     assert [t["name"] for t in fitted] == [
         t["name"] for t in tools if t["name"] in wp.COMPACT_WORKER_TOOLS]
     assert len(fitted) == len(wp.COMPACT_WORKER_TOOLS) < len(tools)
     assert "synapse_recall" in {t["name"] for t in fitted}
+
+
+def test_a_tiny_window_leaves_room_to_answer(monkeypatch):
+    """2026-12-05, live panel: the 14-tool roster plus the system prompt left an
+    8,192-token model about 750 tokens and it stopped at its length limit."""
+    import json
+    tools = _roster(monkeypatch)
+    small = wp.fit_roster_to_window(tools, wp.TINY_WINDOW_TOKENS + 1)
+    tiny = wp.fit_roster_to_window(tools, wp.TINY_WINDOW_TOKENS)
+    names = [t["name"] for t in tiny]
+    assert names == [t["name"] for t in small
+                     if t["name"] not in wp.TINY_WINDOW_DROPS]
+    assert set(wp.TINY_WINDOW_DROPS) <= set(wp.COMPACT_WORKER_TOOLS)
+    # What the dropped tools did is still reachable.
+    for kept in ("synapse_recall", "synapse_decide", "synapse_light_by_role",
+                 "synapse_add_explode_control", "houdini_create_node",
+                 "houdini_connect_nodes"):
+        assert kept in names, kept
+    # The point of the tier: at least a quarter of the schema is gone.
+    assert len(json.dumps(tiny)) <= 0.75 * len(json.dumps(small))
+
+
+def test_a_tiny_window_gets_the_system_prompt_without_network_guidance():
+    from synapse.panel import system_prompt as sp
+    ctx = {"network": "/stage", "selection": ["/stage/key"], "frame": 12, "hip": "shot.hip"}
+    for network in ("/stage", "/obj/geo1"):
+        full = sp.build_system_prompt(dict(ctx, network=network))
+        short = sp.without_context_guidance(full)
+        assert short == sp.build_system_prompt(dict(ctx, network="/mat"))\
+            .replace("/mat", network)
+        assert len(short) < len(full)
+        assert "synapse_recall" in short and "Frame: 12" in short
+    assert len(sp.without_context_guidance(sp.build_system_prompt(ctx))) \
+        <= 0.6 * len(sp.build_system_prompt(ctx))
+    for other in ("", "a prompt this module did not build", None):
+        assert sp.without_context_guidance(other) == other
+
+
+def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
+    import types
+    import pytest
+    try:
+        from synapse.panel.claude_worker import ClaudeWorker
+    except ImportError:
+        pytest.skip("no Qt binding in this interpreter")
+    from synapse.panel import system_prompt as sp
+    full = sp.build_system_prompt({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"})
+    fit = ClaudeWorker.__dict__["_fit_roster_to_window"]
+    tools = _roster(monkeypatch)
+    for window, shortened in ((8192, True), (4096, True), (8193, False),
+                              (16384, False), (200000, False), (None, False)):
+        me = types.SimpleNamespace(
+            _provider=types.SimpleNamespace(context_window=lambda w=window: w),
+            _system=full)
+        fit(me, tools)
+        assert (me._system != full) is shortened, window
 
 
 def test_a_large_or_unknown_window_keeps_every_tool(monkeypatch):

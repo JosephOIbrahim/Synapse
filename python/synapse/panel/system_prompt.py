@@ -382,6 +382,21 @@ def _solaris_context_block(context: dict) -> str | None:
     return None
 
 
+def without_context_guidance(system: str) -> str:
+    """``system`` without the network-context guidance block.
+
+    For a model with a tiny context window (worker_policy.TINY_WINDOW_TOKENS):
+    the block is about half of the prompt in a LOP network. The identity,
+    tool guidance and the scene's own lines (network, frame, file,
+    selection) stay. Anything that is not a prompt this module built is
+    returned unchanged."""
+    if not isinstance(system, str):
+        return system
+    for block in (_SOLARIS_CONTEXT_GUIDANCE, _OBJ_CONTEXT_GUIDANCE):
+        system = system.replace("\n\n" + block, "")
+    return system
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------

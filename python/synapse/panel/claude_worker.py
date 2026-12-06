@@ -253,6 +253,21 @@ class ClaudeWorker(QThread):
         except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
             logger.debug("roster fit skipped: %s", exc)
             return tools
+        try:
+            from .worker_policy import TINY_WINDOW_TOKENS
+            if (isinstance(window, int) and not isinstance(window, bool)
+                    and 0 < window <= TINY_WINDOW_TOKENS):
+                from .system_prompt import without_context_guidance
+                system = getattr(self, "_system", "")
+                shorter = without_context_guidance(system)
+                if shorter != system:
+                    self._system = shorter
+                    logger.info(
+                        "Model window %s tokens: system prompt sent without "
+                        "the network guidance (%d of %d characters)",
+                        window, len(shorter), len(system))
+        except Exception as exc:  # noqa: BLE001 -- unknown: leave the prompt as is
+            logger.debug("system prompt fit skipped: %s", exc)
         if len(fitted) != len(tools):
             logger.info("Model window %s tokens: offering %d of %d tools",
                         window, len(fitted), len(tools))
