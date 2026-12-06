@@ -1433,3 +1433,151 @@ def test_the_undo_step_is_named_in_words(monkeypatch):
     assert with_travel.summary == operation.summary             # one step, one name
     receipt = undo_receipt(plan.UNDO_LABEL, rolls_back_on_failure=True)["undo"]
     assert receipt["artist"] == "One Ctrl+Z reverses: Add explode control"
+
+
+# ===========================================================================
+# 6. A rig with more controls than the summary lists
+# ===========================================================================
+
+def _many_controls(count):
+    """The small rig plus *count* more controls, each under the root control."""
+    extra = ["ctl_%03d" % i for i in range(count)]
+    nodes = RIG_NODES + [(name, "TransformObject", ("control",)) for name in extra]
+    wires = RIG_WIRES + [("placement", "xform", name, "parent") for name in extra]
+    return _rig(nodes, wires)
+
+
+def test_the_control_is_seen_on_a_rig_with_more_controls_than_the_summary_lists():
+    """The summary's control list stops at NAME_LIST_CAP names and the new
+    control is the last one. Fails if a good build on such a rig is withdrawn
+    because the control is past the end of that list."""
+    rig = _many_controls(apex_graph.NAME_LIST_CAP + 5)
+    net, nodes = _scene(rig=rig)
+    result, _ = _run(nodes["packer"])
+    assert result["status"] == "created"
+    assert result["after"]["control_count"] == apex_graph.NAME_LIST_CAP + 5 + 2 + 1
+    handed_on = net.created[0].geometry().folder("Base.rig").getEmbeddedGeometry()
+    summary = apex_graph.read_graph(handed_on)
+    assert "explode" not in summary["controls"]        # the list is still capped
+    assert summary["omitted"]["controls"] > 0
+    assert nodes["pose"].inputs()[0] is net.created[0]
+
+
+def test_a_second_call_sees_the_control_on_such_a_rig():
+    """Fails if the unchanged result says the control is not listed when it
+    is there, past the end of the summary's list."""
+    net, nodes = _scene(rig=_many_controls(apex_graph.NAME_LIST_CAP + 5))
+    _run(nodes["packer"])
+    again, _ = _run(nodes["pose"])
+    assert again["status"] == "unchanged"
+    assert again["control_listed"] is True
+
+
+def test_the_check_does_not_depend_on_how_long_the_summary_list_is(monkeypatch):
+    """Fails if the build only passes because the list's cap is large: with a
+    cap of one name the small rig's build must still be seen and kept."""
+    monkeypatch.setattr(apex_graph, "NAME_LIST_CAP", 1)
+    net, nodes = _scene()
+    result, _ = _run(nodes["packer"])
+    assert result["status"] == "created"
+    again, _ = _run(nodes["packer"])
+    assert again["control_listed"] is True
+
+
+def test_a_large_rig_that_lacks_the_control_is_still_taken_back_out():
+    """Fails if the check is skipped on a rig past the list's cap: a node
+    that hands on a large rig without the control must be withdrawn."""
+    rig_nodes = RIG_NODES + [("ctl_%03d" % i, "TransformObject", ("control",))
+                             for i in range(apex_graph.NAME_LIST_CAP + 5)]
+    rig_wires = RIG_WIRES + [("placement", "xform", "ctl_%03d" % i, "parent")
+                             for i in range(apex_graph.NAME_LIST_CAP + 5)]
+    net, nodes = _scene(rig=_rig(rig_nodes, rig_wires))
+
+    class _SavesNothingNew(_FakeGraph):
+        def saveToGeometry(self, geo):
+            geo.load(rig_nodes, rig_wires)
+
+    net.graph_class = _SavesNothingNew
+    with pytest.raises(SynapseUserError, match="explode control is not in the rig"):
+        _run(nodes["packer"])
+    assert net.node(plan.CARRIER_NAME) is None
+
+
+def test_a_node_named_like_the_control_but_not_tagged_is_not_the_control():
+    """Fails if the check takes any node named ``explode`` for the control: the
+    name must be on a node tagged as a control."""
+    net, nodes = _scene()
+
+    class _Untagged(_FakeGraph):
+        def saveToGeometry(self, geo):
+            geo.load(RIG_NODES + [("explode", "TransformObject", ())] +
+                     [(n, "Value<Float>", ()) for n in plan.ADDED_NODES[1:]], RIG_WIRES)
+
+    net.graph_class = _Untagged
+    with pytest.raises(SynapseUserError, match="explode control is not in the rig"):
+        _run(nodes["packer"])
+
+
+def _rows(*rows):
+    return {"read": True, "nodes": [{"name": n, "callback": "TransformObject", "tags": t}
+                                    for n, t in rows]}
+
+
+@pytest.mark.parametrize("position", ["first", "middle", "last"])
+def test_a_control_is_found_wherever_it_sits_among_the_nodes(position):
+    """Fails if the check looks at one end of the node rows only."""
+    others = [("n_%03d" % i, ["control"]) for i in range(apex_graph.NAME_LIST_CAP * 2)]
+    at = {"first": 0, "middle": len(others) // 2, "last": len(others)}[position]
+    rows = others[:at] + [("explode", ["control"])] + others[at:]
+    assert apex_graph.has_control(_rows(*rows), "explode") is True
+    assert apex_graph.has_control(_rows(*others), "explode") is False
+
+
+@pytest.mark.parametrize("tags", [[], ["controller"], "control", "controller", None])
+def test_only_the_control_tag_in_a_tag_list_makes_a_control(tags):
+    """Fails if a tag that merely contains the word, or tags that are not a
+    list, count as the control tag."""
+    assert apex_graph.has_control(_rows(("explode", tags)), "explode") is False
+
+
+@pytest.mark.parametrize("graph", [
+    None, {},
+    {"read": False, "node_count": 30000},
+    {"read": True, "controls": ["explode"]},           # a summary, without node rows
+])
+def test_a_graph_without_node_rows_gives_no_answer(graph):
+    """Fails if a read that cannot say is reported as a yes or as a no."""
+    assert apex_graph.has_control(graph, "explode") is None
+
+
+def test_a_second_call_says_so_when_the_node_no_longer_hands_on_the_control():
+    """The carrier is there but the rig it hands on lacks the control. Fails
+    if ``control_listed`` is true whenever the node exists."""
+    net, nodes = _scene()
+    _run(nodes["packer"])
+
+    class _SavesNothingNew(_FakeGraph):
+        def saveToGeometry(self, geo):
+            geo.load(RIG_NODES, RIG_WIRES)
+
+    net.graph_class = _SavesNothingNew
+    again, _ = _run(nodes["packer"])
+    assert again["status"] == "unchanged"
+    assert again["control_listed"] is False
+
+
+def test_a_second_call_gives_no_answer_when_the_node_cannot_be_read():
+    """The carrier is there but does not cook. Fails if ``control_listed`` is
+    a yes or a no for a rig that was not read."""
+    net, nodes = _scene()
+    _run(nodes["packer"])
+
+    class _NoPeak(_FakeGraph):
+        callbacks_missing = ("sop::peak",)
+
+    net.graph_class = _NoPeak
+    again, _ = _run(nodes["packer"])
+    assert again["status"] == "unchanged"
+    assert again["control_listed"] is None
+    assert again["after"] is None
+    assert json.loads(json.dumps(again, sort_keys=True)) == again

@@ -129,6 +129,24 @@ def _string_list(value: Any) -> List[str]:
     return []
 
 
+def _is_control(tags: Sequence[str]) -> bool:
+    """A node is a control when it carries the control tag."""
+    return isinstance(tags, (list, tuple)) and CONTROL_TAG in tags
+
+
+def has_control(graph: Optional[Dict[str, Any]], name: str) -> Optional[bool]:
+    """Whether *graph* has a control named *name*, or None when it cannot say.
+
+    Read from the node rows, one per node, so it needs a graph read with
+    ``include_nodes=True``. The ``controls`` list is not used: it stops at
+    NAME_LIST_CAP names, and a control past its end is still a control.
+    """
+    if not graph or not graph.get("read") or "nodes" not in graph:
+        return None
+    return any(row["name"] == name and _is_control(row["tags"])
+               for row in graph["nodes"])
+
+
 def _capped(names: Sequence[str]) -> Tuple[List[str], int]:
     """The first NAME_LIST_CAP names and how many were left out."""
     kept = list(names[:NAME_LIST_CAP])
@@ -201,7 +219,7 @@ def read_graph(geo: Any, *, include_nodes: bool = False,
         names = tuple(n if n else "node_%d" % i for i, n in enumerate(names))
 
     tags = _read_tags(geo, node_count)
-    controls = [names[i] for i in range(node_count) if CONTROL_TAG in tags[i]]
+    controls = [names[i] for i in range(node_count) if _is_control(tags[i])]
 
     histogram: Dict[str, int] = {}
     for cb in callbacks:

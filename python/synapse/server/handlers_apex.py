@@ -94,12 +94,16 @@ def _free_name(parent: Any, base: str) -> str:
 
 
 def _rig_read(geo: Any, rig_folder: str) -> Optional[Dict[str, Any]]:
-    """The named rig as *geo* holds it, read with ``apex_graph``, or None."""
+    """The named rig as *geo* holds it, read with ``apex_graph``, or None.
+
+    Read with its node rows, so a check for one control does not depend on
+    the summary's capped ``controls`` list.
+    """
     if geo is None:
         return None
     for character in _plan.characters_in(geo):
         if character["rig_folder"] == rig_folder:
-            return apex_graph.read_graph(character["rig"])
+            return apex_graph.read_graph(character["rig"], include_nodes=True)
     return None
 
 
@@ -167,7 +171,7 @@ def add_explode_control_core(
             "control": _plan.CONTROL,
             "slider": existing.path() + "/" + _plan.SLIDER,
             "after": _counts(graph),
-            "control_listed": (_plan.CONTROL in graph["controls"]) if graph else None,
+            "control_listed": apex_graph.has_control(graph, _plan.CONTROL),
         }
         result["outcome"] = _plan.outcome_line(
             control=_plan.CONTROL, node_path=existing.path(), packer_path=packer_path,
@@ -229,7 +233,7 @@ def add_explode_control_core(
                 problem = "%s reported an error: %s" % (carrier.path(), "; ".join(errors[:2]))
             elif after is None or not after.get("read"):
                 problem = "%s is not readable in %s's output" % (rig_folder, carrier.path())
-            elif _plan.CONTROL not in after["controls"]:
+            elif not apex_graph.has_control(after, _plan.CONTROL):
                 problem = "the %s control is not in the rig %s hands on" % (
                     _plan.CONTROL, carrier.path())
             elif after["node_count"] != plan["before"]["node_count"] + len(_plan.ADDED_NODES):
