@@ -312,9 +312,10 @@ def _recall_words(text: str, joined: bool = False) -> list:
     return out
 
 
-def _recall_tokens(text: str) -> list:
-    """Every whole word of ``text`` in order, casefolded and folded."""
-    return [_fold_recall_word(w) for w in _recall_words(text, joined=True)]
+def _recall_tokens(text: str, joined: bool = True) -> list:
+    """Every whole word of ``text`` in order, casefolded and folded. With
+    ``joined`` a split name is also carried as one word."""
+    return [_fold_recall_word(w) for w in _recall_words(text, joined=joined)]
 
 
 def _recall_terms(query: str) -> set:
@@ -344,13 +345,16 @@ def _recall_is_inflected(word: str) -> bool:
     stem as long as _stem_recall_word requires before it strips one. "wing",
     "ring", "red" and "bed" are words in their own right, not verb forms, and
     a question about the wing control is about a wing (2026-12-05)."""
-    # -ly and -ed need only two letters before them: "only", "fully", "oddly"
-    # and "aged" are not subjects either, and requiring a longer stem made a
-    # question that held one of them find nothing.
-    for suffix, keep in (("ing", 3), ("ed", 2), ("ly", 2)):
+    for suffix, keep in (("ing", 3), ("ed", 3), ("ly", 4)):
         if word.endswith(suffix) and len(word) - len(suffix) >= keep:
             return True
     return False
+
+
+# Short words the rule above reads as subjects and that are not: a question
+# holding one of them found nothing. Closed on purpose; "seed", "poly" and
+# "belly" are subjects and stay out.
+_RECALL_SHORT_ADVERBS = frozenset({"only", "fully", "oddly", "newly", "truly", "badly", "aged"})
 
 
 def _recall_split_terms(query: str) -> tuple:
@@ -361,10 +365,15 @@ def _recall_split_terms(query: str) -> tuple:
     because "how are we handling the X" is still a question about X."""
     terms = _recall_terms(query)
     required = terms - _RECALL_VALUE_WORDS
-    loose = {
-        _fold_recall_word(w) for w in _recall_words(query)
-        if _recall_is_inflected(w)
-    }
+    # Only a word the question wrote on its own can be loose. A part split
+    # out of a node name (explodeSeed, noise_seed) is half of a subject: were
+    # it loose, the other half alone would find an unrelated record.
+    loose = set()
+    for word in re.findall(r"\w+", query):
+        parts = _recall_words(word)
+        if len(parts) == 1 and (_recall_is_inflected(parts[0])
+                                or parts[0] in _RECALL_SHORT_ADVERBS):
+            loose.add(_fold_recall_word(parts[0]))
     if not required:
         return terms, set(), loose
     return required, terms - required, loose
@@ -2235,12 +2244,24 @@ class SynapseMemory:
         # "lookDev") is read as its words first; when that finds nothing it is
         # read once more as written in one word, which is how a record that
         # says "subd" spells it.
-        spellings = [q] + ([q.lower()] if q and q != q.lower() else [])
+        # Only when a record holds that one word as written: stemming the
+        # joined form of a name nobody recorded ("explodeRing" -> "explodering")
+        # can land on the stem of a word that was.
+        spellings = [q]
+        split_names = {w.casefold() for w in re.findall(r"\w+", q) if len(_recall_words(w)) > 1}
+        if split_names and split_names & {
+                w.casefold() for m in pool
+                for w in re.findall(r"\w+", m.content + " " + m.summary)}:
+            spellings.append(q.lower())
         matches = []
         for q in spellings:
             if matches:
                 break
             required, value, loose = _recall_split_terms(q)
+            if q is not spellings[0]:
+                # The one-word reading only looks a name up. A name that
+                # happens to end in -ing or -ed is not a verb to be dropped.
+                loose = set()
             tokens = {m.id: _recall_tokens(m.content + " " + m.summary) for m in pool}
             known = _recall_answered(required, (t for toks in tokens.values() for t in toks))
             absent = required - known
@@ -2255,7 +2276,10 @@ class SynapseMemory:
                     if len(_recall_answered(required, tokens[m.id])) >= need:
                         decision_line = _RECALL_REASONING.split(m.content, 1)[0]
                         hits, subject = _recall_score(
-                            terms, tokens[m.id], _recall_tokens(decision_line))
+                            terms, tokens[m.id],
+                            # no one-word forms here: they would take places in
+                            # the short subject window the score reads
+                            _recall_tokens(decision_line, joined=False))
                         scored.append((-hits, -subject, m))
             # Stable: an equal score keeps the fresher-first, id-asc order
             # above, so a changed decision outranks the one it replaced.

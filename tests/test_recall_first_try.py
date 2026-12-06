@@ -200,5 +200,25 @@ def test_a_short_adverb_is_not_a_subject(notes, question):
 
 def test_a_split_name_still_misses_what_was_never_recorded(notes):
     notes.decision(decision="Add explode control for the layout check", reasoning="r")
-    for question in ("why is wingControl here", "SYNAPSE_wingControl", "why is the ring light here"):
+    for question in ("why is wingControl here", "SYNAPSE_wingControl", "why is the ring light here",
+                     # half of a name is not the name, whatever the other half ends in
+                     "why is explodeSeed here", "explode_seed", "SYNAPSE_explodeSeed",
+                     "why is explodeOnly here", "explodePoly", "why is controlSeed here",
+                     "why is the wingRing control here", "why is explodeRing here",
+                     "why is the keyRed control here"):
         assert notes.recall(question) == [], question
+
+
+def test_plain_subjects_that_end_like_adverbs_are_still_subjects(notes):
+    notes.decision(decision="Scatter density is 500 on the ground plane", reasoning="r")
+    notes.decision(decision="High angle on the hero camera", reasoning="r")
+    for question in ("why is scatterSeed locked", "noise_seed", "highPoly", "high_poly"):
+        assert notes.recall(question) == [], question
+
+
+def test_the_one_word_form_does_not_take_a_place_in_the_subject(notes):
+    older = notes.decision(decision="heroSphere look is chrome", reasoning="r")
+    assert store._recall_tokens("heroSphere look is chrome", joined=False) == [
+        store._fold_recall_word(w) for w in ("hero", "sphere", "look", "is", "chrome")]
+    assert store._fold_recall_word("herosphere") in store._recall_tokens("heroSphere look is chrome")
+    assert notes.recall("heroSphere look")[0].id == older.id
