@@ -32,7 +32,9 @@ rows are superseded, and the tag is the authority.
   - `c2bbba6d`, `9b809b11`: every request fitted to the model's window;
   - the release commit: VERSION and its propagation, the release text, this file, the README's
     two bullets about the worker's builders, and a not-cleared line at the top of
-    `harness/substrate_loop/README.md`.
+    `harness/substrate_loop/README.md`;
+  - after it: `9b1a808a`, the explode control's check of its own build, and the commit that
+    corrects this text (see "After the release commit").
 - Read the exact list with `git log --oneline 21afdb37..HEAD`.
 - `git diff --shortstat 21afdb37 8a9595ae` gives 82 files changed, 16471 insertions and 359
   deletions. `scripts/product_surface.py --diff 21afdb37 8a9595ae` lists 27 shipped files:
@@ -82,8 +84,9 @@ the first two; the run above was left alone.
 - **These two commits were written after the five review passes and were not covered by
   them.**
 
-**Five review passes** over the lane as it stood before the recall rebuild and the window
-fit, plus each pass's fixes: independent
+**Five review passes** over the commits after `6b7ba783` up to `12d91dd0`, plus each pass's
+fixes. They did not read the four APEX commits (`e28d4c59`, `80c72fbf`, `00f69290`,
+`6b7ba783`), which come before that range; see "After the release commit". Independent
 reviewers by role, each finding checked by a second reader before a fix. Confirmed findings
 per pass: 16, 17, 16, 17, then 4 blockers. From pass 5 on, only blockers were fixed, and each
 blocker fix had its own refuter. The recall matcher then went through further refuter rounds
@@ -130,6 +133,52 @@ service refused it and every later request.
 - Light by role and recall in a window with any model other than the one above.
 - macOS and Linux: CI runs after the push.
 - The release gate's runs on this commit (see Gates).
+
+## After the release commit
+
+Written on 2026-12-06, in the commit that follows the release commit and the first crux
+record.
+
+- **A correction.** The release commit's text, and the first crux record (`091aa241`), said
+  or implied the five review passes covered the APEX commits. They did not. This text is
+  corrected here, and the crux record is replaced in the commit after this one.
+- **The four APEX commits were then reviewed** by one independent read-only reviewer. It
+  found one fault that had to be fixed before release: `add_explode_control_core` checked the control it had just
+  built against `read_graph`'s `controls` list, which is cut to 120 names in node order.
+  The new control is the last one, so on a rig with 120 or more controls a good build was
+  withdrawn with "the explode control is not in the rig". The node was taken out and the
+  wires put back each time. Where the node already existed and the rig later had the
+  control past the 120th name, a second call reported `control_listed: false`.
+- **The fix** is the commit before this one, `9b1a808a`: `apex_graph.has_control` reads the node rows,
+  and both checks use it. `read_graph`'s output is unchanged. Ten test functions at the
+  end of `tests/test_apex_explode_tool.py`; three of the first five failed on the old code
+  for the stated reason, and the other two guard against over-correcting.
+  Five wrong versions (a larger cap, skipping the check when names were left out, matching
+  the name without the tag, never checking, reading without node rows) each failed a test.
+  A second independent reviewer then challenged the change: it found no wrong answer and
+  two gaps in the tests (`control_listed` was pinned only as true; the control was only
+  ever the last node). Both are closed by the last five of those test functions, and
+  `has_control` now takes the tag only from a list or a tuple. Its other points predate the
+  change: a rig fewer than five nodes below the read ceiling is withdrawn (now in the notes'
+  limits); a
+  failed tag read looks like a missing control; a panel reader module with no production
+  caller shows at most 120 as a control count.
+- **Left for a later release**, from the same review: a second call finds its node only
+  among the packer's direct readers, so with another node placed between them it would try
+  to build a second one; the wording of the withdraw message
+  when a wire cannot be put back; that the unchanged result is decided by the node's marker;
+  a packer with no readers keeping its display flag; bounds on the travel value; the rig
+  read walking a large graph on the main thread; two APEX reader modules with no production
+  caller; the handle's rest position being in world space.
+- **Not signed off on its own:** the panel worker's permission to call the explode control.
+  `python/synapse/panel/worker_policy.py` says so beside the entry. It is the owner's decision and is asked
+  with the push.
+- **The gate's runs** (stock, seat, installer tests, archive audit, Setup build and
+  qualification) are made again on the commit that carries this section, after it exists,
+  and not on the release commit. Their figures go in the crux record that replaces the
+  first one; it is the only file that states them. Everywhere else in this file, "this
+  commit" means the release commit, and the rows of the Gates table below describe the
+  release commit as it was written.
 
 ## Review
 

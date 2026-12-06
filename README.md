@@ -60,7 +60,7 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.105.0 note](docs/releases/v5.105.0.md) carries the test lines from before the release commit, which checks run on that commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.0, including Spatial, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.0 note](docs/releases/v5.105.0.md) carries the test lines from before the release commit, which checks run after it, what they do not cover, and every limit. Setup includes the panel as of v5.105.0, including Spatial, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
