@@ -125,6 +125,8 @@ def make_panel(module):
                             _pending_context=["/stage/artist_selection"], _permission_connections=[],
                             _tool_executor=None, _input=Mock(), _attach_btn=Mock(), _chat=Mock(),
                             _prepare_connection=Mock(side_effect=Connection),
+                            _check_local_at_send=lambda connection: connection,
+                            _busy_message=lambda: "Your last request is still running.",
                             _route_connection=lambda connection, text: connection,
                             _allow_connection=Mock(return_value=True),
                             _build_system_prompt=Mock(return_value="Synthetic prompt; never sent"))

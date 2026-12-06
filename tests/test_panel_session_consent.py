@@ -147,6 +147,7 @@ def make_panel(policy):
         )
         panel._input.toPlainText.return_value = "Unsent artist draft"
         panel._prepare_connection = Mock(side_effect=lambda: bound(spec, key))
+        panel._check_local_at_send = lambda connection: connection
         panel._route_connection = Mock(side_effect=lambda connection, text: connection)
         for name, function in methods.items():
             setattr(panel, name, MethodType(function, panel))

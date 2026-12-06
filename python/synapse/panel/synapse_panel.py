@@ -693,6 +693,33 @@ def _tools_icon(px=18):
     return icon
 
 
+def _location_at_rest(checked, last_task, detail):
+    """The location chip between tasks: (text, tooltip detail).
+
+    A location is verified by a connection check, which is fresh for three
+    minutes (ConnectionFacts.fresh); every task checks again before it sends,
+    so permission never rests on this label. Between tasks the chip shows what
+    the last check of the selected model found, and says when it ran, instead
+    of falling back to "Unverified" three minutes later (Joe, 2026-12-06).
+    Never checked this session reads "Not checked".
+    """
+    import time as _time
+    spec = getattr(checked, "spec", None)
+    known = None
+    for facts in (checked, last_task):
+        if (facts is not None and getattr(facts, "spec", None) == spec
+                and getattr(facts, "checked_at", 0) and (
+                    known is None or facts.checked_at > known.checked_at)):
+            known = facts
+    if known is None:
+        return "Not checked", detail + "\nNot checked yet. Connect models, or the next task, checks it."
+    if known.fresh():
+        return known.location, detail
+    text = known.location_at(known.checked_at)
+    stamp = _time.strftime("%H:%M", _time.localtime(known.checked_at))
+    return text, (detail + "\nShown as of the check at %s; every task checks again before it sends." % stamp)
+
+
 class SynapsePanel(QtWidgets.QWidget):
     """The redesigned SYNAPSE panel."""
 
@@ -1493,8 +1520,12 @@ class SynapsePanel(QtWidgets.QWidget):
             shown = task or connection
             self._refresh_session_permission(shown)
             detail = shown.facts.description
+            shown_location = shown.facts.location
             if task:
                 detail = "Current task\n" + detail + "\n\nNext task: " + connection.spec.identity
+            else:
+                shown_location, detail = _location_at_rest(
+                    connection.facts, getattr(self, "_last_task_facts", None), detail)
             self._model_connection_detail = detail
             if lbl is not None:
                 lbl.setToolTip(detail)
@@ -1504,9 +1535,9 @@ class SynapsePanel(QtWidgets.QWidget):
                 status.setAccessibleDescription(detail)
             location = getattr(self, "_connection_location", None)
             if location is not None:
-                location.setText(shown.facts.location)
+                location.setText(shown_location)
                 location.setToolTip(detail)
-                location.setAccessibleName("Generation location: " + shown.facts.location)
+                location.setAccessibleName("Generation location: " + shown_location)
                 location.setAccessibleDescription(detail)
             face = getattr(self, "_token_face", None)
             if face is not None and hasattr(face, "set_connection"):
@@ -2313,8 +2344,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._model_by_provider[spec.provider] = spec.model
         self._persist_picks()
         self._refresh_engine_selector()
-        self._chat.append_system_message("Ready for the next task: %s · %s. Generation has not been tested." %
-                                         (spec.identity, facts.location))
+        self._chat.append_system_message("Ready for the next task: %s · %s." % (spec.model, facts.location))
         controller = getattr(self, "_notification_controller", None)
         if controller is not None:
             controller.journal.note("connection", "Model checked", "%s · %s. Endpoint metadata was checked; generation has not been tested." % (spec.identity, facts.location),
@@ -2415,6 +2445,30 @@ class SynapsePanel(QtWidgets.QWidget):
             "Session model permissions revoked for all SYNAPSE panels. "
             "The next request needs permission unless saved Project rules allow it. "
             "Requests already sent may finish.")
+
+    def _check_local_at_send(self, connection):
+        """Check a service on this machine before the task, when its last check
+        is not fresh, so the route line, the permission step and the location
+        chip start from evidence instead of "Unverified" (Joe, 2026-12-06).
+
+        The same bounded metadata check Connect models runs: model list, and
+        for llama.cpp its /props. No prompt, no project content. Loopback only:
+        a remote service is checked only when the artist asks (Connect models),
+        and its permission step is unchanged. A failed check changes nothing.
+        """
+        from synapse.panel import connections as cn
+        facts = connection.facts
+        if facts.fresh() or not cn.is_loopback(connection.spec.endpoint):
+            return connection
+        try:
+            checked = cn.check_connection(connection.spec, connection.provider.resolve_key())
+        except Exception as exc:  # noqa: BLE001 -- the task goes ahead unchecked, as before
+            logger.debug("local check at send failed: %s", exc)
+            return connection
+        if checked.ok and checked.facts is not None and checked.facts.spec == connection.spec:
+            self._connection_facts[connection.spec] = checked.facts
+            connection.facts = checked.facts
+        return connection
 
     def _route_connection(self, connection, text):
         from synapse.panel.model_routing import choose_route
@@ -3805,6 +3859,7 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.model_access import capture_scope
             accepted_scope = capture_scope()
             connection = self._prepare_connection()
+            connection = self._check_local_at_send(connection)
             connection = self._route_connection(connection, text)
             connection.provider._model_scope = accepted_scope
         except (ValueError, RuntimeError) as exc:

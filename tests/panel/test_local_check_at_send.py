@@ -1,0 +1,90 @@
+"""A task to a service on this machine checks it first when the last check is stale.
+
+Red on v5.105.0: the first task after launch routed on unchecked facts, so the
+route line and the permission step said "Unverified" for a local llama.cpp model
+whose /props proves it local (Joe's live look, 2026-12-06). A remote service is
+never checked here: its permission step is unchanged.
+"""
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from qt_stub_window import qt_stub_window  # noqa: E402
+
+with qt_stub_window():
+    from synapse.panel import synapse_panel as sp  # noqa: E402
+
+from synapse.panel import connections as cn  # noqa: E402
+
+LOCAL = cn.ConnectionSpec("custom", "qwen4-houdini22-rd-v001", "http://127.0.0.1:18442/v1/chat/completions")
+REMOTE = cn.ConnectionSpec("custom", "qwen4-houdini22-rd-v001", "https://models.example.com/v1/chat/completions")
+PROPS = {"llama_props": {"model_path": "F:/m/w.gguf", "model_alias": LOCAL.model}}
+
+
+def _panel():
+    panel = SimpleNamespace(_connection_facts={})
+    panel.check = sp.SynapsePanel._check_local_at_send.__get__(panel)
+    return panel
+
+
+def _connection(spec, facts=None):
+    return SimpleNamespace(spec=spec, facts=facts or cn.ConnectionFacts(spec),
+                           provider=SimpleNamespace(resolve_key=lambda: ""))
+
+
+def _result(spec, ok=True):
+    return SimpleNamespace(ok=ok, facts=cn.ConnectionFacts(spec, PROPS, time.time()))
+
+
+def test_an_unchecked_local_service_is_checked_and_reads_local(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: calls.append(spec) or _result(spec))
+    panel, conn = _panel(), _connection(LOCAL)
+    assert panel.check(conn) is conn
+    assert calls == [LOCAL]
+    assert conn.facts.location == "Local"
+    assert panel._connection_facts[LOCAL] is conn.facts
+
+
+def test_a_fresh_check_is_not_repeated(monkeypatch):
+    monkeypatch.setattr(cn, "check_connection", lambda *a: (_ for _ in ()).throw(AssertionError("checked")))
+    fresh = cn.ConnectionFacts(LOCAL, PROPS, time.time())
+    conn = _connection(LOCAL, fresh)
+    _panel().check(conn)
+    assert conn.facts is fresh
+
+
+def test_a_remote_service_is_never_checked_here(monkeypatch):
+    monkeypatch.setattr(cn, "check_connection", lambda *a: (_ for _ in ()).throw(AssertionError("checked")))
+    conn = _connection(REMOTE)
+    _panel().check(conn)
+    assert conn.facts.location != "Local"
+
+
+def test_a_failed_check_changes_nothing(monkeypatch):
+    def boom(*a):
+        raise OSError("refused")
+    monkeypatch.setattr(cn, "check_connection", boom)
+    panel, conn = _panel(), _connection(LOCAL)
+    before = conn.facts
+    panel.check(conn)
+    assert conn.facts is before and panel._connection_facts == {}
+
+
+def test_a_not_ok_check_changes_nothing(monkeypatch):
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: _result(spec, ok=False))
+    panel, conn = _panel(), _connection(LOCAL)
+    before = conn.facts
+    panel.check(conn)
+    assert conn.facts is before and panel._connection_facts == {}
+
+
+def test_facts_for_another_model_are_not_taken(monkeypatch):
+    other = cn.ConnectionSpec("custom", "another-model", LOCAL.endpoint)
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: _result(other))
+    panel, conn = _panel(), _connection(LOCAL)
+    before = conn.facts
+    panel.check(conn)
+    assert conn.facts is before and panel._connection_facts == {}

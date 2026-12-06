@@ -31,6 +31,7 @@ def fixture_panel():
         _worker=None, _input=Mock(), _attach_btn=Mock(), _pending_context=["/stage/light"],
         _messages=[{"role": "user", "content": "earlier"}], _chat=Mock(),
         _prepare_connection=Mock(return_value=connection),
+        _check_local_at_send=lambda candidate: candidate,
         _route_connection=Mock(side_effect=lambda candidate, text: candidate),
         _permission_connections=[],
         _allow_connection=Mock(return_value=False), _hide_turn_receipt=Mock(),
