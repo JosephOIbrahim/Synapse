@@ -66,7 +66,15 @@ def _facts(value):
     return None
 
 
-def _explanation(facts, detail, now):
+def _explanation(facts, detail, now, *, address=True):
+    """The route line shown in the chat when a task starts. The artist's own
+    chosen model gets the short form (model · location · detail); the service
+    address, reported context and capabilities are on the location chip's
+    tooltip (ConnectionFacts.description). A route SYNAPSE picked, or refused,
+    names the full identity and address, so two services serving the same
+    model name stay distinguishable."""
+    if not address:
+        return "%s · %s · %s" % (facts.spec.model, facts.location_at(now), detail)
     return "%s · %s · %s. %s" % (facts.spec.identity, facts.spec.endpoint, facts.location_at(now), detail)
 
 
@@ -123,10 +131,12 @@ def choose_route(chosen, candidates=(), *, mode="chosen_model", need="conversati
     automatic = mode == "prefer_checked_local"
     if not automatic:
         problem = _capability_problem(chosen, requirements, False, now)
-        detail = problem or "Using your chosen model."
+        if problem:
+            return RouteDecision(False, chosen, requirements, False, _explanation(chosen, problem, now))
+        detail = "your chosen model"
         if chosen.capabilities is None or not chosen.fresh(now):
-            detail += " Capabilities unknown; generation untested."
-        return RouteDecision(problem is None, chosen, requirements, False, _explanation(chosen, detail, now))
+            detail += ". Its capabilities are unknown"
+        return RouteDecision(True, chosen, requirements, False, _explanation(chosen, detail, now, address=False))
 
     # A newer check for the same exact service/model invalidates the older one.
     # Conflicting simultaneous checks stay unknown instead of depending on order.

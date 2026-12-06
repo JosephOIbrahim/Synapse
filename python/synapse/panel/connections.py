@@ -97,6 +97,19 @@ def _positive_int(value):
     return value if type(value) is int and value > 0 else None
 
 
+#: OpenAI-compatible services that may be a llama.cpp server on this machine.
+_LLAMA_PROPS_PROVIDERS = ("custom", "nemotron")
+#: The /props fields a connection check keeps. The rest (the chat template
+#: text, UI settings) is not evidence of anything the panel shows.
+_LLAMA_PROPS_FIELDS = ("model_path", "model_alias", "chat_template_caps", "modalities",
+                       "default_generation_settings")
+
+
+def _llama_props(metadata):
+    props = metadata.get("llama_props") if isinstance(metadata, Mapping) else None
+    return props if isinstance(props, Mapping) else None
+
+
 @dataclass(frozen=True)
 class ConnectionFacts:
     spec: ConnectionSpec
@@ -123,6 +136,21 @@ class ConnectionFacts:
 
     @property
     def capabilities(self):
+        props = _llama_props(self.metadata)
+        if props is not None:
+            # llama.cpp's own report of the loaded model's chat template. A
+            # template is what turns a chat request into generation; tools and
+            # vision count only when the server says so.
+            caps = props.get("chat_template_caps")
+            if not isinstance(caps, Mapping):
+                return None
+            found = {"completion"}
+            if caps.get("supports_tools") is True:
+                found.add("tools")
+            modalities = props.get("modalities")
+            if isinstance(modalities, Mapping) and modalities.get("vision") is True:
+                found.add("vision")
+            return frozenset(found)
         show = self.metadata.get("show")
         source = show if isinstance(show, Mapping) and "capabilities" in show else self.metadata
         caps = source.get("capabilities")
@@ -133,6 +161,10 @@ class ConnectionFacts:
 
     @property
     def context_window(self):
+        props = _llama_props(self.metadata)
+        if props is not None:
+            settings = props.get("default_generation_settings")
+            return _positive_int(settings.get("n_ctx")) if isinstance(settings, Mapping) else None
         show = self.metadata.get("show")
         if not isinstance(show, Mapping):
             return None
@@ -174,6 +206,16 @@ class ConnectionFacts:
             return "Cloud relay"
         if not is_loopback(self.spec.endpoint):
             return "Remote"
+        if self.spec.provider in _LLAMA_PROPS_PROVIDERS and self.fresh(now):
+            # The same rule as Ollama below: positive weight-file evidence from
+            # the loopback server itself. llama.cpp's /props names the file it
+            # loaded and the alias it serves; the alias must be the chosen model.
+            props = _llama_props(self.metadata)
+            if props is not None:
+                path, alias = props.get("model_path"), props.get("model_alias")
+                if (isinstance(path, str) and path.lower().endswith(".gguf")
+                        and alias == self.spec.model):
+                    return "Local"
         if self.spec.provider == "ollama" and self.fresh(now):
             # Positive weight-file metadata, not merely absence of remote_host.
             size = self.metadata.get("size")
@@ -189,7 +231,8 @@ class ConnectionFacts:
         text = "%s\nRequested model: %s\nService: %s" % (
             self.location, self.spec.identity, self.spec.endpoint)
         if self.location == "Local":
-            text += "\nLocal weights reported by the loopback Ollama service; checked within three minutes."
+            server = "llama.cpp server" if _llama_props(self.metadata) is not None else "Ollama service"
+            text += "\nLocal weights reported by the loopback %s; checked within three minutes." % server
         elif self.location == "Unverified":
             text += "\nWhere inference runs has not been verified."
         text += "\nA provider may resolve model aliases internally."
@@ -350,6 +393,15 @@ def check_connection(spec, key):
                 # A failed detail check cannot erase a successful list check or
                 # turn unknown capabilities into evidence from a model name.
                 metadata["show"] = {"capabilities": None}
+        elif spec.provider in _LLAMA_PROPS_PROVIDERS and is_loopback(spec.endpoint):
+            # A llama.cpp server on this machine reports what it loaded. Loopback
+            # only, no body; a server that is not llama.cpp leaves this unknown.
+            try:
+                props = _get_json(spec.endpoint, "/props", headers, timeout=2.0)
+            except Exception:
+                props = None
+            if isinstance(props, dict):
+                metadata["llama_props"] = {k: props[k] for k in _LLAMA_PROPS_FIELDS if k in props}
         facts = ConnectionFacts(spec, metadata, time.time())
         detail = " Capabilities unknown." if facts.capabilities is None else " Reported capabilities: " + (", ".join(sorted(facts.capabilities)) or "none") + "."
         return ConnectionCheck(True, "Service reached · model listed · generation untested. " + facts.location + detail,

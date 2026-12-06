@@ -26,7 +26,10 @@ def test_default_uses_chosen_model_without_hidden_local_fallback(routing):
     decision = routing.choose_route(chosen, [local])
     assert decision.ok and decision.facts.spec == chosen.spec
     assert not decision.automatic and decision.requirements == frozenset({"completion"})
-    assert chosen.spec.identity in decision.reason and chosen.spec.endpoint in decision.reason
+    # Joe, 2026-12-06: the artist's own model reads "model · location · your
+    # chosen model"; the address moved to the location chip's tooltip.
+    assert decision.reason == "chosen · Remote · your chosen model"
+    assert chosen.spec.endpoint in decision.facts.description
 
 
 @pytest.mark.parametrize("content", [
