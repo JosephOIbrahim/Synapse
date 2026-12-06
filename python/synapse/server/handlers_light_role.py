@@ -11,8 +11,8 @@ SYNAPSE lights the subject by role in the LOP network:
 
 Each role gets its own network box, top to bottom in the order a lighter
 thinks in, and the artist's rule is written on a sticky note in the
-FILL + LINKS box. The layout follows the house lighting standard (Joe
-Ibrahim's v004 lighting network): one cascaded chain, one box per role,
+FILL + LINKS box. The layout follows the house lighting standard: one
+cascaded chain, one box per role,
 names that carry role and purpose, light prims under Scopes at
 /lights/set, /lights/hero and /lights/fill.
 

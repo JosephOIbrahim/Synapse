@@ -84,7 +84,7 @@ list/metadata endpoints**:
 | `{custom base_url}` | `GET /models` | same, operator-configured |
 | `{custom base_url}` host, loopback only | `GET /props` | the local server's running context window (llama.cpp); empty body, no key; asked once per task on the worker thread. A remote custom endpoint is never asked |
 | `localhost:11434` (or `OLLAMA_HOST`) | `GET /api/tags` | local tag list — loopback by default |
-| `localhost:11434` (or `OLLAMA_HOST`) | `GET /api/ps` | the context a loaded model is running with; empty body, no key; asked on the worker thread for a local model with no modelfile `num_ctx`, up to three times per task until the model is loaded |
+| `localhost:11434` (or `OLLAMA_HOST`) | `GET /api/ps` | the context a loaded model is running with; empty body, no key; asked on the worker thread for a local model with no modelfile `num_ctx`, once per window lookup (a few per task) until the model is loaded |
 
 **No prompt, no scene data, no chat history, no tool schema and no memory
 content is sent on this lane.** List requests have empty bodies. The bounded

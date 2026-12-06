@@ -161,3 +161,44 @@ def test_a_reason_in_the_prose_or_on_the_next_line_is_still_a_reason(bridge):
         assert result["found"] is True, result
         assert "with the stored reason" in result["answer_rule"], query
         assert "no reason was recorded" not in result["answer_rule"], query
+
+
+# --- last refinement pass: compared against the matcher before this work ---
+
+@pytest.fixture
+def notes(monkeypatch, tmp_path):
+    monkeypatch.setattr(store, "HOU_AVAILABLE", False)
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "jsonl")
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("SYNAPSE_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    memory = store.SynapseMemory(str(tmp_path))
+    yield memory
+    memory.save()
+
+
+@pytest.mark.parametrize("decision, question", [
+    ("Use subD on the teapot body", "why subd on the teapot"),
+    ("Use subd on the teapot body", "why subD on the teapot"),
+    ("Hand the bottle to lookDev on Friday", "when does lookdev get the bottle"),
+    ("Hand the bottle to lookdev on Friday", "when does lookDev get the bottle"),
+    ("Keep displayColor on the proxy", "displaycolor proxy"),
+])
+def test_a_compound_answers_however_its_inner_capital_is_written(notes, decision, question):
+    made = notes.decision(decision=decision, reasoning="the lead asked")
+    found = notes.recall(question)
+    assert [m.id for m in found] == [made.id], question
+
+
+@pytest.mark.parametrize("question", [
+    "why is only the teapot subdivided", "is the teapot fully subdivided",
+    "why is the teapot oddly subdivided", "the newly subdivided teapot",
+])
+def test_a_short_adverb_is_not_a_subject(notes, question):
+    made = notes.decision(decision="Subdivide the teapot twice", reasoning="the lid faceted")
+    assert [m.id for m in notes.recall(question)] == [made.id], question
+
+
+def test_a_split_name_still_misses_what_was_never_recorded(notes):
+    notes.decision(decision="Add explode control for the layout check", reasoning="r")
+    for question in ("why is wingControl here", "SYNAPSE_wingControl", "why is the ring light here"):
+        assert notes.recall(question) == [], question

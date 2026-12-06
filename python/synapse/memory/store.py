@@ -284,7 +284,7 @@ _RECALL_WHOLE_NAME = re.compile(
     "(" + "|".join(re.escape(n) for n in _RECALL_WHOLE_NAMES) + ")", re.IGNORECASE)
 
 
-def _recall_words(text: str) -> list:
+def _recall_words(text: str, joined: bool = False) -> list:
     """Whole words of ``text``, casefolded, with node-style names split into
     their words: ``SYNAPSE_explode_control`` and ``explodeControl`` read as
     "synapse explode control" / "explode control". A model asked "why is this
@@ -301,7 +301,12 @@ def _recall_words(text: str) -> list:
                 if piece.casefold() in _RECALL_WHOLE_NAMES:
                     out.append(piece.casefold())
                 elif piece[:1].islower():
-                    out.extend(p.casefold() for p in _RECALL_CAMEL.split(piece) if p)
+                    parts = [p.casefold() for p in _RECALL_CAMEL.split(piece) if p]
+                    out.extend(parts)
+                    if joined and len(parts) > 1:
+                        # A record also answers to the name written as one
+                        # word: "subD" is found by "subd", "lookDev" by "lookdev".
+                        out.append(piece.casefold())
                 elif piece:
                     out.append(piece.casefold())
     return out
@@ -309,7 +314,7 @@ def _recall_words(text: str) -> list:
 
 def _recall_tokens(text: str) -> list:
     """Every whole word of ``text`` in order, casefolded and folded."""
-    return [_fold_recall_word(w) for w in _recall_words(text)]
+    return [_fold_recall_word(w) for w in _recall_words(text, joined=True)]
 
 
 def _recall_terms(query: str) -> set:
@@ -339,7 +344,10 @@ def _recall_is_inflected(word: str) -> bool:
     stem as long as _stem_recall_word requires before it strips one. "wing",
     "ring", "red" and "bed" are words in their own right, not verb forms, and
     a question about the wing control is about a wing (2026-12-05)."""
-    for suffix, keep in (("ing", 3), ("ed", 3), ("ly", 4)):
+    # -ly and -ed need only two letters before them: "only", "fully", "oddly"
+    # and "aged" are not subjects either, and requiring a longer stem made a
+    # question that held one of them find nothing.
+    for suffix, keep in (("ing", 3), ("ed", 2), ("ly", 2)):
         if word.endswith(suffix) and len(word) - len(suffix) >= keep:
             return True
     return False
@@ -2223,7 +2231,15 @@ class SynapseMemory:
         # finds nothing rather than the nearest neighbour. A question with no
         # meaningful term finds nothing. Bounded typed-record lookup: no
         # vectors, no invented IDs.
-        if q:
+        # A question that spells a compound with an inner capital ("subD",
+        # "lookDev") is read as its words first; when that finds nothing it is
+        # read once more as written in one word, which is how a record that
+        # says "subd" spells it.
+        spellings = [q] + ([q.lower()] if q and q != q.lower() else [])
+        matches = []
+        for q in spellings:
+            if matches:
+                break
             required, value, loose = _recall_split_terms(q)
             tokens = {m.id: _recall_tokens(m.content + " " + m.summary) for m in pool}
             known = _recall_answered(required, (t for toks in tokens.values() for t in toks))
@@ -2245,7 +2261,7 @@ class SynapseMemory:
             # above, so a changed decision outranks the one it replaced.
             scored.sort(key=lambda row: row[:2])
             matches = [row[2] for row in scored]
-        else:
+        if not q:
             matches = pool
         return matches[:limit] if limit and limit > 0 else matches
 
