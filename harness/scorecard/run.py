@@ -18,7 +18,7 @@ What it scores, each tagged general or by domain (solaris / sop / cop / memory):
   build    (solaris / sop)  network-build latency: typed line -> wired network,
                      split into model time (load, prompt read = time to first
                      token, generation), tool round trips and Houdini build/cook
-                     time, at two scene sizes; the local demo model, and Claude
+                     time, at two scene sizes; the local model, and Claude
                      when ANTHROPIC_API_KEY is set. One case is marked the
                      headline rig: its wired-at time leads the summary.
 
@@ -55,7 +55,8 @@ SYNAPSE_ROOT = HERE.parents[1]
 PARTS = ("recall", "utility", "latency", "build", "bench")
 DEFAULT_PARTS = ("recall", "utility", "latency", "build")
 CLAUDE_BUILD_MODEL = "claude-sonnet-5-5"
-DEFAULT_MODEL = "qwen3-vl-synapse-demo:8b-8k"
+# The local model is this machine's choice, not the tree's.
+DEFAULT_MODEL = os.environ.get("SYNAPSE_SCORECARD_MODEL", "")
 SCORER_FILES = ("run.py", "probe_recall.py", "probe_utility.py", "probe_latency.py", "probe_build.py")
 FIXTURE_FILES = ("questions.json", "prompts.json")
 
@@ -365,6 +366,8 @@ def main(argv=None) -> int:
     ap.add_argument("--bench-json")
     ap.add_argument("--timeout", type=int, default=7200, help="per child process, seconds")
     a = ap.parse_args(argv)
+    if not a.model and not a.no_model:
+        ap.error("name the local model: --model <tag>, or set SYNAPSE_SCORECARD_MODEL, or pass --no-model")
 
     parts = [p.strip() for p in a.parts.split(",") if p.strip()]
     bad = [p for p in parts if p not in PARTS]

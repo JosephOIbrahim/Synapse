@@ -12,8 +12,8 @@ from synapse.panel.system_prompt import build_system_prompt
 from synapse.mcp._tool_registry import TOOL_JSON
 from synapse.session import tracker
 
-DECISION = "Add explode control for supervisor review"
-REASON = "Supervisor requested visibility into the creature's internal structure for review purposes"
+DECISION = "Add explode control for the layout check"
+REASON = "The lead asked to see the internal parts of the asset during the layout check"
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def bridge(monkeypatch, tmp_path):
     "SYNAPSE_explode_control",
     "explodeControl",
     "explode slider",                        # the artist's word for it
-    "Why does the creature have an explode slider?",
+    "Why does the asset have an explode slider?",
     "Why did someone add the explode control?",
 ])
 def test_the_stored_reason_comes_back(bridge, query):
@@ -90,3 +90,38 @@ def test_the_recall_tool_says_when_to_call_it():
     # 2026-12-05: "default all in the current project store" led the local
     # model to pass scope=project for a scene decision and miss.
     assert "Leave unset" in tool["inputSchema"]["properties"]["scope"]["description"]
+
+
+# --- refinement pass, 2026-12-05: ways the looser match above could lie ---
+
+def test_a_one_letter_name_part_is_not_a_word():
+    # "MaterialX" as "material" + "x" answered any shader question.
+    assert store._recall_words("MaterialX") == ["materialx"]
+    assert store._recall_words("explodeControl SYNAPSE_explode_control") == [
+        "explode", "control", "synapse", "explode", "control"]
+    assert store._fold_recall_word("materialx") != store._fold_recall_word("material")
+
+
+def test_a_slider_is_a_control_and_the_verb_slide_is_not():
+    control = store._fold_recall_word("control")
+    assert store._fold_recall_word("slider") == control
+    assert store._fold_recall_word("sliders") == control
+    assert store._fold_recall_word("slide") != control
+    assert store._fold_recall_word("slides") != control
+
+
+def test_a_hit_is_a_record_not_a_reading_of_the_scene(bridge):
+    rule = bridge.handle_memory_recall(
+        {"query": "explode control", "scope": "scene"})["answer_rule"]
+    assert "with the stored reason" in rule
+    assert "not a check of the scene as it is now" in rule
+
+
+def test_a_decision_stored_without_a_reason_is_not_given_one(bridge):
+    bridge._synapse.decision(decision="Use the wide lens on the turntable", reasoning="")
+    result = bridge.handle_memory_recall({"query": "wide lens turntable"})
+    assert result["found"] is True, result
+    rule = result["answer_rule"]
+    assert "no reason was recorded" in rule and "do not supply a reason" in rule
+    assert "with the stored reason" not in rule
+    assert "Do not call another tool" in rule

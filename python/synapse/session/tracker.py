@@ -7,6 +7,7 @@ Handles session lifecycle, action logging, and context provision.
 
 import logging
 import os
+import re
 import time
 import threading
 from typing import Dict, Any, List, Optional, Callable
@@ -766,8 +767,17 @@ class SynapseBridge:
             # After a hit a small local model went on to redo the decision it had
             # just read (it called the build tool again) and never answered
             # (light-by-role probe, 2026-12-05). A hit says to answer now.
+            # The record is what was written down on its date. It outlives an
+            # undo, so it is not a reading of the scene; and a decision can be
+            # stored with no reason, which must not be filled in.
+            has_reason = re.search(r"\*\*Reasoning:\*\*[ \t]*\S", matches[0]["content"] or "")
             out["answer_rule"] = (
-                "Answer the artist now with the stored reason, in its own words. "
+                ("Answer the artist now with the stored reason, in its own words. "
+                 if has_reason else
+                 "A decision is stored but no reason was recorded with it. Tell "
+                 "the artist that; do not supply a reason of your own. ")
+                + "This is what was recorded on its date, not a check of the "
+                "scene as it is now. "
                 "Do not call another tool or change the scene for this question.")
         return out
 

@@ -24,7 +24,7 @@ def test_only_the_declared_fields_pass():
     assert ok == {"subject": "TEAPOT", "rule": RULE, "parent": "/stage", "node": None}
     for bad in ({"subject": "TEAPOT", "rule": RULE, "code": "x"},
                 {"subject": "", "rule": RULE},
-                {"subject": "OV OID", "rule": RULE},
+                {"subject": "TEA POT", "rule": RULE},
                 {"subject": "/TEAPOT/../x", "rule": RULE},
                 {"subject": "TEAPOT", "rule": "x" * (lr.MAX_RULE + 1)},
                 {"subject": "TEAPOT", "rule": "two\nlines"},

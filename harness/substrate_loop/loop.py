@@ -197,9 +197,16 @@ def scope_violations(paths: list[str], focus: list[str], frozen: list[str]) -> l
 
 
 def changed_paths(wt: str) -> list[str]:
-    out = git(wt, "status", "--porcelain", "--untracked-files=all")
+    # Not git(): it strips the output, and the first line's leading status
+    # column (" M path") went with it, so the first path lost a character.
+    p = subprocess.run(["git", "-C", str(wt), "status", "--porcelain", "--untracked-files=all"],
+                       capture_output=True, text=True, check=False)
+    if p.returncode != 0:
+        raise RuntimeError(f"git status failed: {p.stderr.strip()}")
     paths = []
-    for line in out.splitlines():
+    for line in p.stdout.splitlines():
+        if len(line) < 4:
+            continue
         entry = line[3:]
         paths.append(entry.split(" -> ")[-1].strip('"'))
     return paths

@@ -105,7 +105,11 @@ def test_an_allowlist_with_no_compact_tool_is_not_emptied():
 
 
 def test_the_worker_fits_its_roster_before_the_first_model_call():
-    import inspect
-    from synapse.panel import claude_worker
-    src = inspect.getsource(claude_worker.ClaudeWorker.run)
-    assert src.index("_fit_roster_to_window") < src.index("_conversation_loop(api_key)")
+    # Read as text: the module needs a Qt binding to import, the stock
+    # interpreter has none, and the order of two calls needs no import.
+    from pathlib import Path
+    from synapse import panel
+    src = (Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8")
+    run = src[src.index("    def run(self)"):]
+    run = run[:run.index("\n    def ", 1)]
+    assert run.index("_fit_roster_to_window") < run.index("_conversation_loop(api_key)")

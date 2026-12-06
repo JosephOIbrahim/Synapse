@@ -230,3 +230,17 @@ def test_shipped_missions_and_tiers_are_valid():
         assert mission["target"] in targets, f.name
         assert mission.get("worker_tier", "worker") in tiers, f.name
         assert mission["metric"]["kind"] in metrics.KINDS, f.name
+
+
+def test_changed_paths_keeps_the_first_path_whole(tmp_path):
+    # A tracked edit is " M path": the leading space is the status column.
+    sh(tmp_path, "git", "init", "-q")
+    sh(tmp_path, "git", "config", "user.email", "t@example.invalid")
+    sh(tmp_path, "git", "config", "user.name", "t")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "toy.py").write_text("a = 1\n", encoding="utf-8")
+    sh(tmp_path, "git", "add", ".")
+    sh(tmp_path, "git", "commit", "-q", "-m", "base")
+    (tmp_path / "src" / "toy.py").write_text("a = 2\n", encoding="utf-8")
+    (tmp_path / "new.txt").write_text("x\n", encoding="utf-8")
+    assert sorted(loop.changed_paths(str(tmp_path))) == ["new.txt", "src/toy.py"]

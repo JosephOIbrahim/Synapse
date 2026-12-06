@@ -48,7 +48,7 @@ QUESTIONS, QUESTIONS_SET = fixture("questions.json")
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 
 # Sampling, pinned. Earlier recall probes sent no temperature or seed; the
-# demo tag's Modelfile carries temperature 0 and seed 42, so those were in
+# model tag's Modelfile carries temperature 0 and seed 42, so those were in
 # effect. Sending them explicitly makes the run independent of the Modelfile.
 TEMPERATURE = 0
 SEED = 42
@@ -243,11 +243,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True)
     ap.add_argument("--split", default="evolve", choices=("evolve", "holdout", "all"))
-    ap.add_argument("--model", default="qwen3-vl-synapse-demo:8b-8k")
+    ap.add_argument("--model", default=os.environ.get("SYNAPSE_SCORECARD_MODEL", ""),
+                    help="local model tag; or set SYNAPSE_SCORECARD_MODEL")
     ap.add_argument("--no-model", action="store_true")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--out")
     a = ap.parse_args(argv)
+    if not a.model and not a.no_model:
+        ap.error("name the local model: --model <tag>, or set SYNAPSE_SCORECARD_MODEL, or pass --no-model")
 
     spec = json.loads(QUESTIONS.read_text(encoding="utf-8"))
     items = select(spec["items"], a.split)

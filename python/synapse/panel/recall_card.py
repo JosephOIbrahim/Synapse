@@ -105,7 +105,7 @@ def plain_deposit(text):
     The card is plain text, so markdown emphasis marks would show as asterisks."""
     if not isinstance(text, str):
         return text
-    return re.sub(r"\*\*([^*\n]+)\*\*", r"\1", text)
+    return re.sub(r"(?m)^\*\*([A-Z][A-Za-z ]{0,30}:)\*\*", r"\1", text)
 
 
 try:

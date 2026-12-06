@@ -195,6 +195,10 @@ _RECALL_FILLER = frozenset({
 _RECALL_VARIANTS = {
     "colour": "color", "colours": "color", "coloured": "color",
     "colors": "color", "colored": "color", "grey": "gray", "greys": "gray",
+    # a rig's artist-facing handle: "the explode slider" is the explode
+    # control. Mapped here, before stemming, because the stem of "slider" is
+    # also the stem of the verb "slide".
+    "slider": "control", "sliders": "control",
 }
 
 # A question about "color" is answered by a record that names one.
@@ -213,8 +217,7 @@ _RECALL_SYNONYMS_RAW = (
     ("background", "backdrop", "cyc"),
     ("fog", "atmosphere", "volumetric", "haze", "mist"),
     ("light", "lighting", "lit"),
-    # a rig's artist-facing handle: "the explode slider" is the explode control
-    ("control", "slider", "knob"),
+    ("control", "knob"),
 )
 
 
@@ -281,9 +284,13 @@ def _recall_words(text: str) -> list:
     whole-word guard: parts are whole words of the name."""
     out = []
     for word in re.findall(r"\w+", text):
-        for part in _RECALL_CAMEL.sub("_", word).split("_"):
-            if part:
-                out.append(part.casefold())
+        for chunk in word.split("_"):
+            parts = [p for p in _RECALL_CAMEL.split(chunk) if p]
+            # A one-letter part is not a word of the name: "MaterialX" is one
+            # name, and as "material" + "x" it answered any shader question.
+            if any(len(p) == 1 and p.isalpha() for p in parts):
+                parts = [chunk]
+            out.extend(p.casefold() for p in parts)
     return out
 
 

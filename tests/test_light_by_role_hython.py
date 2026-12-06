@@ -80,16 +80,36 @@ def test_one_call_lights_boxes_and_writes_the_rule(net):
     assert result["links"]["set_lights_skip"] == "/TEAPOT"
     assert result["links"]["hero_lights_light_only"] == "/TEAPOT"
     assert "need no follow-up" in result["links"]["note"]
+    assert result["links"]["set_side_checked"] is True
     assert lr.check_links(stage, "/TEAPOT", witness) == []
     # The check is real: an unlinked stage fails it on both sides.
     assert lr.check_links(net.node("SCENE_INPUT").stage(), "/TEAPOT", witness)
     assert stage.GetPrimAtPath("/lights/set").GetTypeName() == "Scope"
 
 
+def test_with_no_set_prim_the_result_says_the_set_side_was_not_checked():
+    net = hou.node("/obj").createNode("lopnet", "light_role_alone")
+    try:
+        geo = net.createNode("cube", "kettle")
+        geo.parm("primpath").set("/TEAPOT/body")
+        geo.setDisplayFlag(True)
+        links = _build(net)["links"]
+        assert links["set_prim_tested"] is None and links["set_side_checked"] is False
+        assert "need no follow-up" not in links["note"]
+        assert "nothing was there to test the set side against" in links["note"]
+    finally:
+        net.destroy()
+
+
 def test_a_second_call_changes_nothing(net):
     _build(net)
     before = len(net.children())
-    assert _build(net)["status"] == "unchanged"
+    again = _build(net, subject="floor")
+    assert again["status"] == "unchanged"
+    # The second request named another subject: the result says it was not
+    # applied and shows what the rig there was built for.
+    assert "was not applied" in again["message"]
+    assert "HERO LIGHTS · TEAPOT" in again["existing_boxes"]
     assert len(net.children()) == before and len(net.stickyNotes()) == 1
 
 

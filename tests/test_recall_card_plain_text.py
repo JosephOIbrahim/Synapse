@@ -13,6 +13,16 @@ def test_markdown_labels_read_as_plain_labels():
 
 
 def test_other_text_is_left_alone():
-    for text in ("UNKNOWN", "", "a * b ** c", "2 ** 8 is 256\nand ** again"):
+    for text in ("UNKNOWN", "", "a * b ** c", "2 ** 8 is 256\nand ** again",
+                 "x**2 + y**2", "**/cache/**", "keep **this** bold",
+                 "Decision: use x**2 + y**2 for the falloff"):
         assert plain_deposit(text) == text
     assert plain_deposit(None) is None
+
+
+def test_only_the_label_markers_go():
+    stored = ("**Decision:** Cache under **/cache/**\n**Reasoning:** x**2 + y**2 reads right\n"
+              "**Alternatives Considered:**\n- none")
+    assert plain_deposit(stored) == (
+        "Decision: Cache under **/cache/**\nReasoning: x**2 + y**2 reads right\n"
+        "Alternatives Considered:\n- none")

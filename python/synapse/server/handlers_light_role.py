@@ -236,8 +236,13 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
         raise SynapseUserError(f"{parent.path()} is not a LOP network")
     existing_boxes = {b.name() for b in parent.networkBoxes()}
     if {name for name, _, _ in BOXES} & existing_boxes or parent.node(LINKS_NODE):
+        names = {name for name, _, _ in BOXES}
         return {"status": "unchanged", "parent": parent.path(),
-                "message": "This network is already lit by role; nothing was changed."}
+                "existing_boxes": [b.comment() for b in parent.networkBoxes()
+                                   if b.name() in names],
+                "message": ("This network already has a light-by-role rig; nothing "
+                            "was changed and this request was not applied. "
+                            "existing_boxes says what the rig there was built for.")}
     start = native.node(settings["node"]) if settings["node"] else parent.displayNode()
     if start is None:
         raise SynapseUserError(
@@ -366,9 +371,14 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
             "set_lights_skip": subject_path,
             "hero_lights_light_only": subject_path,
             "set_prim_tested": witness,
-            "note": ("The links are correct and need no follow-up. "
-                     "set_prim_tested is a set prim used to confirm that set "
-                     "lights still light the set and hero lights do not."),
+            "set_side_checked": witness is not None,
+            "note": (("The links are correct and need no follow-up. "
+                      "set_prim_tested is a set prim used to confirm that set "
+                      "lights still light the set and hero lights do not.")
+                     if witness is not None else
+                     ("The links on the subject were read back and are correct. "
+                      "No other drawable prim is on the stage, so nothing was "
+                      "there to test the set side against.")),
         },
         "sticky": settings["rule"],
         "display": f"{parent.path()}/OUTPUT",
