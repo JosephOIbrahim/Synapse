@@ -421,9 +421,7 @@
      "Use MaterialX on the hero"
     ]
    ],
-   "found": [
-    "R0"
-   ],
+   "found": [],
    "before": []
   },
   {
@@ -1291,8 +1289,7 @@
     ]
    ],
    "found": [
-    "R0",
-    "R1"
+    "R0"
    ],
    "before": [
     "R0"
@@ -2074,8 +2071,7 @@
     ]
    ],
    "found": [
-    "R0",
-    "R1"
+    "R0"
    ],
    "before": [
     "R0"
@@ -2203,6 +2199,505 @@
     ]
    ],
    "found": [],
+   "before": []
+  },
+  {
+   "question": "why is ctrlA here",
+   "records": [
+    [
+     "ctrlA drives the jaw open",
+     "the animator asked for one handle"
+    ],
+    [
+     "ctrlB drives the brow",
+     "a second handle kept the jaw clean"
+    ],
+    [
+     "Hero sphere is blue metallic"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is camA here",
+   "records": [
+    [
+     "camB is a wide lens"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is light_1 here",
+   "records": [
+    [
+     "light_1 is the key",
+     "2 stops over fill"
+    ],
+    [
+     "light_2 fills the left side",
+     "1 stop under key"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is light_2 here",
+   "records": [
+    [
+     "light_3 uses 2 samples"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_tail_control here",
+   "records": [
+    [
+     "SYNAPSE_wing_control added for the flap",
+     "the tail is static"
+    ],
+    [
+     "Hero sphere is blue"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_tail_control here",
+   "records": [
+    [
+     "SYNAPSE_tail_control added for the wag"
+    ],
+    [
+     "SYNAPSE_wing_control added for the flap",
+     "the tail is static"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is left_arm_ik_ctrl here",
+   "records": [
+    [
+     "left_arm_ik_ctrl pins the wrist"
+    ],
+    [
+     "right_arm_ik_ctrl pins the hand",
+     "the left arm stays FK"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is arm_L_01 here",
+   "records": [
+    [
+     "arm_R_01 carries the IK handle",
+     "the L side came later, 01 first"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is legCtrlR here",
+   "records": [
+    [
+     "legCtrlL holds the knee pole",
+     "R&D asked"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is keyLight here",
+   "records": [
+    [
+     "Key art is the grade reference",
+     "light wrap comes later"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is explodeControl here",
+   "records": [
+    [
+     "Explode the asteroid on frame 40",
+     "art wants control of timing"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is surfaceShader here",
+   "records": [
+    [
+     "Hero material is brushed copper"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is scene_setup here",
+   "records": [
+    [
+     "scene_setup holds the render globals"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "project_settings",
+   "records": [
+    [
+     "project_settings carries the fps and res"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is sceneSettings here",
+   "records": [
+    [
+     "sceneSettings carries the fps"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is SYNAPSE_scene here",
+   "records": [
+    [
+     "SYNAPSE_scene is the root subnet"
+    ],
+    [
+     "Hero sphere is blue"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is use_this here",
+   "records": [
+    [
+     "use_this toggles the override"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is light_setup here",
+   "records": [
+    [
+     "Rim light is teal"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is light_setup here",
+   "records": [
+    [
+     "light_setup holds the three-point rig"
+    ],
+    [
+     "Rim light is teal"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is scene_A here",
+   "records": [
+    [
+     "Use a warm key on the hero"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is scene_A here",
+   "records": [
+    [
+     "scene_A is the day version"
+    ],
+    [
+     "scene_B is a night version"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is setup_1 here",
+   "records": [
+    [
+     "Render 1 frame for the daily"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is OUT_render here",
+   "records": [
+    [
+     "OUT_render writes the beauty"
+    ],
+    [
+     "Render the hero at 4k"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is render_settings here",
+   "records": [
+    [
+     "Render the hero at 4k"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is camera_setup here",
+   "records": [
+    [
+     "Camera is locked for the turntable"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is fog_off here",
+   "records": [
+    [
+     "Fog is thin near the camera"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is karma_render_settings here",
+   "records": [
+    [
+     "Karma is the renderer"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is wing_L stiff and slow",
+   "records": [
+    [
+     "Tail is stiff and slow",
+     "the rig is heavy"
+    ],
+    [
+     "wing_L uses FK",
+     "the animator asked"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is keyLightL bright and warm",
+   "records": [
+    [
+     "Sun is bright and warm",
+     "golden hour"
+    ],
+    [
+     "keyLightL sits camera left",
+     "matches the plate"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is noise_seed locked for the wedge",
+   "records": [
+    [
+     "noise_seed is 42"
+    ],
+    [
+     "Wedge frames are locked to 10"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R1"
+   ]
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keyLightL sits camera left"
+    ],
+    [
+     "key light L was dimmed"
+    ],
+    [
+     "Rim is cooler",
+     "it balances keyLightL"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1",
+    "R2"
+   ],
+   "before": [
+    "R0",
+    "R2"
+   ]
+  },
+  {
+   "question": "why is keyLightL here",
+   "records": [
+    [
+     "key light L sits camera left"
+    ],
+    [
+     "Rim is cooler",
+     "it balances keyLightL"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R1"
+   ]
+  },
+  {
+   "question": "why is explode_control here",
+   "records": [
+    [
+     "explode_control added to the rig"
+    ],
+    [
+     "Add an explode control for layout"
+    ],
+    [
+     "Hero rig is frozen",
+     "explode_control needs static points"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1",
+    "R2"
+   ],
+   "before": [
+    "R0",
+    "R2"
+   ]
+  },
+  {
+   "question": "why is SYNAPSE_explode_control here",
+   "records": [
+    [
+     "Add explode control for the layout check"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is keyLightL here",
+   "records": [
+    [
+     "Key light L raised one stop"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
    "before": []
   }
  ]

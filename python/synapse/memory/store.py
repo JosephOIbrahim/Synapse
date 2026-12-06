@@ -367,24 +367,28 @@ def _recall_question(query: str) -> tuple:
     absence never trips the coverage guard, because "how are we handling
     the X" is still a question about X.
 
-    A node-style NAME (``keyLightL``, ``noise_seed``) is ONE required term,
-    ``names[term] = (name as one word, its parts)``. A record answers it by
-    holding the name as written in one word, or every one of its parts,
-    never some of them: ``keyLightR`` is not answered by a record about
-    ``keyLightL``, nor ``explodeSeed`` by one about an explode control. A
-    one-letter part stays (it is the side or the index); longer filler parts
-    ("synapse") go."""
+    A node-style NAME (``keyLightL``, ``noise_seed``) is ONE term every hit
+    must answer, ``names[term] = (one-word spellings, run of parts)``. A
+    record answers it by holding the name in one word, or its parts as
+    adjacent words in order ("key light L"), never some of them and never
+    scattered: ``keyLightR`` is not answered by a record about ``keyLightL``
+    whose reasoning happens to hold an "R", nor ``explodeSeed`` by one about
+    an explode control. Every part counts, filler and single letters too
+    (``scene_setup``, ``light_2``). Only the product's own leading prefix
+    goes: ``SYNAPSE_explode_control`` is "explode control"."""
     plain, loose, names = set(), set(), {}
     for word in re.findall(r"\w+", query):
         parts, _ = _recall_word_parts(word)
         if len(parts) > 1:
-            kept = tuple(
-                _fold_recall_word(p) for p in parts
-                if len(p) == 1 or (p not in _RECALL_FILLER
-                                   and _fold_recall_word(p) not in _RECALL_FILLER_KEYS))
-            if kept:
-                names["name:" + word.replace("_", "").casefold()] = (
-                    word.replace("_", "").casefold(), kept)
+            key = word.replace("_", "").casefold()
+            keys, run = {key}, tuple(_fold_recall_word(p) for p in parts)
+            if parts[0] == "synapse":
+                # With one part left the words alone say too little
+                # (SYNAPSE_scene): only the name as written answers.
+                run = run[1:] if len(parts) > 2 else None
+                if len(parts) > 2:
+                    keys.add("".join(parts[1:]))
+            names["name:" + key] = (frozenset(keys), run)
             continue
         for w in parts:
             if w in _RECALL_FILLER or not (len(w) > 1 or w.isdigit()):
@@ -409,25 +413,33 @@ def _recall_name_keys(word: str) -> set:
     return keys
 
 
+def _recall_has_run(sequence: list, run) -> bool:
+    """True when ``run`` occurs in ``sequence`` as adjacent items in order."""
+    if not run:
+        return False
+    n = len(run)
+    return any(tuple(sequence[i:i + n]) == run for i in range(len(sequence) - n + 1))
+
+
 def _recall_read(text: str, names: dict) -> tuple:
     """(tokens, literal) of a stretch of record text read for one question:
     its folded words and one-word name forms, plus the term of every asked
     name it answers. ``literal`` counts the asked names it holds as written
     in one word."""
-    tokens, raw = [], set()
+    sequence, extra, raw = [], [], set()
     for word in re.findall(r"\w+", text):
         parts, whole = _recall_word_parts(word)
-        tokens.extend(_fold_recall_word(p) for p in parts)
-        tokens.extend(_fold_recall_word(j) for j in whole)
+        sequence.extend(_fold_recall_word(p) for p in parts)
+        extra.extend(_fold_recall_word(j) for j in whole)
         if names:
             raw |= _recall_name_keys(word)
-    have = set(tokens)
+    tokens = sequence + extra
     literal = 0
-    for term, (key, parts) in names.items():
-        if key in raw:
+    for term, (keys, run) in names.items():
+        if keys & raw:
             literal += 1
             tokens.append(term)
-        elif all(p in have for p in parts):
+        elif _recall_has_run(sequence, run):
             tokens.append(term)
     return tokens, literal
 
@@ -458,7 +470,7 @@ def _recall_subject(decision_line: str, names: dict) -> list:
     few content words, the one-word forms of the names among them (which
     take no place of their own), and the terms of the asked names found
     there."""
-    window, side, raw = [], set(), set()
+    window, side, raw, sequence = [], set(), set(), []
     for word in re.findall(r"\w+", decision_line):
         parts, whole = _recall_word_parts(word)
         fresh = [t for t in (_fold_recall_word(p) for p in parts)
@@ -466,15 +478,15 @@ def _recall_subject(decision_line: str, names: dict) -> list:
         if not fresh:
             continue
         window.extend(fresh)
+        sequence.extend(_fold_recall_word(p) for p in parts)
         side.update(_fold_recall_word(j) for j in whole)
         raw |= _recall_name_keys(word)
         if len(window) >= _RECALL_SUBJECT_WORDS:
             break
     window = window[:_RECALL_SUBJECT_WORDS]
-    have = set(window)
     return window + sorted(side) + [
-        term for term, (key, parts) in names.items()
-        if key in raw or all(p in have for p in parts)]
+        term for term, (keys, run) in names.items()
+        if keys & raw or _recall_has_run(sequence, run)]
 
 
 def _recall_required(n_terms: int) -> int:
@@ -2322,15 +2334,21 @@ class SynapseMemory:
         scored = []
         if required and not absent:
             for m in pool:
-                tokens, literal = read[m.id]
-                if len(_recall_answered(required, tokens)) >= need:
+                tokens, _ = read[m.id]
+                answered = _recall_answered(required, tokens)
+                # Every asked name must be answered: two plain words in
+                # common are not the node the question is about.
+                if len(answered) >= need and set(names) <= answered:
                     # A term the decision line answers counts twice; one only
                     # the reasoning answers counts once, because the reasoning
                     # mentions neighbours ("behind the plinth") that the
                     # decision is not about.
                     decision_line = _RECALL_REASONING.split(m.content, 1)[0]
+                    # literal: the name written in the decision itself, not a
+                    # mention in another decision's reasoning
+                    decided, literal = _recall_read(decision_line, names)
                     hits = (len(_recall_answered(terms, tokens))
-                            + len(_recall_answered(terms, _recall_read(decision_line, names)[0])))
+                            + len(_recall_answered(terms, decided)))
                     subject = len(_recall_answered(terms, _recall_subject(decision_line, names)))
                     scored.append((-literal, -hits, -subject, m))
         # Stable: an equal score keeps the fresher-first, id-asc order
