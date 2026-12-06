@@ -185,9 +185,6 @@ _RECALL_FILLER = frozenset({
     "little", "lot", "got", "here", "then", "than", "if", "but", "not", "no",
     "yes", "ok", "okay", "hey", "well", "quite", "pretty", "sort", "maybe",
     "anything", "something", "everything", "ones",
-    # the product's own name rides on node names it builds
-    # (SYNAPSE_explode_control) and says nothing about which decision
-    "synapse",
     "someone", "somebody", "anyone", "anybody", "everyone", "everybody",
 })
 
@@ -374,20 +371,32 @@ def _recall_question(query: str) -> tuple:
     scattered: ``keyLightR`` is not answered by a record about ``keyLightL``
     whose reasoning happens to hold an "R", nor ``explodeSeed`` by one about
     an explode control. Every part counts, filler and single letters too
-    (``scene_setup``, ``light_2``). Only the product's own leading prefix
-    goes: ``SYNAPSE_explode_control`` is "explode control"."""
+    (``light_2``); a name made only of such parts (``scene_setup``,
+    ``is_on``) is answered by the name as written and nothing else. Only the
+    product's own leading prefix goes: ``SYNAPSE_explode_control`` is
+    "explode control". One-word spellings compare folded, so ``keyLights``
+    finds "keylight"."""
     plain, loose, names = set(), set(), {}
     for word in re.findall(r"\w+", query):
         parts, _ = _recall_word_parts(word)
         if len(parts) > 1:
             key = word.replace("_", "").casefold()
-            keys, run = {key}, tuple(_fold_recall_word(p) for p in parts)
+            # The one-word spelling also with its LAST part folded
+            # (keyLights -> keylight). Folding the whole word would read
+            # "explodeRing" as a form of "explode".
+            keys, run, said = {key, "".join(parts[:-1]) + _fold_recall_word(parts[-1])}, tuple(
+                _fold_recall_word(p) for p in parts), parts
             if parts[0] == "synapse":
                 # With one part left the words alone say too little
                 # (SYNAPSE_scene): only the name as written answers.
-                run = run[1:] if len(parts) > 2 else None
-                if len(parts) > 2:
-                    keys.add("".join(parts[1:]))
+                run, said = (run[1:], parts[1:]) if len(parts) > 2 else (None, ())
+                if said:
+                    keys |= {"".join(said), "".join(said[:-1]) + _fold_recall_word(said[-1])}
+            # and as a plain plural: "subDs" is "subd"
+            keys |= {k[:-1] for k in keys if len(k) > 3 and k.endswith("s") and not k.endswith("ss")}
+            if run and all(len(p) == 1 or p in _RECALL_FILLER
+                           or _fold_recall_word(p) in _RECALL_FILLER_KEYS for p in said):
+                run = None  # "is on", "to do", "scene a": prose says that all day
             names["name:" + key] = (frozenset(keys), run)
             continue
         for w in parts:
@@ -406,19 +415,63 @@ def _recall_question(query: str) -> tuple:
     return required | set(names), value, loose, names
 
 
-def _recall_name_keys(word: str) -> set:
-    """The one-word spellings a written word can be asked for by."""
-    keys = {c.casefold() for c in word.split("_") if c}
-    keys.add(word.replace("_", "").casefold())
-    return keys
+_RECALL_NAME_TOKEN = re.compile(r"\d+\.\d+|\w+")
+_RECALL_SOFT_GAP = re.compile(r"[ \t]*-?[ \t]*\Z")
 
 
-def _recall_has_run(sequence: list, run) -> bool:
-    """True when ``run`` occurs in ``sequence`` as adjacent items in order."""
+def _recall_name_words(text: str) -> list:
+    """The written words of ``text`` as a name can meet them:
+    ``(folded parts, one-word spellings, joins the word before)``. A word
+    joins the one before it only across spaces or a hyphen: a comma, a full
+    stop, a label's colon, a new line or a decimal point ends a run. A
+    leading product prefix is not part of the name."""
+    out, end = [], None
+    for m in _RECALL_NAME_TOKEN.finditer(text):
+        word = m.group()
+        joins = end is not None and bool(_RECALL_SOFT_GAP.match(text[end:m.start()]))
+        end = m.end()
+        if "." in word:  # 2.5 is neither "2" nor "5"
+            end = None
+            continue
+        parts, _ = _recall_word_parts(word)
+        whole = word.replace("_", "").casefold()
+        keys = {whole, _fold_recall_word(whole)}
+        if len(parts) > 2 and parts[0] == "synapse":
+            parts = parts[1:]
+            keys |= {"".join(parts), _fold_recall_word("".join(parts))}
+        out.append((tuple(_fold_recall_word(p) for p in parts), keys, joins))
+    return out
+
+
+def _recall_has_run(words: list, run) -> bool:
+    """True when ``run`` is exactly a stretch of whole adjacent ``words``:
+    "key light L" and "keyLight L" hold keyLightL; ``key_light_rim`` does
+    not hold key_light."""
     if not run:
         return False
-    n = len(run)
-    return any(tuple(sequence[i:i + n]) == run for i in range(len(sequence) - n + 1))
+    for i in range(len(words)):
+        got, j = (), i
+        while j < len(words) and len(got) < len(run) and (j == i or words[j][2]):
+            got += words[j][0]
+            j += 1
+        if got == run:
+            return True
+    return False
+
+
+def _recall_names_in(words: list, names: dict) -> tuple:
+    """(terms of the asked names these words answer, how many literally)."""
+    held = set()
+    for _, keys, _ in words:
+        held |= keys
+    terms, literal = [], 0
+    for term, (keys, run) in names.items():
+        if keys & held:
+            literal += 1
+            terms.append(term)
+        elif _recall_has_run(words, run):
+            terms.append(term)
+    return terms, literal
 
 
 def _recall_read(text: str, names: dict) -> tuple:
@@ -426,21 +479,18 @@ def _recall_read(text: str, names: dict) -> tuple:
     its folded words and one-word name forms, plus the term of every asked
     name it answers. ``literal`` counts the asked names it holds as written
     in one word."""
-    sequence, extra, raw = [], [], set()
+    tokens, extra = [], []
     for word in re.findall(r"\w+", text):
         parts, whole = _recall_word_parts(word)
-        sequence.extend(_fold_recall_word(p) for p in parts)
+        if len(parts) > 1 and parts[0] == "synapse":
+            parts = parts[1:]  # the prefix on a built node is not a mention of the product
+        tokens.extend(_fold_recall_word(p) for p in parts)
         extra.extend(_fold_recall_word(j) for j in whole)
-        if names:
-            raw |= _recall_name_keys(word)
-    tokens = sequence + extra
+    tokens += extra
     literal = 0
-    for term, (keys, run) in names.items():
-        if keys & raw:
-            literal += 1
-            tokens.append(term)
-        elif _recall_has_run(sequence, run):
-            tokens.append(term)
+    if names:
+        terms, literal = _recall_names_in(_recall_name_words(text), names)
+        tokens += terms
     return tokens, literal
 
 
@@ -470,23 +520,21 @@ def _recall_subject(decision_line: str, names: dict) -> list:
     few content words, the one-word forms of the names among them (which
     take no place of their own), and the terms of the asked names found
     there."""
-    window, side, raw, sequence = [], set(), set(), []
-    for word in re.findall(r"\w+", decision_line):
-        parts, whole = _recall_word_parts(word)
-        fresh = [t for t in (_fold_recall_word(p) for p in parts)
-                 if t not in _RECALL_FILLER_KEYS]
+    window, side, opening = [], set(), []
+    for parts, keys, joins in _recall_name_words(decision_line):
+        fresh = [t for t in parts if t not in _RECALL_FILLER_KEYS]
         if not fresh:
+            if opening:
+                opening.append((parts, keys, joins))
             continue
         window.extend(fresh)
-        sequence.extend(_fold_recall_word(p) for p in parts)
-        side.update(_fold_recall_word(j) for j in whole)
-        raw |= _recall_name_keys(word)
+        opening.append((parts, keys, joins))
+        if len(parts) > 1:
+            side |= keys
         if len(window) >= _RECALL_SUBJECT_WORDS:
             break
     window = window[:_RECALL_SUBJECT_WORDS]
-    return window + sorted(side) + [
-        term for term, (keys, run) in names.items()
-        if keys & raw or _recall_has_run(sequence, run)]
+    return window + sorted(side) + _recall_names_in(opening, names)[0]
 
 
 def _recall_required(n_terms: int) -> int:
@@ -2323,7 +2371,7 @@ class SynapseMemory:
         # ahead of one that only holds its words: "lookDev" is the record
         # that says "lookdev", before one about a look on the dev branch.
         required, value, loose, names = _recall_question(q)
-        read = {m.id: _recall_read(m.content + " " + m.summary, names) for m in pool}
+        read = {m.id: _recall_read(m.content + "\n" + m.summary, names) for m in pool}
         known = _recall_answered(required, (t for toks, _ in read.values() for t in toks))
         absent = required - known
         if absent and absent <= loose:

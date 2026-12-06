@@ -2699,6 +2699,436 @@
     "R0"
    ],
    "before": []
+  },
+  {
+   "question": "why is key_light here",
+   "records": [
+    [
+     "Key light at 2 stops"
+    ],
+    [
+     "keylight_blocker flags the rim"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is key_light here",
+   "records": [
+    [
+     "Key light at 2 stops"
+    ],
+    [
+     "key_light_rim is teal"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is arm_L here",
+   "records": [
+    [
+     "Hero sphere is blue"
+    ],
+    [
+     "arm_L_01 carries the IK handle"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is a_b here",
+   "records": [
+    [
+     "ab_test of two grades"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is explodeControl here",
+   "records": [
+    [
+     "explodeControlPanel docks left"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is light_1 here",
+   "records": [
+    [
+     "light_1_fill is the bounce"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "SYNAPSE_arm_ctrl",
+   "records": [
+    [
+     "armctrl_L scaled up"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is decision_tree here",
+   "records": [
+    [
+     "Hero is blue"
+    ],
+    [
+     "Tree branches are pruned at depth 3"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is reasoning_engine here",
+   "records": [
+    [
+     "Cap fan speed at 80",
+     "Engine cooling limits it"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is hot_decision here",
+   "records": [
+    [
+     "Lower the fill",
+     "it was hot"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is fill_reasoning here",
+   "records": [
+    [
+     "Lower the fill",
+     "it was hot"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is light_2 here",
+   "records": [
+    [
+     "Light 2 fills the left side"
+    ],
+    [
+     "Key light 2.5 stops over fill"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "what is light_2 doing",
+   "records": [
+    [
+     "Rim light: 2 stops under key"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is fill_light here",
+   "records": [
+    [
+     "No fill.\nLight comes from the key"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "lookDev",
+   "records": [
+    [
+     "Look, dev says the branch is frozen"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "is_on",
+   "records": [
+    [
+     "The fog is on"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "to_do",
+   "records": [
+    [
+     "Things to do before the daily"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is use_it here",
+   "records": [
+    [
+     "We use it for the daily"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why was the rock polyReduced",
+   "records": [
+    [
+     "polyreduce at 50 percent on the rock"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "keyLights",
+   "records": [
+    [
+     "keylight at 2 stops over"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "lookDevs",
+   "records": [
+    [
+     "lookdev happens in Karma XPU"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subDs",
+   "records": [
+    [
+     "Hero uses subd level 2"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "explodeControls",
+   "records": [
+    [
+     "explodecontrol added"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "synapse port",
+   "records": [
+    [
+     "Synapse port is 9999"
+    ],
+    [
+     "Houdini port for hqueue is 5000"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why does synapse use port 9999",
+   "records": [
+    [
+     "Synapse port is 9999"
+    ],
+    [
+     "Use 9999 as the port for the license proxy"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "synapse panel font",
+   "records": [
+    [
+     "Synapse panel font is Inter"
+    ],
+    [
+     "Houdini panel font left at default"
+    ]
+   ],
+   "found": [
+    "R0",
+    "R1"
+   ],
+   "before": [
+    "R0",
+    "R1"
+   ]
+  },
+  {
+   "question": "what did we decide about synapse",
+   "records": [
+    [
+     "Synapse port is 9999"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "synapse",
+   "records": [
+    [
+     "SYNAPSE_explode_control added to the rig"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is explode_control here",
+   "records": [
+    [
+     "SYNAPSE_explode_control added to the rig"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is SYNAPSE_explode_control here",
+   "records": [
+    [
+     "explodeControl added to the rig"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is the explode slider here",
+   "records": [
+    [
+     "Add explode control for the layout check"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is keyLight here",
+   "records": [
+    [
+     "key-light moved to camera left"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": []
+  },
+  {
+   "question": "why is point_light here",
+   "records": [
+    [
+     "Hero sphere is blue"
+    ],
+    [
+     "At this point light leaks are fine"
+    ]
+   ],
+   "found": [
+    "R1"
+   ],
+   "before": [],
+   "known_limit": "The record holds the name's words side by side in ordinary prose. Nothing in the text tells that from the node."
+  },
+  {
+   "question": "why is lookAt here",
+   "records": [
+    [
+     "Look at the hero from below for the pack shot"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [],
+   "known_limit": "The record holds the name's words side by side in ordinary prose. Nothing in the text tells that from the node."
   }
  ]
 }
