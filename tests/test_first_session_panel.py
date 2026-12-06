@@ -118,10 +118,14 @@ def test_unknown_provider_cannot_take_registry_fallback():
 
 def test_other_panel_cannot_overlap_a_retained_task():
     panel, _, _ = fixture_panel()
-    send = panel_methods("_send")["_send"]
+    methods = panel_methods("_send", "_busy_message")
+    send = methods["_send"]
+    panel._busy_message = lambda: methods["_busy_message"](panel)
     registry = send.__globals__["_ACTIVE_PANEL_WORKERS"]
     registry.bind(registry.reserve(), object())
     assert send(panel, "new task") is False
+    assert panel._chat.append_system_message.call_args[0][0].startswith(
+        "Another SYNAPSE panel in this Houdini")
     panel._prepare_connection.assert_not_called()
     assert len(panel._messages) == 1
 
