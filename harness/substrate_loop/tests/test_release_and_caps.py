@@ -137,11 +137,21 @@ def evidence(tmp_path, repo, p, **candidate_headline):
                                   now=NOW - timedelta(hours=1))
 
 
-def _runner(calls):
+def _runner(calls, releases=None, fail=None):
+    """git runs for real against the bare origin; gh is a stub that remembers what it made.
+    fail(cmd) -> True raises once for that command, like a dropped connection."""
+    releases = set() if releases is None else releases
+
     def run(cmd, cwd=None, check=True):
         calls.append(cmd)
+        if fail is not None and fail(cmd):
+            raise release.ReleaseRefused(f"simulated failure: {' '.join(cmd[:4])}")
         if cmd[0] == "gh":
-            return "https://github.example/moneta/releases/tag/v1.3.1"
+            tag = cmd[3]
+            if cmd[2] == "view":
+                return f"https://github.example/moneta/releases/tag/{tag}" if tag in releases else ""
+            releases.add(tag)
+            return f"https://github.example/moneta/releases/tag/{tag}"
         return release.default_run(cmd, cwd=cwd, check=check)
     return run
 

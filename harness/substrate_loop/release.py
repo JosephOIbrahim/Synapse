@@ -364,93 +364,188 @@ def plan(target_name: str, target: dict, run_dir: Path) -> dict:
             "state": state}
 
 
+STAGES = ("prepared", "pre_tag", "push", "tag", "release", "log")
+
+
+def _save(path: Path, state: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _remote_ref(run, repo: str, ref: str) -> str:
+    """The SHA origin has for ref (peeled for an annotated tag), or ''."""
+    out = run(["git", "-C", repo, "ls-remote", "origin", ref, ref + "^{}"], check=False)
+    rows = dict(reversed(ln.split("\t", 1)) for ln in out.splitlines() if "\t" in ln)
+    return rows.get(ref + "^{}") or rows.get(ref) or ""
+
+
+def _local_tag(run, repo: str, tag: str) -> str:
+    return run(["git", "-C", repo, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"], check=False)
+
+
 def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
             run=default_run, today: str | None = None, now: datetime | None = None) -> dict:
-    """Carry out a plan. gates_ok(worktree) -> (bool, detail)."""
+    """Carry out a plan. gates_ok(worktree) -> (bool, detail).
+
+    Resumable: every stage (prepared, pre_tag, push, tag, release, log) is
+    written to <run>/release_state.json the moment it is done, and a retry
+    skips what is done. An existing tag or GitHub release is detected and
+    checked, never recreated. Nothing is ever re-tagged or forced: a tag that
+    points somewhere else, or a branch that moved anywhere but the release
+    commit, stops the step.
+    """
     refuse_unreleasable(p["target"], p["repo"])
     repo, branch, st = p["repo"], p["branch"], p["state"]
-    today = today or datetime.now(timezone.utc).strftime("%Y%m%d")
+    run_dir = runs_dir / st["run_dir"]
+    state_path = run_dir / "release_state.json"
+    rs = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"stages": {}}
+    done = rs["stages"]
+    today = rs.get("today") or today or datetime.now(timezone.utc).strftime("%Y%m%d")
+
     run(["git", "-C", repo, "fetch", "origin", "--tags"])
     remote_tip = run(["git", "-C", repo, "rev-parse", f"origin/{branch}"])
-    if st["base"] != remote_tip:
+    allowed = {st["base"]} | ({rs["release_commit"]} if done.get("prepared") else set())
+    if remote_tip not in allowed:
         raise ReleaseRefused(f"origin/{branch} is {remote_tip[:10]}, the run started from {st['base'][:10]}; "
                              "main moved or the run was not cut from it. No rebase, no merge, no force: re-run from main")
     head = run(["git", "-C", repo, "rev-parse", st["branch"]])
+    if done.get("prepared") and rs.get("candidate") != head:
+        raise ReleaseRefused(f"the run branch moved since this release was prepared "
+                             f"({str(rs.get('candidate'))[:10]} -> {head[:10]}): not resuming")
     commits = [ln.split(" ", 1) for ln in
                run(["git", "-C", repo, "log", "--reverse", "--format=%H %s", f"{st['base']}..{head}"]).splitlines()
                if ln.strip()]
     if not commits:
         raise ReleaseRefused("the run's branch has no commits past its base")
-    scorecard_note = check_evidence(evidence_path, run_dir=runs_dir / st["run_dir"], target=p["target"],
-                                    commit=head, now=now)
+    if not done.get("push"):
+        # Until the branch is pushed, every attempt needs evidence that is valid now.
+        rs["scorecard_note"] = check_evidence(evidence_path, run_dir=run_dir, target=p["target"],
+                                              commit=head, now=now)
 
     wt = runs_dir / f"release_{p['target']}_{today}"
-    if wt.exists():
-        raise ReleaseRefused(f"{wt} exists - a release for this target is already in progress today")
-    rel_branch = f"selfimprove-release/{p['target']}/{today}"
-    run(["git", "-C", repo, "worktree", "add", "-b", rel_branch, str(wt), head])
-    tags = run(["git", "-C", repo, "tag", "--list", "v*"]).split()
-    pyp = wt / "pyproject.toml"
-    pyp_text = pyp.read_text(encoding="utf-8") if pyp.exists() else None
-    version = next_version(tags, pyp_text, p["version_mode"], p["bump"])
-    if f"v{version}" in tags:
-        raise ReleaseRefused(f"tag v{version} already exists")
-    if p["version_mode"] == "pyproject":
-        pyp.write_text(set_pyproject_version(pyp_text, version), encoding="utf-8")
+    if not done.get("prepared"):
+        if wt.exists():
+            raise ReleaseRefused(f"{wt} exists with no release state for this run - not resuming a stranger's work")
+        rel_branch = f"selfimprove-release/{p['target']}/{today}"
+        run(["git", "-C", repo, "worktree", "add", "-b", rel_branch, str(wt), head])
+        tags = run(["git", "-C", repo, "tag", "--list", "v*"]).split()
+        pyp = wt / "pyproject.toml"
+        pyp_text = pyp.read_text(encoding="utf-8") if pyp.exists() else None
+        version = next_version(tags, pyp_text, p["version_mode"], p["bump"])
+        if f"v{version}" in tags:
+            raise ReleaseRefused(f"tag v{version} already exists")
+        if p["version_mode"] == "pyproject":
+            pyp.write_text(set_pyproject_version(pyp_text, version), encoding="utf-8")
 
-    description = ""
-    if pyp_text:
-        m = re.search(r'(?m)^description\s*=\s*"([^"]+)"', pyp_text)
-        description = m.group(1) if m else ""
-    metric_line = (f"Substrate loop, {len(commits)} kept change(s): {p['state'].get('metric_kind', 'metric')} "
-                   f"{st.get('baseline')} -> {st.get('best')}.")
-    readme = wt / "README.md"
-    text = readme.read_text(encoding="utf-8") if readme.exists() else f"# {p['target'].title()}\n"
-    text = upsert_block(text, "head", readme_head(p["target"].title(), description, version, metric_line))
-    text = upsert_block(text, "diagram", "**How the modules connect** (generated from the imports):\n\n"
-                        + mermaid(p["package"], import_graph(wt, p["package"])), after_heading=False)
-    readme.write_text(text, encoding="utf-8")
-    notes = release_notes(p["target"].title(), version, st, commits, p["state"].get("metric_kind", "metric"), today)
-    rn = wt / "RELEASE_NOTES.md"
-    old = rn.read_text(encoding="utf-8") if rn.exists() else ""
-    rn.write_text(notes + ("\n---\n\n" + old if old else ""), encoding="utf-8")
-    run(["git", "-C", str(wt), "add", "-A"])
-    run(["git", "-C", str(wt), "commit", "-q", "-m",
-         f"release: v{version}\n\nREADME head block, module diagram and release notes for the substrate "
-         f"loop run {st['run_dir']} ({len(commits)} kept change(s))."])
+        description = ""
+        if pyp_text:
+            m = re.search(r'(?m)^description\s*=\s*"([^"]+)"', pyp_text)
+            description = m.group(1) if m else ""
+        metric_line = (f"Substrate loop, {len(commits)} kept change(s): {p['state'].get('metric_kind', 'metric')} "
+                       f"{st.get('baseline')} -> {st.get('best')}.")
+        readme = wt / "README.md"
+        text = readme.read_text(encoding="utf-8") if readme.exists() else f"# {p['target'].title()}\n"
+        text = upsert_block(text, "head", readme_head(p["target"].title(), description, version, metric_line))
+        text = upsert_block(text, "diagram", "**How the modules connect** (generated from the imports):\n\n"
+                            + mermaid(p["package"], import_graph(wt, p["package"])), after_heading=False)
+        readme.write_text(text, encoding="utf-8")
+        notes = release_notes(p["target"].title(), version, st, commits, p["state"].get("metric_kind", "metric"),
+                              today)
+        rn = wt / "RELEASE_NOTES.md"
+        old = rn.read_text(encoding="utf-8") if rn.exists() else ""
+        rn.write_text(notes + ("\n---\n\n" + old if old else ""), encoding="utf-8")
+        run(["git", "-C", str(wt), "add", "-A"])
+        run(["git", "-C", str(wt), "commit", "-q", "-m",
+             f"release: v{version}\n\nREADME head block, module diagram and release notes for the substrate "
+             f"loop run {st['run_dir']} ({len(commits)} kept change(s))."])
+        notes_file = runs_dir / f"release_notes_{p['target']}_v{version}.md"
+        notes_file.write_text(notes, encoding="utf-8")
+        existing = run(["git", "-C", repo, "tag", "--list", f"pre-selfimprove-{today}-*"]).split()
+        rs.update({"today": today, "version": version, "candidate": head, "base": st["base"],
+                   "worktree": str(wt), "notes_file": str(notes_file),
+                   "pre_tag": f"pre-selfimprove-{today}-{len(existing) + 1}",
+                   "release_commit": run(["git", "-C", str(wt), "rev-parse", "HEAD"])})
+    elif not wt.is_dir() or run(["git", "-C", str(wt), "rev-parse", "HEAD"]) != rs["release_commit"]:
+        raise ReleaseRefused(f"{wt} no longer holds release commit {rs['release_commit'][:10]}: not resuming")
+    version, release_head, pre = rs["version"], rs["release_commit"], rs["pre_tag"]
 
-    release_head = run(["git", "-C", str(wt), "rev-parse", "HEAD"])
-    ok, detail = gates_ok(str(wt))
-    if not ok:
-        raise ReleaseRefused(f"the repo's own gates fail on the release commit: {detail}")
-    # The gates must have judged exactly what is pushed: same HEAD, nothing left changed.
-    if run(["git", "-C", str(wt), "rev-parse", "HEAD"]) != release_head:
-        raise ReleaseRefused("HEAD moved while the gates ran: refusing to push an unjudged commit")
-    if run(["git", "-C", str(wt), "status", "--porcelain", "--untracked-files=no"]):
-        raise ReleaseRefused("the gates left tracked files changed: refusing to push an unjudged tree")
-    if run(["git", "-C", str(wt), "rev-parse", "HEAD^"]) != head:
-        raise ReleaseRefused("the release commit does not sit on the scored candidate commit")
+    if not done.get("push"):
+        ok, detail = gates_ok(str(wt))
+        if not ok:
+            raise ReleaseRefused(f"the repo's own gates fail on the release commit: {detail}")
+        # The gates must have judged exactly what is pushed: same HEAD, nothing left changed.
+        if run(["git", "-C", str(wt), "rev-parse", "HEAD"]) != release_head:
+            raise ReleaseRefused("HEAD moved while the gates ran: refusing to push an unjudged commit")
+        if run(["git", "-C", str(wt), "status", "--porcelain", "--untracked-files=no"]):
+            raise ReleaseRefused("the gates left tracked files changed: refusing to push an unjudged tree")
+        if run(["git", "-C", str(wt), "rev-parse", "HEAD^"]) != head:
+            raise ReleaseRefused("the release commit does not sit on the scored candidate commit")
+    if not done.get("prepared"):
+        done["prepared"] = True
+        _save(state_path, rs)
 
-    existing = run(["git", "-C", repo, "tag", "--list", f"pre-selfimprove-{today}-*"]).split()
-    pre = f"pre-selfimprove-{today}-{len(existing) + 1}"
-    run(["git", "-C", repo, "tag", pre, remote_tip])
-    run(["git", "-C", repo, "push", "origin", f"refs/tags/{pre}"])
-    run(["git", "-C", str(wt), "push", "origin", f"HEAD:refs/heads/{branch}"])  # fast-forward or refused
-    run(["git", "-C", str(wt), "tag", "-a", f"v{version}", "-m", f"v{version}"])
-    run(["git", "-C", str(wt), "push", "origin", f"refs/tags/v{version}"])
-    notes_file = runs_dir / f"release_notes_{p['target']}_v{version}.md"
-    notes_file.write_text(notes, encoding="utf-8")
-    url = run(["gh", "release", "create", f"v{version}", "--title", f"v{version}", "--notes-file",
-               str(notes_file), "--verify-tag"], cwd=str(wt))
+    if not done.get("pre_tag"):
+        local = _local_tag(run, repo, pre)
+        if local and local != rs["base"]:
+            raise ReleaseRefused(f"tag {pre} exists on {local[:10]}, not the old main {rs['base'][:10]}: never re-tagged")
+        if not local:
+            run(["git", "-C", repo, "tag", pre, rs["base"]])
+        remote = _remote_ref(run, repo, f"refs/tags/{pre}")
+        if remote and remote != rs["base"]:
+            raise ReleaseRefused(f"origin has {pre} on {remote[:10]}: never re-tagged")
+        if not remote:
+            run(["git", "-C", repo, "push", "origin", f"refs/tags/{pre}"])
+        done["pre_tag"] = True
+        _save(state_path, rs)
 
-    log = runs_dir / "review_log.tsv"
-    if not log.exists():
-        log.write_text("utc\trepo\tcommit\tmetric\tbefore\tafter\trelease\tpre_tag\tscorecard\n", encoding="utf-8")
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    with log.open("a", encoding="utf-8") as f:
-        for sha, _subject in commits:
-            f.write("\t".join([stamp, p["target"], sha[:12], p["state"].get("metric_kind", "metric"),
-                               str(st.get("baseline")), str(st.get("best")), f"v{version}", pre,
-                               scorecard_note.replace("\t", " ")]) + "\n")
-    return {"version": version, "tag": f"v{version}", "pre_tag": pre, "release_commit": release_head,
-            "pushed": [c[0] for c in commits] + [release_head], "release_url": url, "worktree": str(wt)}
+    if not done.get("push"):
+        tip = _remote_ref(run, repo, f"refs/heads/{branch}")
+        if tip == rs["base"]:
+            run(["git", "-C", str(wt), "push", "origin", f"HEAD:refs/heads/{branch}"])  # fast-forward or refused
+        elif tip != release_head:
+            raise ReleaseRefused(f"origin/{branch} is {tip[:10]}, neither the base nor the release commit: stopping")
+        done["push"] = True
+        _save(state_path, rs)
+
+    tag = f"v{version}"
+    if not done.get("tag"):
+        local = _local_tag(run, repo, tag)
+        if local and local != release_head:
+            raise ReleaseRefused(f"tag {tag} exists on {local[:10]}, not the release commit: never re-tagged")
+        if not local:
+            run(["git", "-C", str(wt), "tag", "-a", tag, "-m", tag])
+        remote = _remote_ref(run, repo, f"refs/tags/{tag}")
+        if remote and remote != release_head:
+            raise ReleaseRefused(f"origin has {tag} on {remote[:10]}: never re-tagged")
+        if not remote:
+            run(["git", "-C", str(wt), "push", "origin", f"refs/tags/{tag}"])
+        done["tag"] = True
+        _save(state_path, rs)
+
+    if not done.get("release"):
+        url = run(["gh", "release", "view", tag, "--json", "url", "--jq", ".url"], cwd=str(wt), check=False)
+        if not url:
+            url = run(["gh", "release", "create", tag, "--title", tag, "--notes-file",
+                       rs["notes_file"], "--verify-tag"], cwd=str(wt))
+        rs["release_url"] = url
+        done["release"] = True
+        _save(state_path, rs)
+
+    if not done.get("log"):
+        log = runs_dir / "review_log.tsv"
+        if not log.exists():
+            log.write_text("utc\trepo\tcommit\tmetric\tbefore\tafter\trelease\tpre_tag\tscorecard\n",
+                           encoding="utf-8")
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with log.open("a", encoding="utf-8") as f:
+            for sha, _subject in commits:
+                f.write("\t".join([stamp, p["target"], sha[:12], p["state"].get("metric_kind", "metric"),
+                                   str(st.get("baseline")), str(st.get("best")), tag, pre,
+                                   rs.get("scorecard_note", "").replace("\t", " ")]) + "\n")
+        done["log"] = True
+        _save(state_path, rs)
+
+    return {"version": version, "tag": tag, "pre_tag": pre, "release_commit": release_head,
+            "pushed": [c[0] for c in commits] + [release_head], "release_url": rs.get("release_url"),
+            "worktree": str(wt), "stages": dict(done)}
