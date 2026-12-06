@@ -766,6 +766,12 @@ class SynapsePanel(QtWidgets.QWidget):
             self._parked_previous = (_sess_scope == "previous_parked")
             if self._parked_previous:
                 QTimer.singleShot(0, self._announce_parked)
+            elif self._messages:
+                # A new tab in the same Houdini session opens with an empty
+                # chat view and the stored turns already in the model's
+                # context. Without a line saying so, the next answer reads as
+                # if the model made the earlier work up (live, 2026-12-05).
+                QTimer.singleShot(0, self._announce_reattached)
         except Exception:
             self._messages = []          # Anthropic-format conversation
             self._parked_previous = False
@@ -3880,6 +3886,15 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.append_system_message(
                 "Previous session from your last Houdini boot was parked - "
                 "type /restore-session to bring it back.")
+        except Exception:
+            pass
+
+    def _announce_reattached(self):
+        """Say that this panel opened onto a stored conversation. Best-effort."""
+        try:
+            self._chat.append_system_message(
+                "Continuing this scene's conversation (%d messages). The "
+                "model still has the earlier turns." % len(self._messages))
         except Exception:
             pass
 

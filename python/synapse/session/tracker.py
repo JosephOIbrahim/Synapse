@@ -770,12 +770,15 @@ class SynapseBridge:
             # The record is what was written down on its date. It outlives an
             # undo, so it is not a reading of the scene; and a decision can be
             # stored with no reason, which must not be filled in.
-            has_reason = re.search(r"\*\*Reasoning:\*\*[ \t]*\S", matches[0]["content"] or "")
+            # Only a Reasoning label with nothing after it says that: a record
+            # with no label can carry its reason in its prose.
+            no_reason = re.search(r"\*\*Reasoning:\*\*\s*(\*\*|\Z)",
+                                  matches[0]["content"] or "", re.IGNORECASE)
             out["answer_rule"] = (
-                ("Answer the artist now with the stored reason, in its own words. "
-                 if has_reason else
-                 "A decision is stored but no reason was recorded with it. Tell "
-                 "the artist that; do not supply a reason of your own. ")
+                ("A decision is stored but no reason was recorded with it. Tell "
+                 "the artist that; do not supply a reason of your own. "
+                 if no_reason else
+                 "Answer the artist now with the stored reason, in its own words. ")
                 + "This is what was recorded on its date, not a check of the "
                 "scene as it is now. "
                 "Do not call another tool or change the scene for this question.")

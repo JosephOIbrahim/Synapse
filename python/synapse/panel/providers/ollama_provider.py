@@ -93,6 +93,53 @@ def _parse_show_context(data):
     return None
 
 
+# With no modelfile num_ctx the daemon picks the running context itself
+# (OLLAMA_CONTEXT_LENGTH, or a default sized to the GPU). Measured 2026-12-05,
+# Ollama 0.40.21, 24 GB GPU: a stock model whose /api/show reports 262,144
+# ran at 32,768 (/api/ps). A smaller GPU gets a smaller default. Until the
+# model is loaded and /api/ps can say, assume this much and no more.
+UNPROVEN_WINDOW_TOKENS = 4096
+
+
+def _show_has_num_ctx(data):
+    """True when ``/api/show`` carries a modelfile ``num_ctx`` > 0."""
+    params = data.get("parameters") if isinstance(data, dict) else None
+    if not isinstance(params, str):
+        return False
+    for line in params.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "num_ctx":
+            try:
+                return int(parts[1]) > 0
+            except ValueError:
+                return False
+    return False
+
+
+def _parse_ps_context(data, model):
+    """``GET /api/ps`` JSON -> the context a LOADED ``model`` runs with, or
+    ``None`` (not loaded, unshaped, or not an int > 0)."""
+    if not isinstance(data, dict) or not isinstance(model, str) or not model:
+        return None
+    names = {model} if ":" in model else {model, model + ":latest"}
+    rows = data.get("models")
+    for row in rows if isinstance(rows, list) else ():
+        if isinstance(row, dict) and (row.get("name") in names or row.get("model") in names):
+            value = row.get("context_length")
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                return value
+            return None
+    return None
+
+
+def _env_context_length():
+    try:
+        value = int(os.environ.get("OLLAMA_CONTEXT_LENGTH", "").strip())
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
 class OllamaProvider(NemotronProvider):
     """Streams a local (or remote) Ollama OpenAI-compat endpoint into the
     Anthropic envelope via the inherited Nemotron transport."""
@@ -188,8 +235,39 @@ class OllamaProvider(NemotronProvider):
             finally:
                 conn.close()
             window = _parse_show_context(data)
-            if window:
+            if window and _show_has_num_ctx(data):
                 self._ctx_facts = (window, "ollama /api/show")
+            elif window:
+                # The architecture maximum is not the running window. Ask
+                # what the loaded model runs with (metadata only, no body).
+                running = None
+                try:
+                    if scheme == "http":
+                        conn = conn_cls(host, timeout=self._SHOW_TIMEOUT)
+                    else:
+                        conn = conn_cls(host, timeout=self._SHOW_TIMEOUT,
+                                        context=ssl.create_default_context())
+                    try:
+                        conn.request("GET", path + "/api/ps")
+                        resp = conn.getresponse()
+                        if resp.status == 200:
+                            running = _parse_ps_context(
+                                json.loads(resp.read().decode("utf-8", errors="replace")),
+                                self._model)
+                    finally:
+                        conn.close()
+                except Exception as exc:
+                    logger.debug("Ollama /api/ps unavailable: %s", exc)
+                if running:
+                    self._ctx_facts = (min(window, running), "ollama /api/ps")
+                else:
+                    # Not loaded yet: answer for this call only, so the next
+                    # turn asks again and gets the real figure.
+                    env = _env_context_length()
+                    self._ctx_facts = _NOT_LOOKED_UP
+                    return ((min(window, env), "OLLAMA_CONTEXT_LENGTH") if env else
+                            (min(window, UNPROVEN_WINDOW_TOKENS),
+                             "ollama default, model not loaded yet"))
         except Exception as exc:
             logger.debug("Ollama /api/show unavailable: %s", exc)
         return self._ctx_facts

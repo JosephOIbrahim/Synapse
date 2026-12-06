@@ -244,7 +244,7 @@ def _fake_run(card_or_none, seen):
 def test_metric_reads_the_headline(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(metrics, "_run", _fake_run({"headline": {"recall_first_try_rate": 0.6}}, seen))
-    value, detail = metrics.measure({"kind": "scorecard"}, cwd=str(tmp_path))
+    value, detail = metrics.measure({"kind": "scorecard", "model": "some:tag"}, cwd=str(tmp_path))
     assert value == 0.6 and detail == "scorer output"
     cmd = seen[0]
     assert cmd[cmd.index("--split") + 1] == "evolve"
@@ -256,4 +256,4 @@ def test_metric_reads_the_headline(monkeypatch, tmp_path):
 def test_metric_unmeasured_is_unreadable(monkeypatch, tmp_path, card):
     monkeypatch.setattr(metrics, "_run", _fake_run(card, []))
     with pytest.raises(metrics.MetricUnreadable):
-        metrics.measure({"kind": "scorecard"}, cwd=str(tmp_path))
+        metrics.measure({"kind": "scorecard", "model": "some:tag"}, cwd=str(tmp_path))

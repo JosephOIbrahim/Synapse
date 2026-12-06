@@ -22,6 +22,7 @@ import json
 import re
 import subprocess
 import sys
+import os
 import tempfile
 from pathlib import Path
 
@@ -100,6 +101,14 @@ def _scorecard(spec, cwd, env, timeout):
         cmd = [sys.executable, "-B", str(SCORECARD), "--split", "evolve", "--repo", cwd, "--out", td,
                "--parts", spec.get("parts", "recall")]
         cmd += [str(a) for a in spec.get("args", [])]
+        if "--model" not in cmd and "--no-model" not in cmd:
+            model = spec.get("model") or env.get("SYNAPSE_SCORECARD_MODEL") or os.environ.get(
+                "SYNAPSE_SCORECARD_MODEL")
+            if not model:
+                raise MetricUnreadable(
+                    "a scorecard metric needs the local model: set \"model\" in the metric, "
+                    "or SYNAPSE_SCORECARD_MODEL")
+            cmd += ["--model", str(model)]
         out = _run(cmd, str(SCORECARD.parent), env, timeout)
         card_path = Path(td) / "scorecard_evolve.json"
         if not card_path.exists():

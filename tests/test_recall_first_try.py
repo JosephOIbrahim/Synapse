@@ -1,7 +1,7 @@
 """The next artist asks why, and gets the stored reason on the first try.
 
 Pins the recall fixes made for a new conversation's "why" question (2026-12-05). Each
-case below is one way the T10 recall missed on the seat on 2026-11-28, or one
+case below is one way recall missed on the seat on 2026-11-28, or one
 way a looser match could start lying. A false hit is the same failure as a
 miss: the artist gets a confident reason that is not theirs.
 """
@@ -97,6 +97,12 @@ def test_the_recall_tool_says_when_to_call_it():
 def test_a_one_letter_name_part_is_not_a_word():
     # "MaterialX" as "material" + "x" answered any shader question.
     assert store._recall_words("MaterialX") == ["materialx"]
+    assert store._recall_words("MaterialXLookdev") == ["materialx", "lookdev"]
+    # A one-letter suffix on a node name still splits off (and is dropped as
+    # a term), so the name finds its decision.
+    assert store._recall_words("explodeControlA keyLightL") == [
+        "explode", "control", "a", "key", "light", "l"]
+    assert store._recall_terms("explodeControlA") == store._recall_terms("explodeControl")
     assert store._recall_words("explodeControl SYNAPSE_explode_control") == [
         "explode", "control", "synapse", "explode", "control"]
     assert store._fold_recall_word("materialx") != store._fold_recall_word("material")
@@ -125,3 +131,16 @@ def test_a_decision_stored_without_a_reason_is_not_given_one(bridge):
     assert "no reason was recorded" in rule and "do not supply a reason" in rule
     assert "with the stored reason" not in rule
     assert "Do not call another tool" in rule
+
+
+def test_a_reason_in_the_prose_or_on_the_next_line_is_still_a_reason(bridge):
+    bridge.handle_memory_add({
+        "content": "Turntable camera uses the 85mm lens because the lead wants compression",
+        "type": "decision"})
+    bridge._synapse.decision(decision="Plate goes behind the cyc",
+                             reasoning="\nbecause the plate needs the bounce")
+    for query in ("turntable camera lens", "plate behind cyc"):
+        result = bridge.handle_memory_recall({"query": query})
+        assert result["found"] is True, result
+        assert "with the stored reason" in result["answer_rule"], query
+        assert "no reason was recorded" not in result["answer_rule"], query

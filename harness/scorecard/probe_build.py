@@ -309,6 +309,12 @@ def main(argv=None):
         hou.hipFile.save(str(scratch / "scorecard_scene.hip"))
     except Exception as exc:  # recorded; the probe still runs on an untitled scene
         print(f"scratch hip not saved: {exc}", file=sys.stderr)
+    # The handler writes an audit entry per call. Point the log at a
+    # scratch folder first, so a probe never writes into ~/.synapse/audit.
+    import tempfile
+    from synapse.core.audit import AuditLog
+    AuditLog.reset_instance()
+    AuditLog.get_instance(log_dir=Path(tempfile.mkdtemp(prefix="scorecard_audit_")))
     handler = SynapseHandler()
     if a.provider == "ollama":
         warm(a.model)

@@ -273,6 +273,8 @@ _RECALL_FILLER_KEYS = _RECALL_FILLER | {_fold_recall_word(w) for w in _RECALL_FI
 
 
 _RECALL_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+# Names that are one word although their capitals say two. Closed and short.
+_RECALL_WHOLE_NAMES = ("materialx",)
 
 
 def _recall_words(text: str) -> list:
@@ -280,17 +282,20 @@ def _recall_words(text: str) -> list:
     their words: ``SYNAPSE_explode_control`` and ``explodeControl`` read as
     "synapse explode control" / "explode control". A model asked "why is this
     control here?" with the node selected sends the node's NAME, and as one
-    token that name answered nothing (T10, 2026-11-28). Splitting keeps the
+    token that name answered nothing (live seat test, 2026-11-28). Splitting keeps the
     whole-word guard: parts are whole words of the name."""
     out = []
     for word in re.findall(r"\w+", text):
         for chunk in word.split("_"):
-            parts = [p for p in _RECALL_CAMEL.split(chunk) if p]
-            # A one-letter part is not a word of the name: "MaterialX" is one
-            # name, and as "material" + "x" it answered any shader question.
-            if any(len(p) == 1 and p.isalpha() for p in parts):
-                parts = [chunk]
-            out.extend(p.casefold() for p in parts)
+            # A product name that camel-splits into another word stays whole:
+            # "MaterialX" as "material" + "x" answered any shader question.
+            low = chunk.casefold()
+            for name in _RECALL_WHOLE_NAMES:
+                if low.startswith(name):
+                    out.append(name)
+                    chunk = chunk[len(name):]
+                    break
+            out.extend(p.casefold() for p in _RECALL_CAMEL.split(chunk) if p)
     return out
 
 

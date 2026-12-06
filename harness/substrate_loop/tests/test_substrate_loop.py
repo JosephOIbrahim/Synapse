@@ -244,3 +244,15 @@ def test_changed_paths_keeps_the_first_path_whole(tmp_path):
     (tmp_path / "src" / "toy.py").write_text("a = 2\n", encoding="utf-8")
     (tmp_path / "new.txt").write_text("x\n", encoding="utf-8")
     assert sorted(loop.changed_paths(str(tmp_path))) == ["new.txt", "src/toy.py"]
+
+
+def test_a_scorecard_metric_names_the_model_or_says_it_cannot(monkeypatch, tmp_path):
+    monkeypatch.delenv("SYNAPSE_SCORECARD_MODEL", raising=False)
+    seen = []
+    monkeypatch.setattr(metrics, "_run", lambda cmd, *a: seen.append(cmd) or "")
+    with pytest.raises(metrics.MetricUnreadable, match="needs the local model"):
+        metrics._scorecard({"kind": "scorecard"}, str(tmp_path), {}, 5)
+    assert seen == []
+    with pytest.raises(metrics.MetricUnreadable, match="wrote no result"):
+        metrics._scorecard({"kind": "scorecard", "model": "some:tag"}, str(tmp_path), {}, 5)
+    assert seen[0][seen[0].index("--model") + 1] == "some:tag"

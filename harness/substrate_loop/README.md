@@ -103,7 +103,7 @@ Everything lives in `tiers.json`. A mission picks a tier with `"worker_tier"`.
 ## Improve SYNAPSE itself
 
 The `synapse` target points the loop at this repo. Its measure is the frozen
-scorecard: a mission sets `"metric": {"kind": "scorecard"}` and the loop scores
+scorecard: a mission sets `"metric": {"kind": "scorecard", "model": "<local model tag>"}` (or SYNAPSE_SCORECARD_MODEL) and the loop scores
 each candidate with `harness/scorecard/run.py` on the **evolve** split only.
 
 - `harness/**`, `tests/**`, `docs/**` and `VERSION` are frozen for the worker.

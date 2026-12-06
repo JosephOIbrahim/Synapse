@@ -93,6 +93,12 @@ def main(argv=None):
     from synapse.core.protocol import SynapseCommand
     from synapse.server.handlers import SynapseHandler
 
+    # The handler writes an audit entry per call. Point the log at a
+    # scratch folder first, so a probe never writes into ~/.synapse/audit.
+    import tempfile
+    from synapse.core.audit import AuditLog
+    AuditLog.reset_instance()
+    AuditLog.get_instance(log_dir=Path(tempfile.mkdtemp(prefix="scorecard_audit_")))
     handler = SynapseHandler()
     out = {"synapse_file": str(where), "houdini": hou.applicationVersionString(),
            "reps": a.reps, "sizes": SIZES, "unit": "ms", "ops": {}}
