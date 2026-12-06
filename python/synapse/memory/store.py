@@ -381,32 +381,21 @@ def _recall_question(query: str) -> tuple:
         parts, _ = _recall_word_parts(word)
         if len(parts) > 1:
             key = word.replace("_", "").casefold()
-            # The one-word spelling also with its LAST part folded
-            # (keyLights -> keylight). Folding the whole word would read
-            # "explodeRing" as a form of "explode".
-            keys, run, said = {key}, tuple(_fold_recall_word(p) for p in parts), parts
+            run, said = tuple(_fold_recall_word(p) for p in parts), parts
             if parts[0] == "synapse":
                 # With one part left the words alone say too little
                 # (SYNAPSE_scene): only the name as written answers.
                 run, said = (run[1:], parts[1:]) if len(parts) > 2 else (None, ())
-                if said:
-                    keys.add("".join(said))
-            if len(parts[-1]) > 1:
-                keys |= {"".join(parts[:-1]) + _fold_recall_word(parts[-1])}
-                if len(said) > 1:
-                    keys.add("".join(said[:-1]) + _fold_recall_word(said[-1]))
-                # and as a plain plural: "subDs" is "subd"
-                keys |= {k[:-1] for k in keys
-                         if len(k) > 3 and k.endswith("s") and not k.endswith("ss")}
-                # "~" marks a folded spelling: these also meet a record
-                # word's folded form (polyReduce and "polyreduced").
-                keys |= {"~" + k for k in keys}
-            # else the last part is a side or an index (hand_L, wall_s): the
-            # name answers only as written, never to "handle" or "wall".
+            # How far a record word must agree before its folded form may
+            # stand for the name: through the first letter of the last
+            # part. "explode" is not explodeRing; "keylight" is keyLights.
+            keys = tuple(
+                (spelt, folded, spelt[:len("".join(ps[:-1])) + 1])
+                for (spelt, folded), ps in zip(_recall_spellings(word, parts), (parts, said)))
             if run and all(len(p) == 1 or p in _RECALL_FILLER
                            or _fold_recall_word(p) in _RECALL_FILLER_KEYS for p in said):
                 run = None  # "is on", "to do", "scene a": prose says that all day
-            names["name:" + key] = (frozenset(keys), run)
+            names["name:" + key] = (keys, run)
             continue
         for w in parts:
             if w in _RECALL_FILLER or not (len(w) > 1 or w.isdigit()):
@@ -422,6 +411,21 @@ def _recall_question(query: str) -> tuple:
     if not required and not names:
         required, value = plain, set()
     return required | set(names), value, loose, names
+
+
+def _recall_spellings(word: str, parts: list) -> list:
+    """The one-word spellings of a written word: ``(without underscores,
+    folded as written)``, for the word and, when it carries the product's
+    prefix on a longer name, for the rest of it. Folding as written is what
+    recall did before names were split, so a plural or verb form of a name
+    (mat_ids, polyReduced) still meets it and ``hand_L`` does not fold onto
+    "handle"."""
+    low = word.casefold()
+    out = [(low.replace("_", ""), _fold_recall_word(low))]
+    if len(parts) > 2 and parts[0] == "synapse":
+        rest = low[len("synapse"):].lstrip("_")
+        out.append((rest.replace("_", ""), _fold_recall_word(rest)))
+    return out
 
 
 _RECALL_NAME_TOKEN = re.compile(r"\d+\.\d+|\w+")
@@ -443,16 +447,11 @@ def _recall_name_words(text: str) -> list:
             end = None
             continue
         parts, _ = _recall_word_parts(word)
-        whole = word.replace("_", "").casefold()
+        if not parts:  # a run of underscores: "<role>_<side>", "____"
+            continue
+        keys = _recall_spellings(word, parts)
         if len(parts) > 2 and parts[0] == "synapse":
             parts = parts[1:]
-            keys = {whole, "".join(parts)}
-        else:
-            keys = {whole}
-        # Its folded spelling, marked "~". A split name folds its last part
-        # only: the whole word folded would read "wingRing" as wing_R.
-        keys.add("~" + (_fold_recall_word(whole) if len(parts) == 1
-                        else "".join(parts[:-1]) + _fold_recall_word(parts[-1])))
         out.append((tuple(_fold_recall_word(p) for p in parts), keys, joins))
     return out
 
@@ -474,18 +473,20 @@ def _recall_has_run(words: list, run) -> bool:
 
 
 def _recall_names_in(words: list, names: dict) -> tuple:
-    """(terms of the asked names these words answer, literal weight). A
-    record word written as a name (``bow_L``) weighs more than a plain word
-    that happens to spell it (``bowl``)."""
-    held, named = set(), set()
-    for parts, keys, _ in words:
-        held |= keys
-        if len(parts) > 1:
-            named |= keys
+    """(terms of the asked names these words answer, how many literally).
+    A record word holds a name literally when it spells it the same without
+    underscores, or folds to the same key and agrees with it through the
+    first letter of the name's last part."""
+    spelt, folds = set(), {}
+    for _, keys, _ in words:
+        for one, folded in keys:
+            spelt.add(one)
+            folds.setdefault(folded, set()).add(one)
     terms, literal = [], 0
     for term, (keys, run) in names.items():
-        if keys & held:
-            literal += 2 if keys & named else 1
+        if any(one in spelt or any(r.startswith(lead) for r in folds.get(folded, ()))
+               for one, folded, lead in keys):
+            literal += 1
             terms.append(term)
         elif _recall_has_run(words, run):
             terms.append(term)
@@ -548,7 +549,7 @@ def _recall_subject(decision_line: str, names: dict) -> list:
         window.extend(fresh)
         opening.append((parts, keys, joins))
         if len(parts) > 1:
-            side |= keys
+            side.update(_fold_recall_word(one) for one, _ in keys)
         if len(window) >= _RECALL_SUBJECT_WORDS:
             break
     window = window[:_RECALL_SUBJECT_WORDS]

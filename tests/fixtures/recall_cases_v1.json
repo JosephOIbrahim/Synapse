@@ -3328,13 +3328,13 @@
     ]
    ],
    "found": [
-    "R0",
-    "R1"
+    "R1",
+    "R0"
    ],
    "before": [
     "R0"
    ],
-   "known_limit": "The name written in one word is an ordinary word (bow_L reads as bowl). A record that says that word is returned too, after the record that writes the name."
+   "known_limit": "The name written in one word is an ordinary word (bow_L reads as bowl). A record that says that word answers the name, and the newer record comes first."
   },
   {
    "question": "why is plane_T here",
@@ -3348,6 +3348,396 @@
    ],
    "before": [],
    "known_limit": "The name written in one word is an ordinary word (plane_T reads as planet)."
+  },
+  {
+   "question": "how are the controls named",
+   "records": [
+    [
+     "Controls are named <part>_<side>_ctrl"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "what is the naming convention for lights",
+   "records": [
+    [
+     "Light naming convention is {role}_{index}"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is hand_L here",
+   "records": [
+    [
+     "hand_L is the left hand"
+    ],
+    [
+     "Plinth is grey",
+     "matches the <asset>_<variant> rule"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "plinth",
+   "records": [
+    [
+     "Hero colour is blue"
+    ],
+    [
+     "Plinth: fill in ____ later"
+    ]
+   ],
+   "found": [
+    "R1"
+   ],
+   "before": [
+    "R1"
+   ]
+  },
+  {
+   "question": "why is mat_id here",
+   "records": [
+    [
+     "mat_ids are per shell"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "arm_ik",
+   "records": [
+    [
+     "arm_iks are blended at frame 20"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "geo_lo",
+   "records": [
+    [
+     "geo_los are proxies"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "subDs are level 2 on the hero"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "subD",
+   "records": [
+    [
+     "All subds are off for layout"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is hand_L here",
+   "records": [
+    [
+     "Both hand_Ls are locked to the prop"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "light_2",
+   "records": [
+    [
+     "The light_2s are too hot"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "keyLightL",
+   "records": [
+    [
+     "keyLightLs were too hot"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "why is hand_Ls here",
+   "records": [
+    [
+     "IK handle sits on the wrist"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why are the hand_Ls here",
+   "records": [
+    [
+     "Handles are colour coded"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "hand_Ls",
+   "records": [
+    [
+     "handling is smooth"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "temp_Ls",
+   "records": [
+    [
+     "Temple set is dressed with moss"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "cyc_Ls",
+   "records": [
+    [
+     "Walk cycle is 24 frames"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "renderSetting",
+   "records": [
+    [
+     "rendersettings holds the pixel samples"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "lightSetting",
+   "records": [
+    [
+     "lightsettings are per shot"
+    ]
+   ],
+   "found": [
+    "R0"
+   ],
+   "before": [
+    "R0"
+   ]
+  },
+  {
+   "question": "clothMapping",
+   "records": [
+    [
+     "clothmappings baked"
+    ],
+    [
+     "clothmapping baked"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "edgePadding",
+   "records": [
+    [
+     "edgepadding is 8px"
+    ],
+    [
+     "edgepaddings"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "what is the subD level",
+   "records": [
+    [
+     "subD level is 2"
+    ],
+    [
+     "Changed subd level to 3"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "keyLight intensity",
+   "records": [
+    [
+     "keyLight intensity is 5"
+    ],
+    [
+     "KeyLight intensity is 8"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "lookDev",
+   "records": [
+    [
+     "lookDev turntable is 100 frames"
+    ],
+    [
+     "Lookdev turntable is 200 frames"
+    ]
+   ],
+   "found": [
+    "R1",
+    "R0"
+   ],
+   "before": [
+    "R1",
+    "R0"
+   ]
+  },
+  {
+   "question": "synapse",
+   "records": [
+    [
+     "SYNAPSE_explode_control sits on the rig"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "synapse_port",
+   "records": [
+    [
+     "Synapse port is 9999"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is wing_R here",
+   "records": [
+    [
+     "wingRing is red"
+    ]
+   ],
+   "found": [],
+   "before": []
+  },
+  {
+   "question": "why is explodeRing here",
+   "records": [
+    [
+     "explode added to the rig"
+    ]
+   ],
+   "found": [],
+   "before": [
+    "R0"
+   ]
   }
  ]
 }
