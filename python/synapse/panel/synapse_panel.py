@@ -2455,17 +2455,35 @@ class SynapsePanel(QtWidgets.QWidget):
         for llama.cpp its /props. No prompt, no project content. Loopback only:
         a remote service is checked only when the artist asks (Connect models),
         and its permission step is unchanged. A failed check changes nothing.
+
+        It runs on the panel's thread, so it is held to the providers whose
+        Local evidence is /props (Ollama keeps 5.105.0's path), and a failed
+        check is not repeated for CHECK_TTL_S: a stopped local server costs one
+        pause of a few seconds, not one per send.
         """
+        import time as _time
         from synapse.panel import connections as cn
         facts = connection.facts
-        if facts.fresh() or not cn.is_loopback(connection.spec.endpoint):
+        spec = connection.spec
+        if (facts.fresh() or spec.provider not in cn._LLAMA_PROPS_PROVIDERS
+                or not cn.is_loopback(spec.endpoint)):
+            return connection
+        failed = getattr(self, "_local_check_failed", None)
+        if failed is None:
+            failed = self._local_check_failed = {}
+        last = failed.get(spec)
+        if last is not None and 0 <= _time.time() - last <= cn.CHECK_TTL_S:
             return connection
         try:
-            checked = cn.check_connection(connection.spec, connection.provider.resolve_key())
+            checked = cn.check_connection(spec, connection.provider.resolve_key())
         except Exception as exc:  # noqa: BLE001 -- the task goes ahead unchecked, as before
             logger.debug("local check at send failed: %s", exc)
+            failed[spec] = _time.time()
             return connection
+        if not (checked.ok and checked.facts is not None):
+            failed[spec] = _time.time()
         if checked.ok and checked.facts is not None and checked.facts.spec == connection.spec:
+            failed.pop(spec, None)
             self._connection_facts[connection.spec] = checked.facts
             connection.facts = checked.facts
         return connection

@@ -81,6 +81,48 @@ def test_send_checks_before_it_routes():
     assert lines["_prepare_connection"] < lines["_check_local_at_send"] < lines["_route_connection"]
 
 
+def test_a_failed_check_is_not_repeated_on_every_send(monkeypatch):
+    calls = []
+
+    def down(spec, key):
+        calls.append(spec)
+        raise OSError("refused")
+    monkeypatch.setattr(cn, "check_connection", down)
+    panel = _panel()
+    panel.check(_connection(LOCAL))
+    panel.check(_connection(LOCAL))
+    assert calls == [LOCAL]
+    monkeypatch.setattr(time, "time", lambda: 10 ** 10)
+    panel.check(_connection(LOCAL))
+    assert calls == [LOCAL, LOCAL]
+
+
+def test_a_not_ok_check_is_not_repeated_either(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: calls.append(spec) or _result(spec, ok=False))
+    panel = _panel()
+    panel.check(_connection(LOCAL))
+    panel.check(_connection(LOCAL))
+    assert calls == [LOCAL]
+
+
+def test_a_good_check_clears_an_earlier_failure(monkeypatch):
+    panel = _panel()
+    panel._local_check_failed = {LOCAL: 0.0}
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: _result(spec))
+    conn = _connection(LOCAL)
+    panel.check(conn)
+    assert conn.facts.location == "Local" and LOCAL not in panel._local_check_failed
+
+
+def test_ollama_keeps_its_own_path(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cn, "check_connection", lambda spec, key: calls.append(spec) or _result(spec))
+    ollama = cn.ConnectionSpec("ollama", "qwen3:8b", "http://127.0.0.1:11434")
+    _panel().check(_connection(ollama))
+    assert calls == []
+
+
 def test_a_failed_check_changes_nothing(monkeypatch):
     def boom(*a):
         raise OSError("refused")

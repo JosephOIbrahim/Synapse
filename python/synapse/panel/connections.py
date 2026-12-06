@@ -145,11 +145,12 @@ class ConnectionFacts:
             # template is what turns a chat request into generation; tools and
             # vision count only when the server says so.
             caps = props.get("chat_template_caps")
-            if not isinstance(caps, Mapping):
+            if not isinstance(caps, Mapping) or caps.get("supports_tools") is not True:
+                # Not a report of "no tools": templates and llama.cpp builds
+                # differ in what they say. Unknown keeps 5.105.0's behaviour,
+                # where the artist's chosen model is not refused for it.
                 return None
-            found = {"completion"}
-            if caps.get("supports_tools") is True:
-                found.add("tools")
+            found = {"completion", "tools"}
             modalities = props.get("modalities")
             if isinstance(modalities, Mapping) and modalities.get("vision") is True:
                 found.add("vision")
@@ -389,6 +390,10 @@ def check_connection(spec, key):
         if spec.model not in rows:
             return ConnectionCheck(False, "Service reached. This model was not listed; choose a listed model and check again.", tuple(rows))
         metadata = dict(rows[spec.model])
+        # Evidence of what a llama.cpp server loaded comes only from SYNAPSE's
+        # own /props read below, never from a field in the model list (a relay
+        # can pass another service's rows through).
+        metadata.pop("llama_props", None)
         if spec.provider == "ollama":
             try:
                 metadata["show"] = _show_json(spec, headers)

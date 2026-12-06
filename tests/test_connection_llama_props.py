@@ -76,9 +76,14 @@ def test_a_remote_service_is_never_local_whatever_it_reports():
     assert _facts(endpoint=REMOTE).location == "Remote"
 
 
-def test_template_without_tool_support_reports_completion_only():
+def test_template_without_tool_support_leaves_capabilities_unknown():
+    # Not a refusal at send: 5.105.0 sent the chosen model its tools, and a
+    # template's report is not proof the model cannot call them (review, 12-06).
     props = dict(PROPS, chat_template_caps={"supports_tools": False})
-    assert _facts(props).capabilities == frozenset({"completion"})
+    facts = _facts(props)
+    assert facts.capabilities is None
+    route = routing.choose_route(facts, tools=[{"name": "build"}])
+    assert route.ok and "your chosen model" in route.reason
 
 
 def test_vision_counts_only_when_the_server_says_so():
@@ -87,7 +92,8 @@ def test_vision_counts_only_when_the_server_says_so():
 
 
 class TestCheckConnection:
-    def _run(self, monkeypatch, endpoint=LOCAL, props=PROPS, props_error=None):
+    def _run(self, monkeypatch, endpoint=LOCAL, props=PROPS, props_error=None, row_extra=None):
+        row_extra = row_extra or {}
         calls = []
 
         def fake_get(ep, path, headers, timeout=3.0):
@@ -96,7 +102,7 @@ class TestCheckConnection:
                 if props_error:
                     raise props_error
                 return props
-            return {"data": [{"id": MODEL}]}
+            return {"data": [dict({"id": MODEL}, **row_extra)]}
         monkeypatch.setattr(conn, "_get_json", fake_get)
         result = conn.check_connection(conn.ConnectionSpec("custom", MODEL, endpoint), "")
         return result, calls
@@ -112,6 +118,16 @@ class TestCheckConnection:
         result, calls = self._run(monkeypatch, endpoint=REMOTE)
         assert result.ok and "/props" not in calls
         assert result.facts.location == "Remote"
+
+    def test_evidence_in_the_model_list_is_not_taken(self, monkeypatch):
+        # A relay can pass another service's model rows through verbatim.
+        smuggled = {"llama_props": {k: v for k, v in PROPS.items() if k in conn._LLAMA_PROPS_FIELDS}}
+        result, _ = self._run(monkeypatch, props_error=conn.MetadataError("no", "unreachable"),
+                              row_extra=smuggled)
+        assert result.ok and "llama_props" not in result.facts.metadata
+        assert result.facts.location == "Unverified" and result.facts.capabilities is None
+        remote, _ = self._run(monkeypatch, endpoint=REMOTE, row_extra=smuggled)
+        assert remote.facts.capabilities is None
 
     def test_a_server_without_props_still_checks(self, monkeypatch):
         result, _ = self._run(monkeypatch, props_error=conn.MetadataError("no", "unreachable"))
