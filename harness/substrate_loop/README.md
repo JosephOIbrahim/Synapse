@@ -1,5 +1,9 @@
 # SUBSTRATE LOOP: Operator's Card
 
+> **Not cleared for unattended runs.** As of v5.105.0 the loop is included for development
+> and has not been cleared to run unattended. Stay with a run. The card below describes
+> unattended runs; that is the design, not a clearance.
+
 Long, unattended improvement runs on the memory substrates SYNAPSE stands on
 (Moneta, SALUS, Hanish, Octavius, the SALUS-Moneta shim). **Claude plans and
 reviews. A local Ollama model does every iteration.** So a run can go for hours

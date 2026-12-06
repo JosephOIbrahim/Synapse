@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.104.2 · Houdini 22.0.400 · Python 3.13 runtime<br>tags: v5.104.2 is Latest</sub></p>
+<p align="center"><sub>v5.105.0 · Houdini 22.0.400 · Python 3.13 runtime<br>tags: v5.105.0 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -21,7 +21,7 @@
 
 **[01 Install](#01-install)** · **[02 What it does](#02-what-it-does)** · **[03 Controls](#03-controls)** · **[04 When you get stuck](#04-when-you-get-stuck)** · **[05 Reference](#05-reference)**
 
-[What's new](docs/releases/v5.104.2.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
+[What's new](docs/releases/v5.105.0.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
 
 </div>
 
@@ -41,7 +41,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 ## 01 Install
 
-1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.104.2.
+1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.0.
 2. Restart Houdini. Open New Pane Tab, then Synapse.
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
@@ -54,13 +54,13 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 | You want | Get | Know this |
 |---|---|---|
-| An installer | [Windows Setup v5.104.2](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.104.2/SYNAPSE-5.104.2-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.104.2/SHA256SUMS.txt). |
-| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.104.2` | The annotated tag is the release's source. |
-| To check the tag | `git rev-parse 'v5.104.2^{commit}'` | Resolves the annotated tag to its source commit. |
+| An installer | [Windows Setup v5.105.0](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.0/SYNAPSE-5.105.0-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.0/SHA256SUMS.txt). |
+| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.0` | The annotated tag is the release's source. |
+| To check the tag | `git rev-parse 'v5.105.0^{commit}'` | Resolves the annotated tag to its source commit. |
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.104.2 note](docs/releases/v5.104.2.md) carries the test lines from before the release commit, which checks run on that commit, what they do not cover, and every limit. Setup includes the panel as of v5.104.2, including Spatial, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.0 note](docs/releases/v5.105.0.md) carries the test lines from before the release commit, which checks run on that commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.0, including Spatial, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -110,7 +110,8 @@ flowchart LR
 - A failed build can leave partial nodes until you deliberately undo them.
 - The default worker permits read-only tools and the inform-level edits (create a node, set a parameter, connect a wire, create a material). It refuses node deletion, the `execute_python` and `execute_vex` tools, ROP renders, the export-gated tools (farm prepare, HDA packaging, texture bake), memory pruning and batch PDG cooks, and it refuses any tool it does not recognise; it can still create a wrangle or Python node and set its code, and `houdini_hda_create` can still write an `.hda` file. Single TOP-node cooks (`tops_cook_node`, `houdini_wedge`) count as parameter edits, so it permits them, and they may render.
 - Since 5.104.0 SYNAPSE's Undo and Redo tools are review-gated, so the default worker refuses them; use Houdini's own Undo. Those tools take back only a step an agent tool recorded since the session started, never the artist's own work, and redo only a step they undid, while no SYNAPSE command that can change the scene has been dispatched since and the history lists are as their last Undo or Redo left them.
-- Three composite Solaris builders, listed in `_WORKER_BUILDER_ALLOWLIST` in `python/synapse/panel/worker_policy.py`, are the exception; each is one undo-wrapped call made only of inform-level primitives.
+- Five builders, listed in `_WORKER_BUILDER_ALLOWLIST` in `python/synapse/panel/worker_policy.py`, are the exception: two Solaris graph builders, the camera trail, light by role and the explode control. Each is one undo-grouped call.
+- The camera trail, light by role and the explode control take no code: SYNAPSE writes the code their node runs. The two graph builders set the node types and parameters the model passes, a Python node's code included.
 
 <sub>[Tool policy and execution boundaries](docs/architecture/overview.md#permission-and-undo-boundaries)</sub>
 
@@ -276,7 +277,7 @@ flowchart LR
 - **Optional JEV assistance:** rank selected-network actions or measure routing. Your generation model stays selected.
 - **Local knowledge:** the [SideFX library](docs/studio/SIDEFX_LIBRARY.md), [project memory](docs/architecture/overview.md#project-and-scene-memory) and [checked lookdev suggestions](docs/development/rsi_stage0.md).
 
-[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.104.2.md) · [Changelog](CHANGELOG.md)
+[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.0.md) · [Changelog](CHANGELOG.md)
 
 ## 03 Controls
 
@@ -328,7 +329,21 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 Detail you can come back to. Each block opens in place.
 
 <details>
-<summary><strong>What's new in 5.104.2</strong></summary>
+<summary><strong>What's new in 5.105.0</strong></summary>
+
+**5.105.0 adds light by role, makes a stored reason easier to find, and fits the panel to small local models.**
+
+`synapse_light_by_role` builds a lighting rig for one subject in one undo step: set lights that skip the subject, hero lights that light only it, a fill dome and a Karma render tail. It stores the rule you gave, so a later "why" question can recall it.
+
+Recall matches the words you use: a node name in a question is one term, and the model is told to look the reason up before it answers.
+
+A local model with a window of 16,384 tokens or fewer gets a short list of 14 tools (11 at 8,192 or fewer), and every request is fitted to its window.
+
+`synapse_add_explode_control` adds one control to an existing APEX rig.
+
+Inspecting an APEX node reports its graph as nodes, wires and controls.
+
+Still open: light by role builds one standard rig and refuses when a render tail already exists in the network; a slow local model can reach the 10-minute turn limit. [What changed in 5.105.0](docs/releases/v5.105.0.md) has the detail and every limit.
 
 **5.104.2 takes project setup out of Connect,** the MCP handshake the panel sends with its first tool call (Doctor included). The first Connect after a 5.104.0 install once held Houdini's main thread in project setup until Windows closed Houdini. Why it never returned is still unknown.
 
@@ -448,7 +463,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.104.2.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.0.md) before relying on it.
 
 ### How SYNAPSE remembers
 
@@ -467,6 +482,8 @@ Native policy depends on the installation route. The [source package](packages/s
 5.104.0 changes `installer/` so Setup creates the local auth key when none exists. It changes no file under `packages/` (`git diff --stat v5.103.0 v5.104.0 -- packages/` is empty). 5.104.1 changes `installer/` so Setup writes a kept `PXR_PLUGINPATH_NAME` list, and a `PYTHONPATH` list kept under `replace`, as one path string; it changes no file under `packages/` either (`git diff --stat v5.104.0 v5.104.1 -- packages/` is empty).
 
 5.104.2 changes no installer code and no file under `packages/`: `git diff --stat v5.104.1 724d766d -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
+
+5.105.0 changes no installer code and no file under `packages/` either: `git diff --stat v5.104.2 9b809b11 -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
 
 Explicit OFF and existing default-OFF choices stay OFF. Existing ON needs the same host, artifact and execution qualification. Memory status reports the module as `loaded`, `blocked` or `not_loaded`; a flag alone proves no execution. [Measured limits](docs/releases/v5.97.7.md#tests).
 

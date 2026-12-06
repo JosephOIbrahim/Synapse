@@ -12,7 +12,12 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.104.2 publishes a Setup: it changes product behaviour but no installer code
+v5.105.0 publishes a Setup: it changes product behaviour but no installer code
+(`git diff --stat v5.104.2 9b809b11 -- installer/` is empty, and under
+`installer/` the release commit changes only this README). It adds light by
+role, the explode control and the small-window tool list
+([5.105.0 notes](../docs/releases/v5.105.0.md)).
+v5.104.2 also changed product behaviour but no installer code
 (`git diff --stat v5.104.1 724d766d -- installer/` is empty, and under
 `installer/` the release commit changes only this README). The MCP handshake no
 longer runs project setup, and session-end records are queued

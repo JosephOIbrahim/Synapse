@@ -2,6 +2,39 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.0 - Light by role, recall on the first try, and small local models
+
+**Install this over 5.104.2.** Two new tools, a panel that fits a small local model, and recall
+that finds a stored reason by the artist's words. The full note, with its limits, is
+[docs/releases/v5.105.0.md](docs/releases/v5.105.0.md).
+
+- **`synapse_light_by_role`** (new). One undo-grouped call builds set lights that skip a
+  subject, hero lights that light only it (UsdLux light-link collections, read back from the
+  cooked stage), a fill dome, a Karma render tail, role-named network boxes and a sticky note
+  with the artist's rule. The rule is stored as a decision. It refuses when `karma_settings` or
+  `OUTPUT` already exist in the network.
+- **Recall.** A node name in a question is one required term; a scoped search that finds
+  nothing checks the scene's other scope and says so; every recall that ran carries an answer
+  rule. The matcher is held to 281 fixed cases (`tests/fixtures/recall_cases_v1.json`).
+- **Small windows.** A model whose window is 16,384 tokens or fewer is offered
+  `COMPACT_WORKER_TOOLS` (14 tools); 8,192 or fewer gets that list less three and a shorter
+  system prompt. The window comes from Ollama or, for a custom endpoint on this machine, from
+  `GET /props`.
+- **Window fit.** Each request sends a copy of the conversation fitted to the model's window
+  when it is known: reported by the service, in SYNAPSE's model table, or set in
+  `OLLAMA_CONTEXT_LENGTH`
+  (`fit_history_to_window` in `python/synapse/core/tool_results.py`). A refusal for size is
+  recognised (`ContextWindowExceeded`) and the request is fitted again from the service's own
+  count, up to three times.
+- **`synapse_add_explode_control`** (new). Adds one control to an existing APEX rig in one
+  Python SOP and one undo step; the panel worker may call it.
+- **APEX read.** `synapse_inspect_node` returns an `apex` block (nodes, wires, controls, graph
+  inputs and outputs) for an `apex::` node, without cooking it.
+- **For developers.** `harness/scorecard/` and `harness/substrate_loop/`. The loop is included
+  but is not cleared for unattended runs. Setup installs neither, and neither's tests are in
+  pytest's default paths.
+- **Not in this release.** The undo work planned for it; it moves to the next one.
+
 ## v5.104.2 - Connect runs no project setup
 
 **Install this over 5.104.1.** The first Connect after a 5.104.0 install once held Houdini's
