@@ -9,12 +9,15 @@ from dataclasses import dataclass, field
 from collections.abc import Mapping
 import http.client
 import ipaddress
+import logging
 import math
 import time
 from types import MappingProxyType
 from urllib.parse import urlsplit
 
 from .providers.metadata_probes import MetadataError, ollama_show, request_json
+
+logger = logging.getLogger(__name__)
 
 CHECK_TTL_S = 180.0
 
@@ -398,7 +401,8 @@ def check_connection(spec, key):
             # only, no body; a server that is not llama.cpp leaves this unknown.
             try:
                 props = _get_json(spec.endpoint, "/props", headers, timeout=2.0)
-            except Exception:
+            except Exception as exc:  # noqa: BLE001 -- not llama.cpp, or down: location stays unknown
+                logger.debug("connection check: /props unavailable: %s", exc)
                 props = None
             if isinstance(props, dict):
                 metadata["llama_props"] = {k: props[k] for k in _LLAMA_PROPS_FIELDS if k in props}
