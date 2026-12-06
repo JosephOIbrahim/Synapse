@@ -242,6 +242,13 @@ class ClaudeWorker(QThread):
             from .worker_policy import fit_roster_to_window
             lookup = getattr(self._provider, "context_window", None)
             window = lookup() if callable(lookup) else None
+            if window is None:
+                # Nobody reports this model's window. A provider may say to
+                # treat it as small (a local custom endpoint).
+                assumed = getattr(self._provider, "small_window_assumed", None)
+                if callable(assumed) and assumed():
+                    from .worker_policy import SMALL_WINDOW_TOKENS
+                    window = SMALL_WINDOW_TOKENS
             fitted = fit_roster_to_window(tools, window)
         except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
             logger.debug("roster fit skipped: %s", exc)

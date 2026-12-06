@@ -82,6 +82,7 @@ list/metadata endpoints**:
 | `integrate.api.nvidia.com:443` (or `NVIDIA_BASE_URL`) | `GET /v1/models` | same |
 | `generativelanguage.googleapis.com:443` | `GET /v1beta/models` | same, Gemini only |
 | `{custom base_url}` | `GET /models` | same, operator-configured |
+| `{custom base_url}` host, loopback only | `GET /props` | the local server's running context window (llama.cpp); empty body, no key; asked once per task on the worker thread. A remote custom endpoint is never asked |
 | `localhost:11434` (or `OLLAMA_HOST`) | `GET /api/tags` | local tag list — loopback by default |
 
 **No prompt, no scene data, no chat history, no tool schema and no memory
