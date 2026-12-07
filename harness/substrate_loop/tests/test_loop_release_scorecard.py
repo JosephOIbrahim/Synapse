@@ -107,3 +107,26 @@ def test_a_target_no_part_exercises_keeps_the_plain_defaults(toy, monkeypatch, r
     _, _, t, _ = toy
     monkeypatch.setattr(release, "EXERCISED_BY", real_exercised)
     assert loop.release_scorecard_settings(SC, _releasable(t), name="hanish")["parts"] == "recall,utility"
+
+
+def test_evidence_refuses_a_branch_that_moved_past_its_last_kept_commit(tmp_path, monkeypatch, capsys):
+    """loop.py evidence scores nothing when the run branch is not the last kept commit
+    (something was committed after the run): no worktree, no scorer, no evidence."""
+    run_dir = tmp_path / "moneta-x"
+    run_dir.mkdir()
+    (run_dir / "state.json").write_text(json.dumps({
+        "target": "moneta", "branch": "substrate-loop/moneta-x/1", "last_kept": "a" * 40,
+        "release_scorecard": SC}))
+    calls = []
+    monkeypatch.setattr(loop, "RUNS", tmp_path)
+    monkeypatch.setattr(release, "verify_repo", lambda *a, **k: "JosephOIbrahim/Moneta")
+
+    def fake_git(repo, *args, check=True):
+        calls.append(args)
+        return "b" * 40 if args[:1] == ("rev-parse",) else ""
+    monkeypatch.setattr(loop, "git", fake_git)
+    monkeypatch.setattr(loop, "score_release_card", lambda *a, **k: calls.append(("scored",)))
+    rc = loop.main(["evidence", "--run", "moneta-x"])
+    assert rc == 2 and "not its last kept commit" in capsys.readouterr().out
+    assert not [c for c in calls if c[:1] in (("worktree",), ("scored",))]
+    assert not (run_dir / "release_evidence.json").exists()
