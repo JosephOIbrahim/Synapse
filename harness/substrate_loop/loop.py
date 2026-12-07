@@ -222,9 +222,11 @@ def changed_paths(wt: str) -> list[str]:
     # Not git(): it strips the output, and the first line's leading status
     # column (" M path") went with it, so the first path lost a character.
     # quotePath off: a non-ASCII name arrives as written, not as octal escapes.
+    # GIT_DIR / GIT_WORK_TREE would override -C and report another tree's changes as this one's.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     p = subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(wt), "status",
                         "--porcelain", "--untracked-files=all"],
-                       capture_output=True, text=True, check=False)
+                       env=env, capture_output=True, text=True, check=False)
     if p.returncode != 0:
         raise RuntimeError(f"git status failed: {p.stderr.strip()}")
     paths = []

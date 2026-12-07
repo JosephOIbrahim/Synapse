@@ -302,3 +302,16 @@ def test_a_name_windows_would_trim_is_refused():
     for spelling in ("tests./t.py", "tests /t.py", "src/t.py."):
         assert loop.norm_rel(spelling) == "", spelling
     assert loop.norm_rel("src/.hidden/t.py") == "src/.hidden/t.py"
+
+
+def test_changed_paths_ignores_a_git_dir_in_the_environment(tmp_path, monkeypatch):
+    """GIT_DIR overrides -C: the scope check would read another tree's changes."""
+    wt, other = tmp_path / "wt", tmp_path / "other"
+    for d in (wt, other):
+        d.mkdir()
+        sh(d, "git", "init", "-q")
+    (wt / "mine.py").write_text("x = 1\n")
+    (other / "theirs.py").write_text("y = 1\n")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    assert loop.changed_paths(str(wt)) == ["mine.py"]
