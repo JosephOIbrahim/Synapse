@@ -199,7 +199,7 @@ def build(output, wheel_dir, moneta_bundle=None, moneta_sha256=None, source=ROOT
     files["DEPENDENCIES.txt"] = notice.encode()
     revision = subprocess.check_output(["git", "-c", "safe.directory=" + source.as_posix(), "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     manifest = {"schema": "synapse-payload-1", "version": version, "source_revision": revision,
-                "tested_houdini": "22.0.400", "tested_python": "3.13", "moneta": moneta, "native": native,
+                "tested_houdini": "22.0.400", "tested_houdini_builds": ["22.0.400", "22.0.429"], "tested_python": "3.13", "moneta": moneta, "native": native,
                 "wheels": WHEELS, "files": {name: digest(content) for name, content in sorted(files.items())}}
     files["payload-manifest.json"] = json_bytes(manifest)
     zip_bytes(output, files)

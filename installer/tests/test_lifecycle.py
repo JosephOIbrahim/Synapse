@@ -94,7 +94,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse((self.pref / "packages/synapse.json").exists())
 
     def test_unverified_compatibility_requires_acknowledgement(self):
-        self.target.update(version="22.0.429", tested=False)
+        self.target.update(version="22.0.504", tested=False)
         with self.assertRaisesRegex(safety.SetupError, "unverified"):
             self.install()
         result = engine.install(self.app, [self.pref], self.home, archive=self.payload,
@@ -125,3 +125,9 @@ class LifecycleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestedBuildsTests(unittest.TestCase):
+    def test_both_houdini_22_builds_with_release_evidence_are_tested(self):
+        self.assertEqual(discovery.TESTED_BUILDS, ("22.0.400", "22.0.429"))
+        self.assertEqual(discovery.TESTED_BUILD, "22.0.400")
