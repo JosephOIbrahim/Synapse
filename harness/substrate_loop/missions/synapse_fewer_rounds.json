@@ -1,5 +1,5 @@
 {
-  "_status": "DRAFT, not run (2026-12-07). Two things must land first: (1) probe_loop.py moves from the scratch folder into harness/substrate_loop/probes/ with its task list, canned results and LOP catalogue path made repo-relative (today it imports the latency thread's probe2.py copy); (2) a knobs-off base measurement on the seat model fills in the gate numbers below (the GATE_* placeholders). Until then `loop.py run` must not be pointed at this file.",
+  "_status": "DRAFT, not run (2026-12-07). probe_loop is in harness/substrate_loop/probes/ with its tasks and LOP type names copied in (seat_tasks.json, lop_types_h22.0.400.json). Still missing: a knobs-off base measurement on the seat model to fill in GATE_FAILED_CREATES, GATE_COMPLETED and min_delta. Until then `loop.py run` must not be pointed at this file.",
   "_why": "Seat model (llama.cpp behind the Custom engine, 127.0.0.1:18442): decode is about 73% of round time at about 24 ms per token. In the latency thread's p2-m4-after run, the slow rounds are legitimate multi-call rounds, not runaway ones: task 7 ('set up a key light, a fill light and a rim light') writes 9-21 houdini_set_parm calls in one round, 505-1184 completion tokens, 12-29 s. A token cap cannot win that time back; fewer tokens per call, or fewer calls, can.",
 
   "id": "synapse_fewer_rounds",

@@ -1,0 +1,178 @@
+{
+ "_provenance": {
+  "source": "C:/Users/User/synapse-latency-probe/session-1207/probe2.py (TASKS, SCENE, SEAT_ALLOW)",
+  "copied": "2026-12-07",
+  "note": "the latency thread's 20 seat tasks in 4 classes, copied verbatim; neutral wording, no product or ad text"
+ },
+ "seat_allow": [
+  "houdini_create_node",
+  "houdini_connect_nodes",
+  "houdini_get_parm",
+  "houdini_set_parm",
+  "synapse_inspect_scene",
+  "synapse_inspect_node",
+  "houdini_layout_network",
+  "houdini_network_explain",
+  "synapse_recall"
+ ],
+ "scene": [
+  {
+   "path": "/stage/camera1",
+   "type": "camera"
+  },
+  {
+   "path": "/stage/domelight1",
+   "type": "domelight::3.0"
+  },
+  {
+   "path": "/stage/sphere1",
+   "type": "sphere"
+  },
+  {
+   "path": "/stage/distantlight1",
+   "type": "distantlight::2.0"
+  },
+  {
+   "path": "/stage/merge1",
+   "type": "merge"
+  }
+ ],
+ "tasks": [
+  {
+   "cls": "one",
+   "prompt": "add a camera to the stage",
+   "expect": [
+    "camera"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "one",
+   "prompt": "add a dome light to the stage",
+   "expect": [
+    "domelight"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "one",
+   "prompt": "add a sphere to the stage",
+   "expect": [
+    "sphere"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "one",
+   "prompt": "add a distant light to the stage",
+   "expect": [
+    "distantlight"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "one",
+   "prompt": "add a cube to the stage",
+   "expect": [
+    "cube"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "one",
+   "prompt": "add a rect light to the stage",
+   "expect": [
+    "rectlight"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "multi",
+   "prompt": "on the stage, build a camera, a dome light and a sphere",
+   "expect": [
+    "camera",
+    "domelight",
+    "sphere"
+   ],
+   "needs_scene": false
+  },
+  {
+   "cls": "multi",
+   "prompt": "on the stage, set up a key light, a fill light and a rim light",
+   "expect": null,
+   "needs_scene": false
+  },
+  {
+   "cls": "multi",
+   "prompt": "on the stage, add a cube and a distant light, then merge them",
+   "expect": null,
+   "needs_scene": false
+  },
+  {
+   "cls": "multi",
+   "prompt": "on the stage, add a camera and a karma render settings node",
+   "expect": null,
+   "needs_scene": false
+  },
+  {
+   "cls": "multi",
+   "prompt": "on the stage, add a material library and a sphere",
+   "expect": null,
+   "needs_scene": false
+  },
+  {
+   "cls": "edit",
+   "prompt": "set the camera's focal length to 50",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "edit",
+   "prompt": "raise the dome light intensity to 2",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "edit",
+   "prompt": "move the sphere up 2 units",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "edit",
+   "prompt": "connect sphere1 into merge1",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "edit",
+   "prompt": "make the distant light angle 0.5 degrees",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "read",
+   "prompt": "what is on the stage?",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "read",
+   "prompt": "explain this network",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "read",
+   "prompt": "what is the dome light's intensity?",
+   "expect": null,
+   "needs_scene": true
+  },
+  {
+   "cls": "read",
+   "prompt": "which lights are in the scene?",
+   "expect": null,
+   "needs_scene": true
+  }
+ ]
+}
