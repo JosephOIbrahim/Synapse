@@ -163,17 +163,21 @@ def load_config(mission_arg: str) -> tuple[dict, dict, dict, dict]:
     if mission["on_houdini"] not in ("pause", "stop"):
         raise SystemExit("on_houdini must be 'pause' or 'stop'")
     if "release_scorecard" in mission:
-        mission["release_scorecard"] = release_scorecard_settings(mission["release_scorecard"], target)
+        mission["release_scorecard"] = release_scorecard_settings(mission["release_scorecard"], target,
+                                                                  name=mission.get("target"))
     return mission, target, tiers, targets
 
 
 SCORECARD_RUN = SYNAPSE_ROOT / "harness" / "scorecard" / "run.py"
 
 
-def release_scorecard_settings(sc, target: dict) -> dict:
+def release_scorecard_settings(sc, target: dict, name: str | None = None) -> dict:
     """A mission's "release_scorecard" block: how the loop scores the run's base at
     start and its last kept commit at `evidence` time, the same way both times. The
-    model is always named; the target must say how SYNAPSE imports the candidate."""
+    model is always named; the target must say how SYNAPSE imports the candidate.
+    When a scorecard part exercises this target (release.EXERCISED_BY, e.g.
+    recall_moneta for Moneta), the parts always include it: a card without it
+    can never release."""
     if not target.get("release"):
         raise SystemExit("release_scorecard is only for a target with a 'release' block")
     if not isinstance(sc, dict) or not str(sc.get("model") or "").strip():
@@ -181,8 +185,13 @@ def release_scorecard_settings(sc, target: dict) -> dict:
     if not target.get("import_name") or not target.get("downstream_pythonpath"):
         raise SystemExit("the target has no import_name/downstream_pythonpath: the scorecard could not "
                          "import the candidate, so it can never score a release")
+    exercise = (release.EXERCISED_BY.get(name) or (None,))[0]
+    parts = sc.get("parts") or ",".join(dict.fromkeys(["recall", "utility"] + ([exercise] if exercise else [])))
+    if exercise and exercise not in [x.strip() for x in str(parts).split(",")]:
+        raise SystemExit(f"release_scorecard parts must include {exercise}: it is the part that proves "
+                         f"{name}'s code ran, and a card without it cannot release")
     return {"model": str(sc["model"]), "split": sc.get("split", "evolve"), "runs": int(sc.get("runs", 3)),
-            "parts": sc.get("parts", "recall,utility"), "timeout_s": int(sc.get("timeout_s", 14400))}
+            "parts": parts, "timeout_s": int(sc.get("timeout_s", 14400))}
 
 
 def score_release_card(name: str, target: dict, sc: dict, checkout: str, out_dir: Path) -> Path:

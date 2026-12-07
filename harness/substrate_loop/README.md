@@ -124,8 +124,11 @@ ADHD-friendly README, a GitHub release and a push.
 **Before the run:** the mission names how to score it, with the model always explicit:
 
 ```json
-"release_scorecard": {"model": "qwen3-vl-synapse-demo:8b-8k", "split": "evolve", "runs": 3, "parts": "recall,utility"}
+"release_scorecard": {"model": "qwen3-vl-synapse-demo:8b-8k", "split": "evolve", "runs": 3}
 ```
+
+The parts default to `recall,utility`, plus the part that exercises the target
+(`recall_moneta` for Moneta). If you name `parts` yourself, it must include that part.
 
 At run start the loop scores SYNAPSE with the run's base first on the path and
 stores that card as the run's baseline. Without this block the run still works,
@@ -154,13 +157,14 @@ python harness\substrate_loop\loop.py release --run <run dir> --execute --eviden
 
 1. Refuses unless the folder is its own repo, named Moneta, Hanish or Octavius, with origin on that GitHub repo.
 2. Refuses unless `origin/main` is still the commit the run started from.
-3. Checks the evidence: both cards imported this substrate at the right commits, came from the same SYNAPSE tree and scorer, and no headline regressed. `recall_first_try_rate` and `false_recall` must be measured.
-4. Bumps the version (Moneta and Hanish: `pyproject.toml`; Octavius: the newest tag).
-5. Rewrites only its own marked blocks in the README: the head block and the module diagram.
-6. Adds release notes, commits once, and runs the repo's own tests.
-7. Tags the old main `pre-selfimprove-<date>-<n>` and pushes that tag.
-8. Pushes the release commit to main as a fast-forward (never a force), then the version tag.
-9. Creates the GitHub release and writes one line per change to `runs\review_log.tsv`.
+3. Checks the evidence: both cards imported this substrate at the right commits, came from the same SYNAPSE tree and scorer, and no headline regressed.
+4. Checks the target's code actually ran: a probe on both cards recorded calls into the target module during recall. For Moneta that is `recall_moneta`, and `recall_first_try_rate_moneta` and `false_recall_moneta` must be measured. Otherwise it stops with "not exercised".
+5. Bumps the version (Moneta and Hanish: `pyproject.toml`; Octavius: the newest tag).
+6. Rewrites only its own marked blocks in the README: the head block and the module diagram.
+7. Adds release notes, commits once, and runs the repo's own tests.
+8. Tags the old main `pre-selfimprove-<date>-<n>` and pushes that tag.
+9. Pushes the release commit to main as a fast-forward (never a force), then the version tag.
+10. Creates the GitHub release and writes one line per change to `runs\review_log.tsv`.
 
 **It stops, and pushes nothing, when** the run kept nothing, the evidence is
 missing or does not hold, main moved, or the tests are red. SALUS and the shim
@@ -176,12 +180,15 @@ removes the lock only when the process that wrote it is gone.
 - **The evidence is not signed.** Anyone who can write the run folder can edit
   a card and its recorded hashes. That is accepted while a person runs every
   release. Before any unattended release, the gate must run the scorer itself.
-- **The recall headlines do not exercise Moneta.** The recall probe forces
-  SYNAPSE's jsonl memory backend (`harness/scorecard/probe_recall.py`), so a
-  Moneta change cannot move `recall_first_try_rate` or `false_recall`. The card
-  proves the candidate was on the path; for Moneta the gate is a
-  no-regression check, not proof the change helped.
-- **Octavius cannot release yet.** Its target has no `import_name` or
+- **Only Moneta can release today.** The plain `recall` part runs SYNAPSE's
+  jsonl memory, so no Moneta change can move it. `recall_moneta` runs the same
+  questions with a scratch Moneta store and counts the calls that reach the
+  moneta package. Hanish and Octavius have no such probe, so they stop with
+  "not exercised" (`EXERCISE_PROBES.md` lists what each would need).
+- **`recall_moneta` has not run yet.** It is written and tested with stubs. It
+  runs under the scorecard's plain Python; if Moneta's store needs something
+  only hython has, the first run stops with "not exercised" and says why.
+- **Octavius cannot be scored yet either.** Its target has no `import_name` or
   `downstream_pythonpath`, so the scorecard cannot import the candidate.
 
 The `worker_claude_code` tier needs Ollama started with a bigger window:

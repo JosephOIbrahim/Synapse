@@ -135,13 +135,27 @@ def tgt(repo, head, name="moneta"):
             "git_common_dir": str((Path(repo) / ".git").resolve())}
 
 
-def card(path, at="2026-12-05T10:00:00Z", target=None, synapse_head=SYNAPSE_HEAD, **headline):
+def exercised(target, calls=40, recall=12, module_file=None):
+    """The record probe_recall --backend moneta leaves: calls that reached the target module."""
+    return {"module": target["name"], "module_file": module_file or target["module_file"],
+            "calls": calls, "calls_by_phase": {"store": calls - recall, "recall": recall},
+            "distinct_functions": 7}
+
+
+def card(path, at="2026-12-05T10:00:00Z", target=None, synapse_head=SYNAPSE_HEAD, ex="auto", **headline):
     """A scorecard card as harness/scorecard/run.py writes one: the SYNAPSE tree that scored
-    (repo/head), the substrate it imported (target), the scorer files, fixtures and parts."""
+    (repo/head), the substrate it imported (target), the scorer files, fixtures and parts.
+    With a target, the exercising part (recall, in these tests) records calls into it,
+    unless ex says otherwise (None: no record)."""
+    parts = json.loads(json.dumps(PARTS))
+    if ex == "auto":
+        ex = exercised(target) if target is not None else None
+    if ex is not None:
+        parts["recall"]["exercised"] = ex
     data = {"schema": "synapse-scorecard/v1", "split": "evolve", "model": "m",
             "repo": "C:/synapse-build/scorer", "head": synapse_head, "gpu_gate": "clear",
             "scorer": {"sha256": {"run.py": "aa"}, "fixtures": {"private": "ff"}},
-            "parts": PARTS, "at": at, "headline": {**HEADLINE, **headline}}
+            "parts": parts, "at": at, "headline": {**HEADLINE, **headline}}
     if target is not None:
         data["target"] = target
     path.write_text(json.dumps(data), encoding="utf-8")

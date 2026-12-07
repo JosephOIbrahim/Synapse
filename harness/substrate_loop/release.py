@@ -69,7 +69,8 @@ EVIDENCE_SCHEMA = "substrate-release-evidence/v1"
 CARD_SCHEMA = "synapse-scorecard/v1"
 EVIDENCE_MAX_AGE = timedelta(hours=24)
 #: Headline counts where a higher number is worse.
-LOWER_IS_BETTER = frozenset({"roundtrip_false_recall", "false_recall", "empty_replies", "schema_tokens_8k"})
+LOWER_IS_BETTER = frozenset({"roundtrip_false_recall", "false_recall", "empty_replies", "schema_tokens_8k",
+                             "roundtrip_false_recall_moneta", "false_recall_moneta", "empty_replies_moneta"})
 #: Wall-clock headlines are noisy run to run; more than this much slower is a regression.
 LATENCY_TOLERANCE = 0.10
 LATENCY_PREFIXES = ("rig_wired_s_", "rig_wall_s_")
@@ -79,7 +80,20 @@ SHA40 = re.compile(r"^[0-9a-f]{40}$")
 #: headline the baseline measured must still not regress. A target missing
 #: here cannot release at all: a thin baseline must never stand in for the scorecard.
 REQUIRED_HEADLINES: dict[str, frozenset] = {
-    name: frozenset({"recall_first_try_rate", "false_recall"}) for name in ("moneta", "hanish", "octavius")}
+    name: frozenset({"recall_first_try_rate", "false_recall"}) for name in ("hanish", "octavius")}
+#: Moneta's are the same two numbers with a scratch Moneta store behind recall
+#: (harness/scorecard/probe_recall.py --backend moneta, decision 2026-12-07 16:37).
+REQUIRED_HEADLINES["moneta"] = frozenset({"recall_first_try_rate_moneta", "false_recall_moneta"})
+#: Which scorecard part proves a target's code ran during scoring, and which
+#: headlines that part produces (decision 2026-12-07 16:37). A target releases
+#: only if at least one of its required headlines comes from such a part, and
+#: both cards' part recorded calls into the target module during recall. A
+#: target with no entry here is never exercised by any probe, so it refuses
+#: "not exercised": Hanish and Octavius, until a probe exists for each
+#: (harness/substrate_loop/EXERCISE_PROBES.md).
+EXERCISED_BY: dict[str, tuple[str, frozenset]] = {
+    "moneta": ("recall_moneta", frozenset({"recall_first_try_rate_moneta", "false_recall_moneta"})),
+}
 #: Where the loop stores the baseline card it scored at run start (decision D4):
 #: the caller never names a baseline.
 BASELINE_CARD = "scorecard/baseline.json"
@@ -207,6 +221,32 @@ def _load_card(path: Path) -> dict:
 def _model_runs(card: dict) -> int:
     """How many model-layer recall repeats the card took (recall_first_try_rate is the worst of N)."""
     return len((((card.get("parts") or {}).get("recall") or {}).get("model") or {}).get("per_run") or [])
+
+
+def check_exercised(target: str, base: dict, cand: dict) -> str:
+    """Both cards ran a probe that recorded calls into this target's module, the
+    module the card's target block says was imported, during recall. Returns the
+    part name; raises "not exercised" otherwise."""
+    entry = EXERCISED_BY.get(target)
+    if not entry:
+        raise ReleaseRefused(f"not exercised: no scorecard probe calls into {target} yet, so no card can "
+                             f"show this change moved anything (see harness/substrate_loop/EXERCISE_PROBES.md)")
+    part, produces = entry
+    if not (produces & REQUIRED_HEADLINES.get(target, frozenset())):
+        raise ReleaseRefused(f"not exercised: none of {target}'s required headlines comes from {part}")
+    for role, c in (("baseline", base), ("candidate", cand)):
+        ex = ((c.get("parts") or {}).get(part) or {}).get("exercised")
+        if not isinstance(ex, dict):
+            raise ReleaseRefused(f"not exercised: the {role} card has no {part} record of calls into {target}")
+        calls, recall = ex.get("calls"), (ex.get("calls_by_phase") or {}).get("recall")
+        if not (_is_number(calls) and calls > 0 and _is_number(recall) and recall > 0):
+            raise ReleaseRefused(f"not exercised: the {role} card's {part} recorded {calls!r} call(s) into "
+                                 f"{target}, {recall!r} during recall")
+        want = str((c.get("target") or {}).get("module_file") or "")
+        if not want or not _same_path(str(ex.get("module_file") or ""), want):
+            raise ReleaseRefused(f"not exercised: the {role} card's {part} called {ex.get('module_file')!r}, "
+                                 f"not the scored {want!r}")
+    return part
 
 
 def git_common_dir(repo) -> str:
@@ -349,6 +389,7 @@ def check_evidence(path, *, run_dir: Path, target: str, commit: str, repo, base_
     thin = sorted(k for k in required if not _is_number(base["headline"].get(k)))
     if thin:
         raise ReleaseRefused(f"the baseline card is missing required headline(s) {', '.join(thin)}")
+    check_exercised(target, base, cand)
     bad = headline_regressions(base["headline"], cand["headline"])
     if bad:
         raise ReleaseRefused("scorecard regressed against the stored baseline: " + "; ".join(bad))

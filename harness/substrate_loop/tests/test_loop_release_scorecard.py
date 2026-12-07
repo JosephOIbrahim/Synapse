@@ -84,3 +84,26 @@ def test_a_run_without_release_settings_records_that_it_cannot_release(toy):
 def test_evidence_takes_no_card_from_the_caller(flag):
     with pytest.raises(SystemExit):  # argparse: unrecognized argument
         loop.main(["evidence", "--run", "x", flag, "card.json"])
+
+
+def test_a_target_a_part_exercises_gets_that_part_by_default(toy, monkeypatch, real_exercised):
+    """Decision 2026-12-07 16:37: Moneta's card must carry recall_moneta, or it can never release."""
+    _, _, t, _ = toy
+    monkeypatch.setattr(release, "EXERCISED_BY", real_exercised)
+    parts = loop.release_scorecard_settings(SC, _releasable(t), name="moneta")["parts"].split(",")
+    assert parts == ["recall", "utility", "recall_moneta"]
+
+
+def test_parts_that_leave_out_the_exercising_part_are_refused(toy, monkeypatch, real_exercised):
+    _, _, t, _ = toy
+    monkeypatch.setattr(release, "EXERCISED_BY", real_exercised)
+    with pytest.raises(SystemExit, match="must include recall_moneta"):
+        loop.release_scorecard_settings({**SC, "parts": "recall,utility"}, _releasable(t), name="moneta")
+    ok = loop.release_scorecard_settings({**SC, "parts": "recall_moneta"}, _releasable(t), name="moneta")
+    assert ok["parts"] == "recall_moneta"
+
+
+def test_a_target_no_part_exercises_keeps_the_plain_defaults(toy, monkeypatch, real_exercised):
+    _, _, t, _ = toy
+    monkeypatch.setattr(release, "EXERCISED_BY", real_exercised)
+    assert loop.release_scorecard_settings(SC, _releasable(t), name="hanish")["parts"] == "recall,utility"
