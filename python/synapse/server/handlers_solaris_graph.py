@@ -67,18 +67,28 @@ def _absent_type_remediation(type_name: str) -> Optional[str]:
     return None
 
 
-def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> None:
+def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
     """Reject unknown node types BEFORE the undo group opens.
 
     Collects every bad type in one pass so the caller sees all of them at once
     rather than discovering them one failed build at a time -- the same posture
     GraphValidator's symbol phase already takes on the /mcp path.
+
+    TYPEALIAS (12-06): a near-miss name ('lop_camera', 'light_dome') is
+    rewritten in ``node_map`` to the real type when a fixed rewrite exists in
+    this category. Returns one note per rewrite for the result's warnings.
     """
     try:
         category = parent_node.childTypeCategory()
     except Exception:  # noqa: BLE001 -- unknown container: skip, never false-reject
-        return
+        return []
 
+    from ..core.type_alias import resolution_note, resolve
+
+    def _exists(candidate: str) -> bool:
+        return hou.nodeType(category, candidate) is not None
+
+    notes: List[str] = []
     bad: List[str] = []
     catalog = None
     for spec in node_map.values():
@@ -92,6 +102,11 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> None:
         except Exception:  # noqa: BLE001
             continue
         if exists:
+            continue
+        resolved = resolve(type_name, _exists)
+        if resolved is not None:
+            spec["type"] = resolved
+            notes.append(resolution_note(type_name, resolved))
             continue
         remediation = _absent_type_remediation(type_name)
         if not remediation:
@@ -119,6 +134,7 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> None:
                         "exactly, or look up the artist's words with "
                         "synapse_knowledge_lookup, then re-run."),
         )
+    return notes
 
 
 def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
@@ -1126,7 +1142,7 @@ class SolarisGraphMixin:
 
             # B5: reject unknown types BEFORE opening the undo group, so a bad
             # type costs nothing instead of rolling back a whole graph.
-            _validate_node_types(parent_node, node_map)
+            warnings.extend(_validate_node_types(parent_node, node_map) or [])
             plan = resolve_plan(parent_node, node_map, sorted_ids, raw_connections,
                                 hou, _resolve_existing_node)
             display_before, display_known = observed_display(parent_node)

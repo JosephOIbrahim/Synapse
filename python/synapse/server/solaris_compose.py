@@ -127,6 +127,19 @@ def create_lop(parent, type_name: str, name: Optional[str] = None):
     _require_hou()
     t = canonical_type(type_name)
     if not lop_type_exists(t):
+        # TYPEALIAS (12-06): one fixed rewrite ('lop_camera' -> 'camera'),
+        # checked against the live registry and logged, before giving up.
+        # Absolute and guarded: this module is loaded stand-alone (no package)
+        # by its tests, and must keep working without the rewrite.
+        try:
+            from synapse.core.type_alias import resolve
+        except ImportError:
+            resolve = None
+        resolved = resolve(t, lop_type_exists) if resolve else None
+        if resolved is not None:
+            _log.warning("LOP type '%s' does not exist; using '%s'", type_name, resolved)
+            t = resolved
+    if not lop_type_exists(t):
         raise PhantomNodeTypeError(
             "LOP type '%s'%s does not exist in the H21 LOP registry"
             % (type_name, (" (-> '%s')" % t) if t != type_name else "")
