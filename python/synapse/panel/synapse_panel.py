@@ -1409,11 +1409,17 @@ class SynapsePanel(QtWidgets.QWidget):
                                   "Houdini (%s)." % exc)
             return
         try:
-            start_hwebserver(port=9999)
+            # The same port the clients look for: $SYNAPSE_PORT, else 9999.
+            from synapse.server.bridge_endpoint import _default_port
+            port = _default_port()
+        except Exception:
+            port = 9999
+        try:
+            start_hwebserver(port=port)
             health = get_health()
             if health.get("running"):
                 self._announce_bridge("Bridge running on :%s — external / MCP tools "
-                                      "can now reach Houdini." % health.get("port", 9999))
+                                      "can now reach Houdini." % health.get("port", port))
             else:
                 self._announce_bridge("Bridge did not report running — check the "
                                       "Houdini console for details.")

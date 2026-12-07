@@ -336,3 +336,21 @@ def test_ensure_bridge_outside_houdini_falls_back_to_the_connect_report(monkeypa
     panel = SimpleNamespace(_on_connect=Mock(), _refresh_bridge_state=Mock())
     panel_methods("_ensure_bridge")["_ensure_bridge"](panel)
     panel._on_connect.assert_called_once_with()
+
+
+@pytest.mark.parametrize("env, expected", [(None, 9999), ("19999", 19999), ("junk", 9999)])
+def test_connect_starts_the_bridge_on_the_port_clients_look_for(monkeypatch, env, expected):
+    """Connect used a hard-coded 9999 while every client honours $SYNAPSE_PORT."""
+    import sys
+    if env is None:
+        monkeypatch.delenv("SYNAPSE_PORT", raising=False)
+    else:
+        monkeypatch.setenv("SYNAPSE_PORT", env)
+    started = []
+    monkeypatch.setitem(sys.modules, "synapse.server.hwebserver_adapter", SimpleNamespace(
+        start_hwebserver=lambda port: started.append(port),
+        get_health=lambda: {"running": True, "port": started[-1]}))
+    panel = SimpleNamespace(_announce_bridge=Mock(), _refresh_bridge_state=Mock())
+    panel_methods("_on_connect")["_on_connect"](panel)
+    assert started == [expected]
+    assert (":%d" % expected) in panel._announce_bridge.call_args[0][0]
