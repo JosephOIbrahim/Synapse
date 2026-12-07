@@ -26,7 +26,7 @@ CHOP_GENERATORS = {
     "pattern":     "Generate ramps, steps, random sequences",
     "object":      "Extract tx ty tz rx ry rz sx sy sz from OBJ nodes",
     "geometry":    "Read SOP point/prim/detail attributes as channels",
-    "audiofilein": "Load audio files: WAV, AIFF, MP3",
+    "file":        "Load audio files: WAV, AIFF, MP3",
     "audioin":     "Real-time audio input from system microphone/device",
     "midiin":      "Real-time MIDI input",
     "keyboard":    "Keyboard press events as channels",
@@ -333,7 +333,7 @@ def build_audio_reactive_light(audio_file, light_path="/obj/light1",
                                  gain=5.0, lag_rise=0.02, lag_fall=0.1,
                                  exp_min=2.0, exp_max=8.0):
     """
-    audiofilein -> filter(band-pass bass) -> math(abs + gain)
+    file -> filter(band-pass bass) -> math(abs + gain)
                 -> lag(attack/release) -> math(fit → exposure range)
                 -> export(light exposure parm)
 
@@ -346,7 +346,7 @@ def build_audio_reactive_light(audio_file, light_path="/obj/light1",
     net = ch_net.createNode("chopnet", "audio_light")
 
     # Load audio
-    audio_in = net.createNode("audiofilein", "audio")
+    audio_in = net.createNode("file", "audio")
     audio_in.parm("file").set(audio_file)
 
     # Band-pass filter — isolate bass frequencies
@@ -739,7 +739,7 @@ net_b_out.parm("exportpath").set("/obj/geo1")  # also exports "tx" — conflict!
 ```python
 # WRONG: downsampling audio to scene FPS before spectrum analysis
 # destroys frequency content above (FPS/2) Hz — Nyquist limit
-audio_in = net.createNode("audiofilein", "audio")
+audio_in = net.createNode("file", "audio")
 resample_early = net.createNode("resample", "bad_resample")
 resample_early.parm("rate").set(24)  # destroys everything above 12 Hz!
 

@@ -49,7 +49,7 @@ Python example:
 import hou
 
 copnet = hou.node("/obj/copnet1")
-geo_to_layer = copnet.createNode("geometrytolayer")
+geo_to_layer = copnet.createNode("geotolayer")
 geo_to_layer.parm("soppath").set("/obj/pyro_sim/OUT")
 # Fields auto-detected from VDB names
 ```
@@ -104,11 +104,11 @@ copnet = stage.createNode("copnet")
 copnet.setName("procedural_textures")
 
 # Build texture network
-noise = copnet.createNode("fractal_noise")
+noise = copnet.createNode("fractalnoise")
 noise.parm("freq").set(8)
 
 # Albedo branch
-albedo_cc = copnet.createNode("color_correct")
+albedo_cc = copnet.createNode("colorcorrect")
 albedo_cc.setInput(0, noise)
 albedo_cc.setName("OUT_albedo")
 albedo_cc.setDisplayFlag(True)

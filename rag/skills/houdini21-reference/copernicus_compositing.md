@@ -10,7 +10,7 @@ Runs on GPU (OpenCL/Metal), OCIO-aware, ACES-ready. All code is Houdini Python.
 
 Note: This file uses `cop2net` + `cop:` prefixed node names (legacy COP2 table syntax
 inside /img context). For modern Copernicus workflows at /obj or /stage level, use
-`copnet` with bare node names (e.g., `createNode("file")` not `createNode("cop:file")`).
+`copnet` with bare node names (e.g., `createNode("file")` not `createNode("file")`).
 See copernicus_python_api.md for the modern pattern.
 
 ## Code
@@ -28,17 +28,17 @@ def create_comp_network(parent="/img"):
     cop = img.createNode("cop2net", "copernicus_comp")
 
     # Load beauty render
-    beauty = cop.createNode("cop:file", "beauty")
+    beauty = cop.createNode("file", "beauty")
     beauty.parm("filename").set("$HIP/render/beauty.$F4.exr")
 
     # Load utility passes
-    depth = cop.createNode("cop:file", "depth")
+    depth = cop.createNode("file", "depth")
     depth.parm("filename").set("$HIP/render/depth.$F4.exr")
 
-    normal = cop.createNode("cop:file", "normal")
+    normal = cop.createNode("file", "normal")
     normal.parm("filename").set("$HIP/render/normal.$F4.exr")
 
-    crypto = cop.createNode("cop:file", "crypto")
+    crypto = cop.createNode("file", "crypto")
     crypto.parm("filename").set("$HIP/render/crypto_object.$F4.exr")
 
     # Grade (lift/gamma/gain -- ASC CDL compatible)
@@ -50,7 +50,7 @@ def create_comp_network(parent="/img"):
     grade.parm("saturation").set(1.05)  # Subtle saturation boost
 
     # Tonemap (HDR to display range)
-    tonemap = cop.createNode("cop:tonemap", "display_transform")
+    tonemap = cop.createNode("tonemap", "display_transform")
     tonemap.setInput(0, grade)
     # Tonemap methods: Reinhard, ACES, custom curve
     tonemap.parm("method").set("aces")  # ACES output transform
@@ -93,7 +93,7 @@ def setup_beauty_rebuild(cop_path):
 
     file_nodes = {}
     for name, path in aov_files.items():
-        node = cop.createNode("cop:file", name)
+        node = cop.createNode("file", name)
         node.parm("filename").set(path)
         file_nodes[name] = node
 
@@ -133,7 +133,7 @@ def color_correct(cop_path, input_node_name):
     sat.parm("saturation").set(1.1)      # 10% more saturated
 
     # OCIO transform (color space conversion)
-    ocio = cop.createNode("cop:ocio_transform", "aces_to_srgb")
+    ocio = cop.createNode("ociotransform", "aces_to_srgb")
     ocio.setInput(0, sat)
     ocio.parm("source_space").set("ACEScg")
     ocio.parm("target_space").set("sRGB")
@@ -162,7 +162,7 @@ def extract_cryptomatte(cop_path, crypto_file, selection_name):
         return
 
     # Load Cryptomatte EXR
-    crypto = cop.createNode("cop:file", "crypto_input")
+    crypto = cop.createNode("file", "crypto_input")
     crypto.parm("filename").set(crypto_file)
 
     # Extract selection as alpha matte
@@ -219,7 +219,7 @@ def add_motion_blur_2d(cop_path, beauty_node, motion_vec_file):
 
     beauty = cop.node(beauty_node)
 
-    mv = cop.createNode("cop:file", "motion_vectors")
+    mv = cop.createNode("file", "motion_vectors")
     mv.parm("filename").set(motion_vec_file)
 
     mblur = cop.createNode("cop:motion_blur", "mblur_2d")
@@ -239,7 +239,7 @@ def add_glow(cop_path, input_node):
 
     src = cop.node(input_node)
 
-    glow = cop.createNode("cop:glow", "bloom")
+    glow = cop.createNode("glow", "bloom")
     glow.setInput(0, src)
     glow.parm("threshold").set(1.0)      # Only glow pixels > 1.0 (HDR)
     glow.parm("intensity").set(0.3)
@@ -263,17 +263,17 @@ def denoise_comp(cop_path, beauty_node, albedo_file=None, normal_file=None, meth
 
     beauty = cop.node(beauty_node)
 
-    denoise = cop.createNode("cop:denoise", "denoise_beauty")
+    denoise = cop.createNode("denoiseai", "denoise_beauty")
     denoise.setInput(0, beauty)
     denoise.parm("method").set(method)
 
     if albedo_file:
-        albedo = cop.createNode("cop:file", "denoise_albedo")
+        albedo = cop.createNode("file", "denoise_albedo")
         albedo.parm("filename").set(albedo_file)
         denoise.setInput(1, albedo)
 
     if normal_file:
-        normal = cop.createNode("cop:file", "denoise_normal")
+        normal = cop.createNode("file", "denoise_normal")
         normal.parm("filename").set(normal_file)
         denoise.setInput(2, normal)
 
