@@ -22,6 +22,9 @@ rows are superseded, and the tag is the authority.
     `houdini/scripts/python/synapse_first_run.py`);
   - the Synapse shelf tab through a `shelfSetEdit` in `houdini/toolbar/synapse.shelf`;
   - Houdini 22.0.429 joins 22.0.400 as a tested build in Setup;
+  - scout's per-build symbol table and `h22.0.429_symbol_table.json` (owner pick D,
+    2026-12-07), after the first release-gate run on `c4af987f` found the phantom-API check
+    refusing on 22.0.429;
   - the release commit: VERSION and its propagation, the release text, this file and the
     current-release pointers.
 - Read the exact list with `git log --oneline 93143247..HEAD`.
@@ -52,8 +55,8 @@ release seat.
 ## Open, for later releases
 
 - An uninstall leaves an empty "synapse" shelf tab in the user's shelf settings.
-- On 22.0.429 the scout phantom-API gate reports unverified: its symbol table is stamped for
-  22.0.400.
+- On 22.0.429 the LOP ordering check is skipped (its catalog is stamped 22.0.400), and local
+  and GPU render jobs need a 22.0.400 install (the render backend looks for its folder).
 - The Setup wizard still has four pages; a one-page path is planned after launch.
 - Setup is unsigned.
 - The connect-time consent change and the Local Only toggle (5.105.4).

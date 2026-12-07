@@ -25,7 +25,7 @@ def phantom_gate_status(running_version: Optional[str] = None) -> Optional[str]:
 
         from synapse.cognitive.tools import scout
 
-        rec = scout._read_symbol_table(scout._symbol_table_path())
+        rec = scout._read_symbol_table(scout._symbol_table_path(running_version))
         if rec["stale"]:
             return rec["reason"]
         stamped = rec["meta"].get("houdini_version")

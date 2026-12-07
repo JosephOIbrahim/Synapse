@@ -17,6 +17,9 @@ The full version-by-version history and per-tool capability detail. The [README]
   through `_on_connect` unless it already runs. `_on_connect` uses `$SYNAPSE_PORT`, else 9999.
 - **Houdini 22.0.429** joins 22.0.400 in `TESTED_BUILDS`; the Moneta native module stays on
   22.0.400.
+- **Per-build symbol table.** Scout loads `h<build>_symbol_table.json` for the exact running
+  build before the per-major table; `h22.0.429_symbol_table.json` ships, so the phantom-API
+  check stays on and the panel footer stays clean on 22.0.429.
 - **README** opens with a direct Setup download and explains the unsigned-Setup warning; the
   README receipt checks that every release-asset link names VERSION.
 - **Source checker.** An unset `ANTHROPIC_API_KEY` is a `MANUAL` row, not `FAIL`.
