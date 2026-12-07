@@ -53,7 +53,8 @@ _SEPARATORS = re.compile(r"[_\-\s]+")
 _LIGHT_FIRST = re.compile(r"light[_\-\s]*([a-z]+)")
 _VERSIONED = re.compile(r"(.+)::([0-9]+(?:\.[0-9]+)*)")
 
-_LIGHT_TYPE = "Create 'light' and set its lighttype parm to '%s'."
+_LIGHT_TYPE = ("Create 'light' and set its lighttype parm to '%s'. It is light::2.0: "
+               "intensity is xn__inputsintensity_i0a, exposure xn__inputsexposure_vya.")
 _DOME = "Create 'domelight' for environment or fill light."
 
 # Lop misses no rename can fix -> what to create instead. Keyed by the
