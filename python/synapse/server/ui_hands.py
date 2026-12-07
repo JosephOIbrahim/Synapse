@@ -115,8 +115,8 @@ def mark_seen(set_current=None):
     """Record the state as it is now as the one SYNAPSE last saw.
 
     Called when a panel turn starts and after a build has framed its nodes.
-    ``set_current`` is the path of the node SYNAPSE has just made current, if
-    any: every Network Editor showing that node's network records it as its
+    ``set_current`` is the path of the node SYNAPSE has just made current
+    (the caller passes it only once ``setCurrent`` has run): every Network Editor showing that node's network records it as its
     current node. On 22.0.400 ``NetworkEditor.currentNode()`` still reports the
     previous node right after ``setCurrent`` (measured live: the read-back gave
     the old node, the same read a moment later the new one), so recording the

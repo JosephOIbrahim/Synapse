@@ -410,8 +410,10 @@ def _frame_if_untouched(parent_node, nodes, current):
         # the view is re-read once the animated move has ended.
         # The current node is recorded as the one SYNAPSE set: the editor
         # reports the old one until the event loop turns (ui_hands.mark_seen).
+        # Only when framing completed: _frame_new_nodes returns True only after
+        # setCurrent ran. A raise before it leaves the read-back standing.
         set_current = None
-        if current is not None:
+        if framed and current is not None:
             try:
                 set_current = current.path()
             except Exception as exc:  # noqa: BLE001 -- the read-back then stands

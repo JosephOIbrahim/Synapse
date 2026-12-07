@@ -297,6 +297,22 @@ class TestBuildFramesOnlyWhenUntouched:
         world.editors[0].current = "/stage/key"
         assert graph_mod._frame_if_untouched(object(), [object()], rim)[0] is False
 
+    def test_a_framing_that_failed_records_no_current_it_did_not_set(self, world, monkeypatch):
+        # A raise after selecting but before setCurrent: the editor's own
+        # current node stands, so the artist clicking that node later is seen.
+        frame, _ = self._arm(monkeypatch, framed=False)
+        ui_hands.mark_seen()
+
+        def selects_then_fails(parent, nodes, current):
+            world.selection[:] = ["/stage/rim"]
+            return False
+        frame.side_effect = selects_then_fails
+        rim = _Node("/stage/rim")
+        assert graph_mod._frame_if_untouched(object(), [object()], rim)[0] is False
+        assert ui_hands._baseline["editors"]["panetab7"]["current"] == "/stage/key"
+        world.editors[0].current = "/stage/rim"      # the artist clicks rim
+        assert ui_hands.artist_untouched()[0] is False
+
     def test_a_set_current_in_another_network_changes_no_editor(self, world):
         ui_hands.mark_seen("/obj/geo1")
         assert ui_hands._baseline["editors"]["panetab7"]["current"] == "/stage/key"
