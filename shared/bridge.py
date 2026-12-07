@@ -2508,9 +2508,17 @@ class LosslessExecutionBridge:
             dirtied = False
             rollback_note = ""
             try:
+                # 22.0.400 / 22.0.429: the live signature is
+                # dirtyAllTasks(self, remove_outputs), deprecated in favour of
+                # dirtyAllWorkItems(remove_outputs). Neither takes remove_files=,
+                # so the old keyword call raised TypeError every time. Prefer the
+                # non-deprecated name and pass the flag positionally.
+                _dirty = getattr(top_node, "dirtyAllWorkItems", None)
+                if _dirty is None:
+                    _dirty = top_node.dirtyAllTasks
                 await _marshal_await(
                     _rom,
-                    lambda: top_node.dirtyAllTasks(remove_files=remove_files),
+                    lambda: _dirty(remove_files),
                     30.0,
                 )
                 dirtied = True

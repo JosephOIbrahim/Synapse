@@ -2,7 +2,7 @@
 
 ## Triggers
 heightfield, terrain, erosion, heightfield_noise, heightfield_erode, heightfield_scatter,
-heightfield_convert, heightfield_mask, heightfield_pattern, heightfield_paint,
+convertheightfield, heightfield_mask, heightfield_pattern, heightfield_paint,
 terrain mesh, terrain LOD, scatter vegetation, scatter rocks, terrain to solaris,
 sopimport terrain, terrain displacement, hydraulic erosion, thermal erosion,
 bedrock layer, sediment layer, debris layer, moisture map, terrain caching
@@ -83,7 +83,7 @@ pattern.parm("sharpness").set(0.7)      # edge crispness (0=rounded, 1=hard)
 
 ```python
 # --- Mask by slope (identify flat vs steep areas) ---
-mask_slope = geo.createNode("heightfield_mask_by_feature", "hf_mask_slope")
+mask_slope = geo.createNode("heightfield_maskbyfeature", "hf_mask_slope")
 mask_slope.setInput(0, pattern)
 # feature: 0=Height, 1=Slope, 2=Curvature, 3=Noise, 4=Occlusion
 mask_slope.parm("feature").set(1)           # slope-based mask
@@ -92,7 +92,7 @@ mask_slope.parm("featurerange", 1).set(30.0)# max slope angle for mask=1 (flat a
 mask_slope.parm("invert").set(0)            # 0=flat areas white, 1=steep areas white
 
 # --- Mask by height (for snow line, vegetation zones) ---
-mask_height = geo.createNode("heightfield_mask_by_feature", "hf_mask_height")
+mask_height = geo.createNode("heightfield_maskbyfeature", "hf_mask_height")
 mask_height.setInput(0, mask_slope)
 mask_height.parm("feature").set(0)              # height-based
 mask_height.parm("layer").set("mask2")          # write to a separate layer slot
@@ -101,7 +101,7 @@ mask_height.parm("featurerange", 1).set(300.0)  # full snow coverage above 300
 mask_height.parm("invert").set(0)
 
 # --- Mask by object (protect road/building footprint from erosion) ---
-mask_obj = geo.createNode("heightfield_mask_by_object", "hf_mask_road")
+mask_obj = geo.createNode("heightfield_maskbyobject", "hf_mask_road")
 mask_obj.setInput(0, mask_height)
 # Connect a polygon object (road spline, building pad) to input 1
 # mask_obj.setInput(1, road_geo_node)
@@ -193,7 +193,7 @@ scatter_rocks.parm("seed").set(99999)
 
 ```python
 # --- Convert heightfield volume to renderable polygon mesh ---
-convert = geo.createNode("heightfield_convert", "hf_convert_hero")
+convert = geo.createNode("convertheightfield", "hf_convert_hero")
 convert.setInput(0, erode)
 
 # converto: 0=Polygon Mesh, 1=VDB, 2=Points
@@ -225,7 +225,7 @@ lod_configs = [
 lod_nodes = {}
 for lod_name, lod_val, cache_path in lod_configs:
     # Convert at this LOD level
-    conv = geo.createNode("heightfield_convert", f"hf_convert_{lod_name}")
+    conv = geo.createNode("convertheightfield", f"hf_convert_{lod_name}")
     conv.setInput(0, erode)
     conv.parm("converto").set(0)
     conv.parm("lod").set(lod_val)
@@ -285,12 +285,12 @@ stage = hou.node("/stage")
 
 # Method 1: SOP Import LOP (polygon mesh from filecache)
 sop_import = stage.createNode("sopimport", "terrain_import")
-sop_import.parm("soppath").set(convert.path())   # point at heightfield_convert output
+sop_import.parm("soppath").set(convert.path())   # point at convertheightfield output
 sop_import.parm("primpath").set("/world/terrain")
 sop_import.parm("applydefaultmaterial").set(0)
 
-# Method 2: Import cached bgeo directly via File LOP
-# file_lop = stage.createNode("file", "terrain_file")
+# Method 2: Import cached bgeo directly via Reference LOP
+# file_lop = stage.createNode("reference", "terrain_file")
 # file_lop.parm("filepath1").set("D:/terrain_cache/hero/terrain.0001.bgeo.sc")
 
 # --- Assign terrain material ---
@@ -306,9 +306,9 @@ mat_assign.parm("matspecpath1").set("/materials/terrain_surface")
 
 # Transfer heightfield erosion layers to USD primvars for MaterialX shading:
 # In the SOP network, before sopimport, promote volume layers to point attributes:
-attrib_vop = geo.createNode("heightfield_layer_property", "hf_attribs")
-# heightfield_layer_property extracts named layers as float attributes on the mesh
-# Connect after heightfield_convert, before filecache:
+attrib_vop = geo.createNode("heightfield_layerproperty", "hf_attribs")
+# heightfield_layerproperty extracts named layers as float attributes on the mesh
+# Connect after convertheightfield, before filecache:
 #   convert -> attrib_vop -> cache_hero -> sopimport
 ```
 
@@ -384,7 +384,7 @@ def build_terrain_pipeline(
     n2.parm("roughness").set(0.65)
 
     # 4. Slope mask (flat areas = white = vegetation-ready)
-    msk = geo.createNode("heightfield_mask_by_feature", "hf_mask_slope")
+    msk = geo.createNode("heightfield_maskbyfeature", "hf_mask_slope")
     msk.setInput(0, n2)
     msk.parm("feature").set(1)              # slope
     msk.parm("featurerange", 0).set(0.0)
@@ -407,7 +407,7 @@ def build_terrain_pipeline(
 
     # 7. LOD conversions
     for lod_name, lod_val in [("hero", 1.0), ("mid", 0.25), ("far", 0.05)]:
-        conv = geo.createNode("heightfield_convert", f"hf_convert_{lod_name}")
+        conv = geo.createNode("convertheightfield", f"hf_convert_{lod_name}")
         conv.setInput(0, fc_erode)
         conv.parm("lod").set(lod_val)
         conv.parm("triangulate").set(1)
@@ -457,11 +457,11 @@ def build_terrain_pipeline(
 
 **Flat terrain, no features**: Noise amplitude too low relative to terrain size. `height` on heightfield_noise should be 10-30% of terrain size for mountains, 2-10% for gentle hills.
 
-**Scatter points on cliffs**: Slope mask missing or inverted. Use heightfield_mask_by_feature with feature=slope and range 0-30 degrees; scatter with densitylayer="mask" places points only on flat ground.
+**Scatter points on cliffs**: Slope mask missing or inverted. Use heightfield_maskbyfeature with feature=slope and range 0-30 degrees; scatter with densitylayer="mask" places points only on flat ground.
 
 **Memory exhaustion**: Grid spacing too fine. `gridspacing=0.1` on a 1000-unit terrain = 100M voxels. Start at 2.0 for layout, refine to 0.5 for hero areas only.
 
-**Slow rendering**: Rendering the heightfield as a volume. Always convert to polygon mesh with heightfield_convert before sopimport for Karma. Volume rendering of terrain is 10-50x slower than mesh.
+**Slow rendering**: Rendering the heightfield as a volume. Always convert to polygon mesh with convertheightfield before sopimport for Karma. Volume rendering of terrain is 10-50x slower than mesh.
 
 **Banding / stairstepping**: Grid spacing too coarse for the view distance. Decrease gridspacing or add micro-displacement in the Karma material to recover surface detail without re-cooking the full heightfield.
 

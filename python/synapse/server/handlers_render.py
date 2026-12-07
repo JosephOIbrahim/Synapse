@@ -486,6 +486,93 @@ def _capture_pixel_check(path):
     return check
 
 
+# ---------------------------------------------------------------------------
+# Advanced Karma settings -> concrete parm names (S1207 leg 2).
+#
+# Every candidate below is a parm present on ALL FOUR Karma surfaces -- the
+# karma ROP (Driver), the karma LOP, karmarendersettings and
+# karmarenderproperties -- in the live catalogues of BOTH 22.0.400
+# (rag/catalog/h22.0.400) and 22.0.429. The earlier map named 17 of 23 settings
+# by parms that exist on none of them (``specularlimit``, ``enablecaustics``,
+# ``karma:global:*`` USD attribute names, ...), so those writes were skipped
+# while the caller reported success.
+#
+# A setting mapped to () has NO parm on any Karma render-settings surface
+# (shutter lives on the camera; volume samples / ray depth / sample
+# distribution / light culling have no Karma parm). It is never written; it is
+# reported back in ``missed`` so the caller cannot claim it was applied.
+# ---------------------------------------------------------------------------
+_KARMA_PARM_MAP: Dict[str, tuple] = {
+    "path_samples": ("pathtracedsamples",),
+    "pixel_samples": ("samplesperpixel",),
+    # Caustics Roughness Clamp -- the only roughness clamp Karma exposes.
+    "roughness_clamp": ("causticsroughnessclamp",),
+    "enable_caustics": ("causticsenable",),
+    "volume_samples": (),
+    "sample_distribution": (),
+    "max_ray_depth": (),
+    # Bounce depth limits (Float parms: fractional limits are stochastic).
+    "diffuse_limit": ("diffuselimit",),
+    "specular_limit": ("reflectionlimit",),
+    "sss_limit": ("ssslimit",),
+    # Clamping. NOTE: colorlimitindirect only bites while the
+    # colorlimitindlinked ("Shared Color Limit") toggle is off.
+    "color_limit": ("colorlimit",),
+    "indirect_clamp": ("colorlimitindirect",),
+    # Denoiser is a String menu (off | optix | oidn), never a 1/0 toggle.
+    "enable_denoiser": ("denoiser",),
+    # Adaptive sampling. NOTE: the oracle_* parms only bite while the pixel
+    # oracle is set to variance.
+    "adaptive_threshold": ("varianceaa_thresh",),   # "Noise Level"
+    "min_samples": ("oracle_minsamples",),          # "Minimum Samples"
+    "variance_threshold": ("oracle_variance",),     # "Variance Threshold"
+    "bucket_size": ("bucketsize",),
+    # Motion blur
+    "motion_blur": ("enablemblur",),
+    "shutter_open": (),
+    "shutter_close": (),
+    "xform_motionsamples": ("xformsamples",),
+    "geo_motionsamples": ("geosamples",),
+    "light_culling_threshold": (),
+}
+
+# Settings that accept bool values (toggled as 0/1 on the parm)
+_KARMA_BOOL_SETTINGS = frozenset({"enable_caustics", "motion_blur"})
+# Settings that accept float values with clamp ranges
+_KARMA_FLOAT_CLAMP_SETTINGS = {
+    "roughness_clamp": (0.0, 1.0),
+    "diffuse_limit": (0.0, None),
+    "specular_limit": (0.0, None),
+    "sss_limit": (0.0, None),
+    "color_limit": (0.0, None),
+    "indirect_clamp": (0.0, None),
+    "adaptive_threshold": (0.0, 1.0),
+    "variance_threshold": (0.0, 1.0),
+}
+# Settings that accept int values
+_KARMA_INT_SETTINGS = frozenset({
+    "path_samples", "pixel_samples", "min_samples", "bucket_size",
+    "xform_motionsamples", "geo_motionsamples",
+})
+# Denoiser menu tokens confirmed on both builds; a bare True picks OIDN (ships
+# with Houdini, runs on CPU and XPU), False picks off.
+_KARMA_DENOISER_TOKENS = ("off", "optix", "oidn")
+
+
+def _coerce_karma_denoiser(value):
+    """Map an enable_denoiser value to a denoiser menu token, or None."""
+    if isinstance(value, str):
+        token = value.strip().lower()
+        if token in _KARMA_DENOISER_TOKENS:
+            return token
+        if token in ("true", "on", "1", "yes"):
+            return "oidn"
+        if token in ("false", "0", "no", ""):
+            return "off"
+        return None
+    return "oidn" if bool(value) else "off"
+
+
 class RenderHandlerMixin:
     """Mixin providing viewport capture, render, keyframe, render settings,
     frame validation, and render farm handlers."""
@@ -1546,31 +1633,44 @@ class RenderHandlerMixin:
                 except Exception:
                     pass
 
-            # Apply overrides if provided
+            # Apply overrides if provided. An override naming a parm this node
+            # does not have is reported in overrides_missed, never dropped.
+            overrides_missed = []
             if isinstance(overrides, dict):
                 for k, v in sorted(overrides.items()):
                     p = node.parm(k)
                     if p:
                         p.set(v)
                         settings[k] = v
+                    else:
+                        overrides_missed.append(k)
 
             # Apply Karma advanced settings if provided in payload
             if isinstance(advanced_karma, dict) and advanced_karma:
-                applied = RenderHandlerMixin._apply_karma_advanced_settings(
+                outcome = RenderHandlerMixin._apply_karma_advanced_settings(
                     node, advanced_karma
                 )
-                if applied:
-                    settings["_karma_advanced_applied"] = applied
+                settings["_karma_advanced_applied"] = outcome["applied"]
+                karma_missed = outcome["missed"]
+            else:
+                karma_missed = {}
 
             # Detect render engine variant for context
             node_type = node.type().name()
             engine = _detect_karma_engine(node, node_type)
 
-            return {
+            result = {
                 "node": node_path or node.path(),
                 "render_engine": engine,
                 "settings": settings,
             }
+            # Requested writes that did not land are named here, at the top
+            # level (not inside ``settings``, which a caller may echo back).
+            if overrides_missed:
+                result["overrides_missed"] = overrides_missed
+            if karma_missed:
+                result["karma_advanced_missed"] = karma_missed
+            return result
 
         return run_on_main(_on_main, label="render:_handle_render_settings")
 
@@ -2751,11 +2851,16 @@ class RenderHandlerMixin:
 
             # Apply render settings (samples + foreground mode) on the ROP
             settings_error = None
+            settings_missed = None
             if rop_path:
-                settings_overrides = {"soho_foreground": foreground}
-                # Try common sample parm names
-                for sample_parm in ("pathtracedsamples", "pixelsamples", "vm_samplesx"):
-                    settings_overrides[sample_parm] = samples
+                # pathtracedsamples is the Karma sample parm (karma ROP/LOP,
+                # karmarendersettings). The Mantra-era pixelsamples /
+                # vm_samplesx exist on no Karma surface on 22.0.400 or
+                # 22.0.429 and are no longer written.
+                settings_overrides = {
+                    "soho_foreground": foreground,
+                    "pathtracedsamples": samples,
+                }
                 # W1-KPRE: layer in this preset's probe-verified overrides
                 # (engine/denoiser/bounces/motion). Non-preset ladders have no
                 # preset_overrides key, so this is a no-op for them.
@@ -2763,10 +2868,12 @@ class RenderHandlerMixin:
                 if _preset_ov:
                     settings_overrides.update(_preset_ov)
                 try:
-                    self._handle_render_settings({
+                    _rs = self._handle_render_settings({
                         "node": rop_path,
                         "settings": settings_overrides,
                     })
+                    if isinstance(_rs, dict):
+                        settings_missed = _rs.get("overrides_missed") or None
                 except Exception as exc:
                     settings_error = f"Couldn't apply render settings: {exc}"
 
@@ -2789,6 +2896,10 @@ class RenderHandlerMixin:
             }
             if settings_error:
                 pass_result["settings_error"] = settings_error
+            if settings_missed:
+                # e.g. a usdrender ROP has no pathtracedsamples: the pass's
+                # 'samples' was requested, not applied -- say so.
+                pass_result["settings_missed"] = settings_missed
 
             try:
                 render_result = self._handle_render(render_payload)
@@ -2882,144 +2993,113 @@ class RenderHandlerMixin:
 
     @staticmethod
     def _apply_karma_advanced_settings(rop_node, settings: dict) -> dict:
-        """Apply advanced Karma-specific render settings to a ROP node.
+        """Apply advanced Karma-specific render settings to a Karma node.
 
-        Accepts and applies the following settings (all optional -- pass None
-        or omit to leave unchanged):
+        Accepts the following settings (all optional -- pass None or omit to
+        leave unchanged). The parm each one writes is named in brackets; every
+        named parm exists on the karma ROP, karma LOP, karmarendersettings and
+        karmarenderproperties on 22.0.400 and 22.0.429:
 
-            path_samples (int): Number of path-traced samples per path vertex.
-            pixel_samples (int): Alias for samplesPerPixel (primary ray samples).
-            roughness_clamp (float): Clamp roughness to suppress fireflies (0.0-1.0).
-            enable_caustics (bool): Enable/disable caustic light paths.
-            volume_samples (int): Sample count for volumetric scattering.
-            sample_distribution (str): "uniform" or "stratified" distribution.
-            max_ray_depth (int): Maximum total ray depth.
-            diffuse_limit (int): Max diffuse GI bounce depth.
-            specular_limit (int): Max specular (reflection) bounce depth.
-            sss_limit (int): Max subsurface scattering depth.
-            color_limit (float): Clamp per-sample color contribution (firefly reduction).
-            indirect_clamp (float): Clamp indirect light contributions specifically.
-            enable_denoiser (bool): Enable OIDN/OptiX denoiser.
-            adaptive_threshold (float): Noise threshold for adaptive sampling (0=disabled).
-            min_samples (int): Minimum samples per pixel for adaptive sampling.
-            bucket_size (int): Tile size in pixels (GPU memory vs speed tradeoff for XPU).
-            motion_blur (bool): Enable/disable motion blur.
-            shutter_open (float): Shutter open time (-1.0 to 1.0, default 0).
-            shutter_close (float): Shutter close time (-1.0 to 1.0, default 0.5).
-            xform_motionsamples (int): Transform motion blur samples.
-            geo_motionsamples (int): Geometry deformation motion blur samples.
-            light_culling_threshold (float): XPU light culling threshold (0=disabled).
-            variance_threshold (float): Variance threshold for adaptive sampling.
+            path_samples (int): Path-traced samples [pathtracedsamples].
+            pixel_samples (int): Primary samples per pixel [samplesperpixel].
+            roughness_clamp (float): Caustics roughness clamp, 0.0-1.0
+                [causticsroughnessclamp].
+            enable_caustics (bool): Enable/disable caustics [causticsenable].
+            diffuse_limit (float): Max diffuse bounce depth [diffuselimit].
+            specular_limit (float): Max reflection bounce depth [reflectionlimit].
+            sss_limit (float): Max subsurface scattering depth [ssslimit].
+            color_limit (float): Per-sample color clamp [colorlimit].
+            indirect_clamp (float): Indirect color clamp [colorlimitindirect];
+                only used while Shared Color Limit is off.
+            enable_denoiser (bool | "off" | "optix" | "oidn"): Denoiser menu
+                [denoiser]; True picks "oidn", False picks "off".
+            adaptive_threshold (float): Secondary-sample noise level
+                [varianceaa_thresh].
+            min_samples (int): Pixel-oracle minimum samples [oracle_minsamples].
+            variance_threshold (float): Pixel-oracle variance threshold
+                [oracle_variance].
+            bucket_size (int): Bucket side length in pixels [bucketsize].
+            motion_blur (bool): Enable motion blur [enablemblur].
+            xform_motionsamples (int): Transform time samples [xformsamples].
+            geo_motionsamples (int): Geometry time samples [geosamples].
 
-        Each setting checks if the parameter exists on the node before applying.
-        Missing parameters are silently skipped (not all Karma versions have all
-        params). Returns a dict of actually-applied settings.
+        Accepted but NOT applicable -- no Karma render-settings parm exists, so
+        they are always reported missed: volume_samples, sample_distribution,
+        max_ray_depth, shutter_open, shutter_close (shutter lives on the
+        camera), light_culling_threshold.
+
+        Nothing is dropped silently. Returns ``{"applied": {setting: value},
+        "missed": {setting: reason}}``; every requested key with a non-None
+        value lands in exactly one of the two, including keys this function
+        does not know.
 
         This function must be called on the main thread (inside a run_on_main
         closure or hdefereval context).
         """
-        # Map of setting name -> list of candidate Karma ROP parm names
-        _KARMA_PARM_MAP = {
-            "path_samples": ["pathtracedsamples"],
-            "pixel_samples": ["samplesperpixel"],
-            "roughness_clamp": ["roughnessclamp", "karma:global:roughnessclamp"],
-            "enable_caustics": ["enablecaustics", "karma:global:enablecaustics"],
-            "volume_samples": ["volumesamples", "karma:global:volumesamples"],
-            "sample_distribution": ["sampledistribution"],
-            "max_ray_depth": ["maxraydepth", "karma:global:maxraydepth"],
-            # Bounce depth limits
-            "diffuse_limit": ["diffuselimit", "karma:global:diffuselimit"],
-            "specular_limit": ["specularlimit", "karma:global:specularlimit"],
-            "sss_limit": ["ssslimit", "karma:global:ssslimit"],
-            # Clamping
-            "color_limit": ["colorlimit", "karma:global:colorlimit"],
-            "indirect_clamp": ["indirectclamp", "karma:global:indirectclamp"],
-            # Denoiser
-            "enable_denoiser": ["denoise_enable", "karma:global:denoiseenable",
-                                "enabledenoiser"],
-            # Adaptive sampling
-            "adaptive_threshold": ["adaptivethreshold",
-                                   "karma:global:adaptivethreshold"],
-            "min_samples": ["minsamples", "karma:global:minsamples"],
-            # XPU bucket size
-            "bucket_size": ["bucketsize"],
-            # Motion blur
-            "motion_blur": ["enablemotionblur", "domotionblur"],
-            "shutter_open": ["shutteropen", "karma:global:shutteropen"],
-            "shutter_close": ["shutterclose", "karma:global:shutterclose"],
-            "xform_motionsamples": ["xform_motionsamples",
-                                    "karma:object:xform_motionsamples"],
-            "geo_motionsamples": ["geo_motionsamples",
-                                  "karma:object:geo_motionsamples"],
-            # XPU optimizations
-            "light_culling_threshold": ["lightcullingthreshold",
-                                        "karma:global:lightcullingthreshold"],
-            # Variance threshold (adaptive sampling alias)
-            "variance_threshold": ["variancethreshold",
-                                   "karma:global:variancethreshold"],
-        }
+        applied: Dict = {}
+        missed: Dict = {}
 
-        # Settings that accept bool values (toggled as 0/1 on the parm)
-        _BOOL_SETTINGS = frozenset({
-            "enable_caustics", "enable_denoiser", "motion_blur",
-        })
-        # Settings that accept float values with clamp ranges
-        _FLOAT_CLAMP_SETTINGS = {
-            "roughness_clamp": (0.0, 1.0),
-            "color_limit": (0.0, None),
-            "indirect_clamp": (0.0, None),
-            "adaptive_threshold": (0.0, 1.0),
-            "shutter_open": (-1.0, 1.0),
-            "shutter_close": (-1.0, 1.0),
-            "variance_threshold": (0.0, 1.0),
-            "light_culling_threshold": (0.0, None),
-        }
-        # Settings that accept int values
-        _INT_SETTINGS = frozenset({
-            "path_samples", "pixel_samples", "volume_samples", "max_ray_depth",
-            "diffuse_limit", "specular_limit", "sss_limit", "min_samples",
-            "bucket_size", "xform_motionsamples", "geo_motionsamples",
-        })
-
-        applied = {}
-
+        for setting_name in sorted(settings):
+            if settings[setting_name] is None:
+                continue
+            if setting_name not in _KARMA_PARM_MAP:
+                missed[setting_name] = "unknown setting"
         for setting_name, parm_candidates in _KARMA_PARM_MAP.items():
             value = settings.get(setting_name)
             if value is None:
                 continue
+            if not parm_candidates:
+                missed[setting_name] = "no Karma render-settings parm for this setting"
+                continue
 
             # Type coercion and validation
-            if setting_name in _BOOL_SETTINGS:
-                value = bool(value)
-            elif setting_name in _FLOAT_CLAMP_SETTINGS:
-                lo, hi = _FLOAT_CLAMP_SETTINGS[setting_name]
-                value = float(value)
-                if lo is not None:
-                    value = max(lo, value)
-                if hi is not None:
-                    value = min(hi, value)
-            elif setting_name == "sample_distribution":
-                value = str(value).lower()
-                if value not in ("uniform", "stratified"):
-                    continue  # Invalid value -- skip silently
-            elif setting_name in _INT_SETTINGS:
-                value = int(value)
+            try:
+                if setting_name == "enable_denoiser":
+                    token = _coerce_karma_denoiser(value)
+                    if token is None:
+                        missed[setting_name] = (
+                            f"denoiser must be one of {list(_KARMA_DENOISER_TOKENS)} "
+                            f"or a bool, got {value!r}"
+                        )
+                        continue
+                    value = token
+                elif setting_name in _KARMA_BOOL_SETTINGS:
+                    value = bool(value)
+                elif setting_name in _KARMA_FLOAT_CLAMP_SETTINGS:
+                    lo, hi = _KARMA_FLOAT_CLAMP_SETTINGS[setting_name]
+                    value = float(value)
+                    if lo is not None:
+                        value = max(lo, value)
+                    if hi is not None:
+                        value = min(hi, value)
+                elif setting_name in _KARMA_INT_SETTINGS:
+                    value = int(value)
+            except (TypeError, ValueError) as exc:
+                missed[setting_name] = f"bad value {value!r}: {exc}"
+                continue
 
             # Try each candidate parm name until one is found and set
+            last_error = None
             for parm_name in parm_candidates:
+                parm = rop_node.parm(parm_name)
+                if parm is None:
+                    continue
                 try:
-                    parm = rop_node.parm(parm_name)
-                    if parm is not None:
-                        if isinstance(value, bool):
-                            parm.set(1 if value else 0)
-                        else:
-                            parm.set(value)
-                        applied[setting_name] = value
-                        break  # Applied successfully -- move to next setting
-                except Exception:
-                    pass  # Parm exists but set failed -- try next candidate
+                    if isinstance(value, bool):
+                        parm.set(1 if value else 0)
+                    else:
+                        parm.set(value)
+                    applied[setting_name] = value
+                    break  # Applied successfully -- move to next setting
+                except Exception as exc:
+                    last_error = f"{parm_name}: {exc}"
+            if setting_name not in applied:
+                missed[setting_name] = last_error or (
+                    "no parm named " + " / ".join(parm_candidates)
+                    + " on " + rop_node.path()
+                )
 
-        return applied
+        return {"applied": applied, "missed": missed}
 
     @staticmethod
     def _validate_file_integrity(image_path: str) -> Dict:

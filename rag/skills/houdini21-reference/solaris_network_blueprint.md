@@ -38,8 +38,8 @@ materiallibrary ───┘(input 1)
               + rendergeometrysettings for per-prim render overrides
 ```
 
-- The production render terminal is `usdrender_rop`. Do **not** terminate the visible chain on the settings node (`karmarendersettings`) — it branches to the ROP, it is not the tail. NOTE: author `karmarendersettings`; the older `karmarenderproperties` spelling is deprecated (Houdini 21.0, "Use karmarendersettings instead").
-- `usdrender` is NOT a valid node type in 21.0.671 — use `usdrender_rop`.
+- The production render terminal is `usdrender_rop` (the LOP; the /out ROP it drives is `usdrender`). Do **not** terminate the visible chain on the settings node (`karmarendersettings`) — it branches to the ROP, it is not the tail. NOTE: author `karmarendersettings`; the older `karmarenderproperties` spelling is deprecated (Houdini 21.0, "Use karmarendersettings instead").
+- Type names differ by context: the LOP inside /stage is `usdrender_rop`; the ROP in /out is `usdrender`.
 
 ### 3. Shot assembly — layered, NOT a single linear chain
 
@@ -207,12 +207,12 @@ stage.layoutChildren()
 import hou
 
 # After building the Solaris chain in /stage:
-# Karma LOP feeds usdrender_rop ROP in /out
+# Karma LOP feeds usdrender ROP in /out
 
 # Karma render-settings LOP (inside /stage, before OUTPUT null).
 # NOTE: the old monolithic `karma` LOP is deprecated (Houdini 21.0, "Replaced
 # by Karma Render Settings and USD Render") -- author karmarendersettings for
-# the settings/output prims and let a usdrender_rop execute them.
+# the settings/output prims and let a usdrender execute them.
 stage = hou.node("/stage")
 karma = stage.createNode("karmarendersettings", "karma_render")
 karma.parm("camera").set("/shot_cam")
@@ -223,7 +223,7 @@ karma.parm("picture").set("$HIP/render/$HIPNAME.$OS.$F4.exr")
 
 # ROP (in /out)
 out_net = hou.node("/out")
-rop = out_net.createNode("usdrender_rop", "render_rop")
+rop = out_net.createNode("usdrender", "render_rop")
 rop.parm("loppath").set("/stage/karma_render")
 rop.parm("outputimage").set("$HIP/render/$HIPNAME.$OS.$F4.exr")
 rop.parm("soho_foreground").set(1)  # Wait for render to finish before returning
@@ -241,7 +241,7 @@ rop.parm("soho_foreground").set(1)  # Wait for render to finish before returning
 8. **HDRI on dome light** for environment lighting — dome exposure ~0.25 for studio HDRI
 9. **Camera focalLength in mm**: 25=wide, 50=standard, 85=portrait
 10. **OUTPUT null with display flag** at chain end — convention for render/display output
-11. **soho_foreground=1** on usdrender_rop ROP for synchronous file write
+11. **soho_foreground=1** on usdrender ROP for synchronous file write
 12. **Set picture on Karma LOP AND outputimage on ROP** for reliable output paths
 
 ## Auto-Assembly Tool
@@ -266,7 +266,7 @@ sopcreate/sopimport  100   (geometry)
 materiallibrary      200   (materials)
 assignmaterial       220   (assignment)
 camera               400   (camera)
-rectlight            500   (area light)
+light                500   (area light)
 distantlight         500   (distant light)
 domelight            600   (environment)
 karmarendersettings 700  (render settings)

@@ -2,9 +2,9 @@
 
 ## Triggers
 kinefx, kine fx, kinefx rig, kinefx skeleton, kinefx retarget, kinefx ik, full body ik,
-fbik, rigfullbodyik, bonedeform, bonecapture, bone capture, bone deform, motion clip,
-motionclip, motionclipblend, motionclipsequence, retargetbiped, mappoints, rig stash pose,
-rig_stashpose, kinefx fbx, kinefx usd, kinefx bvh, joint attribute, transform attribute,
+fbik, kinefx::fullbodyik, bonedeform, bonecapture, bone capture, bone deform, motion clip,
+motionclip, motionclipblend, motionclipsequence, kinefx::biped_retarget, mappoints, rig stash pose,
+kinefx::rigstashpose, kinefx fbx, kinefx usd, kinefx bvh, joint attribute, transform attribute,
 skin weights, capture weights, procedural rig, kinefx vex, skeleton sop, kinefx crowd
 
 ## Context
@@ -25,14 +25,14 @@ geo = obj.createNode("geo", "kinefx_rig")
 geo.moveToGoodPosition()
 
 # Skeleton SOP: builds joint hierarchy from UI
-skel = geo.createNode("skeleton", "skeleton1")
+skel = geo.createNode("kinefx::skeleton", "skeleton1")
 
 # Rig Pose: set initial pose interactively
-rigpose = geo.createNode("rigpose", "rigpose1")
+rigpose = geo.createNode("kinefx::rigpose", "rigpose1")
 rigpose.setInput(0, skel)
 
 # Stash rest pose — MUST do this before animation
-stash = geo.createNode("rig_stashpose", "stashpose1")
+stash = geo.createNode("kinefx::rigstashpose", "stashpose1")
 stash.setInput(0, rigpose)
 
 # Output null
@@ -55,8 +55,8 @@ geo = obj.createNode("geo", "fbx_character")
 file_sop = geo.createNode("file", "fbx_in")
 file_sop.parm("file").set("D:/Characters/hero.fbx")
 
-# kinefx_characterunpack splits packed character into skeleton + skin
-unpack = geo.createNode("kinefx_characterunpack", "unpack1")
+# kinefx::characterunpack splits packed character into skeleton + skin
+unpack = geo.createNode("kinefx::characterunpack", "unpack1")
 unpack.setInput(0, file_sop)
 # Output 0 = skeleton (points+lines), Output 1 = skin mesh
 
@@ -144,12 +144,12 @@ bvh.setInput(0, src_file)
 tgt_file = geo.createNode("file", "target_skel")
 tgt_file.parm("file").set("D:/Characters/hero_rest.bgeo")
 
-# retargetbiped: auto-maps standard biped joints
-retarget = geo.createNode("retargetbiped", "retarget1")
+# kinefx::biped_retarget: auto-maps standard biped joints
+retarget = geo.createNode("kinefx::biped_retarget", "retarget1")
 retarget.setInput(0, bvh)        # input 0 = source animated skeleton
 retarget.setInput(1, tgt_file)   # input 1 = target rest skeleton
 
-# Key retargetbiped parameters
+# Key kinefx::biped_retarget parameters
 retarget.parm("sourcerestpose").set(0)   # 0=use first frame as rest, 1=external input
 retarget.parm("targetrestpose").set(0)
 retarget.parm("scalemotion").set(1)      # 1=scale motion to match target proportions
@@ -167,7 +167,7 @@ import hou
 
 geo_node = hou.node("/obj/retarget_rig")
 
-mappts = geo_node.createNode("mappoints", "name_map")
+mappts = geo_node.createNode("kinefx::mappoints", "name_map")
 mappts.setInput(0, geo_node.node("bvh_import"))   # source skeleton
 mappts.setInput(1, geo_node.node("target_skel"))  # target skeleton
 
@@ -199,10 +199,10 @@ geo = obj.createNode("geo", "fbik_rig")
 skel = geo.createNode("file", "rest_skel")
 skel.parm("file").set("D:/Characters/hero_rest.bgeo")
 
-stash = geo.createNode("rig_stashpose", "stash1")
+stash = geo.createNode("kinefx::rigstashpose", "stash1")
 stash.setInput(0, skel)
 
-fbik = geo.createNode("rigfullbodyik", "fbik1")
+fbik = geo.createNode("kinefx::fullbodyik", "fbik1")
 fbik.setInput(0, stash)   # skeleton with rest pose attribute
 
 # --- FBIK parameters ---
@@ -243,7 +243,7 @@ geo.layoutChildren()
 
 ```vex
 // VEX: manually drive an IK target position from an animated null
-// Place in a wrangle BEFORE the rigfullbodyik node
+// Place in a wrangle BEFORE the kinefx::fullbodyik node
 // Run over: Points, @name == "L_hand_target"
 
 // Read target position from a world-space reference object
@@ -269,7 +269,7 @@ geo = obj.createNode("geo", "motion_clips")
 anim_skel = geo.createNode("file", "walk_anim")
 anim_skel.parm("file").set("D:/Characters/walk_cycle.bgeo.sc")
 
-clip_create = geo.createNode("motionclip", "clip_walk")
+clip_create = geo.createNode("kinefx::motionclip", "clip_walk")
 clip_create.setInput(0, anim_skel)
 clip_create.parm("clipname").set("walk")
 clip_create.parm("startframe").set(1)
@@ -280,7 +280,7 @@ clip_create.parm("loopable").set(1)   # 1=mark as loopable for sequencing
 run_anim = geo.createNode("file", "run_anim")
 run_anim.parm("file").set("D:/Characters/run_cycle.bgeo.sc")
 
-clip_run = geo.createNode("motionclip", "clip_run")
+clip_run = geo.createNode("kinefx::motionclip", "clip_run")
 clip_run.setInput(0, run_anim)
 clip_run.parm("clipname").set("run")
 clip_run.parm("startframe").set(1)
@@ -288,7 +288,7 @@ clip_run.parm("endframe").set(20)
 clip_run.parm("loopable").set(1)
 
 # --- Blend between two clips ---
-blend = geo.createNode("motionclipblend", "blend_walk_run")
+blend = geo.createNode("kinefx::motionclipblend", "blend_walk_run")
 blend.setInput(0, clip_create)   # clip A
 blend.setInput(1, clip_run)      # clip B
 
@@ -300,7 +300,7 @@ blend.parm("blendtype").set(0)   # 0=crossfade, 1=additive
 blend.parm("loopmode").set(1)    # 1=loop, 0=clamp, 2=ping-pong
 
 # --- Sequence clips end-to-end ---
-seq = geo.createNode("motionclipsequence", "sequence1")
+seq = geo.createNode("kinefx::motionclipsequence", "sequence1")
 seq.setInput(0, clip_create)   # first clip
 seq.setInput(1, clip_run)      # appended after
 seq.parm("blendframes").set(5) # 5-frame crossfade at transition
@@ -493,7 +493,7 @@ f = geo.createNode("file", "fbx_file")
 f.parm("file").set("D:/Characters/character.fbx")
 # Houdini auto-detects FBX and unpacks into packed character geo
 
-unpack = geo.createNode("kinefx_characterunpack", "unpack")
+unpack = geo.createNode("kinefx::characterunpack", "unpack")
 unpack.setInput(0, f)
 # output 0 = skeleton, output 1 = skin mesh
 
@@ -557,11 +557,11 @@ geo.layoutChildren()
 
 **Mesh doesn't deform**: The mesh is missing capture weight attributes. Run `bonecapture` on the rest pose mesh *before* connecting to `bonedeform`. The rest skeleton input on `bonedeform` must match the skeleton used during capture.
 
-**Joints flip during animation**: Gimbal lock or IK instability. Increase `rigfullbodyik` damping (try 0.5-0.8). Check that rotation order on joints is consistent (default XYZ). Degenerate rest pose (zero-length bones) also causes flipping — verify all joints have non-zero separation.
+**Joints flip during animation**: Gimbal lock or IK instability. Increase `kinefx::fullbodyik` damping (try 0.5-0.8). Check that rotation order on joints is consistent (default XYZ). Degenerate rest pose (zero-length bones) also causes flipping — verify all joints have non-zero separation.
 
-**Retarget produces wrong poses**: Joint name mapping in `mappoints` is incorrect or rest poses don't match. Both source and target skeletons must be in a neutral T-pose or A-pose *at the rest pose frame*. Use `rig_stashpose` on both before retargeting.
+**Retarget produces wrong poses**: Joint name mapping in `mappoints` is incorrect or rest poses don't match. Both source and target skeletons must be in a neutral T-pose or A-pose *at the rest pose frame*. Use `kinefx::rigstashpose` on both before retargeting.
 
-**Skeleton not visible**: Display flag not set, or the geometry is empty because `kinefx_characterunpack` output index is wrong (0=skeleton, 1=mesh — easy to swap).
+**Skeleton not visible**: Display flag not set, or the geometry is empty because `kinefx::characterunpack` output index is wrong (0=skeleton, 1=mesh — easy to swap).
 
 **Skin weights bleed across body parts**: Capture radius on `bonecapture` is too large, or Biharmonic method is bleeding through thin geometry. Lower `captureradius`, switch to Proximity for initial pass, then paint corrections with `bonecapturepainter`.
 

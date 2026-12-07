@@ -41,10 +41,29 @@ def _invalid_type_hint(parent_node, node_type: str):
     """The nearest-real-types sentence for a type that is not in
     ``parent_node``'s child category, or None if the catalogue is unreadable."""
     try:
+        from ..core.type_alias import no_such_type_hint
         from ..core.type_suggest import live_hint
-        return live_hint(str(node_type), parent_node.childTypeCategory())
+        category = parent_node.childTypeCategory()
+        # NOSUCHLOP (12-07): 'geo', 'stagein', 'rect' on /stage get one fixed
+        # "use X" sentence instead of a closest-spelling list.
+        return (no_such_type_hint(str(node_type), category)
+                or live_hint(str(node_type), category))
     except Exception as exc:  # noqa: BLE001 -- guidance is best-effort; the raw error stands
         _log.debug("create_node: type hint unavailable: %s", exc)
+        return None
+
+
+def _resolve_type_alias(parent_node, node_type: str):
+    """A real type for a near-miss name in ``parent_node``'s child category,
+    or None. Only called after Houdini rejected ``node_type``."""
+    try:
+        from ..core.type_alias import resolve
+        category = parent_node.childTypeCategory()
+        return resolve(str(node_type),
+                       lambda candidate: hou.nodeType(category, candidate) is not None,
+                       category=category)
+    except Exception as exc:  # noqa: BLE001 -- repair is best-effort; the hint path stands
+        _log.debug("create_node: type alias unavailable: %s", exc)
         return None
 
 
@@ -75,35 +94,49 @@ class NodeHandlerMixin:
             # deliberately. Matches the handlers_cops/_usd/_material/batch/execute
             # inline-wrap pattern; the non-mutating parent lookup stays outside.
             with hou.undos.group("synapse_node_create"):
+                created_type = node_type
                 try:
                     if name:
-                        new_node = parent_node.createNode(node_type, name)
+                        new_node = parent_node.createNode(created_type, name)
                     else:
-                        new_node = parent_node.createNode(node_type)
+                        new_node = parent_node.createNode(created_type)
                 except Exception as exc:
                     # TYPEHINT (10/1): a bare "Invalid node type name" let the
                     # model guess fifteen spellings in a row. Answer with the
                     # closest real types in this network's category instead.
                     if "invalid node type" not in str(exc).lower():
                         raise
-                    hint = _invalid_type_hint(parent_node, node_type)
-                    if hint is None:
-                        raise
-                    raise ValueError(hint) from exc
+                    # TYPEALIAS (12-06): a near miss such as 'lop_camera' or
+                    # 'usd_cam' is repaired here instead of costing a model round.
+                    resolved = _resolve_type_alias(parent_node, created_type)
+                    if resolved is None:
+                        hint = _invalid_type_hint(parent_node, created_type)
+                        if hint is None:
+                            raise
+                        raise ValueError(hint) from exc
+                    created_type = resolved
+                    if name:
+                        new_node = parent_node.createNode(created_type, name)
+                    else:
+                        new_node = parent_node.createNode(created_type)
 
                 new_node.moveToGoodPosition()
 
                 result = {
                     "path": new_node.path(),
-                    "type": node_type,
+                    "type": created_type,
                     "name": new_node.name(),
                 }
+                if created_type != node_type:
+                    from ..core.type_alias import resolution_note
+                    result["type_requested"] = node_type
+                    result["note"] = resolution_note(node_type, created_type)
 
                 # Auto-populate materiallibrary with MaterialX shader nodes.
                 # Professional VFX artists expect a materiallibrary to contain
                 # a ready-to-use MaterialX standard surface shader — creating
                 # an empty materiallibrary is never useful.
-                if node_type in ("materiallibrary",):
+                if created_type in ("materiallibrary",):
                     try:
                         new_node.cook(force=True)
                         mat_name = new_node.name()

@@ -396,7 +396,7 @@ def create_geometry_clip_sequence(parent="/stage",
         print(f"Couldn't find node at {parent}")
         return
 
-    geo_clip = stage.createNode("geometryclipsequence", name)
+    geo_clip = stage.createNode("geoclipsequence", name)
 
     # File pattern for the sequence
     geo_clip.parm("filepath").set(f"{sequence_dir}{file_pattern}")

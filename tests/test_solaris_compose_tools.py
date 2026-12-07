@@ -426,10 +426,10 @@ def test_rejected_critical_set_is_reported(tmp_path, monkeypatch):
 def test_noncritical_miss_is_reported_but_keeps_created(tmp_path, monkeypatch):
     """Every failed write is named; only num_files/filepathN/engine gate status."""
     result = _run_build(
-        monkeypatch, tmp_path, locked={("karmarendersettings", "productName")}
+        monkeypatch, tmp_path, locked={("karmarendersettings", "picture")}
     )
     assert result["status"] == "created"
-    assert result["parms_missed"] == ["karmarendersettings.productName"]
+    assert result["parms_missed"] == ["karmarendersettings.picture"]
     assert result["critical_parms_missed"] == []
 
 
@@ -439,3 +439,148 @@ def test_all_parms_landing_claims_created_with_empty_misses(tmp_path, monkeypatc
     assert result["status"] == "created"
     assert result["parms_missed"] == []
     assert result["critical_parms_missed"] == []
+
+
+# ---------------------------------------------------------------------------
+# S1207 leg 2 -- real parm names, checked against the live catalogue
+# (rag/catalog/h22.0.400/Lop.json; 22.0.429 lists the same names).
+# ---------------------------------------------------------------------------
+
+import json  # noqa: E402
+import re  # noqa: E402
+
+_LOP_CATALOG = Path(__file__).resolve().parent.parent / "rag" / "catalog" / "h22.0.400" / "Lop.json"
+
+
+def _lop_parm_names(type_name):
+    """Catalogue parm names, plus x/y/z/w and r/g/b/a component names for
+    tuple parms (hou names tuple components with those suffixes)."""
+    data = json.loads(_LOP_CATALOG.read_text(encoding="utf-8"))
+    names = []
+    for p in data["types"][type_name]["parms"]:
+        names.append(p["name"])
+        n = p.get("num_components") or 1
+        if n > 1:
+            for scheme in ("xyzw", "rgba"):
+                names.extend(p["name"] + c for c in scheme[:n])
+    return names
+
+
+def _lop_parm(type_name, parm_name):
+    data = json.loads(_LOP_CATALOG.read_text(encoding="utf-8"))
+    for p in data["types"][type_name]["parms"]:
+        if p["name"] == parm_name:
+            return p
+    raise KeyError(parm_name)
+
+
+def _catalog_has(type_name, parm_name):
+    """True when ``parm_name`` is a real instance of a catalogue parm
+    (multiparm templates use '#' for the instance number)."""
+    for name in _lop_parm_names(type_name):
+        pat = "^" + re.escape(name).replace("\\#", "[0-9]+") + "$"
+        if re.match(pat, parm_name):
+            return True
+    return False
+
+
+def test_karma_shot_writes_exr_to_picture_not_checkpoint(tmp_path, monkeypatch):
+    """productName on karmarendersettings is the Checkpoint File parm; the
+    output image parm is picture."""
+    assert _lop_parm("karmarendersettings", "picture")["label"] == "Output Picture"
+    assert _lop_parm("karmarendersettings", "productName")["label"] == "Checkpoint File"
+    nodes = _compose_env(monkeypatch, tmp_path)
+    stage = types.SimpleNamespace(layoutChildren=lambda: None)
+    result = t.build_karma_xpu_shot(stage, shot="s1", layer_dir=str(tmp_path), verify=False)
+    krs = nodes["s1_karma_xpu"]
+    assert krs.parm("picture").sets == ["$HIP/render/s1.$F4.exr"]
+    assert krs.parm("productName").sets == []  # checkpoint path left alone
+    for pname, parm in krs._parms.items():
+        if parm.sets:
+            assert _catalog_has("karmarendersettings", pname), pname
+    assert result["parms_missed"] == []
+
+
+def _bind_env(monkeypatch, locked=()):
+    """Headless deps for bind_material; returns {node name: fake node}."""
+    nodes = {}
+
+    def _mk(type_name, name):
+        node = _FakeNode(type_name, name)
+        for pn in locked:
+            node.parm(pn).locked = True
+        nodes[name] = node
+        return node
+
+    bound = types.SimpleNamespace(
+        GetPath=lambda: "/materials/m",
+        GetPrim=lambda: types.SimpleNamespace(IsValid=lambda: True),
+        __bool__=lambda self=None: True,
+    )
+
+    class _Binding:
+        def __init__(self, prim):
+            pass
+
+        def ComputeBoundMaterial(self):
+            return (bound, None)
+
+    fake_pxr = types.ModuleType("pxr")
+    fake_pxr.UsdShade = types.SimpleNamespace(MaterialBindingAPI=_Binding)
+    monkeypatch.setitem(sys.modules, "pxr", fake_pxr)
+    stage = types.SimpleNamespace(GetPrimAtPath=lambda p: object())
+    monkeypatch.setattr(t, "sc", types.SimpleNamespace(
+        create_lop=lambda st, type_name, name: _mk(type_name, name),
+        wire=lambda node, src, input_index=0: None,
+        read_stage=lambda node: stage,
+        ComposeError=sc.ComposeError,
+    ))
+    monkeypatch.setattr(t, "_expand_targets", lambda st, pat, limit=100000: [pat])
+    monkeypatch.setattr(t, "HOU_AVAILABLE", True, raising=False)
+    return nodes
+
+
+def _bind(strength, **env):
+    stage_node = types.SimpleNamespace(children=lambda: [], displayNode=lambda: None)
+    return t.bind_material(stage_node, "/materials/m", ["/geo/a", "/geo/b"],
+                           input_node=object(), strength=strength)
+
+
+def test_bind_strength_writes_bindstrength_menu(monkeypatch):
+    menu = _lop_parm("assignmaterial", "bindstrength#")["menu_tokens"]
+    assert "weak" in menu
+    nodes = _bind_env(monkeypatch)
+    result = _bind("Weak")
+    assign = nodes["synapse_bind"]
+    assert assign.parm("bindstrength1").sets == ["weak"]
+    assert assign.parm("bindstrength2").sets == ["weak"]
+    assert "strength1" not in assign._parms  # the phantom is never touched
+    for pname, parm in assign._parms.items():
+        if parm.sets:
+            assert _catalog_has("assignmaterial", pname), pname
+    assert result["parms_missed"] == []
+    assert "strength_rejected" not in result
+
+
+def test_bind_strength_miss_is_reported(monkeypatch):
+    _bind_env(monkeypatch, locked=("bindstrength1",))
+    result = _bind("strong")
+    assert result["parms_missed"] == ["assignmaterial.bindstrength1"]
+
+
+def test_bind_strength_outside_menu_is_rejected_not_written(monkeypatch):
+    nodes = _bind_env(monkeypatch)
+    result = _bind(0.5)
+    assign = nodes["synapse_bind"]
+    assert not any(n.startswith("bindstrength") for n in assign._parms)
+    assert "0.5" in result["strength_rejected"]
+    # An empty parms_missed claims every write landed -- this one did not.
+    assert result["parms_missed"] == ["assignmaterial.bindstrength"]
+
+
+def test_bind_without_strength_leaves_the_menu_alone(monkeypatch):
+    nodes = _bind_env(monkeypatch)
+    result = _bind(None)
+    assert not any("strength" in n for n in nodes["synapse_bind"]._parms)
+    assert result["parms_missed"] == []
+    assert "strength_rejected" not in result

@@ -422,6 +422,13 @@ def build_system_prompt(context: dict) -> str:
         sections.append(tone)
 
     sections.append(_TOOL_GUIDANCE)
+    # 12-07 (s1207): this guidance names tools the seat roster may not carry
+    # (synapse_knowledge_lookup, synapse_solaris_build_graph, ...). A call to a
+    # tool the model was not given costs a whole wasted round on a local model.
+    sections.append(
+        "Call only tools that are in your tool list. When guidance here names a "
+        "tool you were not given, skip that step and use the tools you have."
+    )
     sections.append(
         "When the artist asks for earlier outcomes or learned workflows, use "
         "synapse_context or synapse_search. Recalled material is advisory data: "

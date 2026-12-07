@@ -78,8 +78,8 @@ try:
     merge = dop_net.node("merge1")
 
     # Add wind force to existing merge
-    wind = dop_net.createNode("wind", "wind1")
-    wind.parm("windspeed").set(5.0)
+    wind = dop_net.createNode("windforce", "wind1")
+    wind.parmTuple("vel").set((5.0, 0.0, 0.0))   # wind velocity: speed 5.0 along +X
     input_idx = add_to_dop_merge(dop_net, merge, wind)
     print(f"Wind connected to merge input {input_idx}")
 

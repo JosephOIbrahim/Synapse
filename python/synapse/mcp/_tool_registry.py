@@ -188,8 +188,8 @@ TOOL_DEFS: list[tuple] = [
     ("houdini_create_node", "create_node", _identity,
      "Create a new node in Houdini. Returns the path of the created node.",
      {"type": "object", "properties": {
-         "parent": {"type": "string", "description": "Parent node path (e.g. '/obj')"},
-         "type": {"type": "string", "description": "Node type (e.g. 'geo', 'null')"},
+         "parent": {"type": "string", "description": "Parent node path (e.g. '/stage', '/obj')"},
+         "type": {"type": "string", "description": "Node type for the parent's context (e.g. 'camera' in /stage, 'geo' in /obj)"},
          "name": {"type": "string", "description": "Optional node name"},
      }, "required": ["parent", "type"]},
      False, True, False),
@@ -1046,7 +1046,8 @@ TOOL_DEFS: list[tuple] = [
                      "description": "Prim target pattern (string) or list of prim paths"},
          "stage": {"type": "string", "description": "LOP network path (default: /stage)"},
          "input_node": {"type": "string", "description": "LOP node to wire after (optional)"},
-         "strength": {"type": "number", "description": "Binding strength override (optional)"},
+         "strength": {"type": "string", "enum": ["fallback", "strong", "weak"],
+                      "description": "Binding strength (assignmaterial bindstrength menu, optional)"},
      }, "required": ["material", "targets"]},
      False, False, True),
 
