@@ -273,3 +273,29 @@ def test_nan_in_a_card_file_is_refused(tmp_path, remote):
     p = _plan(tmp_path, repo, base)
     _refused(tmp_path, repo, p, evidence(tmp_path, repo, p, recall_first_try_rate=math.nan),
              "recall_first_try_rate", origin, base)
+
+
+# ---------------------------------------------------------------- the seam with the scorecard
+
+def test_what_the_scorecard_records_is_what_the_gate_accepts(tmp_path, remote, monkeypatch):
+    """No hand-built target block: harness/scorecard/run.py resolves the substrate in a
+    worktree at each commit, and the gate binds exactly that to the release."""
+    sys_path = __import__("sys").path
+    sys_path.insert(0, str(release.Path(release.__file__).resolve().parents[1] / "scorecard"))
+    import run as scorecard  # noqa: E402
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    head = _head(repo, p)
+    blocks = {}
+    for role, commit in (("baseline", base), ("candidate", head)):
+        wt = tmp_path / f"wt_{role}"
+        sh(repo, "git", "worktree", "add", "-q", "--detach", str(wt), commit)
+        monkeypatch.setattr(scorecard, "TARGET_PYTHONPATH", [str(wt / "src")])
+        blocks[role] = scorecard.resolve_target("moneta", str(wt), "moneta", cwd=str(scorecard.HERE))
+    release._bind_cards({"target": blocks["baseline"], "head": "5" * 40},
+                        {"target": blocks["candidate"], "head": "5" * 40},
+                        name="moneta", repo=repo, commit=head, base_commit=base)
+    with pytest.raises(release.ReleaseRefused, match="never measured"):
+        release._bind_cards({"target": blocks["candidate"], "head": "5" * 40},
+                            {"target": blocks["candidate"], "head": "5" * 40},
+                            name="moneta", repo=repo, commit=head, base_commit=base)

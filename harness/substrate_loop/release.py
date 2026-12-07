@@ -95,7 +95,7 @@ CANDIDATE_CARD = "scorecard/candidate.json"
 #: alike (git applies insteadOf/pushInsteadOf before printing get-url). A remote
 #: rewritten to point anywhere else refuses. The slug is what gh gets as --repo,
 #: so GH_REPO or the folder's own gh default can never pick the target.
-#: Hanish's URL follows the other two; it was not on this machine to read.
+#: All three confirmed on GitHub 2026-12-07 (coordinator; Hanish is public, HEAD 26d83c49).
 ORIGINS = {
     "moneta": ("JosephOIbrahim/Moneta", r"^(https://github\.com/|git@github\.com:)JosephOIbrahim/Moneta(\.git)?/?$"),
     "hanish": ("JosephOIbrahim/Hanish", r"^(https://github\.com/|git@github\.com:)JosephOIbrahim/Hanish(\.git)?/?$"),
