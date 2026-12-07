@@ -408,7 +408,15 @@ def _frame_if_untouched(parent_node, nodes, current):
         # Whatever that left (it selects before it frames, so a failed framing
         # can still have moved the selection) is the state SYNAPSE last saw;
         # the view is re-read once the animated move has ended.
-        ui_hands.schedule_settle(ui_hands.mark_seen(), _FRAME_TRANSITION)
+        # The current node is recorded as the one SYNAPSE set: the editor
+        # reports the old one until the event loop turns (ui_hands.mark_seen).
+        set_current = None
+        if current is not None:
+            try:
+                set_current = current.path()
+            except Exception as exc:  # noqa: BLE001 -- the read-back then stands
+                logger.debug("build_graph: current node path unreadable: %s", exc)
+        ui_hands.schedule_settle(ui_hands.mark_seen(set_current), _FRAME_TRANSITION)
         if framed:
             return True, None
         return False, "no Network Editor showing this network could be framed"

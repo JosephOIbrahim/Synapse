@@ -111,15 +111,27 @@ def _same_bounds(a, b):
     return all(abs(x - y) <= _BOUNDS_TOLERANCE for x, y in zip(a, b))
 
 
-def mark_seen():
+def mark_seen(set_current=None):
     """Record the state as it is now as the one SYNAPSE last saw.
 
     Called when a panel turn starts and after a build has framed its nodes.
+    ``set_current`` is the path of the node SYNAPSE has just made current, if
+    any: every Network Editor showing that node's network records it as its
+    current node. On 22.0.400 ``NetworkEditor.currentNode()`` still reports the
+    previous node right after ``setCurrent`` (measured live: the read-back gave
+    the old node, the same read a moment later the new one), so recording the
+    read-back blamed SYNAPSE's own change on the artist and the next build in
+    the same turn was never framed.
     Returns the new baseline's generation (0 when the state is unreadable, in
     which case there is no baseline and the next build leaves the UI alone).
     """
     global _baseline, _generation, _settling_until
     state = _read_state()
+    if state is not None and set_current:
+        network = set_current.rsplit("/", 1)[0] or "/"
+        for seen in state["editors"].values():
+            if seen["pwd"] == network:
+                seen["current"] = set_current
     with _lock:
         _baseline = state
         _settling_until = 0.0

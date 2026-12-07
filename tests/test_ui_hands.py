@@ -274,6 +274,34 @@ class TestBuildFramesOnlyWhenUntouched:
         assert graph_mod._frame_if_untouched(object(), [object()], None)[0] is False
         assert frame.call_count == 2
 
+    def test_the_current_node_synapse_set_is_recorded_before_the_editor_reports_it(
+            self, world, monkeypatch):
+        # Live on 22.0.400: right after setCurrent the Network Editor still
+        # reports the previous current node; the next read reports the new one.
+        # Recording the read-back blamed SYNAPSE's own change on the artist,
+        # and the second build of a turn was never framed.
+        frame, settle = self._arm(monkeypatch)
+        ui_hands.mark_seen()
+
+        def synapse_selects_editor_lags(parent, nodes, current):
+            world.selection[:] = ["/stage/rim"]
+            return True          # editors[0].current still reads /stage/key
+        frame.side_effect = synapse_selects_editor_lags
+        rim = _Node("/stage/rim")
+        assert graph_mod._frame_if_untouched(object(), [object()], rim) == (True, None)
+        world.editors[0].current = "/stage/rim"      # the event loop turns
+        assert ui_hands.artist_untouched() == (True, None)
+        assert graph_mod._frame_if_untouched(object(), [object()], rim) == (True, None)
+        assert frame.call_count == 2
+        # the artist making another node current is still a touch
+        world.editors[0].current = "/stage/key"
+        assert graph_mod._frame_if_untouched(object(), [object()], rim)[0] is False
+
+    def test_a_set_current_in_another_network_changes_no_editor(self, world):
+        ui_hands.mark_seen("/obj/geo1")
+        assert ui_hands._baseline["editors"]["panetab7"]["current"] == "/stage/key"
+        assert ui_hands.artist_untouched() == (True, None)
+
     def test_no_editor_reports_why(self, world, monkeypatch):
         self._arm(monkeypatch, framed=False)
         ui_hands.mark_seen()
