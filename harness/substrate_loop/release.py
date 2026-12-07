@@ -368,7 +368,7 @@ def check_evidence(path, *, run_dir: Path, target: str, commit: str, repo, base_
     stored_baseline(run_dir, state)  # and it is still the one the loop stored at run start
     base, cand = cards["baseline_card"], cards["candidate_card"]
     _bind_cards(base, cand, name=target, repo=repo, commit=commit, base_commit=base_commit)
-    for key in ("split", "model"):
+    for key in ("split", "model", "build_provider", "endpoint"):
         if base.get(key) != cand.get(key):
             raise ReleaseRefused(f"the cards differ in {key}: {base.get(key)!r} vs {cand.get(key)!r}")
     if base["scorer"]["sha256"] != cand["scorer"]["sha256"]:

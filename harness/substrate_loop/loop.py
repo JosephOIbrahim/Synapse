@@ -190,8 +190,12 @@ def release_scorecard_settings(sc, target: dict, name: str | None = None) -> dic
     if exercise and exercise not in [x.strip() for x in str(parts).split(",")]:
         raise SystemExit(f"release_scorecard parts must include {exercise}: it is the part that proves "
                          f"{name}'s code ran, and a card without it cannot release")
+    provider = sc.get("build_provider", "ollama")
+    if provider not in ("ollama", "custom") or (provider == "custom" and not sc.get("endpoint")):
+        raise SystemExit("release_scorecard build_provider is ollama, or custom with an \"endpoint\"")
     return {"model": str(sc["model"]), "split": sc.get("split", "evolve"), "runs": int(sc.get("runs", 3)),
-            "parts": parts, "timeout_s": int(sc.get("timeout_s", 14400))}
+            "parts": parts, "timeout_s": int(sc.get("timeout_s", 14400)),
+            "build_provider": provider, "endpoint": str(sc.get("endpoint") or "")}
 
 
 def score_release_card(name: str, target: dict, sc: dict, checkout: str, out_dir: Path) -> Path:
@@ -200,6 +204,8 @@ def score_release_card(name: str, target: dict, sc: dict, checkout: str, out_dir
     cmd = [sys.executable, "-B", str(SCORECARD_RUN), "--split", sc["split"], "--out", str(out_dir),
            "--model", sc["model"], "--runs", str(sc["runs"]), "--parts", sc["parts"],
            "--target-name", name, "--target-repo", checkout, "--import-name", target["import_name"]]
+    if sc.get("build_provider", "ollama") != "ollama":
+        cmd += ["--build-provider", sc["build_provider"], "--endpoint", sc["endpoint"]]
     for p in target["downstream_pythonpath"]:
         cmd += ["--target-pythonpath", expand(p, checkout)]
     ok, out = run_cmd(cmd, cwd=str(SYNAPSE_ROOT), timeout=sc["timeout_s"])

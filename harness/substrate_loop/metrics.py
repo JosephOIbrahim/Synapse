@@ -101,6 +101,10 @@ def _scorecard(spec, cwd, env, timeout):
         cmd = [sys.executable, "-B", str(SCORECARD), "--split", "evolve", "--repo", cwd, "--out", td,
                "--parts", spec.get("parts", "recall")]
         cmd += [str(a) for a in spec.get("args", [])]
+        if spec.get("build_provider") and "--build-provider" not in cmd:  # e.g. the seat's llama.cpp
+            cmd += ["--build-provider", str(spec["build_provider"])]
+            if spec.get("endpoint"):
+                cmd += ["--endpoint", str(spec["endpoint"])]
         if "--model" not in cmd and "--no-model" not in cmd:
             model = spec.get("model") or (env or {}).get("SYNAPSE_SCORECARD_MODEL") or os.environ.get(
                 "SYNAPSE_SCORECARD_MODEL")
