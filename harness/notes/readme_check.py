@@ -9,8 +9,8 @@ careful. A stale version string is worse: the download button 404s.
 What this proves, and what it does not
 --------------------------------------
 It proves the SOURCE declares what this file checks: every diagram node resolves
-to the signal-blue palette (white, pale or tinted fill, #0A0A0A ink, #6A9BC3 or
-#2F5878 stroke, edges pinned by ``linkStyle default``), the page's current-release pointers
+to the two-tone signal-blue palette (white fill, #0A0A0A ink, #2F5878 stroke,
+edges pinned by ``linkStyle default``), the page's current-release pointers
 name VERSION, every release page it links exists, and the tool count matches the
 module the page itself names as its producer.
 
@@ -62,6 +62,11 @@ Third revision: the README moved from the two-orange palette to the signal-blue
 palette, so WANT_FILLS, WANT_STROKES and WANT_LINK follow. The negative controls
 keep the same shapes - grey strokes, an off-palette fill, no linkStyle - against
 the new colours, so the instrument can still disagree.
+
+Fourth revision: the diagrams went strictly two-tone to match the wordmark - white fill,
+ink text, one signal blue for every stroke and edge. Artist and SYNAPSE steps differ by
+stroke weight and dash, not colour. The retired light blue #6A9BC3 is now a negative
+control of its own.
 """
 from __future__ import annotations
 
@@ -72,10 +77,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # The declared styling. One place, so the check and the expectation cannot drift.
-WANT_FILLS = ("#FFFFFF", "#F4F7FA", "#E9F1F8")  # default, artist, synapse fills
+WANT_FILLS = ("#FFFFFF",)  # one fill for every class
 WANT_INK = "#0A0A0A"
-WANT_STROKES = ("#6A9BC3", "#2F5878")  # artist-side and synapse-side stroke
-WANT_LINK = "linkStyle default stroke:#6A9BC3"
+WANT_STROKES = ("#2F5878",)  # one signal blue; weight and dash tell the classes apart
+WANT_LINK = "linkStyle default stroke:#2F5878"
 
 NODE_REF = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?=[\[\{\(])")
 CLASS_DEF = re.compile(r"^classDef\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$")
@@ -223,16 +228,18 @@ WRONG_INK_CONTROL = """flowchart LR
     class A,B dark
 """
 
-_LINK = "    linkStyle default stroke:#6A9BC3\n"
+_LINK = "    linkStyle default stroke:#2F5878\n"
 GREY_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
                 "    classDef default fill:#333333,stroke:#333333,color:#FFFFFF\n" + _LINK)
 OFF_DEFAULT_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                       "    classDef default fill:#FF0000,stroke:#6A9BC3,color:#0A0A0A\n" + _LINK)
+                       "    classDef default fill:#FF0000,stroke:#2F5878,color:#0A0A0A\n" + _LINK)
 NO_LINK_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                   "    classDef default fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A\n")
+                   "    classDef default fill:#FFFFFF,stroke:#2F5878,color:#0A0A0A\n")
+RETIRED_BLUE_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
+                        "    classDef default fill:#FFFFFF,stroke:#6A9BC3,color:#0A0A0A\n" + _LINK)
 GOOD_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                "    classDef default fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A\n"
-                "    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A\n"
+                "    classDef default fill:#FFFFFF,stroke:#2F5878,color:#0A0A0A\n"
+                "    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A\n"
                 "    class B synapse\n" + _LINK)
 
 BAD_CONTROLS = (
@@ -241,6 +248,7 @@ BAD_CONTROLS = (
     ("retired grey palette", GREY_CONTROL),
     ("off-palette default", OFF_DEFAULT_CONTROL),
     ("no linkStyle", NO_LINK_CONTROL),
+    ("retired light-blue stroke", RETIRED_BLUE_CONTROL),
 )
 
 

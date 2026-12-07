@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/synapse-lockup-dark.svg">
-    <img src="assets/synapse-lockup.svg" alt="SYNAPSE" width="331">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/synapse-wordmark-dark.svg">
+    <img src="assets/synapse-wordmark.svg" alt="SYNAPSE" width="360">
   </picture>
 </p>
 
@@ -66,6 +66,8 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 Seven workflows on one pattern. The bold line says what it does, Try shows how to start, the diagram is the whole mechanism, and Limits says what it does not do.
 
+Reading the diagrams: a dashed box is your side, what you ask for and what you get back. A heavy box is a step SYNAPSE takes.
+
 | | Workflow | You do | SYNAPSE does |
 |---|---|---|---|
 | 02.1 | [Build in plain words](#021-build-in-plain-words) | Describe a task | Builds through permitted tools; the result stays editable |
@@ -98,12 +100,12 @@ flowchart LR
     P -->|"permitted"| T["The tool runs"]
     T --> R["Result or<br/>reason shown"]
     R --> I["Inspect in<br/>Houdini"]
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class U,I artist
     class M,P,X,T synapse
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 **Limits**
@@ -137,12 +139,12 @@ flowchart LR
     A --> F["Read final<br/>connections"]
     F -->|"match"| V["Verified<br/>connections"]
     F -->|"mismatch"| E["Error: no verified<br/>connection claimed"]
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class C,A,F synapse
     class N,P,V,E artist
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 Verified connections come from the final wires. If a later cook changes a wire, the builder reports an error instead of returning a stale success receipt.
@@ -181,12 +183,12 @@ flowchart LR
     E -->|"no"| S["Built as sent"]
     F --> V["Values read back<br/>after the build"]
     B --> V
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class A,C artist
     class R,F,V,B,D,S,U synapse
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 If everything is known, it builds the recipe with the recipe's own values. An older note in memory cannot change them, and any value it had to correct is listed in the reply. The reply carries a receipt, and the receipt carries Revert.
@@ -221,12 +223,12 @@ flowchart LR
     C --> K["Remove old comment blocks<br/>in one undo group"]
     K --> W["Draw an overlay<br/>above the editor"]
     W --> V["Follow pan and zoom;<br/>overlay not saved"]
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class S,I artist
     class F,L,C,K,W,V synapse
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 **Limits**
@@ -256,12 +258,12 @@ flowchart LR
     L -->|"yes"| P
     L -->|"no"| S["Stop and<br/>report"]
     E -->|"passes"| G["Report"]
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class I,X,S,G artist
     class P,V,R,E,L synapse
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 **Limits.** Three bounds apply:
@@ -293,12 +295,12 @@ flowchart LR
     L -->|"no"| O["Build taken out"]
     L -->|"yes"| D["Rule stored<br/>as a decision"]
     D --> W["Ask why later:<br/>recall answers"]
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class U,W artist
     class C,X,B,L,O,D synapse
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 **Limits**
@@ -326,12 +328,12 @@ flowchart LR
     A -->|"no"| D["Reply"]
     A -->|"yes, up to 3 times"| C
     A -->|"a fourth time"| X["Refusal shown"]
-    classDef default fill:#FFFFFF,stroke:#6A9BC3,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#F4F7FA,stroke:#6A9BC3,color:#0A0A0A
-    classDef synapse fill:#E9F1F8,stroke:#2F5878,color:#0A0A0A
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1px,stroke-dasharray:4 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A
     class D,X artist
     class W,R,S,F,C,A synapse
-    linkStyle default stroke:#6A9BC3
+    linkStyle default stroke:#2F5878
 ```
 
 **Limits**

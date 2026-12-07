@@ -45,13 +45,18 @@ def test_the_receipt_passes_on_this_tree():
 
 
 def test_a_grey_stroke_is_caught():
-    fails = _failures(_mutated("#6A9BC3", "#333333"))
+    fails = _failures(_mutated("stroke:#2F5878", "stroke:#333333"))
     assert any("resolves via class" in f and "stroke" in f for f in fails)
 
 
 def test_an_off_palette_fill_is_caught():
-    fails = _failures(_mutated("fill:#F4F7FA", "fill:#333333"))
+    fails = _failures(_mutated("fill:#FFFFFF", "fill:#333333"))
     assert any("resolves via class" in f for f in fails)
+
+
+def test_the_retired_light_blue_stroke_is_caught():
+    fails = _failures(_mutated("stroke:#2F5878", "stroke:#6A9BC3"))
+    assert any("resolves via class" in f and "stroke" in f for f in fails)
 
 
 def test_dropping_classdef_default_leaves_nodes_unstyled():
