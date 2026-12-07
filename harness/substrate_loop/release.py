@@ -484,14 +484,41 @@ def _save(path: Path, state: dict) -> None:
 
 
 def _remote_ref(run, repo: str, ref: str) -> str:
-    """The SHA origin has for ref (peeled for an annotated tag), or ''."""
-    out = run(["git", "-C", repo, "ls-remote", "origin", ref, ref + "^{}"], check=False)
+    """The SHA origin has for ref (peeled for an annotated tag), or '' when origin has no
+    such ref. ls-remote exits 0 on no match (no --exit-code), so a failure is a real one."""
+    out = run(["git", "-C", repo, "ls-remote", "origin", ref, ref + "^{}"])
     rows = dict(reversed(ln.split("\t", 1)) for ln in out.splitlines() if "\t" in ln)
     return rows.get(ref + "^{}") or rows.get(ref) or ""
 
 
 def _local_tag(run, repo: str, tag: str) -> str:
     return run(["git", "-C", repo, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"], check=False)
+
+
+def _commit(run, repo: str, rev: str) -> str:
+    """The commit rev names in repo, or '' if there is none."""
+    return run(["git", "-C", repo, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}"], check=False)
+
+
+def _reachable(run, repo: str, commit: str, tip: str) -> bool:
+    """commit is tip or an ancestor of it. Both must exist first, so a failed git
+    command can never read as 'reachable'."""
+    c, t = _commit(run, repo, commit) if commit else "", _commit(run, repo, tip) if tip else ""
+    if not (c and t):
+        return False
+    return run(["git", "-C", repo, "merge-base", c, t], check=False) == c
+
+
+def _load_state(state_path: Path) -> dict:
+    if not state_path.exists():
+        return {"stages": {}}
+    try:
+        rs = json.loads(state_path.read_text(encoding="utf-8"))
+        if not isinstance(rs, dict) or not isinstance(rs.get("stages"), dict):
+            raise ValueError("no stages object")
+    except (OSError, ValueError) as exc:
+        raise ReleaseRefused(f"{state_path} is unreadable ({exc}): look at it and fix or remove it by hand")
+    return rs
 
 
 def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
@@ -501,49 +528,90 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
 
     Resumable: every stage (prepared, pre_tag, push, tag, release, log) is
     written to <run>/release_state.json the moment it is done, and a retry
-    skips what is done. An existing tag or GitHub release is detected and
-    checked, never recreated. Nothing is ever re-tagged or forced: a tag that
-    points somewhere else, or a branch that moved anywhere but the release
-    commit, stops the step.
+    skips what is done. The state file is a cursor, never proof: the push
+    (the stage after which the gate is no longer asked) counts as done only
+    when origin itself holds the release commit on the branch, sitting on
+    the scored candidate. An existing tag or GitHub release is detected and
+    checked, never recreated. Nothing is ever re-tagged or forced. One
+    attempt at a time per run (release.lock).
     """
     slug = verify_repo(p["target"], p["repo"], run, origins)
+    run_dir = runs_dir / p["state"]["run_dir"]
+    lock = run_dir / "release.lock"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise ReleaseRefused(f"another release attempt holds {lock}; if none is running, delete the file")
+    os.write(fd, str(os.getpid()).encode())
+    os.close(fd)
+    try:
+        return _execute(p, slug=slug, run_dir=run_dir, gates_ok=gates_ok, evidence_path=evidence_path,
+                        runs_dir=runs_dir, run=run, today=today, now=now)
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def _execute(p, *, slug, run_dir, gates_ok, evidence_path, runs_dir, run, today, now) -> dict:
     repo, branch, st = p["repo"], p["branch"], p["state"]
-    run_dir = runs_dir / st["run_dir"]
     state_path = run_dir / "release_state.json"
-    rs = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"stages": {}}
+    rs = _load_state(state_path)
     done = rs["stages"]
     today = rs.get("today") or today or datetime.now(timezone.utc).strftime("%Y%m%d")
     if not re.fullmatch(r"\d{8}", str(today)):
         raise ReleaseRefused(f"release date {today!r} is not YYYYMMDD")
 
-    run(["git", "-C", repo, "fetch", "origin", "--tags"])
+    try:
+        run(["git", "-C", repo, "fetch", "origin", "--tags"])
+    except ReleaseRefused as exc:
+        raise ReleaseRefused(f"{exc} - a local tag that differs from origin's stops the fetch; compare them "
+                             "by hand, nothing is re-tagged here")
     remote_tip = run(["git", "-C", repo, "rev-parse", f"origin/{branch}"])
-    allowed = {st["base"]} | ({rs["release_commit"]} if done.get("prepared") else set())
-    if remote_tip not in allowed:
-        raise ReleaseRefused(f"origin/{branch} is {remote_tip[:10]}, the run started from {st['base'][:10]}; "
-                             "main moved or the run was not cut from it. No rebase, no merge, no force: re-run from main")
     head = run(["git", "-C", repo, "rev-parse", st["branch"]])
-    if done.get("prepared") and rs.get("candidate") != head:
+    if st.get("last_kept") != head:
+        raise ReleaseRefused(f"the run branch tip {head[:12]} is not the run's last kept commit "
+                             f"{str(st.get('last_kept'))[:12]}: something was committed after the run")
+    prepared = bool(done.get("prepared"))
+    if prepared and rs.get("candidate") != head:
         raise ReleaseRefused(f"the run branch moved since this release was prepared "
                              f"({str(rs.get('candidate'))[:10]} -> {head[:10]}): not resuming")
+    # Origin holds our release on the branch: the commit is there (later commits on top
+    # are fine) and it sits directly on the scored candidate. Only then is the push done.
+    release_commit = str(rs.get("release_commit") or "")
+    on_origin = (prepared and _reachable(run, repo, release_commit, remote_tip)
+                 and _commit(run, repo, release_commit + "^") == head)
+    if remote_tip != st["base"] and not on_origin:
+        raise ReleaseRefused(f"origin/{branch} is {remote_tip[:10]}, the run started from {st['base'][:10]}; "
+                             "main moved or the run was not cut from it. No rebase, no merge, no force: re-run from main")
+    if done.get("push") and not on_origin:
+        raise ReleaseRefused(f"the release state says pushed, but origin/{branch} does not hold release commit "
+                             f"{release_commit[:10]} on the candidate: not trusting the state file")
+    if on_origin and not done.get("push"):
+        done["push"] = True  # pushed, then a crash kept the save from happening
+        _save(state_path, rs)
     commits = [ln.split(" ", 1) for ln in
                run(["git", "-C", repo, "log", "--reverse", "--format=%H %s", f"{st['base']}..{head}"]).splitlines()
                if ln.strip()]
     if not commits:
         raise ReleaseRefused("the run's branch has no commits past its base")
-    if st.get("last_kept") != head:
-        raise ReleaseRefused(f"the run branch tip {head[:12]} is not the run's last kept commit "
-                             f"{str(st.get('last_kept'))[:12]}: something was committed after the run")
     if not done.get("push"):
         # Until the branch is pushed, every attempt needs evidence that is valid now.
         rs["scorecard_note"] = check_evidence(evidence_path, run_dir=run_dir, target=p["target"],
                                               commit=head, repo=repo, base_commit=st["base"], now=now)
 
-    wt = runs_dir / f"release_{p['target']}_{today}"
-    if not done.get("prepared"):
-        if wt.exists():
-            raise ReleaseRefused(f"{wt} exists with no release state for this run - not resuming a stranger's work")
-        rel_branch = f"selfimprove-release/{p['target']}/{today}"
+    wt = runs_dir / f"release_{st['run_dir']}"
+    rel_branch = f"selfimprove-release/{st['run_dir']}"
+    if not prepared:
+        if wt.exists() or _commit(run, repo, f"refs/heads/{rel_branch}"):
+            if rs.get("worktree") != str(wt) or rs.get("rel_branch") != rel_branch:
+                raise ReleaseRefused(f"{wt} exists with no release state for this run - not resuming a stranger's work")
+            # Our own unfinished prepare, nothing pushed yet: drop it and prepare again.
+            if wt.exists():
+                run(["git", "-C", repo, "worktree", "remove", "--force", str(wt)])
+            if _commit(run, repo, f"refs/heads/{rel_branch}"):
+                run(["git", "-C", repo, "branch", "-D", rel_branch])
+        rs.update({"today": today, "candidate": head, "base": st["base"], "worktree": str(wt),
+                   "rel_branch": rel_branch})
+        _save(state_path, rs)  # before the worktree exists, so a crash below is ours to clean up
         run(["git", "-C", repo, "worktree", "add", "-b", rel_branch, str(wt), head])
         tags = run(["git", "-C", repo, "tag", "--list", "v*"]).split()
         pyp = wt / "pyproject.toml"
@@ -577,12 +645,13 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
              f"loop run {st['run_dir']} ({len(commits)} kept change(s))."])
         notes_file = runs_dir / f"release_notes_{p['target']}_v{version}.md"
         notes_file.write_text(notes, encoding="utf-8")
-        existing = run(["git", "-C", repo, "tag", "--list", f"pre-selfimprove-{today}-*"]).split()
-        rs.update({"today": today, "version": version, "candidate": head, "base": st["base"],
-                   "worktree": str(wt), "notes_file": str(notes_file),
-                   "pre_tag": f"pre-selfimprove-{today}-{len(existing) + 1}",
+        taken = [int(m.group(1)) for t in run(["git", "-C", repo, "tag", "--list", f"pre-selfimprove-{today}-*"]).split()
+                 if (m := re.fullmatch(rf"pre-selfimprove-{today}-(\d+)", t))]
+        rs.update({"version": version, "notes_file": str(notes_file),
+                   "pre_tag": f"pre-selfimprove-{today}-{max(taken, default=0) + 1}",
                    "release_commit": run(["git", "-C", str(wt), "rev-parse", "HEAD"])})
-    elif not wt.is_dir() or run(["git", "-C", str(wt), "rev-parse", "HEAD"]) != rs["release_commit"]:
+    elif not done.get("push") and (not wt.is_dir()
+                                   or run(["git", "-C", str(wt), "rev-parse", "HEAD"]) != rs["release_commit"]):
         raise ReleaseRefused(f"{wt} no longer holds release commit {rs['release_commit'][:10]}: not resuming")
     version, release_head, pre = rs["version"], rs["release_commit"], rs["pre_tag"]
 
@@ -618,7 +687,8 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
     if not done.get("push"):
         tip = _remote_ref(run, repo, f"refs/heads/{branch}")
         if tip == rs["base"]:
-            run(["git", "-C", str(wt), "push", "origin", f"HEAD:refs/heads/{branch}"])  # fast-forward or refused
+            # The exact release commit, by SHA, fast-forward only (no +, no --force).
+            run(["git", "-C", repo, "push", "origin", f"{release_head}:refs/heads/{branch}"])
         elif tip != release_head:
             raise ReleaseRefused(f"origin/{branch} is {tip[:10]}, neither the base nor the release commit: stopping")
         done["push"] = True
@@ -630,21 +700,26 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
         if local and local != release_head:
             raise ReleaseRefused(f"tag {tag} exists on {local[:10]}, not the release commit: never re-tagged")
         if not local:
-            run(["git", "-C", str(wt), "tag", "-a", tag, "-m", tag])
+            run(["git", "-C", repo, "tag", "-a", tag, release_head, "-m", tag])
         remote = _remote_ref(run, repo, f"refs/tags/{tag}")
         if remote and remote != release_head:
             raise ReleaseRefused(f"origin has {tag} on {remote[:10]}: never re-tagged")
         if not remote:
-            run(["git", "-C", str(wt), "push", "origin", f"refs/tags/{tag}"])
+            run(["git", "-C", repo, "push", "origin", f"refs/tags/{tag}"])
         done["tag"] = True
         _save(state_path, rs)
 
     if not done.get("release"):
-        url = run(["gh", "release", "view", tag, "--json", "url", "--jq", ".url", "--repo", slug],
-                  cwd=str(wt), check=False)
+        view = ["gh", "release", "view", tag, "--json", "url", "--jq", ".url", "--repo", slug]
+        url = run(view, cwd=repo, check=False)
         if not url:
-            url = run(["gh", "release", "create", tag, "--title", tag, "--notes-file",
-                       rs["notes_file"], "--verify-tag", "--repo", slug], cwd=str(wt))
+            try:
+                url = run(["gh", "release", "create", tag, "--title", tag, "--notes-file",
+                           rs["notes_file"], "--verify-tag", "--repo", slug], cwd=repo)
+            except ReleaseRefused as exc:
+                if "already exists" not in str(exc):
+                    raise
+                url = run(view, cwd=repo)  # made meanwhile, by a retry or by hand: never a second one
         rs["release_url"] = url
         done["release"] = True
         _save(state_path, rs)
@@ -654,9 +729,13 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
         if not log.exists():
             log.write_text("utc\trepo\tcommit\tmetric\tbefore\tafter\trelease\tpre_tag\tscorecard\n",
                            encoding="utf-8")
+        rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines()[1:]]
+        logged = {(r[1], r[2], r[6]) for r in rows if len(r) > 6}
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with log.open("a", encoding="utf-8") as f:
             for sha, _subject in commits:
+                if (p["target"], sha[:12], tag) in logged:
+                    continue  # a retry after a crash mid-log: one row per change, ever
                 f.write("\t".join([stamp, p["target"], sha[:12], p["state"].get("metric_kind", "metric"),
                                    str(st.get("baseline")), str(st.get("best")), tag, pre,
                                    rs.get("scorecard_note", "").replace("\t", " ")]) + "\n")

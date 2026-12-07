@@ -41,7 +41,7 @@ def _state(tmp_path, p):
 
 @pytest.mark.parametrize("stage,match", [
     ("pre_tag", "refs/tags/pre-selfimprove"),
-    ("push", "HEAD:refs/heads/main"),
+    ("push", ":refs/heads/main"),
     ("tag", "refs/tags/v1.3.1"),
     ("release", "release create"),
 ])
@@ -60,7 +60,7 @@ def test_a_failed_stage_resumes_without_redoing_the_others(tmp_path, remote, sta
     assert res["tag"] == "v1.3.1" and res["pre_tag"] == "pre-selfimprove-20261205-1"
     assert all(res["stages"][s] for s in release.STAGES)
     assert not any("worktree" in c and "add" in c for c in retry), "the prepared worktree is reused"
-    for done_stage, cmd in (("pre_tag", "refs/tags/pre-selfimprove"), ("push", "HEAD:refs/heads/main"),
+    for done_stage, cmd in (("pre_tag", "refs/tags/pre-selfimprove"), ("push", ":refs/heads/main"),
                             ("tag", "refs/tags/v1.3.1")):
         if before.get(done_stage):
             assert not any("push" in c and cmd in " ".join(c) for c in retry), f"{done_stage} was redone"
@@ -119,7 +119,7 @@ def test_main_moving_to_a_stranger_stops_the_retry(tmp_path, remote):
     p = _plan(tmp_path, repo, base)
     ev = evidence(tmp_path, repo, p)
     with pytest.raises(release.ReleaseRefused, match="simulated"):
-        _go(tmp_path, p, ev, [], set(), fail=_once("HEAD:refs/heads/main"))
+        _go(tmp_path, p, ev, [], set(), fail=_once(":refs/heads/main"))
     other = tmp_path / "other"
     sh(tmp_path, "git", "clone", "-q", str(origin), str(other))
     (other / "late.txt").write_text("x\n")
@@ -158,7 +158,7 @@ def test_before_the_push_a_retry_needs_evidence_that_is_valid_now(tmp_path, remo
 def test_a_stray_worktree_without_state_is_not_adopted(tmp_path, remote):
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    (tmp_path / "runs" / "release_moneta_20261205").mkdir(parents=True)
+    (tmp_path / "runs" / "release_moneta-x-20261205").mkdir(parents=True)
     with pytest.raises(release.ReleaseRefused, match="stranger"):
         _go(tmp_path, p, evidence(tmp_path, repo, p), [], set())
 
@@ -223,4 +223,4 @@ def test_main_moving_mid_release_stops_the_push(tmp_path, remote):
     with pytest.raises(release.ReleaseRefused, match="neither the base nor the release commit"):
         _go(tmp_path, p, evidence(tmp_path, repo, p), calls, set(),
             fail=_after("ls-remote origin refs/heads/main", race))
-    assert not [c for c in calls if "HEAD:refs/heads/main" in " ".join(c)]
+    assert not [c for c in calls if ":refs/heads/main" in " ".join(c)]
