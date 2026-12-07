@@ -542,9 +542,9 @@ stage.GetRootLayer().Export(
 # --- Export via ROP (preferred for production — handles AOVs, multi-frame) ---
 rop_node = hou.node("/out/usdoutput1")
 if rop_node is None:
-    rop_node = hou.node("/out").createNode("rop_usdoutput", "usdoutput1")
+    rop_node = hou.node("/out").createNode("usd", "usdoutput1")
 rop_node.parm("loppath").set("/stage")                        # source LOP network
-rop_node.parm("outputfile").set("$HIP/export/scene.$F4.usd")  # per-frame files
+rop_node.parm("lopoutput").set("$HIP/export/scene.$F4.usd")  # per-frame files
 rop_node.parm("fileperframe").set(1)                          # one file per frame
 rop_node.parm("trange").set(1)                                # frame range cook
 rop_node.parm("f1").set(hou.playbar.playbackRange()[0])

@@ -778,7 +778,7 @@ def build_narrow_band_cloud(fill_node_path, separation=0.04):
     fill = hou.node(fill_node_path)
 
     # Convert to VDB density for erosion operations
-    vdb = net.createNode("vdbfrompoints", "fill_vdb")
+    vdb = net.createNode("vdbfromparticles", "fill_vdb")
     vdb.setInput(0, fill)
     vdb.parm("voxelsize").set(separation * 0.5)
 

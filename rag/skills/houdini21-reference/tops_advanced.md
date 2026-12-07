@@ -259,7 +259,7 @@ def configure_local_scheduler(topnet_path="/obj/topnet1"):
     # Find the local scheduler inside the topnet
     scheduler = topnet.node("localscheduler")
     if scheduler is None:
-        scheduler = topnet.createNode("pdg::localscheduler", "localscheduler")
+        scheduler = topnet.createNode("localscheduler", "localscheduler")
 
     # GPU renders: 1 concurrent job (GPU contention destroys throughput)
     scheduler.parm("maxproccount").set(1)
@@ -287,7 +287,7 @@ def configure_hqueue_scheduler(topnet_path="/obj/topnet1",
     topnet = hou.node(topnet_path)
     sched  = topnet.node("hqueuescheduler")
     if sched is None:
-        sched = topnet.createNode("pdg::hqueuescheduler", "hqueuescheduler")
+        sched = topnet.createNode("hqueuescheduler", "hqueuescheduler")
 
     sched.parm("hqserver").set(hq_server)
     # Path to hqclient binary on render nodes (must match farm OS)
@@ -307,7 +307,7 @@ def configure_deadline_scheduler(topnet_path="/obj/topnet1",
     topnet = hou.node(topnet_path)
     sched  = topnet.node("deadlinescheduler")
     if sched is None:
-        sched = topnet.createNode("pdg::deadlinescheduler", "deadlinescheduler")
+        sched = topnet.createNode("deadlinescheduler", "deadlinescheduler")
 
     sched.parm("deadlinerepo").set(deadline_repo)
     # Map PDG priority to Deadline priority (0=low, 100=high)
@@ -557,12 +557,12 @@ def build_render_sequence_topnet(scene_dir="/proj/hip", output_dir="/render/out"
     topnet      = obj.createNode("topnet", "render_pipeline")
 
     # 1. Source HIP files
-    file_pattern = topnet.createNode("pdg::filepattern", "hip_files")
+    file_pattern = topnet.createNode("filepattern", "hip_files")
     file_pattern.parm("pattern").set(f"{scene_dir}/*.hip")
     file_pattern.parm("fileattrib").set("hip_file")
 
     # 2. Render each HIP file
-    rop_fetch = topnet.createNode("pdg::ropfetch", "render_frames")
+    rop_fetch = topnet.createNode("ropfetch", "render_frames")
     rop_fetch.parm("hipfile").setExpression("`@hip_file`")
     rop_fetch.parm("roppath").set("/out/karma_rop")
     rop_fetch.parm("maxretries").set(2)
@@ -570,11 +570,11 @@ def build_render_sequence_topnet(scene_dir="/proj/hip", output_dir="/render/out"
     rop_fetch.setFirstInput(file_pattern)
 
     # 3. Collect all frames before encoding
-    wait = topnet.createNode("pdg::waitforall", "collect_frames")
+    wait = topnet.createNode("waitforall", "collect_frames")
     wait.setFirstInput(rop_fetch)
 
     # 4. Encode movie
-    ffmpeg = topnet.createNode("pdg::ffmpegencodevideo", "encode_movie")
+    ffmpeg = topnet.createNode("ffmpegencodevideo", "encode_movie")
     ffmpeg.parm("outputfile").set(f"{output_dir}/preview.mp4")
     ffmpeg.parm("framerate").set(24)
     ffmpeg.setFirstInput(wait)
@@ -615,12 +615,12 @@ def build_lookdev_topnet(texture_root="/proj/textures"):
     topnet = obj.createNode("topnet", "lookdev_pipeline")
 
     # Source textures
-    fp = topnet.createNode("pdg::filepattern", "textures")
+    fp = topnet.createNode("filepattern", "textures")
     fp.parm("pattern").set(f"{texture_root}/**/*.exr")
     fp.parm("fileattrib").set("texture_path")
 
     # Wedge material variants
-    wedge = topnet.createNode("pdg::wedge", "material_variants")
+    wedge = topnet.createNode("wedge", "material_variants")
     wedge.parm("wedgecount").set(5)
     wedge.parm("wedgeattrib1").set("roughness")
     wedge.parm("wedgestart1").set(0.1)
@@ -628,18 +628,18 @@ def build_lookdev_topnet(texture_root="/proj/textures"):
     wedge.setFirstInput(fp)
 
     # Render turntable per variant
-    rop = topnet.createNode("pdg::ropfetch", "turntable_render")
+    rop = topnet.createNode("ropfetch", "turntable_render")
     rop.parm("roppath").set("/out/karma_turntable")
     rop.parm("maxretries").set(1)
     rop.setFirstInput(wedge)
 
     # Partition by material name for per-material comparison sheets
-    part = topnet.createNode("pdg::partitionbyattribute", "by_material")
+    part = topnet.createNode("partitionbyattribute", "by_material")
     part.parm("attrib").set("asset_name")
     part.setFirstInput(rop)
 
     # Comparison sheet per material
-    magick = topnet.createNode("pdg::imagemagick", "comparison_sheet")
+    magick = topnet.createNode("imagemagick", "comparison_sheet")
     magick.setFirstInput(part)
 
     topnet.layoutChildren()
@@ -656,16 +656,16 @@ def build_sim_render_topnet():
     topnet = obj.createNode("topnet", "sim_render_pipeline")
 
     # Sim cache (runs once)
-    sim = topnet.createNode("pdg::ropfetch", "sim_cache")
+    sim = topnet.createNode("ropfetch", "sim_cache")
     sim.parm("roppath").set("/out/pyro_sim")
     sim.parm("errorcondition").set("error")  # sim failure is fatal
 
     # Collect sim before wedging
-    wait = topnet.createNode("pdg::waitforall", "wait_sim")
+    wait = topnet.createNode("waitforall", "wait_sim")
     wait.setFirstInput(sim)
 
     # Wedge lighting variations (no re-simulation)
-    wedge = topnet.createNode("pdg::wedge", "lighting_wedge")
+    wedge = topnet.createNode("wedge", "lighting_wedge")
     wedge.parm("wedgecount").set(8)
     wedge.parm("wedgeattrib1").set("light_exposure")
     wedge.parm("wedgestart1").set(-1.0)
@@ -673,13 +673,13 @@ def build_sim_render_topnet():
     wedge.setFirstInput(wait)
 
     # Render each lighting variant
-    render = topnet.createNode("pdg::ropfetch", "beauty_render")
+    render = topnet.createNode("ropfetch", "beauty_render")
     render.parm("roppath").set("/out/karma_beauty")
     render.parm("maxretries").set(2)
     render.setFirstInput(wedge)
 
     # Encode per-variant movies
-    ffmpeg = topnet.createNode("pdg::ffmpegencodevideo", "encode_variants")
+    ffmpeg = topnet.createNode("ffmpegencodevideo", "encode_variants")
     ffmpeg.setFirstInput(render)
 
     topnet.layoutChildren()

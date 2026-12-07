@@ -9,7 +9,8 @@ adds audit (integrity) on top.
 
 Recipe verified live on Houdini 21.0.671 (Mile 2 mechanism probe, 2026-05-30):
   - ``karmarendersettings`` is self-contained: engine (cpu->xpu), camera,
-    resolutionx/y, primpath, productName/picture -- one node IS the Karma XPU
+    resolutionx/y, primpath, picture (output image; its productName parm is
+    the Checkpoint File) -- one node IS the Karma XPU
     render config. (Generic ``rendersettings`` carries a locked resolution2 +
     VRay/PRMan cruft; avoided.)
   - ``subLayerPaths`` is STRONGEST-FIRST; appended in dept order -> render at
@@ -53,7 +54,8 @@ _p.CreateAttribute("synapse:reason", Sdf.ValueTypeNames.String).Set(%(reason)r)
 _p.CreateAttribute("synapse:layer_order", Sdf.ValueTypeNames.StringArray).Set(list(%(order)r))
 '''
 
-# karmarendersettings creates a RenderProduct but its productName PARM does NOT
+# karmarendersettings creates a RenderProduct, but its productName PARM is the
+# Checkpoint File, not the output image (that is 'picture'), and it does NOT
 # author the prim's productName attr (verified live) -> shots would silently have
 # no output path (BL-007). Author it directly via the schema (guaranteed).
 # M2-D: the literal carries $HIP/$F4 tokens and is expanded AT COOK TIME via
@@ -175,7 +177,7 @@ def _resolve_layer_base(shot: str, layer_dir: Optional[str]) -> Tuple[str, str]:
 
 def _set(node, parm_name: str, value, missed: Optional[List[str]] = None) -> bool:
     """Set a parm if present and unlocked. Returns True on success (used to
-    detect missing/locked parms so we can fall back -- e.g. productName->picture).
+    detect missing/locked parms so the caller can report or fall back).
 
     A failed write is also recorded in ``missed`` (``<node type>.<parm>``, the
     core/parm_report.py convention) when a list is given: a caller that discards
@@ -304,8 +306,12 @@ def build_karma_xpu_shot(
     # M2-D: keep $HIP unexpanded + add $F4 -- a pre-expanded token-free
     # productName wrote EVERY sequence frame to one file, overwriting itself.
     exr_raw = "$HIP/render/" + shot + ".$F4.exr"
-    _set(krs, "productName", exr_raw, parms_missed)  # best-effort parm (does NOT author the prim attr)
-    # Author productName onto the RenderProduct prim (the parm alone doesn't -> BL-007).
+    # S1207: the output image parm is 'picture' (label "Output Picture").
+    # 'productName' on karmarendersettings is the Checkpoint File parm -- the
+    # old write retargeted the checkpoint to an .exr path.
+    _set(krs, "picture", exr_raw, parms_missed)
+    # Author productName onto the RenderProduct prim too (BL-007), so the
+    # product path holds even where the picture parm cannot be written.
     prodname = sc.make_pythonscript_lop(stage_node, shot + "_productname",
                                         _PRODUCT_NAME_CODE % {"exr": exr_raw})
     created.append(prodname)
@@ -422,6 +428,10 @@ def _expand_targets(stage, pattern: str, limit: int = 100000) -> List[str]:
     return [pattern] if (prim and prim.IsValid()) else []
 
 
+# assignmaterial 'bindstrength#' menu tokens (22.0.400 + 22.0.429 catalogues).
+_BIND_STRENGTH_TOKENS = ("fallback", "strong", "weak")
+
+
 def bind_material(stage_node, material_path: str, targets, input_node=None,
                   strength: Optional[str] = None) -> dict:
     """Bind one material to a target prim set via an assignmaterial LOP (GAP-2).
@@ -458,17 +468,35 @@ def bind_material(stage_node, material_path: str, targets, input_node=None,
             assign_pats.append(pat)
     assign_pats = list(dict.fromkeys(assign_pats))  # dedup, preserve order
 
+    # S1207: binding strength is the 'bindstrength#' menu (fallback | strong
+    # | weak) on 22.0.400 and 22.0.429; there is no 'strength#' parm. A value
+    # outside the menu is reported, never written and never dropped.
+    strength_token = None
+    strength_rejected = None
+    if strength is not None and strength != "":
+        token = str(strength).strip().lower()
+        if token in _BIND_STRENGTH_TOKENS:
+            strength_token = token
+        else:
+            strength_rejected = (
+                "strength %r is not one of %s" % (strength, list(_BIND_STRENGTH_TOKENS))
+            )
+
+    parms_missed: List[str] = []
+    if strength_rejected:
+        # The requested strength never lands -- name it with the other misses.
+        parms_missed.append("assignmaterial.bindstrength")
     assign = sc.create_lop(stage_node, "assignmaterial", "synapse_bind")
     if input_node is not None:
         sc.wire(assign, input_node)
-    _set(assign, "nummaterials", len(assign_pats))
+    _set(assign, "nummaterials", len(assign_pats), parms_missed)
     for i, pp in enumerate(assign_pats, start=1):
-        _set(assign, "primpattern%d" % i, pp)
-        _set(assign, "matspecmethod%d" % i, "path")
-        _set(assign, "matspecpath%d" % i, material_path)
-        _set(assign, "bindmethod%d" % i, "direct")
-        if strength:
-            _set(assign, "strength%d" % i, strength)  # best-effort; LOP may not expose it
+        _set(assign, "primpattern%d" % i, pp, parms_missed)
+        _set(assign, "matspecmethod%d" % i, "path", parms_missed)
+        _set(assign, "matspecpath%d" % i, material_path, parms_missed)
+        _set(assign, "bindmethod%d" % i, "direct", parms_missed)
+        if strength_token:
+            _set(assign, "bindstrength%d" % i, strength_token, parms_missed)
 
     # Verify: expand the ORIGINAL targets on the RESULT stage + check binding.
     rstage = sc.read_stage(assign)
@@ -492,7 +520,7 @@ def bind_material(stage_node, material_path: str, targets, input_node=None,
             all_bound = all_bound and ok
             verified.append({"prim": pp, "bound": bound, "ok": ok})
 
-    return {
+    result = {
         "status": "bound" if all_bound else "partial",
         "assign_node": assign.path(),
         "material": material_path,
@@ -501,7 +529,11 @@ def bind_material(stage_node, material_path: str, targets, input_node=None,
         "verified": verified,
         "unmatched_patterns": unmatched,
         "unbound": [v["prim"] for v in verified if not v["ok"]],
+        "parms_missed": parms_missed,
     }
+    if strength_rejected:
+        result["strength_rejected"] = strength_rejected
+    return result
 
 
 # ---------------------------------------------------------------------------

@@ -255,7 +255,17 @@ class MaterialHandlerMixin:
                 p = shader.parm(parm_name)
                 if p:
                     p.set(float(value))
-                else:
+                    return
+                # S1207: a scalar for a colour-tuple parm (mtlxstandard_surface
+                # opacity is opacityr/g/b on 22.0.400 + 22.0.429) is broadcast
+                # to every component instead of being dropped.
+                landed = False
+                for ch in ("r", "g", "b"):
+                    p = shader.parm(f"{parm_name}{ch}")
+                    if p:
+                        p.set(float(value))
+                        landed = True
+                if not landed:
                     parms_missed.append(parm_name)
 
         def _on_main():

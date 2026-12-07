@@ -100,7 +100,7 @@ def configure_key_light(node_path, exposure=1.0, color_temp=5500):
 
     print(f"Key light: exposure={exposure}, temp={color_temp}K")
 
-configure_key_light("/stage/rectlight1", exposure=1.0, color_temp=5500)
+configure_key_light("/stage/light1", exposure=1.0, color_temp=5500)
 ```
 
 ```python
@@ -166,14 +166,14 @@ def configure_mtlx_surface(subnet_path, base_color=(0.8, 0.2, 0.1),
 # USD Render ROP parameters (in /out)
 import hou
 
-def configure_usdrender_rop(rop_path, lop_path="/stage", camera="/cameras/cam1",
+def configure_usdrender(rop_path, lop_path="/stage", camera="/cameras/cam1",
                              width=1920, height=1080, output_path="$HIP/render/shot.$F4.exr"):
-    """Configure a usdrender_rop ROP for Karma rendering."""
+    """Configure a usdrender ROP for Karma rendering."""
     rop = hou.node(rop_path)
     if not rop:
         # Create it
         out = hou.node("/out")
-        rop = out.createNode("usdrender_rop", "karma_rop")
+        rop = out.createNode("usdrender", "karma_rop")
 
     # LOP path -- points to the display node in /stage
     rop.parm("loppath").set(lop_path)
@@ -194,7 +194,7 @@ def configure_usdrender_rop(rop_path, lop_path="/stage", camera="/cameras/cam1",
 
     print(f"ROP configured: {width}x{height}, camera={camera}")
 
-configure_usdrender_rop("/out/karma_rop1")
+configure_usdrender("/out/karma_rop1")
 ```
 
 ```python

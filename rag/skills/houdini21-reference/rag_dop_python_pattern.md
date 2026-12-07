@@ -75,11 +75,8 @@ try:
     gravity.parm("gravityy").set(-9.81)
 
     # Optional: wind force
-    wind = dop_net.createNode("wind", "wind1")
-    wind.parm("windspeed").set(3.0)
-    wind.parm("winddirx").set(1.0)
-    wind.parm("winddiry").set(0.0)
-    wind.parm("winddirz").set(0.0)
+    wind = dop_net.createNode("windforce", "wind1")
+    wind.parmTuple("vel").set((3.0, 0.0, 0.0))   # wind velocity: speed 3.0 along +X
 
     # ============================================
     # Step 5: Create constraints (optional)
@@ -194,7 +191,7 @@ finally:
   ├─ fragments               (rbdpackedobject, source: /obj/fractured_geo/OUT)
   ├─ ground                  (groundplane)
   ├─ gravity1                (gravity, -9.81)
-  ├─ wind1                   (wind, speed=3.0)
+  ├─ wind1                   (windforce, vel=3.0,0,0)
   ├─ glue_constraints        (constraintnetwork, strength=800)
   ├─ merge_all               (merge)
   │    ├─ input0 ← fragments
