@@ -12,7 +12,12 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.105.1 publishes a Setup: it changes product behaviour but no installer code
+v5.105.2 publishes a Setup: it changes product behaviour but no installer code
+(`git diff --stat v5.105.1 2c5d0ffe -- installer/` is empty, and under
+`installer/` the release commit changes only this README). A build's view
+follows a second build too, and quitting Houdini no longer crashes while a
+client is connected ([5.105.2 notes](../docs/releases/v5.105.2.md)).
+v5.105.1 also published a Setup: it changes product behaviour but no installer code
 (`git diff --stat v5.105.0 bde47cea -- installer/` is empty, and under
 `installer/` the release commit changes only this README). A Solaris graph build
 leaves a touched selection and view alone, and the shelf opens the panel in its

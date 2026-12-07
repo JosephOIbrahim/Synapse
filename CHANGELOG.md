@@ -2,6 +2,20 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.2 - The view follows every build, and Houdini quits cleanly
+
+**Install this over 5.105.1.** The full note, with its limits, is
+[docs/releases/v5.105.2.md](docs/releases/v5.105.2.md).
+
+- **Pane-shaped framing.** `synapse_solaris_build_graph` frames its new nodes and their
+  neighbours with a rectangle of the Network Editor's own shape (`_pane_shaped`), keeping the
+  zoom when they fit and zooming out just enough when they do not. Houdini 22.0.400 mostly
+  ignored the off-shape padded rectangle, so a second build could report `framed` with its
+  node off-screen.
+- **Clean quit.** The hwebserver stops on `hou.hipFileEventType.BeforeQuit`. Quitting with a
+  client connected crashed 22.0.400 in `NET_WebServer::handleExit`. A scripted `hou.exit()`
+  sends no `BeforeQuit` and still crashes with a client connected.
+
 ## v5.105.1 - SYNAPSE leaves your selection and view alone
 
 **Install this over 5.105.0.** The full note, with its limits, is
