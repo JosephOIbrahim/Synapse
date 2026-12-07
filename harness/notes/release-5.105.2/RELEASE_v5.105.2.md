@@ -8,8 +8,8 @@ rows are superseded, and the tag is the authority.
 
 ## Candidate
 
-- Base: `f21d30de`, the README commit that follows the `v5.105.1` tag and its `TAGS.md`
-  commit. It was `origin/master` when this record was written, so pushing this branch to
+- Base: `f21d30de`, the last of three README commits after the `v5.105.1` tag and its `TAGS.md` commit
+  (`beb9bd4a`). It was `origin/master` when this record was written, so pushing this branch to
   master is a fast-forward.
 - Scope: one lane, `claude/release-51052`, as the owner set it: only the view fix and the
   crash-on-exit fix. The two fix commits sit on `45b32e25`; a merge commit brings in

@@ -68,7 +68,7 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.105.2 note](docs/releases/v5.105.2.md) carries the test lines from before the release commit, which checks run after it, what they do not cover, and every limit. Setup includes the panel as of v5.105.2, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.2 note](docs/releases/v5.105.2.md) carries the test lines from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.2, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -422,9 +422,9 @@ Detail you can come back to. Each block opens in place.
 
 A build that frames its new nodes now asks the Network Editor for a view of the pane's own shape, so a second build in a row moves the view too.
 
-SYNAPSE stops its server when Houdini announces it is quitting. Quitting from the menu or the window's close button no longer crashes.
+SYNAPSE stops its server when Houdini announces it is quitting. Closing Houdini's main window no longer crashes; that is the path that was tested.
 
-Still open: a quit started by a script (`hou.exit()`) still crashes with a client connected, and the node names a small local model invents are still refused. [What changed in 5.105.2](docs/releases/v5.105.2.md) has the detail and every limit.
+Still open: a quit started by a script (`hou.exit()`) still crashes with a client connected, the node names a small local model invents are still refused, and 5.105.1's open items still apply. [What changed in 5.105.2](docs/releases/v5.105.2.md) has the detail and every limit.
 
 **5.105.1 leaves your selection and your network view alone.**
 
@@ -613,7 +613,7 @@ Native policy depends on the installation route. The [source package](packages/s
 
 5.105.1 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.0 bde47cea -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`. It changes the shelf script `houdini/scripts/python/synapse_shelf.py`, which Setup installs.
 
-5.105.2 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.1 2c5d0ffe -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
+5.105.2 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.1 2c5d0ffe -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`. Nothing under `houdini/` changes either.
 
 Explicit OFF and existing default-OFF choices stay OFF. Existing ON needs the same host, artifact and execution qualification. Memory status reports the module as `loaded`, `blocked` or `not_loaded`; a flag alone proves no execution. [Measured limits](docs/releases/v5.97.7.md#tests).
 

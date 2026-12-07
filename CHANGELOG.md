@@ -2,7 +2,7 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## v5.105.2 - The view follows every build, and Houdini quits cleanly
+## v5.105.2 - The view follows a second build too, and Houdini quits cleanly
 
 **Install this over 5.105.1.** The full note, with its limits, is
 [docs/releases/v5.105.2.md](docs/releases/v5.105.2.md).
@@ -13,7 +13,7 @@ The full version-by-version history and per-tool capability detail. The [README]
   ignored the off-shape padded rectangle, so a second build could report `framed` with its
   node off-screen.
 - **Clean quit.** The hwebserver stops on `hou.hipFileEventType.BeforeQuit`. Quitting with a
-  client connected crashed 22.0.400 in `NET_WebServer::handleExit`. A scripted `hou.exit()`
+  client connected crashed 22.0.400 (signal 11 in `_haio.pyd` while `NET_WebServer::handleExit` ran). A scripted `hou.exit()`
   sends no `BeforeQuit` and still crashes with a client connected.
 
 ## v5.105.1 - SYNAPSE leaves your selection and view alone
