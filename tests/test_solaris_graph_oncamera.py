@@ -59,6 +59,7 @@ class _NetworkEditor:
     def setCurrentNode(self, node, pick_node=True): ...
     def setVisibleBounds(self, bounds, transition_time=0.0, max_scale=0.0,
                          set_center_when_scale_rejected=False): ...
+    def visibleBounds(self): ...
 
 
 class _BoundingRect:
@@ -69,6 +70,12 @@ class _BoundingRect:
     def expand(self, offset):
         self.box = [self.box[0] - offset[0], self.box[1] - offset[1],
                     self.box[2] + offset[0], self.box[3] + offset[1]]
+
+    def min(self):
+        return (self.box[0], self.box[1])
+
+    def max(self):
+        return (self.box[2], self.box[3])
 
 
 class _PaneTab:
@@ -110,11 +117,17 @@ def _fake_hou(ui_available=True, tabs=(), with_ui=True):
     return ns
 
 
-def _editor(pwd_path):
+def _editor(pwd_path, view=None):
+    """A Network Editor on ``pwd_path``. ``view`` is its visible box; None
+    makes visibleBounds raise, as an unreadable view would."""
     editor = mock.create_autospec(_NetworkEditor, instance=True)
     pwd = mock.create_autospec(_Node, instance=True)
     pwd.path.return_value = pwd_path
     editor.pwd.return_value = pwd
+    if view is None:
+        editor.visibleBounds.side_effect = RuntimeError("view unreadable")
+    else:
+        editor.visibleBounds.return_value = _BoundingRect(*view)
     return editor
 
 
@@ -220,6 +233,42 @@ class TestFraming:
         match.homeToSelection.assert_not_called()
         match.frameSelection.assert_not_called()
         other.setVisibleBounds.assert_not_called()
+
+    def test_frame_has_the_panes_shape_and_holds_the_context(self, monkeypatch):
+        # 5.105.2: setVisibleBounds follows only a pane-shaped rectangle (probed
+        # live on 22.0.400: the raw context box left the node off-screen in 5 of
+        # 6 chained builds while the build said framed). A wide, short pane
+        # zoomed in tight: the tall context must arrive as a box of the pane's
+        # aspect, centred on the context and holding all of it.
+        match = _editor("/stage", view=(10.0, 10.0, 14.0, 12.0))   # 4 x 2, aspect 2
+        monkeypatch.setattr(graph_mod, "hou", _fake_hou(tabs=[match]), raising=False)
+        look, key, rim, dome = _chain()
+        assert graph_mod._frame_new_nodes(_parent(), [key, rim], rim) is True
+        (asked,), _ = match.setVisibleBounds.call_args
+        pad_x, pad_y = graph_mod._FRAME_PAD
+        want = [-1.69 - pad_x, -1.0 - pad_y, -1.69 + 1.13 + pad_x, 2.41 + 0.28 + pad_y]
+        x0, y0, x1, y1 = asked.box
+        assert (x1 - x0) / (y1 - y0) == pytest.approx(2.0)
+        assert x0 <= want[0] and y0 <= want[1] and x1 >= want[2] and y1 >= want[3]
+        assert (x0 + x1) / 2 == pytest.approx((want[0] + want[2]) / 2)
+        assert (y0 + y1) / 2 == pytest.approx((want[1] + want[3]) / 2)
+        assert y1 - y0 == pytest.approx(want[3] - want[1])   # zoomed out just enough
+
+    def test_a_context_that_fits_keeps_the_zoom_and_recentres(self, monkeypatch):
+        match = _editor("/stage", view=(100.0, 100.0, 140.0, 120.0))   # 40 x 20
+        monkeypatch.setattr(graph_mod, "hou", _fake_hou(tabs=[match]), raising=False)
+        look, key, rim, dome = _chain()
+        graph_mod._frame_new_nodes(_parent(), [key, rim], rim)
+        (asked,), _ = match.setVisibleBounds.call_args
+        x0, y0, x1, y1 = asked.box
+        assert (x1 - x0, y1 - y0) == pytest.approx((40.0, 20.0))
+
+    def test_pane_shaped_is_pure_and_never_shrinks_the_view(self):
+        shaped = graph_mod._pane_shaped((0.0, 0.0, 1.0, 1.0), (5.0, 5.0, 9.0, 7.0))
+        assert shaped == pytest.approx((-1.5, -0.5, 2.5, 1.5))
+        wide = graph_mod._pane_shaped((0.0, 0.0, 16.0, 1.0), (0.0, 0.0, 4.0, 2.0))
+        assert wide == pytest.approx((0.0, -3.5, 16.0, 4.5))
+        assert graph_mod._pane_shaped((0, 0, 1, 1), (0, 0, 0, 0)) == (0, 0, 1, 1)
 
     def test_unmeasurable_context_falls_back_to_home(self, monkeypatch):
         match = _editor("/stage")

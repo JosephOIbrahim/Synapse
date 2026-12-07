@@ -358,6 +358,45 @@ def _context_bounds(nodes):
         return None
 
 
+def _box(rect):
+    """(xmin, ymin, xmax, ymax) of a hou.BoundingRect."""
+    lo, hi = rect.min(), rect.max()
+    return lo[0], lo[1], hi[0], hi[1]
+
+
+def _pane_shaped(want, view):
+    """A box with the pane's own shape, centred on ``want`` and holding all of it.
+
+    ``want`` and ``view`` are (xmin, ymin, xmax, ymax). It keeps the pane's
+    current zoom when ``want`` fits, and zooms out just enough when it does not.
+    Pure, no hou.
+
+    Why: NetworkEditor.setVisibleBounds reliably moves the view only when the
+    rectangle it is given has the pane's aspect. Probed live on 22.0.400 with
+    chained builds: the raw padded context box left the new node off-screen in
+    5 of 6 builds while the build reported ``framed``; the pane-shaped box
+    moved the view and showed the node in 6 of 6, at gaps of 2.4 and 9 units.
+    """
+    vw, vh = view[2] - view[0], view[3] - view[1]
+    ww, wh = want[2] - want[0], want[3] - want[1]
+    if vw <= 0 or vh <= 0:
+        return want
+    scale = max(1.0, ww / vw, wh / vh)
+    w, h = vw * scale, vh * scale
+    cx, cy = (want[0] + want[2]) / 2.0, (want[1] + want[3]) / 2.0
+    return cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0
+
+
+def _frame_rect(editor, bounds):
+    """The rectangle to hand ``editor.setVisibleBounds``: ``bounds`` reshaped to
+    the editor's own aspect, or ``bounds`` itself when the view is unreadable."""
+    try:
+        return hou.BoundingRect(*_pane_shaped(_box(bounds), _box(editor.visibleBounds())))
+    except Exception as exc:  # noqa: BLE001 -- unreadable view: ask for the raw box
+        logger.debug("build_graph: editor view unreadable: %s", exc)
+        return bounds
+
+
 def _display_may_move(display_hou, display_before, display_known) -> bool:
     """A build moves the display flag only when nothing was displayed, or when
     its display node sits downstream of the node that was displayed -- it
@@ -470,14 +509,16 @@ def _frame_new_nodes(parent_node, nodes, current) -> bool:
                 current.setCurrent(True, clear_all_selected=False)
         # P4: frame the new nodes TOGETHER WITH their immediate upstream and
         # downstream neighbours, so the chain reads in context (homeToSelection
-        # alone was too tight on camera). setVisibleBounds keeps the editor's
-        # aspect and animates the move; homeToSelection is the fallback.
+        # alone was too tight on camera). setVisibleBounds animates the move,
+        # but only follows a rectangle with the editor's own shape
+        # (_pane_shaped); homeToSelection is the fallback.
         bounds = _context_bounds(nodes)
         framed = False
         for editor in editors:
             try:
                 if bounds is not None:
-                    editor.setVisibleBounds(bounds, transition_time=_FRAME_TRANSITION)
+                    editor.setVisibleBounds(_frame_rect(editor, bounds),
+                                            transition_time=_FRAME_TRANSITION)
                 else:
                     editor.homeToSelection()
                 framed = True
