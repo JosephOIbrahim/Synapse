@@ -61,7 +61,7 @@ import hou
 # inputs:color                xn__inputscolor_zta                   RGB via parmTuple
 # inputs:diffuse              xn__inputsdiffuse_8wa                 diffuse multiplier 0-1
 # inputs:specular             xn__inputsspecular_vya                specular multiplier 0-1
-# inputs:shadow:enable        xn__inputsshadowenable_2kb            bool — toggle shadows
+# inputs:shadow:enable        xn__inputsshadowenable_e5ag            bool — toggle shadows
 # inputs:shadow:color         xn__inputsshadowcolor_r3ag             vec3 — shadow tint
 # inputs:normalize            xn__inputsnormalize_i0a               bool — normalize by area
 # inputs:texture:file         xn__inputstexturefile_r3ah             HDRI path (DomeLight only)
@@ -154,7 +154,8 @@ def create_rect_light(stage_path="/stage", name="rect_light",
                       rx=-45.0, ry=0.0, sx=2.0, sz=2.0,
                       shadows=True, normalize=True):
     """
-    Create a RectLight LOP.
+    Create a RectLight: a light LOP with lighttype UsdLuxRectLight.
+    createNode("light") gives light::2.0, whose inputs use the xn__inputs* parm names.
     Shadow softness is physically determined by light source size (sx, sz).
     Larger sx/sz = softer shadows. Smaller = sharper.
     normalize=True keeps intensity consistent as you resize.
@@ -164,9 +165,9 @@ def create_rect_light(stage_path="/stage", name="rect_light",
     rect.parm("lighttype").set("UsdLuxRectLight")
 
     # Lighting Law: intensity locked at 1.0
-    rect.parm("intensity").set(1.0)
-    rect.parm("exposure_control").set("set")
-    rect.parm("exposure").set(exposure)
+    rect.parm("xn__inputsintensity_i0a").set(1.0)
+    rect.parm("xn__inputsexposure_control_wcb").set("set")
+    rect.parm("xn__inputsexposure_vya").set(exposure)
 
     # Position and orientation
     rect.parm("tx").set(tx)
@@ -180,10 +181,10 @@ def create_rect_light(stage_path="/stage", name="rect_light",
     rect.parm("sz").set(sz)   # height
 
     # Normalize: True = resize without changing total energy output
-    rect.parm("normalize").set(normalize)
+    rect.parm("xn__inputsnormalize_i0a").set(normalize)
 
     # Fill lights often look better without shadows (avoids double-shadow artifacts)
-    rect.parm("xn__shadowenable_mva").set(shadows)
+    rect.parm("xn__inputsshadowenable_e5ag").set(shadows)
 
     return rect
 
@@ -324,16 +325,16 @@ def create_three_point_rig(stage_path="/stage",
     # --- FILL LIGHT (RectLight, camera right, soft) ---
     fill = stage.createNode("light", "fill_light")
     fill.parm("lighttype").set("UsdLuxRectLight")
-    fill.parm("intensity").set(1.0)      # Lighting Law
-    fill.parm("exposure_control").set("set")
-    fill.parm("exposure").set(fill_exposure)
+    fill.parm("xn__inputsintensity_i0a").set(1.0)      # Lighting Law
+    fill.parm("xn__inputsexposure_control_wcb").set("set")
+    fill.parm("xn__inputsexposure_vya").set(fill_exposure)
     fill.parm("rx").set(-20.0)
     fill.parm("ry").set(45.0)   # camera-right
     fill.parm("sx").set(3.0)    # large = very soft shadows
     fill.parm("sz").set(3.0)
-    fill.parm("normalize").set(True)
+    fill.parm("xn__inputsnormalize_i0a").set(True)
     # Fill lights: disable shadows to avoid double-shadow artifacts
-    fill.parm("xn__shadowenable_mva").set(False)
+    fill.parm("xn__inputsshadowenable_e5ag").set(False)
 
     # --- RIM / BACK LIGHT (DistantLight, behind subject) ---
     rim = stage.createNode("distantlight", "rim_light")
@@ -393,15 +394,15 @@ def create_product_rig(stage_path="/stage"):
     def _rect(name, exposure, rx, ry, sx=3.0, sz=3.0, shadows=True):
         n = stage.createNode("light", name)
         n.parm("lighttype").set("UsdLuxRectLight")
-        n.parm("intensity").set(1.0)    # Lighting Law
-        n.parm("exposure_control").set("set")
-        n.parm("exposure").set(exposure)
+        n.parm("xn__inputsintensity_i0a").set(1.0)    # Lighting Law
+        n.parm("xn__inputsexposure_control_wcb").set("set")
+        n.parm("xn__inputsexposure_vya").set(exposure)
         n.parm("rx").set(rx)
         n.parm("ry").set(ry)
         n.parm("sx").set(sx)
         n.parm("sz").set(sz)
-        n.parm("normalize").set(True)  # consistent as resized
-        n.parm("xn__shadowenable_mva").set(shadows)
+        n.parm("xn__inputsnormalize_i0a").set(True)  # consistent as resized
+        n.parm("xn__inputsshadowenable_e5ag").set(shadows)
         return n
 
     # Top/key: directly above, slightly forward
@@ -492,17 +493,17 @@ def create_outdoor_rig(stage_path="/stage", time_of_day="noon"):
     # --- GROUND BOUNCE (RectLight, pointing up from below) ---
     bounce = stage.createNode("light", "ground_bounce")
     bounce.parm("lighttype").set("UsdLuxRectLight")
-    bounce.parm("intensity").set(1.0)   # Lighting Law
-    bounce.parm("exposure_control").set("set")
-    bounce.parm("exposure").set(1.0)    # subtle bounce
+    bounce.parm("xn__inputsintensity_i0a").set(1.0)   # Lighting Law
+    bounce.parm("xn__inputsexposure_control_wcb").set("set")
+    bounce.parm("xn__inputsexposure_vya").set(1.0)    # subtle bounce
     bounce.parm("rx").set(80.0)    # nearly flat, pointing upward
     bounce.parm("ry").set(180.0)
     bounce.parm("sx").set(6.0)     # large for soft diffuse bounce
     bounce.parm("sz").set(6.0)
     # Warm ground bounce (sun-heated ground)
-    bounce.parm("enableColorTemperature").set(True)
-    bounce.parm("colorTemperature").set(4000)
-    bounce.parm("xn__shadowenable_mva").set(False)   # no bounce shadows
+    bounce.parm("xn__inputsenableColorTemperature_omb").set(True)
+    bounce.parm("xn__inputscolorTemperature_wcb").set(4000)
+    bounce.parm("xn__inputsshadowenable_e5ag").set(False)   # no bounce shadows
 
     return sun, sky, bounce
 
@@ -535,9 +536,9 @@ def create_interior_rig(stage_path="/stage",
         for i, (tx, ty, tz, rx, ry, w, h) in enumerate(window_positions):
             portal = stage.createNode("light", f"window_portal_{i}")
             portal.parm("lighttype").set("UsdLuxRectLight")
-            portal.parm("intensity").set(1.0)   # Lighting Law
-            portal.parm("exposure_control").set("set")
-            portal.parm("exposure").set(4.0)    # match outdoor brightness
+            portal.parm("xn__inputsintensity_i0a").set(1.0)   # Lighting Law
+            portal.parm("xn__inputsexposure_control_wcb").set("set")
+            portal.parm("xn__inputsexposure_vya").set(4.0)    # match outdoor brightness
             portal.parm("tx").set(tx)
             portal.parm("ty").set(ty)
             portal.parm("tz").set(tz)
@@ -545,15 +546,15 @@ def create_interior_rig(stage_path="/stage",
             portal.parm("ry").set(ry)
             portal.parm("sx").set(w)    # width matches window
             portal.parm("sz").set(h)    # height matches window
-            portal.parm("normalize").set(True)
+            portal.parm("xn__inputsnormalize_i0a").set(True)
             lights.append(portal)
     else:
         # Default single window portal
         portal = stage.createNode("light", "window_portal")
         portal.parm("lighttype").set("UsdLuxRectLight")
-        portal.parm("intensity").set(1.0)
-        portal.parm("exposure_control").set("set")
-        portal.parm("exposure").set(4.0)
+        portal.parm("xn__inputsintensity_i0a").set(1.0)
+        portal.parm("xn__inputsexposure_control_wcb").set("set")
+        portal.parm("xn__inputsexposure_vya").set(4.0)
         portal.parm("tx").set(0.0)
         portal.parm("ty").set(1.5)
         portal.parm("tz").set(-3.0)
@@ -566,27 +567,27 @@ def create_interior_rig(stage_path="/stage",
     # --- TABLE LAMP PRACTICAL (SphereLight inside lamp geometry) ---
     lamp_a = stage.createNode("light", "table_lamp_a")
     lamp_a.parm("lighttype").set("UsdLuxSphereLight")
-    lamp_a.parm("intensity").set(1.0)   # Lighting Law
-    lamp_a.parm("exposure_control").set("set")
-    lamp_a.parm("exposure").set(2.0)
+    lamp_a.parm("xn__inputsintensity_i0a").set(1.0)   # Lighting Law
+    lamp_a.parm("xn__inputsexposure_control_wcb").set("set")
+    lamp_a.parm("xn__inputsexposure_vya").set(2.0)
     lamp_a.parm("tx").set(1.5)
     lamp_a.parm("ty").set(0.8)
     lamp_a.parm("tz").set(0.5)
-    lamp_a.parm("enableColorTemperature").set(True)
-    lamp_a.parm("colorTemperature").set(2700)  # warm tungsten
+    lamp_a.parm("xn__inputsenableColorTemperature_omb").set(True)
+    lamp_a.parm("xn__inputscolorTemperature_wcb").set(2700)  # warm tungsten
     lights.append(lamp_a)
 
     # --- ACCENT LAMP PRACTICAL ---
     lamp_b = stage.createNode("light", "table_lamp_b")
     lamp_b.parm("lighttype").set("UsdLuxSphereLight")
-    lamp_b.parm("intensity").set(1.0)   # Lighting Law
-    lamp_b.parm("exposure_control").set("set")
-    lamp_b.parm("exposure").set(1.5)
+    lamp_b.parm("xn__inputsintensity_i0a").set(1.0)   # Lighting Law
+    lamp_b.parm("xn__inputsexposure_control_wcb").set("set")
+    lamp_b.parm("xn__inputsexposure_vya").set(1.5)
     lamp_b.parm("tx").set(-1.0)
     lamp_b.parm("ty").set(0.6)
     lamp_b.parm("tz").set(1.0)
-    lamp_b.parm("enableColorTemperature").set(True)
-    lamp_b.parm("colorTemperature").set(2700)
+    lamp_b.parm("xn__inputsenableColorTemperature_omb").set(True)
+    lamp_b.parm("xn__inputscolorTemperature_wcb").set(2700)
     lights.append(lamp_b)
 
     # --- AMBIENT DOME — very low, just enough to prevent pure black ---
@@ -663,16 +664,16 @@ def make_spot_light(stage_path="/stage", name="spot",
     spot = stage.createNode("light", name)
     spot.parm("lighttype").set("UsdLuxSphereLight")
 
-    spot.parm("intensity").set(1.0)      # Lighting Law
-    spot.parm("exposure_control").set("set")
-    spot.parm("exposure").set(exposure)
+    spot.parm("xn__inputsintensity_i0a").set(1.0)      # Lighting Law
+    spot.parm("xn__inputsexposure_control_wcb").set("set")
+    spot.parm("xn__inputsexposure_vya").set(exposure)
 
     # Shaping: cone angle and softness
-    spot.parm("xn__shapingconeangle_51ae").set(cone_angle)
-    spot.parm("xn__shapingconesoftness_16ae").set(cone_softness)
+    spot.parm("xn__inputsshapingconeangle_wcbhe").set(cone_angle)
+    spot.parm("xn__inputsshapingconesoftness_shbhe").set(cone_softness)
 
     # Optional: focus intensity toward cone center
-    # spot.parm("xn__shapingfocus_nva").set(0.5)
+    # spot.parm("xn__inputsshapingfocus_e5ah").set(0.5)
 
     return spot
 
@@ -734,7 +735,7 @@ def configure_shadows(light_node, enabled=True, shadow_color=(0, 0, 0)):
     Fill lights should have shadows disabled to avoid double-shadow artifacts.
     Shadow bias lives on the Karma render properties, not per-light.
     """
-    light_node.parm("xn__inputsshadowenable_2kb").set(enabled)
+    light_node.parm("xn__inputsshadowenable_e5ag").set(enabled)
     if shadow_color != (0, 0, 0):
         light_node.parmTuple("xn__inputsshadowcolor_r3ag").set(shadow_color)
 
@@ -874,7 +875,7 @@ adjust_rig_exposure(
 **Exposure is logarithmic — not linear**
 - Exposure 10 is NOT twice as bright as exposure 5; it is 32x brighter (2^5 = 32)
 - Negative exposure is valid: exposure -2 = 1/4 brightness (useful for moonlight, subtle fill)
-- Exposure 0 does NOT turn a light off; it means 1x multiplier. Use `xn__inputsshadowenable_2kb = False` or disconnect the node to disable
+- Exposure 0 does NOT turn a light off; it means 1x multiplier. Use `xn__inputsshadowenable_e5ag = False` or disconnect the node to disable
 
 **DomeLight mistakes**
 - Position (`tx/ty/tz`) has NO effect on DomeLights — only rotation matters
@@ -891,7 +892,7 @@ adjust_rig_exposure(
 - Always set the control parm first when using exposure overrides programmatically
 
 **Fill light double shadows**
-- Fill lights should almost always have `xn__inputsshadowenable_2kb = False`
+- Fill lights should almost always have `xn__inputsshadowenable_e5ag = False`
 - Two shadow-casting lights from different angles produce confusing crossed shadows
 
 **Light not appearing in render**
