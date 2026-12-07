@@ -175,7 +175,8 @@ def require_backend(store, mem, backend: str):
 def make_bridge(store, tracker, decisions: dict, backend: str = "jsonl"):
     phase("store")
     mem = store.SynapseMemory(tempfile.mkdtemp(prefix="scorecard_recall_"))
-    require_backend(store, mem, backend)
+    if backend != "jsonl":  # the jsonl default reads nothing new from the tree
+        require_backend(store, mem, backend)
     b = tracker.SynapseBridge.__new__(tracker.SynapseBridge)
     b._synapse, b._markdown_sync, b._context_cache = mem, None, None
     ids = {}
@@ -184,8 +185,18 @@ def make_bridge(store, tracker, decisions: dict, backend: str = "jsonl"):
         if not r.get("recorded"):
             raise SystemExit(f"could not store decision {key}: {r}")
         ids[key] = r.get("id")
-    phase("recall")
+    phase("between")
     return b, ids
+
+
+def recall(b, args: dict):
+    """The tree's recall handler, the only span counted as the "recall" phase: a
+    background thread's calls while the model thinks land in "between"."""
+    phase("recall")
+    try:
+        return b.handle_memory_recall(args)
+    finally:
+        phase("between")
 
 
 def top_decision(result: dict) -> str | None:
@@ -212,7 +223,7 @@ def handler_layer(items, decisions, store, tracker, backend="jsonl"):
     b, _ = make_bridge(store, tracker, decisions, backend)
     rows = []
     for it in items:
-        res = b.handle_memory_recall({"query": it["query"]})
+        res = recall(b, {"query": it["query"]})
         rows.append({"id": it["id"], "split": it["split"], "kind": it["kind"],
                      "outcome": judge(it, decisions, res), "top": top_decision(res)})
     return rows
@@ -300,7 +311,7 @@ def model_layer(items, decisions, store, tracker, model, window, ctx, runs, back
                     else:
                         args = json.loads(tcs[0]["function"].get("arguments") or "{}")
                         row["args"] = args
-                        res = b.handle_memory_recall(args)
+                        res = recall(b, args)
                         row["outcome"] = judge(it, decisions, res)
                         row["top"] = top_decision(res)
             except Exception as exc:  # recorded, never hidden
