@@ -136,11 +136,10 @@ used during installation. These verification commands do not write files.
 The package verifier reports `PASS`, `FAIL` and `MANUAL`. A `MANUAL` row needs
 a check inside Houdini; it is not a completed test.
 
-**Known verifier limitation:** it still requires `ANTHROPIC_API_KEY` in its key
-check. An Ollama-only setup, another provider, or a key entered only in the panel
-can therefore fail that row even when its model connection works. Check the
-reported paths, use **Check connection**, and read **Doctor** for the running setup.
-Do not add an unrelated provider key just to silence this row.
+An unset `ANTHROPIC_API_KEY` is a `MANUAL` row, not a failure. That key is
+needed only for Claude models. An Ollama-only setup, another provider, or a key
+entered only in the panel has nothing to put there: use **Check connection** in the
+panel, and read **Doctor** for the running setup.
 
 ## Updating
 

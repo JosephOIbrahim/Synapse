@@ -382,8 +382,14 @@ def check_api_key(repo_root: Path) -> list:
         if src:
             rows.append((PASS, "claude key", f"{var} present (via {src})"))
         else:
-            rows.append((FAIL, "claude key",
-                         f"{var} absent -- add it to {repo_root.as_posix()}/{DOTENV_NAME}"))
+            # Absent is not a failure: a local model (Ollama), another provider,
+            # or a key entered in the panel needs no ANTHROPIC_API_KEY. Only the
+            # panel's Check connection can prove the model works, so this row
+            # asks for that check instead of failing a good install.
+            rows.append((MANUAL, "claude key",
+                         f"{var} not set -- needed only for Claude models; add it to "
+                         f"{repo_root.as_posix()}/{DOTENV_NAME}, or use Check connection "
+                         "in the panel for a local model or a key entered there"))
     extra = [v for v in OPTIONAL_KEYS if _key_source(v, dotenv_names)]
     rows.append((PASS, "extra engines",
                  (", ".join(extra) + " present") if extra else "none (optional)"))
