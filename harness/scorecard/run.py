@@ -264,7 +264,9 @@ def part_build(args, repo, tmp: Path, gpu_ok, why_not) -> dict:
     else:
         out = tmp / "build_local.json"
         cmd = [hython, "-s", str(HERE / "probe_build.py"), "--repo", repo, "--split", args.split,
-               "--model", args.model, "--provider", "ollama", "--out", str(out)]
+               "--model", args.model, "--provider", args.build_provider, "--out", str(out)]
+        if args.build_provider == "custom":
+            cmd += ["--endpoint", args.endpoint]
         data, err = run_child(cmd, out, timeout=args.timeout, env=env)
         legs["local"] = data if data is not None else {"unmeasured": err}
     if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
@@ -421,6 +423,11 @@ def main(argv=None) -> int:
     ap.add_argument("--reps", type=int, default=30, help="latency repetitions per op")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--no-model", action="store_true")
+    ap.add_argument("--build-provider", default="ollama", choices=("ollama", "custom"),
+                    help="who serves the build part's local model: ollama, or custom (an OpenAI-compatible "
+                         "server such as the seat's llama.cpp, at --endpoint)")
+    ap.add_argument("--endpoint", default=os.environ.get("SYNAPSE_SCORECARD_ENDPOINT", ""),
+                    help="custom only, e.g. http://127.0.0.1:18442")
     ap.add_argument("--hython")
     ap.add_argument("--bench-json")
     ap.add_argument("--timeout", type=int, default=7200, help="per child process, seconds")
@@ -432,6 +439,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if not a.model and not a.no_model:
         ap.error("name the local model: --model <tag>, or set SYNAPSE_SCORECARD_MODEL, or pass --no-model")
+    if a.build_provider == "custom" and not a.endpoint:
+        ap.error("--build-provider custom needs --endpoint (or SYNAPSE_SCORECARD_ENDPOINT)")
     target_args = (a.target_name, a.target_repo, a.import_name, a.target_pythonpath)
     if any(target_args) and not all(target_args):
         ap.error("a target needs all of --target-name, --target-repo, --import-name and --target-pythonpath")
@@ -454,6 +463,7 @@ def main(argv=None) -> int:
                        "sha256": {f: sha256(HERE / f) for f in SCORER_FILES},
                        "fixtures": fixture_record()},
             "model": None if a.no_model else a.model, "gpu_gate": why or "clear",
+            "build_provider": a.build_provider, "endpoint": a.endpoint or None,
             "parts": {}, "wall_s": {}}
     if a.target_name:
         TARGET_PYTHONPATH[:] = [str(Path(p).resolve()) for p in a.target_pythonpath]

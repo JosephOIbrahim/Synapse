@@ -1,6 +1,13 @@
 """Network-build latency probe - headless hython, inside the tree under test.
 
-    hython probe_build.py --repo <tree> --split evolve|holdout|all [--model M] [--provider ollama|anthropic] [--out f]
+    hython probe_build.py --repo <tree> --split evolve|holdout|all [--model M]
+                          [--provider ollama|anthropic|custom] [--endpoint URL] [--out f]
+
+--provider custom talks to an OpenAI-compatible server (a local llama.cpp, the
+way the panel's Custom engine does) at --endpoint, posting to
+<endpoint>/v1/chat/completions with the cap the tree's Custom provider uses
+(registry.custom_max_tokens(), else 4096) and no sampling overrides: the
+server's own settings stand, as they do for the artist.
 
 The third axis next to recall and utility: wall time from the typed line to
 the finished, wired network, and where that time goes.
@@ -85,6 +92,59 @@ def ollama_chat(model, system, messages, tools, timeout=600):
     return calls, msg.get("content") or "", timing, assistant
 
 
+def custom_max_tokens() -> int:
+    """The cap the tree's Custom provider would send (its setting, else its constant)."""
+    from synapse.panel.providers import registry
+    fn = getattr(registry, "custom_max_tokens", None)
+    return fn() if callable(fn) else getattr(registry, "CUSTOM_MAX_TOKENS", 4096)
+
+
+def custom_window(endpoint):
+    """llama.cpp's own report of the window it runs with (GET /props), or None."""
+    try:
+        with urllib.request.urlopen(endpoint.rstrip("/") + "/props", timeout=5) as r:
+            n = ((json.loads(r.read()).get("default_generation_settings") or {}).get("n_ctx"))
+        return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else None
+    except Exception:
+        return None
+
+
+def custom_chat(endpoint, model, system, messages, tools, timeout=900):
+    body = {"model": model, "max_tokens": custom_max_tokens(),
+            "messages": [{"role": "system", "content": system}] + messages}
+    if tools:
+        body["tools"] = tools
+    req = urllib.request.Request(endpoint.rstrip("/") + "/v1/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"custom endpoint {exc.code}: {exc.read()[:300]!r}") from exc
+    wall = time.perf_counter() - t0
+    ch = (d.get("choices") or [{}])[0]
+    msg = ch.get("message") or {}
+    calls = []
+    for j, c in enumerate(msg.get("tool_calls") or []):
+        try:
+            args = json.loads(c["function"].get("arguments") or "{}")
+        except ValueError:
+            args = {}
+        calls.append((c["function"]["name"], args, c.get("id") or f"call_{j}"))
+    tm, u = d.get("timings") or {}, d.get("usage") or {}
+    timing = {"wall_s": wall, "prompt_s": (tm.get("prompt_ms") or 0) / 1000,
+              "gen_s": (tm.get("predicted_ms") or 0) / 1000,
+              "prompt_tokens": tm.get("prompt_n", u.get("prompt_tokens")), "cache_tokens": tm.get("cache_n"),
+              "gen_tokens": tm.get("predicted_n", u.get("completion_tokens")),
+              "content_chars": len(msg.get("content") or ""), "done_reason": ch.get("finish_reason")}
+    assistant = {"role": "assistant", "content": msg.get("content") or None,
+                 **({"tool_calls": [{"id": cid, "type": "function",
+                                     "function": {"name": n, "arguments": json.dumps(a)}}
+                                    for n, a, cid in calls]} if calls else {})}
+    return calls, msg.get("content") or "", timing, assistant
+
+
 def anthropic_chat(model, system, messages, tools, timeout=600):
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not key:
@@ -144,7 +204,7 @@ def warm(model):
         pass
 
 
-def run_case(hou, handler, case, size_name, model, provider, window):
+def run_case(hou, handler, case, size_name, model, provider, window, endpoint=None):
     from synapse.core.protocol import SynapseCommand
     from synapse.mcp._tool_registry import TOOL_DISPATCH
     from synapse.panel.system_prompt import build_system_prompt
@@ -178,6 +238,8 @@ def run_case(hou, handler, case, size_name, model, provider, window):
                 row["turns"].append({"wall_s": round(float(secs), 3), "done_reason": "malformed_tool_call"})
                 break
             calls = [(n, a, None) for n, a in calls]
+        elif provider == "custom":
+            calls, text, timing, assistant = custom_chat(endpoint, model, system, messages, wire_tools)
         else:
             calls, text, timing, assistant = anthropic_chat(model, system, messages, tools)
         model_s += timing["wall_s"]
@@ -219,6 +281,8 @@ def run_case(hou, handler, case, size_name, model, provider, window):
             results.append((call_id, name, content))
         if provider == "ollama":
             messages += [{"role": "tool", "content": c} for _, _, c in results]
+        elif provider == "custom":
+            messages += [{"role": "tool", "tool_call_id": cid, "content": c} for cid, _, c in results]
         else:
             messages.append({"role": "user", "content": [
                 {"type": "tool_result", "tool_use_id": cid, "content": c} for cid, _, c in results]})
@@ -275,12 +339,16 @@ def main(argv=None):
     ap.add_argument("--split", default="evolve", choices=("evolve", "holdout", "all"))
     ap.add_argument("--model", default=os.environ.get("SYNAPSE_SCORECARD_MODEL", ""),
                     help="local model tag; or set SYNAPSE_SCORECARD_MODEL")
-    ap.add_argument("--provider", default="ollama", choices=("ollama", "anthropic"))
+    ap.add_argument("--provider", default="ollama", choices=("ollama", "anthropic", "custom"))
+    ap.add_argument("--endpoint", default=os.environ.get("SYNAPSE_SCORECARD_ENDPOINT", ""),
+                    help="custom only: the OpenAI-compatible server, e.g. http://127.0.0.1:18442")
     ap.add_argument("--sizes", default="small,large")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if not a.model:
         ap.error("name the local model: --model <tag>, or set SYNAPSE_SCORECARD_MODEL")
+    if a.provider == "custom" and not a.endpoint:
+        ap.error("--provider custom needs --endpoint (or SYNAPSE_SCORECARD_ENDPOINT)")
 
     py = str(Path(a.repo, "python").resolve())
     sys.path.insert(0, py)
@@ -302,6 +370,9 @@ def main(argv=None):
     if a.provider == "ollama":
         facts = pr.model_facts(a.model)
         window = facts["window"]
+    elif a.provider == "custom":
+        window = custom_window(a.endpoint)
+        facts = {"model": a.model, "endpoint": a.endpoint, "window": window, "max_tokens": custom_max_tokens()}
     # A scratch hip, so anything a handler writes beside the scene lands in a temp folder.
     scratch = Path(tempfile.mkdtemp(prefix="scorecard_build_"))
     hou.hipFile.clear(suppress_save_prompt=True)
@@ -321,7 +392,7 @@ def main(argv=None):
     for case in cases:
         for size in a.sizes.split(","):
             try:
-                row = run_case(hou, handler, case, size, a.model, a.provider, window)
+                row = run_case(hou, handler, case, size, a.model, a.provider, window, a.endpoint)
             except Exception as exc:  # recorded, never hidden
                 row = {"id": case["id"], "split": case["split"], "domain": case["domain"], "size": size,
                        "provider": a.provider, "error": repr(exc)[:300], "passed": None}
@@ -333,8 +404,10 @@ def main(argv=None):
     out = {"synapse_file": str(where), "houdini": hou.applicationVersionString(), "provider": a.provider,
            "fixtures": PROMPTS_SET, "scratch_dir": str(scratch),
            "model": a.model, "facts": facts,
-           "sampling": {"temperature": TEMPERATURE, "seed": SEED, "max_tokens": MAX_TOKENS,
-                        "endpoint": "/api/chat" if a.provider == "ollama" else "/v1/messages"},
+           "sampling": ({"server_defaults": True, "max_tokens": facts["max_tokens"],
+                         "endpoint": a.endpoint.rstrip("/") + "/v1/chat/completions"} if a.provider == "custom"
+                        else {"temperature": TEMPERATURE, "seed": SEED, "max_tokens": MAX_TOKENS,
+                              "endpoint": "/api/chat" if a.provider == "ollama" else "/v1/messages"}),
            "max_turns": MAX_TURNS, "rows": rows}
     text = json.dumps(out, indent=1)
     if a.out:
