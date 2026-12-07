@@ -221,8 +221,10 @@ def test_a_card_missing_a_field_is_refused(tmp_path, drop):
 # ---------------------------------------------------------------- D3: required headlines
 
 def test_the_required_headlines_are_the_ones_decided(real_required):
-    for name in ("moneta", "hanish", "octavius"):
+    for name in ("hanish", "octavius"):
         assert real_required[name] == {"recall_first_try_rate", "false_recall"}
+    # 2026-12-07 16:37: Moneta's are the same numbers with a Moneta store behind recall.
+    assert real_required["moneta"] == {"recall_first_try_rate_moneta", "false_recall_moneta"}
     assert "salus" not in real_required and "synapse" not in real_required
 
 

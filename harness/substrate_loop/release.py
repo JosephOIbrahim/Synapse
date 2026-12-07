@@ -180,17 +180,18 @@ def headline_regressions(baseline: dict, candidate: dict) -> list[str]:
         return bad + ["the baseline card has no numeric headline to compare"]
     for k, bv in sorted(numeric.items()):
         cv = (candidate or {}).get(k)
+        rule = k.removesuffix("_moneta")  # the same number, scored with a Moneta store behind it
         if not _is_number(cv):
             bad.append(f"{k}: unmeasured on the candidate (baseline {bv})")
-        elif k.endswith("_rate"):
+        elif rule.endswith("_rate"):
             if not (0 <= bv <= 1 and 0 <= cv <= 1):
                 bad.append(f"{k}: a rate outside 0..1 ({bv} -> {cv})")
             elif cv < bv:
                 bad.append(f"{k}: {bv} -> {cv}")
-        elif k in LOWER_IS_BETTER:
+        elif k in LOWER_IS_BETTER or rule in LOWER_IS_BETTER:
             if cv > bv:
                 bad.append(f"{k}: {bv} -> {cv}")
-        elif k.startswith(LATENCY_PREFIXES):
+        elif rule.startswith(LATENCY_PREFIXES):
             if cv > bv * (1 + LATENCY_TOLERANCE):
                 bad.append(f"{k}: {bv}s -> {cv}s (over {int(LATENCY_TOLERANCE * 100)}% slower)")
         else:

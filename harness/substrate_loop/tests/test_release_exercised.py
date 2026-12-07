@@ -115,6 +115,48 @@ def test_calls_into_another_copy_of_the_module_do_not_count(tmp_path):
         release.check_exercised("moneta", b, c)
 
 
+# ---------------------------------------------------------------- the seam with the scorecard
+
+def test_what_the_probe_records_is_what_the_gate_accepts(tmp_path, remote, monkeypatch,
+                                                         real_exercised, real_required):
+    """No hand-built record: run.resolve_target writes each card's target block, a
+    probe_recall.CallCounter counts a call landing in that module during recall,
+    run.headline reads the _moneta numbers, and the real tables judge the result."""
+    import sys
+    sys.path.insert(0, str(release.Path(release.__file__).resolve().parents[1] / "scorecard"))
+    import probe_recall
+    import run as scorecard
+    monkeypatch.setattr(release, "EXERCISED_BY", real_exercised)
+    monkeypatch.setattr(release, "REQUIRED_HEADLINES", real_required)
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    head = _head(repo, p)
+    built = {}
+    for role, commit in (("baseline", base), ("candidate", head)):
+        wt = tmp_path / f"wt_{role}"
+        sh(repo, "git", "worktree", "add", "-q", "--detach", str(wt), commit)
+        monkeypatch.setattr(scorecard, "TARGET_PYTHONPATH", [str(wt / "src")])
+        block = scorecard.resolve_target("moneta", str(wt), "moneta", cwd=str(scorecard.HERE))
+        counter = probe_recall.CallCounter(release.Path(block["module_file"]).parent)
+        ns = {}  # a function whose code lives in the module the card imported
+        exec(compile("def search():\n    return 1\n", block["module_file"], "exec"), ns)
+        counter.start()
+        try:
+            counter.phase = "recall"
+            ns["search"]()
+        finally:
+            counter.stop()
+        summary = {"positives": 5, "hits": 4, "false_recall": 0, "empty_replies": 0}
+        c = {"head": "5" * 40, "target": block,
+             "parts": {"recall_moneta": {"handler": {"summary": summary}, "model": {"per_run": [summary]},
+                                         "exercised": counter.record(block["module_file"])}}}
+        c["headline"] = scorecard.headline(c)
+        built[role] = c
+    assert release.check_exercised("moneta", built["baseline"], built["candidate"]) == "recall_moneta"
+    assert not release.headline_regressions(built["baseline"]["headline"], built["candidate"]["headline"])
+    assert real_required["moneta"] <= set(built["baseline"]["headline"])
+
+
 # ---------------------------------------------------------------- end to end
 
 def test_a_release_whose_candidate_never_exercised_moneta_pushes_nothing(tmp_path, remote):
