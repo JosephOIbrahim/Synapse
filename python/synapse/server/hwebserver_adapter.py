@@ -46,7 +46,7 @@ except ImportError:
 try:
     import hou
 except ImportError:
-    pass
+    hou = None
 
 from ..core.protocol import (
     SynapseCommand,
@@ -583,6 +583,7 @@ def start_hwebserver(port: int = 9999, enable_rate_limiter: bool = True,
     _running = True
     _port = port
     _bound_address = listen_address
+    _hook_quit()
 
     # Publish the real bound port to the discoverable sidecar so clients can
     # find us. hwebserver binds the requested port (no failover), so _port is
@@ -605,6 +606,49 @@ def start_hwebserver(port: int = 9999, enable_rate_limiter: bool = True,
     logger.info("Native C++ server -- no watchdog; freeze-chain breaker registered")
 
 
+_quit_hooked = False
+
+
+def _on_hip_event(event_type):
+    """Stop the server when Houdini announces it is quitting.
+
+    5.105.2: Houdini 22.0.400 crashed on exit (signal 11 in _haio.pyd, called
+    from _hwebserver on a web-server thread while NET_WebServer::handleExit ran
+    inside UT_Exit) when this server was still up. Ten crash logs on the
+    owner's seat in two days carry that stack. BeforeQuit arrives before that
+    teardown, so the server is shut down first.
+    """
+    try:
+        if hou is not None and event_type == hou.hipFileEventType.BeforeQuit:
+            logger.info("Houdini is quitting: stopping the server first")
+            stop_hwebserver()
+    except Exception:  # noqa: BLE001 -- never block Houdini's own exit
+        logger.debug("quit hook failed", exc_info=True)
+
+
+def _hook_quit():
+    """Register :func:`_on_hip_event` once. Best-effort; no hou, no hook."""
+    global _quit_hooked
+    if _quit_hooked or hou is None:
+        return
+    try:
+        hou.hipFile.addEventCallback(_on_hip_event)
+        _quit_hooked = True
+    except Exception:  # noqa: BLE001
+        logger.debug("quit hook not registered", exc_info=True)
+
+
+def _unhook_quit():
+    global _quit_hooked
+    if not _quit_hooked:
+        return
+    try:
+        hou.hipFile.removeEventCallback(_on_hip_event)
+    except Exception:  # noqa: BLE001
+        logger.debug("quit hook not removed", exc_info=True)
+    _quit_hooked = False
+
+
 def stop_hwebserver():
     """Stop the Synapse hwebserver."""
     global _running, _handler, _rate_limiter, _backpressure, _metrics_aggregator
@@ -612,6 +656,8 @@ def stop_hwebserver():
 
     if not _running:
         return
+
+    _unhook_quit()
 
     # F3: unhook the transport breaker first — a stopped transport must not
     # leave the freeze chain holding a breaker for a server that is gone.
