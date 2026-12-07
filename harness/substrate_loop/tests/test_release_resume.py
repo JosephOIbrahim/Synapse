@@ -97,16 +97,71 @@ def test_a_later_push_to_main_does_not_strand_a_pushed_release(tmp_path, remote)
     _no_force(retry)
 
 
+HELD = json.dumps({"pid": 4242, "started": "2026-12-05T11:00:00Z"})
+
+
+def _lock(tmp_path, p, text=HELD):
+    lock = tmp_path / "runs" / p["state"]["run_dir"] / "release.lock"
+    lock.write_text(text)
+    return lock
+
+
+def _go_breaking(tmp_path, p, ev, calls, alive):
+    return release.execute(p, gates_ok=lambda wt: (True, ""), evidence_path=ev, runs_dir=tmp_path / "runs",
+                           run=_runner(calls), today="20261205", now=NOW, break_lock=True, alive=alive)
+
+
 def test_a_second_attempt_while_one_runs_is_refused(tmp_path, remote):
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    lock = tmp_path / "runs" / p["state"]["run_dir"] / "release.lock"
-    lock.write_text("4242")
+    lock = _lock(tmp_path, p)
     calls = []
-    with pytest.raises(release.ReleaseRefused, match="another release attempt"):
+    with pytest.raises(release.ReleaseRefused, match="pid 4242, since 2026-12-05T11:00:00Z"):
         _go(tmp_path, p, evidence(tmp_path, repo, p), calls, set())
-    assert lock.read_text() == "4242", "the other attempt's lock is left alone"
+    assert lock.read_text() == HELD, "the other attempt's lock is left alone"
     assert not [c for c in calls if "fetch" in c or "push" in c]
+
+
+def test_break_lock_never_breaks_a_live_attempt(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    lock = _lock(tmp_path, p)
+    with pytest.raises(release.ReleaseRefused, match="still running"):
+        _go_breaking(tmp_path, p, evidence(tmp_path, repo, p), [], alive=lambda pid: True)
+    assert lock.read_text() == HELD
+
+
+def test_break_lock_clears_a_crashed_attempt(tmp_path, remote):
+    origin, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    lock = _lock(tmp_path, p)
+    checked = []
+    res = _go_breaking(tmp_path, p, evidence(tmp_path, repo, p), [], alive=lambda pid: checked.append(pid))
+    assert checked == [4242] and res["stages"]["log"] and not lock.exists()
+    assert sh(origin, "git", "rev-parse", "main") == res["release_commit"]
+
+
+def test_an_unreadable_lock_is_never_broken(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    lock = _lock(tmp_path, p, "4242")
+    with pytest.raises(release.ReleaseRefused, match="unreadable"):
+        _go_breaking(tmp_path, p, evidence(tmp_path, repo, p), [], alive=lambda pid: False)
+    assert lock.read_text() == "4242"
+
+
+def test_the_lock_records_who_holds_it(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    lock = tmp_path / "runs" / p["state"]["run_dir"] / "release.lock"
+    seen = {}
+
+    def gates(wt):
+        seen.update(json.loads(lock.read_text()))
+        return True, ""
+    release.execute(p, gates_ok=gates, evidence_path=evidence(tmp_path, repo, p), runs_dir=tmp_path / "runs",
+                    run=_runner([]), today="20261205", now=NOW)
+    assert seen["pid"] == __import__("os").getpid() and seen["started"].endswith("Z")
 
 
 def test_the_lock_is_released_after_a_refusal(tmp_path, remote):

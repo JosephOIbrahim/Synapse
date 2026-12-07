@@ -766,7 +766,8 @@ def cmd_release(a) -> int:
         ok, gate, out = run_gates({**target, "downstream": []}, wt)
         return ok, (f"{gate}: {out}" if not ok else "")
     try:
-        res = release.execute(p, gates_ok=gates_ok, evidence_path=a.evidence, runs_dir=RUNS)
+        res = release.execute(p, gates_ok=gates_ok, evidence_path=a.evidence, runs_dir=RUNS,
+                              break_lock=a.break_lock)
     except release.ReleaseRefused as exc:
         print(f"RELEASE STOPPED: {exc}")
         return 2
@@ -820,6 +821,8 @@ def main(argv=None) -> int:
     ap.add_argument("--run", help="release: the run folder name under runs/")
     ap.add_argument("--execute", action="store_true", help="release: do it (default: plan only)")
     ap.add_argument("--evidence", help="release: the run's release_evidence.json (from `loop.py evidence`)")
+    ap.add_argument("--break-lock", action="store_true",
+                    help="release: remove a crashed attempt's release.lock (only if its process is gone)")
     a = ap.parse_args(argv)
 
     if a.command == "status":

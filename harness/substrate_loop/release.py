@@ -570,9 +570,52 @@ def _load_state(state_path: Path) -> dict:
     return rs
 
 
+def pid_alive(pid: int) -> bool:
+    """Is a process with this pid running? (The same check loop.py uses.)"""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+                             capture_output=True, text=True, check=False).stdout
+        return f'"{pid}"' in out
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def take_lock(lock: Path, *, break_lock: bool = False, alive=pid_alive) -> None:
+    """One release attempt per run. The lock records who holds it and since when.
+    --break-lock removes it only when that process is gone; an unreadable lock, or
+    one whose process still runs, is never broken here."""
+    record = json.dumps({"pid": os.getpid(), "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    for attempt in (1, 2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                held = json.loads(lock.read_text(encoding="utf-8"))
+                pid, started = int(held["pid"]), str(held.get("started", "?"))
+            except (OSError, ValueError, KeyError, TypeError):
+                raise ReleaseRefused(f"{lock} is unreadable: look at it and delete it by hand")
+            if not break_lock or attempt == 2:
+                raise ReleaseRefused(f"another release attempt (pid {pid}, since {started}) holds {lock}; "
+                                     "if it crashed, retry with --break-lock")
+            if alive(pid):
+                raise ReleaseRefused(f"pid {pid} (since {started}) is still running: the lock stays")
+            lock.unlink()
+            continue
+        os.write(fd, record.encode())
+        os.close(fd)
+        return
+
+
 def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
             run=default_run, today: str | None = None, now: datetime | None = None,
-            origins: dict | None = None) -> dict:
+            origins: dict | None = None, break_lock: bool = False, alive=pid_alive) -> dict:
     """Carry out a plan. gates_ok(worktree) -> (bool, detail).
 
     Resumable: every stage (prepared, pre_tag, push, tag, release, log) is
@@ -587,12 +630,7 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
     slug = verify_repo(p["target"], p["repo"], run, origins)
     run_dir = runs_dir / p["state"]["run_dir"]
     lock = run_dir / "release.lock"
-    try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        raise ReleaseRefused(f"another release attempt holds {lock}; if none is running, delete the file")
-    os.write(fd, str(os.getpid()).encode())
-    os.close(fd)
+    take_lock(lock, break_lock=break_lock, alive=alive)
     try:
         return _execute(p, slug=slug, run_dir=run_dir, gates_ok=gates_ok, evidence_path=evidence_path,
                         runs_dir=runs_dir, run=run, today=today, now=now)
