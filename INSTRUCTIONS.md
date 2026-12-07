@@ -11,7 +11,7 @@ Save your scene and close Houdini before installing. Setup's tested builds are *
 | The packaged installation | [Windows Setup 5.105.3](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SYNAPSE-5.105.3-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
 | A source installation | The [5.105.3 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SYNAPSE-5.105.3-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
 
-🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SHA256SUMS.txt). Do not bypass a security warning. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/installer-verification.json) states exactly which final-installer checks ran.
+🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SHA256SUMS.txt). Windows may say **"Windows protected your PC"**: compare the file with the checksum first, then choose **More info** and **Run anyway**. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/installer-verification.json) states exactly which final-installer checks ran.
 
 ## 2. 🔌 Connect and check
 
@@ -20,7 +20,7 @@ Save your scene and close Houdini before installing. Setup's tested builds are *
 3. Open **Connect models**. Pick a provider/model and enter its key if needed. Start Ollama first if you use it.
 4. Select **Build and edit networks**, then **Check connection → Use this model**.
 
-**Connect models** chooses the model, and **Use this model** also starts the Houdini bridge. The separate **Connect** button re-checks it. [Model and key details](docs/getting-started/installation.md#3-connect-a-model).
+**Connect models** chooses the model, and **Use this model** also starts the Houdini bridge. The separate **Connect** button starts or re-checks it. [Model and key details](docs/getting-started/installation.md#3-connect-a-model).
 
 ## 3. 🧱 Try one small task
 

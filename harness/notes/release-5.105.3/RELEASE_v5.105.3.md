@@ -24,7 +24,8 @@ rows are superseded, and the tag is the authority.
   - Houdini 22.0.429 joins 22.0.400 as a tested build in Setup;
   - scout's per-build symbol table and `h22.0.429_symbol_table.json` (owner pick D,
     2026-12-07), after the first release-gate run on `c4af987f` found the phantom-API check
-    refusing on 22.0.429;
+    refusing on 22.0.429; then, from the review round, Doctor's symbol-table row reading the same
+    table and the first-run upgrade guard finding a source install's panel settings;
   - the release commit: VERSION and its propagation, the release text, this file and the
     current-release pointers.
 - Read the exact list with `git log --oneline 93143247..HEAD`.
@@ -55,10 +56,14 @@ release seat.
 ## Open, for later releases
 
 - An uninstall leaves an empty "synapse" shelf tab in the user's shelf settings.
-- On 22.0.429 the LOP ordering check is skipped (its catalog is stamped 22.0.400), and local
-  and GPU render jobs need a 22.0.400 install (the render backend looks for its folder).
-- The Setup wizard still has four pages; a one-page path is planned after launch.
+- On 22.0.429 the LOP knowledge checks are skipped (their catalog is stamped 22.0.400), local
+  and GPU render jobs need a 22.0.400 install (the render backend looks for its folder), and the
+  Moneta native module stays off.
+- On Houdini 22 builds other than 22.0.400 and 22.0.429 the phantom-API check refuses lookups.
+- The Setup wizard still asks four questions before it installs; a one-page path is planned after
+  launch.
 - Setup is unsigned.
 - The connect-time consent change and the Local Only toggle (5.105.4).
-- 5.105.2's open items: a scripted `hou.exit()` still crashes with a client connected, and a
-  quit cancelled at the save prompt leaves the server stopped.
+- 5.105.2's open items: a scripted `hou.exit()` still crashes with a client connected (and, in
+  one 5.105.3 probe, from the panel's own PySide timer), and a quit cancelled at the save prompt
+  leaves the server stopped.

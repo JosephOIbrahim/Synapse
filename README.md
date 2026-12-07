@@ -54,7 +54,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
 
-Using Ollama? Start its service first. Use this model also starts the Houdini bridge; the Connect button only re-checks it. Doctor checks the setup without a model.
+Using Ollama? Start its service first. Use this model also starts the Houdini bridge; the Connect button starts or re-checks it. Doctor checks the setup without a model.
 
 **Setup creates a key, and in the default local mode SYNAPSE listens on this machine only.**
 
@@ -428,7 +428,7 @@ The first time Houdini starts after installing, the Synapse panel opens by itsel
 
 Setup accepts Houdini 22.0.429 as a tested build next to 22.0.400, and the README opens with a direct download and says what the Windows warning means.
 
-Still open: an uninstall leaves an empty "synapse" shelf tab to remove by hand, Setup is still unsigned, and 5.105.2's open items still apply. [What changed in 5.105.3](docs/releases/v5.105.3.md) has the detail and every limit.
+Still open: an uninstall leaves an empty "synapse" shelf tab to remove by hand, Setup is still unsigned, on 22.0.429 the LOP knowledge checks are skipped and local render jobs need a 22.0.400 install, and 5.105.2's open items still apply. [What changed in 5.105.3](docs/releases/v5.105.3.md) has the detail and every limit.
 
 **5.105.2 makes the view follow every build, and quitting Houdini no longer crashes while a SYNAPSE client is connected.**
 

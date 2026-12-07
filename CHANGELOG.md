@@ -10,7 +10,7 @@ The full version-by-version history and per-tool capability detail. The [README]
 - **First-run panel.** `pythonX.Ylibs/uiready.py` (3.11 and 3.13) calls
   `houdini/scripts/python/synapse_first_run.py`, which opens the panel once on the first
   interactive launch. A marker (`~/.synapse/first_run_panel.done`) is written first; an upgrade
-  from a used panel opens nothing; `SYNAPSE_NO_FIRST_RUN=1` turns it off.
+  from a used panel opens nothing (Setup's settings path, else the package's `.synapse`); `SYNAPSE_NO_FIRST_RUN=1` turns it off.
 - **Shelf tab.** `houdini/toolbar/synapse.shelf` carries a `shelfSetEdit` that adds the Synapse
   shelf to Create and Refine. Houdini applies it only with `inPosition`.
 - **One connect.** An accepted Use this model calls `_ensure_bridge`, which starts the bridge
@@ -18,8 +18,9 @@ The full version-by-version history and per-tool capability detail. The [README]
 - **Houdini 22.0.429** joins 22.0.400 in `TESTED_BUILDS`; the Moneta native module stays on
   22.0.400.
 - **Per-build symbol table.** Scout loads `h<build>_symbol_table.json` for the exact running
-  build before the per-major table; `h22.0.429_symbol_table.json` ships, so the phantom-API
-  check stays on and the panel footer stays clean on 22.0.429.
+  build before the per-major table, and so do the panel's gate stamp and Doctor's symbol-table
+  row; `h22.0.429_symbol_table.json` ships, so the phantom-API check stays on and the panel
+  footer and Doctor stay clean on 22.0.429.
 - **README** opens with a direct Setup download and explains the unsigned-Setup warning; the
   README receipt checks that every release-asset link names VERSION.
 - **Source checker.** An unset `ANTHROPIC_API_KEY` is a `MANUAL` row, not `FAIL`.
