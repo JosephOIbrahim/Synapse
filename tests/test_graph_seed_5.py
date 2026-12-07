@@ -1,9 +1,10 @@
 """F03: a failed PDG cook whose rollback raised must not claim 'pdg_rolled_back'.
 
-On 22.0.400 ``dirtyAllTasks(remove_files=...)`` raises TypeError (the live
-signature is ``dirtyAllTasks(self, remove_outputs)``), so ``dirtied`` stays
-False. The IntegrityBlock must then record 'rollback_incomplete', matching the
-'TASKS NOT DIRTIED' message in the same branch. Fakes mirror
+When the rollback call raises, ``dirtied`` stays False. The IntegrityBlock must
+then record 'rollback_incomplete', matching the 'TASKS NOT DIRTIED' message in
+the same branch. (Before s1207 the call passed ``remove_files=`` to a method
+whose live signature is ``dirtyAllTasks(self, remove_outputs)``, so it raised
+TypeError every time; the fake below now raises on purpose instead.) Fakes mirror
 tests/test_pdg_cook_timeout.py.
 """
 import sys
@@ -33,10 +34,11 @@ class _FakeGraphContext:
 
 
 class _FakeTopNode:
-    def __init__(self, path):
+    def __init__(self, path, dirty_raises=False):
         self._path = path
         self.ctx = _FakeGraphContext()
         self.dirty_called = False
+        self.dirty_raises = dirty_raises
 
     def executeGraph(self):
         for fn, etype in self.ctx._handlers:
@@ -45,6 +47,8 @@ class _FakeTopNode:
 
     def dirtyAllTasks(self, remove_outputs):  # live 22.0.400 signature
         self.dirty_called = True
+        if self.dirty_raises:
+            raise RuntimeError("dirty failed")
 
     def getPDGGraphContext(self):
         return self.ctx
@@ -71,7 +75,7 @@ def _fake_pdg_module():
 
 @pytest.mark.asyncio
 async def test_failed_rollback_records_rollback_incomplete(monkeypatch):
-    top = _FakeTopNode("/obj/topnet1")
+    top = _FakeTopNode("/obj/topnet1", dirty_raises=True)
     monkeypatch.setattr(b, "_HOU_AVAILABLE", True)
     monkeypatch.setattr(b, "hou", _FakeHou(top))
     monkeypatch.setattr(b, "hdefereval", _FakeHdefereval())
@@ -88,5 +92,5 @@ async def test_failed_rollback_records_rollback_incomplete(monkeypatch):
     result = await LosslessExecutionBridge().execute_async(op)
 
     assert result.success is False
-    assert top.dirty_called is False  # the call raised TypeError before entry
+    assert top.dirty_called is True  # the call was made, and raised
     assert result.integrity.delta_hash == "rollback_incomplete"

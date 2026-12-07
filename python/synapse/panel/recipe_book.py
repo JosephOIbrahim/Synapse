@@ -127,13 +127,13 @@ RECIPES = {
             "difficulty": "intermediate",
             "nodes": [
                 {"type": "grid", "name": "grid1", "parms": {"rows": 50, "cols": 50, "sizex": 10, "sizey": 10}},
-                {"type": "uvtexture", "name": "uvtexture1", "parms": {}},
+                {"type": "texture", "name": "texture1", "parms": {}},
                 {"type": "attribfrommap", "name": "attribfrommap1", "parms": {"attribname": "density"}},
                 {"type": "scatter", "name": "scatter1", "parms": {"npts": 5000, "densityattrib": "density", "usedensityattrib": 1}},
             ],
             "connections": [
-                ["grid1", "uvtexture1", 0],
-                ["uvtexture1", "attribfrommap1", 0],
+                ["grid1", "texture1", 0],
+                ["texture1", "attribfrommap1", 0],
                 ["attribfrommap1", "scatter1", 0],
             ],
             "key_parms": ["npts", "densityattrib", "attribname"],
