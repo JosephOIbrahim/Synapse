@@ -1,0 +1,34 @@
+{
+  "_status": "DRAFT, not run (2026-12-07). Two things must land first: (1) probe_loop.py moves from the scratch folder into harness/substrate_loop/probes/ with its task list, canned results and LOP catalogue path made repo-relative (today it imports the latency thread's probe2.py copy); (2) a knobs-off base measurement on the seat model fills in the gate numbers below (the GATE_* placeholders). Until then `loop.py run` must not be pointed at this file.",
+  "_why": "Seat model (llama.cpp behind the Custom engine, 127.0.0.1:18442): decode is about 73% of round time at about 24 ms per token. In the latency thread's p2-m4-after run, the slow rounds are legitimate multi-call rounds, not runaway ones: task 7 ('set up a key light, a fill light and a rim light') writes 9-21 houdini_set_parm calls in one round, 505-1184 completion tokens, 12-29 s. A token cap cannot win that time back; fewer tokens per call, or fewer calls, can.",
+
+  "id": "synapse_fewer_rounds",
+  "target": "synapse",
+  "objective": "Cut the time the seat model spends writing tool calls on multi-call rounds, without losing correctness: for example let one houdini_set_parm call set several parms on a node (a parms object alongside today's node/parm/value), or shorten the tool schema and argument format the model has to write. Keep every existing call shape working: the old single-parm form must still validate and behave the same. Do not add a new tool name: the seat's worker allowlist (SYNAPSE_WORKER_TOOL_ALLOWLIST, 8 tools) would not offer it.",
+  "focus": [
+    "python/synapse/mcp/_tool_registry.py",
+    "python/synapse/server/handlers.py"
+  ],
+
+  "metric": {
+    "kind": "command",
+    "_metric_note": "probe_loop runs the 20 seat tasks x2 through the panel's Custom provider against the live seat server and prints one score line: median time-to-done over all 40 runs, in seconds, or 1e9 when the candidate made more failed creates or completed fewer tasks than the base (the gate is inside the score, so a faster but wrong candidate can never be kept). p90 is printed beside it and read in review; the headline case is task 7.",
+    "cmd": ["{python}", "-B", "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py",
+            "http://127.0.0.1:18442", "mission", "--out-dir", "{worktree}/.probe_loop", "--alias", "--reps", "2", "--repo", "{worktree}",
+            "--score", "--max-failed-creates", "GATE_FAILED_CREATES", "--min-completed", "GATE_COMPLETED"],
+    "regex": "LOOP_SCORE median_done_s=([0-9.e+]+)",
+    "direction": "min",
+    "timeout_s": 5400
+  },
+
+  "min_delta": 1.0,
+  "_min_delta_note": "Seconds of median. Replace with the run-to-run noise from two knobs-off base runs once measured; a keep must beat noise, not chase it.",
+  "worker_tier": "worker",
+  "max_files": 2,
+  "forbid_added": [],
+  "budget": {"max_iterations": 40, "max_hours": 8, "no_progress": 10, "worker_errors": 5, "houdini_poll_s": 60},
+  "on_houdini": "stop",
+  "_on_houdini_note": "stop, not pause: the metric needs the seat's llama.cpp server, which shares the GPU with Houdini; pausing would unload an Ollama model this mission does not use.",
+  "review_each_keep": true,
+  "reviewer_budget_usd": 2.0
+}
