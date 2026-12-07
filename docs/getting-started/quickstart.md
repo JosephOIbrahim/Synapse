@@ -7,7 +7,10 @@ resulting nodes before moving to a shot.
 
 ## 1. Open the panel
 
-In Houdini, choose **New Pane Tab → Synapse**.
+The first time Houdini starts after installing, the Synapse panel opens by itself
+beside the Network Editor. After that, use the **Synapse** shelf tab or
+**New Pane Tab → Synapse**. To stop the first-launch opening, set
+`SYNAPSE_NO_FIRST_RUN=1` before starting Houdini.
 
 Look for the conversation, prompt field, **Connect models**, and separate
 **Connect** / **Doctor** controls. The lightning icon opens tools and settings.

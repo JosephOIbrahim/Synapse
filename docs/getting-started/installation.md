@@ -31,7 +31,8 @@ stop automatic migration. Earlier tags and downloads are preserved.
 2. Open Setup. This installer is unsigned, so Windows may show an unknown publisher.
 3. Select the Houdini application and the preference folder used by your launcher.
 4. Install into the suggested application folder, or another dedicated folder.
-5. Start Houdini, open **New Pane Tab → Synapse**, then run **Doctor**.
+5. Start Houdini. The first time, the Synapse panel opens by itself; after that, use the
+   **Synapse** shelf tab or **New Pane Tab → Synapse**. Then run **Doctor**.
    Continue with [Connect a model](#3-connect-a-model).
 
 Setup includes required Python dependencies and the separately licensed Moneta
@@ -101,7 +102,8 @@ the package refers to that location.
 
 ## 3. Connect a model
 
-Open **New Pane Tab → Synapse**, then **Connect models** below the prompt.
+Open the Synapse panel (it opens by itself on the first launch), then **Connect models**
+below the prompt.
 
 1. Choose the engine and model.
 2. Enter an API key if the service needs one. For Ollama, start the local service first.

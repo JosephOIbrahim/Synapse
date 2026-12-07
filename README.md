@@ -50,7 +50,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.2.
 
    Windows may say **"Windows protected your PC"**, because Setup is not code-signed yet. Choose **More info**, then **Run anyway**. To check the file first, compare it with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt).
-2. Restart Houdini. Open New Pane Tab, then Synapse.
+2. Open Houdini. The first time, the Synapse panel opens by itself beside the Network Editor. After that, use the Synapse shelf tab, or New Pane Tab, then Synapse.
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
 
