@@ -25,11 +25,13 @@ Exit codes: 0 DONE · 1 error · 2 refused at preflight · 3 Houdini running ·
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import posixpath
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -91,15 +93,50 @@ def substrate_root() -> str:
     return os.environ.get("SUBSTRATE_ROOT", str(SYNAPSE_ROOT.parent))
 
 
-def expand(value, wt: str = ""):
+def expand(value, wt: str | None = None, run: str | None = None):
+    """Fill the placeholders. {worktree} and {run} are left as written when no
+    value is given: a mission's metric is expanded at load time, before the
+    worktree exists, and filled for real at measure time (Run.measure)."""
     if isinstance(value, list):
-        return [expand(v, wt) for v in value]
+        return [expand(v, wt, run) for v in value]
     if not isinstance(value, str):
         return value
-    return (value.replace("${SUBSTRATE_ROOT}", substrate_root())
-                 .replace("${SYNAPSE_ROOT}", str(SYNAPSE_ROOT))
-                 .replace("{python}", sys.executable)
-                 .replace("{worktree}", wt))
+    value = (value.replace("${SUBSTRATE_ROOT}", substrate_root())
+                  .replace("${SYNAPSE_ROOT}", str(SYNAPSE_ROOT))
+                  .replace("{python}", sys.executable))
+    if wt is not None:
+        value = value.replace("{worktree}", wt)
+    if run is not None:
+        value = value.replace("{run}", run)
+    return value
+
+
+def unexpanded(value) -> list[str]:
+    """Strings that still carry a {worktree} or {run} placeholder."""
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in unexpanded(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in unexpanded(v)]
+    return [value] if isinstance(value, str) and ("{worktree}" in value or "{run}" in value) else []
+
+
+def sha256_lf(path: str | Path) -> str:
+    """sha256 of a file with CRLF read as LF, so a pin holds on any checkout."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def pin_mismatches(pins: dict) -> list[str]:
+    """The pinned files (scorer, task list, catalogue copies) whose bytes moved."""
+    bad = []
+    for path, want in pins.items():
+        try:
+            got = sha256_lf(path)
+        except OSError as exc:
+            bad.append(f"{path}: {exc}")
+            continue
+        if got != want:
+            bad.append(f"{path}: sha256 {got[:12]} is not the pinned {want[:12]}")
+    return bad
 
 
 def git(repo: str | Path, *args: str, check: bool = True) -> str:
@@ -160,6 +197,11 @@ def load_config(mission_arg: str) -> tuple[dict, dict, dict, dict]:
     if "gates" in mission:  # a fix mission targets a red suite, so it names its own gates
         target["gates"] = mission["gates"]
     mission["metric"] = {k: expand(v) for k, v in mission["metric"].items()}
+    mission["pins"] = {expand(k): v for k, v in mission.get("pins", {}).items()}
+    mission.setdefault("base_repeats", 1)
+    mission.setdefault("confirm_keep", False)
+    if int(mission["base_repeats"]) < 1:
+        raise SystemExit("base_repeats must be 1 or more")
     if mission["on_houdini"] not in ("pause", "stop"):
         raise SystemExit("on_houdini must be 'pause' or 'stop'")
     if "release_scorecard" in mission:
@@ -417,6 +459,10 @@ def doctor(mission, target, tiers, targets, quiet=False) -> list[str]:
     """Everything that would make a long run fail at hour three, checked at minute zero."""
     problems = []
     say = (lambda *_: None) if quiet else print
+    if mission.get("draft"):
+        problems.append(f"mission {mission['id']} is a draft and cannot run: {mission['draft']}")
+    for p in pin_mismatches(mission.get("pins", {})):
+        problems.append(f"pinned file changed - {p}")
     watch = targets.get("houdini_processes", houdini_guard.DEFAULT_PROCESSES)
     state, detail = houdini_guard.check(watch)
     if state != houdini_guard.CLEAR:
@@ -501,8 +547,13 @@ class Run:
         if not ok:
             raise Refused(f"baseline is red at gate {gate} - fix the substrate first, or write a "
                           f"pytest_failed mission that targets it.\n{out}")
-        self.best, self.detail = metrics.measure(self.m["metric"], self.wt)
+        samples = []
+        for _ in range(int(self.m.get("base_repeats", 1))):  # the base is a median, never one lucky run
+            value, self.detail = self.measure()
+            samples.append(value)
+        self.best = statistics.median(samples)
         self.baseline = self.best
+        self.state["baseline_samples"] = samples
         self.score_release_baseline()
         self.beat(status="RUNNING", baseline=self.best, best=self.best)
 
@@ -522,6 +573,19 @@ class Run:
         shutil.copyfile(card, stored)
         self.state.update(release_scorecard=sc, release_baseline="scored at run start",
                           baseline_card_sha256=release.sha256_file(stored))
+
+    def measure(self) -> tuple[float, str]:
+        """The mission's metric on the candidate, with {worktree} and {run} filled
+        now. Refuses the run when a placeholder is left or a pinned file moved:
+        either means the number would not be the one the mission names."""
+        spec = {k: expand(v, self.wt, str(self.dir)) for k, v in self.m["metric"].items()}
+        left = unexpanded(spec)
+        if left:
+            raise Refused(f"metric still has a placeholder after expansion: {left[0]}")
+        bad = pin_mismatches(self.m.get("pins", {}))
+        if bad:
+            raise Refused("a pinned file changed during the run: " + "; ".join(bad))
+        return metrics.measure(spec, self.wt)
 
     # -- stop rules
     def stop_reason(self, t0: float, no_progress: int) -> str:
@@ -649,7 +713,7 @@ class Run:
             self.log("discard", "", gate, time.time() - t0, touched, prop.why)
             return False
         try:
-            value, detail = metrics.measure(self.m["metric"], self.wt)
+            value, detail = self.measure()
         except metrics.MetricUnreadable as exc:
             self.discard(f"metric unreadable: {exc}", prop.why)
             self.log("discard", "", "metric", time.time() - t0, touched, prop.why)
@@ -659,6 +723,19 @@ class Run:
                          "only a strict improvement is kept", prop.why)
             self.log("no_gain", value, "", time.time() - t0, touched, prop.why)
             return False
+        if self.m.get("confirm_keep"):  # one lucky run is not a keep: measure again
+            try:
+                again, detail = self.measure()
+            except metrics.MetricUnreadable as exc:
+                self.discard(f"metric unreadable on the confirming run: {exc}", prop.why)
+                self.log("discard", "", "metric", time.time() - t0, touched, prop.why)
+                return False
+            if not metrics.improved(self.best, again, self.m["direction"], self.m["min_delta"]):
+                self.discard(f"{self.best} -> {value} did not hold: the confirming run read {again}",
+                             prop.why)
+                self.log("no_gain", again, "confirm", time.time() - t0, touched, prop.why)
+                return False
+            value = max(value, again) if self.m["direction"] == "min" else min(value, again)
 
         if self.m.get("review_each_keep"):
             git(self.wt, "add", "-A")

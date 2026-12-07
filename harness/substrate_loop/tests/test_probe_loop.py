@@ -108,38 +108,62 @@ def test_every_round_is_logged():
     assert [r["round"] for r in rounds] == [1, 2] and rounds[0]["pred_n"] == 20
 
 
-def _rows(walls, failed=0, done=True):
-    return [{"task_wall_s": w, "failed_creates": failed, "completed": done} for w in walls]
+def _rows(walls, failed=0, done=True, cls="multi", rounds=1, correct=True, bad_parms=0, pairs=1):
+    return [{"cls": cls, "task_wall_s": w, "failed_creates": failed, "completed": done, "rounds": rounds,
+             "correct": correct, "bad_parms": bad_parms, "set_pairs": pairs} for w in walls]
 
 
-def test_the_score_is_the_median_when_the_gate_holds():
-    line = pl.score(_rows([1.0, 2.0, 3.0]), max_failed_creates=0, min_completed=3)
-    assert "median_done_s=2.0" in line and "GATED" not in line and "completed=3/3" in line
+OPEN = dict(max_failed_creates=0, min_completed=0, min_correct=0, max_p90=1e6, max_rounds=10 ** 6,
+            max_bad_parms=10 ** 6, min_multi_set_pairs=0)
 
 
-@pytest.mark.parametrize("rows, max_failed, min_done", [
-    (_rows([1.0, 2.0], failed=1), 1, 2),     # 2 failed creates against a limit of 1
-    (_rows([1.0, 2.0], done=False), 5, 1),   # nothing completed
-    ([], 0, 0),                              # no tasks ran
+def test_the_score_is_the_multi_class_median_when_every_gate_holds():
+    rows = _rows([1.0, 2.0, 3.0]) + _rows([50.0, 60.0], cls="one")
+    line = pl.score(rows, **OPEN)
+    assert "multi_median_s=2.0" in line and "GATED" not in line and "completed=5/5" in line
+    assert "p90_done_s=60.0" in line, "p90 is over every task"
+
+
+@pytest.mark.parametrize("gate, value, rows", [
+    ("max_failed_creates", 1, _rows([1.0, 2.0], failed=1)),
+    ("min_completed", 1, _rows([1.0, 2.0], done=False)),
+    ("min_correct", 2, _rows([1.0]) + _rows([2.0], correct=False)),
+    ("max_p90", 1.5, _rows([1.0, 2.0])),
+    ("max_rounds", 3, _rows([1.0, 2.0], rounds=2)),
+    ("max_bad_parms", 0, _rows([1.0], bad_parms=1)),
+    ("min_multi_set_pairs", 3, _rows([1.0, 2.0], pairs=1)),
 ])
-def test_a_wrong_or_empty_run_scores_as_a_failure(rows, max_failed, min_done):
-    line = pl.score(rows, max_failed, min_done)
-    assert f"median_done_s={pl.FAILED_SCORE}" in line and "GATED" in line
+def test_each_gate_trips_to_the_failure_score(gate, value, rows):
+    line = pl.score(rows, **{**OPEN, gate: value})
+    assert f"multi_median_s={pl.FAILED_SCORE}" in line and "GATED=" in line
+
+
+def test_no_rows_no_multi_rows_or_a_failed_guard_score_as_a_failure():
+    for rows, guard in (([], None), (_rows([1.0], cls="one"), None), (_rows([1.0]), ["tool set changed"])):
+        line = pl.score(rows, **OPEN, guard_failure=guard)
+        assert f"multi_median_s={pl.FAILED_SCORE}" in line
 
 
 def test_the_score_line_matches_the_missions_regex():
     import re
     mission = json.loads((PROBES.parent / "missions" / "synapse_fewer_rounds.json").read_text(encoding="utf-8"))
     for rows in (_rows([1.5, 2.5]), _rows([1.0], failed=3)):
-        m = re.search(mission["metric"]["regex"], pl.score(rows, 0, 1))
+        m = re.search(mission["metric"]["regex"], pl.score(rows, **OPEN))
         assert m and float(m.group(1)) in (2.5, 1.5, pl.FAILED_SCORE)
+
+
+def test_the_mission_passes_every_gate_the_score_has():
+    mission = json.loads((PROBES.parent / "missions" / "synapse_fewer_rounds.json").read_text(encoding="utf-8"))
+    for g in pl.GATES:
+        assert "--" + g.replace("_", "-") in mission["metric"]["cmd"], g
 
 
 def test_score_without_its_gates_is_refused():
     with pytest.raises(SystemExit):
         pl.main(["http://127.0.0.1:1", "x", "--repo", ".", "--score"])
     with pytest.raises(SystemExit):
-        pl.main(["http://127.0.0.1:1", "x", "--repo", ".", "--score", "--max-failed-creates", "0"])
+        pl.main(["http://127.0.0.1:1", "x", "--repo", ".", "--score", "--max-failed-creates", "0",
+                 "--min-completed", "40"])
 
 
 def test_the_end_turn_check_is_read_from_the_trees_source(tmp_path):

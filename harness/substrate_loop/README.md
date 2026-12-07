@@ -81,6 +81,20 @@ mission's number must get strictly better. A tie is discarded.
 integration tests, and the loop proves those tests imported the candidate, not
 an installed copy.
 
+**Measured missions.** Four mission keys guard a metric that runs against a
+live model. Each defaults to off, so other missions behave as before.
+
+- `"pins"`: the sha256 of each scorer file (CRLF read as LF). `doctor` refuses
+  a moved pin, and so does every measurement mid-run.
+- `"base_repeats": 3`: the base is the median of three runs, not one.
+- `"confirm_keep": true`: a candidate that beats the base is measured again,
+  and is kept only if both runs beat it. The worse of the two is recorded.
+- `"draft": "<why>"`: `doctor` and `run` refuse the mission until the key is gone.
+
+`{worktree}` and `{run}` in a metric command are filled at measure time: the
+candidate's worktree, and the run folder for output. The run refuses if a
+placeholder is left.
+
 **Stop rules.** Iteration cap, wall-clock cap, no-progress streak, consecutive
 worker errors, the STOP file, and (when Claude is used mid-run) a dollar cap.
 
@@ -113,6 +127,36 @@ each candidate with `harness/scorecard/run.py` on the **evolve** split only.
 - `harness/**`, `tests/**`, `docs/**` and `VERSION` are frozen for the worker.
 - `harness/scorecard/**` is also in `harness/protected_paths.txt`.
 - SYNAPSE never releases from the loop. A kept change lands only through Gate C.
+
+**The fewer-rounds mission** (`missions/synapse_fewer_rounds.json`) is a **draft**.
+It measures the seat's model on the seat's 20 tasks with `probes/probe_loop.py`.
+
+- **The number:** the median time of the multi-call tasks.
+- **Grading:** done on the side by `probes/grade_loop.py`. The model is fed
+  probe2's canned replies unchanged. Every call must:
+  - be on the allowlist,
+  - match the tree's own schema,
+  - build through the tree's payload builder.
+
+  Each task's check must also hold.
+- **Gates** fail the number to 1e9 when the candidate does worse than the base on any of:
+  - failed creates,
+  - completed tasks,
+  - correct tasks,
+  - all-task p90,
+  - total rounds,
+  - unknown parm names,
+  - multi-call parm writes.
+- **Handler proof:** `contracts/test_set_parm_parms_contract.py` runs on every candidate.
+- **Real Houdini:** a check of any kept `handlers.py` change comes at review, before promotion.
+
+It stays a draft until three knobs-off base runs fill in its `GATE_*` values and
+`min_delta`.
+
+It measures the 5.105.4 tree without the latency knobs (`SYNAPSE_CUSTOM_MAX_TOKENS`
+and end-turn-on-build). Those come in later as a separate measured candidate.
+Run `python -B probes/probe_loop.py - check --repo <tree> --selfcheck` to try
+the guards without a server.
 
 ---
 

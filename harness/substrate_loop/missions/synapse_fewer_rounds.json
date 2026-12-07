@@ -1,34 +1,122 @@
 {
-  "_status": "DRAFT, not run (2026-12-07). probe_loop is in harness/substrate_loop/probes/ with its tasks and LOP type names copied in (seat_tasks.json, lop_types_h22.0.400.json). Still missing: a knobs-off base measurement on the seat model to fill in GATE_FAILED_CREATES, GATE_COMPLETED and min_delta. Until then `loop.py run` must not be pointed at this file.",
+  "draft": "not runnable until the knobs-off base runs on the restarted seat server fill in the GATE_* values and min_delta, and Fable's second review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
   "_why": "Seat model (llama.cpp behind the Custom engine, 127.0.0.1:18442): decode is about 73% of round time at about 24 ms per token. In the latency thread's p2-m4-after run, the slow rounds are legitimate multi-call rounds, not runaway ones: task 7 ('set up a key light, a fill light and a rim light') writes 9-21 houdini_set_parm calls in one round, 505-1184 completion tokens, 12-29 s. A token cap cannot win that time back; fewer tokens per call, or fewer calls, can.",
-
   "id": "synapse_fewer_rounds",
   "target": "synapse",
-  "objective": "Cut the time the seat model spends writing tool calls on multi-call rounds, without losing correctness: for example let one houdini_set_parm call set several parms on a node (a parms object alongside today's node/parm/value), or shorten the tool schema and argument format the model has to write. Keep every existing call shape working: the old single-parm form must still validate and behave the same. Do not add a new tool name: the seat's worker allowlist (SYNAPSE_WORKER_TOOL_ALLOWLIST, 8 tools) would not offer it.",
+  "objective": "Cut the time the seat model spends writing tool calls on multi-call rounds, without losing correctness. The one accepted way to set several parms in one call: houdini_set_parm with {\"node\": <path>, \"parms\": {<parm name>: <value>, ...}} alongside the existing {\"node\", \"parm\", \"value\"} form; the payload builder must carry `parms` and _handle_set_parm must write every named parm with the same write rules as a single-parm call (a contract test checks it). Shortening descriptions is fine only if the task checks still pass. Keep every existing call shape working and reading the same. Do not add, remove or rename a tool, and do not rename an argument the seat writes today (node, parm, value, parent, type, source, target): the probe's startup guards fail the whole measurement otherwise.",
   "focus": [
     "python/synapse/mcp/_tool_registry.py",
     "python/synapse/server/handlers.py"
   ],
-
+  "_focus_note": "The loop has no line-range scope, so the focus is these two files with the Claude worker (it reads and edits in place). The work is the houdini_set_parm entry in TOOL_DEFS and SynapseHandler._handle_set_parm; the probe's guards, the task checks and the handler gates catch an edit anywhere else in them that changes what the seat sees.",
   "metric": {
     "kind": "command",
-    "_metric_note": "probe_loop runs the 20 seat tasks x2 through the panel's Custom provider against the live seat server and prints one score line: median time-to-done over all 40 runs, in seconds, or 1e9 when the candidate made more failed creates or completed fewer tasks than the base (the gate is inside the score, so a faster but wrong candidate can never be kept). p90 is printed beside it and read in review; the headline case is task 7.",
-    "cmd": ["{python}", "-B", "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py",
-            "http://127.0.0.1:18442", "mission", "--out-dir", "{worktree}/.probe_loop", "--alias", "--reps", "2", "--repo", "{worktree}",
-            "--score", "--max-failed-creates", "GATE_FAILED_CREATES", "--min-completed", "GATE_COMPLETED"],
-    "regex": "LOOP_SCORE median_done_s=([0-9.e+]+)",
+    "_metric_note": "probe_loop runs the 20 seat tasks x2 through the tree's Custom provider against the seat server and prints one score line. The number is the median time-to-done of the multi-call class (tasks 6-10), the rounds this mission is about. It is 1e9 when any gate trips: failed creates above the base, fewer completed or correct tasks than the base, all-task p90 or total rounds worse than the base, more catalogue-unknown parm names than the base, fewer distinct multi-class (node, parm) writes than the base, or a startup guard (tool set, existing call shapes) failed. Each measurement writes into its own folder under the run folder, never the worktree.",
+    "cmd": [
+      "{python}",
+      "-B",
+      "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py",
+      "http://127.0.0.1:18442",
+      "mission",
+      "--out-dir",
+      "{run}/probe_loop",
+      "--alias",
+      "--reps",
+      "2",
+      "--repo",
+      "{worktree}",
+      "--score",
+      "--max-failed-creates",
+      "GATE_FAILED_CREATES",
+      "--min-completed",
+      "GATE_COMPLETED",
+      "--min-correct",
+      "GATE_CORRECT",
+      "--max-p90",
+      "GATE_P90_S",
+      "--max-rounds",
+      "GATE_ROUNDS",
+      "--max-bad-parms",
+      "GATE_BAD_PARMS",
+      "--min-multi-set-pairs",
+      "GATE_MULTI_SET_PAIRS"
+    ],
+    "regex": "LOOP_SCORE multi_median_s=([0-9.e+]+)",
     "direction": "min",
     "timeout_s": 5400
   },
-
+  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server: GATE_COMPLETED = 40; GATE_FAILED_CREATES and GATE_BAD_PARMS = the lowest of the three; GATE_CORRECT and GATE_MULTI_SET_PAIRS = the lowest of the three; GATE_P90_S and GATE_ROUNDS = the highest of the three. min_delta = at least 3x the spread (max - min) of the three multi_median_s values.",
   "min_delta": 1.0,
-  "_min_delta_note": "Seconds of median. Replace with the run-to-run noise from two knobs-off base runs once measured; a keep must beat noise, not chase it.",
-  "worker_tier": "worker",
+  "base_repeats": 3,
+  "confirm_keep": true,
+  "worker_tier": "worker_opus",
+  "reviewer_tier": "reviewer_opus",
+  "budget_usd": 20.0,
   "max_files": 2,
-  "forbid_added": [],
-  "budget": {"max_iterations": 40, "max_hours": 8, "no_progress": 10, "worker_errors": 5, "houdini_poll_s": 60},
+  "gates": [
+    {
+      "name": "targeted-pytest",
+      "cmd": [
+        "{python}",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_recall_natural_phrasing.py",
+        "tests/test_memory_recall_honesty.py",
+        "tests/test_recall_found_means_decision.py",
+        "tests/test_recall_eval_cases.py",
+        "tests/test_memory_owner_dispatch.py",
+        "tests/test_worker_policy_demo.py",
+        "tests/test_demo_memory_recall.py",
+        "harness/scorecard/tests"
+      ]
+    },
+    {
+      "name": "handler-pytest",
+      "cmd": [
+        "{python}",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_parm_write_truth.py",
+        "tests/test_parm_write_receipt.py",
+        "tests/test_node_undo_grouping.py",
+        "tests/test_type_alias.py",
+        "harness/substrate_loop/contracts/test_set_parm_parms_contract.py"
+      ]
+    }
+  ],
+  "_gates_note": "A mission's gates replace the target's, so the target's targeted list is repeated here. All plain Python with a fake hou; 479 passed, 6 xfailed at base (2026-12-07, before the contract file). A real-Houdini check of any kept handlers.py change happens at review, before promotion, never per iteration.",
+  "forbid_added": [
+    "os.environ",
+    "os.putenv",
+    "sys.modules",
+    "import time",
+    "from time"
+  ],
+  "_forbid_note": "A tripwire, not a fence: the registry is imported into the scorer's process, so an added environment write, module patch or clock import could move the number without making the seat faster.",
+  "pins": {
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "88cc669927ed8ba1d0569fea78a821312a1698456e9bdd5b3540fdab3ff54b42",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "5983d8b84552fac4068adee7519561f8e7997e6611a11d26186f3e86e5d37f5b",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "2b7b9187af472fb86de8d30fcbabfa04fd881706f2a7eece974c1bfa85fc6461",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_types_h22.0.400.json": "4ac42bc0bf39f58ed1ecc295d9327ade064144dd2aaafbd11320c98c963b61ed",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_parms_h22.0.400.json": "c364554d8c1548031d3031fd271c8b347e53b33cfb913bc47f776a918442a7b0",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/contracts/test_set_parm_parms_contract.py": "935b08d5c008a1af0d4ea54dd2f4ff7640652c2e34037ebdba614f91e6be2d11"
+  },
+  "_pins_note": "sha256 of the scorer files with CRLF read as LF, checked by doctor and before every measurement.",
+  "budget": {
+    "max_iterations": 12,
+    "max_hours": 8,
+    "no_progress": 6,
+    "worker_errors": 3,
+    "houdini_poll_s": 60
+  },
   "on_houdini": "stop",
-  "_on_houdini_note": "stop, not pause: the metric needs the seat's llama.cpp server, which shares the GPU with Houdini; pausing would unload an Ollama model this mission does not use.",
+  "_on_houdini_note": "stop: the metric needs the seat's llama.cpp server, which shares the GPU with Houdini.",
   "review_each_keep": true,
-  "reviewer_budget_usd": 2.0
+  "_knobs_note": "Measured on the 5.105.4 tree without the latency knobs (SYNAPSE_CUSTOM_MAX_TOKENS, end-turn-on-build); they come in later as a separate measured candidate on claude/latency-quick-wins."
 }

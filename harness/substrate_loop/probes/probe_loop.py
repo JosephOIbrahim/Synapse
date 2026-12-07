@@ -2,7 +2,9 @@
 
     python -B probe_loop.py <base_url> <label> --repo <tree> [--alias] [--reps N] [--only i ...]
                             [--pid PID] [--out-dir DIR]
-                            [--score --max-failed-creates N --min-completed N]
+                            [--score --max-failed-creates N --min-completed N --min-correct N
+                             --max-p90 S --max-rounds N --max-bad-parms N --min-multi-set-pairs N]
+    python -B probe_loop.py - check --repo <tree> --selfcheck      # guards only, no server
 
 Origin: C:/Users/User/synapse-latency-probe/session-1207/probe2.py (the latency
 thread's harness, 2026-12-07). Its tasks, scene and seat allowlist are copied
@@ -11,19 +13,32 @@ lop_types_h22.0.400.json, each with a provenance block. What differs from probe2
 
 - every round goes through the tree's registry.build_provider("custom") ->
   CustomProvider.stream, the transport the seat uses, so SYNAPSE_CUSTOM_MAX_TOKENS
-  and the provider's own message conversion are in the path;
+  and the provider's own message conversion are in the path when the tree has them;
 - after a round with tool calls, the tree's claude_worker._end_turn_after_build
   (loaded from source, no Qt) decides whether the turn ends there, as the worker
-  loop does with SYNAPSE_END_TURN_ON_BUILD=1;
+  loop does with SYNAPSE_END_TURN_ON_BUILD=1 (None, and reported so, for a tree
+  without it - the 5.105.4 tree has neither knob);
 - prompt_ms and pred_ms are not visible through the stream (None here); the
   prefill/decode split still needs probe2.
 
+The model is fed probe2's canned replies, byte for byte. Grading happens on the
+side, after each task, from the record of what the model wrote (grade_loop.py):
+every call must be in the allowlist, validate against the tree's own schema,
+build through the tree's payload builder, and read as a real create/set/connect;
+each task's `check` (seat_tasks.json) must hold. Startup guards (tree_spec) fail
+the whole measurement when the tree no longer offers exactly the seat's tools or
+no longer accepts the call shapes the seat writes today.
+
 Not the Qt worker: nothing else the worker does between rounds runs here.
+Nothing here runs a handler: a candidate that changes handlers.py is proven by
+the mission's handler gates, and by a real-Houdini pass before promotion.
 
 --score prints one line for the substrate loop's command metric:
-    LOOP_SCORE median_done_s=<x> p90_done_s=<y> failed_creates=<n> completed=<m>/<k>
-median_done_s is 1e9 when failed creates exceed --max-failed-creates or fewer than
---min-completed tasks completed, so a faster but wrong tree never scores better.
+    LOOP_SCORE multi_median_s=<x> p90_done_s=<y> failed_creates=<n> completed=<m>/<k>
+               correct=<c>/<k> rounds=<r> bad_parms=<b> multi_set_pairs=<p>[ GATED=<why>]
+multi_median_s is the median time-to-done of the multi-call tasks, or 1e9 when any
+gate trips or a startup guard failed, so a faster but wrong tree never scores better.
+Each --score run writes into its own score-<stamp>-<pid> folder under --out-dir.
 
 Knobs (environment): SYNAPSE_END_TURN_ON_BUILD=1, SYNAPSE_CUSTOM_MAX_TOKENS=<n>.
 """
@@ -40,10 +55,17 @@ import tempfile
 import threading
 import time
 
+_clock = time.perf_counter  # bound before the tree is imported: a candidate cannot swap the clock
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import grade_loop  # noqa: E402
+
 SEAT = json.load(open(os.path.join(HERE, "seat_tasks.json"), encoding="utf-8"))
 TASKS = [(t["cls"], t["prompt"], set(t["expect"]) if t["expect"] else None, t["needs_scene"])
          for t in SEAT["tasks"]]
+CHECKS = [t.get("check") for t in SEAT["tasks"]]
+SCORED_CLASS = "multi"  # the score is this class's median: the rounds the mission is about
 SCENE = SEAT["scene"]
 SEAT_ALLOW = ",".join(SEAT["seat_allow"])
 LOP = set(json.load(open(os.path.join(HERE, "lop_types_h22.0.400.json"), encoding="utf-8"))["types"])
@@ -178,21 +200,28 @@ def make_provider(base, scratch):
     return prov
 
 
-def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None):
-    """One task, up to MAX_ROUNDS model rounds. Returns its summary row."""
+def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None, check=None, tree=None):
+    """One task, up to MAX_ROUNDS model rounds. Returns its summary row.
+
+    With a tree, the row is also graded on the side (grade_loop): the replies the
+    model sees are probe2's either way."""
     cls, prompt, expect, needs_scene = task
     canned = Canned(alias, SCENE if needs_scene else [], repo)
+    scene_before = list(canned.scene)
+    record = []
     msgs = [{"role": "user", "content": prompt}]
     t_task, failed, first_types, rounds, ended_by, t_wired = 0.0, 0, None, 0, None, None
     for rnd in range(1, MAX_ROUNDS + 1):
-        t0 = time.perf_counter()
+        t0 = _clock()
         stop_reason, blocks = prov.stream(messages=msgs, tools=tools, system=system, api_key="",
                                           emit_token=lambda s: None, should_abort=lambda: False)
-        wall = time.perf_counter() - t0
+        wall = _clock() - t0
         rounds, t_task = rnd, t_task + wall
         usage = getattr(prov, "last_usage", None) or {}
         calls = [b for b in blocks if b.get("type") == "tool_use"]
         results = [canned(b["name"], b.get("input") or {}) for b in calls]
+        record += [{"name": b["name"], "input": b.get("input") or {}, "result": r}
+                   for b, (r, _) in zip(calls, results)]
         rf = sum(x[1] for x in results)
         failed += rf
         types = [t for b in calls for t in _creates(b.get("input") or {})]
@@ -203,7 +232,8 @@ def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None):
         if on_round:
             on_round({"round": rnd, "wall_s": round(wall, 2), "prompt_n": usage.get("input_tokens"),
                       "pred_n": usage.get("output_tokens"), "stop_reason": stop_reason,
-                      "tools": [b["name"] for b in calls], "types": types, "failed_creates": rf})
+                      "tools": [b["name"] for b in calls], "types": types, "failed_creates": rf,
+                      "inputs": [b.get("input") or {} for b in calls]})
         if not calls:
             ended_by = "model" if stop_reason != "length" else "length"
             break
@@ -217,10 +247,15 @@ def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None):
     if expect is not None and first_types is not None:
         ft = {t.lower().split("::")[0] for t in first_types}
         ok_first = expect.issubset(ft) and ft.issubset(expect)
-    return {"cls": cls, "task_wall_s": round(t_task, 2), "rounds": rounds, "failed_creates": failed,
-            "first_types": first_types, "first_ok": ok_first, "ended_by": ended_by or "round_cap",
-            "completed": ended_by in ("model", "build_landed"),
-            "wired_s": None if t_wired is None else round(t_wired, 2)}
+    row = {"cls": cls, "task_wall_s": round(t_task, 2), "rounds": rounds, "failed_creates": failed,
+           "first_types": first_types, "first_ok": ok_first, "ended_by": ended_by or "round_cap",
+           "completed": ended_by in ("model", "build_landed"),
+           "wired_s": None if t_wired is None else round(t_wired, 2)}
+    if tree is not None:
+        g = grade_loop.grade(check, record, scene_before, canned.scene, tree)
+        row.update(correct=g["correct"] and row["completed"], problems=g["problems"],
+                   bad_parms=g["bad_parms"], set_pairs=g["set_pairs"])
+    return row
 
 
 def quantile(xs, p):
@@ -228,17 +263,104 @@ def quantile(xs, p):
     return xs[min(len(xs) - 1, int(round(p * (len(xs) - 1))))] if xs else None
 
 
-def score(rows, max_failed_creates, min_completed):
-    """The command-metric line. The correctness gate is inside the number."""
+GATES = ("max_failed_creates", "min_completed", "min_correct", "max_p90", "max_rounds",
+         "max_bad_parms", "min_multi_set_pairs")
+
+
+def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=None, max_rounds=None,
+          max_bad_parms=None, min_multi_set_pairs=None, guard_failure=None):
+    """The command-metric line. Every gate is inside the number: a tripped gate,
+    or a failed startup guard, scores FAILED_SCORE (1e9), never a time.
+
+    The number is the median time-to-done of the SCORED_CLASS rows (the
+    multi-call tasks the mission is about). All-task p90, total rounds, correct
+    tasks, failed creates, bad parm names and the multi class's distinct
+    (node, parm) writes are gates against the base, set in the mission."""
+    multi = [r["task_wall_s"] for r in rows if r["cls"] == SCORED_CLASS]
     walls = [r["task_wall_s"] for r in rows]
     failed = sum(r["failed_creates"] for r in rows)
     done = sum(1 for r in rows if r["completed"])
-    med, p90 = quantile(walls, 0.5), quantile(walls, 0.9)
-    gated = (not rows or (max_failed_creates is not None and failed > max_failed_creates)
-             or (min_completed is not None and done < min_completed))
-    value = FAILED_SCORE if gated else med
-    return ("LOOP_SCORE median_done_s=%s p90_done_s=%s failed_creates=%d completed=%d/%d%s"
-            % (value, p90, failed, done, len(rows), " GATED" if gated else ""))
+    correct = sum(1 for r in rows if r.get("correct"))
+    rounds = sum(r["rounds"] for r in rows)
+    bad_parms = sum(r.get("bad_parms", 0) for r in rows)
+    pairs = sum(r.get("set_pairs", 0) for r in rows if r["cls"] == SCORED_CLASS)
+    med, p90 = quantile(multi, 0.5), quantile(walls, 0.9)
+    trips = []
+    if guard_failure:
+        trips.append("guard")
+    if not rows or med is None:
+        trips.append("no_rows")
+    for name, bad in (("failed_creates", max_failed_creates is not None and failed > max_failed_creates),
+                      ("completed", min_completed is not None and done < min_completed),
+                      ("correct", min_correct is not None and correct < min_correct),
+                      ("p90", max_p90 is not None and p90 is not None and p90 > max_p90),
+                      ("rounds", max_rounds is not None and rounds > max_rounds),
+                      ("bad_parms", max_bad_parms is not None and bad_parms > max_bad_parms),
+                      ("set_pairs", min_multi_set_pairs is not None and pairs < min_multi_set_pairs)):
+        if bad:
+            trips.append(name)
+    value = FAILED_SCORE if trips else med
+    return ("LOOP_SCORE multi_median_s=%s p90_done_s=%s failed_creates=%d completed=%d/%d correct=%d/%d "
+            "rounds=%d bad_parms=%d multi_set_pairs=%d%s"
+            % (value, p90, failed, done, len(rows), correct, len(rows), rounds, bad_parms, pairs,
+               (" GATED=" + ",".join(trips)) if trips else ""))
+
+
+def tree_spec(allow, tools):
+    """grade_loop.Tree for the tree already on sys.path, and the startup guards' verdict.
+
+    Returns (tree, problems). Any problem scores FAILED_SCORE: the candidate
+    changed something the grading cannot read the same way as on the base."""
+    import jsonschema
+    from synapse.core import aliases
+    from synapse.mcp._tool_registry import TOOL_DEFS
+    defs = {e[0]: e for e in TOOL_DEFS}
+    problems = []
+    names = {t["name"] for t in tools}
+    if names != set(allow):
+        problems.append("the worker is offered %s, the seat allows %s"
+                        % (sorted(names), sorted(allow)))
+    missing = [n for n in allow if n not in defs]
+    if missing:
+        problems.append("not in TOOL_DEFS: %s" % missing)
+    schemas = {n: defs[n][4] for n in allow if n in defs}
+    builders = {n: defs[n][2] for n in allow if n in defs}
+    parms_doc = json.load(open(os.path.join(HERE, "lop_parms_h22.0.400.json"), encoding="utf-8"))
+    tree = grade_loop.Tree(allow, schemas, builders,
+                           {k: set(v) for k, v in parms_doc["types"].items()},
+                           usd_aliases=dict(aliases.USD_PARM_ALIASES),
+                           resolve_param=aliases.resolve_param,
+                           validate=lambda inst, sch: jsonschema.validate(inst, sch))
+    # The shapes the seat writes today must still validate, build and read the same way.
+    legacy = [("houdini_set_parm", {"node": "/stage/camera1", "parm": "focalLength", "value": 50},
+               ("set", [("/stage/camera1", "focalLength", 50)])),
+              ("houdini_create_node", {"parent": "/stage", "type": "camera"},
+               ("create", {"type": "camera", "parent": "/stage"})),
+              ("houdini_connect_nodes", {"source": "/stage/sphere1", "target": "/stage/merge1"},
+               ("connect", {"source": "/stage/sphere1", "target": "/stage/merge1"}))]
+    for name, args, want in legacy:
+        if name not in schemas:
+            continue
+        try:
+            tree.validate(args, schemas[name])
+            got = grade_loop.interpret(name, builders[name](dict(args)), tree)
+        except Exception as e:
+            problems.append("the existing %s form no longer works: %s" % (name, str(e).splitlines()[0][:160]))
+            continue
+        if got != want:
+            problems.append("the existing %s form now reads as %r" % (name, got))
+    # A multi-parm form is optional; if the schema advertises it, the builder must carry it.
+    sp = schemas.get("houdini_set_parm", {}).get("properties", {})
+    if "parms" in sp:
+        args = {"node": "/stage/camera1", "parms": {"focalLength": 50, "fStop": 4}}
+        try:
+            tree.validate(args, schemas["houdini_set_parm"])
+            got = grade_loop.interpret("houdini_set_parm", builders["houdini_set_parm"](dict(args)), tree)
+        except Exception as e:
+            got = ("error", str(e).splitlines()[0][:160])
+        if got != ("set", [("/stage/camera1", "focalLength", 50), ("/stage/camera1", "fStop", 4)]):
+            problems.append("set_parm advertises `parms` but a parms call reads as %r" % (got,))
+    return tree, problems
 
 
 def main(argv=None):
@@ -254,10 +376,21 @@ def main(argv=None):
     ap.add_argument("--score", action="store_true")
     ap.add_argument("--max-failed-creates", type=int)
     ap.add_argument("--min-completed", type=int)
+    ap.add_argument("--min-correct", type=int)
+    ap.add_argument("--max-p90", type=float)
+    ap.add_argument("--max-rounds", type=int)
+    ap.add_argument("--max-bad-parms", type=int)
+    ap.add_argument("--min-multi-set-pairs", type=int)
+    ap.add_argument("--selfcheck", action="store_true",
+                    help="run the startup guards against --repo and exit; no server, no model")
     a = ap.parse_args(argv)
-    if a.score and (a.max_failed_creates is None or a.min_completed is None):
-        ap.error("--score needs --max-failed-creates and --min-completed: an ungated score could keep a wrong tree")
-    os.makedirs(a.out_dir, exist_ok=True)
+    if a.score and any(getattr(a, g) is None for g in GATES):
+        ap.error("--score needs every gate (%s): an ungated score could keep a wrong tree"
+                 % ", ".join("--" + g.replace("_", "-") for g in GATES))
+    if a.score and not a.selfcheck:  # every measurement gets its own folder: the jsonl files append
+        a.out_dir = os.path.join(a.out_dir, "score-%s-%d" % (time.strftime("%Y%m%dT%H%M%S"), os.getpid()))
+    if not a.selfcheck:
+        os.makedirs(a.out_dir, exist_ok=True)
     os.environ["SYNAPSE_WORKER_TOOL_ALLOWLIST"] = SEAT_ALLOW
     py = os.path.join(a.repo, "python")
     sys.path.insert(0, py)
@@ -268,6 +401,16 @@ def main(argv=None):
     from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
     system = build_system_prompt({})
     tools = get_anthropic_tools_for_worker()
+    tree, guard = tree_spec(SEAT["seat_allow"], tools)
+    if a.selfcheck:
+        print(json.dumps({"selfcheck": "ok" if not guard else "failed", "problems": guard,
+                          "tools": sorted(t["name"] for t in tools)}), flush=True)
+        return 0 if not guard else 1
+    if guard:
+        print(json.dumps({"guard_failed": guard}), flush=True)
+        if a.score:  # a candidate the grading cannot read the same way is never measured
+            print(score([], *(getattr(a, g) for g in GATES), guard_failure=guard), flush=True)
+            return 0
     prov = make_provider(a.base, tempfile.mkdtemp(prefix="probe_loop_"))
     end_check = load_end_turn_check(a.repo)
     knobs = {k: os.environ.get(k) for k in ("SYNAPSE_END_TURN_ON_BUILD", "SYNAPSE_CUSTOM_MAX_TOKENS")}
@@ -289,7 +432,8 @@ def main(argv=None):
                 def log_round(r, head=head):
                     with open(rounds_path, "a", encoding="utf-8") as f:
                         f.write(json.dumps({**head, **r}) + "\n")
-                row = {**head, **run_task(prov, system, tools, task, a.alias, a.repo, end_check, log_round)}
+                row = {**head, **run_task(prov, system, tools, task, a.alias, a.repo, end_check, log_round,
+                                          check=CHECKS[i], tree=tree)}
                 rows.append(row)
                 with open(tasks_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")
@@ -297,7 +441,7 @@ def main(argv=None):
     finally:
         stop.set()
     if a.score:
-        print(score(rows, a.max_failed_creates, a.min_completed), flush=True)
+        print(score(rows, *(getattr(a, g) for g in GATES), guard_failure=guard), flush=True)
     return 0
 
 
