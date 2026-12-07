@@ -35,7 +35,11 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 >
 > SYNAPSE acts without asking first. Start in a scratch scene.
 >
-> The default worker is limited. It reads, creates nodes, sets parameters, connects wires, creates materials, writes memory notes and can cook a single TOP node, which may render. It refuses node deletion, the `execute_python` and `execute_vex` tools, ROP renders, the export-gated tools (farm prepare, HDA packaging, texture bake), memory pruning, batch PDG cooks and any tool it does not recognise. It can still create a wrangle or Python node and set its code, and `houdini_hda_create` can still write an `.hda` file.
+> The default worker is limited.
+>
+> - It reads, creates nodes, sets parameters, connects wires, creates materials, writes memory notes and can cook a single TOP node, which may render.
+> - It refuses node deletion, the `execute_python` and `execute_vex` tools, ROP renders, the export-gated tools (farm prepare, HDA packaging, texture bake), memory pruning, batch PDG cooks and any tool it does not recognise.
+> - It can still create a wrangle or Python node and set its code, and `houdini_hda_create` can still write an `.hda` file.
 >
 > Undo covers a recorded operation. It does not reverse a whole conversation, or files written to disk.
 
@@ -48,7 +52,11 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 Using Ollama? Start its service first. Connect starts the separate Houdini bridge, and Doctor checks the setup without a model.
 
-**Setup creates a key, and in the default local mode SYNAPSE listens on this machine only.** If `~/.synapse/auth.key` holds no readable key line, Setup writes one; a file that holds a readable key line is left alone; any other `auth.key` is replaced. A source install creates no key: put one line of random text in `~/.synapse/auth.key` to turn authentication on. Restart Claude Code and any other MCP client after installing so they read it.
+**Setup creates a key, and in the default local mode SYNAPSE listens on this machine only.**
+
+- If `~/.synapse/auth.key` holds no readable key line, Setup writes one; a file that holds a readable key line is left alone; any other `auth.key` is replaced.
+- A source install creates no key: put one line of random text in `~/.synapse/auth.key` to turn authentication on.
+- Restart Claude Code and any other MCP client after installing so they read it.
 
 ### Which build to get
 
@@ -112,8 +120,13 @@ flowchart LR
 
 - Undo covers a recorded operation. It does not reverse a whole conversation, and it does not reverse files written to disk.
 - A failed build can leave partial nodes until you deliberately undo them.
-- The default worker permits read-only tools and the inform-level edits (create a node, set a parameter, connect a wire, create a material). It refuses node deletion, the `execute_python` and `execute_vex` tools, ROP renders, the export-gated tools (farm prepare, HDA packaging, texture bake), memory pruning and batch PDG cooks, and it refuses any tool it does not recognise; it can still create a wrangle or Python node and set its code, and `houdini_hda_create` can still write an `.hda` file. Single TOP-node cooks (`tops_cook_node`, `houdini_wedge`) count as parameter edits, so it permits them, and they may render.
-- Since 5.104.0 SYNAPSE's Undo and Redo tools are review-gated, so the default worker refuses them; use Houdini's own Undo. Those tools take back only a step an agent tool recorded since the session started, never the artist's own work, and redo only a step they undid, while no SYNAPSE command that can change the scene has been dispatched since and the history lists are as their last Undo or Redo left them.
+- The default worker permits read-only tools and the inform-level edits (create a node, set a parameter, connect a wire, create a material).
+  - It refuses node deletion, the `execute_python` and `execute_vex` tools, ROP renders, the export-gated tools (farm prepare, HDA packaging, texture bake), memory pruning and batch PDG cooks, and it refuses any tool it does not recognise.
+  - It can still create a wrangle or Python node and set its code, and `houdini_hda_create` can still write an `.hda` file.
+  - Single TOP-node cooks (`tops_cook_node`, `houdini_wedge`) count as parameter edits, so it permits them, and they may render.
+- Since 5.104.0 SYNAPSE's Undo and Redo tools are review-gated, so the default worker refuses them; use Houdini's own Undo.
+  - Those tools take back only a step an agent tool recorded since the session started, never the artist's own work.
+  - They redo only a step they undid, while no SYNAPSE command that can change the scene has been dispatched since and the history lists are as their last Undo or Redo left them.
 - Five builders, listed in `_WORKER_BUILDER_ALLOWLIST` in `python/synapse/panel/worker_policy.py`, are the exception: two Solaris graph builders, the camera trail, light by role and the explode control. Each is one undo-grouped call.
 - The camera trail, light by role and the explode control take no code: SYNAPSE writes the code their node runs. The two graph builders set the node types and parameters the model passes, a Python node's code included.
 
@@ -437,9 +450,21 @@ What you will notice: Connect no longer creates the scene's `claude/` notes. The
 
 Still open: `synapse_project_setup` itself still runs on Houdini's main thread and cannot be stopped once it starts. [What changed in 5.104.2](docs/releases/v5.104.2.md) has the detail and every limit.
 
-**5.104.1 fixes two faults found on the first seat installed with 5.104.0, and World Labs import now reads Atlas.** Setup keeps the Moneta schema registered when the package keeps an earlier schema path beside it, and Claude Code authenticates to Houdini again once Setup has created the key. World Labs' API now supports Atlas only: the World Labs dialog imports finished Atlas splat scenes and local `.spz` or `.ply` files, never starts a paid task, and no longer asks for a Marble world. [What changed in 5.104.1](docs/releases/v5.104.1.md) has the detail and every limit.
+**5.104.1 fixes two faults found on the first seat installed with 5.104.0, and World Labs import now reads Atlas.**
 
-**5.104.0: SYNAPSE listens on this machine only by default, with a key.** The Houdini server binds 127.0.0.1 in local mode and refuses a wider bind without a key, and Setup creates `~/.synapse/auth.key` when no readable key exists. 5.104.0 also lands the first two waves of the 2026-11-20 repair program: 35 fixes across security, scene safety and truthful results. [What changed in 5.104.0](docs/releases/v5.104.0.md) has the detail and every limit.
+Setup keeps the Moneta schema registered when the package keeps an earlier schema path beside it, and Claude Code authenticates to Houdini again once Setup has created the key.
+
+World Labs' API now supports Atlas only: the World Labs dialog imports finished Atlas splat scenes and local `.spz` or `.ply` files, never starts a paid task, and no longer asks for a Marble world.
+
+[What changed in 5.104.1](docs/releases/v5.104.1.md) has the detail and every limit.
+
+**5.104.0: SYNAPSE listens on this machine only by default, with a key.**
+
+The Houdini server binds 127.0.0.1 in local mode and refuses a wider bind without a key, and Setup creates `~/.synapse/auth.key` when no readable key exists.
+
+5.104.0 also lands the first two waves of the 2026-11-20 repair program: 35 fixes across security, scene safety and truthful results.
+
+[What changed in 5.104.0](docs/releases/v5.104.0.md) has the detail and every limit.
 
 anthropic 2.x is still unsupported.
 
@@ -518,7 +543,12 @@ Setting `SYNAPSE_MCP_READ_ONLY=1` limits every `/mcp` and WebSocket caller, the 
 
 [Execution diagrams and limits](docs/architecture/overview.md#execution-paths) · [External MCP setup](docs/mcp/SETUP.md) · [Source development and tests](docs/getting-started/installation.md#for-contributors)
 
-**Developer harnesses, not installed by Setup:** a scorecard (`harness/scorecard/`) that scores a tree on recall, tool use, latency and build time, and a substrate loop (`harness/substrate_loop/`) in which a local model proposes changes and keeps only strict gains on a branch. **The loop is not cleared for unattended runs**, and nothing in SYNAPSE starts it. Run their tests by path; the default suite does not.
+**Developer harnesses, not installed by Setup:**
+
+- a scorecard (`harness/scorecard/`) that scores a tree on recall, tool use, latency and build time;
+- a substrate loop (`harness/substrate_loop/`) in which a local model proposes changes and keeps only strict gains on a branch. **The loop is not cleared for unattended runs**, and nothing in SYNAPSE starts it.
+
+Run their tests by path; the default suite does not.
 
 ### What CI runs
 
@@ -565,7 +595,9 @@ Moneta's USD mirror is an inspection view, not the storage owner. Missing servic
 
 Native policy depends on the installation route. The [source package](packages/synapse.json) retains OFF. Windows Setup can enable a fresh Windows x64 / H22.0.400 / Python 3.13.10 setup only after pinned-artifact and actual execution checks.
 
-5.104.0 changes `installer/` so Setup creates the local auth key when none exists. It changes no file under `packages/` (`git diff --stat v5.103.0 v5.104.0 -- packages/` is empty). 5.104.1 changes `installer/` so Setup writes a kept `PXR_PLUGINPATH_NAME` list, and a `PYTHONPATH` list kept under `replace`, as one path string; it changes no file under `packages/` either (`git diff --stat v5.104.0 v5.104.1 -- packages/` is empty).
+5.104.0 changes `installer/` so Setup creates the local auth key when none exists. It changes no file under `packages/` (`git diff --stat v5.103.0 v5.104.0 -- packages/` is empty).
+
+5.104.1 changes `installer/` so Setup writes a kept `PXR_PLUGINPATH_NAME` list, and a `PYTHONPATH` list kept under `replace`, as one path string; it changes no file under `packages/` either (`git diff --stat v5.104.0 v5.104.1 -- packages/` is empty).
 
 5.104.2 changes no installer code and no file under `packages/`: `git diff --stat v5.104.1 724d766d -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
 
