@@ -1046,7 +1046,8 @@ TOOL_DEFS: list[tuple] = [
                      "description": "Prim target pattern (string) or list of prim paths"},
          "stage": {"type": "string", "description": "LOP network path (default: /stage)"},
          "input_node": {"type": "string", "description": "LOP node to wire after (optional)"},
-         "strength": {"type": "number", "description": "Binding strength override (optional)"},
+         "strength": {"type": "string", "enum": ["fallback", "strong", "weak"],
+                      "description": "Binding strength (assignmaterial bindstrength menu, optional)"},
      }, "required": ["material", "targets"]},
      False, False, True),
 

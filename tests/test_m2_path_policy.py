@@ -367,9 +367,12 @@ def test_compose_parms_keep_tokens(tmp_path, monkeypatch):
     for d in weakest_first:
         assert (tmp_path / "wp8_layers" / (d + ".usd")).exists()
 
-    # productName: raw $HIP + $F4 in the parm AND in the pythonscript literal,
-    # expanded per-frame at cook time via hou.text.expandString.
-    assert ("wp8_karma_xpu", "productName", "$HIP/render/wp8.$F4.exr") in set_calls
+    # Output image: raw $HIP + $F4 in the picture parm (S1207: productName on
+    # karmarendersettings is the Checkpoint File parm and is left alone) AND
+    # in the pythonscript literal, expanded per-frame at cook time via
+    # hou.text.expandString.
+    assert ("wp8_karma_xpu", "picture", "$HIP/render/wp8.$F4.exr") in set_calls
+    assert not [c for c in set_calls if c[:2] == ("wp8_karma_xpu", "productName")]
     code = pys_codes["wp8_productname"]
     assert "hou.text.expandString" in code
     assert "'$HIP/render/wp8.$F4.exr'" in code
