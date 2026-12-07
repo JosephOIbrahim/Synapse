@@ -44,6 +44,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -70,6 +71,52 @@ LOWER_IS_BETTER = frozenset({"roundtrip_false_recall", "false_recall", "empty_re
 LATENCY_TOLERANCE = 0.10
 LATENCY_PREFIXES = ("rig_wired_s_", "rig_wall_s_")
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+#: The one origin each releasable repo may push to, fetch URL and every push URL
+#: alike (git applies insteadOf/pushInsteadOf before printing get-url). A remote
+#: rewritten to point anywhere else refuses. The slug is what gh gets as --repo,
+#: so GH_REPO or the folder's own gh default can never pick the target.
+#: Hanish's URL follows the other two; it was not on this machine to read.
+ORIGINS = {
+    "moneta": ("JosephOIbrahim/Moneta", r"^(https://github\.com/|git@github\.com:)JosephOIbrahim/Moneta(\.git)?/?$"),
+    "hanish": ("JosephOIbrahim/Hanish", r"^(https://github\.com/|git@github\.com:)JosephOIbrahim/Hanish(\.git)?/?$"),
+    "octavius": ("JosephOIbrahim/Octavius",
+                 r"^(https://github\.com/|git@github\.com:)JosephOIbrahim/Octavius(\.git)?/?$"),
+}
+#: Environment variables that would redirect git or gh away from the folder named.
+_REDIRECTING_ENV = ("GH_REPO", "GH_HOST")
+
+
+def clean_env() -> dict:
+    """os.environ without GIT_* (GIT_DIR and GIT_WORK_TREE override -C) and without GH_REPO/GH_HOST."""
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_") and k.upper() not in _REDIRECTING_ENV}
+
+
+def _same_path(a, b) -> bool:
+    return os.path.normcase(os.path.realpath(str(a))) == os.path.normcase(os.path.realpath(str(b)))
+
+
+def verify_repo(name: str, repo: str, run, origins: dict | None = None) -> str:
+    """The folder must be the top of its own git repo (not a Moneta folder inside SALUS
+    or SYNAPSE, not a junction into one), named for the target, with origin pointing at
+    the target's GitHub repo for fetch and for every push URL. Returns the gh --repo slug."""
+    refuse_unreleasable(name, repo)
+    origins = ORIGINS if origins is None else origins
+    top = run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"])
+    if not _same_path(top, repo):
+        raise ReleaseRefused(f"{repo} is inside the git repo at {top}, not a repo of its own: never released")
+    if Path(os.path.realpath(top)).name.lower() not in RELEASABLE:
+        raise ReleaseRefused(f"{repo} resolves to {top}: not Moneta, Hanish or Octavius")
+    if name.lower() not in origins:
+        raise ReleaseRefused(f"no pinned origin for {name}: never released")
+    slug, pattern = origins[name.lower()]
+    urls = (run(["git", "-C", str(repo), "remote", "get-url", "--all", "origin"]).splitlines()
+            + run(["git", "-C", str(repo), "remote", "get-url", "--push", "--all", "origin"]).splitlines())
+    bad = [u for u in urls if not re.match(pattern, u.strip())]
+    if not urls or bad:
+        raise ReleaseRefused(f"origin of {repo} is not {slug}: {bad or 'no URL'}")
+    return slug
 
 
 def refuse_unreleasable(name: str, repo: str) -> None:
@@ -201,7 +248,7 @@ def check_evidence(path, *, run_dir: Path, target: str, commit: str, now: dateti
 
 
 def default_run(cmd, cwd=None, check=True) -> str:
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
+    p = subprocess.run(cmd, cwd=cwd, env=clean_env(), capture_output=True, text=True, check=False)
     if check and p.returncode != 0:
         raise ReleaseRefused(f"{' '.join(map(str, cmd[:4]))} failed: {(p.stderr or p.stdout).strip()[-500:]}")
     return p.stdout.strip()
@@ -345,6 +392,8 @@ def plan(target_name: str, target: dict, run_dir: Path) -> dict:
     rel = target.get("release")
     if target_name == "synapse":
         raise ReleaseRefused("SYNAPSE releases through its own ritual when Joe lands a change at Gate C, never here")
+    if rel and not isinstance(rel, dict):
+        raise ReleaseRefused(f"{target_name}: the 'release' block in targets.json is not an object")
     if rel:
         refuse_unreleasable(target_name, target.get("repo", ""))
     if not rel:
@@ -385,7 +434,8 @@ def _local_tag(run, repo: str, tag: str) -> str:
 
 
 def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
-            run=default_run, today: str | None = None, now: datetime | None = None) -> dict:
+            run=default_run, today: str | None = None, now: datetime | None = None,
+            origins: dict | None = None) -> dict:
     """Carry out a plan. gates_ok(worktree) -> (bool, detail).
 
     Resumable: every stage (prepared, pre_tag, push, tag, release, log) is
@@ -395,13 +445,15 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
     points somewhere else, or a branch that moved anywhere but the release
     commit, stops the step.
     """
-    refuse_unreleasable(p["target"], p["repo"])
+    slug = verify_repo(p["target"], p["repo"], run, origins)
     repo, branch, st = p["repo"], p["branch"], p["state"]
     run_dir = runs_dir / st["run_dir"]
     state_path = run_dir / "release_state.json"
     rs = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"stages": {}}
     done = rs["stages"]
     today = rs.get("today") or today or datetime.now(timezone.utc).strftime("%Y%m%d")
+    if not re.fullmatch(r"\d{8}", str(today)):
+        raise ReleaseRefused(f"release date {today!r} is not YYYYMMDD")
 
     run(["git", "-C", repo, "fetch", "origin", "--tags"])
     remote_tip = run(["git", "-C", repo, "rev-parse", f"origin/{branch}"])
@@ -524,10 +576,11 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
         _save(state_path, rs)
 
     if not done.get("release"):
-        url = run(["gh", "release", "view", tag, "--json", "url", "--jq", ".url"], cwd=str(wt), check=False)
+        url = run(["gh", "release", "view", tag, "--json", "url", "--jq", ".url", "--repo", slug],
+                  cwd=str(wt), check=False)
         if not url:
             url = run(["gh", "release", "create", tag, "--title", tag, "--notes-file",
-                       rs["notes_file"], "--verify-tag"], cwd=str(wt))
+                       rs["notes_file"], "--verify-tag", "--repo", slug], cwd=str(wt))
         rs["release_url"] = url
         done["release"] = True
         _save(state_path, rs)

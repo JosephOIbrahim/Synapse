@@ -103,7 +103,9 @@ def expand(value, wt: str = ""):
 
 
 def git(repo: str | Path, *args: str, check: bool = True) -> str:
-    p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False)
+    # GIT_DIR / GIT_WORK_TREE in the environment would override -C and aim at another repo.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    p = subprocess.run(["git", "-C", str(repo), *args], env=env, capture_output=True, text=True, check=False)
     if check and p.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {p.stderr.strip()}")
     return p.stdout.strip()
@@ -725,7 +727,7 @@ def cmd_evidence(a) -> int:
     try:
         state = load_json(run_dir / "state.json")
         target = load_json(HERE / "targets.json")["targets"][state["target"]]
-        release.refuse_unreleasable(state["target"], expand(target["repo"]))
+        release.verify_repo(state["target"], expand(target["repo"]), release.default_run)
         commit = git(expand(target["repo"]), "rev-parse", state["branch"])
         out = release.write_evidence(run_dir, commit, Path(a.candidate_card), Path(a.baseline_card))
     except (OSError, KeyError, ValueError, RuntimeError, release.ReleaseRefused) as exc:
