@@ -36,6 +36,19 @@ no hython, no bench result) is reported with its reason and no number.
 
 Holdout: --split evolve never reads or prints a holdout item. The substrate
 loop's scorecard metric always asks for evolve.
+
+Scoring a substrate (Moneta, Hanish, Octavius) for a release:
+
+    --target-name moneta --target-repo <worktree> --import-name moneta
+    --target-pythonpath <worktree>/src     (repeatable; targets.json downstream_pythonpath)
+
+Every probe then runs with that path first on PYTHONPATH, so SYNAPSE imports
+the candidate substrate. Before any part runs, the card proves it: the module
+must resolve to a file inside --target-repo, and the card's "target" block
+records the module file, that repo's HEAD and its git common dir (a loop
+worktree and its repo share one). A target that does not resolve there stops
+the run: a card never claims a substrate it did not import. "repo"/"head"
+stay the SYNAPSE tree that did the scoring.
 """
 from __future__ import annotations
 
@@ -90,11 +103,42 @@ def git_head(repo: str) -> str | None:
     return p.stdout.strip() or None
 
 
+#: Set by main() from --target-pythonpath: the candidate substrate goes first.
+TARGET_PYTHONPATH: list[str] = []
+
+
 def child_env() -> dict:
     env = {k: v for k, v in os.environ.items() if k not in CLEARED_ENV}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONWARNINGS"] = "ignore"
+    if TARGET_PYTHONPATH:
+        env["PYTHONPATH"] = os.pathsep.join(TARGET_PYTHONPATH)
     return env
+
+
+def _git(repo: str, *args: str) -> str:
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    p = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def resolve_target(name: str, repo: str, import_name: str, cwd: str) -> dict:
+    """Where the child processes will import the substrate from, proven before
+    scoring. Raises SystemExit when it is not a file inside repo."""
+    p = subprocess.run([sys.executable, "-c", f"import {import_name}; print({import_name}.__file__)"],
+                       capture_output=True, text=True, env=child_env(), cwd=cwd, timeout=120)
+    module_file = p.stdout.strip().splitlines()[-1] if p.returncode == 0 and p.stdout.strip() else ""
+    root = Path(repo).resolve()
+    if not module_file or not Path(module_file).resolve().is_relative_to(root):
+        raise SystemExit(f"scorecard: {import_name} resolves to {module_file or 'nothing'} "
+                         f"({(p.stderr or '').strip()[-300:]}), not inside {root}: refusing to score")
+    head, common = _git(str(root), "rev-parse", "HEAD"), _git(str(root), "rev-parse", "--git-common-dir")
+    if not head or not common:
+        raise SystemExit(f"scorecard: {root} is not a git checkout: refusing to score")
+    common_dir = Path(common) if Path(common).is_absolute() else root / common
+    return {"name": name, "repo": str(root), "head": head, "import_name": import_name,
+            "module_file": str(Path(module_file).resolve()), "git_common_dir": str(common_dir.resolve()),
+            "pythonpath": list(TARGET_PYTHONPATH)}
 
 
 def gui_houdini_open(lister=None) -> tuple[bool, str]:
@@ -365,9 +409,17 @@ def main(argv=None) -> int:
     ap.add_argument("--hython")
     ap.add_argument("--bench-json")
     ap.add_argument("--timeout", type=int, default=7200, help="per child process, seconds")
+    ap.add_argument("--target-name", help="the substrate this card scores for a release (moneta, hanish, ...)")
+    ap.add_argument("--target-repo", help="the substrate checkout or loop worktree being scored")
+    ap.add_argument("--import-name", help="the substrate's Python package name")
+    ap.add_argument("--target-pythonpath", action="append", default=[],
+                    help="put first on PYTHONPATH for every probe (repeatable)")
     a = ap.parse_args(argv)
     if not a.model and not a.no_model:
         ap.error("name the local model: --model <tag>, or set SYNAPSE_SCORECARD_MODEL, or pass --no-model")
+    target_args = (a.target_name, a.target_repo, a.import_name, a.target_pythonpath)
+    if any(target_args) and not all(target_args):
+        ap.error("a target needs all of --target-name, --target-repo, --import-name and --target-pythonpath")
 
     parts = [p.strip() for p in a.parts.split(",") if p.strip()]
     bad = [p for p in parts if p not in PARTS]
@@ -388,6 +440,9 @@ def main(argv=None) -> int:
                        "fixtures": fixture_record()},
             "model": None if a.no_model else a.model, "gpu_gate": why or "clear",
             "parts": {}, "wall_s": {}}
+    if a.target_name:
+        TARGET_PYTHONPATH[:] = [str(Path(p).resolve()) for p in a.target_pythonpath]
+        card["target"] = resolve_target(a.target_name, a.target_repo, a.import_name, cwd=str(HERE))
     t_all = time.time()
     with tempfile.TemporaryDirectory(prefix="scorecard_") as td:
         tmp = Path(td)
