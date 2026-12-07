@@ -65,7 +65,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SYNAPSE_ROOT = HERE.parents[1]
-PARTS = ("recall", "utility", "latency", "build", "bench")
+# recall_moneta: the recall questions with a scratch Moneta store behind the
+# tree's memory layer (probe_recall --backend moneta). Opt-in: it needs moneta
+# importable, so it is not a default part.
+PARTS = ("recall", "recall_moneta", "utility", "latency", "build", "bench")
 DEFAULT_PARTS = ("recall", "utility", "latency", "build")
 CLAUDE_BUILD_MODEL = "claude-sonnet-5-5"
 # The local model is this machine's choice, not the tree's.
@@ -199,9 +202,10 @@ def part_bench(args, repo: str) -> dict:
 
 # ---------------------------------------------------------------- the parts
 
-def part_recall(args, repo, tmp: Path, gpu_ok: bool, why_not: str) -> dict:
-    out = tmp / "recall.json"
+def part_recall(args, repo, tmp: Path, gpu_ok: bool, why_not: str, backend: str = "jsonl") -> dict:
+    out = tmp / f"recall_{backend}.json"
     cmd = [sys.executable, "-B", str(HERE / "probe_recall.py"), "--repo", repo, "--split", args.split,
+           "--backend", backend,
            "--model", args.model, "--runs", str(args.runs), "--out", str(out)]
     if args.no_model or not gpu_ok:
         cmd.append("--no-model")
@@ -362,6 +366,17 @@ def headline(card: dict) -> dict:
             hl[f"rig_split_{r['size']}"] = (f"model {r['model_s']}s (load {r['load_s']} prompt {r['prompt_s']} "
                                             f"gen {r['gen_s']}, {r['gen_tokens']} tok) / tools {r['tools_s']}s "
                                             f"/ cook {r['cook_s']}s / {r['round_trips']} trip(s)")
+    rm = card["parts"].get("recall_moneta", {})
+    hm = (rm.get("handler") or {}).get("summary")
+    if hm:
+        hl["recall_roundtrip_rate_moneta"] = round(hm["hits"] / hm["positives"], 4) if hm["positives"] else None
+        hl["roundtrip_false_recall_moneta"] = hm["false_recall"]
+    runs_m = (rm.get("model") or {}).get("per_run") or []
+    if runs_m:
+        pos = runs_m[0]["positives"]
+        hl["recall_first_try_rate_moneta"] = round(min(s["hits"] for s in runs_m) / pos, 4) if pos else None
+        hl["false_recall_moneta"] = max(s["false_recall"] for s in runs_m)
+        hl["empty_replies_moneta"] = max(s["empty_replies"] for s in runs_m)
     return hl
 
 
@@ -450,6 +465,8 @@ def main(argv=None) -> int:
             t0 = time.time()
             if p == "recall":
                 card["parts"][p] = part_recall(a, repo, tmp, gpu_ok, why_not)
+            elif p == "recall_moneta":
+                card["parts"][p] = part_recall(a, repo, tmp, gpu_ok, why_not, backend="moneta")
             elif p == "utility":
                 card["parts"][p] = part_utility(a, repo, tmp, gpu_ok, why_not)
             elif p == "latency":
