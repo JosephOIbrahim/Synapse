@@ -1,7 +1,7 @@
 # Solaris/LOP Node Types Reference
 
 ## Triggers
-solaris, lop, lops, stage, usd, sopimport, sublayer, reference, merge, edit, camera, light, domelight, rectlight, spherelight, distantlight, disklight, cylinderlight, materiallibrary, assignmaterial, karmarendersettings, karmarendersettings, usdrender, usdrender, render settings, render properties, configureprimitive, componentoutput, switch, null, configurestage, sceneimport, sopcreate, instancer, layout, copytopoints, paintinstances, renderproduct, rendersettings, rendergeometrysettings, mtlxstandard_surface, materiallinker, create node lop, lop node python, solaris python, stage node
+solaris, lop, lops, stage, usd, sopimport, sublayer, reference, merge, edit, camera, light, domelight, rectlight, spherelight, distantlight, disklight, cylinderlight, materiallibrary, assignmaterial, karmarendersettings, karmarendersettings, usdrender, render settings, render properties, configureprimitive, componentoutput, switch, null, configurestage, sceneimport, sopcreate, instancer, layout, copytopoints, paintinstances, renderproduct, rendersettings, rendergeometrysettings, mtlxstandard_surface, materiallinker, create node lop, lop node python, solaris python, stage node
 
 ## Context
 Comprehensive Python reference for creating and configuring Solaris (LOP) nodes via `hou.node().createNode()` and `parm().set()`. Covers stage management, geometry import, materials, all light types, cameras, render settings, and instancing nodes. H22 renames (W.3, live-verified 22.0.368): the `instancer` LOP is now `copytopoints` and the `layout` LOP is now `paintinstances` — the old spellings are gone from type lookup, emit canonical names only (`pointinstancer` is a NEW H22 node, not the rename). Lighting Law: intensity is ALWAYS 1.0; brightness is controlled exclusively by exposure (logarithmic, in stops).
@@ -295,16 +295,16 @@ key = stage.createNode("light", "key_rect")
 key.parm("lighttype").set("UsdLuxRectLight")
 
 # Lighting Law: intensity = 1.0, brightness via exposure
-key.parm("intensity").set(1.0)
-key.parm("exposure_control").set("set")
-key.parm("exposure").set(1.0)   # key light brightness
+key.parm("xn__inputsintensity_i0a").set(1.0)
+key.parm("xn__inputsexposure_control_wcb").set("set")
+key.parm("xn__inputsexposure_vya").set(1.0)   # key light brightness
 
 # Size (larger = softer shadows)
-key.parm("width").set(1.5)
-key.parm("height").set(1.0)
+key.parm("xn__inputswidth_zta").set(1.5)
+key.parm("xn__inputsheight_mva").set(1.0)
 
 # Normalize: keep brightness constant as size changes (True = normalize)
-key.parm("normalize").set(True)
+key.parm("xn__inputsnormalize_i0a").set(True)
 
 # Position and aim
 key.parm("tx").set(3.0)
@@ -316,11 +316,11 @@ key.parm("ry").set(-60.0)
 # Fill light (lower exposure for 3:1 ratio = key 1.0, fill = 1.0 - 1.585 ≈ -0.585)
 fill = stage.createNode("light", "fill_rect")
 fill.parm("lighttype").set("UsdLuxRectLight")
-fill.parm("intensity").set(1.0)
-fill.parm("exposure_control").set("set")
-fill.parm("exposure").set(-0.585)  # 1.585 stops below key = 3:1 ratio
-fill.parm("width").set(2.0)
-fill.parm("height").set(1.5)
+fill.parm("xn__inputsintensity_i0a").set(1.0)
+fill.parm("xn__inputsexposure_control_wcb").set("set")
+fill.parm("xn__inputsexposure_vya").set(-0.585)  # 1.585 stops below key = 3:1 ratio
+fill.parm("xn__inputswidth_zta").set(2.0)
+fill.parm("xn__inputsheight_mva").set(1.5)
 fill.parm("tx").set(-3.0)
 fill.parm("ty").set(1.5)
 fill.parm("tz").set(1.5)
@@ -337,12 +337,12 @@ stage = hou.node("/stage")
 sph = stage.createNode("light", "bulb_light")
 sph.parm("lighttype").set("UsdLuxSphereLight")
 
-sph.parm("intensity").set(1.0)
-sph.parm("exposure_control").set("set")
-sph.parm("exposure").set(0.5)
+sph.parm("xn__inputsintensity_i0a").set(1.0)
+sph.parm("xn__inputsexposure_control_wcb").set("set")
+sph.parm("xn__inputsexposure_vya").set(0.5)
 
 # Radius > 0 = soft shadows. Radius = 0 = hard point-light shadows.
-sph.parm("radius").set(0.1)
+sph.parm("xn__inputsradius_mva").set(0.1)
 
 # Position (spherelight position DOES matter, unlike distantlight)
 sph.parm("tx").set(0.0)
@@ -350,8 +350,8 @@ sph.parm("ty").set(2.0)
 sph.parm("tz").set(0.0)
 
 # Color (warm tungsten)
-sph.parm("enableColorTemperature").set(True)
-sph.parm("colorTemperature").set(3200.0)
+sph.parm("xn__inputsenableColorTemperature_omb").set(True)
+sph.parm("xn__inputscolorTemperature_wcb").set(3200.0)
 ```
 
 ### Lights — Disk Light and Cylinder Light
@@ -364,10 +364,10 @@ stage = hou.node("/stage")
 # disklight: circular area light — spotlight-like soft source
 disk = stage.createNode("light", "disk_light")
 disk.parm("lighttype").set("UsdLuxDiskLight")
-disk.parm("intensity").set(1.0)
-disk.parm("exposure_control").set("set")
-disk.parm("exposure").set(0.8)
-disk.parm("radius").set(0.5)   # disk radius
+disk.parm("xn__inputsintensity_i0a").set(1.0)
+disk.parm("xn__inputsexposure_control_wcb").set("set")
+disk.parm("xn__inputsexposure_vya").set(0.8)
+disk.parm("xn__inputsradius_mva").set(0.5)   # disk radius
 disk.parm("tx").set(0.0)
 disk.parm("ty").set(3.0)
 disk.parm("tz").set(0.0)
@@ -376,11 +376,11 @@ disk.parm("rx").set(-90.0)   # aim downward
 # cylinderlight: tube/neon/fluorescent strip
 cyl = stage.createNode("light", "strip_light")
 cyl.parm("lighttype").set("UsdLuxCylinderLight")
-cyl.parm("intensity").set(1.0)
-cyl.parm("exposure_control").set("set")
-cyl.parm("exposure").set(0.5)
-cyl.parm("length").set(2.0)    # tube length
-cyl.parm("radius").set(0.05)   # tube radius
+cyl.parm("xn__inputsintensity_i0a").set(1.0)
+cyl.parm("xn__inputsexposure_control_wcb").set("set")
+cyl.parm("xn__inputsexposure_vya").set(0.5)
+cyl.parm("xn__inputslength_mva").set(2.0)    # tube length
+cyl.parm("xn__inputsradius_mva").set(0.05)   # tube radius
 cyl.parm("tx").set(0.0)
 cyl.parm("ty").set(2.5)
 cyl.parm("tz").set(-1.0)
@@ -684,11 +684,11 @@ dome.parm("xn__inputstexturefile_r3ah").set("D:/HDRIs/studio.exr")
 # 5. Key light (rect)
 key = stage.createNode("light", "key")
 key.parm("lighttype").set("UsdLuxRectLight")
-key.parm("intensity").set(1.0)
-key.parm("exposure_control").set("set")
-key.parm("exposure").set(1.0)
-key.parm("width").set(1.5)
-key.parm("height").set(1.0)
+key.parm("xn__inputsintensity_i0a").set(1.0)
+key.parm("xn__inputsexposure_control_wcb").set("set")
+key.parm("xn__inputsexposure_vya").set(1.0)
+key.parm("xn__inputswidth_zta").set(1.5)
+key.parm("xn__inputsheight_mva").set(1.0)
 key.parm("tx").set(3.0); key.parm("ty").set(3.0); key.parm("tz").set(3.0)
 key.parm("rx").set(-35.0); key.parm("ry").set(-45.0)
 
