@@ -98,6 +98,8 @@ def test_keeps_only_strict_gains_and_never_touches_the_checkout(toy, monkeypatch
     assert ledger(run) == ["KEEP", "rejected", "KEEP"]  # 7->7 is no change at all
     assert run.best == 5.0 and run.baseline == 10.0
     assert (repo / "src" / "toy.py").read_text() == "VALUE = 10\n"  # original untouched
+    # The release binds its evidence to this commit; losing it would refuse every release.
+    assert run.state["last_kept"] == loop.git(run.wt, "rev-parse", "HEAD")
     log = sh(run.wt, "git", "log", "--format=%s", f"{run.base}..HEAD").splitlines()
     assert len(log) == 2 and all(s.startswith("substrate-loop(toy)") for s in log)
     assert (run.dir / "DONE").exists() and "iteration cap" in (run.dir / "DONE").read_text()

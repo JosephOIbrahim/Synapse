@@ -8,7 +8,6 @@ import json
 
 import pytest
 
-from conftest import REAL_ORIGINS
 from test_release_and_caps import GIT, NOW, _plan, _runner, evidence, loop, release, remote, sh  # noqa: F401
 
 
@@ -43,26 +42,26 @@ def _github_origin(repo, push=None):
         sh(repo, "git", "remote", "set-url", "--push", "origin", push)
 
 
-def test_the_pinned_origin_passes(remote):
+def test_the_pinned_origin_passes(remote, real_origins):
     _, repo, _ = remote
     _github_origin(repo)
-    assert release.verify_repo("moneta", str(repo), release.default_run, REAL_ORIGINS) == "JosephOIbrahim/Moneta"
+    assert release.verify_repo("moneta", str(repo), release.default_run, real_origins) == "JosephOIbrahim/Moneta"
 
 
 @pytest.mark.parametrize("push", ["https://github.com/someone/Moneta.git", "https://github.com/JosephOIbrahim/SALUS.git"])
-def test_a_push_url_somewhere_else_is_refused(remote, push):
+def test_a_push_url_somewhere_else_is_refused(remote, push, real_origins):
     _, repo, _ = remote
     _github_origin(repo, push)
     with pytest.raises(release.ReleaseRefused, match="origin of"):
-        release.verify_repo("moneta", str(repo), release.default_run, REAL_ORIGINS)
+        release.verify_repo("moneta", str(repo), release.default_run, real_origins)
 
 
-def test_an_insteadof_rewrite_is_refused(remote):
+def test_an_insteadof_rewrite_is_refused(remote, real_origins):
     _, repo, _ = remote
     _github_origin(repo)
     sh(repo, "git", "config", "url.https://evil.example/.insteadOf", "https://github.com/")
     with pytest.raises(release.ReleaseRefused, match="origin of"):
-        release.verify_repo("moneta", str(repo), release.default_run, REAL_ORIGINS)
+        release.verify_repo("moneta", str(repo), release.default_run, real_origins)
 
 
 def test_every_gh_call_names_the_repo(tmp_path, remote):

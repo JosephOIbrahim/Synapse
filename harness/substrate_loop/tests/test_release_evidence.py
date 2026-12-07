@@ -24,9 +24,9 @@ def _stamp(tmp_path, repo, p, cand, base, commit=None):
 
 def _cards(tmp_path, repo, p, cand_kw=None, base_kw=None):
     head = sh(repo, "git", "rev-parse", p["state"]["branch"])
-    base = card(tmp_path / "b.json", at="2026-12-05T09:00:00Z", repo=repo, head=p["state"]["base"],
-                **(base_kw or {}))
-    cand = card(tmp_path / "c.json", repo=repo, head=head, **(cand_kw or {}))
+    base = card(tmp_path / "b.json", **{"at": "2026-12-05T09:00:00Z", "repo": repo, "head": p["state"]["base"],
+                                         **(base_kw or {})})
+    cand = card(tmp_path / "c.json", **{"repo": repo, "head": head, **(cand_kw or {})})
     return cand, base
 
 
@@ -37,7 +37,7 @@ def test_a_card_that_scored_synapse_is_refused_for_a_substrate_commit(tmp_path, 
     measured Moneta, so it can never release Moneta."""
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    cand = card(tmp_path / "c.json", repo="C:/synapse-build/selfimprove-m1", head="c07b36cc" + "0" * 32)
+    cand = card(tmp_path / "bad.json", repo="C:/synapse-build/selfimprove-m1", head="c07b36cc" + "0" * 32)
     _, b = _cards(tmp_path, repo, p)
     with pytest.raises(release.ReleaseRefused, match="never measured this repo's code"):
         _stamp(tmp_path, repo, p, cand, b)
@@ -47,7 +47,7 @@ def test_a_card_from_another_repo_is_refused(tmp_path, remote):
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
     head = sh(repo, "git", "rev-parse", p["state"]["branch"])
-    cand = card(tmp_path / "c.json", repo=tmp_path / "SYNAPSE", head=head)
+    cand = card(tmp_path / "bad.json", repo=tmp_path / "SYNAPSE", head=head)
     _, b = _cards(tmp_path, repo, p)
     with pytest.raises(release.ReleaseRefused, match="scored the repo at"):
         _stamp(tmp_path, repo, p, cand, b)
@@ -86,7 +86,7 @@ def test_a_commit_added_after_the_run_cannot_be_stamped(tmp_path, remote):
     sh(repo, *GIT, "commit", "-qam", "after the run")
     late = sh(repo, "git", "rev-parse", "HEAD")
     sh(repo, "git", "checkout", "-q", "main")
-    cand = card(tmp_path / "c.json", repo=repo, head=late)
+    cand = card(tmp_path / "bad.json", repo=repo, head=late)
     _, b = _cards(tmp_path, repo, p)
     with pytest.raises(release.ReleaseRefused, match="last kept commit"):
         _stamp(tmp_path, repo, p, cand, b, commit=late)
