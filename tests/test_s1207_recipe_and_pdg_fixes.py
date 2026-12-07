@@ -95,10 +95,8 @@ def _run(code, nodes):
     try:
         exec(code, ns)
     finally:
-        if saved is None:
-            sys.modules.pop("hou", None)
-        else:
-            sys.modules["hou"] = saved
+        # Restore by object; None marks absence (test_hou_reimport_guard).
+        sys.modules["hou"] = saved
     return log
 
 
