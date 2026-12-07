@@ -108,9 +108,10 @@ def remote(tmp_path):
 
 
 def _plan(tmp_path, repo, base):
+    branch = "substrate-loop/moneta-x/1"
     d = _run_dir(tmp_path, mission="moneta-x", target="moneta", base=base,
-                 branch="substrate-loop/moneta-x/1", baseline=0.5, best=0.6,
-                 metric_kind="scorecard")
+                 branch=branch, baseline=0.5, best=0.6, metric_kind="scorecard",
+                 last_kept=sh(repo, "git", "rev-parse", branch))
     return release.plan("moneta", {"repo": str(repo), "import_name": "moneta",
                                    "release": {"branch": "main", "version": "pyproject", "package": "moneta"}}, d)
 
@@ -121,20 +122,28 @@ NOW = datetime(2026, 12, 5, 12, 0, 0, tzinfo=timezone.utc)
 HEADLINE = {"recall_first_try_rate": 0.8, "false_recall": 1, "rig_wired_s_small": 10.0, "recall_first_try": "4/5"}
 
 
-def card(path, at="2026-12-05T10:00:00Z", **headline):
+PARTS = {"recall": {"model": {"per_run": [{}, {}, {}]}}, "utility": {}}
+
+
+def card(path, at="2026-12-05T10:00:00Z", repo="C:/nowhere/moneta", head="0" * 40, **headline):
+    """A scorecard card as harness/scorecard/run.py writes one: it names the repo and
+    commit it scored, the scorer files, the fixture set and the parts it ran."""
     path.write_text(json.dumps({"schema": "synapse-scorecard/v1", "split": "evolve", "model": "m",
-                                "scorer": {"sha256": {"run.py": "aa"}}, "at": at,
+                                "repo": str(repo), "head": head, "gpu_gate": "clear",
+                                "scorer": {"sha256": {"run.py": "aa"}, "fixtures": {"private": "ff"}},
+                                "parts": PARTS, "at": at,
                                 "headline": {**HEADLINE, **headline}}), encoding="utf-8")
     return path
 
 
 def evidence(tmp_path, repo, p, **candidate_headline):
-    """Stamp release evidence the way `loop.py evidence` does, for the plan's run."""
+    """Stamp release evidence the way `loop.py evidence` does, for the plan's run:
+    the baseline card scored the run's base, the candidate card its last kept commit."""
     head = sh(repo, "git", "rev-parse", p["state"]["branch"])
-    base = card(tmp_path / "base_card.json", at="2026-12-05T09:00:00Z")
-    cand = card(tmp_path / "cand_card.json", **candidate_headline)
+    base = card(tmp_path / "base_card.json", at="2026-12-05T09:00:00Z", repo=repo, head=p["state"]["base"])
+    cand = card(tmp_path / "cand_card.json", repo=repo, head=head, **candidate_headline)
     return release.write_evidence(tmp_path / "runs" / p["state"]["run_dir"], head, cand, base,
-                                  now=NOW - timedelta(hours=1))
+                                  now=NOW - timedelta(hours=1), repo=repo)
 
 
 def _runner(calls, releases=None, fail=None):

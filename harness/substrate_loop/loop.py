@@ -612,6 +612,8 @@ class Run:
         self.log("KEEP", value, "", time.time() - t0, touched, prop.why)
         self.best, self.detail, self.last_failure = value, detail, ""
         self.state["kept"] += 1
+        # The release binds evidence to this exact commit; anything committed later is unscored.
+        self.state["last_kept"] = git(self.wt, "rev-parse", "HEAD")
         self.beat(best=value)
         return True
 
@@ -729,7 +731,8 @@ def cmd_evidence(a) -> int:
         target = load_json(HERE / "targets.json")["targets"][state["target"]]
         release.verify_repo(state["target"], expand(target["repo"]), release.default_run)
         commit = git(expand(target["repo"]), "rev-parse", state["branch"])
-        out = release.write_evidence(run_dir, commit, Path(a.candidate_card), Path(a.baseline_card))
+        out = release.write_evidence(run_dir, commit, Path(a.candidate_card), Path(a.baseline_card),
+                                     repo=expand(target["repo"]))
     except (OSError, KeyError, ValueError, RuntimeError, release.ReleaseRefused) as exc:
         print(f"NO EVIDENCE: {exc}")
         return 2

@@ -44,6 +44,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -71,6 +72,11 @@ LOWER_IS_BETTER = frozenset({"roundtrip_false_recall", "false_recall", "empty_re
 LATENCY_TOLERANCE = 0.10
 LATENCY_PREFIXES = ("rig_wired_s_", "rig_wall_s_")
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
+#: Headlines that must be measured, as finite numbers, on BOTH cards before a
+#: target can release. A target missing here cannot release at all: a thin
+#: baseline (one model-free number) must never stand in for the scorecard.
+#: Empty until Joe picks the set per target (open decision in the gate report).
+REQUIRED_HEADLINES: dict[str, frozenset] = {}
 
 
 #: The one origin each releasable repo may push to, fetch URL and every push URL
@@ -133,22 +139,27 @@ def sha256_file(path: Path) -> str:
 
 
 def _is_number(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    """A finite int or float. NaN and infinity compare False with everything,
+    so they would pass every rule below: they are not numbers here."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def headline_regressions(baseline: dict, candidate: dict) -> list[str]:
     """Every numeric headline in the baseline, judged on the candidate. Fail closed:
     a metric the candidate did not measure, or one with no rule, is a regression."""
     numeric = {k: v for k, v in (baseline or {}).items() if _is_number(v)}
+    bad = [f"{k}: baseline value {v!r} is not a finite number" for k, v in sorted((baseline or {}).items())
+           if isinstance(v, float) and not math.isfinite(v)]
     if not numeric:
-        return ["the baseline card has no numeric headline to compare"]
-    bad = []
+        return bad + ["the baseline card has no numeric headline to compare"]
     for k, bv in sorted(numeric.items()):
         cv = (candidate or {}).get(k)
         if not _is_number(cv):
             bad.append(f"{k}: unmeasured on the candidate (baseline {bv})")
         elif k.endswith("_rate"):
-            if cv < bv:
+            if not (0 <= bv <= 1 and 0 <= cv <= 1):
+                bad.append(f"{k}: a rate outside 0..1 ({bv} -> {cv})")
+            elif cv < bv:
                 bad.append(f"{k}: {bv} -> {cv}")
         elif k in LOWER_IS_BETTER:
             if cv > bv:
@@ -168,7 +179,34 @@ def _load_card(path: Path) -> dict:
         raise ReleaseRefused(f"scorecard card {path} is unreadable: {exc}")
     if not isinstance(card, dict) or card.get("schema") != CARD_SCHEMA or not isinstance(card.get("headline"), dict):
         raise ReleaseRefused(f"{path} is not a {CARD_SCHEMA} card with a headline")
+    scorer = card.get("scorer")
+    missing = [k for k in ("split", "model", "repo", "at", "gpu_gate") if not card.get(k)]
+    if not SHA40.match(str(card.get("head") or "")):
+        missing.append("head")
+    if not isinstance(scorer, dict) or not scorer.get("sha256") or "fixtures" not in scorer:
+        missing.append("scorer.sha256/fixtures")
+    if not isinstance(card.get("parts"), dict) or not card["parts"]:
+        missing.append("parts")
+    if missing:
+        raise ReleaseRefused(f"{path} is missing {', '.join(missing)}: not comparable, never releases")
     return card
+
+
+def _model_runs(card: dict) -> int:
+    """How many model-layer recall repeats the card took (recall_first_try_rate is the worst of N)."""
+    return len((((card.get("parts") or {}).get("recall") or {}).get("model") or {}).get("per_run") or [])
+
+
+def _bind_cards(base: dict, cand: dict, *, repo, commit: str, base_commit: str) -> None:
+    """Each card must have scored the commit it stands for, in the repo being released.
+    Today's scorecard records the SYNAPSE tree it ran in, so no substrate card passes
+    this: the gate refuses every release until the card records what it imported."""
+    for role, c, want in (("candidate", cand, commit), ("baseline", base, base_commit)):
+        if c.get("head") != want:
+            raise ReleaseRefused(f"the {role} card scored {str(c.get('head'))[:12]}, not the {role} commit "
+                                 f"{want[:12]}: it never measured this repo's code")
+        if not _same_path(c.get("repo"), repo):
+            raise ReleaseRefused(f"the {role} card scored the repo at {c.get('repo')}, not {repo}")
 
 
 def _parse_at(value) -> datetime:
@@ -179,14 +217,19 @@ def _parse_at(value) -> datetime:
 
 
 def write_evidence(run_dir: Path, commit: str, candidate_card: Path, baseline_card: Path,
-                   now: datetime | None = None) -> Path:
+                   now: datetime | None = None, *, repo) -> Path:
     """Stamp this run's evidence: copy both cards into the run folder and bind them
     to the run id, target and candidate commit read from the run itself."""
     state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
     if not SHA40.match(commit or ""):
         raise ReleaseRefused(f"candidate commit {commit!r} is not a full SHA")
-    for card in (candidate_card, baseline_card):
-        _load_card(card)
+    if state.get("last_kept") != commit:
+        raise ReleaseRefused(f"the run branch tip {commit[:12]} is not the run's last kept commit "
+                             f"{str(state.get('last_kept'))[:12]}: something was committed after the run")
+    if Path(candidate_card).resolve() == Path(baseline_card).resolve():
+        raise ReleaseRefused("the same card cannot be both the baseline and the candidate")
+    cand_card, base_card = _load_card(candidate_card), _load_card(baseline_card)
+    _bind_cards(base_card, cand_card, repo=repo, commit=commit, base_commit=state.get("base") or "")
     store = run_dir / "scorecard"
     store.mkdir(exist_ok=True)
     cand, base = store / "candidate.json", store / "baseline.json"
@@ -202,7 +245,8 @@ def write_evidence(run_dir: Path, commit: str, candidate_card: Path, baseline_ca
     return out
 
 
-def check_evidence(path, *, run_dir: Path, target: str, commit: str, now: datetime | None = None) -> str:
+def check_evidence(path, *, run_dir: Path, target: str, commit: str, repo, base_commit: str,
+                   now: datetime | None = None) -> str:
     """The release gate. Returns a one-line note of what was compared; raises otherwise."""
     if not path:
         raise ReleaseRefused("no release evidence: run `loop.py evidence` after scoring the candidate")
@@ -219,7 +263,8 @@ def check_evidence(path, *, run_dir: Path, target: str, commit: str, now: dateti
     if not SHA40.match(str(ev.get("commit") or "")) or ev["commit"] != commit:
         raise ReleaseRefused(f"evidence scored commit {str(ev.get('commit'))[:12]!r}, "
                              f"but the candidate is {commit[:12]}")
-    age = (now or datetime.now(timezone.utc)) - _parse_at(ev.get("at"))
+    now = now or datetime.now(timezone.utc)
+    age = now - _parse_at(ev.get("at"))
     if age > EVIDENCE_MAX_AGE or age < timedelta(minutes=-5):
         raise ReleaseRefused(f"evidence is stale or from the future ({age}); score the candidate again")
     cards = {}
@@ -232,13 +277,29 @@ def check_evidence(path, *, run_dir: Path, target: str, commit: str, now: dateti
             raise ReleaseRefused(f"{role} changed after it was stamped (sha256 mismatch)")
         cards[role] = _load_card(card_path)
     base, cand = cards["baseline_card"], cards["candidate_card"]
+    _bind_cards(base, cand, repo=repo, commit=commit, base_commit=base_commit)
     for key in ("split", "model"):
         if base.get(key) != cand.get(key):
             raise ReleaseRefused(f"the cards differ in {key}: {base.get(key)!r} vs {cand.get(key)!r}")
-    if (base.get("scorer") or {}).get("sha256") != (cand.get("scorer") or {}).get("sha256"):
+    if base["scorer"]["sha256"] != cand["scorer"]["sha256"]:
         raise ReleaseRefused("the cards came from different scorer files: not comparable")
-    if _parse_at(cand.get("at")) < _parse_at(base.get("at")):
-        raise ReleaseRefused("the candidate card is older than the baseline card")
+    if base["scorer"]["fixtures"] != cand["scorer"]["fixtures"]:
+        raise ReleaseRefused("the cards scored different fixture sets: not comparable")
+    if sorted(base["parts"]) != sorted(cand["parts"]) or _model_runs(base) != _model_runs(cand):
+        raise ReleaseRefused("the cards ran different parts or repeat counts: not comparable")
+    if base.get("gpu_gate") != "clear" or cand.get("gpu_gate") != "clear":
+        raise ReleaseRefused("a card was scored with the GPU parts held back (Houdini open): score it again")
+    cand_age = now - _parse_at(cand.get("at"))
+    if cand_age > EVIDENCE_MAX_AGE or cand_age < timedelta(minutes=-5):
+        raise ReleaseRefused(f"the candidate card was scored {cand_age} ago: stale, score it again")
+    if _parse_at(cand.get("at")) <= _parse_at(base.get("at")):
+        raise ReleaseRefused("the candidate card is not newer than the baseline card")
+    required = REQUIRED_HEADLINES.get(target)
+    if not required:
+        raise ReleaseRefused(f"no required headline set for {target} yet: it cannot release until one is chosen")
+    thin = sorted(k for k in required if not _is_number(base["headline"].get(k)))
+    if thin:
+        raise ReleaseRefused(f"the baseline card is missing required headline(s) {', '.join(thin)}")
     bad = headline_regressions(base["headline"], cand["headline"])
     if bad:
         raise ReleaseRefused("scorecard regressed against the stored baseline: " + "; ".join(bad))
@@ -470,10 +531,13 @@ def execute(p: dict, *, gates_ok, evidence_path, runs_dir: Path,
                if ln.strip()]
     if not commits:
         raise ReleaseRefused("the run's branch has no commits past its base")
+    if st.get("last_kept") != head:
+        raise ReleaseRefused(f"the run branch tip {head[:12]} is not the run's last kept commit "
+                             f"{str(st.get('last_kept'))[:12]}: something was committed after the run")
     if not done.get("push"):
         # Until the branch is pushed, every attempt needs evidence that is valid now.
         rs["scorecard_note"] = check_evidence(evidence_path, run_dir=run_dir, target=p["target"],
-                                              commit=head, now=now)
+                                              commit=head, repo=repo, base_commit=st["base"], now=now)
 
     wt = runs_dir / f"release_{p['target']}_{today}"
     if not done.get("prepared"):

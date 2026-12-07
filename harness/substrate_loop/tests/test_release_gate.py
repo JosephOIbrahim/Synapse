@@ -66,7 +66,7 @@ def test_a_new_commit_after_scoring_is_refused(tmp_path, remote):
     (repo / "src" / "moneta" / "api.py").write_text("X = 3\n")
     sh(repo, *GIT, "commit", "-qam", "unscored change")
     sh(repo, "git", "checkout", "-q", "main")
-    _refused(tmp_path, repo, p, ev, "candidate is", origin, base)
+    _refused(tmp_path, repo, p, ev, "last kept commit", origin, base)
 
 
 def test_another_runs_evidence_is_refused(tmp_path, remote):
