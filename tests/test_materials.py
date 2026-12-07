@@ -281,7 +281,12 @@ class TestCreateMaterial:
         parent.createNode.return_value = matlib
         matlib.createNode.return_value = shader
 
-        opacity_parm = MagicMock()
+        # mtlxstandard_surface opacity is a colour tuple (opacityr/g/b) on
+        # 22.0.400 + 22.0.429: parm("opacity") is None, the scalar lands on
+        # all three components.
+        opacity_r = MagicMock()
+        opacity_g = MagicMock()
+        opacity_b = MagicMock()
         emission_parm = MagicMock()
         subsurface_parm = MagicMock()
         emission_r = MagicMock()
@@ -293,7 +298,9 @@ class TestCreateMaterial:
 
         def _shader_parm(name):
             return {
-                "opacity": opacity_parm,
+                "opacityr": opacity_r,
+                "opacityg": opacity_g,
+                "opacityb": opacity_b,
                 "emission": emission_parm,
                 "subsurface": subsurface_parm,
                 "emission_colorr": emission_r,
@@ -307,7 +314,7 @@ class TestCreateMaterial:
         shader.parm.side_effect = _shader_parm
 
         with patch.object(_handlers_hou, "node", create=True, return_value=lop_node):
-            handler._handle_create_material({
+            result = handler._handle_create_material({
                 "node": "/stage/node1",
                 "name": "glass",
                 "opacity": 0.5,
@@ -317,7 +324,10 @@ class TestCreateMaterial:
                 "subsurface_color": [0.8, 0.2, 0.1],
             })
 
-        opacity_parm.set.assert_called_once_with(0.5)
+        opacity_r.set.assert_called_once_with(0.5)
+        opacity_g.set.assert_called_once_with(0.5)
+        opacity_b.set.assert_called_once_with(0.5)
+        assert "opacity" not in result["parms_missed"]
         emission_parm.set.assert_called_once_with(0.8)
         subsurface_parm.set.assert_called_once_with(0.3)
         emission_r.set.assert_called_once_with(1.0)
