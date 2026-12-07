@@ -62,7 +62,7 @@ Using Ollama? Start its service first. Connect starts the separate Houdini bridg
 
 | You want | Get | Know this |
 |---|---|---|
-| An installer | [Windows Setup v5.105.2](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.1/SHA256SUMS.txt). |
+| An installer | [Windows Setup v5.105.2](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt). |
 | The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.2` | The annotated tag is the release's source. |
 | To check the tag | `git rev-parse 'v5.105.2^{commit}'` | Resolves the annotated tag to its source commit. |
 
@@ -425,7 +425,6 @@ A build that frames its new nodes now asks the Network Editor for a view of the 
 SYNAPSE stops its server when Houdini announces it is quitting. Quitting from the menu or the window's close button no longer crashes.
 
 Still open: a quit started by a script (`hou.exit()`) still crashes with a client connected, and the node names a small local model invents are still refused. [What changed in 5.105.2](docs/releases/v5.105.2.md) has the detail and every limit.
-
 
 **5.105.1 leaves your selection and your network view alone.**
 
