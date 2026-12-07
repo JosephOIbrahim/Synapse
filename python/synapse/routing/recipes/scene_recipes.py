@@ -322,24 +322,27 @@ def register_scene_recipes(registry):
         gate_level=GateLevel.REVIEW,
         category="camera",
         steps=[
+            # The node type depends on the parent: a LOP network takes the
+            # LOP 'camera' (USD parm focalLength); /obj takes the Object
+            # 'cam' (parm focal). A static type cannot serve both.
             RecipeStep(
-                action="create_node",
+                action="execute_python",
                 payload_template={
-                    "type": "cam",
-                    "name": "render_cam",
-                    "parent": "{parent}",
+                    "code": (
+                        "import hou\n"
+                        "parent = hou.node('{parent}') if '{parent}' else None\n"
+                        "parent = parent or hou.node('/stage') or hou.node('/obj')\n"
+                        "if parent.childTypeCategory().name() == 'Lop':\n"
+                        "    cam = parent.createNode('camera', 'render_cam')\n"
+                        "    cam.parm('focalLength').set(50)\n"
+                        "else:\n"
+                        "    cam = parent.createNode('cam', 'render_cam')\n"
+                        "    cam.parm('focal').set(50)\n"
+                        "result = {{'camera': cam.path()}}\n"
+                    ),
                 },
                 gate_level=GateLevel.REVIEW,
                 output_var="cam",
-            ),
-            RecipeStep(
-                action="set_parm",
-                payload_template={
-                    "node": "{parent}/render_cam",
-                    "parm": "focal",
-                    "value": 50,
-                },
-                gate_level=GateLevel.REVIEW,
             ),
         ],
     ))
