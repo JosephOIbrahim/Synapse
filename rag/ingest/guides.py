@@ -156,8 +156,11 @@ class Resolver:
 #  Step 1: strip prompt framing                                                #
 # --------------------------------------------------------------------------- #
 def strip_framing(text: str) -> str:
-    """Remove the ``Goal:`` line and a leading "You are ..." sentence."""
-    lines = [ln for ln in text.splitlines() if not re.match(r"^\s*Goal:\s", ln)]
+    """Remove the ``Goal:`` line, a leading "You are ..." sentence, and any line that is only
+    an unfilled upstream template slot such as ``{network_housekeeping}`` (the upstream prompt
+    renderer fills it; this corpus has no renderer, so it reached the served text verbatim)."""
+    lines = [ln for ln in text.splitlines()
+             if not re.match(r"^\s*Goal:\s", ln) and not re.fullmatch(r"\s*\{[a-z_]+\}\s*", ln)]
     text = "\n".join(lines)
     # drop a leading "You are ..." sentence (up to the first '. ' or newline)
     m = re.match(r"^\s*You are\b.*?(?:\.\s|\n)", text, flags=re.DOTALL)

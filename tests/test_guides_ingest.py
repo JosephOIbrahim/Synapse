@@ -43,6 +43,15 @@ def test_strip_removes_goal_and_you_are():
     assert "Real prose." in out and "## S" in out
 
 
+def test_strip_framing_drops_unfilled_template_slot_lines():
+    text = "## S\n\nbody line\n\n{network_housekeeping}\n"
+    out = guides.strip_framing(text)
+    assert "{network_housekeeping}" not in out
+    assert "body line" in out
+    # a brace inside prose is knowledge, not a slot, and stays
+    assert "{x}" in guides.strip_framing("## S\n\nuse {x} here\n")
+
+
 # --------------------------------------------------------------------------- #
 #  Step 2: rewrite tool references                                              #
 # --------------------------------------------------------------------------- #

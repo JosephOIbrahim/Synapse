@@ -157,11 +157,89 @@ class KnowledgeIndex:
         # no live build is known. Exposed via stats() for the release gate.
         self._corpus_build_mismatch: Optional[Tuple[str, str]] = None
 
+        # Curated H22 workflow guides (rag/corpus/guides/*.jsonl), one entry per
+        # section, keyed by the row id ("guide:mpm#0"). Kept apart from the
+        # semantic index so its keyword IDF is unchanged; a guide wins a lookup
+        # only when it out-scores every curated topic (ties go to the topic).
+        self._guides: Dict[str, Dict[str, Any]] = {}
+        self._keyword_to_guides: Dict[str, List[str]] = {}
+        self._guide_idf: Dict[str, float] = {}
+
         if self._rag_root:
             self._load_semantic_index()
             self._load_reference_files()
             self._load_agent_relevance()
             self._load_h22_nodes()
+            self._load_guides()
+
+    # Section titles shared by most guides carry no topic signal.
+    _GUIDE_TITLE_NOISE = frozenset({
+        "order", "work", "tips", "common", "causes", "node", "nodes",
+        "vocabulary", "core", "notes", "and", "the", "for", "with",
+    })
+
+    def _load_guides(self):
+        """Load rag/corpus/guides/*.jsonl so recall/search can reach them.
+
+        Keywords are the guide page name plus the section title's words (minus
+        boilerplate like "Order of work"), never the body: body words would let
+        a guide out-score a curated topic on incidental vocabulary."""
+        assert self._rag_root is not None
+        guide_dir = self._rag_root / "corpus" / "guides"
+        if not guide_dir.is_dir():
+            return
+        for path in sorted(guide_dir.glob("*.jsonl")):
+            try:
+                lines = path.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                gid = row.get("id")
+                text = row.get("text") or ""
+                if not gid or not text:
+                    continue
+                page = str(row.get("page", ""))
+                title = str(row.get("title", ""))
+                self._guides[gid] = {
+                    "summary": f"{title} ({page} guide)",
+                    "description": text[:1500],
+                    "page_words": frozenset(page.lower().replace("_", " ").split()),
+                }
+                words = set(page.lower().replace("_", " ").split())
+                for w in title.lower().replace("/", " ").split():
+                    w = w.strip("()[]:,.-`'\"")
+                    if len(w) > 2 and w not in self._GUIDE_TITLE_NOISE:
+                        words.add(w)
+                for w in words:
+                    bucket = self._keyword_to_guides.setdefault(w, [])
+                    if gid not in bucket:
+                        bucket.append(gid)
+        self._guide_idf = {
+            w: 1.0 / len(ids) for w, ids in self._keyword_to_guides.items() if ids
+        }
+
+    def _best_guide(self, query_words: set) -> Tuple[Optional[str], float]:
+        """Best-scoring guide section for the query, by the topic scoring rule.
+
+        A section is eligible only when the query names its guide (the page,
+        e.g. "mpm"): a title word alone ("sim") is too generic to route on."""
+        scores: Dict[str, float] = {}
+        for word in query_words:
+            idf = self._guide_idf.get(word, 0.0)
+            for gid in self._keyword_to_guides.get(word, []):
+                scores[gid] = scores.get(gid, 0.0) + 1.0 + idf
+        scores = {g: s for g, s in scores.items()
+                  if self._guides[g]["page_words"] & query_words}
+        if not scores:
+            return None, 0.0
+        best = max(sorted(scores), key=lambda g: scores[g])
+        return best, scores[best]
 
     def _load_h22_nodes(self):
         """Load the H22 node corpus, keyed (context, type) - W4-KNOW Target 2.
@@ -674,8 +752,8 @@ class KnowledgeIndex:
         return words
 
     def _match_keywords(self, query_words: set) -> Optional[KnowledgeLookupResult]:
-        """Match query words against inverted keyword index."""
-        if not self._keyword_to_topics:
+        """Match query words against inverted keyword index (topics, then guides)."""
+        if not self._keyword_to_topics and not self._keyword_to_guides:
             return None
 
         # Score topics by keyword overlap with IDF tiebreaker
@@ -687,6 +765,19 @@ class KnowledgeIndex:
             idf = self._keyword_idf.get(word, 0.0)
             for topic in matching_topics:
                 topic_scores[topic] = topic_scores.get(topic, 0.0) + 1.0 + idf
+
+        guide_id, guide_score = self._best_guide(query_words)
+        best_topic_score = max(topic_scores.values()) if topic_scores else 0.0
+        if guide_id is not None and guide_score >= 1 and guide_score > best_topic_score:
+            guide = self._guides[guide_id]
+            return KnowledgeLookupResult(
+                found=True,
+                answer=f"{guide['summary']}\n{guide['description']}",
+                sources=[guide_id],
+                confidence=min(0.9, 0.4 + 0.15 * guide_score),
+                topic=guide_id,
+                summary=guide["summary"],
+            )
 
         if not topic_scores:
             return None
@@ -927,6 +1018,7 @@ class KnowledgeIndex:
             "has_rag": self._rag_root is not None,
             "h22_nodes": len(self._h22_nodes),
             "h22_types": len(self._h22_by_type),
+            "guides": len(self._guides),
             "corpus_build": self._corpus_build,
             "corpus_build_mismatch": self._corpus_build_mismatch,
         }
