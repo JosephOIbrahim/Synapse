@@ -12,7 +12,10 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.105.3 publishes a Setup and changes installer code: discovery accepts Houdini
+v5.105.4 publishes a Setup and changes one installer text: the getting-started
+page says the Connect button starts or re-checks the bridge
+([5.105.4 notes](../docs/releases/v5.105.4.md)).
+v5.105.3 also published a Setup and changed installer code: discovery accepts Houdini
 22.0.429 as a tested build next to 22.0.400 (`TESTED_BUILDS` in
 `synapse_setup/discovery.py`), and the wizard, the getting-started page, the
 Setup info page and the payload manifest (`tested_houdini_builds`) name both. The

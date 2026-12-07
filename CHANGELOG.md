@@ -2,6 +2,28 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.4 - Fewer wasted rounds on a local model
+
+**Install this over 5.105.3.** The full note, with its limits, is
+[docs/releases/v5.105.4.md](docs/releases/v5.105.4.md).
+
+- **Node-name repair.** `python/synapse/core/type_alias.py` rewrites a refused node name to a
+  real type in the parent's category: context prefixes, separators, `light` last, `cam`, an
+  unknown version to the bare name, and `box`/`grid` to `cube`/`plane` in LOP networks only.
+  Used by create_node, build_graph and the compose tools; every rewrite is reported. LOP names
+  with no rewrite get one fixed hint (`no_such_type_hint`).
+- **Real render parameter names.** `_KARMA_PARM_MAP` in `handlers_render.py`, the progressive
+  render, the Karma shot and material binding write only parameters that exist on 22.0.400 and
+  22.0.429; misses come back in `karma_advanced_missed`, `overrides_missed`, `settings_missed`
+  and `parms_missed`.
+- **System prompt.** The model is told to skip a step whose tool it was not given.
+- **Reference notes.** The bundled `rag/skills/houdini21-reference` notes name only types and
+  parameters in the 22.0.400 and 22.0.429 catalogues.
+- **Recipes and PDG.** Camera recipes pick the camera type for their parent; weighted scatter
+  uses `texture`; the PDG cook-failure rollback calls `dirtyAllWorkItems` (or `dirtyAllTasks`)
+  positionally (fakes only, not run live).
+- **Getting-started page.** Connect "starts or re-checks" the bridge.
+
 ## v5.105.3 - Download, run Setup, open Houdini
 
 **Install this over 5.105.2.** The full note, with its limits, is
