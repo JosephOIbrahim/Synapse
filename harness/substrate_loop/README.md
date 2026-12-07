@@ -121,6 +121,25 @@ each candidate with `harness/scorecard/run.py` on the **evolve** split only.
 Joe's rule (2026-12-05): a repo that changes gets tags, mermaid diagrams, an
 ADHD-friendly README, a GitHub release and a push.
 
+**Before the run:** the mission names how to score it, with the model always explicit:
+
+```json
+"release_scorecard": {"model": "qwen3-vl-synapse-demo:8b-8k", "split": "evolve", "runs": 3, "parts": "recall,utility"}
+```
+
+At run start the loop scores SYNAPSE with the run's base first on the path and
+stores that card as the run's baseline. Without this block the run still works,
+and its state says it cannot release.
+
+**After the run:**
+
+```powershell
+python harness\substrate_loop\loop.py evidence --run <run dir>
+```
+
+The loop scores the run's last kept commit the same way and stamps the evidence.
+You never pass a card, a baseline or a commit.
+
 ```powershell
 python harness\substrate_loop\loop.py release --run <run dir>
 ```
@@ -128,22 +147,42 @@ python harness\substrate_loop\loop.py release --run <run dir>
 That prints the plan and changes nothing. To ship it:
 
 ```powershell
-python harness\substrate_loop\loop.py release --run <run dir> --execute --scorecard-ok "recall 18/30 -> 18/30"
+python harness\substrate_loop\loop.py release --run <run dir> --execute --evidence runs\<run dir>\release_evidence.json
 ```
 
 **What it does, in order:**
 
-1. Refuses unless `origin/main` is still the commit the run started from.
-2. Bumps the version (Moneta and Hanish: `pyproject.toml`; Octavius: the newest tag).
-3. Rewrites only its own marked blocks in the README: the head block and the module diagram.
-4. Adds release notes, commits once, and runs the repo's own tests.
-5. Tags the old main `pre-selfimprove-<date>-<n>` and pushes that tag.
-6. Pushes to main as a fast-forward (never a force), then the version tag.
-7. Creates the GitHub release and writes one line per change to `runs\review_log.tsv`.
+1. Refuses unless the folder is its own repo, named Moneta, Hanish or Octavius, with origin on that GitHub repo.
+2. Refuses unless `origin/main` is still the commit the run started from.
+3. Checks the evidence: both cards imported this substrate at the right commits, came from the same SYNAPSE tree and scorer, and no headline regressed. `recall_first_try_rate` and `false_recall` must be measured.
+4. Bumps the version (Moneta and Hanish: `pyproject.toml`; Octavius: the newest tag).
+5. Rewrites only its own marked blocks in the README: the head block and the module diagram.
+6. Adds release notes, commits once, and runs the repo's own tests.
+7. Tags the old main `pre-selfimprove-<date>-<n>` and pushes that tag.
+8. Pushes the release commit to main as a fast-forward (never a force), then the version tag.
+9. Creates the GitHub release and writes one line per change to `runs\review_log.tsv`.
 
-**It stops, and pushes nothing, when** the run kept nothing, the scorecard check
-is missing, main moved, or the tests are red. SALUS and the shim have no
-release block: they stay branch-only.
+**It stops, and pushes nothing, when** the run kept nothing, the evidence is
+missing or does not hold, main moved, or the tests are red. SALUS and the shim
+have no release block: they stay branch-only.
+
+**A retry is safe.** Run the same command again: done stages are skipped, and a
+push counts as done only when origin really holds it. One attempt runs at a
+time. If an attempt crashed and left `release.lock`, add `--break-lock`: it
+removes the lock only when the process that wrote it is gone.
+
+**Limits, stated plainly:**
+
+- **The evidence is not signed.** Anyone who can write the run folder can edit
+  a card and its recorded hashes. That is accepted while a person runs every
+  release. Before any unattended release, the gate must run the scorer itself.
+- **The recall headlines do not exercise Moneta.** The recall probe forces
+  SYNAPSE's jsonl memory backend (`harness/scorecard/probe_recall.py`), so a
+  Moneta change cannot move `recall_first_try_rate` or `false_recall`. The card
+  proves the candidate was on the path; for Moneta the gate is a
+  no-regression check, not proof the change helped.
+- **Octavius cannot release yet.** Its target has no `import_name` or
+  `downstream_pythonpath`, so the scorecard cannot import the candidate.
 
 The `worker_claude_code` tier needs Ollama started with a bigger window:
 `$env:OLLAMA_CONTEXT_LENGTH=65536; ollama serve`. Run `ollama ps` and check the

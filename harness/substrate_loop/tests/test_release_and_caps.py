@@ -125,24 +125,48 @@ HEADLINE = {"recall_first_try_rate": 0.8, "false_recall": 1, "rig_wired_s_small"
 PARTS = {"recall": {"model": {"per_run": [{}, {}, {}]}}, "utility": {}}
 
 
-def card(path, at="2026-12-05T10:00:00Z", repo="C:/nowhere/moneta", head="0" * 40, **headline):
-    """A scorecard card as harness/scorecard/run.py writes one: it names the repo and
-    commit it scored, the scorer files, the fixture set and the parts it ran."""
-    path.write_text(json.dumps({"schema": "synapse-scorecard/v1", "split": "evolve", "model": "m",
-                                "repo": str(repo), "head": head, "gpu_gate": "clear",
-                                "scorer": {"sha256": {"run.py": "aa"}, "fixtures": {"private": "ff"}},
-                                "parts": PARTS, "at": at,
-                                "headline": {**HEADLINE, **headline}}), encoding="utf-8")
+SYNAPSE_HEAD = "5" * 40
+
+
+def tgt(repo, head, name="moneta"):
+    """The "target" block harness/scorecard/run.py writes: which substrate the card imported."""
+    return {"name": name, "repo": str(repo), "head": head, "import_name": name,
+            "module_file": str(Path(repo) / "src" / name / "__init__.py"),
+            "git_common_dir": str((Path(repo) / ".git").resolve())}
+
+
+def card(path, at="2026-12-05T10:00:00Z", target=None, synapse_head=SYNAPSE_HEAD, **headline):
+    """A scorecard card as harness/scorecard/run.py writes one: the SYNAPSE tree that scored
+    (repo/head), the substrate it imported (target), the scorer files, fixtures and parts."""
+    data = {"schema": "synapse-scorecard/v1", "split": "evolve", "model": "m",
+            "repo": "C:/synapse-build/scorer", "head": synapse_head, "gpu_gate": "clear",
+            "scorer": {"sha256": {"run.py": "aa"}, "fixtures": {"private": "ff"}},
+            "parts": PARTS, "at": at, "headline": {**HEADLINE, **headline}}
+    if target is not None:
+        data["target"] = target
+    path.write_text(json.dumps(data), encoding="utf-8")
     return path
+
+
+def store_baseline(tmp_path, repo, p, at="2026-12-05T09:00:00Z", target=None, **headline):
+    """What the loop does at run start (D4): score the base and record the card's sha256."""
+    run_dir = tmp_path / "runs" / p["state"]["run_dir"]
+    stored = run_dir / release.BASELINE_CARD
+    stored.parent.mkdir(exist_ok=True)
+    card(stored, at=at, target=target or tgt(repo, p["state"]["base"]), **headline)
+    state = json.loads((run_dir / "state.json").read_text())
+    state["baseline_card_sha256"] = release.sha256_file(stored)
+    (run_dir / "state.json").write_text(json.dumps(state))
+    return stored
 
 
 def evidence(tmp_path, repo, p, **candidate_headline):
     """Stamp release evidence the way `loop.py evidence` does, for the plan's run:
-    the baseline card scored the run's base, the candidate card its last kept commit."""
+    the stored baseline scored the run's base, the candidate card its last kept commit."""
     head = sh(repo, "git", "rev-parse", p["state"]["branch"])
-    base = card(tmp_path / "base_card.json", at="2026-12-05T09:00:00Z", repo=repo, head=p["state"]["base"])
-    cand = card(tmp_path / "cand_card.json", repo=repo, head=head, **candidate_headline)
-    return release.write_evidence(tmp_path / "runs" / p["state"]["run_dir"], head, cand, base,
+    store_baseline(tmp_path, repo, p)
+    cand = card(tmp_path / "cand_card.json", target=tgt(repo, head), **candidate_headline)
+    return release.write_evidence(tmp_path / "runs" / p["state"]["run_dir"], head, cand,
                                   now=NOW - timedelta(hours=1), repo=repo)
 
 

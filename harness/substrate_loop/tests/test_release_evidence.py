@@ -1,7 +1,8 @@
-"""Forged, replayed and stale evidence (refuter review 2). A card counts only for
-the commit and the repo it scored, the baseline only for the run's base, the
-candidate only for the run's last kept commit, and only when both cards ran
-the same scorer, fixtures, parts and repeats with the GPU parts clear.
+"""Forged, replayed and stale evidence (refuter review 2; decisions D1, D3, D4 of
+2026-12-07). A card counts only for the substrate it imported (its "target"
+block): the baseline for the run's base, scored and stored by the loop at run
+start, the candidate for the run's last kept commit. Both must come from the
+same SYNAPSE tree, scorer, fixtures, parts and repeats, with the GPU parts clear.
 
     python -m pytest harness/substrate_loop/tests -q
 """
@@ -12,70 +13,142 @@ from datetime import timedelta
 import pytest
 
 from test_release_and_caps import (GIT, NOW, _plan, _runner, card, evidence, release, remote,  # noqa: F401
-                                   sh)
+                                   sh, store_baseline, tgt)
 from test_release_gate import _refused
 
 
-def _stamp(tmp_path, repo, p, cand, base, commit=None):
-    head = commit or sh(repo, "git", "rev-parse", p["state"]["branch"])
-    return release.write_evidence(tmp_path / "runs" / p["state"]["run_dir"], head, cand, base,
+def _head(repo, p):
+    return sh(repo, "git", "rev-parse", p["state"]["branch"])
+
+
+def _stamp(tmp_path, repo, p, cand, commit=None):
+    return release.write_evidence(tmp_path / "runs" / p["state"]["run_dir"], commit or _head(repo, p), cand,
                                   now=NOW - timedelta(hours=1), repo=repo)
 
 
-def _cards(tmp_path, repo, p, cand_kw=None, base_kw=None):
-    head = sh(repo, "git", "rev-parse", p["state"]["branch"])
-    base = card(tmp_path / "b.json", **{"at": "2026-12-05T09:00:00Z", "repo": repo, "head": p["state"]["base"],
-                                         **(base_kw or {})})
-    cand = card(tmp_path / "c.json", **{"repo": repo, "head": head, **(cand_kw or {})})
-    return cand, base
+def _good(tmp_path, repo, p, **kw):
+    """A stored baseline plus a candidate card that would pass; kw overrides the candidate."""
+    store_baseline(tmp_path, repo, p)
+    return card(tmp_path / "cand.json", **{"target": tgt(repo, _head(repo, p)), **kw})
 
 
-# ---------------------------------------------------------------- binding
+# ---------------------------------------------------------------- D1: the card names the substrate it imported
 
-def test_a_card_that_scored_synapse_is_refused_for_a_substrate_commit(tmp_path, remote):
-    """Today's scorecard records the SYNAPSE tree it ran in (D1): such a card never
-    measured Moneta, so it can never release Moneta."""
+def test_a_card_that_names_no_target_is_refused(tmp_path, remote):
+    """Before D1 every card looked like this: SYNAPSE only, no substrate."""
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    cand = card(tmp_path / "bad.json", repo="C:/synapse-build/selfimprove-m1", head="c07b36cc" + "0" * 32)
-    _, b = _cards(tmp_path, repo, p)
+    store_baseline(tmp_path, repo, p)
+    with pytest.raises(release.ReleaseRefused, match="names no target"):
+        _stamp(tmp_path, repo, p, card(tmp_path / "bad.json"))
+
+
+def test_a_card_whose_target_is_a_synapse_commit_is_refused(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    bad = _good(tmp_path, repo, p, target=tgt(repo, "c07b36cc" + "0" * 32))
     with pytest.raises(release.ReleaseRefused, match="never measured this repo's code"):
-        _stamp(tmp_path, repo, p, cand, b)
+        _stamp(tmp_path, repo, p, bad)
 
 
-def test_a_card_from_another_repo_is_refused(tmp_path, remote):
+def test_a_card_that_imported_another_repo_is_refused(tmp_path, remote):
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    head = sh(repo, "git", "rev-parse", p["state"]["branch"])
-    cand = card(tmp_path / "bad.json", repo=tmp_path / "SYNAPSE", head=head)
-    _, b = _cards(tmp_path, repo, p)
+    other = tmp_path / "Moneta-copy"
+    sh(tmp_path, "git", "clone", "-q", str(repo), str(other))
+    bad = _good(tmp_path, repo, p, target=tgt(other, _head(repo, p)))
     with pytest.raises(release.ReleaseRefused, match="scored the repo at"):
-        _stamp(tmp_path, repo, p, cand, b)
+        _stamp(tmp_path, repo, p, bad)
 
 
-def test_one_card_cannot_be_both_baseline_and_candidate(tmp_path, remote):
+def test_a_card_for_another_target_is_refused(tmp_path, remote):
     _, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    c, _ = _cards(tmp_path, repo, p)
-    with pytest.raises(release.ReleaseRefused, match="both the baseline and the candidate"):
-        _stamp(tmp_path, repo, p, c, c)
-    copy = tmp_path / "copy.json"
-    copy.write_text(c.read_text())
-    with pytest.raises(release.ReleaseRefused, match="baseline card scored"):
-        _stamp(tmp_path, repo, p, c, copy)
+    bad = _good(tmp_path, repo, p, target=tgt(repo, _head(repo, p), name="hanish"))
+    with pytest.raises(release.ReleaseRefused, match="scored target 'hanish'"):
+        _stamp(tmp_path, repo, p, bad)
 
 
-def test_a_baseline_from_another_commit_is_refused_at_release(tmp_path, remote):
-    """Stamped honestly, then the stored baseline swapped for one scored elsewhere."""
+def test_a_module_imported_from_outside_the_checkout_is_refused(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    t = dict(tgt(repo, _head(repo, p)), module_file=str(tmp_path / "site-packages" / "moneta" / "__init__.py"))
+    with pytest.raises(release.ReleaseRefused, match="imported"):
+        _stamp(tmp_path, repo, p, _good(tmp_path, repo, p, target=t))
+
+
+def test_cards_from_different_synapse_trees_are_refused(tmp_path, remote):
+    """A SYNAPSE change between the two cards must not be credited to the substrate."""
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    bad = _good(tmp_path, repo, p, synapse_head="6" * 40)
+    with pytest.raises(release.ReleaseRefused, match="different SYNAPSE trees"):
+        _stamp(tmp_path, repo, p, bad)
+
+
+def test_a_card_scored_in_a_worktree_of_the_repo_counts(tmp_path, remote):
+    """The loop scores in its own worktree: same git common dir, so the same repo."""
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    head = _head(repo, p)
+    wt = tmp_path / "score_wt"
+    sh(repo, "git", "worktree", "add", "-q", "--detach", str(wt), head)
+    t = dict(tgt(wt, head), git_common_dir=str((repo / ".git").resolve()))
+    ev = _stamp(tmp_path, repo, p, _good(tmp_path, repo, p, target=t))
+    assert json.loads(ev.read_text())["commit"] == head
+
+
+# ---------------------------------------------------------------- D4: the loop's baseline, never the caller's
+
+def test_a_run_without_a_stored_baseline_cannot_stamp(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    cand = card(tmp_path / "cand.json", target=tgt(repo, _head(repo, p)))
+    with pytest.raises(release.ReleaseRefused, match="no baseline card from its start"):
+        _stamp(tmp_path, repo, p, cand)
+
+
+def test_a_baseline_swapped_after_the_loop_stored_it_is_refused(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    cand = _good(tmp_path, repo, p)
+    stored = tmp_path / "runs" / p["state"]["run_dir"] / release.BASELINE_CARD
+    card(stored, at="2026-12-05T09:00:00Z", target=tgt(repo, base), recall_first_try_rate=0.1)
+    with pytest.raises(release.ReleaseRefused, match="changed after the loop stored it"):
+        _stamp(tmp_path, repo, p, cand)
+
+
+def test_a_baseline_swapped_after_stamping_is_refused_at_release(tmp_path, remote):
+    """Even with the evidence's own hash recomputed, state.json still holds the loop's."""
     origin, repo, base = remote
     p = _plan(tmp_path, repo, base)
     ev = evidence(tmp_path, repo, p)
-    stored = ev.parent / "scorecard" / "baseline.json"
-    card(stored, at="2026-12-05T09:00:00Z", repo=repo, head="1" * 40)
+    stored = ev.parent / release.BASELINE_CARD
+    card(stored, at="2026-12-05T09:00:00Z", target=tgt(repo, base), recall_first_try_rate=0.1)
     rec = json.loads(ev.read_text())
     rec["baseline_card"]["sha256"] = release.sha256_file(stored)
     ev.write_text(json.dumps(rec))
-    _refused(tmp_path, repo, p, ev, "baseline card scored", origin, base)
+    _refused(tmp_path, repo, p, ev, "changed after the loop stored it", origin, base)
+
+
+def test_evidence_naming_another_baseline_file_is_refused(tmp_path, remote):
+    origin, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    ev = evidence(tmp_path, repo, p)
+    other = ev.parent / "scorecard" / "my_baseline.json"
+    card(other, at="2026-12-05T09:00:00Z", target=tgt(repo, base))
+    rec = json.loads(ev.read_text())
+    rec["baseline_card"] = {"path": "scorecard/my_baseline.json", "sha256": release.sha256_file(other)}
+    ev.write_text(json.dumps(rec))
+    _refused(tmp_path, repo, p, ev, "must be the run's own", origin, base)
+
+
+def test_the_stored_baseline_cannot_also_be_the_candidate(tmp_path, remote):
+    _, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    stored = store_baseline(tmp_path, repo, p)
+    with pytest.raises(release.ReleaseRefused, match="both the baseline and the candidate"):
+        _stamp(tmp_path, repo, p, stored)
 
 
 def test_a_commit_added_after_the_run_cannot_be_stamped(tmp_path, remote):
@@ -86,10 +159,10 @@ def test_a_commit_added_after_the_run_cannot_be_stamped(tmp_path, remote):
     sh(repo, *GIT, "commit", "-qam", "after the run")
     late = sh(repo, "git", "rev-parse", "HEAD")
     sh(repo, "git", "checkout", "-q", "main")
-    cand = card(tmp_path / "bad.json", repo=repo, head=late)
-    _, b = _cards(tmp_path, repo, p)
+    store_baseline(tmp_path, repo, p)
+    cand = card(tmp_path / "late.json", target=tgt(repo, late))
     with pytest.raises(release.ReleaseRefused, match="last kept commit"):
-        _stamp(tmp_path, repo, p, cand, b, commit=late)
+        _stamp(tmp_path, repo, p, cand, commit=late)
 
 
 # ---------------------------------------------------------------- freshness
@@ -97,16 +170,17 @@ def test_a_commit_added_after_the_run_cannot_be_stamped(tmp_path, remote):
 def test_an_old_card_restamped_today_is_refused(tmp_path, remote):
     origin, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    c, b = _cards(tmp_path, repo, p, base_kw={"at": "2026-11-01T09:00:00Z"})
-    c = card(c, at="2026-11-02T09:00:00Z", repo=repo, head=sh(repo, "git", "rev-parse", p["state"]["branch"]))
-    _refused(tmp_path, repo, p, _stamp(tmp_path, repo, p, c, b), "candidate card was scored", origin, base)
+    store_baseline(tmp_path, repo, p, at="2026-11-01T09:00:00Z")
+    cand = card(tmp_path / "old.json", at="2026-11-02T09:00:00Z", target=tgt(repo, _head(repo, p)))
+    _refused(tmp_path, repo, p, _stamp(tmp_path, repo, p, cand), "candidate card was scored", origin, base)
 
 
 def test_cards_with_the_same_timestamp_are_refused(tmp_path, remote):
     origin, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    c, b = _cards(tmp_path, repo, p, base_kw={"at": "2026-12-05T10:00:00Z"})
-    _refused(tmp_path, repo, p, _stamp(tmp_path, repo, p, c, b), "not newer than the baseline", origin, base)
+    store_baseline(tmp_path, repo, p, at="2026-12-05T10:00:00Z")
+    cand = card(tmp_path / "same.json", target=tgt(repo, _head(repo, p)))
+    _refused(tmp_path, repo, p, _stamp(tmp_path, repo, p, cand), "not newer than the baseline", origin, base)
 
 
 # ---------------------------------------------------------------- comparability
@@ -121,7 +195,7 @@ def test_cards_that_ran_differently_are_refused(tmp_path, remote, field, value, 
     origin, repo, base = remote
     p = _plan(tmp_path, repo, base)
     ev = evidence(tmp_path, repo, p)
-    stored = ev.parent / "scorecard" / "candidate.json"
+    stored = ev.parent / release.CANDIDATE_CARD
     data = json.loads(stored.read_text())
     if field == "fixtures":
         data["scorer"]["fixtures"] = value
@@ -144,15 +218,28 @@ def test_a_card_missing_a_field_is_refused(tmp_path, drop):
         release._load_card(path)
 
 
+# ---------------------------------------------------------------- D3: required headlines
+
+def test_the_required_headlines_are_the_ones_decided(real_required):
+    for name in ("moneta", "hanish", "octavius"):
+        assert real_required[name] == {"recall_first_try_rate", "false_recall"}
+    assert "salus" not in real_required and "synapse" not in real_required
+
+
 def test_a_thin_baseline_is_refused(tmp_path, remote):
-    """A baseline without the required headlines checks almost nothing."""
     origin, repo, base = remote
     p = _plan(tmp_path, repo, base)
-    c, b = _cards(tmp_path, repo, p)
-    data = json.loads(b.read_text())
+    stored = store_baseline(tmp_path, repo, p)
+    data = json.loads(stored.read_text())
     data["headline"].pop("false_recall")
-    b.write_text(json.dumps(data))
-    _refused(tmp_path, repo, p, _stamp(tmp_path, repo, p, c, b), "missing required headline", origin, base)
+    stored.write_text(json.dumps(data))
+    store_sha = release.sha256_file(stored)
+    state_path = stored.parent.parent / "state.json"
+    state = json.loads(state_path.read_text())
+    state["baseline_card_sha256"] = store_sha
+    state_path.write_text(json.dumps(state))
+    cand = card(tmp_path / "cand.json", target=tgt(repo, _head(repo, p)))
+    _refused(tmp_path, repo, p, _stamp(tmp_path, repo, p, cand), "missing required headline", origin, base)
 
 
 def test_a_target_with_no_required_set_cannot_release(tmp_path, remote, monkeypatch):
@@ -160,6 +247,13 @@ def test_a_target_with_no_required_set_cannot_release(tmp_path, remote, monkeypa
     p = _plan(tmp_path, repo, base)
     monkeypatch.setattr(release, "REQUIRED_HEADLINES", {})
     _refused(tmp_path, repo, p, evidence(tmp_path, repo, p), "no required headline set", origin, base)
+
+
+def test_a_regressed_headline_outside_the_required_set_still_refuses(tmp_path, remote):
+    origin, repo, base = remote
+    p = _plan(tmp_path, repo, base)
+    _refused(tmp_path, repo, p, evidence(tmp_path, repo, p, rig_wired_s_small=20.0), "rig_wired_s_small",
+             origin, base)
 
 
 # ---------------------------------------------------------------- numbers that are not numbers

@@ -18,10 +18,12 @@ What --execute does, in order; any refusal stops it with nothing pushed after:
   1. fetch; the run's base must still be the tip of origin/<branch> (main
      moved -> refuse: no rebase, no merge, no force)
   2. the release gate (check_evidence): machine evidence for THIS run - the
-     stamp `loop.py evidence` writes, binding the run id, the target and the
-     candidate commit to two scorecard cards copied into the run folder, with
-     no headline metric regressed against the stored baseline. Free text,
-     another run's or commit's evidence, an edited card and stale evidence are
+     stamp `loop.py evidence` writes after scoring the run's last kept commit,
+     binding the run id, the target and that commit to its card and to the
+     baseline card the loop scored and stored at run start. Each card must
+     have imported this substrate (same git common dir) at its commit, from the
+     same SYNAPSE tree, with no headline regressed. Free text, another run's
+     or commit's evidence, an edited or swapped card and stale evidence are
      all refused. Only Moneta, Hanish and Octavius can ever pass.
   3. a release worktree at the run's last kept commit; bump the version by
      the repo's convention; README gets its ADHD-friendly head block and an
@@ -72,11 +74,21 @@ LOWER_IS_BETTER = frozenset({"roundtrip_false_recall", "false_recall", "empty_re
 LATENCY_TOLERANCE = 0.10
 LATENCY_PREFIXES = ("rig_wired_s_", "rig_wall_s_")
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
-#: Headlines that must be measured, as finite numbers, on BOTH cards before a
-#: target can release. A target missing here cannot release at all: a thin
-#: baseline (one model-free number) must never stand in for the scorecard.
-#: Empty until Joe picks the set per target (open decision in the gate report).
-REQUIRED_HEADLINES: dict[str, frozenset] = {}
+#: Headlines that must be measured, as finite numbers, on the baseline card
+#: before a target can release (decision D3, 2026-12-07). Every other numeric
+#: headline the baseline measured must still not regress. A target missing
+#: here cannot release at all: a thin baseline must never stand in for the scorecard.
+REQUIRED_HEADLINES: dict[str, frozenset] = {
+    name: frozenset({"recall_first_try_rate", "false_recall"}) for name in ("moneta", "hanish", "octavius")}
+#: Where the loop stores the baseline card it scored at run start (decision D4):
+#: the caller never names a baseline.
+BASELINE_CARD = "scorecard/baseline.json"
+CANDIDATE_CARD = "scorecard/candidate.json"
+
+# TODO(D2, accepted 2026-12-07 while the loop is attended): evidence is not
+# signed. Anyone who can write the run folder can edit a card and recompute
+# both hashes (state.json holds the baseline's). Before any unattended
+# release, the gate must run the scorer itself instead of reading cards.
 
 
 #: The one origin each releasable repo may push to, fetch URL and every push URL
@@ -197,16 +209,35 @@ def _model_runs(card: dict) -> int:
     return len((((card.get("parts") or {}).get("recall") or {}).get("model") or {}).get("per_run") or [])
 
 
-def _bind_cards(base: dict, cand: dict, *, repo, commit: str, base_commit: str) -> None:
-    """Each card must have scored the commit it stands for, in the repo being released.
-    Today's scorecard records the SYNAPSE tree it ran in, so no substrate card passes
-    this: the gate refuses every release until the card records what it imported."""
+def git_common_dir(repo) -> str:
+    """The repo's shared .git folder: the same for the repo and every worktree of it."""
+    return default_run(["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"])
+
+
+def _bind_cards(base: dict, cand: dict, *, name: str, repo, commit: str, base_commit: str) -> None:
+    """Each card must have imported the substrate being released (its "target" block,
+    written by harness/scorecard/run.py) at the commit it stands for: the baseline at
+    the run's base, the candidate at the run's last kept commit. Same repo means the
+    same git common dir, since the loop scores inside its own worktree. Both cards must
+    come from the same SYNAPSE tree, or a SYNAPSE change would be credited to the substrate."""
+    common = git_common_dir(repo)
     for role, c, want in (("candidate", cand, commit), ("baseline", base, base_commit)):
-        if c.get("head") != want:
-            raise ReleaseRefused(f"the {role} card scored {str(c.get('head'))[:12]}, not the {role} commit "
+        t = c.get("target")
+        if not isinstance(t, dict):
+            raise ReleaseRefused(f"the {role} card names no target: it never measured this repo's code")
+        if t.get("name") != name:
+            raise ReleaseRefused(f"the {role} card scored target {t.get('name')!r}, not {name!r}")
+        if t.get("head") != want:
+            raise ReleaseRefused(f"the {role} card scored {str(t.get('head'))[:12]}, not the {role} commit "
                                  f"{want[:12]}: it never measured this repo's code")
-        if not _same_path(c.get("repo"), repo):
-            raise ReleaseRefused(f"the {role} card scored the repo at {c.get('repo')}, not {repo}")
+        if not _same_path(t.get("git_common_dir") or "", common):
+            raise ReleaseRefused(f"the {role} card scored the repo at {t.get('repo')}, not {repo}")
+        if not str(t.get("module_file") or "") or not Path(t["module_file"]).resolve().is_relative_to(
+                Path(str(t.get("repo"))).resolve()):
+            raise ReleaseRefused(f"the {role} card imported {t.get('module_file')!r}, not the scored checkout")
+    if base.get("head") != cand.get("head"):
+        raise ReleaseRefused(f"the cards were scored by different SYNAPSE trees ({str(base.get('head'))[:10]} vs "
+                             f"{str(cand.get('head'))[:10]}): a SYNAPSE change is not the substrate's")
 
 
 def _parse_at(value) -> datetime:
@@ -216,29 +247,43 @@ def _parse_at(value) -> datetime:
         raise ReleaseRefused(f"timestamp {value!r} is not YYYY-MM-DDTHH:MM:SSZ")
 
 
-def write_evidence(run_dir: Path, commit: str, candidate_card: Path, baseline_card: Path,
+def stored_baseline(run_dir: Path, state: dict) -> Path:
+    """The baseline card the loop scored at run start, unchanged since (D4)."""
+    base = run_dir / BASELINE_CARD
+    want = state.get("baseline_card_sha256")
+    if not want or not base.is_file():
+        raise ReleaseRefused("the run has no baseline card from its start: only a run that scored its base "
+                             "(a target with a 'release' block) can release")
+    if sha256_file(base) != want:
+        raise ReleaseRefused(f"{BASELINE_CARD} changed after the loop stored it (sha256 mismatch)")
+    return base
+
+
+def write_evidence(run_dir: Path, commit: str, candidate_card: Path,
                    now: datetime | None = None, *, repo) -> Path:
-    """Stamp this run's evidence: copy both cards into the run folder and bind them
-    to the run id, target and candidate commit read from the run itself."""
+    """Stamp this run's evidence: the candidate card (copied into the run folder) and
+    the baseline the loop stored at run start, bound to the run id, target and the
+    run's last kept commit. The caller never chooses the baseline."""
     state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
     if not SHA40.match(commit or ""):
         raise ReleaseRefused(f"candidate commit {commit!r} is not a full SHA")
     if state.get("last_kept") != commit:
         raise ReleaseRefused(f"the run branch tip {commit[:12]} is not the run's last kept commit "
                              f"{str(state.get('last_kept'))[:12]}: something was committed after the run")
-    if Path(candidate_card).resolve() == Path(baseline_card).resolve():
+    base = stored_baseline(run_dir, state)
+    if Path(candidate_card).resolve() == base.resolve():
         raise ReleaseRefused("the same card cannot be both the baseline and the candidate")
-    cand_card, base_card = _load_card(candidate_card), _load_card(baseline_card)
-    _bind_cards(base_card, cand_card, repo=repo, commit=commit, base_commit=state.get("base") or "")
-    store = run_dir / "scorecard"
-    store.mkdir(exist_ok=True)
-    cand, base = store / "candidate.json", store / "baseline.json"
-    shutil.copyfile(candidate_card, cand)
-    shutil.copyfile(baseline_card, base)
+    cand_card, base_card = _load_card(candidate_card), _load_card(base)
+    _bind_cards(base_card, cand_card, name=state["target"], repo=repo, commit=commit,
+                base_commit=state.get("base") or "")
+    cand = run_dir / CANDIDATE_CARD
+    cand.parent.mkdir(exist_ok=True)
+    if Path(candidate_card).resolve() != cand.resolve():
+        shutil.copyfile(candidate_card, cand)
     at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     evidence = {"schema": EVIDENCE_SCHEMA, "run": run_dir.name, "target": state["target"], "commit": commit,
-                "candidate_card": {"path": "scorecard/candidate.json", "sha256": sha256_file(cand)},
-                "baseline_card": {"path": "scorecard/baseline.json", "sha256": sha256_file(base)},
+                "candidate_card": {"path": CANDIDATE_CARD, "sha256": sha256_file(cand)},
+                "baseline_card": {"path": BASELINE_CARD, "sha256": sha256_file(base)},
                 "at": at}
     out = run_dir / "release_evidence.json"
     out.write_text(json.dumps(evidence, indent=1), encoding="utf-8")
@@ -267,17 +312,21 @@ def check_evidence(path, *, run_dir: Path, target: str, commit: str, repo, base_
     age = now - _parse_at(ev.get("at"))
     if age > EVIDENCE_MAX_AGE or age < timedelta(minutes=-5):
         raise ReleaseRefused(f"evidence is stale or from the future ({age}); score the candidate again")
+    state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
     cards = {}
-    for role in ("baseline_card", "candidate_card"):
+    for role, fixed in (("baseline_card", BASELINE_CARD), ("candidate_card", CANDIDATE_CARD)):
         ref = ev.get(role) or {}
-        card_path = (run_dir / str(ref.get("path") or "")).resolve()
-        if not card_path.is_relative_to(run_dir.resolve()) or not card_path.is_file():
-            raise ReleaseRefused(f"{role} must be stored in the run folder: {ref.get('path')!r}")
+        if ref.get("path") != fixed:
+            raise ReleaseRefused(f"{role} must be the run's own {fixed}, not {ref.get('path')!r}")
+        card_path = run_dir / fixed
+        if not card_path.is_file():
+            raise ReleaseRefused(f"{role} is missing from the run folder: {fixed}")
         if sha256_file(card_path) != ref.get("sha256"):
             raise ReleaseRefused(f"{role} changed after it was stamped (sha256 mismatch)")
         cards[role] = _load_card(card_path)
+    stored_baseline(run_dir, state)  # and it is still the one the loop stored at run start
     base, cand = cards["baseline_card"], cards["candidate_card"]
-    _bind_cards(base, cand, repo=repo, commit=commit, base_commit=base_commit)
+    _bind_cards(base, cand, name=target, repo=repo, commit=commit, base_commit=base_commit)
     for key in ("split", "model"):
         if base.get(key) != cand.get(key):
             raise ReleaseRefused(f"the cards differ in {key}: {base.get(key)!r} vs {cand.get(key)!r}")

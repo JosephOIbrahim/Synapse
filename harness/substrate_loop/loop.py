@@ -162,7 +162,42 @@ def load_config(mission_arg: str) -> tuple[dict, dict, dict, dict]:
     mission["metric"] = {k: expand(v) for k, v in mission["metric"].items()}
     if mission["on_houdini"] not in ("pause", "stop"):
         raise SystemExit("on_houdini must be 'pause' or 'stop'")
+    if "release_scorecard" in mission:
+        mission["release_scorecard"] = release_scorecard_settings(mission["release_scorecard"], target)
     return mission, target, tiers, targets
+
+
+SCORECARD_RUN = SYNAPSE_ROOT / "harness" / "scorecard" / "run.py"
+
+
+def release_scorecard_settings(sc, target: dict) -> dict:
+    """A mission's "release_scorecard" block: how the loop scores the run's base at
+    start and its last kept commit at `evidence` time, the same way both times. The
+    model is always named; the target must say how SYNAPSE imports the candidate."""
+    if not target.get("release"):
+        raise SystemExit("release_scorecard is only for a target with a 'release' block")
+    if not isinstance(sc, dict) or not str(sc.get("model") or "").strip():
+        raise SystemExit("release_scorecard needs an explicit \"model\" (the scorecard has no default model)")
+    if not target.get("import_name") or not target.get("downstream_pythonpath"):
+        raise SystemExit("the target has no import_name/downstream_pythonpath: the scorecard could not "
+                         "import the candidate, so it can never score a release")
+    return {"model": str(sc["model"]), "split": sc.get("split", "evolve"), "runs": int(sc.get("runs", 3)),
+            "parts": sc.get("parts", "recall,utility"), "timeout_s": int(sc.get("timeout_s", 14400))}
+
+
+def score_release_card(name: str, target: dict, sc: dict, checkout: str, out_dir: Path) -> Path:
+    """Score SYNAPSE with the substrate at `checkout` first on its path; the card's target
+    block proves which substrate it imported. Raises Refused when no card comes back."""
+    cmd = [sys.executable, "-B", str(SCORECARD_RUN), "--split", sc["split"], "--out", str(out_dir),
+           "--model", sc["model"], "--runs", str(sc["runs"]), "--parts", sc["parts"],
+           "--target-name", name, "--target-repo", checkout, "--import-name", target["import_name"]]
+    for p in target["downstream_pythonpath"]:
+        cmd += ["--target-pythonpath", expand(p, checkout)]
+    ok, out = run_cmd(cmd, cwd=str(SYNAPSE_ROOT), timeout=sc["timeout_s"])
+    card = out_dir / f"scorecard_{sc['split']}.json"
+    if not ok or not card.is_file():
+        raise Refused(f"the release scorecard did not produce a card: {tail(out)}")
+    return card
 
 
 # ---------------------------------------------------------------- scope
@@ -453,7 +488,25 @@ class Run:
                           f"pytest_failed mission that targets it.\n{out}")
         self.best, self.detail = metrics.measure(self.m["metric"], self.wt)
         self.baseline = self.best
+        self.score_release_baseline()
         self.beat(status="RUNNING", baseline=self.best, best=self.best)
+
+    def score_release_baseline(self) -> None:
+        """D4: a run on a releasable target scores its own base now, before any change, and
+        stores the card where `evidence` and `release` read it. The caller never picks it."""
+        if not self.t.get("release"):
+            return
+        sc = self.m.get("release_scorecard")
+        if not sc:
+            self.state["release_baseline"] = "none: the mission names no release_scorecard, so this run cannot release"
+            return
+        self.beat(status="SCORING_BASE")
+        card = score_release_card(self.m["target"], self.t, sc, self.wt, self.dir / "scorecard_base")
+        stored = self.dir / release.BASELINE_CARD
+        stored.parent.mkdir(exist_ok=True)
+        shutil.copyfile(card, stored)
+        self.state.update(release_scorecard=sc, release_baseline="scored at run start",
+                          baseline_card_sha256=release.sha256_file(stored))
 
     # -- stop rules
     def stop_reason(self, t0: float, no_progress: int) -> str:
@@ -722,22 +775,40 @@ def cmd_release(a) -> int:
 
 
 def cmd_evidence(a) -> int:
-    """Stamp the release evidence for a run: both scorecard cards, bound to the run's
-    own id, target and branch head. The commit is read from the repo, never typed."""
-    if not (a.run and a.candidate_card and a.baseline_card):
-        print("--run, --candidate-card and --baseline-card are required")
+    """Stamp the release evidence for a run. The loop scores the run's last kept commit
+    itself, in a scratch worktree, with the settings it scored the base with at run
+    start, and binds that card and the stored baseline to the run. Nothing about the
+    evidence is typed by the caller: no commit, no card, no baseline."""
+    if not a.run:
+        print("--run <run dir name> is required")
         return 2
     run_dir = RUNS / a.run
+    scratch = run_dir / "score_wt"
+    repo, made = "", False
     try:
         state = load_json(run_dir / "state.json")
-        target = load_json(HERE / "targets.json")["targets"][state["target"]]
-        release.verify_repo(state["target"], expand(target["repo"]), release.default_run)
-        commit = git(expand(target["repo"]), "rev-parse", state["branch"])
-        out = release.write_evidence(run_dir, commit, Path(a.candidate_card), Path(a.baseline_card),
-                                     repo=expand(target["repo"]))
+        target = dict(load_json(HERE / "targets.json")["targets"][state["target"]])
+        repo = expand(target["repo"])
+        release.verify_repo(state["target"], repo, release.default_run)
+        sc = state.get("release_scorecard")
+        if not sc:
+            raise release.ReleaseRefused(state.get("release_baseline") or "the run scored no baseline at start")
+        commit = git(repo, "rev-parse", state["branch"])
+        if commit != state.get("last_kept"):
+            raise release.ReleaseRefused(f"the run branch is at {commit[:12]}, not its last kept commit")
+        if scratch.exists():
+            raise release.ReleaseRefused(f"{scratch} exists: a scoring attempt is running or crashed; "
+                                         "remove it with `git worktree remove` once nothing uses it")
+        git(repo, "worktree", "add", "--detach", str(scratch), commit)
+        made = True
+        card = score_release_card(state["target"], target, sc, str(scratch), run_dir / "scorecard_candidate")
+        out = release.write_evidence(run_dir, commit, card, repo=repo)
     except (OSError, KeyError, ValueError, RuntimeError, release.ReleaseRefused) as exc:
         print(f"NO EVIDENCE: {exc}")
         return 2
+    finally:
+        if made:  # only the worktree this call made, never another attempt's
+            git(repo, "worktree", "remove", "--force", str(scratch), check=False)
     print(f"evidence written: {out} (commit {commit[:12]})")
     return 0
 
@@ -749,8 +820,6 @@ def main(argv=None) -> int:
     ap.add_argument("--run", help="release: the run folder name under runs/")
     ap.add_argument("--execute", action="store_true", help="release: do it (default: plan only)")
     ap.add_argument("--evidence", help="release: the run's release_evidence.json (from `loop.py evidence`)")
-    ap.add_argument("--candidate-card", help="evidence: the scorecard JSON scored on the candidate")
-    ap.add_argument("--baseline-card", help="evidence: the scorecard JSON scored before the run")
     a = ap.parse_args(argv)
 
     if a.command == "status":

@@ -16,9 +16,17 @@ TEST_ORIGINS = {"moneta": ("JosephOIbrahim/Moneta", r".*[\\/]origin\.git$")}
 TEST_REQUIRED = {"moneta": frozenset({"recall_first_try_rate", "false_recall"})}
 
 
+REAL_REQUIRED = dict(release.REQUIRED_HEADLINES)
+
+
 @pytest.fixture
 def real_origins():
     return REAL_ORIGINS
+
+
+@pytest.fixture
+def real_required():
+    return REAL_REQUIRED
 
 
 @pytest.fixture(autouse=True)
