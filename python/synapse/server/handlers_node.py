@@ -41,8 +41,13 @@ def _invalid_type_hint(parent_node, node_type: str):
     """The nearest-real-types sentence for a type that is not in
     ``parent_node``'s child category, or None if the catalogue is unreadable."""
     try:
+        from ..core.type_alias import no_such_type_hint
         from ..core.type_suggest import live_hint
-        return live_hint(str(node_type), parent_node.childTypeCategory())
+        category = parent_node.childTypeCategory()
+        # NOSUCHLOP (12-07): 'geo', 'stagein', 'rect' on /stage get one fixed
+        # "use X" sentence instead of a closest-spelling list.
+        return (no_such_type_hint(str(node_type), category)
+                or live_hint(str(node_type), category))
     except Exception as exc:  # noqa: BLE001 -- guidance is best-effort; the raw error stands
         _log.debug("create_node: type hint unavailable: %s", exc)
         return None
@@ -55,7 +60,8 @@ def _resolve_type_alias(parent_node, node_type: str):
         from ..core.type_alias import resolve
         category = parent_node.childTypeCategory()
         return resolve(str(node_type),
-                       lambda candidate: hou.nodeType(category, candidate) is not None)
+                       lambda candidate: hou.nodeType(category, candidate) is not None,
+                       category=category)
     except Exception as exc:  # noqa: BLE001 -- repair is best-effort; the hint path stands
         _log.debug("create_node: type alias unavailable: %s", exc)
         return None

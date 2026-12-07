@@ -83,7 +83,7 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
     except Exception:  # noqa: BLE001 -- unknown container: skip, never false-reject
         return []
 
-    from ..core.type_alias import resolution_note, resolve
+    from ..core.type_alias import no_such_type_hint, resolution_note, resolve
 
     def _exists(candidate: str) -> bool:
         return hou.nodeType(category, candidate) is not None
@@ -103,12 +103,13 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
             continue
         if exists:
             continue
-        resolved = resolve(type_name, _exists)
+        resolved = resolve(type_name, _exists, category=category)
         if resolved is not None:
             spec["type"] = resolved
             notes.append(resolution_note(type_name, resolved))
             continue
-        remediation = _absent_type_remediation(type_name)
+        remediation = (_absent_type_remediation(type_name)
+                       or no_such_type_hint(type_name, category))
         if not remediation:
             # TYPEHINT (10/1): name the closest real types, so one failed
             # guess becomes one correct retry instead of a run of guesses.
