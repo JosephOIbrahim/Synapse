@@ -17,6 +17,8 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
+<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.2 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.2-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the Windows warning</a>.</sub></p>
+
 <div align="center">
 
 **[01 Install](#01-install)** · **[02 What it does](#02-what-it-does)** · **[03 Controls](#03-controls)** · **[04 When you get stuck](#04-when-you-get-stuck)** · **[05 Reference](#05-reference)**
@@ -46,6 +48,8 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 ## 01 Install
 
 1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.2.
+
+   Windows may say **"Windows protected your PC"**, because Setup is not code-signed yet. Choose **More info**, then **Run anyway**. To check the file first, compare it with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt).
 2. Restart Houdini. Open New Pane Tab, then Synapse.
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.

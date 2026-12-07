@@ -307,6 +307,21 @@ def check_numbers(rd: Verdict, readme: str, version: str | None = None,
         rd.check(m.group(1) == version,
                  f"[{label}] points at v{m.group(1)}, but VERSION is {version}")
 
+    # Download pointers: every release-asset link (the Download for Windows button, the
+    # install note's checksum, the build table) must name VERSION, both in the tag and in
+    # the Setup file name. A stale one sends a first-time user to the previous release;
+    # the checksum link went stale once already (a913d4e2).
+    assets = re.findall(r"releases/download/v(\d+\.\d+\.\d+)/([A-Za-z0-9._-]+)", readme)
+    print(f"    download links     {len(assets)} release-asset link(s)")
+    rd.check(any(name.endswith("-Setup.exe") for _, name in assets),
+             "README has no direct Setup download link")
+    for tag, name in assets:
+        rd.check(tag == version, f"download link names v{tag}/{name}, but VERSION is {version}")
+        named = re.match(r"SYNAPSE-(\d+\.\d+\.\d+)-", name)
+        if named:
+            rd.check(named.group(1) == tag,
+                     f"download link v{tag}/{name} names a different version in the file")
+
     # Tool count: the page names its own producer, so read that producer.
     claimed = re.search(r"\*\*(\d+)\s+tools", readme)
     if not rd.check(bool(claimed), "README no longer states its tool count in the bold form"):
