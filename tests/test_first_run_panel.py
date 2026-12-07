@@ -187,3 +187,21 @@ def test_the_shelf_tab_is_a_shelf_set_edit_in_the_package_shelf_file():
     assert [m.get("name") for m in members] == ["synapse"]
     assert members[0].get("inPosition", "").isdigit()
     assert doc.find("toolshelf[@name='synapse']") is not None
+
+
+def test_a_source_install_finds_the_panel_settings_in_the_package(tmp_path, monkeypatch):
+    """Without SYNAPSE_PANEL_SETTINGS (only Setup sets it) the panel keeps its settings
+    in <package root>/.synapse (python/synapse/panel/settings.py); the upgrade guard
+    must look there too."""
+    root = tmp_path / "pkg"
+    here = root / "houdini" / "scripts" / "python" / "synapse_first_run.py"
+    monkeypatch.setattr(fr, "__file__", str(here))
+    monkeypatch.delenv("SYNAPSE_PANEL_SETTINGS", raising=False)
+    monkeypatch.setattr(fr, "_synapse_dir", lambda: str(tmp_path / "home" / ".synapse"))
+    assert fr.settings_path() == str(tmp_path / "home" / ".synapse" / "panel_settings.json")
+    used = root / ".synapse" / "panel_settings.json"
+    used.parent.mkdir(parents=True)
+    used.write_text("{}", encoding="utf-8")
+    assert fr.settings_path() == str(used)
+    monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "setup.json"))
+    assert fr.settings_path() == str(tmp_path / "setup.json")

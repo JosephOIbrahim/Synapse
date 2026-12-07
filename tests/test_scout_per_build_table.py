@@ -93,3 +93,37 @@ def test_the_shipped_429_table_is_intact_and_a_superset_of_400():
            {k: v for k, v in t400.items() if k not in ("symbols", "blake2b", "symbol_count",
                                                       "houdini_version")}
     assert set(t400["symbols"]) < set(t429["symbols"])
+
+
+def _fake_data(tmp_path, monkeypatch, tables, running):
+    import sys
+    import types
+
+    import synapse
+    data = tmp_path / "pkg" / "cognitive" / "tools" / "data"
+    data.mkdir(parents=True)
+    (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    for name, stamp in tables.items():
+        (data / name).write_text(json.dumps({"houdini_version": stamp, "symbol_count": 1,
+                                             "blake2b": "fake"}), encoding="utf-8")
+    monkeypatch.setattr(synapse, "__file__", str(tmp_path / "pkg" / "__init__.py"))
+    monkeypatch.setitem(sys.modules, "hou",
+                        types.SimpleNamespace(applicationVersionString=lambda: running))
+
+
+def test_doctor_reads_the_table_for_the_running_build(tmp_path, monkeypatch):
+    from synapse.server import doctor
+    _fake_data(tmp_path, monkeypatch, {"h21_symbol_table.json": "21.0.671",
+                                       "h22_symbol_table.json": "22.0.400",
+                                       "h22.0.429_symbol_table.json": "22.0.429"}, "22.0.429")
+    check = doctor._check_symbol_table()
+    assert check["status"] == "ok" and "22.0.429" in check["detail"]
+
+
+def test_doctor_on_an_untabled_build_still_fails(tmp_path, monkeypatch):
+    from synapse.server import doctor
+    _fake_data(tmp_path, monkeypatch, {"h21_symbol_table.json": "21.0.671",
+                                       "h22_symbol_table.json": "22.0.400",
+                                       "h22.0.429_symbol_table.json": "22.0.429"}, "22.0.504")
+    check = doctor._check_symbol_table()
+    assert check["status"] == "fail" and "22.0.400" in check["detail"]

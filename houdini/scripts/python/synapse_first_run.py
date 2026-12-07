@@ -15,10 +15,9 @@ UI is ready, in interactive sessions only. SYNAPSE's ``uiready.py`` calls
 
 On that one launch it opens the panel the way the shelf button does, docked
 beside the Network Editor. The Synapse shelf tab is not added here: the
-package's own toolbar/synapse.shelf carries a shelfSetEdit, so the tab leaves
-with the package on uninstall. (A runtime ShelfSet.setShelves call wrote the
-tab into the user's own shelf preferences, where it outlived an uninstall as an
-empty tab; seen live on 22.0.400.) Nothing here raises: startup must never
+package's own toolbar/synapse.shelf carries a shelfSetEdit. Houdini still saves
+the applied edit into the user's own shelf settings, so an uninstall leaves an
+empty "synapse" tab to remove by hand (seen live on 22.0.400). Nothing here raises: startup must never
 fail because of SYNAPSE.
 """
 import os
@@ -34,8 +33,25 @@ def marker_path():
     return os.environ.get("SYNAPSE_FIRST_RUN_MARKER") or os.path.join(_synapse_dir(), MARKER_NAME)
 
 
+def _package_root():
+    # <root>/houdini/scripts/python/synapse_first_run.py -> <root>
+    here = os.path.abspath(__file__)
+    for _ in range(4):
+        here = os.path.dirname(here)
+    return here
+
+
 def settings_path():
-    return os.environ.get("SYNAPSE_PANEL_SETTINGS") or os.path.join(_synapse_dir(), "panel_settings.json")
+    """The panel's settings file, found the way python/synapse/panel/settings.py
+    finds it: SYNAPSE_PANEL_SETTINGS (Setup sets it), else <package root>/.synapse.
+    The home folder is kept as a last fallback for older layouts."""
+    override = os.environ.get("SYNAPSE_PANEL_SETTINGS", "").strip()
+    if override:
+        return override
+    in_package = os.path.join(_package_root(), ".synapse", "panel_settings.json")
+    if os.path.exists(in_package):
+        return in_package
+    return os.path.join(_synapse_dir(), "panel_settings.json")
 
 
 def _write_marker(path, reason):
