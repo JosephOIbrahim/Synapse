@@ -64,7 +64,7 @@ geo = hou.node("/obj/geo1")
 box = geo.node("my_box")
 
 # Transform SOP
-xform = geo.createNode("transform", "move_it")
+xform = geo.createNode("xform", "move_it")
 xform.setInput(0, box)
 xform.parm("tx").set(3.0)
 xform.parm("ty").set(1.0)
@@ -323,7 +323,7 @@ begin.parm("method").set(1)           # 1 = By Pieces
 begin.parm("blockpath").set("../foreach_end")
 
 # Operations inside loop (e.g., transform each piece)
-xform = geo.createNode("transform", "per_piece_xform")
+xform = geo.createNode("xform", "per_piece_xform")
 xform.setInput(0, begin)
 
 end = geo.createNode("block_end", "foreach_end")

@@ -209,18 +209,16 @@ create_turntable(radius=5.0, height=1.5, frame_count=120)
 import hou
 
 def setup_look_at(parent="/stage", cam_prim="/cameras/render_cam", target_prim="/World/hero"):
-    """Point camera at a target prim using constraintlookat LOP."""
+    """Point camera at a target prim using lookatconstraint LOP."""
     stage = hou.node(parent)
     if not stage:
         return
 
-    lookat = stage.createNode("constraintlookat", "cam_lookat")
-    lookat.parm("primpath").set(cam_prim)
-    lookat.parm("targetprimpath").set(target_prim)
+    lookat = stage.createNode("lookatconstraint", "cam_lookat")
+    lookat.parm("source").set(cam_prim)
+    lookat.parm("target").set(target_prim)
     # Up axis = Y
-    lookat.parm("upvectorx").set(0)
-    lookat.parm("upvectory").set(1)
-    lookat.parm("upvectorz").set(0)
+    lookat.parmTuple("upvector").set((0, 1, 0))
 
     print(f"Look-at: {cam_prim} -> {target_prim}")
     return lookat
@@ -273,13 +271,13 @@ def setup_multi_camera(parent="/stage"):
 
 
 def switch_render_camera(rop_path, camera_prim):
-    """Switch the render camera on a usdrender_rop ROP.
+    """Switch the render camera on a usdrender ROP.
     camera_prim must be USD prim path, NOT Houdini node path.
     Example: /cameras/closeup_cam (not /stage/closeup_cam)"""
     rop = hou.node(rop_path)
     if not rop:
         return
-    rop.parm("camera").set(camera_prim)
+    rop.parm("override_camera").set(camera_prim)
     print(f"Render camera: {camera_prim}")
 
 

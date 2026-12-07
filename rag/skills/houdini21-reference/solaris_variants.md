@@ -65,7 +65,7 @@ def create_variant_set(parent="/stage", variant_set_name="modelVariant",
         begin.parm(f"variantname{i + 1}").set(name)
 
     # Create the Add Variant End node (collects all variant branches)
-    end = stage.createNode("addvariant::2.0", f"variant_end_{variant_set_name}")
+    end = stage.createNode("addvariant", f"variant_end_{variant_set_name}")
 
     begin.setDisplayFlag(False)
     end.setDisplayFlag(True)
@@ -214,17 +214,17 @@ def create_clean_variant_workflow(parent="/stage", prim_path="/World/hero_asset"
 
     # Step 3: Create Graft nodes -- each grafts ONLY the material delta
     # Graft merges a branch into the main stage at a specific prim path
-    graft_clean = stage.createNode("graft", "graft_look_clean")
+    graft_clean = stage.createNode("graftstages", "graft_look_clean")
     graft_clean.parm("destpath").set(prim_path)
     graft_clean.setInput(0, base_geo)       # Main stage
     graft_clean.setInput(1, matlib_clean)    # Delta to graft in
 
-    graft_dirty = stage.createNode("graft", "graft_look_dirty")
+    graft_dirty = stage.createNode("graftstages", "graft_look_dirty")
     graft_dirty.parm("destpath").set(prim_path)
     graft_dirty.setInput(0, base_geo)
     graft_dirty.setInput(1, matlib_dirty)
 
-    graft_damaged = stage.createNode("graft", "graft_look_damaged")
+    graft_damaged = stage.createNode("graftstages", "graft_look_damaged")
     graft_damaged.parm("destpath").set(prim_path)
     graft_damaged.setInput(0, base_geo)
     graft_damaged.setInput(1, matlib_damaged)
@@ -244,7 +244,7 @@ def create_clean_variant_workflow(parent="/stage", prim_path="/World/hero_asset"
     variant_begin.setInput(2, graft_damaged)
 
     # Step 5: End block collects all variants
-    variant_end = stage.createNode("addvariant::2.0", f"variant_end_{variant_set_name}")
+    variant_end = stage.createNode("addvariant", f"variant_end_{variant_set_name}")
     variant_end.setInput(0, variant_begin)
 
     # Step 6: Default selection
@@ -320,7 +320,7 @@ def create_lod_variant_set(parent="/stage", prim_path="/World/hero_asset",
         var_begin.parm(f"variantname{i + 1}").set(name)
         var_begin.setInput(i, sop_imports[name])
 
-    var_end = stage.createNode("addvariant::2.0", "variant_end_lod")
+    var_end = stage.createNode("addvariant", "variant_end_lod")
     var_end.setInput(0, var_begin)
 
     # Set default: "high" for rendering
@@ -440,7 +440,7 @@ def create_look_variants(parent="/stage", prim_path="/World/hero_asset",
         var_begin.parm(f"variantname{i + 1}").set(name)
         var_begin.setInput(i, matlibs[name])
 
-    var_end = stage.createNode("addvariant::2.0", "variant_end_look")
+    var_end = stage.createNode("addvariant", "variant_end_look")
     var_end.setInput(0, var_begin)
 
     # Default to "hero" look

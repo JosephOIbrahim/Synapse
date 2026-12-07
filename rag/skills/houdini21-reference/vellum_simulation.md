@@ -2,14 +2,14 @@
 
 ## Triggers
 vellum, cloth sim, hair sim, grain sim, soft body, vellum cloth, vellum hair, vellum grains,
-vellum solver, vellumcloth, vellumhair, vellumgrains, vellumsoftbody, vellumconstraints,
+vellum solver, vellumconstraints, vellumconstraints_grain,
 vellumcollider, vellumdrape, pin cloth, vellum pin, vellum cache, vellum collision,
 vellum constraints, vellum solver substeps, vellum lops, vellum solaris, grain setup,
 fabric sim, flag sim, curtain sim, fur sim, guide curves, grain friction, soft body tet
 
 ## Context
 Vellum is Houdini's unified SOP-level solver for cloth, hair, grain, soft body, and balloon
-simulations. All configure nodes (vellumcloth, vellumhair, etc.) have TWO outputs:
+simulations. All configure nodes (vellumconstraints, vellumconstraints_grain, etc.) have TWO outputs:
   output 0 = geometry,  output 1 = constraints.
 Vellumsolver: input 0 = geometry, input 2 = constraints (0-indexed in Python API).
 Always cache before rendering. Import to Solaris via sopimport LOP.
@@ -33,7 +33,8 @@ grid.parm("sizex").set(2.0)
 grid.parm("sizey").set(2.0)
 
 # Configure node -- produces geometry (output 0) AND constraints (output 1)
-cloth = geo.createNode("vellumcloth", "configure_cloth")
+cloth = geo.createNode("vellumconstraints", "configure_cloth")
+cloth.parm("constrainttype").set("cloth")
 cloth.setInput(0, grid)           # geometry in
 
 # Solver -- input 0 = geo, input 2 = constraints (NOT input 1)
@@ -61,7 +62,8 @@ def setup_cloth(geo_node_path, source_node):
     """Wire and configure a cloth simulation."""
     geo = hou.node(geo_node_path)
 
-    cloth = geo.createNode("vellumcloth", "configure_cloth")
+    cloth = geo.createNode("vellumconstraints", "configure_cloth")
+    cloth.parm("constrainttype").set("cloth")
     cloth.setInput(0, source_node)
 
     # ── Cloth stiffness ───────────────────────────────────────────────────────
@@ -96,7 +98,7 @@ CLOTH_PRESETS = {
 }
 
 def apply_cloth_preset(cloth_node, preset_name):
-    """Apply a fabric preset to a vellumcloth configure node."""
+    """Apply a fabric preset to a vellumconstraints configure node."""
     stretch, bend, density = CLOTH_PRESETS[preset_name]
     cloth_node.parm("stretchstiffness").set(stretch)
     cloth_node.parm("bendstiffness").set(bend)
@@ -143,10 +145,11 @@ def setup_drape(geo_node_path, cloth_configure_node, collision_body_node):
 import hou
 
 def setup_hair(geo_node_path, curve_source_node):
-    """Configure vellumhair for guide-curve simulation."""
+    """Configure vellumconstraints (hair) for guide-curve simulation."""
     geo = hou.node(geo_node_path)
 
-    hair = geo.createNode("vellumhair", "configure_hair")
+    hair = geo.createNode("vellumconstraints", "configure_hair")
+    hair.parm("constrainttype").set("hair")
     hair.setInput(0, curve_source_node)   # input = polyline curves
 
     # ── Stiffness ──────────────────────────────────────────────────────────────
@@ -190,10 +193,10 @@ def apply_hair_preset(hair_node, solver_node, preset_name):
 import hou
 
 def setup_grains(geo_node_path, source_node):
-    """Configure vellumgrains for granular material simulation."""
+    """Configure vellumconstraints_grain for granular material simulation."""
     geo = hou.node(geo_node_path)
 
-    grains = geo.createNode("vellumgrains", "configure_grains")
+    grains = geo.createNode("vellumconstraints_grain", "configure_grains")
     grains.setInput(0, source_node)
 
     # ── Particle size and mass ─────────────────────────────────────────────────
@@ -240,7 +243,7 @@ import hou
 def setup_softbody(geo_node_path, mesh_source_node):
     """
     Soft body requires a TETRAHEDRAL mesh as input.
-    Wire: mesh -> remesh (solidconform) -> vellumsoftbody -> vellumsolver
+    Wire: mesh -> remesh (solidconform) -> vellumconstraints (tetvolume) -> vellumsolver
     """
     geo = hou.node(geo_node_path)
 
@@ -251,7 +254,8 @@ def setup_softbody(geo_node_path, mesh_source_node):
     solid.parm("maxedgelength").set(0.1)  # tet size -- smaller = denser/slower
 
     # Step 2: Soft body configure
-    softbody = geo.createNode("vellumsoftbody", "configure_softbody")
+    softbody = geo.createNode("vellumconstraints", "configure_softbody")
+    softbody.parm("constrainttype").set("tetvolume")
     softbody.setInput(0, solid)
 
     # ── Deformation stiffness ──────────────────────────────────────────────────
@@ -372,7 +376,7 @@ def enable_self_collision(cloth_configure_node, enable=True):
 ```vex
 // ─── Attrib Wrangle: pin_by_height ───────────────────────────────────────────
 // Run Over: Points
-// Place BEFORE vellumcloth configure node.
+// Place BEFORE vellumconstraints configure node.
 // Sets i@stopped=1 to freeze points in place (pinned to world-space position).
 
 float pin_height = chf("pin_height");   // create float channel, e.g. 0.9
@@ -418,7 +422,7 @@ import hou
 
 def add_pin_wrangle(geo_node_path, before_configure_node):
     """
-    Insert a wrangle before vellumcloth to pin top edge by height.
+    Insert a wrangle before vellumconstraints to pin top edge by height.
     Adds a 'pin_height' channel parameter for easy adjustment.
     """
     geo = hou.node(geo_node_path)
@@ -543,13 +547,13 @@ def import_vellum_to_lops(stage_node_path, sop_geo_node_path, vellum_cache_node_
 def full_vellum_lops_pipeline(hip_path, cache_name="cloth"):
     """
     Complete pipeline string (text description of node chain for reference).
-    SOP: source -> vellumcloth -> vellumsolver -> filecache (write then read)
+    SOP: source -> vellumconstraints -> vellumsolver -> filecache (write then read)
     LOP: sopimport -> (merge with character) -> assignmaterial -> karma
     """
     pipeline = {
         "sop_chain": [
             "source_geo",
-            "vellumcloth (configure: 2 outputs -- geo + constraints)",
+            "vellumconstraints (configure: 2 outputs -- geo + constraints)",
             "vellumsolver (in0=geo, in2=constraints)",
             f"filecache (write: {hip_path}/cache/vellum/{cache_name}/$F4.bgeo.sc)",
         ],
