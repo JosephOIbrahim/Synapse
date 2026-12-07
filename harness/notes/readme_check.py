@@ -80,7 +80,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WANT_FILLS = ("#FFFFFF",)  # one fill for every class
 WANT_INK = "#0A0A0A"
 WANT_STROKES = ("#2F5878",)  # one signal blue; weight and dash tell the classes apart
-WANT_LINK = "linkStyle default stroke:#2F5878"
+WANT_LINK = "linkStyle default stroke:#2F5878,stroke-width:2px"  # 2px so edges hold up in dark mode
 
 NODE_REF = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?=[\[\{\(])")
 CLASS_DEF = re.compile(r"^classDef\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$")
@@ -228,7 +228,7 @@ WRONG_INK_CONTROL = """flowchart LR
     class A,B dark
 """
 
-_LINK = "    linkStyle default stroke:#2F5878\n"
+_LINK = "    linkStyle default stroke:#2F5878,stroke-width:2px\n"
 GREY_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
                 "    classDef default fill:#333333,stroke:#333333,color:#FFFFFF\n" + _LINK)
 OFF_DEFAULT_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
