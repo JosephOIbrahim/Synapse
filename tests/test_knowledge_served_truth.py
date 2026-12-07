@@ -104,6 +104,19 @@ def _cards(index):
             if isinstance(d, dict) and isinstance(d.get("h22_card"), dict)]
 
 
+def _created(types: dict, node: str) -> str:
+    """The catalogue key Houdini creates for ``node``: a bare name that has numbered
+    versions (``name::2.0``, ``name::3.0``) creates the highest one, so its parms are
+    the ones a card must name."""
+    if re.search(r"::\d", node):
+        return node
+    versions = [k for k in types if k.startswith(node + "::")
+                and re.fullmatch(r"[\d.]+", k[len(node) + 2:])]
+    if not versions:
+        return node
+    return max(versions, key=lambda k: [int(x) for x in k[len(node) + 2:].split(".")])
+
+
 def test_h22_cards_reference_real_nodes_parms_and_inputs(index, catalog):
     problems = []
     for topic, card in _cards(index):
@@ -111,12 +124,12 @@ def test_h22_cards_reference_real_nodes_parms_and_inputs(index, catalog):
             if node not in catalog.get(ctx, {}):
                 problems.append(f"{topic}: node {ctx}/{node}")
         for ctx, node, parm in card.get("parms", []):
-            entry = catalog.get(ctx, {}).get(node)
+            entry = catalog.get(ctx, {}).get(_created(catalog.get(ctx, {}), node))
             names = {p.get("name") for p in (entry or {}).get("parms", [])}
             if parm not in names:
                 problems.append(f"{topic}: parm {ctx}/{node}.{parm}")
         for ctx, node, idx, _label in card.get("inputs", []):
-            entry = catalog.get(ctx, {}).get(node)
+            entry = catalog.get(ctx, {}).get(_created(catalog.get(ctx, {}), node))
             if entry is None or not (0 <= int(idx) < int(entry.get("max_inputs", 0))):
                 problems.append(f"{topic}: input {ctx}/{node}[{idx}]")
     assert problems == [], "h22 cards cite names the catalogue lacks:\n" + "\n".join(problems)

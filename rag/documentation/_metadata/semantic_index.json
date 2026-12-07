@@ -375,7 +375,7 @@
     "summary": "Houdini Crowd simulation: agent setup, crowd source, DOP solver, states/triggers/transitions, terrain following, agent variations, and rendering."
   },
   "flip_simulation": {
-    "description": "ASK: water or liquid sim in SOPs (SOP FLIP, no DOP network).\nCHAIN (Sop): flipcontainer -> flipboundary (source) / flipcollide (collider) -> flipsolver -> particlefluidsurface. Whitewater and caching hang off flipsolver.\nWIRING: three streams travel together: out0 particles, out1 domain, out2 collision. flipcontainer outputs 0,1,2 -> next node inputs 0,1,2 (flipboundary, flipcollide, flipsolver all take three streams and pass them out). Extra geometry (source or collider) goes into the 4th input (index 3) of flipboundary/flipcollide. flipsolver in3 'Boundary Flow' is for ocean or up-res. flipsolver out0 -> particlefluidsurface in0.\nKEY PARMS: flipcontainer.particlesep = 0.1 (0.2 preview, 0.05 final; sets particle count, voxels and collision resolution), size, gridscale 2, viscosity (toggle), dosurfacetension. flipsolver.dowaterline = 1 with waterline (Y of surface) makes a body of water with no source; startframe, substeps (default 2), veltransfer, donarrowband. flipboundary.boundarytype = vel with normalvel or velocity pushes particles in. particlefluidsurface.stepsize ~ particlesep, radiusscale 1.5.\nVERIFY: flipsolver out0 has points at frame 3 (pscale present); particlefluidsurface output has prims.\nPITFALLS: flipsource is a DOP-style helper (1 in, 1 out), it does not ride the three-stream chain; use flipboundary. Sources must be closed solids. No waterline and no source = zero particles.",
+    "description": "ASK: water or liquid sim in SOPs (SOP FLIP, no DOP network).\nCHAIN (Sop): flipcontainer -> flipboundary (source) / flipcollide (collider) -> flipsolver -> particlefluidsurface. Whitewater and caching hang off flipsolver.\nWIRING: three streams travel together: out0 particles, out1 domain, out2 collision. flipcontainer outputs 0,1,2 -> next node inputs 0,1,2 (flipboundary, flipcollide, flipsolver all take three streams and pass them out). Extra geometry (source or collider) goes into the 4th input (index 3) of flipboundary/flipcollide. flipsolver in3 'Boundary Flow' is for ocean or up-res. flipsolver out0 -> particlefluidsurface in0.\nKEY PARMS: flipcontainer.particlesep = 0.1 (0.2 preview, 0.05 final; sets particle count, voxels and collision resolution), size, gridscale 2, viscosity (toggle), dosurfacetension. flipsolver.dowaterline = 1 with waterline (Y of surface) makes a body of water with no source; startframe, substeps (default 2), veltransfer, donarrowband. flipboundary.boundarytype = vel with normalvel or velocity pushes particles in. particlefluidsurface (creates ::3.0): voxelsize = voxel scale x particlesep (0.75; lower = finer), influenceradius 3.\nVERIFY: flipsolver out0 has points at frame 3 (pscale present); particlefluidsurface output has prims.\nPITFALLS: flipsource is a DOP-style helper (1 in, 1 out), it does not ride the three-stream chain; use flipboundary. Sources must be closed solids. No waterline and no source = zero particles.",
     "keywords": [
       "flip",
       "fluid",
@@ -495,12 +495,12 @@
         [
           "Sop",
           "particlefluidsurface",
-          "stepsize"
+          "voxelsize"
         ],
         [
           "Sop",
           "particlefluidsurface",
-          "radiusscale"
+          "influenceradius"
         ]
       ],
       "inputs": [
