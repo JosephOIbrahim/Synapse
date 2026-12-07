@@ -2,6 +2,25 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.3 - Download, run Setup, open Houdini
+
+**Install this over 5.105.2.** The full note, with its limits, is
+[docs/releases/v5.105.3.md](docs/releases/v5.105.3.md).
+
+- **First-run panel.** `pythonX.Ylibs/uiready.py` (3.11 and 3.13) calls
+  `houdini/scripts/python/synapse_first_run.py`, which opens the panel once on the first
+  interactive launch. A marker (`~/.synapse/first_run_panel.done`) is written first; an upgrade
+  from a used panel opens nothing; `SYNAPSE_NO_FIRST_RUN=1` turns it off.
+- **Shelf tab.** `houdini/toolbar/synapse.shelf` carries a `shelfSetEdit` that adds the Synapse
+  shelf to Create and Refine. Houdini applies it only with `inPosition`.
+- **One connect.** An accepted Use this model calls `_ensure_bridge`, which starts the bridge
+  through `_on_connect` unless it already runs. `_on_connect` uses `$SYNAPSE_PORT`, else 9999.
+- **Houdini 22.0.429** joins 22.0.400 in `TESTED_BUILDS`; the Moneta native module stays on
+  22.0.400.
+- **README** opens with a direct Setup download and explains the unsigned-Setup warning; the
+  README receipt checks that every release-asset link names VERSION.
+- **Source checker.** An unset `ANTHROPIC_API_KEY` is a `MANUAL` row, not `FAIL`.
+
 ## v5.105.2 - The view follows a second build too, and Houdini quits cleanly
 
 **Install this over 5.105.1.** The full note, with its limits, is

@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.105.2 · Houdini 22.0.400 · Python 3.13 runtime<br>tags: v5.105.2 is Latest</sub></p>
+<p align="center"><sub>v5.105.3 · Houdini 22.0.400 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.3 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -17,13 +17,13 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
-<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.2 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.2-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the Windows warning</a>.</sub></p>
+<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SYNAPSE-5.105.3-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.3 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.3-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the Windows warning</a>.</sub></p>
 
 <div align="center">
 
 **[01 Install](#01-install)** · **[02 What it does](#02-what-it-does)** · **[03 Controls](#03-controls)** · **[04 When you get stuck](#04-when-you-get-stuck)** · **[05 Reference](#05-reference)**
 
-[What's new](docs/releases/v5.105.2.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
+[What's new](docs/releases/v5.105.3.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
 
 </div>
 
@@ -47,9 +47,9 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 ## 01 Install
 
-1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.2.
+1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.3.
 
-   Windows may say **"Windows protected your PC"**, because Setup is not code-signed yet. Choose **More info**, then **Run anyway**. To check the file first, compare it with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt).
+   Windows may say **"Windows protected your PC"**, because Setup is not code-signed yet. Choose **More info**, then **Run anyway**. To check the file first, compare it with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SHA256SUMS.txt).
 2. Open Houdini. The first time, the Synapse panel opens by itself beside the Network Editor. After that, use the Synapse shelf tab, or New Pane Tab, then Synapse.
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
@@ -66,13 +66,13 @@ Using Ollama? Start its service first. Use this model also starts the Houdini br
 
 | You want | Get | Know this |
 |---|---|---|
-| An installer | [Windows Setup v5.105.2](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt). |
-| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.2` | The annotated tag is the release's source. |
-| To check the tag | `git rev-parse 'v5.105.2^{commit}'` | Resolves the annotated tag to its source commit. |
+| An installer | [Windows Setup v5.105.3](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SYNAPSE-5.105.3-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SHA256SUMS.txt). |
+| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.3` | The annotated tag is the release's source. |
+| To check the tag | `git rev-parse 'v5.105.3^{commit}'` | Resolves the annotated tag to its source commit. |
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.105.2 note](docs/releases/v5.105.2.md) carries the test lines from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.2, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.3 note](docs/releases/v5.105.3.md) carries the test lines from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.3, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -368,7 +368,7 @@ flowchart LR
 - **Optional JEV assistance:** rank selected-network actions or measure routing. Your generation model stays selected.
 - **Local knowledge:** the [SideFX library](docs/studio/SIDEFX_LIBRARY.md), [project memory](docs/architecture/overview.md#project-and-scene-memory) and [checked lookdev suggestions](docs/development/rsi_stage0.md).
 
-[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.2.md) · [Changelog](CHANGELOG.md)
+[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.3.md) · [Changelog](CHANGELOG.md)
 
 ## 03 Controls
 
@@ -420,7 +420,15 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 Detail you can come back to. Each block opens in place.
 
 <details>
-<summary><strong>What's new in 5.105.2</strong></summary>
+<summary><strong>What's new in 5.105.3</strong></summary>
+
+**5.105.3 shortens the path from download to a working panel.**
+
+The first time Houdini starts after installing, the Synapse panel opens by itself beside the Network Editor, and a Synapse shelf tab is in the shelf. Choosing Use this model also starts the Houdini bridge, so a first session needs one connect, not two.
+
+Setup accepts Houdini 22.0.429 as a tested build next to 22.0.400, and the README opens with a direct download and says what the Windows warning means.
+
+Still open: an uninstall leaves an empty "synapse" shelf tab to remove by hand, Setup is still unsigned, and 5.105.2's open items still apply. [What changed in 5.105.3](docs/releases/v5.105.3.md) has the detail and every limit.
 
 **5.105.2 makes the view follow every build, and quitting Houdini no longer crashes while a SYNAPSE client is connected.**
 
@@ -591,7 +599,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.2.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.3.md) before relying on it.
 
 ### How SYNAPSE remembers
 
@@ -616,6 +624,8 @@ Native policy depends on the installation route. The [source package](packages/s
 5.105.0 changes no installer code and no file under `packages/` either: `git diff --stat v5.104.2 9b809b11 -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
 
 5.105.1 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.0 bde47cea -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`. It changes the shelf script `houdini/scripts/python/synapse_shelf.py`, which Setup installs.
+
+5.105.3 changes installer code: Setup's discovery accepts Houdini 22.0.429 as a tested build, and the wizard, the getting-started page and the payload manifest name both builds. It changes no file under `packages/`. Under `houdini/` it adds the first-run hook (`python3.11libs/uiready.py`, `python3.13libs/uiready.py`, `scripts/python/synapse_first_run.py`) and a shelf-set edit in `toolbar/synapse.shelf`.
 
 5.105.2 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.1 2c5d0ffe -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`. Nothing under `houdini/` changes either.
 

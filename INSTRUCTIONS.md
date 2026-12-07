@@ -1,26 +1,26 @@
-# Start using SYNAPSE 5.105.2
+# Start using SYNAPSE 5.105.3
 
 [README](README.md) · [Versions and tags](TAGS.md) · [Full installation guide](docs/getting-started/installation.md)
 
 ## 1. 📦 Choose one install path
 
-Save your scene and close Houdini before installing. The native qualification target is **Windows x64, Houdini 22.0.400 and Python 3.13.10**. Setup never closes Houdini for you.
+Save your scene and close Houdini before installing. Setup's tested builds are **Windows x64, Houdini 22.0.400 and 22.0.429, with Python 3.13.10**; the optional Moneta native module is qualified on 22.0.400 only. Setup never closes Houdini for you.
 
 | I want… | Use… |
 |---|---|
-| The packaged installation | [Windows Setup 5.105.2](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
-| A source installation | The [5.105.2 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
+| The packaged installation | [Windows Setup 5.105.3](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SYNAPSE-5.105.3-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
+| A source installation | The [5.105.3 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SYNAPSE-5.105.3-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
 
-🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt). Do not bypass a security warning. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/installer-verification.json) states exactly which final-installer checks ran.
+🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/SHA256SUMS.txt). Do not bypass a security warning. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.3/installer-verification.json) states exactly which final-installer checks ran.
 
 ## 2. 🔌 Connect and check
 
-1. Restart Houdini. Open **New Pane Tab → Synapse**.
+1. Start Houdini. The first time, the Synapse panel opens by itself; after that, use the **Synapse** shelf tab or **New Pane Tab → Synapse**.
 2. Run **Doctor** for live setup diagnostics.
 3. Open **Connect models**. Pick a provider/model and enter its key if needed. Start Ollama first if you use it.
 4. Select **Build and edit networks**, then **Check connection → Use this model**.
 
-**Connect models** chooses the model. The separate **Connect** button starts the Houdini bridge. [Model and key details](docs/getting-started/installation.md#3-connect-a-model).
+**Connect models** chooses the model, and **Use this model** also starts the Houdini bridge. The separate **Connect** button re-checks it. [Model and key details](docs/getting-started/installation.md#3-connect-a-model).
 
 ## 3. 🧱 Try one small task
 
@@ -38,6 +38,6 @@ In a scratch scene, send `make a box`. Inspect the nodes, change a parameter and
 
 Fresh installations receive ON only on the exact supported host after the same execution checks. Without an explicit ON choice, missing native artifacts or unsupported fresh hosts keep native mode OFF and report the reason. An explicit inherited ON choice requires qualification and refuses installation if unavailable. These checks use disposable data/keys and do not qualify every artist store, scene or future configuration.
 
-[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.105.2.md) · [Current status](docs/status.md).
+[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.105.3.md) · [Current status](docs/status.md).
 
 Earlier releases are listed in [Versions and tags](TAGS.md).
