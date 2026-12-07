@@ -1,0 +1,36 @@
+{
+  "version": "5.105.2",
+  "review": "REL-5.105.2-CODE-CHALLENGE-PLUS-TEXT",
+  "reviewer": "Claude Code independent read-only review agents: one adversarial challenge round over the two fix commits 76ec3dae and 2c5d0ffe, and one release-text round over f21d30de..a913d4e2 (both 2026-12-07)",
+  "reviewed_date": "2026-12-07",
+  "verdict": "PASS",
+  "passed": true,
+  "commit_range": "f21d30de384c2b4922ec19f40638e3c74061f561..c5ba274b1cd2d537b4d39d20a93bfda9cc56f92b",
+  "coverage": {
+    "code_reviewed_by_the_round": "the lane claude/release-51052: 76ec3dae (pane-shaped framing in python/synapse/server/handlers_solaris_graph.py) and 2c5d0ffe (the hwebserver stops on hou.hipFileEventType.BeforeQuit in python/synapse/server/hwebserver_adapter.py), both on 45b32e25, brought onto master f21d30de by the merge 1fe3a471, which changes no code. The round ran the two test files on a git-archive copy (53 passed) and 13 wrong versions of the changes: 7 of 7 framing mutations and 4 of 6 quit-hook mutations failed a test; the 2 that passed comment out the hook or unhook call while leaving its name in a comment. It found no blocker, one should-fix and four NITs",
+    "release_text": "every text change in 0090c1e0 and a913d4e2, read in one round on 2026-12-07 (4 FIX, 12 NIT); all four FIX and nine NITs corrected in c5ba274b, with one more limit from the code round. c5ba274b was checked by its author (readme_check exit 0, sync_version --check PASS, 291 tests that read the README, CHANGELOG and release notes pass); it was not reviewed again"
+  },
+  "finding_summary": {
+    "code_findings": "should-fix: a quit the artist cancels at the save prompt leaves the server stopped, because nothing restarts it; not checked live; stated as a limit in docs/releases/v5.105.2.md (click Connect in the panel, or restart Houdini) rather than fixed. NITs accepted: the start and stop wiring is tested by source text, not behaviour; the framing fallbacks still send the raw box and report framed; the quit can wait up to about 3 s at default metrics settings while the collector thread joins; a build now recentres the view even when its nodes already fit, by design",
+    "text_findings_fixed": "FIX: the README claimed the note lists the checks after the release commit; the quit fix was claimed for the File menu as well as the window close; the view headline said every build; the suite line did not name Python 3.12. NITs: the error-handling wording, counts on the one-run controls, the exit-handler prototype marked as not shipped, the crash site in the CHANGELOG, 'release machine' for 'owner's seat', 'Two product fixes', the houdini/ line in the README, tense in installer/README.md, the base commit in the release record, and 5.105.1's open items in the README",
+    "accepted_limits": [
+      "a quit started by a script (hou.exit()) sends no BeforeQuit and still crashes with a client connected",
+      "a quit cancelled at the save prompt may leave the server stopped until Connect is clicked or Houdini restarts (not tested live)",
+      "closing the main window was tested (3 of 3); the File menu quit was not run separately",
+      "the view fix was checked with a scripted prototype and stand-in tests, not watched in a working session",
+      "the node names a small local model invents are refused, not mapped",
+      "the limits listed in docs/releases/v5.105.2.md and those of 5.105.1 except the second view move"
+    ],
+    "text_findings_accepted": [
+      "the README's 'tags: v5.105.2 is Latest' line and TAGS.md run ahead of the tag, as every earlier release did; TAGS.md is updated after the tag",
+      "two NITs folded into other changes: the release-record note on the release commit's file list, and 'the release machine' replacing 'the owner's machine' (done)"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "stock_suite": "on a913d4e2 (2026-12-07 UTC), fenced, CPython 3.14.2: 14,243 passed, 0 failed, 737 skipped, 11 deselected, 10 xfailed; against 5.105.1's a673b4e7 the delta is +11, the new tests (7 quit hook, 3 framing, 1 README receipt)",
+    "seat_suite": "on a913d4e2 under hython 22.0.400: 100 failed + 4 errors = 104 failing tests, all of them also failing in 5.105.1's seat run (0 new, 2 gone), 14,400 passed. The first run crashed 2 minutes in (Windows access violation during garbage collection in a panel test), the known crash that is older than this release. The seat suite has never been green",
+    "setup": "SYNAPSE-5.105.2-Setup.exe built from a913d4e2, sha256 e4c44c4fcf69385bb215c462eefdc381b93b8e231c85a72b3657108e9aed79a8, payload 5.105.2-815235fea3689fcc; the source archive audit passed and the archive is the archive of that commit; qualification legs A 19 of 19, B 12 of 12 (upgrade from the published 5.105.1), C 18 of 19, its one other check being the known per-user registration precondition, D2 and D passed on Houdini 22.0.400; installer unit tests 93 of 93; the real seat was unchanged",
+    "after_the_build": "c5ba274b changes only CHANGELOG.md, README.md, docs/releases/v5.105.2.md, installer/README.md and this release folder. Setup's payload carries none of them (installer/build_payload.py RUNTIME_TREES and RUNTIME_FILES), so the Setup built from a913d4e2 is the Setup for this tip; the source archive for the release page is built from the tag",
+    "crash_ab": "fresh Houdini 22.0.400 windows with scratch preferences, one websocket client held open, main window closed: 5.105.1's code 2 of 2 crashed, 2c5d0ffe 3 of 3 clean; hou.exit() 2 of 2 crashed on the fix; no client connected was clean on 5.105.1's code (1 run). Runs and logs in C:/synapse-build/rel-51052-gui/runs on the release machine"
+  }
+}
