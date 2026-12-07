@@ -56,6 +56,25 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 Using Ollama? Start its service first. Use this model also starts the Houdini bridge; the Connect button starts or re-checks it. Doctor checks the setup without a model.
 
+```mermaid
+flowchart LR
+    accTitle: From download to a first build
+    accDescr: You download Setup and run it with Houdini closed. The first time Houdini opens, SYNAPSE opens its panel beside the Network Editor and adds a Synapse shelf tab. You pick a model and choose Use this model, which also starts the Houdini bridge. Then you describe a task.
+    D["Download and<br/>run Setup"] --> O["Panel opens itself<br/>on first launch"]
+    O --> S["Synapse shelf tab<br/>for later launches"]
+    O --> M["Use this model"]
+    M --> B["Bridge starts<br/>with the model"]
+    B --> T["Describe a task"]
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    class D,M,T artist
+    class O,B synapse
+    linkStyle default stroke:#2F5878,stroke-width:2px
+```
+
+<sub>A dashed box is your step, a heavy box is SYNAPSE's, and a thin box is what stays for later. The panel opens by itself only on the first launch.</sub>
+
 **Setup creates a key, and in the default local mode SYNAPSE listens on this machine only.**
 
 - If `~/.synapse/auth.key` holds no readable key line, Setup writes one; a file that holds a readable key line is left alone; any other `auth.key` is replaced.
@@ -405,7 +424,7 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 
 | What you see | Try this first |
 |---|---|
-| No Synapse pane | Restart Houdini, then [verify installation](docs/getting-started/installation.md#verify-the-installation). |
+| No Synapse pane | Open the Synapse shelf tab, or New Pane Tab, then Synapse. Still none: restart Houdini, then [verify installation](docs/getting-started/installation.md#verify-the-installation). |
 | "SynapseHandler could not be loaded (…)" | The message names the failing import and says it is a panel import/setup error, not a Houdini connection problem. Check the named module and the seat's Python environment. Producer: `python/synapse/panel/tool_executor.py`. |
 | Missing Ollama models | Start Ollama, then reopen Connect models and Check connection. |
 | Unsure where the TypeSafe key goes | [JEV key setup](docs/getting-started/jev-setup.md#add-your-key). |
