@@ -107,4 +107,10 @@ except Exception as e:
     )
 ]]></script>
   </tool>
+  <!-- Show the Synapse shelf tab in the default "Create and Refine" shelf set.
+       This edit lives in the package's own shelf file, so uninstalling SYNAPSE
+       removes the tab too; nothing is written into the user's shelf preferences. -->
+  <shelfSetEdit name="shelf_set_1" fileLocation="$HFS/houdini/toolbar/ShelfDefinitions.shelf">
+    <addMemberToolshelf name="synapse" inPosition="99"/>
+  </shelfSetEdit>
 </shelfDocument>

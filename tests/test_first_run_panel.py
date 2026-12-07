@@ -76,13 +76,20 @@ def _run(tmp_path, *, hou=None, environ=None, settings_exists=False, marker_exis
     return result, opened, marker, hou
 
 
-def test_first_launch_opens_the_panel_and_shows_the_shelf(tmp_path):
+def test_first_launch_opens_the_panel_and_leaves_the_shelf_sets_alone(tmp_path):
     result, opened, marker, hou = _run(tmp_path)
     assert result == "scheduled"
     opened.assert_called_once_with()
     assert marker.read_text(encoding="utf-8").strip() == "opened"
     names = [s.name() for s in hou.shelves.shelfSets()["shelf_set_1"].shelves()]
-    assert names == ["create", "synapse"]
+    assert names == ["create"]  # the shelf tab comes from synapse.shelf, not from here
+
+
+def test_a_failing_open_never_raises(tmp_path):
+    deferred = []
+    fr.schedule(hou=_hou(), defer=deferred.append, open_panel=Mock(side_effect=RuntimeError("boom")),
+                marker=str(tmp_path / "m"), settings=str(tmp_path / "s"), environ={})
+    deferred[0]()
 
 
 def test_second_launch_opens_nothing(tmp_path):
@@ -124,14 +131,6 @@ def test_the_marker_is_written_before_the_panel_opens(tmp_path):
     assert seen == [True]
 
 
-def test_a_failing_open_still_shows_the_shelf_and_never_raises(tmp_path):
-    hou = _hou()
-    deferred = []
-    fr.schedule(hou=hou, defer=deferred.append, open_panel=Mock(side_effect=RuntimeError("boom")),
-                marker=str(tmp_path / "m"), settings=str(tmp_path / "s"), environ={})
-    deferred[0]()
-    assert [s.name() for s in hou.shelves.shelfSets()["shelf_set_1"].shelves()][-1] == "synapse"
-
 
 def test_an_unwritable_marker_opens_nothing(tmp_path):
     blocker = tmp_path / "file"
@@ -149,17 +148,6 @@ def test_schedule_swallows_every_error(tmp_path):
     assert fr.schedule(hou=bad, marker=str(tmp_path / "m"), settings=str(tmp_path / "s"),
                        environ={}) == "error"
 
-
-def test_the_shelf_is_added_once():
-    hou = _hou()
-    assert fr.add_shelf_tab(hou) == "added"
-    assert fr.add_shelf_tab(hou) == "already there"
-    assert [s.name() for s in hou.shelves.shelfSets()["shelf_set_1"].shelves()].count("synapse") == 1
-
-
-def test_a_missing_shelf_or_set_changes_nothing():
-    assert fr.add_shelf_tab(_hou(shelves={})) == "not found"
-    assert fr.add_shelf_tab(_hou(shelf_sets={})) == "not found"
 
 
 @pytest.mark.parametrize("abi", ["python3.11libs", "python3.13libs"])
@@ -183,6 +171,19 @@ def test_the_first_run_module_uses_only_symbols_on_this_build():
     table = json.loads((ROOT / "python/synapse/cognitive/tools/data/h22_symbol_table.json")
                        .read_text(encoding="utf-8"))["symbols"]
     names = set(table if isinstance(table, list) else table)
-    for symbol in ("hou.isUIAvailable", "hou.shelves.shelves", "hou.shelves.shelfSets",
-                   "hou.ShelfSet.shelves", "hou.ShelfSet.setShelves", "hou.Shelf.name"):
+    for symbol in ("hou.isUIAvailable",):
         assert symbol in names, symbol
+
+
+def test_the_shelf_tab_is_a_shelf_set_edit_in_the_package_shelf_file():
+    """Live on 22.0.400 and 22.0.429: Houdini applies a package shelfSetEdit only
+    when addMemberToolshelf carries inPosition; without it the tab never shows."""
+    import xml.etree.ElementTree as ET
+    doc = ET.parse(ROOT / "houdini" / "toolbar" / "synapse.shelf").getroot()
+    edits = [e for e in doc.findall("shelfSetEdit") if e.get("name") == "shelf_set_1"]
+    assert len(edits) == 1
+    assert edits[0].get("fileLocation") == "$HFS/houdini/toolbar/ShelfDefinitions.shelf"
+    members = edits[0].findall("addMemberToolshelf")
+    assert [m.get("name") for m in members] == ["synapse"]
+    assert members[0].get("inPosition", "").isdigit()
+    assert doc.find("toolshelf[@name='synapse']") is not None

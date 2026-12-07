@@ -14,15 +14,16 @@ UI is ready, in interactive sessions only. SYNAPSE's ``uiready.py`` calls
   the marker elsewhere, for an isolated check.
 
 On that one launch it opens the panel the way the shelf button does, docked
-beside the Network Editor, and adds the Synapse shelf tab to the
-"Create and Refine" shelf set if it is not there yet. Nothing here raises:
-startup must never fail because of SYNAPSE.
+beside the Network Editor. The Synapse shelf tab is not added here: the
+package's own toolbar/synapse.shelf carries a shelfSetEdit, so the tab leaves
+with the package on uninstall. (A runtime ShelfSet.setShelves call wrote the
+tab into the user's own shelf preferences, where it outlived an uninstall as an
+empty tab; seen live on 22.0.400.) Nothing here raises: startup must never
+fail because of SYNAPSE.
 """
 import os
 
 MARKER_NAME = "first_run_panel.done"
-SHELF_NAME = "synapse"
-SHELF_SET = "shelf_set_1"  # "Create and Refine", Houdini's default shelf set
 
 
 def _synapse_dir():
@@ -61,27 +62,10 @@ def decide(marker, settings, environ=None):
     return None
 
 
-def add_shelf_tab(hou):
-    """Add the Synapse shelf to the default shelf set. Returns what happened."""
-    shelf = hou.shelves.shelves().get(SHELF_NAME)
-    shelf_set = hou.shelves.shelfSets().get(SHELF_SET)
-    if shelf is None or shelf_set is None:
-        return "not found"
-    current = tuple(shelf_set.shelves())
-    if any(s.name() == SHELF_NAME for s in current):
-        return "already there"
-    shelf_set.setShelves(current + (shelf,))
-    return "added"
-
-
 def open_first_run(hou, open_panel):
-    """The deferred half: open the panel, then show the shelf tab."""
+    """The deferred half: open the panel. Never raises."""
     try:
         open_panel()
-    except Exception:
-        pass
-    try:
-        add_shelf_tab(hou)
     except Exception:
         pass
 
