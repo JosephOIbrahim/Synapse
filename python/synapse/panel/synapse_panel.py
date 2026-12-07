@@ -1411,8 +1411,8 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             # The same port the clients look for: $SYNAPSE_PORT, else 9999.
             from synapse.server.bridge_endpoint import _default_port
-            port = _default_port()
-        except Exception:
+            port = _default_port()  # never raises; a bad value is 9999
+        except ImportError:
             port = 9999
         try:
             start_hwebserver(port=port)
@@ -1435,11 +1435,11 @@ class SynapsePanel(QtWidgets.QWidget):
         Never raises: _on_connect reports every failure in the chat."""
         try:
             from synapse.server.hwebserver_adapter import is_running
-            if is_running():
-                self._refresh_bridge_state()
-                return
-        except Exception:
-            pass
+        except ImportError:
+            is_running = None  # outside Houdini: _on_connect reports why
+        if is_running is not None and is_running():
+            self._refresh_bridge_state()
+            return
         self._on_connect()
 
     def _announce_bridge(self, msg):
