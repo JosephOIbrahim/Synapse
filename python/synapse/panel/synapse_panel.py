@@ -1421,6 +1421,21 @@ class SynapsePanel(QtWidgets.QWidget):
             self._announce_bridge("Couldn't start the bridge: %s" % exc)
         self._refresh_bridge_state()
 
+    def _ensure_bridge(self):
+        """Start the bridge after a model is chosen, unless it already runs.
+
+        Quiet when the bridge is up (only the Connect tooltip is refreshed); when
+        it is not, the same start as the Connect button, with its chat line.
+        Never raises: _on_connect reports every failure in the chat."""
+        try:
+            from synapse.server.hwebserver_adapter import is_running
+            if is_running():
+                self._refresh_bridge_state()
+                return
+        except Exception:
+            pass
+        self._on_connect()
+
     def _announce_bridge(self, msg):
         """Surface a bridge status line in the chat; never raise."""
         try:
@@ -2345,6 +2360,9 @@ class SynapsePanel(QtWidgets.QWidget):
         self._persist_picks()
         self._refresh_engine_selector()
         self._chat.append_system_message("Ready for the next task: %s · %s." % (spec.model, facts.location))
+        # Use this model is the one connect a first session needs: it also starts
+        # the bridge, so the separate Connect click is only a re-check.
+        self._ensure_bridge()
         controller = getattr(self, "_notification_controller", None)
         if controller is not None:
             controller.journal.note("connection", "Model checked", "%s · %s. Endpoint metadata was checked; generation has not been tested." % (spec.identity, facts.location),

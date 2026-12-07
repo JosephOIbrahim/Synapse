@@ -440,7 +440,7 @@ def manual_rows() -> list:
     return [
         (MANUAL, "pane tab menu", "restart Houdini -> New Pane Tab > Synapse (title-case in the menu)"),
         (MANUAL, "make a box", 'type "make a box" in the panel -> a real geo node you can Ctrl+Z'),
-        (MANUAL, "bridge button", "if the panel can't reach Houdini: click Connect in the panel footer"),
+        (MANUAL, "bridge button", "Use this model starts the bridge; if the panel can't reach Houdini: click Connect in the panel footer"),
     ]
 
 

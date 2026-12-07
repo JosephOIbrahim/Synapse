@@ -91,7 +91,8 @@ explanation rather than an invented suggestion.
 - **Need more readable text:** use the lightning tools menu's text-size controls.
 - **Need to stop:** use Stop. A running cook/render may still need to finish or be cancelled separately.
 
-The **Connect** button starts the local bridge; it is not the model chooser.
+**Use this model** also starts the local bridge when it is not running. The
+**Connect** button starts or re-checks that bridge; it is not the model chooser.
 It stays labeled Connect. The panel can use an off-main local fallback when a
 tool request was definitely not sent. A lost reply after possible dispatch is
 reported as uncertain and must not trigger an automatic duplicate action.

@@ -54,7 +54,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
 
-Using Ollama? Start its service first. Connect starts the separate Houdini bridge, and Doctor checks the setup without a model.
+Using Ollama? Start its service first. Use this model also starts the Houdini bridge; the Connect button only re-checks it. Doctor checks the setup without a model.
 
 **Setup creates a key, and in the default local mode SYNAPSE listens on this machine only.**
 
