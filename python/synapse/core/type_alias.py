@@ -18,11 +18,24 @@ report the rewrite in their result, so it is never silent.
 
 Pure: the caller passes an ``exists(name) -> bool`` predicate, so this module
 needs no Houdini and is tested directly.
+
+12-07 additions (measured misses on a 40-task run):
+
+- a version the type does not have (``camera::2.0``, ``lop_cam::2.0``) falls
+  back to the bare stem, which Houdini resolves to its latest version;
+- ``lop:`` is read like ``lop_``;
+- in the Lop category only, two renames that need no parm to be right:
+  ``box`` -> ``cube`` and ``grid`` -> ``plane``.
+
+``no_such_type_hint`` answers the Lop misses no rename can fix (``geo``,
+``stagein``, rect/area light names, OBJ light names) with one fixed sentence
+that names the real type to use.
 """
+
 from __future__ import annotations
 
 import re
-from typing import Callable, List, Optional
+from typing import Any, Callable, List, Optional
 
 # Context prefixes a model adds to a type name that Houdini spells bare.
 _PREFIXES = ("lop_", "usd_", "sop_", "obj_", "cop_", "top_", "solaris_", "houdini_")
@@ -31,41 +44,111 @@ _PREFIXES = ("lop_", "usd_", "sop_", "obj_", "cop_", "top_", "solaris_", "houdin
 # before use, like every other candidate.
 _ABBREVIATIONS = {"cam": "camera"}
 
+# Lop only: renames that are right without setting any parm. Each target is
+# still checked against the live registry. Never add a name that needs a parm
+# (rect -> light needs lighttype) or that could mean several types (geo).
+_LOP_SYNONYMS = {"box": "cube", "grid": "plane"}
+
 _SEPARATORS = re.compile(r"[_\-\s]+")
 _LIGHT_FIRST = re.compile(r"light[_\-\s]*([a-z]+)")
+_VERSIONED = re.compile(r"(.+)::([0-9]+(?:\.[0-9]+)*)")
+
+_LIGHT_TYPE = "Create 'light' and set its lighttype parm to '%s'."
+_DOME = "Create 'domelight' for environment or fill light."
+
+# Lop misses no rename can fix -> what to create instead. Keyed by the
+# flattened name (no prefix, version or separators). Every type and lighttype
+# token named here is in the 22.0.400 LOP catalogue (pinned by a test).
+_LOP_NO_SUCH_TYPE = {
+    "geo": "Make geometry with 'sopcreate' (SOPs inside it) or a primitive LOP: "
+           "'sphere', 'cube', 'plane'.",
+    "geometry": "Make geometry with 'sopcreate' (SOPs inside it) or a primitive "
+                "LOP: 'sphere', 'cube', 'plane'.",
+    "stagein": "Bring USD in with 'reference', 'sublayer' or 'loadlayer'.",
+    "ropterrain": "Build terrain with heightfield SOPs inside a 'sopcreate' LOP.",
+    "rect": _LIGHT_TYPE % "UsdLuxRectLight",
+    "rectlight": _LIGHT_TYPE % "UsdLuxRectLight",
+    "arealight": _LIGHT_TYPE % "UsdLuxRectLight",
+    "spherelight": _LIGHT_TYPE % "UsdLuxSphereLight",
+    "disklight": _LIGHT_TYPE % "UsdLuxDiskLight",
+    "cylinderlight": _LIGHT_TYPE % "UsdLuxCylinderLight",
+    "tubelight": _LIGHT_TYPE % "UsdLuxCylinderLight",
+    "pointlight": _LIGHT_TYPE % "point",
+    "hlight": _LIGHT_TYPE % "point",
+    "envlight": _DOME,
+    "environmentlight": _DOME,
+    "ambientlight": _DOME,
+}
 
 
-def candidates(name: str) -> List[str]:
-    """The rewrites to try, in order. Never includes ``name`` itself."""
+def category_name(category: Any) -> str:
+    """'Lop', 'Sop', ... for a hou.NodeTypeCategory or a plain string; '' if
+    unreadable."""
+    if category is None:
+        return ""
+    if isinstance(category, str):
+        return category
+    try:
+        return str(category.name())
+    except (AttributeError, RuntimeError, TypeError):
+        return ""
+
+
+def _forms(name: str, lop: bool) -> List[str]:
+    """Every spelling to try for ``name``, in order, starting with the
+    normalized name itself. [] for names that are deliberate (namespaced,
+    paths) or empty."""
     given = (name or "").strip().lower()
-    if not given or "::" in given or "/" in given:
-        # Versioned or namespaced names are deliberate; leave them alone.
+    if not given or "/" in given:
         return []
+    versioned = _VERSIONED.fullmatch(given)
+    if versioned:
+        # 'camera::2.0' where that version does not exist: try the bare stem,
+        # which Houdini resolves to the latest version.
+        given = versioned.group(1)
+    if "::" in given:
+        # Namespaced ('karma::light', 'labs::x::1.0') is deliberate.
+        return []
+    given = given.replace(":", "_")  # 'lop:cam' reads like 'lop_cam'
     out: List[str] = []
 
     def add(candidate: str) -> None:
-        if candidate and candidate != given and candidate not in out:
+        if candidate and candidate not in out:
             out.append(candidate)
 
+    add(given)
     stems = [given] + [given[len(p):] for p in _PREFIXES if given.startswith(p)]
     for stem in stems:
         flat = _SEPARATORS.sub("", stem)
         for form in (stem, flat):
             add(form)
             add(_ABBREVIATIONS.get(form, ""))
+            if lop:
+                add(_LOP_SYNONYMS.get(form, ""))
         light_first = _LIGHT_FIRST.fullmatch(stem)
         if light_first:
             add(light_first.group(1) + "light")
     return out
 
 
-def resolve(name: str, exists: Callable[[str], bool]) -> Optional[str]:
+def candidates(name: str, category: Any = None) -> List[str]:
+    """The rewrites to try, in order. Never includes ``name`` itself.
+
+    ``category`` (a hou.NodeTypeCategory or its name) enables the Lop-only
+    renames; without it they never fire."""
+    given = (name or "").strip().lower()
+    lop = category_name(category) == "Lop"
+    return [form for form in _forms(name, lop) if form != given]
+
+
+def resolve(name: str, exists: Callable[[str], bool],
+            category: Any = None) -> Optional[str]:
     """The first rewrite of ``name`` that ``exists``, or None.
 
     Call this only after ``name`` itself was rejected. A predicate that raises
     counts as "does not exist" for that candidate.
     """
-    for candidate in candidates(name):
+    for candidate in candidates(name, category):
         try:
             if exists(candidate):
                 return candidate
@@ -77,3 +160,16 @@ def resolve(name: str, exists: Callable[[str], bool]) -> Optional[str]:
 def resolution_note(given: str, resolved: str) -> str:
     """The sentence a result carries when a rewrite was used."""
     return "node type '%s' does not exist; used '%s'" % (given, resolved)
+
+
+def no_such_type_hint(name: str, category: Any) -> Optional[str]:
+    """One fixed sentence for a Lop type that does not exist and that no
+    rename fixes, naming what to create instead; None outside the Lop
+    category or for a name the table does not know."""
+    if category_name(category) != "Lop":
+        return None
+    for form in _forms(name, lop=False):
+        advice = _LOP_NO_SUCH_TYPE.get(_SEPARATORS.sub("", form))
+        if advice:
+            return "'%s' is not a LOP type. %s" % (name, advice)
+    return None

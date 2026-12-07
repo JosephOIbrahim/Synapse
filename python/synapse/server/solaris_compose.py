@@ -135,7 +135,7 @@ def create_lop(parent, type_name: str, name: Optional[str] = None):
             from synapse.core.type_alias import resolve
         except ImportError:
             resolve = None
-        resolved = resolve(t, lop_type_exists) if resolve else None
+        resolved = resolve(t, lop_type_exists, category="Lop") if resolve else None
         if resolved is not None:
             _log.warning("LOP type '%s' does not exist; using '%s'", type_name, resolved)
             t = resolved
