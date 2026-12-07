@@ -801,9 +801,12 @@ class KnowledgeIndex:
             if "description" in topic_data:
                 answer_parts.append(topic_data["description"])
 
-            # Enrich with reference file content if topic maps to one
+            # Enrich with reference file content if topic maps to one. A topic
+            # with an h22_card is a self-contained, catalogue-checked card: the
+            # H21-era reference head would be appended under it unchecked, and
+            # can contradict it, so it is not added.
             ref_key = topic_data.get("reference_file", best_topic)
-            if ref_key in self._reference_files:
+            if "h22_card" not in topic_data and ref_key in self._reference_files:
                 # Include first section (up to 500 chars)
                 ref_content = self._reference_files[ref_key][:500]
                 answer_parts.append(f"\n---\nReference:\n{ref_content}")

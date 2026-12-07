@@ -126,3 +126,29 @@ def test_h22_cards_are_sized_for_the_small_window(index):
     over = {t: len(d.get("description", "")) for t, d in index.items()
             if isinstance(d, dict) and "h22_card" in d and len(d.get("description", "")) > 1500}
     assert over == {}, f"card descriptions over 1,500 chars: {over}"
+
+
+def test_card_topics_are_served_without_the_old_reference_head(tmp_path):
+    """A topic with an h22_card is served as the card alone: the H21-era reference
+    file head (first 500 chars) is not appended under it, checked or not."""
+    from synapse.routing.knowledge import KnowledgeIndex
+
+    meta = tmp_path / "documentation" / "_metadata"
+    meta.mkdir(parents=True)
+    refs = tmp_path / "skills" / "houdini21-reference"
+    refs.mkdir(parents=True)
+    (refs / "mpm_old.md").write_text("# Old\n\nUse mpmconfigure first.\n", encoding="utf-8")
+    (refs / "plain_old.md").write_text("# Plain\n\nreference body\n", encoding="utf-8")
+    topics = {
+        "mpm_card": {"summary": "MPM", "description": "mpmsource -> mpmsolver",
+                     "keywords": ["mpmcard"], "reference_file": "mpm_old",
+                     "h22_card": {"build": "22.0.400", "nodes": [], "parms": [], "inputs": []}},
+        "plain": {"summary": "Plain", "description": "d", "keywords": ["plaintopic"],
+                  "reference_file": "plain_old"},
+    }
+    (meta / "semantic_index.json").write_text(json.dumps(topics), encoding="utf-8")
+    ki = KnowledgeIndex(rag_root=str(tmp_path))
+    card = ki.lookup("mpmcard")
+    assert card.topic == "mpm_card" and "mpmconfigure" not in card.answer
+    assert "Reference:" not in card.answer
+    assert "reference body" in ki.lookup("plaintopic").answer   # non-card topics unchanged
