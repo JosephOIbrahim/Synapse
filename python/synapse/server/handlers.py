@@ -1860,6 +1860,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         """Handle set_parm command."""
         if not HOU_AVAILABLE:
             raise HoudiniUnavailableError()
+        if payload.get("parms") is not None:
+            return SynapseHandler._handle_set_parms(self, payload)
 
         node_path = resolve_param(payload, "node")
         parm_name = resolve_param(payload, "parm")
@@ -2065,6 +2067,152 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         return _with_parm_repair_note(run_on_main(_on_main, label="handlers:_handle_set_parm"),
                                       repaired, parm_name)
+
+    def _handle_set_parms(self, payload: Dict) -> Dict:
+        """set_parm's `parms` form: several parameters on one node, one call.
+
+        BATCHPARMS (12-08). Every name resolves the way the single form does
+        (the name itself, its USD alias, a parm tuple, then parm repair with a
+        menu-value check), and every entry is resolved before anything is
+        written. A name that does not resolve refuses the whole call, naming
+        every such name with its hint. The resolved parms then go to
+        author_parm_write as ONE write, so its checks (animated, referenced)
+        run on all of them before the first setter: all or nothing, one undo
+        group, one receipt. A `parm`/`value` pair beside `parms` joins the set.
+        A queued write (`queued`/`expect`) is per parameter and is refused here.
+        """
+        from .main_thread import run_on_main
+        from .parm_authored import WRITE_MODES, author_parm_write, write_refusal
+
+        node_path = resolve_param(payload, "node")
+        raw = payload.get("parms")
+        mode = payload.get("mode", "refuse")
+        frame = payload.get("frame")
+        request_context = {"request_id": payload.get("request_id"),
+                           "node": node_path, "parm": None,
+                           "expected_session": getattr(self, "_session_id", None)}
+
+        def refuse(message, code):
+            return write_refusal(message + " Nothing was written.", code=code,
+                                 request=request_context, mode=mode,
+                                 values=[raw], frame=frame,
+                                 queued=bool(payload.get("queued")),
+                                 expect=payload.get("expect"))
+
+        if not isinstance(raw, dict) or not raw:
+            raise refuse("'parms' must be a non-empty object of {name: value}.",
+                         "parm.parms_invalid")
+        if payload.get("queued") or payload.get("expect") is not None:
+            raise refuse("A queued write (`queued`/`expect`) names one parameter; "
+                         "send it with `parm` and `value`, not `parms`.",
+                         "parm.parms_queued")
+        if mode not in WRITE_MODES:
+            raise refuse(f"Unknown mode {mode!r}. Use one of: {', '.join(WRITE_MODES)}.",
+                         "parm.mode_invalid")
+        if frame is not None and (isinstance(frame, bool)
+                                  or not isinstance(frame, (int, float))):
+            raise refuse("'frame' must be a number.", "parm.precondition_invalid")
+
+        entries = []
+        if payload.get("parm") is not None:
+            single = payload.get("parm")
+            if single in raw and raw[single] != payload.get("value"):
+                raise refuse(f"'{single}' is given twice with different values.",
+                             "parm.parms_invalid")
+            if single not in raw:
+                entries.append((str(single), payload.get("value")))
+        entries += [(str(k), v) for k, v in raw.items()]
+        for name, value in entries:
+            for v in (value if isinstance(value, (list, tuple)) else [value]):
+                if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+                    raise ValueError(
+                        f"Can't set {name} to a non-finite number — that would "
+                        "corrupt the parameter. Use finite numbers. Nothing was written.")
+
+        def _target(node, name, value):
+            """(resolved name, parms, values, requested-if-repaired) or None."""
+            requested = None
+            encoded = USD_PARM_ALIASES.get(name.lower())
+            parm = node.parm(name)
+            if parm is None and encoded and node.parm(encoded) is not None:
+                name, parm = encoded, node.parm(encoded)
+            tup = node.parmTuple(name)
+            if tup is None and encoded and node.parmTuple(encoded) is not None:
+                if parm is None:
+                    name = encoded
+                tup = node.parmTuple(encoded)
+            if parm is None and tup is None:
+                fixed = _repair_parm_name(node, name, value, check_value=True)
+                if fixed is None:
+                    return None
+                requested, name = name, fixed
+                parm, tup = node.parm(fixed), node.parmTuple(fixed)
+            if isinstance(value, (list, tuple)) and tup is not None and len(tup) > 1:
+                return name, list(tup), list(value), requested
+            if parm is not None:
+                return name, [parm], [value], requested
+            if tup is not None:
+                values = list(value) if isinstance(value, (list, tuple)) else [value] * len(tup)
+                return name, list(tup), values, requested
+            return None
+
+        def _on_main():
+            request_context["observed_session"] = getattr(self, "_session_id", None)
+            try:
+                request_context["observed_frame"] = hou.frame()
+            except (RuntimeError, AttributeError, TypeError) as exc:
+                _log.debug("observed frame unavailable for the receipt: %s", exc)
+                request_context["observed_frame"] = None
+            node = hou.node(node_path)
+            if node is None:
+                raise NodeNotFoundError(node_path)
+            resolved, missing = [], []
+            for name, value in entries:
+                found = _target(node, name, value)
+                if found is None:
+                    missing.append(name)
+                else:
+                    resolved.append(found)
+            if missing:
+                hints = []
+                for name in missing:
+                    hint = (_suggest_parms(node, name) or "").strip()
+                    hints.append(f"{name}: {hint}" if hint else name)
+                raise ParameterError(node_path, ", ".join(missing),
+                                     suggestion="; ".join(hints) + ". Nothing was written")
+            parms, values = [], []
+            for _name, ps, vs, _req in resolved:
+                if len(vs) != len(ps):
+                    raise refuse(f"{len(vs)} value(s) for {len(ps)} component(s) of "
+                                 f"'{_name}'.", "parm.arity_mismatch")
+                parms += ps
+                values += vs
+            request_context["parm"] = [r[0] for r in resolved]
+            with hou.undos.group("synapse_set_parm"):
+                applied = author_parm_write(parms, values, mode, request=request_context,
+                                            frame=frame)
+            result = {"node": node_path, "parm": [r[0] for r in resolved],
+                      "parms": {r[0]: v for r, (_n, v) in zip(resolved, entries)},
+                      **applied, **undo_receipt("synapse_set_parm")}
+            notes = [(req, name) for name, _p, _v, req in resolved if req]
+            if notes:
+                from ..core.parm_repair import resolution_note
+                result["parm_requested"] = {name: req for req, name in notes}
+                result["note"] = "; ".join(resolution_note(req, name) for req, name in notes)
+            for (name, _p, _v, _r), (_n, value) in zip(resolved, entries):
+                if ("intensity" in name.lower() and isinstance(value, (int, float))
+                        and not isinstance(value, bool) and value > 1.0):
+                    try:
+                        if "light" in node.type().name().lower():
+                            result["warning"] = (
+                                "Intensity is usually 1.0 — consider using "
+                                "exposure for brightness control (Lighting Law)")
+                    except (RuntimeError, AttributeError, TypeError) as e:
+                        _log.debug("Lighting Law check skipped: %s", e)
+                    break
+            return result
+
+        return run_on_main(_on_main, label="handlers:_handle_set_parms")
 
     # =========================================================================
     # SCENE HANDLERS
