@@ -503,7 +503,10 @@ def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None, c
             on_round({"round": rnd, "wall_s": round(wall, 2), "prompt_n": usage.get("input_tokens"),
                       "pred_n": usage.get("output_tokens"), "stop_reason": stop_reason,
                       "tools": [b["name"] for b in calls], "types": types, "failed_creates": rf,
-                      "inputs": [b.get("input") or {} for b in calls]})
+                      "inputs": [b.get("input") or {} for b in calls],
+                      # the canned reply and what landed, per call, so a run can be audited
+                      # after the fact (repairs used, writes refused); the grader reads `sides`
+                      "replies": [r for r, _ in results], "sides": sides})
         if not calls:
             ended_by = "model" if stop_reason != "length" else "length"
             break
@@ -549,10 +552,14 @@ def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=Non
     or a failed startup guard, scores FAILED_SCORE (1e9), never a count.
 
     The number is charged_rounds over every task. Failed creates, completed and
-    correct tasks, all-task p90, bad parm names and the rig task's own mean wall
+    correct tasks, p90 over every task but the rig task, bad parm names and the rig
+    task's own mean wall
     time are no-worse gates against the base."""
     multi = [r["task_wall_s"] for r in rows if r["cls"] == SCORED_CLASS]
-    walls = [r["task_wall_s"] for r in rows]
+    # p90 leaves out the rig task: its reps take ~20 s and sit on the p90 cut, so
+    # p90 measured how many rig reps finished, not speed (2026-12-08 A/B). The rig
+    # task keeps its own gate, rig_s.
+    walls = [r["task_wall_s"] for r in rows if r.get("task") != RIG_TASK]
     failed = sum(r["failed_creates"] for r in rows)
     done = sum(1 for r in rows if r["completed"])
     correct = sum(1 for r in rows if r.get("correct"))

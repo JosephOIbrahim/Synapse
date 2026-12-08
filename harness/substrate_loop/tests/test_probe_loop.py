@@ -119,6 +119,19 @@ def test_a_one_node_task_that_lands_is_completed_and_wired():
     assert result["is_error"] is False and "/stage/camera1" in result["content"]
 
 
+def test_each_round_records_the_replies_and_what_landed():
+    """The run files carry each call's canned reply and side record, so repairs
+    and refusals can be audited after a run (the 2026-12-08 A/B could not)."""
+    prov = Scripted(("tool_use", [call("houdini_create_node", type="cameraa_lop")]),
+                    ("tool_use", [call("houdini_create_node", 1, type="camera")]),
+                    ("end_turn", []))
+    seen = []
+    pl.run_task(prov, "sys", [], task(0), False, ".", None, on_round=seen.append)
+    assert [len(r["replies"]) for r in seen] == [1, 1, 0] and [len(r["sides"]) for r in seen] == [1, 1, 0]
+    assert seen[0]["replies"][0]["status"] == "error" and isinstance(seen[0]["sides"][0], dict)
+    json.dumps(seen)  # the rows go to a jsonl file
+
+
 def test_a_wrong_type_name_counts_as_a_failed_create_and_goes_back_as_an_error():
     prov = Scripted(("tool_use", [call("houdini_create_node", type="cameraa_lop")]),
                     ("tool_use", [call("houdini_create_node", 1, type="camera")]),
@@ -178,7 +191,16 @@ def test_the_score_is_charged_rounds_when_every_gate_holds():
     line = pl.score(rows, **OPEN)
     assert _value(line) == 2 * 3 + 3 * 2 and "GATED" not in line and "completed=5/5" in line
     assert "multi_mean_s=3.0" in line, "the multi class's mean wall time stays on the line for the record"
-    assert "p90_done_s=60.0" in line, "p90 is over every task"
+    assert "p90_done_s=60.0" in line, "p90 is over every task but the rig task"
+
+
+def test_p90_leaves_out_the_rig_task():
+    """The rig task's ~20 s reps sat on the p90 cut, so p90 tracked how many rig
+    reps finished (2026-12-08 A/B). It has its own gate, rig_s."""
+    rows = _rows([30.0] * 5, task=pl.RIG_TASK) + _rows([1.0, 2.0, 3.0], task=0)
+    line = pl.score(rows, **{**OPEN, "max_p90": 3.0})
+    assert "p90_done_s=3.0" in line and "GATED" not in line
+    assert "rig_s=30.0" in line
 
 
 def test_an_incorrect_task_is_charged_the_round_cap():
@@ -193,7 +215,7 @@ def test_an_incorrect_task_is_charged_the_round_cap():
     ("max_failed_creates", 1, _rows([1.0, 2.0], failed=1)),
     ("min_completed", 1, _rows([1.0, 2.0], done=False)),
     ("min_correct", 2, _rows([1.0]) + _rows([2.0], correct=False)),
-    ("max_p90", 1.5, _rows([1.0, 2.0])),
+    ("max_p90", 1.5, _rows([1.0, 2.0], task=6)),
     ("max_bad_parms", 0, _rows([1.0], bad_parms=1)),
     ("max_rig_s", 1.0, _rows([1.0, 2.0])),
     ("max_rig_s", 100.0, _rows([1.0, 2.0], task=6)),  # the rig task never ran

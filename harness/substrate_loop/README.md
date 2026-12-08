@@ -208,7 +208,7 @@ worker that digs through history.
   - failed creates,
   - completed tasks,
   - correct tasks,
-  - all-task p90,
+  - p90 over every task but the rig task (which has its own time gate),
   - unknown parm names.
 - **Handler proof:** `contracts/test_set_parm_parms_contract.py` runs on every candidate.
   The `parms` form must land the same writes as the single form for an alias
