@@ -53,6 +53,26 @@ def _fake_claude(monkeypatch, stdout):
     return seen
 
 
+def _flag_values(cmd, flag):
+    """The arguments after `flag`, up to the next flag."""
+    out = []
+    for a in cmd[cmd.index(flag) + 1:]:
+        if a.startswith("--"):
+            break
+        out.append(a)
+    return out
+
+
+def test_a_deny_path_with_a_comma_is_refused_not_split(tmp_path):
+    with pytest.raises(workers.WorkerError, match="cannot carry"):
+        workers.claude_worker_cmd(TIER, _ctx(tmp_path / "wt", [tmp_path / "a,b"]), "go")
+
+
+def test_each_rule_is_its_own_argument(tmp_path):
+    cmd = workers.claude_worker_cmd(TIER, _ctx(tmp_path / "wt", [tmp_path / "hold"]), "go")
+    assert all("," not in r for r in _flag_values(cmd, "--disallowedTools") + _flag_values(cmd, "--allowedTools"))
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="a Windows drive path")
 def test_rule_paths_are_absolute_in_claudes_form():
     assert workers.rule_path("C:/synapse-build/loop-holdout") == "//c/synapse-build/loop-holdout"
@@ -61,8 +81,8 @@ def test_rule_paths_are_absolute_in_claudes_form():
 def test_the_command_confines_file_tools_and_denies_the_holdout(tmp_path):
     hold = tmp_path / "loop-holdout"
     cmd = workers.claude_worker_cmd(TIER, _ctx(tmp_path / "wt", [hold]), "go")
-    allowed = cmd[cmd.index("--allowedTools") + 1].split(",")
-    denied = cmd[cmd.index("--disallowedTools") + 1].split(",")
+    allowed = _flag_values(cmd, "--allowedTools")
+    denied = _flag_values(cmd, "--disallowedTools")
     assert "Read" not in allowed and "Read(./**)" in allowed and "Edit(./**)" in allowed
     assert {"Bash", "WebFetch", "WebSearch"} <= set(denied)
     assert f"Read({workers.rule_path(str(hold))}/**)" in denied
@@ -200,7 +220,7 @@ def test_the_worker_runs_without_the_users_hooks_mcp_or_memory(monkeypatch, tmp_
     settings = json.loads(cmd[cmd.index("--settings") + 1])
     assert settings["disableAllHooks"] is True and settings["autoMemoryEnabled"] is False
     assert "--strict-mcp-config" in cmd and "--disable-slash-commands" in cmd
-    assert {"Agent", "PowerShell", "Bash"} <= set(cmd[cmd.index("--disallowedTools") + 1].split(","))
+    assert {"Agent", "PowerShell", "Bash"} <= set(_flag_values(cmd, "--disallowedTools"))
     assert seen["kw"].get("encoding") == "utf-8", "the transcript is UTF-8, not the Windows code page"
 
 

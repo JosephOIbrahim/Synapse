@@ -218,6 +218,13 @@ and end-turn-on-build). Those come in later as a separate measured candidate.
 Run `python -B probes/probe_loop.py - check --repo <tree> --selfcheck` to try
 the guards without a server.
 
+The base runs come from `probes/base_runs.py`:
+`python -B probes/base_runs.py --stop-at <UTC, e.g. 2026-12-08T03:10Z> --repo <tree> --out-dir <outside the repo>`.
+It runs probe_loop three times, scored with wide gates and with the latency
+knobs removed from the environment. It refuses to start, and stops before the
+next run, while any `houdini*` or `hython*` process is running or the process
+list cannot be read. A run still going at `--stop-at` is killed.
+
 ---
 
 ## Ship a substrate run (Moneta, Hanish, Octavius)

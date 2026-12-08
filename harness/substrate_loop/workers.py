@@ -234,14 +234,18 @@ def claude_worker_cmd(tier: dict, ctx: dict, prompt: str) -> list[str]:
     checked after the fact from the transcript (outside_paths), which does not
     depend on how claude reads these rules."""
     deny = ["Bash", "PowerShell", "WebFetch", "WebSearch", "NotebookEdit", "Task", "Agent", "Skill"]
-    for d in ctx.get("deny_paths", []):
+    for d in map(str, ctx.get("deny_paths", [])):
+        if any(c in d for c in ',()"'):
+            # Rules are passed one per argument, but a comma or paren inside a rule's
+            # path is still ambiguous to claude's rule parser: refuse, never guess.
+            raise WorkerError(f"a deny path holds a character the permission rules cannot carry: {d}")
         deny += [f"{tool}({rule_path(d)}/**)" for tool in ("Read", "Edit", "Write", "Glob", "Grep")]
     return claude_base_cmd(tier) + [
         "-p", prompt, "--model", tier["model"], "--output-format", "stream-json", "--verbose",
         "--max-turns", str(tier.get("max_turns", 25)),
         "--permission-mode", "acceptEdits",
-        "--allowedTools", "Read(./**),Edit(./**),Write(./**),Glob,Grep",
-        "--disallowedTools", ",".join(deny),
+        "--allowedTools", "Read(./**)", "Edit(./**)", "Write(./**)", "Glob", "Grep",
+        "--disallowedTools", *deny,
         # Nothing from the user's own setup: no hooks (the repo's hooks talk to the
         # live seat), no MCP servers, no skills or commands, no auto-memory that
         # would outlive a discarded attempt.
