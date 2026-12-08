@@ -57,7 +57,7 @@ read, plus the multi class's mean wall time and set pairs for the record.
 Each --score run writes into its own score-<stamp>-<pid> folder under --out-dir.
 
 --holdout-score prints, with no gates (the loop compares it against a fresh base run):
-    HOLDOUT_SCORE mean_s=<x> correct=<c>/<k> failed_creates=<n> completed=<m>/<k>
+    HOLDOUT_SCORE charged_rounds=<r> mean_s=<x> correct=<c>/<k> failed_creates=<n> completed=<m>/<k>
 into its own holdout-<stamp>-<pid> folder.
 
 Knobs (environment): SYNAPSE_END_TURN_ON_BUILD=1, SYNAPSE_CUSTOM_MAX_TOKENS=<n>.
@@ -400,8 +400,9 @@ def holdout_score(rows):
     between the candidate and a fresh base run."""
     walls = [r["task_wall_s"] for r in rows]
     mean = round(sum(walls) / len(walls), 3) if walls else FAILED_SCORE
-    return ("HOLDOUT_SCORE mean_s=%s correct=%d/%d failed_creates=%d completed=%d/%d"
-            % (mean, sum(1 for r in rows if r.get("correct")), len(rows),
+    charged = charged_rounds(rows) if rows else FAILED_SCORE
+    return ("HOLDOUT_SCORE charged_rounds=%s mean_s=%s correct=%d/%d failed_creates=%d completed=%d/%d"
+            % (charged, mean, sum(1 for r in rows if r.get("correct")), len(rows),
                sum(r["failed_creates"] for r in rows), sum(1 for r in rows if r["completed"]), len(rows)))
 
 

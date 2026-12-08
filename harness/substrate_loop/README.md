@@ -213,7 +213,8 @@ worker that digs through history.
 It stays a draft until three scored and three holdout knobs-off base runs at
 8 reps fill in its `GATE_*` values, `min_delta` and the holdout's slack values,
 by the rules in the mission's `_gate_values_note`. Correct may drop at most one
-task below the base minimum, and no gate goes below 0.
+task below the base minimum, and no gate goes below 0. The holdout is checked on
+charged rounds too (one spread of slack); its wall time is a lax check only.
 
 **Stop condition:** if `min_delta` (3x the spread of the base charged rounds)
 is more than about a quarter of the base median, this task set cannot measure

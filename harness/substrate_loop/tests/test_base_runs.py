@@ -122,8 +122,9 @@ def _score(charged, failed=10, bad=12, p90=8.0, rig=20.0, completed=26, correct=
             "rig_s": rig, "completed": completed, "correct": correct}
 
 
-def _hold(mean, correct=10, completed=11, failed=2):
-    return {"mean_s": mean, "correct": correct, "completed": completed, "failed_creates": failed}
+def _hold(mean, correct=10, completed=11, failed=2, charged=40):
+    return {"charged_rounds": charged, "mean_s": mean, "correct": correct, "completed": completed,
+            "failed_creates": failed}
 
 
 def test_read_line_takes_the_last_score_line():
@@ -139,12 +140,13 @@ def test_the_fill_rules_on_the_2026_12_08_numbers():
     """The three 2-rep runs (charged 106/103/111): every rule, and the weak gates fixed."""
     scored = [_score(106, 10, 14, 9.35, 21.54, 26, 24), _score(103, 8, 10, 6.33, 16.68, 27, 21),
               _score(111, 17, 12, 8.37, 25.21, 25, 19)]
-    p = br.propose_fill(scored, [_hold(3.0), _hold(3.5, 9, 10, 3), _hold(3.2, 11, 11, 2)])
+    p = br.propose_fill(scored, [_hold(3.0, charged=40), _hold(3.5, 9, 10, 3, charged=46),
+                                 _hold(3.2, 11, 11, 2, charged=43)])
     assert p["gates"] == {"GATE_FAILED_CREATES": 26, "GATE_BAD_PARMS": 18, "GATE_P90_S": 12.37,
                           "GATE_RIG_S": 33.74, "GATE_COMPLETED": 23, "GATE_CORRECT": 18}
     assert p["min_delta"] == 24 and p["base_median"] == 106 and p["keep_needs_at_most"] == 82
     assert p["stop"] is False
-    assert p["holdout"] == {"HOLDOUT_SLACK_S": 1.5, "HOLDOUT_SLACK_COUNT": 2}
+    assert p["holdout"] == {"HOLDOUT_SLACK_ROUNDS": 6, "HOLDOUT_SLACK_S": 1.5, "HOLDOUT_SLACK_COUNT": 2}
 
 
 def test_correct_drops_at_most_one_task_and_nothing_goes_below_zero():
@@ -163,6 +165,7 @@ def test_no_fill_from_a_gated_or_short_base():
     assert "gates" not in br.propose_fill([_score(100), _score(1e9), _score(101)], [])
     assert "gates" not in br.propose_fill([_score(100), _score(101)], [])
     assert "holdout" not in br.propose_fill([], [_hold(3.0), _hold(1e9), _hold(3.1)])
+    assert "holdout" not in br.propose_fill([], [_hold(3.0), _hold(3.2, charged=1e9), _hold(3.1)])
 
 
 def test_output_inside_the_repo_is_refused(tmp_path):

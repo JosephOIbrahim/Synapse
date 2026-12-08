@@ -115,7 +115,9 @@ def propose_fill(scored: list[dict], holdout: list[dict]) -> dict:
     completed takes the lowest minus one spread (at least -1); correct takes the
     lowest minus one task; nothing goes below 0. min_delta is 3x the spread of
     charged_rounds (at least 1), and the mission stops (widen the task set) when
-    that is more than a quarter of the base median."""
+    that is more than a quarter of the base median. Holdout: charged_rounds may
+    be worse by one spread (at least 1), like the no-worse gates; mean_s by 3x
+    its spread, a lax wall-time check; the counts by their largest spread."""
     out: dict = {"problems": []}
     if len(scored) < 3:
         out["problems"].append(f"{len(scored)} scored base runs, the rules need 3")
@@ -145,12 +147,13 @@ def propose_fill(scored: list[dict], holdout: list[dict]) -> dict:
                                    f"{base:g}: stop and widen the task set")
     if len(holdout) < 3:
         out["problems"].append(f"{len(holdout)} holdout base runs, the slack rules need 3")
-    elif any(h.get("mean_s") in (None, FAILED_SCORE) for h in holdout):
+    elif any(h.get(k) in (None, FAILED_SCORE) for h in holdout for k in ("charged_rounds", "mean_s")):
         out["problems"].append("a holdout base run read the failure score: no slack from these runs")
     else:
         def hc(k):
             return [h[k] for h in holdout]
         out["holdout"] = {
+            "HOLDOUT_SLACK_ROUNDS": int(max(1, _spread(hc("charged_rounds")))),
             "HOLDOUT_SLACK_S": round(3 * _spread(hc("mean_s")), 3),
             "HOLDOUT_SLACK_COUNT": int(max(1, max(_spread(hc(k)) for k in ("correct", "completed",
                                                                            "failed_creates")))),

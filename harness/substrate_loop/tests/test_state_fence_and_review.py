@@ -236,3 +236,17 @@ def test_the_mission_scores_charged_rounds_at_8_reps_and_states_the_stop_conditi
     assert not {"--max-rounds", "--min-multi-set-pairs"} & set(mission["metric"]["cmd"])
     assert "quarter" in mission["_stop_condition"] and "widen the task set" in mission["_stop_condition"].lower()
     assert "lowest minus one task" in mission["_gate_values_note"] and "below 0" in mission["_gate_values_note"]
+
+
+def test_the_holdout_is_checked_on_charged_rounds_and_its_line_reads():
+    import re
+    mission, _, _, _ = loop.load_config(str(HERE / "missions" / "synapse_fewer_rounds.json"))
+    checks = {c["name"]: c for c in mission["holdout"]["checks"]}
+    assert checks["charged_rounds"]["slack"] == "HOLDOUT_SLACK_ROUNDS" and checks["charged_rounds"]["direction"] == "min"
+    rows = [{"cls": "one", "task_wall_s": 2.0, "rounds": 2, "correct": True, "failed_creates": 0, "completed": True},
+            {"cls": "one", "task_wall_s": 4.0, "rounds": 1, "correct": False, "failed_creates": 1, "completed": False}]
+    line = pl.holdout_score(rows)
+    got = {n: float(re.search(c["regex"], line).group(1)) for n, c in checks.items()}
+    assert got == {"charged_rounds": 2 + pl.MAX_ROUNDS, "tasks": 2, "correct": 1, "completed": 1,
+                   "failed_creates": 1, "mean_s": 3.0}
+    assert f"charged_rounds={pl.FAILED_SCORE}" in pl.holdout_score([])

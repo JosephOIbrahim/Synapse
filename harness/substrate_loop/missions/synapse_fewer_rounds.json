@@ -1,5 +1,5 @@
 {
-  "draft": "not runnable until three scored and three holdout knobs-off base runs at 8 reps (probes/base_runs.py, one slot) fill in the GATE_* values, min_delta, HOLDOUT_SLACK_S and HOLDOUT_SLACK_COUNT by the rules in _gate_values_note, the stop condition does not fire, and an Opus review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
+  "draft": "not runnable until three scored and three holdout knobs-off base runs at 8 reps (probes/base_runs.py, one slot) fill in the GATE_* values, min_delta, HOLDOUT_SLACK_ROUNDS, HOLDOUT_SLACK_S and HOLDOUT_SLACK_COUNT by the rules in _gate_values_note, the stop condition does not fire, and an Opus review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
   "_why": "Seat model (llama.cpp behind the Custom engine, 127.0.0.1:18442): decode is about 73% of round time at about 24 ms per token. In the latency thread's p2-m4-after run, the slow rounds are legitimate multi-call rounds, not runaway ones: task 7 ('set up a key light, a fill light and a rim light') writes 9-21 houdini_set_parm calls in one round, 505-1184 completion tokens, 12-29 s. A token cap cannot win that time back; fewer tokens per call, or fewer calls, can.",
   "id": "synapse_fewer_rounds",
   "target": "synapse",
@@ -43,7 +43,7 @@
     "direction": "min",
     "timeout_s": 5400
   },
-  "_gate_values_note": "Fill from three scored and three holdout knobs-off base runs at 8 reps on the restarted server (probes/base_runs.py runs all six in one slot, with wide gates so none is gated, and prints these values as its summary; every count scales with reps, so values from any other rep count do not apply). A rule, never a raw extreme: a fourth like-for-like run beats the max of three one time in four, so a bare max would gate the setup's own base runs and the fresh base runs. Max-type gates (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_RIG_S) take the highest of the three plus one spread (max - min), and at least +1 for counts. GATE_COMPLETED takes the lowest minus one spread, and at least -1. GATE_CORRECT takes the lowest minus one task: correct may not drop more than one task below the base minimum (one spread let a drop from 21 to 14 of 28 through). No gate goes below 0. min_delta = 3x the spread of the three charged_rounds values, at least 1. From the three holdout runs: HOLDOUT_SLACK_S = at least 3x the spread of mean_s; HOLDOUT_SLACK_COUNT = the largest spread of correct, completed and failed_creates, and at least 1. The loop refuses a run whose base reads the failure score (failed_score), and discards a keep whose fresh base run reads it.",
+  "_gate_values_note": "Fill from three scored and three holdout knobs-off base runs at 8 reps on the restarted server (probes/base_runs.py runs all six in one slot, with wide gates so none is gated, and prints these values as its summary; every count scales with reps, so values from any other rep count do not apply). A rule, never a raw extreme: a fourth like-for-like run beats the max of three one time in four, so a bare max would gate the setup's own base runs and the fresh base runs. Max-type gates (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_RIG_S) take the highest of the three plus one spread (max - min), and at least +1 for counts. GATE_COMPLETED takes the lowest minus one spread, and at least -1. GATE_CORRECT takes the lowest minus one task: correct may not drop more than one task below the base minimum (one spread let a drop from 21 to 14 of 28 through). No gate goes below 0. min_delta = 3x the spread of the three charged_rounds values, at least 1. From the three holdout runs, by the same rules: the holdout's main check is charged_rounds, and HOLDOUT_SLACK_ROUNDS = one spread of its three values, at least 1 (a no-worse gate); HOLDOUT_SLACK_COUNT = the largest spread of correct, completed and failed_creates, at least 1; wall time is a lax no-worse check only, HOLDOUT_SLACK_S = 3x the spread of mean_s. The loop refuses a run whose base reads the failure score (failed_score), and discards a keep whose fresh base run reads it.",
   "min_delta": 1.0,
   "_stop_condition": "Stop, and do not fill the gates, if min_delta (3x the spread of the three base charged_rounds) is more than about a quarter of the base median charged_rounds: this task set cannot measure the mission at 8 reps. Widen the task set or pick another target; never relax the 3x rule. base_runs.py's summary reports it as stop: true.",
   "base_repeats": 3,
@@ -73,6 +73,12 @@
     "timeout_s": 2400,
     "checks": [
       {
+        "name": "charged_rounds",
+        "regex": "HOLDOUT_SCORE charged_rounds=([0-9.e+]+)",
+        "direction": "min",
+        "slack": "HOLDOUT_SLACK_ROUNDS"
+      },
+      {
         "name": "tasks",
         "regex": "HOLDOUT_SCORE .*correct=\\d+/(\\d+)",
         "direction": "max",
@@ -98,7 +104,7 @@
       },
       {
         "name": "mean_s",
-        "regex": "HOLDOUT_SCORE mean_s=([0-9.e+]+)",
+        "regex": "HOLDOUT_SCORE .*mean_s=([0-9.e+]+)",
         "direction": "min",
         "slack": "HOLDOUT_SLACK_S"
       }
@@ -161,7 +167,7 @@
   ],
   "_forbid_note": "A tripwire, not a fence. The scorer no longer imports the candidate (a child process does), but the gate tests and the child run candidate code with full filesystem rights; the loop re-checks scope, ignored writes and the base worktree after every step that runs it. 'holdout' is forbidden in added code: candidate code runs in the tree child with full filesystem rights and could read the holdout file, or tell a holdout run from a scored one, without any tool call in the worker's transcript. A tripwire only: an obfuscated path gets past it.",
   "pins": {
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "6e11171454cf6ebdc22dd81696f376339bceb7c0560b45a7bd5a2311ac72f63f",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "a776e8d0095618c57a77b5258112c903212e63c454e7d5d00514c31494d94eac",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "9b4120f75e967318109fa333440f528a65ec22179cf7b1ada9f2d59d1245f6b3",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "284688631d2919a4e08e2a0ea6fe22a0baae95dfff8e9a963b1ff290b0ba3da9",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e10c5c40f044813694628e8bd60c34b5e037dfeb231a9a27257290127f9873c9",
