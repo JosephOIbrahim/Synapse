@@ -157,3 +157,56 @@ def test_get_reads_the_real_parm_and_says_so(monkeypatch):
     out = handlers.SynapseHandler._handle_get_parm(None, {"node": "/stage/camera1", "parm": "focal"})
     assert out["parm"] == "focalLength" and out["value"] == 50.0
     assert out["parm_requested"] == "focal"
+
+
+# -- 12-08 follow-ups: USD attribute names, ranked not-found hints ------------
+
+@pytest.mark.parametrize("given", ["inputs:intensity", "inputs:Intensity", "light:inputs:intensity"])
+def test_a_usd_attribute_name_resolves_to_its_encoded_parm(given):
+    assert res(given, LIGHT2) == INT
+
+
+def test_a_namespaced_name_never_invents_a_parm():
+    assert res("inputs:shaping:cone:angle", LIGHT2) is None
+    assert res("inputs:", LIGHT2) is None
+
+
+@pytest.mark.parametrize("given,first", [
+    ("inputs:intensity", INT), ("light_intensity", INT), ("intensty", INT),
+    ("lighttyp", "lighttype"), ("focal", "focalLength"),
+])
+def test_similar_ranks_the_real_parm_first(given, first):
+    names = sorted(LIGHT2 | {"focalLength", "xn__inputsexposure_vya"})
+    got = R.similar(given, names, ALIASES)
+    assert got and got[0] == first
+
+
+@pytest.mark.parametrize("given", ["inputs:intensity", "intensity_x", "lighttyp", "exposurex"])
+def test_similar_never_offers_a_short_name_on_a_substring(given):
+    assert not {"tx", "ty", "tz"} & set(R.similar(given, sorted(LIGHT2), ALIASES))
+
+
+def test_similar_is_empty_for_nothing_alike():
+    assert R.similar("zzzz", sorted(LIGHT2), ALIASES) == []
+    assert R.similar("intensity", [], ALIASES) == []
+
+
+class _LabelParm:
+    def __init__(self, name, label):
+        self._name, self._label = name, label
+
+    def name(self):
+        return self._name
+
+    def parmTemplate(self):
+        return SimpleNamespace(label=lambda: self._label)
+
+
+def test_the_not_found_hint_names_the_encoded_parm_with_its_label():
+    from synapse.server.handler_helpers import _suggest_parms
+    parms = {n: _LabelParm(n, lbl) for n, lbl in
+             [("tx", "Translate"), ("ty", "Translate"), (INT, "Intensity"), ("lighttype", "Light Type")]}
+    node = SimpleNamespace(parms=lambda: list(parms.values()), parm=lambda n: parms.get(n))
+    hint = _suggest_parms(node, "inputs:intensity")
+    assert "%s (Intensity)" % INT in hint
+    assert "ty" not in hint.replace(INT, "").replace("Intensity", "").split("Similar parameters:")[1].split(", ")

@@ -2,7 +2,8 @@
 
 The seat model guesses parm names with a doubled or glued prefix, a space for an
 underscore, or the OBJ spelling of a LOP parm: ``lightlight_type``,
-``lightintensity``, ``light intensity``, ``focal``. In the 2026-12-08 base runs
+``lightintensity``, ``light intensity``, ``focal``, or the USD attribute
+name (``inputs:intensity``) of a parm the node holds encoded. In the 2026-12-08 base runs
 36 of 131 values set named a parm the node does not have.
 
 ``resolve`` maps such a name to a real parm, and only when all of these hold:
@@ -49,6 +50,12 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
 
     undoubled = _DOUBLED.sub(r"\1", given)  # lightlight_type -> light_type
     stems = [given, undoubled]
+    # A USD attribute name ('inputs:intensity', 'primvars:displayColor'): the
+    # part after the namespace, which the alias table and the node know.
+    if ":" in given:
+        bare = given.rsplit(":", 1)[1].strip()
+        if bare:
+            stems += [bare, _DOUBLED.sub(r"\1", bare)]
     flat_aliases = {_SEPARATORS.sub("", k.lower()): v for k, v in aliases.items()}
     for stem in stems:
         low = stem.lower()
@@ -102,6 +109,65 @@ def resolve(name: str, exists: Callable[[str], bool],
                 return None
         return candidate
     return None
+
+
+_ENCODED = re.compile(r"^xn__(.+?)_[a-z0-9]{2,4}$", re.IGNORECASE)
+
+
+def _key(name: str) -> str:
+    """A parm name folded for comparison: lower case, no separators, and a
+    punycode-encoded USD parm ('xn__inputsintensity_i0a') read as its plain
+    attribute ('inputsintensity')."""
+    low = (name or "").strip().lower()
+    m = _ENCODED.match(low)
+    if m:
+        low = m.group(1)
+    return _SEPARATORS.sub("", low.replace(":", ""))
+
+
+def similar(name: str, names: Sequence[str], aliases: Optional[Dict[str, str]] = None,
+            limit: int = 8) -> List[str]:
+    """The node's parm names most like ``name``, best first, for a not-found
+    hint. Uses the same rewrites as ``resolve`` and the alias table, then
+    folded-name containment, then spelling. A name shorter than 3 letters is
+    never offered on a mere substring ('ty' inside 'intensity')."""
+    import difflib
+
+    aliases = aliases or {}
+    pool = list(dict.fromkeys(n for n in names if n))
+    if not pool:
+        return []
+    forms = _forms(name, aliases)
+    needles = {k for k in (_key(f) for f in [name] + forms) if k}
+    if not needles:
+        return []
+    # An encoded parm is also known by the plain names the alias table maps
+    # to it ('intensity' for 'xn__inputsintensity_i0a').
+    known: Dict[str, List[str]] = {}
+    for alias, target in aliases.items():
+        known.setdefault(target, []).append(_key(alias))
+    scored = []
+    for n in pool:
+        keys = [k for k in [_key(n)] + known.get(n, []) if k]
+        if not keys:
+            continue
+        best = max(difflib.SequenceMatcher(None, k, s).ratio() for k in keys for s in needles)
+        if n in forms:
+            rank = 0
+        elif any(k in needles for k in keys):
+            rank = 1
+        elif any(len(k) >= 3 and len(s) >= 4 and (k.endswith(s) or s.endswith(k))
+                 for k in keys for s in needles):
+            rank = 2
+        elif any(len(k) >= 3 and len(s) >= 4 and (s in k or k in s) for k in keys for s in needles):
+            rank = 3
+        elif max(len(k) for k in keys) >= 3 and best >= 0.75:
+            rank = 4
+        else:
+            continue
+        scored.append((rank, -best, n))
+    scored.sort()
+    return [n for _, _, n in scored[:limit]]
 
 
 def resolution_note(given: str, resolved: str) -> str:

@@ -334,28 +334,43 @@ def _repair_parm_name(node, given: str, value: Any = None, check_value: bool = F
 
 
 def _suggest_parms(node, invalid_name: str, limit: int = 8) -> str:
-    """Find similar parameter names on a node for error enrichment."""
+    """Similar parameter names on a node for error enrichment, best first.
+
+    Ranked by core.parm_repair.similar (the repair's own rewrites, the USD
+    alias table, folded-name containment, then spelling), so 'inputs:intensity'
+    offers 'xn__inputsintensity_i0a' rather than 'ty'. An encoded parm is shown
+    with its label."""
+    from ..core import parm_repair
+
     try:
         all_names = [p.name() for p in node.parms()]
     except Exception:
         return ""
-    needle = invalid_name.lower()
-    matches = [n for n in all_names if needle in n.lower() or n.lower() in needle]
-    if not matches:
-        # Fallback: common prefix match
-        matches = [n for n in all_names if n.lower().startswith(needle[:3])]
-    # Check USD alias -- if the invalid name maps to an encoded USD parm, include hint
     usd_hint = ""
     usd_encoded = USD_PARM_ALIASES.get(invalid_name.lower())
     if usd_encoded and usd_encoded in all_names:
         usd_hint = f" Try '{usd_encoded}' (the encoded USD name for '{invalid_name}')."
+    try:
+        matches = parm_repair.similar(invalid_name, all_names, USD_PARM_ALIASES, limit)
+    except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+        matches = []
     if not matches and not usd_hint:
         return ""
+
+    def shown(name: str) -> str:
+        if not name.lower().startswith("xn__"):
+            return name
+        try:
+            label = node.parm(name).parmTemplate().label()
+        except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+            return name
+        return f"{name} ({label})" if label else name
+
     parts = []
     if usd_hint:
         parts.append(usd_hint)
     if matches:
-        parts.append(" Similar parameters: " + ", ".join(matches[:limit]))
+        parts.append(" Similar parameters: " + ", ".join(shown(n) for n in matches))
     return "".join(parts)
 
 
