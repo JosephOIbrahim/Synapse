@@ -8,17 +8,20 @@ The full version-by-version history and per-tool capability detail. The [README]
 [docs/releases/v5.105.4.md](docs/releases/v5.105.4.md).
 
 - **Node-name repair.** `python/synapse/core/type_alias.py` rewrites a refused node name to a
-  real type in the parent's category: context prefixes, separators, `light` last, `cam`, an
-  unknown version to the bare name, and `box`/`grid` to `cube`/`plane` in LOP networks only.
-  Used by create_node, build_graph and the compose tools; every rewrite is reported. LOP names
-  with no rewrite get one fixed hint (`no_such_type_hint`).
+  real type in the parent's category: a context prefix only in its own kind of network
+  (`obj_merge` in SOP is not turned into `merge`), separators, `light` last, `cam`, an unknown
+  version to the bare name, and `box`/`grid` to `cube`/`plane` in LOP networks only.
+  create_node and build_graph report every rewrite; the compose tools pass fixed types and only
+  log one. LOP names with no rewrite get one fixed hint (`no_such_type_hint`).
 - **Real render parameter names.** `_KARMA_PARM_MAP` in `handlers_render.py`, the progressive
-  render, the Karma shot and material binding write only parameters that exist on 22.0.400 and
-  22.0.429; misses come back in `karma_advanced_missed`, `overrides_missed`, `settings_missed`
-  and `parms_missed`.
+  render, the Karma shot and material binding write only parameter names in the 22.0.400
+  catalogue, each also present in a 22.0.429 dump taken for this release; misses come back in
+  `karma_advanced_missed`, `overrides_missed`, `settings_missed` and `parms_missed`.
 - **System prompt.** The model is told to skip a step whose tool it was not given.
-- **Reference notes.** The bundled `rag/skills/houdini21-reference` notes name only types and
-  parameters in the 22.0.400 and 22.0.429 catalogues.
+- **Reference notes.** The passages this release corrected in `rag/skills/houdini21-reference`
+  name only types and parameters in the 22.0.400 catalogue, and every node type name they
+  create also exists on 22.0.429. Other passages still name 30 `createNode` types that do not
+  exist on 22.0.429.
 - **Recipes and PDG.** Camera recipes pick the camera type for their parent; weighted scatter
   uses `texture`; the PDG cook-failure rollback calls `dirtyAllWorkItems` (or `dirtyAllTasks`)
   positionally (fakes only, not run live).

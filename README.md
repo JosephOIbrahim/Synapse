@@ -443,7 +443,7 @@ Detail you can come back to. Each block opens in place.
 
 **5.105.4 cuts the rounds a model loses to names that do not exist in Houdini 22.**
 
-A refused node name such as `lop_camera` or `camera::2.0` is repaired to the real type when a fixed rewrite finds one, and the result says so; LOP names with no repair get one exact hint. Karma, Solaris and material settings now land on real parameters, and every setting that could not be applied is named in the result.
+A refused node name such as `lop_camera` or `camera::2.0` is repaired to the real type when a fixed rewrite finds one in that network, and the result says so; LOP names with no repair get one exact hint. Karma, Solaris and material settings now land on real parameters, and a render or material-binding setting that could not be applied is named in the result.
 
 On Joe's local model, a 40-task probe went from 46 failed node creates to 10. [Full notes and limits](docs/releases/v5.105.4.md).
 
