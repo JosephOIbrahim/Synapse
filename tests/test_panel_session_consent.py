@@ -27,7 +27,8 @@ def panel_methods(qt_widgets):
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "SynapsePanel")
     names = {"_allow_connection", "_send", "_on_submit", "_sync_attachment_button",
              "_refresh_session_permission", "_revoke_session_approvals",
-             "_offer_connect_permission", "_local_only_state", "_set_local_only"}
+             "_offer_connect_permission", "_local_only_state", "_set_local_only",
+             "_open_connections"}
     namespace = {"QtWidgets": qt_widgets, "Qt": SimpleNamespace(PlainText=0),
                  "logger": Mock(), "ClaudeWorker": object, "_ACTIVE_PANEL_WORKERS": PanelWorkerRegistry(),
                  "_timed_phase": lambda *args, **kwargs: nullcontext(),
@@ -455,6 +456,8 @@ def test_no_connect_prompt_for_checked_local_model(make_panel):
     panel._offer_connect_permission()
     assert panel.prompts == []
     assert not access.has_session_approval(spec, key="not-needed")
+    assert access.require_access(spec, key="not-needed", facts=facts) == "local"
+    panel._chat.append_system_message.assert_not_called()
 
 
 def test_no_connect_prompt_or_grant_under_local_only(make_panel, policy):
@@ -471,6 +474,49 @@ def test_no_connect_prompt_for_saved_project_permission(make_panel, policy):
     panel = make_panel()
     panel._offer_connect_permission()
     assert panel.prompts == []
+    assert access.require_access(remote(), key="synthetic-key") == "project"
+    panel._chat.append_system_message.assert_not_called()
+
+
+def test_unreadable_rules_at_connect_name_the_rules_not_the_switch(make_panel, policy):
+    policy.parent.mkdir(parents=True, exist_ok=True)
+    policy.write_text("{", encoding="utf-8")
+    panel = make_panel()
+    panel._offer_connect_permission()
+    assert panel.prompts == []
+    message = panel._chat.append_system_message.call_args[0][0]
+    assert "could not be read" in message and "Turn Local only off" not in message
+
+
+class FakeConnectionDialog:
+    def __init__(self, parent, **kwargs):
+        self.parent = parent
+        self.selection = parent._dialog_selection
+
+    def exec(self):
+        return self.parent._dialog_accept
+
+    def deleteLater(self):
+        pass
+
+
+@pytest.mark.parametrize("accept", [True, False])
+def test_use_this_model_is_the_only_connect_prompt_trigger(make_panel, monkeypatch, accept):
+    import types as _types
+    module = _types.ModuleType("synapse.panel.connection_dialog")
+    module.ConnectionDialog = FakeConnectionDialog
+    monkeypatch.setitem(sys.modules, "synapse.panel.connection_dialog", module)
+    spec = remote()
+    panel = make_panel()
+    panel.__dict__.update(
+        _dialog_accept=accept,
+        _dialog_selection=(spec, cn.ConnectionFacts(spec), "synthetic-key", "https://service-a.invalid/v1"),
+        _provider_id="custom", _model_by_provider={}, _session_keys={}, _connection_facts={},
+        _get_ollama_discovery=Mock(return_value=None), _persist_picks=Mock(),
+        _ensure_bridge=Mock(), _notification_controller=None)
+    choose(panel, "Ask each task")
+    panel._open_connections()
+    assert len(connect_prompts(panel)) == (1 if accept else 0)
 
 
 def test_rules_change_after_connect_consent_asks_again(make_panel, policy):

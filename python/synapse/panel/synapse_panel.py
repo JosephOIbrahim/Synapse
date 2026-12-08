@@ -2394,7 +2394,11 @@ class SynapsePanel(QtWidgets.QWidget):
             key = connection.provider.resolve_key()
             if not access.connect_consent_needed(connection.spec, key=key, facts=connection.facts):
                 policy = access.load_policy()
-                if policy.mode == "local_only" and connection.facts.location != "Local":
+                if policy.error:
+                    # Unreadable rules read as Local only, but the switch is
+                    # disabled then: name the real problem, not the switch.
+                    self._chat.append_system_message(policy.error)
+                elif policy.mode == "local_only" and connection.facts.location != "Local":
                     self._chat.append_system_message(
                         "Local only is on, so this model will not receive project content. "
                         "Turn Local only off in More to use it.")
