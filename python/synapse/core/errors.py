@@ -78,12 +78,12 @@ class NodeNotFoundError(SynapseUserError):
 class ParameterError(SynapseUserError):
     """A parameter name doesn't exist on the target node."""
 
-    def __init__(self, node_path: str, parm_name: str, suggestion: str = ""):
+    def __init__(self, node_path: str, parm_name: str, suggestion: str = "", message: str = ""):
         self.node_path = node_path
         self.parm_name = parm_name
         self.suggestion = suggestion
-        msg = f"Couldn't find parameter '{parm_name}' on {node_path}"
-        if suggestion:
+        msg = message or f"Couldn't find parameter '{parm_name}' on {node_path}"
+        if suggestion and not message:
             msg += f" -- try '{suggestion}' instead"
         super().__init__(msg)
 
