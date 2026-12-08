@@ -2387,8 +2387,9 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse import model_access as access
         try:
             connection = self._prepare_connection()
-        except Exception:
-            return  # The send path reports an unavailable connection itself.
+        except Exception as exc:  # noqa: BLE001 -- the send path reports it to the artist
+            logger.debug("connect permission skipped: connection unavailable (%s)", type(exc).__name__)
+            return
         try:
             key = connection.provider.resolve_key()
             if not access.connect_consent_needed(connection.spec, key=key, facts=connection.facts):
