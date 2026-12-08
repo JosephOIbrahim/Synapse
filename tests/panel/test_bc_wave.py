@@ -213,6 +213,11 @@ def test_rail_one_state_sentence_never_elides():
             # rail is reachable here) is unchanged.
             for want in ("Commands", "Ground the corpus", "Health", "Help"):
                 assert any(x.startswith(want) for x in texts), (want, texts)
+            # The Local only switch reads the selected Project rules each build.
+            [local_only] = [a for a in p._build_overflow_menu().actions() if a.text() == "Local only"]
+            checked, enabled, _ = p._local_only_state()
+            assert local_only.isCheckable()
+            assert (local_only.isChecked(), local_only.isEnabled()) == (checked, enabled)
             # Hidden owners: constructed for their writers, in no layout.
             # (Joe's Addendum 2: the model token is NOT one of them - it
             # stays visible top right; see test_author_token_visible_top_right.)

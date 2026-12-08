@@ -26,7 +26,8 @@ def panel_methods(qt_widgets):
     tree = ast.parse(PANEL_SOURCE.read_text(encoding="utf-8"))
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "SynapsePanel")
     names = {"_allow_connection", "_send", "_on_submit", "_sync_attachment_button",
-             "_refresh_session_permission", "_revoke_session_approvals"}
+             "_refresh_session_permission", "_revoke_session_approvals",
+             "_offer_connect_permission", "_local_only_state", "_set_local_only"}
     namespace = {"QtWidgets": qt_widgets, "Qt": SimpleNamespace(PlainText=0),
                  "logger": Mock(), "ClaudeWorker": object, "_ACTIVE_PANEL_WORKERS": PanelWorkerRegistry(),
                  "_timed_phase": lambda *args, **kwargs: nullcontext(),
@@ -378,3 +379,140 @@ def test_older_connection_class_can_display_permission_without_reminting(make_pa
     panel._session_permission_btn.setVisible.assert_called_with(True)
     assert not hasattr(old.provider, "_model_grant"), "A display refresh must never mint a grant"
     old.release()
+
+
+# --- Connect-time consent and the Local only switch -------------------------
+# Synthetic connections only: no model, network, Qt or Houdini.
+
+import time as _time
+
+
+def connect_prompts(panel):
+    return [box for box in panel.prompts if box.title == "Allow this model for this session?"]
+
+
+def test_connect_prompt_is_one_explicit_choice_with_safe_default(make_panel):
+    panel = make_panel()
+    choose(panel, "Allow for this session")
+    panel._offer_connect_permission()
+    [prompt] = connect_prompts(panel)
+    assert [button.text() for button in prompt._buttons] == ["Allow for this session", "Ask each task"]
+    assert prompt.default.text() == "Ask each task"
+    assert prompt.escape.text() == "Ask each task"
+    assert prompt.deleted_later
+    text = prompt.informative.lower()
+    assert "until houdini exits" in text and "revoke" in text and "background" in text
+
+
+def test_connect_consent_covers_following_tasks_without_prompting(make_panel, policy):
+    panel = make_panel()
+    choose(panel, "Allow for this session")
+    panel._offer_connect_permission()
+    assert access.has_session_approval(remote(), key="synthetic-key")
+    assert panel._send("First task") is True
+    finish_task(panel)
+    assert panel._send("Second task") is True
+    assert len(panel.prompts) == 1, "Only the connect prompt; no send-time prompt"
+    assert not policy.exists(), "Connect consent must not write project rules"
+
+
+@pytest.mark.parametrize("dismissal", ["Ask each task", None])
+def test_declining_at_connect_leaves_no_permission(make_panel, dismissal):
+    panel = make_panel()
+    choose(panel, dismissal)
+    panel._offer_connect_permission()
+    assert not access.has_session_approval(remote(), key="synthetic-key")
+    choose(panel, "Allow this task")
+    assert panel._send("First task") is True
+    assert len(panel.prompts) == 2, "Declining keeps the send-time prompt"
+
+
+def test_connect_consent_is_not_inherited_by_another_key_or_service(make_panel):
+    first = make_panel()
+    choose(first, "Allow for this session")
+    first._offer_connect_permission()
+    for spec, key in ((None, "other-key"), (remote(endpoint="https://service-b.invalid/v1/chat/completions"), "synthetic-key")):
+        other = make_panel(spec=spec, key=key)
+        choose(other, "Ask each task")
+        other._offer_connect_permission()
+        assert len(connect_prompts(other)) == 1
+
+
+def test_no_connect_prompt_once_already_allowed(make_panel):
+    panel = make_panel()
+    choose(panel, "Allow for this session")
+    panel._offer_connect_permission()
+    panel._offer_connect_permission()
+    assert len(connect_prompts(panel)) == 1
+
+
+def test_no_connect_prompt_for_checked_local_model(make_panel):
+    spec = cn.ConnectionSpec("ollama", "studio-local", "http://127.0.0.1:11434/v1/chat/completions")
+    panel = make_panel(spec=spec, key="not-needed")
+    facts = cn.ConnectionFacts(spec, {"size": 2000, "details": {"format": "gguf"}}, _time.time())
+    panel._prepare_connection = Mock(side_effect=lambda: cn.bind_provider(
+        SyntheticProvider(spec), key="not-needed", facts=facts))
+    panel._offer_connect_permission()
+    assert panel.prompts == []
+    assert not access.has_session_approval(spec, key="not-needed")
+
+
+def test_no_connect_prompt_or_grant_under_local_only(make_panel, policy):
+    access.save_policy("local_only", path=policy)
+    panel = make_panel()
+    panel._offer_connect_permission()
+    assert panel.prompts == []
+    assert not access.has_session_approval(remote(), key="synthetic-key")
+    assert "Local only is on" in panel._chat.append_system_message.call_args[0][0]
+
+
+def test_no_connect_prompt_for_saved_project_permission(make_panel, policy):
+    access.save_policy("ask", (remote(),), path=policy)
+    panel = make_panel()
+    panel._offer_connect_permission()
+    assert panel.prompts == []
+
+
+def test_rules_change_after_connect_consent_asks_again(make_panel, policy):
+    panel = make_panel()
+    choose(panel, "Allow for this session")
+    panel._offer_connect_permission()
+    panel._set_local_only(True)
+    panel._set_local_only(False)
+    assert not access.has_session_approval(remote(), key="synthetic-key")
+    choose(panel, "Allow this task")
+    assert panel._send("Next task") is True
+    assert len(panel.prompts) == 2
+
+
+def test_local_only_switch_keeps_saved_permissions(make_panel, policy):
+    saved = (remote("synthetic-b"),)
+    access.save_policy("ask", saved, path=policy)
+    panel = make_panel()
+    assert panel._local_only_state()[:2] == (False, True)
+    panel._set_local_only(True)
+    current = access.load_policy()
+    assert current.mode == "local_only" and current.approved_models == saved
+    assert panel._local_only_state()[:2] == (True, True)
+    panel._set_local_only(False)
+    current = access.load_policy()
+    assert current.mode == "ask" and current.approved_models == saved
+
+
+def test_local_only_switch_blocks_remote_send(make_panel):
+    panel = make_panel()
+    panel._set_local_only(True)
+    panel._on_submit()
+    panel._start_worker.assert_not_called()
+    assert panel.prompts == []
+
+
+def test_local_only_switch_refuses_unreadable_rules_without_overwriting(make_panel, policy):
+    policy.parent.mkdir(parents=True, exist_ok=True)
+    policy.write_text("{", encoding="utf-8")
+    panel = make_panel()
+    checked, enabled, tip = panel._local_only_state()
+    assert checked and not enabled and "could not be read" in tip
+    panel._set_local_only(False)
+    assert policy.read_text(encoding="utf-8") == "{"
+    assert "could not be read" in panel._chat.append_system_message.call_args[0][0]

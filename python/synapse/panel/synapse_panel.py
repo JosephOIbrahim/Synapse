@@ -2375,6 +2375,91 @@ class SynapsePanel(QtWidgets.QWidget):
                                     source="model", dedupe_key="model-check")
             controller.refresh()
         dialog.deleteLater()
+        # Ask once, here, instead of at the first send. Engine switches and the
+        # restored pick at startup keep the send-time prompt: no modal opens
+        # without the artist's own Use this model click.
+        self._offer_connect_permission()
+
+    def _offer_connect_permission(self):
+        """Connect-time consent: one prompt for a cloud connection, reusing the
+        session permission the send-time prompt grants. Never a saved Project
+        permission, never for a checked local model, never under Local only."""
+        from synapse import model_access as access
+        try:
+            connection = self._prepare_connection()
+        except Exception:
+            return  # The send path reports an unavailable connection itself.
+        try:
+            key = connection.provider.resolve_key()
+            if not access.connect_consent_needed(connection.spec, key=key, facts=connection.facts):
+                policy = access.load_policy()
+                if policy.mode == "local_only" and connection.facts.location != "Local":
+                    self._chat.append_system_message(
+                        "Local only is on, so this model will not receive project content. "
+                        "Turn Local only off in More to use it.")
+                return
+            box = QtWidgets.QMessageBox(self)
+            box.setWindowTitle("Allow this model for this session?")
+            box.setTextFormat(Qt.PlainText)
+            box.setText(connection.facts.description)
+            box.setInformativeText(
+                "Your prompts, conversation, scene context, recalled memory, tool results and images supplied by "
+                "tools can be sent to this service, including while tools run.\n\n"
+                "Saved memory stays on this computer. Recalled contents may be sent.\n\n"
+                "Allow now and SYNAPSE will not ask again for this exact connection until Houdini exits, "
+                "the project rules change, or you revoke it in More. Choose Ask each task to be asked before "
+                "every task instead.\n\n"
+                "Background requests need separate Project rules. "
+                "External MCP clients manage their own model connections.")
+            session = box.addButton("Allow for this session", QtWidgets.QMessageBox.AcceptRole)
+            later = box.addButton("Ask each task", QtWidgets.QMessageBox.RejectRole)
+            box.setDefaultButton(later)
+            box.setEscapeButton(later)
+            box.exec() if hasattr(box, "exec") else box.exec_()
+            clicked = box.clickedButton()
+            box.deleteLater()
+            if clicked is not session:
+                return
+            grant = access.issue_session_grant(connection.spec, key=key,
+                facts=connection.facts, approved=True)
+            grant.release()  # The session permission stays; this connect task sends nothing.
+            _refresh_session_permission_views()
+            self._chat.append_system_message(
+                "Allowed for this session: %s. Revoke it any time in More." % connection.spec.identity)
+        except access.ModelAccessDenied as exc:
+            self._chat.append_system_message(str(exc))
+        finally:
+            connection.release()
+
+    def _local_only_state(self):
+        """(checked, enabled, tooltip) for the Local only switch, read from the rules file."""
+        from synapse import model_access as access
+        try:
+            policy = access.load_policy()
+        except access.ModelAccessDenied as exc:
+            return True, False, str(exc)
+        if policy.error:
+            return True, False, policy.error
+        return (policy.mode == "local_only", True,
+                "Send project content only to models checked as running on this computer. "
+                "Saved in the selected Project rules. A SYNAPSE request rule, not a firewall.")
+
+    def _set_local_only(self, enabled):
+        from synapse import model_access as access
+        try:
+            access.set_local_only(bool(enabled))
+        except (access.ModelAccessDenied, ValueError) as exc:
+            self._chat.append_system_message(str(exc))
+            return
+        _refresh_session_permission_views()
+        self._refresh_engine_selector()
+        if enabled:
+            self._chat.append_system_message(
+                "Local only is on. SYNAPSE sends project content only to models checked as running "
+                "on this computer. Session model permissions ended.")
+        else:
+            self._chat.append_system_message(
+                "Local only is off. SYNAPSE asks before sending project content to another service.")
 
     def _allow_connection(self, connection):
         from synapse import model_access as access
@@ -3192,6 +3277,13 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_compact_chrome", False):
             menu.addAction("Saved networks", self._open_saved_recipes)
             menu.addAction("Updates", self._open_notifications)
+        checked, enabled, tip = self._local_only_state()
+        local_only = menu.addAction("Local only")
+        local_only.setCheckable(True)
+        local_only.setChecked(checked)
+        local_only.setEnabled(enabled)
+        local_only.setToolTip(tip)
+        local_only.toggled.connect(self._set_local_only)
         menu.addAction("Revoke session model permissions", self._revoke_session_approvals)
         # Build HDA: the form is unchanged; only the way in moved (BC-1).
         menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))

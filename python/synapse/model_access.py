@@ -454,6 +454,47 @@ def has_session_approval(spec, *, key=None, scope=None):
         return False
 
 
+def connect_consent_needed(spec, *, key=None, facts=None):
+    """Whether Connect models should ask once for this exact connection.
+
+    Read-only: it never mints a grant. False when the connection already may
+    receive content (checked local, saved project permission or an existing
+    session permission) and False when nothing could allow it here (Local only,
+    unreadable rules), because the send path refuses those on its own.
+    """
+    if not isinstance(spec, ConnectionSpec):
+        return False
+    try:
+        require_access(spec, key=key, facts=facts, scope=capture_scope())
+        return False
+    except ModelAccessDenied:
+        pass
+    try:
+        policy = load_policy()
+    except ModelAccessDenied:
+        return False
+    if policy.error or policy.mode != "ask":
+        return False
+    return not has_session_approval(spec, key=key)
+
+
+def set_local_only(enabled):
+    """The panel's Local only switch: change the mode, keep every saved permission.
+
+    Unreadable rules are refused, never overwritten: a blind save would drop
+    the saved background permissions. Saving changes the rules revision, so
+    session permissions end and the next request asks again.
+    """
+    policy = load_policy()
+    if policy.error:
+        raise ModelAccessDenied(policy.error)
+    mode = "local_only" if enabled else "ask"
+    if policy.mode == mode:
+        return policy
+    return save_policy(mode, policy.approved_models, path=policy.path,
+                       expected_revision=policy.revision)
+
+
 def issue_task_grant(spec, *, key=None, facts=None, approved=False, scope=None):
     if key is not None and (not isinstance(key, str) or any(ord(c) < 32 or ord(c) > 126 for c in key)):
         raise ModelAccessDenied("The model key contains unsupported characters. Re-enter the key.")
