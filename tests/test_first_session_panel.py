@@ -248,7 +248,7 @@ def test_custom_address_change_does_not_rebind_a_legacy_credential(monkeypatch, 
                             _connection_facts={}, _persist_picks=Mock(),
                             _refresh_engine_selector=Mock(), _chat=Mock(),
                             _get_ollama_discovery=Mock(return_value=None),
-                            _ensure_bridge=Mock())
+                            _ensure_bridge=Mock(), _offer_connect_permission=Mock())
     panel_methods("_open_connections")["_open_connections"](panel)
     panel._session_keys.clear()  # closing the panel drops only its session key
     fresh_provider = CustomProvider(**saved["custom"])
@@ -307,7 +307,7 @@ def _connections_panel(monkeypatch, accepted):
                            _connection_facts={}, _persist_picks=Mock(),
                            _refresh_engine_selector=Mock(), _chat=Mock(),
                            _get_ollama_discovery=Mock(return_value=None),
-                           _ensure_bridge=Mock())
+                           _ensure_bridge=Mock(), _offer_connect_permission=Mock())
 
 
 @pytest.mark.parametrize("accepted", [True, False])
@@ -317,6 +317,8 @@ def test_use_this_model_starts_the_bridge_and_cancel_does_not(monkeypatch, accep
     panel = _connections_panel(monkeypatch, accepted)
     panel_methods("_open_connections")["_open_connections"](panel)
     assert panel._ensure_bridge.call_count == (1 if accepted else 0)
+    # 5.105.5: the one connect-time permission prompt follows the same click.
+    assert panel._offer_connect_permission.call_count == (1 if accepted else 0)
 
 
 @pytest.mark.parametrize("running", [True, False])
