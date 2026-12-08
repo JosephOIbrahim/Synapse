@@ -43,7 +43,8 @@ def _exists(name):
     ("LOP_Sphere", "sphere"),
 ])
 def test_near_misses_resolve(given, real):
-    assert A.resolve(given, _exists) == real
+    # LOP names in a LOP network: the LOP prefixes may be stripped here.
+    assert A.resolve(given, _exists, category="Lop") == real
 
 
 @pytest.mark.parametrize("given", [
@@ -56,7 +57,7 @@ def test_near_misses_resolve(given, real):
     "labs::thing::1.0",
 ])
 def test_no_rewrite_without_a_real_target(given):
-    assert A.resolve(given, _exists) is None
+    assert A.resolve(given, _exists, category="Lop") is None
 
 
 def test_never_returns_the_name_itself():
@@ -66,7 +67,7 @@ def test_never_returns_the_name_itself():
 def test_a_raising_lookup_never_invents_a_type():
     def broken(_name):
         raise RuntimeError("registry unreadable")
-    assert A.resolve("lop_camera", broken) is None
+    assert A.resolve("lop_camera", broken, category="Lop") is None
 
 
 def test_note_names_both_types():
@@ -78,7 +79,7 @@ def test_note_names_both_types():
 
 def test_create_node_alias_helper_uses_the_parent_category(monkeypatch):
     from synapse.server import handlers_node as hn
-    cat = object()
+    cat = SimpleNamespace(name=lambda: "Lop")
     seen = []
 
     def node_type(category, name):
@@ -374,3 +375,134 @@ def test_build_graph_rejects_rect_with_the_fixed_hint(monkeypatch):
         hsg._validate_node_types(parent, node_map)
     assert "'UsdLuxRectLight'" in str(ei.value)
     assert node_map["g"]["type"] == "plane"
+
+
+# -- a prefix is stripped only in its own context (12-08 crux review) ----------
+#
+# The 5.105.4 crux review found that a prefix naming ANOTHER context was
+# stripped too, which created a different node than the one meant: in a SOP
+# network 'obj_merge' became 'merge' although 'object_merge' exists. Before the
+# repair existed, those names got the closest-types hint (which lists both), so
+# the model could pick. These cases are checked against the 22.0.400 catalogue,
+# where every wrong target below is a real type in that network.
+
+def _catalogue_types(category):
+    import json
+    path = os.path.join(_ROOT, "rag", "catalog", "h22.0.400", category + ".json")
+    if not os.path.exists(path):
+        pytest.skip("22.0.400 catalogue not in this checkout")
+    with open(path, encoding="utf-8") as fh:
+        return set(json.load(fh)["types"])
+
+
+@pytest.mark.parametrize("category, given, wrong", [
+    ("Sop", "obj_merge", "merge"),       # meant object_merge
+    ("Sop", "usd_file", "file"),         # meant usdimport / usdexport
+    ("Sop", "usd_material", "material"),
+    ("Sop", "top_partition", "partition"),
+    ("Sop", "lop_box", "box"),
+    ("Dop", "cop_noise", "noise"),
+    ("Cop", "lop_light", "light"),
+    ("Cop", "usd_light", "light"),
+    ("Lop", "sop_sphere", "sphere"),
+    ("Object", "sop_null", "null"),
+])
+def test_a_prefix_from_another_context_is_never_stripped(category, given, wrong):
+    types_ = _catalogue_types(category)
+    assert wrong in types_, "the case must be a real wrong target in %s" % category
+    assert wrong not in A.candidates(given, category)
+    assert A.resolve(given, lambda n: n in types_, category=category) is None
+
+
+@pytest.mark.parametrize("category, given, real", [
+    ("Sop", "sop_merge", "merge"),
+    ("Sop", "SOP_Box", "box"),
+    ("Object", "obj_geo", "geo"),
+    ("Lop", "usd_camera", "camera"),
+    ("Lop", "solaris_sphere", "sphere"),
+    ("Lop", "lop:camera", "camera"),
+    ("Dop", "houdini_noise", "noise"),   # names no context: stripped anywhere
+])
+def test_a_prefix_from_its_own_context_is_stripped(category, given, real):
+    types_ = _catalogue_types(category)
+    assert A.resolve(given, lambda n: n in types_, category=category) == real
+
+
+@pytest.mark.parametrize("given", ["lop_camera", "usd_cam", "sop_box", "obj_geo"])
+def test_without_a_category_no_context_prefix_is_stripped(given):
+    everything = LOP_TYPES | {"box", "geo"}
+    assert A.resolve(given, lambda n: n in everything) is None
+    assert A.resolve("houdini_camera", lambda n: n in everything) == "camera"
+
+
+def test_every_prefix_names_its_contexts():
+    # A new prefix must say where it may be stripped; None only for the one
+    # that names no context.
+    assert set(A._PREFIXES) == set(A._PREFIX_CATEGORIES)
+    open_ = [p for p, cats in A._PREFIX_CATEGORIES.items() if cats is None]
+    assert open_ == ["houdini_"]
+
+
+def test_create_node_handler_cross_context_prefix_gets_the_hint(monkeypatch):
+    """End to end in a SOP network: 'obj_merge' is refused with the closest
+    real types, never created as 'merge'."""
+    U = pytest.importorskip("test_node_undo_grouping")
+    handler, hou_mock, rec = _env(monkeypatch, U)
+    sop_types = {"merge", "object_merge", "box"}
+    created = []
+
+    class _Parent(U._MockNode):
+        def createNode(self, node_type, name=None):
+            if node_type not in sop_types:
+                raise RuntimeError("Invalid node type name")
+            created.append(node_type)
+            return super().createNode(node_type, name)
+
+        def childTypeCategory(self):
+            return _NamedCat("Sop")
+
+    parent = _Parent(rec, "/obj/geo1", "geo1", "geo")
+    hou_mock.node = MagicMock(return_value=parent)
+    hou_mock.nodeType = lambda cat, t: object() if t in sop_types else None
+    from synapse.server import handlers_node as hn
+    monkeypatch.setattr(hn, "_invalid_type_hint",
+                        lambda p, t: "closest real types: merge, object_merge")
+
+    with pytest.raises(ValueError) as ei:
+        handler._handle_create_node({"parent": "/obj/geo1", "type": "obj_merge"})
+    assert "object_merge" in str(ei.value)
+    assert created == []
+
+
+# -- review gaps: pins the crux review's mutants B1 and G1 survived ------------
+
+def test_create_node_repair_keeps_the_callers_node_name(monkeypatch):
+    U = pytest.importorskip("test_node_undo_grouping")
+    handler, hou_mock, rec = _env(monkeypatch, U)
+    calls = []
+
+    class _Parent(U._MockNode):
+        def createNode(self, node_type, name=None):
+            calls.append((node_type, name))
+            if node_type not in LOP_TYPES:
+                raise RuntimeError("Invalid node type name")
+            return super().createNode(node_type, name)
+
+        def childTypeCategory(self):
+            return _NamedCat("Lop")
+
+    parent = _Parent(rec, "/stage", "stage", "stage")
+    hou_mock.node = MagicMock(return_value=parent)
+    hou_mock.nodeType = lambda cat, t: object() if t in LOP_TYPES else None
+
+    result = handler._handle_create_node(
+        {"parent": "/stage", "type": "lop_camera", "name": "shotcam"})
+    assert calls == [("lop_camera", "shotcam"), ("camera", "shotcam")]
+    assert result["type"] == "camera"
+    assert result["name"] == "shotcam"
+
+
+def test_system_prompt_tells_the_model_to_call_only_its_tools():
+    from synapse.panel.system_prompt import build_system_prompt
+    prompt = build_system_prompt({})
+    assert "Call only tools that are in your tool list." in prompt
