@@ -2,6 +2,25 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.5 - Ask once at connect, and a Local only switch
+
+**Install this over 5.105.4.** The full note, with its limits, is
+[docs/releases/v5.105.5.md](docs/releases/v5.105.5.md).
+
+- **Connect-time consent.** `SynapsePanel._offer_connect_permission` runs after Use this model in
+  Connect models. A connection that `model_access.connect_consent_needed` says needs permission
+  gets one prompt, Allow for this session or Ask each task (default and Escape). Allow calls
+  `issue_session_grant` and releases the connect-time child grant, so the session permission
+  covers later tasks; nothing is written to Project rules. No prompt for a checked local model,
+  a saved project permission, an existing session permission, Local only or unreadable rules.
+  Engine switches and the restored pick keep the send-time prompt.
+- **Local only switch.** A checkable Local only action in the overflow menu calls
+  `model_access.set_local_only`, which saves the mode with the existing approved models and the
+  read revision, and refuses unreadable rules. Saving ends session permissions.
+- **Tests.** `tests/test_panel_session_consent.py` adds the connect and switch cases;
+  `tests/test_first_session_panel.py` pins that the prompt follows an accepted Connect models
+  dialog only; `tests/panel/test_bc_wave.py` checks the menu action under real Qt.
+
 ## v5.105.4 - Fewer wasted rounds on a local model
 
 **Install this over 5.105.3.** The full note, with its limits, is
