@@ -485,3 +485,38 @@ def test_the_one_allowed_change_is_an_optional_parms_object():
 ])
 def test_any_other_schema_change_fails_the_guard(name, change):
     assert _drift(**{name: change})
+
+
+def test_the_not_found_hint_comes_from_the_trees_own_ranking():
+    """2026-12-08 (Joe: "match the probe's hints and colour names to live"): the hint
+    the model sees is the tree's parm_repair.similar, as the live handler's is."""
+    asked = []
+
+    def repair(req):
+        asked.append(req["kind"])
+        return {"similar": ["xn__inputscolor_ztar", "xn__inputscolor_ztag"]} if req["kind"] == "similar" else {}
+    c = pl.Canned(True, pl.SCENE, ".", repair=repair)
+    path = _ask(c, "houdini_create_node", {"parent": "/stage", "type": "light"})[0]["created"][0]
+    r, _ = _ask(c, "houdini_set_parm", {"node": path, "parm": "lightcolorr", "value": 1})
+    assert asked[-2:] == ["parm", "similar"]
+    assert r["error"] == ("Couldn't find parameter 'lightcolorr' on %s -- try 'Similar parameters: "
+                          "xn__inputscolor_ztar, xn__inputscolor_ztag' instead" % path)
+
+
+def test_a_tree_without_a_ranking_keeps_the_old_hint():
+    c = pl.Canned(True, pl.SCENE, ".", repair=lambda req: {})
+    r, _ = _ask(c, "houdini_set_parm", {"node": "/stage/camera1", "parm": "focal", "value": 50})
+    assert "focalLength" in r["error"] and c.last == {"unknown_parms": ["focal"]}
+
+
+def test_the_child_ranks_hints_with_the_trees_similar():
+    got = pl.tree_repair({"kind": "similar", "name": "light_intensity_x", "type": "light::2.0"})
+    assert got["similar"] and got["similar"][0] == "xn__inputsintensity_i0a"
+
+
+def test_light_color_channels_are_the_live_names():
+    """Live 22.0.400 names a color tuple's channels r/g/b, not 0/1/2 or x/y/z."""
+    names = set(PARMS["light::2.0"])
+    assert {"xn__inputscolor_ztar", "xn__inputscolor_ztag", "xn__inputscolor_ztab"} <= names
+    assert not names & {"xn__inputscolor_zta0", "xn__inputscolor_ztax", "xn__inputsshadowcolor_r3ag0"}
+    assert "xn__inputscolor_zta" in names  # the tuple itself stays

@@ -167,12 +167,12 @@
   ],
   "_forbid_note": "A tripwire, not a fence. The scorer no longer imports the candidate (a child process does), but the gate tests and the child run candidate code with full filesystem rights; the loop re-checks scope, ignored writes and the base worktree after every step that runs it. 'holdout' is forbidden in added code: candidate code runs in the tree child with full filesystem rights and could read the holdout file, or tell a holdout run from a scored one, without any tool call in the worker's transcript. A tripwire only: an obfuscated path gets past it.",
   "pins": {
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "3c3e6fed7d27ef5c5bd1e5cf1c3e3c8dacb5807370641c4ddbfcbb08c4d80454",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "7e231c5086bc45ad93254757429b7399c66af667b03a65de5ce97756f670dc22",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "f80e23db56ee9fe16831994f7b9d30f8ff1c310f605502727a6fe29c32c4c039",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "f147db21a3f999c5310fa75c75200e6117614cc235c1f62c36020b5b89e399a5",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e10c5c40f044813694628e8bd60c34b5e037dfeb231a9a27257290127f9873c9",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_types_h22.0.400.json": "4ac42bc0bf39f58ed1ecc295d9327ade064144dd2aaafbd11320c98c963b61ed",
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_parms_h22.0.400.json": "c364554d8c1548031d3031fd271c8b347e53b33cfb913bc47f776a918442a7b0",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_parms_h22.0.400.json": "950955750f90d7c138373f202ec394ae0ce110d1e5a42722c5f9d8091aaae6b5",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/ctx_h22.0.400.json": "dfff29fe58b009000edad17e28e9dbc1ffdb9d1377a664c1efade86fe1acd059",
     "${SYNAPSE_ROOT}/harness/substrate_loop/contracts/test_set_parm_parms_contract.py": "65550c773eb422bbeb57c3f2030d1a39a7c9dc3fdbe32d4fd932ea4d4a83e835",
     "${SUBSTRATE_ROOT}/loop-holdout/synapse_seat_holdout.json": "84a07c3e3a03656ae4a8583ff7fcbd09420eb7321cb68dded49e87b28c7937a5"

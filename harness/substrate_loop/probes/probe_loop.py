@@ -267,10 +267,16 @@ class Canned:
             if r.get("resolved"):
                 return r["resolved"], (parm if r.get("repaired") else None), None
         self.last.setdefault("unknown_parms", []).append(parm)
-        needle = parm.lower()
-        similar = [n for n in sorted(names) if needle in n.lower() or n.lower() in needle]
-        if not similar:
-            similar = [n for n in sorted(names) if n.lower().startswith(needle[:3])]
+        # The hint the live handler gives (handler_helpers._suggest_parms), from the
+        # tree's own ranking when it has one; the old substring rule otherwise.
+        similar = None
+        if self.repair is not None:
+            similar = self.repair({"kind": "similar", "name": parm, "type": node["type"]}).get("similar")
+        if similar is None:
+            needle = parm.lower()
+            similar = [n for n in sorted(names) if needle in n.lower() or n.lower() in needle]
+            if not similar:
+                similar = [n for n in sorted(names) if n.lower().startswith(needle[:3])]
         msg = "Couldn't find parameter '%s' on %s" % (parm, node["path"])
         if similar:
             msg += " -- try 'Similar parameters: %s' instead" % ", ".join(similar[:8])
@@ -733,7 +739,8 @@ class TreeClient:
     def repair(self, req):
         """The tree's own repair of a type or parm name, run in the child:
         {"kind": "type", "name", "context"} -> {"resolved", "note", "hint"};
-        {"kind": "parm", "name", "type", "value", "check"} -> {"resolved", "repaired"}.
+        {"kind": "parm", "name", "type", "value", "check"} -> {"resolved", "repaired"};
+        {"kind": "similar", "name", "type"} -> {"similar": [names, best first]}.
         Anything the child cannot answer reads as no repair."""
         if self.proc.poll() is not None:
             raise RuntimeError("the tree child is gone")
@@ -780,6 +787,14 @@ def tree_repair(req):
         from synapse.core.aliases import USD_PARM_ALIASES
     except ImportError:
         USD_PARM_ALIASES = {}
+    if req["kind"] == "similar":  # the not-found hint, ranked as the tree's handler ranks it
+        try:
+            from synapse.core import parm_repair
+        except ImportError:
+            return {}
+        if not hasattr(parm_repair, "similar"):
+            return {}
+        return {"similar": parm_repair.similar(req["name"], sorted(names), dict(USD_PARM_ALIASES), 8)}
     enc = USD_PARM_ALIASES.get(str(req["name"]).lower())
     if enc and enc in names:  # _handle_set_parm's alias fallback: silent, as live
         return {"resolved": enc, "repaired": False}
