@@ -3,7 +3,7 @@
     python -B probe_loop.py <base_url> <label> --repo <tree> [--alias] [--reps N] [--only i ...]
                             [--pid PID] [--out-dir DIR] [--tasks FILE ...]
                             [--score --max-failed-creates N --min-completed N --min-correct N
-                             --max-p90 S --max-rounds N --max-bad-parms N --min-multi-set-pairs N --max-rig-s S]
+                             --max-p90 S --max-bad-parms N --max-rig-s S]
     python -B probe_loop.py <base_url> <label> --repo <tree> --tasks <holdout.json> --holdout-score
     python -B probe_loop.py - check --repo <tree> --selfcheck      # guards only, no server
 
@@ -48,10 +48,12 @@ Nothing here runs a handler: a candidate that changes handlers.py is proven by
 the mission's handler gates, and by a real-Houdini pass before promotion.
 
 --score prints one line for the substrate loop's command metric:
-    LOOP_SCORE multi_mean_s=<x> p90_done_s=<y> rig_s=<t7> failed_creates=<n> completed=<m>/<k>
-               correct=<c>/<k> rounds=<r> bad_parms=<b> multi_set_pairs=<p>[ GATED=<why>]
-multi_mean_s is the mean time-to-done of the multi-call tasks, or 1e9 when any
-gate trips or a startup guard failed, so a faster but wrong tree never scores better.
+    LOOP_SCORE charged_rounds=<r> multi_mean_s=<x> p90_done_s=<y> rig_s=<t7> failed_creates=<n>
+               completed=<m>/<k> correct=<c>/<k> rounds=<r> bad_parms=<b> multi_set_pairs=<p>[ GATED=<why>]
+charged_rounds is the score: each correct task counts its own rounds, each incorrect
+one the round cap (MAX_ROUNDS), so giving up early never scores better. It is 1e9
+when any gate trips or a startup guard failed. The other fields are what the gates
+read, plus the multi class's mean wall time and set pairs for the record.
 Each --score run writes into its own score-<stamp>-<pid> folder under --out-dir.
 
 --holdout-score prints, with no gates (the loop compares it against a fresh base run):
@@ -304,21 +306,24 @@ def quantile(xs, p):
     return xs[min(len(xs) - 1, int(round(p * (len(xs) - 1))))] if xs else None
 
 
-GATES = ("max_failed_creates", "min_completed", "min_correct", "max_p90", "max_rounds",
-         "max_bad_parms", "min_multi_set_pairs", "max_rig_s")
+GATES = ("max_failed_creates", "min_completed", "min_correct", "max_p90", "max_bad_parms", "max_rig_s")
 
 
-def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=None, max_rounds=None,
-          max_bad_parms=None, min_multi_set_pairs=None, max_rig_s=None, guard_failure=None):
+def charged_rounds(rows):
+    """Rounds a run cost, an incorrect task charged the full cap: the 2026-12-08
+    base runs read 106/103/111 on this (7.5% range over mean), against 14% for
+    plain rounds and 33% for the multi class's mean wall time."""
+    return sum(r["rounds"] if r.get("correct") else MAX_ROUNDS for r in rows)
+
+
+def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=None,
+          max_bad_parms=None, max_rig_s=None, guard_failure=None):
     """The command-metric line. Every gate is inside the number: a tripped gate,
-    or a failed startup guard, scores FAILED_SCORE (1e9), never a time.
+    or a failed startup guard, scores FAILED_SCORE (1e9), never a count.
 
-    The number is the MEAN time-to-done of the SCORED_CLASS rows (the
-    multi-call tasks the mission is about). A median would sit on a task that
-    makes no set_parm call and never see the light-rig task, which holds every
-    multi-call parm write the base makes. All-task p90, the rig task's own mean,
-    total rounds, correct tasks, failed creates, bad parm names and the multi
-    class's distinct (node, parm) writes are gates against the base."""
+    The number is charged_rounds over every task. Failed creates, completed and
+    correct tasks, all-task p90, bad parm names and the rig task's own mean wall
+    time are no-worse gates against the base."""
     multi = [r["task_wall_s"] for r in rows if r["cls"] == SCORED_CLASS]
     walls = [r["task_wall_s"] for r in rows]
     failed = sum(r["failed_creates"] for r in rows)
@@ -334,22 +339,20 @@ def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=Non
     trips = []
     if guard_failure:
         trips.append("guard")
-    if not rows or med is None:
+    if not rows:
         trips.append("no_rows")
     for name, bad in (("failed_creates", max_failed_creates is not None and failed > max_failed_creates),
                       ("completed", min_completed is not None and done < min_completed),
                       ("correct", min_correct is not None and correct < min_correct),
                       ("p90", max_p90 is not None and p90 is not None and p90 > max_p90),
-                      ("rounds", max_rounds is not None and rounds > max_rounds),
                       ("bad_parms", max_bad_parms is not None and bad_parms > max_bad_parms),
-                      ("set_pairs", min_multi_set_pairs is not None and pairs < min_multi_set_pairs),
                       ("rig", max_rig_s is not None and (rig_s is None or rig_s > max_rig_s))):
         if bad:
             trips.append(name)
-    value = FAILED_SCORE if trips else med
-    return ("LOOP_SCORE multi_mean_s=%s p90_done_s=%s rig_s=%s failed_creates=%d completed=%d/%d "
-            "correct=%d/%d rounds=%d bad_parms=%d multi_set_pairs=%d%s"
-            % (value, p90, rig_s, failed, done, len(rows), correct, len(rows), rounds, bad_parms, pairs,
+    value = FAILED_SCORE if trips else charged_rounds(rows)
+    return ("LOOP_SCORE charged_rounds=%s multi_mean_s=%s p90_done_s=%s rig_s=%s failed_creates=%d "
+            "completed=%d/%d correct=%d/%d rounds=%d bad_parms=%d multi_set_pairs=%d%s"
+            % (value, med, p90, rig_s, failed, done, len(rows), correct, len(rows), rounds, bad_parms, pairs,
                (" GATED=" + ",".join(trips)) if trips else ""))
 
 
@@ -606,9 +609,7 @@ def build_parser():
     ap.add_argument("--min-completed", type=int)
     ap.add_argument("--min-correct", type=int)
     ap.add_argument("--max-p90", type=float)
-    ap.add_argument("--max-rounds", type=int)
     ap.add_argument("--max-bad-parms", type=int)
-    ap.add_argument("--min-multi-set-pairs", type=int)
     ap.add_argument("--max-rig-s", type=float)
     ap.add_argument("--serve-tree", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--holdout-score", action="store_true",
@@ -656,7 +657,7 @@ def main(argv=None):
     if guard:
         print(json.dumps({"guard_failed": guard}), flush=True)
         if a.score or a.holdout_score:  # a candidate the grading cannot read the same way is never measured
-            print(score([], *(getattr(a, g) for g in GATES), guard_failure=guard) if a.score
+            print(score([], **{g: getattr(a, g) for g in GATES}, guard_failure=guard) if a.score
                   else holdout_score([]), flush=True)
             return 0
     prov = make_provider(a.base, tempfile.mkdtemp(prefix="probe_loop_"))
@@ -691,7 +692,7 @@ def main(argv=None):
         client.close()
     guard = guard + ["%s was imported into the scorer" % m for m in focus_leak() if m not in " ".join(guard)]
     if a.score:
-        print(score(rows, *(getattr(a, g) for g in GATES), guard_failure=guard), flush=True)
+        print(score(rows, **{g: getattr(a, g) for g in GATES}, guard_failure=guard), flush=True)
     if a.holdout_score:
         print(holdout_score([] if guard else rows), flush=True)
     return 0

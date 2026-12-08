@@ -226,3 +226,13 @@ def test_the_mission_reviews_every_keep_on_opus_and_states_the_standing_conditio
     assert mission["reviewer_tier"] == "reviewer_opus" and "opus" in tiers["reviewer_opus"]["model"]
     cond = mission["_standing_conditions"]
     assert "provisional" in cond and "Gate C" in cond and "attended" in cond and "S1" in cond
+
+
+def test_the_mission_scores_charged_rounds_at_8_reps_and_states_the_stop_condition():
+    mission, _, _, _ = loop.load_config(str(HERE / "missions" / "synapse_fewer_rounds.json"))
+    for cmd in (mission["metric"]["cmd"], mission["holdout"]["cmd"]):
+        assert cmd[cmd.index("--reps") + 1] == "8"
+    assert "charged_rounds" in mission["metric"]["regex"]
+    assert not {"--max-rounds", "--min-multi-set-pairs"} & set(mission["metric"]["cmd"])
+    assert "quarter" in mission["_stop_condition"] and "widen the task set" in mission["_stop_condition"].lower()
+    assert "lowest minus one task" in mission["_gate_values_note"] and "below 0" in mission["_gate_values_note"]

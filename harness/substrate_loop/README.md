@@ -178,9 +178,11 @@ repo; a keep must not lose ground on them. All 20 prompts are in git history,
 so the holdout guards against overfitting to the scored set, not against a
 worker that digs through history.
 
-- **The number:** the mean time of the multi-call tasks. A median sat on a task
-  with no parm writes; the mean sees task 7, the light rig, which holds every
-  multi-call parm write.
+- **The number:** charged rounds over 8 reps. A correct task counts its own
+  rounds; an incorrect one counts the 6-round cap, so giving up early never
+  scores better. In three 2-rep base runs (2026-12-08) it varied 7.5% run to
+  run, against 33% for the multi-call tasks' mean time, the score it replaced.
+  The seat server keeps its production sampling; the reps carry the noise.
 - **Grading:** done on the side by `probes/grade_loop.py`. The model is fed
   probe2's canned replies unchanged. Every call must:
   - be on the allowlist,
@@ -201,17 +203,21 @@ worker that digs through history.
   - completed tasks,
   - correct tasks,
   - all-task p90,
-  - total rounds,
-  - unknown parm names,
-  - multi-call parm writes.
+  - unknown parm names.
 - **Handler proof:** `contracts/test_set_parm_parms_contract.py` runs on every candidate.
   The `parms` form must land the same writes as the single form for an alias
   name (`intensity`), a tuple name (`t`) and an animated parm (refused,
   nothing written, or named in the reply).
 - **Real Houdini:** a check of any kept `handlers.py` change comes at review, before promotion.
 
-It stays a draft until three knobs-off base runs fill in its `GATE_*` values,
-`min_delta` and the holdout's `HOLDOUT_SLACK_S`.
+It stays a draft until three scored and three holdout knobs-off base runs at
+8 reps fill in its `GATE_*` values, `min_delta` and the holdout's slack values,
+by the rules in the mission's `_gate_values_note`. Correct may drop at most one
+task below the base minimum, and no gate goes below 0.
+
+**Stop condition:** if `min_delta` (3x the spread of the base charged rounds)
+is more than about a quarter of the base median, this task set cannot measure
+the mission. Widen the task set or pick another target; the 3x rule stays.
 
 It measures the 5.105.4 tree without the latency knobs (`SYNAPSE_CUSTOM_MAX_TOKENS`
 and end-turn-on-build). Those come in later as a separate measured candidate.
@@ -219,11 +225,17 @@ Run `python -B probes/probe_loop.py - check --repo <tree> --selfcheck` to try
 the guards without a server.
 
 The base runs come from `probes/base_runs.py`:
-`python -B probes/base_runs.py --stop-at <UTC, e.g. 2026-12-08T03:10Z> --repo <tree> --out-dir <outside the repo>`.
-It runs probe_loop three times, scored with wide gates and with the latency
-knobs removed from the environment. It refuses to start, and stops before the
-next run, while any `houdini*` or `hython*` process is running or the process
-list cannot be read. A run still going at `--stop-at` is killed.
+`python -B probes/base_runs.py --stop-at <UTC, e.g. 2026-12-08T04:30Z> --repo <tree> --out-dir <outside the repo>`.
+
+- One slot runs everything: three scored runs (wide gates) and three holdout
+  runs, all at 8 reps, with the latency knobs removed from the environment.
+- It estimates the time first, about 47 minutes for the six runs, and refuses
+  a window shorter than that unless `--allow-partial`.
+- It refuses to start, and stops before the next run, while any `houdini*` or
+  `hython*` process is running or the process list cannot be read. A run still
+  going at `--stop-at` is killed.
+- At the end it writes `summary.json` with the gate values the fill rules give
+  and whether the stop condition fired. It never edits the mission.
 
 **What guards a keep while S1 is parked.** Candidate code runs with full
 filesystem rights in the probe's tree child and in the gates; the sandbox that
