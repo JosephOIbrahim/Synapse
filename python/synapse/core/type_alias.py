@@ -117,11 +117,12 @@ def category_name(category: Any) -> str:
         return ""
 
 
-def _forms(name: str, category: str) -> List[str]:
+def _forms(name: str, category: str, every_prefix: bool = False) -> List[str]:
     """Every spelling to try for ``name`` in the network category
     ``category`` ('Lop', 'Sop', ...; '' when unknown), in order, starting with
     the normalized name itself. [] for names that are deliberate (namespaced,
-    paths) or empty."""
+    paths) or empty. ``every_prefix`` strips every known prefix whatever the
+    category: only for the hint path, which creates nothing."""
     lop = category == "Lop"
     given = (name or "").strip().lower()
     if not given or "/" in given:
@@ -142,8 +143,8 @@ def _forms(name: str, category: str) -> List[str]:
             out.append(candidate)
 
     add(given)
-    stems = [given] + [given[len(p):] for p in _prefixes_for(category)
-                       if given.startswith(p)]
+    prefixes = _PREFIXES if every_prefix else _prefixes_for(category)
+    stems = [given] + [given[len(p):] for p in prefixes if given.startswith(p)]
     for stem in stems:
         flat = _SEPARATORS.sub("", stem)
         for form in (stem, flat):
@@ -194,9 +195,11 @@ def no_such_type_hint(name: str, category: Any) -> Optional[str]:
     category or for a name the table does not know."""
     if category_name(category) != "Lop":
         return None
-    # Strip only the LOP prefixes. The Lop renames add 'cube'/'plane', which
-    # the table does not key, so they change nothing here.
-    for form in _forms(name, "Lop"):
+    # Strip every prefix here, as before the 12-08 fix: this path creates
+    # nothing, and the table exists for OBJ and SOP names typed in /stage
+    # ('obj_geo', 'obj_envlight', 'sop_stagein'). The Lop renames add
+    # 'cube'/'plane', which the table does not key, so they change nothing.
+    for form in _forms(name, "Lop", every_prefix=True):
         advice = _LOP_NO_SUCH_TYPE.get(_SEPARATORS.sub("", form))
         if advice:
             return "'%s' is not a LOP type. %s" % (name, advice)

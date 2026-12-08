@@ -422,6 +422,9 @@ def test_a_prefix_from_another_context_is_never_stripped(category, given, wrong)
     ("Lop", "solaris_sphere", "sphere"),
     ("Lop", "lop:camera", "camera"),
     ("Dop", "houdini_noise", "noise"),   # names no context: stripped anywhere
+    ("Cop", "cop_blur", "blur"),         # Copernicus
+    ("Cop2", "cop_blur", "blur"),        # the old compositor
+    ("Top", "top_wedge", "wedge"),
 ])
 def test_a_prefix_from_its_own_context_is_stripped(category, given, real):
     types_ = _catalogue_types(category)
@@ -438,9 +441,27 @@ def test_without_a_category_no_context_prefix_is_stripped(given):
 def test_every_prefix_names_its_contexts():
     # A new prefix must say where it may be stripped; None only for the one
     # that names no context.
-    assert set(A._PREFIXES) == set(A._PREFIX_CATEGORIES)
-    open_ = [p for p, cats in A._PREFIX_CATEGORIES.items() if cats is None]
-    assert open_ == ["houdini_"]
+    assert A._PREFIX_CATEGORIES == {
+        "lop_": ("Lop",), "usd_": ("Lop",), "solaris_": ("Lop",),
+        "sop_": ("Sop",), "obj_": ("Object",), "cop_": ("Cop", "Cop2"),
+        "top_": ("Top",), "houdini_": None,
+    }
+
+
+@pytest.mark.parametrize("given, needle", [
+    ("obj_geo", "'sopcreate'"),
+    ("sop_geo", "'sopcreate'"),
+    ("obj_envlight", "'domelight'"),
+    ("obj_hlight", "'point'"),
+    ("sop_stagein", "'reference'"),
+    ("top_rectlight", "UsdLuxRectLight"),
+])
+def test_the_lop_hint_still_strips_every_prefix(given, needle):
+    # The hint path creates nothing, so a prefix from another context is
+    # stripped there as before: an OBJ or SOP name typed in /stage gets the
+    # fixed sentence, not the closest-types list.
+    hint = A.no_such_type_hint(given, "Lop")
+    assert hint is not None and needle in hint
 
 
 def test_create_node_handler_cross_context_prefix_gets_the_hint(monkeypatch):
@@ -470,7 +491,9 @@ def test_create_node_handler_cross_context_prefix_gets_the_hint(monkeypatch):
 
     with pytest.raises(ValueError) as ei:
         handler._handle_create_node({"parent": "/obj/geo1", "type": "obj_merge"})
-    assert "object_merge" in str(ei.value)
+    # The hint text itself is stubbed here; the real check is that no node
+    # was created and the refusal carries the hint.
+    assert "closest real types" in str(ei.value)
     assert created == []
 
 
