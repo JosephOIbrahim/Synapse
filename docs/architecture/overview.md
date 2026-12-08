@@ -26,8 +26,8 @@ flowchart TD
     E -->|"pass"| C{"Config and package<br/>namespace unchanged?"}
     C -->|"no"| B
     C -->|"yes"| A["Activate verified ON<br/>retain original backup"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    linkStyle default stroke:#D07020,fill:none
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    linkStyle default stroke:#2F5878,stroke-width:2px,fill:none
 ```
 
 Sources: [configuration and transaction](../../installer/synapse_setup/engine.py),
@@ -90,11 +90,11 @@ flowchart TD
     CS --> U["Scene hashes, an IntegrityBlock<br/>and one undo group, except for<br/>native undo and redo<br/>shared/bridge.py"]
     PC -.->|"no request sent:<br/>/mcp unavailable"| OFF["Panel dispatches it off main<br/>no read-only fence<br/>panel/tool_executor.py"]
     OFF -.->|"not a farm control or a read:<br/>marshalled, then the bridge"| B
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class H,F,RT,B,CS synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 Read-classified tools skip the mutation bridge. Farm controls use their own admission and job I/O; Doctor uses its own off-main handler path. Houdini API access still belongs on the main thread.
@@ -131,11 +131,11 @@ flowchart TD
     FB["hwebserver cannot be imported<br/>server/start_hwebserver.py"] -.->|"starts instead"| WS["Python WebSocket server<br/>server/websocket.py"]
     WS -.->|"studio deployment config<br/>and a user session only"| R["Role check<br/>server/rbac.py"]
     WS -.->|"then the same fence"| F
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class W,F,H synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 These handlers do not inherit the panel worker's restrictions or the worker tool ceiling. Bridge consent reaches only farm controls, and it always approves. Tracked mutations produce path-qualified, observe-only `IntegrityBlock` evidence; an unavailable check is not recorded as a passed check.
@@ -166,10 +166,10 @@ flowchart TD
     E -->|"no"| S["Built as sent"]
     F --> V["Values read back<br/>after the build"]
     B --> V
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class R,F,V synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 The reader supports one scene shape: the `/stage` network, exactly one camera, a Camera LOP feeding a Render Settings or Karma Render Settings node directly, and one imported world that still carries its import record, with its source `.ply` and a sibling collider `.glb` beside it. Anything else is UNKNOWN.
@@ -188,10 +188,10 @@ flowchart TD
     Q -->|"reply received"| R["Decode result and receipt"]
     Q -->|"definitely not sent"| F["Off-main local fallback"]
     Q -->|"possibly sent; reply lost"| U["Outcome unknown<br/>No redispatch"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class T synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 Source: [panel tool executor](../../python/synapse/panel/tool_executor.py).
@@ -243,11 +243,11 @@ flowchart TD
     X -->|"at dispatch"| ER["Error to the model,<br/>nothing dispatched<br/>panel/worker_policy.py"]
     X2 -->|"at dispatch"| ER
     O["External MCP clients,<br/>direct WebSocket callers<br/>mcp_server.py, mcp/server.py,<br/>server/hwebserver_adapter.py"] -->|"never reach this check"| RO["Read-only mode is their switch<br/>mcp/read_only_mode.py"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class Q,M,DC,L synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 **The ceiling comes before every mode's own decision.** A tool that is not on a set list is refused in every policy mode: `strict`, `standard`, `unrestricted`, `demo` and `proposal`.
@@ -296,12 +296,12 @@ flowchart LR
     C --> K["Remove old comment blocks<br/>in one undo group"]
     K --> W["Draw an overlay<br/>above the editor"]
     W --> V["Follow pan and zoom;<br/>overlay not saved"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class S,I artist
     class F,L,C,K,W,V synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 The summary comes from the node's exact help page, found the way Houdini's own help finds it, never from a search result. A node the library does not cover says so. The overlay is its own see-through window above the editor, because Houdini draws the editor in one OpenGL surface; clicks and scrolls pass through it. Older versions wrote the note into the node comment below a `~ identify ~` line. When Identify finds such a block on a selected node it removes it in one undo group, and only when the block has the exact shape Identify wrote, so artist text is kept. The Selection Inspector shows the same text in a read-only column.
@@ -322,12 +322,12 @@ flowchart TD
     C --> V["Validate supported PLY"]
     V --> H["Main-thread import<br/>New SOP and Solaris branch"]
     H --> I["Artist inspects the splat"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
     class H synapse
     class I artist
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 **The key.** A key typed in the masked field wins, then `$WLT_API_KEY`, then the key `worldlabs auth login` saved for the Atlas origin. The saved key is read in place and never shown or copied. The key needs `operations.read` and `assets.read`.
@@ -367,10 +367,10 @@ flowchart TD
     S -.->|"native panic while built:<br/>fallback recorded"| J["JSONL record store"]
     G["synapse_sleep_pass<br/>prunes records"] -->|"refused unless<br/>SYNAPSE_ALLOW_SLEEP_PASS=1<br/>and the store is Moneta-backed"| S
     AC["SYNAPSE_AUTO_CONSOLIDATE<br/>set"] -.->|"arms a separate prune<br/>inside ordinary writes"| S
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class S synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 | Normal saved-project location | Role |
@@ -405,7 +405,7 @@ The optional LOOP observes eligible operations. **It does not choose the scene a
 | Hanish | Retain a pre-action forecast and terminal evidence. |
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#F6B26B','primaryTextColor':'#000000','primaryBorderColor':'#D07020','lineColor':'#D07020','textColor':'#000000','actorBkg':'#F6B26B','actorBorder':'#D07020','actorTextColor':'#000000','actorLineColor':'#D07020','signalColor':'#D07020','signalTextColor':'#000000','labelBoxBkgColor':'#F6B26B','labelBoxBorderColor':'#D07020','labelTextColor':'#000000','loopTextColor':'#000000','noteBkgColor':'#F6B26B','noteTextColor':'#000000','noteBorderColor':'#D07020'}}}%%
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#FFFFFF','primaryTextColor':'#0A0A0A','primaryBorderColor':'#2F5878','lineColor':'#2F5878','textColor':'#0A0A0A','actorBkg':'#FFFFFF','actorBorder':'#2F5878','actorTextColor':'#0A0A0A','actorLineColor':'#2F5878','signalColor':'#2F5878','signalTextColor':'#0A0A0A','labelBoxBkgColor':'#FFFFFF','labelBoxBorderColor':'#2F5878','labelTextColor':'#0A0A0A','loopTextColor':'#0A0A0A','noteBkgColor':'#FFFFFF','noteTextColor':'#0A0A0A','noteBorderColor':'#2F5878'}}}%%
 sequenceDiagram
     accTitle: Optional observation around an existing scene action
     accDescr: The host borrows memory and composes context around an existing authorized action. Hanish can acknowledge a forecast or report UNAVAILABLE with a retained outbox. The observer does not make an absent acknowledgement into a completed write or grant scene permission. Terminal evidence can remain pending; only settled feedback is retained as settled.
@@ -458,12 +458,12 @@ flowchart TD
     C -->|"Dismiss"| X["Close suggestion"]
     C -->|"Ask again"| A
     D --> S["Artist edits and sends"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
     class C synapse
     class S artist
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 A record does not replay node paths or authorize a build. Compatibility includes the exact SYNAPSE version; upgrading requires a matching rehearsal/import. [Stage 0 guide](../development/rsi_stage0.md).
@@ -502,11 +502,11 @@ flowchart TD
     TP --> G4["GATE 4: gh release create<br/>with --verify-tag, on the owner's go<br/>harness/notes/release-5.101.1/<br/>RELEASE_v5.101.1.md"]
     G4 --> RB["Read back every asset<br/>byte for byte, and the links<br/>harness/notes/release-5.101.1/<br/>RELEASE_v5.101.1.md"]
     RB --> TG["TAGS.md commit and its own<br/>Gate C push, on the owner's go<br/>harness/notes/release-5.101.1/<br/>RELEASE_v5.101.1.md"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef artist fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class G1,G2,G3,G4 synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 [Version agreement](../../scripts/sync_version.py), [tag gate](../../scripts/tag_release.py) and [CI publication gate](../../scripts/release_ci_gate.py) support this workflow. Historical tags retain their original commits.
