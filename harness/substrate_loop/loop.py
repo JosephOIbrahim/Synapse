@@ -357,6 +357,57 @@ def ignored_paths(wt: str) -> set[str]:
     return {line[3:].strip('"') for line in p.stdout.splitlines() if line.startswith("!! ")}
 
 
+# Places outside the worktree where candidate code (the gates and the probe run it
+# with full filesystem rights) could leave state for a later run to find: the real
+# ~/.synapse and the user site-packages (a .pth there runs in every later Python).
+# The probe's tree child gets a fresh home and temp of its own (probe_loop.TreeClient);
+# the gates do not, so the fence compares these before and after every step. The
+# names below are written all the time by other sessions and hooks on this machine;
+# watching them would discard honest candidates. A fence, not a sandbox (that is S1).
+OUTSIDE_NOISE = frozenset({"hooks.jsonl", "audit", "usage", "logs", ".git", "__pycache__",
+                           ".pytest_cache"})
+CHILD_PREFIX = "probe_child_"  # probe_loop.TreeClient's fresh home; removed when the child closes
+
+
+def outside_roots() -> list[Path]:
+    import site
+    return [Path.home() / ".synapse", Path(site.getusersitepackages())]
+
+
+def outside_snapshot(roots: list[Path] | None = None) -> dict[str, tuple[int, int]]:
+    """{path: (size, mtime_ns)} of every file under the outside roots, the noise
+    names skipped, plus any probe-child home left behind in the temp folder."""
+    import tempfile
+    snap: dict[str, tuple[int, int]] = {}
+    for root in outside_roots() if roots is None else roots:
+        if not root.is_dir():
+            continue
+        for dp, dns, fns in os.walk(root):
+            dns[:] = [d for d in dns if d not in OUTSIDE_NOISE]
+            for f in fns:
+                if f in OUTSIDE_NOISE:
+                    continue
+                p = os.path.join(dp, f)
+                try:
+                    st = os.stat(p)
+                except OSError:
+                    continue
+                snap[p] = (st.st_size, st.st_mtime_ns)
+    tmp = Path(tempfile.gettempdir())
+    try:
+        left = [d for d in tmp.iterdir() if d.name.startswith(CHILD_PREFIX)]
+    except OSError:
+        left = []
+    for d in left:
+        snap[str(d)] = (-1, -1)
+    return snap
+
+
+def outside_changes(before: dict, after: dict) -> list[str]:
+    """Paths new, changed or gone between two outside snapshots."""
+    return sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
+
+
 def focus_files(wt: str, focus: list[str], frozen: list[str]) -> list[str]:
     tracked = git(wt, "ls-files").splitlines()
     return [p for p in tracked if _match(p, focus) and not _match(p, frozen)]
@@ -682,6 +733,16 @@ class Run:
         hidden = sorted(ignored_paths(self.wt) - ignored_before)
         if hidden:
             bad.append(f"wrote {', '.join(hidden[:3])}, which git ignores")
+        before = getattr(self, "outside_before", None)
+        if before is not None:
+            now = outside_snapshot()
+            outside = outside_changes(before, now)
+            # The next step is compared with what is there now: one write is
+            # reported once, and this attempt is discarded for it either way.
+            self.outside_before = now
+            if outside:
+                bad.append(f"wrote outside the worktree: {', '.join(outside[:3])}"
+                           + (f" (+{len(outside) - 3} more)" if len(outside) > 3 else ""))
         if getattr(self, "base_wt", None):
             want = self.state.get("last_kept") or self.base
             if git(self.base_wt, "rev-parse", "HEAD") != want:
@@ -802,6 +863,7 @@ class Run:
         self.beat()
         t0 = time.time()
         ignored_before = ignored_paths(self.wt)
+        self.outside_before = outside_snapshot()
         try:
             prop = workers.propose(self.tier, self.context())
         except workers.WorkerError as exc:
@@ -918,7 +980,8 @@ class Run:
             git(self.wt, "add", "-A")
             diff = git(self.wt, "diff", "--cached")
             try:
-                keep, reason, cost = workers.review(self.tiers[self.m["reviewer_tier"]], self.m["objective"], diff)
+                keep, reason, cost = workers.review(self.tiers[self.m["reviewer_tier"]], self.m["objective"], diff,
+                                                    workers.risky_additions(diff))
                 self.state["claude_cost_usd"] += cost
             except workers.WorkerError as exc:
                 keep, reason = False, f"review unavailable ({exc}); held back, not kept"

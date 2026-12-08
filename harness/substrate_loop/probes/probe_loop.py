@@ -63,12 +63,14 @@ Knobs (environment): SYNAPSE_END_TURN_ON_BUILD=1, SYNAPSE_CUSTOM_MAX_TOKENS=<n>.
 from __future__ import annotations
 
 import argparse
+import atexit
 import ast
 import difflib
 import hashlib
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -404,6 +406,26 @@ def tool_sha(tool):
     return hashlib.sha256(json.dumps(tool, sort_keys=True, default=repr).encode("utf-8")).hexdigest()
 
 
+CHILD_PREFIX = "probe_child_"  # loop.py's fence looks for one left behind
+
+
+def child_env(base, home):
+    """The tree child's environment: the parent's, with every per-user place that
+    could carry state between runs pointed into `home`, and no user site-packages."""
+    env = dict(base)
+    tmp = os.path.join(home, "tmp")
+    places = {"HOME": home, "USERPROFILE": home, "TEMP": tmp, "TMP": tmp, "TMPDIR": tmp,
+              "APPDATA": os.path.join(home, "AppData", "Roaming"),
+              "LOCALAPPDATA": os.path.join(home, "AppData", "Local")}
+    for k, v in places.items():
+        os.makedirs(v, exist_ok=True)
+        env[k] = v
+    for k in ("HOMEDRIVE", "HOMEPATH", "PYTHONUSERBASE"):
+        env.pop(k, None)
+    env["PYTHONNOUSERSITE"] = "1"
+    return env
+
+
 class TreeClient:
     """The tree's tool table, read in a CHILD process.
 
@@ -420,13 +442,25 @@ class TreeClient:
         # The child's stderr goes to a file (never into this process's output, where
         # candidate text could reach the score regex), so a failed import is readable.
         self._err = open(stderr_path, "w", encoding="utf-8") if stderr_path else subprocess.DEVNULL
+        # A fresh home, temp and app-data of its own, removed on close: candidate code
+        # in the child finds nothing a previous run left there and leaves nothing for
+        # the next. The name is random and the same shape in a scored and a holdout run.
+        self.home = tempfile.mkdtemp(prefix=CHILD_PREFIX)
         self.proc = subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "-", "serve",
                                       "--repo", repo, "--serve-tree"],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._err,
-                                     text=True, encoding="utf-8")
+                                     text=True, encoding="utf-8", env=child_env(os.environ, self.home))
+        self._closed = False
+        # Every way out of the probe removes the child's home (selfcheck and a guard
+        # failure return early): one left behind fails the loop's fence.
+        atexit.register(self.close)
         self._lines = queue.Queue()
         threading.Thread(target=self._pump, daemon=True).start()
-        hello = self._read(self.START_TIMEOUT_S)
+        try:
+            hello = self._read(self.START_TIMEOUT_S)
+        except BaseException:
+            self.close()
+            raise
         self.tools, self.schemas, self.missing = hello["tools"], hello["schemas"], hello["missing"]
 
     def _pump(self):
@@ -458,6 +492,9 @@ class TreeClient:
         return r["payload"]
 
     def close(self):
+        if getattr(self, "_closed", True):
+            return
+        self._closed = True
         try:
             self.proc.stdin.close()
             self.proc.wait(timeout=10)
@@ -465,6 +502,7 @@ class TreeClient:
             self.proc.kill()
         if self._err is not subprocess.DEVNULL:
             self._err.close()
+        shutil.rmtree(self.home, ignore_errors=True)
 
 
 def serve_tree(allow):

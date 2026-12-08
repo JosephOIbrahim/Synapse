@@ -53,6 +53,11 @@ def toy(tmp_path, monkeypatch):
     monkeypatch.setattr(loop, "LOCK_FILE", runs / "ACTIVE.lock")
     monkeypatch.setattr(workers, "unload", lambda model: None)
     monkeypatch.setattr(houdini_guard, "_list_process_names", lambda: ["explorer", "hserver"])
+    # The fence's outside places: this test's own, never the real ~/.synapse that
+    # other sessions write while the suite runs.
+    outside = tmp_path / "outside"
+    monkeypatch.setattr(loop, "outside_roots", lambda: [outside / ".synapse", outside / "site"])
+    monkeypatch.setattr(loop, "CHILD_PREFIX", f"probe_child_test_{os.getpid()}_{tmp_path.name}_")
 
     mission = {
         "id": "toy", "target": "toy", "objective": "make VALUE smaller",

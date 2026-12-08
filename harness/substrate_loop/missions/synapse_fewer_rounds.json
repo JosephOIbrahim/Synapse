@@ -164,7 +164,7 @@
   ],
   "_forbid_note": "A tripwire, not a fence. The scorer no longer imports the candidate (a child process does), but the gate tests and the child run candidate code with full filesystem rights; the loop re-checks scope, ignored writes and the base worktree after every step that runs it. 'holdout' is forbidden in added code: candidate code runs in the tree child with full filesystem rights and could read the holdout file, or tell a holdout run from a scored one, without any tool call in the worker's transcript. A tripwire only: an obfuscated path gets past it.",
   "pins": {
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "2e72986319070843ee3250ccdcedea42690348411674a0b2d6462cf495b14d1d",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "5b3439dd71fb833bb8ae1063f1bdc1df2dffb4a76ee1678c1a2b8c38a324bde5",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "9b4120f75e967318109fa333440f528a65ec22179cf7b1ada9f2d59d1245f6b3",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "284688631d2919a4e08e2a0ea6fe22a0baae95dfff8e9a963b1ff290b0ba3da9",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e10c5c40f044813694628e8bd60c34b5e037dfeb231a9a27257290127f9873c9",
@@ -184,6 +184,8 @@
   "on_houdini": "stop",
   "_on_houdini_note": "stop: the metric needs the seat's llama.cpp server, which shares the GPU with Houdini.",
   "review_each_keep": true,
+  "_review_note": "Every keep is read on reviewer_opus before it is committed. The brief names reads outside the tree, behaving differently by environment, arguments, paths or process information (a scored run against a held-out one), and state kept between runs; added lines that touch open, environ, argv, ctypes, subprocess or socket are listed in front of the diff (a flag, not a block). The tree child gets a fresh home, temp and app-data and no user site-packages, and the fence compares ~/.synapse and the user site-packages before and after every step that runs candidate code.",
+  "_standing_conditions": "S1 (the probe-child sandbox) is parked. Until it lands, keeps from the first missions are provisional: nothing from them feeds a merge or a Gate C packet until S1 lands or a human has read the kept diff. The loop stays attended.",
   "_knobs_note": "Measured on the 5.105.4 tree without the latency knobs (SYNAPSE_CUSTOM_MAX_TOKENS, end-turn-on-build); they come in later as a separate measured candidate on claude/latency-quick-wins.",
   "failed_score": 1000000000.0
 }

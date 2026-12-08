@@ -225,6 +225,24 @@ knobs removed from the environment. It refuses to start, and stops before the
 next run, while any `houdini*` or `hython*` process is running or the process
 list cannot be read. A run still going at `--stop-at` is killed.
 
+**What guards a keep while S1 is parked.** Candidate code runs with full
+filesystem rights in the probe's tree child and in the gates; the sandbox that
+would stop that (S1, `S1_SANDBOX_DESIGN.md`) is designed but not built. Until it is:
+
+- The tree child gets a fresh home, temp and app-data of its own, and no user
+  site-packages, so it finds nothing a previous run left and leaves nothing behind.
+- The fence compares the real `~/.synapse` and the user site-packages before and
+  after every step that runs candidate code. It skips the names other sessions
+  write all the time (`hooks.jsonl`, `audit`, `usage`, `logs`).
+- Every keep is read on `reviewer_opus`, briefed for reads outside the tree,
+  behaviour that depends on environment, arguments, paths or process information,
+  and state kept between runs. Added lines that touch `open`, `environ`, `argv`,
+  `ctypes`, `subprocess` or `socket` are listed in front of the diff.
+
+**Standing conditions:** keeps from the first missions are provisional. Nothing
+from them feeds a merge or a Gate C packet until S1 lands or a human has read
+the kept diff. The loop stays attended.
+
 ---
 
 ## Ship a substrate run (Moneta, Hanish, Octavius)
