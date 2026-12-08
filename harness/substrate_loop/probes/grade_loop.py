@@ -20,6 +20,18 @@ A task is `correct` when every call passed the per-call checks AND the task's
 Parm-name validity against the H22.0.400 catalogue is counted (`bad_parms`),
 not made part of `correct`: the base model's own rate decides the gate.
 
+What landed (2026-12-08). The canned replies now refuse what live Houdini
+refuses, and each record carries a `side` the model never sees: the
+(node, parm, value) writes that landed under their resolved parm names, the
+parm names the node lacks, and the paths that did not resolve. With a side,
+only landed writes and wires count toward the task check, and `bad_parms`
+counts the names the reply refused (so a tree that repairs a name lowers it).
+Records without a side (older runs, unit tests) are read the old way.
+
+Task checks read the scene the way it was built: only nodes created under
+/stage count as creates, and a `light` whose lighttype landed as
+UsdLuxDistantLight (or index 1) counts as a distantlight.
+
 Accepted set_parm payload shapes, and the only ones (the mission names them):
     {"node": n, "parm": p, "value": v}           the existing form
     {"node": n, "parms": {p1: v1, p2: v2, ...}}  one call, several parms
@@ -141,7 +153,18 @@ def grade(check, calls, scene_before, scene_after, tree):
             problems.append("%s: %s" % (name, detail))
             continue
         kinds.append(kind)
-        if kind == "set":
+        side = c.get("side")
+        if kind == "set" and side is not None:  # what landed, under its resolved names
+            for node in side.get("missing", []):
+                problems.append("set on %s, which is not in the scene" % node)
+            bad_parms += len(side.get("unknown_parms", []))
+            for node, parm, value in side.get("written", []):
+                pairs.add((node, parm))
+                sets.append((node, parm, value))
+        elif kind == "connect" and side is not None:
+            if side.get("wired"):
+                connects.append((detail["source"], detail["target"]))
+        elif kind == "set":
             for node, parm, value in detail:
                 if node not in types:
                     problems.append("set on %s, which is not in the scene" % node)
@@ -158,14 +181,24 @@ def grade(check, calls, scene_before, scene_after, tree):
             "set_pairs": len(pairs)}
 
 
+DISTANT = ("UsdLuxDistantLight", 1)  # light::2.0's lighttype token and its index
+
+
 def _check(check, created, types, sets, connects, kinds):
     out = []
-    stems = [stem(n["type"]) for n in created]
+    created = [n for n in created if n["path"].startswith("/stage/")]  # the stage is what the tasks ask for
+    eff = {p: stem(t) for p, t in types.items()}
+    for node, parm, value in sets:  # a light set to distant is a distant light
+        if (parm == "lighttype" and eff.get(node) == "light" and not isinstance(value, bool)
+                and value in DISTANT):
+            eff[node] = "distantlight"
+    types = {p: s for p, s in eff.items()}
+    stems = [eff[n["path"]] for n in created]
     for group in check.get("creates", []):
         if not any(s in [g.lower() for g in group] for s in stems):
             out.append("no %s was created" % "/".join(group))
     if check.get("lights"):
-        lights = [n["path"] for n in created if stem(n["type"]) in LIGHT_STEMS]
+        lights = [n["path"] for n in created if eff[n["path"]] in LIGHT_STEMS]
         if len(lights) < check["lights"]:
             out.append("%d lights created, %d wanted" % (len(lights), check["lights"]))
         elif check.get("set_each"):

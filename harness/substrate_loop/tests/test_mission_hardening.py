@@ -301,7 +301,7 @@ def test_the_fewer_rounds_mission_is_a_draft_with_live_pins():
     pinned = {Path(p).name for p in mission["pins"]}
     assert {"probe_loop.py", "grade_loop.py", "seat_tasks.json", "lop_types_h22.0.400.json",
             "lop_parms_h22.0.400.json", "seat_schemas.json", "test_set_parm_parms_contract.py",
-            "synapse_seat_holdout.json"} <= pinned
+            "synapse_seat_holdout.json", "ctx_h22.0.400.json"} <= pinned
     left = loop.unexpanded(mission["metric"])
     assert any("{worktree}" in s for s in left) and any(s.startswith("{run}") for s in left)
     assert not any("{worktree}" in s for s in mission["metric"]["cmd"] if "out" in s.lower())

@@ -33,7 +33,11 @@ lop_types_h22.0.400.json, each with a provenance block. What differs from probe2
 - prompt_ms and pred_ms are not visible through the stream (None here); the
   prefill/decode split still needs probe2.
 
-The model is fed probe2's canned replies, byte for byte. Grading happens on the
+The model is fed canned replies shaped like live Houdini's (Canned; since
+2026-12-08 no longer probe2's byte for byte: probe2 answered ok to every set,
+connect and get, so a bad parm name or path never reached the model). The tree's
+own type and parm repair runs in the tree child (TreeClient.repair), never in
+this process; scores before and after 2026-12-08 do not compare. Grading happens on the
 side, after each task, from the record of what the model wrote (grade_loop.py):
 every call must be in the allowlist, validate against the tree's own schema,
 build through the tree's payload builder, and read as a real create/set/connect;
@@ -72,6 +76,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -137,60 +142,277 @@ def _creates(args):
     return out
 
 
-class Canned:
-    """probe2's canned tool results: creates checked against the catalogue, a
-    small neutral scene for edit and read tasks."""
+CTX = json.load(open(os.path.join(HERE, "ctx_h22.0.400.json"), encoding="utf-8"))
+LOP_PARMS = {k: set(v) for k, v in json.load(open(os.path.join(HERE, "lop_parms_h22.0.400.json"),
+                                                  encoding="utf-8"))["types"].items()}
 
-    def __init__(self, alias, scene, repo):
-        self.alias = alias
+
+def _bare(types):
+    return {t.split("::")[0] if t.count("::") == 1 else t for t in types} | set(types)
+
+
+CONTEXT_TYPES = {"Lop": LOP_BARE, "Object": _bare(CTX["types"]["Object"]), "Sop": _bare(CTX["types"]["Sop"])}
+_FULL = {"Lop": LOP, "Object": set(CTX["types"]["Object"]), "Sop": set(CTX["types"]["Sop"])}
+_ROOTS = ("/out", "/mat", "/ch", "/img", "/tasks", "/shop")  # real, but nothing here checks their types
+_NODE_NAME = re.compile(r"[A-Za-z0-9_.\-]+")
+
+
+def _version(t):
+    v = t.split("::")[1] if t.count("::") == 1 else "0"
+    try:
+        return [float(x) for x in v.split(".")]
+    except ValueError:
+        return [0.0]
+
+
+def latest(context, name):
+    """What Houdini makes for a bare type name: its newest version. A name that
+    already carries a version, or one the catalogue lacks, is kept."""
+    if "::" in name:
+        return name
+    versions = [t for t in _FULL.get(context, ())
+                if t == name or (t.startswith(name + "::") and t.count("::") == 1)]
+    return max(versions, key=_version) if versions else name
+
+
+def type_exists(context, t):
+    """Whether a type name makes a node under a parent of this network type
+    (None: nothing here checks it)."""
+    if context is None:
+        return True
+    known = CONTEXT_TYPES[context]
+    return t in known or t.lower() in known
+
+
+class Canned:
+    """The tool replies the model sees, shaped like live Houdini's (2026-12-08).
+
+    probe2's replies answered ok to every set, connect and get, read 1.0 for every
+    parm, ignored the requested node name and checked every create against the
+    LOP list wherever it was asked for: the model never saw a bad parm name or
+    path, and /obj creates failed that Houdini makes. Here, as the live handlers do:
+
+    - a create is checked against its parent's network: /stage (LOP), /obj
+      (Object), an Object geo's inside (SOP); an unknown parent is "Couldn't find
+      a node"; a bare type makes its newest version (light -> light::2.0); a given
+      name is kept (made unique the way Houdini does), an invalid one refused;
+    - set, get, connect and inspect_node need the node in the scene; set and get
+      need the parm on the node's type (LOP), else the live "Couldn't find
+      parameter" error with similar names (handler_helpers._suggest_parms's
+      rules); a LOP menu parm takes one of its tokens or an index;
+      houdini_set_parm's `parms` form writes all named parms or none;
+    - get answers the last value set, else 1.0 (the catalogue holds no defaults);
+      inspect_node answers the node's type and its parm names.
+
+    The tree's own repair layers (type_alias, USD parm aliases, parm_repair) run in
+    the tree CHILD through `repair` (TreeClient.repair), never in this process.
+    Without `repair` (alias off, or tests), names are checked as written.
+
+    After each call, `last` holds what the grader reads and the model never sees:
+    the (node, parm, value) writes that landed, the parm names the node lacks, and
+    the node paths that did not resolve.
+    """
+
+    def __init__(self, alias, scene, repo, repair=None):
+        self.repair = repair if alias else None
         self.scene = list(scene)
-        self.ta = None
-        if alias:
-            sys.path.insert(0, os.path.join(repo, "python"))
-            try:
-                from synapse.core import type_alias
-                self.ta = type_alias
-            except ImportError:  # a tree without the alias layer: names are checked as written
-                self.alias = False
+        self.values = {}
+        self.wires = []
+        self.last = {}
+
+    # -- scene ------------------------------------------------------------
+    def _node(self, path):
+        for n in self.scene:
+            if n["path"] == path:
+                return n
+        return None
+
+    def _missing(self, path):
+        self.last.setdefault("missing", []).append(str(path))
+        path = str(path)
+        parent = path.rsplit("/", 1)[0] or "/"
+        kids = [n["path"].rsplit("/", 1)[-1] for n in self.scene
+                if n["path"].rsplit("/", 1)[0] == parent][:10]
+        msg = "Couldn't find a node at '%s'" % path
+        if kids:
+            msg += " -- did you mean 'Children at that path: %s'?" % ", ".join(kids)
+        return {"status": "error", "error": msg}
+
+    def _context(self, parent):
+        """The child network type under parent; None when nothing checks it;
+        False when the parent does not exist."""
+        if parent == "/stage":
+            return "Lop"
+        if parent == "/obj":
+            return "Object"
+        if parent in _ROOTS:
+            return None
+        node = self._node(parent)
+        if node is None:
+            return False
+        if node["type"].split("::")[0] == "geo" and parent.startswith("/obj/"):
+            return "Sop"
+        return None
+
+    # -- parms ------------------------------------------------------------
+    def _parm(self, node, parm, value=None, write=False):
+        """(resolved name, repaired-from or None, error reply or None)."""
+        names = LOP_PARMS.get(node["type"]) if node["path"].startswith("/stage/") else None
+        parm = str(parm)
+        if names is None or parm in names:
+            return parm, None, None
+        if self.repair is not None:
+            r = self.repair({"kind": "parm", "name": parm, "type": node["type"], "value": value,
+                             "check": write})
+            if r.get("resolved"):
+                return r["resolved"], (parm if r.get("repaired") else None), None
+        self.last.setdefault("unknown_parms", []).append(parm)
+        needle = parm.lower()
+        similar = [n for n in sorted(names) if needle in n.lower() or n.lower() in needle]
+        if not similar:
+            similar = [n for n in sorted(names) if n.lower().startswith(needle[:3])]
+        msg = "Couldn't find parameter '%s' on %s" % (parm, node["path"])
+        if similar:
+            msg += " -- try 'Similar parameters: %s' instead" % ", ".join(similar[:8])
+        return parm, None, {"status": "error", "error": msg}
+
+    def _value(self, node, parm, value):
+        tokens = (CTX["lop_menus"].get(node["type"], {}).get(parm)
+                  if node["path"].startswith("/stage/") else None)
+        if not tokens:
+            return None
+        if isinstance(value, bool):
+            ok = False
+        elif isinstance(value, int):
+            ok = 0 <= value < len(tokens)
+        else:
+            ok = str(value) in tokens
+        if ok:
+            return None
+        return {"status": "error",
+                "error": "Couldn't set %s on %s to %r: it is a menu; use one of its tokens (%s) or an index 0-%d."
+                         % (parm, node["path"], value, ", ".join(tokens), len(tokens) - 1)}
+
+    def _set(self, args):
+        node = self._node(args.get("node"))
+        if node is None:
+            return self._missing(args.get("node")), 0
+        batch = isinstance(args.get("parms"), dict)
+        pairs = list(args["parms"].items()) if batch else []
+        if "parm" in args:
+            pairs.append((args["parm"], args.get("value")))
+        errors, writes, notes = [], [], []
+        for parm, value in pairs:
+            resolved, was, err = self._parm(node, parm, value, write=True)
+            err = err or self._value(node, resolved, value)
+            if err:
+                errors.append(err["error"])
+                continue
+            writes.append((node["path"], resolved, value))
+            if was:
+                notes.append("parm '%s' does not exist on this node; used '%s'" % (was, resolved))
+        if errors:  # nothing is written when any named parm fails
+            return {"status": "error", "error": " | ".join(errors)}, 0
+        for path, resolved, value in writes:
+            self.values[(path, resolved)] = value
+        self.last["written"] = writes
+        out = {"status": "ok", "node": node["path"]}
+        if batch:
+            out["parms"] = [w[1] for w in writes]
+        elif writes:
+            out["parm"] = writes[-1][1]
+        if notes:
+            out["note"] = "; ".join(notes)
+        return out, 0
+
+    def _get(self, args):
+        node = self._node(args.get("node"))
+        if node is None:
+            return self._missing(args.get("node")), 0
+        resolved, was, err = self._parm(node, args.get("parm", ""))
+        if err:
+            return err, 0
+        out = {"status": "ok", "parm": resolved, "value": self.values.get((node["path"], resolved), 1.0)}
+        if was:
+            out["note"] = "parm '%s' does not exist on this node; used '%s'" % (was, resolved)
+        return out, 0
+
+    # -- creates ----------------------------------------------------------
+    def _name(self, parent, stem, name):
+        taken = {n["path"] for n in self.scene}
+        if name and "%s/%s" % (parent, name) not in taken:
+            return "%s/%s" % (parent, name)
+        base = (name.rstrip("0123456789") or name) if name else stem
+        i = 1
+        while "%s/%s%d" % (parent, base, i) in taken:
+            i += 1
+        return "%s/%s%d" % (parent, base, i)
+
+    def _create(self, args, types):
+        parent = args.get("parent") or "/stage"
+        context = self._context(parent)
+        if context is False:
+            return self._missing(parent), len(types)
+        name = args.get("name")
+        if name is not None and not _NODE_NAME.fullmatch(str(name)):
+            return {"status": "error", "error": "Invalid node name '%s'." % name}, len(types)
+        created, bad, notes, hint = [], [], [], None
+        for t in types:
+            if type_exists(context, t):
+                created.append(t if context is None or t in CONTEXT_TYPES[context] else t.lower())
+                continue
+            r = self.repair({"kind": "type", "name": t, "context": context}) if self.repair else {}
+            if r.get("resolved"):
+                created.append(r["resolved"])
+                if r.get("note"):
+                    notes.append(r["note"])
+                continue
+            hint = hint or r.get("hint")
+            bad.append(t)
+        if bad:
+            close = difflib.get_close_matches(bad[0].lower(), sorted(CONTEXT_TYPES.get(context) or ()),
+                                              n=5, cutoff=0.5)
+            err = "Couldn't find node type '%s' under %s." % (bad[0], parent)
+            return (({"status": "error", "error": err, "hint": hint} if hint
+                     else {"status": "error", "error": err, "suggestions": close}), len(bad))
+        paths = []
+        for c in created:
+            full = latest(context, c) if context else c
+            paths.append(self._name(parent, full.split("::")[0], name))
+            self.scene.append({"path": paths[-1], "type": full})
+        out = {"status": "ok", "created": paths}
+        if notes:
+            out["note"] = "; ".join(notes)
+        return out, 0
 
     def __call__(self, name, args):
         """Returns (result, failed_create_count)."""
+        self.last = {}
+        if name == "synapse_inspect_node":
+            node = self._node(args.get("node"))
+            if node is None:
+                return self._missing(args.get("node")), 0
+            parms = sorted(LOP_PARMS.get(node["type"], ())) if node["path"].startswith("/stage/") else []
+            return {"status": "ok", "path": node["path"], "type": node["type"], "parms": parms}, 0
         if name.startswith("synapse_inspect") or name in ("houdini_network_explain", "synapse_recall",
                                                          "houdini_layout_network"):
             return ({"status": "ok", "context": "/stage", "nodes": self.scene if self.scene else [],
                      "note": "" if self.scene else "empty stage"}, 0)
         if name == "houdini_get_parm":
-            return ({"status": "ok", "value": 1.0}, 0)
+            return self._get(args)
+        if name == "houdini_set_parm":
+            return self._set(args)
+        if name == "houdini_connect_nodes":
+            for end in ("source", "target"):
+                if self._node(args.get(end)) is None:
+                    return self._missing(args.get(end)), 0
+            self.wires.append((args["source"], args["target"]))
+            self.last["wired"] = True
+            return {"status": "ok"}, 0
         types = _creates(args) if name == "houdini_create_node" or "type" in json.dumps(args) else []
         if not types:
             return ({"status": "ok"}, 0)
-        created, bad = [], []
-        for t in types:
-            if _exists(t.lower()) or _exists(t):
-                created.append(t)
-                continue
-            if self.alias:
-                r = (self.ta.resolve(t, lambda c: _exists(c), "Lop")
-                     if "category" in self.ta.resolve.__code__.co_varnames
-                     else self.ta.resolve(t, lambda c: _exists(c)))
-                if r:
-                    created.append(r)
-                    continue
-            bad.append(t)
-        if bad:
-            close = difflib.get_close_matches(bad[0].lower(), sorted(LOP_BARE), n=5, cutoff=0.5)
-            hint = getattr(self.ta, "no_such_type_hint", None) if self.alias else None
-            h = hint(bad[0], "Lop") if hint else None
-            err = "Couldn't find node type '%s' under /stage." % bad[0]
-            return (({"status": "error", "error": err, "hint": h} if h
-                     else {"status": "error", "error": err, "suggestions": close}), len(bad))
-        paths = []
-        for c in created:
-            stem = c.split("::")[0]
-            n = 1 + sum(1 for x in self.scene if x["type"].split("::")[0] == stem)
-            paths.append("/stage/%s%d" % (stem, n))
-            self.scene.append({"path": paths[-1], "type": c})
-        return ({"status": "ok", "created": paths}, 0)
+        return self._create(args, types)
 
 
 def sampler(pid, path, stop):
@@ -243,13 +465,15 @@ def make_provider(base, scratch):
     return prov
 
 
-def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None, check=None, tree=None):
+def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None, check=None, tree=None,
+             repair=None):
     """One task, up to MAX_ROUNDS model rounds. Returns its summary row.
 
     With a tree, the row is also graded on the side (grade_loop): the replies the
-    model sees are probe2's either way."""
+    model sees are the same either way. `repair` is TreeClient.repair (the tree's
+    own type and parm repair, run in the child)."""
     cls, prompt, expect, needs_scene = task
-    canned = Canned(alias, SCENE if needs_scene else [], repo)
+    canned = Canned(alias, SCENE if needs_scene else [], repo, repair)
     scene_before = list(canned.scene)
     record = []
     msgs = [{"role": "user", "content": prompt}]
@@ -262,9 +486,12 @@ def run_task(prov, system, tools, task, alias, repo, end_check, on_round=None, c
         rounds, t_task = rnd, t_task + wall
         usage = getattr(prov, "last_usage", None) or {}
         calls = [b for b in blocks if b.get("type") == "tool_use"]
-        results = [canned(b["name"], b.get("input") or {}) for b in calls]
-        record += [{"name": b["name"], "input": b.get("input") or {}, "result": r}
-                   for b, (r, _) in zip(calls, results)]
+        results, sides = [], []
+        for b in calls:
+            results.append(canned(b["name"], b.get("input") or {}))
+            sides.append(dict(canned.last))  # what landed: the grader reads it, the model never does
+        record += [{"name": b["name"], "input": b.get("input") or {}, "result": r, "side": s}
+                   for b, (r, _), s in zip(calls, results, sides)]
         rf = sum(x[1] for x in results)
         failed += rf
         types = [t for b in calls for t in _creates(b.get("input") or {})]
@@ -392,7 +619,8 @@ def schema_drift(schemas):
     return out
 
 
-FOCUS_MODULES = ("synapse.mcp._tool_registry", "synapse.server.handlers")
+FOCUS_MODULES = ("synapse.mcp._tool_registry", "synapse.server.handlers",
+                 "synapse.core.type_alias", "synapse.core.parm_repair")  # repair runs in the child
 
 
 def holdout_score(rows):
@@ -495,6 +723,18 @@ class TreeClient:
             raise RuntimeError("payload builder raised %s" % r["error"])
         return r["payload"]
 
+    def repair(self, req):
+        """The tree's own repair of a type or parm name, run in the child:
+        {"kind": "type", "name", "context"} -> {"resolved", "note", "hint"};
+        {"kind": "parm", "name", "type", "value", "check"} -> {"resolved", "repaired"}.
+        Anything the child cannot answer reads as no repair."""
+        if self.proc.poll() is not None:
+            raise RuntimeError("the tree child is gone")
+        self.proc.stdin.write(json.dumps({"op": "repair", **req}, default=repr) + "\n")
+        self.proc.stdin.flush()
+        r = self._read()
+        return (r.get("repair") or {}) if r.get("ok") else {}
+
     def close(self):
         if getattr(self, "_closed", True):
             return
@@ -509,6 +749,43 @@ class TreeClient:
         shutil.rmtree(self.home, ignore_errors=True)
 
 
+def tree_repair(req):
+    """CHILD side: the tree's repair layers, as its live handlers use them. A
+    tree without a layer repairs nothing there (the base has no parm_repair)."""
+    if req["kind"] == "type":
+        context, name = req["context"], req["name"]
+        try:
+            from synapse.core import type_alias as ta
+        except ImportError:
+            return {}
+
+        def exists(c):
+            return type_exists(context, c)
+        r = (ta.resolve(name, exists, context) if "category" in ta.resolve.__code__.co_varnames
+             else ta.resolve(name, exists))
+        if r:
+            note = ta.resolution_note(name, r) if hasattr(ta, "resolution_note") else None
+            return {"resolved": r, "note": note}
+        hint = getattr(ta, "no_such_type_hint", None)
+        return {"hint": hint(name, context) if hint else None}
+    names = LOP_PARMS.get(req["type"], set())
+    try:
+        from synapse.core.aliases import USD_PARM_ALIASES
+    except ImportError:
+        USD_PARM_ALIASES = {}
+    enc = USD_PARM_ALIASES.get(str(req["name"]).lower())
+    if enc and enc in names:  # _handle_set_parm's alias fallback: silent, as live
+        return {"resolved": enc, "repaired": False}
+    try:
+        from synapse.core import parm_repair
+    except ImportError:
+        return {}
+    menus = CTX["lop_menus"].get(req["type"], {})
+    r = parm_repair.resolve(req["name"], lambda c: c in names, dict(USD_PARM_ALIASES),
+                            lambda c: menus.get(c), req.get("value"), bool(req.get("check")))
+    return {"resolved": r, "repaired": True} if r else {}
+
+
 def serve_tree(allow):
     """The child side of TreeClient: import the tree, then build payloads line by line."""
     from synapse.mcp._tool_registry import TOOL_DEFS
@@ -521,6 +798,13 @@ def serve_tree(allow):
     out.flush()
     for line in sys.stdin:
         req = json.loads(line)
+        if req.get("op") == "repair":
+            try:
+                out.write(json.dumps({"ok": True, "repair": tree_repair(req)}, default=repr) + "\n")
+            except Exception as e:
+                out.write(json.dumps({"ok": False, "error": type(e).__name__}) + "\n")
+            out.flush()
+            continue
         try:
             payload = defs[req["name"]][2](dict(req["input"]))
             out.write(json.dumps({"ok": True, "payload": payload}, default=repr) + "\n")
@@ -683,7 +967,7 @@ def main(argv=None):
                     with open(rounds_path, "a", encoding="utf-8") as f:
                         f.write(json.dumps({**head, **r}) + "\n")
                 row = {**head, **run_task(prov, system, tools, task, a.alias, a.repo, end_check, log_round,
-                                          check=check, tree=tree)}
+                                          check=check, tree=tree, repair=client.repair)}
                 rows.append(row)
                 with open(tasks_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")

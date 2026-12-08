@@ -193,22 +193,157 @@ def test_the_probe_grades_on_the_side_and_never_changes_a_reply():
     assert "correct" not in r1 and r2["correct"] is True
 
 
-def test_the_canned_replies_are_probe2s():
-    """Pinned: the replies the model sees. A change here breaks parity with probe2."""
-    canned = pl.Canned(False, pl.SCENE, ".")
+def _ask(canned, name, args):  # the probe sends each reply as JSON at once; snapshot it the same way
+    r, n = canned(name, args)
+    return json.loads(json.dumps(r)), n
 
-    def ask(name, args):  # the probe sends each reply as JSON at once; snapshot it the same way
-        r, n = canned(name, args)
-        return json.loads(json.dumps(r)), n
-    got = [ask("synapse_inspect_scene", {}), ask("houdini_get_parm", {"node": "/stage/camera1"}),
-           ask("houdini_set_parm", {"node": "/stage/camera1", "parm": "focalLength", "value": 50}),
-           ask("houdini_create_node", {"parent": "/stage", "type": "camera"}),
-           ask("houdini_create_node", {"parent": "/stage", "type": "nosuchtype"})]
-    assert got[0] == ({"status": "ok", "context": "/stage", "nodes": pl.SCENE, "note": ""}, 0)
-    assert got[1] == ({"status": "ok", "value": 1.0}, 0)
-    assert got[2] == ({"status": "ok"}, 0)
-    assert got[3] == ({"status": "ok", "created": ["/stage/camera2"]}, 0)
-    assert got[4][1] == 1 and got[4][0]["status"] == "error" and "nosuchtype" in got[4][0]["error"]
+
+def test_the_canned_replies_refuse_what_live_houdini_refuses():
+    """Pinned (2026-12-08): the replies the model sees, shaped like the live handlers'."""
+    c = pl.Canned(False, pl.SCENE, ".")
+    assert _ask(c, "synapse_inspect_scene", {}) == (
+        {"status": "ok", "context": "/stage", "nodes": pl.SCENE, "note": ""}, 0)
+    # a parm the node has: written, read back
+    assert _ask(c, "houdini_set_parm", {"node": "/stage/camera1", "parm": "focalLength", "value": 50}) == (
+        {"status": "ok", "node": "/stage/camera1", "parm": "focalLength"}, 0)
+    assert c.last["written"] == [("/stage/camera1", "focalLength", 50)]
+    assert _ask(c, "houdini_get_parm", {"node": "/stage/camera1", "parm": "focalLength"})[0]["value"] == 50
+    # a parm it lacks: the live error, with similar names, and nothing written
+    r, _ = _ask(c, "houdini_set_parm", {"node": "/stage/camera1", "parm": "focal", "value": 50})
+    assert r["status"] == "error" and "Couldn't find parameter 'focal'" in r["error"]
+    assert "focalLength" in r["error"] and c.last == {"unknown_parms": ["focal"]}
+    # a node that is not there, for set, get, connect and inspect
+    for name, args in (("houdini_set_parm", {"node": "/sop/sphere1", "parm": "tx", "value": 1}),
+                       ("houdini_get_parm", {"node": "sphere1", "parm": "tx"}),
+                       ("houdini_connect_nodes", {"source": "/sop/sphere1", "target": "/stage/merge1"}),
+                       ("synapse_inspect_node", {"node": "/stage/nothing"})):
+        r, _ = _ask(c, name, args)
+        assert r["status"] == "error" and "Couldn't find a node" in r["error"], name
+    assert _ask(c, "houdini_connect_nodes", {"source": "/stage/sphere1", "target": "/stage/merge1"}) == (
+        {"status": "ok"}, 0)
+    # inspect_node names the node's parms
+    r, _ = _ask(c, "synapse_inspect_node", {"node": "/stage/domelight1"})
+    assert r["type"] == "domelight::3.0" and "xn__inputsintensity_i0a" in r["parms"]
+
+
+def test_a_menu_parm_takes_a_token_or_an_index():
+    c = pl.Canned(False, pl.SCENE, ".")
+    made, _ = _ask(c, "houdini_create_node", {"parent": "/stage", "type": "light"})
+    path = made["created"][0]
+    assert path == "/stage/light1" and c.scene[-1]["type"] == "light::2.0"  # the newest version
+    bad, _ = _ask(c, "houdini_set_parm", {"node": path, "parm": "lighttype", "value": "distant"})
+    assert bad["status"] == "error" and "UsdLuxDistantLight" in bad["error"]
+    for ok in ("UsdLuxDistantLight", 1):
+        assert _ask(c, "houdini_set_parm", {"node": path, "parm": "lighttype", "value": ok})[0]["status"] == "ok"
+    assert _ask(c, "houdini_set_parm", {"node": path, "parm": "lighttype", "value": True})[0]["status"] == "error"
+
+
+def test_the_parms_form_writes_all_or_nothing():
+    c = pl.Canned(False, pl.SCENE, ".")
+    r, _ = _ask(c, "houdini_set_parm", {"node": "/stage/camera1", "parms": {"focalLength": 35, "focal": 50}})
+    assert r["status"] == "error" and "written" not in c.last and not c.values
+    r, _ = _ask(c, "houdini_set_parm", {"node": "/stage/camera1", "parms": {"focalLength": 35, "fStop": 2}})
+    assert r == {"status": "ok", "node": "/stage/camera1", "parms": ["focalLength", "fStop"]}
+
+
+def test_creates_follow_the_parent_network_and_keep_the_name():
+    c = pl.Canned(False, pl.SCENE, ".")
+    assert _ask(c, "houdini_create_node", {"parent": "/obj", "type": "geo", "name": "cube"}) == (
+        {"status": "ok", "created": ["/obj/cube"]}, 0)
+    assert _ask(c, "houdini_create_node", {"parent": "/obj/cube", "type": "box"}) == (
+        {"status": "ok", "created": ["/obj/cube/box1"]}, 0)
+    r, n = _ask(c, "houdini_create_node", {"parent": "/stage", "type": "geo"})
+    assert n == 1 and "Couldn't find node type 'geo' under /stage" in r["error"]
+    r, n = _ask(c, "houdini_create_node", {"parent": "/nowhere", "type": "camera"})
+    assert n == 1 and "Couldn't find a node at '/nowhere'" in r["error"]
+    assert _ask(c, "houdini_create_node", {"parent": "/stage", "type": "light", "name": "key_light"})[0][
+        "created"] == ["/stage/key_light"]
+    assert _ask(c, "houdini_create_node", {"parent": "/stage", "type": "camera", "name": "camera1"})[0][
+        "created"] == ["/stage/camera2"]  # a taken name is made unique, as Houdini does
+    r, n = _ask(c, "houdini_create_node", {"parent": "/stage", "type": "camera", "name": "key light"})
+    assert n == 1 and "Invalid node name" in r["error"]
+
+
+def test_repair_is_asked_of_the_tree_and_named_in_the_reply():
+    asked = []
+
+    def repair(req):
+        asked.append(req)
+        if req["kind"] == "type":
+            return {"resolved": "camera", "note": "node type 'cam' does not exist; used 'camera'"}
+        return {"resolved": "xn__inputsintensity_i0a", "repaired": True}
+    c = pl.Canned(True, pl.SCENE, ".", repair)
+    r, n = _ask(c, "houdini_create_node", {"parent": "/stage", "type": "cam"})
+    assert n == 0 and r["created"] == ["/stage/camera2"] and "used 'camera'" in r["note"]
+    r, _ = _ask(c, "houdini_set_parm", {"node": "/stage/domelight1", "parm": "lightintensity", "value": 2})
+    assert r["parm"] == "xn__inputsintensity_i0a" and "lightintensity" in r["note"]
+    assert c.last["written"] == [("/stage/domelight1", "xn__inputsintensity_i0a", 2)]
+    assert asked[1] == {"kind": "parm", "name": "lightintensity", "type": "domelight::3.0", "value": 2,
+                        "check": True}
+    assert pl.Canned(False, pl.SCENE, ".", repair).repair is None  # alias off: no repair at all
+
+
+def _recorder(c):
+    def call(name, args):
+        r, _ = c(name, args)
+        return {"name": name, "input": args, "result": r, "side": dict(c.last)}
+    return call
+
+
+def test_the_grader_reads_what_landed():
+    t = tree()
+    c = pl.Canned(False, pl.SCENE, ".")
+    call = _recorder(c)
+    before = list(c.scene)
+    # task 12: a refused parm name lands nothing, and counts as a bad parm
+    calls = [call("houdini_set_parm", {"node": "/stage/domelight1", "parm": "lightpower", "value": 2})]
+    g = gl.grade(pl.CHECKS[12], calls, before, c.scene, t)
+    assert not g["correct"] and g["bad_parms"] == 1
+    # the encoded name lands and is correct
+    calls = [call("houdini_set_parm", {"node": "/stage/domelight1", "parm": "xn__inputsintensity_i0a",
+                                       "value": 2})]
+    assert gl.grade(pl.CHECKS[12], calls, before, c.scene, t)["correct"]
+    # task 14: a connect to a path that is not there does not count
+    calls = [call("houdini_connect_nodes", {"source": "/sop/sphere1", "target": "/sop/merge1"})]
+    assert not gl.grade(pl.CHECKS[14], calls, before, c.scene, t)["correct"]
+
+
+def test_a_light_set_to_distant_is_a_distant_light():
+    t = tree()
+    c = pl.Canned(False, [], ".")
+    call = _recorder(c)
+    calls = [call("houdini_create_node", {"parent": "/stage", "type": "cube"}),
+             call("houdini_create_node", {"parent": "/stage", "type": "light"}),
+             call("houdini_create_node", {"parent": "/stage", "type": "merge"}),
+             call("houdini_set_parm", {"node": "/stage/light1", "parm": "lighttype", "value": "distant"}),
+             call("houdini_connect_nodes", {"source": "/stage/cube1", "target": "/stage/merge1"}),
+             call("houdini_connect_nodes", {"source": "/stage/light1", "target": "/stage/merge1"})]
+    assert not gl.grade(pl.CHECKS[8], calls, [], c.scene, t)["correct"]  # 'distant' is not a token
+    calls.append(call("houdini_set_parm", {"node": "/stage/light1", "parm": "lighttype",
+                                           "value": "UsdLuxDistantLight"}))
+    assert gl.grade(pl.CHECKS[8], calls, [], c.scene, t)["correct"]
+
+
+def test_only_stage_nodes_count_as_creates():
+    t = tree()
+    c = pl.Canned(False, [], ".")
+    c("houdini_create_node", {"parent": "/obj", "type": "geo", "name": "sphere"})
+    c("houdini_create_node", {"parent": "/obj/sphere", "type": "sphere"})
+    g = gl.grade(pl.CHECKS[2], [], [], c.scene, t)
+    assert not g["correct"] and "no sphere was created" in g["problems"]
+
+
+def test_the_tree_child_answers_repair():
+    """Type and parm repair run in the tree child, as the scorer uses them."""
+    client = pl.TreeClient(str(ROOT))
+    try:
+        assert client.repair({"kind": "type", "name": "lop_cam", "context": "Lop"})["resolved"] == "camera"
+        assert "sopcreate" in client.repair({"kind": "type", "name": "geo", "context": "Lop"})["hint"]
+        r = client.repair({"kind": "parm", "name": "light_intensity", "type": "domelight::3.0", "value": 2,
+                           "check": True})
+        assert r == {"resolved": "xn__inputsintensity_i0a", "repaired": False}  # the alias table, silent
+    finally:
+        client.close()
 
 
 def _selfcheck(repo):

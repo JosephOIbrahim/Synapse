@@ -183,8 +183,14 @@ worker that digs through history.
   scores better. In three 2-rep base runs (2026-12-08) it varied 7.5% run to
   run, against 33% for the multi-call tasks' mean time, the score it replaced.
   The seat server keeps its production sampling; the reps carry the noise.
-- **Grading:** done on the side by `probes/grade_loop.py`. The model is fed
-  probe2's canned replies unchanged. Every call must:
+- **Grading:** done on the side by `probes/grade_loop.py`. Since 2026-12-08 the
+  model is fed live-like canned replies, not probe2's: an unknown parm, a bad
+  menu token, a missing node or a create in the wrong network gets the error
+  live Houdini gives. Creates follow the parent network and keep their names.
+  Type and parm repair are asked of the tree's child process, so a fix in the
+  tree shows up in the replies, and a reply names any repair it used. The
+  grader counts only what landed. Scores from before 12-08 do not compare.
+  Every call must:
   - be on the allowlist,
   - match the tree's own schema,
   - build through the tree's payload builder.
