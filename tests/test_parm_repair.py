@@ -210,3 +210,58 @@ def test_the_not_found_hint_names_the_encoded_parm_with_its_label():
     hint = _suggest_parms(node, "inputs:intensity")
     assert "%s (Intensity)" % INT in hint
     assert "ty" not in hint.replace(INT, "").replace("Intensity", "").split("Similar parameters:")[1].split(", ")
+
+
+# -- 2026-12-08 batch A/B, task 7: light color channels and energy names --------
+COL = "xn__inputscolor_zta"
+SHADOW = "xn__inputsshadowcolor_r3ag"
+CALIASES = dict(ALIASES, color=COL, light_color=COL)
+LIGHT_RGB = LIGHT2 | {COL + c for c in "rgb"} | {SHADOW + c for c in "rgb"}
+LIGHT_012 = LIGHT2 | {COL + c for c in "012"} | {SHADOW + c for c in "012"}
+
+
+def cres(name, parms, value=0.5):
+    return R.resolve(name, lambda c: c in parms, CALIASES, menus, value, True)
+
+
+@pytest.mark.parametrize("given,channel", [
+    ("lightcolorr", 0), ("light_colorr", 0), ("lightcolorg", 1), ("light_color_b", 2),
+    ("colorr", 0), ("colour_green", 1), ("lightlight_colorb", 2), ("Light Color Red", 0),
+])
+def test_a_color_channel_guess_resolves_to_the_light_color(given, channel):
+    assert cres(given, LIGHT_RGB) == COL + "rgb"[channel]
+    assert cres(given, LIGHT_012) == COL + "012"[channel]
+
+
+@pytest.mark.parametrize("given", ["lightcolorx", "lightcoloralpha", "shadowcolorr", "lightcolors"])
+def test_other_color_like_names_do_not_resolve(given):
+    assert cres(given, LIGHT_RGB) is None
+
+
+def test_a_channel_guess_never_lands_on_shadow_color():
+    only_shadow = LIGHT2 | {SHADOW + c for c in "rgb"}
+    assert cres("lightcolorr", only_shadow) is None
+
+
+@pytest.mark.parametrize("given", ["lightenergymultiplier", "light_energy_multiplier", "energy",
+                                   "lightenergy", "energy_multiplier", "intensity_multiplier"])
+def test_an_energy_name_resolves_to_intensity_never_exposure(given):
+    with_exposure = LIGHT2 | {"xn__inputsexposure_vya"}
+    assert cres(given, with_exposure) == INT
+
+
+def test_an_energy_name_resolves_to_an_obj_light_intensity():
+    assert cres("lightenergymultiplier", {"light_intensity", "light_exposure"}) == "light_intensity"
+
+
+@pytest.mark.parametrize("given", ["lightcolorr", "light_colorr"])
+def test_similar_offers_the_light_color_before_shadow_color(given):
+    hint = R.similar(given, sorted(LIGHT_RGB), CALIASES)
+    assert hint[0] == COL + "r"
+    assert all(h.startswith(COL) for h in hint[:1])
+    assert hint.index(COL + "r") < min((hint.index(s) for s in hint if s.startswith(SHADOW)),
+                                       default=len(hint))
+
+
+def test_similar_offers_intensity_for_an_energy_name():
+    assert R.similar("lightenergymultiplier", sorted(LIGHT2), CALIASES)[0] == INT

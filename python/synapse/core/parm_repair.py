@@ -25,16 +25,42 @@ Pure: no Houdini import; the caller passes the predicates.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 # Spellings a model writes for a parm under another name. Each target is still
-# checked on the node before use.
-_RENAMES: Dict[str, str] = {
-    "focal": "focalLength",          # OBJ camera spelling of the LOP camera parm
+# checked on the node before use, and a target the USD alias table knows is
+# also tried as its encoded parm ('intensity' -> 'xn__inputsintensity_i0a').
+_RENAMES: Dict[str, Tuple[str, ...]] = {
+    "focal": ("focalLength",),       # OBJ camera spelling of the LOP camera parm
+    # Other renderers' names for a light's brightness (2026-12-08 A/B, task 7:
+    # 'lightenergymultiplier'). Intensity, never exposure: exposure is a stop
+    # scale, a guessed multiplier written there would be a wrong write.
+    "energy": ("intensity", "light_intensity"),
+    "energymultiplier": ("intensity", "light_intensity"),
+    "intensitymultiplier": ("intensity", "light_intensity"),
 }
 
 _SEPARATORS = re.compile(r"[_\-\s]+")
 _DOUBLED = re.compile(r"^(light)(?:[_\-\s]*light)+(?=[_\-\s]*[a-z])", re.IGNORECASE)
+# One channel of a light's color, folded: 'lightcolorr', 'colorg', 'colourblue'
+# (2026-12-08 A/B, task 7: 'lightcolorr', 'light_colorr').
+_COMPONENT = re.compile(r"^(?:light)?colou?r(r|g|b|red|green|blue)$")
+_CHANNEL = {"r": 0, "red": 0, "g": 1, "green": 1, "b": 2, "blue": 2}
+
+
+def _component(flat: str, aliases: Dict[str, str]) -> List[str]:
+    """The parm names one channel of the light's color may have on a node, for
+    a folded name like 'lightcolorr'; [] when it is not such a name. A color
+    tuple's channels are named by the tuple plus 'r'/'g'/'b' or '0'/'1'/'2'."""
+    m = _COMPONENT.match(flat)
+    if not m:
+        return []
+    i = _CHANNEL[m.group(1)]
+    out: List[str] = []
+    for base in (aliases.get("color"), "light_color", "color"):
+        if base:
+            out += [base + "rgb"[i], base + str(i)]
+    return out
 
 
 def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
@@ -57,19 +83,28 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
         if bare:
             stems += [bare, _DOUBLED.sub(r"\1", bare)]
     flat_aliases = {_SEPARATORS.sub("", k.lower()): v for k, v in aliases.items()}
+
+    def renamed(form: str) -> None:
+        for target in _RENAMES.get(form, ()):
+            add(target)
+            add(aliases.get(target))
+
     for stem in stems:
         low = stem.lower()
         snake = _SEPARATORS.sub("_", low)
         flat = _SEPARATORS.sub("", low)
         for form in (stem, snake, flat):
             add(form)
-            add(_RENAMES.get(form))
+            renamed(form)
             add(aliases.get(form))
         add(flat_aliases.get(flat))
+        for channel in _component(flat, aliases):
+            add(channel)
         # 'light_type' / 'lighttype' -> the parm after a leading 'light'
         if flat.startswith("light") and len(flat) > len("light"):
             rest = flat[len("light"):]
             add(rest)
+            renamed(rest)
             add(aliases.get(rest))
             add("light" + rest)
     return out
