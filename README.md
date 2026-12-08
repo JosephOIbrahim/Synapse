@@ -394,6 +394,8 @@ flowchart LR
 | I want to… | Open or use… |
 |---|---|
 | Change the generation model | The model name at the top, or Connect models. |
+| Be asked once, not before every task | Connect models, then Use this model. A cloud or remote model asks once: Allow for this session, or Ask each task. Revoke it in More. |
+| Keep every request on this computer | Local only, in More. Only a model checked as running on this computer gets project content. It is a SYNAPSE request rule, not a firewall. |
 | Add my JEV / TypeSafe key | Connect models, then JEV / TypeSafe key setup, then Save session key. [Setup guide](docs/getting-started/jev-setup.md). |
 | Make more room for my prompt | Drag Resize above the input box. |
 | Find an action | Commands below the input box. |
