@@ -19,7 +19,9 @@ The full version-by-version history and per-tool capability detail. The [README]
   read revision, and refuses unreadable rules. Saving ends session permissions.
 - **Tests.** `tests/test_panel_session_consent.py` adds the connect and switch cases;
   `tests/test_first_session_panel.py` pins that the prompt follows an accepted Connect models
-  dialog only; `tests/panel/test_bc_wave.py` checks the menu action under real Qt.
+  dialog only; `tests/panel/test_bc_wave.py` checks the menu action under real Qt, including a
+  saved Local only, a click and unreadable rules. The connect prompt pins the rules it shows:
+  a rules change while the question is open cannot be authorized by Allow.
 
 ## v5.105.4 - Fewer wasted rounds on a local model
 

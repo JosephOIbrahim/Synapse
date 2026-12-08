@@ -439,6 +439,39 @@ def test_connect_consent_is_not_inherited_by_another_key_or_service(make_panel):
         assert len(connect_prompts(other)) == 1
 
 
+@pytest.mark.parametrize("mode", ["ask", "local_only"])
+def test_rules_change_while_connect_prompt_open_cannot_grant(make_panel, policy, mode):
+    panel = make_panel()
+    choose(panel, "Allow for this session",
+           lambda: access.save_policy(mode, (remote("synthetic-b"),), path=policy))
+    panel._offer_connect_permission()
+    assert len(connect_prompts(panel)) == 1
+    assert not access.has_session_approval(remote(), key="synthetic-key"), (
+        "Allow must bind to the rules the artist was shown, not rules saved while the question was open")
+
+
+@pytest.mark.parametrize("option", ["Allow for this session", "Ask each task"])
+def test_connect_prompt_releases_its_connection_and_task_grant(make_panel, monkeypatch, option):
+    panel = make_panel()
+    made, grants = [], []
+    prepare = panel._prepare_connection.side_effect
+    panel._prepare_connection = Mock(side_effect=lambda: made.append(prepare()) or made[-1])
+    issue = access.issue_session_grant
+    monkeypatch.setattr(access, "issue_session_grant",
+                        lambda *a, **k: grants.append(issue(*a, **k)) or grants[-1])
+    choose(panel, option)
+    panel._offer_connect_permission()
+    assert made, "the prompt prepared a connection"
+    for connection in made:  # the prompt's own, plus any temporary footer read
+        assert connection._revoked and connection.provider._panel_session_key is None
+    if option == "Allow for this session":
+        [grant] = grants
+        assert grant.active is False, "The connect task sends nothing; its child grant must not stay live"
+        assert access.has_session_approval(remote(), key="synthetic-key")
+    else:
+        assert grants == []
+
+
 def test_no_connect_prompt_once_already_allowed(make_panel):
     panel = make_panel()
     choose(panel, "Allow for this session")

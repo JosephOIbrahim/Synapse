@@ -2391,6 +2391,9 @@ class SynapsePanel(QtWidgets.QWidget):
             logger.debug("connect permission skipped: connection unavailable (%s)", type(exc).__name__)
             return
         try:
+            # Pin the rules the artist is shown: a rules change while the
+            # question is open must not let Allow authorize the new rules.
+            scope = access.capture_scope()
             key = connection.provider.resolve_key()
             if not access.connect_consent_needed(connection.spec, key=key, facts=connection.facts):
                 policy = access.load_policy()
@@ -2426,7 +2429,7 @@ class SynapsePanel(QtWidgets.QWidget):
             if clicked is not session:
                 return
             grant = access.issue_session_grant(connection.spec, key=key,
-                facts=connection.facts, approved=True)
+                facts=connection.facts, approved=True, scope=scope)
             grant.release()  # The session permission stays; this connect task sends nothing.
             _refresh_session_permission_views()
             self._chat.append_system_message(
@@ -2464,7 +2467,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 "on this computer. Session model permissions ended.")
         else:
             self._chat.append_system_message(
-                "Local only is off. SYNAPSE asks before sending project content to another service.")
+                "Local only is off. Session model permissions ended. SYNAPSE asks before sending project content "
+                "to another service, unless Project rules already allow that model.")
 
     def _allow_connection(self, connection):
         from synapse import model_access as access

@@ -445,7 +445,7 @@ Detail you can come back to. Each block opens in place.
 
 **5.105.5 asks once when you connect a model, and adds a Local only switch.**
 
-After Use this model in Connect models, a cloud or remote model asks one time: Allow for this session, or Ask each task. Allow covers the following tasks until Houdini exits, the project rules change, or you revoke it in More. A checked local model never asks.
+After Use this model in Connect models, a cloud or remote model asks one time: Allow for this session, or Ask each task. Allow covers the following tasks until Houdini exits, the project rules change, or you revoke it in More. A checked local model is not asked at connect.
 
 Local only, in More, keeps project content on models checked as running on this computer. It keeps your saved permissions. Like those permissions, it resets when you install a new version. [Full notes and limits](docs/releases/v5.105.5.md).
 

@@ -218,6 +218,32 @@ def test_rail_one_state_sentence_never_elides():
             checked, enabled, _ = p._local_only_state()
             assert local_only.isCheckable()
             assert (local_only.isChecked(), local_only.isEnabled()) == (checked, enabled)
+            # Under saved Local only rules the action reads checked, and
+            # unticking it writes the rules; unreadable rules disable it.
+            import os, tempfile
+            from synapse import model_access as access
+            prior = os.environ.get("SYNAPSE_MODEL_POLICY")
+            with tempfile.TemporaryDirectory() as rules_dir:
+                rules = os.path.join(rules_dir, "model_access.json")
+                os.environ["SYNAPSE_MODEL_POLICY"] = rules
+                try:
+                    access.save_policy("local_only", path=rules)
+                    [local_only] = [a for a in p._build_overflow_menu().actions() if a.text() == "Local only"]
+                    assert local_only.isChecked() and local_only.isEnabled()
+                    local_only.trigger()
+                    assert access.load_policy().mode == "ask"
+                    [local_only] = [a for a in p._build_overflow_menu().actions() if a.text() == "Local only"]
+                    assert not local_only.isChecked()
+                    with open(rules, "w", encoding="utf-8") as handle:
+                        handle.write("{")
+                    [local_only] = [a for a in p._build_overflow_menu().actions() if a.text() == "Local only"]
+                    assert local_only.isChecked() and not local_only.isEnabled()
+                finally:
+                    if prior is None:
+                        os.environ.pop("SYNAPSE_MODEL_POLICY", None)
+                    else:
+                        os.environ["SYNAPSE_MODEL_POLICY"] = prior
+                    access.revoke_session_approvals()
             # Hidden owners: constructed for their writers, in no layout.
             # (Joe's Addendum 2: the model token is NOT one of them - it
             # stays visible top right; see test_author_token_visible_top_right.)

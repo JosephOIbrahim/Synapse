@@ -23,9 +23,9 @@ rows are superseded, and the tag is the authority.
 
 | Gate | State at this commit |
 |---|---|
-| Consent tests | 36 passed (`tests/test_panel_session_consent.py`), mutation-checked |
+| Consent tests | 40 passed (`tests/test_panel_session_consent.py`), mutation-checked; review fix adds the open-question rules race and release pins |
 | Broad hermetic run on the lane | 6,791 passed, 0 failed, 1 error (load timeout in test_ws_disconnect_session_end.py; 21/21 three times alone). Earlier 3 failures fixed in `7234b109` |
-| Real Qt, hython 22.0.400 | 75 passed, 2 failed; both fail the same on `adc9641b` |
+| Real Qt, hython 22.0.400 | 77 passed, 2 failed (review fix tree); both fail the same on `adc9641b` |
 | Release gate on this commit (stock, seat on .400 and .429, Setup, legs A-D, installer tests) | open |
 | Crux review | open |
 | Gate C push | open; needs Joe's own typed words on the packet |
