@@ -411,10 +411,13 @@ class TreeClient:
     grading, so this process never does: a child imports the tree, hands back the
     seat tools and their schemas, and builds each call's payload on request."""
 
-    def __init__(self, repo):
+    def __init__(self, repo, stderr_path=None):
+        # The child's stderr goes to a file (never into this process's output, where
+        # candidate text could reach the score regex), so a failed import is readable.
+        self._err = open(stderr_path, "w", encoding="utf-8") if stderr_path else subprocess.DEVNULL
         self.proc = subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "-", "serve",
                                       "--repo", repo, "--serve-tree"],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._err,
                                      text=True, encoding="utf-8")
         hello = self._read()
         self.tools, self.schemas, self.missing = hello["tools"], hello["schemas"], hello["missing"]
@@ -439,6 +442,8 @@ class TreeClient:
             self.proc.wait(timeout=10)
         except Exception:
             self.proc.kill()
+        if self._err is not subprocess.DEVNULL:
+            self._err.close()
 
 
 def serve_tree(allow):
@@ -581,7 +586,7 @@ def main(argv=None):
     tasks = load_tasks(a.tasks) if a.tasks else [(i, TASKS[i], CHECKS[i]) for i in sorted(TASKS)]
     from synapse.panel.system_prompt import build_system_prompt
     system = build_system_prompt({})
-    client = TreeClient(a.repo)
+    client = TreeClient(a.repo, None if a.selfcheck else os.path.join(a.out_dir, "tree_child.err"))
     tools = client.tools
     tree, guard = tree_spec(SEAT["seat_allow"], tools, client.schemas, client.build, system, client.missing)
     guard = guard + ["%s was imported into the scorer" % m for m in focus_leak()]

@@ -1,5 +1,5 @@
 {
-  "draft": "not runnable until the knobs-off base runs on the restarted seat server fill in the GATE_* values, min_delta and the holdout's HOLDOUT_SLACK_S, and Fable's review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
+  "draft": "not runnable until the knobs-off base runs on the restarted seat server fill in the GATE_* values, min_delta and the holdout's HOLDOUT_SLACK_S and HOLDOUT_SLACK_COUNT, and Fable's review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
   "_why": "Seat model (llama.cpp behind the Custom engine, 127.0.0.1:18442): decode is about 73% of round time at about 24 ms per token. In the latency thread's p2-m4-after run, the slow rounds are legitimate multi-call rounds, not runaway ones: task 7 ('set up a key light, a fill light and a rim light') writes 9-21 houdini_set_parm calls in one round, 505-1184 completion tokens, 12-29 s. A token cap cannot win that time back; fewer tokens per call, or fewer calls, can.",
   "id": "synapse_fewer_rounds",
   "target": "synapse",
@@ -47,7 +47,7 @@
     "direction": "min",
     "timeout_s": 5400
   },
-  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server, none of them gated. Max-type gates take the HIGHEST of the three (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_ROUNDS, GATE_RIG_S); min-type gates take the LOWEST (GATE_COMPLETED, GATE_CORRECT, GATE_MULTI_SET_PAIRS). min_delta = at least 3x the spread (max - min) of the three multi_mean_s values. The loop refuses a run whose base reads the failure score (failed_score), so a gated base can never make a candidate look like a gain. HOLDOUT_SLACK_S = at least 3x the spread of the holdout mean_s across three base holdout runs.",
+  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server (run with --score and wide gates, so none is gated). Every gate gets a margin, never the bare extreme: a fourth like-for-like run beats the max of three one time in four, so a bare max would gate the setup's own base runs and the fresh base runs. Max-type gates (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_ROUNDS, GATE_RIG_S) take the highest of the three plus one spread (max - min), and at least +1 for counts; min-type gates (GATE_COMPLETED, GATE_CORRECT, GATE_MULTI_SET_PAIRS) take the lowest minus one spread, and at least -1. min_delta = at least 3x the spread of the three multi_mean_s values. From three base holdout runs: HOLDOUT_SLACK_S = at least 3x the spread of mean_s; HOLDOUT_SLACK_COUNT = the largest spread of correct, completed and failed_creates, and at least 1. The loop refuses a run whose base reads the failure score (failed_score), and discards a keep whose fresh base run reads it.",
   "min_delta": 1.0,
   "base_repeats": 3,
   "confirm_keep": true,
@@ -63,7 +63,7 @@
       "http://127.0.0.1:18442",
       "holdout",
       "--out-dir",
-      "{run}/probe_holdout",
+      "${SUBSTRATE_ROOT}/loop-holdout/out",
       "--alias",
       "--reps",
       "2",
@@ -76,22 +76,28 @@
     "timeout_s": 2400,
     "checks": [
       {
+        "name": "tasks",
+        "regex": "HOLDOUT_SCORE .*correct=\\d+/(\\d+)",
+        "direction": "max",
+        "slack": 0
+      },
+      {
         "name": "correct",
         "regex": "HOLDOUT_SCORE .*correct=(\\d+)/",
         "direction": "max",
-        "slack": 0
+        "slack": "HOLDOUT_SLACK_COUNT"
       },
       {
         "name": "completed",
         "regex": "HOLDOUT_SCORE .*completed=(\\d+)/",
         "direction": "max",
-        "slack": 0
+        "slack": "HOLDOUT_SLACK_COUNT"
       },
       {
         "name": "failed_creates",
         "regex": "HOLDOUT_SCORE .*failed_creates=(\\d+)",
         "direction": "min",
-        "slack": 0
+        "slack": "HOLDOUT_SLACK_COUNT"
       },
       {
         "name": "mean_s",
@@ -99,9 +105,12 @@
         "direction": "min",
         "slack": "HOLDOUT_SLACK_S"
       }
+    ],
+    "require_positive": [
+      "tasks"
     ]
   },
-  "_holdout_note": "6 of the 20 seat tasks (3, 5, 9, 13, 15, 19) live outside the repo and are never shown to the worker: seat_tasks.json holds the other 14, which the metric scores. A keep must not lose a correct, completed or clean-create holdout task against a fresh base run, nor slow the holdout mean by more than HOLDOUT_SLACK_S. Caveat: all 20 prompts are in the git history, so the holdout guards against overfitting to the scored set, not against a worker that digs through history.",
+  "_holdout_note": "6 of the 20 seat tasks (3, 5, 9, 13, 15, 19) live outside the repo; seat_tasks.json holds the other 14, which the metric scores. The holdout runs once on the base at setup (a broken command or regex, or a run with no tasks, refuses the run there) and then on each candidate that passes the confirm, beside a fresh run of the best commit. A keep is discarded if any check is worse than either the fresh base or the setup floor by more than its slack. Its output goes to ${SUBSTRATE_ROOT}/loop-holdout/out, outside the run folder. Caveats: all 20 prompts are in git history, and this file names the holdout path; the Claude worker's Read/Glob/Grep are not confined to its worktree, so the holdout guards against overfitting to the scored set, not against a worker that goes looking for it.",
   "worker_tier": "worker_opus",
   "reviewer_tier": "reviewer_opus",
   "budget_usd": 20.0,
@@ -151,9 +160,9 @@
     "import time",
     "from time"
   ],
-  "_forbid_note": "A tripwire, not a fence: the registry is imported into the scorer's process, so an added environment write, module patch or clock import could move the number without making the seat faster.",
+  "_forbid_note": "A tripwire, not a fence. The scorer no longer imports the candidate (a child process does), but the gate tests and the child run candidate code with full filesystem rights; the loop re-checks scope, ignored writes and the base worktree after every step that runs it.",
   "pins": {
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "a6c5151590cd05d6c6c6a451c773b2bbd41cea3e2bcf72f9d79a39e527c8f4c6",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "6e9f7c65d6e6c7586ad04a6cbfe9c7d65d610972e320273692e5cbb587a3f61d",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "9b4120f75e967318109fa333440f528a65ec22179cf7b1ada9f2d59d1245f6b3",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "284688631d2919a4e08e2a0ea6fe22a0baae95dfff8e9a963b1ff290b0ba3da9",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e10c5c40f044813694628e8bd60c34b5e037dfeb231a9a27257290127f9873c9",

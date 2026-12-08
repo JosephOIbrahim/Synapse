@@ -90,16 +90,27 @@ live model. Each defaults to off, so other missions behave as before.
 - `"confirm_keep": true`: a candidate that beats the base is measured again,
   side by side with a fresh run of the best commit (a detached worktree,
   `base_wt`, in the run folder). It is kept only if the confirming run beats
-  that fresh number by `min_delta`, so drift on the server since the base runs
-  cannot pass for a gain. The worse of the candidate's two runs is recorded.
-- `"holdout"`: tasks the worker never sees, in files outside the repo. After a
-  candidate passes, its holdout checks run beside the best commit's. A check
-  that gets worse by more than its `slack` discards the candidate
-  (`holdout_regress` in the ledger). `doctor` refuses a holdout file inside the
-  repo, a missing one, or a slack that is not a number.
+  that fresh number AND the recorded best by `min_delta`, so drift on the
+  server since the base runs cannot pass for a gain. A fresh base run that
+  reads `failed_score` discards the candidate. The worse of the candidate's
+  two runs is recorded.
+- `"holdout"`: tasks the worker is not shown, in files outside the repo. The
+  holdout runs once on the base at setup; a run that does not read, or whose
+  `require_positive` checks read 0, refuses the run there. After a candidate
+  passes, its holdout checks run beside the best commit's. A check that is
+  worse than the fresh base, or than the setup floor, by more than its `slack`
+  discards the candidate (`holdout_regress` in the ledger). `doctor` refuses a
+  holdout file inside the repo, a missing one, or a slack that is not a number.
+  The Claude worker's file tools are not confined to its worktree, so a worker
+  that goes looking can still find the holdout.
 - `"draft": "<why>"`: `doctor` and `run` refuse the mission until the key is gone.
 - `"failed_score": 1e9`: the run refuses a base where any sample reads it. A gated base would make
   any candidate look like a gain.
+
+The scope fence runs again after every step that runs candidate code (the
+gates, each measurement, the holdout): a candidate's import-time code has full
+filesystem rights. A frozen or out-of-focus file changed, a new ignored file,
+or a base worktree that moved or was written to rejects the candidate.
 
 Besides the mission's pins, every run records the sha of the loop's own code and
 config (`loop.py`, `metrics.py`, `workers.py`, `release.py`, `tiers.json`,

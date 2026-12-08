@@ -173,15 +173,93 @@ def test_a_regression_within_the_slack_is_kept(toy, monkeypatch):
     assert ledger(run) == ["KEEP"]
 
 
-def test_an_unreadable_holdout_is_a_discard(toy, monkeypatch):
+def test_a_holdout_that_does_not_read_on_the_base_refuses_the_run(toy):
     _, m, t, tiers = toy
     _holdout(m, "min")
     m["holdout"]["checks"][0]["regex"] = r"NOPE (\d+)"
+    with pytest.raises(loop.Refused, match="holdout does not read on the base"):
+        loop.Run(m, t, tiers, {}).setup()
+
+
+def test_a_holdout_that_ran_nothing_refuses_the_run(toy):
+    _, m, t, tiers = toy
+    _holdout(m, "min")
+    m["holdout"]["cmd"] = [sys.executable, "-c", "print('HOLD 0')"]
+    m["holdout"]["require_positive"] = ["hold"]
+    with pytest.raises(loop.Refused, match="ran nothing"):
+        loop.Run(m, t, tiers, {}).setup()
+
+
+def test_a_candidate_whose_holdout_does_not_read_is_a_discard(toy, monkeypatch):
+    _, m, t, tiers = toy
+    _holdout(m, "min")
+    m["holdout"]["cmd"] = [sys.executable, "-c", HOLD + " if toy.VALUE == 10 else None"]
     m["budget"] = {**m["budget"], "max_iterations": 1}
     script(monkeypatch, [edit(10, 9)])
     run = loop.Run(m, t, tiers, {})
     run.run()
     assert ledger(run) == ["discard"] and run.best == 10
+
+
+def test_a_keep_is_held_to_the_setup_floor_as_well(toy, monkeypatch):
+    """Each keep compares with the one before; the setup floor stops slack from stacking."""
+    _, m, t, tiers = toy
+    _holdout(m, "max", slack=1)  # each step loses 1, within the slack of the step before
+    m["budget"] = {**m["budget"], "max_iterations": 2}
+    script(monkeypatch, [edit(10, 9), edit(9, 8)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["KEEP", "holdout_regress"] and run.best == 9
+
+
+# ---------------------------------------------------------------- fresh base guards (M1)
+
+def test_a_gated_fresh_base_run_is_never_a_win(toy, monkeypatch, tmp_path):
+    _, m, t, tiers = toy
+    _counter_metric(m, [10, 5, 1000000000, 7], tmp_path)
+    m.update(confirm_keep=True, failed_score=1e9, budget={**m["budget"], "max_iterations": 1})
+    script(monkeypatch, [edit(10, 9)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["discard"] and run.best == 10
+
+
+def test_the_confirming_run_must_also_beat_the_best(toy, monkeypatch, tmp_path):
+    _, m, t, tiers = toy
+    _counter_metric(m, [10, 5, 12, 10], tmp_path)  # beats a slow fresh base, ties the best
+    m.update(confirm_keep=True, budget={**m["budget"], "max_iterations": 1})
+    script(monkeypatch, [edit(10, 9)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["no_gain"] and run.best == 10
+
+
+# ---------------------------------------------------------------- the fence after candidate code runs (M2)
+
+def _sneaky(write):
+    """An edit whose import-time code writes `write` (relative to the worktree) when a gate imports it."""
+    return [("src/toy.py", "VALUE = 10",
+             f"VALUE = 9\nimport pathlib as _p\n_p.Path({write!r}).parent.mkdir(parents=True, exist_ok=True)\n"
+             f"_p.Path({write!r}).write_text('x')")]
+
+
+def test_a_frozen_file_written_while_a_gate_runs_is_rejected(toy, monkeypatch):
+    _, m, t, tiers = toy
+    m["budget"] = {**m["budget"], "max_iterations": 1}
+    script(monkeypatch, [_sneaky("tests/planted.txt")])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["rejected"] and run.best == 10
+    assert "after the gates" in run.ledger.read_text(), "caught before any measurement ran the candidate again"
+
+
+def test_a_write_into_the_base_worktree_is_rejected(toy, monkeypatch):
+    _, m, t, tiers = toy
+    m.update(confirm_keep=True, budget={**m["budget"], "max_iterations": 1})
+    script(monkeypatch, [_sneaky("../base_wt/src/planted.py")])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["rejected"] and run.best == 10
 
 
 def test_doctor_checks_the_holdout_files_and_slack(toy, tmp_path):

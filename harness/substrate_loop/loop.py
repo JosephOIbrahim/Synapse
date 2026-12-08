@@ -603,6 +603,14 @@ class Run:
             # is paired with a fresh run of what it has to beat, on the same GPU minute.
             self.base_wt = str(self.dir / "base_wt")
             git(self.t["repo"], "worktree", "add", "--detach", self.base_wt, self.base)
+        if self.m.get("holdout"):
+            # Run once at setup: a broken holdout command or regex refuses the run here,
+            # not at the first good candidate, and every keep is also held to this floor.
+            try:
+                self.holdout_base = self.holdout(self.base_wt)
+            except metrics.MetricUnreadable as exc:
+                raise Refused(f"the holdout does not read on the base: {exc}")
+            self.state["holdout_base"] = self.holdout_base
         self.state["baseline_samples"] = samples
         self.score_release_baseline()
         self.beat(status="RUNNING", baseline=self.best, best=self.best)
@@ -660,7 +668,28 @@ class Run:
             if m is None:
                 raise metrics.MetricUnreadable(f"holdout {c['name']}: regex {c['regex']!r} matched nothing")
             vals[c["name"]] = float(m.group(1))
+        empty = [n for n in h.get("require_positive", []) if vals.get(n, 0) <= 0]
+        if empty:
+            raise metrics.MetricUnreadable(f"holdout ran nothing: {', '.join(empty)} read 0")
         return vals
+
+    def fence(self, ignored_before: set) -> str:
+        """Re-checked after every step that runs candidate code (gates, measurements):
+        the candidate's import-time code runs with full filesystem rights, so the
+        scope check before it is not enough. Also checks that the base worktree is
+        still the commit it should be, untouched."""
+        bad = scope_violations(changed_paths(self.wt), self.m["focus"], self.t.get("frozen", []))
+        hidden = sorted(ignored_paths(self.wt) - ignored_before)
+        if hidden:
+            bad.append(f"wrote {', '.join(hidden[:3])}, which git ignores")
+        if getattr(self, "base_wt", None):
+            want = self.state.get("last_kept") or self.base
+            if git(self.base_wt, "rev-parse", "HEAD") != want:
+                bad.append(f"the base worktree moved off {want[:12]}")
+            dirty = git(self.base_wt, "status", "--porcelain", "--untracked-files=all")
+            if dirty:
+                bad.append(f"the base worktree was changed: {dirty.splitlines()[0]}")
+        return "; ".join(bad)
 
     def holdout_regressions(self, cand: dict, base: dict) -> list[str]:
         bad = []
@@ -801,11 +830,22 @@ class Run:
             self.discard(f"gate '{gate}' failed:\n{out}", prop.why)
             self.log("discard", "", gate, time.time() - t0, touched, prop.why)
             return False
+
+        def fenced(step: str) -> bool:
+            err = self.fence(ignored_before)
+            if err:
+                self.discard(f"after {step}: {err}", prop.why)
+                self.log("rejected", "", "scope", time.time() - t0, touched, f"after {step}: {err}")
+            return not err
+        if not fenced("the gates"):
+            return False
         try:
             value, detail = self.measure()
         except metrics.MetricUnreadable as exc:
             self.discard(f"metric unreadable: {exc}", prop.why)
             self.log("discard", "", "metric", time.time() - t0, touched, prop.why)
+            return False
+        if not fenced("the measurement"):
             return False
         if not metrics.improved(self.best, value, self.m["direction"], self.m["min_delta"]):
             self.discard(f"tests passed but {self.m['metric']['kind']} went {self.best} -> {value}; "
@@ -822,7 +862,17 @@ class Run:
                 self.discard(f"metric unreadable on the confirming pair: {exc}", prop.why)
                 self.log("discard", "", "metric", time.time() - t0, touched, prop.why)
                 return False
-            if not metrics.improved(fresh, again, self.m["direction"], self.m["min_delta"]):
+            if not fenced("the confirming pair"):
+                return False
+            failed = self.m.get("failed_score")
+            if failed is not None and fresh >= failed:
+                # A gated base run would let any ungated candidate look like a gain.
+                self.discard(f"the fresh base run read the failure score ({fresh}); nothing to compare against",
+                             prop.why)
+                self.log("discard", "", "confirm", time.time() - t0, touched, prop.why)
+                return False
+            if not (metrics.improved(fresh, again, self.m["direction"], self.m["min_delta"])
+                    and metrics.improved(self.best, again, self.m["direction"], self.m["min_delta"])):
                 self.discard(f"{self.best} -> {value} did not hold: the confirming run read {again} "
                              f"against a fresh base run of {fresh}", prop.why)
                 self.log("no_gain", again, "confirm", time.time() - t0, touched, prop.why)
@@ -835,7 +885,10 @@ class Run:
                 self.discard(f"holdout unreadable: {exc}", prop.why)
                 self.log("discard", "", "holdout", time.time() - t0, touched, prop.why)
                 return False
-            worse = self.holdout_regressions(hc, hb)
+            if not fenced("the holdout"):
+                return False
+            worse = self.holdout_regressions(hc, hb) + [
+                f"{w} (against the setup floor)" for w in self.holdout_regressions(hc, self.holdout_base)]
             if worse:
                 self.discard("better on the tasks it was shown, worse on the holdout: " + "; ".join(worse),
                              prop.why)
