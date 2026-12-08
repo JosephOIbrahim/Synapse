@@ -224,9 +224,12 @@ TOOL_DEFS: list[tuple] = [
      True, False, True),
 
     ("houdini_set_parm", "set_parm",
-     _filter_keys(("node", "parm", "value", "mode", "frame", "queued",
+     _filter_keys(("node", "parm", "value", "parms", "mode", "frame", "queued",
                    "expect", "request_id")),
      "Set a parameter value on a Houdini node. "
+     "To set several parameters on one node in one call, pass `parms` as "
+     "{name: value, ...} instead of `parm` and `value`; nothing is written "
+     "unless every one of them can be. "
      "For USD/Solaris nodes, parameter names are encoded "
      "(e.g. xn__inputsintensity_i0a not 'intensity'). "
      "Use houdini_inspect_node first to discover exact names. "
@@ -239,6 +242,12 @@ TOOL_DEFS: list[tuple] = [
          "node": {"type": "string", "description": "Node path"},
          "parm": {"type": "string", "description": "Parameter name"},
          "value": {"description": "Value to set"},
+         "parms": {
+             "type": "object",
+             "description": "Several parameters on this node at once: "
+                            "{name: value, ...}. Same names and rules as "
+                            "`parm`; written together or not at all.",
+         },
          "mode": {
              "type": "string",
              "enum": ["refuse", "replace", "key_at_frame", "write_source"],
@@ -295,7 +304,7 @@ TOOL_DEFS: list[tuple] = [
                             "so a queued proposal and its replay can be "
                             "matched.",
          },
-     }, "required": ["node", "parm", "value"]},
+     }, "required": ["node"]},
      False, True, True),
 
     # -- Execution --
