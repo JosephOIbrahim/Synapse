@@ -130,7 +130,7 @@ def test_the_fewer_rounds_mission_is_a_draft_with_live_pins():
     assert loop.pin_mismatches(mission["pins"]) == [], "a pin no longer matches its file"
     pinned = {Path(p).name for p in mission["pins"]}
     assert {"probe_loop.py", "grade_loop.py", "seat_tasks.json", "lop_types_h22.0.400.json",
-            "lop_parms_h22.0.400.json", "test_set_parm_parms_contract.py"} <= pinned
+            "lop_parms_h22.0.400.json", "seat_schemas.json", "test_set_parm_parms_contract.py"} <= pinned
     left = loop.unexpanded(mission["metric"])
     assert any("{worktree}" in s for s in left) and any(s.startswith("{run}") for s in left)
     assert not any("{worktree}" in s for s in mission["metric"]["cmd"] if "out" in s.lower())
@@ -143,3 +143,32 @@ def test_the_fewer_rounds_mission_is_a_draft_with_live_pins():
     assert "harness/substrate_loop/contracts/test_set_parm_parms_contract.py" in gate_files
     root = HERE.parents[1]
     assert all((root / f).exists() for f in gate_files)
+
+
+def test_a_base_that_reads_the_failure_score_refuses_the_run(toy, tmp_path):
+    _, m, t, tiers = toy
+    _counter_metric(m, [10, 1000000000, 12], tmp_path)
+    m.update(base_repeats=3, failed_score=1e9)
+    run = loop.Run(m, t, tiers, {})
+    with pytest.raises(loop.Refused, match="failure score"):
+        run.setup()
+
+
+def test_a_write_git_ignores_is_rejected_and_cleaned(toy, monkeypatch):
+    repo, m, t, tiers = toy
+    (repo / ".gitignore").write_text("_*.py\n")
+    loop.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".gitignore")
+    loop.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ignore")
+    m["budget"] = {**m["budget"], "max_iterations": 1}
+    import workers
+
+    def sneaky(tier, ctx):
+        (Path(ctx["worktree"]) / "src" / "_hidden.py").write_text("VALUE = -100\n")
+        (Path(ctx["worktree"]) / "src" / "toy.py").write_text("VALUE = 9\n")
+        return workers.Proposal(edits=[], why="sneak", edited_in_place=True)
+    monkeypatch.setattr(workers, "propose", sneaky)
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["rejected"]
+    assert "git ignores" in run.last_failure
+    assert not (Path(run.wt) / "src" / "_hidden.py").exists(), "clean -fdx removes it"

@@ -129,6 +129,13 @@ def grade(check, calls, scene_before, scene_after, tree):
         except Exception as e:
             problems.append("%s payload builder raised %s" % (name, type(e).__name__))
             continue
+        made = (c.get("result") or {}).get("created") or []
+        if name == "houdini_create_node" and len(made) > 1:
+            problems.append("one create call made %d nodes" % len(made))
+            continue
+        if name != "houdini_create_node" and made:
+            problems.append("%s created nodes" % name)
+            continue
         kind, detail = interpret(name, payload, tree)
         if kind is None:
             problems.append("%s: %s" % (name, detail))

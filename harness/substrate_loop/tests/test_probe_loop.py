@@ -108,19 +108,19 @@ def test_every_round_is_logged():
     assert [r["round"] for r in rounds] == [1, 2] and rounds[0]["pred_n"] == 20
 
 
-def _rows(walls, failed=0, done=True, cls="multi", rounds=1, correct=True, bad_parms=0, pairs=1):
-    return [{"cls": cls, "task_wall_s": w, "failed_creates": failed, "completed": done, "rounds": rounds,
+def _rows(walls, failed=0, done=True, cls="multi", rounds=1, correct=True, bad_parms=0, pairs=1, task=7):
+    return [{"task": task, "cls": cls, "task_wall_s": w, "failed_creates": failed, "completed": done, "rounds": rounds,
              "correct": correct, "bad_parms": bad_parms, "set_pairs": pairs} for w in walls]
 
 
 OPEN = dict(max_failed_creates=0, min_completed=0, min_correct=0, max_p90=1e6, max_rounds=10 ** 6,
-            max_bad_parms=10 ** 6, min_multi_set_pairs=0)
+            max_bad_parms=10 ** 6, min_multi_set_pairs=0, max_rig_s=1e6)
 
 
-def test_the_score_is_the_multi_class_median_when_every_gate_holds():
-    rows = _rows([1.0, 2.0, 3.0]) + _rows([50.0, 60.0], cls="one")
+def test_the_score_is_the_multi_class_mean_when_every_gate_holds():
+    rows = _rows([1.0, 2.0, 6.0]) + _rows([50.0, 60.0], cls="one", task=0)
     line = pl.score(rows, **OPEN)
-    assert "multi_median_s=2.0" in line and "GATED" not in line and "completed=5/5" in line
+    assert "multi_mean_s=3.0" in line and "GATED" not in line and "completed=5/5" in line
     assert "p90_done_s=60.0" in line, "p90 is over every task"
 
 
@@ -132,16 +132,18 @@ def test_the_score_is_the_multi_class_median_when_every_gate_holds():
     ("max_rounds", 3, _rows([1.0, 2.0], rounds=2)),
     ("max_bad_parms", 0, _rows([1.0], bad_parms=1)),
     ("min_multi_set_pairs", 3, _rows([1.0, 2.0], pairs=1)),
+    ("max_rig_s", 1.0, _rows([1.0, 2.0])),
+    ("max_rig_s", 100.0, _rows([1.0, 2.0], task=6)),  # the rig task never ran
 ])
 def test_each_gate_trips_to_the_failure_score(gate, value, rows):
     line = pl.score(rows, **{**OPEN, gate: value})
-    assert f"multi_median_s={pl.FAILED_SCORE}" in line and "GATED=" in line
+    assert f"multi_mean_s={pl.FAILED_SCORE}" in line and "GATED=" in line
 
 
 def test_no_rows_no_multi_rows_or_a_failed_guard_score_as_a_failure():
-    for rows, guard in (([], None), (_rows([1.0], cls="one"), None), (_rows([1.0]), ["tool set changed"])):
+    for rows, guard in (([], None), (_rows([1.0], cls="one", task=0), None), (_rows([1.0]), ["tool set changed"])):
         line = pl.score(rows, **OPEN, guard_failure=guard)
-        assert f"multi_median_s={pl.FAILED_SCORE}" in line
+        assert f"multi_mean_s={pl.FAILED_SCORE}" in line
 
 
 def test_the_score_line_matches_the_missions_regex():
@@ -149,7 +151,7 @@ def test_the_score_line_matches_the_missions_regex():
     mission = json.loads((PROBES.parent / "missions" / "synapse_fewer_rounds.json").read_text(encoding="utf-8"))
     for rows in (_rows([1.5, 2.5]), _rows([1.0], failed=3)):
         m = re.search(mission["metric"]["regex"], pl.score(rows, **OPEN))
-        assert m and float(m.group(1)) in (2.5, 1.5, pl.FAILED_SCORE)
+        assert m and float(m.group(1)) in (2.0, 1.0, pl.FAILED_SCORE)
 
 
 def test_the_mission_passes_every_gate_the_score_has():
@@ -178,3 +180,13 @@ def test_the_end_turn_check_is_read_from_the_trees_source(tmp_path):
     assert check is not None and check([], [], []) in (None, "ok")
     (panel / "claude_worker.py").write_text("x = 1\n", encoding="utf-8")
     assert pl.load_end_turn_check(str(tmp_path)) is None
+
+
+def test_the_slow_rig_task_moves_the_score():
+    """The base's multi class (p2-m4-after walls): a median sat on task 10 and
+    could not see task 7; the mean can."""
+    base = (_rows([5.16, 6.69], task=6) + _rows([40.92, 53.14], task=7) + _rows([5.31, 6.74], task=8)
+            + _rows([13.01, 13.61], task=9) + _rows([7.35, 7.69], task=10))
+    faster = [dict(r, task_wall_s=r["task_wall_s"] / 2) if r["task"] == 7 else r for r in base]
+    val = lambda rows: float(pl.score(rows, **OPEN).split("multi_mean_s=")[1].split()[0])
+    assert val(faster) < val(base) - 4  # halving task 7 moves the mean by about 4.7 s

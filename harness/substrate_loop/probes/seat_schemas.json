@@ -1,0 +1,330 @@
+{
+ "_provenance": {
+  "commit": "64919db365432cfeb087d14115544fa6709b80b9",
+  "made": "2026-12-07",
+  "note": "the 9 seat tools' input schemas on the base tree (5.105.4 line). probe_loop's guard holds a candidate to these, descriptions aside; the only allowed change is an optional `parms` object on houdini_set_parm (and a required list that drops parm/value).",
+  "source": "python/synapse/mcp/_tool_registry.py TOOL_DEFS input schemas"
+ },
+ "schemas": {
+  "houdini_connect_nodes": {
+   "properties": {
+    "source": {
+     "description": "Source node path (output from)",
+     "type": "string"
+    },
+    "source_output": {
+     "description": "Source output index (default: 0)",
+     "type": "integer"
+    },
+    "target": {
+     "description": "Target node path (input to)",
+     "type": "string"
+    },
+    "target_input": {
+     "description": "Target input index (default: 0)",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "source",
+    "target"
+   ],
+   "type": "object"
+  },
+  "houdini_create_node": {
+   "properties": {
+    "name": {
+     "description": "Optional node name",
+     "type": "string"
+    },
+    "parent": {
+     "description": "Parent node path (e.g. '/stage', '/obj')",
+     "type": "string"
+    },
+    "type": {
+     "description": "Node type for the parent's context (e.g. 'camera' in /stage, 'geo' in /obj)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "parent",
+    "type"
+   ],
+   "type": "object"
+  },
+  "houdini_get_parm": {
+   "properties": {
+    "node": {
+     "description": "Node path",
+     "type": "string"
+    },
+    "parm": {
+     "description": "Parameter name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "node",
+    "parm"
+   ],
+   "type": "object"
+  },
+  "houdini_layout_network": {
+   "additionalProperties": false,
+   "properties": {
+    "dry_run": {
+     "description": "Preview positions, sections and labels without changing the network.",
+     "type": "boolean"
+    },
+    "groups": {
+     "description": "Explicit asset/section membership. Required for assets; each node in at most one group.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "label": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+       },
+       "nodes": {
+        "items": {
+         "type": "string"
+        },
+        "minItems": 1,
+        "type": "array",
+        "uniqueItems": true
+       }
+      },
+      "required": [
+       "label",
+       "nodes"
+      ],
+      "type": "object"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
+    "labels": {
+     "additionalProperties": {
+      "maxLength": 120,
+      "minLength": 1,
+      "type": "string"
+     },
+     "description": "Selected node path to readable explanation; preserves node names/references.",
+     "type": "object"
+    },
+    "nodes": {
+     "description": "Absolute paths of existing direct children.",
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 256,
+     "minItems": 1,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "orientation": {
+     "enum": [
+      "vertical",
+      "horizontal"
+     ],
+     "type": "string"
+    },
+    "parent": {
+     "description": "Existing network path (default /stage).",
+     "type": "string"
+    },
+    "replace_boxes": {
+     "description": "Existing box names explicitly replaced; every item must be selected.",
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 64,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "spacing": {
+     "description": "Spacing multiplier; focus/assets already use generous spacing.",
+     "maximum": 4,
+     "minimum": 1,
+     "type": "number"
+    },
+    "style": {
+     "enum": [
+      "plain",
+      "focus",
+      "assets"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "nodes"
+   ],
+   "type": "object"
+  },
+  "houdini_network_explain": {
+   "properties": {
+    "depth": {
+     "description": "How deep to traverse subnets (default: 2, max: 5)",
+     "type": "integer"
+    },
+    "detail_level": {
+     "description": "Level of detail (default: standard)",
+     "enum": [
+      "summary",
+      "standard",
+      "detailed"
+     ],
+     "type": "string"
+    },
+    "format": {
+     "description": "Output format (default: structured)",
+     "enum": [
+      "prose",
+      "structured",
+      "help_card"
+     ],
+     "type": "string"
+    },
+    "include_expressions": {
+     "description": "Include channel expressions (default: false)",
+     "type": "boolean"
+    },
+    "include_parameters": {
+     "description": "Include key non-default parameter values (default: true)",
+     "type": "boolean"
+    },
+    "root_path": {
+     "description": "Path to network root (e.g. '/obj/geo1')",
+     "type": "string"
+    }
+   },
+   "required": [
+    "root_path"
+   ],
+   "type": "object"
+  },
+  "houdini_set_parm": {
+   "properties": {
+    "expect": {
+     "additionalProperties": false,
+     "description": "The authored state a queued write requires: {\"value\": ...} and/or {\"raw_authored\": ...}. A different state refuses the write; a key this server does not evaluate refuses it too.",
+     "minProperties": 1,
+     "properties": {
+      "raw_authored": {
+       "description": "The string the parameter must still hold as written (unexpandedString()). The parameter must be a string parameter that can report authored text, or the write is refused as unverifiable.",
+       "type": "string"
+      },
+      "value": {
+       "description": "The value the parameter must still hold (compared after eval()): a JSON scalar (string, number or boolean)."
+      }
+     },
+     "type": "object"
+    },
+    "frame": {
+     "description": "Frame the write is declared to happen at. key_at_frame keys this frame and reads it back there. A queued key_at_frame write MUST declare it: the playhead is not evidence of the frame the write was planned at, so it is refused without one (parm.frame_unknown).",
+     "type": "number"
+    },
+    "mode": {
+     "description": "How to meet an animated or referenced parameter: refuse (default, write nothing), replace (clear the keys, then set), key_at_frame (add a key at the declared frame, or at the current frame when none is declared), write_source (write the parameter this one is driven by)",
+     "enum": [
+      "refuse",
+      "replace",
+      "key_at_frame",
+      "write_source"
+     ],
+     "type": "string"
+    },
+    "node": {
+     "description": "Node path",
+     "type": "string"
+    },
+    "parm": {
+     "description": "Parameter name",
+     "type": "string"
+    },
+    "queued": {
+     "description": "The write was planned earlier and is being replayed now. Requires `expect` (the authored state it was planned against), revalidated on Houdini's main thread before the first setter.",
+     "type": "boolean"
+    },
+    "request_id": {
+     "description": "Caller's request id, echoed in the write receipt so a queued proposal and its replay can be matched.",
+     "type": "string"
+    },
+    "value": {
+     "description": "Value to set"
+    }
+   },
+   "required": [
+    "node",
+    "parm",
+    "value"
+   ],
+   "type": "object"
+  },
+  "synapse_inspect_node": {
+   "properties": {
+    "include_code": {
+     "description": "Include VEX/Python code (default: true)",
+     "type": "boolean"
+    },
+    "include_expressions": {
+     "description": "Include expressions (default: true)",
+     "type": "boolean"
+    },
+    "include_geometry": {
+     "description": "Include geometry attributes -- point/prim counts, bounds, attrs (default: false; opt in when you need geo)",
+     "type": "boolean"
+    },
+    "node": {
+     "description": "Full node path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "node"
+   ],
+   "type": "object"
+  },
+  "synapse_inspect_scene": {
+   "properties": {
+    "context_filter": {
+     "description": "Filter by category (e.g. 'Sop')",
+     "type": "string"
+    },
+    "max_depth": {
+     "description": "Traversal depth (default: 3)",
+     "type": "integer"
+    },
+    "root": {
+     "description": "Starting node path (default: '/')",
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "synapse_recall": {
+   "properties": {
+    "query": {
+     "description": "The subject in plain words, e.g. 'explode control'. Not a node path or node name.",
+     "type": "string"
+    },
+    "scope": {
+     "description": "Leave unset to search every decision. Set scene or project only when the artist names one.",
+     "enum": [
+      "all",
+      "scene",
+      "project"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  }
+ }
+}

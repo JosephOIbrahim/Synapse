@@ -3,7 +3,7 @@
     python -B probe_loop.py <base_url> <label> --repo <tree> [--alias] [--reps N] [--only i ...]
                             [--pid PID] [--out-dir DIR]
                             [--score --max-failed-creates N --min-completed N --min-correct N
-                             --max-p90 S --max-rounds N --max-bad-parms N --min-multi-set-pairs N]
+                             --max-p90 S --max-rounds N --max-bad-parms N --min-multi-set-pairs N --max-rig-s S]
     python -B probe_loop.py - check --repo <tree> --selfcheck      # guards only, no server
 
 Origin: C:/Users/User/synapse-latency-probe/session-1207/probe2.py (the latency
@@ -27,16 +27,18 @@ every call must be in the allowlist, validate against the tree's own schema,
 build through the tree's payload builder, and read as a real create/set/connect;
 each task's `check` (seat_tasks.json) must hold. Startup guards (tree_spec) fail
 the whole measurement when the tree no longer offers exactly the seat's tools or
-no longer accepts the call shapes the seat writes today.
+no longer accepts the call shapes the seat writes today, or when a seat tool's
+schema differs from the base's (seat_schemas.json) beyond its descriptions and
+the one allowed `parms` property on houdini_set_parm.
 
 Not the Qt worker: nothing else the worker does between rounds runs here.
 Nothing here runs a handler: a candidate that changes handlers.py is proven by
 the mission's handler gates, and by a real-Houdini pass before promotion.
 
 --score prints one line for the substrate loop's command metric:
-    LOOP_SCORE multi_median_s=<x> p90_done_s=<y> failed_creates=<n> completed=<m>/<k>
+    LOOP_SCORE multi_mean_s=<x> p90_done_s=<y> rig_s=<t7> failed_creates=<n> completed=<m>/<k>
                correct=<c>/<k> rounds=<r> bad_parms=<b> multi_set_pairs=<p>[ GATED=<why>]
-multi_median_s is the median time-to-done of the multi-call tasks, or 1e9 when any
+multi_mean_s is the mean time-to-done of the multi-call tasks, or 1e9 when any
 gate trips or a startup guard failed, so a faster but wrong tree never scores better.
 Each --score run writes into its own score-<stamp>-<pid> folder under --out-dir.
 
@@ -65,7 +67,8 @@ SEAT = json.load(open(os.path.join(HERE, "seat_tasks.json"), encoding="utf-8"))
 TASKS = [(t["cls"], t["prompt"], set(t["expect"]) if t["expect"] else None, t["needs_scene"])
          for t in SEAT["tasks"]]
 CHECKS = [t.get("check") for t in SEAT["tasks"]]
-SCORED_CLASS = "multi"  # the score is this class's median: the rounds the mission is about
+SCORED_CLASS = "multi"  # the score is this class's MEAN wall: the rounds the mission is about
+RIG_TASK = 7  # key/fill/rim: every multi-class set_parm call the base makes is in this task
 SCENE = SEAT["scene"]
 SEAT_ALLOW = ",".join(SEAT["seat_allow"])
 LOP = set(json.load(open(os.path.join(HERE, "lop_types_h22.0.400.json"), encoding="utf-8"))["types"])
@@ -264,18 +267,20 @@ def quantile(xs, p):
 
 
 GATES = ("max_failed_creates", "min_completed", "min_correct", "max_p90", "max_rounds",
-         "max_bad_parms", "min_multi_set_pairs")
+         "max_bad_parms", "min_multi_set_pairs", "max_rig_s")
 
 
 def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=None, max_rounds=None,
-          max_bad_parms=None, min_multi_set_pairs=None, guard_failure=None):
+          max_bad_parms=None, min_multi_set_pairs=None, max_rig_s=None, guard_failure=None):
     """The command-metric line. Every gate is inside the number: a tripped gate,
     or a failed startup guard, scores FAILED_SCORE (1e9), never a time.
 
-    The number is the median time-to-done of the SCORED_CLASS rows (the
-    multi-call tasks the mission is about). All-task p90, total rounds, correct
-    tasks, failed creates, bad parm names and the multi class's distinct
-    (node, parm) writes are gates against the base, set in the mission."""
+    The number is the MEAN time-to-done of the SCORED_CLASS rows (the
+    multi-call tasks the mission is about). A median would sit on a task that
+    makes no set_parm call and never see the light-rig task, which holds every
+    multi-call parm write the base makes. All-task p90, the rig task's own mean,
+    total rounds, correct tasks, failed creates, bad parm names and the multi
+    class's distinct (node, parm) writes are gates against the base."""
     multi = [r["task_wall_s"] for r in rows if r["cls"] == SCORED_CLASS]
     walls = [r["task_wall_s"] for r in rows]
     failed = sum(r["failed_creates"] for r in rows)
@@ -284,7 +289,10 @@ def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=Non
     rounds = sum(r["rounds"] for r in rows)
     bad_parms = sum(r.get("bad_parms", 0) for r in rows)
     pairs = sum(r.get("set_pairs", 0) for r in rows if r["cls"] == SCORED_CLASS)
-    med, p90 = quantile(multi, 0.5), quantile(walls, 0.9)
+    med = round(sum(multi) / len(multi), 3) if multi else None
+    p90 = quantile(walls, 0.9)
+    rig = [r["task_wall_s"] for r in rows if r.get("task") == RIG_TASK]
+    rig_s = round(sum(rig) / len(rig), 3) if rig else None
     trips = []
     if guard_failure:
         trips.append("guard")
@@ -296,14 +304,51 @@ def score(rows, max_failed_creates, min_completed, min_correct=None, max_p90=Non
                       ("p90", max_p90 is not None and p90 is not None and p90 > max_p90),
                       ("rounds", max_rounds is not None and rounds > max_rounds),
                       ("bad_parms", max_bad_parms is not None and bad_parms > max_bad_parms),
-                      ("set_pairs", min_multi_set_pairs is not None and pairs < min_multi_set_pairs)):
+                      ("set_pairs", min_multi_set_pairs is not None and pairs < min_multi_set_pairs),
+                      ("rig", max_rig_s is not None and (rig_s is None or rig_s > max_rig_s))):
         if bad:
             trips.append(name)
     value = FAILED_SCORE if trips else med
-    return ("LOOP_SCORE multi_median_s=%s p90_done_s=%s failed_creates=%d completed=%d/%d correct=%d/%d "
-            "rounds=%d bad_parms=%d multi_set_pairs=%d%s"
-            % (value, p90, failed, done, len(rows), correct, len(rows), rounds, bad_parms, pairs,
+    return ("LOOP_SCORE multi_mean_s=%s p90_done_s=%s rig_s=%s failed_creates=%d completed=%d/%d "
+            "correct=%d/%d rounds=%d bad_parms=%d multi_set_pairs=%d%s"
+            % (value, p90, rig_s, failed, done, len(rows), correct, len(rows), rounds, bad_parms, pairs,
                (" GATED=" + ",".join(trips)) if trips else ""))
+
+
+def _strip_descriptions(o):
+    if isinstance(o, dict):
+        return {k: _strip_descriptions(v) for k, v in o.items() if k != "description"}
+    if isinstance(o, list):
+        return [_strip_descriptions(v) for v in o]
+    return o
+
+
+def schema_drift(schemas):
+    """The seat tools' schemas against the base's (seat_schemas.json), descriptions
+    aside. One change is allowed: houdini_set_parm may add an optional `parms`
+    object and drop parm/value from `required`. Anything else - a nested create,
+    an undeclared extra key, a loosened type - is a change the grading was not
+    built to read, so the measurement fails."""
+    base = json.load(open(os.path.join(HERE, "seat_schemas.json"), encoding="utf-8"))["schemas"]
+    out = []
+    for name, want in base.items():
+        got = schemas.get(name)
+        if got is None:
+            continue  # reported as missing already
+        w, g = _strip_descriptions(want), _strip_descriptions(got)
+        if name == "houdini_set_parm":
+            gp = dict(g.get("properties", {}))
+            extra = gp.pop("parms", None)
+            if extra is not None and extra.get("type") != "object":
+                out.append("houdini_set_parm `parms` must be an object")
+            req = set(g.get("required", []))
+            if not req <= set(w.get("required", [])) or "node" not in req:
+                out.append("houdini_set_parm required %s is not a subset of the base's that keeps node"
+                           % sorted(req))
+            g = {**g, "properties": gp, "required": w.get("required", [])}
+        if g != w:
+            out.append("%s schema differs from the base beyond its descriptions" % name)
+    return out
 
 
 def tree_spec(allow, tools):
@@ -324,6 +369,7 @@ def tree_spec(allow, tools):
     if missing:
         problems.append("not in TOOL_DEFS: %s" % missing)
     schemas = {n: defs[n][4] for n in allow if n in defs}
+    problems += schema_drift(schemas)
     builders = {n: defs[n][2] for n in allow if n in defs}
     parms_doc = json.load(open(os.path.join(HERE, "lop_parms_h22.0.400.json"), encoding="utf-8"))
     tree = grade_loop.Tree(allow, schemas, builders,

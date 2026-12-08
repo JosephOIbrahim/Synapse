@@ -11,7 +11,7 @@
   "_focus_note": "The loop has no line-range scope, so the focus is these two files with the Claude worker (it reads and edits in place). The work is the houdini_set_parm entry in TOOL_DEFS and SynapseHandler._handle_set_parm; the probe's guards, the task checks and the handler gates catch an edit anywhere else in them that changes what the seat sees.",
   "metric": {
     "kind": "command",
-    "_metric_note": "probe_loop runs the 20 seat tasks x2 through the tree's Custom provider against the seat server and prints one score line. The number is the median time-to-done of the multi-call class (tasks 6-10), the rounds this mission is about. It is 1e9 when any gate trips: failed creates above the base, fewer completed or correct tasks than the base, all-task p90 or total rounds worse than the base, more catalogue-unknown parm names than the base, fewer distinct multi-class (node, parm) writes than the base, or a startup guard (tool set, existing call shapes) failed. Each measurement writes into its own folder under the run folder, never the worktree.",
+    "_metric_note": "probe_loop runs the 20 seat tasks x2 through the tree's Custom provider against the seat server and prints one score line. The number is the MEAN time-to-done of the multi-call class (tasks 6-10); a median sat on a task with no set_parm call and could not see task 7, which holds every multi-call parm write, the rounds this mission is about. It is 1e9 when any gate trips: failed creates above the base, fewer completed or correct tasks than the base, all-task p90, task 7's own mean or total rounds worse than the base, more catalogue-unknown parm names than the base, fewer distinct multi-class (node, parm) writes than the base, or a startup guard (tool set, existing call shapes) failed. Each measurement writes into its own folder under the run folder, never the worktree.",
     "cmd": [
       "{python}",
       "-B",
@@ -39,13 +39,15 @@
       "--max-bad-parms",
       "GATE_BAD_PARMS",
       "--min-multi-set-pairs",
-      "GATE_MULTI_SET_PAIRS"
+      "GATE_MULTI_SET_PAIRS",
+      "--max-rig-s",
+      "GATE_RIG_S"
     ],
-    "regex": "LOOP_SCORE multi_median_s=([0-9.e+]+)",
+    "regex": "LOOP_SCORE multi_mean_s=([0-9.e+]+)",
     "direction": "min",
     "timeout_s": 5400
   },
-  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server: GATE_COMPLETED = 40; GATE_FAILED_CREATES and GATE_BAD_PARMS = the lowest of the three; GATE_CORRECT and GATE_MULTI_SET_PAIRS = the lowest of the three; GATE_P90_S and GATE_ROUNDS = the highest of the three. min_delta = at least 3x the spread (max - min) of the three multi_median_s values.",
+  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server, none of them gated. Max-type gates take the HIGHEST of the three (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_ROUNDS, GATE_RIG_S); min-type gates take the LOWEST (GATE_COMPLETED, GATE_CORRECT, GATE_MULTI_SET_PAIRS). min_delta = at least 3x the spread (max - min) of the three multi_mean_s values. The loop refuses a run whose base reads the failure score (failed_score), so a gated base can never make a candidate look like a gain.",
   "min_delta": 1.0,
   "base_repeats": 3,
   "confirm_keep": true,
@@ -100,12 +102,13 @@
   ],
   "_forbid_note": "A tripwire, not a fence: the registry is imported into the scorer's process, so an added environment write, module patch or clock import could move the number without making the seat faster.",
   "pins": {
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "88cc669927ed8ba1d0569fea78a821312a1698456e9bdd5b3540fdab3ff54b42",
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "5983d8b84552fac4068adee7519561f8e7997e6611a11d26186f3e86e5d37f5b",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "79f5afb95e1d0c6a83d24b51826902f991d2dbc201abb1c6381bcf40e664bdcf",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "9b4120f75e967318109fa333440f528a65ec22179cf7b1ada9f2d59d1245f6b3",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "2b7b9187af472fb86de8d30fcbabfa04fd881706f2a7eece974c1bfa85fc6461",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e313e8575b5ad735510de33c7bcf556a0e8a1c266f01807fefc3bb1396e3430f",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_types_h22.0.400.json": "4ac42bc0bf39f58ed1ecc295d9327ade064144dd2aaafbd11320c98c963b61ed",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_parms_h22.0.400.json": "c364554d8c1548031d3031fd271c8b347e53b33cfb913bc47f776a918442a7b0",
-    "${SYNAPSE_ROOT}/harness/substrate_loop/contracts/test_set_parm_parms_contract.py": "935b08d5c008a1af0d4ea54dd2f4ff7640652c2e34037ebdba614f91e6be2d11"
+    "${SYNAPSE_ROOT}/harness/substrate_loop/contracts/test_set_parm_parms_contract.py": "1eded24ea88994ccbf204d0be0c9bc66dcfb8ac9374502b2c41c3a9f0c324d4b"
   },
   "_pins_note": "sha256 of the scorer files with CRLF read as LF, checked by doctor and before every measurement.",
   "budget": {
@@ -118,5 +121,6 @@
   "on_houdini": "stop",
   "_on_houdini_note": "stop: the metric needs the seat's llama.cpp server, which shares the GPU with Houdini.",
   "review_each_keep": true,
-  "_knobs_note": "Measured on the 5.105.4 tree without the latency knobs (SYNAPSE_CUSTOM_MAX_TOKENS, end-turn-on-build); they come in later as a separate measured candidate on claude/latency-quick-wins."
+  "_knobs_note": "Measured on the 5.105.4 tree without the latency knobs (SYNAPSE_CUSTOM_MAX_TOKENS, end-turn-on-build); they come in later as a separate measured candidate on claude/latency-quick-wins.",
+  "failed_score": 1000000000.0
 }

@@ -330,6 +330,19 @@ def changed_paths(wt: str) -> list[str]:
     return paths
 
 
+def ignored_paths(wt: str) -> set[str]:
+    """Files git ignores in the worktree. A worker's write there is invisible to
+    changed_paths, the forbid check, the reviewer's diff and the kept commit, so
+    the loop compares this set before and after each proposal."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    p = subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(wt), "status", "--porcelain",
+                        "--ignored=matching", "--untracked-files=all"],
+                       env=env, capture_output=True, text=True, check=False)
+    if p.returncode != 0:
+        raise RuntimeError(f"git status failed: {p.stderr.strip()}")
+    return {line[3:].strip('"') for line in p.stdout.splitlines() if line.startswith("!! ")}
+
+
 def focus_files(wt: str, focus: list[str], frozen: list[str]) -> list[str]:
     tracked = git(wt, "ls-files").splitlines()
     return [p for p in tracked if _match(p, focus) and not _match(p, frozen)]
@@ -551,6 +564,10 @@ class Run:
         for _ in range(int(self.m.get("base_repeats", 1))):  # the base is a median, never one lucky run
             value, self.detail = self.measure()
             samples.append(value)
+        failed = self.m.get("failed_score")
+        if failed is not None and any(v >= failed for v in samples):
+            raise Refused(f"a base measurement read {max(samples)}, the failure score: the base itself trips "
+                          "a gate, so any candidate that does not would look like a gain. Fix the gate values.")
         self.best = statistics.median(samples)
         self.baseline = self.best
         self.state["baseline_samples"] = samples
@@ -651,7 +668,7 @@ class Run:
 
     def discard(self, reason: str, why: str) -> None:
         git(self.wt, "reset", "--hard", "HEAD")
-        git(self.wt, "clean", "-fd")
+        git(self.wt, "clean", "-fdx")  # ignored files too: a write git ignores must not outlive its try
         self.last_failure = reason
         if why:
             self.deadends.append(f"{why} -> {reason.splitlines()[0][:120]}")
@@ -675,6 +692,7 @@ class Run:
         self.fresh_bytecode()
         self.beat()
         t0 = time.time()
+        ignored_before = ignored_paths(self.wt)
         try:
             prop = workers.propose(self.tier, self.context())
         except workers.WorkerError as exc:
@@ -696,6 +714,10 @@ class Run:
                 # the check above saw the paths as the reply spelled them.
                 err = "; ".join(scope_violations(
                     changed_paths(self.wt), self.m["focus"], self.t.get("frozen", [])))
+        if not err:
+            hidden = sorted(ignored_paths(self.wt) - ignored_before)
+            if hidden:
+                err = f"wrote {', '.join(hidden[:3])}, which git ignores - no gate or reviewer would see it"
         if not err and not changed_paths(self.wt):
             err = "no change was made" if prop.edited_in_place or prop.edits else "reply had no edit blocks"
         if not err:

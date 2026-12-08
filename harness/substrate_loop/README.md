@@ -81,7 +81,7 @@ mission's number must get strictly better. A tie is discarded.
 integration tests, and the loop proves those tests imported the candidate, not
 an installed copy.
 
-**Measured missions.** Four mission keys guard a metric that runs against a
+**Measured missions.** Five mission keys guard a metric that runs against a
 live model. Each defaults to off, so other missions behave as before.
 
 - `"pins"`: the sha256 of each scorer file (CRLF read as LF). `doctor` refuses
@@ -90,6 +90,11 @@ live model. Each defaults to off, so other missions behave as before.
 - `"confirm_keep": true`: a candidate that beats the base is measured again,
   and is kept only if both runs beat it. The worse of the two is recorded.
 - `"draft": "<why>"`: `doctor` and `run` refuse the mission until the key is gone.
+- `"failed_score": 1e9`: the run refuses a base where any sample reads it. A gated base would make
+  any candidate look like a gain.
+
+A worker's write to a file git ignores is rejected. No gate, forbid check or
+reviewer could see it. A discarded try is cleaned with `git clean -fdx`.
 
 `{worktree}` and `{run}` in a metric command are filled at measure time: the
 candidate's worktree, and the run folder for output. The run refuses if a
@@ -131,7 +136,9 @@ each candidate with `harness/scorecard/run.py` on the **evolve** split only.
 **The fewer-rounds mission** (`missions/synapse_fewer_rounds.json`) is a **draft**.
 It measures the seat's model on the seat's 20 tasks with `probes/probe_loop.py`.
 
-- **The number:** the median time of the multi-call tasks.
+- **The number:** the mean time of the multi-call tasks. A median sat on a task
+  with no parm writes; the mean sees task 7, the light rig, which holds every
+  multi-call parm write.
 - **Grading:** done on the side by `probes/grade_loop.py`. The model is fed
   probe2's canned replies unchanged. Every call must:
   - be on the allowlist,
@@ -139,7 +146,11 @@ It measures the seat's model on the seat's 20 tasks with `probes/probe_loop.py`.
   - build through the tree's payload builder.
 
   Each task's check must also hold.
+- **Schemas:** a seat tool's schema must match the base's (`probes/seat_schemas.json`),
+  descriptions aside. The one allowed change is an optional `parms` object on
+  `houdini_set_parm`.
 - **Gates** fail the number to 1e9 when the candidate does worse than the base on any of:
+  - task 7's own time,
   - failed creates,
   - completed tasks,
   - correct tasks,

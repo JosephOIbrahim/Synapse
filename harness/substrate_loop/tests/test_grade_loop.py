@@ -235,3 +235,68 @@ def test_the_guards_catch_a_changed_tool_set():
                        capture_output=True, text=True, timeout=300)
     problems = json.loads(p.stdout.strip().splitlines()[-1])
     assert any("the worker is offered" in x for x in problems)
+
+
+def test_one_create_call_that_makes_several_nodes_is_wrong():
+    nested = c("houdini_create_node", parent="/stage", type="camera")
+    nested["result"] = {"status": "ok", "created": ["/stage/camera1", "/stage/domelight1"]}
+    g = gl.grade(check(0), [nested], [], created(("/stage/camera1", "camera"), ("/stage/domelight1", "domelight")),
+                 tree())
+    assert not g["correct"] and "made 2 nodes" in g["problems"][0]
+
+
+def test_a_set_call_that_creates_nodes_is_wrong():
+    scene = created(*[(n["path"], n["type"]) for n in SEAT["scene"]])
+    odd = c("houdini_set_parm", node="/stage/sphere1", parm="ty", value=2)
+    odd["result"] = {"status": "ok", "created": ["/stage/cube1"]}
+    assert not gl.grade(check(13), [odd], scene, scene + created(("/stage/cube1", "cube")), tree())["correct"]
+
+
+BASE_SCHEMAS = json.loads((PROBES / "seat_schemas.json").read_text(encoding="utf-8"))["schemas"]
+
+
+def _drift(**changes):
+    s = json.loads(json.dumps(BASE_SCHEMAS))
+    for name, fn in changes.items():
+        fn(s[name])
+    return pl.schema_drift(s)
+
+
+def test_the_base_schemas_have_no_drift_and_descriptions_may_change():
+    assert pl.schema_drift(BASE_SCHEMAS) == []
+    assert _drift(houdini_set_parm=lambda s: s["properties"]["node"].update(description="n")) == []
+
+
+def test_the_one_allowed_change_is_an_optional_parms_object():
+    def add(s):
+        s["properties"]["parms"] = {"type": "object"}
+        s["required"] = ["node"]
+    assert _drift(houdini_set_parm=add) == []
+
+
+@pytest.mark.parametrize("name, change", [
+    ("houdini_create_node", lambda s: s["properties"].update(nodes={"type": "array"})),   # a nested multi-create
+    ("houdini_create_node", lambda s: s["properties"].pop("type")),                        # a renamed type argument
+    ("houdini_set_parm", lambda s: s["properties"].update(parms={"type": "string"})),
+    ("houdini_set_parm", lambda s: s.update(required=[])),
+    ("houdini_set_parm", lambda s: s.update(additionalProperties=True)),
+    ("houdini_connect_nodes", lambda s: s.update(required=["source"])),
+])
+def test_any_other_schema_change_fails_the_guard(name, change):
+    assert _drift(**{name: change})
+
+
+def test_the_guards_read_the_trees_schemas():
+    code = (
+        "import os, sys, json\n"
+        "sys.path.insert(0, sys.argv[1]); sys.path.insert(0, os.path.join(sys.argv[2], 'python'))\n"
+        "import probe_loop as pl\n"
+        "os.environ['SYNAPSE_WORKER_TOOL_ALLOWLIST'] = pl.SEAT_ALLOW\n"
+        "from synapse.panel.tool_bridge import get_anthropic_tools_for_worker\n"
+        "from synapse.mcp._tool_registry import TOOL_DEFS\n"
+        "next(e for e in TOOL_DEFS if e[0] == 'houdini_create_node')[4]['properties']['nodes'] = {'type': 'array'}\n"
+        "print(json.dumps(pl.tree_spec(pl.SEAT['seat_allow'], get_anthropic_tools_for_worker())[1]))\n")
+    p = subprocess.run([sys.executable, "-B", "-c", code, str(PROBES), str(ROOT)],
+                       capture_output=True, text=True, timeout=300)
+    problems = json.loads(p.stdout.strip().splitlines()[-1])
+    assert any("houdini_create_node schema differs" in x for x in problems)
