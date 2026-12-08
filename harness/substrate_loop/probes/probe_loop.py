@@ -1,10 +1,22 @@
 """Seat latency probe: the latency thread's 20 tasks, driven through the panel's own provider.
 
     python -B probe_loop.py <base_url> <label> --repo <tree> [--alias] [--reps N] [--only i ...]
-                            [--pid PID] [--out-dir DIR]
+                            [--pid PID] [--out-dir DIR] [--tasks FILE ...]
                             [--score --max-failed-creates N --min-completed N --min-correct N
                              --max-p90 S --max-rounds N --max-bad-parms N --min-multi-set-pairs N --max-rig-s S]
+    python -B probe_loop.py <base_url> <label> --repo <tree> --tasks <holdout.json> --holdout-score
     python -B probe_loop.py - check --repo <tree> --selfcheck      # guards only, no server
+
+Tasks: seat_tasks.json holds 14 of probe2's 20 (the evolve set the loop's worker
+may read); the other 6 live in the mission's holdout file outside the repo.
+--tasks seat_tasks.json --tasks <holdout> runs all 20, for a parity run against
+probe2. Task ids are probe2's, so task 7 is task 7 in every file.
+
+The tree is never imported into this process: a child (TreeClient) imports it and
+hands back the seat tools, their schemas and each call's built payload, so a
+candidate's code never runs beside the clock or the grading. The guards also hash
+the 8 seat tools other than houdini_set_parm and the system prompt against the
+base (seat_schemas.json), and fail when a focus module leaks into this process.
 
 Origin: C:/Users/User/synapse-latency-probe/session-1207/probe2.py (the latency
 thread's harness, 2026-12-07). Its tasks, scene and seat allowlist are copied
@@ -42,6 +54,10 @@ multi_mean_s is the mean time-to-done of the multi-call tasks, or 1e9 when any
 gate trips or a startup guard failed, so a faster but wrong tree never scores better.
 Each --score run writes into its own score-<stamp>-<pid> folder under --out-dir.
 
+--holdout-score prints, with no gates (the loop compares it against a fresh base run):
+    HOLDOUT_SCORE mean_s=<x> correct=<c>/<k> failed_creates=<n> completed=<m>/<k>
+into its own holdout-<stamp>-<pid> folder.
+
 Knobs (environment): SYNAPSE_END_TURN_ON_BUILD=1, SYNAPSE_CUSTOM_MAX_TOKENS=<n>.
 """
 from __future__ import annotations
@@ -49,6 +65,7 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import hashlib
 import json
 import os
 import subprocess
@@ -64,9 +81,27 @@ sys.path.insert(0, HERE)
 import grade_loop  # noqa: E402
 
 SEAT = json.load(open(os.path.join(HERE, "seat_tasks.json"), encoding="utf-8"))
-TASKS = [(t["cls"], t["prompt"], set(t["expect"]) if t["expect"] else None, t["needs_scene"])
-         for t in SEAT["tasks"]]
-CHECKS = [t.get("check") for t in SEAT["tasks"]]
+
+
+def _task(t):
+    return (t["cls"], t["prompt"], set(t["expect"]) if t["expect"] else None, t["needs_scene"])
+
+
+def load_tasks(paths):
+    """(id, task, check) from task files, in id order. seat_tasks.json is the evolve
+    set; the mission's holdout file lives outside the repo, where the worker never
+    reads it. Both together are probe2's 20 tasks (for a parity run)."""
+    out = {}
+    for p in paths:
+        for t in json.load(open(p, encoding="utf-8"))["tasks"]:
+            if t["id"] in out:
+                raise SystemExit("task %d is in more than one task file" % t["id"])
+            out[t["id"]] = (_task(t), t.get("check"))
+    return [(i, task, check) for i, (task, check) in sorted(out.items())]
+
+
+TASKS = {t["id"]: _task(t) for t in SEAT["tasks"]}    # the evolve set, by probe2 task id
+CHECKS = {t["id"]: t.get("check") for t in SEAT["tasks"]}
 SCORED_CLASS = "multi"  # the score is this class's MEAN wall: the rounds the mission is about
 RIG_TASK = 7  # key/fill/rim: every multi-class set_parm call the base makes is in this task
 SCENE = SEAT["scene"]
@@ -351,26 +386,104 @@ def schema_drift(schemas):
     return out
 
 
-def tree_spec(allow, tools):
-    """grade_loop.Tree for the tree already on sys.path, and the startup guards' verdict.
+FOCUS_MODULES = ("synapse.mcp._tool_registry", "synapse.server.handlers")
 
-    Returns (tree, problems). Any problem scores FAILED_SCORE: the candidate
-    changed something the grading cannot read the same way as on the base."""
+
+def holdout_score(rows):
+    """The holdout line: no gates (the base sets them), just what the loop compares
+    between the candidate and a fresh base run."""
+    walls = [r["task_wall_s"] for r in rows]
+    mean = round(sum(walls) / len(walls), 3) if walls else FAILED_SCORE
+    return ("HOLDOUT_SCORE mean_s=%s correct=%d/%d failed_creates=%d completed=%d/%d"
+            % (mean, sum(1 for r in rows if r.get("correct")), len(rows),
+               sum(r["failed_creates"] for r in rows), sum(1 for r in rows if r["completed"]), len(rows)))
+
+
+def tool_sha(tool):
+    return hashlib.sha256(json.dumps(tool, sort_keys=True, default=repr).encode("utf-8")).hexdigest()
+
+
+class TreeClient:
+    """The tree's tool table, read in a CHILD process.
+
+    The mission lets the worker edit _tool_registry.py and handlers.py. Importing
+    either into the scorer would run candidate code beside the clock and the
+    grading, so this process never does: a child imports the tree, hands back the
+    seat tools and their schemas, and builds each call's payload on request."""
+
+    def __init__(self, repo):
+        self.proc = subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "-", "serve",
+                                      "--repo", repo, "--serve-tree"],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     text=True, encoding="utf-8")
+        hello = self._read()
+        self.tools, self.schemas, self.missing = hello["tools"], hello["schemas"], hello["missing"]
+
+    def _read(self):
+        line = self.proc.stdout.readline()
+        if not line:
+            raise RuntimeError("the tree child exited (the tree did not import)")
+        return json.loads(line)
+
+    def build(self, name, args):
+        self.proc.stdin.write(json.dumps({"name": name, "input": args}) + "\n")
+        self.proc.stdin.flush()
+        r = self._read()
+        if not r["ok"]:
+            raise RuntimeError("payload builder raised %s" % r["error"])
+        return r["payload"]
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+            self.proc.wait(timeout=10)
+        except Exception:
+            self.proc.kill()
+
+
+def serve_tree(allow):
+    """The child side of TreeClient: import the tree, then build payloads line by line."""
+    from synapse.mcp._tool_registry import TOOL_DEFS
+    from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
+    defs = {e[0]: e for e in TOOL_DEFS}
+    out = sys.stdout
+    out.write(json.dumps({"tools": get_anthropic_tools_for_worker(),
+                          "schemas": {n: defs[n][4] for n in allow if n in defs},
+                          "missing": [n for n in allow if n not in defs]}, default=repr) + "\n")
+    out.flush()
+    for line in sys.stdin:
+        req = json.loads(line)
+        try:
+            payload = defs[req["name"]][2](dict(req["input"]))
+            out.write(json.dumps({"ok": True, "payload": payload}, default=repr) + "\n")
+        except Exception as e:
+            out.write(json.dumps({"ok": False, "error": type(e).__name__}) + "\n")
+        out.flush()
+
+
+def tree_spec(allow, tools, schemas, build, system=None, missing=()):
+    """grade_loop.Tree from the tree's tools, schemas and payload builder, and the
+    startup guards' verdict. Returns (tree, problems); any problem scores
+    FAILED_SCORE: the candidate changed something the grading cannot read the
+    same way as on the base, or something the seat sees beyond set_parm."""
     import jsonschema
     from synapse.core import aliases
-    from synapse.mcp._tool_registry import TOOL_DEFS
-    defs = {e[0]: e for e in TOOL_DEFS}
     problems = []
     names = {t["name"] for t in tools}
     if names != set(allow):
         problems.append("the worker is offered %s, the seat allows %s"
                         % (sorted(names), sorted(allow)))
-    missing = [n for n in allow if n not in defs]
     if missing:
-        problems.append("not in TOOL_DEFS: %s" % missing)
-    schemas = {n: defs[n][4] for n in allow if n in defs}
+        problems.append("not in TOOL_DEFS: %s" % list(missing))
     problems += schema_drift(schemas)
-    builders = {n: defs[n][2] for n in allow if n in defs}
+    base = json.load(open(os.path.join(HERE, "seat_schemas.json"), encoding="utf-8"))
+    for t in tools:
+        want = base["tools_sha256"].get(t["name"])
+        if want and tool_sha(t) != want:
+            problems.append("%s changed (description or schema): only houdini_set_parm may change" % t["name"])
+    if system is not None and hashlib.sha256(system.encode("utf-8")).hexdigest() != base["system_prompt_sha256"]:
+        problems.append("the system prompt changed")
+    builders = {n: (lambda args, n=n: build(n, args)) for n in schemas}
     parms_doc = json.load(open(os.path.join(HERE, "lop_parms_h22.0.400.json"), encoding="utf-8"))
     tree = grade_loop.Tree(allow, schemas, builders,
                            {k: set(v) for k, v in parms_doc["types"].items()},
@@ -409,7 +522,12 @@ def tree_spec(allow, tools):
     return tree, problems
 
 
-def main(argv=None):
+def focus_leak():
+    """The focus modules, if anything pulled them into this process."""
+    return [m for m in FOCUS_MODULES if m in sys.modules]
+
+
+def build_parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("base")
     ap.add_argument("label")
@@ -427,14 +545,28 @@ def main(argv=None):
     ap.add_argument("--max-rounds", type=int)
     ap.add_argument("--max-bad-parms", type=int)
     ap.add_argument("--min-multi-set-pairs", type=int)
+    ap.add_argument("--max-rig-s", type=float)
+    ap.add_argument("--serve-tree", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--holdout-score", action="store_true",
+                    help="print HOLDOUT_SCORE for the tasks given with --tasks (no gates)")
+    ap.add_argument("--tasks", action="append",
+                    help="a task file (repeatable); default: seat_tasks.json, the evolve set")
     ap.add_argument("--selfcheck", action="store_true",
                     help="run the startup guards against --repo and exit; no server, no model")
+    return ap
+
+
+def main(argv=None):
+    ap = build_parser()
     a = ap.parse_args(argv)
     if a.score and any(getattr(a, g) is None for g in GATES):
         ap.error("--score needs every gate (%s): an ungated score could keep a wrong tree"
                  % ", ".join("--" + g.replace("_", "-") for g in GATES))
-    if a.score and not a.selfcheck:  # every measurement gets its own folder: the jsonl files append
-        a.out_dir = os.path.join(a.out_dir, "score-%s-%d" % (time.strftime("%Y%m%dT%H%M%S"), os.getpid()))
+    if a.holdout_score and (a.score or not a.tasks):
+        ap.error("--holdout-score takes --tasks and not --score")
+    if (a.score or a.holdout_score) and not a.selfcheck:  # every measurement gets its own folder
+        a.out_dir = os.path.join(a.out_dir, "%s-%s-%d" % ("holdout" if a.holdout_score else "score",
+                                                         time.strftime("%Y%m%dT%H%M%S"), os.getpid()))
     if not a.selfcheck:
         os.makedirs(a.out_dir, exist_ok=True)
     os.environ["SYNAPSE_WORKER_TOOL_ALLOWLIST"] = SEAT_ALLOW
@@ -443,19 +575,25 @@ def main(argv=None):
     import synapse
     if not os.path.abspath(synapse.__file__).startswith(os.path.abspath(py)):
         raise SystemExit("synapse imported from %s, not %s" % (synapse.__file__, a.repo))
+    if a.serve_tree:
+        serve_tree(SEAT["seat_allow"])
+        return 0
+    tasks = load_tasks(a.tasks) if a.tasks else [(i, TASKS[i], CHECKS[i]) for i in sorted(TASKS)]
     from synapse.panel.system_prompt import build_system_prompt
-    from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
     system = build_system_prompt({})
-    tools = get_anthropic_tools_for_worker()
-    tree, guard = tree_spec(SEAT["seat_allow"], tools)
+    client = TreeClient(a.repo)
+    tools = client.tools
+    tree, guard = tree_spec(SEAT["seat_allow"], tools, client.schemas, client.build, system, client.missing)
+    guard = guard + ["%s was imported into the scorer" % m for m in focus_leak()]
     if a.selfcheck:
         print(json.dumps({"selfcheck": "ok" if not guard else "failed", "problems": guard,
                           "tools": sorted(t["name"] for t in tools)}), flush=True)
         return 0 if not guard else 1
     if guard:
         print(json.dumps({"guard_failed": guard}), flush=True)
-        if a.score:  # a candidate the grading cannot read the same way is never measured
-            print(score([], *(getattr(a, g) for g in GATES), guard_failure=guard), flush=True)
+        if a.score or a.holdout_score:  # a candidate the grading cannot read the same way is never measured
+            print(score([], *(getattr(a, g) for g in GATES), guard_failure=guard) if a.score
+                  else holdout_score([]), flush=True)
             return 0
     prov = make_provider(a.base, tempfile.mkdtemp(prefix="probe_loop_"))
     end_check = load_end_turn_check(a.repo)
@@ -470,7 +608,7 @@ def main(argv=None):
     rows = []
     try:
         for rep in range(a.reps):
-            for i, task in enumerate(TASKS):
+            for i, task, check in tasks:
                 if a.only and i not in a.only:
                     continue
                 head = {"label": a.label, "rep": rep, "task": i, "cls": task[0]}
@@ -479,15 +617,19 @@ def main(argv=None):
                     with open(rounds_path, "a", encoding="utf-8") as f:
                         f.write(json.dumps({**head, **r}) + "\n")
                 row = {**head, **run_task(prov, system, tools, task, a.alias, a.repo, end_check, log_round,
-                                          check=CHECKS[i], tree=tree)}
+                                          check=check, tree=tree)}
                 rows.append(row)
                 with open(tasks_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")
                 print(json.dumps(row), flush=True)
     finally:
         stop.set()
+        client.close()
+    guard = guard + ["%s was imported into the scorer" % m for m in focus_leak() if m not in " ".join(guard)]
     if a.score:
         print(score(rows, *(getattr(a, g) for g in GATES), guard_failure=guard), flush=True)
+    if a.holdout_score:
+        print(holdout_score([] if guard else rows), flush=True)
     return 0
 
 

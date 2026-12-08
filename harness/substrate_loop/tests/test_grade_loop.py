@@ -4,7 +4,8 @@ Each route Fable's review named as a way to score well while doing less is
 shown to be caught: answering in text, setting fewer parms, a builder that
 drops `parms`, a renamed type argument, a call outside the allowlist or the
 schema, a read question that changes the scene. A fake tree stands in for the
-synapse one; the last tests run the real tree's guards in a subprocess.
+synapse one; the last tests read the real tree through the probe's child
+process (TreeClient), as the scorer does, and feed the guards altered copies.
 """
 import json
 import subprocess
@@ -20,6 +21,7 @@ import grade_loop as gl  # noqa: E402
 import probe_loop as pl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "python"))  # tree_spec reads synapse.core.aliases
 SEAT = json.loads((PROBES / "seat_tasks.json").read_text(encoding="utf-8"))
 PARMS = json.loads((PROBES / "lop_parms_h22.0.400.json").read_text(encoding="utf-8"))["types"]
 
@@ -61,8 +63,14 @@ def c(name, **inp):
     return {"name": name, "input": inp, "result": {}}
 
 
+# Task 13 is in the holdout (outside the repo); its check, copied here for the grading tests.
+HOLDOUT_13 = {"sets": [{"node": "/stage/sphere1", "parm": ["ty", "t"], "value": 2, "index": {"t": 1}}]}
+
+
 def check(i):
-    return SEAT["tasks"][i]["check"]
+    if i == 13:
+        return HOLDOUT_13
+    return next(t["check"] for t in SEAT["tasks"] if t["id"] == i)
 
 
 KEY = created(("/stage/light1", "light::2.0"), ("/stage/light2", "light::2.0"), ("/stage/light3", "light::2.0"))
@@ -71,7 +79,7 @@ LIGHT_CALLS = [c("houdini_create_node", parent="/stage", type="light") for _ in 
 
 def test_every_task_has_a_check():
     assert all(t.get("check") for t in SEAT["tasks"])
-    assert pl.CHECKS == [t["check"] for t in SEAT["tasks"]]
+    assert pl.CHECKS == {t["id"]: t["check"] for t in SEAT["tasks"]}
 
 
 def test_answering_in_text_is_not_a_correct_build():
@@ -222,19 +230,77 @@ def test_a_completed_task_that_did_less_is_not_correct():
     assert row["completed"] and row["correct"] is False and row["problems"]
 
 
-def test_the_guards_catch_a_changed_tool_set():
-    code = (
-        "import os, sys, json\n"
-        "sys.path.insert(0, sys.argv[1]); sys.path.insert(0, os.path.join(sys.argv[2], 'python'))\n"
-        "import probe_loop as pl\n"
-        "os.environ['SYNAPSE_WORKER_TOOL_ALLOWLIST'] = pl.SEAT_ALLOW\n"
-        "from synapse.panel.tool_bridge import get_anthropic_tools_for_worker\n"
-        "tools = [t for t in get_anthropic_tools_for_worker() if t['name'] != 'houdini_set_parm']\n"
-        "print(json.dumps(pl.tree_spec(pl.SEAT['seat_allow'], tools)[1]))\n")
-    p = subprocess.run([sys.executable, "-B", "-c", code, str(PROBES), str(ROOT)],
-                       capture_output=True, text=True, timeout=300)
-    problems = json.loads(p.stdout.strip().splitlines()[-1])
-    assert any("the worker is offered" in x for x in problems)
+@pytest.fixture(scope="module")
+def real():
+    """This tree's seat tools, schemas and payload builder, read in the probe's child."""
+    client = pl.TreeClient(str(ROOT))
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+def _guard(real, tools=None, schemas=None, system=None, missing=()):
+    tools = json.loads(json.dumps(real.tools)) if tools is None else tools
+    schemas = json.loads(json.dumps(real.schemas)) if schemas is None else schemas
+    return pl.tree_spec(SEAT["seat_allow"], tools, schemas, real.build, system, missing)[1]
+
+
+def test_the_child_reads_this_trees_tools_and_builds_its_payloads(real):
+    assert sorted(t["name"] for t in real.tools) == sorted(SEAT["seat_allow"]) and real.missing == []
+    assert real.build("houdini_set_parm", {"node": "/stage/camera1", "parm": "focalLength", "value": 50})
+    assert _guard(real) == []
+
+
+def test_the_guards_catch_a_changed_tool_set(real):
+    tools = [t for t in json.loads(json.dumps(real.tools)) if t["name"] != "houdini_set_parm"]
+    assert any("the worker is offered" in x for x in _guard(real, tools=tools))
+    assert any("not in TOOL_DEFS" in x for x in _guard(real, missing=["houdini_set_parm"]))
+
+
+def test_the_guards_read_the_trees_schemas(real):
+    schemas = json.loads(json.dumps(real.schemas))
+    schemas["houdini_create_node"]["properties"]["nodes"] = {"type": "array"}
+    assert any("houdini_create_node schema differs" in x for x in _guard(real, schemas=schemas))
+
+
+@pytest.mark.parametrize("name", ["houdini_create_node", "synapse_inspect_scene"])
+def test_a_changed_description_on_any_other_tool_fails_the_guard(real, name):
+    tools = json.loads(json.dumps(real.tools))
+    next(t for t in tools if t["name"] == name)["description"] += " Prefer one call."
+    assert any(name + " changed" in x for x in _guard(real, tools=tools))
+
+
+def test_set_parms_own_description_may_change(real):
+    tools = json.loads(json.dumps(real.tools))
+    next(t for t in tools if t["name"] == "houdini_set_parm")["description"] += " Several parms: `parms`."
+    assert _guard(real, tools=tools) == []
+
+
+def test_a_changed_system_prompt_fails_the_guard(real):
+    # Built as the probe builds it: a fresh process with the seat allowlist set.
+    code = ("import os, sys; sys.path.insert(0, os.path.join(sys.argv[1], 'python'));"
+            "os.environ['SYNAPSE_WORKER_TOOL_ALLOWLIST'] = sys.argv[2];"
+            "from synapse.panel.system_prompt import build_system_prompt;"
+            "sys.stdout.buffer.write(build_system_prompt({}).encode('utf-8'))")
+    system = subprocess.run([sys.executable, "-B", "-c", code, str(ROOT), pl.SEAT_ALLOW],
+                            capture_output=True, timeout=300).stdout.decode("utf-8")
+    assert _guard(real, system=system) == []
+    assert any("system prompt changed" in x for x in _guard(real, system=system + " Batch your calls."))
+
+
+def test_a_focus_module_in_the_scorer_is_reported(monkeypatch):
+    for m in pl.FOCUS_MODULES:  # another test may have imported them into this process
+        monkeypatch.delitem(sys.modules, m, raising=False)
+    assert pl.focus_leak() == []
+    monkeypatch.setitem(sys.modules, pl.FOCUS_MODULES[0], object())
+    assert pl.focus_leak() == [pl.FOCUS_MODULES[0]]
+
+
+def test_the_scorer_never_imports_the_focus_modules():
+    """The selfcheck runs the full guard in a fresh process, focus-leak check included."""
+    code, out = _selfcheck(ROOT)
+    assert code == 0 and not any("imported into the scorer" in x for x in out["problems"])
 
 
 def test_one_create_call_that_makes_several_nodes_is_wrong():
@@ -284,19 +350,3 @@ def test_the_one_allowed_change_is_an_optional_parms_object():
 ])
 def test_any_other_schema_change_fails_the_guard(name, change):
     assert _drift(**{name: change})
-
-
-def test_the_guards_read_the_trees_schemas():
-    code = (
-        "import os, sys, json\n"
-        "sys.path.insert(0, sys.argv[1]); sys.path.insert(0, os.path.join(sys.argv[2], 'python'))\n"
-        "import probe_loop as pl\n"
-        "os.environ['SYNAPSE_WORKER_TOOL_ALLOWLIST'] = pl.SEAT_ALLOW\n"
-        "from synapse.panel.tool_bridge import get_anthropic_tools_for_worker\n"
-        "from synapse.mcp._tool_registry import TOOL_DEFS\n"
-        "next(e for e in TOOL_DEFS if e[0] == 'houdini_create_node')[4]['properties']['nodes'] = {'type': 'array'}\n"
-        "print(json.dumps(pl.tree_spec(pl.SEAT['seat_allow'], get_anthropic_tools_for_worker())[1]))\n")
-    p = subprocess.run([sys.executable, "-B", "-c", code, str(PROBES), str(ROOT)],
-                       capture_output=True, text=True, timeout=300)
-    problems = json.loads(p.stdout.strip().splitlines()[-1])
-    assert any("houdini_create_node schema differs" in x for x in problems)

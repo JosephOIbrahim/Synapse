@@ -100,7 +100,7 @@ def test_the_base_is_the_median_of_its_repeats(toy, tmp_path):
 
 def test_a_lucky_run_that_does_not_hold_is_not_kept(toy, monkeypatch, tmp_path):
     _, m, t, tiers = toy
-    _counter_metric(m, [10, 5, 10], tmp_path)  # base 10, lucky 5, confirming run 10
+    _counter_metric(m, [10, 5, 10, 10], tmp_path)  # base 10, lucky 5, fresh base 10, confirming run 10
     m.update(confirm_keep=True, budget={**m["budget"], "max_iterations": 1})
     script(monkeypatch, [edit(10, 9)])
     run = loop.Run(m, t, tiers, {})
@@ -110,12 +110,104 @@ def test_a_lucky_run_that_does_not_hold_is_not_kept(toy, monkeypatch, tmp_path):
 
 def test_a_confirmed_keep_records_the_worse_of_its_two_runs(toy, monkeypatch, tmp_path):
     _, m, t, tiers = toy
-    _counter_metric(m, [10, 5, 7], tmp_path)
+    _counter_metric(m, [10, 5, 10, 7], tmp_path)  # base, candidate, fresh base, confirming run
     m.update(confirm_keep=True, budget={**m["budget"], "max_iterations": 1})
     script(monkeypatch, [edit(10, 9)])
     run = loop.Run(m, t, tiers, {})
     run.run()
     assert ledger(run) == ["KEEP"] and run.best == 7
+
+
+def test_a_confirming_run_must_beat_a_fresh_base_run_not_the_old_number(toy, monkeypatch, tmp_path):
+    """The seat server drifted faster since the base runs: the base now reads 6, so a
+    confirming 7 is no gain even though it beats the recorded 10."""
+    _, m, t, tiers = toy
+    _counter_metric(m, [10, 5, 6, 7], tmp_path)
+    m.update(confirm_keep=True, budget={**m["budget"], "max_iterations": 1})
+    script(monkeypatch, [edit(10, 9)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["no_gain"] and run.best == 10
+
+
+def test_the_fresh_base_run_measures_the_best_commit_not_the_candidate(toy, monkeypatch):
+    repo, m, t, tiers = toy  # the toy metric reads VALUE from the checkout it runs in
+    m.update(confirm_keep=True, budget={**m["budget"], "max_iterations": 2})
+    script(monkeypatch, [edit(10, 7), edit(7, 5)])
+    run = loop.Run(m, t, tiers, {})
+    reason = run.run()
+    assert ledger(run) == ["KEEP", "KEEP"] and run.best == 5
+    assert loop.git(run.base_wt, "rev-parse", "HEAD") == run.state["last_kept"]
+    run.finish(reason, "DONE")
+    assert not Path(run.base_wt).exists(), "finish removes the base worktree"
+
+
+# ---------------------------------------------------------------- holdout (M8)
+
+HOLD = ("import sys; sys.path.insert(0, 'src'); import toy; print('HOLD', toy.VALUE)")
+
+
+def _holdout(m, direction, slack=0):
+    m["holdout"] = {"cmd": [sys.executable, "-c", HOLD],
+                    "checks": [{"name": "hold", "regex": r"HOLD (-?\d+)", "direction": direction,
+                                "slack": slack}]}
+
+
+def test_a_keep_that_regresses_the_holdout_is_discarded(toy, monkeypatch):
+    _, m, t, tiers = toy
+    _holdout(m, "max")  # the holdout wants VALUE high; the metric wants it low
+    m["budget"] = {**m["budget"], "max_iterations": 1}
+    script(monkeypatch, [edit(10, 9)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["holdout_regress"] and run.best == 10
+
+
+def test_a_regression_within_the_slack_is_kept(toy, monkeypatch):
+    _, m, t, tiers = toy
+    _holdout(m, "max", slack=1)
+    m["budget"] = {**m["budget"], "max_iterations": 1}
+    script(monkeypatch, [edit(10, 9)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["KEEP"]
+
+
+def test_an_unreadable_holdout_is_a_discard(toy, monkeypatch):
+    _, m, t, tiers = toy
+    _holdout(m, "min")
+    m["holdout"]["checks"][0]["regex"] = r"NOPE (\d+)"
+    m["budget"] = {**m["budget"], "max_iterations": 1}
+    script(monkeypatch, [edit(10, 9)])
+    run = loop.Run(m, t, tiers, {})
+    run.run()
+    assert ledger(run) == ["discard"] and run.best == 10
+
+
+def test_doctor_checks_the_holdout_files_and_slack(toy, tmp_path):
+    repo, m, t, tiers = toy
+    _holdout(m, "min", slack="HOLDOUT_SLACK_S")
+    m["holdout"]["files"] = [str(repo / "src" / "toy.py"), str(tmp_path / "gone.json")]
+    problems = loop.doctor(m, t, tiers, {}, quiet=True)
+    assert any("inside the repo" in p for p in problems)
+    assert any("gone.json is missing" in p for p in problems)
+    assert any("slack is not a number" in p for p in problems)
+
+
+# ---------------------------------------------------------------- run pins (L9)
+
+def test_the_loops_own_files_and_the_mission_are_pinned_for_the_run(toy, tmp_path):
+    _, m, t, tiers = toy
+    mission_file = tmp_path / "mission.json"
+    mission_file.write_text(json.dumps({"id": "toy"}))
+    m["_path"] = str(mission_file)
+    run = loop.Run(m, t, tiers, {})
+    run.setup()
+    names = {Path(p).name for p in run.run_pins}
+    assert {"loop.py", "metrics.py", "workers.py", "tiers.json", "mission.json"} <= names
+    mission_file.write_text(json.dumps({"id": "toy", "min_delta": 0}))
+    with pytest.raises(loop.Refused, match="pinned file changed"):
+        run.measure()
 
 
 # ---------------------------------------------------------------- the shipped mission
@@ -130,7 +222,8 @@ def test_the_fewer_rounds_mission_is_a_draft_with_live_pins():
     assert loop.pin_mismatches(mission["pins"]) == [], "a pin no longer matches its file"
     pinned = {Path(p).name for p in mission["pins"]}
     assert {"probe_loop.py", "grade_loop.py", "seat_tasks.json", "lop_types_h22.0.400.json",
-            "lop_parms_h22.0.400.json", "seat_schemas.json", "test_set_parm_parms_contract.py"} <= pinned
+            "lop_parms_h22.0.400.json", "seat_schemas.json", "test_set_parm_parms_contract.py",
+            "synapse_seat_holdout.json"} <= pinned
     left = loop.unexpanded(mission["metric"])
     assert any("{worktree}" in s for s in left) and any(s.startswith("{run}") for s in left)
     assert not any("{worktree}" in s for s in mission["metric"]["cmd"] if "out" in s.lower())

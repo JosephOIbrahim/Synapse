@@ -36,12 +36,64 @@ def task(i):
     return pl.TASKS[i]
 
 
-def test_the_tasks_are_the_latency_threads_twenty_with_provenance():
+HOLDOUT_IDS = {3, 5, 9, 13, 15, 19}
+
+
+def test_the_evolve_set_is_fourteen_of_the_latency_threads_twenty_with_provenance():
     seat = json.loads((PROBES / "seat_tasks.json").read_text(encoding="utf-8"))
-    assert len(pl.TASKS) == 20 and [t[0] for t in pl.TASKS].count("one") == 6
-    assert {t[0] for t in pl.TASKS} == {"one", "multi", "edit", "read"}
+    assert sorted(pl.TASKS) == sorted(set(range(20)) - HOLDOUT_IDS)
+    assert {t[0] for t in pl.TASKS.values()} == {"one", "multi", "edit", "read"}
+    assert pl.RIG_TASK in pl.TASKS, "the light-rig task is the one the score is about: it must be scored"
+    assert sorted(pl.CHECKS) == sorted(pl.TASKS) and all(pl.CHECKS.values())
     assert "probe2.py" in seat["_provenance"]["source"]
     assert len(seat["seat_allow"]) == 9 and "houdini_create_node" in seat["seat_allow"]
+
+
+def _taskfile(path, *ids):
+    path.write_text(json.dumps({"tasks": [{"id": i, "cls": "one", "prompt": "p%d" % i, "expect": None,
+                                          "needs_scene": False, "check": {"creates": []}} for i in ids]}),
+                    encoding="utf-8")
+    return str(path)
+
+
+def test_task_files_load_in_id_order_and_a_shared_id_is_refused(tmp_path):
+    a, b = _taskfile(tmp_path / "a.json", 4, 1), _taskfile(tmp_path / "b.json", 2)
+    assert [i for i, _, _ in pl.load_tasks([a, b])] == [1, 2, 4]
+    with pytest.raises(SystemExit):
+        pl.load_tasks([a, _taskfile(tmp_path / "c.json", 4)])
+
+
+def test_the_evolve_file_and_a_holdout_file_make_probe2s_twenty(tmp_path):
+    hold = _taskfile(tmp_path / "hold.json", *sorted(HOLDOUT_IDS))
+    assert [i for i, _, _ in pl.load_tasks([str(PROBES / "seat_tasks.json"), hold])] == list(range(20))
+
+
+def _mission():
+    return json.loads((PROBES.parent / "missions" / "synapse_fewer_rounds.json").read_text(encoding="utf-8"))
+
+
+def _filled(cmd):
+    """The mission's command with its placeholders filled, minus the interpreter and script."""
+    out = []
+    for arg in cmd[3:]:
+        out.append("1" if arg.startswith("GATE_") else arg)
+    return out
+
+
+def test_the_probe_accepts_every_argument_the_mission_passes():
+    m = _mission()
+    a = pl.build_parser().parse_args(_filled(m["metric"]["cmd"]))
+    assert a.score and all(getattr(a, g) is not None for g in pl.GATES)
+    h = pl.build_parser().parse_args(_filled(m["holdout"]["cmd"]))
+    assert h.holdout_score and h.tasks and not h.score
+
+
+def test_the_holdout_file_is_outside_the_repo_and_disjoint_from_the_evolve_set():
+    m = _mission()
+    files = m["holdout"]["files"]
+    assert files and all(f.startswith("${SUBSTRATE_ROOT}/") for f in files)
+    assert all(f in m["holdout"]["cmd"] for f in files)
+    assert any(f in m["pins"] for f in files), "the holdout file must be pinned"
 
 
 def test_no_ad_or_demo_wording_in_the_task_data():

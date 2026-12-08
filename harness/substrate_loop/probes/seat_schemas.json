@@ -2,7 +2,7 @@
  "_provenance": {
   "commit": "64919db365432cfeb087d14115544fa6709b80b9",
   "made": "2026-12-07",
-  "note": "the 9 seat tools' input schemas on the base tree (5.105.4 line). probe_loop's guard holds a candidate to these, descriptions aside; the only allowed change is an optional `parms` object on houdini_set_parm (and a required list that drops parm/value).",
+  "note": "the 9 seat tools' input schemas on the base tree (5.105.4 line). probe_loop's guard holds a candidate to these, descriptions aside; the only allowed change is an optional `parms` object on houdini_set_parm (and a required list that drops parm/value). tools_sha256: the other 8 seat tools as the worker is offered them (name, description, schema), which must not change; system_prompt_sha256: build_system_prompt({}), which must not change.",
   "source": "python/synapse/mcp/_tool_registry.py TOOL_DEFS input schemas"
  },
  "schemas": {
@@ -326,5 +326,16 @@
    ],
    "type": "object"
   }
+ },
+ "system_prompt_sha256": "9ce351fdf24ae172cf85fa0052859cda534f77170d4f31d8d138456bc5eb0436",
+ "tools_sha256": {
+  "houdini_connect_nodes": "d365f3ac1f2684542bc31c7abe60732a9d9106048a36a0285dfcc8966c193061",
+  "houdini_create_node": "a929b2c6064d6fc8bbdd33cc19a474e89054ed1a6131c93f671ddce49025b45d",
+  "houdini_get_parm": "85891df8da14f2f4bc5a7cfdfa3c5e21ad4704b93a27525c264b9f8b9170a86c",
+  "houdini_layout_network": "09dc701f07f9606393cd1f48fd7f42aff5a04d6d006aad577f75ec1c4cd6b641",
+  "houdini_network_explain": "e81c302cb546989af2c5ff8cada45e4d08879665dc571707a0ad311d56a4ea55",
+  "synapse_inspect_node": "3995cb3090e2efbf0e2a403b06c1ac3ff8bdfd9447a60786f2576a7de8f2fbb8",
+  "synapse_inspect_scene": "b3ae9000d1c267843aea0b90d42926936b73f2814fb7c94a08b96c986ed24203",
+  "synapse_recall": "a3600afd4a232d6c0d18e5bed7de45e941ae3cf25dc3efdc49f438c08dd6f589"
  }
 }

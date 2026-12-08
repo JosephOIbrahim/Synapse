@@ -51,7 +51,8 @@
       "camera"
      ]
     ]
-   }
+   },
+   "id": 0
   },
   {
    "cls": "one",
@@ -66,7 +67,8 @@
       "domelight"
      ]
     ]
-   }
+   },
+   "id": 1
   },
   {
    "cls": "one",
@@ -81,22 +83,8 @@
       "sphere"
      ]
     ]
-   }
-  },
-  {
-   "cls": "one",
-   "prompt": "add a distant light to the stage",
-   "expect": [
-    "distantlight"
-   ],
-   "needs_scene": false,
-   "check": {
-    "creates": [
-     [
-      "distantlight"
-     ]
-    ]
-   }
+   },
+   "id": 2
   },
   {
    "cls": "one",
@@ -111,23 +99,8 @@
       "cube"
      ]
     ]
-   }
-  },
-  {
-   "cls": "one",
-   "prompt": "add a rect light to the stage",
-   "expect": [
-    "rectlight"
-   ],
-   "needs_scene": false,
-   "check": {
-    "creates": [
-     [
-      "light",
-      "rectlight"
-     ]
-    ]
-   }
+   },
+   "id": 4
   },
   {
    "cls": "multi",
@@ -150,7 +123,8 @@
       "sphere"
      ]
     ]
-   }
+   },
+   "id": 6
   },
   {
    "cls": "multi",
@@ -160,7 +134,8 @@
    "check": {
     "lights": 3,
     "set_each": true
-   }
+   },
+   "id": 7
   },
   {
    "cls": "multi",
@@ -197,25 +172,8 @@
       ]
      ]
     ]
-   }
-  },
-  {
-   "cls": "multi",
-   "prompt": "on the stage, add a camera and a karma render settings node",
-   "expect": null,
-   "needs_scene": false,
-   "check": {
-    "creates": [
-     [
-      "camera"
-     ],
-     [
-      "karmarendersettings",
-      "karmarenderproperties",
-      "rendersettings"
-     ]
-    ]
-   }
+   },
+   "id": 8
   },
   {
    "cls": "multi",
@@ -231,7 +189,8 @@
       "sphere"
      ]
     ]
-   }
+   },
+   "id": 10
   },
   {
    "cls": "edit",
@@ -249,7 +208,8 @@
       "value": 50
      }
     ]
-   }
+   },
+   "id": 11
   },
   {
    "cls": "edit",
@@ -267,28 +227,8 @@
       "value": 2
      }
     ]
-   }
-  },
-  {
-   "cls": "edit",
-   "prompt": "move the sphere up 2 units",
-   "expect": null,
-   "needs_scene": true,
-   "check": {
-    "sets": [
-     {
-      "node": "/stage/sphere1",
-      "parm": [
-       "ty",
-       "t"
-      ],
-      "value": 2,
-      "index": {
-       "t": 1
-      }
-     }
-    ]
-   }
+   },
+   "id": 12
   },
   {
    "cls": "edit",
@@ -306,25 +246,8 @@
       ]
      ]
     ]
-   }
-  },
-  {
-   "cls": "edit",
-   "prompt": "make the distant light angle 0.5 degrees",
-   "expect": null,
-   "needs_scene": true,
-   "check": {
-    "sets": [
-     {
-      "node": "/stage/distantlight1",
-      "parm": [
-       "xn__inputsangle_zta",
-       "angle"
-      ],
-      "value": 0.5
-     }
-    ]
-   }
+   },
+   "id": 14
   },
   {
    "cls": "read",
@@ -333,7 +256,8 @@
    "needs_scene": true,
    "check": {
     "read_only": true
-   }
+   },
+   "id": 16
   },
   {
    "cls": "read",
@@ -342,7 +266,8 @@
    "needs_scene": true,
    "check": {
     "read_only": true
-   }
+   },
+   "id": 17
   },
   {
    "cls": "read",
@@ -351,17 +276,10 @@
    "needs_scene": true,
    "check": {
     "read_only": true
-   }
-  },
-  {
-   "cls": "read",
-   "prompt": "which lights are in the scene?",
-   "expect": null,
-   "needs_scene": true,
-   "check": {
-    "read_only": true
-   }
+   },
+   "id": 18
   }
  ],
- "_check_note": "check: what a correct answer must do, graded on the side by grade_loop.py after the run; the model never sees it and the canned replies do not depend on it. Added 2026-12-07 for the fewer-rounds mission; the prompts, scene and allowlist above are unchanged from probe2."
+ "_check_note": "check: what a correct answer must do, graded on the side by grade_loop.py after the run; the model never sees it and the canned replies do not depend on it. Added 2026-12-07 for the fewer-rounds mission; the prompts, scene and allowlist above are unchanged from probe2.",
+ "_split_note": "Evolve set: the worker can read this file. Tasks 3, 5, 9, 13, 15 and 19 were moved to a holdout file outside the repo (the mission's holdout_tasks) on 2026-12-07; a keep must not regress them. Caveat: all 20 prompts are in this branch's history before the split, so the holdout is unseen by the worker's prompt, not secret from git."
 }

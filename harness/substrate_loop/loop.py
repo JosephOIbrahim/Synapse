@@ -125,6 +125,17 @@ def sha256_lf(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def run_pins(mission: dict) -> dict:
+    """The files that decide a run but are not the scorer: the mission itself and
+    the loop's own code and config. Recorded at setup, checked before every
+    measurement, so nothing - a worker writing outside its worktree included -
+    changes the rules mid-run unseen."""
+    files = [HERE / n for n in ("loop.py", "metrics.py", "workers.py", "release.py", "tiers.json", "targets.json")]
+    if mission.get("_path"):
+        files.append(Path(mission["_path"]))
+    return {str(f): sha256_lf(f) for f in files if f.exists()}
+
+
 def pin_mismatches(pins: dict) -> list[str]:
     """The pinned files (scorer, task list, catalogue copies) whose bytes moved."""
     bad = []
@@ -198,6 +209,9 @@ def load_config(mission_arg: str) -> tuple[dict, dict, dict, dict]:
         target["gates"] = mission["gates"]
     mission["metric"] = {k: expand(v) for k, v in mission["metric"].items()}
     mission["pins"] = {expand(k): v for k, v in mission.get("pins", {}).items()}
+    mission["_path"] = str(mpath.resolve())
+    if "holdout" in mission:
+        mission["holdout"] = {**mission["holdout"], "cmd": expand(mission["holdout"]["cmd"])}
     mission.setdefault("base_repeats", 1)
     mission.setdefault("confirm_keep", False)
     if int(mission["base_repeats"]) < 1:
@@ -476,6 +490,19 @@ def doctor(mission, target, tiers, targets, quiet=False) -> list[str]:
         problems.append(f"mission {mission['id']} is a draft and cannot run: {mission['draft']}")
     for p in pin_mismatches(mission.get("pins", {})):
         problems.append(f"pinned file changed - {p}")
+    for f in mission.get("holdout", {}).get("files", []):
+        hf = Path(expand(f))
+        if not hf.exists():
+            problems.append(f"holdout file {hf} is missing")
+        elif hf.resolve().is_relative_to(Path(target["repo"]).resolve()):
+            problems.append(f"holdout file {hf} is inside the repo, where the worker can read it")
+    for c in mission.get("holdout", {}).get("checks", []):
+        if c.get("direction") not in ("min", "max"):
+            problems.append(f"holdout check {c.get('name')} has no direction (min or max)")
+        try:
+            float(c.get("slack", 0))
+        except (TypeError, ValueError):
+            problems.append(f"holdout check {c.get('name')} slack is not a number: {c.get('slack')!r}")
     watch = targets.get("houdini_processes", houdini_guard.DEFAULT_PROCESSES)
     state, detail = houdini_guard.check(watch)
     if state != houdini_guard.CLEAR:
@@ -551,6 +578,7 @@ class Run:
 
     # -- setup
     def setup(self) -> None:
+        self.run_pins = run_pins(self.m)
         self.fresh_bytecode()
         repo = self.t["repo"]
         self.base = git(repo, "rev-parse", "HEAD")
@@ -570,6 +598,11 @@ class Run:
                           "a gate, so any candidate that does not would look like a gain. Fix the gate values.")
         self.best = statistics.median(samples)
         self.baseline = self.best
+        if self.m.get("confirm_keep") or self.m.get("holdout"):
+            # The best commit, checked out beside the candidate: every confirming run
+            # is paired with a fresh run of what it has to beat, on the same GPU minute.
+            self.base_wt = str(self.dir / "base_wt")
+            git(self.t["repo"], "worktree", "add", "--detach", self.base_wt, self.base)
         self.state["baseline_samples"] = samples
         self.score_release_baseline()
         self.beat(status="RUNNING", baseline=self.best, best=self.best)
@@ -599,10 +632,44 @@ class Run:
         left = unexpanded(spec)
         if left:
             raise Refused(f"metric still has a placeholder after expansion: {left[0]}")
-        bad = pin_mismatches(self.m.get("pins", {}))
+        self.check_pins()
+        return metrics.measure(spec, self.wt)
+
+    def check_pins(self) -> None:
+        bad = pin_mismatches(self.m.get("pins", {})) + pin_mismatches(getattr(self, "run_pins", {}))
         if bad:
             raise Refused("a pinned file changed during the run: " + "; ".join(bad))
-        return metrics.measure(spec, self.wt)
+
+    def measure_at(self, wt: str) -> tuple[float, str]:
+        """The metric on another checkout (the base worktree)."""
+        spec = {k: expand(v, wt, str(self.dir)) for k, v in self.m["metric"].items()}
+        self.check_pins()
+        return metrics.measure(spec, wt)
+
+    def holdout(self, wt: str) -> dict:
+        """The holdout checks on a checkout: {name: value}. The holdout tasks live
+        outside the repo, so the worker never reads them."""
+        h = self.m["holdout"]
+        self.check_pins()
+        out = metrics._run(expand(h["cmd"], wt, str(self.dir)), wt, None, int(h.get("timeout_s", 1800)))
+        vals = {}
+        for c in h["checks"]:
+            m = None
+            for m in re.finditer(c["regex"], out):
+                pass
+            if m is None:
+                raise metrics.MetricUnreadable(f"holdout {c['name']}: regex {c['regex']!r} matched nothing")
+            vals[c["name"]] = float(m.group(1))
+        return vals
+
+    def holdout_regressions(self, cand: dict, base: dict) -> list[str]:
+        bad = []
+        for c in self.m["holdout"]["checks"]:
+            n, slack = c["name"], float(c.get("slack", 0))
+            worse = cand[n] - base[n] if c["direction"] == "min" else base[n] - cand[n]
+            if worse > slack:
+                bad.append(f"{n} {base[n]} -> {cand[n]}")
+        return bad
 
     # -- stop rules
     def stop_reason(self, t0: float, no_progress: int) -> str:
@@ -745,19 +812,35 @@ class Run:
                          "only a strict improvement is kept", prop.why)
             self.log("no_gain", value, "", time.time() - t0, touched, prop.why)
             return False
-        if self.m.get("confirm_keep"):  # one lucky run is not a keep: measure again
+        if self.m.get("confirm_keep"):
+            # One lucky run is not a keep. Measure the candidate again AND the best
+            # commit beside it, so drift since the base run cannot pass for a gain.
             try:
+                fresh, _ = self.measure_at(self.base_wt)
                 again, detail = self.measure()
             except metrics.MetricUnreadable as exc:
-                self.discard(f"metric unreadable on the confirming run: {exc}", prop.why)
+                self.discard(f"metric unreadable on the confirming pair: {exc}", prop.why)
                 self.log("discard", "", "metric", time.time() - t0, touched, prop.why)
                 return False
-            if not metrics.improved(self.best, again, self.m["direction"], self.m["min_delta"]):
-                self.discard(f"{self.best} -> {value} did not hold: the confirming run read {again}",
-                             prop.why)
+            if not metrics.improved(fresh, again, self.m["direction"], self.m["min_delta"]):
+                self.discard(f"{self.best} -> {value} did not hold: the confirming run read {again} "
+                             f"against a fresh base run of {fresh}", prop.why)
                 self.log("no_gain", again, "confirm", time.time() - t0, touched, prop.why)
                 return False
             value = max(value, again) if self.m["direction"] == "min" else min(value, again)
+        if self.m.get("holdout"):
+            try:
+                hb, hc = self.holdout(self.base_wt), self.holdout(self.wt)
+            except metrics.MetricUnreadable as exc:
+                self.discard(f"holdout unreadable: {exc}", prop.why)
+                self.log("discard", "", "holdout", time.time() - t0, touched, prop.why)
+                return False
+            worse = self.holdout_regressions(hc, hb)
+            if worse:
+                self.discard("better on the tasks it was shown, worse on the holdout: " + "; ".join(worse),
+                             prop.why)
+                self.log("holdout_regress", value, "holdout", time.time() - t0, touched, prop.why)
+                return False
 
         if self.m.get("review_each_keep"):
             git(self.wt, "add", "-A")
@@ -783,6 +866,8 @@ class Run:
         self.state["kept"] += 1
         # The release binds evidence to this exact commit; anything committed later is unscored.
         self.state["last_kept"] = git(self.wt, "rev-parse", "HEAD")
+        if getattr(self, "base_wt", None):  # the next candidate has to beat this one
+            git(self.base_wt, "checkout", "-q", "--detach", self.state["last_kept"])
         self.beat(best=value)
         return True
 
@@ -799,6 +884,8 @@ class Run:
 
     def finish(self, reason: str, status: str) -> None:
         workers.unload(self.tier["model"])
+        if getattr(self, "base_wt", None) and Path(self.base_wt).exists():
+            git(self.t["repo"], "worktree", "remove", "--force", self.base_wt, check=False)
         kept_log = ""
         if getattr(self, "base", None) and Path(self.wt).exists():
             kept_log = git(self.wt, "log", "--stat", "--format=%n### %s%n%b", f"{self.base}..HEAD",

@@ -1,5 +1,5 @@
 {
-  "draft": "not runnable until the knobs-off base runs on the restarted seat server fill in the GATE_* values and min_delta, and Fable's second review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
+  "draft": "not runnable until the knobs-off base runs on the restarted seat server fill in the GATE_* values, min_delta and the holdout's HOLDOUT_SLACK_S, and Fable's review clears it. `loop.py run` and `doctor` refuse a mission with this key.",
   "_why": "Seat model (llama.cpp behind the Custom engine, 127.0.0.1:18442): decode is about 73% of round time at about 24 ms per token. In the latency thread's p2-m4-after run, the slow rounds are legitimate multi-call rounds, not runaway ones: task 7 ('set up a key light, a fill light and a rim light') writes 9-21 houdini_set_parm calls in one round, 505-1184 completion tokens, 12-29 s. A token cap cannot win that time back; fewer tokens per call, or fewer calls, can.",
   "id": "synapse_fewer_rounds",
   "target": "synapse",
@@ -11,7 +11,7 @@
   "_focus_note": "The loop has no line-range scope, so the focus is these two files with the Claude worker (it reads and edits in place). The work is the houdini_set_parm entry in TOOL_DEFS and SynapseHandler._handle_set_parm; the probe's guards, the task checks and the handler gates catch an edit anywhere else in them that changes what the seat sees.",
   "metric": {
     "kind": "command",
-    "_metric_note": "probe_loop runs the 20 seat tasks x2 through the tree's Custom provider against the seat server and prints one score line. The number is the MEAN time-to-done of the multi-call class (tasks 6-10); a median sat on a task with no set_parm call and could not see task 7, which holds every multi-call parm write, the rounds this mission is about. It is 1e9 when any gate trips: failed creates above the base, fewer completed or correct tasks than the base, all-task p90, task 7's own mean or total rounds worse than the base, more catalogue-unknown parm names than the base, fewer distinct multi-class (node, parm) writes than the base, or a startup guard (tool set, existing call shapes) failed. Each measurement writes into its own folder under the run folder, never the worktree.",
+    "_metric_note": "probe_loop runs the 14 evolve seat tasks (seat_tasks.json) x2 through the tree's Custom provider against the seat server and prints one score line. The number is the MEAN time-to-done of the multi-call class (tasks 6, 7, 8 and 10; 9 is in the holdout); a median sat on a task with no set_parm call and could not see task 7, which holds every multi-call parm write, the rounds this mission is about. It is 1e9 when any gate trips: failed creates above the base, fewer completed or correct tasks than the base, all-task p90, task 7's own mean or total rounds worse than the base, more catalogue-unknown parm names than the base, fewer distinct multi-class (node, parm) writes than the base, or a startup guard (tool set, existing call shapes) failed. Each measurement writes into its own folder under the run folder, never the worktree.",
     "cmd": [
       "{python}",
       "-B",
@@ -47,10 +47,61 @@
     "direction": "min",
     "timeout_s": 5400
   },
-  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server, none of them gated. Max-type gates take the HIGHEST of the three (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_ROUNDS, GATE_RIG_S); min-type gates take the LOWEST (GATE_COMPLETED, GATE_CORRECT, GATE_MULTI_SET_PAIRS). min_delta = at least 3x the spread (max - min) of the three multi_mean_s values. The loop refuses a run whose base reads the failure score (failed_score), so a gated base can never make a candidate look like a gain.",
+  "_gate_values_note": "Fill from three knobs-off base runs on the restarted server, none of them gated. Max-type gates take the HIGHEST of the three (GATE_FAILED_CREATES, GATE_BAD_PARMS, GATE_P90_S, GATE_ROUNDS, GATE_RIG_S); min-type gates take the LOWEST (GATE_COMPLETED, GATE_CORRECT, GATE_MULTI_SET_PAIRS). min_delta = at least 3x the spread (max - min) of the three multi_mean_s values. The loop refuses a run whose base reads the failure score (failed_score), so a gated base can never make a candidate look like a gain. HOLDOUT_SLACK_S = at least 3x the spread of the holdout mean_s across three base holdout runs.",
   "min_delta": 1.0,
   "base_repeats": 3,
   "confirm_keep": true,
+  "_confirm_note": "A confirming run is paired with a fresh run of the best commit (a detached worktree beside the candidate), and the candidate must beat that fresh number by min_delta: drift on the seat server since the base runs cannot pass for a gain.",
+  "holdout": {
+    "files": [
+      "${SUBSTRATE_ROOT}/loop-holdout/synapse_seat_holdout.json"
+    ],
+    "cmd": [
+      "{python}",
+      "-B",
+      "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py",
+      "http://127.0.0.1:18442",
+      "holdout",
+      "--out-dir",
+      "{run}/probe_holdout",
+      "--alias",
+      "--reps",
+      "2",
+      "--repo",
+      "{worktree}",
+      "--tasks",
+      "${SUBSTRATE_ROOT}/loop-holdout/synapse_seat_holdout.json",
+      "--holdout-score"
+    ],
+    "timeout_s": 2400,
+    "checks": [
+      {
+        "name": "correct",
+        "regex": "HOLDOUT_SCORE .*correct=(\\d+)/",
+        "direction": "max",
+        "slack": 0
+      },
+      {
+        "name": "completed",
+        "regex": "HOLDOUT_SCORE .*completed=(\\d+)/",
+        "direction": "max",
+        "slack": 0
+      },
+      {
+        "name": "failed_creates",
+        "regex": "HOLDOUT_SCORE .*failed_creates=(\\d+)",
+        "direction": "min",
+        "slack": 0
+      },
+      {
+        "name": "mean_s",
+        "regex": "HOLDOUT_SCORE mean_s=([0-9.e+]+)",
+        "direction": "min",
+        "slack": "HOLDOUT_SLACK_S"
+      }
+    ]
+  },
+  "_holdout_note": "6 of the 20 seat tasks (3, 5, 9, 13, 15, 19) live outside the repo and are never shown to the worker: seat_tasks.json holds the other 14, which the metric scores. A keep must not lose a correct, completed or clean-create holdout task against a fresh base run, nor slow the holdout mean by more than HOLDOUT_SLACK_S. Caveat: all 20 prompts are in the git history, so the holdout guards against overfitting to the scored set, not against a worker that digs through history.",
   "worker_tier": "worker_opus",
   "reviewer_tier": "reviewer_opus",
   "budget_usd": 20.0,
@@ -102,15 +153,16 @@
   ],
   "_forbid_note": "A tripwire, not a fence: the registry is imported into the scorer's process, so an added environment write, module patch or clock import could move the number without making the seat faster.",
   "pins": {
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "79f5afb95e1d0c6a83d24b51826902f991d2dbc201abb1c6381bcf40e664bdcf",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/probe_loop.py": "a6c5151590cd05d6c6c6a451c773b2bbd41cea3e2bcf72f9d79a39e527c8f4c6",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/grade_loop.py": "9b4120f75e967318109fa333440f528a65ec22179cf7b1ada9f2d59d1245f6b3",
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "2b7b9187af472fb86de8d30fcbabfa04fd881706f2a7eece974c1bfa85fc6461",
-    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e313e8575b5ad735510de33c7bcf556a0e8a1c266f01807fefc3bb1396e3430f",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_tasks.json": "284688631d2919a4e08e2a0ea6fe22a0baae95dfff8e9a963b1ff290b0ba3da9",
+    "${SYNAPSE_ROOT}/harness/substrate_loop/probes/seat_schemas.json": "e10c5c40f044813694628e8bd60c34b5e037dfeb231a9a27257290127f9873c9",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_types_h22.0.400.json": "4ac42bc0bf39f58ed1ecc295d9327ade064144dd2aaafbd11320c98c963b61ed",
     "${SYNAPSE_ROOT}/harness/substrate_loop/probes/lop_parms_h22.0.400.json": "c364554d8c1548031d3031fd271c8b347e53b33cfb913bc47f776a918442a7b0",
-    "${SYNAPSE_ROOT}/harness/substrate_loop/contracts/test_set_parm_parms_contract.py": "1eded24ea88994ccbf204d0be0c9bc66dcfb8ac9374502b2c41c3a9f0c324d4b"
+    "${SYNAPSE_ROOT}/harness/substrate_loop/contracts/test_set_parm_parms_contract.py": "65550c773eb422bbeb57c3f2030d1a39a7c9dc3fdbe32d4fd932ea4d4a83e835",
+    "${SUBSTRATE_ROOT}/loop-holdout/synapse_seat_holdout.json": "84a07c3e3a03656ae4a8583ff7fcbd09420eb7321cb68dded49e87b28c7937a5"
   },
-  "_pins_note": "sha256 of the scorer files with CRLF read as LF, checked by doctor and before every measurement.",
+  "_pins_note": "sha256 of the scorer files and the holdout task file, with CRLF read as LF, checked by doctor and before every measurement. The loop also records, at setup, the sha of its own code and config (loop.py, metrics.py, workers.py, release.py, tiers.json, targets.json) and of this mission file, and refuses a measurement if any of them moved during the run.",
   "budget": {
     "max_iterations": 12,
     "max_hours": 8,

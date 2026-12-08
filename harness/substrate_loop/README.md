@@ -81,17 +81,30 @@ mission's number must get strictly better. A tie is discarded.
 integration tests, and the loop proves those tests imported the candidate, not
 an installed copy.
 
-**Measured missions.** Five mission keys guard a metric that runs against a
+**Measured missions.** Six mission keys guard a metric that runs against a
 live model. Each defaults to off, so other missions behave as before.
 
 - `"pins"`: the sha256 of each scorer file (CRLF read as LF). `doctor` refuses
   a moved pin, and so does every measurement mid-run.
 - `"base_repeats": 3`: the base is the median of three runs, not one.
 - `"confirm_keep": true`: a candidate that beats the base is measured again,
-  and is kept only if both runs beat it. The worse of the two is recorded.
+  side by side with a fresh run of the best commit (a detached worktree,
+  `base_wt`, in the run folder). It is kept only if the confirming run beats
+  that fresh number by `min_delta`, so drift on the server since the base runs
+  cannot pass for a gain. The worse of the candidate's two runs is recorded.
+- `"holdout"`: tasks the worker never sees, in files outside the repo. After a
+  candidate passes, its holdout checks run beside the best commit's. A check
+  that gets worse by more than its `slack` discards the candidate
+  (`holdout_regress` in the ledger). `doctor` refuses a holdout file inside the
+  repo, a missing one, or a slack that is not a number.
 - `"draft": "<why>"`: `doctor` and `run` refuse the mission until the key is gone.
 - `"failed_score": 1e9`: the run refuses a base where any sample reads it. A gated base would make
   any candidate look like a gain.
+
+Besides the mission's pins, every run records the sha of the loop's own code and
+config (`loop.py`, `metrics.py`, `workers.py`, `release.py`, `tiers.json`,
+`targets.json`) and of the mission file at setup, and refuses a measurement if
+any of them moved.
 
 A worker's write to a file git ignores is rejected. No gate, forbid check or
 reviewer could see it. A discarded try is cleaned with `git clean -fdx`.
@@ -134,7 +147,12 @@ each candidate with `harness/scorecard/run.py` on the **evolve** split only.
 - SYNAPSE never releases from the loop. A kept change lands only through Gate C.
 
 **The fewer-rounds mission** (`missions/synapse_fewer_rounds.json`) is a **draft**.
-It measures the seat's model on the seat's 20 tasks with `probes/probe_loop.py`.
+It measures the seat's model with `probes/probe_loop.py` on 14 of the seat's 20
+tasks (`probes/seat_tasks.json`, the evolve set). The other 6 (tasks 3, 5, 9,
+13, 15, 19) are the holdout, in `${SUBSTRATE_ROOT}/loop-holdout/` outside the
+repo; a keep must not lose ground on them. All 20 prompts are in git history,
+so the holdout guards against overfitting to the scored set, not against a
+worker that digs through history.
 
 - **The number:** the mean time of the multi-call tasks. A median sat on a task
   with no parm writes; the mean sees task 7, the light rig, which holds every
@@ -148,7 +166,11 @@ It measures the seat's model on the seat's 20 tasks with `probes/probe_loop.py`.
   Each task's check must also hold.
 - **Schemas:** a seat tool's schema must match the base's (`probes/seat_schemas.json`),
   descriptions aside. The one allowed change is an optional `parms` object on
-  `houdini_set_parm`.
+  `houdini_set_parm`. The other 8 tools must match the base byte for byte,
+  descriptions included, and so must the system prompt (both hashed).
+- **The tree stays out of the scorer:** a child process imports the candidate,
+  hands back the tools and schemas, and builds each call's payload. The guard
+  fails if a focus module turns up in the scorer's own process.
 - **Gates** fail the number to 1e9 when the candidate does worse than the base on any of:
   - task 7's own time,
   - failed creates,
@@ -159,10 +181,13 @@ It measures the seat's model on the seat's 20 tasks with `probes/probe_loop.py`.
   - unknown parm names,
   - multi-call parm writes.
 - **Handler proof:** `contracts/test_set_parm_parms_contract.py` runs on every candidate.
+  The `parms` form must land the same writes as the single form for an alias
+  name (`intensity`), a tuple name (`t`) and an animated parm (refused,
+  nothing written, or named in the reply).
 - **Real Houdini:** a check of any kept `handlers.py` change comes at review, before promotion.
 
-It stays a draft until three knobs-off base runs fill in its `GATE_*` values and
-`min_delta`.
+It stays a draft until three knobs-off base runs fill in its `GATE_*` values,
+`min_delta` and the holdout's `HOLDOUT_SLACK_S`.
 
 It measures the 5.105.4 tree without the latency knobs (`SYNAPSE_CUSTOM_MAX_TOKENS`
 and end-turn-on-build). Those come in later as a separate measured candidate.
