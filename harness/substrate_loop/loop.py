@@ -760,7 +760,20 @@ class Run:
                 "metric_value": self.best, "direction": self.m["direction"],
                 "metric_detail": tail(self.detail, 30), "last_failure": self.last_failure,
                 "deadends": self.deadends[-8:], "files": bodies, "worktree": self.wt,
+                "deny_paths": self.deny_paths(),
                 "allowed": focus_files(self.wt, self.m["focus"], self.t.get("frozen", []))}
+
+    def deny_paths(self) -> list[str]:
+        """Folders the worker must never read: the holdout files' folders and the
+        holdout's output folder."""
+        h = self.m.get("holdout") or {}
+        out = {str(Path(expand(f)).resolve().parent) for f in h.get("files", [])}
+        cmd = h.get("cmd", [])
+        if "--out-dir" in cmd and cmd.index("--out-dir") + 1 < len(cmd):
+            d = expand(cmd[cmd.index("--out-dir") + 1])
+            if "{" not in d:
+                out.add(str(Path(d).resolve()))
+        return sorted(out)
 
     def discard(self, reason: str, why: str) -> None:
         git(self.wt, "reset", "--hard", "HEAD")
@@ -792,6 +805,12 @@ class Run:
         try:
             prop = workers.propose(self.tier, self.context())
         except workers.WorkerError as exc:
+            # An in-place worker may have edited before it failed (or before it was
+            # caught reaching outside its worktree): nothing it did survives.
+            git(self.wt, "reset", "--hard", "HEAD")
+            git(self.wt, "clean", "-fdx")
+            if self.tier.get("provider") == "anthropic":  # a failed attempt still spent money
+                self.state["claude_cost_usd"] += getattr(exc, "cost_usd", 0.0)
             self.state["worker_errors"] += 1
             self.last_failure = f"worker error: {exc}"
             self.log("worker_error", "", "", time.time() - t0, [], str(exc))

@@ -33,7 +33,12 @@ OLLAMA = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
 
 class WorkerError(RuntimeError):
-    """The worker could not produce a proposal (server down, bad reply, timeout)."""
+    """The worker could not produce a proposal (server down, bad reply, timeout).
+    `cost_usd` is what the failed attempt spent, so the run's cap still sees it."""
+
+    def __init__(self, msg: str = "", cost_usd: float = 0.0):
+        super().__init__(msg)
+        self.cost_usd = cost_usd
 
 
 @dataclass
@@ -178,31 +183,133 @@ def _claude_code(tier: dict, ctx: dict) -> Proposal:
         *(["", "Already tried and discarded:", *[f"- {d}" for d in ctx.get("deadends", [])]] if ctx.get("deadends") else []),
         *(["", "Metric output (tail):", ctx["metric_detail"]] if ctx.get("metric_detail") else []),
     ])
-    cmd = claude_base_cmd(tier) + [
-        "-p", prompt, "--model", tier["model"], "--output-format", "json",
-        "--max-turns", str(tier.get("max_turns", 25)),
-        "--permission-mode", "acceptEdits",
-        "--allowedTools", "Read,Edit,Write,Glob,Grep",
-        *tier.get("extra_args", []),
-    ]
+    cmd = claude_worker_cmd(tier, ctx, prompt)
     t0 = time.time()
     try:
         p = subprocess.run(cmd, cwd=ctx["worktree"], env=claude_env(tier), capture_output=True,
-                           text=True, timeout=int(tier.get("timeout_s", 1800)), check=False)
+                           text=True, encoding="utf-8", errors="replace",
+                           timeout=int(tier.get("timeout_s", 1800)), check=False)
     except FileNotFoundError as exc:
         raise WorkerError("`claude` is not on PATH") from exc
     except subprocess.TimeoutExpired as exc:
         raise WorkerError("claude worker timed out") from exc
-    try:
-        out = json.loads(p.stdout)
-    except json.JSONDecodeError as exc:
-        raise WorkerError(f"claude worker gave no JSON (exit {p.returncode}): {p.stderr[-400:]}") from exc
+    out, uses, unreadable = parse_stream(p.stdout)
+    if out is None:
+        raise WorkerError(f"claude worker gave no result event (exit {p.returncode}): {p.stderr[-400:]}")
+    cost = float(out.get("total_cost_usd") or 0.0)
+    if unreadable:  # a tool call on a line we cannot read would go unchecked
+        raise WorkerError(f"{unreadable} transcript line(s) were not JSON; the attempt is not checkable",
+                          cost)
+    other = sorted({u["name"] for u in uses} - WORKER_TOOLS)
+    if other:
+        raise WorkerError("the worker used a tool outside its set: " + ", ".join(map(str, other)), cost)
+    outside = outside_paths(uses, ctx["worktree"])
+    if outside:
+        # The permission rules should have stopped it; this is the check that does not
+        # depend on them. The attempt is discarded whole, so whatever it read cannot
+        # shape a keep.
+        raise WorkerError("the worker reached outside its worktree: " + ", ".join(outside[:3]), cost)
     if out.get("is_error"):
         raise WorkerError(f"claude worker failed: {str(out.get('result'))[:400]}")
     _, why = parse_edits(str(out.get("result", "")))
     return Proposal(edited_in_place=True, why=why or str(out.get("result", ""))[:200],
                     cost_usd=float(out.get("total_cost_usd") or 0.0),
                     seconds=time.time() - t0, raw=str(out.get("result", "")))
+
+
+def rule_path(path: str) -> str:
+    """An absolute path in Claude Code's permission-rule form: //c/dir/sub."""
+    p = os.path.abspath(path).replace("\\", "/")
+    if len(p) > 1 and p[1] == ":":
+        p = "/" + p[0].lower() + p[2:]
+    return "/" + p if p.startswith("/") else "//" + p
+
+
+def claude_worker_cmd(tier: dict, ctx: dict, prompt: str) -> list[str]:
+    """The claude -p command for the editing worker, confined to its worktree.
+
+    File tools are allowed under the worktree (the cwd) only; everything the
+    mission names as off-limits (the holdout) is denied outright, and so are the
+    shell and the web. Deny rules win over allow rules. The confinement is also
+    checked after the fact from the transcript (outside_paths), which does not
+    depend on how claude reads these rules."""
+    deny = ["Bash", "PowerShell", "WebFetch", "WebSearch", "NotebookEdit", "Task", "Agent", "Skill"]
+    for d in ctx.get("deny_paths", []):
+        deny += [f"{tool}({rule_path(d)}/**)" for tool in ("Read", "Edit", "Write", "Glob", "Grep")]
+    return claude_base_cmd(tier) + [
+        "-p", prompt, "--model", tier["model"], "--output-format", "stream-json", "--verbose",
+        "--max-turns", str(tier.get("max_turns", 25)),
+        "--permission-mode", "acceptEdits",
+        "--allowedTools", "Read(./**),Edit(./**),Write(./**),Glob,Grep",
+        "--disallowedTools", ",".join(deny),
+        # Nothing from the user's own setup: no hooks (the repo's hooks talk to the
+        # live seat), no MCP servers, no skills or commands, no auto-memory that
+        # would outlive a discarded attempt.
+        "--settings", json.dumps({"disableAllHooks": True, "autoMemoryEnabled": False}),
+        "--strict-mcp-config", "--disable-slash-commands",
+        *tier.get("extra_args", []),
+    ]
+
+
+WORKER_TOOLS = {"Read", "Edit", "MultiEdit", "Write", "Glob", "Grep", "TodoWrite"}
+
+
+def parse_stream(stdout: str) -> tuple[dict | None, list[dict], int]:
+    """claude -p stream-json: (the result event, every tool call the worker made,
+    subagents' included, and how many non-blank lines were not JSON)."""
+    result, uses, unreadable = None, [], 0
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            unreadable += 1
+            continue
+        if not isinstance(ev, dict):
+            unreadable += 1
+            continue
+        if ev.get("type") == "result":
+            result = ev
+        content = (ev.get("message") or {}).get("content") if ev.get("type") == "assistant" else None
+        for block in content or []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                uses.append({"name": block.get("name"), "input": block.get("input") or {}})
+    return result, uses, unreadable
+
+
+_PATH_KEYS = ("file_path", "path", "notebook_path")
+
+
+def _rooted(p: str) -> bool:
+    """Starts at a root: /x, \\x, ~, or a drive (C:, C:/, C:\\)."""
+    return p.startswith(("/", "\\", "~")) or (len(p) > 1 and p[1] == ":")
+
+
+def _native(p: str) -> str:
+    """A git-bash drive path (/c/dir) as Windows reads it (C:/dir); ~ expanded."""
+    if os.name == "nt" and len(p) > 2 and p[0] == "/" and p[1].isalpha() and p[2] == "/":
+        p = p[1] + ":" + p[2:]
+    return os.path.expanduser(p)
+
+
+def outside_paths(uses: list[dict], worktree: str) -> list[str]:
+    """Paths a tool call named that resolve outside the worktree. An absolute glob
+    pattern counts as a path; a relative one is under the cwd by construction."""
+    root = os.path.realpath(worktree)
+    bad = []
+    for u in uses:
+        inp = u.get("input") or {}
+        named = [inp[k] for k in _PATH_KEYS if isinstance(inp.get(k), str)]
+        pat = inp.get("pattern")
+        if u.get("name") == "Glob" and isinstance(pat, str) and (_rooted(pat) or ".." in pat):
+            named.append(pat.split("*")[0] or ".")
+        for n in named:
+            full = os.path.realpath(os.path.join(root, _native(n)))
+            if os.path.normcase(full) != os.path.normcase(root) and not os.path.normcase(full).startswith(
+                    os.path.normcase(root) + os.sep):
+                bad.append(f"{u.get('name')} {n}")
+    return bad
 
 
 BACKENDS = {"lean": _lean, "claude-code": _claude_code}

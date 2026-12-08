@@ -68,6 +68,7 @@ import difflib
 import hashlib
 import json
 import os
+import queue
 import subprocess
 import sys
 import tempfile
@@ -411,7 +412,11 @@ class TreeClient:
     grading, so this process never does: a child imports the tree, hands back the
     seat tools and their schemas, and builds each call's payload on request."""
 
-    def __init__(self, repo, stderr_path=None):
+    READ_TIMEOUT_S = 120  # one payload build
+    START_TIMEOUT_S = 600  # the tree's cold import, on a machine other sessions share
+
+    def __init__(self, repo, stderr_path=None, timeout_s=None):
+        self.timeout_s = self.READ_TIMEOUT_S if timeout_s is None else timeout_s
         # The child's stderr goes to a file (never into this process's output, where
         # candidate text could reach the score regex), so a failed import is readable.
         self._err = open(stderr_path, "w", encoding="utf-8") if stderr_path else subprocess.DEVNULL
@@ -419,16 +424,32 @@ class TreeClient:
                                       "--repo", repo, "--serve-tree"],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._err,
                                      text=True, encoding="utf-8")
-        hello = self._read()
+        self._lines = queue.Queue()
+        threading.Thread(target=self._pump, daemon=True).start()
+        hello = self._read(self.START_TIMEOUT_S)
         self.tools, self.schemas, self.missing = hello["tools"], hello["schemas"], hello["missing"]
 
-    def _read(self):
-        line = self.proc.stdout.readline()
+    def _pump(self):
+        for line in self.proc.stdout:
+            self._lines.put(line)
+        self._lines.put("")
+
+    def _read(self, timeout_s=None):
+        """One reply line, or RuntimeError after the timeout: a hung builder fails the
+        call (and every later one, the child is killed) instead of the whole run."""
+        wait = self.timeout_s if timeout_s is None else timeout_s
+        try:
+            line = self._lines.get(timeout=wait)
+        except queue.Empty:
+            self.proc.kill()
+            raise RuntimeError("the tree child gave no reply in %ss; killed" % wait) from None
         if not line:
             raise RuntimeError("the tree child exited (the tree did not import)")
         return json.loads(line)
 
     def build(self, name, args):
+        if self.proc.poll() is not None:
+            raise RuntimeError("the tree child is gone")
         self.proc.stdin.write(json.dumps({"name": name, "input": args}) + "\n")
         self.proc.stdin.flush()
         r = self._read()

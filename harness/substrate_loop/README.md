@@ -101,8 +101,10 @@ live model. Each defaults to off, so other missions behave as before.
   worse than the fresh base, or than the setup floor, by more than its `slack`
   discards the candidate (`holdout_regress` in the ledger). `doctor` refuses a
   holdout file inside the repo, a missing one, or a slack that is not a number.
-  The Claude worker's file tools are not confined to its worktree, so a worker
-  that goes looking can still find the holdout.
+  The Claude worker's own tools cannot reach it (below). Code the worker
+  writes runs with full filesystem rights when the probe imports it, so a
+  deliberate cheat could still read the holdout; `holdout` in added code is a
+  tripwire, not a fence.
 - `"draft": "<why>"`: `doctor` and `run` refuse the mission until the key is gone.
 - `"failed_score": 1e9`: the run refuses a base where any sample reads it. A gated base would make
   any candidate look like a gain.
@@ -123,6 +125,17 @@ reviewer could see it. A discarded try is cleaned with `git clean -fdx`.
 `{worktree}` and `{run}` in a metric command are filled at measure time: the
 candidate's worktree, and the run folder for output. The run refuses if a
 placeholder is left.
+
+**The Claude worker stays in its worktree.** `claude -p` gets `Read`, `Edit`
+and `Write` under its cwd only, plus `Glob` and `Grep`; the shell, the web and
+the holdout's folders are denied. That rests on how claude reads its permission
+rules, so the loop also checks the worker's stream-json transcript: a tool call
+that names a path outside the worktree (an absolute path, `..`, a glob that
+climbs out), a tool outside Read/Edit/MultiEdit/Write/Glob/Grep/TodoWrite, or a
+transcript line that is not JSON makes the attempt a worker error. A worker
+error resets the worktree, so nothing the attempt did survives, and its spend
+still counts against the cap. The worker also runs with no hooks, no MCP
+servers, no skills and no auto-memory from the user's setup.
 
 **Stop rules.** Iteration cap, wall-clock cap, no-progress streak, consecutive
 worker errors, the STOP file, and (when Claude is used mid-run) a dollar cap.
