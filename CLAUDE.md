@@ -1,6 +1,6 @@
 # SYNAPSE Agent Team — Lossless MOE Orchestrator
 
-> **Target:** Houdini 22.0.400 (dual-build with H21 artifacts) · SYNAPSE v5.105.2 · Python 3.13 · 141 MCP tools registered
+> **Target:** Houdini 22.0.400 (dual-build with H21 artifacts) · SYNAPSE v5.105.4 · Python 3.13 · 141 MCP tools registered
 > Revisions in §15 were verified live on their own build, not on H22.
 
 ## Identity
@@ -117,7 +117,7 @@ PDG farm cooks are inherently async (minutes to hours). R8 bridges this to FastM
 
 > **⚠ H21.0.671 phantom:** `pdg.PyEventHandler(fn)` has **no constructor** ("TypeError: No constructor defined"). Register a raw callable with `addEventHandler(fn, EventType)` — it registers the handler AND returns the wrapper object you keep for `removeEventHandler`.
 
-**On failure:** attempts to dirty the generated tasks so they recook. **This rollback has never executed.** `shared/bridge.py:1718` calls `dirtyAllTasks(remove_files=...)`; the live 22.0.400 signature is `dirtyAllTasks(self, remove_outputs)`, so the call raises TypeError on every invocation and is caught into `rollback_note` at `:1723`. The failure is *recorded*, not *rolled back*. The method is additionally deprecated in favour of `hou.TopNode.dirtyAllWorkItems` (VERIFIED-RUNTIME 2026-07-26 on the previous H22 build, H5-F3 + live inspect.signature; re-probed 2026-09-05 on hython 22.0.400: same signature, same deprecation). Cache files on disk are preserved by default. **Nothing may cite PDG dirty-propagation as functional until the signature is corrected and probed.**
+**On failure:** attempts to dirty the generated tasks so they recook. **This rollback has never executed against a real failed cook.** Until v5.105.4 the call was `dirtyAllTasks(remove_files=...)`, which raised TypeError on every invocation against the live signature `dirtyAllTasks(self, remove_outputs)` (VERIFIED-RUNTIME 2026-07-26 on the previous H22 build, H5-F3 + live inspect.signature; re-probed 2026-09-05 on hython 22.0.400). Since v5.105.4 `shared/bridge.py` (`_execute_pdg_deferred`, the `dirtyAllWorkItems` block) prefers the non-deprecated `hou.TopNode.dirtyAllWorkItems` and passes the flag positionally, falling back to `dirtyAllTasks`; a raise is still caught into `rollback_note` and recorded as `rollback_incomplete`. That fix is tested against fakes with the live signature only (`tests/test_s1207_recipe_and_pdg_fixes.py`). Cache files on disk are preserved by default. **Nothing may cite PDG dirty-propagation as functional until it is probed against a real failed cook.**
 
 ### 1.8 Emergency Halt
 

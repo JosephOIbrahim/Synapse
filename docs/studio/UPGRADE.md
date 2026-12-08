@@ -1,6 +1,6 @@
 # Houdini Upgrade Runbook
 
-**Current release: [SYNAPSE 5.105.2](../releases/v5.105.2.md), measured on
+**Current release: [SYNAPSE 5.105.4](../releases/v5.105.4.md), measured on
 Windows Houdini 22.0.400 / Python 3.13.** Updating SYNAPSE and upgrading Houdini
 are separate actions. This contributor runbook does not qualify another Houdini
 build. For ordinary installation, use the [user instructions](../../INSTRUCTIONS.md).

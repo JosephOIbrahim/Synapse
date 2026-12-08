@@ -305,29 +305,72 @@ def _convert_preview(src, dst, hfs, ocio=None, source_colorspace=None,
     return result
 
 
+def _menu_tokens(node, name: str):
+    """A parm's menu tokens, or None when it is not a menu parm. Raises when the
+    parm template cannot be read, so the caller refuses to write a guess."""
+    parm = node.parm(name)
+    if parm is None:
+        return None
+    items = parm.parmTemplate().menuItems() if hasattr(parm.parmTemplate(), "menuItems") else ()
+    return list(items) or None
+
+
+def _repair_parm_name(node, given: str, value: Any = None, check_value: bool = False) -> Optional[str]:
+    """A real parm (or parm tuple) on ``node`` for a near-miss name, or None.
+
+    Call only after ``given`` and its USD alias were both not found
+    (core.parm_repair's contract). A write (``check_value``) onto a menu parm
+    needs one of its tokens or an index."""
+    from ..core import parm_repair
+
+    def exists(name: str) -> bool:
+        return node.parm(name) is not None or node.parmTuple(name) is not None
+
+    try:
+        return parm_repair.resolve(given, exists, USD_PARM_ALIASES,
+                                   lambda n: _menu_tokens(node, n), value, check_value)
+    except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+        return None  # repair is best-effort; the not-found error stands
+
+
 def _suggest_parms(node, invalid_name: str, limit: int = 8) -> str:
-    """Find similar parameter names on a node for error enrichment."""
+    """Similar parameter names on a node for error enrichment, best first.
+
+    Ranked by core.parm_repair.similar (the repair's own rewrites, the USD
+    alias table, folded-name containment, then spelling), so 'inputs:intensity'
+    offers 'xn__inputsintensity_i0a' rather than 'ty'. An encoded parm is shown
+    with its label."""
+    from ..core import parm_repair
+
     try:
         all_names = [p.name() for p in node.parms()]
     except Exception:
         return ""
-    needle = invalid_name.lower()
-    matches = [n for n in all_names if needle in n.lower() or n.lower() in needle]
-    if not matches:
-        # Fallback: common prefix match
-        matches = [n for n in all_names if n.lower().startswith(needle[:3])]
-    # Check USD alias -- if the invalid name maps to an encoded USD parm, include hint
     usd_hint = ""
     usd_encoded = USD_PARM_ALIASES.get(invalid_name.lower())
     if usd_encoded and usd_encoded in all_names:
         usd_hint = f" Try '{usd_encoded}' (the encoded USD name for '{invalid_name}')."
+    try:
+        matches = parm_repair.similar(invalid_name, all_names, USD_PARM_ALIASES, limit)
+    except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+        matches = []
     if not matches and not usd_hint:
         return ""
+
+    def shown(name: str) -> str:
+        if not name.lower().startswith("xn__"):
+            return name
+        try:
+            label = node.parm(name).parmTemplate().label()
+        except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+            return name
+        return f"{name} ({label})" if label else name
+
     parts = []
     if usd_hint:
         parts.append(usd_hint)
     if matches:
-        parts.append(" Similar parameters: " + ", ".join(matches[:limit]))
+        parts.append(" Similar parameters: " + ", ".join(shown(n) for n in matches))
     return "".join(parts)
 
 

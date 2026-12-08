@@ -648,14 +648,24 @@ def _running_major() -> str:
     return running if running.isdigit() else ""
 
 
-def _pkg_symbol_table_path() -> Path:
+def _pkg_symbol_table_path(build: Optional[str] = None) -> Path:
     """Per-major committed authority (runway §1.4): h<major>_symbol_table.json
     keyed on the RUNNING Houdini major - injected if provided, otherwise probed
     from `hou` directly (R99). No major obtainable (headless stock python, no
     host) or no per-major file committed -> the H21 table, unchanged; a
     build-mismatched stamp still reads STALE in _load_symbol_table (gate down,
-    never silent)."""
-    major = _running_major()
+    never silent).
+
+    A table introspected on the exact running point release outranks the
+    per-major one: h<build>_symbol_table.json, e.g. h22.0.429_symbol_table.json.
+    Its own stamp is still checked against the running build in
+    _load_symbol_table, so a misnamed file reads STALE, never valid."""
+    build = str(build or _running_build() or "").strip()
+    if re.fullmatch(r"\d+\.\d+\.\d+", build):
+        candidate = _PKG_SYMBOL_TABLE.with_name(f"h{build}_symbol_table.json")
+        if candidate.is_file():
+            return candidate
+    major = build.split(".", 1)[0] if build else _running_major()
     if major.isdigit():
         candidate = _PKG_SYMBOL_TABLE.with_name(f"h{major}_symbol_table.json")
         if candidate.is_file():
@@ -663,11 +673,13 @@ def _pkg_symbol_table_path() -> Path:
     return _PKG_SYMBOL_TABLE
 
 
-def _symbol_table_path() -> Path:
+def _symbol_table_path(build: Optional[str] = None) -> Path:
     """Store-root override (spec: 'in the canonical store, alongside the corpus')
-    wins; else the committed package authority (per running major)."""
+    wins; else the committed package authority (per running build, then major).
+    ``build`` lets a host-side caller that already knows the running build
+    (the panel's gate stamp) pick the same file scout will."""
     override = RAG_ROOT / SYMBOL_TABLE_NAME
-    return override if override.is_file() else _pkg_symbol_table_path()
+    return override if override.is_file() else _pkg_symbol_table_path(build)
 
 
 def _pkg_table_version() -> Optional[str]:

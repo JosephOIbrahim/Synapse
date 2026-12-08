@@ -94,3 +94,29 @@ def test_the_negative_controls_are_live(monkeypatch):
     monkeypatch.setattr(rc, "check_block", lambda rd, index, block: 0)
     fails = _failures(README)
     assert sum("NEGATIVE CONTROL FAILED" in f for f in fails) == len(rc.BAD_CONTROLS)
+
+
+def _setup_link(version: str) -> str:
+    return f"releases/download/v{version}/SYNAPSE-{version}-Setup.exe"
+
+
+def test_a_stale_download_button_is_caught():
+    fails = _failures(_mutated(_setup_link(VERSION), _setup_link("5.0.0")))
+    assert any("download link names v5.0.0" in f for f in fails)
+
+
+def test_a_setup_file_from_another_version_is_caught():
+    fails = _failures(_mutated(_setup_link(VERSION),
+                               f"releases/download/v{VERSION}/SYNAPSE-5.0.0-Setup.exe"))
+    assert any("names a different version in the file" in f for f in fails)
+
+
+def test_a_readme_without_a_setup_download_is_caught():
+    fails = _failures(README.replace("-Setup.exe", "-Setup.zip"))
+    assert any("no direct Setup download link" in f for f in fails)
+
+
+def test_a_stale_checksum_link_is_caught():
+    fails = _failures(_mutated(f"releases/download/v{VERSION}/SHA256SUMS.txt",
+                               "releases/download/v5.0.0/SHA256SUMS.txt"))
+    assert any("download link names v5.0.0/SHA256SUMS.txt" in f for f in fails)

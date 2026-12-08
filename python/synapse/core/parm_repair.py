@@ -1,0 +1,175 @@
+"""Deterministic repair of near-miss parm names (seat accuracy, 2026-12-08).
+
+The seat model guesses parm names with a doubled or glued prefix, a space for an
+underscore, or the OBJ spelling of a LOP parm: ``lightlight_type``,
+``lightintensity``, ``light intensity``, ``focal``, or the USD attribute
+name (``inputs:intensity``) of a parm the node holds encoded. In the 2026-12-08 base runs
+36 of 131 values set named a parm the node does not have.
+
+``resolve`` maps such a name to a real parm, and only when all of these hold:
+
+- the name as given does NOT exist on the node (callers only ask after
+  ``node.parm(name)`` and the USD alias lookup both came back empty), so a real
+  parm is never renamed;
+- the rewrite DOES exist on the node (the caller's ``exists`` predicate);
+- when the rewrite is a menu parm, the value is one of its tokens or a valid
+  index (the caller's ``menu_tokens`` lookup). A guessed name carrying a
+  guessed value would otherwise turn a harmless error into a wrong write.
+
+There is no fuzzy matching. Callers report the rewrite in their result
+(``parm_requested`` plus a note), so it is never silent.
+
+Pure: no Houdini import; the caller passes the predicates.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Callable, Dict, List, Optional, Sequence
+
+# Spellings a model writes for a parm under another name. Each target is still
+# checked on the node before use.
+_RENAMES: Dict[str, str] = {
+    "focal": "focalLength",          # OBJ camera spelling of the LOP camera parm
+}
+
+_SEPARATORS = re.compile(r"[_\-\s]+")
+_DOUBLED = re.compile(r"^(light)(?:[_\-\s]*light)+(?=[_\-\s]*[a-z])", re.IGNORECASE)
+
+
+def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
+    """Every rewrite to try for ``name``, in order, without ``name`` itself."""
+    given = (name or "").strip()
+    if not given:
+        return []
+    out: List[str] = []
+
+    def add(candidate: Optional[str]) -> None:
+        if candidate and candidate != given and candidate not in out:
+            out.append(candidate)
+
+    undoubled = _DOUBLED.sub(r"\1", given)  # lightlight_type -> light_type
+    stems = [given, undoubled]
+    # A USD attribute name ('inputs:intensity', 'primvars:displayColor'): the
+    # part after the namespace, which the alias table and the node know.
+    if ":" in given:
+        bare = given.rsplit(":", 1)[1].strip()
+        if bare:
+            stems += [bare, _DOUBLED.sub(r"\1", bare)]
+    flat_aliases = {_SEPARATORS.sub("", k.lower()): v for k, v in aliases.items()}
+    for stem in stems:
+        low = stem.lower()
+        snake = _SEPARATORS.sub("_", low)
+        flat = _SEPARATORS.sub("", low)
+        for form in (stem, snake, flat):
+            add(form)
+            add(_RENAMES.get(form))
+            add(aliases.get(form))
+        add(flat_aliases.get(flat))
+        # 'light_type' / 'lighttype' -> the parm after a leading 'light'
+        if flat.startswith("light") and len(flat) > len("light"):
+            rest = flat[len("light"):]
+            add(rest)
+            add(aliases.get(rest))
+            add("light" + rest)
+    return out
+
+
+def _value_ok(value: Any, tokens: Sequence[str]) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return 0 <= value < len(tokens)
+    return str(value) in tokens
+
+
+def resolve(name: str, exists: Callable[[str], bool],
+            aliases: Optional[Dict[str, str]] = None,
+            menu_tokens: Optional[Callable[[str], Optional[Sequence[str]]]] = None,
+            value: Any = None, check_value: bool = False) -> Optional[str]:
+    """The first rewrite of ``name`` that ``exists`` on the node, or None.
+
+    Call only after ``name`` itself (and its USD alias) was not found. With
+    ``check_value`` (a write), a rewrite that lands on a menu parm is refused
+    unless ``value`` is one of its tokens or an index. A predicate that raises
+    counts as "does not exist" for that candidate.
+    """
+    for candidate in _forms(name, aliases or {}):
+        try:
+            if not exists(candidate):
+                continue
+        except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+            continue
+        if check_value and menu_tokens is not None:
+            try:
+                tokens = menu_tokens(candidate)
+            except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+                return None  # cannot read the menu: do not write a guess
+            if tokens and not _value_ok(value, tokens):
+                return None
+        return candidate
+    return None
+
+
+_ENCODED = re.compile(r"^xn__(.+?)_[a-z0-9]{2,4}$", re.IGNORECASE)
+
+
+def _key(name: str) -> str:
+    """A parm name folded for comparison: lower case, no separators, and a
+    punycode-encoded USD parm ('xn__inputsintensity_i0a') read as its plain
+    attribute ('inputsintensity')."""
+    low = (name or "").strip().lower()
+    m = _ENCODED.match(low)
+    if m:
+        low = m.group(1)
+    return _SEPARATORS.sub("", low.replace(":", ""))
+
+
+def similar(name: str, names: Sequence[str], aliases: Optional[Dict[str, str]] = None,
+            limit: int = 8) -> List[str]:
+    """The node's parm names most like ``name``, best first, for a not-found
+    hint. Uses the same rewrites as ``resolve`` and the alias table, then
+    folded-name containment, then spelling. A name shorter than 3 letters is
+    never offered on a mere substring ('ty' inside 'intensity')."""
+    import difflib
+
+    aliases = aliases or {}
+    pool = list(dict.fromkeys(n for n in names if n))
+    if not pool:
+        return []
+    forms = _forms(name, aliases)
+    needles = {k for k in (_key(f) for f in [name] + forms) if k}
+    if not needles:
+        return []
+    # An encoded parm is also known by the plain names the alias table maps
+    # to it ('intensity' for 'xn__inputsintensity_i0a').
+    known: Dict[str, List[str]] = {}
+    for alias, target in aliases.items():
+        known.setdefault(target, []).append(_key(alias))
+    scored = []
+    for n in pool:
+        keys = [k for k in [_key(n)] + known.get(n, []) if k]
+        if not keys:
+            continue
+        best = max(difflib.SequenceMatcher(None, k, s).ratio() for k in keys for s in needles)
+        if n in forms:
+            rank = 0
+        elif any(k in needles for k in keys):
+            rank = 1
+        elif any(len(k) >= 3 and len(s) >= 4 and (k.endswith(s) or s.endswith(k))
+                 for k in keys for s in needles):
+            rank = 2
+        elif any(len(k) >= 3 and len(s) >= 4 and (s in k or k in s) for k in keys for s in needles):
+            rank = 3
+        elif max(len(k) for k in keys) >= 3 and best >= 0.75:
+            rank = 4
+        else:
+            continue
+        scored.append((rank, -best, n))
+    scored.sort()
+    return [n for _, _, n in scored[:limit]]
+
+
+def resolution_note(given: str, resolved: str) -> str:
+    """The sentence a result carries when a rewrite was used."""
+    return "parm '%s' does not exist on this node; used '%s'" % (given, resolved)

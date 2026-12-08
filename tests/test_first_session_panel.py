@@ -247,7 +247,8 @@ def test_custom_address_change_does_not_rebind_a_legacy_credential(monkeypatch, 
     panel = SimpleNamespace(_provider_id="custom", _model_by_provider={}, _session_keys={},
                             _connection_facts={}, _persist_picks=Mock(),
                             _refresh_engine_selector=Mock(), _chat=Mock(),
-                            _get_ollama_discovery=Mock(return_value=None))
+                            _get_ollama_discovery=Mock(return_value=None),
+                            _ensure_bridge=Mock())
     panel_methods("_open_connections")["_open_connections"](panel)
     panel._session_keys.clear()  # closing the panel drops only its session key
     fresh_provider = CustomProvider(**saved["custom"])
@@ -289,3 +290,67 @@ def test_revert_decline_does_not_announce_or_leave_review():
     revert(panel, "delete_node")
     panel._chat.append_system_message.assert_called_once()
     panel._set_face.assert_called_once_with("direct")
+
+
+def _connections_panel(monkeypatch, accepted):
+    import sys
+    from synapse.panel import settings
+    monkeypatch.setattr(settings, "load_settings", lambda: {})
+    monkeypatch.setattr(settings, "save_settings", lambda value: True)
+    spec = ConnectionSpec("ollama", "m", "http://127.0.0.1:11434/api/chat")
+    dialog = SimpleNamespace(exec=lambda: accepted,
+                             selection=(spec, ConnectionFacts(spec), "", "") if accepted else None,
+                             deleteLater=Mock())
+    monkeypatch.setitem(sys.modules, "synapse.panel.connection_dialog",
+                        SimpleNamespace(ConnectionDialog=lambda *a, **k: dialog))
+    return SimpleNamespace(_provider_id="ollama", _model_by_provider={}, _session_keys={},
+                           _connection_facts={}, _persist_picks=Mock(),
+                           _refresh_engine_selector=Mock(), _chat=Mock(),
+                           _get_ollama_discovery=Mock(return_value=None),
+                           _ensure_bridge=Mock())
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_use_this_model_starts_the_bridge_and_cancel_does_not(monkeypatch, accepted):
+    """Use this model is the one connect: an accepted choice starts the bridge,
+    a cancelled dialog leaves it alone."""
+    panel = _connections_panel(monkeypatch, accepted)
+    panel_methods("_open_connections")["_open_connections"](panel)
+    assert panel._ensure_bridge.call_count == (1 if accepted else 0)
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_ensure_bridge_starts_only_a_stopped_bridge(monkeypatch, running):
+    import sys
+    monkeypatch.setitem(sys.modules, "synapse.server.hwebserver_adapter",
+                        SimpleNamespace(is_running=lambda: running))
+    panel = SimpleNamespace(_on_connect=Mock(), _refresh_bridge_state=Mock())
+    panel_methods("_ensure_bridge")["_ensure_bridge"](panel)
+    assert panel._on_connect.call_count == (0 if running else 1)
+    assert panel._refresh_bridge_state.call_count == (1 if running else 0)
+
+
+def test_ensure_bridge_outside_houdini_falls_back_to_the_connect_report(monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "synapse.server.hwebserver_adapter", None)
+    panel = SimpleNamespace(_on_connect=Mock(), _refresh_bridge_state=Mock())
+    panel_methods("_ensure_bridge")["_ensure_bridge"](panel)
+    panel._on_connect.assert_called_once_with()
+
+
+@pytest.mark.parametrize("env, expected", [(None, 9999), ("19999", 19999), ("junk", 9999)])
+def test_connect_starts_the_bridge_on_the_port_clients_look_for(monkeypatch, env, expected):
+    """Connect used a hard-coded 9999 while every client honours $SYNAPSE_PORT."""
+    import sys
+    if env is None:
+        monkeypatch.delenv("SYNAPSE_PORT", raising=False)
+    else:
+        monkeypatch.setenv("SYNAPSE_PORT", env)
+    started = []
+    monkeypatch.setitem(sys.modules, "synapse.server.hwebserver_adapter", SimpleNamespace(
+        start_hwebserver=lambda port: started.append(port),
+        get_health=lambda: {"running": True, "port": started[-1]}))
+    panel = SimpleNamespace(_announce_bridge=Mock(), _refresh_bridge_state=Mock())
+    panel_methods("_on_connect")["_on_connect"](panel)
+    assert started == [expected]
+    assert (":%d" % expected) in panel._announce_bridge.call_args[0][0]

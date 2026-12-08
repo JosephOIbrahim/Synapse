@@ -7,7 +7,10 @@ from pathlib import Path
 import re
 import subprocess
 
-TESTED_BUILD = "22.0.400"
+# Builds the release evidence covers: Setup, the panel and the seat suite run on each.
+# 22.0.400 is the primary seat; 22.0.429 was added for 5.105.3.
+TESTED_BUILDS = ("22.0.400", "22.0.429")
+TESTED_BUILD = TESTED_BUILDS[0]  # the primary build, kept for older readers
 
 
 def run(command, *, env=None, timeout=20):
@@ -109,7 +112,7 @@ def validate_houdini(hfs):
     return {"hfs": str(hfs), "version": version, "python": actual,
             "houdini": version, "python_full": details.get("python_full"),
             "platform": details.get("platform"), "bits": details.get("bits"),
-            "tested": version == TESTED_BUILD and actual == "3.13"}
+            "tested": version in TESTED_BUILDS and actual == "3.13"}
 
 
 def discover():

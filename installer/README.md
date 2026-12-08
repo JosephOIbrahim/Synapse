@@ -12,7 +12,16 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.105.2 publishes a Setup: it changes product behaviour but no installer code
+v5.105.4 publishes a Setup and changes one installer text: the getting-started
+page says the Connect button starts or re-checks the bridge
+([5.105.4 notes](../docs/releases/v5.105.4.md)).
+v5.105.3 also published a Setup and changed installer code: discovery accepts Houdini
+22.0.429 as a tested build next to 22.0.400 (`TESTED_BUILDS` in
+`synapse_setup/discovery.py`), and the wizard, the getting-started page, the
+Setup info page and the payload manifest (`tested_houdini_builds`) name both. The
+panel opens itself on the first launch and Use this model also starts the bridge
+([5.105.3 notes](../docs/releases/v5.105.3.md)).
+v5.105.2 also published a Setup: it changes product behaviour but no installer code
 (`git diff --stat v5.105.1 2c5d0ffe -- installer/` is empty, and under
 `installer/` the release commit changes only this README). The view follows a second build too, and quitting Houdini no longer crashes while a
 client is connected ([5.105.2 notes](../docs/releases/v5.105.2.md)).

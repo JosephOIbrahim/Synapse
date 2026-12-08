@@ -1,0 +1,45 @@
+{
+  "version": "5.105.3",
+  "review": "REL-5.105.3-CODE-CHALLENGE-PLUS-TEXT",
+  "reviewer": "Claude Code independent read-only review agents: one adversarial code round with mutations over the code commits in 93143247..a81ffef1, and one release-text round over the same range (both 2026-12-07)",
+  "reviewed_date": "2026-12-07",
+  "verdict": "PASS",
+  "passed": true,
+  "commit_range": "93143247..eb13934a5e7bcb7ed653e5a2819db88afc5c092c",
+  "coverage": {
+    "code_reviewed_by_the_round": "87791ce5 (source checker MANUAL row), 58b6c2f8 + b6a6a4af + 68522641 (Use this model starts the bridge; Connect uses $SYNAPSE_PORT), e8c6d5cb (first-run panel and uiready.py hooks), 407c5fa2 (shelfSetEdit), e08ad7af (22.0.429 in TESTED_BUILDS), a81ffef1 (per-build symbol table in scout and the gate stamp, h22.0.429_symbol_table.json). On a git-archive copy the round ran 131 tests in tests/, 12 in installer/tests/test_lifecycle.py and 6 in tests/test_except_ratchet.py, 0 failed, and 22 wrong versions of the changes: 20 failed a test. The 2 that passed: dropping re.fullmatch on the per-build lookup (the stamp check still rejects a mismatched table) and validate_houdini comparing with TESTED_BUILD alone (correct today; a test gap). No blocker, two should-fix, four NITs",
+    "release_text": "every text change in 93143247..a81ffef1, read in one round on 2026-12-07: 5 FIX, 7 NIT. All five FIX and five NITs corrected in eb13934a; the two NITs in Setup's embedded installer/windows/getting-started.html wait for 5.105.4, because that file is in the Setup built and qualified here. eb13934a was checked by its author (readme_check PASS, sync_version --check PASS); it was not reviewed again"
+  },
+  "finding_summary": {
+    "code_findings_fixed": "ba85d5df: (should-fix) Doctor's symbol_table row picked the table by major only, so on 22.0.429 it read the 22.0.400 table and failed while scout and the footer were armed; it now prefers the exact running build's table, then the per-major one. (should-fix) The first-run upgrade guard looked only in ~/.synapse when SYNAPSE_PANEL_SETTINGS is unset; a source install keeps panel settings in <package root>/.synapse, so a used panel opened once more after upgrading; the guard now looks there too. (NIT) Two comments claimed an uninstall removes the shelf tab. Three tests added",
+    "code_findings_accepted": [
+      "a test gap: dropping re.fullmatch on the per-build lookup is not caught; the stamp check still refuses a mismatched table",
+      "a test gap: validate_houdini comparing with TESTED_BUILD alone is not caught; TESTED_BUILDS itself is pinned",
+      "two Houdini sessions started at the same moment could both open the panel on the first launch (check-then-write is not atomic); one extra pane, once"
+    ],
+    "text_findings_fixed": "FIX: Connect still starts a stopped bridge, not only a re-check; the Moneta native module is turned on by a fresh Setup install on 22.0.400, not off by default; on 22.0.429 both LOP knowledge checks are skipped, not only ordering; INSTRUCTIONS.md said never to pass a security warning while the README says Run anyway; the source-install upgrade guard (then fixed in code). NITs: the code comments on the uninstall shelf tab, README's still-open line names the 22.0.429 limits, the wizard limit names its four questions, the release record's open list matches the note, the cancelled-quit limit names only the window close that was tested",
+    "text_findings_accepted": [
+      "installer/windows/getting-started.html still says Connect re-checks the bridge (it also starts it); fixed in 5.105.4",
+      "docs/help/index.html's header and the README download badge name one build or Houdini 22; the install steps name both tested builds",
+      "the README's 'tags: v5.105.3 is Latest' line and TAGS.md run ahead of the tag, as every earlier release did"
+    ],
+    "accepted_limits": [
+      "an uninstall leaves an empty synapse shelf tab in the user's shelf settings",
+      "on 22.0.429 the LOP knowledge checks are skipped, local and GPU render jobs need a 22.0.400 install, and the Moneta native module stays off",
+      "on Houdini 22 builds other than 22.0.400 and 22.0.429 the phantom-API check refuses lookups",
+      "the panel opens itself only on the first launch; opening it with a model already chosen does not start the bridge",
+      "hou.exit() from the panel's own PySide timer crashed once in a probe",
+      "Setup is unsigned; the wizard still asks four questions",
+      "the limits listed in docs/releases/v5.105.3.md and those of 5.105.2"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "first_run": "on c4af987f (2026-12-07), fenced, CPython 3.14.2: stock 14,272 passed, 0 failed; seat on 22.0.400 at the 5.105.2 baseline; seat on 22.0.429 showed the phantom-API check refusing on 22.0.429 (scout tests) and the panel footer reading API gate stale, which led to the owner's pick D (a81ffef1)",
+    "stock_suite": "on eb13934a (2026-12-07 19:44-19:56 UTC), fenced, CPython 3.14.2: 14,281 passed, 0 failed; against 5.105.2's a913d4e2 the delta is +38, the new tests (18 first run, 8 first session, 4 README receipt, 8 per-build table)",
+    "seat_suite_400": "on eb13934a under hython 22.0.400: 101 failed + 4 errors = 105 failing tests; 104 also fail in 5.105.2's seat run (0 gone), and the one new, test_doctor_button.py::test_deleted_panel_does_not_destroy_running_diagnostic, is a thread-timing test that passed in the 22.0.400 runs on c4af987f and a81ffef1. 14,437 passed. The seat suite has never been green",
+    "seat_suite_429": "on eb13934a under hython 22.0.429: 104 failed + 4 errors = 108 failing tests, the same set as the a81ffef1 run; beyond 22.0.400's set: the 4 LOP-catalog tests of the stated limit and the same Doctor-button timing test. Every scout test passes on 22.0.429. Two earlier seat runs on a81ffef1 and one on c4af987f's 22.0.400 leg died on the known access violation during garbage collection in tests/panel/test_font_scale.py, the crash that is older than this release (seen in 5.105.1 and 5.105.2)",
+    "setup": "SYNAPSE-5.105.3-Setup.exe built from eb13934a, sha256 462d4f14a3aca5a8cef1269c0aae06bee75f453ac6ba534ec1a74c9151c415fd, payload 5.105.3-1c0da3179d40b375; the source archive audit passed and the archive is the archive of that commit (4,189 files); on Houdini 22.0.400 and again on 22.0.429: qualification legs A 19 of 19, B 12 of 12 (upgrade from the published 5.105.2; on 22.0.429 the previous Setup is given /ALLOWUNVERIFIED=1, since 5.105.2 does not list that build), C 18 of 19, its one other check being the known per-user registration precondition, D2 5 of 5 and D passed; installer unit tests 94 of 94; the real seat was unchanged. The 22.0.429 qualification runs on a copy of the build without __pycache__, because leg C on 22.0.400 runs Setup's engine from the staging folder and leaves a cache there",
+    "after_the_build": "this record's commit changes only harness/notes/release-5.105.3/. Setup's payload carries none of it, so the Setup built from eb13934a is the Setup for this tip; the source archive for the release page is built from the tag",
+    "live": "fresh Houdini 22.0.400 and 22.0.429 windows with scratch preferences, a scratch home and the bridge on port 19999, before the release commit: the panel opened itself docked beside the Network Editor, the Synapse shelf tab was in Create and Refine, a second launch opened nothing new, and asking the panel to ensure the bridge started it on :19999 on both builds. Runs in C:/synapse-build/rel-51053k/live on the release machine. The per-build symbol table, Doctor row and upgrade-guard changes after that were checked by tests and the seat suites, not in a GUI window"
+  }
+}

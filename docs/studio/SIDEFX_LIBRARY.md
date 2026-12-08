@@ -26,10 +26,10 @@ flowchart TD
     Q --> R["Cited document-only results"]
     P --> D["Identify reads one exact node<br/>page per type, found Houdini's way"]
     D --> N["First sentence of its tooltip or<br/>first prose becomes the What line"]
-    classDef default fill:#F6B26B,stroke:#D07020,color:#000000
-    classDef synapse fill:#D07020,stroke:#D07020,color:#000000
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
     class P,Q,D synapse
-    linkStyle default stroke:#D07020
+    linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
 An explicit `--allow-incomplete-web` build can publish available pages with

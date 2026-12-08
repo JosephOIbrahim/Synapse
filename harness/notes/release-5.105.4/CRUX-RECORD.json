@@ -1,0 +1,38 @@
+{
+  "version": "5.105.4",
+  "review": "REL-5.105.4-CODE-CHALLENGE-PLUS-TEXT-PLUS-FIX-REVIEW",
+  "reviewer": "Claude Code independent read-only review agents: one adversarial code and release-text round with mutations over the latency commits 7feda563..13e2e151 and the release text of 7588c4b0, then one single-pass review with mutations and a catalogue sweep of the fix 8093a08d (both 2026-12-07, local time)",
+  "reviewed_date": "2026-12-07",
+  "verdict": "PASS",
+  "passed": true,
+  "commit_range": "4366ce99..9d1571a1e0ee66b2cc1e1acd96970627eca75680",
+  "coverage": {
+    "first_round": "code commits 7feda563, 1aee2dfa, 6f455e71, ce7b7742, 6674f0da, 5aa3b2bd, 4e0791c0, be630880, 13e2e151 and the release text in 7588c4b0. Verdict PASS WITH FIXES, no blocker. 27 wrong versions tried, 24 caught. On a git-archive copy of 13e2e151: seven core test files 219 passed, 0 failed. Every mapped Karma parm, picture, bindstrength, LOP camera and light::2.0 parm, the texture SOP and the 45 createNode names added to the reference notes exist in the 22.0.400 catalogue",
+    "fix_round": "8093a08d (prefix scoped to its own network category, tests). Verdict PASS WITH FIXES, no blocker. Category names checked against rag/catalog/h22.0.400 (Cop = Copernicus, Cop2 = old compositor, Object = /obj); every caller passes a category; every repair the notes promise still resolves; a sweep of every catalogue stem x 8 prefixes x 16 categories found 0 dropped own-context repairs and 0 own-prefix strips landing on a different node. 21 wrong versions tried, 17 caught",
+    "not_reviewed_again": "9d1571a1 (the fix round's follow-ups) and 8a3827af (the text corrections) were checked by their author: the four surviving mutants and a hint-path mutant now fail 2, 2, 2, 3 and 6 tests; README check PASS, sync_version --check PASS, 94 release/README/version tests pass"
+  },
+  "finding_summary": {
+    "code_findings_fixed": "8093a08d: (should-fix) a context prefix naming another context was stripped and could create a different node (obj_merge in SOP became merge though object_merge exists; usd_file became file; lop_light in COP became light); each prefix is now stripped only in its own category. Pins for two surviving mutants of the first round: a repaired create keeps the caller's node name; the system prompt carries the call-only-your-tools sentence. 9d1571a1: (should-fix) the LOP no-such-type hint had lost its prefix stripping for OBJ and SOP names typed in /stage; it strips every prefix again (it creates nothing). (should-fix) cop_ (Cop, Cop2) and top_ own-context strips pinned. The prefix-mapping test now pins the whole mapping",
+    "text_findings_fixed": "8a3827af: the repair-reporting claim scoped to create_node and build_graph (compose tools only log); every prefix and its network kind listed; the 22.0.429 claim restated as a parameter-name dump from hython 22.0.429 (all present) with menu tokens pinned on 22.0.400 only; 'every setting ... is named' scoped to the paths this release changed; reference-notes claim scoped to the corrected passages, with 30 createNode names elsewhere absent on 22.0.429 now a stated limit; case-only misses a stated limit; CLAUDE.md section 1.7 no longer says the PDG rollback always raises",
+    "code_findings_accepted": [
+      "the Solaris compose tools pass fixed types, so their repair path is reachable only defensively and reports by log warning",
+      "the progressive render no longer writes vm_samplesx on a Mantra ifd ROP; it is reported in settings_missed",
+      "create_node reports the bare repaired type (domelight), not the versioned type Houdini created (domelight::3.0)",
+      "camera_rig runs through execute_python with the parent path interpolated; a parent path containing a quote breaks the step",
+      "the camera recipe fixes are reached only through the router's recipe tier"
+    ],
+    "accepted_limits": [
+      "the repair list is fixed and short; a case-only miss is not repaired",
+      "the PDG rollback fix is tested against fakes with the live signature only, not against a real failed cook",
+      "30 createNode type names outside the corrected reference passages do not exist on 22.0.429",
+      "the limits listed in docs/releases/v5.105.4.md and those of 5.105.3"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "stock_suite": "on 9d1571a1 (2026-12-08 01:25-01:37 UTC), fenced, CPython 3.14.2: 14,414 passed, 0 failed",
+    "seat_suite_400": "on 9d1571a1 under hython 22.0.400: 99 failed + 4 errors = 103 failing tests, against 105 for 5.105.3; 3 gone; 1 new, tests/panel/test_ollama_discovery.py::test_endpoint_switch_discards_inflight_results_and_coalesces[False], which passes 9 of 9 when its file runs alone on the same commit and whose test and code are unchanged since 5.105.3",
+    "seat_suite_429": "on 9d1571a1 under hython 22.0.429: 104 failed + 4 errors = 108 failing tests, exactly the 5.105.3 set on 22.0.429: 0 new, 0 gone",
+    "setup": "SYNAPSE-5.105.4-Setup.exe built from 9d1571a1, sha256 1144a6a41182b9c6910878651a8d55b58c0518e7d087508ee420a18e70bd9b37, payload 5.105.4-a92e982cda4c1f4e; the source archive audit passed (4,194 files) and the archive is the archive of that commit; on 22.0.400 and again on 22.0.429: A 19 of 19, B 12 of 12 (upgrade from the published 5.105.3), C 18 of 19 (the known per-user registration precondition), D2 5 of 5, D passed; installer unit tests 94 of 94; the real seat unchanged",
+    "after_the_build": "this record's commit changes only harness/notes/release-5.105.4/. Setup's payload carries none of it, so the Setup built from 9d1571a1 is the Setup for this tip"
+  }
+}

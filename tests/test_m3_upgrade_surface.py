@@ -119,7 +119,7 @@ def test_gate_stamp_mirrors_scout_verdict(tmp_path, monkeypatch):
     _table_store(tmp_path, monkeypatch, _ENTRY,
                  table_symbols={"hou.LopNode"}, table_version="21.0.671")
     monkeypatch.setattr(scout, "_symbol_table_path",
-                        lambda: tmp_path / scout.SYMBOL_TABLE_NAME)
+                        lambda build=None: tmp_path / scout.SYMBOL_TABLE_NAME)
     # Version mismatch -> reason names both versions
     reason = phantom_gate_status(running_version="99.0.000")
     assert reason and "21.0.671" in reason and "99.0.000" in reason
@@ -134,7 +134,7 @@ def test_gate_stamp_mirrors_scout_verdict(tmp_path, monkeypatch):
 def test_gate_stamp_missing_table_reports_reason(tmp_path, monkeypatch):
     _table_store(tmp_path, monkeypatch, _ENTRY, table_symbols=None)
     monkeypatch.setattr(scout, "_symbol_table_path",
-                        lambda: tmp_path / scout.SYMBOL_TABLE_NAME)
+                        lambda build=None: tmp_path / scout.SYMBOL_TABLE_NAME)
     reason = phantom_gate_status(running_version="21.0.671")
     assert reason  # stale/missing -> a reason string, never a silent None
 

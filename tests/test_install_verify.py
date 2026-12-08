@@ -164,13 +164,18 @@ def test_key_probe_returns_names_only(tmp_path):
 
 
 def test_key_probe_reports_absent_without_crashing(tmp_path, monkeypatch):
-    """No .env, no shell var -> a clean FAIL row, not an exception."""
+    """No .env, no shell var -> a MANUAL row, not FAIL and not an exception.
+
+    An Ollama-only or panel-key install is a good install; a missing
+    ANTHROPIC_API_KEY must not make the verifier exit non-zero."""
     repo = _make_repo(tmp_path)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     rows = inst.check_api_key(repo)
     key_row = [r for r in rows if r[1] == "claude key"][0]
-    assert key_row[0] == inst.FAIL
-    assert "absent" in key_row[2]
+    assert key_row[0] == inst.MANUAL
+    assert "not set" in key_row[2]
+    assert "Check connection" in key_row[2]
+    assert not any(r[0] == inst.FAIL for r in rows)
 
 
 def test_shell_env_wins_over_dotenv(tmp_path, monkeypatch):

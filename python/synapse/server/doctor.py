@@ -1254,12 +1254,18 @@ def _check_symbol_table() -> Dict[str, Any]:
             running = _read_on_main(lambda: hou.applicationVersionString())
         except Exception:
             running = None
-        # Per-major table (runway §1.4) — mirror scout's loader rule: prefer
-        # h<major>_symbol_table.json for the RUNNING major when committed,
-        # else the h21 file (the stamp compare below still trips the gate).
+        # Mirror scout's loader rule (scout._pkg_symbol_table_path): prefer
+        # h<build>_symbol_table.json for the exact RUNNING build, then
+        # h<major>_symbol_table.json (runway §1.4), else the h21 file (the
+        # stamp compare below still trips the gate).
         table = data_dir / "h21_symbol_table.json"
-        major = str(running or "").split(".", 1)[0]
-        if major.isdigit():
+        build = str(running or "").strip()
+        major = build.split(".", 1)[0]
+        exact = (data_dir / f"h{build}_symbol_table.json"
+                 if re.fullmatch(r"\d+\.\d+\.\d+", build) else None)
+        if exact is not None and exact.exists():
+            table = exact
+        elif major.isdigit():
             candidate = data_dir / f"h{major}_symbol_table.json"
             if candidate.exists():
                 table = candidate

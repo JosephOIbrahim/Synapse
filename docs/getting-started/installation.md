@@ -7,9 +7,9 @@ Houdini runs SYNAPSE with its own Python.
 
 ## Windows installer
 
-**[Windows Setup v5.105.2](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SYNAPSE-5.105.2-Setup.exe)**
-packages the v5.105.2 source and the pinned Moneta 1.3.0 Python backend. It
-includes the panel as of v5.105.2 — `/spatial`, the Render footer row and the
+**[Windows Setup v5.105.4](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.4/SYNAPSE-5.105.4-Setup.exe)**
+packages the v5.105.4 source and the pinned Moneta 1.3.0 Python backend. It
+includes the panel as of v5.105.4 — `/spatial`, the Render footer row and the
 scene-reading Scatter recipe.
 
 **Setup creates the local key.** When `~/.synapse/auth.key` holds no readable key
@@ -24,14 +24,15 @@ Supported custom environment entries and extra paths are retained. Edited manage
 packages, multiple registrations, conditional settings and custom Houdini paths
 stop automatic migration. Earlier tags and downloads are preserved.
 
-[Release notes and validation limits](../releases/v5.105.2.md) ·
-[SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/SHA256SUMS.txt)
+[Release notes and validation limits](../releases/v5.105.4.md) ·
+[SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.4/SHA256SUMS.txt)
 
 1. Save your scene and close Houdini.
 2. Open Setup. This installer is unsigned, so Windows may show an unknown publisher.
 3. Select the Houdini application and the preference folder used by your launcher.
 4. Install into the suggested application folder, or another dedicated folder.
-5. Start Houdini, open **New Pane Tab → Synapse**, then run **Doctor**.
+5. Start Houdini. The first time, the Synapse panel opens by itself; after that, use the
+   **Synapse** shelf tab or **New Pane Tab → Synapse**. Then run **Doctor**.
    Continue with [Connect a model](#3-connect-a-model).
 
 Setup includes required Python dependencies and the separately licensed Moneta
@@ -39,11 +40,11 @@ bundle; it needs no terminal, Git or system Python. Model credentials and option
 external services are separate.
 
 **Read the downloaded installer's own validation record.** The
-[5.105.2 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.2/installer-verification.json)
+[5.105.4 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.4/installer-verification.json)
 binds its checks to the actual Setup hash and source commit. Extraction and
 isolated execution of its embedded maintenance engine are distinct from the
 interactive Windows wizard, registry/shortcut integration and clean-machine
-qualification. See the [release limits](../releases/v5.105.2.md#limits).
+qualification. See the [release limits](../releases/v5.105.4.md#limits).
 
 The source installation steps below are an alternative route. Avoid running
 the source scripts over a registration managed by the Setup wizard.
@@ -60,14 +61,14 @@ Python does not replace Houdini's own runtime.
 ### 1. Keep a copy of the repository
 
 Check out the
-[v5.105.2 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.2) into a
+[v5.105.4 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.4) into a
 permanent folder. Open a terminal in
 the folder containing `install.py`.
 
 If you use Git instead:
 
 ```shell
-git clone --branch v5.105.2 https://github.com/JosephOIbrahim/Synapse.git
+git clone --branch v5.105.4 https://github.com/JosephOIbrahim/Synapse.git
 cd Synapse
 ```
 
@@ -101,7 +102,8 @@ the package refers to that location.
 
 ## 3. Connect a model
 
-Open **New Pane Tab → Synapse**, then **Connect models** below the prompt.
+Open the Synapse panel (it opens by itself on the first launch), then **Connect models**
+below the prompt.
 
 1. Choose the engine and model.
 2. Enter an API key if the service needs one. For Ollama, start the local service first.
@@ -136,11 +138,10 @@ used during installation. These verification commands do not write files.
 The package verifier reports `PASS`, `FAIL` and `MANUAL`. A `MANUAL` row needs
 a check inside Houdini; it is not a completed test.
 
-**Known verifier limitation:** it still requires `ANTHROPIC_API_KEY` in its key
-check. An Ollama-only setup, another provider, or a key entered only in the panel
-can therefore fail that row even when its model connection works. Check the
-reported paths, use **Check connection**, and read **Doctor** for the running setup.
-Do not add an unrelated provider key just to silence this row.
+An unset `ANTHROPIC_API_KEY` is a `MANUAL` row, not a failure. That key is
+needed only for Claude models. An Ollama-only setup, another provider, or a key
+entered only in the panel has nothing to put there: use **Check connection** in the
+panel, and read **Doctor** for the running setup.
 
 ## Updating
 

@@ -37,8 +37,30 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, List, Optional
 
-# Context prefixes a model adds to a type name that Houdini spells bare.
-_PREFIXES = ("lop_", "usd_", "sop_", "obj_", "cop_", "top_", "solaris_", "houdini_")
+# Context prefixes a model adds to a type name that Houdini spells bare, and the
+# network categories each one may be stripped in. A prefix that names another
+# context is kept (12-08 crux review): in a SOP network 'obj_merge' must not
+# become 'merge' (the model meant 'object_merge'), and 'usd_file' must not become
+# 'file'. Those names fall through to the closest-types hint, which lists both.
+# None means the prefix names no context and may be stripped anywhere.
+_PREFIX_CATEGORIES = {
+    "lop_": ("Lop",),
+    "usd_": ("Lop",),
+    "solaris_": ("Lop",),
+    "sop_": ("Sop",),
+    "obj_": ("Object",),
+    "cop_": ("Cop", "Cop2"),
+    "top_": ("Top",),
+    "houdini_": None,
+}
+_PREFIXES = tuple(_PREFIX_CATEGORIES)
+
+
+def _prefixes_for(category: str) -> List[str]:
+    """The prefixes that may be stripped in ``category`` ('' when unknown:
+    only the context-free ones)."""
+    return [p for p, cats in _PREFIX_CATEGORIES.items()
+            if cats is None or category in cats]
 
 # Whole-word abbreviations. Each value is checked against the live registry
 # before use, like every other candidate.
@@ -95,10 +117,13 @@ def category_name(category: Any) -> str:
         return ""
 
 
-def _forms(name: str, lop: bool) -> List[str]:
-    """Every spelling to try for ``name``, in order, starting with the
-    normalized name itself. [] for names that are deliberate (namespaced,
-    paths) or empty."""
+def _forms(name: str, category: str, every_prefix: bool = False) -> List[str]:
+    """Every spelling to try for ``name`` in the network category
+    ``category`` ('Lop', 'Sop', ...; '' when unknown), in order, starting with
+    the normalized name itself. [] for names that are deliberate (namespaced,
+    paths) or empty. ``every_prefix`` strips every known prefix whatever the
+    category: only for the hint path, which creates nothing."""
+    lop = category == "Lop"
     given = (name or "").strip().lower()
     if not given or "/" in given:
         return []
@@ -118,7 +143,8 @@ def _forms(name: str, lop: bool) -> List[str]:
             out.append(candidate)
 
     add(given)
-    stems = [given] + [given[len(p):] for p in _PREFIXES if given.startswith(p)]
+    prefixes = _PREFIXES if every_prefix else _prefixes_for(category)
+    stems = [given] + [given[len(p):] for p in prefixes if given.startswith(p)]
     for stem in stems:
         flat = _SEPARATORS.sub("", stem)
         for form in (stem, flat):
@@ -135,11 +161,11 @@ def _forms(name: str, lop: bool) -> List[str]:
 def candidates(name: str, category: Any = None) -> List[str]:
     """The rewrites to try, in order. Never includes ``name`` itself.
 
-    ``category`` (a hou.NodeTypeCategory or its name) enables the Lop-only
-    renames; without it they never fire."""
+    ``category`` (a hou.NodeTypeCategory or its name) decides which context
+    prefixes may be stripped and enables the Lop-only renames; without it only
+    the context-free prefix is stripped and the Lop renames never fire."""
     given = (name or "").strip().lower()
-    lop = category_name(category) == "Lop"
-    return [form for form in _forms(name, lop) if form != given]
+    return [form for form in _forms(name, category_name(category)) if form != given]
 
 
 def resolve(name: str, exists: Callable[[str], bool],
@@ -169,7 +195,11 @@ def no_such_type_hint(name: str, category: Any) -> Optional[str]:
     category or for a name the table does not know."""
     if category_name(category) != "Lop":
         return None
-    for form in _forms(name, lop=False):
+    # Strip every prefix here, as before the 12-08 fix: this path creates
+    # nothing, and the table exists for OBJ and SOP names typed in /stage
+    # ('obj_geo', 'obj_envlight', 'sop_stagein'). The Lop renames add
+    # 'cube'/'plane', which the table does not key, so they change nothing.
+    for form in _forms(name, "Lop", every_prefix=True):
         advice = _LOP_NO_SUCH_TYPE.get(_SEPARATORS.sub("", form))
         if advice:
             return "'%s' is not a LOP type. %s" % (name, advice)

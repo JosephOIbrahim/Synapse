@@ -169,7 +169,7 @@ begin
 
   HoudiniPage := CreateInputDirPage(wpInfoBefore, 'Choose Houdini',
     'SYNAPSE {#AppVersion} - Windows',
-    'Validation target: Houdini 22.0.400 with Python 3.13. Other builds require a compatibility acknowledgement.', False, '');
+    'Validation targets: Houdini 22.0.400 and 22.0.429 with Python 3.13. Other builds require a compatibility acknowledgement.', False, '');
   HoudiniPage.Add('Houdini application folder:');
   Builds := TNewComboBox.Create(WizardForm);
   Builds.Parent := HoudiniPage.Surface;

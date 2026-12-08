@@ -2,6 +2,54 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.4 - Fewer wasted rounds on a local model
+
+**Install this over 5.105.3.** The full note, with its limits, is
+[docs/releases/v5.105.4.md](docs/releases/v5.105.4.md).
+
+- **Node-name repair.** `python/synapse/core/type_alias.py` rewrites a refused node name to a
+  real type in the parent's category: a context prefix only in its own kind of network
+  (`obj_merge` in SOP is not turned into `merge`), separators, `light` last, `cam`, an unknown
+  version to the bare name, and `box`/`grid` to `cube`/`plane` in LOP networks only.
+  create_node and build_graph report every rewrite; the compose tools pass fixed types and only
+  log one. LOP names with no rewrite get one fixed hint (`no_such_type_hint`).
+- **Real render parameter names.** `_KARMA_PARM_MAP` in `handlers_render.py`, the progressive
+  render, the Karma shot and material binding write only parameter names in the 22.0.400
+  catalogue, each also present in a 22.0.429 dump taken for this release; misses come back in
+  `karma_advanced_missed`, `overrides_missed`, `settings_missed` and `parms_missed`.
+- **System prompt.** The model is told to skip a step whose tool it was not given.
+- **Reference notes.** The passages this release corrected in `rag/skills/houdini21-reference`
+  name only types and parameters in the 22.0.400 catalogue, and every node type name they
+  create also exists on 22.0.429. Other passages still name 30 `createNode` types that do not
+  exist on 22.0.429.
+- **Recipes and PDG.** Camera recipes pick the camera type for their parent; weighted scatter
+  uses `texture`; the PDG cook-failure rollback calls `dirtyAllWorkItems` (or `dirtyAllTasks`)
+  positionally (fakes only, not run live).
+- **Getting-started page.** Connect "starts or re-checks" the bridge.
+
+## v5.105.3 - Download, run Setup, open Houdini
+
+**Install this over 5.105.2.** The full note, with its limits, is
+[docs/releases/v5.105.3.md](docs/releases/v5.105.3.md).
+
+- **First-run panel.** `pythonX.Ylibs/uiready.py` (3.11 and 3.13) calls
+  `houdini/scripts/python/synapse_first_run.py`, which opens the panel once on the first
+  interactive launch. A marker (`~/.synapse/first_run_panel.done`) is written first; an upgrade
+  from a used panel opens nothing (Setup's settings path, else the package's `.synapse`); `SYNAPSE_NO_FIRST_RUN=1` turns it off.
+- **Shelf tab.** `houdini/toolbar/synapse.shelf` carries a `shelfSetEdit` that adds the Synapse
+  shelf to Create and Refine. Houdini applies it only with `inPosition`.
+- **One connect.** An accepted Use this model calls `_ensure_bridge`, which starts the bridge
+  through `_on_connect` unless it already runs. `_on_connect` uses `$SYNAPSE_PORT`, else 9999.
+- **Houdini 22.0.429** joins 22.0.400 in `TESTED_BUILDS`; the Moneta native module stays on
+  22.0.400.
+- **Per-build symbol table.** Scout loads `h<build>_symbol_table.json` for the exact running
+  build before the per-major table, and so do the panel's gate stamp and Doctor's symbol-table
+  row; `h22.0.429_symbol_table.json` ships, so the phantom-API check stays on and the panel
+  footer and Doctor stay clean on 22.0.429.
+- **README** opens with a direct Setup download and explains the unsigned-Setup warning; the
+  README receipt checks that every release-asset link names VERSION.
+- **Source checker.** An unset `ANTHROPIC_API_KEY` is a `MANUAL` row, not `FAIL`.
+
 ## v5.105.2 - The view follows a second build too, and Houdini quits cleanly
 
 **Install this over 5.105.1.** The full note, with its limits, is

@@ -107,4 +107,10 @@ except Exception as e:
     )
 ]]></script>
   </tool>
+  <!-- Show the Synapse shelf tab in the default "Create and Refine" shelf set.
+       Houdini applies it only with inPosition, and then saves the applied edit into
+       the user's own toolbar/default.shelf, so an uninstall leaves an empty tab. -->
+  <shelfSetEdit name="shelf_set_1" fileLocation="$HFS/houdini/toolbar/ShelfDefinitions.shelf">
+    <addMemberToolshelf name="synapse" inPosition="99"/>
+  </shelfSetEdit>
 </shelfDocument>
