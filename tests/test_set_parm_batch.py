@@ -107,6 +107,10 @@ def test_unknown_names_refuse_the_whole_call_and_are_all_named(monkeypatch):
     msg = str(err.value)
     assert "nosuch" in msg and "intensty" in msg and INT in msg, msg
     assert "Nothing was written" in msg
+    # one sentence: no single-parm "try '...' instead" wrapper around the list
+    assert msg.startswith("Couldn't find parameters on ") and msg.endswith(". Nothing was written."), msg
+    assert "instead" not in msg and "intensty (similar: " in msg, msg
+    assert msg.count("Nothing was written") == 1
     assert _writes(parms) == {} and groups == []
 
 

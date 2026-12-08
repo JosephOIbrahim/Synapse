@@ -2174,12 +2174,18 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 else:
                     resolved.append(found)
             if missing:
-                hints = []
+                # One sentence for the whole refusal: every name with its hint.
+                named = []
                 for name in missing:
                     hint = (_suggest_parms(node, name) or "").strip()
-                    hints.append(f"{name}: {hint}" if hint else name)
-                raise ParameterError(node_path, ", ".join(missing),
-                                     suggestion="; ".join(hints) + ". Nothing was written")
+                    if hint.startswith("Similar parameters: "):
+                        hint = "similar: " + hint[len("Similar parameters: "):]
+                    named.append(f"{name} ({hint})" if hint else name)
+                noun = "parameter" if len(missing) == 1 else "parameters"
+                raise ParameterError(
+                    node_path, ", ".join(missing),
+                    message=(f"Couldn't find {noun} on {node_path}: " + "; ".join(named)
+                             + ". Nothing was written."))
             parms, values = [], []
             for _name, ps, vs, _req in resolved:
                 if len(vs) != len(ps):
