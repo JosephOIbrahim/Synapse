@@ -12,7 +12,7 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, Any, Callable, Optional
+from typing import Dict, Any, Callable, List, Optional
 
 _log = logging.getLogger(__name__)
 
@@ -108,6 +108,18 @@ from . import integrity_envelope as _envelope
 # ---------------------------------------------------------------------------
 
 from .handler_helpers import _suggest_parms, _HOUDINI_UNAVAILABLE, undo_receipt  # noqa: F401
+from .handler_helpers import _repair_parm_name
+
+
+def _with_parm_repair_note(result, repaired, resolved):
+    """Name a repaired parm in the reply, so a rewrite is never silent."""
+    if repaired and isinstance(result, dict):
+        from ..core.parm_repair import resolution_note
+        result["parm_requested"] = repaired[0]
+        result["note"] = resolution_note(repaired[0], resolved)
+    return result
+
+
 # Reuse 2 threads for fire-and-forget memory logging (avoids Thread() per command)
 _log_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="synapse-log")
 
@@ -1783,6 +1795,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         from .main_thread import run_on_main
         from .parm_authored import authored_fields, authored_tuple_fields
+        repaired: List[str] = []
 
         def _on_main():
             nonlocal parm_name
@@ -1798,6 +1811,15 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 parm = node.parm(usd_encoded)
                 if parm is not None:
                     parm_name = usd_encoded  # use resolved name in response
+            if (parm is None and node.parmTuple(parm_name) is None
+                    and not (usd_encoded and node.parmTuple(usd_encoded) is not None)):
+                # PARMREPAIR (12-08): a near miss such as 'lightintensity' or
+                # 'focal' is read from the real parm, and the reply says so.
+                fixed = _repair_parm_name(node, parm_name)
+                if fixed is not None:
+                    repaired.append(parm_name)
+                    parm_name, usd_encoded = fixed, None
+                    parm = node.parm(fixed)
             if parm is None:
                 # Try as parm tuple. USD color3f/vector attrs (e.g. inputs:color)
                 # surface as a parmTuple under the ENCODED name, not a scalar parm
@@ -1831,7 +1853,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 **authored_fields(parm, value),
             }
 
-        return run_on_main(_on_main, label="handlers:_handle_get_parm")
+        return _with_parm_repair_note(run_on_main(_on_main, label="handlers:_handle_get_parm"),
+                                      repaired, parm_name)
 
     def _handle_set_parm(self, payload: Dict) -> Dict:
         """Handle set_parm command."""
@@ -1929,6 +1952,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 code="parm.precondition_missing", request=request_context,
                 mode=mode, values=[value], frame=frame, queued=queued)
 
+        repaired: List[str] = []
+
         def _on_main():
             nonlocal parm_name
             # What the write ran under, read here and now. Never the
@@ -1954,6 +1979,18 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 parm = node.parm(usd_encoded)
                 if parm is not None:
                     parm_name = usd_encoded
+            if (parm is None and node.parmTuple(parm_name) is None
+                    and not (usd_encoded and node.parmTuple(usd_encoded) is not None)):
+                # PARMREPAIR (12-08): a near miss such as 'lightintensity' or
+                # 'focal' writes the real parm, and the receipt names it. A
+                # rewrite onto a menu parm needs one of its tokens or an index.
+                fixed = _repair_parm_name(node, parm_name, value, check_value=True)
+                if fixed is not None:
+                    repaired.append(parm_name)
+                    parm_name, usd_encoded = fixed, None
+                    request_context["parm"] = fixed
+                    request_context["parm_requested"] = repaired[0]
+                    parm = node.parm(fixed)
             if parm is not None:
                 # If value is a list/tuple but we found a scalar parm, try the
                 # tuple parm instead — this lets callers set color (R,G,B) in one
@@ -2026,7 +2063,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             hint = _suggest_parms(node, parm_name)
             raise ParameterError(node_path, parm_name, suggestion=hint.strip() if hint else "")
 
-        return run_on_main(_on_main, label="handlers:_handle_set_parm")
+        return _with_parm_repair_note(run_on_main(_on_main, label="handlers:_handle_set_parm"),
+                                      repaired, parm_name)
 
     # =========================================================================
     # SCENE HANDLERS

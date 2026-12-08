@@ -305,6 +305,34 @@ def _convert_preview(src, dst, hfs, ocio=None, source_colorspace=None,
     return result
 
 
+def _menu_tokens(node, name: str):
+    """A parm's menu tokens, or None when it is not a menu parm. Raises when the
+    parm template cannot be read, so the caller refuses to write a guess."""
+    parm = node.parm(name)
+    if parm is None:
+        return None
+    items = parm.parmTemplate().menuItems() if hasattr(parm.parmTemplate(), "menuItems") else ()
+    return list(items) or None
+
+
+def _repair_parm_name(node, given: str, value: Any = None, check_value: bool = False) -> Optional[str]:
+    """A real parm (or parm tuple) on ``node`` for a near-miss name, or None.
+
+    Call only after ``given`` and its USD alias were both not found
+    (core.parm_repair's contract). A write (``check_value``) onto a menu parm
+    needs one of its tokens or an index."""
+    from ..core import parm_repair
+
+    def exists(name: str) -> bool:
+        return node.parm(name) is not None or node.parmTuple(name) is not None
+
+    try:
+        return parm_repair.resolve(given, exists, USD_PARM_ALIASES,
+                                   lambda n: _menu_tokens(node, n), value, check_value)
+    except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+        return None  # repair is best-effort; the not-found error stands
+
+
 def _suggest_parms(node, invalid_name: str, limit: int = 8) -> str:
     """Find similar parameter names on a node for error enrichment."""
     try:
