@@ -38,6 +38,7 @@ Pure Python. No hou, no Qt, no network, no model call.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from copy import deepcopy
 
@@ -52,6 +53,8 @@ FIND_TOOL = "synapse_find_tool"
 CALL_TOOL = "synapse_call_tool"
 if frozenset((FIND_TOOL, CALL_TOOL)) != GATEWAY_TOOLS:  # pragma: no cover
     raise ImportError("worker_policy.GATEWAY_TOOLS does not name the gateway tools")
+
+logger = logging.getLogger(__name__)
 
 #: Results ``synapse_find_tool`` returns at most.
 MAX_RESULTS = 5
@@ -229,8 +232,8 @@ def _hidden_for(worker) -> tuple:
         probe = [{"name": "houdini_capture_viewport"}]
         if not worker._drop_capture_if_blind(probe):
             return ("houdini_capture_viewport",)
-    except Exception:  # noqa: BLE001 -- unknown: hide nothing extra
-        pass
+    except Exception as exc:  # noqa: BLE001 -- unknown: hide nothing extra
+        logger.debug("gateway capture check skipped: %s", exc)
     return ()
 
 
@@ -251,7 +254,8 @@ def _parse_args(raw):
             return None
         try:
             value = json.loads(raw) if raw.strip() else {}
-        except Exception:  # noqa: BLE001 -- ValueError, RecursionError, ...
+        except Exception as exc:  # noqa: BLE001 -- ValueError, RecursionError, ...
+            logger.debug("gateway args not read as JSON: %s", type(exc).__name__)
             return None
         return value if isinstance(value, dict) else None
     return None
@@ -299,6 +303,8 @@ def handle_gateway_block(worker, block) -> dict:
     try:
         prepared = _prepare(worker, block)
     except Exception:  # noqa: BLE001 -- the gateway's own failure, nothing ran
+        logger.warning("tool gateway failed before dispatch; nothing ran",
+                       exc_info=True)
         return _error(tool_use_id, "The tool gateway could not handle this "
                       "request. Nothing was run. Try again with other words, "
                       "or use a tool from your list.")
@@ -327,8 +333,8 @@ def _prepare(worker, block) -> dict:
         try:
             if status is not None:
                 status.emit(tool_name, state, str(text)[:120])
-        except Exception:  # noqa: BLE001 -- status is display only
-            pass
+        except Exception as exc:  # noqa: BLE001 -- status is display only
+            logger.debug("gateway status not shown: %s", exc)
 
     # A gateway call made by the gateway is refused, whatever its arguments.
     if getattr(worker, "_gateway_depth", 0):

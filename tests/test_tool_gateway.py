@@ -462,21 +462,33 @@ def test_the_short_roster_carries_the_gateway_and_the_tiny_one_does_not():
 # An error inside the gateway never ends the turn.
 # ---------------------------------------------------------------------------
 
-def test_a_deeply_nested_or_huge_args_string_is_refused_not_raised(h):
-    deep = "[" * 200_000 + "]" * 200_000
-    for raw in (deep, '{"a": ' * 50_000 + "1" + "}" * 50_000,
-                '{"node": "' + "x" * (gw.MAX_ARGS_CHARS + 10) + '"}'):
+def test_an_args_string_over_the_cap_is_refused_unread(h, monkeypatch):
+    read = []
+    real_loads = json.loads
+    monkeypatch.setattr(gw, "json", types.SimpleNamespace(
+        loads=lambda raw: read.append(raw) or real_loads(raw)))
+    for raw in ('{"node": "' + "x" * (gw.MAX_ARGS_CHARS + 10) + '"}',
+                "[" * 200_000 + "]" * 200_000):
+        assert len(raw) > gw.MAX_ARGS_CHARS
         result, calls = h.via_gateway("houdini_get_parm", raw)
         assert result["is_error"] is True and calls == []
         assert "Nothing was run" in result["content"]
-    # Under the cap and deep enough to raise RecursionError in json.loads.
-    nested = "[" * 9_000 + "]" * 9_000
-    assert len(nested) < gw.MAX_ARGS_CHARS
-    with pytest.raises(RecursionError):
-        json.loads(nested)
+    assert read == []  # refused before json.loads saw it
+
+
+def test_a_recursion_error_reading_args_is_refused_not_raised(h, monkeypatch):
+    """How deep a JSON string must be to raise RecursionError depends on the
+    interpreter (3.12 raises at 9,000 levels, 3.14 does not), so the error is
+    raised on purpose here."""
+    def deep(raw):
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(gw, "json", types.SimpleNamespace(loads=deep))
+    nested = "[" * 100 + "]" * 100
     assert gw._parse_args(nested) is None
     result, calls = h.via_gateway("houdini_get_parm", nested)
     assert result["is_error"] is True and calls == []
+    assert "Nothing was run" in result["content"]
 
 
 def test_a_failure_inside_the_gateway_comes_back_as_an_error_result(h, monkeypatch):
