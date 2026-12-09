@@ -906,9 +906,10 @@ class ClaudeWorker(QThread):
                             # 9/30: bound every result before it enters history (one 24 MB result made each
                             # later request exceed the model service's payload limit, HTTP 413).
                             from synapse.core.tool_results import cap_tool_results
+                            from synapse.panel.model_reply import shape_tool_results
                             self._messages.append({
                                 "role": "user",
-                                "content": cap_tool_results(tool_results),
+                                "content": cap_tool_results(shape_tool_results(tool_results, calls=calls)),
                             })
                     if watch is not None:
                         watch.end_round(len(calls))
@@ -1296,15 +1297,15 @@ class ClaudeWorker(QThread):
         connect that no successful tool call in this request backs, else None.
         Never raises."""
         try:
-            from .claim_check import unbacked_claims, claim_note
+            from .claim_check import reply_findings, reply_note
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
-            succeeded = [t.get("name") for t in (ledger or {}).get("tools", ())
-                         if isinstance(t, dict) and t.get("is_error") is False]
-            missing = unbacked_claims(text, succeeded)
-            if missing:
-                ledger["unbacked_claims"] = missing
-                return claim_note(missing)
+            findings = reply_findings(text, self._messages)
+            if findings:
+                if findings.get("unbacked"):
+                    ledger["unbacked_claims"] = findings["unbacked"]
+                ledger["reply_findings"] = findings
+                return reply_note(text, self._messages)
         except Exception as exc:  # noqa: BLE001 -- advisory only
             logger.debug("claim check skipped: %s", exc)
         return None
