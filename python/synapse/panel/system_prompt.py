@@ -449,6 +449,19 @@ def build_system_prompt(context: dict) -> str:
         "A question about why something was added or decided is not a scene-notes "
         "question: it goes to synapse_recall."
     )
+    # 2026-12-09 (5.105.7 loop, iteration 1): six read-only Houdini questions
+    # were answered from memory in one round, 0 of 6 fully correct (invented
+    # parm names: rootprimpath, samples, map). Static text: the prompt prefix
+    # must stay byte-identical across rounds for the server's prompt cache.
+    sections.append(
+        "When the artist asks a question about a Houdini node, parameter or "
+        "menu and wants nothing built, check before you answer. If a node of "
+        "that type is in the scene, read its real parameter names and menu "
+        "labels with synapse_inspect_node or houdini_get_parm, and answer with "
+        "those names. If no such node exists, do not create one: answer, and "
+        "say plainly that the parameter names are from memory and unverified. "
+        "Never present a guessed parameter name as fact."
+    )
     sections.append(_format_scene_context(context))
 
     ctx_guidance = _solaris_context_block(context)
