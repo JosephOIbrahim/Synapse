@@ -570,7 +570,7 @@ class ClaudeWorker(QThread):
             "worker_ms": None,
             "task_id": getattr(getattr(self, "_model_scope", None), "task_id", None),
             "stop_reason": None,
-            "outcome": "error",     # completed | stopped | error | cap_hit | truncated
+            "outcome": "error",     # completed | stopped | error | cap_hit | truncated | no_progress
             "wrap_up": None,        # cap_hit only: answered | closed (see the last round below)
             "cap": None,            # cap_hit only: rounds | time | tokens
         }
@@ -674,6 +674,14 @@ class ClaudeWorker(QThread):
                 except Exception:
                     pass
             context_recorded = False   # J2: the window is looked up once per task
+            # L4 (12-09): a turn that has stopped changing the scene ends in
+            # words before the round cap (panel/progress_watch.py).
+            try:
+                from synapse.panel.progress_watch import ProgressWatch
+                watch = ProgressWatch()
+            except Exception as exc:  # noqa: BLE001 -- unloadable: no early stop
+                logger.debug("no-progress watch unavailable: %s", exc)
+                watch = None
             for iteration in range(_MAX_TOOL_ITERATIONS):
                 ledger["turns"] = iteration + 1
                 _narration["this_turn"] = False
@@ -800,6 +808,27 @@ class ClaudeWorker(QThread):
                     return "cap_hit"
 
                 if stop_reason == "tool_use":
+                    stuck = (watch.check([block for block in content_blocks
+                                          if block.get("type") == "tool_use"])
+                             if watch is not None else None)
+                    if stuck is not None:
+                        # As the cap close: the asked-for call is not run, what
+                        # the model said is kept, and the turn ends on words.
+                        kept = [block for block in content_blocks
+                                if block.get("type") != "tool_use"]
+                        closing = watch.closing_text(stuck)
+                        _emit_token(("\n\n" if _narration["this_turn"] else "") + closing)
+                        self._messages.append({
+                            "role": "assistant",
+                            "content": kept + [{"type": "text", "text": closing}],
+                        })
+                        ledger["no_progress"] = {key: stuck[key] for key in
+                                                 ("reason", "rounds", "call", "times")
+                                                 if key in stuck}
+                        logger.warning(
+                            "Turn ended without progress after %d rounds and %d tool calls: %s",
+                            iteration + 1, tool_calls_total, ledger["no_progress"])
+                        return "no_progress"
                     # Append the assistant message with all content blocks
                     self._messages.append({
                         "role": "assistant",
@@ -825,6 +854,7 @@ class ClaudeWorker(QThread):
                             tool_t0 = _perf() if _perf is not None else None
                             # TT-8: reset first, so a count can only come from THIS call.
                             self._last_tool_misses = None
+                            self._last_tool_noop = None
                             try:
                                 result_msg = self._execute_tool_block(block)
                             except BaseException:
@@ -864,6 +894,10 @@ class ClaudeWorker(QThread):
                                 "misses": (None if _is_error is not False
                                            else getattr(self, "_last_tool_misses", None)),
                             })
+                            if watch is not None:
+                                watch.record(block, _is_error,
+                                             getattr(self, "_last_tool_misses", None),
+                                             getattr(self, "_last_tool_noop", None))
                     finally:
                         # Also commit earlier results when a later dispatch raises.
                         if tool_results:
@@ -874,6 +908,8 @@ class ClaudeWorker(QThread):
                                 "role": "user",
                                 "content": cap_tool_results(tool_results),
                             })
+                    if watch is not None:
+                        watch.end_round(len(calls))
 
                 else:
                     # end_turn, max_tokens, or anything else -- we're done.
@@ -1055,6 +1091,9 @@ class ClaudeWorker(QThread):
                 self._emit_render_receipt(tool_name, mcp_result)
                 misses = result_misses(mcp_result)
                 self._last_tool_misses = len(misses)
+                # L4: a write that landed and changed nothing (server/stage_noop.py).
+                self._last_tool_noop = bool(isinstance(mcp_result, dict)
+                                            and mcp_result.get("noop_warning"))
                 self._emit_landed(tool_name, summary, mcp_result, misses)
                 self._note_request_effects(tool_name, tool_input, mcp_result)
                 content_str = _result_content(mcp_result, misses)
@@ -1194,6 +1233,8 @@ class ClaudeWorker(QThread):
         else:
             misses = result_misses(request.result)
             self._last_tool_misses = len(misses)
+            self._last_tool_noop = bool(isinstance(request.result, dict)
+                                        and request.result.get("noop_warning"))
             self._emit_landed(tool_name, summary, request.result, misses)
             self._note_request_effects(tool_name, tool_input, request.result)
             self._retry_abandons.pop(cmd_key, None)  # F2: success clears

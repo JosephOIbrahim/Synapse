@@ -157,8 +157,15 @@ def _extends(later, earlier):
     return len(later) >= len(earlier) and later[:len(earlier)] == earlier
 
 
+def _set(i):
+    return ("tool_use", [{"type": "tool_use", "id": "call_%d" % i, "name": "houdini_set_parm",
+                          "input": {"node": "/stage/node_%d" % i, "parm": "tx", "value": i}}])
+
+
 def _session(rounds, sizes=(1500, 2600, 900, 3800, 1200)):
-    replies = [_use(i) for i in range(rounds)] + [_DONE]
+    """A build: every third call writes a parm, so the turn keeps changing the
+    scene and the no-progress stop (L4) never ends it."""
+    replies = [(_set(i) if i % 3 == 2 else _use(i)) for i in range(rounds)] + [_DONE]
     results = [_words(sizes[i % len(sizes)], i) for i in range(rounds)]
     return replies, results
 

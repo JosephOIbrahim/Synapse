@@ -448,8 +448,8 @@ def _worker(service, messages, results, system, tools):
     return worker, functools.partial(ns["_conversation_loop"], worker, "test-key")
 
 
-def _use(i, name="synapse_inspect_node"):
-    return ("tool_use", [{"type": "tool_use", "id": "call_%d" % i, "name": name, "input": {"node": "/stage/n"}}])
+def _use(i, name="synapse_inspect_node", node="/stage/n"):
+    return ("tool_use", [{"type": "tool_use", "id": "call_%d" % i, "name": name, "input": {"node": node}}])
 
 
 _DONE = ("end_turn", [{"type": "text", "text": "Done."}])
@@ -587,7 +587,8 @@ def test_a_cap_from_one_refusal_does_not_starve_the_next_request(panel, monkeypa
     from synapse.panel import history_view
     monkeypatch.setattr(history_view, "MAX_WINDOW_TOKENS", 0)
     system, tools = panel
-    service = _Service(WINDOW, [_use(0), _use(1), _use(2), _DONE])
+    # Three different nodes: a third identical read ends the turn (L4, panel/progress_watch.py).
+    service = _Service(WINDOW, [_use(i, node="/stage/n%d" % i) for i in range(3)] + [_DONE])
     base = service.tokens
     seen = []
 
