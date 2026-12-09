@@ -75,13 +75,17 @@ def test_the_small_prompt_is_small_and_static():
     "Inspect once, then build.",
     "existing: true", "insert: true",
     # consent and safety
-    "Use execute_python only when explicitly authorized; never bypass a denied tool",
     "A delete is allowed only for a node this request created.",
     "Change display flags only for the intended output",
     # containers and locked assets
     "<that node>/sopnet/create",
-    "create a materiallibrary LOP and create the shader inside it",
-    "A locked asset refuses new nodes inside it.",
+    "build them inside a Material Library LOP (MaterialX nodes such as mtlxstandard_surface go inside it)",
+    "then assign with houdini_assign_material",
+    "SYNAPSE builds in its editable network instead",
+    "To rewire nodes that already exist, list each with existing: true",
+    "mark a wire into an occupied input replace: true",
+    "UsdLuxDistantLight, UsdLuxRectLight, UsdLuxSphereLight, UsdLuxDiskLight, UsdLuxCylinderLight, point",
+    "A preview is only a plan, and an earlier run does not verify this one.",
     "Never unlock an asset the artist already had",
     # prim paths
     "Keep Houdini's default prim paths unless the artist names a layout.",
@@ -237,3 +241,43 @@ def test_the_gateway_changes_only_the_short_roster_note(registry, monkeypatch, g
         assert note != plain_note and "synapse_find_tool finds one" in note
     else:
         assert note == plain_note
+
+
+def _forbids_materialx_nodes(text):
+    """Sentences that forbid creating shaders or nodes inside a Material Library."""
+    import re
+    neg = r"\b(never|not|don't|no)\b"
+    found = []
+    for sentence in re.split(r"(?<=[.;])\s+", " ".join(text.split())):
+        low = sentence.lower()
+        if not re.search(neg, low):
+            continue
+        library = "material library" in low or "materiallibrary" in low
+        if library and re.search(r"\b(inside|in it|within)\b", low):
+            found.append(sentence)
+        elif re.search(r"\b(create|add|build)\b[^.]*\b(shader|shaders|materialx|mtlx\w*)\b", low):
+            found.append(sentence)
+    return found
+
+
+def test_nothing_forbids_building_materialx_inside_a_material_library():
+    """Joe: SYNAPSE may go inside a Material Library and add MaterialX shaders
+    (mtlxstandard_surface and so on). No sentence of the small prompt may
+    forbid creating nodes inside a materiallibrary."""
+    text = small.build_small_system_prompt()
+    assert _forbids_materialx_nodes(text) == []
+    assert "mtlxstandard_surface go inside it" in " ".join(text.split())
+
+
+@pytest.mark.parametrize("bad", [
+    "Never create shader nodes by hand.",
+    "Do not create nodes inside a materiallibrary.",
+    "Never add MaterialX nodes inside the Material Library.",
+])
+def test_the_material_check_catches_a_ban(bad):
+    assert _forbids_materialx_nodes(bad) == [bad]
+
+
+def test_the_small_prompt_never_names_execute_python():
+    """It is never on the short roster; the worker policy's code gate denies it."""
+    assert "execute_python" not in small.build_small_system_prompt()
