@@ -157,7 +157,7 @@ class TestSplice:
         wire = [c for c in plan["connections"] if c["to"] == "/stage/demo_dome"]
         assert wire == [{"from_id": "rim", "to_id": "dome", "from": "/stage/dusk_rim",
                          "to": "/stage/demo_dome", "input": 0, "output": 0, "changed": True,
-                         "displaced": "/stage/look_fade_10"}]
+                         "displaced": "/stage/look_fade_10", "replaced": None}]
         assert all(c["displaced"] is None for c in plan["connections"] if c["to"] != "/stage/demo_dome")
 
     def test_without_insert_the_occupied_input_is_still_refused(self):

@@ -30,6 +30,11 @@ try:
 except ImportError:  # loaded by file path, outside the package (tests do)
     from synapse.server import apex_graph as _apex_graph
 
+try:
+    from . import locked_hda as _locked_hda
+except ImportError:  # loaded by file path, outside the package (tests do)
+    from synapse.server import locked_hda as _locked_hda
+
 
 # C1-F10: a hard ceiling on input-graph traversal depth. The depth argument is
 # agent-supplied and was clamped nowhere, over what was 2^depth growth. The
@@ -866,17 +871,50 @@ def inspect_scene(
     return result
 
 
+COMPACT_CODE_CHARS = 1500
+
+
+def _at_default_and_static(parm) -> bool:
+    """True for a parm at its default value with no expression and no keys:
+    the part a compact inspect leaves out."""
+    try:
+        if parm.isAtDefault() is not True:
+            return False
+    except Exception as exc:  # noqa: BLE001 -- unknown: keep the parm
+        logger.debug("compact inspect: %s", exc)
+        return False
+    try:
+        if parm.keyframes():
+            return False
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("compact inspect: %s", exc)
+    try:
+        if parm.expression():
+            return False
+    except Exception as exc:  # noqa: BLE001 -- a plain parm raises here
+        logger.debug("compact inspect: %s", exc)
+    return True
+
+
 def inspect_node_detail(
     node_path: str,
     include_code: bool = True,
     include_geometry: bool = True,
     include_expressions: bool = True,
+    compact: bool = False,
 ) -> Dict[str, Any]:
     """Deep single-node inspection.
 
     Returns ALL parameters (grouped by folder), expressions, keyframe
     status, VEX/Python code, geometry with value ranges, spare parms,
     and HDA info.
+
+    ``compact`` (the panel sets it for small-window models): parameters
+    still at their default value are left out unless animated or driven by
+    an expression, code is cut to ``COMPACT_CODE_CHARS``, and the HDA
+    section list is dropped. Small windows cut earlier tool results to stubs
+    to make room, and the model asked again: 16 to 21 inspect_node calls in
+    one 25-round turn (~/.synapse/usage/turns.jsonl, 2026-12-08).
     """
     node = hou.node(node_path)
     if node is None:
@@ -895,8 +933,12 @@ def inspect_node_detail(
     keyframed: List[Dict[str, Any]] = []
     spare_parms: List[str] = []
 
+    omitted_defaults = 0
     for parm in node.parms():
         try:
+            if compact and _at_default_and_static(parm):
+                omitted_defaults += 1
+                continue
             tmpl = parm.parmTemplate()
             # containingFolders() lives on the parm, not the template
             folder = parm.containingFolders()
@@ -958,10 +1000,15 @@ def inspect_node_detail(
     info["keyframed_parms"] = keyframed
     info["spare_parms"] = spare_parms
 
+    if compact:
+        info["compact"] = {"omitted_default_parms": omitted_defaults}
+
     # ── Code extraction ──
     if include_code:
         code = _node_code(node)
         if code is not None:
+            if compact and isinstance(code, str) and len(code) > COMPACT_CODE_CHARS:
+                code = code[:COMPACT_CODE_CHARS] + chr(10) + "... (cut; compact inspect)"
             info["code"] = code
 
     # ── Geometry ──
@@ -988,9 +1035,19 @@ def inspect_node_detail(
                 "library": definition.libraryFilePath(),
                 "label": definition.description(),
                 "version": definition.version() if hasattr(definition, "version") else None,
-                "sections": [s for s in definition.sections().keys()],
+                "sections": ([] if compact else
+                             [s for s in definition.sections().keys()]),
             }
     except Exception:
         pass
+
+    # ── Locked asset: where something can actually be built ──
+    # Only for a genuinely locked HDA, so every other node's output is
+    # unchanged. A SOP Create answers with its sopnet/create network here.
+    if _locked_hda.is_locked_hda(node):
+        info["is_locked_hda"] = True
+        points = _locked_hda.edit_entry_points(node)
+        if points:
+            info["edit_entry_points"] = points
 
     return info

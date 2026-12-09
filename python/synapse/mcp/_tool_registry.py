@@ -186,7 +186,9 @@ TOOL_DEFS: list[tuple] = [
 
     # -- Node operations --
     ("houdini_create_node", "create_node", _identity,
-     "Create a new node in Houdini. Returns the path of the created node.",
+     "Create a new node in Houdini. Returns the path of the created node. "
+     "A SOP Create (or other compound LOP) as parent builds in its editable "
+     "network; the reply's parent_resolution says where.",
      {"type": "object", "properties": {
          "parent": {"type": "string", "description": "Parent node path (e.g. '/stage', '/obj')"},
          "type": {"type": "string", "description": "Node type for the parent's context (e.g. 'camera' in /stage, 'geo' in /obj)"},
@@ -195,7 +197,7 @@ TOOL_DEFS: list[tuple] = [
      False, True, False),
 
     ("houdini_delete_node", "delete_node", _delete_node_payload,
-     "Delete a node in Houdini by its path.",
+     "Delete a node in Houdini by its path. From the SYNAPSE panel, only a node created in the same request can be deleted; any other is refused, naming it for the artist to delete.",
      {"type": "object", "properties": {
          "node": {"type": "string", "description": "Full path of the node to delete"},
      }, "required": ["node"]},
@@ -225,7 +227,7 @@ TOOL_DEFS: list[tuple] = [
 
     ("houdini_set_parm", "set_parm",
      _filter_keys(("node", "parm", "value", "parms", "mode", "frame", "queued",
-                   "expect", "request_id")),
+                   "expect", "request_id", "flags")),
      "Set a parameter value on a Houdini node. "
      "To set several parameters on one node in one call, pass `parms` as "
      "{name: value, ...} instead of `parm` and `value`; nothing is written "
@@ -237,11 +239,18 @@ TOOL_DEFS: list[tuple] = [
      "write, and `mismatch` when the parameter did not take it. An animated "
      "or channel-referenced parameter is refused unless `mode` says how to "
      "meet it, so no stray key is added and no other node is written by "
-     "accident.",
+     "accident. To set node flags instead, pass `flags`, e.g. "
+     "{\"display\": true, \"bypass\": false}.",
      {"type": "object", "properties": {
          "node": {"type": "string", "description": "Node path"},
          "parm": {"type": "string", "description": "Parameter name"},
          "value": {"description": "Value to set"},
+         "flags": {
+             "type": "object",
+             "description": "Node flags, not parameters: display, render, "
+                            "bypass, template, each true or false. Use "
+                            "without parm/parms.",
+         },
          "parms": {
              "type": "object",
              "description": "Several parameters on this node at once: "
@@ -864,7 +873,7 @@ TOOL_DEFS: list[tuple] = [
      {"type": "object", "properties": {
          "recipe": {"type": "string", "enum": ["scatter_instances"],
                     "description": "Resolve/build the fixed Scatter recipe from live evidence. dry_run=true returns bindings without building; otherwise resolve again and build only when known. No model overrides."},
-         "parent": {"type": "string", "description": "LOP network path (default: /stage)"},
+         "parent": {"type": "string", "description": "LOP network path (default: /stage). A SOP Create or other compound LOP builds in its editable network."},
          "nodes": {"type": "array", "items": {"type": "object", "properties": {
              "id": {"type": "string", "description": "Local graph ID for connections"},
              "type": {"type": "string", "description": "LOP node type (e.g. merge, sopcreate)"},
@@ -879,6 +888,7 @@ TOOL_DEFS: list[tuple] = [
              "input": {"type": "integer", "minimum": 0, "description": "Target input index. Default 0 for built nodes; omitted on existing:true targets appends to a free input. Order matters for merge/sublayer."},
              "output": {"type": "integer", "minimum": 0, "description": "Source output index (default: 0)"},
              "insert": {"type": "boolean", "description": "Splice: replace this occupied input. Allowed only when the node it displaces is also in this graph and feeds the new chain (insert between two existing nodes)."},
+             "replace": {"type": "boolean", "description": "Rewire this occupied input to the new source even if the old upstream then feeds nothing (e.g. turn a fan-out into a chain). The reply names any orphaned upstream."},
          }, "required": ["from", "to"]}, "description": "Connection wiring"},
          "display_node": {"type": "string", "description": "Node id to set display flag (auto-detects if omitted)"},
          "template": {"type": "string", "enum": ["multi_asset_merge", "sublayer_stack", "render_pass_split", "lighting_rig", "hdri_lighting", "instanceable_assets", "variant_selector", "copernicus_lookdev"],

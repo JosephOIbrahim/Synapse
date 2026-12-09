@@ -396,9 +396,14 @@ def test_send_path_worker_roster_is_the_filtered_roster(claude_worker_module, mo
             provider=None,
         )
         got = {t["name"] for t in worker._tools}
+        # The advertised roster: every allowed tool, plus a request-scoped
+        # tool (delete, standard mode) whose calls are checked at dispatch.
+        from synapse.panel.worker_policy import is_tool_advertised_for_worker
         want = {t["name"] for t in get_anthropic_tools()
-                if is_tool_allowed_for_worker(t["name"])[0]}
+                if is_tool_advertised_for_worker(t["name"])}
         assert got == want, mode
+        assert got - {t["name"] for t in get_anthropic_tools()
+                      if is_tool_allowed_for_worker(t["name"])[0]} <= {"houdini_delete_node"}
         assert len(worker._tools) == len(want)
     finally:
         tb._WORKER_TOOLS_CACHE.clear()

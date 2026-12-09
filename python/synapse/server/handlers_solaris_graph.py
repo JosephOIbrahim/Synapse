@@ -109,6 +109,7 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
             notes.append(resolution_note(type_name, resolved))
             continue
         remediation = (_absent_type_remediation(type_name)
+                       or _wrong_network(parent_node, category, type_name)
                        or no_such_type_hint(type_name, category))
         if not remediation:
             # TYPEHINT (10/1): name the closest real types, so one failed
@@ -136,6 +137,40 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
                         "synapse_knowledge_lookup, then re-run."),
         )
     return notes
+
+
+def _wrong_network(parent_node, category, type_name: str) -> Optional[str]:
+    """A shader or SOP type asked for in a LOP network: the sentence naming
+    the container it belongs in (locked_hda.wrong_network_hint), or None."""
+    try:
+        from .locked_hda import wrong_network_hint
+        cat_name = category.name()
+        categories = hou.nodeTypeCategories()
+
+        def _exists(name, candidate):
+            cat = category if name == cat_name else categories.get(name)
+            return cat is not None and hou.nodeType(cat, candidate) is not None
+
+        return wrong_network_hint(type_name, cat_name, parent_node.path(), _exists)
+    except Exception as exc:  # noqa: BLE001 -- guidance is best-effort
+        logger.debug("build_graph: network hint unavailable: %s", exc)
+        return None
+
+
+def _miss_hint(node, parm_name: str, value) -> Dict[str, Any]:
+    """Similar names (with labels), menu tokens, or the LOP a value names,
+    for one parms_missed entry (server/parm_miss.py). Never raises."""
+    try:
+        from .parm_miss import miss_hint
+        category = node.type().category()
+
+        def _lop_exists(type_name):
+            return hou.nodeType(category, type_name) is not None
+
+        return miss_hint(node, parm_name, value, _lop_exists)
+    except Exception as exc:  # noqa: BLE001 -- guidance is best-effort
+        logger.debug("build_graph: miss hint unavailable: %s", exc)
+        return {}
 
 
 def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
@@ -200,7 +235,13 @@ def _ensure_node(parent_node, node_type: str, node_name: str) -> Tuple[Any, bool
     """
     existing = parent_node.node(node_name)
     if existing is None:
-        return parent_node.createNode(node_type, node_name), True
+        try:
+            return parent_node.createNode(node_type, node_name), True
+        except Exception as exc:
+            from . import locked_hda
+            if locked_hda.is_locked_asset_error(exc):
+                raise locked_hda.enrich_locked_error(parent_node, exc) from exc
+            raise
 
     existing_base = existing.type().name().split("::")[0]
     wanted_base = node_type.split("::")[0]
@@ -696,12 +737,20 @@ def validate_graph(
             errors.append("Every node needs a nonempty string id")
             continue
         if "existing" in spec and not isinstance(spec["existing"], bool):
-            errors.append("Node '%s': existing must be a boolean" % spec["id"])
+            # One error, not two: a bad existing flag must not also read as
+            # "needs a node type" (live step 3b, 2026-12-09).
+            errors.append("Node '%s': existing must be true or false (a boolean)" % spec["id"])
+            continue
         if not spec.get("existing"):
             if "parms" in spec and not isinstance(spec["parms"], dict):
                 errors.append("Node '%s': parms must be an object" % spec["id"])
             if not isinstance(spec.get("type"), str) or not spec["type"]:
-                errors.append("Node '%s' needs a node type" % spec["id"])
+                errors.append(
+                    "Node '%s' needs a node type%s" % (
+                        spec["id"],
+                        ", or existing: true to reference the live node at %s"
+                        % spec["path"] if isinstance(spec.get("path"), str) else
+                        ", or existing: true with a name or path to reference a live node"))
             name = spec.get("name") or spec["id"]
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
                 errors.append("Node '%s' needs a Houdini name using letters, numbers, and underscores" % spec["id"])
@@ -753,6 +802,11 @@ def validate_graph(
                 errors.append("Connection %s must be a nonnegative integer" % field)
         if "insert" in conn and not isinstance(conn["insert"], bool):
             errors.append("Connection insert must be a boolean")
+        if "replace" in conn and not isinstance(conn["replace"], bool):
+            errors.append("Connection replace must be a boolean")
+        if conn.get("replace") is True and conn.get("insert") is True:
+            errors.append("Connection %s -> %s: use insert or replace, not both"
+                          % (from_id, to_id))
         if type(conn.get("input", 0)) is int and ("input" in conn or to_id not in existing_ids):
             slot = (to_id, conn.get("input", 0))
             if slot in claimed_slots:
@@ -1075,6 +1129,7 @@ class SolarisGraphMixin:
         draw_sections = payload.get("sections", True)
         if not isinstance(draw_sections, bool):
             raise SynapseUserError("sections must be a boolean")
+        from . import locked_hda
 
         # ── Template expansion ──
         if template_name:
@@ -1171,12 +1226,21 @@ class SolarisGraphMixin:
                     parent_path,
                     suggestion="Check that the LOP network path exists",
                 )
+            # A locked asset as the parent: build in its editable network, or
+            # unlock it inside the undo group, or refuse before anything runs.
+            parent_plan = locked_hda.plan_parent(parent_node)
+            parent_node = parent_plan.node
+            if parent_plan.changed:
+                warnings.append(parent_plan.note if not dry_run else
+                                "dry run: " + parent_plan.note.replace("unlocked ", "would unlock ", 1))
 
             id_to_hou = {}
             existing_nids: set = set()   # ids resolved live, never mutated
             nodes_created = []
             nodes_reused = []
             parms_missed = []
+            noop_parms = []   # STAGE-NOOP: written parms the node's mode ignores
+            orphaned = []     # replace:true: old upstream nodes left feeding nothing
             parms_changed = False
             connections_changed = False   # did any wire actually move this build?
             connections_made = []
@@ -1205,6 +1269,8 @@ class SolarisGraphMixin:
                     "ambiguous_merges": ambiguous_merges, "warnings": warnings,
                     "scatter_parameter_corrections": scatter_corrections,
                     "layout": {"requested": orientation, "applied": False, "relayout": relayout},
+                    **({"parent_resolution": parent_plan.receipt(dry_run=True)}
+                       if parent_plan.changed else {}),
                 }
             moved = []
             shifted = []   # existing nodes an inline splice moved, with offsets
@@ -1220,6 +1286,9 @@ class SolarisGraphMixin:
 
             try:
                 with hou.undos.group("SYNAPSE: build_graph"):
+                    # The unlock (when planned) is the first edit in the group,
+                    # so a rolled-back build takes it back out too.
+                    parent_plan.apply()
                     # F1 freeze-relief: update-mode sandwich INSIDE the
                     # undo group (the probed nesting) — collapses the
                     # per-create/per-parm auto-cook flood across create,
@@ -1285,11 +1354,25 @@ class SolarisGraphMixin:
                                     if changed:
                                         parms_changed = True
                                     continue
-                                parms_missed.append({
+                                parms_missed.append(dict({
                                     "node": node.path(),
                                     "parm": parm_name,
                                     "value": repr(parm_value)[:80],
-                                })
+                                }, **_miss_hint(node, parm_name, parm_value)))
+
+                        # STAGE-NOOP: a parm the node's current mode ignores
+                        # (disable-when / hide-when) took the value and does
+                        # nothing. Observe only; never fails the build.
+                        from .stage_noop import INACTIVE_NOTE, inactive_parms
+                        for nid in sorted_ids:
+                            if nid in existing_nids:
+                                continue
+                            names = list((node_map[nid].get("parms") or {}).keys())
+                            for entry in inactive_parms(id_to_hou[nid], names):
+                                noop_parms.append(dict(entry, node=id_to_hou[nid].path()))
+                                warnings.append("%s: %s" % (
+                                    id_to_hou[nid].path(),
+                                    INACTIVE_NOTE % (entry["parm"], entry["state"])))
 
                         # Read fixed literals again after ALL writes, so later
                         # parameters/aliases cannot quietly undo the recipe.
@@ -1325,6 +1408,15 @@ class SolarisGraphMixin:
                                     suggestion="Inspect the network; no verified connection is claimed.")
                             connections_made.append({"from": actual[0], "to": target.path(),
                                                      "input": link["input"], "output": actual[1]})
+                        # replace:true: name each old upstream that now feeds nothing.
+                        for link in plan["connections"]:
+                            old = link.get("replaced")
+                            old_node = hou.node(old) if old else None
+                            if old_node is not None and not old_node.outputs() \
+                                    and old not in orphaned:
+                                orphaned.append(old)
+                                warnings.append("%s now feeds nothing (replace:true rewired %s input %d)"
+                                                % (old, link["to"], link["input"]))
 
                         # Preserve the artist's comments and positions on reused nodes.
                         created_ids = {entry["id"] for entry in nodes_created}
@@ -1600,6 +1692,10 @@ class SolarisGraphMixin:
                     display_before, display_known),
                 "warnings": warnings,
                 "dry_run": False,
+                **({"parent_resolution": parent_plan.receipt()}
+                   if parent_plan.changed else {}),
+                **({"noop_parms": noop_parms} if noop_parms else {}),
+                **({"orphaned_upstream": orphaned} if orphaned else {}),
             }
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="solaris_graph:_handle_solaris_build_graph")

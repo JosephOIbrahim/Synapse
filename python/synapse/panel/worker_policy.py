@@ -133,6 +133,11 @@ SMALL_WINDOW_TOKENS = 16384
 # build, organize, light. ADVERTISEMENT ONLY: it narrows what the model is
 # shown and never grants a tool (each one still passes
 # is_tool_allowed_for_worker, and the configured allowlist still caps it).
+#
+# 2026-12-09 (Joe): + houdini_delete_node (request-scoped: only nodes this
+# request created), houdini_create_material, houdini_assign_material;
+# - synapse_add_explode_control, houdini_configure_light_linking
+# (light_by_role already writes light links). Flags ride on houdini_set_parm.
 COMPACT_WORKER_TOOLS = (
     "synapse_inspect_scene",
     "synapse_inspect_node",
@@ -140,14 +145,15 @@ COMPACT_WORKER_TOOLS = (
     "synapse_decide",
     "synapse_search",
     "synapse_solaris_build_graph",
-    "synapse_add_explode_control",
     "synapse_light_by_role",
     "houdini_layout_network",
-    "houdini_configure_light_linking",
     "houdini_create_node",
     "houdini_connect_nodes",
+    "houdini_delete_node",
     "houdini_set_parm",
     "houdini_get_parm",
+    "houdini_create_material",
+    "houdini_assign_material",
 )
 
 # A window this small cannot hold the short roster, the system prompt and an
@@ -164,10 +170,13 @@ COMPACT_WORKER_TOOLS = (
 # sends the system prompt without the network-context guidance
 # (system_prompt.without_context_guidance).
 TINY_WINDOW_TOKENS = 8192
+# 2026-12-09: houdini_configure_light_linking left the short roster, and
+# houdini_create_material (about 2,000 characters of schema) takes its place
+# here so the tiny roster stays the size the 8,192-token measurement allowed.
 TINY_WINDOW_DROPS = (
     "synapse_solaris_build_graph",
     "houdini_layout_network",
-    "houdini_configure_light_linking",
+    "houdini_create_material",
 )
 
 
@@ -246,7 +255,60 @@ def demo_tool_definitions() -> list[dict]:
                      "input_schema": deepcopy(RUN_RECIPE_INPUT_SCHEMA)}]
 
 
-def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None) -> tuple[bool, str]:
+# Tools the standard-mode worker may call ONLY on nodes the same request
+# created (core/request_scope.py). Joe's ruling 2026-12-09: the panel worker
+# may delete what it made this request; any other delete stays the artist's.
+# The consent ruling of 2026-08-18 is otherwise unchanged: the derived gate is
+# still 'review', and without a request record (or for any node this request
+# did not create) the call is refused with the nodes named. Value: the
+# argument names that carry node paths.
+REQUEST_SCOPED_TOOLS = {"houdini_delete_node": ("node",)}
+
+
+def _scoped_targets(tool_name: str, tool_input) -> list:
+    keys = REQUEST_SCOPED_TOOLS.get(tool_name, ())
+    targets = []
+    if isinstance(tool_input, dict):
+        for key in keys:
+            value = tool_input.get(key)
+            if isinstance(value, str):
+                targets.append(value)
+            elif isinstance(value, (list, tuple)):
+                targets.extend(v for v in value if isinstance(v, str))
+    return targets
+
+
+def _request_scoped_decision(tool_name, request_scope, tool_input) -> tuple[bool, str]:
+    """Allow a REQUEST_SCOPED_TOOLS call only when every node it names was
+    created by this request. Fails closed: no record, no input, no target."""
+    targets = _scoped_targets(tool_name, tool_input)
+    if request_scope is None or not targets:
+        return False, ("may only act on nodes created in this request; "
+                       "no request record or no node named")
+    outside = [t for t in targets if not request_scope.covers(t)]
+    if outside:
+        return False, ("it may only delete nodes created in this request, and "
+                       "%s existed before it. Nothing was deleted; tell the "
+                       "artist to delete %s in Houdini" % (
+                           ", ".join(outside),
+                           "it" if len(outside) == 1 else "them"))
+    return True, "request-scoped: deletes only nodes created in this request"
+
+
+def is_tool_advertised_for_worker(tool_name: str, *, profile: str | None = None) -> bool:
+    """Whether the worker is SHOWN ``tool_name``. Every allowed tool, plus the
+    request-scoped tools in standard mode: those are offered, and each call is
+    then checked against the request record at dispatch."""
+    if is_tool_allowed_for_worker(tool_name, profile=profile)[0]:
+        return True
+    if tool_name not in REQUEST_SCOPED_TOOLS or resolve_mode(profile) != _MODE_STANDARD:
+        return False
+    allowlist = active_tool_allowlist()
+    return allowlist is None or tool_name in allowlist
+
+
+def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
+                               request_scope=None, tool_input=None) -> tuple[bool, str]:
     """Decide whether the autonomous worker may invoke ``tool_name``.
 
     Returns ``(allowed, reason)``. ``reason`` is a one-line human-readable
@@ -266,7 +328,9 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None) ->
         tools whose derived gate is 'inform'. DENY anything gated
         review/approve/critical (execute_python, execute_vex, delete_node,
         renders, exports, prunes, pdg cooks) and any UNKNOWN tool
-        (fail-closed).
+        (fail-closed). Exception: REQUEST_SCOPED_TOOLS (delete_node) are
+        allowed when ``request_scope`` covers every node ``tool_input``
+        names -- nodes this same request created -- and refused otherwise.
     """
     mode = resolve_mode(profile)
 
@@ -323,6 +387,10 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None) ->
     # strict mode: nothing beyond read-only / knowledge.
     if mode == _MODE_STRICT:
         return False, "strict mode: only read-only tools permitted"
+
+    # standard mode: request-scoped tools (delete what this request created).
+    if tool_name in REQUEST_SCOPED_TOOLS:
+        return _request_scoped_decision(tool_name, request_scope, tool_input)
 
     # standard mode: explicit allowlist for the composite Solaris builders (L4).
     # 'review'-gated by derivation, but composites of inform-level, undo-wrapped
