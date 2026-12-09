@@ -536,6 +536,7 @@ class ClaudeWorker(QThread):
             if self._abort:
                 outcome = "stopped"
             _request_scope.end(getattr(self, "_request_scope", None))
+            self._request_scope = None   # a call after the turn has no record
             self._publish_terminal_messages(outcome)
             self._model_scope.active = False
             grant = getattr(self._provider, "_model_grant", None)
@@ -1087,9 +1088,16 @@ class ClaudeWorker(QThread):
         except Exception:
             pass
 
+        # The call carries this request's record token to the handler (the
+        # delete/unlock checks, core/request_scope.py); tool_input itself, used
+        # for logs and retry keys, never holds it.
+        from synapse.core.request_scope import dispatch_input
+        dispatch_args = dispatch_input(tool_name, tool_input,
+                                       getattr(self, "_request_scope", None))
+
         # --- Try MCP dispatch first (worker-thread safe) ---
         try:
-            mcp_result = try_mcp_tool_call(tool_name, tool_input)
+            mcp_result = try_mcp_tool_call(tool_name, dispatch_args)
             if mcp_result is not None:
                 mcp_result, is_error = unpack_tool_result(mcp_result)
                 if is_error:
@@ -1228,7 +1236,7 @@ class ClaudeWorker(QThread):
         request = ToolRequest(
             tool_use_id=tool_use_id,
             tool_name=tool_name,
-            tool_input=tool_input,
+            tool_input=dispatch_args,
         )
 
         self._dispatch_off_main(request)
@@ -1606,6 +1614,7 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     finally:
         timer.cancel()
         _request_scope.end(worker._request_scope)
+        worker._request_scope = None
         worker._model_scope.active = False
         grant = getattr(worker._provider, "_model_grant", None)
         if grant is not None:

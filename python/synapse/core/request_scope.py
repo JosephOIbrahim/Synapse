@@ -16,12 +16,24 @@ is process-wide state behind a lock. It holds paths, never ``hou`` objects,
 and is hou-free so both sides and the tests import it without Houdini.
 
 A path is covered when it is a recorded path or sits under one: a node inside
-a network this request created was created by this request too.
+a network this request created was created by this request too. A path with an
+empty, ``.`` or ``..`` segment is never covered: ``/obj/geo1/../box`` would
+pass a string test against ``/obj/geo1`` and ``hou.node()`` resolves it to
+``/obj/box``. The handlers also check the path Houdini resolved.
+
+The record reaches the handlers explicitly. The worker's call crosses to
+another thread (the in-Houdini ``/mcp`` endpoint, then ``run_on_main``), so a
+thread-local or contextvar would not arrive. Each record has a random token;
+the worker adds it to the call it dispatches under :data:`SCOPE_ARG`
+(:func:`dispatch_input`) and the handler looks it up among the OPEN records
+(:func:`for_token`). A closed record, a guessed token, or no token at all is
+not the request's record.
 """
 
 from __future__ import annotations
 
 import itertools
+import secrets
 import threading
 from typing import Dict, Iterable, List, Optional
 
@@ -29,14 +41,39 @@ _lock = threading.Lock()
 _active: Dict[int, "RequestScope"] = {}
 _ids = itertools.count(1)
 
+# The call argument that carries the caller's record token to the handler.
+# Added by the worker after its policy check; never in a tool schema.
+SCOPE_ARG = "_synapse_request_scope"
+
+# Tools whose handlers read the caller's record.
+SCOPE_CARRYING_TOOLS = frozenset({
+    "houdini_delete_node",          # delete: the resolved node must be covered
+    "houdini_create_node",          # unlock of a locked parent
+    "houdini_connect_nodes",        # unlock of the target's network
+    "synapse_solaris_build_graph",  # unlock of a locked parent
+})
+
 
 def _norm(path) -> Optional[str]:
+    """``path`` as a plain absolute node path, or None.
+
+    None for anything that is not a string starting with ``/``, and for any
+    path with an empty, ``.`` or ``..`` segment (one trailing ``/`` is
+    allowed): those are resolved by Houdini to a different node than the
+    string names, so no string test on them is safe."""
     if not isinstance(path, str):
         return None
     text = path.strip()
     if not text.startswith("/") or len(text) < 2:
         return None
-    return text.rstrip("/")
+    if text.endswith("/"):
+        text = text[:-1]
+    if any(seg in ("", ".", "..") for seg in text[1:].split("/")):
+        return None
+    return text
+
+
+normalize_path = _norm
 
 
 class RequestScope:
@@ -44,6 +81,7 @@ class RequestScope:
 
     def __init__(self, label: str = ""):
         self.id = next(_ids)
+        self.token = secrets.token_hex(16)
         self.label = label
         self._created: List[str] = []
         self._lock = threading.Lock()
@@ -104,8 +142,43 @@ def active_scopes() -> List[RequestScope]:
         return list(_active.values())
 
 
+def for_token(token) -> Optional[RequestScope]:
+    """The OPEN record with this token, or None (closed, unknown, not a
+    string)."""
+    if not isinstance(token, str) or not token or not token.isascii():
+        return None   # compare_digest raises on a non-ASCII str
+    with _lock:
+        for scope in _active.values():
+            if secrets.compare_digest(scope.token, token):
+                return scope
+    return None
+
+
+def from_payload(payload) -> Optional[RequestScope]:
+    """The caller's OPEN record named by ``payload[SCOPE_ARG]``, or None."""
+    if not isinstance(payload, dict):
+        return None
+    return for_token(payload.get(SCOPE_ARG))
+
+
+def dispatch_input(tool_name: str, tool_input, scope: Optional[RequestScope]):
+    """The arguments to dispatch: a copy of ``tool_input`` without any
+    supplied :data:`SCOPE_ARG`, plus the caller's token when ``tool_name``
+    reads it. The original (used for logs and retry keys) is not changed."""
+    if not isinstance(tool_input, dict):
+        return tool_input
+    out = {k: v for k, v in tool_input.items() if k != SCOPE_ARG}
+    if scope is not None and tool_name in SCOPE_CARRYING_TOOLS:
+        out[SCOPE_ARG] = scope.token
+    return out
+
+
 def created_in_active_request(path) -> bool:
-    """True when an open request created ``path`` (or a node it sits in)."""
+    """True when ANY open request created ``path`` (or a node it sits in).
+
+    Diagnostic only: never use it to grant anything. It cannot tell the
+    panel request from an external client or a stale thread; authority
+    checks take the caller's own record (:func:`from_payload`)."""
     return any(scope.covers(path) for scope in active_scopes())
 
 

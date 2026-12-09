@@ -14,12 +14,20 @@ instead:
    in the reply.
 2. **Unlock** -- any other locked asset, when the ``unlock_locked_assets``
    setting allows it. The default, ``created_this_request``, allows it only
-   for an asset this same request created (``core/request_scope.py``).
+   for an asset the CALLER's request created: the handler passes the record
+   its call carries (``core/request_scope.py``, ``from_payload``). Another
+   open request's record does not count, and no record means no unlock.
    ``allowEditingOfContents()`` runs inside the caller's undo group, so the
    artist's one Ctrl+Z puts the lock back (probed on hython 22.0.400,
    2026-12-09: undo restores ``isLockedHDA() == True`` and
-   ``matchesCurrentDefinition() == True``). ``matchCurrentDefinition()`` is
-   never called: it re-locks by discarding edits.
+   ``matchesCurrentDefinition() == True``). ``matchCurrentDefinition()``
+   re-locks by discarding edits, so it is called in one case only: the same
+   call unlocked the asset and then failed before it created or wired
+   anything (:meth:`ParentPlan.relock_on_failure`). The contents still match
+   the definition then, so nothing is discarded. A failure after anything
+   was made leaves the asset unlocked with the partial work, for the
+   artist's Ctrl+Z; build_graph's failure path keeps its own one-step
+   undo.
 3. **Refuse** -- a locked node the artist already had, or the setting is
    ``never``, or the type is in ``NEVER_UNLOCK_TYPES``: a clear error naming
    the node, its editable networks, and the downstream route that changes
@@ -33,9 +41,9 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..core import request_scope
 from ..core.errors import SynapseUserError
 
 _log = logging.getLogger(__name__)
@@ -107,15 +115,54 @@ def _inside_locked(node) -> bool:
         return False
 
 
+_VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
+
+
+def core_type_name(name) -> str:
+    """The core name of a full node type name.
+
+    Houdini's form is ``[scope_network::][namespace::]name[::version]``.
+    ``studio::sopcreate::1.0`` and ``sopcreate::2.0`` both read
+    ``sopcreate``; ``studio::sopcreate`` reads ``sopcreate`` (a two-part
+    name is ``name::version`` only when the second part is a version
+    number). Scope-network parts carry a ``/`` (``Lop/subnet``) and are
+    dropped."""
+    if not isinstance(name, str) or not name:
+        return ""
+    parts = name.split("::")
+    while len(parts) > 1 and "/" in parts[0]:
+        parts = parts[1:]
+    if len(parts) == 1:
+        return parts[0]
+    if len(parts) == 2:
+        return parts[0] if _VERSION_RE.match(parts[1]) else parts[1]
+    return parts[-2] if _VERSION_RE.match(parts[-1]) else parts[-1]
+
+
 def type_base(node) -> str:
-    """The node's type name without namespace version (``sopcreate::2.0``
-    reads ``sopcreate``)."""
+    """The node type's core name, without scope, namespace or version
+    (``studio::sopcreate::1.0`` reads ``sopcreate``).
+
+    Asks Houdini first (``NodeType.nameComponents()``: scope network,
+    namespace, name, version); falls back to parsing ``name()``."""
     try:
-        name = node.type().name()
+        node_type = node.type()
     except Exception as exc:  # noqa: BLE001
         _log.debug("locked_hda: %s", exc)
         return ""
-    return str(name).split("::")[0] if isinstance(name, str) else ""
+    try:
+        parts = node_type.nameComponents()
+        if (isinstance(parts, (tuple, list)) and len(parts) == 4
+                and isinstance(parts[2], str) and parts[2]):
+            return parts[2]
+    except Exception as exc:  # noqa: BLE001 -- older/fake type: parse the name
+        _log.debug("locked_hda: %s", exc)
+    try:
+        name = node_type.name()
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("locked_hda: %s", exc)
+        return ""
+    return core_type_name(name)
 
 
 def _category_name(node) -> str:
@@ -321,6 +368,15 @@ class ParentPlan:
         if self.unlock is not None:
             self.unlock.allowEditingOfContents()
 
+    def relock_on_failure(self):
+        """Context manager for the build that follows :meth:`apply`.
+
+        On an exception, when this plan unlocked an asset and the caller
+        never called ``guard.touched()`` (nothing created or wired inside),
+        re-lock it with ``matchCurrentDefinition()`` so a failed call leaves
+        no unlocked asset behind. Never masks the original exception."""
+        return _RelockGuard(self)
+
     def receipt(self, dry_run: bool = False) -> Dict[str, Any]:
         """The ``parent_resolution`` block for the reply."""
         out: Dict[str, Any] = {"requested": self.requested,
@@ -330,9 +386,40 @@ class ParentPlan:
         return out
 
 
-def _may_unlock(owner) -> Tuple[bool, str]:
+class _RelockGuard:
+    __slots__ = ("_plan", "_touched", "relocked")
+
+    def __init__(self, plan):
+        self._plan = plan
+        self._touched = False
+        self.relocked = False
+
+    def touched(self) -> None:
+        """Something was created or wired inside: never re-lock."""
+        self._touched = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        owner = self._plan.unlock
+        if exc_type is None or owner is None or self._touched:
+            return False
+        try:
+            if is_locked_hda(owner):
+                return False
+            owner.matchCurrentDefinition()
+            self.relocked = True
+        except Exception as relock_exc:  # noqa: BLE001 -- the original error wins
+            _log.warning("locked_hda: could not re-lock %s after a failed "
+                         "call: %s", _path(owner), relock_exc)
+        return False
+
+
+def _may_unlock(owner, scope=None) -> Tuple[bool, str]:
     """Whether the active setting lets SYNAPSE unlock ``owner``, and if not,
-    the sentence that says why."""
+    the sentence that says why. ``scope`` is the caller's own request record
+    (None: the call carries none, so ``created_this_request`` refuses)."""
     if type_base(owner) in NEVER_UNLOCK_TYPES:
         return False, ("SYNAPSE never unlocks a %s: its inside is driven by "
                        "its own parameters." % type_base(owner))
@@ -341,20 +428,25 @@ def _may_unlock(owner) -> Tuple[bool, str]:
         return True, ""
     if mode == UNLOCK_NEVER:
         return False, "Unlocking locked assets is switched off (%s=never)." % UNLOCK_SETTING
-    if request_scope.created_in_active_request(_path(owner)):
+    if scope is None:
+        return False, ("This call carries no request record, and SYNAPSE only "
+                       "unlocks assets it created in the same request.")
+    # The resolved node's own path: a string the caller sent is never judged.
+    if scope.covers(_path(owner)):
         return True, ""
     return False, ("It was already in the scene before this request, and "
                    "SYNAPSE only unlocks assets it created in the same request.")
 
 
-def plan_parent(node, *, allow_redirect: bool = True) -> ParentPlan:
+def plan_parent(node, *, allow_redirect: bool = True, scope=None) -> ParentPlan:
     """Decide where a create under ``node`` goes. Raises the refusal.
 
     No Houdini state changes here: an unlock is only planned, and the caller
     applies it inside its undo group (:meth:`ParentPlan.apply`).
     ``allow_redirect=False`` is for edits to nodes that already exist in
     ``node`` (a wire): they cannot move to another network, so only the unlock
-    or the refusal applies."""
+    or the refusal applies. ``scope`` is the caller's request record
+    (``request_scope.from_payload(payload)``)."""
     requested = _path(node)
     owner = locked_owner(node)
     if owner is None:
@@ -369,7 +461,7 @@ def plan_parent(node, *, allow_redirect: bool = True) -> ParentPlan:
                 note="built inside %s (the editable network of %s, a "
                      "locked asset)" % (_path(target), requested))
 
-    allowed, why = _may_unlock(owner)
+    allowed, why = _may_unlock(owner, scope)
     if not allowed:
         raise refusal(owner, reason=why)
     return ParentPlan(

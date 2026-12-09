@@ -14,9 +14,23 @@ Two checks, both observe-only, neither ever fails the call:
    current mode ignores it. Cheap, no cook, any node type.
 2. **Stage unchanged** -- the node is a LOP (or sits inside one, like a SOP
    in a SOP Create): the LOP's active layer is exported and hashed before
-   and after the write. Same hash => the stage did not change. Reading the
-   layer cooks that LOP if it is dirty (the cook the viewport makes for a
-   displayed node); a layer larger than ``MAX_LAYER_CHARS`` skips the check.
+   and after the write. Same hash => the write may not have changed the
+   stage. The note says "may": the active layer is not the whole stage.
+   Skipped where that hash cannot see the change (:func:`layer_hash_blind`):
+   a SOP Create / SOP Import in reference mode (``asreference``; its SOPs
+   reach the stage through a reference, not the active layer) and a
+   sublayer / loadlayer LOP (it changes the layer stack). Also skipped for
+   a write with a ``frame`` or a non-default ``mode`` (handlers.py): a key
+   at another frame or a write to the source leaves the current frame
+   alone by design.
+
+   A LOP that is dirty before the write is not compared: it has no cooked
+   state to compare against, and the before-read would cook it on the main
+   thread only for the write to dirty it again. The after-read runs only
+   when a before-hash exists. A layer longer than ``MAX_LAYER_CHARS`` skips
+   the check; that test runs after the export, because no cheaper size
+   measure was found (a spec walk is O(prims) in Python, about half the
+   export's time at 425 prims, and blind to array size).
 
 ``SYNAPSE_STAGE_NOOP_CHECK=0`` switches both off. hou-free: every Houdini call
 goes through the node object passed in.
@@ -39,8 +53,17 @@ CHECK_ENV_VAR = "SYNAPSE_STAGE_NOOP_CHECK"
 MAX_LAYER_CHARS = 2_000_000
 
 STAGE_UNCHANGED_NOTE = (
-    "the write landed but the stage did not change; this parm may be inactive "
-    "in the node's current mode -- check the controlling menu/toggle")
+    "the write landed but may not have changed the stage (the node's layer "
+    "is the same); this parm may be inactive in the node's current mode -- "
+    "check the controlling menu/toggle")
+
+# LOPs whose edit is not in their active layer's text (probed on hython
+# 22.0.400, 2026-12-09: both types exist in the Lop category).
+LAYER_STACK_TYPES = frozenset({"sublayer", "loadlayer"})
+# LOPs that bring SOPs in, and the toggle that loads them as a reference
+# (``asreference``, the same name on both; same probe).
+SOP_BRIDGE_TYPES = frozenset({"sopcreate", "sopimport"})
+REFERENCE_TOGGLE = "asreference"
 INACTIVE_NOTE = (
     "the write landed, but %s is %s in the node's current mode, so it has no "
     "effect until the controlling menu/toggle enables it")
@@ -61,15 +84,17 @@ PATH_PARM_ROUTES = {
 }
 
 
+def _core_type(node) -> str:
+    from .locked_hda import type_base
+    return type_base(node)
+
+
 def path_route(node, name: str) -> Optional[str]:
     """The sentence naming the parm that really sets the prim path, when
     ``name`` is a path parm a model often writes by mistake."""
-    try:
-        base = str(node.type().name()).split("::")[0]
-    except Exception as exc:  # noqa: BLE001
-        _log.debug("stage_noop: %s", exc)
+    if node is None:
         return None
-    return PATH_PARM_ROUTES.get((base, name))
+    return PATH_PARM_ROUTES.get((_core_type(node), name))
 
 
 def enabled() -> bool:
@@ -102,13 +127,43 @@ def owning_lop(node):
     return None
 
 
+def layer_hash_blind(lop) -> bool:
+    """True when the active layer's text cannot show this LOP's change: a
+    sublayer / loadlayer LOP, or a SOP Create / SOP Import loading its SOPs
+    as a reference. Never raises."""
+    try:
+        base = _core_type(lop)
+        if base in LAYER_STACK_TYPES:
+            return True
+        if base in SOP_BRIDGE_TYPES:
+            toggle = lop.parm(REFERENCE_TOGGLE)
+            return toggle is not None and bool(toggle.eval())
+    except Exception as exc:  # noqa: BLE001 -- unsure: do not claim a no-op
+        _log.debug("stage_noop: %s", exc)
+        return True
+    return False
+
+
+def _needs_cook(lop) -> bool:
+    """True when the LOP is dirty. Its layer then holds no state the artist
+    has seen, so there is nothing to compare, and reading it would cook the
+    LOP on the main thread once before the write and again after it.
+    ``needsToCook()`` does not cook (hython 22.0.400, 2026-12-09: cookCount
+    unchanged by the call). Strict bool, as for isLockedHDA."""
+    try:
+        return lop.needsToCook() is True
+    except Exception as exc:  # noqa: BLE001 -- unknown: compare as before
+        _log.debug("stage_noop: %s", exc)
+        return False
+
+
 def capture(node) -> Optional[str]:
     """A hash of the owning LOP's active layer, or None (not a LOP, too big,
-    switched off, or anything fails)."""
+    switched off, blind to this change, or anything fails)."""
     if node is None or not enabled():
         return None
     lop = owning_lop(node)
-    if lop is None:
+    if lop is None or layer_hash_blind(lop) or _needs_cook(lop):
         return None
     try:
         return _layer_hash(lop)

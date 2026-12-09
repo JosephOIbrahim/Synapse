@@ -140,7 +140,13 @@ def _network_explain_payload(args: dict) -> dict:
 
 
 def _delete_node_payload(args: dict) -> dict:
-    return {"node": args["node"]}
+    payload = {"node": args["node"]}
+    # The panel worker's request record (core/request_scope.py): the handler
+    # checks the node Houdini resolves against it.
+    from synapse.core.request_scope import SCOPE_ARG
+    if SCOPE_ARG in args:
+        payload[SCOPE_ARG] = args[SCOPE_ARG]
+    return payload
 
 
 # =========================================================================
