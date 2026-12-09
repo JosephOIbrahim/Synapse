@@ -94,3 +94,19 @@ def test_an_unknown_tool_passes_through_unchanged():
     tool = {"name": "synapse_not_in_the_map", "description": "x" * 900,
             "input_schema": {"type": "object", "properties": {"a": {"type": "string", "description": "y"}}}}
     assert wp._small_window_text(tool) is tool
+
+
+def test_tool_text_names_only_real_tools(registry):
+    """12-09 dead-end audit: set_parm pointed at houdini_inspect_node, which
+    does not exist; build_graph pointed at assemble_chain, which the short
+    roster does not carry."""
+    names = {t["name"] for t in registry}
+    assert "houdini_inspect_node" not in names
+    assert "synapse_inspect_node" in names
+    for tool in registry:
+        assert "houdini_inspect_node" not in json.dumps(tool), tool["name"]
+    short = {t["name"]: t for t in wp.fit_roster_to_window(registry, 16384)}
+    assert "synapse_solaris_assemble_chain" not in short
+    graph = json.dumps(short["synapse_solaris_build_graph"])
+    assert "assemble_chain" not in graph
+    assert "Each wire into a merge needs its own input index." in graph

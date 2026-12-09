@@ -234,7 +234,7 @@ TOOL_DEFS: list[tuple] = [
      "unless every one of them can be. "
      "For USD/Solaris nodes, parameter names are encoded "
      "(e.g. xn__inputsintensity_i0a not 'intensity'). "
-     "Use houdini_inspect_node first to discover exact names. "
+     "Use synapse_inspect_node first to discover exact names. "
      "The reply carries `observed`, the value the parameter holds after the "
      "write, and `mismatch` when the parameter did not take it. An animated "
      "or channel-referenced parameter is refused unless `mode` says how to "

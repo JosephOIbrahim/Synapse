@@ -272,13 +272,14 @@ SMALL_WINDOW_TEXT.update({
         "(no nodes/connections). Or give nodes and connections. Insert between "
         "existing A->B: reference A and B with existing:true, wire A->new->B, mark "
         "the last wire insert:true; no template, no display_node. "
+        "Each wire into a merge needs its own input index. "
         "recipe=scatter_instances builds the Scatter recipe. Checks nodes and "
         "wires, not the rendered look.",
         None,
         {"parent": "LOP network, default /stage", "nodes": "Nodes to build, or existing:true references",
          "nodes.id": "Graph id for connections", "nodes.type": "LOP node type",
          "nodes.parms": "Parm values", "nodes.existing": "Artist node, wiring only",
-         "connections.input": "Target input; merge order matters",
+         "connections.input": "Target input; one per wire into a merge, higher is stronger",
          "connections.insert": "Splice into this occupied input",
          "connections.replace": "Rewire an occupied input",
          "display_node": "Node id to display (auto if omitted)",
