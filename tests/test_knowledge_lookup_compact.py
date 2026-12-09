@@ -229,3 +229,59 @@ def test_the_prompt_sends_node_questions_to_the_lookup_first():
     start = full.index("For a question about a Houdini node type")
     end = full.index("to answer a question.", start)
     assert full[start:end] in other
+
+
+# ---------------------------------------------------------------------------
+# Ranking (2026-12-09 follow-up): best match first, at most MAX_MATCHES lines.
+# ---------------------------------------------------------------------------
+
+def _names(answer):
+    """Internal names of the matched parm lines, in reply order."""
+    out = []
+    for ln in answer.splitlines():
+        if " -> " in ln and not ln.endswith(":"):     # not the header line
+            out.append(ln.split(" -> ", 1)[1].split(" ", 1)[0])
+    return out
+
+
+@pytest.mark.parametrize("node, words, context, expected", [
+    ("sopcreate", "root prim path", None, "pathprefix"),
+    ("assignmaterial", "specify material", None, "matspecmethod1"),
+    ("domelight", "texture", None, "xn__inputstexturefile_r3ah"),
+    ("camera", "aspect ratio", "lop", "aspectratio"),
+    ("karmarendersettings", "xpu", None, "engine"),
+    ("karmarendersettings", "path traced samples", None, "pathtracedsamples"),
+])
+def test_the_expected_parm_is_in_the_top_three(index, node, words, context, expected):
+    names = _names(_ask(index, node, words, context)["answer"])
+    assert expected in names[:3], (expected, names)
+
+
+def test_root_prim_path_puts_pathprefix_and_primpath_first(index):
+    answer = _ask(index, "sopcreate", "root prim path")["answer"]
+    assert _names(answer)[:2] == ["pathprefix", "primpath"]
+    assert "Load As Reference" in _line(answer, "primpath")
+
+
+def test_a_label_phrase_outranks_a_name_or_doc_match(index):
+    names = _names(_ask(index, "karmarendersettings", "path traced samples")["answer"])
+    assert names[0] == "pathtracedsamples"
+    # xpu is only a menu token on engine, and only doc text on pathtracedsamples.
+    assert _names(_ask(index, "karmarendersettings", "xpu")["answer"])[:2] == [
+        "engine", "pathtracedsamples"]
+
+
+def test_matches_are_capped_with_a_count_of_the_rest(index):
+    answer = _ask(index, "karmarendersettings", "samples")["answer"]
+    assert len(_names(answer)) == kc.MAX_MATCHES
+    assert "more matches; ask with narrower words." in answer
+
+
+def test_curated_notes_cite_existing_parms(index):
+    """Every curated note names a parm the catalogue has on that node."""
+    from synapse.validation.catalog import Catalog
+    root = kc.catalog_root(RAG, "22.0.400")
+    for (ntype, pname), note in kc.CURATED_NOTES.items():
+        names = {p["name"] for p in Catalog(root).signature("Lop", ntype)}
+        assert pname in names, (ntype, pname)
+        assert len(note) <= 110
