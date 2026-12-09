@@ -3,11 +3,40 @@ import argparse
 import configparser
 import ctypes
 import json
+import os
 from pathlib import Path
 import sys
 
-from synapse_setup import discovery, engine
+from synapse_setup import discovery, engine, native_policy, registration
 from synapse_setup.safety import SetupError, atomic_write, json_bytes, read_json, maintenance_lock, no_links
+
+
+def stored_native_choice(pref, hfs, environ):
+    """Read-only: MONETA_NATIVE stored in an existing SYNAPSE registration, or None."""
+    folder = Path(pref) / "packages"
+    scan_env = dict(environ, HOUDINI_USER_PREF_DIR=str(pref), HFS=str(hfs))
+    values = [registration.native_choice(read_json(path)) for path in engine.registrations(folder, scan_env)]
+    return next((v for v in values if v is not None), None)
+
+
+def native_request(installations, environ):
+    """True when Setup will try native on some discovered preference folder.
+
+    Mirrors native_policy.resolve(): a choice stored in an existing registration
+    wins over the inherited MONETA_NATIVE, so a stored OFF cancels the env var.
+    """
+    inherited = environ.get("MONETA_NATIVE")
+    effective = []
+    for entry in installations:
+        for pref in entry.get("preferences") or []:
+            try:
+                stored = stored_native_choice(pref["path"], entry.get("hfs", ""), environ)
+            except (SetupError, OSError, ValueError):
+                stored = None
+            effective.append(inherited if stored is None else stored)
+    if not effective:
+        effective.append(inherited)
+    return any(native_policy.native_requested(value) for value in effective)
 
 
 def main(argv=None):
@@ -28,9 +57,24 @@ def main(argv=None):
     try:
         if args.action == "discover":
             result = discovery.discover()
+            default, warning = 0, None
+            if native_request(result["installations"], os.environ):
+                try:
+                    policy = native_policy.policy()
+                except (SetupError, OSError, ValueError, KeyError):
+                    warning = "MONETA_NATIVE is on, but the native artifact policy could not be read; the default build was not changed."
+                else:
+                    default, warning = native_policy.default_installation(result["installations"], policy, True)
+                result["default"] = default
+                if warning:
+                    result["warning"] = warning
             if args.ini:
                 config = configparser.ConfigParser(interpolation=None)
                 config["discovery"] = {"count": str(len(result["installations"]))}
+                if "default" in result:
+                    config["discovery"]["default"] = str(result["default"])
+                if result.get("warning"):
+                    config["discovery"]["warning"] = result["warning"]
                 for i, entry in enumerate(result["installations"]):
                     prefs = entry["preferences"]
                     config[str(i)] = {"hfs": entry["hfs"], "version": entry["version"], "python": entry["python"], "tested": str(int(entry["tested"])),

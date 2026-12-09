@@ -81,6 +81,34 @@ def supported(target, p):
                for row in p["manifest"]["supported_hosts"])
 
 
+REQUESTED = {"1", "true", "on", "yes", "auto", "require"}
+
+
+def native_requested(value):
+    """True when an inherited MONETA_NATIVE value asks for the native backend."""
+    return isinstance(value, str) and value.strip().lower() in REQUESTED
+
+
+def default_installation(installations, p, requested):
+    """Pure: the build index the Choose Houdini step preselects, and an optional warning.
+
+    Without a native request the discovery order is kept (index 0). With one, the
+    newest build that the pinned artifact supports (exact Houdini, Python, platform
+    and bits) wins, because resolve() refuses native on any other host. If none is
+    supported, index 0 stays and the warning names the supported builds.
+    """
+    if not requested:
+        return 0, None
+    hits = [i for i, entry in enumerate(installations) if supported(entry, p)]
+    if hits:
+        return max(hits, key=lambda i: tuple(int(x) for x in installations[i]["version"].split("."))), None
+    names = ", ".join("Houdini %s with Python %s" % (row.get("houdini"), row.get("python_full"))
+                      for row in p["manifest"]["supported_hosts"])
+    return 0, ("MONETA_NATIVE is on, but no installed Houdini build is supported by the native Moneta artifact. "
+               "Supported: " + (names or "none") + ". Setup will refuse native memory on another build; "
+               "install a supported build or set MONETA_NATIVE=0.")
+
+
 def _external(previous, p):
     row = next((r for r in registration.environment_entries(previous) if r["var"] == "PYTHONPATH"), None)
     for name in registration._paths(row) if row else []:
