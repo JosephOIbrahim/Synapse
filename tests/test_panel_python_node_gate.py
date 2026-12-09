@@ -493,3 +493,60 @@ def test_dispatch_allows_a_wrangle_direct_and_through_the_gateway(h):
         assert result.get("is_error") is not True and dispatched == [name], result
         result, dispatched = h.via_gateway(name, args)
         assert result.get("is_error") is not True and dispatched == [name], result
+
+
+# --------------------------------------------------------------------------
+# Shell commands: the same ruling by another language
+# --------------------------------------------------------------------------
+
+def test_every_shell_type_is_in_its_catalogue_and_clashes_with_nothing(catalogue):
+    for category, names in wp.SHELL_NODE_TYPES.items():
+        cores = {core_type_name(full).lower() for full in catalogue[category]}
+        for name in names:
+            assert name in cores, (category, name)
+    listed = {(c, n) for c, names in wp.SHELL_NODE_TYPES.items() for n in names}
+    clashes = [(c, full) for c, types_ in catalogue.items() for full in types_
+               if core_type_name(full).lower() in wp._SHELL_TYPE_NAMES
+               and (c, core_type_name(full).lower()) not in listed]
+    assert not clashes, clashes
+
+
+def test_every_shell_parm_is_a_catalogue_parm(catalogue):
+    names = {p["name"] for types_ in catalogue.values()
+             for entry in types_.values() for p in entry.get("parms", [])}
+    for parm in wp.SHELL_COMMAND_PARMS:
+        assert parm in names, parm
+
+
+@pytest.mark.parametrize("mode", _GATED_MODES)
+def test_unix_sop_and_shell_rop_are_refused(monkeypatch, mode):
+    _mode(monkeypatch, mode)
+    for spelling in ("unix", "Unix", "sop_unix", "shell", "shell::1.0"):
+        allowed, reason = _allowed("houdini_create_node",
+                                   {"parent": "/obj/geo1", "type": spelling})
+        assert not allowed, (mode, spelling)
+        if mode in ("standard", "strict"):
+            assert reason == wp.SHELL_NODE_REFUSAL, (mode, spelling, reason)
+
+
+@pytest.mark.parametrize("parm", ["cmd", "rendercommand", "pdg_command",
+                                  "soho_pipecmd", "execute", "lua"])
+def test_shell_command_parms_are_refused(parm):
+    allowed, reason = _allowed("houdini_set_parm",
+                               {"node": "/stage/usdrender_rop1", "parm": parm, "value": "x"})
+    assert not allowed and reason == wp.SHELL_NODE_REFUSAL, parm
+    assert not _allowed("synapse_solaris_build_graph", {"nodes": [
+        {"id": "a", "type": "usdrender_rop", "parms": {parm: "x"}}]})[0]
+
+
+def test_shell_gate_holds_through_dispatch_and_gateway(h):
+    args = {"parent": "/obj/geo1", "type": "unix"}
+    for result, dispatched in (h.direct("houdini_create_node", args),
+                               h.via_gateway("houdini_create_node", args)):
+        assert result["is_error"] is True and dispatched == []
+        assert "shell commands" in result["content"]
+
+
+def test_unrestricted_allows_shell(monkeypatch):
+    _mode(monkeypatch, "unrestricted")
+    assert _allowed("houdini_create_node", {"parent": "/obj/geo1", "type": "unix"})[0]

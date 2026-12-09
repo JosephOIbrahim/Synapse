@@ -466,6 +466,31 @@ _CODE_PARM_KEYS = frozenset(
     _SEPARATORS_RE.sub("", name.replace("#", "").lower())
     for name in PYTHON_CODE_PARMS)
 
+# Shell commands: the same ruling, by another language. The Unix SOP runs its
+# command on every cook (so on display, with no render or TOP cook between);
+# the Shell ROP and the render/TOP command lines run when the artist renders
+# or cooks. Source: catalogue String parms on 22.0.400 labelled Command,
+# Unix Command, Run Command, Render Command, Server Command, Pre Shell, or
+# Custom Lua Commands, 2026-12-09. 'execute' is also every ROP's Render
+# button (a Button: writing it is refused too, harmlessly).
+SHELL_NODE_REFUSAL = ("I can't create or edit nodes that run shell commands "
+                      "from the panel; that runs code. You can add it "
+                      "yourself, or I can do it with VEX.")
+SHELL_NODE_TYPES = {
+    "Driver": ("shell",),
+    "Sop": ("unix",),
+}
+_SHELL_TYPE_NAMES = frozenset(
+    name for names in SHELL_NODE_TYPES.values() for name in names)
+SHELL_COMMAND_PARMS = frozenset({
+    "cmd", "execute", "rendercommand", "soho_pipecmd", "hq_rendercommand",
+    "pdg_command", "customcommand", "ffmpegcommand", "commandprefix",
+    "startupcmdline", "hqueue_preshell", "tractor_preshell", "command_control",
+    "customargs", "lua", "luascript",
+})
+_SHELL_PARM_KEYS = frozenset(
+    _SEPARATORS_RE.sub("", name.lower()) for name in SHELL_COMMAND_PARMS)
+
 # HScript expression functions that run code. A string parm evaluates
 # backticks, and on 22.0.400 (hython probe, same day) `pythonexprs(...)`,
 # `run(...)` and `system(...)` in a plain string value all executed. The
@@ -496,8 +521,22 @@ def is_python_node_type(type_name) -> bool:
     every type_alias spelling is tried ('Python Script', 'lop_pythonscript',
     'sop_python', 'pythonscript::9.9'). Any core name starting with 'python'
     counts."""
+    flats = _type_forms(type_name)
+    return bool(flats & _PYTHON_TYPE_NAMES) or any(
+        flat.startswith("python") for flat in flats)
+
+
+def is_shell_node_type(type_name) -> bool:
+    """Whether ``type_name`` (read as is_python_node_type reads it) names a
+    node that runs a shell command (SHELL_NODE_TYPES)."""
+    return bool(_type_forms(type_name) & _SHELL_TYPE_NAMES)
+
+
+def _type_forms(type_name) -> set:
+    """Every spelling the create handlers could resolve ``type_name`` to,
+    lower case, separators out. Empty for a non-string."""
     if not isinstance(type_name, str):
-        return False
+        return set()
     from synapse.core.type_alias import _forms
     from synapse.server.locked_hda import core_type_name
     given = type_name.strip()
@@ -507,29 +546,51 @@ def is_python_node_type(type_name) -> bool:
         candidates.add(core_type_name(item).lower())
     for item in list(candidates):
         candidates.update(_forms(item, "", every_prefix=True))
-    for item in candidates:
-        flat = _SEPARATORS_RE.sub("", item)
-        if item in _PYTHON_TYPE_NAMES or flat in _PYTHON_TYPE_NAMES:
-            return True
-        if flat.startswith("python"):
-            return True
-    return False
+    return {_SEPARATORS_RE.sub("", item) for item in candidates} | candidates
+
+
+def _parm_folds(parm_name) -> set:
+    """``parm_name`` and every set_parm name-repair rewrite of it, folded:
+    lower case, separators out; each also without a multiparm number."""
+    if not isinstance(parm_name, str):
+        return set()
+    from synapse.core.parm_repair import _forms
+    names = {parm_name, parm_name.strip()}
+    names.update(_forms(parm_name.strip(), {}))
+    folds = set()
+    for name in names:
+        folded = _SEPARATORS_RE.sub("", name.replace("#", "").lower())
+        folds.update((folded, _DIGITS_RE.sub("", folded)))
+    return folds
 
 
 def is_code_parm_name(parm_name) -> bool:
     """Whether ``parm_name`` is, or the set_parm name repair could turn it
     into, a parameter that holds code (PYTHON_CODE_PARMS). Folded: lower
     case, separators out, a multiparm instance number dropped."""
-    if not isinstance(parm_name, str):
-        return False
-    from synapse.core.parm_repair import _forms
-    names = {parm_name, parm_name.strip()}
-    names.update(_forms(parm_name.strip(), {}))
-    for name in names:
-        folded = _SEPARATORS_RE.sub("", name.replace("#", "").lower())
-        if folded in _CODE_PARM_KEYS or _DIGITS_RE.sub("", folded) in _CODE_PARM_KEYS:
-            return True
-    return False
+    return bool(_parm_folds(parm_name) & _CODE_PARM_KEYS)
+
+
+def is_shell_parm_name(parm_name) -> bool:
+    """Whether ``parm_name`` (folded as is_code_parm_name folds it) is a
+    shell command parm (SHELL_COMMAND_PARMS)."""
+    return bool(_parm_folds(parm_name) & _SHELL_PARM_KEYS)
+
+
+def _type_reason(type_name):
+    if is_python_node_type(type_name):
+        return PYTHON_NODE_REFUSAL
+    if is_shell_node_type(type_name):
+        return SHELL_NODE_REFUSAL
+    return None
+
+
+def _parm_reason(parm_name):
+    if is_code_parm_name(parm_name):
+        return PYTHON_NODE_REFUSAL
+    if is_shell_parm_name(parm_name):
+        return SHELL_NODE_REFUSAL
+    return None
 
 
 def runs_code_in_value(value) -> bool:
@@ -567,21 +628,27 @@ def _python_code_reason(tool_input, depth=0):
     if not isinstance(tool_input, dict):
         return None
     for key in _TYPE_KEYS:
-        if is_python_node_type(tool_input.get(key)):
-            return PYTHON_NODE_REFUSAL
+        reason = _type_reason(tool_input.get(key))
+        if reason:
+            return reason
     for key in _TYPE_LIST_KEYS:
         items = tool_input.get(key)
-        if isinstance(items, (list, tuple)) and any(
-                is_python_node_type(item) for item in items):
-            return PYTHON_NODE_REFUSAL
+        if isinstance(items, (list, tuple)):
+            for item in items:
+                reason = _type_reason(item)
+                if reason:
+                    return reason
     for key in _PARM_NAME_KEYS:
-        if is_code_parm_name(tool_input.get(key)):
-            return PYTHON_NODE_REFUSAL
+        reason = _parm_reason(tool_input.get(key))
+        if reason:
+            return reason
     for key in _PARM_DICT_KEYS:
         parms = tool_input.get(key)
         if isinstance(parms, dict):
-            if any(is_code_parm_name(name) for name in parms):
-                return PYTHON_NODE_REFUSAL
+            for name in parms:
+                reason = _parm_reason(name)
+                if reason:
+                    return reason
             if _value_runs_code(parms, depth + 1):
                 return _CODE_EXPRESSION_REFUSAL
     for key in _VALUE_KEYS:
