@@ -753,6 +753,66 @@ def _failure_receipt_data(exc: BaseException) -> Optional[Dict]:
     return data
 
 
+def _with_noop_check(handler):
+    """STAGE-NOOP: a set_parm write can land and change nothing (a parm the
+    node's current mode ignores). Observe around the write and add
+    ``noop_warning`` to the reply; never fail the call. A flags write is not
+    a parm write, so it passes straight through."""
+    import functools
+
+    @functools.wraps(handler)
+    def _wrapped(self, payload):
+        if not isinstance(payload, dict) or payload.get("flags") is not None:
+            return handler(self, payload)
+        before, target = _noop_before(payload)
+        result = handler(self, payload)
+        return _noop_annotate(payload, result, before, target)
+
+    return _wrapped
+
+
+def _noop_before(payload: Dict):
+    """(before-hash, node path) for the STAGE-NOOP check, (None, path) when it
+    does not apply. Never raises."""
+    node_path = payload.get("node")
+    if not HOU_AVAILABLE or not isinstance(node_path, str):
+        return None, None
+    try:
+        from . import stage_noop
+        if not stage_noop.enabled():
+            return None, None
+        from .main_thread import run_on_main
+        return run_on_main(lambda: stage_noop.capture(hou.node(node_path)),
+                           label="handlers:set_parm_noop_before"), node_path
+    except Exception as exc:  # noqa: BLE001 -- observation only
+        _log.debug("set_parm: no-op check skipped: %s", exc)
+        return None, node_path
+
+
+def _noop_annotate(payload: Dict, result, before, node_path):
+    """Add ``noop_warning`` to a successful set_parm reply when the written
+    parm is inactive in the node's mode or the stage did not change."""
+    if not isinstance(result, dict) or not node_path:
+        return result
+    try:
+        from . import stage_noop
+        from .main_thread import run_on_main
+
+        def _after():
+            node = hou.node(node_path)
+            after = stage_noop.capture_after(node) if before else None
+            inactive = stage_noop.inactive_parms(
+                node, stage_noop.written_names(payload, result))
+            return stage_noop.warning(before, after, inactive)
+
+        warn = run_on_main(_after, label="handlers:set_parm_noop_after")
+        if warn:
+            result["noop_warning"] = warn
+    except Exception as exc:  # noqa: BLE001 -- observation only
+        _log.debug("set_parm: no-op check skipped: %s", exc)
+    return result
+
+
 class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin):
     """
     Main command handler for the Synapse server.
@@ -1856,6 +1916,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         return _with_parm_repair_note(run_on_main(_on_main, label="handlers:_handle_get_parm"),
                                       repaired, parm_name)
 
+    @_with_noop_check
     def _handle_set_parm(self, payload: Dict) -> Dict:
         """Handle set_parm command."""
         if not HOU_AVAILABLE:
@@ -2685,12 +2746,15 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         # stays cheap; callers opt in with include_geometry=true (Mile 3a).
         include_geometry = resolve_param_with_default(payload, "include_geometry", False)
         include_expressions = resolve_param_with_default(payload, "include_expressions", True)
+        # The panel worker sets compact for small-window models.
+        compact = payload.get("compact") is True
         return _marshal_inspect_read(
             lambda: inspect_node_detail(
                 node_path=node_path,
                 include_code=bool(include_code),
                 include_geometry=bool(include_geometry),
                 include_expressions=bool(include_expressions),
+                compact=compact,
             ),
             command="inspect_node",
             label="handlers:_handle_inspect_node",

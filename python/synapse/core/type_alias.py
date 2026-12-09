@@ -78,15 +78,16 @@ _VERSIONED = re.compile(r"(.+)::([0-9]+(?:\.[0-9]+)*)")
 _LIGHT_TYPE = ("Create 'light' and set its lighttype parm to '%s'. It is light::2.0: "
                "intensity is xn__inputsintensity_i0a, exposure xn__inputsexposure_vya.")
 _DOME = "Create 'domelight' for environment or fill light."
+_SOPCREATE = ("Make geometry with a 'sopcreate' LOP: create the SOPs inside "
+              "<that node>/sopnet/create, ending with an Output (or null) SOP "
+              "set as display. Or use a primitive LOP: 'sphere', 'cube', 'plane'.")
 
 # Lop misses no rename can fix -> what to create instead. Keyed by the
 # flattened name (no prefix, version or separators). Every type and lighttype
 # token named here is in the 22.0.400 LOP catalogue (pinned by a test).
 _LOP_NO_SUCH_TYPE = {
-    "geo": "Make geometry with 'sopcreate' (SOPs inside it) or a primitive LOP: "
-           "'sphere', 'cube', 'plane'.",
-    "geometry": "Make geometry with 'sopcreate' (SOPs inside it) or a primitive "
-                "LOP: 'sphere', 'cube', 'plane'.",
+    "geo": _SOPCREATE,
+    "geometry": _SOPCREATE,
     "stagein": "Bring USD in with 'reference', 'sublayer' or 'loadlayer'.",
     "ropterrain": "Build terrain with heightfield SOPs inside a 'sopcreate' LOP.",
     "rect": _LIGHT_TYPE % "UsdLuxRectLight",

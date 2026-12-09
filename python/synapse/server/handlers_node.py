@@ -54,6 +54,26 @@ def _invalid_type_hint(parent_node, node_type: str):
         return None
 
 
+def _wrong_network_hint(parent_node, node_type: str):
+    """The sentence naming the network ``node_type`` belongs in (a shader in
+    /stage -> a materiallibrary; a SOP in /stage -> a sopcreate's
+    sopnet/create), or None. Only asked after Houdini rejected the type."""
+    try:
+        category = parent_node.childTypeCategory()
+        cat_name = category.name()
+        categories = hou.nodeTypeCategories()
+
+        def _exists(name, type_name):
+            cat = category if name == cat_name else categories.get(name)
+            return cat is not None and hou.nodeType(cat, type_name) is not None
+
+        return locked_hda.wrong_network_hint(
+            str(node_type), cat_name, parent_node.path(), _exists)
+    except Exception as exc:  # noqa: BLE001 -- guidance is best-effort
+        _log.debug("create_node: network hint unavailable: %s", exc)
+        return None
+
+
 def _resolve_type_alias(parent_node, node_type: str):
     """A real type for a near-miss name in ``parent_node``'s child category,
     or None. Only called after Houdini rejected ``node_type``."""
@@ -79,7 +99,6 @@ class NodeHandlerMixin:
         parent = resolve_param(payload, "parent")
         node_type = resolve_param(payload, "type")
         name = resolve_param(payload, "name", required=False)
-        unlock_per_call = locked_hda.read_per_call(payload)
 
         from .main_thread import run_on_main
 
@@ -92,7 +111,7 @@ class NodeHandlerMixin:
             # A locked asset as the parent: build in its editable network, or
             # unlock it (inside the undo group below), or refuse with the
             # editable networks named -- before anything is created.
-            plan = locked_hda.plan_parent(parent_node, unlock_per_call)
+            plan = locked_hda.plan_parent(parent_node)
             parent_node = plan.node
 
             # W5-UNDO: wrap every mutation in ONE undo group so a single artist
@@ -121,7 +140,8 @@ class NodeHandlerMixin:
                     # 'usd_cam' is repaired here instead of costing a model round.
                     resolved = _resolve_type_alias(parent_node, created_type)
                     if resolved is None:
-                        hint = _invalid_type_hint(parent_node, created_type)
+                        hint = (_wrong_network_hint(parent_node, created_type)
+                                or _invalid_type_hint(parent_node, created_type))
                         if hint is None:
                             raise
                         raise ValueError(hint) from exc
@@ -228,7 +248,6 @@ class NodeHandlerMixin:
         target_path = resolve_param(payload, "target")
         source_output = resolve_param_with_default(payload, "source_output", 0)
         target_input = resolve_param_with_default(payload, "target_input", 0)
-        unlock_per_call = locked_hda.read_per_call(payload)
 
         from .main_thread import run_on_main
 
@@ -261,8 +280,7 @@ class NodeHandlerMixin:
             except Exception:  # noqa: BLE001 -- root-level node: no network to check
                 network = None
             if network is not None:
-                plan = locked_hda.plan_parent(network, unlock_per_call,
-                                              allow_redirect=False)
+                plan = locked_hda.plan_parent(network, allow_redirect=False)
 
             # W5-UNDO: one undo group around the wire so a single Ctrl+Z removes
             # it. Grouping only, not rollback (see create handler).
@@ -329,24 +347,21 @@ class NodeHandlerMixin:
             node = hou.node(node_path)
             if node is None:
                 raise NodeNotFoundError(node_path)
-            missing = [name for name in flags
-                       if not callable(getattr(node, _FLAG_METHODS[name][0], None))
-                       or not callable(getattr(node, _FLAG_METHODS[name][1], None))]
+            access = {name: _flag_access(node, name) for name in flags}
+            missing = sorted(name for name, acc in access.items() if acc is None)
             if missing:
                 raise ValueError(
-                    "%s has no %s flag. Nothing was written."
-                    % (node_path, " or ".join(sorted(missing))))
+                    "%s has no writable %s flag. Nothing was written."
+                    % (node_path, " or ".join(missing)))
             with hou.undos.group("synapse_set_flags"):
                 for name in sorted(flags):
-                    setter = getattr(node, _FLAG_METHODS[name][0])
                     try:
-                        setter(flags[name])
+                        access[name][0](flags[name])
                     except Exception as exc:
                         if locked_hda.is_locked_asset_error(exc):
                             raise locked_hda.enrich_locked_error(node, exc) from exc
                         raise
-            observed = {name: bool(getattr(node, _FLAG_METHODS[name][1])())
-                        for name in sorted(flags)}
+            observed = {name: bool(access[name][1]()) for name in sorted(flags)}
             result = {"node": node.path(), "flags": observed,
                       **undo_receipt("synapse_set_flags")}
             mismatch = sorted(n for n in observed if observed[n] != flags[n])
@@ -568,15 +583,41 @@ _NETWORK_PATTERNS: Dict[str, Dict[str, Any]] = {
 }
 
 
-# set_parm's ``flags`` argument: flag name -> (setter, reader) on the node.
-# Checked per node at call time (a LOP has no render flag; only SOPs and COPs
-# carry a template flag on 22.0.400 -- h22_symbol_table.json).
-_FLAG_METHODS: Dict[str, Tuple[str, str]] = {
-    "display": ("setDisplayFlag", "isDisplayFlagSet"),
-    "render": ("setRenderFlag", "isRenderFlagSet"),
-    "bypass": ("bypass", "isBypassed"),
-    "template": ("setTemplateFlag", "isTemplateFlagSet"),
+# set_parm's ``flags`` argument: flag name -> (hou.nodeFlag member, the
+# per-class setter, the per-class reader). The generic pair
+# (setGenericFlag / isGenericFlagSet, gated by isFlagWritable) is on
+# hou.OpNode in the 22.0.400 symbol table; the per-class methods are not
+# (hou.OpNode.setDisplayFlag / .bypass are absent; SopNode, LopNode, TopNode
+# carry them), so they are only the fallback.
+_FLAG_METHODS: Dict[str, Tuple[str, str, str]] = {
+    "display": ("Display", "setDisplayFlag", "isDisplayFlagSet"),
+    "render": ("Render", "setRenderFlag", "isRenderFlagSet"),
+    "bypass": ("Bypass", "bypass", "isBypassed"),
+    "template": ("Template", "setTemplateFlag", "isTemplateFlagSet"),
 }
+
+
+def _flag_access(node, name: str):
+    """``(set(value), read())`` for flag ``name`` on ``node``, or None when the
+    node has no writable flag of that name."""
+    member, setter_name, reader_name = _FLAG_METHODS[name]
+    flag = getattr(getattr(hou, "nodeFlag", None), member, None)
+    writable = getattr(node, "isFlagWritable", None)
+    generic_set = getattr(node, "setGenericFlag", None)
+    generic_get = getattr(node, "isGenericFlagSet", None)
+    if flag is not None and callable(writable) and callable(generic_set)             and callable(generic_get):
+        try:
+            if writable(flag) is True:
+                return (lambda value: generic_set(flag, value),
+                        lambda: generic_get(flag))
+        except Exception as exc:  # noqa: BLE001 -- fall back to the class methods
+            _log.debug("set_flags: generic flag check failed: %s", exc)
+    setter = getattr(node, setter_name, None)
+    reader = getattr(node, reader_name, None)
+    if callable(setter) and callable(reader):
+        return setter, reader
+    return None
+
 
 # One source of truth for locked assets lives in locked_hda.py; these names
 # stay importable from here (network_explain and its tests use them).

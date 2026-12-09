@@ -8,14 +8,22 @@ row and never found ``<sopcreate>/sopnet/create``, the network the SOP Create
 exists to hold. This module is the one source of truth for what SYNAPSE does
 instead:
 
-1. **Redirect** -- the parent is a compound LOP with a known editable network
-   inside (``COMPOUND_ENTRY_POINTS``): build there, and say so in the reply.
-2. **Unlock** -- any other locked asset, when ``unlock_locked_assets`` allows
-   it: ``allowEditingOfContents()`` on the asset, inside the caller's undo
-   group, and the reply names the node that was unlocked.
-3. **Refuse** -- the setting is off, or the asset's type is in
-   ``NEVER_UNLOCK_TYPES``: a clear error naming the node, its editable
-   networks, and how to allow the unlock.
+1. **Redirect** -- the asset declares an editable network inside (its HDA
+   ``DiveTarget`` / ``EditableNodes`` sections, read from Houdini at run
+   time; ``COMPOUND_ENTRY_POINTS`` is the fallback): build there, and say so
+   in the reply.
+2. **Unlock** -- any other locked asset, when the ``unlock_locked_assets``
+   setting allows it. The default, ``created_this_request``, allows it only
+   for an asset this same request created (``core/request_scope.py``).
+   ``allowEditingOfContents()`` runs inside the caller's undo group, so the
+   artist's one Ctrl+Z puts the lock back (probed on hython 22.0.400,
+   2026-12-09: undo restores ``isLockedHDA() == True`` and
+   ``matchesCurrentDefinition() == True``). ``matchCurrentDefinition()`` is
+   never called: it re-locks by discarding edits.
+3. **Refuse** -- a locked node the artist already had, or the setting is
+   ``never``, or the type is in ``NEVER_UNLOCK_TYPES``: a clear error naming
+   the node, its editable networks, and the downstream route that changes
+   its output without unlocking it.
 
 hou-free by construction: every Houdini call goes through the node object the
 caller hands in, so the module imports and tests without Houdini.
@@ -27,20 +35,18 @@ import logging
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..core import request_scope
 from ..core.errors import SynapseUserError
 
 _log = logging.getLogger(__name__)
 
-# User-editable islands inside locked Solaris compound LOPs, relative to the
-# compound node. Everything else inside these HDAs is locked machinery that
-# floods a flat traversal (a fresh componentoutput carries 93 internal nodes).
-# Verified live on Houdini 22.0.400 (hython probe, 2026-08-15); documented in
-# rag/skills/houdini21-reference/solaris_compound_node_anatomy.md.
-#
-# materiallibrary is NOT here: it is not a locked compound. The same anatomy
-# doc records a fresh one as an empty Vop-context container with 0 children,
-# and _handle_create_node has always created its MaterialX shader and UV
-# reader directly inside a new materiallibrary.
+# Fallback map of editable networks inside locked Solaris compound LOPs,
+# relative to the compound. The live source is each asset's own HDA sections
+# (edit_entry_points reads DiveTarget then EditableNodes); this map answers
+# when the definition cannot be read. Probed on hython 22.0.400 (2026-12-09):
+# DiveTarget == EditableNodes for each type and both equal these values.
+# materiallibrary is NOT here: it is not an HDA (isLockedHDA False, child
+# category Vop, same probe), so a create inside it needs nothing.
 COMPOUND_ENTRY_POINTS: Dict[str, Tuple[str, ...]] = {
     "componentgeometry": ("sopnet/geo",),
     "componentmaterial": ("edit",),
@@ -49,25 +55,29 @@ COMPOUND_ENTRY_POINTS: Dict[str, Tuple[str, ...]] = {
 }
 
 # Locked assets SYNAPSE never unlocks, whatever the setting says. Unlocking an
-# instance detaches it from its definition; for these the surrounding network
-# is machinery the asset's own parms drive (componentgeometry's Fix SOP Outputs
-# button recreates the output nodes; the anatomy doc calls everything outside
-# the editable islands "locked machinery -- read it for understanding, never
-# edit it"). Each one already has an editable network to build in, so an
-# unlock is never needed: a build that cannot use the entry point is refused.
+# instance detaches it from its definition; for these the network around the
+# editable island is machinery the asset's own parms drive
+# (componentgeometry's Fix SOP Outputs button recreates the output nodes; the
+# anatomy doc, rag/skills/houdini21-reference/solaris_compound_node_anatomy.md,
+# calls it "locked machinery -- read it for understanding, never edit it").
+# Each has an editable network to build in, so an unlock is never needed.
 # Seeded only with types the repo documents; add a type with its evidence.
 NEVER_UNLOCK_TYPES = frozenset(COMPOUND_ENTRY_POINTS)
 
-# One setting decides what happens to a locked asset that has no editable
-# network: unlock it (True) or refuse and say how to allow it (False).
-# Precedence: the per-call ``unlock_locked_assets`` argument, then the
-# environment variable, then the panel settings file key, then this default.
+# One setting decides which locked assets may be unlocked:
+#   created_this_request -- only an asset this same request created (default)
+#   always               -- any locked asset not in NEVER_UNLOCK_TYPES
+#   never                -- none
+# Environment variable first, then the panel settings key, then the default.
+# There is deliberately NO per-call argument: the model cannot grant itself
+# an unlock.
 UNLOCK_SETTING = "unlock_locked_assets"
 UNLOCK_ENV_VAR = "SYNAPSE_UNLOCK_LOCKED_ASSETS"
-UNLOCK_LOCKED_ASSETS_DEFAULT = True
-
-_TRUE = ("1", "true", "yes", "on")
-_FALSE = ("0", "false", "no", "off")
+UNLOCK_CREATED_THIS_REQUEST = "created_this_request"
+UNLOCK_ALWAYS = "always"
+UNLOCK_NEVER = "never"
+UNLOCK_MODES = (UNLOCK_CREATED_THIS_REQUEST, UNLOCK_ALWAYS, UNLOCK_NEVER)
+UNLOCK_LOCKED_ASSETS_DEFAULT = UNLOCK_CREATED_THIS_REQUEST
 
 _LOCKED_TEXT = "locked asset"
 
@@ -80,7 +90,7 @@ def is_locked_hda(node) -> bool:
     """
     try:
         return node.isLockedHDA() is True
-    except Exception as exc:  # noqa: BLE001 -- not an OP node, or no hou: not locked
+    except Exception as exc:  # noqa: BLE001 -- not an OP node: not locked
         _log.debug("locked_hda: %s", exc)
         return False
 
@@ -108,22 +118,79 @@ def type_base(node) -> str:
     return str(name).split("::")[0] if isinstance(name, str) else ""
 
 
-def edit_entry_points(node) -> List[str]:
-    """Absolute paths of the editable networks inside ``node`` that exist."""
-    found: List[str] = []
+def _category_name(node) -> str:
+    try:
+        name = node.type().category().name()
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("locked_hda: %s", exc)
+        return ""
+    return name if isinstance(name, str) else ""
+
+
+def _section_paths(node) -> List[str]:
+    """Relative paths the asset's own definition declares editable:
+    ``DiveTarget`` first, then each ``EditableNodes`` entry. [] when the
+    definition or the sections cannot be read."""
+    try:
+        definition = node.type().definition()
+        if definition is None:
+            return []
+        sections = definition.sections()
+    except Exception as exc:  # noqa: BLE001 -- no definition: use the map
+        _log.debug("locked_hda: %s", exc)
+        return []
+    if not isinstance(sections, dict):
+        return []
+    out: List[str] = []
+    for key in ("DiveTarget", "EditableNodes"):
+        section = sections.get(key)
+        if section is None:
+            continue
+        try:
+            text = section.contents()
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("locked_hda: %s", exc)
+            continue
+        if not isinstance(text, str):
+            continue
+        for rel in text.split():
+            rel = rel.strip().strip("/")
+            if rel and rel not in out:
+                out.append(rel)
+    return out
+
+
+def entry_relpaths(node) -> List[str]:
+    """Relative editable-network paths for ``node``: its HDA sections, then
+    the fallback map for its type."""
+    rels = _section_paths(node)
     for rel in COMPOUND_ENTRY_POINTS.get(type_base(node), ()):
+        if rel not in rels:
+            rels.append(rel)
+    return rels
+
+
+def _entry_nodes(node) -> List[Any]:
+    found = []
+    for rel in entry_relpaths(node):
         try:
             sub = node.node(rel)
         except Exception as exc:  # noqa: BLE001
             _log.debug("locked_hda: %s", exc)
             sub = None
         if sub is not None:
-            try:
-                found.append(sub.path())
-            except Exception as exc:  # noqa: BLE001
-                _log.debug("locked_hda: %s", exc)
-                pass
+            found.append(sub)
     return found
+
+
+def edit_entry_points(node) -> List[str]:
+    """Absolute paths of the editable networks inside ``node`` that exist."""
+    out = []
+    for sub in _entry_nodes(node):
+        path = _path(sub)
+        if path not in out:
+            out.append(path)
+    return out
 
 
 def locked_owner(node):
@@ -150,54 +217,29 @@ def locked_owner(node):
     return None
 
 
-def _bool_text(raw) -> Optional[bool]:
-    if not isinstance(raw, str):
-        return None
-    text = raw.strip().lower()
-    if text in _TRUE:
-        return True
-    if text in _FALSE:
-        return False
-    return None
-
-
-def _settings_value() -> Optional[bool]:
+def _settings_value() -> Optional[str]:
     """The ``unlock_locked_assets`` key from the panel settings file, if it
-    holds a bool. Read fresh: a settings change takes effect on the next call."""
+    holds a known mode. Read fresh: a change takes effect on the next call."""
     try:
         from ..panel.settings import load_settings
         value = load_settings().get(UNLOCK_SETTING)
     except Exception as exc:  # noqa: BLE001 -- unreadable settings: fall through
         _log.debug("locked_hda: %s", exc)
         return None
-    return value if isinstance(value, bool) else None
+    return value if value in UNLOCK_MODES else None
 
 
-def unlock_allowed(per_call=None) -> bool:
-    """Whether a locked asset with no editable network may be unlocked.
-
-    ``per_call`` (a bool from the tool call) wins; then
-    ``SYNAPSE_UNLOCK_LOCKED_ASSETS``; then the settings file key; then
-    ``UNLOCK_LOCKED_ASSETS_DEFAULT``."""
-    if isinstance(per_call, bool):
-        return per_call
-    env = _bool_text(os.environ.get(UNLOCK_ENV_VAR, ""))
-    if env is not None:
-        return env
+def unlock_mode() -> str:
+    """The active mode: ``SYNAPSE_UNLOCK_LOCKED_ASSETS``, then the settings
+    key, then ``UNLOCK_LOCKED_ASSETS_DEFAULT``. An unknown value in the
+    environment reads as ``never`` (fail closed)."""
+    raw = os.environ.get(UNLOCK_ENV_VAR, "").strip().lower()
+    if raw:
+        return raw if raw in UNLOCK_MODES else UNLOCK_NEVER
     stored = _settings_value()
     if stored is not None:
         return stored
     return UNLOCK_LOCKED_ASSETS_DEFAULT
-
-
-def read_per_call(payload: Dict) -> Optional[bool]:
-    """The per-call override from a payload: True, False, or None (absent)."""
-    if UNLOCK_SETTING not in payload or payload.get(UNLOCK_SETTING) is None:
-        return None
-    value = payload[UNLOCK_SETTING]
-    if not isinstance(value, bool):
-        raise SynapseUserError("%s must be a boolean" % UNLOCK_SETTING)
-    return value
 
 
 def is_locked_asset_error(exc: BaseException) -> bool:
@@ -214,11 +256,21 @@ def _path(node) -> str:
         return "<unknown>"
 
 
+def _downstream_route(owner) -> str:
+    if _category_name(owner) == "Lop":
+        return ("To change what it puts on the stage without unlocking it, "
+                "add a LOP after it: Edit Properties, Configure Primitive, or "
+                "Assign Material.")
+    return ("To change its result without unlocking it, add nodes after it "
+            "in %s." % _path(getattr(owner, "parent", lambda: None)() or owner))
+
+
 def refusal(owner, reason: str = "") -> SynapseUserError:
-    """The error for a build the setting or the denylist does not allow.
+    """The error for a build inside a locked asset SYNAPSE will not unlock.
 
     Names the node, says it is a locked asset, lists its editable networks,
-    and says how to allow the unlock."""
+    and names the downstream route that changes its output without an
+    unlock."""
     path = _path(owner)
     points = edit_entry_points(owner)
     parts = ["%s is a locked asset, so nothing can be created or wired "
@@ -228,14 +280,10 @@ def refusal(owner, reason: str = "") -> SynapseUserError:
     if points:
         parts.append("Build in its editable network instead: %s."
                      % ", ".join(points))
-    if type_base(owner) in NEVER_UNLOCK_TYPES:
-        suggestion = ("Use the editable network named above as the parent. "
-                      "Nothing was created.")
-    else:
-        suggestion = ("Nothing was created. To unlock it (Allow Editing of "
-                      "Contents), pass %s=true on this call, or set %s=1 / "
-                      "the panel setting %s to true."
-                      % (UNLOCK_SETTING, UNLOCK_ENV_VAR, UNLOCK_SETTING))
+    parts.append(_downstream_route(owner))
+    suggestion = ("Nothing was created. The artist can unlock it in Houdini "
+                  "(right-click > Allow Editing of Contents) if the inside "
+                  "really has to change.")
     return SynapseUserError(" ".join(parts), suggestion=suggestion)
 
 
@@ -282,7 +330,24 @@ class ParentPlan:
         return out
 
 
-def plan_parent(node, per_call=None, *, allow_redirect: bool = True) -> ParentPlan:
+def _may_unlock(owner) -> Tuple[bool, str]:
+    """Whether the active setting lets SYNAPSE unlock ``owner``, and if not,
+    the sentence that says why."""
+    if type_base(owner) in NEVER_UNLOCK_TYPES:
+        return False, ("SYNAPSE never unlocks a %s: its inside is driven by "
+                       "its own parameters." % type_base(owner))
+    mode = unlock_mode()
+    if mode == UNLOCK_ALWAYS:
+        return True, ""
+    if mode == UNLOCK_NEVER:
+        return False, "Unlocking locked assets is switched off (%s=never)." % UNLOCK_SETTING
+    if request_scope.created_in_active_request(_path(owner)):
+        return True, ""
+    return False, ("It was already in the scene before this request, and "
+                   "SYNAPSE only unlocks assets it created in the same request.")
+
+
+def plan_parent(node, *, allow_redirect: bool = True) -> ParentPlan:
     """Decide where a create under ``node`` goes. Raises the refusal.
 
     No Houdini state changes here: an unlock is only planned, and the caller
@@ -296,33 +361,21 @@ def plan_parent(node, per_call=None, *, allow_redirect: bool = True) -> ParentPl
         return ParentPlan(node, requested)
 
     if owner is node and allow_redirect:
-        points = edit_entry_points(node)
-        if points:
-            target = None
-            for rel in COMPOUND_ENTRY_POINTS.get(type_base(node), ()):
-                try:
-                    target = node.node(rel)
-                except Exception as exc:  # noqa: BLE001
-                    _log.debug("locked_hda: %s", exc)
-                    target = None
-                if target is not None:
-                    break
-            if target is not None:
-                return ParentPlan(
-                    target, requested, redirected=True,
-                    note="built inside %s (the editable network of %s, a "
-                         "locked asset)" % (_path(target), requested))
+        targets = _entry_nodes(node)
+        if targets:
+            target = targets[0]
+            return ParentPlan(
+                target, requested, redirected=True,
+                note="built inside %s (the editable network of %s, a "
+                     "locked asset)" % (_path(target), requested))
 
-    if type_base(owner) in NEVER_UNLOCK_TYPES:
-        raise refusal(owner, reason="SYNAPSE never unlocks a %s: its inside is "
-                                    "regenerated from its own parameters."
-                      % type_base(owner))
-    if not unlock_allowed(per_call):
-        raise refusal(owner, reason="Unlocking locked assets is switched off.")
+    allowed, why = _may_unlock(owner)
+    if not allowed:
+        raise refusal(owner, reason=why)
     return ParentPlan(
         node, requested, unlock=owner,
-        note="unlocked %s (Allow Editing of Contents) to build inside it"
-             % _path(owner))
+        note="unlocked %s (Allow Editing of Contents) to build inside it; "
+             "one Ctrl+Z puts the lock back" % _path(owner))
 
 
 def resolve_moved_path(hou_mod, path: str):
@@ -341,9 +394,9 @@ def resolve_moved_path(hou_mod, path: str):
         return None, ""
     if parent is None or not is_locked_hda(parent):
         return None, ""
-    for rel in COMPOUND_ENTRY_POINTS.get(type_base(parent), ()):
+    for sub in _entry_nodes(parent):
         try:
-            found = parent.node(rel + "/" + leaf)
+            found = sub.node(leaf)
         except Exception as exc:  # noqa: BLE001
             _log.debug("locked_hda: %s", exc)
             found = None
@@ -351,3 +404,50 @@ def resolve_moved_path(hou_mod, path: str):
             return found, ("%s is inside %s's editable network: used %s"
                            % (path, parent_path, _path(found)))
     return None, ""
+
+
+# ── Child-category hints ─────────────────────────────────────────────
+# A type that does not exist in the parent's network often exists in
+# another one: a shader asked for in /stage, a SOP asked for in /stage.
+
+def wrong_network_hint(node_type: str, parent_category: str, parent_path: str,
+                       exists_in) -> Optional[str]:
+    """One sentence naming the network ``node_type`` belongs in, or None.
+
+    ``exists_in(category_name, type_name) -> bool`` asks the live registry;
+    pure otherwise. Only answers when the type is absent from the parent's
+    category and present in exactly the category the sentence names."""
+    if not isinstance(node_type, str) or not node_type:
+        return None
+    base = parent_path.rstrip("/") or "/"
+    try:
+        if exists_in(parent_category, node_type):
+            return None
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("locked_hda: %s", exc)
+        return None
+
+    def _has(category):
+        try:
+            return bool(exists_in(category, node_type))
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("locked_hda: %s", exc)
+            return False
+
+    if parent_category == "Lop":
+        if _has("Vop"):
+            return ("'%s' is a shader (VOP) node, not a LOP. Create a "
+                    "'materiallibrary' LOP in %s and create the shader inside "
+                    "it." % (node_type, base))
+        if _has("Sop"):
+            return ("'%s' is a SOP, not a LOP. Create a 'sopcreate' LOP in %s "
+                    "and create the SOPs inside <that node>/sopnet/create, "
+                    "ending with an Output (or null) SOP set as display."
+                    % (node_type, base))
+    if parent_category == "Object" and _has("Sop"):
+        return ("'%s' is a SOP. Create a 'geo' object in %s and create the "
+                "SOP inside it." % (node_type, base))
+    if parent_category == "Sop" and _has("Lop"):
+        return ("'%s' is a LOP: create it in a LOP network such as /stage, "
+                "not inside a SOP network." % node_type)
+    return None

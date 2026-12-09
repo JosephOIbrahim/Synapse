@@ -1,0 +1,136 @@
+"""Per-request record of the nodes SYNAPSE created.
+
+One artist request in the panel (one ``ClaudeWorker`` run) opens a record and
+closes it when the turn ends. Every node path a successful tool call reports
+as created goes in. Two rules read it:
+
+- **Unlock** (``server/locked_hda.py``): under the default setting
+  ``created_this_request``, SYNAPSE unlocks a locked asset only if this
+  request created it. A locked node the artist already had is refused.
+- **Delete** (``panel/worker_policy.py``): the panel worker may delete only
+  nodes this request created. Any other delete is refused with the nodes
+  named, so the artist can delete them.
+
+The panel and the in-Houdini handlers share one Python process, so the record
+is process-wide state behind a lock. It holds paths, never ``hou`` objects,
+and is hou-free so both sides and the tests import it without Houdini.
+
+A path is covered when it is a recorded path or sits under one: a node inside
+a network this request created was created by this request too.
+"""
+
+from __future__ import annotations
+
+import itertools
+import threading
+from typing import Dict, Iterable, List, Optional
+
+_lock = threading.Lock()
+_active: Dict[int, "RequestScope"] = {}
+_ids = itertools.count(1)
+
+
+def _norm(path) -> Optional[str]:
+    if not isinstance(path, str):
+        return None
+    text = path.strip()
+    if not text.startswith("/") or len(text) < 2:
+        return None
+    return text.rstrip("/")
+
+
+class RequestScope:
+    """The nodes one request created. Thread-safe."""
+
+    def __init__(self, label: str = ""):
+        self.id = next(_ids)
+        self.label = label
+        self._created: List[str] = []
+        self._lock = threading.Lock()
+
+    def record(self, paths: Iterable) -> List[str]:
+        """Add created node paths. Returns the ones newly added."""
+        added = []
+        with self._lock:
+            for raw in paths or ():
+                path = _norm(raw)
+                if path and path not in self._created:
+                    self._created.append(path)
+                    added.append(path)
+        return added
+
+    def forget(self, path) -> None:
+        """Drop a path (and everything under it) after it was deleted."""
+        target = _norm(path)
+        if not target:
+            return
+        with self._lock:
+            self._created = [p for p in self._created
+                             if p != target and not p.startswith(target + "/")]
+
+    def covers(self, path) -> bool:
+        """True when ``path`` was created by this request (or sits inside a
+        node this request created)."""
+        target = _norm(path)
+        if not target:
+            return False
+        with self._lock:
+            return any(target == p or target.startswith(p + "/")
+                       for p in self._created)
+
+    def created(self) -> List[str]:
+        with self._lock:
+            return list(self._created)
+
+
+def begin(label: str = "") -> RequestScope:
+    """Open a record for one request. Pair with :func:`end`."""
+    scope = RequestScope(label)
+    with _lock:
+        _active[scope.id] = scope
+    return scope
+
+
+def end(scope: Optional[RequestScope]) -> None:
+    """Close a record. Safe to call twice or with None."""
+    if scope is None:
+        return
+    with _lock:
+        _active.pop(scope.id, None)
+
+
+def active_scopes() -> List[RequestScope]:
+    with _lock:
+        return list(_active.values())
+
+
+def created_in_active_request(path) -> bool:
+    """True when an open request created ``path`` (or a node it sits in)."""
+    return any(scope.covers(path) for scope in active_scopes())
+
+
+def created_paths_from_result(tool_name: str, result) -> List[str]:
+    """The node paths a successful tool result says it created.
+
+    Conservative on purpose: only shapes these tools are known to return. A
+    tool not listed here records nothing, so anything it made stays the
+    artist's (a later delete of it is refused, never wrongly allowed).
+    """
+    if not isinstance(result, dict):
+        return []
+    paths: List[str] = []
+    if tool_name == "houdini_create_node":
+        for key in ("path", "shader_path", "uv_reader_path"):
+            if isinstance(result.get(key), str):
+                paths.append(result[key])
+    elif tool_name == "synapse_solaris_build_graph":
+        for entry in result.get("nodes_created") or ():
+            if isinstance(entry, dict) and isinstance(entry.get("path"), str):
+                paths.append(entry["path"])
+            elif isinstance(entry, str):
+                paths.append(entry)
+    elif tool_name == "houdini_create_material":
+        for key in ("matlib_path", "shader_path"):
+            if isinstance(result.get(key), str):
+                paths.append(result[key])
+    return [p for p in (_norm(x) for x in paths) if p]

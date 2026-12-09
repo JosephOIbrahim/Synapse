@@ -183,7 +183,7 @@ def load_settings(path: Path | None = None) -> dict:
         out["jev_routing_mode"] = data["jev_routing_mode"]
     # Locked assets (server/locked_hda.py): present only when the artist set
     # it, so an absent key falls through to UNLOCK_LOCKED_ASSETS_DEFAULT.
-    if type(data.get("unlock_locked_assets")) is bool:
+    if data.get("unlock_locked_assets") in ("created_this_request", "always", "never"):
         out["unlock_locked_assets"] = data["unlock_locked_assets"]
     if type(data.get("jev_suggestions_enabled")) is bool:
         out["jev_suggestions_enabled"] = data["jev_suggestions_enabled"]

@@ -109,6 +109,7 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
             notes.append(resolution_note(type_name, resolved))
             continue
         remediation = (_absent_type_remediation(type_name)
+                       or _wrong_network(parent_node, category, type_name)
                        or no_such_type_hint(type_name, category))
         if not remediation:
             # TYPEHINT (10/1): name the closest real types, so one failed
@@ -136,6 +137,24 @@ def _validate_node_types(parent_node, node_map: Dict[str, Dict]) -> List[str]:
                         "synapse_knowledge_lookup, then re-run."),
         )
     return notes
+
+
+def _wrong_network(parent_node, category, type_name: str) -> Optional[str]:
+    """A shader or SOP type asked for in a LOP network: the sentence naming
+    the container it belongs in (locked_hda.wrong_network_hint), or None."""
+    try:
+        from .locked_hda import wrong_network_hint
+        cat_name = category.name()
+        categories = hou.nodeTypeCategories()
+
+        def _exists(name, candidate):
+            cat = category if name == cat_name else categories.get(name)
+            return cat is not None and hou.nodeType(cat, candidate) is not None
+
+        return wrong_network_hint(type_name, cat_name, parent_node.path(), _exists)
+    except Exception as exc:  # noqa: BLE001 -- guidance is best-effort
+        logger.debug("build_graph: network hint unavailable: %s", exc)
+        return None
 
 
 def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
@@ -1082,7 +1101,6 @@ class SolarisGraphMixin:
         if not isinstance(draw_sections, bool):
             raise SynapseUserError("sections must be a boolean")
         from . import locked_hda
-        unlock_per_call = locked_hda.read_per_call(payload)
 
         # ── Template expansion ──
         if template_name:
@@ -1181,7 +1199,7 @@ class SolarisGraphMixin:
                 )
             # A locked asset as the parent: build in its editable network, or
             # unlock it inside the undo group, or refuse before anything runs.
-            parent_plan = locked_hda.plan_parent(parent_node, unlock_per_call)
+            parent_plan = locked_hda.plan_parent(parent_node)
             parent_node = parent_plan.node
             if parent_plan.changed:
                 warnings.append(parent_plan.note if not dry_run else
@@ -1192,6 +1210,7 @@ class SolarisGraphMixin:
             nodes_created = []
             nodes_reused = []
             parms_missed = []
+            noop_parms = []   # STAGE-NOOP: written parms the node's mode ignores
             parms_changed = False
             connections_changed = False   # did any wire actually move this build?
             connections_made = []
@@ -1310,6 +1329,20 @@ class SolarisGraphMixin:
                                     "parm": parm_name,
                                     "value": repr(parm_value)[:80],
                                 })
+
+                        # STAGE-NOOP: a parm the node's current mode ignores
+                        # (disable-when / hide-when) took the value and does
+                        # nothing. Observe only; never fails the build.
+                        from .stage_noop import INACTIVE_NOTE, inactive_parms
+                        for nid in sorted_ids:
+                            if nid in existing_nids:
+                                continue
+                            names = list((node_map[nid].get("parms") or {}).keys())
+                            for entry in inactive_parms(id_to_hou[nid], names):
+                                noop_parms.append(dict(entry, node=id_to_hou[nid].path()))
+                                warnings.append("%s: %s" % (
+                                    id_to_hou[nid].path(),
+                                    INACTIVE_NOTE % (entry["parm"], entry["state"])))
 
                         # Read fixed literals again after ALL writes, so later
                         # parameters/aliases cannot quietly undo the recipe.
@@ -1622,6 +1655,7 @@ class SolarisGraphMixin:
                 "dry_run": False,
                 **({"parent_resolution": parent_plan.receipt()}
                    if parent_plan.changed else {}),
+                **({"noop_parms": noop_parms} if noop_parms else {}),
             }
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="solaris_graph:_handle_solaris_build_graph")

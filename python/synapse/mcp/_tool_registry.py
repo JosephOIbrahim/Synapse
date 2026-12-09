@@ -193,12 +193,11 @@ TOOL_DEFS: list[tuple] = [
          "parent": {"type": "string", "description": "Parent node path (e.g. '/stage', '/obj')"},
          "type": {"type": "string", "description": "Node type for the parent's context (e.g. 'camera' in /stage, 'geo' in /obj)"},
          "name": {"type": "string", "description": "Optional node name"},
-         "unlock_locked_assets": {"type": "boolean", "description": "Locked asset with no editable network inside: true unlocks it (Allow Editing of Contents), false refuses. Default: the unlock_locked_assets setting."},
      }, "required": ["parent", "type"]},
      False, True, False),
 
     ("houdini_delete_node", "delete_node", _delete_node_payload,
-     "Delete a node in Houdini by its path.",
+     "Delete a node in Houdini by its path. From the SYNAPSE panel, only a node created in the same request can be deleted; any other is refused, naming it for the artist to delete.",
      {"type": "object", "properties": {
          "node": {"type": "string", "description": "Full path of the node to delete"},
      }, "required": ["node"]},
@@ -211,7 +210,6 @@ TOOL_DEFS: list[tuple] = [
          "target": {"type": "string", "description": "Target node path (input to)"},
          "source_output": {"type": "integer", "description": "Source output index (default: 0)"},
          "target_input": {"type": "integer", "description": "Target input index (default: 0)"},
-         "unlock_locked_assets": {"type": "boolean", "description": "Locked asset with no editable network inside: true unlocks it (Allow Editing of Contents), false refuses. Default: the unlock_locked_assets setting."},
      }, "required": ["source", "target"]},
      False, True, False),
 
@@ -876,7 +874,6 @@ TOOL_DEFS: list[tuple] = [
          "recipe": {"type": "string", "enum": ["scatter_instances"],
                     "description": "Resolve/build the fixed Scatter recipe from live evidence. dry_run=true returns bindings without building; otherwise resolve again and build only when known. No model overrides."},
          "parent": {"type": "string", "description": "LOP network path (default: /stage). A SOP Create or other compound LOP builds in its editable network."},
-         "unlock_locked_assets": {"type": "boolean", "description": "Locked asset with no editable network inside: true unlocks it (Allow Editing of Contents), false refuses. Default: the unlock_locked_assets setting."},
          "nodes": {"type": "array", "items": {"type": "object", "properties": {
              "id": {"type": "string", "description": "Local graph ID for connections"},
              "type": {"type": "string", "description": "LOP node type (e.g. merge, sopcreate)"},
