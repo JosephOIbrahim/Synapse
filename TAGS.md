@@ -6,6 +6,7 @@
 
 | Tag | Commit identity | Downloads |
 |---|---|---|
+| 5.105.7 (pending, not tagged) | Placeholder: commit `{{SHA40}}`, tag object `{{TAGOBJ40}}`, filled after publish | Not published |
 | [v5.105.6](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.6) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SYNAPSE-5.105.6-Setup.public-build.json); compare the tag target | [Patch release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.105.6) |
 | [v5.105.5](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.5) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.5/SYNAPSE-5.105.5-Setup.public-build.json); compare the tag target | [Unchanged release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.105.5) |
 | [v5.105.4](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.4) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.4/SYNAPSE-5.105.4-Setup.public-build.json); compare the tag target | [Unchanged release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.105.4) |
