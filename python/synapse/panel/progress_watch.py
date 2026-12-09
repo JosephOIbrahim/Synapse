@@ -10,8 +10,12 @@ runs:
 - the turn has tried a write (a call to a tool that is not read-only,
   whether it succeeded or not), and since then ``rounds`` rounds in a row
   ran tool calls and none of them changed the scene: a call to a tool that
-  is not read-only that succeeded and reported no miss and no no-op
-  (``noop_warning``, server/stage_noop.py). A turn that has only read is a
+  is not read-only that succeeded and reported no no-op (``noop_warning``,
+  server/stage_noop.py). A write that reports misses still landed in part
+  (a build_graph that made most of its nodes), so it is a change too. Its
+  integrity hash cannot overrule that: it covers shallow topology and cook
+  counts, and a parm write that landed on a node nobody cooks does not move
+  it. A turn that has only read is a
   question, however many nodes it reads, and is not judged by this rule. A
   streak of reads only may still make its first write (a build that opens
   by looking around); a streak that has already tried a write may not;
@@ -210,9 +214,12 @@ class ProgressWatch:
             outcome = "changed the scene" if changed else "ran; no scene change reported"
         else:
             outcome = "ok" if read_only else "changed the scene"
-        if (is_error is False and not misses and not noop and not read_only
-                and (not unknown or changed is True)):
-            self._changed = True
+        if is_error is False and not noop and not read_only:
+            if unknown:
+                self._changed = self._changed or changed is True
+            else:
+                # Misses or not, it landed (in part): a change.
+                self._changed = True
         entry = (name, _clip(key[1], 100), outcome)
         if key in self._tried_index:
             self.tried[self._tried_index[key]] = entry

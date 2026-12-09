@@ -12,7 +12,8 @@ worker with the MCP dispatch faked:
   between: the same;
 - a read-only question is never stopped by the rounds rule, however many
   nodes it reads, nor for reading one node three times;
-- a no-op write, a write with misses and a failed write are not a change;
+- a no-op write and a failed write are not a change; a write that landed
+  with misses is;
 - a real change clears both counts;
 - the history ends on an assistant message with no unpaired tool call.
 """
@@ -219,8 +220,7 @@ def test_a_real_change_clears_both_counts(claude_worker_module, ledger_path, mon
 @pytest.mark.parametrize("payload", [
     {"status": "ok", "noop_warning": {"stage_unchanged": True, "inactive_parms": [],
                                       "note": "the write landed but the stage did not change"}},
-    {"status": "ok", "parms_missed": ["tx"]},
-], ids=["noop", "misses"])
+], ids=["noop"])
 def test_a_write_that_changed_nothing_is_not_progress(claude_worker_module, ledger_path, monkeypatch,
                                                       payload):
     cw = claude_worker_module
@@ -371,3 +371,34 @@ def test_scene_changed_reads_the_integrity_block():
     nested = {"content": [{"type": "text", "text": json.dumps(_hashes("1", "2"))}]}
     assert scene_changed(nested) is True
     assert scene_changed("text") is None
+
+
+def _build(i):
+    return ("tool_use", [{"type": "tool_use", "id": "b%d" % i, "name": "synapse_solaris_build_graph",
+                          "input": {"graph": i}}])
+
+
+_PARTIAL = {"status": "ok", "parms_missed": ["key.exposure", "rim.color"]}
+
+
+def test_a_build_with_misses_changed_the_scene(claude_worker_module, ledger_path, monkeypatch):
+    """Review: a partial build_graph (misses, no noop_warning) made nodes, yet
+    it did not reset the counts or the idle rounds."""
+    cw = claude_worker_module
+    x = "/stage/x"
+    script = [_read(0, x), _read(1, x), _build(0), _read(2, x), _ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script, {"synapse_solaris_build_graph": _PARTIAL})
+    assert len(ran) == 4 and _row(ledger_path)["outcome"] == "completed"
+    ledger_path.unlink()
+    # The rounds rule: a write that changed nothing arms it, three reads
+    # follow, then the partial build; the reads after it are checks of it.
+    script = [_write(0), _read(1), _read(2), _build(0), _read(3), _read(4), _read(5), _ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script,
+                     {"houdini_set_parm": _NOOP, "synapse_solaris_build_graph": _PARTIAL})
+    assert len(ran) == 7 and _row(ledger_path)["outcome"] == "completed"
+    ledger_path.unlink()
+    # The same with the integrity hash unmoved: it does not overrule the write.
+    unmoved = dict(_PARTIAL, _integrity={"scene_hash_before": "aa", "scene_hash_after": "aa"})
+    _, ran, _ = _run(cw, monkeypatch, script,
+                     {"houdini_set_parm": _NOOP, "synapse_solaris_build_graph": unmoved})
+    assert len(ran) == 7 and _row(ledger_path)["outcome"] == "completed"
