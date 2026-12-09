@@ -2114,13 +2114,20 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             raise refuse("'frame' must be a number.", "parm.precondition_invalid")
 
         entries = []
-        if payload.get("parm") is not None:
-            single = payload.get("parm")
-            if single in raw and raw[single] != payload.get("value"):
+        # The single pair, read through the same aliases as a single set_parm
+        # ('param', 'parameter', 'val', ...), so a direct WebSocket caller's
+        # spelling is not silently dropped.
+        single = resolve_param(payload, "parm", required=False)
+        if single is not None:
+            single_value = resolve_param(payload, "value", required=False)
+            if single_value is None:
+                raise refuse(f"'{single}' beside 'parms' needs a 'value'. "
+                             "Nothing was written.", "parm.parms_invalid")
+            if single in raw and raw[single] != single_value:
                 raise refuse(f"'{single}' is given twice with different values.",
                              "parm.parms_invalid")
             if single not in raw:
-                entries.append((str(single), payload.get("value")))
+                entries.append((str(single), single_value))
         entries += [(str(k), v) for k, v in raw.items()]
         for name, value in entries:
             for v in (value if isinstance(value, (list, tuple)) else [value]):

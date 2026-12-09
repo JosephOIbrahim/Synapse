@@ -230,3 +230,20 @@ def test_a_nested_usd_name_is_refused_not_repaired(monkeypatch):
     with pytest.raises(Exception):
         _set(handlers, parms={"inputs:shadow:color": [0, 0, 0], "intensity": 0.5})
     assert _writes(parms) == {}
+
+
+# -- 2026-12-09 crux review round 3 nits -------------------------------------------
+def test_a_parm_without_a_value_beside_parms_is_refused_unwritten(monkeypatch):
+    parms = _light()
+    handlers, _ = _install(monkeypatch, parms)
+    with pytest.raises(Exception, match="needs a 'value'"):
+        _set(handlers, parm="tx", parms={"ty": 1.0})
+    assert _writes(parms) == {}
+
+
+@pytest.mark.parametrize("key,vkey", [("param", "value"), ("parameter", "val")])
+def test_an_aliased_parm_key_beside_parms_joins_the_set(monkeypatch, key, vkey):
+    parms = _light()
+    handlers, _ = _install(monkeypatch, parms)
+    _set(handlers, **{key: "tx", vkey: 3.0}, parms={"ty": 1.0})
+    assert _writes(parms) == {"tx": [3.0], "ty": [1.0]}

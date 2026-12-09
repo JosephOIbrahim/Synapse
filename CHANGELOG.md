@@ -22,7 +22,7 @@ The full version-by-version history and per-tool capability detail. The [README]
   is required. All or nothing, one undo group, one receipt; two names that resolve to one parm
   are refused; `ParameterError` takes an optional
   message so a refused batch reads as one sentence.
-- **Tests.** `tests/test_parm_repair.py` (98) and `tests/test_set_parm_batch.py` (20).
+- **Tests.** `tests/test_parm_repair.py` (98) and `tests/test_set_parm_batch.py` (23).
 
 ## v5.105.5 - Ask once at connect, and a Local only switch
 
