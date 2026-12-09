@@ -399,7 +399,12 @@ def shape_tool_results(blocks: Iterable[Any], small_window: bool = False,
     names: Dict[str, str] = {}
     for call in calls or ():
         if isinstance(call, dict) and isinstance(call.get("id"), str):
-            names[call["id"]] = call.get("name")
+            name = call.get("name")
+            # A gateway call is shaped as the tool it ran (tool_gateway.py).
+            inner = call.get("input") if name == "synapse_call_tool" else None
+            if isinstance(inner, dict) and isinstance(inner.get("name"), str) and inner["name"].strip():
+                name = inner["name"].strip()
+            names[call["id"]] = name
     out = []
     for block in blocks or ():
         name = names.get(block.get("tool_use_id")) if isinstance(block, dict) else None

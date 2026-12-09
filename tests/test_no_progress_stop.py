@@ -402,3 +402,55 @@ def test_a_build_with_misses_changed_the_scene(claude_worker_module, ledger_path
     _, ran, _ = _run(cw, monkeypatch, script,
                      {"houdini_set_parm": _NOOP, "synapse_solaris_build_graph": unmoved})
     assert len(ran) == 7 and _row(ledger_path)["outcome"] == "completed"
+
+
+def _gw(i, inner, args):
+    return ("tool_use", [{"type": "tool_use", "id": "g%d" % i, "name": "synapse_call_tool",
+                          "input": {"name": inner, "args": args}}])
+
+
+def test_a_gateway_read_is_judged_as_the_read_it_runs(claude_worker_module, ledger_path, monkeypatch):
+    """A synapse_call_tool read is a read of its inner tool, with the direct
+    call's repeat key (args sent as an object or as a JSON string), not a
+    write that changed the scene."""
+    cw = claude_worker_module
+    key = {"node": "/stage/key"}
+    script = [_read(0, "/stage/key"), _gw(1, "synapse_inspect_node", key), _read(2, "/stage/key"),
+              _gw(3, "synapse_inspect_node", json.dumps(key)), _ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert ran == [("synapse_inspect_node", json.dumps(key, sort_keys=True))] * 3
+    assert _row(ledger_path)["no_progress"] == {"reason": "repeat", "call": "synapse_inspect_node",
+                                                "times": 4}
+
+
+def test_a_question_asked_through_the_gateway_is_not_stopped(claude_worker_module, ledger_path,
+                                                             monkeypatch):
+    cw = claude_worker_module
+    script = [_gw(i, "synapse_inspect_node", {"node": "/stage/n%d" % i}) for i in range(10)] + [_ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 10 and _row(ledger_path)["outcome"] == "completed"
+
+
+def test_gateway_writes_are_judged_as_the_write_they_run(claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    write = {"node": "/stage/key", "parm": "tx", "value": 1}
+    # A write that changed nothing arms the rounds rule; gateway reads do not reset it.
+    script = [_gw(0, "houdini_set_parm", write)] + [
+        _gw(i, "synapse_inspect_node", {"node": "/stage/n%d" % i}) for i in range(1, 6)] + [_ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script, {"houdini_set_parm": _NOOP})
+    assert len(ran) == 4 and _row(ledger_path)["no_progress"] == {"reason": "rounds", "rounds": 4}
+    ledger_path.unlink()
+    # A gateway write that landed is a change: a steady build runs to its answer.
+    script = [_gw(i, "houdini_set_parm", dict(write, value=i)) for i in range(8)] + [_ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 8 and _row(ledger_path)["outcome"] == "completed"
+
+
+def test_a_gateway_call_that_names_no_tool_is_not_a_write():
+    from synapse.panel.progress_watch import ProgressWatch, effective_call
+    assert effective_call({"name": "synapse_call_tool", "input": {"args": {}}})[0] == "synapse_call_tool"
+    watch = ProgressWatch(is_read_only=lambda name: name == "synapse_inspect_node")
+    watch.record({"name": "synapse_call_tool", "input": {"name": " "}}, True, None, False)
+    watch.record({"name": "synapse_find_tool", "input": {"query": "light"}}, False, 0, False)
+    watch.end_round(2)
+    assert not watch.armed and watch.idle_rounds == 0

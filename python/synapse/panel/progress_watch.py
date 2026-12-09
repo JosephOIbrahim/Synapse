@@ -33,6 +33,12 @@ result says so, through the integrity block's ``scene_hash_before`` and
 progress. Calling one is still a write try. The hash covers node cook
 counts, so code that only reads but cooks a node can look like a change.
 
+A gateway call (panel/tool_gateway.py) is judged as the tool it runs:
+``synapse_call_tool`` with ``{"name": "synapse_inspect_node", "args": {...}}``
+is a read of that node, with the same repeat key as the direct call. A
+gateway call that names no tool, and ``synapse_find_tool``, run nothing in
+the scene: they are reads.
+
 Why the repeat rule is not also held back until a write: the 12-09 runaways
 re-read the same nodes 10 to 16 times, and nothing shows they had tried a
 write. A pure-read loop would then run to the 25-round cap again.
@@ -63,6 +69,7 @@ NOT_SCENE_CHANGES = frozenset({
     "synapse_decide", "synapse_add_memory", "synapse_memory_write",
     "synapse_project_setup", "synapse_group_memory", "synapse_propose_graph",
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
+    "synapse_find_tool", "synapse_call_tool",
 })
 #: Tools that run any code. A success is a scene change only when the result
 #: reports one (``scene_changed``).
@@ -70,6 +77,7 @@ UNKNOWN_EFFECT = frozenset({"houdini_execute_python", "houdini_execute_vex"})
 #: Of NOT_SCENE_CHANGES, the ones that only read: calling one is not trying a write.
 READS_OFF_THE_LIST = frozenset({
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
+    "synapse_find_tool", "synapse_call_tool",
 })
 
 
@@ -85,6 +93,26 @@ def _limit(name, default):
 def call_key(name, tool_input):
     """The same key the retry breaker uses: name plus canonical arguments."""
     return (name, json.dumps(tool_input, sort_keys=True, default=str))
+
+
+def effective_call(block):
+    """``(name, input)`` of the tool ``block`` runs: for a gateway
+    ``synapse_call_tool``, the inner tool and its arguments, read the way the
+    gateway reads them (tool_gateway._prepare); for any other block, its own."""
+    name = block.get("name")
+    tool_input = block.get("input") or {}
+    if name == "synapse_call_tool" and isinstance(tool_input, dict):
+        inner = tool_input.get("name")
+        if isinstance(inner, str) and inner.strip():
+            try:
+                from synapse.panel.tool_gateway import _parse_args
+                args = _parse_args(tool_input.get("args"))
+            except Exception as exc:  # noqa: BLE001 -- judge the gateway block itself
+                logger.debug("gateway args not read: %s", exc)
+                return name, tool_input
+            if args is not None:
+                return inner.strip(), args
+    return name, tool_input
 
 
 def _integrity_block(result):
@@ -152,7 +180,7 @@ class ProgressWatch:
         return not self._is_read_only(name)
 
     def _writes(self, calls):
-        return any(self._changes_scene(block.get("name")) for block in calls)
+        return any(self._changes_scene(effective_call(block)[0]) for block in calls)
 
     def _tries_write(self, name):
         """A call that may change something: not on the read-only list, and
@@ -185,10 +213,11 @@ class ProgressWatch:
         if self.repeat_limit is not None:
             pending, seen = dict(self.counts), set(self.seen)
             for block in calls:
-                key = call_key(block.get("name"), block.get("input") or {})
+                name, tool_input = effective_call(block)
+                key = call_key(name, tool_input)
                 times = self._count(pending, seen, key)
                 if times >= self.repeat_limit:
-                    return {"reason": "repeat", "call": block.get("name"),
+                    return {"reason": "repeat", "call": name,
                             "times": times, "input": key[1]}
         return None
 
@@ -197,8 +226,8 @@ class ProgressWatch:
     def record(self, block, is_error, misses, noop, changed=None):
         """Note one call that ran. ``changed`` is ``scene_changed`` of its
         result (None when not known)."""
-        name = block.get("name")
-        key = call_key(name, block.get("input") or {})
+        name, tool_input = effective_call(block)
+        key = call_key(name, tool_input)
         self._count(self.counts, self.seen, key)
         if self._tries_write(name):
             self.armed = True
