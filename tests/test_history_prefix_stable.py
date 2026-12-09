@@ -248,6 +248,19 @@ def test_the_scene_lines_stay_with_the_message_they_came_with():
     assert worker._messages[0]["content"] == "Hi."                # the stored message is unchanged
 
 
+def test_the_scene_lines_ride_a_message_with_an_attached_image():
+    server = _Server(WINDOW, [_DONE])
+    typed = {"role": "user", "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}},
+        {"type": "text", "text": "Match this look."}]}
+    _, run = _worker(server, [typed], [], _system(selection=["/stage/key"], frame=4))
+    run()
+    request = server.requests[0]
+    assert "/stage/key" not in request["system"]
+    assert "Selected: /stage/key" in request["messages"][-1]["content"][-1]["text"]
+    assert typed["content"][-1] == {"type": "text", "text": "Match this look."}   # stored unchanged
+
+
 def test_split_scene_takes_only_the_scene_block_from_the_real_prompt():
     system = _system(selection=["/stage/key"], frame=12)
     rest, scene = hv.split_scene(system)

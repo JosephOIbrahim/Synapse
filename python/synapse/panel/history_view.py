@@ -133,8 +133,25 @@ def _per_result(window):
 
 
 def _is_typed(message):
-    return (isinstance(message, dict) and message.get("role") == "user"
-            and isinstance(message.get("content"), str))
+    """A message the artist sent: plain text, or blocks (text and an attached
+    image) with no tool result among them."""
+    if not (isinstance(message, dict) and message.get("role") == "user"):
+        return False
+    content = message.get("content")
+    if isinstance(content, str):
+        return True
+    return (isinstance(content, list) and bool(content)
+            and not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content))
+
+
+def _typed_text(message):
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    text = " ".join(str(b.get("text") or "") for b in content
+                    if isinstance(b, dict) and b.get("type") == "text").strip()
+    images = sum(1 for b in content if isinstance(b, dict) and b.get("type") == "image")
+    return text + (" [%d image%s attached]" % (images, "" if images == 1 else "s") if images else "")
 
 
 def _clip(text, limit):
@@ -152,7 +169,7 @@ def _note_lines(messages, start, stop):
         content = message.get("content")
         role = message.get("role")
         if _is_typed(message):
-            lines.append(("ask", 'Artist asked: "%s"' % _clip(content, 1500)))
+            lines.append(("ask", 'Artist asked: "%s"' % _clip(_typed_text(message), 1500)))
             continue
         if not isinstance(content, list):
             continue
@@ -274,7 +291,11 @@ class HistoryView:
             with _lock:
                 scene = _SCENES.get((index, _digest(message)))
             if scene:
-                sent = dict(message, content="%s\n\n%s %s" % (message["content"], SCENE_PREFIX, scene))
+                line = "%s %s" % (SCENE_PREFIX, scene)
+                if isinstance(sent.get("content"), str):
+                    sent = dict(sent, content="%s\n\n%s" % (sent["content"], line))
+                else:   # an attached image: the scene rides as one more text block
+                    sent = dict(sent, content=list(sent["content"]) + [{"type": "text", "text": line}])
         self._shortened[index] = (message, sent)
         return sent
 
