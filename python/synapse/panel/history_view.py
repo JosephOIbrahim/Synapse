@@ -35,6 +35,17 @@ each checked against a hash of the stored messages it covers. The stored
 conversation is never changed here; a model with a larger window still gets
 all of it.
 
+Both are kept per conversation. The panel gives the worker no conversation id,
+and two chats can hold the same words ("make a sphere" at index 0), so the
+words cannot name one. A view gets an id here instead: the id of the
+conversation whose stored messages, as this module last saw them, are a
+strict prefix of the ones it is given (the longest such, the newest on a tie),
+or a new id. A worker records what it sent at every request and, through
+``finish``, what it handed back to the panel, so the next request the artist
+sends finds its conversation again. A new chat, a chat after a restart, or
+one this module has forgotten gets a new id: its earlier messages go without
+their scene lines, and nothing from another chat is ever added.
+
 Scene lines: the panel's system prompt carries the network, selection, frame
 and file at send. They change between requests, and the system prompt comes
 first, so every change made the server read the whole prompt again. On this
@@ -49,6 +60,7 @@ import hashlib
 import json
 import logging
 import threading
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -75,18 +87,27 @@ STUB_PER_RESULT = 600
 NOTE_MAX_CHARS = 2400
 
 NOTE_PREFIX = "[SYNAPSE history note]"
+#: User-role text SYNAPSE writes itself (claude_worker._publish_terminal_messages).
+#: Not something the artist typed: no scene line rides it, and a history note
+#: lists it as a note, not as an ask.
+GENERATED_PREFIXES = ("[SYNAPSE task status]", NOTE_PREFIX)
 SCENE_PREFIX = "[Scene when this was sent]"
 _SCENE_HEADING = "## Current Scene Context"
 
 _lock = threading.Lock()
-#: Compaction records, newest first: {"digest", "cut", "note", "lines", "per_result", "window"}.
+#: Compaction records, newest first:
+#: {"conversation", "digest", "cut", "note", "lines", "per_result", "window"}.
 _RECORDS: list = []
-#: Scene lines by (index, digest of the artist message) -> text.
+#: Scene lines by conversation id -> {(index, digest of the artist message): text}.
 _SCENES: dict = {}
+#: Where each conversation was last seen, by id -> (message count, digest of
+#: those messages). Least recently seen first.
+_CONVERSATIONS: dict = {}
 #: The last calibration, by window: server tokens / estimated tokens.
 _SCALES: dict = {}
 _MAX_RECORDS = 16
 _MAX_SCENES = 256
+_MAX_CONVERSATIONS = 64
 
 
 def applies(window) -> bool:
@@ -120,12 +141,41 @@ def reset():
     with _lock:
         _RECORDS.clear()
         _SCENES.clear()
+        _CONVERSATIONS.clear()
         _SCALES.clear()
 
 
 def _digest(messages):
     return hashlib.sha256(
         json.dumps(messages, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def _find_conversation(messages):
+    """The id of the conversation ``messages`` continues, or None. See the
+    module docstring."""
+    with _lock:
+        seen = list(_CONVERSATIONS.items())
+    best, digests = None, {}
+    for conversation, (count, digest) in seen:      # least recently seen first
+        if count >= len(messages):
+            continue
+        if count not in digests:
+            digests[count] = _digest(messages[:count])
+        if digests[count] == digest and (best is None or count >= best[0]):
+            best = (count, conversation)
+    return best[1] if best else None
+
+
+def _seen(conversation, messages):
+    """Record where ``conversation`` is now: ``messages``, all of them."""
+    mark = (len(messages), _digest(messages))
+    with _lock:
+        _CONVERSATIONS.pop(conversation, None)
+        _CONVERSATIONS[conversation] = mark
+        while len(_CONVERSATIONS) > _MAX_CONVERSATIONS:
+            forgotten = next(iter(_CONVERSATIONS))
+            del _CONVERSATIONS[forgotten]
+            _SCENES.pop(forgotten, None)
 
 
 #: What the model reads of one tool result on this path: the reply budget
@@ -164,14 +214,19 @@ def _per_result(window):
     return max(MIN_PER_RESULT, int(window * HISTORY_CHARS_PER_TOKEN * PER_RESULT_SHARE) // 1000 * 1000)
 
 
+def _is_generated(text):
+    return isinstance(text, str) and text.lstrip().startswith(GENERATED_PREFIXES)
+
+
 def _is_typed(message):
     """A message the artist sent: plain text, or blocks (text and an attached
-    image) with no tool result among them."""
+    image) with no tool result among them. Text SYNAPSE wrote itself
+    (``GENERATED_PREFIXES``) is not."""
     if not (isinstance(message, dict) and message.get("role") == "user"):
         return False
     content = message.get("content")
     if isinstance(content, str):
-        return True
+        return not _is_generated(content)
     return (isinstance(content, list) and bool(content)
             and not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content))
 
@@ -202,6 +257,10 @@ def _note_lines(messages, start, stop):
         role = message.get("role")
         if _is_typed(message):
             lines.append(("ask", 'Artist asked: "%s"' % _clip(_typed_text(message), 1500)))
+            continue
+        if role == "user" and _is_generated(content):
+            if not content.lstrip().startswith(NOTE_PREFIX):
+                lines.append(("note", "Note: %s" % _clip(content, 200)))
             continue
         if not isinstance(content, list):
             continue
@@ -265,8 +324,10 @@ def _note_text(lines, elided):
 class HistoryView:
     """The append-only view for one worker. See the module docstring."""
 
-    def __init__(self, window, overhead_chars):
+    def __init__(self, window, overhead_chars, conversation=None):
         self.window = window
+        #: Which conversation this is (module docstring); found on first use.
+        self.conversation = conversation
         self.overhead_chars = max(int(overhead_chars or 0), 0)
         self.per_result = _per_result(window)
         self.cut = 0
@@ -279,12 +340,19 @@ class HistoryView:
 
     # -- the record that outlives the worker ------------------------------
 
+    def _conversation_for(self, messages):
+        if self.conversation is None:
+            self.conversation = _find_conversation(messages) or uuid.uuid4().hex
+        return self.conversation
+
     def adopt(self, messages):
         """Take up the newest compaction this conversation already had."""
+        conversation = self._conversation_for(messages)
         with _lock:
             records = list(_RECORDS)
         for record in records:
-            if record["window"] != self.window or record["cut"] > len(messages):
+            if (record.get("conversation") != conversation or record["window"] != self.window
+                    or record["cut"] > len(messages)):
                 continue
             if _digest(messages[:record["cut"]]) == record["digest"]:
                 self.cut, self.note = record["cut"], record["note"]
@@ -293,22 +361,37 @@ class HistoryView:
         return False
 
     def _remember(self, messages):
-        record = {"digest": _digest(messages[:self.cut]), "cut": self.cut, "note": self.note,
+        record = {"conversation": self._conversation_for(messages),
+                  "digest": _digest(messages[:self.cut]), "cut": self.cut, "note": self.note,
                   "lines": list(self.lines), "per_result": self.per_result, "window": self.window}
         with _lock:
             _RECORDS.insert(0, record)
             del _RECORDS[_MAX_RECORDS:]
 
-    @staticmethod
-    def add_scene(messages, scene):
-        """Keep ``scene`` with the newest message when the artist typed it."""
+    def add_scene(self, messages, scene):
+        """Keep ``scene`` with the newest message when the artist typed it.
+        That message has not been sent yet, so the scene is the one it is
+        sent with: it replaces any earlier one at that place in this
+        conversation (a request sent again after a failure)."""
+        conversation = self._conversation_for(messages)
         if not scene or not messages or not _is_typed(messages[-1]):
             return
         key = (len(messages) - 1, _digest(messages[-1]))
         with _lock:
-            _SCENES.setdefault(key, scene)
-            while len(_SCENES) > _MAX_SCENES:
-                _SCENES.pop(next(iter(_SCENES)))
+            _SCENES.setdefault(conversation, {})[key] = scene
+            # Too many: forget whole conversations, least recently seen first,
+            # never this one (its messages are being sent now).
+            total = sum(len(scenes) for scenes in _SCENES.values())
+            for other in [c for c in _CONVERSATIONS if c != conversation] + \
+                    [c for c in list(_SCENES) if c not in _CONVERSATIONS and c != conversation]:
+                if total <= _MAX_SCENES:
+                    break
+                total -= len(_SCENES.pop(other, {}))
+
+    def finish(self, messages):
+        """Record the conversation as the worker hands it back to the panel,
+        so the next request finds it (module docstring)."""
+        _seen(self._conversation_for(messages), messages)
 
     # -- what is sent -------------------------------------------------------
 
@@ -322,7 +405,7 @@ class HistoryView:
         sent = _shorten_results(sent, self.per_result)
         if _is_typed(message):
             with _lock:
-                scene = _SCENES.get((index, _digest(message)))
+                scene = _SCENES.get(self._conversation_for(messages), {}).get((index, _digest(message)))
             if scene:
                 line = "%s %s" % (SCENE_PREFIX, scene)
                 if isinstance(sent.get("content"), str):
@@ -346,6 +429,7 @@ class HistoryView:
 
     def request(self, messages):
         """The messages for the next request (a new list; ``messages`` is untouched)."""
+        _seen(self._conversation_for(messages), messages)
         sent = self._assemble(messages, self.cut, self.note)
         room = self._room()
         if self._history_tokens(sent) > HIGH_WATER * room:
@@ -426,8 +510,9 @@ class HistoryView:
             self.per_result = max(STUB_PER_RESULT, self.per_result // 2)
             self._shortened.clear()
             if history_chars(self._assemble(messages, self.cut, self.note)) < before:
-                if self.cut:
-                    self._remember(messages)
+                # Kept with no compaction too (cut 0): the next worker in
+                # this conversation cuts results the same way.
+                self._remember(messages)
                 return True
         self.per_result = kept
         self._shortened.clear()

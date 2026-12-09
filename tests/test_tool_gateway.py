@@ -222,8 +222,30 @@ def test_delete_is_refused_for_a_node_this_request_did_not_create(h):
         # A node this request made: the delete runs, and the record forgets it.
         done, calls = h.via_gateway("houdini_delete_node", {"node": "/obj/made"}, scope)
         assert done["is_error"] is False
-        assert calls == [("houdini_delete_node", {"node": "/obj/made"})]
+        # The call carries this request's record token to the handler.
+        assert calls == [("houdini_delete_node",
+                          {"node": "/obj/made", rs.SCOPE_ARG: scope.token})]
         assert not scope.covers("/obj/made")
+    finally:
+        rs.end(scope)
+
+
+@pytest.mark.parametrize("path", ["/obj/made/../artist_box", "/obj/made/./artist_box"])
+def test_a_dot_path_delete_is_refused_through_the_gateway_and_directly(h, path):
+    """'/obj/made/../artist_box' resolves to the artist's node in Houdini; a
+    string test against /obj/made would pass it. Refused both ways, with
+    nothing dispatched."""
+    from synapse.core import request_scope as rs
+    scope = rs.begin("test")
+    try:
+        scope.record(["/obj/made"])
+        refused, calls = h.via_gateway("houdini_delete_node", {"node": path}, scope)
+        direct, direct_calls = h.direct("houdini_delete_node", {"node": path}, scope)
+        assert refused["is_error"] is True and calls == []
+        assert direct["is_error"] is True and direct_calls == []
+        assert "not a plain absolute node path" in refused["content"]
+        assert refused == direct
+        assert scope.covers("/obj/made")
     finally:
         rs.end(scope)
 

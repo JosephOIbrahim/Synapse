@@ -5,6 +5,7 @@ Extracted from handlers.py -- contains node creation, deletion, connection,
 and network explanation handlers for the SynapseHandler class.
 """
 
+import contextlib
 import os
 from collections import deque
 from typing import Any, Dict, List, Set, Tuple
@@ -19,7 +20,8 @@ import logging
 
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.mtlx_types import MTLX_STANDARD_SURFACE, MTLX_GEOMPROPVALUE
-from ..core.errors import NodeNotFoundError, HoudiniUnavailableError
+from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
+from ..core import request_scope
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
 from . import locked_hda
 
@@ -88,6 +90,26 @@ def _resolve_type_alias(parent_node, node_type: str):
         return None
 
 
+def _check_request_scope(payload: Dict, node, action: str) -> None:
+    """When ``payload`` carries a panel request record (core/request_scope.py),
+    refuse unless that record is still open and covers the RESOLVED
+    ``node.path()``. A call without a record is not checked here."""
+    if not isinstance(payload, dict) or request_scope.SCOPE_ARG not in payload:
+        return
+    scope = request_scope.for_token(payload.get(request_scope.SCOPE_ARG))
+    resolved = node.path()
+    if scope is None:
+        raise SynapseUserError(
+            "Nothing was done to %s: the request that sent this %s has ended."
+            % (resolved, action),
+            suggestion="Ask again in a new request.")
+    if not scope.covers(resolved):
+        raise SynapseUserError(
+            "%s was not created in this request, so SYNAPSE will not %s it. "
+            "Nothing was changed; the artist can %s it in Houdini."
+            % (resolved, action, action))
+
+
 class NodeHandlerMixin:
     """Mixin providing node creation, deletion, and connection handlers."""
 
@@ -111,7 +133,8 @@ class NodeHandlerMixin:
             # A locked asset as the parent: build in its editable network, or
             # unlock it (inside the undo group below), or refuse with the
             # editable networks named -- before anything is created.
-            plan = locked_hda.plan_parent(parent_node)
+            plan = locked_hda.plan_parent(
+                parent_node, scope=request_scope.from_payload(payload))
             parent_node = plan.node
 
             # W5-UNDO: wrap every mutation in ONE undo group so a single artist
@@ -120,7 +143,9 @@ class NodeHandlerMixin:
             # mid-block leaves the partial network for the artist to undo
             # deliberately. Matches the handlers_cops/_usd/_material/batch/execute
             # inline-wrap pattern; the non-mutating parent lookup stays outside.
-            with hou.undos.group("synapse_node_create"):
+            # A failure before anything is created re-locks an asset this
+            # call unlocked (locked_hda.ParentPlan.relock_on_failure).
+            with hou.undos.group("synapse_node_create"),                     plan.relock_on_failure() as relock:
                 plan.apply()
                 created_type = node_type
                 try:
@@ -151,6 +176,7 @@ class NodeHandlerMixin:
                     else:
                         new_node = parent_node.createNode(created_type)
 
+                relock.touched()   # a node now exists inside: never re-lock
                 new_node.moveToGoodPosition()
 
                 result = {
@@ -227,6 +253,9 @@ class NodeHandlerMixin:
             node = hou.node(node_path)
             if node is None:
                 raise NodeNotFoundError(node_path)
+            # The panel worker's delete carries its request record: the node
+            # Houdini resolved must be one that request created.
+            _check_request_scope(payload, node, "delete")
 
             node_name = node.name()
             # W5-UNDO: one undo group around the destroy so a single Ctrl+Z
@@ -280,16 +309,21 @@ class NodeHandlerMixin:
             except Exception:  # noqa: BLE001 -- root-level node: no network to check
                 network = None
             if network is not None:
-                plan = locked_hda.plan_parent(network, allow_redirect=False)
+                plan = locked_hda.plan_parent(
+                    network, allow_redirect=False,
+                    scope=request_scope.from_payload(payload))
 
             # W5-UNDO: one undo group around the wire so a single Ctrl+Z removes
             # it. Grouping only, not rollback (see create handler).
-            with hou.undos.group("synapse_node_connect"):
+            with hou.undos.group("synapse_node_connect"),                     (plan.relock_on_failure() if plan is not None
+                     else contextlib.nullcontext()):
                 if plan is not None:
                     plan.apply()
                 try:
                     target_node.setInput(int(target_input), source_node, int(source_output))
                 except Exception as exc:
+                    # setInput failed: nothing was wired, so an asset this
+                    # call unlocked is re-locked on the way out.
                     if locked_hda.is_locked_asset_error(exc):
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     raise

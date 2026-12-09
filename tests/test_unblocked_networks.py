@@ -213,7 +213,7 @@ def test_a_locked_asset_created_this_request_is_unlocked_inside_the_caller():
     asset = _Node("/stage/tool1", "mytool", locked=True, log=log)
     scope = request_scope.begin("t")
     scope.record(["/stage/tool1"])
-    plan = locked_hda.plan_parent(asset)
+    plan = locked_hda.plan_parent(asset, scope=scope)
     assert plan.unlock is asset and log == []        # planned, not done
     plan.apply()
     assert log == [("unlock", "/stage/tool1")]
@@ -225,9 +225,9 @@ def test_a_locked_asset_created_this_request_is_unlocked_inside_the_caller():
 def test_a_locked_asset_the_artist_had_is_refused_with_the_override_route():
     asset = _Node("/stage/tool1", "mytool", locked=True)
     asset.children["edit"] = _Node("/stage/tool1/edit")
-    request_scope.begin("t")
+    scope = request_scope.begin("t")
     with pytest.raises(SynapseUserError) as err:
-        locked_hda.plan_parent(asset, allow_redirect=False)
+        locked_hda.plan_parent(asset, allow_redirect=False, scope=scope)
     text = str(err.value)
     assert "/stage/tool1 is a locked asset" in text
     assert "already in the scene before this request" in text
@@ -248,7 +248,7 @@ def test_mode_always_and_never(monkeypatch):
     scope = request_scope.begin("t")
     scope.record(["/stage/tool1"])
     with pytest.raises(SynapseUserError) as err:
-        locked_hda.plan_parent(asset)
+        locked_hda.plan_parent(asset, scope=scope)
     assert "never" in str(err.value)
 
 
@@ -324,7 +324,7 @@ def test_an_unchanged_stage_reads_as_a_noop():
     after = stage_noop.capture_after(node)
     warn = stage_noop.warning(before, after, [])
     assert warn["stage_unchanged"] is True
-    assert "the stage did not change" in warn["note"]
+    assert "may not have changed the stage" in warn["note"]
     box[0] = "#usda 1.0\ndef X {}\n"
     assert stage_noop.warning(before, stage_noop.capture_after(node), []) is None
 
@@ -641,7 +641,8 @@ def test_create_inside_an_asset_made_this_request_unlocks_in_the_same_group(node
     fake_hou.node = lambda path: asset if path == "/stage/tool1" else None
     scope = request_scope.begin("t")
     scope.record(["/stage/tool1"])
-    result = handler._handle_create_node({"parent": "/stage/tool1", "type": "null"})
+    result = handler._handle_create_node({"parent": "/stage/tool1", "type": "null",
+                                          request_scope.SCOPE_ARG: scope.token})
     assert log[:3] == [("group", "synapse_node_create"), ("unlock", "/stage/tool1"),
                        ("createNode", 1)]
     assert result["parent_resolution"]["unlocked"] == "/stage/tool1"
@@ -652,9 +653,10 @@ def test_create_inside_an_artist_asset_is_refused_and_creates_nothing(node_env):
     asset = _creatable(_Node("/stage/tool1", "mytool", locked=True, log=log),
                        fake_hou.undos, log)
     fake_hou.node = lambda path: asset if path == "/stage/tool1" else None
-    request_scope.begin("t")
+    scope = request_scope.begin("t")
     with pytest.raises(SynapseUserError) as err:
-        handler._handle_create_node({"parent": "/stage/tool1", "type": "null"})
+        handler._handle_create_node({"parent": "/stage/tool1", "type": "null",
+                                     request_scope.SCOPE_ARG: scope.token})
     assert "/stage/tool1 is a locked asset" in str(err.value)
     assert log == []
 

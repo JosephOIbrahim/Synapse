@@ -778,6 +778,11 @@ def _noop_before(payload: Dict):
     node_path = payload.get("node")
     if not HOU_AVAILABLE or not isinstance(node_path, str):
         return None, None
+    if payload.get("frame") is not None or payload.get("mode") not in (None, "refuse"):
+        # A key at a frame or a write to the source can leave the current
+        # frame's stage alone by design: no stage comparison (the inactive-
+        # parm check after the write still runs).
+        return None, node_path
     try:
         from . import stage_noop
         if not stage_noop.enabled():
