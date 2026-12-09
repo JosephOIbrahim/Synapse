@@ -24,6 +24,14 @@ Two checks, both observe-only, neither ever fails the call:
    at another frame or a write to the source leaves the current frame
    alone by design.
 
+   A LOP that is dirty before the write is not compared: it has no cooked
+   state to compare against, and the before-read would cook it on the main
+   thread only for the write to dirty it again. The after-read runs only
+   when a before-hash exists. A layer longer than ``MAX_LAYER_CHARS`` skips
+   the check; that test runs after the export, because no cheaper size
+   measure was found (a spec walk is O(prims) in Python, about half the
+   export's time at 425 prims, and blind to array size).
+
 ``SYNAPSE_STAGE_NOOP_CHECK=0`` switches both off. hou-free: every Houdini call
 goes through the node object passed in.
 
@@ -136,13 +144,26 @@ def layer_hash_blind(lop) -> bool:
     return False
 
 
+def _needs_cook(lop) -> bool:
+    """True when the LOP is dirty. Its layer then holds no state the artist
+    has seen, so there is nothing to compare, and reading it would cook the
+    LOP on the main thread once before the write and again after it.
+    ``needsToCook()`` does not cook (hython 22.0.400, 2026-12-09: cookCount
+    unchanged by the call). Strict bool, as for isLockedHDA."""
+    try:
+        return lop.needsToCook() is True
+    except Exception as exc:  # noqa: BLE001 -- unknown: compare as before
+        _log.debug("stage_noop: %s", exc)
+        return False
+
+
 def capture(node) -> Optional[str]:
     """A hash of the owning LOP's active layer, or None (not a LOP, too big,
     switched off, blind to this change, or anything fails)."""
     if node is None or not enabled():
         return None
     lop = owning_lop(node)
-    if lop is None or layer_hash_blind(lop):
+    if lop is None or layer_hash_blind(lop) or _needs_cook(lop):
         return None
     try:
         return _layer_hash(lop)

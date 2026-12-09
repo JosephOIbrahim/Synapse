@@ -519,3 +519,28 @@ def test_a_plain_noop_write_still_warns_with_may(monkeypatch):
         assert warn["stage_unchanged"] is True
         assert "may not have changed the stage" in warn["note"]
         assert "did not change" not in warn["note"]
+
+
+# ── finding 6: a dirty LOP is not cooked for the before-read ───────
+
+def test_a_dirty_lop_is_not_read_before_the_write():
+    reads = []
+    lop = _LopFake("assignmaterial")
+    lop.activeLayer = lambda: reads.append(1) or types.SimpleNamespace(
+        ExportToString=lambda: "same")
+    lop.needsToCook = lambda: True
+    assert stage_noop.capture(lop) is None and reads == []
+    lop.needsToCook = lambda: False
+    assert stage_noop.capture(lop) is not None and reads == [1]
+    lop.needsToCook = MagicMock()          # a truthy non-bool is not "dirty"
+    assert stage_noop.capture(lop) is not None
+
+
+def test_a_dirty_lop_write_gets_no_stage_note_and_no_after_read(monkeypatch):
+    reads = []
+    node = _LopFake("assignmaterial", parms={"p": _Toggle(0)})
+    node.activeLayer = lambda: reads.append(1) or types.SimpleNamespace(
+        ExportToString=lambda: "same")
+    node.needsToCook = lambda: True
+    out = _set_parm_run(monkeypatch, {"node": "/stage/lop1", "parm": "p", "value": 1}, node)
+    assert "noop_warning" not in out and reads == []
