@@ -695,7 +695,10 @@ def test_a_request_with_nothing_left_to_cut_is_sent_once(panel):
 
 def test_a_stopped_task_is_not_sent_again(panel):
     system, tools = panel
-    service = _Service(WINDOW, [], density=1.0)
+    # Dense enough that the first request is refused whatever the prompt size
+    # (12-09: at 1.0 it fit once the small prompt and the 2,000-char cut at
+    # send shrank it).
+    service = _Service(WINDOW, [], density=0.25)
     worker, run = _worker(service, _session(), [], system, tools)
     refuse = service.stream
 

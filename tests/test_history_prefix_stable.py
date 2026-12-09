@@ -211,15 +211,16 @@ def test_the_newest_tool_result_is_always_sent():
 
 
 def test_the_next_request_starts_with_the_last_one_across_a_compaction_and_a_new_selection():
-    replies, results = _session(26)
+    replies, results = _session(30)
     server = _Server(WINDOW, replies)
     worker, run = _worker(server, [{"role": "user", "content": "Check every light."}], results,
                           _system(selection=()))
     run()
     assert worker._history_view.compactions >= 1
     # The fixture leaves headroom: a history that ends at the high-water mark
-    # compacts on the next send by design (12-09: 30 results ended at 0.85 of
-    # the room once the small prompt made the room larger).
+    # compacts on the next send by design. 12-09: with the small prompt, 30
+    # results ended at 0.85 of the room (26 was used); with the 2,000-char
+    # per-result cut at send, 30 ends near 0.5 again.
     view = worker._history_view
     assert view._history_tokens(view._last_sent) < 0.75 * hv.HIGH_WATER * view._room()
     last = server.requests[-1]["wire"]
@@ -291,7 +292,10 @@ def test_the_last_round_leaves_the_system_prompt_alone():
 
 def test_a_refusal_compacts_once_and_the_requests_after_it_extend_that():
     replies, results = _session(12, sizes=(3000,))
-    server = _Server(WINDOW, replies, extra=lambda i: 9000 if i == 3 else 0)
+    # A whole window over on the fourth send: sized from the window, not from
+    # the size of the prompt and roster (12-09: 9,000 stopped overflowing once
+    # the small prompt and the 2,000-char cut at send shrank the request).
+    server = _Server(WINDOW, replies, extra=lambda i: WINDOW if i == 3 else 0)
     worker, run = _worker(server, [{"role": "user", "content": "Inspect them."}], results, _system())
     run()
     assert len(server.refused) == 1
