@@ -191,9 +191,10 @@ _PRIORITY_KEYS = (
     "synapse_reported_misses", "error", "success", "status", "outcome", "name",
     "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
     "noop_warning", "orphaned_upstream", "mismatch", "issues", "connections",
+    "bypass",
 )
 _PRIORITY_WORDS = ("miss", "error", "warn", "hint", "similar", "suggest", "closest",
-                   "note", "orphan")
+                   "note", "orphan", "flag")
 #: Other keys worth room before the rest, and keys that go first when room runs out.
 _PREFERRED_KEYS = ("parameters", "parms", "children", "nodes", "nodes_created",
                    "connections_made", "network_tree", "results", "overview")
@@ -284,7 +285,18 @@ def budget_value(data: Any, name: Optional[str] = None,
         out = {"items": trimmed}
     out.pop(REST_KEY, None)
     out[REST_KEY] = rest_line(name, len(json.dumps(out, default=str)), total)
-    return out
+    if len(json.dumps(out, default=str)) <= limit:
+        return out
+    # Priority keys alone were over the limit: the leading part as one string.
+    # JSON escaping can lengthen a string, so it is shortened until it fits.
+    piece = json.dumps(_trim(data, 1, 40, 0), default=str)
+    while True:
+        out = {"partial": piece + "…",
+               REST_KEY: rest_line(name, len(piece), total)}
+        if len(json.dumps(out, default=str)) <= limit or not piece:
+            return out
+        over = len(json.dumps(out, default=str)) - limit
+        piece = piece[:max(len(piece) - max(over, len(piece) // 10, 1), 0)]
 
 
 def budget_text(text: str, name: Optional[str] = None,

@@ -225,3 +225,23 @@ def test_small_path_reads_the_worker(attrs, expected):
     for k, v in attrs.items():
         setattr(w, k, v)
     assert M.small_path(w) is expected
+
+
+def test_priority_keys_alone_over_budget_still_fit_as_json():
+    reply = {"error": "e" * 3000,
+             "parms_missed": [{"node": "/stage/n%d" % i, "parm": "p\"%d\\" % i, "value": "v" * 80}
+                              for i in range(60)],
+             "warnings": ['w "quoted" \\ ' * 20] * 40}
+    text = M.shape_tool_results([_block(reply)], small_window=True)[0]["content"]
+    assert len(text) <= M.REPLY_BUDGET_CHARS
+    out = json.loads(text)
+    assert list(out)[-1] == M.REST_KEY
+
+
+def test_flag_state_in_an_inspect_issues_block_survives_the_budget():
+    reply = _compact_inspect(n_folders=20, per_folder=30)
+    reply["issues"] = {"errors": [], "warnings": [], "bypass": False,
+                       "display_flag": True, "render_flag": False}
+    out = json.loads(M.shape_tool_results([_block(reply)], small_window=True)[0]["content"])
+    assert out["issues"]["bypass"] is False
+    assert out["issues"]["display_flag"] is True and out["issues"]["render_flag"] is False
