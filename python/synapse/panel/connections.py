@@ -326,6 +326,9 @@ class ConnectionCheck:
     message: str
     models: tuple = ()
     facts: ConnectionFacts | None = None
+    # True only when no connection could be opened (refused, connect timeout,
+    # unresolvable address): the service is down, not refusing or unreadable.
+    unreachable: bool = False
 
 
 def _get_json(endpoint, path, headers, timeout=3.0):
@@ -416,7 +419,7 @@ def check_connection(spec, key):
         return ConnectionCheck(True, "Service reached · model listed · generation untested. " + facts.location + detail,
                                tuple(rows), facts)
     except MetadataError as exc:
-        return ConnectionCheck(False, str(exc))
+        return ConnectionCheck(False, str(exc), unreachable=exc.reason == "not_running")
     except Exception:
         # Do not echo response bodies, transport errors, or entered secrets.
         return ConnectionCheck(False, "Could not check the service. Check the address, key, and whether it is running.")

@@ -39,7 +39,7 @@ from urllib.parse import urlsplit
 from . import model_facts as _facts
 from .base import StreamProvider
 from synapse.model_access import (guarded_stream, stream_spec, before_stream_send, ModelRequestFailed,
-                                  ContextWindowExceeded)
+                                  ContextWindowExceeded, ModelServerUnreachable)
 from synapse.panel.connections import validate_endpoint
 
 logger = logging.getLogger(__name__)
@@ -179,6 +179,15 @@ def _overflow_message(over):
     return ("This request is larger than the model's context window%s, and shortening the "
             "conversation did not make it fit. Load the model with a larger context, or start "
             "a new conversation." % size)
+
+
+def _status_message(status):
+    """SYNAPSE's words for a refusal that is not a context overflow. A 404 is a
+    model name or address the service does not know, not a service limit."""
+    if status == 404:
+        return ("Model service error 404. The service did not find this model or address. "
+                "Check the model name and the address in Connect models.")
+    return "Model service error %s. Check model access and service limits." % status
 
 
 def _to_openai_tools(tools):
@@ -454,7 +463,17 @@ class NemotronProvider(StreamProvider):
             if api_key and api_key != "not-needed":
                 headers["Authorization"] = "Bearer %s" % api_key
             before_stream_send(self, api_key, payload, "%s://%s%s" % (scheme, host, path))
-            conn.request("POST", path, body=payload, headers=headers)
+            try:
+                conn.request("POST", path, body=payload, headers=headers)
+            except ssl.SSLError:
+                raise
+            except OSError:
+                if getattr(conn, "sock", None) is not None:
+                    raise
+                # No socket was opened: the server is down or unreachable, which
+                # is told apart from one that is slow to answer (a read timeout
+                # comes later, from getresponse). Nothing was sent.
+                raise ModelServerUnreachable(stream_spec(self).endpoint, self.id) from None
             response = conn.getresponse()
             if response.status != 200:
                 over = _context_overflow(response)
@@ -462,7 +481,7 @@ class NemotronProvider(StreamProvider):
                     logger.warning("Model service refused the request: larger than its "
                                    "context window (%s of %s tokens)", over[0], over[1])
                     raise ContextWindowExceeded(_overflow_message(over), over[0], over[1])
-                raise ModelRequestFailed("Model service error %s. Check model access and service limits." % response.status)
+                raise ModelRequestFailed(_status_message(response.status))
             return self._parse_sse_stream(response, emit_token, should_abort)
         finally:
             conn.close()

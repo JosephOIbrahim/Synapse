@@ -65,6 +65,36 @@ class ContextWindowExceeded(ModelRequestFailed):
         self.window_tokens = window_tokens
 
 
+def _host_port(endpoint):
+    p = validate_endpoint(endpoint)
+    host = p.hostname
+    if ":" in host:
+        host = "[%s]" % host
+    return "%s:%d" % (host, p.port or (443 if p.scheme == "https" else 80))
+
+
+def server_down_message(endpoint, provider=None):
+    """Plain words for a model service that refused or never answered the
+    connection. The address comes from the checked endpoint, never from the
+    transport error."""
+    where = _host_port(endpoint)
+    if is_loopback(endpoint):
+        start = "Start Ollama" if provider == "ollama" else "Start your local model server"
+        return ("The local model server at %s isn't running or isn't reachable. "
+                "%s, then press Send again." % (where, start))
+    return ("The model server at %s isn't reachable. Check that it is running and that "
+            "the address in Connect models is right, then press Send again." % where)
+
+
+class ModelServerUnreachable(ModelRequestFailed):
+    """No connection to the model service could be opened, so nothing was sent:
+    the connection was refused, timed out, or the address did not resolve."""
+
+    def __init__(self, endpoint, provider=None):
+        super().__init__(server_down_message(endpoint, provider))
+        self.address = _host_port(endpoint)
+
+
 def _unique_object(pairs):
     out = {}
     for key, value in pairs:
@@ -779,6 +809,13 @@ def guarded_stream(function):
                 if ((isinstance(grant, TaskGrant) and grant.local)
                         or (isinstance(facts, ConnectionFacts) and facts.location == "Local")):
                     checked = check_connection(spec, key)
+                    if not checked.ok and getattr(checked, "unreachable", False):
+                        # The server is down: say so, not "could not be
+                        # reverified". Nothing is sent, and a local grant ends
+                        # exactly as require_access would end it.
+                        if isinstance(grant, TaskGrant) and grant.local:
+                            grant.release()
+                        raise ModelServerUnreachable(spec.endpoint, spec.provider)
                     facts = checked.facts if checked.ok else None
                     provider._connection_facts = facts
                 record["location"] = facts.location if isinstance(facts, ConnectionFacts) and facts.spec == spec else "Unverified"
