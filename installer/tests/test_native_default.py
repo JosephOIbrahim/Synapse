@@ -8,6 +8,7 @@ import configparser
 import copy
 from contextlib import redirect_stdout
 import io
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -124,6 +125,29 @@ class DiscoverIniTests(unittest.TestCase):
         config = self.run_discover({"MONETA_NATIVE": "1"}, ordered([build("22.0.429", tested=True), build("22.0.504")]))
         self.assertEqual(config["discovery"]["default"], "0")
         self.assertIn("22.0.400", config["discovery"]["warning"])
+
+    def seat_with_registration(self, value):
+        # The seat on 2026-12-09: no MONETA_NATIVE in the environment, "1" stored
+        # in the existing houdini22.0 registration that resolve() reads first.
+        pref = self.root / "houdini22.0"
+        (pref / "packages").mkdir(parents=True)
+        package = {"name": "synapse", "env": [{"var": "SYNAPSE_ROOT", "value": "C:/old"},
+                                              {"var": "MONETA_NATIVE", "value": value, "method": "replace"}]}
+        (pref / "packages/synapse.json").write_text(json.dumps(package), encoding="utf-8")
+        entries = copy.deepcopy(SEAT)
+        for entry in entries:
+            if entry["version"].startswith("22.0."):
+                entry["preferences"] = [{"path": str(pref), "source": "test"}]
+        return entries
+
+    def test_registration_choice_alone_selects_supported_build(self):
+        config = self.run_discover({}, self.seat_with_registration("1"))
+        index = config["discovery"]["default"]
+        self.assertEqual(config[index]["version"], "22.0.400")
+
+    def test_stored_off_overrides_inherited_flag(self):
+        config = self.run_discover({"MONETA_NATIVE": "1"}, self.seat_with_registration("0"))
+        self.assertEqual(set(config["discovery"]), {"count"})
 
     def test_flag_off_ini_is_unchanged(self):
         for environ in ({}, {"MONETA_NATIVE": "0"}):
