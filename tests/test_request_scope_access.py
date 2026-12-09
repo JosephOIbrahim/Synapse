@@ -420,3 +420,102 @@ def test_type_base_prefers_name_components():
     assert locked_hda.type_base(node) == "sopcreate"
     node.type.return_value.nameComponents.return_value = MagicMock()   # not a tuple
     assert locked_hda.type_base(node) == "sopcreate"
+
+
+# ── finding 5: no false "stage did not change" ──────────────────────
+
+from synapse.server import stage_noop  # noqa: E402
+
+
+class _Toggle:
+    def __init__(self, value):
+        self._v = value
+
+    def eval(self):
+        return self._v
+
+    def isDisabled(self):
+        return False
+
+    def isHidden(self):
+        return False
+
+
+class _LopFake:
+    def __init__(self, type_name, layer_text="same", parms=None, parent=None,
+                 category="Lop", path="/stage/lop1"):
+        self._type_name = type_name
+        self._text = layer_text
+        self._parms = parms or {}
+        self._parent = parent
+        self._category = category
+        self._path = path
+
+    def path(self):
+        return self._path
+
+    def type(self):
+        t = MagicMock()
+        t.name.return_value = self._type_name
+        t.nameComponents.return_value = ("", "", self._type_name.split("::")[0], "")
+        t.category.return_value.name.return_value = self._category
+        return t
+
+    def parent(self):
+        return self._parent
+
+    def parm(self, name):
+        return self._parms.get(name)
+
+    def parmTuple(self, name):
+        return None
+
+    def activeLayer(self):
+        text = self._text
+        return types.SimpleNamespace(ExportToString=lambda: text)
+
+
+@pytest.mark.parametrize("type_name", ["sublayer", "loadlayer"])
+def test_layer_stack_lops_are_not_compared(type_name):
+    assert stage_noop.capture(_LopFake(type_name)) is None
+
+
+@pytest.mark.parametrize("type_name", ["sopcreate", "sopimport"])
+def test_a_sop_under_a_reference_mode_sop_bridge_is_not_compared(type_name):
+    bridge = _LopFake(type_name, parms={"asreference": _Toggle(1)})
+    sop = _LopFake("box", parent=bridge, category="Sop",
+                   path="/stage/lop1/sopnet/create/box1")
+    assert stage_noop.capture(sop) is None
+    # The same LOP outside reference mode is still compared.
+    plain = _LopFake(type_name, parms={"asreference": _Toggle(0)})
+    sop2 = _LopFake("box", parent=plain, category="Sop")
+    assert stage_noop.capture(sop2) is not None
+
+
+def _set_parm_run(monkeypatch, payload, node):
+    from synapse.server import handlers
+    monkeypatch.setattr(handlers, "hou", types.SimpleNamespace(node=lambda p: node),
+                        raising=False)
+    monkeypatch.setattr(handlers, "HOU_AVAILABLE", True, raising=False)
+    before, target = handlers._noop_before(payload)
+    return handlers._noop_annotate(payload, {"node": payload["node"]}, before, target)
+
+
+@pytest.mark.parametrize("extra", [{"frame": 12}, {"mode": "key_at_frame"},
+                                   {"mode": "write_source"}, {"mode": "replace"}])
+def test_a_frame_or_mode_write_gets_no_stage_verdict(monkeypatch, extra):
+    node = _LopFake("assignmaterial", parms={"p": _Toggle(0)})
+    payload = dict({"node": "/stage/lop1", "parm": "p", "value": 1}, **extra)
+    out = _set_parm_run(monkeypatch, payload, node)
+    assert "noop_warning" not in out
+
+
+def test_a_plain_noop_write_still_warns_with_may(monkeypatch):
+    node = _LopFake("assignmaterial", parms={"p": _Toggle(0)})
+    for payload in ({"node": "/stage/lop1", "parm": "p", "value": 1},
+                    {"node": "/stage/lop1", "parm": "p", "value": 1, "mode": "refuse"}):
+        out = _set_parm_run(monkeypatch, payload, node)
+        warn = out["noop_warning"]
+        assert warn["stage_unchanged"] is True
+        assert "may not have changed the stage" in warn["note"]
+        assert "did not change" not in warn["note"]

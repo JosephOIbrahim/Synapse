@@ -324,7 +324,7 @@ def test_an_unchanged_stage_reads_as_a_noop():
     after = stage_noop.capture_after(node)
     warn = stage_noop.warning(before, after, [])
     assert warn["stage_unchanged"] is True
-    assert "the stage did not change" in warn["note"]
+    assert "may not have changed the stage" in warn["note"]
     box[0] = "#usda 1.0\ndef X {}\n"
     assert stage_noop.warning(before, stage_noop.capture_after(node), []) is None
 
