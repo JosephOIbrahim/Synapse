@@ -61,7 +61,8 @@ def test_missing_shader_parm_is_reported(monkeypatch):
     monkeypatch.setattr(hm, "hou", fake_hou, raising=False)
     monkeypatch.setattr(hm, "HOU_AVAILABLE", True)
     monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **kw: fn())
-    monkeypatch.setattr(hm, "_query_material_usd_path", lambda m, n: "/materials/mat")
+    monkeypatch.setattr(hm, "_query_material_usd_path", lambda m, n, *a: {
+        "material_usd_path": "/materials/mat", "material_usd_path_verified": True})
     monkeypatch.setattr(hm, "_wire_display", lambda m, n, s: {})
 
     result = _Handler()._handle_create_material({

@@ -6,7 +6,7 @@ and reading handlers for the SynapseHandler class.
 """
 
 import logging
-from typing import Dict, Tuple
+from typing import Dict, List, Optional, Tuple
 
 try:
     import hou
@@ -103,56 +103,135 @@ MATERIAL_PRESETS: Dict[str, Dict] = {
 }
 
 
-def _query_material_usd_path(matlib_node, desired_name: str) -> str:
+#: Where materiallibrary LOPs author materials (matpathprefix default).
+_MATERIALS_ROOT = "/materials"
+#: How many existing Material prims a miss names, so the model can retry.
+_MATERIALS_LISTED = 8
+
+
+def _material_prims(stage, root: str = _MATERIALS_ROOT) -> List:
+    """Every Material prim at or below *root*, in traversal order.
+
+    A category puts materials one level down (/materials/product/<name>), so
+    this walks descendants, not children, and keeps only prims that ARE
+    Materials: ``UsdShade.Material(prim).GetPrim().IsValid()`` is true for any
+    valid prim, a Scope included.
+    """
+    from pxr import Usd, UsdShade
+
+    root_prim = stage.GetPrimAtPath(root)
+    if not root_prim or not root_prim.IsValid():
+        return []
+    return [prim for prim in Usd.PrimRange(root_prim) if prim.IsA(UsdShade.Material)]
+
+
+def _find_material_path(stage, desired_name: str,
+                        expected_path: Optional[str] = None) -> Optional[str]:
+    """The path of the Material prim for *desired_name*, or None.
+
+    Order: the expected path itself; then the one Material whose name is
+    exactly *desired_name*; then the one Material whose name contains it
+    (H21 matlibs authored <name>_shader). Two or more candidates at a step is
+    ambiguous and returns None: guessing one is the bug this replaces.
+    """
+    materials = _material_prims(stage)
+    if expected_path:
+        for prim in materials:
+            if str(prim.GetPath()) == expected_path:
+                return expected_path
+    for matches in ([p for p in materials if p.GetName() == desired_name],
+                    [p for p in materials if desired_name in p.GetName()]):
+        if len(matches) == 1:
+            return str(matches[0].GetPath())
+        if matches:
+            return None
+    return None
+
+
+def _listed_materials(stage) -> List[str]:
+    """Up to _MATERIALS_LISTED Material paths under /materials, for a miss."""
+    return [str(p.GetPath()) for p in _material_prims(stage)[:_MATERIALS_LISTED]]
+
+
+def _query_material_usd_path(matlib_node, desired_name: str,
+                             expected_path: Optional[str] = None) -> Dict:
     """Cook a materiallibrary node and find the actual USD material path.
 
-    Tries to cook the node and walk the stage to find a material prim
-    matching *desired_name*.  If the stage is unavailable or the walk
-    fails, returns a fallback path and logs a warning — never silently
-    swallows exceptions.
+    Returns ``{"material_usd_path", "material_usd_path_verified"}``. When no
+    Material prim is found the path is the old ``/materials/<name>`` guess and
+    ``verified`` is False, with a ``material_error`` the panel reports as a
+    miss and ``materials_available`` naming what does exist. Never presents
+    the guess as found.
     """
-    fallback = f"/materials/{desired_name}"
+    fallback = expected_path or f"{_MATERIALS_ROOT}/{desired_name}"
+    result: Dict = {"material_usd_path": fallback, "material_usd_path_verified": False}
+    available: List[str] = []
+    reason = "the stage could not be read"
     try:
         matlib_node.cook(force=True)
         stage = matlib_node.stage()
         if stage is None:
-            _log.warning(
-                "_query_material_usd_path: stage is None after cooking %s — "
-                "using fallback path %s",
-                matlib_node.path(), fallback,
-            )
-            return fallback
+            reason = "the material library has no stage after cooking"
+        else:
+            found = _find_material_path(stage, desired_name, fallback)
+            if found:
+                result["material_usd_path"] = found
+                result["material_usd_path_verified"] = True
+                return result
+            available = _listed_materials(stage)
+            reason = "no single Material prim named '%s' is under %s" % (
+                desired_name, _MATERIALS_ROOT)
+    except Exception as exc:
+        _log.warning("_query_material_usd_path: stage query failed on %s: %s",
+                     matlib_node.path(), exc)
+        reason = "the stage query failed: %s" % exc
+    _log.warning(
+        "_query_material_usd_path: %s on %s -- %s is unverified",
+        reason, matlib_node.path(), fallback,
+    )
+    result["material_error"] = (
+        "material path not verified: %s, so %s is a guess. Read the stage before "
+        "assigning it." % (reason, fallback))
+    result["materials_available"] = available
+    return result
 
+
+def _check_material_path(stage, material_path: str) -> Dict:
+    """Does *material_path* name a Material prim on *stage*?
+
+    Returns ``{"material_path_verified": True}`` when it does;
+    ``False`` plus a ``material_error`` miss and ``materials_available`` when
+    it does not; ``None`` (unknown, never "missing") when the stage can't be
+    read or the path is an expression this check can't resolve.
+    """
+    if not isinstance(material_path, str) or not material_path.startswith("/") or any(
+            c in material_path for c in "`$*?[{ "):
+        return {"material_path_verified": None}
+    if stage is None:
+        return {"material_path_verified": None}
+    try:
         from pxr import UsdShade
 
-        materials_prim = stage.GetPrimAtPath("/materials")
-        if not materials_prim or not materials_prim.IsValid():
-            _log.warning(
-                "_query_material_usd_path: /materials prim not found on %s — "
-                "using fallback path %s",
-                matlib_node.path(), fallback,
-            )
-            return fallback
-
-        for child in materials_prim.GetChildren():
-            child_path = str(child.GetPath())
-            if UsdShade.Material(child).GetPrim().IsValid():
-                if desired_name in child_path:
-                    return child_path
-
-        _log.warning(
-            "_query_material_usd_path: no material matching '%s' found "
-            "under /materials on %s — using fallback path %s",
-            desired_name, matlib_node.path(), fallback,
-        )
-        return fallback
+        prim = stage.GetPrimAtPath(material_path)
+        if prim and prim.IsValid() and prim.IsA(UsdShade.Material):
+            return {"material_path_verified": True}
+        if prim and prim.IsValid():
+            what = "the prim at %s is a %s, not a Material" % (
+                material_path, prim.GetTypeName() or "typeless prim")
+        else:
+            what = "no prim at %s on the stage this node reads" % material_path
+        available = _listed_materials(stage)
+        hint = ("Use one of materials_available." if available
+                else "No Material prims are under %s yet." % _MATERIALS_ROOT)
+        return {
+            "material_path_verified": False,
+            "material_error": "material not found: %s, so the assignment binds "
+                              "nothing. %s" % (what, hint),
+            "materials_available": available,
+        }
     except Exception as exc:
-        _log.warning(
-            "_query_material_usd_path: stage query failed on %s: %s — "
-            "using fallback path %s",
-            matlib_node.path(), exc, fallback,
-        )
-        return fallback
+        _log.warning("_check_material_path: could not check %s: %s", material_path, exc)
+        return {"material_path_verified": None}
 
 
 def _validate_prim_pattern(stage, pattern: str) -> Tuple[bool, str]:
@@ -315,15 +394,16 @@ class MaterialHandlerMixin:
                 _apply_shader_parm(shader, "coat_roughness", coat_roughness)
                 _apply_shader_parm(shader, "specular_IOR", ior)
 
-                material_usd_path = _query_material_usd_path(matlib, name)
+                expected = f"{_MATERIALS_ROOT}/{category}/{name}" if category else None
+                material = _query_material_usd_path(matlib, name, expected)
 
                 result = {
                     "matlib_path": matlib.path(),
                     "shader_path": shader.path(),
-                    "material_usd_path": material_usd_path,
                     "shader_type": shader_type,
                     "name": name,
                 }
+                result.update(material)
                 result.update(_wire_display(matlib, node, set_display))
                 if category:
                     result["category"] = category
@@ -378,6 +458,12 @@ class MaterialHandlerMixin:
             is_valid, message = _validate_prim_pattern(upstream_stage, prim_pattern)
             if not is_valid and message:
                 result["warning"] = message
+
+            # Seat run 2026-12-09: two assigns bound /materials/matte_grey,
+            # which did not exist; the node cooked with "Unable to find
+            # primitive" and the reply said "assigned". The material must be
+            # on the stage the node reads, or the result says it is not.
+            result.update(_check_material_path(upstream_stage, material_path))
 
             return result
 
@@ -638,17 +724,18 @@ class MaterialHandlerMixin:
                 matlib.layoutChildren()
                 _tip = matlib
 
-                material_usd_path = _query_material_usd_path(matlib, name)
+                material = _query_material_usd_path(matlib, name)
+                material_usd_path = material["material_usd_path"]
 
                 result = {
                     "matlib_path": matlib.path(),
                     "shader_path": shader.path(),
-                    "material_usd_path": material_usd_path,
                     "name": name,
                     "connected_maps": connected_maps,
                     "unapplied_maps": unapplied_maps,
                     "texture_files_checked": False,
                 }
+                result.update(material)
 
                 # Optional: create inline material assignment
                 if geo_pattern:

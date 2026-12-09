@@ -16,13 +16,14 @@ for _p in (_ROOT, os.path.join(_ROOT, "python")):
         sys.path.insert(0, _p)
 
 
-def _handler(assemble_chain_result):
+def _handler(assemble_chain_result, material=None):
     from synapse.server.handlers_usd import UsdHandlerMixin
     calls = {"build": 0, "assemble": 0, "render": 0}
 
     class H(UsdHandlerMixin):
         def _handle_create_textured_material(self, p):
-            return {"material_usd_path": "/materials/m"}
+            return dict(material or {"material_usd_path": "/materials/m",
+                                     "material_usd_path_verified": True})
 
         def _handle_solaris_assemble_chain(self, p):
             calls["assemble"] += 1
@@ -70,3 +71,23 @@ def test_build_payload_threads_params():
     assert p["resolution"] == [1280, 720]
     # L8 §4: the scaffold build must skip the cold-cook readback so it can't freeze.
     assert p["verify"] is False
+
+
+def test_unverified_material_path_is_a_top_level_miss():
+    """5.105.7 rc1: a material path the stage does not hold must reach the
+    panel as a miss, not sit inside steps[] under passed=True."""
+    from synapse.core.tool_results import result_misses
+    h, _ = _handler({"chain": ["/stage/geo"]}, material={
+        "material_usd_path": "/materials/m", "material_usd_path_verified": False,
+        "material_error": "material path not verified: x, so /materials/m is a guess."})
+    res = h._handle_shot_render_ready({"skip_render": True})
+    assert res["material_usd_path_verified"] is False
+    assert any("/materials/m" in m for m in result_misses(res))
+
+
+def test_verified_material_path_is_clean():
+    from synapse.core.tool_results import result_misses
+    h, _ = _handler({"chain": ["/stage/geo"]})
+    res = h._handle_shot_render_ready({"skip_render": True})
+    assert res["material_usd_path_verified"] is True
+    assert result_misses(res) == []
