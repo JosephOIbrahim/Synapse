@@ -24,13 +24,21 @@ the authority.
 
 | Gate | State at this commit |
 |---|---|
-| Unit tests | 77 new, in two new files: `tests/test_parm_repair.py` (61), `tests/test_set_parm_batch.py` (16) |
+| Unit tests | 77 new at this commit, in two new files: `tests/test_parm_repair.py` (61), `tests/test_set_parm_batch.py` (16); 118 after the review fixes (98 + 20) |
 | Full CPU suite on the candidate before this commit | 14,511 passed, 0 failed on `95e83fdc` (5.105.5's run: 14,434); the difference is the two new files |
 | Live parm checks, headless hython 22.0.400 | 13 + 7 + 10 cases as expected, on `f9b3aa75` (same seven files) |
 | Release gate on this commit (stock, seat on .400 and .429, Setup, legs A-D, installer tests) | open |
 | Crux record | open |
 | Gate C push | open; needs Joe's own typed words on the packet |
 | Tag and release page | open |
+
+## After this commit
+
+The release review (crux record, three rounds) found defects in the parameter repair, fixed on
+top of this commit in `e4631bf8`, `d7385667` and the commit after it; this commit's VERSION and
+release text are unchanged by them except the release text's corrections. The release gate and
+the live parm checks are recorded against the final fix commit in the crux record and the Gate
+C packet, not here.
 
 ## Open
 

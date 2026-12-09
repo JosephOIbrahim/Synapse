@@ -11,7 +11,7 @@ The full version-by-version history and per-tool capability detail. The [README]
   names after the name and its USD alias were refused: doubled or glued `light` prefixes, spaces
   for underscores, `focal`, the name after a leading `light:` and `inputs:`, when at least three letters are left
   (`inputs:intensity`; a nested name such as `inputs:shadow:color` is never cut), light colour
-  channels (`lightcolorr` to the colour tuple's `r`/`g`/`b` or `0`/`1`/`2`, never the shadow
+  channels (`lightcolorr` to the colour tuple's `r`/`g`/`b` or `1`/`2`/`3`, never the shadow
   colour) and `energy`-style names (to intensity, or `light_intensity` on an OBJ light; never
   exposure). A rewrite must exist on the node, and a menu parm needs a valid value. `get_parm`
   and `set_parm` replies carry `parm_requested` and a note.
@@ -22,7 +22,7 @@ The full version-by-version history and per-tool capability detail. The [README]
   is required. All or nothing, one undo group, one receipt; two names that resolve to one parm
   are refused; `ParameterError` takes an optional
   message so a refused batch reads as one sentence.
-- **Tests.** `tests/test_parm_repair.py` (84) and `tests/test_set_parm_batch.py` (20).
+- **Tests.** `tests/test_parm_repair.py` (98) and `tests/test_set_parm_batch.py` (20).
 
 ## v5.105.5 - Ask once at connect, and a Local only switch
 

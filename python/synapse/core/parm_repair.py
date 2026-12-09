@@ -51,7 +51,8 @@ _CHANNEL = {"r": 0, "red": 0, "g": 1, "green": 1, "b": 2, "blue": 2}
 def _component(flat: str, aliases: Dict[str, str]) -> List[str]:
     """The parm names one channel of the light's color may have on a node, for
     a folded name like 'lightcolorr'; [] when it is not such a name. A color
-    tuple's channels are named by the tuple plus 'r'/'g'/'b' or '0'/'1'/'2'."""
+    tuple's channels are named by the tuple plus 'r'/'g'/'b', or '1'/'2'/'3'
+    (Houdini's Base1 naming; there is no zero-based scheme)."""
     m = _COMPONENT.match(flat)
     if not m:
         return []
@@ -59,8 +60,26 @@ def _component(flat: str, aliases: Dict[str, str]) -> List[str]:
     out: List[str] = []
     for base in (aliases.get("color"), "light_color", "color"):
         if base:
-            out += [base + "rgb"[i], base + str(i)]
+            out += [base + "rgb"[i], base + str(i + 1)]
     return out
+
+
+# Parms a dropped 'light' prefix or 'light:'/'inputs:' namespace must never
+# land on: an OBJ node's transform and display parms (and the one- and
+# two-letter names, refused by length). A light has none of these as inputs.
+_NOT_FROM_A_PREFIX = frozenset({
+    "scale", "shear", "twist", "pivot", "pos", "lookat", "lookup", "display",
+    "xord", "rord", "pre_xform", "keeppos", "childcomp", "constraints_on",
+    "pathobj", "roll", "pathorient", "uparmtype", "constraints_path", "tdisplay",
+})
+
+
+_NOT_FROM_A_PREFIX_FLAT = frozenset(n.replace("_", "") for n in _NOT_FROM_A_PREFIX)
+
+
+def _stripped_ok(rest: str) -> bool:
+    flat = _SEPARATORS.sub("", rest.lower())
+    return len(flat) >= 3 and flat not in _NOT_FROM_A_PREFIX_FLAT
 
 
 def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
@@ -88,9 +107,9 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
             if bare.lower().startswith(ns):
                 bare = bare[len(ns):]
         bare = bare.strip()
-        # At least three letters, as for the glued prefix below: 'inputs:tx'
-        # or 'light:s' must not reach an OBJ transform.
-        if len(bare) >= 3 and bare != given and ":" not in bare:
+        # As for the glued prefix below: 'inputs:tx' or 'inputs:scale' must
+        # not reach an OBJ transform (_stripped_ok).
+        if bare != given and ":" not in bare and _stripped_ok(bare):
             stems += [bare, _DOUBLED.sub(r"\1", bare)]
     flat_aliases = {_SEPARATORS.sub("", k.lower()): v for k, v in aliases.items()}
 
@@ -111,11 +130,10 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
         for channel in _component(flat, aliases):
             add(channel)
         # 'light_type' / 'lighttype' -> the parm after a leading 'light'
-        # The rest must be a word, not a one- or two-letter transform name:
-        # 'lights' -> 's' (scale) or 'lighttx' -> 'tx' would write the node's
-        # transform.
-        if flat.startswith("light") and len(flat) >= len("light") + 3:
-            rest = flat[len("light"):]
+        # The rest must not be a transform or display parm: 'lights' -> 's'
+        # or 'lightscale' -> 'scale' would write the node, not the light.
+        rest = flat[len("light"):] if flat.startswith("light") else ""
+        if rest and _stripped_ok(rest):
             add(rest)
             renamed(rest)
             add(aliases.get(rest))

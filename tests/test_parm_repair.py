@@ -217,7 +217,7 @@ COL = "xn__inputscolor_zta"
 SHADOW = "xn__inputsshadowcolor_r3ag"
 CALIASES = dict(ALIASES, color=COL, light_color=COL)
 LIGHT_RGB = LIGHT2 | {COL + c for c in "rgb"} | {SHADOW + c for c in "rgb"}
-LIGHT_012 = LIGHT2 | {COL + c for c in "012"} | {SHADOW + c for c in "012"}
+LIGHT_123 = LIGHT2 | {COL + c for c in "123"} | {SHADOW + c for c in "123"}
 
 
 def cres(name, parms, value=0.5):
@@ -230,7 +230,7 @@ def cres(name, parms, value=0.5):
 ])
 def test_a_color_channel_guess_resolves_to_the_light_color(given, channel):
     assert cres(given, LIGHT_RGB) == COL + "rgb"[channel]
-    assert cres(given, LIGHT_012) == COL + "012"[channel]
+    assert cres(given, LIGHT_123) == COL + "123"[channel]
 
 
 @pytest.mark.parametrize("given", ["lightcolorx", "lightcoloralpha", "shadowcolorr", "lightcolors"])
@@ -321,3 +321,26 @@ def test_a_repaired_write_reads_a_menu_parm_but_not_a_plain_one(monkeypatch):
 @pytest.mark.parametrize("given", ["inputs:fov", "light:fov", "lightfov", "light_fov"])
 def test_three_letters_left_is_enough(given):
     assert cres(given, {"fov"}) == "fov"
+
+
+def test_a_numbered_color_tuple_is_named_from_one():
+    # Houdini's Base1 naming: color1/color2/color3, never color0.
+    assert cres("lightcolorg", LIGHT2 | {COL + c for c in "123"}) == COL + "2"
+    assert cres("lightcolorr", LIGHT2 | {COL + c for c in "123"}) == COL + "1"
+    assert cres("lightcolorb", LIGHT2 | {COL + c for c in "123"}) == COL + "3"
+
+
+@pytest.mark.parametrize("given", ["lightscale", "light_scale", "inputs:scale", "light:scale",
+                                   "lightshear", "inputs:twist", "lightdisplay", "light_pos",
+                                   "light_lookat", "lightpivot", "lightpre_xform",
+                                   "inputs:pre_xform"])
+def test_a_prefix_never_leaves_a_transform_or_display_parm(given):
+    obj = {"scale", "shear", "twist", "display", "pos", "lookat", "pivot", "pre_xform",
+           "prexform", "light_intensity"}
+    assert cres(given, obj) is None
+
+
+def test_a_menu_index_past_the_last_entry_is_refused():
+    assert res("lightlight_type", LIGHT2, value=len(LIGHTTYPE) - 1) == "lighttype"
+    assert res("lightlight_type", LIGHT2, value=len(LIGHTTYPE)) is None
+    assert res("lightlight_type", LIGHT2, value=-1) is None
