@@ -38,9 +38,12 @@ runs:
   run: the model gets a tool result saying the call already answered in
   this request, with that answer, and to ask with a narrower argument
   (``parm=`` for synapse_knowledge_lookup). Asking for it once more ends the
-  turn. A round with such a reply is a counted non-progress round. Any other
-  call (a write, a failed read, a code run) is refused on its ``repeats``-th
-  ask.
+  turn. A round with such a reply is a counted non-progress round. Reads
+  whose answer moves without a scene change (``MOVING_READS``: status polls,
+  farm, TOPs, renders, memory, selection) are never answered this way, and a
+  failed write or a code run of unknown effect drops the remembered answers.
+  Any other call (a write, a failed read, a code run, a moving read) is
+  refused on its ``repeats``-th ask.
 
 The watch is built per request (claude_worker._run_turns), so nothing counts
 across requests: calls made by an earlier request in the same conversation
@@ -113,6 +116,18 @@ UNKNOWN_EFFECT = frozenset({"houdini_execute_python", "houdini_execute_vex"})
 READS_OFF_THE_LIST = frozenset({
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
     "synapse_find_tool", "synapse_call_tool",
+})
+#: Reads whose answer can move with no scene change (status polls, renders,
+#: farm, TOPs, memory, the artist's selection): never answered from an
+#: earlier run. They are still reads for the forgiveness, and a repeat of one
+#: keeps the plain ``repeats`` limit.
+MOVING_READS = frozenset({
+    "synapse_render_farm_status", "synapse_render_processes", "synapse_health",
+    "synapse_ping", "synapse_metrics", "synapse_live_metrics", "synapse_router_stats",
+    "synapse_memory_status", "synapse_memory_query", "synapse_recall", "synapse_context",
+    "synapse_validate_frame", "cops_analyze_render", "cops_read_layer_info",
+    "cops_temporal_analysis", "houdini_capture_viewport", "houdini_get_selection",
+    "synapse_inspect_selection",
 })
 #: A narrower argument to suggest in the repeat reply, per tool.
 NARROWER = {
@@ -224,6 +239,16 @@ def _created_by(name, text):
 def _clip(text, limit):
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def _moving(name):
+    if name in MOVING_READS or name.startswith("tops_"):
+        return True
+    try:
+        from synapse.core.farm_contract import FARM_READ_TOOLS
+    except ImportError:
+        return name.startswith("synapse_farm_")
+    return name in FARM_READ_TOOLS
 
 
 def _policy_reads():
@@ -348,7 +373,7 @@ class ProgressWatch:
                     if was_nudged:
                         stop["nudged"] = True
                     return stop
-                if times == 2 and key in self.answers:
+                if times >= 2 and key in self.answers:
                     nudged.add(key)
                     nudges[index] = self._reply(name, key)
             self.nudges = nudges
@@ -357,9 +382,9 @@ class ProgressWatch:
     def _reply(self, name, key):
         hint = NARROWER.get(name)
         lines = ["Not run again: %s with these same arguments already ran in this request "
-                 "and returned the answer below, and nothing has changed since, so it would "
-                 "return the same thing. Use that answer, or call again with a narrower "
-                 "argument%s. Asking for this exact call once more ends the request."
+                 "and returned the answer below, and no call since has changed the scene. "
+                 "Use that answer, or call again with a narrower argument%s. Asking for "
+                 "this exact call once more ends the request."
                  % (name, " (%s)" % hint if hint else ""),
                  "", "Earlier answer:", self.answers[key][:ANSWER_CHARS]]
         if len(self.answers[key]) > ANSWER_CHARS:
@@ -393,15 +418,16 @@ class ProgressWatch:
         if not read_only:
             self._wrote_while_idle = True
         if is_error is False and self._is_read(name):
-            self.answers[key] = text
+            if not _moving(name):
+                self.answers[key] = text
         else:
             self._all_reads = False
             self.answers.pop(key, None)
-        if is_error and tries_write:
-            self._failed_write = True
+        if (is_error and tries_write) or (unknown and changed is not False):
+            # It may have changed the scene: earlier reads are not answers now.
+            self.answers.clear()
             self._uncertain = True
-        if unknown and changed is not False:
-            self._uncertain = True
+            self._failed_write = self._failed_write or bool(is_error and tries_write)
         if is_error:
             outcome = "failed"
             for path in left_by_failed_build(text):
@@ -475,8 +501,11 @@ class ProgressWatch:
                  "last tool result." % why]
         if self.left:
             lines.append("")
-            for path, how in self.left.items():
+            left = list(self.left.items())
+            for path, how in left[:8]:
                 lines.append("%s %s." % (path, how))
+            if len(left) > 8:
+                lines.append("(%d more nodes not listed)" % (len(left) - 8))
         if self.tried:
             lines.append("")
             lines.append("What I tried:")

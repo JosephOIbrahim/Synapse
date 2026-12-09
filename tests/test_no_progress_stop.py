@@ -687,3 +687,32 @@ def test_a_failed_read_repeated_is_not_answered_from_memory():
               for i in range(5)]
     stop, ran, replies = _replay(_watch(), rounds)
     assert replies == [] and ran == [0, 1, 2] and stop["times"] == 4
+
+
+def test_a_status_read_is_never_answered_from_an_earlier_run():
+    """A poll's answer moves without a scene change: three polls all run."""
+    rounds = [[(_call(i, "synapse_render_farm_status", job="j1"), False, "running %d%%" % i)]
+              for i in range(3)]
+    stop, ran, replies = _replay(_watch(), rounds)
+    assert stop is None and ran == [0, 1, 2] and replies == []
+    rounds = [[(_call(i, "tops_get_work_items", node="/tasks/t"), False, "{}")] for i in range(3)]
+    stop, ran, replies = _replay(_watch(), rounds)
+    assert stop is None and replies == []
+
+
+def test_a_read_that_failed_then_answered_gets_the_reply_on_its_next_ask():
+    read = lambda i: _call(i, "synapse_inspect_node", node="/stage/k")  # noqa: E731
+    rounds = [[(read(0), True, "busy")], [(read(1), False, "{}")], [(read(2), False, "{}")]]
+    stop, ran, replies = _replay(_watch(), rounds)
+    assert stop is None and ran == [0, 1, 2] and len(replies) == 1
+
+
+def test_a_failed_write_between_two_reads_drops_the_remembered_answer():
+    read = lambda i: _call(i, "synapse_inspect_node", node="/stage/k")  # noqa: E731
+    write = lambda i: _call(i, "houdini_set_parm", node="/stage/k", parm="tx", value=1)  # noqa: E731
+    # The second write is not new, so the read after it is a second ask with
+    # nothing new between; the failed write may have changed the node.
+    rounds = [[(read(0), False, "{}")], [(write(1), True, "?")], [(read(2), False, "{}")],
+              [(write(3), True, "?")], [(read(4), False, "{}")]]
+    stop, ran, replies = _replay(_watch(), rounds)
+    assert stop is None and ran == [0, 1, 2, 3, 4] and replies == []
