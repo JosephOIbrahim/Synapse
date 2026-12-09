@@ -272,6 +272,7 @@ class ClaudeWorker(QThread):
         the roster as it is."""
         try:
             from .worker_policy import fit_roster_to_window
+            from .worker_policy import SMALL_WINDOW_TOKENS
             lookup = getattr(self._provider, "context_window", None)
             window = lookup() if callable(lookup) else None
             reported = window
@@ -280,9 +281,13 @@ class ClaudeWorker(QThread):
                 # treat it as small (a local custom endpoint).
                 assumed = getattr(self._provider, "small_window_assumed", None)
                 if callable(assumed) and assumed():
-                    from .worker_policy import SMALL_WINDOW_TOKENS
                     window = SMALL_WINDOW_TOKENS
             fitted = fit_roster_to_window(tools, window)
+            # A compacted roster means a small window: inspect_node replies
+            # are compacted too (introspection.inspect_node_detail compact).
+            self._compact_inspect = (
+                isinstance(window, int) and not isinstance(window, bool)
+                and 0 < window <= SMALL_WINDOW_TOKENS)
             # Kept for _messages_for_send: every request is fitted to this window.
             # Only a window the provider REPORTS is used. An assumed one (it
             # only shortens the roster) and the default a model reports while
@@ -455,6 +460,10 @@ class ClaudeWorker(QThread):
         """Entry point executed on the background thread."""
         outcome = "error"
         error_message = None
+        # One record per artist request of the nodes it created: the unlock
+        # and delete rules read it (core/request_scope.py).
+        from synapse.core import request_scope as _request_scope
+        self._request_scope = _request_scope.begin("panel")
         try:
             # Key resolution is the provider's concern (Anthropic → hou.secure /
             # ANTHROPIC_API_KEY; Gemini → GEMINI_API_KEY). On a missing key the
@@ -475,6 +484,7 @@ class ClaudeWorker(QThread):
         finally:
             if self._abort:
                 outcome = "stopped"
+            _request_scope.end(getattr(self, "_request_scope", None))
             self._publish_terminal_messages(outcome)
             self._model_scope.active = False
             grant = getattr(self._provider, "_model_grant", None)
@@ -848,6 +858,13 @@ class ClaudeWorker(QThread):
                                     "nothing changed in Houdini. Please send that again, or ask "
                                     "for a smaller step." % ", ".join(cut))
                         return "truncated"
+                    # Claimed-action check: a final answer that says it deleted,
+                    # created or wired nodes when no successful call did.
+                    _claims = getattr(self, "_check_claimed_actions", None)
+                    if callable(_claims):
+                        _note = _claims(completed, ledger)
+                        if _note:
+                            _emit_token(_note)
                     # L9: record the sequential-turn count (the dominant latency
                     # term) so an imperative build (many turns) vs a one-shot
                     # declarative call (1 turn) is measurable on disk.
@@ -919,11 +936,19 @@ class ClaudeWorker(QThread):
         # the worker policy BEFORE dispatch. enforce_worker_policy=False
         # preserves the interactive/human-in-the-loop path untouched.
         if self._enforce_worker_policy:
-            allowed, reason = is_tool_allowed_for_worker(tool_name)
+            allowed, reason = is_tool_allowed_for_worker(
+                tool_name, request_scope=getattr(self, "_request_scope", None),
+                tool_input=tool_input)
             if not allowed:
                 summary = json.dumps(tool_input, default=str)[:120] if tool_input else ""
                 self.tool_status.emit(tool_name, "error", reason)
                 return denial_tool_result(tool_use_id, tool_name, reason)
+
+        # Small window: ask for the compact inspect (defaults left out).
+        if (tool_name == "synapse_inspect_node" and isinstance(tool_input, dict)
+                and getattr(self, "_compact_inspect", False)
+                and "compact" not in tool_input):
+            tool_input = dict(tool_input, compact=True)
 
         # --- F2 retry circuit-breaker ---
         cmd_key = (tool_name, json.dumps(tool_input, sort_keys=True, default=str))
@@ -975,6 +1000,7 @@ class ClaudeWorker(QThread):
                 misses = result_misses(mcp_result)
                 self._last_tool_misses = len(misses)
                 self._emit_landed(tool_name, summary, mcp_result, misses)
+                self._note_request_effects(tool_name, tool_input, mcp_result)
                 content_str = _result_content(mcp_result, misses)
                 result = {
                     "type": "tool_result",
@@ -1113,6 +1139,7 @@ class ClaudeWorker(QThread):
             misses = result_misses(request.result)
             self._last_tool_misses = len(misses)
             self._emit_landed(tool_name, summary, request.result, misses)
+            self._note_request_effects(tool_name, tool_input, request.result)
             self._retry_abandons.pop(cmd_key, None)  # F2: success clears
             if isinstance(request.result, dict):
                 self._track_integrity(request.result)
@@ -1155,6 +1182,38 @@ class ClaudeWorker(QThread):
         except Exception:
             pass
         return result
+
+    def _check_claimed_actions(self, completed, ledger):
+        """The note to show when the final text claims a delete, create or
+        connect that no successful tool call in this request backs, else None.
+        Never raises."""
+        try:
+            from .claim_check import unbacked_claims, claim_note
+            text = " ".join(str(b.get("text") or "") for b in completed or ()
+                            if isinstance(b, dict) and b.get("type") == "text")
+            succeeded = [t.get("name") for t in (ledger or {}).get("tools", ())
+                         if isinstance(t, dict) and t.get("is_error") is False]
+            missing = unbacked_claims(text, succeeded)
+            if missing:
+                ledger["unbacked_claims"] = missing
+                return claim_note(missing)
+        except Exception as exc:  # noqa: BLE001 -- advisory only
+            logger.debug("claim check skipped: %s", exc)
+        return None
+
+    def _note_request_effects(self, tool_name, tool_input, result):
+        """Keep the request record current after a successful call: add the
+        nodes it created, drop the nodes it deleted. Never raises."""
+        scope = getattr(self, "_request_scope", None)
+        if scope is None:
+            return
+        try:
+            from synapse.core import request_scope as _rs
+            scope.record(_rs.created_paths_from_result(tool_name, result))
+            if tool_name == "houdini_delete_node" and isinstance(tool_input, dict):
+                scope.forget(tool_input.get("node"))
+        except Exception as exc:  # noqa: BLE001 -- bookkeeping only
+            logger.debug("request record not updated: %s", exc)
 
     def _emit_landed(self, tool_name, summary, result, misses):
         """Status for a tool that ran: 'done', or 'warn' when it reported misses.

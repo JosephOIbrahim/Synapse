@@ -18,7 +18,11 @@ def test_every_compact_tool_is_registered_and_permitted(monkeypatch):
     names = {t["name"] for t in _roster(monkeypatch)}
     for name in wp.COMPACT_WORKER_TOOLS:
         assert name in names, name
-        assert wp.is_tool_allowed_for_worker(name)[0], name
+        assert wp.is_tool_advertised_for_worker(name), name
+        # A request-scoped tool (delete) is shown, and each call is then
+        # checked against the request record; every other one is allowed.
+        if name not in wp.REQUEST_SCOPED_TOOLS:
+            assert wp.is_tool_allowed_for_worker(name)[0], name
 
 
 def test_a_small_window_gets_the_short_roster(monkeypatch):
@@ -43,8 +47,8 @@ def test_a_tiny_window_leaves_room_to_answer(monkeypatch):
     assert set(wp.TINY_WINDOW_DROPS) <= set(wp.COMPACT_WORKER_TOOLS)
     # What the dropped tools did is still reachable.
     for kept in ("synapse_recall", "synapse_decide", "synapse_light_by_role",
-                 "synapse_add_explode_control", "houdini_create_node",
-                 "houdini_connect_nodes"):
+                 "houdini_create_node", "houdini_connect_nodes",
+                 "houdini_delete_node", "houdini_assign_material"):
         assert kept in names, kept
     # The point of the tier: at least a quarter of the schema is gone.
     assert len(json.dumps(tiny)) <= 0.75 * len(json.dumps(small))

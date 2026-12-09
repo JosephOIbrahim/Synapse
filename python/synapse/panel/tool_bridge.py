@@ -106,14 +106,16 @@ def get_anthropic_tools_for_worker() -> list[dict]:
     still see every tool. Cached per (resolved policy mode, allowlist).
     """
     from synapse.panel.worker_policy import (
-        active_tool_allowlist, is_tool_allowed_for_worker, resolve_mode)
+        active_tool_allowlist, is_tool_advertised_for_worker, resolve_mode)
     mode = resolve_mode()
     cache_key = (mode, active_tool_allowlist())
     cached = _WORKER_TOOLS_CACHE.get(cache_key)
     if cached is None:
+        # Request-scoped tools (delete what this request created) are shown;
+        # each call is checked against the request record at dispatch.
         cached = tuple(
             tool for tool in _TOOLS_CACHE
-            if is_tool_allowed_for_worker(tool["name"])[0]
+            if is_tool_advertised_for_worker(tool["name"])
         )
         _WORKER_TOOLS_CACHE[cache_key] = cached
     return list(cached)
