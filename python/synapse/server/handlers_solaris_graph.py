@@ -1067,7 +1067,8 @@ class SolarisGraphMixin:
         if "recipe" in payload:
             from ..routing.solaris_recipes import scatter_request
             from .main_thread import run_on_main, _SLOW_TIMEOUT
-            extra = set(payload) - {"recipe", "parent", "dry_run"}
+            from ..core.request_scope import SCOPE_ARG as _SCOPE_ARG
+            extra = set(payload) - {"recipe", "parent", "dry_run", _SCOPE_ARG}
             if extra:
                 raise SynapseUserError("Recipe parameters are fixed; remove overrides: "
                                        + ", ".join(sorted(extra)))
@@ -1085,7 +1086,11 @@ class SolarisGraphMixin:
                     return resolved
                 # Resolution and application share the same main-thread turn.
                 # Never apply a graph supplied back by the model.
-                result = self._handle_solaris_build_graph(resolved["payload"])
+                built = dict(resolved["payload"])
+                built.pop(_SCOPE_ARG, None)
+                if _SCOPE_ARG in payload:   # the caller's request record
+                    built[_SCOPE_ARG] = payload[_SCOPE_ARG]
+                result = self._handle_solaris_build_graph(built)
                 result["recipe_resolution"] = {k: v for k, v in resolved.items() if k != "payload"}
                 return result
 
@@ -1228,7 +1233,9 @@ class SolarisGraphMixin:
                 )
             # A locked asset as the parent: build in its editable network, or
             # unlock it inside the undo group, or refuse before anything runs.
-            parent_plan = locked_hda.plan_parent(parent_node)
+            from ..core.request_scope import from_payload as _caller_scope
+            parent_plan = locked_hda.plan_parent(
+                parent_node, scope=_caller_scope(payload))
             parent_node = parent_plan.node
             if parent_plan.changed:
                 warnings.append(parent_plan.note if not dry_run else

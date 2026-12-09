@@ -282,3 +282,98 @@ def test_after_the_turn_the_worker_holds_no_record(worker, monkeypatch):
     result = value._execute_tool_block(
         {"id": "late", "name": "houdini_delete_node", "input": {"node": "/obj/geo1"}})
     assert result["is_error"] is True and calls == []
+
+
+# ── finding 3: only the caller's own record unlocks ────────────────
+
+class _Locked:
+    def __init__(self, path, type_name="mytool"):
+        self._path = path
+        self._type_name = type_name
+        self._locked = True
+        self.unlocked = False
+
+    def path(self):
+        return self._path
+
+    def type(self):
+        t = MagicMock()
+        t.name.return_value = self._type_name
+        t.nameComponents.return_value = ("", "", self._type_name, "")
+        t.category.return_value.name.return_value = "Lop"
+        t.definition.return_value = None
+        return t
+
+    def parent(self):
+        return None
+
+    def isLockedHDA(self):
+        return self._locked
+
+    def node(self, rel):
+        return None
+
+    def allowEditingOfContents(self):
+        self.unlocked = True
+        self._locked = False
+
+
+def test_another_open_request_does_not_unlock():
+    """A panel turn is open and created the asset; a call that carries no
+    record (an external MCP client, a stale thread) still cannot unlock."""
+    panel = request_scope.begin("panel")
+    panel.record(["/stage/tool1"])
+    asset = _Locked("/stage/tool1")
+    with pytest.raises(SynapseUserError) as err:
+        locked_hda.plan_parent(asset)
+    assert "no request record" in str(err.value)
+    other = request_scope.begin("other")
+    with pytest.raises(SynapseUserError):
+        locked_hda.plan_parent(asset, scope=other)
+    assert locked_hda.plan_parent(asset, scope=panel).unlock is asset
+
+
+def test_unlock_judges_the_resolved_asset_path():
+    """The asset Houdini resolved is judged by its own path() -- not by the
+    string the caller sent, so '/stage/tool1/../artist' cannot ride along."""
+    scope = request_scope.begin("panel")
+    scope.record(["/stage/tool1"])
+    artist = _Locked("/stage/artist_asset")
+    with pytest.raises(SynapseUserError):
+        locked_hda.plan_parent(artist, scope=scope)
+
+
+def test_create_handler_unlocks_only_with_the_callers_token(node_handler):
+    handler, hou_mock = node_handler
+    scope = request_scope.begin("panel")
+    scope.record(["/stage/tool1"])
+    asset = _Locked("/stage/tool1")
+    made = []
+
+    def create(t, name=None):
+        child = MagicMock()
+        child.path.return_value = "/stage/tool1/" + (name or t)
+        child.name.return_value = name or t
+        made.append(child)
+        return child
+
+    asset.createNode = create
+    hou_mock.node = MagicMock(return_value=asset)
+    # No token: refused, nothing unlocked, nothing made.
+    with pytest.raises(SynapseUserError):
+        handler._handle_create_node({"parent": "/stage/tool1", "type": "null"})
+    assert not asset.unlocked and not made
+    # The caller's token: unlocked inside the call.
+    out = handler._handle_create_node({"parent": "/stage/tool1", "type": "null",
+                                       request_scope.SCOPE_ARG: scope.token})
+    assert asset.unlocked and out["parent_resolution"]["unlocked"] == "/stage/tool1"
+
+
+def test_recipe_build_graph_accepts_and_forwards_the_token():
+    import inspect
+    from synapse.server import handlers_solaris_graph as hsg
+    src = inspect.getsource(hsg.SolarisGraphMixin._handle_solaris_build_graph)
+    assert "_SCOPE_ARG}" in src and "built[_SCOPE_ARG]" in src
+    for name in ("houdini_create_node", "houdini_connect_nodes",
+                 "synapse_solaris_build_graph", "houdini_delete_node"):
+        assert name in request_scope.SCOPE_CARRYING_TOOLS

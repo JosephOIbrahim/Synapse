@@ -132,7 +132,8 @@ class NodeHandlerMixin:
             # A locked asset as the parent: build in its editable network, or
             # unlock it (inside the undo group below), or refuse with the
             # editable networks named -- before anything is created.
-            plan = locked_hda.plan_parent(parent_node)
+            plan = locked_hda.plan_parent(
+                parent_node, scope=request_scope.from_payload(payload))
             parent_node = plan.node
 
             # W5-UNDO: wrap every mutation in ONE undo group so a single artist
@@ -304,7 +305,9 @@ class NodeHandlerMixin:
             except Exception:  # noqa: BLE001 -- root-level node: no network to check
                 network = None
             if network is not None:
-                plan = locked_hda.plan_parent(network, allow_redirect=False)
+                plan = locked_hda.plan_parent(
+                    network, allow_redirect=False,
+                    scope=request_scope.from_payload(payload))
 
             # W5-UNDO: one undo group around the wire so a single Ctrl+Z removes
             # it. Grouping only, not rollback (see create handler).

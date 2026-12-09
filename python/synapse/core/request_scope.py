@@ -46,7 +46,12 @@ _ids = itertools.count(1)
 SCOPE_ARG = "_synapse_request_scope"
 
 # Tools whose handlers read the caller's record.
-SCOPE_CARRYING_TOOLS = frozenset({"houdini_delete_node"})
+SCOPE_CARRYING_TOOLS = frozenset({
+    "houdini_delete_node",          # delete: the resolved node must be covered
+    "houdini_create_node",          # unlock of a locked parent
+    "houdini_connect_nodes",        # unlock of the target's network
+    "synapse_solaris_build_graph",  # unlock of a locked parent
+})
 
 
 def _norm(path) -> Optional[str]:
@@ -149,6 +154,13 @@ def for_token(token) -> Optional[RequestScope]:
     return None
 
 
+def from_payload(payload) -> Optional[RequestScope]:
+    """The caller's OPEN record named by ``payload[SCOPE_ARG]``, or None."""
+    if not isinstance(payload, dict):
+        return None
+    return for_token(payload.get(SCOPE_ARG))
+
+
 def dispatch_input(tool_name: str, tool_input, scope: Optional[RequestScope]):
     """The arguments to dispatch: a copy of ``tool_input`` without any
     supplied :data:`SCOPE_ARG`, plus the caller's token when ``tool_name``
@@ -162,7 +174,11 @@ def dispatch_input(tool_name: str, tool_input, scope: Optional[RequestScope]):
 
 
 def created_in_active_request(path) -> bool:
-    """True when an open request created ``path`` (or a node it sits in)."""
+    """True when ANY open request created ``path`` (or a node it sits in).
+
+    Diagnostic only: never use it to grant anything. It cannot tell the
+    panel request from an external client or a stale thread; authority
+    checks take the caller's own record (:func:`from_payload`)."""
     return any(scope.covers(path) for scope in active_scopes())
 
 
