@@ -7,14 +7,24 @@ and took 698 s of the 822 s total. The model re-inspected the same nodes 10 to
 A turn now ends early, in words, when either holds before the next tool call
 runs:
 
-- ``rounds`` rounds in a row ran tool calls and none of them changed the
-  scene: a call to a tool that is not read-only that succeeded and reported
-  no miss and no no-op (``noop_warning``, server/stage_noop.py). A streak
-  of reads only may still make its first write (a build that opens by
-  looking around); a streak that has already tried a write may not;
+- the turn has tried a write (a call to a tool that is not read-only,
+  whether it succeeded or not), and since then ``rounds`` rounds in a row
+  ran tool calls and none of them changed the scene: a call to a tool that
+  is not read-only that succeeded and reported no miss and no no-op
+  (``noop_warning``, server/stage_noop.py). A turn that has only read is a
+  question, however many nodes it reads, and is not judged by this rule. A
+  streak of reads only may still make its first write (a build that opens
+  by looking around); a streak that has already tried a write may not;
 - the same tool with the same arguments is asked for a ``repeats``-th time
-  since the scene last changed. A read after a real change is a check of
-  that change, so a change clears the count.
+  with nothing new run in between: no call the turn had not already made
+  since the scene last changed. Three identical reads run; the fourth is
+  refused. Reading another node is new information and starts the count
+  again, so a question that walks a network is never stopped by it, while
+  a loop over the same few nodes is. A real change clears the count.
+
+Why the repeat rule is not also held back until a write: the 12-09 runaways
+re-read the same nodes 10 to 16 times, and nothing shows they had tried a
+write. A pure-read loop would then run to the 25-round cap again.
 
 Only a round that ends in another tool call is judged: a turn that reads and
 then answers in text is never stopped by this. A response with no tool calls
@@ -32,7 +42,7 @@ import os
 logger = logging.getLogger(__name__)
 
 ROUNDS = 4
-REPEATS = 3
+REPEATS = 4
 
 #: Tools that are not on the bridge's read-only list (bridge_adapter.
 #: _READ_ONLY_TOOLS decides what skips the bridge, not what changes the scene)
@@ -41,6 +51,10 @@ REPEATS = 3
 NOT_SCENE_CHANGES = frozenset({
     "synapse_decide", "synapse_add_memory", "synapse_memory_write",
     "synapse_project_setup", "synapse_group_memory", "synapse_propose_graph",
+    "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
+})
+#: Of those, the ones that only read: calling one is not trying a write.
+READS_OFF_THE_LIST = frozenset({
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
 })
 
@@ -77,8 +91,10 @@ class ProgressWatch:
                 logger.debug("read-only classification unavailable: %s", exc)
                 is_read_only = None
         self._is_read_only = is_read_only
-        self.idle_rounds = 0           # rounds in a row with calls and no scene change
-        self.counts = {}               # call key -> times run since the last scene change
+        self.idle_rounds = 0           # rounds in a row, since the first write try, with no change
+        self.counts = {}               # call key -> times run since the last new call
+        self.seen = set()              # call keys run since the last scene change
+        self.armed = False             # the turn has tried a write
         self.tried = []                # [(name, args text, outcome)] in order, one per key
         self._tried_index = {}
         self._changed = False
@@ -91,6 +107,22 @@ class ProgressWatch:
 
     def _writes(self, calls):
         return any(self._changes_scene(block.get("name")) for block in calls)
+
+    def _tries_write(self, name):
+        """A call that may change something: not on the read-only list, and
+        not one of the reads off it."""
+        if self._is_read_only is None or name in READS_OFF_THE_LIST:
+            return False
+        return not self._is_read_only(name)
+
+    def _count(self, counts, seen, key):
+        """Count one run of ``key``: a call not run since the last change is
+        new information and starts every count again."""
+        if key not in seen:
+            seen.add(key)
+            counts.clear()
+        counts[key] = counts.get(key, 0) + 1
+        return counts[key]
 
     # -- before a round runs --------------------------------------------------
 
@@ -105,13 +137,13 @@ class ProgressWatch:
             # that already tried writes and changed nothing does not.
             return {"reason": "rounds", "rounds": self.idle_rounds}
         if self.repeat_limit is not None:
-            pending = dict(self.counts)
+            pending, seen = dict(self.counts), set(self.seen)
             for block in calls:
                 key = call_key(block.get("name"), block.get("input") or {})
-                pending[key] = pending.get(key, 0) + 1
-                if pending[key] >= self.repeat_limit:
+                times = self._count(pending, seen, key)
+                if times >= self.repeat_limit:
                     return {"reason": "repeat", "call": block.get("name"),
-                            "times": pending[key], "input": key[1]}
+                            "times": times, "input": key[1]}
         return None
 
     # -- as calls finish ------------------------------------------------------
@@ -120,7 +152,9 @@ class ProgressWatch:
         """Note one call that ran."""
         name = block.get("name")
         key = call_key(name, block.get("input") or {})
-        self.counts[key] = self.counts.get(key, 0) + 1
+        self._count(self.counts, self.seen, key)
+        if self._tries_write(name):
+            self.armed = True
         read_only = not self._changes_scene(name)
         if not read_only:
             self._wrote_while_idle = True
@@ -146,8 +180,9 @@ class ProgressWatch:
         if self._changed:
             self.idle_rounds = 0
             self.counts.clear()
+            self.seen.clear()
             self._wrote_while_idle = False
-        else:
+        elif self.armed:
             self.idle_rounds += 1
         self._changed = False
 
@@ -155,8 +190,8 @@ class ProgressWatch:
 
     def closing_text(self, stop):
         if stop.get("reason") == "repeat":
-            why = ("I was about to run %s with the same arguments for the %s time since "
-                   "anything in the scene last changed" % (stop.get("call"), _ordinal(stop.get("times"))))
+            why = ("I was about to run %s with the same arguments for the %s time, with "
+                   "nothing new learned in between" % (stop.get("call"), _ordinal(stop.get("times"))))
         else:
             why = ("the last %d rounds of tool calls changed nothing in the scene"
                    % stop.get("rounds", 0))

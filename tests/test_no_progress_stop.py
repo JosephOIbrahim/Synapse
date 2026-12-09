@@ -5,11 +5,13 @@
 Pinned here (panel/progress_watch.py, panel/claude_worker.py), on the real
 worker with the MCP dispatch faked:
 
-- 4 rounds in a row without a successful scene change, then another tool
-  call: the turn ends before that call runs, outcome "no_progress";
-- the same call with the same arguments a third time since the scene last
-  changed: the same;
-- a read-only question that reads and then answers is never stopped;
+- once the turn has tried a write, 4 rounds in a row without a successful
+  scene change, then another tool call: the turn ends before that call runs,
+  outcome "no_progress";
+- the same call with the same arguments a fourth time with no new call in
+  between: the same;
+- a read-only question is never stopped by the rounds rule, however many
+  nodes it reads, nor for reading one node three times;
 - a no-op write, a write with misses and a failed write are not a change;
 - a real change clears both counts;
 - the history ends on an assistant message with no unpaired tool call.
@@ -63,6 +65,8 @@ def _write(i, parm="tx"):
 
 
 _ANSWER = ("end_turn", [{"type": "text", "text": "Here is what I found."}])
+_NOOP = {"status": "ok", "noop_warning": {"stage_unchanged": True, "inactive_parms": [],
+                                          "note": "the write landed but the stage did not change"}}
 
 
 @pytest.fixture
@@ -115,7 +119,9 @@ def _no_unpaired_call(messages):
 def test_four_rounds_without_a_change_then_another_call_ends_the_turn(claude_worker_module, ledger_path,
                                                                        monkeypatch):
     cw = claude_worker_module
-    worker, ran, provider = _run(cw, monkeypatch, [_read(i) for i in range(6)] + [_ANSWER])
+    # A write that changed nothing, then reads that do not fix it.
+    script = [_write(0)] + [_read(i) for i in range(1, 6)] + [_ANSWER]
+    worker, ran, provider = _run(cw, monkeypatch, script, {"houdini_set_parm": _NOOP})
     assert len(ran) == 4 and provider.calls == 5           # the fifth request's call never ran
     row = _row(ledger_path)
     assert row["outcome"] == "no_progress"
@@ -136,16 +142,44 @@ def test_a_read_only_question_that_answers_is_not_stopped(claude_worker_module, 
     assert worker._messages[-1]["content"][0]["text"] == "Here is what I found."
 
 
-def test_the_same_call_a_third_time_ends_the_turn(claude_worker_module, ledger_path, monkeypatch):
+def test_a_question_that_walks_many_nodes_round_by_round_is_not_stopped(claude_worker_module,
+                                                                        ledger_path, monkeypatch):
+    """Review: five rounds of reads on different nodes stopped at round five.
+    A turn that has only read is a question, not a stalled build."""
     cw = claude_worker_module
-    script = [_read(0, "/stage/key"), _read(1, "/stage/key"), _read(2, "/stage/key"), _ANSWER]
+    script = [_read(i) for i in range(10)] + [_read(0), _read(1), _ANSWER]
     worker, ran, _ = _run(cw, monkeypatch, script)
-    assert len(ran) == 2
+    assert len(ran) == 12 and _row(ledger_path)["outcome"] == "completed"
+
+
+def test_a_question_that_reads_one_node_three_times_is_not_stopped(claude_worker_module, ledger_path,
+                                                                   monkeypatch):
+    cw = claude_worker_module
+    script = [_read(i, "/stage/key") for i in range(3)] + [_ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 3 and _row(ledger_path)["outcome"] == "completed"
+
+
+def test_the_same_call_a_fourth_time_ends_the_turn(claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    script = [_read(i, "/stage/key") for i in range(4)] + [_ANSWER]
+    worker, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 3
     row = _row(ledger_path)
     assert row["outcome"] == "no_progress"
-    assert row["no_progress"] == {"reason": "repeat", "call": "synapse_inspect_node", "times": 3}
-    assert "for the third time" in _text(worker)
+    assert row["no_progress"] == {"reason": "repeat", "call": "synapse_inspect_node", "times": 4}
+    assert "for the fourth time" in _text(worker)
     assert _no_unpaired_call(worker._messages)
+
+
+def test_a_loop_over_the_same_two_nodes_ends_the_turn(claude_worker_module, ledger_path, monkeypatch):
+    """Nothing new between the repeats: reading A, B, A, B... is a loop."""
+    cw = claude_worker_module
+    script = [_read(i, "/stage/%s" % "ab"[i % 2]) for i in range(12)] + [_ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 7
+    assert _row(ledger_path)["no_progress"] == {"reason": "repeat", "call": "synapse_inspect_node",
+                                                "times": 4}
 
 
 def test_two_identical_calls_in_one_response_count_twice(claude_worker_module, ledger_path, monkeypatch):
@@ -153,8 +187,20 @@ def test_two_identical_calls_in_one_response_count_twice(claude_worker_module, l
     twice = ("tool_use", [
         {"type": "tool_use", "id": "a", "name": "synapse_inspect_node", "input": {"node": "/stage/k"}},
         {"type": "tool_use", "id": "b", "name": "synapse_inspect_node", "input": {"node": "/stage/k"}}])
-    worker, ran, _ = _run(cw, monkeypatch, [_read(0, "/stage/k"), twice, _ANSWER])
-    assert len(ran) == 1 and _row(ledger_path)["outcome"] == "no_progress"
+    worker, ran, _ = _run(cw, monkeypatch, [_read(0, "/stage/k"), _read(1, "/stage/k"), twice, _ANSWER])
+    assert len(ran) == 2 and _row(ledger_path)["outcome"] == "no_progress"
+
+
+def test_a_write_loop_that_changes_nothing_ends_the_turn(claude_worker_module, ledger_path, monkeypatch):
+    """Writes that change nothing, each followed by a read of a new node: the
+    repeat rule never fires, the rounds rule does."""
+    cw = claude_worker_module
+    script = []
+    for i in range(6):
+        script += [_write(i, parm="p%d" % i), _read(10 + i)]
+    _, ran, _ = _run(cw, monkeypatch, script + [_ANSWER], {"houdini_set_parm": _NOOP})
+    assert len(ran) == 4
+    assert _row(ledger_path)["no_progress"] == {"reason": "rounds", "rounds": 4}
 
 
 def test_a_real_change_clears_both_counts(claude_worker_module, ledger_path, monkeypatch):
@@ -217,7 +263,8 @@ def test_the_limits_can_be_changed_and_switched_off(claude_worker_module, ledger
     ledger_path.unlink()
     monkeypatch.setenv("SYNAPSE_NO_PROGRESS_ROUNDS", "2")
     monkeypatch.delenv("SYNAPSE_REPEAT_CALLS")
-    _, ran, _ = _run(cw, monkeypatch, [_read(i) for i in range(5)] + [_ANSWER])
+    script = [_write(i, parm="p%d" % i) for i in range(5)] + [_ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script, {"houdini_set_parm": _NOOP})
     assert len(ran) == 2 and _row(ledger_path)["outcome"] == "no_progress"
 
 
