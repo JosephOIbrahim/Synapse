@@ -1,4 +1,4 @@
-# Start using SYNAPSE 5.105.5
+# Start using SYNAPSE 5.105.6
 
 [README](README.md) · [Versions and tags](TAGS.md) · [Full installation guide](docs/getting-started/installation.md)
 
@@ -8,10 +8,10 @@ Save your scene and close Houdini before installing. Setup's tested builds are *
 
 | I want… | Use… |
 |---|---|
-| The packaged installation | [Windows Setup 5.105.5](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.5/SYNAPSE-5.105.5-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
-| A source installation | The [5.105.5 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.5/SYNAPSE-5.105.5-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
+| The packaged installation | [Windows Setup 5.105.6](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SYNAPSE-5.105.6-Setup.exe), then the [wizard steps](docs/getting-started/installation.md#windows-installer). |
+| A source installation | The [5.105.6 source ZIP](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SYNAPSE-5.105.6-source.zip), then [both source scripts](docs/getting-started/installation.md#source-installation). Source scripts do not provision the optional native artifact. |
 
-🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.5/SHA256SUMS.txt). Windows may say **"Windows protected your PC"**: compare the file with the checksum first, then choose **More info** and **Run anyway**. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.5/installer-verification.json) states exactly which final-installer checks ran.
+🔎 Setup is **unsigned**: the inspected local signing setup has no configured publisher identity. Check [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SHA256SUMS.txt). Windows may say **"Windows protected your PC"**: compare the file with the checksum first, then choose **More info** and **Run anyway**. The [verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/installer-verification.json) states exactly which final-installer checks ran.
 
 ## 2. 🔌 Connect and check
 
@@ -38,6 +38,6 @@ In a scratch scene, send `make a box`. Inspect the nodes, change a parameter and
 
 Fresh installations receive ON only on the exact supported host after the same execution checks. Without an explicit ON choice, missing native artifacts or unsupported fresh hosts keep native mode OFF and report the reason. An explicit inherited ON choice requires qualification and refuses installation if unavailable. These checks use disposable data/keys and do not qualify every artist store, scene or future configuration.
 
-[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.105.5.md) · [Current status](docs/status.md).
+[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.105.6.md) · [Current status](docs/status.md).
 
 Earlier releases are listed in [Versions and tags](TAGS.md).

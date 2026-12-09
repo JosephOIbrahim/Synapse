@@ -2,6 +2,26 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.6 - Parameter names that land, and several in one call
+
+**Install this over 5.105.5.** The full note, with its limits, is
+[docs/releases/v5.105.6.md](docs/releases/v5.105.6.md).
+
+- **Parameter repair.** `python/synapse/core/parm_repair.py` (new, pure) resolves near-miss parm
+  names after the name and its USD alias were refused: doubled or glued `light` prefixes, spaces
+  for underscores, `focal`, the part after a USD namespace (`inputs:intensity`), light colour
+  channels (`lightcolorr` to the colour tuple's `r`/`g`/`b` or `0`/`1`/`2`, never the shadow
+  colour) and `energy`-style names (to intensity, or `light_intensity` on an OBJ light; never
+  exposure). A rewrite must exist on the node, and a menu parm needs a valid value. `get_parm`
+  and `set_parm` replies carry `parm_requested` and a note.
+- **Ranked hints.** The not-found hint ranks "Similar parameters" with `parm_repair.similar`:
+  repair rewrites, the USD alias table, containment, then spelling. Encoded parms show their
+  label.
+- **Several parms in one call.** `houdini_set_parm` takes an optional `parms` object; only `node`
+  is required. All or nothing, one undo group, one receipt; `ParameterError` takes an optional
+  message so a refused batch reads as one sentence.
+- **Tests.** `tests/test_parm_repair.py` (61) and `tests/test_set_parm_batch.py` (16).
+
 ## v5.105.5 - Ask once at connect, and a Local only switch
 
 **Install this over 5.105.4.** The full note, with its limits, is
