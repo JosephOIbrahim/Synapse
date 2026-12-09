@@ -245,3 +245,19 @@ def test_flag_state_in_an_inspect_issues_block_survives_the_budget():
     out = json.loads(M.shape_tool_results([_block(reply)], small_window=True)[0]["content"])
     assert out["issues"]["bypass"] is False
     assert out["issues"]["display_flag"] is True and out["issues"]["render_flag"] is False
+
+
+def test_a_gateway_result_is_shaped_as_the_tool_it_ran():
+    import json as _json
+    from synapse.panel.model_reply import shape_tool_results
+    result = {"type": "tool_result", "tool_use_id": "g1", "content": _json.dumps(
+        {"nodes": [{"path": "/stage/n%d" % i, "parms": {"a%d" % j: j for j in range(20)}}
+                   for i in range(40)]})}
+    direct = {"type": "tool_use", "id": "g1", "name": "synapse_inspect_node",
+              "input": {"node": "/stage"}}
+    gateway = {"type": "tool_use", "id": "g1", "name": "synapse_call_tool",
+               "input": {"name": "synapse_inspect_node", "args": {"node": "/stage"}}}
+    as_direct = shape_tool_results([result], small_window=True, calls=[direct])
+    assert shape_tool_results([result], small_window=True, calls=[gateway]) == as_direct
+    unnamed = dict(gateway, input={"args": {}})
+    assert shape_tool_results([result], small_window=True, calls=[unnamed]) != as_direct
