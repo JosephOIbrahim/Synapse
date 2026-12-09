@@ -1064,9 +1064,16 @@ class ClaudeWorker(QThread):
         except Exception:
             pass
 
+        # The call carries this request's record token to the handler (the
+        # delete/unlock checks, core/request_scope.py); tool_input itself, used
+        # for logs and retry keys, never holds it.
+        from synapse.core.request_scope import dispatch_input
+        dispatch_args = dispatch_input(tool_name, tool_input,
+                                       getattr(self, "_request_scope", None))
+
         # --- Try MCP dispatch first (worker-thread safe) ---
         try:
-            mcp_result = try_mcp_tool_call(tool_name, tool_input)
+            mcp_result = try_mcp_tool_call(tool_name, dispatch_args)
             if mcp_result is not None:
                 mcp_result, is_error = unpack_tool_result(mcp_result)
                 if is_error:
@@ -1204,7 +1211,7 @@ class ClaudeWorker(QThread):
         request = ToolRequest(
             tool_use_id=tool_use_id,
             tool_name=tool_name,
-            tool_input=tool_input,
+            tool_input=dispatch_args,
         )
 
         self._dispatch_off_main(request)

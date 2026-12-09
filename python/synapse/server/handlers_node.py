@@ -19,7 +19,8 @@ import logging
 
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.mtlx_types import MTLX_STANDARD_SURFACE, MTLX_GEOMPROPVALUE
-from ..core.errors import NodeNotFoundError, HoudiniUnavailableError
+from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
+from ..core import request_scope
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
 from . import locked_hda
 
@@ -86,6 +87,26 @@ def _resolve_type_alias(parent_node, node_type: str):
     except Exception as exc:  # noqa: BLE001 -- repair is best-effort; the hint path stands
         _log.debug("create_node: type alias unavailable: %s", exc)
         return None
+
+
+def _check_request_scope(payload: Dict, node, action: str) -> None:
+    """When ``payload`` carries a panel request record (core/request_scope.py),
+    refuse unless that record is still open and covers the RESOLVED
+    ``node.path()``. A call without a record is not checked here."""
+    if not isinstance(payload, dict) or request_scope.SCOPE_ARG not in payload:
+        return
+    scope = request_scope.for_token(payload.get(request_scope.SCOPE_ARG))
+    resolved = node.path()
+    if scope is None:
+        raise SynapseUserError(
+            "Nothing was done to %s: the request that sent this %s has ended."
+            % (resolved, action),
+            suggestion="Ask again in a new request.")
+    if not scope.covers(resolved):
+        raise SynapseUserError(
+            "%s was not created in this request, so SYNAPSE will not %s it. "
+            "Nothing was changed; the artist can %s it in Houdini."
+            % (resolved, action, action))
 
 
 class NodeHandlerMixin:
@@ -227,6 +248,9 @@ class NodeHandlerMixin:
             node = hou.node(node_path)
             if node is None:
                 raise NodeNotFoundError(node_path)
+            # The panel worker's delete carries its request record: the node
+            # Houdini resolved must be one that request created.
+            _check_request_scope(payload, node, "delete")
 
             node_name = node.name()
             # W5-UNDO: one undo group around the destroy so a single Ctrl+Z

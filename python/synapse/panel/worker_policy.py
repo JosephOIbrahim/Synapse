@@ -285,6 +285,12 @@ def _request_scoped_decision(tool_name, request_scope, tool_input) -> tuple[bool
     if request_scope is None or not targets:
         return False, ("may only act on nodes created in this request; "
                        "no request record or no node named")
+    from synapse.core.request_scope import normalize_path
+    unplain = [t for t in targets if normalize_path(t) is None]
+    if unplain:
+        return False, ("%s is not a plain absolute node path (no '.', '..' or "
+                       "empty parts); name the node by its full path. Nothing "
+                       "was deleted" % ", ".join(unplain))
     outside = [t for t in targets if not request_scope.covers(t)]
     if outside:
         return False, ("it may only delete nodes created in this request, and "

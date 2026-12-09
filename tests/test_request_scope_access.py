@@ -1,0 +1,252 @@
+"""Node-access review fixes (5.105.7): the request record cannot be walked out
+of with ``..``, the delete and unlock rules judge the node Houdini resolves,
+and only the caller's own request record counts.
+
+Every test runs without Houdini: hou is a stub, nodes are small fakes.
+"""
+
+import sys
+import types
+from unittest.mock import MagicMock
+
+import pytest
+
+if "hou" not in sys.modules:
+    sys.modules["hou"] = types.ModuleType("hou")
+
+from synapse.core import request_scope
+from synapse.core.errors import SynapseUserError
+from synapse.server import locked_hda
+
+import os
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from test_worker_tool_policy import claude_worker_module  # noqa: E402,F401
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    monkeypatch.delenv(locked_hda.UNLOCK_ENV_VAR, raising=False)
+    monkeypatch.setattr(locked_hda, "_settings_value", lambda: None)
+    monkeypatch.delenv("SYNAPSE_WORKER_TOOL_MODE", raising=False)
+    monkeypatch.delenv("SYNAPSE_WORKER_TOOL_ALLOWLIST", raising=False)
+    yield
+    for scope in request_scope.active_scopes():
+        request_scope.end(scope)
+
+
+# ── finding 1(a): '.' and '..' never pass the string test ───────────
+
+@pytest.mark.parametrize("path", [
+    "/obj/geo1/../artist_box",
+    "/obj/geo1/./x",
+    "/obj/geo1/..",
+    "/obj/geo1//x",
+    "/obj/./geo1",
+    "/..",
+])
+def test_dot_segments_are_not_covered(path):
+    scope = request_scope.begin("t")
+    scope.record(["/obj/geo1"])
+    assert request_scope.normalize_path(path) is None
+    assert not scope.covers(path)
+
+
+def test_dot_segments_are_not_recorded():
+    scope = request_scope.begin("t")
+    assert scope.record(["/obj/geo1/../artist_box", "/obj/geo1"]) == ["/obj/geo1"]
+    assert scope.created() == ["/obj/geo1"]
+
+
+def test_plain_paths_still_work():
+    scope = request_scope.begin("t")
+    scope.record(["/obj/geo1/"])
+    assert scope.covers("/obj/geo1")
+    assert scope.covers("/obj/geo1/box1")
+    assert scope.covers("/obj/geo1/box1/")
+    assert not scope.covers("/obj/geo10")
+
+
+@pytest.mark.parametrize("path", ["/obj/geo1/../artist_box", "/obj/geo1/./x"])
+def test_policy_refuses_a_delete_with_dot_segments(path):
+    from synapse.panel import worker_policy as wp
+    scope = request_scope.begin("t")
+    scope.record(["/obj/geo1"])
+    ok, why = wp.is_tool_allowed_for_worker(
+        "houdini_delete_node", request_scope=scope, tool_input={"node": path})
+    assert not ok
+    assert path in why and "plain" in why
+
+
+# ── finding 1(b): the handler judges the node Houdini resolved ──────
+
+class _Undo:
+    def group(self, name=""):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _Victim:
+    def __init__(self, path):
+        self._path = path
+        self.destroyed = False
+
+    def path(self):
+        return self._path
+
+    def name(self):
+        return self._path.rsplit("/", 1)[-1]
+
+    def destroy(self):
+        self.destroyed = True
+
+
+@pytest.fixture
+def node_handler(monkeypatch):
+    if "hdefereval" not in sys.modules:
+        hde = types.ModuleType("hdefereval")
+        hde.executeInMainThreadWithResult = lambda fn: fn()
+        hde.executeDeferred = lambda fn: fn()
+        sys.modules["hdefereval"] = hde
+    hou_mock = types.ModuleType("hou")
+    hou_mock.undos = _Undo()
+    hou_mock.node = MagicMock(return_value=None)
+    from synapse.server import handlers_node
+    monkeypatch.setattr(handlers_node, "hou", hou_mock, raising=False)
+    monkeypatch.setattr(handlers_node, "HOU_AVAILABLE", True, raising=False)
+    handler = type("H", (handlers_node.NodeHandlerMixin,),
+                   {"_get_bridge": lambda self: None, "_session_id": None})()
+    return handler, hou_mock
+
+
+def test_delete_refuses_when_the_resolved_node_is_not_the_requests(node_handler):
+    """The string names a node inside geo1; Houdini resolves it elsewhere."""
+    handler, hou_mock = node_handler
+    scope = request_scope.begin("t")
+    scope.record(["/obj/geo1"])
+    victim = _Victim("/obj/artist_box")
+    hou_mock.node = MagicMock(return_value=victim)
+    payload = {"node": "/obj/geo1/box1", request_scope.SCOPE_ARG: scope.token}
+    with pytest.raises(SynapseUserError) as err:
+        handler._handle_delete_node(payload)
+    assert not victim.destroyed
+    assert "/obj/artist_box" in str(err.value)
+
+
+def test_delete_runs_when_the_resolved_node_is_the_requests(node_handler):
+    handler, hou_mock = node_handler
+    scope = request_scope.begin("t")
+    scope.record(["/obj/geo1"])
+    mine = _Victim("/obj/geo1/box1")
+    hou_mock.node = MagicMock(return_value=mine)
+    out = handler._handle_delete_node(
+        {"node": "/obj/geo1/box1", request_scope.SCOPE_ARG: scope.token})
+    assert mine.destroyed and out["deleted"] == "/obj/geo1/box1"
+
+
+def test_delete_with_an_ended_or_unknown_request_is_refused(node_handler):
+    handler, hou_mock = node_handler
+    scope = request_scope.begin("t")
+    scope.record(["/obj/geo1"])
+    token = scope.token
+    request_scope.end(scope)
+    mine = _Victim("/obj/geo1/box1")
+    hou_mock.node = MagicMock(return_value=mine)
+    for bad in (token, "guess", 1, None):
+        with pytest.raises(SynapseUserError):
+            handler._handle_delete_node(
+                {"node": "/obj/geo1/box1", request_scope.SCOPE_ARG: bad})
+    assert not mine.destroyed
+
+
+def test_delete_without_a_request_record_is_unchanged(node_handler):
+    """An external client (no panel record) is not judged by the panel rule."""
+    handler, hou_mock = node_handler
+    request_scope.begin("t").record(["/obj/geo1"])   # a panel turn is open
+    other = _Victim("/obj/elsewhere")
+    hou_mock.node = MagicMock(return_value=other)
+    handler._handle_delete_node({"node": "/obj/elsewhere"})
+    assert other.destroyed
+
+
+def test_delete_payload_carries_the_request_record():
+    from synapse.mcp._tool_registry import _delete_node_payload
+    assert _delete_node_payload({"node": "/a"}) == {"node": "/a"}
+    out = _delete_node_payload({"node": "/a", request_scope.SCOPE_ARG: "t0k"})
+    assert out == {"node": "/a", request_scope.SCOPE_ARG: "t0k"}
+
+
+def test_tokens_are_unguessable_and_distinct():
+    a, b = request_scope.begin("a"), request_scope.begin("b")
+    assert a.token != b.token and len(a.token) >= 32
+    assert request_scope.for_token(a.token) is a
+    assert request_scope.for_token(str(a.id)) is None
+
+
+def test_dispatch_input_adds_the_token_and_drops_a_supplied_one():
+    scope = request_scope.begin("t")
+    raw = {"node": "/obj/geo1", request_scope.SCOPE_ARG: "forged"}
+    out = request_scope.dispatch_input("houdini_delete_node", raw, scope)
+    assert out[request_scope.SCOPE_ARG] == scope.token
+    assert raw[request_scope.SCOPE_ARG] == "forged"     # original untouched
+    out = request_scope.dispatch_input("houdini_delete_node", raw, None)
+    assert request_scope.SCOPE_ARG not in out
+    out = request_scope.dispatch_input("houdini_get_parm", raw, scope)
+    assert request_scope.SCOPE_ARG not in out
+
+
+# ── the worker sends its token on both dispatch routes ──────────────
+
+@pytest.fixture
+def worker(claude_worker_module, monkeypatch):
+    from types import ModuleType, SimpleNamespace
+    worker_module = claude_worker_module
+    integrity = ModuleType("synapse.panel.session_integrity")
+    integrity.get_tracker = lambda: SimpleNamespace(record_tool_call=lambda *a: None)
+    monkeypatch.setitem(sys.modules, integrity.__name__, integrity)
+    journal = ModuleType("synapse.panel.session_journal")
+    journal.get_journal = lambda: SimpleNamespace(log_tool=lambda *a, **k: None)
+    monkeypatch.setitem(sys.modules, journal.__name__, journal)
+    provider = SimpleNamespace(model_identity="synthetic-model",
+                               _model_scope=SimpleNamespace(active=True))
+    value = worker_module.ClaudeWorker([], tools=[], enforce_worker_policy=True,
+                                       provider=provider)
+    for sig in ("tool_status", "activity_changed", "token_received",
+                "stream_done", "stream_error"):
+        setattr(value, sig, MagicMock())
+    value._track_integrity = lambda *a: None
+    value._emit_render_receipt = lambda *a: None
+    return value, worker_module
+
+
+@pytest.mark.parametrize("route", ["mcp", "fallback"])
+def test_worker_delete_carries_its_token(worker, monkeypatch, route):
+    value, worker_module = worker
+    scope = request_scope.begin("panel")
+    scope.record(["/obj/geo1"])
+    value._request_scope = scope
+    seen = []
+
+    def mcp(name, args):
+        seen.append(dict(args))
+        return {"deleted": args["node"]} if route == "mcp" else None
+
+    def fallback(request):
+        seen.append(dict(request.tool_input))
+        request.result = {"deleted": request.tool_input["node"]}
+        request.done.set()
+
+    monkeypatch.setattr(worker_module, "try_mcp_tool_call", mcp)
+    value._dispatch_off_main = fallback
+    block_input = {"node": "/obj/geo1"}
+    result = value._execute_tool_block(
+        {"id": "c1", "name": "houdini_delete_node", "input": block_input})
+    assert result["is_error"] is False
+    assert seen[-1][request_scope.SCOPE_ARG] == scope.token
+    assert request_scope.SCOPE_ARG not in block_input
