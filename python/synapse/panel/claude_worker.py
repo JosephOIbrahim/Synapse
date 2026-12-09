@@ -904,9 +904,10 @@ class ClaudeWorker(QThread):
                             # 9/30: bound every result before it enters history (one 24 MB result made each
                             # later request exceed the model service's payload limit, HTTP 413).
                             from synapse.core.tool_results import cap_tool_results
+                            from synapse.panel.model_reply import shape_tool_results
                             self._messages.append({
                                 "role": "user",
-                                "content": cap_tool_results(tool_results),
+                                "content": cap_tool_results(shape_tool_results(tool_results, calls=calls)),
                             })
                     if watch is not None:
                         watch.end_round(len(calls))
