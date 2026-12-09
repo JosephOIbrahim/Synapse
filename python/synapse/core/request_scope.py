@@ -145,8 +145,8 @@ def active_scopes() -> List[RequestScope]:
 def for_token(token) -> Optional[RequestScope]:
     """The OPEN record with this token, or None (closed, unknown, not a
     string)."""
-    if not isinstance(token, str) or not token:
-        return None
+    if not isinstance(token, str) or not token or not token.isascii():
+        return None   # compare_digest raises on a non-ASCII str
     with _lock:
         for scope in _active.values():
             if secrets.compare_digest(scope.token, token):

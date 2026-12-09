@@ -369,11 +369,7 @@ def test_create_handler_unlocks_only_with_the_callers_token(node_handler):
     assert asset.unlocked and out["parent_resolution"]["unlocked"] == "/stage/tool1"
 
 
-def test_recipe_build_graph_accepts_and_forwards_the_token():
-    import inspect
-    from synapse.server import handlers_solaris_graph as hsg
-    src = inspect.getsource(hsg.SolarisGraphMixin._handle_solaris_build_graph)
-    assert "_SCOPE_ARG}" in src and "built[_SCOPE_ARG]" in src
+def test_the_unlocking_tools_carry_the_token():
     for name in ("houdini_create_node", "houdini_connect_nodes",
                  "synapse_solaris_build_graph", "houdini_delete_node"):
         assert name in request_scope.SCOPE_CARRYING_TOOLS
@@ -632,3 +628,103 @@ def test_a_failed_wire_relocks_the_network_it_unlocked(node_handler):
         handler._handle_connect_nodes({"source": "/stage/tool1/a", "target": "/stage/tool1/b",
                                        request_scope.SCOPE_ARG: scope.token})
     assert asset.unlocked and asset.relocks == 1
+
+
+# ── follow-ups: the token's real route, and odd token values ────────
+
+def test_a_non_ascii_token_reads_as_no_record():
+    request_scope.begin("t")
+    assert request_scope.for_token("t\u00f8ken") is None
+
+
+@pytest.mark.parametrize("tool,args", [
+    ("houdini_delete_node", {"node": "/obj/geo1"}),
+    ("houdini_create_node", {"parent": "/stage", "type": "null"}),
+    ("houdini_connect_nodes", {"source": "/stage/a", "target": "/stage/b"}),
+    ("synapse_solaris_build_graph", {"parent": "/stage", "nodes": []}),
+])
+def test_the_token_reaches_the_handler_through_dispatch_tool(monkeypatch, tool, args):
+    """worker -> dispatch_tool -> payload builder -> bridge -> handler.handle:
+    the token arrives in the handler's payload, is not echoed in the result,
+    and is not written to the session journal."""
+    import json
+    from types import ModuleType, SimpleNamespace
+    from synapse.core.protocol import SynapseResponse
+    from synapse.mcp.tools import dispatch_tool
+    from synapse.panel import bridge_adapter
+    logged = []
+    journal = ModuleType("synapse.panel.session_journal")
+    journal.get_journal = lambda: SimpleNamespace(
+        log_tool=lambda name, a, *r, **k: logged.append(a))
+    monkeypatch.setitem(sys.modules, journal.__name__, journal)
+    seen = []
+
+    def handle(cmd):
+        seen.append(dict(cmd.payload))
+        return SynapseResponse(id=cmd.id, success=True, data={"ok": True})
+
+    handler = SimpleNamespace(handle=handle)
+    monkeypatch.setattr(bridge_adapter, "execute_through_bridge",
+                        lambda name, h, cmd: h.handle(cmd))
+    scope = request_scope.begin("panel")
+    sent = request_scope.dispatch_input(tool, args, scope)
+    envelope = dispatch_tool(handler, tool, sent)
+    assert seen and seen[0][request_scope.SCOPE_ARG] == scope.token
+    assert scope.token not in envelope["content"][0]["text"]
+    assert scope.token not in json.dumps(logged, default=str)
+
+
+@pytest.fixture
+def graph_handler(monkeypatch):
+    if "hdefereval" not in sys.modules:
+        hde = types.ModuleType("hdefereval")
+        hde.executeInMainThreadWithResult = lambda fn: fn()
+        hde.executeDeferred = lambda fn: fn()
+        sys.modules["hdefereval"] = hde
+    from synapse.server import handlers_solaris_graph as hsg
+    monkeypatch.setattr(hsg, "HOU_AVAILABLE", True, raising=False)
+    monkeypatch.setattr(hsg, "hou", types.ModuleType("hou"), raising=False)
+    return hsg.SolarisGraphMixin()
+
+
+def test_a_recipe_with_the_token_resolves_as_one_without(graph_handler, monkeypatch):
+    from synapse.routing import solaris_recipes
+    asked = []
+
+    def resolve(hou_mod, request):
+        asked.append(dict(request))
+        return {"build_allowed": False, "status": "dry", "payload": {}}
+
+    monkeypatch.setattr(solaris_recipes, "scatter_request", resolve)
+    scope = request_scope.begin("panel")
+    base = {"recipe": "scatter", "parent": "/stage", "dry_run": True}
+    plain = graph_handler._handle_solaris_build_graph(dict(base))
+    tokened = graph_handler._handle_solaris_build_graph(
+        dict(base, **{request_scope.SCOPE_ARG: scope.token}))
+    assert plain == tokened and asked[0] == asked[1]
+    with pytest.raises(SynapseUserError):     # other extras are still refused
+        graph_handler._handle_solaris_build_graph(dict(base, nodes=[]))
+
+
+def test_a_recipe_build_hands_the_token_to_the_build(graph_handler, monkeypatch):
+    from synapse.routing import solaris_recipes
+    monkeypatch.setattr(solaris_recipes, "scatter_request", lambda h, r: {
+        "build_allowed": True, "status": "ok",
+        "payload": {"parent": "/stage", "nodes": [], request_scope.SCOPE_ARG: "model-made"}})
+    scope = request_scope.begin("panel")
+    calls = []
+    original = type(graph_handler)._handle_solaris_build_graph
+
+    def spy(payload):
+        calls.append(dict(payload))
+        if len(calls) == 1:
+            return original(graph_handler, payload)
+        return {"status": "built"}
+
+    graph_handler._handle_solaris_build_graph = spy
+    graph_handler._handle_solaris_build_graph(
+        {"recipe": "scatter", "parent": "/stage", request_scope.SCOPE_ARG: scope.token})
+    assert calls[1][request_scope.SCOPE_ARG] == scope.token
+    calls.clear()
+    graph_handler._handle_solaris_build_graph({"recipe": "scatter", "parent": "/stage"})
+    assert request_scope.SCOPE_ARG not in calls[1]

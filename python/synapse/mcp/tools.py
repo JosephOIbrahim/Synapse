@@ -157,9 +157,13 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         try:
             from synapse.panel.session_journal import get_journal
+            from synapse.core.request_scope import SCOPE_ARG
             get_journal().log_tool(
                 tool_name,
-                _truncate_args(arguments),
+                # the panel's request-record token is not journaled
+                _truncate_args({k: v for k, v in (arguments or {}).items()
+                                if k != SCOPE_ARG}
+                               if isinstance(arguments, dict) else arguments),
                 None,
                 error=error_text,
                 duration_ms=elapsed_ms,
