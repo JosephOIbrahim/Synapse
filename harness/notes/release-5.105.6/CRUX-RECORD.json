@@ -3,7 +3,7 @@
   "review": "REL-5.105.6-CODE-CHALLENGE-PLUS-TEXT-FOUR-ROUNDS",
   "reviewer": "Claude Code independent read-only review agents, four adversarial rounds with mutations, each on its own worktree (2026-12-09 UTC): round 1 on the parm commits and the release commit 6e52129f; round 2 on e4631bf8; round 3 on d7385667; round 4 on adfbd963 and d9410b69, plus a read-only confirmation that the text-only commit ee9c124b matches the code at d9410b69",
   "reviewed_date": "2026-12-09",
-  "verdict": "PASS",
+  "verdict": "PASS WITH FIXES (round 4, the reviewer's own words), no blocker; its one should-fix resolved in text by ee9c124b and confirmed by the same reviewer. passed=true records that closure, not a clean PASS",
   "passed": true,
   "commit_range": "0ceab037662f0b2a71e310c6dd46d34d9bfaead4..ee9c124bc7d963b43f15e552edbb017a169c9929",
   "coverage": {
@@ -14,15 +14,24 @@
     "text_confirmation": "ee9c124b (docs/releases/v5.105.6.md only): the reworded rule and the new limit (light_distance / inputs:distance write a Solaris light's placement Distance; lightdcolor an OBJ light's wireframe colour) confirmed against the code at d9410b69, read only"
   },
   "finding_summary": {
-    "code_findings_fixed": "e4631bf8: only a leading light: and inputs: are dropped, and only when one plain name is left; a light prefix leaves at least three letters; two names that resolve to one parm refuse the batch. d7385667: the menu check reads the template again; the namespace strip leaves at least three letters. adfbd963: numbered colour channels tried as 1/2/3; transform and display names excluded from prefix strips. d9410b69: the parm/value pair beside parms read through the same aliases as a single set_parm; a parm without a value refused",
+    "code_findings_fixed": "e4631bf8: only a leading light: and inputs: are dropped, and only when one plain name is left; a light prefix leaves at least three letters; two names that resolve to one parm refuse the batch. d7385667: the menu check reads the template again; the namespace strip leaves at least three letters. adfbd963: numbered colour channels tried as 1/2/3; transform and display names excluded from prefix strips. d9410b69: the parm/value pair beside parms read through the same aliases as a single set_parm; a parm without a value refused. Round 1 nits fixed in d9410b69: the aliased 'parameter' key beside parms was dropped; 'parm' without 'value' beside parms. Round 3 test gap fixed in adfbd963: the menu index boundary",
     "text_findings_fixed": "e4631bf8, d7385667, adfbd963, ee9c124b: which USD names are cut; which duplicate writes are refused; script menus stated as a limit; 1/2/3 channel numbering; the OBJ glued-prefix limit narrowed to lightintensity; the prefix rule worded to match the exclusion list, with the reachable placement and display names stated as a limit; the pair's accepted spellings; test counts",
     "code_findings_accepted": [
       "the refusal for a parm without a value beside parms ends 'Nothing was written.' twice (cosmetic; 5.105.7)",
       "placement and display names outside the exclusion list stay reachable through a light prefix (stated as a limit; widening the list is a 5.105.7 follow-up)",
       "surviving equivalent mutant: dropping the ':'-left guard on the namespace strip",
-      "the single-form precondition that a given tuple name is real is not pinned by a test; no form found rewrites a real tuple name"
+      "the single-form precondition that a given tuple name is real is not pinned by a test; no form found rewrites a real tuple name",
+      "round 1 nit: the session journal's summary line for a parms batch is generic rather than naming each parm",
+      "round 1 nit: ParameterError's message and its suggestion repeat each other for a single refused name ('try Similar parameters: ...'); the wording predates this range",
+      "round 2 nit: test_a_nested_usd_name_is_refused_not_repaired asserts a bare pytest.raises(Exception)",
+      "round 2 nit: a script menu whose items read as None fails closed through a caught TypeError rather than an explicit check (the menu read is template-only since d7385667)",
+      "round 2 nit: case-insensitive namespace stripping was unpinned (pinned since d7385667)"
     ],
-    "text_findings_accepted": [],
+    "text_findings_accepted": [
+      "round 2: 'refused with suggestions' for a nested USD name: the refusal carries no 'similar:' hint when nothing on the node is similar",
+      "harness/notes/release-5.105.6/RELEASE_v5.105.6.md says the review ran 'three rounds'; it ran four (the file is reviewed text and is left as it was reviewed; this record is the authority)",
+      "the d9410b69 note lists param, parameter and val; attr, attribute and v also join (ee9c124b words it as 'any spelling a single set_parm accepts')"
+    ],
     "accepted_limits": [
       "a script-built menu is not value-checked",
       "the panel with a real model in a live Houdini session was not exercised",
@@ -32,11 +41,12 @@
   },
   "evidence_outside_this_review": {
     "targeted_tests": "on ee9c124b's code (d9410b69): tests/test_parm_repair.py 98 and tests/test_set_parm_batch.py 23 pass; release-text tests 285 passed; readme_check PASS. Each fix reverted alone turns a test red",
-    "live_parm_checks": "headless hython 22.0.400 on adfbd963 (d9410b69 changes only the batch's parm/value reading, covered by unit tests): parm repair 13 cases, colour and energy names 7, batch 10; outcomes identical to the pre-review run on f9b3aa75",
+    "live_parm_checks": "headless hython 22.0.400 on the final tree (1d66e11a, code as ee9c124b): parm repair 13 cases, colour and energy names 7, batch 10; outcomes identical to the pre-review run on f9b3aa75 (also identical on adfbd963)",
     "stock_suite": "on ee9c124b (2026-12-09 02:49-03:01 UTC), fenced, CPython 3.14.2: 14,555 passed, 0 failed (5.105.5: 14,434; the difference is the two new files, 98 + 23)",
     "seat_suite_400": "on ee9c124b under hython 22.0.400: 102 failed + 4 errors = 106 failing tests, against 105 for 5.105.5; 0 gone; 1 new: test_w2_s5_context_offmain::test_gather_is_producer_and_result_marshalled_to_main (a panel context-ribbon timing test); it passes 3 of 3 when run alone on ee9c124b, together with the two below, and no changed file is under panel/ or touches it",
-    "seat_suite_429": "on ee9c124b under hython 22.0.429: 103 failed + 4 errors = 107 failing tests, against 105 for 5.105.5; 0 new (each fails in the 22.0.400 run or 5.105.5's); 2 more than 5.105.5's .429 run: test_doctor_button::test_deleted_panel_does_not_destroy_running_diagnostic and test_ollama_discovery::test_closing_parent_during_discovery_never_calls_deleted_qt, both also failing in 5.105.5's own 22.0.400 run; both pass 3 of 3 alone on 22.0.400",
+    "seat_suite_429": "on ee9c124b under hython 22.0.429: 103 failed + 4 errors = 107 failing tests, against 105 for 5.105.5; 0 new (each fails in the 22.0.400 run or 5.105.5's); 2 more than 5.105.5's .429 run: test_doctor_button::test_deleted_panel_does_not_destroy_running_diagnostic and test_ollama_discovery::test_closing_parent_during_discovery_never_calls_deleted_qt, both also failing in 5.105.5's own 22.0.400 run; both pass 3 of 3 alone on 22.0.400 (not rerun alone on 22.0.429)",
     "setup": "SYNAPSE-5.105.6-Setup.exe built from ee9c124b, sha256 6392e65ff8885c8245ac4bd0b03409f6fcc57885cc2f3897156207f809582ee3, payload 5.105.6-dee0a33c5cc475ec; the source archive audit passed (4,199 files, no findings) and the archive is the archive of that commit; on 22.0.400 and again on 22.0.429: A 19 of 19, B 12 of 12 (upgrade from the published 5.105.5), C 18 of 19 (the known per-user registration precondition, as for 5.105.5), D2 and D passed; installer unit tests 94 of 94; the real seat unchanged",
-    "after_the_build": "this record's commit changes only harness/notes/release-5.105.6/. Setup's payload carries none of it, so the Setup built from ee9c124b is the Setup for this tip"
+    "after_the_build": "this record's commit changes only harness/notes/release-5.105.6/. Setup's payload carries none of it, so the Setup built from ee9c124b is the Setup for this tip",
+    "keyless_targeted": "on 1d66e11a under hython 22.0.400 with an empty home (no auth.key): 4 passed, 2 failed, the same two KNOWN_DEFECT websocket-cancel tests as 5.105.5's keyless run"
   }
 }
