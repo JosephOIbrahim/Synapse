@@ -464,8 +464,9 @@ class HistoryView:
             self.per_result = max(STUB_PER_RESULT, self.per_result // 2)
             self._shortened.clear()
             if history_chars(self._assemble(messages, self.cut, self.note)) < before:
-                if self.cut:
-                    self._remember(messages)
+                # Kept with no compaction too (cut 0): the next worker in
+                # this conversation cuts results the same way.
+                self._remember(messages)
                 return True
         self.per_result = kept
         self._shortened.clear()

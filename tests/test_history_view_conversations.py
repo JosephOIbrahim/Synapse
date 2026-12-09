@@ -127,3 +127,30 @@ def test_the_worker_hands_its_conversation_to_the_view_when_it_finishes(claude_w
     stored = worker.get_terminal_messages() + [{"role": "user", "content": "now a cube"}]
     view2, sent = _first_request(stored, "Frame: 2")
     assert view2.conversation == view.conversation and sent[0] == first[0]
+
+
+def test_shorter_results_after_a_refusal_are_kept_without_a_compaction():
+    """Review 8b: a refusal that only cuts results shorter (no compaction,
+    cut 0) is remembered, so the next request in this chat cuts them the same
+    way and starts with what was sent; another chat is not affected."""
+    messages = [{"role": "user", "content": "hi"},
+                {"role": "assistant", "content": [{"type": "tool_use", "id": "t1",
+                                                   "name": "synapse_inspect_node",
+                                                   "input": {"node": "/stage/a"}}]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1",
+                                              "content": "x" * 20000}]}]
+    view = hv.HistoryView(WINDOW, 1000)
+    view.adopt(messages)
+    view.request(messages)
+    assert view.refused(messages, None, None) is True
+    assert view.cut == 0 and view.per_result < hv._per_result(WINDOW)
+    sent = view.request(messages)
+    _answer(view, messages, "It is a sphere.")
+    messages.append({"role": "user", "content": "and its size?"})
+    later = hv.HistoryView(WINDOW, 1000)
+    later.adopt(messages)
+    assert later.conversation == view.conversation and later.per_result == view.per_result
+    assert later.request(messages)[:len(sent)] == sent
+    other = hv.HistoryView(WINDOW, 1000)
+    other.adopt([{"role": "user", "content": "hi"}])
+    assert other.per_result == hv._per_result(WINDOW)
