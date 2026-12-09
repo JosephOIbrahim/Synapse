@@ -9,7 +9,9 @@ runs:
 
 - ``rounds`` rounds in a row ran tool calls and none of them changed the
   scene: a call to a tool that is not read-only that succeeded and reported
-  no miss and no no-op (``noop_warning``, server/stage_noop.py);
+  no miss and no no-op (``noop_warning``, server/stage_noop.py). A streak
+  of reads only may still make its first write (a build that opens by
+  looking around); a streak that has already tried a write may not;
 - the same tool with the same arguments is asked for a ``repeats``-th time
   since the scene last changed. A read after a real change is a check of
   that change, so a change clears the count.
@@ -31,6 +33,16 @@ logger = logging.getLogger(__name__)
 
 ROUNDS = 4
 REPEATS = 3
+
+#: Tools that are not on the bridge's read-only list (bridge_adapter.
+#: _READ_ONLY_TOOLS decides what skips the bridge, not what changes the scene)
+#: but do not change the scene: notes and decisions, a parked proposal, reads
+#: of renders and processes. A success from one of them is not progress.
+NOT_SCENE_CHANGES = frozenset({
+    "synapse_decide", "synapse_add_memory", "synapse_memory_write",
+    "synapse_project_setup", "synapse_group_memory", "synapse_propose_graph",
+    "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
+})
 
 
 def _limit(name, default):
@@ -70,6 +82,15 @@ class ProgressWatch:
         self.tried = []                # [(name, args text, outcome)] in order, one per key
         self._tried_index = {}
         self._changed = False
+        self._wrote_while_idle = False   # a scene-changing tool ran in this idle streak
+
+    def _changes_scene(self, name):
+        if name in NOT_SCENE_CHANGES or self._is_read_only is None:
+            return False
+        return not self._is_read_only(name)
+
+    def _writes(self, calls):
+        return any(self._changes_scene(block.get("name")) for block in calls)
 
     # -- before a round runs --------------------------------------------------
 
@@ -78,7 +99,10 @@ class ProgressWatch:
         if not calls:
             return None
         if (self.rounds_limit is not None and self._is_read_only is not None
-                and self.idle_rounds >= self.rounds_limit):
+                and self.idle_rounds >= self.rounds_limit
+                and not (self._writes(calls) and not self._wrote_while_idle)):
+            # A build that opened with reads gets its first write; a streak
+            # that already tried writes and changed nothing does not.
             return {"reason": "rounds", "rounds": self.idle_rounds}
         if self.repeat_limit is not None:
             pending = dict(self.counts)
@@ -97,7 +121,9 @@ class ProgressWatch:
         name = block.get("name")
         key = call_key(name, block.get("input") or {})
         self.counts[key] = self.counts.get(key, 0) + 1
-        read_only = self._is_read_only(name) if self._is_read_only is not None else True
+        read_only = not self._changes_scene(name)
+        if not read_only:
+            self._wrote_while_idle = True
         if is_error:
             outcome = "failed"
         elif noop or misses:
@@ -120,6 +146,7 @@ class ProgressWatch:
         if self._changed:
             self.idle_rounds = 0
             self.counts.clear()
+            self._wrote_while_idle = False
         else:
             self.idle_rounds += 1
         self._changed = False

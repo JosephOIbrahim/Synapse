@@ -244,3 +244,38 @@ def test_a_headless_turn_opens_and_closes_a_request_record(claude_worker_module,
     cw.run_turn_blocking("Hi.", timeout=30, system_prompt="BASE", provider=_Seeing([_ANSWER]))
     assert len(seen) == 1 and "headless" in seen[0]
     assert not any(s.label == "headless" for s in request_scope.active_scopes())
+
+
+def test_a_build_that_opens_with_reads_gets_its_first_write(claude_worker_module, ledger_path,
+                                                            monkeypatch):
+    cw = claude_worker_module
+    script = [_read(i) for i in range(4)] + [_write(0), _write(1), _ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 6 and _row(ledger_path)["outcome"] == "completed"
+
+
+def test_a_decision_record_is_not_a_scene_change(claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+
+    def decide(i):
+        return ("tool_use", [{"type": "tool_use", "id": "d%d" % i, "name": "synapse_decide",
+                              "input": {"decision": "use a dome light %d" % i}}])
+    script = [decide(i) for i in range(4)] + [_read(9), _ANSWER]
+    _, ran, _ = _run(cw, monkeypatch, script)
+    assert len(ran) == 4 and _row(ledger_path)["outcome"] == "no_progress"
+
+
+def test_what_counts_as_a_scene_change_on_the_short_roster():
+    """The rounds rule reads bridge_adapter.is_read_only (the bridge-skip
+    list) less progress_watch.NOT_SCENE_CHANGES. Pinned for the 15 tools a
+    16,384-token model is offered, so a new tool is classified on purpose."""
+    from synapse.panel import worker_policy as wp
+    from synapse.panel.progress_watch import ProgressWatch
+    from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
+    watch = ProgressWatch()
+    roster = [t["name"] for t in wp.fit_roster_to_window(get_anthropic_tools_for_worker(), 16384)]
+    changes = sorted(name for name in roster if watch._changes_scene(name))
+    assert changes == sorted([
+        "houdini_assign_material", "houdini_connect_nodes", "houdini_create_material",
+        "houdini_create_node", "houdini_delete_node", "houdini_layout_network",
+        "houdini_set_parm", "synapse_light_by_role", "synapse_solaris_build_graph"])
