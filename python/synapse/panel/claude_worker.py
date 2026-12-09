@@ -886,8 +886,10 @@ class ClaudeWorker(QThread):
                             ledger["tool_calls_total"] = tool_calls_total
                             _is_error = (bool(result_msg.get("is_error"))
                                          if isinstance(result_msg, dict) else None)
+                            from .tool_gateway import ledger_name as _ledger_name
                             ledger["tools"].append({
-                                "name": block.get("name"),
+                                # A gateway call is recorded under the tool it ran.
+                                "name": _ledger_name(self, block),
                                 "is_error": _is_error,
                                 # TT-8: a warn result stays is_error False; its
                                 # miss count is what tells it apart from a clean one.
