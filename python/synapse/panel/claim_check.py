@@ -212,7 +212,7 @@ def _tuples(calls) -> Dict[str, list]:
 def _mention(name: str):
     """A tuple's name as prose may write it: 'aspectratio' or 'aspect ratio'."""
     letters = [re.escape(c) for c in name if c.isalnum()]
-    return re.compile(r"(?<![A-Za-z])" + r"[\s_]?".join(letters) + r"(?![A-Za-z])", re.I)
+    return re.compile(r"(?<![A-Za-z'’])" + r"[\s_]?".join(letters) + r"(?![A-Za-z])", re.I)
 
 
 def _consistent(claim, value) -> bool:
@@ -235,6 +235,8 @@ def tuple_mismatches(text: str, calls) -> List[str]:
     found: List[str] = []
     text = text or ""
     for name, value in _tuples(calls).items():
+        if sum(c.isalpha() for c in name) < 3:
+            continue    # 't', 'r', 's': too short to find in prose without guessing
         for match in _mention(name).finditer(text):
             near = text[max(0, match.start() - 40):match.end() + 40]
             after = text[match.end():match.end() + 40]

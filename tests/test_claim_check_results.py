@@ -123,3 +123,22 @@ def test_the_name_only_check_missed_both():
     """Why the results are read: unbacked_claims sees only tool names."""
     assert C.unbacked_claims(ANSWER_239, ["houdini_set_parm"]) == []
     assert C.unbacked_claims("Done. I've set path traced samples to 128.", []) == []
+
+
+def test_a_short_tuple_name_is_not_found_inside_words():
+    """'t' (translate) after a ty write: "didn't ... 1.2" is not a claim about t."""
+    result = {"node": "/stage/cam", "parm": "ty", "observed": 1.2,
+              "tuple_values": [{"parm": "ty", "tuple": "t", "value": [0.0, 1.2, 6.0]}]}
+    msgs, text = _turn([(_use(1, "houdini_set_parm"), _res(1, result))],
+                       "I didn't move it sideways; it is 1.2 units up.")
+    assert C.reply_findings(text, msgs) == {}
+
+
+def test_an_apostrophe_is_not_a_word_start():
+    result = {"tuple_values": [{"parm": "sizex", "tuple": "size", "value": [2.0, 9.0]}]}
+    msgs, text = _turn([(_use(1, "houdini_set_parm"), _res(1, result))],
+                       "The grid's size 2 matches.")
+    assert C.reply_findings(text, msgs)["tuples"]       # 'size' after a space is a claim
+    msgs, text = _turn([(_use(1, "houdini_set_parm"), _res(1, result))],
+                       "It's grid'size 2.")
+    assert C.reply_findings(text, msgs) == {}
