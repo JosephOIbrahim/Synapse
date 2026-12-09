@@ -108,6 +108,7 @@ from . import integrity_envelope as _envelope
 # ---------------------------------------------------------------------------
 
 from .handler_helpers import _suggest_parms, _HOUDINI_UNAVAILABLE, undo_receipt  # noqa: F401
+from .handler_helpers import snag_detail as _snag_detail
 from .handler_helpers import _repair_parm_name
 
 
@@ -1122,7 +1123,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=f"Hit a snag processing that request: {e}",
+                error="Hit a snag processing that request: "
+                      + _snag_detail(e, cmd_type, command.payload),
                 sequence=command.sequence,
             )
         except BaseException as exc:  # noqa: BLE001 -- PyO3's PanicException is a BaseException
