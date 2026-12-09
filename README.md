@@ -421,6 +421,41 @@ flowchart LR
 
 <sub>Producer: `python/synapse/core/parm_repair.py`; the `parms` form in `_handle_set_parms`, `python/synapse/server/handlers.py`. Full limits: the [5.105.6 note](docs/releases/v5.105.6.md#limits).</sub>
 
+### 02.9 Build inside assets, touch only what it made (coming in 5.105.7, not released yet)
+
+**In 5.105.7, SYNAPSE builds inside the assets it made, and leaves the locked nodes you already had alone.** This section describes the next release. The current Setup is 5.105.6.
+
+```mermaid
+flowchart LR
+    accTitle: How SYNAPSE 5.105.7 builds inside a locked asset
+    accDescr: SYNAPSE is asked to build or wire inside a node. If the node is not inside a locked asset, it builds. If the locked asset has an editable network inside, such as a SOP Create's sopnet/create, it builds there and the reply says so. Otherwise, under the default setting, it unlocks only an asset this same request created, inside the build's undo group, so one Ctrl+Z puts the lock back. A locked node the artist already had is refused, and the reply names the node and a route that changes its output without unlocking it.
+    B["Build or wire<br/>inside a node"] --> L{"Inside a<br/>locked asset?"}
+    L -->|"no"| W["Built"]
+    L -->|"yes"| E{"Editable network<br/>inside it?"}
+    E -->|"yes"| R["Built there,<br/>reply says so"]
+    E -->|"no"| C{"Made by this<br/>request?"}
+    C -->|"yes"| U["Unlocked and built,<br/>one Ctrl+Z re-locks"]
+    C -->|"no"| X["Refused, reply<br/>names the route"]
+    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    class B,W,R,U,X artist
+    class L,E,C synapse
+    linkStyle default stroke:#2F5878,stroke-width:2px
+```
+
+- **Your locked nodes stay locked.** A locked node you already had is refused. The reply names the node, its editable networks, and a node to add after it instead, such as Edit Properties.
+- **Deletes are scoped.** In the panel, the model may delete only nodes the same request created. Any other delete is refused with the nodes named, for you to delete.
+- **The editable network is found for you.** A SOP Create is built in its `sopnet/create`. A Material Library is not locked, so it is built in directly.
+
+**Limits**
+
+- The unlock rule is the setting `SYNAPSE_UNLOCK_LOCKED_ASSETS`: `created_this_request` (the default), `always` or `never`. Any other value reads as `never`. Some compound assets are never unlocked, whatever it says.
+- The delete rule covers the panel's model only. Claude Code and other MCP clients keep their own permission prompts.
+- Ctrl+Z re-locks only while the unlock is in the build's undo group. The re-lock was probed on headless hython 22.0.400, not on 22.0.429.
+
+<sub>Producer: `python/synapse/server/locked_hda.py`; `python/synapse/core/request_scope.py`; `REQUEST_SCOPED_TOOLS` in `python/synapse/panel/worker_policy.py`. The release note for 5.105.7 is not written yet.</sub>
+
 ### Models and clients
 
 - **Model choice:** Claude, Gemini, NVIDIA Nemotron, Ollama and custom OpenAI-compatible endpoints. Tool support varies.
@@ -480,6 +515,40 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 ## 05 Reference
 
 Detail you can come back to. Each block opens in place.
+
+<details>
+<summary><strong>Coming in 5.105.7 (not released yet)</strong></summary>
+
+**5.105.7 is mostly about small local models, and about which nodes SYNAPSE may touch.** Nothing here is in the current Setup. The list can still change: some of it is still under test.
+
+**Small local models**
+
+- **It looks before it answers.** Asked a Houdini question, the panel's model is told to read real parameter names and menu labels first, and to say when a name comes from memory. Producer: `python/synapse/panel/system_prompt.py`.
+- **Shorter node reads.** On a small window, node inspection leaves out default values, cuts code at 1,500 characters and drops the asset section list. Producer: `compact` in `python/synapse/server/introspection.py`.
+- **A note when a write changed nothing.** If a parameter is disabled or hidden in the node's mode, or the stage did not change, the reply says so. It never fails the write. Producer: `python/synapse/server/stage_noop.py`.
+- **Real names on a miss.** A `build_graph` parameter that does not exist comes back with the node's real names and a menu's tokens. Producer: `python/synapse/server/parm_miss.py`.
+- **A note under unbacked claims.** If the answer says it deleted, created or wired something and no successful call in that request could have, a note appears under it. Producer: `python/synapse/panel/claim_check.py`.
+
+**Your nodes**
+
+- **Building inside assets, and scoped deletes.** See [02.9](#029-build-inside-assets-touch-only-what-it-made-coming-in-51057-not-released-yet).
+- **Rewiring.** `build_graph` connections take `replace: true` to swap an occupied input, and the reply names any old node that now feeds nothing. Producer: `python/synapse/server/handlers_solaris_graph.py`.
+- **Whole values back.** Writing one part of a pair or vector returns the whole value. Producer: `python/synapse/server/handlers.py`.
+- **Node flags.** `houdini_set_parm` takes `flags` for display, render, bypass and template, on their own call. Producer: `_handle_set_flags` in `python/synapse/server/handlers_node.py`.
+- **Houdini's prim paths by default.** The hints keep node defaults unless you name a layout. Producer: `python/synapse/server/stage_noop.py`, `python/synapse/core/type_alias.py`.
+
+**Setup**
+
+- **Choose Houdini picks a build native memory supports.** When `MONETA_NATIVE` is on, set in the environment or stored in an existing SYNAPSE registration, Setup preselects the newest installed build the native artifact supports: today 22.0.400, not 22.0.429. Without it, Setup keeps the newest tested build. If no installed build is supported, it keeps that build and shows a warning on the page. Producer: `default_installation` in `installer/synapse_setup/native_policy.py`; `native_request` in `installer/setup_cli.py`.
+- **5.105.7 changes installer code:** `installer/setup_cli.py`, `installer/synapse_setup/native_policy.py` and `installer/windows/Synapse.iss`. It changes no file under `packages/` or `houdini/`.
+
+**Limits**
+
+- These describe the release candidate's code, not a published Setup. The test lines and their limits go in the release note.
+- The look-up is guidance to the model, not a rule; it can still answer from memory.
+- The claim check reads three actions and never blocks or edits the answer.
+
+</details>
 
 <details>
 <summary><strong>What's new in 5.105.6</strong></summary>
