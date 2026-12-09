@@ -21,6 +21,7 @@ from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.mtlx_types import MTLX_STANDARD_SURFACE, MTLX_GEOMPROPVALUE
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
+from . import locked_hda
 
 _log = logging.getLogger(__name__)
 
@@ -78,6 +79,7 @@ class NodeHandlerMixin:
         parent = resolve_param(payload, "parent")
         node_type = resolve_param(payload, "type")
         name = resolve_param(payload, "name", required=False)
+        unlock_per_call = locked_hda.read_per_call(payload)
 
         from .main_thread import run_on_main
 
@@ -87,6 +89,12 @@ class NodeHandlerMixin:
                 hint = _suggest_children(os.path.dirname(parent))
                 raise NodeNotFoundError(parent, suggestion=hint.strip() if hint else "")
 
+            # A locked asset as the parent: build in its editable network, or
+            # unlock it (inside the undo group below), or refuse with the
+            # editable networks named -- before anything is created.
+            plan = locked_hda.plan_parent(parent_node, unlock_per_call)
+            parent_node = plan.node
+
             # W5-UNDO: wrap every mutation in ONE undo group so a single artist
             # Ctrl+Z reverses the whole create (the node plus any materiallibrary
             # MaterialX scaffold). Grouping only — NOT rollback: an exception
@@ -94,6 +102,7 @@ class NodeHandlerMixin:
             # deliberately. Matches the handlers_cops/_usd/_material/batch/execute
             # inline-wrap pattern; the non-mutating parent lookup stays outside.
             with hou.undos.group("synapse_node_create"):
+                plan.apply()
                 created_type = node_type
                 try:
                     if name:
@@ -101,6 +110,8 @@ class NodeHandlerMixin:
                     else:
                         new_node = parent_node.createNode(created_type)
                 except Exception as exc:
+                    if locked_hda.is_locked_asset_error(exc):
+                        raise locked_hda.enrich_locked_error(parent_node, exc) from exc
                     # TYPEHINT (10/1): a bare "Invalid node type name" let the
                     # model guess fifteen spellings in a row. Answer with the
                     # closest real types in this network's category instead.
@@ -127,6 +138,8 @@ class NodeHandlerMixin:
                     "type": created_type,
                     "name": new_node.name(),
                 }
+                if plan.changed:
+                    result["parent_resolution"] = plan.receipt()
                 if created_type != node_type:
                     from ..core.type_alias import resolution_note
                     result["type_requested"] = node_type
@@ -215,32 +228,133 @@ class NodeHandlerMixin:
         target_path = resolve_param(payload, "target")
         source_output = resolve_param_with_default(payload, "source_output", 0)
         target_input = resolve_param_with_default(payload, "target_input", 0)
+        unlock_per_call = locked_hda.read_per_call(payload)
 
         from .main_thread import run_on_main
 
         def _on_main():
+            notes: List[str] = []
             source_node = hou.node(source_path)
             target_node = hou.node(target_path)
+            # A node built through a SOP Create redirect lives in its editable
+            # network; a model may still name it one level up.
+            if source_node is None:
+                source_node, note = locked_hda.resolve_moved_path(hou, source_path)
+                if note:
+                    notes.append(note)
+            if target_node is None:
+                target_node, note = locked_hda.resolve_moved_path(hou, target_path)
+                if note:
+                    notes.append(note)
 
             if source_node is None:
                 raise NodeNotFoundError(source_path)
             if target_node is None:
                 raise NodeNotFoundError(target_path)
 
+            # The wire is authored in the target's network. Inside a locked
+            # asset that network needs an unlock (or the refusal says why not).
+            plan = None
+            network = None
+            try:
+                network = target_node.parent()
+            except Exception:  # noqa: BLE001 -- root-level node: no network to check
+                network = None
+            if network is not None:
+                plan = locked_hda.plan_parent(network, unlock_per_call,
+                                              allow_redirect=False)
+
             # W5-UNDO: one undo group around the wire so a single Ctrl+Z removes
             # it. Grouping only, not rollback (see create handler).
             with hou.undos.group("synapse_node_connect"):
-                target_node.setInput(int(target_input), source_node, int(source_output))
+                if plan is not None:
+                    plan.apply()
+                try:
+                    target_node.setInput(int(target_input), source_node, int(source_output))
+                except Exception as exc:
+                    if locked_hda.is_locked_asset_error(exc):
+                        raise locked_hda.enrich_locked_error(target_node, exc) from exc
+                    raise
 
-            return {
+            result = {
                 "source": source_path,
                 "target": target_path,
                 "source_output": source_output,
                 "target_input": target_input,
                 **undo_receipt("synapse_node_connect"),
             }
+            if notes or (plan is not None and plan.changed):
+                wired_in = network.path() if network is not None else ""
+                resolution = {"source_used": source_node.path(),
+                              "target_used": target_node.path(),
+                              "network": wired_in,
+                              "notes": notes}
+                if plan is not None and plan.unlock is not None:
+                    resolution["unlocked"] = plan.unlock.path()
+                    notes.append(plan.note)
+                result["parent_resolution"] = resolution
+            return result
 
         return run_on_main(_on_main, label="node:_handle_connect_nodes")
+
+    def _handle_set_flags(self, payload: Dict) -> Dict:
+        """Set node flags: display, render, bypass, template.
+
+        Reached through set_parm's ``flags`` argument ({"display": true, ...})
+        so the short tool roster needs no extra tool. Every flag is written in
+        ONE undo group and read back; a flag the node does not have (a LOP has
+        no render flag) is refused before anything is written."""
+        if not HOU_AVAILABLE:
+            raise HoudiniUnavailableError()
+
+        node_path = resolve_param(payload, "node")
+        flags = payload.get("flags")
+        if not isinstance(flags, dict) or not flags:
+            raise ValueError(
+                "flags must be an object such as {\"display\": true}; "
+                "names: " + ", ".join(sorted(_FLAG_METHODS)))
+        unknown = sorted(k for k in flags if k not in _FLAG_METHODS)
+        if unknown:
+            raise ValueError(
+                "Unknown flag(s): %s. Use: %s. Nothing was written."
+                % (", ".join(unknown), ", ".join(sorted(_FLAG_METHODS))))
+        bad = sorted(k for k, v in flags.items() if not isinstance(v, bool))
+        if bad:
+            raise ValueError("Flag values must be true or false: %s. Nothing "
+                             "was written." % ", ".join(bad))
+
+        from .main_thread import run_on_main
+
+        def _on_main():
+            node = hou.node(node_path)
+            if node is None:
+                raise NodeNotFoundError(node_path)
+            missing = [name for name in flags
+                       if not callable(getattr(node, _FLAG_METHODS[name][0], None))
+                       or not callable(getattr(node, _FLAG_METHODS[name][1], None))]
+            if missing:
+                raise ValueError(
+                    "%s has no %s flag. Nothing was written."
+                    % (node_path, " or ".join(sorted(missing))))
+            with hou.undos.group("synapse_set_flags"):
+                for name in sorted(flags):
+                    setter = getattr(node, _FLAG_METHODS[name][0])
+                    try:
+                        setter(flags[name])
+                    except Exception as exc:
+                        if locked_hda.is_locked_asset_error(exc):
+                            raise locked_hda.enrich_locked_error(node, exc) from exc
+                        raise
+            observed = {name: bool(getattr(node, _FLAG_METHODS[name][1])())
+                        for name in sorted(flags)}
+            result = {"node": node.path(), "flags": observed,
+                      **undo_receipt("synapse_set_flags")}
+            mismatch = sorted(n for n in observed if observed[n] != flags[n])
+            if mismatch:
+                result["mismatch"] = mismatch
+            return result
+
+        return run_on_main(_on_main, label="node:_handle_set_flags")
 
     def _handle_network_explain(self, payload: Dict) -> Dict:
         """Walk a Houdini node network and produce a structured explanation.
@@ -454,29 +568,20 @@ _NETWORK_PATTERNS: Dict[str, Dict[str, Any]] = {
 }
 
 
-# User-editable islands inside locked Solaris compound LOPs, relative to the
-# compound node. Everything else inside these HDAs is locked machinery that
-# floods a flat traversal (a fresh componentoutput carries 93 internal nodes).
-# Verified live on Houdini 22.0.400 (hython probe, 2026-08-15); documented in
-# rag/skills/houdini21-reference/solaris_compound_node_anatomy.md.
-_COMPOUND_ENTRY_POINTS: Dict[str, Tuple[str, ...]] = {
-    "componentgeometry": ("sopnet/geo",),
-    "componentmaterial": ("edit",),
-    "componentoutput": ("extras",),
-    "sopcreate": ("sopnet/create",),
+# set_parm's ``flags`` argument: flag name -> (setter, reader) on the node.
+# Checked per node at call time (a LOP has no render flag; only SOPs and COPs
+# carry a template flag on 22.0.400 -- h22_symbol_table.json).
+_FLAG_METHODS: Dict[str, Tuple[str, str]] = {
+    "display": ("setDisplayFlag", "isDisplayFlagSet"),
+    "render": ("setRenderFlag", "isRenderFlagSet"),
+    "bypass": ("bypass", "isBypassed"),
+    "template": ("setTemplateFlag", "isTemplateFlagSet"),
 }
 
-
-def _is_locked_hda(node) -> bool:
-    """True only when the node is a genuinely locked HDA.
-
-    Strict identity check: hou returns a real bool, while permissive test
-    mocks return truthy MagicMocks that must not read as locked.
-    """
-    try:
-        return node.isLockedHDA() is True
-    except Exception:
-        return False
+# One source of truth for locked assets lives in locked_hda.py; these names
+# stay importable from here (network_explain and its tests use them).
+_COMPOUND_ENTRY_POINTS = locked_hda.COMPOUND_ENTRY_POINTS
+_is_locked_hda = locked_hda.is_locked_hda
 
 
 def _collect_nodes(root, max_depth: int, descend_locked: bool = False) -> list:

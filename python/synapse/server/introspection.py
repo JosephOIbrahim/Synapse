@@ -30,6 +30,11 @@ try:
 except ImportError:  # loaded by file path, outside the package (tests do)
     from synapse.server import apex_graph as _apex_graph
 
+try:
+    from . import locked_hda as _locked_hda
+except ImportError:  # loaded by file path, outside the package (tests do)
+    from synapse.server import locked_hda as _locked_hda
+
 
 # C1-F10: a hard ceiling on input-graph traversal depth. The depth argument is
 # agent-supplied and was clamped nowhere, over what was 2^depth growth. The
@@ -992,5 +997,14 @@ def inspect_node_detail(
             }
     except Exception:
         pass
+
+    # ── Locked asset: where something can actually be built ──
+    # Only for a genuinely locked HDA, so every other node's output is
+    # unchanged. A SOP Create answers with its sopnet/create network here.
+    if _locked_hda.is_locked_hda(node):
+        info["is_locked_hda"] = True
+        points = _locked_hda.edit_entry_points(node)
+        if points:
+            info["edit_entry_points"] = points
 
     return info

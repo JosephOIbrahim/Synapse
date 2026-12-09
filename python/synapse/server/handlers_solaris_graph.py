@@ -200,7 +200,13 @@ def _ensure_node(parent_node, node_type: str, node_name: str) -> Tuple[Any, bool
     """
     existing = parent_node.node(node_name)
     if existing is None:
-        return parent_node.createNode(node_type, node_name), True
+        try:
+            return parent_node.createNode(node_type, node_name), True
+        except Exception as exc:
+            from . import locked_hda
+            if locked_hda.is_locked_asset_error(exc):
+                raise locked_hda.enrich_locked_error(parent_node, exc) from exc
+            raise
 
     existing_base = existing.type().name().split("::")[0]
     wanted_base = node_type.split("::")[0]
@@ -1075,6 +1081,8 @@ class SolarisGraphMixin:
         draw_sections = payload.get("sections", True)
         if not isinstance(draw_sections, bool):
             raise SynapseUserError("sections must be a boolean")
+        from . import locked_hda
+        unlock_per_call = locked_hda.read_per_call(payload)
 
         # ── Template expansion ──
         if template_name:
@@ -1171,6 +1179,13 @@ class SolarisGraphMixin:
                     parent_path,
                     suggestion="Check that the LOP network path exists",
                 )
+            # A locked asset as the parent: build in its editable network, or
+            # unlock it inside the undo group, or refuse before anything runs.
+            parent_plan = locked_hda.plan_parent(parent_node, unlock_per_call)
+            parent_node = parent_plan.node
+            if parent_plan.changed:
+                warnings.append(parent_plan.note if not dry_run else
+                                "dry run: " + parent_plan.note.replace("unlocked ", "would unlock ", 1))
 
             id_to_hou = {}
             existing_nids: set = set()   # ids resolved live, never mutated
@@ -1205,6 +1220,8 @@ class SolarisGraphMixin:
                     "ambiguous_merges": ambiguous_merges, "warnings": warnings,
                     "scatter_parameter_corrections": scatter_corrections,
                     "layout": {"requested": orientation, "applied": False, "relayout": relayout},
+                    **({"parent_resolution": parent_plan.receipt(dry_run=True)}
+                       if parent_plan.changed else {}),
                 }
             moved = []
             shifted = []   # existing nodes an inline splice moved, with offsets
@@ -1220,6 +1237,9 @@ class SolarisGraphMixin:
 
             try:
                 with hou.undos.group("SYNAPSE: build_graph"):
+                    # The unlock (when planned) is the first edit in the group,
+                    # so a rolled-back build takes it back out too.
+                    parent_plan.apply()
                     # F1 freeze-relief: update-mode sandwich INSIDE the
                     # undo group (the probed nesting) — collapses the
                     # per-create/per-parm auto-cook flood across create,
@@ -1600,6 +1620,8 @@ class SolarisGraphMixin:
                     display_before, display_known),
                 "warnings": warnings,
                 "dry_run": False,
+                **({"parent_resolution": parent_plan.receipt()}
+                   if parent_plan.changed else {}),
             }
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="solaris_graph:_handle_solaris_build_graph")

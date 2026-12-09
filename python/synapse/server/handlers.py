@@ -1860,6 +1860,13 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         """Handle set_parm command."""
         if not HOU_AVAILABLE:
             raise HoudiniUnavailableError()
+        if payload.get("flags") is not None:
+            # Node flags (display/render/bypass/template) ride on set_parm so a
+            # short tool roster can set them without another tool.
+            if payload.get("parm") is not None or payload.get("parms") is not None:
+                raise ValueError("Pass flags on their own call, not with parm "
+                                 "or parms. Nothing was written.")
+            return self._handle_set_flags(payload)
         if payload.get("parms") is not None:
             return SynapseHandler._handle_set_parms(self, payload)
 
