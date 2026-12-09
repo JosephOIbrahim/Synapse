@@ -560,7 +560,9 @@ def test_dense_text_is_refused_then_fits(panel, density):
     """The estimate is 3 characters a token. Lists of numbers run near 1. The
     service's own count corrects the fit, and the task completes."""
     system, tools = panel
-    service = _Service(WINDOW, [_use(0), _use(1), _DONE], density=density)
+    # Two different nodes: an identical read repeated is answered without
+    # running (panel/progress_watch.py), which is not under test here.
+    service = _Service(WINDOW, [_use(0), _use(1, node="/stage/m"), _DONE], density=density)
     worker, run = _worker(service, [{"role": "user", "content": "Read the point positions."}],
                           [_words(9000, 1), _words(9000, 2)], system, tools)
     run()
