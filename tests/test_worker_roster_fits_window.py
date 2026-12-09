@@ -82,6 +82,7 @@ def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
     fit = ClaudeWorker.__dict__["_fit_roster_to_window"]
     tools = _roster(monkeypatch)
     from synapse.panel import system_prompt_small as small
+    from synapse.panel import history_view as _hv
     # 12-09: the short roster (16,384 tokens or less) comes with the small
     # static prompt (panel/system_prompt_small.py); a larger or unknown window
     # gets the full prompt and the full roster.
@@ -91,12 +92,18 @@ def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
             _provider=types.SimpleNamespace(context_window=lambda w=window: w),
             _system=full)
         fitted = fit(me, tools)
-        assert (len(me._system) < len(full)) is shortened, window
+        # A window of 32,768 or less also gets the append-only history view,
+        # which moves the scene lines out of the system prompt into the
+        # artist's message (panel/history_view.py). Compare against that.
+        base = full
+        if getattr(me, "_stable_history", False):
+            base = _hv.split_scene(full)[0]
+        assert (len(me._system) < len(base)) is shortened, window
         assert me._system.startswith(small.build_small_system_prompt()) is shortened, window
         # A cut roster is said to the model, once; a full one adds nothing.
         cut = len(fitted) != len(tools)
         assert me._system.count("Only the tools in this session's tool list exist") == int(cut), window
-        assert cut or me._system == full
+        assert cut or me._system == base
 
 
 def test_a_large_or_unknown_window_keeps_every_tool(monkeypatch):
