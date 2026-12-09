@@ -281,3 +281,22 @@ def test_the_material_check_catches_a_ban(bad):
 def test_the_small_prompt_never_names_execute_python():
     """It is never on the short roster; the worker policy's code gate denies it."""
     assert "execute_python" not in small.build_small_system_prompt()
+
+
+@pytest.mark.parametrize("gateway", [False, True])
+def test_an_allowlist_already_inside_the_short_roster_still_gets_the_small_prompt(
+        registry, monkeypatch, gateway):
+    """The seat caps the worker with an allowlist. When every allowed tool is a
+    short-roster tool the roster keeps its length, and the prompt must still
+    go small: the choice follows the roster's rule, not a length compare."""
+    if gateway:
+        monkeypatch.setenv("SYNAPSE_WORKER_TOOL_GATEWAY", "1")
+    names = {"synapse_inspect_node", "houdini_set_parm", "synapse_solaris_build_graph",
+             "synapse_knowledge_lookup", "houdini_create_node"}
+    allowed = [t for t in registry if t["name"] in names]
+    assert len(allowed) == len(names)
+    system, tools = _worker_sends(sp.build_system_prompt(CTX), 16384, allowed)
+    assert system.startswith(small.build_small_system_prompt())
+    assert {t["name"] for t in tools} >= names
+    room = (16384 - 1024) * 3 - len(system) - len(json.dumps(tools))
+    assert room >= 20_000

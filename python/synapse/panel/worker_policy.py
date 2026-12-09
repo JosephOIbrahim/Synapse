@@ -197,6 +197,22 @@ def gateway_advertised() -> bool:
     return os.environ.get(_GATEWAY_ENV_VAR, "").strip().lower() in ("1", "true", "on")
 
 
+def short_roster_applies(tools, window):
+    """True when fit_roster_to_window takes its short-roster path for
+    ``tools`` at ``window``: a known window of at most SMALL_WINDOW_TOKENS and
+    at least one short-roster tool among ``tools``. The small system prompt
+    (panel/system_prompt_small.py) goes with exactly this, so a roster an
+    allowlist already cut to short-roster tools still gets it."""
+    if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
+        return False
+    if window > SMALL_WINDOW_TOKENS:
+        return False
+    keep = set(COMPACT_WORKER_TOOLS)
+    if window <= TINY_WINDOW_TOKENS:
+        keep -= set(TINY_WINDOW_DROPS)
+    return any(t.get("name") in keep for t in tools)
+
+
 def fit_roster_to_window(tools, window, *, gateway=None):
     """The roster to advertise to a model with ``window`` tokens of context.
 

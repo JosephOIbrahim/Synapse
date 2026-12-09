@@ -308,8 +308,9 @@ class ClaudeWorker(QThread):
             # travels with the short roster, never without it: its text leans
             # on the short roster's tool text. The scene lines follow it.
             from .system_prompt_small import select_system_prompt
+            from .worker_policy import short_roster_applies
             system = getattr(self, "_system", "")
-            short = len(fitted) < len(tools)
+            short = short_roster_applies(tools, window)
             small = select_system_prompt(system, window) if short else system
             if small != system:
                 self._system = small
