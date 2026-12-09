@@ -182,28 +182,55 @@ def created_in_active_request(path) -> bool:
     return any(scope.covers(path) for scope in active_scopes())
 
 
+# Result keys that hold the path of a node the call itself created. A tool is
+# listed only when every return carrying the key follows a createNode in the
+# same call, a partial result (cook_error, material_error) included. A key that
+# can also name a reused or edited node does not belong here.
+_CREATED_KEYS: Dict[str, tuple] = {
+    "houdini_create_node": ("path", "shader_path", "uv_reader_path"),
+    "houdini_create_material": ("matlib_path", "shader_path"),
+    "houdini_create_textured_material": ("matlib_path", "shader_path", "assign_node"),
+    "houdini_assign_material": ("node_path",),
+    "houdini_create_usd_prim": ("created_node",),
+    "houdini_modify_usd_prim": ("created_node",),
+    "houdini_set_usd_attribute": ("created_node",),
+    "houdini_reference_usd": ("node",),
+    "houdini_configure_light_linking": ("node",),
+    "cops_create_node": ("path",),
+    "cops_create_network": ("network_path",),
+}
+
+
+def _light_rig_paths(result) -> List[str]:
+    """The nodes a ``synapse_light_by_role`` result names. Only a "built" rig
+    made them (it refuses when one of its names is taken); "unchanged" means
+    the rig was already there."""
+    parent = _norm(result.get("parent"))
+    if result.get("status") != "built" or parent is None:
+        return []
+    links = result.get("links")
+    names = [*(result.get("set_lights") or ()), *(result.get("hero_lights") or ()),
+             result.get("fill"), links.get("node") if isinstance(links, dict) else None]
+    return [f"{parent}/{n}" for n in names if isinstance(n, str) and n] + [
+        result.get("display")]
+
+
 def created_paths_from_result(tool_name: str, result) -> List[str]:
     """The node paths a successful tool result says it created.
 
     Conservative on purpose: only shapes these tools are known to return. A
-    tool not listed here records nothing, so anything it made stays the
-    artist's (a later delete of it is refused, never wrongly allowed).
+    tool not listed here records nothing, so a later delete of what it made is
+    refused, never wrongly allowed.
     """
-    if not isinstance(result, dict):
-        return []
-    paths: List[str] = []
-    if tool_name == "houdini_create_node":
-        for key in ("path", "shader_path", "uv_reader_path"):
-            if isinstance(result.get(key), str):
-                paths.append(result[key])
+    if not isinstance(result, dict) or result.get("dry_run") is True:
+        return []   # a dry run lists the nodes it would create
+    paths: List = [result.get(key) for key in _CREATED_KEYS.get(tool_name, ())]
+    if tool_name == "synapse_light_by_role":
+        paths = _light_rig_paths(result)
     elif tool_name == "synapse_solaris_build_graph":
         for entry in result.get("nodes_created") or ():
             if isinstance(entry, dict) and isinstance(entry.get("path"), str):
                 paths.append(entry["path"])
             elif isinstance(entry, str):
                 paths.append(entry)
-    elif tool_name == "houdini_create_material":
-        for key in ("matlib_path", "shader_path"):
-            if isinstance(result.get(key), str):
-                paths.append(result[key])
     return [p for p in (_norm(x) for x in paths) if p]

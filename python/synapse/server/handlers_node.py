@@ -105,7 +105,7 @@ def _check_request_scope(payload: Dict, node, action: str) -> None:
             suggestion="Ask again in a new request.")
     if not scope.covers(resolved):
         raise SynapseUserError(
-            "%s was not created in this request, so SYNAPSE will not %s it. "
+            "%s is not on this request's record of created nodes, so SYNAPSE will not %s it. "
             "Nothing was changed; the artist can %s it in Houdini."
             % (resolved, action, action))
 

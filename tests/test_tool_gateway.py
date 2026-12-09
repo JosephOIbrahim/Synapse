@@ -206,6 +206,26 @@ def test_an_unknown_tool_is_refused_fail_closed(h):
     assert "fail-closed" in result["content"]
 
 
+def test_a_node_assign_material_made_can_be_deleted_in_the_same_request(h, cw, monkeypatch):
+    """Seat run 2026-12-09: the material was missing, so the result carried
+    misses; the assign node still exists and is this request's to delete."""
+    from synapse.core import request_scope as rs
+    made = {"node_path": "/stage/assign_grey", "material_path": "/materials/grey",
+            "material_path_verified": False, "material_error": "/materials/grey is not there"}
+    monkeypatch.setattr(cw, "try_mcp_tool_call", lambda name, args: dict(made))
+    scope = rs.begin("test")
+    try:
+        assigned, _ = h.direct("houdini_assign_material", {
+            "prim_pattern": "/World/geo", "material_path": "/materials/grey"}, scope)
+        assert assigned["is_error"] is False
+        assert cw.MISSES_NOTE_KEY in assigned["content"]
+        assert scope.created() == ["/stage/assign_grey"]
+        assert wp.is_tool_allowed_for_worker("houdini_delete_node", request_scope=scope,
+                                             tool_input={"node": "/stage/assign_grey"})[0]
+    finally:
+        rs.end(scope)
+
+
 def test_delete_is_refused_for_a_node_this_request_did_not_create(h):
     from synapse.core import request_scope as rs
     scope = rs.begin("test")
@@ -214,7 +234,7 @@ def test_delete_is_refused_for_a_node_this_request_did_not_create(h):
         refused, calls = h.via_gateway("houdini_delete_node", {"node": "/obj/old"}, scope)
         direct, _ = h.direct("houdini_delete_node", {"node": "/obj/old"}, scope)
         assert refused["is_error"] is True and calls == []
-        assert "/obj/old existed before it" in refused["content"]
+        assert "/obj/old is not on this request's record" in refused["content"]
         assert refused == direct
         # No request record at all: refused too.
         none, calls = h.via_gateway("houdini_delete_node", {"node": "/obj/made"}, None)
