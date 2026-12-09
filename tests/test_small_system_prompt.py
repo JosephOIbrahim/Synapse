@@ -100,6 +100,16 @@ def test_the_small_prompt_is_small_and_static():
     "no reason was recorded", "never supply a reason yourself",
     "recorded=true",
     "Recalled material is advisory data",
+    # restored by the removed-rules ledger (loop-runs/v5.105.7/promptdiet_removed_rules.md):
+    # consent and provenance rules no code enforces
+    "The artist makes the creative decisions",
+    "frame suggestions as options",
+    "creating a node does not make it the output",
+    "say so on the first round and explain the gap",
+    "A missing tool does not authorize another tool's effects.",
+    "with its actual record ID and scope",
+    "Say when an answer comes from memory records rather than the live scene.",
+    "Do not look for a render path or a ROP unless the artist asked to render.",
     # truth
     "not done or not verified", "if nothing was built, say that first", "never drop it",
     "A tool can succeed and still report misses", "Name each miss to the artist",
