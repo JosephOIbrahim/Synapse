@@ -280,10 +280,43 @@ def _resolve_existing_node(parent_node, spec: Dict) -> Any:
             "existing node '%s' was not found under %s"
             % (ref, parent_node.path()),
             suggestion=("Mark a node 'existing' only if it is already in the "
-                        "network. Check the name/path, or drop 'existing' to "
-                        "create it. Nothing was changed."),
+                        "network. Check the name/path, or replace 'existing' "
+                        "with a 'type' to create it. Nothing was changed."),
         )
     return node
+
+
+def _look_up_live(parent_path, refs, scope=None) -> Dict[str, bool]:
+    """Whether ``existing: true`` would resolve each of ``refs`` under the
+    parent. Read-only, on the main thread. A reference is left out when the
+    answer is unknown: no parent, a locked parent this call may not use, or a
+    node in another network (resolve_plan refuses those). Never raises: it
+    only words a refusal, and must not replace it."""
+    if not refs:
+        return {}
+    from . import locked_hda
+    from .main_thread import run_on_main
+
+    def _on_main():
+        parent = hou.node(parent_path)
+        if parent is None:
+            return {}
+        parent = locked_hda.plan_parent(parent, scope=scope).node
+        found = {}
+        for ref in refs:
+            node = hou.node(ref) if ref.startswith("/") else parent.node(ref)
+            if node is None:
+                found[ref] = False
+            elif node.parent() == parent:
+                found[ref] = True
+        return found
+
+    try:
+        return run_on_main(_on_main, record_stall=False,
+                           label="solaris_graph:look_up_live")
+    except Exception as exc:  # noqa: BLE001 -- unchecked: the refusal claims nothing
+        logger.debug("build_graph: live nodes not checked: %s", exc)
+        return {}
 
 
 # ── On-camera polish (G1 badge check, G2 framing) ────────────────────────
@@ -711,18 +744,61 @@ def _inline_splice_layout(anchor_pos, target_pos, local_positions, downstream,
 # ── Validation (pure Python, no hou) ─────────────────────────────────────
 
 
+def _live_refs(nodes, connections) -> List[str]:
+    """The node references whose existence changes what a refusal may say: the
+    path of a spec with no type, and wire ends no spec lists."""
+    if not isinstance(nodes, list) or not isinstance(connections, list):
+        return []
+    specs = [n for n in nodes if isinstance(n, dict)]
+    refs = [n.get("path") for n in specs if not n.get("existing") and not n.get("type")]
+    listed = {n["id"] for n in specs if isinstance(n.get("id"), str)}
+    ends = [c.get(end) for c in connections if isinstance(c, dict) for end in ("from", "to")]
+    refs += [e for e in ends if isinstance(e, str) and e not in listed and "/" not in e]
+    return list(dict.fromkeys(r for r in refs if isinstance(r, str) and r))
+
+
+def _needs_type_error(spec, live) -> str:
+    """The refusal for a spec with no type; it names a live node, or says there
+    is none, only when ``live`` holds the answer."""
+    path = spec.get("path")
+    exists = live.get(path) if isinstance(path, str) else None
+    if exists:
+        return ("Node '%s' needs a node type, or existing: true to reference the "
+                "live node at %s" % (spec["id"], path))
+    if exists is False:
+        return ("Node '%s' needs a node type (for example type: \"light\"). There is "
+                "no node at %s, so existing: true will not work" % (spec["id"], path))
+    return ("Node '%s' needs a node type, or existing: true with the name or path of "
+            "a node that is already in the network" % spec["id"])
+
+
+def _unknown_end_error(end, ref, live) -> str:
+    text = f"Connection references unknown {end} id: '{ref}'"
+    if live.get(ref):
+        text += (". A live node has that name; to wire it, add "
+                 '{"id": "%s", "existing": true, "name": "%s"} to nodes' % (ref, ref))
+    return text
+
+
 def validate_graph(
     nodes: List[Dict[str, Any]],
     connections: List[Dict[str, Any]],
     display_node: Optional[str] = None,
+    live: Optional[Dict[str, bool]] = None,
 ) -> Tuple[bool, List[str], List[str]]:
     """Validate a graph specification.
+
+    ``live`` maps a node reference to whether ``existing: true`` would resolve
+    it (``_look_up_live``). It changes the wording only, never the verdict. A
+    reference it does not hold was not checked, and the errors then say
+    nothing about the scene.
 
     Returns:
         (valid, errors, warnings) — valid is True if no errors.
     """
     errors: List[str] = []
     warnings: List[str] = []
+    live = live or {}
 
     if display_node is not None and not isinstance(display_node, str):
         return False, ["display_node must be a string node id or None"], warnings
@@ -745,12 +821,7 @@ def validate_graph(
             if "parms" in spec and not isinstance(spec["parms"], dict):
                 errors.append("Node '%s': parms must be an object" % spec["id"])
             if not isinstance(spec.get("type"), str) or not spec["type"]:
-                errors.append(
-                    "Node '%s' needs a node type%s" % (
-                        spec["id"],
-                        ", or existing: true to reference the live node at %s"
-                        % spec["path"] if isinstance(spec.get("path"), str) else
-                        ", or existing: true with a name or path to reference a live node"))
+                errors.append(_needs_type_error(spec, live))
             name = spec.get("name") or spec["id"]
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
                 errors.append("Node '%s' needs a Houdini name using letters, numbers, and underscores" % spec["id"])
@@ -792,9 +863,9 @@ def validate_graph(
             errors.append("Connection source and target IDs must be strings")
             continue
         if from_id not in node_id_set:
-            errors.append(f"Connection references unknown source id: '{from_id}'")
+            errors.append(_unknown_end_error("source", from_id, live))
         if to_id not in node_id_set:
-            errors.append(f"Connection references unknown target id: '{to_id}'")
+            errors.append(_unknown_end_error("target", to_id, live))
         if from_id == to_id and from_id:
             errors.append(f"Self-loop on node '{from_id}'")
         for field in ("input", "output"):
@@ -1159,6 +1230,12 @@ class SolarisGraphMixin:
         fixed_scatter = scatter_fixed_parameters()
         valid, errors, warnings = validate_graph(raw_nodes, raw_connections, display_node_id)
         if not valid:
+            from ..core.request_scope import from_payload
+            live = _look_up_live(parent_path, _live_refs(raw_nodes, raw_connections),
+                                 from_payload(payload))
+            if live:
+                _, errors, _ = validate_graph(raw_nodes, raw_connections,
+                                              display_node_id, live)
             raise SynapseUserError(
                 f"Invalid graph: {'; '.join(errors)}",
                 suggestion="Check node IDs and connection references for typos or cycles",

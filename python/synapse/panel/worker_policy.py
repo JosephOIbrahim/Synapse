@@ -893,11 +893,14 @@ def _request_scoped_decision(tool_name, request_scope, tool_input) -> tuple[bool
                        "was deleted" % ", ".join(unplain))
     outside = [t for t in targets if not request_scope.covers(t)]
     if outside:
-        return False, ("it may only delete nodes created in this request, and "
-                       "%s existed before it. Nothing was deleted; tell the "
-                       "artist to delete %s in Houdini" % (
-                           ", ".join(outside),
-                           "it" if len(outside) == 1 else "them"))
+        # The record knows what it holds, not how old a node is: a tool that
+        # reports no path leaves its node off it.
+        one = len(outside) == 1
+        return False, ("it may only delete nodes on this request's record, and "
+                       "%s %s not on this request's record of created nodes. "
+                       "Nothing was deleted; tell the artist to delete %s in "
+                       "Houdini" % (", ".join(outside), "is" if one else "are",
+                                    "it" if one else "them"))
     return True, "request-scoped: deletes only nodes created in this request"
 
 

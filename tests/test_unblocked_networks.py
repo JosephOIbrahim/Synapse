@@ -713,7 +713,8 @@ def test_existing_nodes_never_need_a_type():
     ok, errors, _ = validate_graph([{"id": "d", "existing": True, "path": "/stage/d"}], [])
     assert ok, errors
     ok, errors, _ = validate_graph([{"id": "d", "path": "/stage/d"}], [])
-    assert any("existing: true to reference the live node at /stage/d" in e for e in errors)
+    # Pure: no one looked, so the error names no live node (test_tool_text_truth.py).
+    assert any("needs a node type" in e and "/stage/d" not in e for e in errors)
 
 
 # ── I. tuple parms ───────────────────────────────────────────────────
