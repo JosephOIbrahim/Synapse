@@ -332,6 +332,20 @@ class ClaudeWorker(QThread):
                 getattr(self, "_system", ""), fitted)
         except (TypeError, ValueError, AttributeError) as exc:  # the warning is advice only
             logger.debug("window check skipped: %s", exc)
+        try:
+            # L3 (12-09): a reported small window is sent an append-only view
+            # of the conversation (panel/history_view.py). The scene lines in
+            # the system prompt change between requests and the system prompt
+            # comes first, so they move to the artist's message they came with.
+            from synapse.panel import history_view as _hv
+            self._stable_history = _hv.applies(getattr(self, "_window", None))
+            if self._stable_history:
+                rest, scene = _hv.split_scene(getattr(self, "_system", ""))
+                if scene:
+                    self._system, self._scene_note = rest, scene
+        except Exception as exc:  # noqa: BLE001 -- unknown: the per-request fit stays
+            logger.debug("append-only history skipped: %s", exc)
+            self._stable_history = False
         return fitted
 
     # ------------------------------------------------------------------
@@ -342,11 +356,28 @@ class ClaudeWorker(QThread):
         """The conversation as this request sends it: fitted to the model's
         context window (core.tool_results.fit_history_to_window). The stored
         conversation is not changed, so a model with a larger window still
-        gets all of it. An unknown window, or any failure, sends it whole."""
+        gets all of it. An unknown window, or any failure, sends it whole.
+
+        A reported small window gets the append-only view instead
+        (panel/history_view.py): what was sent is not rewritten from one
+        request to the next, so the model server's prompt cache holds."""
         try:
             from synapse.core.tool_results import fit_history_to_window, history_chars
             overhead = len(system) if isinstance(system, str) else 0
             overhead += len(json.dumps(self._tools, default=str)) if self._tools else 0
+            if getattr(self, "_stable_history", False):
+                from synapse.panel import history_view as _hv
+                window = getattr(self, "_window", None)
+                view = getattr(self, "_history_view", None)
+                if _hv.applies(window):
+                    if view is None:
+                        view = _hv.HistoryView(window, overhead)
+                        view.adopt(self._messages)
+                        _hv.HistoryView.add_scene(self._messages, getattr(self, "_scene_note", None))
+                        self._history_view = view
+                    fitted = view.request(self._messages)
+                    self._sent_chars = (history_chars(fitted), overhead)
+                    return fitted
             fitted = fit_history_to_window(
                 self._messages, getattr(self, "_window", None), overhead,
                 getattr(self, "_fit_cap_chars", None))
@@ -378,6 +409,17 @@ class ClaudeWorker(QThread):
             return False
         if getattr(self, "_abort", False):
             return False
+        view = getattr(self, "_history_view", None)
+        if view is not None and getattr(self, "_stable_history", False):
+            # The append-only view compacts once, from the service's count,
+            # and stays compacted (panel/history_view.py).
+            changed = view.refused(self._messages, exc.request_tokens, exc.window_tokens)
+            if exc.request_tokens and exc.window_tokens:
+                self._window = view.window
+            if changed:
+                logger.info("Model service refused the request for size (%s of %s tokens); "
+                            "history compacted", exc.request_tokens, exc.window_tokens)
+            return changed
         sent = getattr(self, "_sent_chars", None)
         if not sent or sent[0] <= 0:
             return False
@@ -648,8 +690,14 @@ class ClaudeWorker(QThread):
                         begin_shadow()
 
                 system = self._system
+                tail_note = None
                 if last_round and isinstance(system, str):
-                    system = (system + "\n\n" if system else "") + _last_round_directive
+                    if getattr(self, "_stable_history", False):
+                        # L3: the system prompt stays byte-identical; the
+                        # directive rides after the history, in this request only.
+                        tail_note = _last_round_directive
+                    else:
+                        system = (system + "\n\n" if system else "") + _last_round_directive
 
                 self.activity_changed.emit("Waiting for model response…")
                 # Fitted to the model's window for this request; the stored
@@ -662,6 +710,9 @@ class ClaudeWorker(QThread):
                 overflow_tries = 0
                 while True:
                     to_send = fit_history(system) if callable(fit_history) else self._messages
+                    if tail_note:
+                        to_send = list(to_send) + [{"role": "user", "content": [
+                            {"type": "text", "text": tail_note}]}]
                     try:
                         stream_t0 = _perf() if _perf is not None else None
                         try:
@@ -689,6 +740,11 @@ class ClaudeWorker(QThread):
                         # Accepted. The cap a refusal set was for this request;
                         # the next one starts from the window again.
                         self._fit_cap_chars = None
+                        view = getattr(self, "_history_view", None)
+                        if view is not None:
+                            # L3: the server's own count calibrates when to compact.
+                            view.accepted(getattr(self._provider, "last_usage", None))
+                            ledger["history_compactions"] = view.compactions
                         break
                     except _ModelRequestFailed as exc:   # only a size refusal is retried
                         if not callable(refit) or not refit(exc, overflow_tries):

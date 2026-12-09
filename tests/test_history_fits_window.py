@@ -30,6 +30,16 @@ from synapse.model_access import ContextWindowExceeded, ModelRequestFailed
 WINDOW = 16384
 
 
+@pytest.fixture(autouse=True)
+def _fresh_history_view():
+    """The append-only view (panel/history_view.py) keeps its records across
+    workers on purpose; each test starts without any."""
+    from synapse.panel import history_view
+    history_view.reset()
+    yield
+    history_view.reset()
+
+
 def _overhead():
     """Characters of the system prompt and the short roster the panel sends a
     16,384-token model (produced from the real builders, not typed in)."""
@@ -80,6 +90,15 @@ def _session(big=32_000):
 def _result_sizes(messages):
     return [len(b["content"]) for m in messages if m["role"] == "user" and isinstance(m["content"], list)
             for b in m["content"] if b.get("type") == "tool_result" and isinstance(b.get("content"), str)]
+
+
+def _opens_with(sent, request):
+    """The first message sent is the artist's request, or the append-only
+    view's history note that quotes it (panel/history_view.py)."""
+    first = sent[0]["content"]
+    if isinstance(first, str):     # the scene lines at send ride with it on that path
+        return first == request or first.startswith(request + "\n\n[Scene when this was sent] ")
+    return first[0]["text"].startswith("[SYNAPSE history note]") and request in first[0]["text"]
 
 
 def _paired(messages):
@@ -456,8 +475,9 @@ def test_the_live_session_completes_without_a_refusal(panel):
     assert service.accepted[-1][0] <= WINDOW
     # What is stored is whole; what was sent was cut.
     assert _result_sizes(worker._messages) == [2000, 32_000]
-    assert _result_sizes(service.accepted[-1][1])[0] == 2000
-    assert 2000 < _result_sizes(service.accepted[-1][1])[1] < 32_000
+    # The newest result is sent, cut (12-09: the append-only view may have
+    # summarized the build before it into its history note).
+    assert 2000 < _result_sizes(service.accepted[-1][1])[-1] < 32_000
     assert worker._messages[-1]["content"][0]["text"] == "Done."
     # The next task, same conversation, as the panel starts it.
     service.replies = [_use(2, "synapse_recall"), _DONE]
@@ -508,7 +528,7 @@ def test_dense_text_is_refused_then_fits(panel, density):
     assert worker._fit_cap_chars is None                  # a cap is for the request that was refused
     assert _result_sizes(worker._messages) == [9000, 9000]
     for _, sent in service.accepted:
-        assert _paired(sent) and sent[0]["content"] == "Read the point positions."
+        assert _paired(sent) and _opens_with(sent, "Read the point positions.")
 
 
 def test_many_small_calls_fit_after_one_refusal(panel):
@@ -523,7 +543,7 @@ def test_many_small_calls_fit_after_one_refusal(panel):
     assert len(worker._messages) == 2 * calls + 2          # stored whole
     assert len(service.accepted[-1][1]) < len(worker._messages)
     for _, sent in service.accepted:
-        assert _paired(sent) and sent[0]["content"] == "Set all of them."
+        assert _paired(sent) and _opens_with(sent, "Set all of them.")
 
 
 def test_a_window_nobody_reported_is_learned_from_the_refusal(panel):
@@ -559,9 +579,13 @@ def test_a_model_that_is_not_loaded_yet_is_not_cut_to_its_placeholder(panel):
     assert worker._window == 4096 and worker._messages_for_send(system) is not worker._messages
 
 
-def test_a_cap_from_one_refusal_does_not_starve_the_next_request(panel):
+def test_a_cap_from_one_refusal_does_not_starve_the_next_request(panel, monkeypatch):
     """One request is refused and cut hard. The requests after it are fitted
-    to the window again, not to that cap."""
+    to the window again, not to that cap. (The per-request fit, which windows
+    above history_view.MAX_WINDOW_TOKENS keep. The append-only view keeps a
+    refusal's compaction: tests/test_history_prefix_stable.py.)"""
+    from synapse.panel import history_view
+    monkeypatch.setattr(history_view, "MAX_WINDOW_TOKENS", 0)
     system, tools = panel
     service = _Service(WINDOW, [_use(0), _use(1), _use(2), _DONE])
     base = service.tokens
@@ -580,7 +604,11 @@ def test_a_cap_from_one_refusal_does_not_starve_the_next_request(panel):
     assert worker._fit_cap_chars is None
 
 
-def test_a_refusal_without_counts_halves_what_was_sent(panel):
+def test_a_refusal_without_counts_halves_what_was_sent(panel, monkeypatch):
+    """The per-request fit (windows above history_view.MAX_WINDOW_TOKENS).
+    The append-only view's refusals: tests/test_history_prefix_stable.py."""
+    from synapse.panel import history_view
+    monkeypatch.setattr(history_view, "MAX_WINDOW_TOKENS", 0)
     system, tools = panel
     service = _Service(WINDOW, [], numbers=False)
     service.tokens = lambda *a: WINDOW + 1                   # nothing ever fits
