@@ -171,8 +171,14 @@ def inactive_parms(node, names: Iterable[str]) -> List[Dict[str, str]]:
 
 
 def warning(before: Optional[str], after: Optional[str],
-            inactive: List[Dict[str, str]]) -> Optional[Dict[str, Any]]:
-    """The model-visible ``noop_warning`` block, or None when nothing to say."""
+            inactive: List[Dict[str, str]],
+            routes: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
+    """The model-visible ``noop_warning`` block, or None when nothing to say.
+
+    ``routes`` are path_route sentences for the written parms; they are added
+    when the stage did not change (hython 22.0.400, 2026-12-09: a SOP Create's
+    primpath is neither disabled nor hidden outside reference mode, so only
+    the unchanged stage shows the write did nothing)."""
     notes: List[str] = []
     if inactive:
         for entry in inactive:
@@ -182,6 +188,9 @@ def warning(before: Optional[str], after: Optional[str],
     stage_unchanged = bool(before) and bool(after) and before == after
     if stage_unchanged:
         notes.append(STAGE_UNCHANGED_NOTE)
+        for route in routes or ():
+            if route and route not in notes:
+                notes.append(route)
     if not notes:
         return None
     return {"stage_unchanged": stage_unchanged, "inactive_parms": inactive,

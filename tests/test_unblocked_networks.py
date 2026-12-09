@@ -751,3 +751,15 @@ def test_a_disabled_path_parm_names_the_parm_that_sets_the_path():
     matlib = _lop(["x"], {"containerpath": _Parm(hidden=True)})
     matlib._type = _Type("materiallibrary")
     assert "matpathprefix" in stage_noop.inactive_parms(matlib, ["containerpath"])[0]["use_instead"]
+
+
+def test_an_unchanged_stage_after_a_path_parm_write_names_the_right_parm(monkeypatch):
+    from synapse.server import handlers
+    node = _lop(["same"], {"primpath": _Parm()})
+    node._type = _Type("sopcreate")
+    monkeypatch.setattr(handlers, "hou", types.SimpleNamespace(node=lambda p: node), raising=False)
+    monkeypatch.setattr(handlers, "HOU_AVAILABLE", True, raising=False)
+    payload = {"node": "/stage/assign1", "parm": "primpath", "value": "/scene/geo"}
+    before, target = handlers._noop_before(payload)
+    out = handlers._noop_annotate(payload, {}, before, target)
+    assert "set pathprefix" in out["noop_warning"]["note"]

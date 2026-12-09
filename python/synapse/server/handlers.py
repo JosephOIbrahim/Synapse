@@ -805,7 +805,8 @@ def _noop_annotate(payload: Dict, result, before, node_path):
             after = stage_noop.capture_after(node) if before else None
             names = stage_noop.written_names(payload, result)
             inactive = stage_noop.inactive_parms(node, names)
-            return (stage_noop.warning(before, after, inactive),
+            routes = [stage_noop.path_route(node, n) for n in names] if node else []
+            return (stage_noop.warning(before, after, inactive, routes),
                     stage_noop.tuple_context(node, names))
 
         warn, tuples = run_on_main(_after, label="handlers:set_parm_noop_after")
