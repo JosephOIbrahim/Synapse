@@ -163,8 +163,24 @@ def test_the_next_task_in_the_same_conversation_fits_too(overhead):
 
 
 def test_a_conversation_that_fits_is_sent_as_it_is(overhead):
-    messages = _session(big=900)
+    # Sized from the real budget, so the prompt or roster growing does not
+    # turn this into a test of their size (the floor test below does that).
+    budget = tr.window_char_budget(WINDOW, overhead)
+    messages = [{"role": "user", "content": "Add a key light on the sphere."}]
+    for i in range(4):
+        messages += [_call(i), _result(i, budget // 8)]
+    assert tr.history_chars(messages) < budget
     assert tr.fit_history_to_window(messages, WINDOW, overhead) is messages
+
+
+def test_a_small_window_keeps_room_for_history(overhead):
+    # 2026-12-09: system prompt + 15-tool roster = 39,441 chars, leaving
+    # 6,639 chars (about 2.2k tokens at 3 chars a token) of history room in
+    # a 16,384 window. Every prompt or roster addition comes out of this.
+    # Below the floor the append-only view compacts nearly every round.
+    assert tr.window_char_budget(WINDOW, overhead) >= 6_000, (
+        "system prompt + short roster left too little history room; "
+        "shrink a schema or the guidance before adding more")
 
 
 @pytest.mark.parametrize("window", [None, 0, -1, True, "16384", 16384.0])
