@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.errors import SynapseUserError
@@ -108,15 +109,54 @@ def _inside_locked(node) -> bool:
         return False
 
 
+_VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
+
+
+def core_type_name(name) -> str:
+    """The core name of a full node type name.
+
+    Houdini's form is ``[scope_network::][namespace::]name[::version]``.
+    ``studio::sopcreate::1.0`` and ``sopcreate::2.0`` both read
+    ``sopcreate``; ``studio::sopcreate`` reads ``sopcreate`` (a two-part
+    name is ``name::version`` only when the second part is a version
+    number). Scope-network parts carry a ``/`` (``Lop/subnet``) and are
+    dropped."""
+    if not isinstance(name, str) or not name:
+        return ""
+    parts = name.split("::")
+    while len(parts) > 1 and "/" in parts[0]:
+        parts = parts[1:]
+    if len(parts) == 1:
+        return parts[0]
+    if len(parts) == 2:
+        return parts[0] if _VERSION_RE.match(parts[1]) else parts[1]
+    return parts[-2] if _VERSION_RE.match(parts[-1]) else parts[-1]
+
+
 def type_base(node) -> str:
-    """The node's type name without namespace version (``sopcreate::2.0``
-    reads ``sopcreate``)."""
+    """The node type's core name, without scope, namespace or version
+    (``studio::sopcreate::1.0`` reads ``sopcreate``).
+
+    Asks Houdini first (``NodeType.nameComponents()``: scope network,
+    namespace, name, version); falls back to parsing ``name()``."""
     try:
-        name = node.type().name()
+        node_type = node.type()
     except Exception as exc:  # noqa: BLE001
         _log.debug("locked_hda: %s", exc)
         return ""
-    return str(name).split("::")[0] if isinstance(name, str) else ""
+    try:
+        parts = node_type.nameComponents()
+        if (isinstance(parts, (tuple, list)) and len(parts) == 4
+                and isinstance(parts[2], str) and parts[2]):
+            return parts[2]
+    except Exception as exc:  # noqa: BLE001 -- older/fake type: parse the name
+        _log.debug("locked_hda: %s", exc)
+    try:
+        name = node_type.name()
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("locked_hda: %s", exc)
+        return ""
+    return core_type_name(name)
 
 
 def _category_name(node) -> str:

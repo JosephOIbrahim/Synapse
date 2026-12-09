@@ -377,3 +377,46 @@ def test_recipe_build_graph_accepts_and_forwards_the_token():
     for name in ("houdini_create_node", "houdini_connect_nodes",
                  "synapse_solaris_build_graph", "houdini_delete_node"):
         assert name in request_scope.SCOPE_CARRYING_TOOLS
+
+
+# ── finding 4: a namespaced type is still a NEVER_UNLOCK type ───────
+
+@pytest.mark.parametrize("name,core", [
+    ("sopcreate", "sopcreate"),
+    ("sopcreate::2.0", "sopcreate"),
+    ("studio::sopcreate::1.0", "sopcreate"),
+    ("studio::sopcreate", "sopcreate"),
+    ("Lop/subnet::studio::componentgeometry::1.0", "componentgeometry"),
+    ("kinefx::rigpose", "rigpose"),
+    ("labs::tool::2.1.3", "tool"),
+    ("", ""),
+    (None, ""),
+])
+def test_core_type_name(name, core):
+    assert locked_hda.core_type_name(name) == core
+
+
+def test_namespaced_never_unlock_type_is_refused(monkeypatch):
+    monkeypatch.setenv(locked_hda.UNLOCK_ENV_VAR, "always")
+    for full in ("studio::sopcreate::1.0", "studio::componentoutput"):
+        asset = _Locked("/stage/thing1", full)
+        asset.type = lambda full=full: _NameOnlyType(full)
+        ok, why = locked_hda._may_unlock(asset, request_scope.begin("t"))
+        assert not ok and "never unlocks" in why
+
+
+class _NameOnlyType:
+    def __init__(self, name):
+        self._name = name
+
+    def name(self):
+        return self._name
+
+
+def test_type_base_prefers_name_components():
+    node = MagicMock()
+    node.type.return_value.nameComponents.return_value = ("", "studio", "sopcreate", "1.0")
+    node.type.return_value.name.return_value = "studio::sopcreate::1.0"
+    assert locked_hda.type_base(node) == "sopcreate"
+    node.type.return_value.nameComponents.return_value = MagicMock()   # not a tuple
+    assert locked_hda.type_base(node) == "sopcreate"
