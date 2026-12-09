@@ -453,14 +453,15 @@ def build_system_prompt(context: dict) -> str:
     # were answered from memory in one round, 0 of 6 fully correct (invented
     # parm names: rootprimpath, samples, map). Static text: the prompt prefix
     # must stay byte-identical across rounds for the server's prompt cache.
+    # Iteration 2: the lookup holds the verified names, so it comes first.
     sections.append(
-        "When the artist asks a question about a Houdini node, parameter or "
-        "menu and wants nothing built, check before you answer. If a node of "
-        "that type is in the scene, read its real parameter names and menu "
-        "labels with synapse_inspect_node or houdini_get_parm, and answer with "
-        "those names. If no such node exists, do not create one: answer, and "
-        "say plainly that the parameter names are from memory and unverified. "
-        "Never present a guessed parameter name as fact."
+        "For a question about a Houdini node type, its parameters or menus, "
+        "call synapse_knowledge_lookup first (query: the node type, parm: the "
+        "artist's words) and answer with the names it returns. Before setting "
+        "parameters on a node type not looked up or inspected this turn, do one "
+        "lookup instead of guessing names. If the lookup has no answer, say the "
+        "names are from memory and unverified. Never create a node to answer a "
+        "question."
     )
     sections.append(_format_scene_context(context))
 

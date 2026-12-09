@@ -2572,7 +2572,9 @@ class SynapsePanel(QtWidgets.QWidget):
         The same bounded metadata check Connect models runs: model list, and
         for llama.cpp its /props. No prompt, no project content. Loopback only:
         a remote service is checked only when the artist asks (Connect models),
-        and its permission step is unchanged. A failed check changes nothing.
+        and its permission step is unchanged. A failed check changes nothing,
+        except that a server that is not running stops the send with a
+        ValueError that says so (and how to start it).
 
         It runs on the panel's thread, so it is held to the providers whose
         Local evidence is /props (Ollama keeps 5.105.0's path), and a failed
@@ -2598,6 +2600,12 @@ class SynapsePanel(QtWidgets.QWidget):
             logger.debug("local check at send failed: %s", exc)
             failed[spec] = _time.time()
             return connection
+        if not checked.ok and getattr(checked, "unreachable", False):
+            # The server is not running: stop here with the reason instead of
+            # an Allow prompt or a Local only refusal for a stale check. Not
+            # remembered, so the Send after the artist starts it checks again.
+            from synapse.model_access import server_down_message
+            raise ValueError(server_down_message(spec.endpoint, spec.provider))
         if not (checked.ok and checked.facts is not None):
             failed[spec] = _time.time()
         if checked.ok and checked.facts is not None and checked.facts.spec == connection.spec:

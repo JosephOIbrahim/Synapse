@@ -108,6 +108,7 @@ from . import integrity_envelope as _envelope
 # ---------------------------------------------------------------------------
 
 from .handler_helpers import _suggest_parms, _HOUDINI_UNAVAILABLE, undo_receipt  # noqa: F401
+from .handler_helpers import snag_detail as _snag_detail
 from .handler_helpers import _repair_parm_name
 
 
@@ -1127,7 +1128,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=f"Hit a snag processing that request: {e}",
+                error="Hit a snag processing that request: "
+                      + _snag_detail(e, cmd_type, command.payload),
                 sequence=command.sequence,
             )
         except BaseException as exc:  # noqa: BLE001 -- PyO3's PanicException is a BaseException
@@ -2998,6 +3000,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         k = payload.get("k")
 
         knowledge = self._get_knowledge_index()
+        # The panel worker sets compact for small-window models: only the
+        # parms matching ``parm``, about 1,500 characters, never the full list.
+        if payload.get("compact") is True:
+            from ..routing.knowledge_compact import compact_lookup
+            return compact_lookup(knowledge, query, context, payload.get("parm"))
         if knowledge is None:
             return {
                 "found": False,

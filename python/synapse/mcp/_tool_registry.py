@@ -1200,7 +1200,7 @@ TOOL_DEFS: list[tuple] = [
 
     # -- Knowledge / RAG --
     ("synapse_knowledge_lookup", "knowledge_lookup",
-     _filter_keys(("query", "context", "k")),
+     _filter_keys(("query", "context", "k", "parm", "compact")),
      "Look up Houdini knowledge: parameter names, node types, workflow guides. "
      "Pass context (cop/lop/...) to disambiguate a node type present in more than "
      "one context; a bare ambiguous type returns a disambiguation list. A node "

@@ -128,7 +128,39 @@ def _digest(messages):
         json.dumps(messages, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
+#: What the model reads of one tool result on this path: the reply budget
+#: (panel/model_reply.REPLY_BUDGET_CHARS). A 9,000-char result in about
+#: 6,600 chars of history room forced a compaction every time.
+REPLY_PER_RESULT = 2000
+
+
+def _budgeted(messages, index):
+    """The message at ``index`` with each tool result cut to the reply budget,
+    structurally (panel/model_reply.budget). Deterministic, so a result is cut
+    the same way on every request and the prompt prefix holds."""
+    message = messages[index]
+    content = message.get("content") if isinstance(message, dict) else None
+    if not (isinstance(message, dict) and message.get("role") == "user" and isinstance(content, list)
+            and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)):
+        return message
+    try:
+        from synapse.panel.model_reply import shape_tool_results
+        prior = messages[index - 1] if index > 0 and isinstance(messages[index - 1], dict) else {}
+        calls = [b for b in prior.get("content") or () if isinstance(b, dict)
+                 and b.get("type") == "tool_use"] if isinstance(prior.get("content"), list) else []
+        blocks = shape_tool_results(content, small_window=True, calls=calls)
+    except Exception:  # noqa: BLE001 -- the plain per-result cut still applies
+        logger.debug("history view: structured reply budget skipped", exc_info=True)
+        return message
+    return message if blocks == content else dict(message, content=blocks)
+
+
 def _per_result(window):
+    """The per-result cut. Every window the view applies to (up to
+    ``MAX_WINDOW_TOKENS``) gets ``REPLY_PER_RESULT``; the window share is kept
+    for any larger one."""
+    if applies(window):
+        return REPLY_PER_RESULT
     return max(MIN_PER_RESULT, int(window * HISTORY_CHARS_PER_TOKEN * PER_RESULT_SHARE) // 1000 * 1000)
 
 
@@ -286,7 +318,8 @@ class HistoryView:
         if cached is not None and cached[0] is message:
             return cached[1]
         from synapse.core.tool_results import _shorten_results
-        sent = _shorten_results(message, self.per_result)
+        sent = _budgeted(messages, index)
+        sent = _shorten_results(sent, self.per_result)
         if _is_typed(message):
             with _lock:
                 scene = _SCENES.get((index, _digest(message)))

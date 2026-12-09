@@ -887,8 +887,10 @@ class ClaudeWorker(QThread):
                             ledger["tool_calls_total"] = tool_calls_total
                             _is_error = (bool(result_msg.get("is_error"))
                                          if isinstance(result_msg, dict) else None)
+                            from .tool_gateway import ledger_name as _ledger_name
                             ledger["tools"].append({
-                                "name": block.get("name"),
+                                # A gateway call is recorded under the tool it ran.
+                                "name": _ledger_name(self, block),
                                 "is_error": _is_error,
                                 # TT-8: a warn result stays is_error False; its
                                 # miss count is what tells it apart from a clean one.
@@ -905,9 +907,10 @@ class ClaudeWorker(QThread):
                             # 9/30: bound every result before it enters history (one 24 MB result made each
                             # later request exceed the model service's payload limit, HTTP 413).
                             from synapse.core.tool_results import cap_tool_results
+                            from synapse.panel.model_reply import shape_tool_results
                             self._messages.append({
                                 "role": "user",
-                                "content": cap_tool_results(tool_results),
+                                "content": cap_tool_results(shape_tool_results(tool_results, calls=calls)),
                             })
                     if watch is not None:
                         watch.end_round(len(calls))
@@ -1020,6 +1023,13 @@ class ClaudeWorker(QThread):
 
         Returns a tool_result content block for the next API call.
         """
+        # Tool gateway (tool_gateway.py): synapse_find_tool / synapse_call_tool.
+        # A call re-enters this method with the inner tool's name, so every
+        # check below applies to it. None for every other tool.
+        from .tool_gateway import intercept as _gateway_intercept
+        gateway_result = _gateway_intercept(self, block)
+        if gateway_result is not None:
+            return gateway_result
         tool_use_id = block["id"]
         tool_name = block["name"]
         tool_input = block.get("input", {})
@@ -1037,8 +1047,10 @@ class ClaudeWorker(QThread):
                 self.tool_status.emit(tool_name, "error", reason)
                 return denial_tool_result(tool_use_id, tool_name, reason)
 
-        # Small window: ask for the compact inspect (defaults left out).
-        if (tool_name == "synapse_inspect_node" and isinstance(tool_input, dict)
+        # Small window: ask for the compact inspect (defaults left out) and
+        # the compact knowledge lookup (matching parms only).
+        if (tool_name in ("synapse_inspect_node", "synapse_knowledge_lookup")
+                and isinstance(tool_input, dict)
                 and getattr(self, "_compact_inspect", False)
                 and "compact" not in tool_input):
             tool_input = dict(tool_input, compact=True)
@@ -1293,15 +1305,15 @@ class ClaudeWorker(QThread):
         connect that no successful tool call in this request backs, else None.
         Never raises."""
         try:
-            from .claim_check import unbacked_claims, claim_note
+            from .claim_check import reply_findings, reply_note
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
-            succeeded = [t.get("name") for t in (ledger or {}).get("tools", ())
-                         if isinstance(t, dict) and t.get("is_error") is False]
-            missing = unbacked_claims(text, succeeded)
-            if missing:
-                ledger["unbacked_claims"] = missing
-                return claim_note(missing)
+            findings = reply_findings(text, self._messages)
+            if findings:
+                if findings.get("unbacked"):
+                    ledger["unbacked_claims"] = findings["unbacked"]
+                ledger["reply_findings"] = findings
+                return reply_note(text, self._messages)
         except Exception as exc:  # noqa: BLE001 -- advisory only
             logger.debug("claim check skipped: %s", exc)
         return None

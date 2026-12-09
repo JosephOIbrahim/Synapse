@@ -236,6 +236,46 @@ def similar(name: str, names: Sequence[str], aliases: Optional[Dict[str, str]] =
     return [n for _, _, n in scored[:limit]]
 
 
+def by_shared_words(name: str, names: Sequence[str],
+                    labels: Optional[Dict[str, str]] = None, limit: int = 5) -> List[str]:
+    """Parm names that share a word stem with ``name``, best first: the
+    fallback when ``similar`` finds nothing.
+
+    5.105.6 seat run, 2026-12-09: get_parm 'pathtracing_samplecount' on a Karma
+    Render Settings LOP got no suggestion at all, because no real name is
+    spelled like it. The real one shares its words ('pathtrac', 'sample'):
+    each word of the asked name (split on separators and case, 4 letters or
+    more) scores the longest run of letters it shares with a parm's folded name
+    or label, counted when that run is 5 letters or more."""
+    import difflib
+
+    words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+", name or "")]
+    if len(words) <= 1:
+        words = [w for w in re.split(r"[^a-z0-9]+", (name or "").lower()) if w] or words
+    words = [w for w in dict.fromkeys(words) if len(w) >= 4]
+    if not words:
+        return []
+    scored = []
+    for n in dict.fromkeys(x for x in names if x):
+        targets = [_key(n)]
+        label = (labels or {}).get(n)
+        if label:
+            targets.append(_key(label))
+        score = 0
+        for word in words:
+            best = 0
+            for target in targets:
+                match = difflib.SequenceMatcher(None, word, target).find_longest_match(
+                    0, len(word), 0, len(target))
+                best = max(best, match.size)
+            if best >= 5:
+                score += best
+        if score:
+            scored.append((-score, len(n), n))
+    scored.sort()
+    return [n for _, _, n in scored[:limit]]
+
+
 def resolution_note(given: str, resolved: str) -> str:
     """The sentence a result carries when a rewrite was used."""
     return "parm '%s' does not exist on this node; used '%s'" % (given, resolved)
