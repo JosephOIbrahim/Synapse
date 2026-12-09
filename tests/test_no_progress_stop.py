@@ -227,3 +227,20 @@ def test_the_round_cap_still_wins_on_the_last_round(claude_worker_module, ledger
     script = [_read(0, "/stage/key"), _read(1, "/stage/key"), _read(2, "/stage/key")]
     _, ran, _ = _run(cw, monkeypatch, script)
     assert len(ran) == 2 and _row(ledger_path)["outcome"] == "cap_hit"
+
+
+def test_a_headless_turn_opens_and_closes_a_request_record(claude_worker_module, ledger_path,
+                                                             monkeypatch):
+    """run_turn_blocking (harness/bench) skips run(); it opens the same
+    request record run() does, so the delete and unlock rules judge it alike."""
+    cw = claude_worker_module
+    from synapse.core import request_scope
+    seen = []
+
+    class _Seeing(_Provider):
+        def stream(self, **kw):
+            seen.append([s.label for s in request_scope.active_scopes()])
+            return super().stream(**kw)
+    cw.run_turn_blocking("Hi.", timeout=30, system_prompt="BASE", provider=_Seeing([_ANSWER]))
+    assert len(seen) == 1 and "headless" in seen[0]
+    assert not any(s.label == "headless" for s in request_scope.active_scopes())

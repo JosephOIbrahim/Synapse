@@ -1571,11 +1571,16 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     # overrun. That is a real limit, stated rather than hidden.
     timer = threading.Timer(timeout, worker.abort)
     timer.daemon = True
+    # The same request record run() opens: the unlock and delete rules read it
+    # (core/request_scope.py), so a headless turn is judged as a panel one is.
+    from synapse.core import request_scope as _request_scope
+    worker._request_scope = _request_scope.begin("headless")
     timer.start()
     try:
         worker._conversation_loop(api_key)
     finally:
         timer.cancel()
+        _request_scope.end(worker._request_scope)
         worker._model_scope.active = False
         grant = getattr(worker._provider, "_model_grant", None)
         if grant is not None:
