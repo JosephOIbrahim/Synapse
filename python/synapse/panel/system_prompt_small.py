@@ -16,9 +16,13 @@ The scene lines are carried over from the panel's prompt to the end of this
 one, and on the append-only path the worker moves them to the artist's message
 (history_view.split_scene), as it does for the full prompt.
 
-Used when the window is at most history_view.MAX_WINDOW_TOKENS (32,768), the
-same small-window rule as the append-only view. A larger or unknown window
-gets the full prompt unchanged. No Qt, no hou.
+It travels with the short roster and never without it: the worker sends it
+only when worker_policy.fit_roster_to_window shortened the roster, which needs
+a window of at most SMALL_WINDOW_TOKENS (16,384), reported or assumed (a
+custom provider that assumes a small window, a model not loaded yet). Its text
+leans on the short roster's tool text. A larger or unknown window gets the full
+prompt and the full roster, unchanged. (The append-only history view keeps its
+own rule, windows up to 32,768.) No Qt, no hou.
 """
 from __future__ import annotations
 
@@ -136,12 +140,15 @@ def select_system_prompt(system, window):
     """The system prompt the worker sends a model with ``window`` tokens.
 
     A panel-built prompt (build_system_prompt) with a window of at most
-    history_view.MAX_WINDOW_TOKENS becomes the small prompt, followed by the
-    panel prompt's scene block and anything appended after it. Any other
-    prompt, and any other window, is returned unchanged."""
+    worker_policy.SMALL_WINDOW_TOKENS (the short roster's rule) becomes the
+    small prompt, followed by the panel prompt's scene block and anything
+    appended after it. Any other prompt, and any other window, is returned
+    unchanged. The worker calls it only when the roster was shortened."""
     from synapse.panel import history_view as hv
     from synapse.panel import system_prompt as sp
-    if not hv.applies(window) or not _panel_built(system):
+    from synapse.panel.worker_policy import SMALL_WINDOW_TOKENS
+    if (not isinstance(window, int) or isinstance(window, bool)
+            or not 0 < window <= SMALL_WINDOW_TOKENS or not _panel_built(system)):
         return system
     # The network guidance after the scene block is part of what this prompt
     # replaces; a profile overlay the panel appended after it is kept.

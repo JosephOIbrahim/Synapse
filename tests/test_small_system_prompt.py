@@ -2,8 +2,8 @@
 
 2026-12-09: at a 16,384-token window the full system prompt (20,008 chars in
 /stage) and the 16-tool short roster (19,503 chars) left about 6,600 chars of
-history room. A window of 32,768 tokens or less now gets a small static prompt
-(panel/system_prompt_small.py), and the short roster gets shorter text
+history room. The short roster (a window of 16,384 tokens or less) now comes
+with a small static prompt (panel/system_prompt_small.py) and shorter text
 (worker_policy.SMALL_WINDOW_TEXT). A larger or unknown window gets exactly what
 it got before. The history-room floor is pinned in
 tests/test_history_fits_window.py.
@@ -152,13 +152,41 @@ def test_the_worker_sends_the_small_prompt_with_the_scene_at_the_tail(registry):
 
 
 @pytest.mark.parametrize("window,is_small", [
-    (4096, True), (8192, True), (8193, True), (16384, True), (16385, True),
-    (32768, True), (32769, False), (200_000, False)])
-def test_the_worker_selects_by_window(registry, window, is_small):
+    (4096, True), (8192, True), (8193, True), (16384, True), (16385, False),
+    (32768, False), (32769, False), (200_000, False)])
+def test_the_small_prompt_travels_with_the_short_roster(registry, window, is_small):
+    """Review fix 1: the small prompt leans on the short roster's tool text, so
+    the two always go together. Above 16,384: full prompt, full roster."""
     full = sp.build_system_prompt(CTX)
-    system, _ = _worker_sends(full, window, registry)
+    system, tools = _worker_sends(full, window, registry)
     assert system.startswith(small.build_small_system_prompt()) is is_small
-    assert (system == full) is (not is_small)
+    # Up to 32,768 the append-only view still moves the scene lines out.
+    expected = hv.split_scene(full)[0] if hv.applies(window) else full
+    assert (system == expected) is (not is_small)
+    assert (len(tools) < len(registry)) is is_small
+    if not is_small:
+        assert json.dumps(tools) == json.dumps(registry)
+
+
+def test_an_assumed_small_window_gets_both(registry):
+    """A custom provider that assumes a small window: short roster and small prompt."""
+    fit, _ = _fit_method()
+    me = types.SimpleNamespace(_system=sp.build_system_prompt(CTX), _provider=types.SimpleNamespace(
+        context_window=lambda: None, small_window_assumed=lambda: True))
+    tools = fit(me, registry)
+    assert len(tools) < len(registry)
+    assert me._system.startswith(small.build_small_system_prompt())
+
+
+def test_a_roster_the_window_does_not_shorten_keeps_the_full_prompt(monkeypatch):
+    """An allowlist with no short-roster tool: the roster stays, so the prompt does."""
+    fit, _ = _fit_method()
+    tools = [{"name": "houdini_render", "description": "x", "input_schema": {"type": "object"}}]
+    full = sp.build_system_prompt(CTX)
+    me = types.SimpleNamespace(_system=full, _provider=types.SimpleNamespace(
+        context_window=lambda: 16384, context_window_source=lambda: "reported"))
+    assert fit(me, tools) == tools
+    assert not me._system.startswith(small.build_small_system_prompt())
 
 
 def test_an_overlay_after_the_panel_prompt_is_kept():
@@ -168,7 +196,7 @@ def test_an_overlay_after_the_panel_prompt_is_kept():
     assert hv.split_scene(chosen)[0] == small.build_small_system_prompt() + "\n\nPROFILE OVERLAY: be brief."
 
 
-@pytest.mark.parametrize("window", [None, 0, -1, True, "16384", 32769, 200_000])
+@pytest.mark.parametrize("window", [None, 0, -1, True, "16384", 16385, 32768, 32769, 200_000])
 def test_a_large_or_unknown_window_gets_the_full_prompt_unchanged(window):
     for ctx in (CTX, dict(CTX, network="/obj")):
         full = sp.build_system_prompt(ctx)

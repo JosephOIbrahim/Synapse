@@ -290,7 +290,8 @@ class ClaudeWorker(QThread):
                 and 0 < window <= SMALL_WINDOW_TOKENS)
             # Kept for _messages_for_send: every request is fitted to this window.
             # Only a window the provider REPORTS is used. An assumed one (it
-            # only shortens the roster) and the default a model reports while
+            # only picks the short roster and the small system prompt that goes
+            # with it, below) and the default a model reports while
             # it is not loaded yet are not the model's window: history cut to
             # them stays cut on a model that could hold it. For those the
             # service's own refusal names the window (_refit_after_overflow).
@@ -302,11 +303,13 @@ class ClaudeWorker(QThread):
             logger.debug("roster fit skipped: %s", exc)
             return tools
         try:
-            # 12-09: a window of 32,768 tokens or less gets the small static
-            # prompt (panel/system_prompt_small.py); the scene lines follow it.
+            # 12-09: the small static prompt (panel/system_prompt_small.py)
+            # travels with the short roster, never without it: its text leans
+            # on the short roster's tool text. The scene lines follow it.
             from .system_prompt_small import select_system_prompt
             system = getattr(self, "_system", "")
-            small = select_system_prompt(system, window)
+            short = len(fitted) < len(tools)
+            small = select_system_prompt(system, window) if short else system
             if small != system:
                 self._system = small
                 logger.info("Model window %s tokens: small system prompt "

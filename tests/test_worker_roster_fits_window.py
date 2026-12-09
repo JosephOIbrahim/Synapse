@@ -82,10 +82,11 @@ def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
     fit = ClaudeWorker.__dict__["_fit_roster_to_window"]
     tools = _roster(monkeypatch)
     from synapse.panel import system_prompt_small as small
-    # 12-09: a window of 32,768 tokens or less gets the small static prompt
-    # (panel/system_prompt_small.py); a larger or unknown one the full prompt.
+    # 12-09: the short roster (16,384 tokens or less) comes with the small
+    # static prompt (panel/system_prompt_small.py); a larger or unknown window
+    # gets the full prompt and the full roster.
     for window, shortened in ((8192, True), (4096, True), (8193, True), (16384, True),
-                              (32768, True), (32769, False), (200000, False), (None, False)):
+                              (16385, False), (32768, False), (200000, False), (None, False)):
         me = types.SimpleNamespace(
             _provider=types.SimpleNamespace(context_window=lambda w=window: w),
             _system=full)
@@ -95,7 +96,7 @@ def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
         # A cut roster is said to the model, once; a full one adds nothing.
         cut = len(fitted) != len(tools)
         assert me._system.count("Only the tools in this session's tool list exist") == int(cut), window
-        assert cut or shortened or me._system == full
+        assert cut or me._system == full
 
 
 def test_a_large_or_unknown_window_keeps_every_tool(monkeypatch):
