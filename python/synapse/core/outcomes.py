@@ -269,3 +269,147 @@ def for_exception(exc: BaseException) -> Optional[OutcomeInfo]:
     if isinstance(code, str) and code in CODES:
         return info(code, str(exc))
     return None
+
+
+# ---------------------------------------------------------------------------
+# The error line as a model reads it (the SYNAPSE panel's worker)
+# ---------------------------------------------------------------------------
+#
+# 47 failed calls on the 5.105.6 seat run (2026-12-09): every one ended with the
+# tool.failed default next step, which says nothing the message did not; many
+# said "Nothing was written." and then "Nothing was changed."; a set_parm on
+# 'bypass' or 'display' said only that no such parameter exists. The MCP wire
+# keeps the outcome line as R-6 specifies; ``model_error_text`` is the copy a
+# model is handed.
+
+#: The tool.failed default next step: generic, so a model's copy leaves it off.
+GENERIC_NEXT = CODES["tool.failed"][2]
+
+_NOTHING_RE = None
+_FLAG_RE = None
+_LIST_RE = None
+
+#: Names a model tries for node flags -> the flag's name in set_parm's ``flags``.
+FLAG_ALIASES = {
+    "bypass": "bypass", "bypassed": "bypass", "bypassflag": "bypass", "bypass_flag": "bypass",
+    "display": "display", "displayflag": "display", "display_flag": "display",
+    "render": "render", "renderflag": "render", "render_flag": "render",
+    "template": "template", "templateflag": "template", "template_flag": "template",
+}
+
+#: Where a flag is read back: synapse_inspect_node's ``issues`` block.
+_FLAG_READ_KEYS = {"bypass": "bypass", "display": "display_flag", "render": "render_flag"}
+
+
+def _patterns():
+    import re
+    global _NOTHING_RE, _FLAG_RE, _LIST_RE
+    if _NOTHING_RE is None:
+        _NOTHING_RE = re.compile(r"\s*Nothing was (?:written|changed|created)\.")
+        _FLAG_RE = re.compile(r"Couldn't find parameter '([A-Za-z_]+)' on (\S+)")
+        _LIST_RE = re.compile(
+            r"(Similar parameters: |similar: |Closest real types: |closest real types: |"
+            r"Children at that path: )([^'.;]*?)(?=(?:'|\. |\.$| -- |;|$))")
+    return _NOTHING_RE, _FLAG_RE, _LIST_RE
+
+
+def flag_hint(name: str, node: str = "", reading: bool = False) -> str:
+    """The sentence for a parm miss whose name is a node flag, or ""."""
+    flag = FLAG_ALIASES.get((name or "").lower())
+    if not flag:
+        return ""
+    node_part = '"node": "%s", ' % node.rstrip(".,") if node else ""
+    write = ('set it with houdini_set_parm {%s"flags": {"%s": true}}, which reads the flag back'
+             % (node_part, flag))
+    read_key = _FLAG_READ_KEYS.get(flag)
+    read = ("read it from synapse_inspect_node's issues.%s" % read_key) if read_key else ""
+    if reading and read:
+        return "'%s' is a node flag, not a parameter: %s, or %s." % (name, read, write)
+    return "'%s' is a node flag, not a parameter: %s." % (name, write)
+
+
+def _dedupe_nothing(text: str) -> str:
+    nothing, _, _ = _patterns()
+    seen = []
+
+    def keep(match):
+        if seen:
+            return ""
+        seen.append(match.group(0))
+        return match.group(0)
+    return nothing.sub(keep, text)
+
+
+def _fit(text: str, limit: int) -> str:
+    """``text`` within ``limit`` chars: later sentences go first, then items
+    of a similar-names list from its end (never part of a name), then the
+    head is cut at a word."""
+    if len(text) <= limit:
+        return text
+    _, _, listed = _patterns()
+    match = listed.search(text)
+    if match:
+        head, marker = text[:match.start()], match.group(1)
+        items = [i.strip() for i in match.group(2).split(",") if i.strip()]
+        tail = text[match.end():]
+        # Drop tail sentences after the list, keeping a closing quote.
+        close = "'" if tail.startswith("'") else ""
+        nothing = "Nothing was written." if "Nothing was written." in tail else ""
+
+        def build(n, with_tail):
+            shown = ", ".join(items[:n])
+            if n < len(items):
+                shown += ", \u2026%d more" % (len(items) - n)
+            end = tail if with_tail else (close + (" " + nothing if nothing else ""))
+            return head + marker + shown + end
+        for with_tail in (True, False):
+            for n in range(len(items), 0, -1):
+                candidate = build(n, with_tail)
+                if len(candidate) <= limit:
+                    return candidate
+        text = build(1, False)
+        if len(text) <= limit:
+            return text
+    cut = text[:limit - 1]
+    space = cut.rfind(" ")
+    if space > limit // 2:
+        cut = cut[:space]
+    return cut + "\u2026"
+
+
+def model_error_text(text: str, limit: Optional[int] = None, reading: bool = False) -> str:
+    """A failed call's text as the model is handed it.
+
+    Leaves off the generic tool.failed next step and the "Bridge:" transport
+    prefix, says "Nothing was written/changed" once, names the flag route when
+    the missing parameter is a node flag (``reading``: the call was a read),
+    and fits ``limit`` characters when one is given, keeping the similar-names
+    list. A specific next step from any other code is kept."""
+    if not isinstance(text, str):
+        return text
+    out = text.replace(" Next: " + GENERIC_NEXT, "").replace("Next: " + GENERIC_NEXT, "")
+    out = out.replace(": Bridge: ", ": ", 1)
+    if out.startswith("Bridge: "):
+        out = out[len("Bridge: "):]
+    out = _dedupe_nothing(out).strip()
+    _, flag, _ = _patterns()
+    match = flag.search(out)
+    if match:
+        hint = flag_hint(match.group(1), match.group(2), reading)
+        if hint:
+            head = out.rstrip()
+            out = "%s%s %s" % (head, "" if head.endswith((".", "?", "!")) else ".", hint)
+            if limit and len(out) > limit:
+                # The flag route is the useful part; the miss itself is short.
+                out = "%s. %s" % (match.group(0), hint)
+    if limit and len(out) > limit:
+        nothing, _, _ = _patterns()
+        said = nothing.search(out)
+        if said:
+            # "Nothing was written." is kept whole, at the end.
+            last = said.group(0).strip()
+            body = nothing.sub("", out).rstrip()
+            out = "%s %s" % (_fit(body, limit - len(last) - 1), last)
+        else:
+            out = _fit(out, limit)
+    return out

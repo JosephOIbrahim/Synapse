@@ -333,6 +333,14 @@ def _load(text: str) -> Any:
 def _shape_text(text: str, is_error: bool, name: Optional[str], small_window: bool) -> str:
     """One text body of a tool result, as the model should read it."""
     data = _load(text)
+    if is_error:
+        from synapse.core.outcomes import model_error_text
+        reading = isinstance(name, str) and name.startswith(("houdini_get_", "synapse_inspect"))
+        limit = ERROR_BUDGET_CHARS if small_window else None
+        if isinstance(data, dict) and isinstance(data.get("error"), str):
+            data = dict(data, error=model_error_text(data["error"], limit, reading))
+        elif not isinstance(data, (dict, list)):
+            return model_error_text(text, limit, reading)
     if isinstance(data, (dict, list)):
         data = strip_for_model(data)
         if small_window:
