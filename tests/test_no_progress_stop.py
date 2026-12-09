@@ -326,3 +326,48 @@ def test_what_counts_as_a_scene_change_on_the_short_roster():
         "houdini_assign_material", "houdini_connect_nodes", "houdini_create_material",
         "houdini_create_node", "houdini_delete_node", "houdini_layout_network",
         "houdini_set_parm", "synapse_light_by_role", "synapse_solaris_build_graph"])
+
+
+def _exec(i, code=None):
+    return ("tool_use", [{"type": "tool_use", "id": "x%d" % i, "name": "houdini_execute_python",
+                          "input": {"content": code or "print(hou.node('/stage/n%d').parms())" % i}}])
+
+
+def _hashes(before, after):
+    return {"status": "ok", "_integrity": {"scene_hash_before": before, "scene_hash_after": after,
+                                           "fidelity": 1.0}}
+
+
+def test_python_that_only_reads_is_not_progress(claude_worker_module, ledger_path, monkeypatch):
+    """Review: execute_python reads counted as scene changes, so L4 never
+    fired on them. With no hash in the result, a run is not progress."""
+    cw = claude_worker_module
+    _, ran, _ = _run(cw, monkeypatch, [_exec(i) for i in range(25)] + [_ANSWER])
+    assert len(ran) == 4
+    assert _row(ledger_path)["no_progress"] == {"reason": "rounds", "rounds": 4}
+    ledger_path.unlink()
+    _, ran, _ = _run(cw, monkeypatch, [_exec(i, "print(1)") for i in range(25)] + [_ANSWER])
+    assert len(ran) == 3
+    assert _row(ledger_path)["no_progress"]["reason"] == "repeat"
+
+
+def test_python_whose_hashes_moved_is_progress(claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    _, ran, _ = _run(cw, monkeypatch, [_exec(i) for i in range(8)] + [_ANSWER],
+                     {"houdini_execute_python": lambda tool_input: _hashes("aa", "bb")})
+    assert len(ran) == 8 and _row(ledger_path)["outcome"] == "completed"
+    ledger_path.unlink()
+    _, ran, _ = _run(cw, monkeypatch, [_exec(i) for i in range(8)] + [_ANSWER],
+                     {"houdini_execute_python": lambda tool_input: _hashes("aa", "aa")})
+    assert len(ran) == 4 and _row(ledger_path)["outcome"] == "no_progress"
+
+
+def test_scene_changed_reads_the_integrity_block():
+    from synapse.panel.progress_watch import scene_changed
+    assert scene_changed(_hashes("a", "b")) is True
+    assert scene_changed(_hashes("a", "a")) is False
+    assert scene_changed(_hashes("a", "")) is None            # hash not taken
+    assert scene_changed({"status": "ok"}) is None
+    nested = {"content": [{"type": "text", "text": json.dumps(_hashes("1", "2"))}]}
+    assert scene_changed(nested) is True
+    assert scene_changed("text") is None

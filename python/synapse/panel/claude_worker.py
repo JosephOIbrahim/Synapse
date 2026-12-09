@@ -35,6 +35,7 @@ from .tool_bridge import get_anthropic_tools_for_worker
 from .tool_executor import ToolRequest, try_mcp_tool_call
 from .worker_policy import denial_tool_result, is_tool_allowed_for_worker
 from synapse.core.tool_results import failure_detail, result_misses, unpack_tool_result
+from synapse.panel.progress_watch import scene_changed as _scene_changed
 
 
 #: Key the worker puts FIRST in a miss-carrying tool_result (TT-1).
@@ -863,6 +864,7 @@ class ClaudeWorker(QThread):
                             # TT-8: reset first, so a count can only come from THIS call.
                             self._last_tool_misses = None
                             self._last_tool_noop = None
+                            self._last_tool_changed = None
                             try:
                                 result_msg = self._execute_tool_block(block)
                             except BaseException:
@@ -905,7 +907,8 @@ class ClaudeWorker(QThread):
                             if watch is not None:
                                 watch.record(block, _is_error,
                                              getattr(self, "_last_tool_misses", None),
-                                             getattr(self, "_last_tool_noop", None))
+                                             getattr(self, "_last_tool_noop", None),
+                                             getattr(self, "_last_tool_changed", None))
                     finally:
                         # Also commit earlier results when a later dispatch raises.
                         if tool_results:
@@ -1104,6 +1107,7 @@ class ClaudeWorker(QThread):
                 # L4: a write that landed and changed nothing (server/stage_noop.py).
                 self._last_tool_noop = bool(isinstance(mcp_result, dict)
                                             and mcp_result.get("noop_warning"))
+                self._last_tool_changed = _scene_changed(mcp_result)
                 self._emit_landed(tool_name, summary, mcp_result, misses)
                 self._note_request_effects(tool_name, tool_input, mcp_result)
                 content_str = _result_content(mcp_result, misses)
@@ -1245,6 +1249,7 @@ class ClaudeWorker(QThread):
             self._last_tool_misses = len(misses)
             self._last_tool_noop = bool(isinstance(request.result, dict)
                                         and request.result.get("noop_warning"))
+            self._last_tool_changed = _scene_changed(request.result)
             self._emit_landed(tool_name, summary, request.result, misses)
             self._note_request_effects(tool_name, tool_input, request.result)
             self._retry_abandons.pop(cmd_key, None)  # F2: success clears

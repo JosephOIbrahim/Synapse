@@ -22,6 +22,13 @@ runs:
   again, so a question that walks a network is never stopped by it, while
   a loop over the same few nodes is. A real change clears the count.
 
+``houdini_execute_python`` and ``houdini_execute_vex`` run any code: a read
+as often as a write. A success from one is a scene change only when its
+result says so, through the integrity block's ``scene_hash_before`` and
+``scene_hash_after`` (two hashes that differ). With no hashes it is not
+progress. Calling one is still a write try. The hash covers node cook
+counts, so code that only reads but cooks a node can look like a change.
+
 Why the repeat rule is not also held back until a write: the 12-09 runaways
 re-read the same nodes 10 to 16 times, and nothing shows they had tried a
 write. A pure-read loop would then run to the 25-round cap again.
@@ -53,7 +60,10 @@ NOT_SCENE_CHANGES = frozenset({
     "synapse_project_setup", "synapse_group_memory", "synapse_propose_graph",
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
 })
-#: Of those, the ones that only read: calling one is not trying a write.
+#: Tools that run any code. A success is a scene change only when the result
+#: reports one (``scene_changed``).
+UNKNOWN_EFFECT = frozenset({"houdini_execute_python", "houdini_execute_vex"})
+#: Of NOT_SCENE_CHANGES, the ones that only read: calling one is not trying a write.
 READS_OFF_THE_LIST = frozenset({
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
 })
@@ -71,6 +81,38 @@ def _limit(name, default):
 def call_key(name, tool_input):
     """The same key the retry breaker uses: name plus canonical arguments."""
     return (name, json.dumps(tool_input, sort_keys=True, default=str))
+
+
+def _integrity_block(result):
+    """The ``_integrity`` block of a tool result, at the top or in a JSON text
+    item of its ``content`` (as claude_worker._track_integrity reads it)."""
+    if not isinstance(result, dict):
+        return None
+    block = result.get("_integrity")
+    if block is None and isinstance(result.get("content"), list):
+        for item in result["content"]:
+            if isinstance(item, dict) and isinstance(item.get("text"), str):
+                try:
+                    parsed = json.loads(item["text"])
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(parsed, dict) and "_integrity" in parsed:
+                    block = parsed["_integrity"]
+                    break
+    return block if isinstance(block, dict) else None
+
+
+def scene_changed(result):
+    """True when a tool result's integrity block shows the scene hash moved,
+    False when it shows it did not, None when it shows neither (no block, or
+    a hash was not taken)."""
+    block = _integrity_block(result)
+    if block is None:
+        return None
+    before, after = block.get("scene_hash_before"), block.get("scene_hash_after")
+    if not (isinstance(before, str) and before and isinstance(after, str) and after):
+        return None
+    return before != after
 
 
 def _clip(text, limit):
@@ -148,23 +190,28 @@ class ProgressWatch:
 
     # -- as calls finish ------------------------------------------------------
 
-    def record(self, block, is_error, misses, noop):
-        """Note one call that ran."""
+    def record(self, block, is_error, misses, noop, changed=None):
+        """Note one call that ran. ``changed`` is ``scene_changed`` of its
+        result (None when not known)."""
         name = block.get("name")
         key = call_key(name, block.get("input") or {})
         self._count(self.counts, self.seen, key)
         if self._tries_write(name):
             self.armed = True
-        read_only = not self._changes_scene(name)
+        unknown = name in UNKNOWN_EFFECT
+        read_only = not unknown and not self._changes_scene(name)
         if not read_only:
             self._wrote_while_idle = True
         if is_error:
             outcome = "failed"
         elif noop or misses:
             outcome = "ran, but changed nothing it was meant to" if noop else "ran with misses"
+        elif unknown:
+            outcome = "changed the scene" if changed else "ran; no scene change reported"
         else:
             outcome = "ok" if read_only else "changed the scene"
-        if is_error is False and not misses and not noop and not read_only:
+        if (is_error is False and not misses and not noop and not read_only
+                and (not unknown or changed is True)):
             self._changed = True
         entry = (name, _clip(key[1], 100), outcome)
         if key in self._tried_index:
