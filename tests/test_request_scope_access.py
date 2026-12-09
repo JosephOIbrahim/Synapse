@@ -544,3 +544,91 @@ def test_a_dirty_lop_write_gets_no_stage_note_and_no_after_read(monkeypatch):
     node.needsToCook = lambda: True
     out = _set_parm_run(monkeypatch, {"node": "/stage/lop1", "parm": "p", "value": 1}, node)
     assert "noop_warning" not in out and reads == []
+
+
+# ── finding 7: a failed call re-locks only what it unlocked and left untouched ──
+
+class _Relockable(_Locked):
+    def __init__(self, path, create_error=None, move_error=None):
+        super().__init__(path)
+        self.relocks = 0
+        self._create_error = create_error
+        self._move_error = move_error
+        self.children = []
+
+    def matchCurrentDefinition(self):
+        self.relocks += 1
+        self._locked = True
+
+    def createNode(self, t, name=None):
+        if self._create_error:
+            raise self._create_error
+        child = MagicMock()
+        child.path.return_value = self._path + "/" + (name or t)
+        child.name.return_value = name or t
+        if self._move_error:
+            child.moveToGoodPosition.side_effect = self._move_error
+        self.children.append(child)
+        return child
+
+
+def _run_create(node_handler, asset):
+    handler, hou_mock = node_handler
+    scope = request_scope.begin("panel")
+    scope.record([asset.path()])
+    hou_mock.node = MagicMock(return_value=asset)
+    return handler._handle_create_node({"parent": asset.path(), "type": "null",
+                                        request_scope.SCOPE_ARG: scope.token})
+
+
+def test_a_create_that_fails_before_making_anything_relocks(node_handler):
+    asset = _Relockable("/stage/tool1", create_error=RuntimeError("cook failed"))
+    with pytest.raises(RuntimeError):
+        _run_create(node_handler, asset)
+    assert asset.unlocked and asset.relocks == 1 and asset.isLockedHDA()
+
+
+def test_a_create_that_made_a_node_keeps_it_and_stays_unlocked(node_handler):
+    asset = _Relockable("/stage/tool1", move_error=RuntimeError("layout"))
+    with pytest.raises(RuntimeError):
+        _run_create(node_handler, asset)
+    assert asset.children and asset.relocks == 0 and not asset.isLockedHDA()
+
+
+def test_a_successful_create_does_not_relock(node_handler):
+    asset = _Relockable("/stage/tool1")
+    _run_create(node_handler, asset)
+    assert asset.relocks == 0 and not asset.isLockedHDA()
+
+
+def test_no_unlock_means_no_relock(node_handler):
+    """A plain parent: the guard never touches anything."""
+    handler, hou_mock = node_handler
+    parent = MagicMock()
+    parent.isLockedHDA.return_value = False
+    parent.isInsideLockedHDA.return_value = False
+    parent.createNode.side_effect = RuntimeError("boom")
+    hou_mock.node = MagicMock(return_value=parent)
+    with pytest.raises(RuntimeError):
+        handler._handle_create_node({"parent": "/stage", "type": "null"})
+    parent.matchCurrentDefinition.assert_not_called()
+
+
+def test_a_failed_wire_relocks_the_network_it_unlocked(node_handler):
+    handler, hou_mock = node_handler
+    scope = request_scope.begin("panel")
+    scope.record(["/stage/tool1"])
+    asset = _Relockable("/stage/tool1")
+    src = MagicMock()
+    src.path.return_value = "/stage/tool1/a"
+    tgt = MagicMock()
+    tgt.path.return_value = "/stage/tool1/b"
+    tgt.parent.return_value = asset
+    tgt.isLockedHDA.return_value = False
+    tgt.setInput.side_effect = RuntimeError("bad input index")
+    hou_mock.node = MagicMock(side_effect=lambda p: {"/stage/tool1/a": src,
+                                                     "/stage/tool1/b": tgt}.get(p))
+    with pytest.raises(RuntimeError):
+        handler._handle_connect_nodes({"source": "/stage/tool1/a", "target": "/stage/tool1/b",
+                                       request_scope.SCOPE_ARG: scope.token})
+    assert asset.unlocked and asset.relocks == 1

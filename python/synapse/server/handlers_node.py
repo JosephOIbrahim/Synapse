@@ -5,6 +5,7 @@ Extracted from handlers.py -- contains node creation, deletion, connection,
 and network explanation handlers for the SynapseHandler class.
 """
 
+import contextlib
 import os
 from collections import deque
 from typing import Any, Dict, List, Set, Tuple
@@ -142,7 +143,9 @@ class NodeHandlerMixin:
             # mid-block leaves the partial network for the artist to undo
             # deliberately. Matches the handlers_cops/_usd/_material/batch/execute
             # inline-wrap pattern; the non-mutating parent lookup stays outside.
-            with hou.undos.group("synapse_node_create"):
+            # A failure before anything is created re-locks an asset this
+            # call unlocked (locked_hda.ParentPlan.relock_on_failure).
+            with hou.undos.group("synapse_node_create"),                     plan.relock_on_failure() as relock:
                 plan.apply()
                 created_type = node_type
                 try:
@@ -173,6 +176,7 @@ class NodeHandlerMixin:
                     else:
                         new_node = parent_node.createNode(created_type)
 
+                relock.touched()   # a node now exists inside: never re-lock
                 new_node.moveToGoodPosition()
 
                 result = {
@@ -311,12 +315,15 @@ class NodeHandlerMixin:
 
             # W5-UNDO: one undo group around the wire so a single Ctrl+Z removes
             # it. Grouping only, not rollback (see create handler).
-            with hou.undos.group("synapse_node_connect"):
+            with hou.undos.group("synapse_node_connect"),                     (plan.relock_on_failure() if plan is not None
+                     else contextlib.nullcontext()):
                 if plan is not None:
                     plan.apply()
                 try:
                     target_node.setInput(int(target_input), source_node, int(source_output))
                 except Exception as exc:
+                    # setInput failed: nothing was wired, so an asset this
+                    # call unlocked is re-locked on the way out.
                     if locked_hda.is_locked_asset_error(exc):
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     raise

@@ -20,8 +20,14 @@ instead:
    ``allowEditingOfContents()`` runs inside the caller's undo group, so the
    artist's one Ctrl+Z puts the lock back (probed on hython 22.0.400,
    2026-12-09: undo restores ``isLockedHDA() == True`` and
-   ``matchesCurrentDefinition() == True``). ``matchCurrentDefinition()`` is
-   never called: it re-locks by discarding edits.
+   ``matchesCurrentDefinition() == True``). ``matchCurrentDefinition()``
+   re-locks by discarding edits, so it is called in one case only: the same
+   call unlocked the asset and then failed before it created or wired
+   anything (:meth:`ParentPlan.relock_on_failure`). The contents still match
+   the definition then, so nothing is discarded. A failure after anything
+   was made leaves the asset unlocked with the partial work, for the
+   artist's Ctrl+Z; build_graph's failure path keeps its own one-step
+   undo.
 3. **Refuse** -- a locked node the artist already had, or the setting is
    ``never``, or the type is in ``NEVER_UNLOCK_TYPES``: a clear error naming
    the node, its editable networks, and the downstream route that changes
@@ -362,6 +368,15 @@ class ParentPlan:
         if self.unlock is not None:
             self.unlock.allowEditingOfContents()
 
+    def relock_on_failure(self):
+        """Context manager for the build that follows :meth:`apply`.
+
+        On an exception, when this plan unlocked an asset and the caller
+        never called ``guard.touched()`` (nothing created or wired inside),
+        re-lock it with ``matchCurrentDefinition()`` so a failed call leaves
+        no unlocked asset behind. Never masks the original exception."""
+        return _RelockGuard(self)
+
     def receipt(self, dry_run: bool = False) -> Dict[str, Any]:
         """The ``parent_resolution`` block for the reply."""
         out: Dict[str, Any] = {"requested": self.requested,
@@ -369,6 +384,36 @@ class ParentPlan:
         if self.unlock is not None:
             out["unlocked" if not dry_run else "would_unlock"] = _path(self.unlock)
         return out
+
+
+class _RelockGuard:
+    __slots__ = ("_plan", "_touched", "relocked")
+
+    def __init__(self, plan):
+        self._plan = plan
+        self._touched = False
+        self.relocked = False
+
+    def touched(self) -> None:
+        """Something was created or wired inside: never re-lock."""
+        self._touched = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        owner = self._plan.unlock
+        if exc_type is None or owner is None or self._touched:
+            return False
+        try:
+            if is_locked_hda(owner):
+                return False
+            owner.matchCurrentDefinition()
+            self.relocked = True
+        except Exception as relock_exc:  # noqa: BLE001 -- the original error wins
+            _log.warning("locked_hda: could not re-lock %s after a failed "
+                         "call: %s", _path(owner), relock_exc)
+        return False
 
 
 def _may_unlock(owner, scope=None) -> Tuple[bool, str]:
