@@ -291,7 +291,8 @@ class ClaudeWorker(QThread):
                 and 0 < window <= SMALL_WINDOW_TOKENS)
             # Kept for _messages_for_send: every request is fitted to this window.
             # Only a window the provider REPORTS is used. An assumed one (it
-            # only shortens the roster) and the default a model reports while
+            # only picks the short roster and the small system prompt that goes
+            # with it, below) and the default a model reports while
             # it is not loaded yet are not the model's window: history cut to
             # them stays cut on a model that could hold it. For those the
             # service's own refusal names the window (_refit_after_overflow).
@@ -302,6 +303,21 @@ class ClaudeWorker(QThread):
         except Exception as exc:  # noqa: BLE001 -- unknown: leave the roster as is
             logger.debug("roster fit skipped: %s", exc)
             return tools
+        try:
+            # 12-09: the small static prompt (panel/system_prompt_small.py)
+            # travels with the short roster, never without it: its text leans
+            # on the short roster's tool text. The scene lines follow it.
+            from .system_prompt_small import select_system_prompt
+            from .worker_policy import short_roster_applies
+            system = getattr(self, "_system", "")
+            short = short_roster_applies(tools, window)
+            small = select_system_prompt(system, window) if short else system
+            if small != system:
+                self._system = small
+                logger.info("Model window %s tokens: small system prompt "
+                            "(%d of %d characters)", window, len(small), len(system))
+        except Exception as exc:  # noqa: BLE001 -- unknown: leave the prompt as is
+            logger.debug("small system prompt skipped: %s", exc)
         try:
             from .worker_policy import TINY_WINDOW_TOKENS
             if (isinstance(window, int) and not isinstance(window, bool)
@@ -323,8 +339,15 @@ class ClaudeWorker(QThread):
             try:
                 # The prompt names tools by habit; some are not offered now.
                 system = getattr(self, "_system", "")
-                if isinstance(system, str) and system and _SHORT_ROSTER_NOTE not in system:
-                    self._system = system + _SHORT_ROSTER_NOTE
+                note = _SHORT_ROSTER_NOTE
+                if any(t.get("name") == "synapse_find_tool" for t in fitted):
+                    # The gateway is on: other permitted tools are reachable.
+                    note = ("\n\nOther permitted tools are not in your list but can "
+                            "be reached: synapse_find_tool finds one, synapse_call_tool "
+                            "runs it. Where an instruction above names a tool that "
+                            "neither reaches, say it is not available with this model.")
+                if isinstance(system, str) and system and note not in system:
+                    self._system = system + note
             except (TypeError, AttributeError) as exc:  # leave the prompt as is
                 logger.debug("short roster note skipped: %s", exc)
         try:

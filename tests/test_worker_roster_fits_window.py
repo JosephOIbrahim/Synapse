@@ -81,13 +81,18 @@ def test_the_worker_shortens_the_prompt_only_for_a_tiny_window(monkeypatch):
     full = sp.build_system_prompt({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"})
     fit = ClaudeWorker.__dict__["_fit_roster_to_window"]
     tools = _roster(monkeypatch)
-    for window, shortened in ((8192, True), (4096, True), (8193, False),
-                              (16384, False), (200000, False), (None, False)):
+    from synapse.panel import system_prompt_small as small
+    # 12-09: the short roster (16,384 tokens or less) comes with the small
+    # static prompt (panel/system_prompt_small.py); a larger or unknown window
+    # gets the full prompt and the full roster.
+    for window, shortened in ((8192, True), (4096, True), (8193, True), (16384, True),
+                              (16385, False), (32768, False), (200000, False), (None, False)):
         me = types.SimpleNamespace(
             _provider=types.SimpleNamespace(context_window=lambda w=window: w),
             _system=full)
         fitted = fit(me, tools)
         assert (len(me._system) < len(full)) is shortened, window
+        assert me._system.startswith(small.build_small_system_prompt()) is shortened, window
         # A cut roster is said to the model, once; a full one adds nothing.
         cut = len(fitted) != len(tools)
         assert me._system.count("Only the tools in this session's tool list exist") == int(cut), window
@@ -162,4 +167,6 @@ def test_a_cut_roster_tells_the_model_other_tools_are_not_there():
     assert "Only the tools in this session's tool list exist" in note
     src = (Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8")
     fit = src[src.index("    def _fit_roster_to_window"):src.index("    def run(self)")]
-    assert "if len(fitted) != len(tools):" in fit and "system + _SHORT_ROSTER_NOTE" in fit
+    assert "if len(fitted) != len(tools):" in fit and "note = _SHORT_ROSTER_NOTE" in fit
+    # 12-09: with the tool gateway on, the note names synapse_find_tool instead.
+    assert "system + note" in fit and "synapse_find_tool finds one" in fit
