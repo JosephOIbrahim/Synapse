@@ -257,6 +257,23 @@ def _parse_args(raw):
     return None
 
 
+def ledger_name(worker, block):
+    """The tool name the turn ledger (and so the claim check) records for
+    ``block``, read right after the worker dispatched it.
+
+    For synapse_call_tool: the inner tool it handed to the worker's dispatch,
+    so a claim such as "I deleted X" is checked against the tool that ran.
+    When no inner call was dispatched (refused before it), the gateway name
+    itself, which backs no claim (claim_check.NO_BACKING_TOOLS). Every other
+    block: its own name."""
+    name = block.get("name") if isinstance(block, dict) else None
+    if name == CALL_TOOL:
+        inner = getattr(worker, "_gateway_inner_name", None)
+        if isinstance(inner, str) and inner:
+            return inner
+    return name
+
+
 def intercept(worker, block) -> dict | None:
     """The worker hook. None for any tool that is not a gateway tool (the
     worker carries on as before); else the tool_result for the gateway call.
@@ -278,6 +295,7 @@ def handle_gateway_block(worker, block) -> dict:
     comes back as an error result and never ends the turn; only the inner
     call (the worker's own dispatch) behaves as a direct call does."""
     tool_use_id = block.get("id", "") if isinstance(block, dict) else ""
+    worker._gateway_inner_name = None
     try:
         prepared = _prepare(worker, block)
     except Exception:  # noqa: BLE001 -- the gateway's own failure, nothing ran
@@ -288,6 +306,7 @@ def handle_gateway_block(worker, block) -> dict:
         return prepared
     # Re-enter the worker's own dispatch with the inner tool's name: every
     # check a direct call meets runs on it, in the same order.
+    worker._gateway_inner_name = prepared["name"]
     worker._gateway_depth = getattr(worker, "_gateway_depth", 0) + 1
     try:
         return worker._execute_tool_block(prepared)

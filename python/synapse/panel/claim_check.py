@@ -43,6 +43,11 @@ READ_ONLY_PREFIXES = ("synapse_inspect", "synapse_recall", "synapse_search",
                       "houdini_scene_info", "houdini_stage_info",
                       "houdini_read_material", "houdini_network_explain",
                       "houdini_capture_viewport", "houdini_get_selection")
+# The tool gateway (tool_gateway.py). synapse_find_tool only lists tools.
+# synapse_call_tool is recorded under the inner tool it ran
+# (tool_gateway.ledger_name); under its own name it ran nothing. Neither
+# backs a claim, so "I deleted X" after a gateway call is still checked.
+NO_BACKING_TOOLS = frozenset({"synapse_find_tool", "synapse_call_tool"})
 # Tools that change the scene but cannot delete, create or connect.
 NARROW_TOOLS = frozenset({"houdini_set_parm", "houdini_set_keyframe",
                           "houdini_layout_network", "houdini_assign_material",
@@ -69,6 +74,8 @@ def _claimed(text: str) -> List[str]:
 
 def _could_back(action: str, tool: str) -> bool:
     if not isinstance(tool, str):
+        return False
+    if tool in NO_BACKING_TOOLS:
         return False
     if tool in BACKING_TOOLS[action]:
         return True

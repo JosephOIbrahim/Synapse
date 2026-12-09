@@ -507,3 +507,53 @@ def test_the_inner_call_is_not_wrapped(h, monkeypatch):
         h.via_gateway("houdini_get_parm", {"node": "/obj/a", "parm": "tx"})
     with pytest.raises(KeyboardInterrupt):
         h.direct("houdini_get_parm", {"node": "/obj/a", "parm": "tx"})
+
+
+# ---------------------------------------------------------------------------
+# The ledger and the claim check see the tool that ran.
+# ---------------------------------------------------------------------------
+
+def _call_block(name, args):
+    return {"id": "tu_1", "name": gw.CALL_TOOL, "input": {"name": name, "args": args}}
+
+
+def test_the_ledger_records_the_inner_tool(h):
+    from synapse.core import request_scope as rs
+    worker = h.worker()
+    block = _call_block("houdini_get_parm", {"node": "/obj/a", "parm": "tx"})
+    worker._execute_tool_block(block)
+    assert gw.ledger_name(worker, block) == "houdini_get_parm"
+    # Refused by the worker policy: the inner name is still what was asked for.
+    block = _call_block("houdini_execute_python", {"code": "1"})
+    assert worker._execute_tool_block(block)["is_error"] is True
+    assert gw.ledger_name(worker, block) == "houdini_execute_python"
+    # Refused before any dispatch: no stale name from the call before.
+    block = _call_block("houdini_get_parm", "not json")
+    worker._execute_tool_block(block)
+    assert gw.ledger_name(worker, block) == gw.CALL_TOOL
+    find = {"id": "tu_2", "name": gw.FIND_TOOL, "input": {"query": "parm"}}
+    worker._execute_tool_block(find)
+    assert gw.ledger_name(worker, find) == gw.FIND_TOOL
+    plain = {"id": "tu_3", "name": "houdini_get_parm", "input": {}}
+    assert gw.ledger_name(worker, plain) == "houdini_get_parm"
+    scope = rs.begin("t")
+    try:
+        scope.record(["/obj/made"])
+        worker._request_scope = scope
+        block = _call_block("houdini_delete_node", {"node": "/obj/made"})
+        assert worker._execute_tool_block(block)["is_error"] is False
+        assert gw.ledger_name(worker, block) == "houdini_delete_node"
+    finally:
+        rs.end(scope)
+
+
+def test_gateway_names_back_no_claim():
+    from synapse.panel.claim_check import unbacked_claims
+    said = "I deleted the old box. I created a sphere. I connected it."
+    for name in (gw.FIND_TOOL, gw.CALL_TOOL):
+        assert unbacked_claims(said, [name]) == ["delete", "create", "connect"]
+    # Recorded under the inner tool, the claim is checked against it.
+    assert unbacked_claims("I deleted the old box.", ["houdini_delete_node"]) == []
+    assert unbacked_claims("I deleted the old box.", ["houdini_get_parm"]) == ["delete"]
+    # An unknown tool still stays quiet, as before.
+    assert unbacked_claims("I deleted the old box.", ["some_recipe"]) == []
