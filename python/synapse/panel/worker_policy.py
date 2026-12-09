@@ -180,14 +180,32 @@ TINY_WINDOW_DROPS = (
 )
 
 
-def fit_roster_to_window(tools, window):
+# Setting: advertise the tool gateway (panel/tool_gateway.py) on the short
+# roster. Off unless set to 1/true/on. Off by default because the 16,384
+# roster has no room for it (tests/test_history_fits_window.py pins the
+# history room; the two gateway schemas are about 750 characters).
+_GATEWAY_ENV_VAR = "SYNAPSE_WORKER_TOOL_GATEWAY"
+
+
+def gateway_advertised() -> bool:
+    """Whether the short roster advertises the tool gateway (the setting)."""
+    return os.environ.get(_GATEWAY_ENV_VAR, "").strip().lower() in ("1", "true", "on")
+
+
+def fit_roster_to_window(tools, window, *, gateway=None):
     """The roster to advertise to a model with ``window`` tokens of context.
 
     Unknown window (None, 0) or a window above SMALL_WINDOW_TOKENS: ``tools``
     unchanged. Otherwise only the COMPACT_WORKER_TOOLS among ``tools``, in
     ``tools`` order, less TINY_WINDOW_DROPS when the window is
     TINY_WINDOW_TOKENS or smaller; if none of them is present (a custom
-    allowlist), the roster is left as it is rather than emptied."""
+    allowlist), the roster is left as it is rather than emptied.
+
+    ``gateway`` (None reads the SYNAPSE_WORKER_TOOL_GATEWAY setting, off by
+    default): when on, a short roster above TINY_WINDOW_TOKENS also gets the
+    gateway tools the worker policy allows (panel/tool_gateway.py), so the
+    tools left out stay reachable by name. A tiny window never gets them: its
+    roster is the size the 8,192-token measurement allowed."""
     if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
         return list(tools)
     if window > SMALL_WINDOW_TOKENS:
@@ -196,7 +214,17 @@ def fit_roster_to_window(tools, window):
     if window <= TINY_WINDOW_TOKENS:
         keep -= set(TINY_WINDOW_DROPS)
     compact = [t for t in tools if t.get("name") in keep]
-    return compact or list(tools)
+    if not compact:
+        return list(tools)
+    if gateway is None:
+        gateway = gateway_advertised()
+    if gateway and window > TINY_WINDOW_TOKENS:
+        from synapse.panel.tool_gateway import gateway_tool_definitions
+        present = {t.get("name") for t in compact}
+        compact += [t for t in gateway_tool_definitions()
+                    if t["name"] not in present
+                    and is_gateway_allowed_for_worker(t["name"])[0]]
+    return compact
 
 
 def resolve_mode(profile: str | None = None) -> str:
@@ -263,6 +291,31 @@ def demo_tool_definitions() -> list[dict]:
 # did not create) the call is refused with the nodes named. Value: the
 # argument names that carry node paths.
 REQUEST_SCOPED_TOOLS = {"houdini_delete_node": ("node",)}
+
+
+# The tool gateway (panel/tool_gateway.py): find a permitted tool by words,
+# call one by name. Neither is in TOOL_DEFS, so is_tool_allowed_for_worker
+# refuses both as unknown: a worker that does not route them (no hook) never
+# dispatches them. The worker's hook asks is_gateway_allowed_for_worker. The
+# gateway grants nothing: the call tool hands the inner call back to the
+# worker's own dispatch, where it meets every check a direct call meets.
+GATEWAY_TOOLS = frozenset({"synapse_find_tool", "synapse_call_tool"})
+
+
+def is_gateway_allowed_for_worker(tool_name: str, *, profile: str | None = None
+                                  ) -> tuple[bool, str]:
+    """Whether the worker may use gateway tool ``tool_name``. The allowlist
+    ceiling applies; demo and proposal modes, whose surfaces are declared
+    tool by tool, refuse it; strict, standard and unrestricted allow it."""
+    if tool_name not in GATEWAY_TOOLS:
+        return False, "not a tool gateway tool"
+    allowlist = active_tool_allowlist()
+    if allowlist is not None and tool_name not in allowlist:
+        return False, "outside the configured worker tool allowlist"
+    mode = resolve_mode(profile)
+    if mode in (_MODE_DEMO, _MODE_PROPOSAL):
+        return False, "%s mode: the tool gateway is not available" % mode
+    return True, "tool gateway: each call it makes is checked as a direct call"
 
 
 def _scoped_targets(tool_name: str, tool_input) -> list:
