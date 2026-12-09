@@ -2359,6 +2359,7 @@ class UsdHandlerMixin:
 
         # --- Step 1: textured material -------------------------------------
         material_usd_path = None
+        material_usd_path_verified = None
         mat_payload = {
             "name": resolve_param_with_default(
                 payload, "material_name", "shot_material"
@@ -2375,6 +2376,7 @@ class UsdHandlerMixin:
         try:
             mat_result = self._handle_create_textured_material(mat_payload)
             material_usd_path = (mat_result or {}).get("material_usd_path")
+            material_usd_path_verified = (mat_result or {}).get("material_usd_path_verified")
             steps.append({"step": "create_textured_material", "result": mat_result})
         except Exception as e:  # noqa: BLE001 -- record, don't abort
             passed = False
@@ -2438,4 +2440,5 @@ class UsdHandlerMixin:
             "steps": steps,
             "passed": passed,
             "material_usd_path": material_usd_path,
+            "material_usd_path_verified": material_usd_path_verified,
         }

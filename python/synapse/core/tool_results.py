@@ -451,7 +451,10 @@ def fit_history_to_window(messages, window, overhead_chars=0, cap_chars=None):
 # the keys that carry such a miss. Each is tested for TRUTHINESS, not presence:
 # an empty ``parms_missed`` is the claim that every guarded write landed
 # (core/parm_report.py), and ``"cook_error": None`` is no error.
-_MISS_TEXT_KEYS = ("cook_error", "settings_error", "background_error", "callback_error")
+# ``material_error``: create/assign material named a material path that is not
+# a Material prim on the stage (seat run 2026-12-09, handlers_material.py).
+_MISS_TEXT_KEYS = ("cook_error", "settings_error", "background_error", "callback_error",
+                   "material_error")
 _MISS_LIST_KEYS = (("parms_missed", "parms missed"), ("inputs_missed", "inputs missed"),
                    ("handler_removal_errors", "handler removal errors"))
 # Lists of per-item results that carry their own misses (batch COP cook, the
@@ -527,7 +530,7 @@ def result_misses(payload):
     """Name every miss a tool result reports inside a success, or ``[]``.
 
     A miss is: a truthy ``cook_error`` / ``settings_error`` /
-    ``background_error`` / ``callback_error``; a non-empty ``parms_missed`` /
+    ``background_error`` / ``callback_error`` / ``material_error``; a non-empty ``parms_missed`` /
     ``inputs_missed`` / ``handler_removal_errors``; ``status == "error"``; a
     non-empty top-level ``error`` string; or a parm-write ``receipt`` whose
     write was ``partial``/``unknown`` or whose readback was ``unknown`` or
