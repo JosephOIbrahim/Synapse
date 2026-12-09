@@ -423,7 +423,7 @@ flowchart LR
 
 ### 02.9 Build inside assets, touch only what it made (coming in 5.105.7, not released yet)
 
-**In 5.105.7, SYNAPSE builds inside the assets it made, and leaves the locked nodes you already had alone.** This section describes the next release. The current Setup is 5.105.6.
+**In 5.105.7, the panel's model can build inside a locked asset and delete nodes, but only ones it made in the same request.** Your own locked nodes stay locked. This section describes the next release. The current Setup is 5.105.6.
 
 ```mermaid
 flowchart LR
@@ -445,14 +445,14 @@ flowchart LR
 ```
 
 - **Your locked nodes stay locked.** A locked node you already had is refused. The reply names the node, its editable networks, and a node to add after it instead, such as Edit Properties.
-- **Deletes are scoped.** In the panel, the model may delete only nodes the same request created. Any other delete is refused with the nodes named, for you to delete.
+- **New: scoped deletes.** In 5.105.6 the panel refused every delete. In 5.105.7 the panel's model can delete nodes the same request created, without asking. Any other delete is refused with the nodes named, for you to delete.
 - **The editable network is found for you.** A SOP Create is built in its `sopnet/create`. A Material Library is not locked, so it is built in directly.
 
 **Limits**
 
 - The unlock rule is the setting `SYNAPSE_UNLOCK_LOCKED_ASSETS`: `created_this_request` (the default), `always` or `never`. Any other value reads as `never`. Some compound assets are never unlocked, whatever it says.
-- The delete rule covers the panel's model only. Claude Code and other MCP clients keep their own permission prompts.
-- Ctrl+Z re-locks only while the unlock is in the build's undo group. The re-lock was probed on headless hython 22.0.400, not on 22.0.429.
+- The request rule is the panel's. A delete from Claude Code follows Claude Code's own permission prompt, as before. With no panel request open, an unlock under the default setting is refused.
+- The Ctrl+Z re-lock was probed on headless hython 22.0.400. No probe on 22.0.429 is recorded.
 
 <sub>Producer: `python/synapse/server/locked_hda.py`; `python/synapse/core/request_scope.py`; `REQUEST_SCOPED_TOOLS` in `python/synapse/panel/worker_policy.py`. The release note for 5.105.7 is not written yet.</sub>
 
@@ -531,7 +531,7 @@ Detail you can come back to. Each block opens in place.
 
 **Your nodes**
 
-- **Building inside assets, and scoped deletes.** See [02.9](#029-build-inside-assets-touch-only-what-it-made-coming-in-51057-not-released-yet).
+- **New: building inside assets it made, and deleting nodes it made.** See [02.9](#029-build-inside-assets-touch-only-what-it-made-coming-in-51057-not-released-yet).
 - **Rewiring.** `build_graph` connections take `replace: true` to swap an occupied input, and the reply names any old node that now feeds nothing. Producer: `python/synapse/server/handlers_solaris_graph.py`.
 - **Whole values back.** Writing one part of a pair or vector returns the whole value. Producer: `python/synapse/server/handlers.py`.
 - **Node flags.** `houdini_set_parm` takes `flags` for display, render, bypass and template, on their own call. Producer: `_handle_set_flags` in `python/synapse/server/handlers_node.py`.
