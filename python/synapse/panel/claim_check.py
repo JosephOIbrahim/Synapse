@@ -276,9 +276,98 @@ def done_after_error(text: str, calls) -> bool:
     return bool(changing) and changing[-1].get("is_error") is True
 
 
+# ---------------------------------------------------------------------------
+# Display-node claims (5.105.7 rc1 seat run, 2026-12-09)
+# ---------------------------------------------------------------------------
+#
+# build_graph returned display_node /stage/matte_grey and display_kept "the
+# display flag stayed on /stage/matte_grey: the new node is not downstream of
+# it". The reply said "light_merge which is now the display node". Only clear
+# statements of where the flag IS are read; advice ("you'll need to move the
+# display flag", "set the display flag on X") and conditionals are not claims.
+
+_NODE = r"(?<![\w/])[`'\"*]*(?P<name>/?[A-Za-z_][\w./-]*)[`'\"*]*"
+_DISPLAY_CLAIMS = (
+    # "light_merge, which is now the display node", "X is still the display"
+    re.compile(_NODE + r",?\s+(?:(?:which|that)\s+)?(?:is|has\s+become|became)\s+"
+               r"(?:now\s+|currently\s+|still\s+)?(?:set\s+as\s+)?the\s+display\b", re.I),
+    # "the display flag is now on X", "the display flag stayed on X"
+    re.compile(r"\bdisplay\s+flag\s+(?:is|was|has\s+been|now\s+sits|sits|stays|stayed|"
+               r"remains|remained|moved|went)\s+(?:now\s+|still\s+)?(?:on|at|to)\s+" + _NODE,
+               re.I),
+    # "I set the display flag on X", "I've moved the display flag to X"
+    re.compile(r"\bI(?:'ve|\s+have)?\s+(?:also\s+|now\s+|then\s+)?(?:set|moved|put)\s+"
+               r"the\s+display\s+flag\s+(?:on|to)\s+" + _NODE, re.I),
+    # "I set X as the display node", "I made X the display"
+    re.compile(r"\bI(?:'ve|\s+have)?\s+(?:also\s+|now\s+|then\s+)?(?:set|made|marked)\s+"
+               + _NODE + r"\s+(?:as\s+)?the\s+display\b", re.I),
+)
+# A clause that makes the statement advice or a condition, not a claim.
+_NOT_A_CLAIM = re.compile(
+    r"\b(?:if|whether|once|when|unless|until|make\s+sure|ensure|check|need|needs|"
+    r"should|could|would|want|might|may)\b", re.I)
+# Words the patterns can catch that are not node names.
+_NOT_A_NODE = frozenset({"it", "this", "that", "which", "node", "one", "now", "the",
+                         "display", "flag", "output", "network"})
+
+
+def _base(name: str) -> str:
+    return name.rstrip(".,;:!?").rstrip("/").rsplit("/", 1)[-1].lower()
+
+
+def display_claims(text: str) -> List[str]:
+    """Node names the reply states hold the display flag."""
+    text = text or ""
+    names: List[str] = []
+    for pattern in _DISPLAY_CLAIMS:
+        for match in pattern.finditer(text):
+            name = match.group("name").rstrip(".,;:!?")
+            if not name or _base(name) in _NOT_A_NODE:
+                continue
+            clause_start = max(text.rfind(c, 0, match.start()) for c in ".!?\n") + 1
+            if _NOT_A_CLAIM.search(text[clause_start:match.start()]):
+                continue
+            names.append(name)
+    return names
+
+
+def _reported_display(calls) -> Optional[str]:
+    """The display node the request's latest result reports, or None when no
+    result reports one, or when a later call that could move the flag ran."""
+    reported, index = None, -1
+    for i, call in enumerate(calls):
+        result = call.get("result")
+        if call.get("is_error") is False and isinstance(result, dict):
+            node = result.get("display_node")
+            if isinstance(node, str) and node.strip():
+                reported, index = node.strip(), i
+    if reported is None:
+        return None
+    for call in calls[index + 1:]:
+        name = call.get("name")
+        if (call.get("is_error") is False and _changes_scene(name)
+                and name not in NARROW_TOOLS and name not in NO_BACKING_TOOLS):
+            return None     # it may have moved the flag: stay quiet
+    return reported
+
+
+def display_mismatches(text: str, calls) -> List[str]:
+    """Sentences for a reply that names a display node other than the one the
+    request's latest ``display_node`` result reports."""
+    reported = _reported_display(calls)
+    if reported is None:
+        return []
+    for name in display_claims(text):
+        if _base(name) != _base(reported):
+            return ["the reply says %s is the display node, but the last result reports "
+                    "the display flag on %s" % (name, reported)]
+    return []
+
+
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
-    ``{"unbacked": [actions], "tuples": [sentences], "done_after_error": [..]}``."""
+    ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
+    "done_after_error": [..]}``."""
     calls = request_calls(messages)
     succeeded = [c.get("name") for c in calls if c.get("is_error") is False]
     findings: Dict[str, list] = {}
@@ -288,6 +377,9 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
     tuples = tuple_mismatches(text, calls)
     if tuples:
         findings["tuples"] = tuples
+    display = display_mismatches(text, calls)
+    if display:
+        findings["display"] = display
     if done_after_error(text, calls):
         last = [c for c in calls if _changes_scene(c.get("name"))][-1]
         findings["done_after_error"] = [last.get("name")]
@@ -302,6 +394,8 @@ def reply_note(text: str, messages) -> Optional[str]:
         lines.append(claim_note(findings["unbacked"]).strip())
     for sentence in findings.get("tuples", ()):
         lines.append("Check: %s." % sentence)
+    for sentence in findings.get("display", ()):
+        lines.append("Check: %s. Look at the network before relying on it." % sentence)
     if findings.get("done_after_error"):
         lines.append("Check: the reply says it is done, but the last change in this "
                      "request (%s) failed. Look at the node before relying on it."

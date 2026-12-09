@@ -194,7 +194,7 @@ _PRIORITY_KEYS = (
     "synapse_reported_misses", "error", "success", "status", "outcome", "name",
     "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
     "noop_warning", "orphaned_upstream", "mismatch", "issues", "connections",
-    "bypass",
+    "bypass", "display_node", "display_kept",
 )
 _PRIORITY_WORDS = ("miss", "error", "warn", "hint", "similar", "suggest", "closest",
                    "note", "orphan", "flag")
