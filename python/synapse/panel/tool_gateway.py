@@ -208,7 +208,7 @@ def find_result_text(query, *, hidden=()) -> tuple[str, bool]:
     """(text the model reads, is_error)."""
     if not _words(query) and not str(query or "").strip():
         return ("Say in a few words what the tool should do, for example "
-                "'render settings' or 'cook a TOP node'."), True
+                "'read a USD attribute' or 'list work items'."), True
     found = find_tools(query, hidden=hidden)
     if not found:
         return ("No tool you may use matches %r. Try other words, or tell "

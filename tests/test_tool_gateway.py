@@ -355,7 +355,11 @@ def test_find_returns_names_usage_and_arguments(h):
     assert lines[0].startswith("houdini_set_keyframe: ")
     assert "required: node (string), parm (string), value (number)" in lines[0]
     assert lines[-1] == "Run one with synapse_call_tool(name, args)."
-    assert h.find("   ")["is_error"] is True
+    hint = h.find("   ")
+    assert hint["is_error"] is True
+    # The example the model is shown is a read, never a cook or a render.
+    for word in ("cook", "render", "wedge", "bake", "export", "save", "delete"):
+        assert word not in hint["content"].lower(), word
     assert h.dispatched == []
 
 
