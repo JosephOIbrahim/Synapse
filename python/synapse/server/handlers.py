@@ -2993,6 +2993,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         k = payload.get("k")
 
         knowledge = self._get_knowledge_index()
+        # The panel worker sets compact for small-window models: only the
+        # parms matching ``parm``, about 1,500 characters, never the full list.
+        if payload.get("compact") is True:
+            from ..routing.knowledge_compact import compact_lookup
+            return compact_lookup(knowledge, query, context, payload.get("parm"))
         if knowledge is None:
             return {
                 "found": False,

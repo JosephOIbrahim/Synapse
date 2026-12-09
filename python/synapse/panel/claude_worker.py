@@ -944,8 +944,10 @@ class ClaudeWorker(QThread):
                 self.tool_status.emit(tool_name, "error", reason)
                 return denial_tool_result(tool_use_id, tool_name, reason)
 
-        # Small window: ask for the compact inspect (defaults left out).
-        if (tool_name == "synapse_inspect_node" and isinstance(tool_input, dict)
+        # Small window: ask for the compact inspect (defaults left out) and
+        # the compact knowledge lookup (matching parms only).
+        if (tool_name in ("synapse_inspect_node", "synapse_knowledge_lookup")
+                and isinstance(tool_input, dict)
                 and getattr(self, "_compact_inspect", False)
                 and "compact" not in tool_input):
             tool_input = dict(tool_input, compact=True)
