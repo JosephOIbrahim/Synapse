@@ -23,7 +23,10 @@ field added later reaches the model unless someone decides otherwise.
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Dict, Iterable, List, Optional
+
+logger = logging.getLogger(__name__)
 
 #: Keys removed wherever they appear.
 DROPPED_KEYS = frozenset({"_integrity", "forecast", "forecast_digest", "forecast_id"})
@@ -328,6 +331,7 @@ def small_path(worker: Any) -> bool:
         return (isinstance(window, int) and not isinstance(window, bool)
                 and 0 < window <= SMALL_PATH_MAX_TOKENS)
     except Exception:  # noqa: BLE001
+        logger.debug("model_reply: window size unreadable", exc_info=True)
         return False
 
 
@@ -402,5 +406,6 @@ def shape_tool_results(blocks: Iterable[Any], small_window: bool = False,
         try:
             out.append(shape_tool_result(block, name, small_window))
         except Exception:  # noqa: BLE001 -- a shaping fault never costs the result
+            logger.debug("model_reply: shaping skipped for %s", name, exc_info=True)
             out.append(block)
     return out

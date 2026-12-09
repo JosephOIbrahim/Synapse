@@ -150,6 +150,7 @@ def _budgeted(messages, index):
                  and b.get("type") == "tool_use"] if isinstance(prior.get("content"), list) else []
         blocks = shape_tool_results(content, small_window=True, calls=calls)
     except Exception:  # noqa: BLE001 -- the plain per-result cut still applies
+        logger.debug("history view: structured reply budget skipped", exc_info=True)
         return message
     return message if blocks == content else dict(message, content=blocks)
 

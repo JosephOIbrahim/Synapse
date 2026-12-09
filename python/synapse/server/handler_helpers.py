@@ -5,6 +5,7 @@ Utilities used across multiple handler files (handlers.py, handlers_render.py).
 Extracted to avoid circular imports between handler modules.
 """
 
+import logging
 import os
 import re
 import subprocess
@@ -14,6 +15,8 @@ from typing import Any, Dict, List, Optional
 
 from ..core.aliases import USD_PARM_ALIASES
 from ..core.tool_results import UNDO_RECEIPT_PREFIX
+
+logger = logging.getLogger(__name__)
 
 try:
     import hou
@@ -1046,7 +1049,7 @@ def snag_detail(exc: BaseException, cmd_type: str = "", payload: Any = None) -> 
         try:
             lines.extend(str(instance() or "").splitlines())
         except Exception:  # noqa: BLE001 -- best-effort detail
-            pass
+            logger.debug("snag_detail: instanceMessage unreadable", exc_info=True)
     lines.extend(str(exc).splitlines())
     lines = [ln.strip() for ln in lines if ln and ln.strip()]
     specific = [ln for ln in lines if ln != _GENERIC_HOU_FAILURE]
