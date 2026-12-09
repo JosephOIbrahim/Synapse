@@ -302,6 +302,18 @@ class ClaudeWorker(QThread):
             logger.debug("roster fit skipped: %s", exc)
             return tools
         try:
+            # 12-09: a window of 32,768 tokens or less gets the small static
+            # prompt (panel/system_prompt_small.py); the scene lines follow it.
+            from .system_prompt_small import select_system_prompt
+            system = getattr(self, "_system", "")
+            small = select_system_prompt(system, window)
+            if small != system:
+                self._system = small
+                logger.info("Model window %s tokens: small system prompt "
+                            "(%d of %d characters)", window, len(small), len(system))
+        except Exception as exc:  # noqa: BLE001 -- unknown: leave the prompt as is
+            logger.debug("small system prompt skipped: %s", exc)
+        try:
             from .worker_policy import TINY_WINDOW_TOKENS
             if (isinstance(window, int) and not isinstance(window, bool)
                     and 0 < window <= TINY_WINDOW_TOKENS):

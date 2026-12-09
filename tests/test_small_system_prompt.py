@@ -1,0 +1,167 @@
+"""The small-window system prompt (5.105.7 prompt diet).
+
+2026-12-09: at a 16,384-token window the full system prompt (20,008 chars in
+/stage) and the 16-tool short roster (19,503 chars) left about 6,600 chars of
+history room. A window of 32,768 tokens or less now gets a small static prompt
+(panel/system_prompt_small.py), and the short roster gets shorter text
+(worker_policy.SMALL_WINDOW_TEXT). A larger or unknown window gets exactly what
+it got before. The history-room floor is pinned in
+tests/test_history_fits_window.py.
+"""
+import ast
+import json
+import types
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from synapse.panel import history_view as hv
+from synapse.panel import system_prompt as sp
+from synapse.panel import system_prompt_small as small
+from synapse.panel import worker_policy as wp
+from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
+
+CTX = {"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"}
+
+@pytest.fixture()
+def registry(monkeypatch):
+    monkeypatch.delenv("SYNAPSE_WORKER_TOOL_ALLOWLIST", raising=False)
+    monkeypatch.delenv("SYNAPSE_WORKER_TOOL_MODE", raising=False)
+    monkeypatch.delenv("SYNAPSE_WORKER_TOOL_GATEWAY", raising=False)
+    return get_anthropic_tools_for_worker()
+
+
+def _fit_method():
+    """claude_worker.ClaudeWorker._fit_roster_to_window, compiled from source:
+    the module needs a Qt binding to import and the stock interpreter has none."""
+    source = Path(__file__).parents[1] / "python/synapse/panel/claude_worker.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    found = [n for n in ast.walk(tree)
+             if isinstance(n, ast.FunctionDef) and n.name == "_fit_roster_to_window"]
+    keep = [n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "")
+            in ("_NOT_LOADED_SOURCE", "_SHORT_ROSTER_NOTE")]
+    assert len(found) == 1 and len(keep) == 2
+    ns = {"logger": Mock(), "json": json, "_window_too_small": lambda *a: None,
+          "__package__": "synapse.panel", "__name__": "synapse.panel.claude_worker"}
+    exec(compile(ast.Module(body=keep + found, type_ignores=[]), str(source), "exec"), ns)
+    return ns["_fit_roster_to_window"], ns["_SHORT_ROSTER_NOTE"]
+
+
+def _worker_sends(system, window, tools):
+    """(system prompt, roster) the worker sends a model reporting ``window``."""
+    fit, _ = _fit_method()
+    me = types.SimpleNamespace(_system=system, _provider=types.SimpleNamespace(
+        context_window=lambda: window, context_window_source=lambda: "reported"))
+    fitted = fit(me, tools)
+    return me._system, fitted
+
+
+# ---------------------------------------------------------------- the prompt
+
+def test_the_small_prompt_is_small_and_static():
+    text = small.build_small_system_prompt()
+    assert len(text) <= 9_000
+    assert text == small.build_small_system_prompt(CTX) == small.build_small_system_prompt(
+        {"network": "/obj/geo1", "selection": ["/obj/geo1/a"], "frame": 99, "hip": "b.hip"})
+    for volatile in ("## Current Scene Context", "Frame:", "Selected:", "a.hip", "/stage/"):
+        assert volatile not in text
+
+
+@pytest.mark.parametrize("phrase", [
+    # tool use
+    "use your tools right away",
+    "Call only tools that are in your tool list.",
+    "Inspect once, then build.",
+    "existing: true", "insert: true",
+    # consent and safety
+    "Use execute_python only when explicitly authorized; never bypass a denied tool",
+    "A delete is allowed only for a node this request created.",
+    "Change display flags only for the intended output",
+    # containers and locked assets
+    "<that node>/sopnet/create",
+    "create a materiallibrary LOP and create the shader inside it",
+    "A locked asset refuses new nodes inside it.",
+    "Never unlock an asset the artist already had",
+    # prim paths
+    "Keep Houdini's default prim paths unless the artist names a layout.",
+    "pathprefix on a SOP Create (not primpath)",
+    # look up before guessing
+    "synapse_knowledge_lookup",
+    "Never guess a node type or parameter name.",
+    "the names are from memory and unverified",
+    "rectlight, spherelight and spotlight are not node types",
+    # memory
+    "synapse_recall before anything else", "never a node path or node name",
+    "no reason was recorded", "never supply a reason yourself",
+    "recorded=true",
+    # truth
+    "not done or not verified", "if nothing was built, say that first", "never drop it",
+    "A tool can succeed and still report misses", "Name each miss to the artist",
+    "parms_missed", "inputs_missed", "settings_error", "background_error", "callback_error",
+    "say it changed nothing",
+    "never an appearance you did not observe",
+    "Never dump raw errors.",
+])
+def test_the_small_prompt_keeps_the_essential_rules(phrase):
+    assert phrase in small.build_small_system_prompt()
+
+
+def test_the_prefix_is_byte_identical_whatever_the_scene():
+    """Selection, frame, file and network change between rounds; the system
+    prompt the worker sends on the append-only path does not."""
+    sent = set()
+    tails = []
+    for ctx in ({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"},
+                {"network": "/stage", "selection": ["/stage/key", "/stage/rim"], "frame": 1042,
+                 "hip": "shot.hip"},
+                {"network": "/obj/geo1", "selection": ["/obj/geo1/box1"], "frame": 7, "hip": "b.hip"},
+                {"network": "/mat", "selection": [], "frame": 3, "hip": "c.hip"}):
+        chosen = small.select_system_prompt(sp.build_system_prompt(ctx), 16384)
+        rest, scene = hv.split_scene(chosen)
+        sent.add(rest)
+        tails.append(scene)
+        assert chosen.startswith(small.build_small_system_prompt())
+    assert sent == {small.build_small_system_prompt()}
+    assert tails[1] == "Network: /stage; Selected: /stage/key, /stage/rim; Frame: 1042; File: shot.hip"
+
+
+def test_the_worker_sends_the_small_prompt_with_the_scene_at_the_tail(registry):
+    full = sp.build_system_prompt({"network": "/stage", "selection": ["/stage/key"],
+                                   "frame": 12, "hip": "shot.hip"})
+    system, _ = _worker_sends(full, 16384, registry)
+    assert system.startswith(small.build_small_system_prompt())
+    assert "/stage/key" not in system and "Lighting Law" not in system
+    _, note = _fit_method()
+    assert system == small.build_small_system_prompt() + note
+
+
+def test_an_overlay_after_the_panel_prompt_is_kept():
+    full = sp.build_system_prompt(CTX) + "\n\nPROFILE OVERLAY: be brief."
+    chosen = small.select_system_prompt(full, 16384)
+    assert chosen.endswith("PROFILE OVERLAY: be brief.")
+    assert hv.split_scene(chosen)[0] == small.build_small_system_prompt() + "\n\nPROFILE OVERLAY: be brief."
+
+
+@pytest.mark.parametrize("window", [None, 0, -1, True, "16384", 32769, 200_000])
+def test_a_large_or_unknown_window_gets_the_full_prompt_unchanged(window):
+    for ctx in (CTX, dict(CTX, network="/obj")):
+        full = sp.build_system_prompt(ctx)
+        assert small.select_system_prompt(full, window) is full
+
+
+@pytest.mark.parametrize("system", ["", "BASE", None, "a prompt the panel did not build"])
+def test_a_prompt_the_panel_did_not_build_is_left_alone(system):
+    assert small.select_system_prompt(system, 16384) is system
+
+
+def test_the_large_window_worker_output_equals_the_previous_builder_output(registry):
+    """A cloud-size window: the worker sends build_system_prompt's own output
+    and the registry roster, byte for byte, as before 5.105.7."""
+    before = json.dumps(registry)
+    for ctx in (CTX, dict(CTX, network="/obj/geo1", selection=["/obj/geo1/a"])):
+        full = sp.build_system_prompt(ctx)
+        system, tools = _worker_sends(full, 200_000, registry)
+        assert system == full
+        assert json.dumps(tools) == before
+    assert wp.fit_roster_to_window(registry, None) == registry

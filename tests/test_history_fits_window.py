@@ -41,14 +41,30 @@ def _fresh_history_view():
 
 
 def _overhead():
-    """Characters of the system prompt and the short roster the panel sends a
-    16,384-token model (produced from the real builders, not typed in)."""
+    """The system prompt and short roster the worker sends a 16,384-token model
+    whose window the service reports, and their characters together. Produced
+    by the worker's own _fit_roster_to_window from the panel's real prompt, so
+    the small prompt it selects (panel/system_prompt_small.py), the short-roster
+    note and the scene lines it moves out (panel/history_view.py) all count."""
     from synapse.panel import system_prompt as sp
-    from synapse.panel import worker_policy as wp
     from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
-    system = sp.build_system_prompt({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"})
-    tools = wp.fit_roster_to_window(get_anthropic_tools_for_worker(), WINDOW)
+    ns = _worker_methods()
+    ns["_SHORT_ROSTER_NOTE"] = _real_short_roster_note()
+    worker = types.SimpleNamespace(
+        _provider=_Service(WINDOW, []),
+        _system=sp.build_system_prompt({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"}))
+    tools = ns["_fit_roster_to_window"](worker, get_anthropic_tools_for_worker())
+    system = worker._system
     return system, tools, len(system) + len(json.dumps(tools))
+
+
+def _real_short_roster_note():
+    tree = ast.parse((Path(__file__).parents[1] / "python/synapse/panel/claude_worker.py")
+                     .read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "_SHORT_ROSTER_NOTE":
+            return ast.literal_eval(node.value)
+    raise AssertionError("_SHORT_ROSTER_NOTE not found")
 
 
 @pytest.fixture()
@@ -174,13 +190,23 @@ def test_a_conversation_that_fits_is_sent_as_it_is(overhead):
 
 
 def test_a_small_window_keeps_room_for_history(overhead):
-    # 2026-12-09: system prompt + 15-tool roster = 39,441 chars, leaving
-    # 6,639 chars (about 2.2k tokens at 3 chars a token) of history room in
-    # a 16,384 window. Every prompt or roster addition comes out of this.
-    # Below the floor the append-only view compacts nearly every round.
-    assert tr.window_char_budget(WINDOW, overhead) >= 6_000, (
+    # 2026-12-09: the full prompt + 16-tool roster were 39,511 chars, leaving
+    # about 6,600 chars of history room in a 16,384 window, and the
+    # append-only view compacted nearly every round. With the small prompt and
+    # the small-window tool text the floor is 20,000 chars. Every prompt or
+    # roster addition comes out of this.
+    assert tr.window_char_budget(WINDOW, overhead) >= 20_000, (
         "system prompt + short roster left too little history room; "
         "shrink a schema or the guidance before adding more")
+
+
+def test_the_overhead_is_the_small_prompt_the_worker_sends():
+    from synapse.panel import system_prompt_small as small
+    system, tools, _ = _overhead()
+    assert system.startswith(small.build_small_system_prompt())
+    assert "## Current Scene Context" not in system      # moved to the artist's message
+    assert "Lighting Law" not in system
+    assert "synapse_recall" in {t["name"] for t in tools}
 
 
 @pytest.mark.parametrize("window", [None, 0, -1, True, "16384", 16384.0])
@@ -610,7 +636,10 @@ def test_a_cap_from_one_refusal_does_not_starve_the_next_request(panel, monkeypa
 
     def tokens(messages, tools_, system_):
         seen.append(1)
-        return base(messages, tools_, system_) + (9000 if len(seen) == 2 else 0)   # the second request only
+        count = base(messages, tools_, system_)
+        # The second request only, 2,500 tokens over the window: sized from the
+        # window, not from the size of the prompt and roster.
+        return count + (max(0, WINDOW + 2500 - count) if len(seen) == 2 else 0)
     service.tokens = tokens
     worker, run = _worker(service, [{"role": "user", "content": "Inspect three nodes."}],
                           [_words(3000, 1), _words(3000, 2), _words(3000, 3)], system, tools)
