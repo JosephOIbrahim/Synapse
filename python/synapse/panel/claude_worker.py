@@ -373,7 +373,7 @@ class ClaudeWorker(QThread):
                     if view is None:
                         view = _hv.HistoryView(window, overhead)
                         view.adopt(self._messages)
-                        _hv.HistoryView.add_scene(self._messages, getattr(self, "_scene_note", None))
+                        view.add_scene(self._messages, getattr(self, "_scene_note", None))
                         self._history_view = view
                     fitted = view.request(self._messages)
                     self._sent_chars = (history_chars(fitted), overhead)
@@ -493,6 +493,14 @@ class ClaudeWorker(QThread):
                     ),
                 })
             self._terminal_messages = copy.deepcopy(self._messages)
+            view = getattr(self, "_history_view", None)
+            if view is not None:
+                try:
+                    # L3: the next request finds this conversation's scene
+                    # lines and compactions (panel/history_view.py).
+                    view.finish(self._messages)
+                except Exception as exc:  # noqa: BLE001 -- the next request starts a new record
+                    logger.debug("history view not recorded: %s", exc)
 
     # ------------------------------------------------------------------
     # QThread entry point
