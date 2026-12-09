@@ -716,3 +716,72 @@ def test_a_failed_write_between_two_reads_drops_the_remembered_answer():
               [(write(3), True, "?")], [(read(4), False, "{}")]]
     stop, ran, replies = _replay(_watch(), rounds)
     assert stop is None and ran == [0, 1, 2, 3, 4] and replies == []
+
+
+# -- the node list in the stop (5.105.7 seat run, defect 2) -----------------------
+
+_SHADERS = ["/stage/assign_matte_grey_shader", "/stage/assign_matte_grey_shader1",
+            "/stage/assign_matte_grey_shader2"]
+
+
+def _made(watch, name, payload, i=1, is_error=False, misses=0, noop=False, **args):
+    watch.record(_call(i, name, **args), is_error, misses, noop, result=json.dumps(payload))
+
+
+def test_assigns_that_reported_misses_are_listed():
+    watch = _watch()
+    for i, path in enumerate(_SHADERS):
+        # As the worker writes it: the misses key leads, material_error follows.
+        _made(watch, "houdini_assign_material",
+              {"synapse_reported_misses": {"note": "n", "misses": ["material not found"]},
+               "node_path": path, "material_path": "/materials/x", "material_error": "material not found"},
+              i=i, misses=1, noop=i == 2, prim_pattern="/a", material_path="/materials/x")
+    # Siblings that share a name prefix are not inside one another.
+    assert watch.left_nodes() == _SHADERS
+
+
+def test_only_the_topmost_created_node_is_listed():
+    watch = _watch()
+    _made(watch, "houdini_create_material",
+          {"shader_path": "/stage/mat/mat_shader", "matlib_path": "/stage/mat"})
+    assert watch.left_nodes() == ["/stage/mat"]
+    said = watch.closing_text({"reason": "rounds", "rounds": 4})
+    assert "/stage/mat was made in this request." in said and "mat_shader" not in said
+
+
+@pytest.mark.parametrize("args, payload", [
+    ({"node": "/stage/mat"}, {"deleted": "/stage/mat", "name": "mat"}),
+    ({"path": "/stage/mat/"}, {"deleted": "/stage/mat/", "name": "mat"}),
+    ({"node_path": "/stage/mat"}, {"status": "ok"}),
+])
+def test_a_deleted_node_and_what_was_in_it_are_not_listed(args, payload):
+    watch = _watch()
+    _made(watch, "houdini_create_material",
+          {"shader_path": "/stage/mat/mat_shader", "matlib_path": "/stage/mat"})
+    _made(watch, "houdini_create_node", {"path": "/stage/mat2"}, i=2, type="null")
+    _made(watch, "houdini_delete_node", payload, i=3, is_error=True, **args)
+    assert watch.left_nodes() == ["/stage/mat", "/stage/mat2"]      # a failed delete removed nothing
+    _made(watch, "houdini_delete_node", payload, i=4, **args)
+    assert watch.left_nodes() == ["/stage/mat2"]
+
+
+def test_reused_edited_and_previewed_nodes_are_not_listed():
+    watch = _watch()
+    _made(watch, "synapse_solaris_build_graph",
+          {"status": "updated", "nodes_created": [{"id": "a", "path": "/stage/a"}],
+           "nodes_reused": [{"id": "b", "path": "/stage/b"}]})
+    _made(watch, "houdini_set_parm", {"node": "/stage/c", "path": "/stage/c"}, i=2, node="/stage/c")
+    _made(watch, "synapse_solaris_build_graph",
+          {"status": "preview", "dry_run": True, "nodes_created": [{"id": "d", "path": "/stage/d"}]}, i=3)
+    assert watch.left_nodes() == ["/stage/a"]
+
+
+def test_an_assign_through_the_gateway_is_listed_on_the_worker(claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    script = [("tool_use", [_gw(1, "houdini_assign_material",
+                                {"prim_pattern": "/a", "material_path": "/materials/x"})[1][0]])]
+    script += [_write(i) for i in range(2, 8)] + [_ANSWER]
+    worker, _, _ = _run(cw, monkeypatch, script, {
+        "houdini_assign_material": {"node_path": _SHADERS[0], "material_error": "material not found"},
+        "houdini_set_parm": _NOOP})
+    assert "%s was made in this request." % _SHADERS[0] in _text(worker)

@@ -91,6 +91,18 @@ NOTE_PREFIX = "[SYNAPSE history note]"
 #: Not something the artist typed: no scene line rides it, and a history note
 #: lists it as a note, not as an ask.
 GENERATED_PREFIXES = ("[SYNAPSE task status]", NOTE_PREFIX)
+#: How the endings SYNAPSE writes in the assistant's place begin: the
+#: no-progress and repeat stops (progress_watch.closing_text), and the round,
+#: time and token caps (claude_worker._closing_line). The writers build their
+#: text from these. 5.105.7 seat run: sent back as history, the stop message
+#: was copied by the model, which ended later requests with it.
+STOP_PREFIX = "I stopped without finishing this request: "
+CAP_PREFIX = "I stopped here: this request "
+#: The key on a stored ending's text block: ``{"nodes": [paths left in the
+#: scene]}``. Never sent: ``neutral_endings`` rebuilds the block.
+ENDING_KEY = "_synapse_ending"
+#: What the model is sent in an ending's place.
+ENDED_TEXT = "[SYNAPSE ended this turn here. The request above is unfinished.]"
 SCENE_PREFIX = "[Scene when this was sent]"
 _SCENE_HEADING = "## Current Scene Context"
 
@@ -108,6 +120,54 @@ _SCALES: dict = {}
 _MAX_RECORDS = 16
 _MAX_SCENES = 256
 _MAX_CONVERSATIONS = 64
+
+
+def ending_block(text, nodes=()):
+    """The text block to store for an ending SYNAPSE wrote."""
+    return {"type": "text", "text": text, ENDING_KEY: {"nodes": list(nodes)}}
+
+
+def _neutral_text(text, mark=None):
+    """What to send in place of ``text``, or None when it is not an ending.
+    Without a mark (an older save, or the model's own copy) the nodes
+    are not known, so none are named."""
+    if not isinstance(mark, dict) and not (
+            isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX))):
+        return None
+    nodes = [str(n) for n in (mark.get("nodes") or ())] if isinstance(mark, dict) else []
+    if not nodes:
+        return ENDED_TEXT
+    more = " and %d more" % (len(nodes) - 8) if len(nodes) > 8 else ""
+    return "%s\nNodes left in the scene: %s%s." % (ENDED_TEXT, ", ".join(nodes[:8]), more)
+
+
+def _neutral_message(message):
+    """``message`` with each SYNAPSE-written ending replaced, or itself."""
+    if not (isinstance(message, dict) and message.get("role") == "assistant"):
+        return message
+    content = message.get("content")
+    if isinstance(content, str):
+        text = _neutral_text(content)
+        return message if text is None else dict(message, content=text)
+    if not isinstance(content, list):
+        return message
+    blocks = []
+    for block in content:
+        text = (_neutral_text(block.get("text"), block.get(ENDING_KEY))
+                if isinstance(block, dict) and block.get("type") == "text" else None)
+        blocks.append(block if text is None else {"type": "text", "text": text})
+    if all(new is old for new, old in zip(blocks, content)):
+        return message
+    return dict(message, content=blocks)
+
+
+def neutral_endings(messages):
+    """``messages`` as a model is sent them: every ending SYNAPSE wrote becomes
+    ``ENDED_TEXT``. The worker applies this to every request, last, whatever
+    the provider or window. The same list when there is none; the replacement
+    depends only on the stored block, so it is the same on every request."""
+    sent = [_neutral_message(m) for m in messages]
+    return messages if all(new is old for new, old in zip(sent, messages)) else sent
 
 
 def applies(window) -> bool:
@@ -250,7 +310,7 @@ def _note_lines(messages, start, stop):
     """One fixed line per thing in ``messages[start:stop]`` worth remembering."""
     lines = []
     for index in range(start, stop):
-        message = messages[index]
+        message = _neutral_message(messages[index])
         if not isinstance(message, dict):
             continue
         content = message.get("content")
@@ -265,10 +325,12 @@ def _note_lines(messages, start, stop):
         if not isinstance(content, list):
             continue
         if role == "assistant":
-            said = " ".join(str(b.get("text") or "") for b in content
-                            if isinstance(b, dict) and b.get("type") == "text").strip()
+            texts = [str(b.get("text") or "") for b in content
+                     if isinstance(b, dict) and b.get("type") == "text"]
+            said = " ".join(t for t in texts if not t.startswith(ENDED_TEXT)).strip()
             if said:
                 lines.append(("said", 'You said: "%s"' % _clip(said, 160)))
+            lines.extend(("note", "Note: %s" % _clip(t, 400)) for t in texts if t.startswith(ENDED_TEXT))
             results = {}
             following = messages[index + 1] if index + 1 < len(messages) else None
             if isinstance(following, dict) and isinstance(following.get("content"), list):
@@ -401,7 +463,8 @@ class HistoryView:
         if cached is not None and cached[0] is message:
             return cached[1]
         from synapse.core.tool_results import _shorten_results
-        sent = _budgeted(messages, index)
+        # An ending is replaced here too, so the size estimate counts what is sent.
+        sent = _neutral_message(_budgeted(messages, index))
         sent = _shorten_results(sent, self.per_result)
         if _is_typed(message):
             with _lock:

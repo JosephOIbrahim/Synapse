@@ -669,13 +669,14 @@ class ClaudeWorker(QThread):
             return None
 
         def _closing_line(narrated, cap="rounds"):
+            from synapse.panel.history_view import CAP_PREFIX
             if cap == "time":
                 used_up = "reached its time budget of %d seconds" % _budget_s
             elif cap == "tokens":
                 used_up = "reached its budget of {:,} input tokens".format(int(_budget_tokens))
             else:
                 used_up = "used all %d of its tool rounds" % _MAX_TOOL_ITERATIONS
-            return ("I stopped here: this request %s%s. "
+            return (CAP_PREFIX + "%s%s. "
                     "Nothing changed after the last tool result. Send the request "
                     "again to continue from the scene as it is now."
                     % (used_up,
@@ -751,6 +752,11 @@ class ClaudeWorker(QThread):
                 overflow_tries = 0
                 while True:
                     to_send = fit_history(system) if callable(fit_history) else self._messages
+                    # The one place every request passes, whatever the provider or
+                    # window: an ending SYNAPSE wrote is not sent as the model's
+                    # own words (it copied them, 5.105.7 seat run).
+                    from synapse.panel.history_view import neutral_endings as _neutral_endings
+                    to_send = _neutral_endings(to_send)
                     if tail_note:
                         to_send = list(to_send) + [{"role": "user", "content": [
                             {"type": "text", "text": tail_note}]}]
@@ -829,9 +835,11 @@ class ClaudeWorker(QThread):
                     narrated = _narration["this_turn"]
                     closing = _closing_line(narrated, cap)
                     _emit_token(("\n\n" if narrated else "") + closing)
+                    from synapse.panel.history_view import ending_block as _ending_block
                     self._messages.append({
                         "role": "assistant",
-                        "content": kept + [{"type": "text", "text": closing}],
+                        "content": kept + [_ending_block(
+                            closing, watch.left_nodes() if watch is not None else ())],
                     })
                     ledger["wrap_up"] = "closed"
                     logger.warning(
@@ -851,9 +859,10 @@ class ClaudeWorker(QThread):
                                 if block.get("type") != "tool_use"]
                         closing = watch.closing_text(stuck)
                         _emit_token(("\n\n" if _narration["this_turn"] else "") + closing)
+                        from synapse.panel.history_view import ending_block as _ending_block
                         self._messages.append({
                             "role": "assistant",
-                            "content": kept + [{"type": "text", "text": closing}],
+                            "content": kept + [_ending_block(closing, watch.left_nodes())],
                         })
                         ledger["no_progress"] = {key: stuck[key] for key in
                                                  ("reason", "rounds", "call", "times", "nudged")
