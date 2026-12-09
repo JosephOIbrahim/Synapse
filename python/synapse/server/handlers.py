@@ -791,7 +791,9 @@ def _noop_before(payload: Dict):
 
 def _noop_annotate(payload: Dict, result, before, node_path):
     """Add ``noop_warning`` to a successful set_parm reply when the written
-    parm is inactive in the node's mode or the stage did not change."""
+    parm is inactive in the node's mode or the stage did not change, and
+    ``tuple_values`` when the write set one component of a multi-component
+    parm (the whole tuple's value after the write)."""
     if not isinstance(result, dict) or not node_path:
         return result
     try:
@@ -801,13 +803,17 @@ def _noop_annotate(payload: Dict, result, before, node_path):
         def _after():
             node = hou.node(node_path)
             after = stage_noop.capture_after(node) if before else None
-            inactive = stage_noop.inactive_parms(
-                node, stage_noop.written_names(payload, result))
-            return stage_noop.warning(before, after, inactive)
+            names = stage_noop.written_names(payload, result)
+            inactive = stage_noop.inactive_parms(node, names)
+            return (stage_noop.warning(before, after, inactive),
+                    stage_noop.tuple_context(node, names))
 
-        warn = run_on_main(_after, label="handlers:set_parm_noop_after")
+        warn, tuples = run_on_main(_after, label="handlers:set_parm_noop_after")
         if warn:
             result["noop_warning"] = warn
+        if tuples:
+            # One component of a pair/vector was written: show the whole value.
+            result["tuple_values"] = tuples
     except Exception as exc:  # noqa: BLE001 -- observation only
         _log.debug("set_parm: no-op check skipped: %s", exc)
     return result
@@ -2754,7 +2760,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 include_code=bool(include_code),
                 include_geometry=bool(include_geometry),
                 include_expressions=bool(include_expressions),
-                compact=compact,
+                **({"compact": True} if compact else {}),
             ),
             command="inspect_node",
             label="handlers:_handle_inspect_node",

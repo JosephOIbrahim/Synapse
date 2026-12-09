@@ -46,6 +46,32 @@ INACTIVE_NOTE = (
     "effect until the controlling menu/toggle enables it")
 
 
+# Prim-path convention (NODE_ACCESS_PRACTICE.md section H, decided
+# 2026-12-09): SYNAPSE keeps Houdini's node defaults (/materials, /lights,
+# /cameras, the SOP Create default) and changes a path only when the artist
+# names one, through the parm that controls it. These are the parms a model
+# reaches for that do not.
+PATH_PARM_ROUTES = {
+    ("sopcreate", "primpath"): (
+        "to place the SOP Create's prims under a path the artist named, set "
+        "pathprefix; primpath only applies in Load As Reference mode"),
+    ("materiallibrary", "containerpath"): (
+        "to place materials under a path the artist named, set matpathprefix "
+        "(default /materials)"),
+}
+
+
+def path_route(node, name: str) -> Optional[str]:
+    """The sentence naming the parm that really sets the prim path, when
+    ``name`` is a path parm a model often writes by mistake."""
+    try:
+        base = str(node.type().name()).split("::")[0]
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("stage_noop: %s", exc)
+        return None
+    return PATH_PARM_ROUTES.get((base, name))
+
+
 def enabled() -> bool:
     return os.environ.get(CHECK_ENV_VAR, "").strip().lower() not in ("0", "false", "off", "no")
 
@@ -125,6 +151,7 @@ def inactive_parms(node, names: Iterable[str]) -> List[Dict[str, str]]:
     for name in names:
         if not isinstance(name, str) or not name:
             continue
+        route = path_route(node, name)
         try:
             parm = node.parm(name)
             if parm is None:
@@ -133,9 +160,11 @@ def inactive_parms(node, names: Iterable[str]) -> List[Dict[str, str]]:
             if parm is None:
                 continue
             if parm.isDisabled() is True:
-                out.append({"parm": name, "state": "disabled"})
+                out.append(dict({"parm": name, "state": "disabled"},
+                                **({"use_instead": route} if route else {})))
             elif parm.isHidden() is True:
-                out.append({"parm": name, "state": "hidden"})
+                out.append(dict({"parm": name, "state": "hidden"},
+                                **({"use_instead": route} if route else {})))
         except Exception as exc:  # noqa: BLE001 -- observation only
             _log.debug("stage_noop: %s", exc)
     return out
@@ -148,6 +177,8 @@ def warning(before: Optional[str], after: Optional[str],
     if inactive:
         for entry in inactive:
             notes.append(INACTIVE_NOTE % (entry["parm"], entry["state"]))
+            if entry.get("use_instead"):
+                notes.append(entry["use_instead"])
     stage_unchanged = bool(before) and bool(after) and before == after
     if stage_unchanged:
         notes.append(STAGE_UNCHANGED_NOTE)
@@ -171,3 +202,45 @@ def written_names(payload: Dict, result: Any) -> List[str]:
             if isinstance(value, str) and value not in names:
                 names.append(value)
     return names
+
+
+def tuple_context(node, names: Iterable[str]) -> List[Dict[str, Any]]:
+    """For each written name that is ONE component of a multi-component parm
+    (a camera's ``aspectratiox`` of the ``aspectratio`` pair), the whole
+    tuple's value after the write.
+
+    Live baseline 2026-12-09: a model set aspectratiox=2.39, left
+    aspectratioy at 9 and reported "aspect ratio 2.39"; the frame was 0.27:1.
+    The stage changed, so the no-op check cannot catch it; showing the whole
+    tuple lets the model see the pair it actually made."""
+    out: List[Dict[str, Any]] = []
+    if node is None or not enabled():
+        return out
+    seen = set()
+    for name in names:
+        if not isinstance(name, str) or not name:
+            continue
+        try:
+            parm = node.parm(name)
+            if parm is None:
+                continue
+            tup = parm.tuple()
+            if tup is None or len(tup) < 2:
+                continue
+            tname = tup.name()
+            if not isinstance(tname, str) or tname == name or tname in seen:
+                continue
+            seen.add(tname)
+            value = [v for v in tup.eval()]
+            out.append({"parm": name, "tuple": tname, "value": value,
+                        "note": "%s is now (%s)" % (
+                            tname, ", ".join(_fmt(v) for v in value))})
+        except Exception as exc:  # noqa: BLE001 -- observation only
+            _log.debug("stage_noop: %s", exc)
+    return out
+
+
+def _fmt(value) -> str:
+    if isinstance(value, float):
+        return ("%.6g" % value)
+    return str(value)

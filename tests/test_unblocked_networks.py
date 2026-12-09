@@ -657,3 +657,97 @@ def test_create_inside_an_artist_asset_is_refused_and_creates_nothing(node_env):
         handler._handle_create_node({"parent": "/stage/tool1", "type": "null"})
     assert "/stage/tool1 is a locked asset" in str(err.value)
     assert log == []
+
+
+# ── H. build_graph replace:true ──────────────────────────────────────
+
+def _fanout():
+    """lights -> key, lights -> fill (a fan-out the artist wants as a chain)."""
+    from test_solaris_insert_splice import _LiveNode, _Parent
+    parent = _Parent()
+    lights = _LiveNode(parent, "lights", "null")
+    key = _LiveNode(parent, "key", "light", [lights])
+    fill = _LiveNode(parent, "fill", "light", [lights])
+    for n in (lights, key, fill):
+        parent.children[n._name] = n
+    return parent
+
+
+_CHAIN_NODES = [{"id": "lights", "existing": True, "name": "lights"},
+                {"id": "key", "existing": True, "name": "key"},
+                {"id": "fill", "existing": True, "name": "fill"}]
+
+
+def test_replace_rewires_an_occupied_input():
+    from test_solaris_insert_splice import _plan
+    links = [{"from": "key", "to": "fill", "input": 0, "replace": True}]
+    plan = _plan(_fanout(), _CHAIN_NODES, links)
+    (wire,) = plan["connections"]
+    assert wire["replaced"] == "/stage/lights" and wire["changed"] is True
+
+
+def test_without_replace_the_error_names_replace():
+    from test_solaris_insert_splice import _plan
+    with pytest.raises(SynapseUserError) as err:
+        _plan(_fanout(), _CHAIN_NODES, [{"from": "key", "to": "fill", "input": 0}])
+    assert "replace:true" in getattr(err.value, "suggestion", "") + str(err.value)
+
+
+def test_replace_validation():
+    from synapse.server.handlers_solaris_graph import validate_graph
+    bad = [{"from": "key", "to": "fill", "replace": "yes"}]
+    ok, errors, _ = validate_graph(_CHAIN_NODES, bad)
+    assert not ok and any("replace must be a boolean" in e for e in errors)
+    both = [{"from": "key", "to": "fill", "replace": True, "insert": True}]
+    ok, errors, _ = validate_graph(_CHAIN_NODES, both)
+    assert not ok and any("not both" in e for e in errors)
+
+
+def test_existing_nodes_never_need_a_type():
+    from synapse.server.handlers_solaris_graph import validate_graph
+    nodes = [{"id": "env_dome_light", "existing": "true", "name": "env_dome_light"}]
+    ok, errors, _ = validate_graph(nodes, [])
+    assert not ok and not any("needs a node type" in e for e in errors)
+    ok, errors, _ = validate_graph([{"id": "d", "existing": True, "path": "/stage/d"}], [])
+    assert ok, errors
+    ok, errors, _ = validate_graph([{"id": "d", "path": "/stage/d"}], [])
+    assert any("existing: true to reference the live node at /stage/d" in e for e in errors)
+
+
+# ── I. tuple parms ───────────────────────────────────────────────────
+
+class _Tuple(list):
+    def __init__(self, name, values):
+        super().__init__(values)
+        self._name = name
+
+    def name(self):
+        return self._name
+
+    def eval(self):
+        return tuple(self)
+
+
+def test_writing_one_component_shows_the_whole_tuple():
+    tup = _Tuple("aspectratio", [2.39, 9.0])
+    comp = types.SimpleNamespace(tuple=lambda: tup)
+    scalar = types.SimpleNamespace(tuple=lambda: _Tuple("focal", [50.0]))
+    whole = types.SimpleNamespace(tuple=lambda: _Tuple("t", [0.0, 1.0, 2.0]))
+    node = types.SimpleNamespace(parm=lambda n: {"aspectratiox": comp, "focal": scalar,
+                                                 "t": whole}.get(n))
+    out = stage_noop.tuple_context(node, ["aspectratiox", "focal", "t", "nope"])
+    assert out == [{"parm": "aspectratiox", "tuple": "aspectratio", "value": [2.39, 9.0],
+                    "note": "aspectratio is now (2.39, 9)"}]
+
+
+# ── prim-path convention ─────────────────────────────────────────────
+
+def test_a_disabled_path_parm_names_the_parm_that_sets_the_path():
+    node = _lop(["x"], {"primpath": _Parm(disabled=True)})
+    node._type = _Type("sopcreate")
+    inactive = stage_noop.inactive_parms(node, ["primpath"])
+    assert "pathprefix" in inactive[0]["use_instead"]
+    assert "pathprefix" in stage_noop.warning(None, None, inactive)["note"]
+    matlib = _lop(["x"], {"containerpath": _Parm(hidden=True)})
+    matlib._type = _Type("materiallibrary")
+    assert "matpathprefix" in stage_noop.inactive_parms(matlib, ["containerpath"])[0]["use_instead"]

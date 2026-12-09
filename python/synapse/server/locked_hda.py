@@ -438,12 +438,15 @@ def wrong_network_hint(node_type: str, parent_category: str, parent_path: str,
         if _has("Vop"):
             return ("'%s' is a shader (VOP) node, not a LOP. Create a "
                     "'materiallibrary' LOP in %s and create the shader inside "
-                    "it." % (node_type, base))
+                    "it. Materials land under /materials by default; set "
+                    "matpathprefix only for a path the artist names."
+                    % (node_type, base))
         if _has("Sop"):
             return ("'%s' is a SOP, not a LOP. Create a 'sopcreate' LOP in %s "
                     "and create the SOPs inside <that node>/sopnet/create, "
-                    "ending with an Output (or null) SOP set as display."
-                    % (node_type, base))
+                    "ending with an Output (or null) SOP set as display. Keep "
+                    "its default prim path; for a path the artist names, set "
+                    "pathprefix (not primpath)." % (node_type, base))
     if parent_category == "Object" and _has("Sop"):
         return ("'%s' is a SOP. Create a 'geo' object in %s and create the "
                 "SOP inside it." % (node_type, base))

@@ -888,6 +888,7 @@ TOOL_DEFS: list[tuple] = [
              "input": {"type": "integer", "minimum": 0, "description": "Target input index. Default 0 for built nodes; omitted on existing:true targets appends to a free input. Order matters for merge/sublayer."},
              "output": {"type": "integer", "minimum": 0, "description": "Source output index (default: 0)"},
              "insert": {"type": "boolean", "description": "Splice: replace this occupied input. Allowed only when the node it displaces is also in this graph and feeds the new chain (insert between two existing nodes)."},
+             "replace": {"type": "boolean", "description": "Rewire this occupied input to the new source even if the old upstream then feeds nothing (e.g. turn a fan-out into a chain). The reply names any orphaned upstream."},
          }, "required": ["from", "to"]}, "description": "Connection wiring"},
          "display_node": {"type": "string", "description": "Node id to set display flag (auto-detects if omitted)"},
          "template": {"type": "string", "enum": ["multi_asset_merge", "sublayer_stack", "render_pass_split", "lighting_rig", "hdri_lighting", "instanceable_assets", "variant_selector", "copernicus_lookdev"],

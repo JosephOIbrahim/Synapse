@@ -95,8 +95,10 @@ def _reject_cutting_splices(splices, planned):
             raise SynapseUserError(
                 "insert:true on %s input %d would cut %s output %d out of the stream"
                 % (target, index, displaced[0], displaced[1]),
-                suggestion=("Wire %s output %d into the first new node so the inserted nodes sit between it and %s. "
-                            "Nothing was changed." % (displaced[0], displaced[1], target)))
+                suggestion=("Wire %s output %d into the first new node so the inserted nodes sit between it and %s, "
+                            "or mark the wire replace:true to rewire %s input %d and leave %s unwired there. "
+                            "Nothing was changed." % (displaced[0], displaced[1], target,
+                                                      target, index, displaced[0])))
 
 
 def observed_inputs(node):
@@ -190,13 +192,21 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
         # re-routed through the new nodes and never cut.
         splice = (conn.get("insert") is True and prior is not None
                   and prior[0] != desired[0] and prior[0] in graph_paths)
-        if prior is not None and not splice and (prior[0] != desired[0] or (protected and prior != desired)):
+        # Explicit rewire (replace:true): the occupied input takes the new
+        # source even when that leaves the old upstream feeding nothing. The
+        # handler names any node it orphans. Step 3b, 2026-12-09: a fan-out ->
+        # chain rewire failed 9 times without this.
+        replace = (conn.get("replace") is True and prior is not None
+                   and prior != desired and not splice)
+        if (prior is not None and not splice and not replace
+                and (prior[0] != desired[0] or (protected and prior != desired))):
             raise SynapseUserError("Input %d of %s is already connected to %s output %d"
                                    % (index, paths[target], prior[0], prior[1]),
                                    suggestion=("Choose an unused input or omit input to append to an existing node. "
                                                "To insert between two existing nodes, reference both with "
                                                "existing:true and mark the wire into the downstream one insert:true. "
-                                               "Nothing was changed."))
+                                               "To rewire this input anyway, mark the wire replace:true (the old "
+                                               "upstream is then named if it feeds nothing). Nothing was changed."))
         if splice:
             splices.append((prior, desired[0], paths[target], index))
         claimed.add(key)
@@ -204,7 +214,8 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
         planned.append({"from_id": source, "to_id": target, "from": paths[source],
                         "to": paths[target], "input": index, "output": output,
                         "changed": prior != desired,
-                        "displaced": prior[0] if splice else None})
+                        "displaced": prior[0] if splice else None,
+                        "replaced": prior[0] if replace else None})
     _reject_cutting_splices(splices, planned)
     _check_unordered_gaps(bindings, node_types, occupied, hou)
     _reject_live_cycles(bindings, paths, planned, hou)

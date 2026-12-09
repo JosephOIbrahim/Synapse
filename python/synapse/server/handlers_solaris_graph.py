@@ -721,12 +721,20 @@ def validate_graph(
             errors.append("Every node needs a nonempty string id")
             continue
         if "existing" in spec and not isinstance(spec["existing"], bool):
-            errors.append("Node '%s': existing must be a boolean" % spec["id"])
+            # One error, not two: a bad existing flag must not also read as
+            # "needs a node type" (live step 3b, 2026-12-09).
+            errors.append("Node '%s': existing must be true or false (a boolean)" % spec["id"])
+            continue
         if not spec.get("existing"):
             if "parms" in spec and not isinstance(spec["parms"], dict):
                 errors.append("Node '%s': parms must be an object" % spec["id"])
             if not isinstance(spec.get("type"), str) or not spec["type"]:
-                errors.append("Node '%s' needs a node type" % spec["id"])
+                errors.append(
+                    "Node '%s' needs a node type%s" % (
+                        spec["id"],
+                        ", or existing: true to reference the live node at %s"
+                        % spec["path"] if isinstance(spec.get("path"), str) else
+                        ", or existing: true with a name or path to reference a live node"))
             name = spec.get("name") or spec["id"]
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
                 errors.append("Node '%s' needs a Houdini name using letters, numbers, and underscores" % spec["id"])
@@ -778,6 +786,11 @@ def validate_graph(
                 errors.append("Connection %s must be a nonnegative integer" % field)
         if "insert" in conn and not isinstance(conn["insert"], bool):
             errors.append("Connection insert must be a boolean")
+        if "replace" in conn and not isinstance(conn["replace"], bool):
+            errors.append("Connection replace must be a boolean")
+        if conn.get("replace") is True and conn.get("insert") is True:
+            errors.append("Connection %s -> %s: use insert or replace, not both"
+                          % (from_id, to_id))
         if type(conn.get("input", 0)) is int and ("input" in conn or to_id not in existing_ids):
             slot = (to_id, conn.get("input", 0))
             if slot in claimed_slots:
@@ -1211,6 +1224,7 @@ class SolarisGraphMixin:
             nodes_reused = []
             parms_missed = []
             noop_parms = []   # STAGE-NOOP: written parms the node's mode ignores
+            orphaned = []     # replace:true: old upstream nodes left feeding nothing
             parms_changed = False
             connections_changed = False   # did any wire actually move this build?
             connections_made = []
@@ -1378,6 +1392,15 @@ class SolarisGraphMixin:
                                     suggestion="Inspect the network; no verified connection is claimed.")
                             connections_made.append({"from": actual[0], "to": target.path(),
                                                      "input": link["input"], "output": actual[1]})
+                        # replace:true: name each old upstream that now feeds nothing.
+                        for link in plan["connections"]:
+                            old = link.get("replaced")
+                            old_node = hou.node(old) if old else None
+                            if old_node is not None and not old_node.outputs() \
+                                    and old not in orphaned:
+                                orphaned.append(old)
+                                warnings.append("%s now feeds nothing (replace:true rewired %s input %d)"
+                                                % (old, link["to"], link["input"]))
 
                         # Preserve the artist's comments and positions on reused nodes.
                         created_ids = {entry["id"] for entry in nodes_created}
@@ -1656,6 +1679,7 @@ class SolarisGraphMixin:
                 **({"parent_resolution": parent_plan.receipt()}
                    if parent_plan.changed else {}),
                 **({"noop_parms": noop_parms} if noop_parms else {}),
+                **({"orphaned_upstream": orphaned} if orphaned else {}),
             }
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="solaris_graph:_handle_solaris_build_graph")

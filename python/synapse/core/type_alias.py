@@ -80,7 +80,9 @@ _LIGHT_TYPE = ("Create 'light' and set its lighttype parm to '%s'. It is light::
 _DOME = "Create 'domelight' for environment or fill light."
 _SOPCREATE = ("Make geometry with a 'sopcreate' LOP: create the SOPs inside "
               "<that node>/sopnet/create, ending with an Output (or null) SOP "
-              "set as display. Or use a primitive LOP: 'sphere', 'cube', 'plane'.")
+              "set as display. Keep its default prim path; for a path the "
+              "artist names, set pathprefix (not primpath). Or use a primitive "
+              "LOP: 'sphere', 'cube', 'plane'.")
 
 # Lop misses no rename can fix -> what to create instead. Keyed by the
 # flattened name (no prefix, version or separators). Every type and lighttype
