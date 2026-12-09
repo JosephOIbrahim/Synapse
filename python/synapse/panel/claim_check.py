@@ -43,6 +43,11 @@ READ_ONLY_PREFIXES = ("synapse_inspect", "synapse_recall", "synapse_search",
                       "houdini_scene_info", "houdini_stage_info",
                       "houdini_read_material", "houdini_network_explain",
                       "houdini_capture_viewport", "houdini_get_selection")
+# The tool gateway (tool_gateway.py). synapse_find_tool only lists tools.
+# synapse_call_tool is recorded under the inner tool it ran
+# (tool_gateway.ledger_name); under its own name it ran nothing. Neither
+# backs a claim, so "I deleted X" after a gateway call is still checked.
+NO_BACKING_TOOLS = frozenset({"synapse_find_tool", "synapse_call_tool"})
 # Tools that change the scene but cannot delete, create or connect.
 NARROW_TOOLS = frozenset({"houdini_set_parm", "houdini_set_keyframe",
                           "houdini_layout_network", "houdini_assign_material",
@@ -69,6 +74,8 @@ def _claimed(text: str) -> List[str]:
 
 def _could_back(action: str, tool: str) -> bool:
     if not isinstance(tool, str):
+        return False
+    if tool in NO_BACKING_TOOLS:
         return False
     if tool in BACKING_TOOLS[action]:
         return True
@@ -98,3 +105,205 @@ def claim_note(actions: List[str]) -> Optional[str]:
     return ("\n\nCheck: the reply above says nodes were %s, but no tool call "
             "in this request did that. Look at the network before relying on "
             "it." % words)
+
+
+# ---------------------------------------------------------------------------
+# Claims checked against what the calls returned (5.105.7)
+# ---------------------------------------------------------------------------
+#
+# 5.105.6 seat run, 2026-12-09:
+#   * set_parm aspectratiox=2.39 left aspectratioy at 9; the answer said
+#     "aspect ratio 2.39". The reply's tuple_values read (2.39, 9).
+#   * answers opening "Done." after the request's last scene call had failed.
+# Neither is a delete/create/connect claim, so unbacked_claims stayed quiet.
+# These read the request's calls and results from the stored conversation.
+
+import json as _json
+
+_NUMBER = r"-?\d+(?:\.\d+)?"
+_RATIO_RE = re.compile(r"(%s)\s*[:x×]\s*(%s)" % (_NUMBER, _NUMBER))
+_NUMBER_RE = re.compile(_NUMBER)
+_DONE_RE = re.compile(
+    r"(?:^|[.!?]\s+)(?:done|all set|finished|completed?)\b"
+    r"|\bI(?:'ve| have)?\s+(?:also\s+|now\s+|then\s+)?(?:set|updated|changed|applied|configured)\b",
+    re.I | re.M)
+_ADMITS_RE = re.compile(
+    r"\b(?:fail\w*|couldn't|could not|can't|cannot|error\w*|didn't|did not|unable|"
+    r"not found|wasn't|was not|miss\w*|refused|not applied|no such)\b", re.I)
+_CLOSE = 1e-3
+
+
+def _is_typed_message(message) -> bool:
+    if not isinstance(message, dict) or message.get("role") != "user":
+        return False
+    content = message.get("content")
+    if isinstance(content, str):
+        return True
+    return isinstance(content, list) and not any(
+        isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+
+
+def _result_value(content):
+    if isinstance(content, list):
+        content = "\n".join(b.get("text") or "" for b in content
+                            if isinstance(b, dict) and b.get("type") == "text")
+    if isinstance(content, str):
+        try:
+            return _json.loads(content)
+        except (ValueError, TypeError):
+            return content
+    return content
+
+
+def request_calls(messages) -> List[dict]:
+    """The calls of the current request, in order: ``{"name", "input",
+    "is_error", "result"}``. The request starts at the last message the
+    artist typed; ``result`` is the decoded tool_result content."""
+    messages = [m for m in messages or () if isinstance(m, dict)]
+    start = 0
+    for index in range(len(messages) - 1, -1, -1):
+        if _is_typed_message(messages[index]):
+            start = index
+            break
+    calls: List[dict] = []
+    by_id: Dict[str, dict] = {}
+    for message in messages[start:]:
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                call = {"name": block.get("name"), "input": block.get("input") or {},
+                        "is_error": None, "result": None}
+                calls.append(call)
+                if isinstance(block.get("id"), str):
+                    by_id[block["id"]] = call
+            elif block.get("type") == "tool_result":
+                call = by_id.get(block.get("tool_use_id"))
+                if call is not None:
+                    call["is_error"] = bool(block.get("is_error"))
+                    call["result"] = _result_value(block.get("content"))
+    return calls
+
+
+def _close(a, b) -> bool:
+    try:
+        return abs(float(a) - float(b)) <= _CLOSE * max(1.0, abs(float(b)))
+    except (TypeError, ValueError):
+        return False
+
+
+def _fmt(value) -> str:
+    try:
+        return ("%g" % float(value))
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _tuples(calls) -> Dict[str, list]:
+    """Tuple name -> its latest value read back in this request."""
+    out: Dict[str, list] = {}
+    for call in calls:
+        result = call.get("result")
+        if call.get("is_error") is not False or not isinstance(result, dict):
+            continue
+        for entry in result.get("tuple_values") or ():
+            if (isinstance(entry, dict) and isinstance(entry.get("tuple"), str)
+                    and isinstance(entry.get("value"), list)):
+                out[entry["tuple"]] = entry["value"]
+    return out
+
+
+def _mention(name: str):
+    """A tuple's name as prose may write it: 'aspectratio' or 'aspect ratio'."""
+    letters = [re.escape(c) for c in name if c.isalnum()]
+    return re.compile(r"(?<![A-Za-z'’])" + r"[\s_]?".join(letters) + r"(?![A-Za-z])", re.I)
+
+
+def _consistent(claim, value) -> bool:
+    numbers = [v for v in value if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if len(numbers) != len(value) or not numbers:
+        return True     # not a numeric tuple: nothing to compare
+    if isinstance(claim, tuple):
+        return len(numbers) >= 2 and _close(claim[0], numbers[0]) and _close(claim[1], numbers[1])
+    if all(_close(claim, v) for v in numbers):
+        return True
+    if len(numbers) == 2 and numbers[1] and _close(claim, numbers[0] / numbers[1]):
+        return True     # "aspect ratio 2.39" for (2.39, 1) or (4.78, 2)
+    # Only a number that is one of the components is a claim about this tuple.
+    return not any(_close(claim, v) for v in numbers)
+
+
+def tuple_mismatches(text: str, calls) -> List[str]:
+    """Sentences for each tuple the reply states a value for that the call's
+    read-back ``tuple_values`` contradicts."""
+    found: List[str] = []
+    text = text or ""
+    for name, value in _tuples(calls).items():
+        if sum(c.isalpha() for c in name) < 3:
+            continue    # 't', 'r', 's': too short to find in prose without guessing
+        for match in _mention(name).finditer(text):
+            near = text[max(0, match.start() - 40):match.end() + 40]
+            after = text[match.end():match.end() + 40]
+            ratio = _RATIO_RE.search(near)
+            if ratio:
+                claim = (ratio.group(1), ratio.group(2))
+                said = "%s:%s" % claim
+            else:
+                number = _NUMBER_RE.search(after)
+                if not number:
+                    continue
+                claim, said = number.group(0), number.group(0)
+            if not _consistent(claim, value):
+                found.append("the reply says %s is %s, but it reads (%s)"
+                             % (name, said, ", ".join(_fmt(v) for v in value)))
+                break
+    return found
+
+
+def _changes_scene(name) -> bool:
+    return isinstance(name, str) and not name.startswith(READ_ONLY_PREFIXES)
+
+
+def done_after_error(text: str, calls) -> bool:
+    """True when the reply says the work is done, the request's last
+    scene-changing call failed, and the reply does not say anything failed."""
+    if not _DONE_RE.search(text or "") or _ADMITS_RE.search(text or ""):
+        return False
+    changing = [c for c in calls if _changes_scene(c.get("name"))]
+    return bool(changing) and changing[-1].get("is_error") is True
+
+
+def reply_findings(text: str, messages) -> Dict[str, list]:
+    """Everything the reply claims that this request's calls do not back:
+    ``{"unbacked": [actions], "tuples": [sentences], "done_after_error": [..]}``."""
+    calls = request_calls(messages)
+    succeeded = [c.get("name") for c in calls if c.get("is_error") is False]
+    findings: Dict[str, list] = {}
+    unbacked = unbacked_claims(text, succeeded)
+    if unbacked:
+        findings["unbacked"] = unbacked
+    tuples = tuple_mismatches(text, calls)
+    if tuples:
+        findings["tuples"] = tuples
+    if done_after_error(text, calls):
+        last = [c for c in calls if _changes_scene(c.get("name"))][-1]
+        findings["done_after_error"] = [last.get("name")]
+    return findings
+
+
+def reply_note(text: str, messages) -> Optional[str]:
+    """The line shown under the answer for any finding, or None."""
+    findings = reply_findings(text, messages)
+    lines = []
+    if findings.get("unbacked"):
+        lines.append(claim_note(findings["unbacked"]).strip())
+    for sentence in findings.get("tuples", ()):
+        lines.append("Check: %s." % sentence)
+    if findings.get("done_after_error"):
+        lines.append("Check: the reply says it is done, but the last change in this "
+                     "request (%s) failed. Look at the node before relying on it."
+                     % findings["done_after_error"][0])
+    return ("\n\n" + "\n".join(lines)) if lines else None

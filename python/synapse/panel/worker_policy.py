@@ -185,14 +185,32 @@ TINY_WINDOW_DROPS = (
 )
 
 
-def fit_roster_to_window(tools, window):
+# Setting: advertise the tool gateway (panel/tool_gateway.py) on the short
+# roster. Off unless set to 1/true/on. Off by default because the 16,384
+# roster has no room for it (tests/test_history_fits_window.py pins the
+# history room; the two gateway schemas are about 750 characters).
+_GATEWAY_ENV_VAR = "SYNAPSE_WORKER_TOOL_GATEWAY"
+
+
+def gateway_advertised() -> bool:
+    """Whether the short roster advertises the tool gateway (the setting)."""
+    return os.environ.get(_GATEWAY_ENV_VAR, "").strip().lower() in ("1", "true", "on")
+
+
+def fit_roster_to_window(tools, window, *, gateway=None):
     """The roster to advertise to a model with ``window`` tokens of context.
 
     Unknown window (None, 0) or a window above SMALL_WINDOW_TOKENS: ``tools``
     unchanged. Otherwise only the COMPACT_WORKER_TOOLS among ``tools``, in
     ``tools`` order, less TINY_WINDOW_DROPS when the window is
     TINY_WINDOW_TOKENS or smaller; if none of them is present (a custom
-    allowlist), the roster is left as it is rather than emptied."""
+    allowlist), the roster is left as it is rather than emptied.
+
+    ``gateway`` (None reads the SYNAPSE_WORKER_TOOL_GATEWAY setting, off by
+    default): when on, a short roster above TINY_WINDOW_TOKENS also gets the
+    gateway tools the worker policy allows (panel/tool_gateway.py), so the
+    tools left out stay reachable by name. A tiny window never gets them: its
+    roster is the size the 8,192-token measurement allowed."""
     if not isinstance(window, int) or isinstance(window, bool) or window <= 0:
         return list(tools)
     if window > SMALL_WINDOW_TOKENS:
@@ -201,7 +219,17 @@ def fit_roster_to_window(tools, window):
     if window <= TINY_WINDOW_TOKENS:
         keep -= set(TINY_WINDOW_DROPS)
     compact = [_small_window_text(t) for t in tools if t.get("name") in keep]
-    return compact or list(tools)
+    if not compact:
+        return list(tools)
+    if gateway is None:
+        gateway = gateway_advertised()
+    if gateway and window > TINY_WINDOW_TOKENS:
+        from synapse.panel.tool_gateway import gateway_tool_definitions
+        present = {t.get("name") for t in compact}
+        compact += [t for t in gateway_tool_definitions()
+                    if t["name"] not in present
+                    and is_gateway_allowed_for_worker(t["name"])[0]]
+    return compact
 
 
 # Shorter static text a small-window model is shown for two short-roster tools
@@ -427,6 +455,56 @@ def demo_tool_definitions() -> list[dict]:
                      "input_schema": deepcopy(RUN_RECIPE_INPUT_SCHEMA)}]
 
 
+# Work the panel model hands to the artist (Joe, 2026-12-09: "Block them for
+# the panel"): TOP cooks, wedges, HDA installs, and anything else that
+# renders or writes files outside SYNAPSE's own stores. Refused in every mode
+# except the opt-in unrestricted mode (which also skips the same-request
+# delete rule). Each reason is what the artist reads, and the model re-plans
+# from it. Several of these were already refused by their gate; they are
+# listed so the refusal holds if a gate changes, and reads plainly.
+_COOK = ("I can't run TOP cooks from the panel. Run it yourself from the TOP "
+         "network (right-click > Cook), or ask me to set it up.")
+_WEDGE = ("I can't run wedges from the panel. Build and cook the Wedge TOP "
+          "yourself in the TOP network, and I can tell you which parameters "
+          "to vary.")
+_HDA = ("I can't create or change digital assets from the panel, because that "
+        "writes the asset file. Use the Assets menu yourself, or ask me which "
+        "parameters to promote.")
+_RENDER = ("I can't render from the panel. Render it yourself from the ROP "
+           "(Render to Disk), or ask me to check the render settings first.")
+_FARM = ("I can't send work to the render farm from the panel. Submit it "
+         "yourself, or ask me to check the scene first.")
+_FILES = ("I can't write files to disk from the panel. Save or export it "
+          "yourself, or ask me what it should contain.")
+PANEL_BLOCKED_TOOLS = {
+    "tops_cook_node": _COOK,              # cooks a TOP node
+    "tops_generate_items": _COOK,         # runs a TOP node's generate step
+    "tops_resume_cook": _COOK,            # restarts a paused cook
+    "tops_batch_cook": _COOK,             # cooks TOP nodes in sequence
+    "tops_cook_and_validate": _COOK,      # cooks, dirties and re-cooks
+    "cops_batch_cook": ("I can't batch-cook nodes from the panel. Cook them "
+                        "yourself, or ask me which ones need it."),  # COP cooks
+    "houdini_wedge": _WEDGE,              # cooks a TOPs wedge
+    "tops_setup_wedge": _WEDGE,           # builds a Wedge TOP to cook
+    "houdini_hda_create": _HDA,           # installs a new .hda file
+    "houdini_hda_package": _HDA,          # creates and installs an .hda file
+    "houdini_hda_promote_parm": _HDA,     # rewrites the HDA definition on disk
+    "houdini_hda_set_help": _HDA,         # rewrites the HDA definition on disk
+    "houdini_render": _RENDER,            # renders a frame
+    "synapse_safe_render": _RENDER,       # renders a frame
+    "synapse_render_sequence": _RENDER,   # renders frames
+    "synapse_render_progressively": _RENDER,  # renders passes
+    "synapse_autonomous_render": _RENDER,  # renders through TOPs
+    "houdini_shot_render_ready": _RENDER,  # ends in safe_render
+    "tops_render_sequence": _RENDER,      # renders frames through TOPs
+    "tops_multi_shot": _RENDER,           # builds and renders shots in TOPs
+    "synapse_farm_prepare": _FARM,        # writes a saved-scene package
+    "synapse_farm_submit": _FARM,         # renders on the farm
+    "synapse_write_report": _FILES,       # writes a file to the reports dir
+    "synapse_solaris_shotsetup_karma_xpu": _FILES,  # writes .usd layer files
+}
+
+
 # Tools the standard-mode worker may call ONLY on nodes the same request
 # created (core/request_scope.py). Joe's ruling 2026-12-09: the panel worker
 # may delete what it made this request; any other delete stays the artist's.
@@ -435,6 +513,31 @@ def demo_tool_definitions() -> list[dict]:
 # did not create) the call is refused with the nodes named. Value: the
 # argument names that carry node paths.
 REQUEST_SCOPED_TOOLS = {"houdini_delete_node": ("node",)}
+
+
+# The tool gateway (panel/tool_gateway.py): find a permitted tool by words,
+# call one by name. Neither is in TOOL_DEFS, so is_tool_allowed_for_worker
+# refuses both as unknown: a worker that does not route them (no hook) never
+# dispatches them. The worker's hook asks is_gateway_allowed_for_worker. The
+# gateway grants nothing: the call tool hands the inner call back to the
+# worker's own dispatch, where it meets every check a direct call meets.
+GATEWAY_TOOLS = frozenset({"synapse_find_tool", "synapse_call_tool"})
+
+
+def is_gateway_allowed_for_worker(tool_name: str, *, profile: str | None = None
+                                  ) -> tuple[bool, str]:
+    """Whether the worker may use gateway tool ``tool_name``. The allowlist
+    ceiling applies; demo and proposal modes, whose surfaces are declared
+    tool by tool, refuse it; strict, standard and unrestricted allow it."""
+    if tool_name not in GATEWAY_TOOLS:
+        return False, "not a tool gateway tool"
+    allowlist = active_tool_allowlist()
+    if allowlist is not None and tool_name not in allowlist:
+        return False, "outside the configured worker tool allowlist"
+    mode = resolve_mode(profile)
+    if mode in (_MODE_DEMO, _MODE_PROPOSAL):
+        return False, "%s mode: the tool gateway is not available" % mode
+    return True, "tool gateway: each call it makes is checked as a direct call"
 
 
 def _scoped_targets(tool_name: str, tool_input) -> list:
@@ -509,6 +612,11 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
     allowlist = active_tool_allowlist()
     if allowlist is not None and tool_name not in allowlist:
         return False, "outside the configured worker tool allowlist"
+
+    # Cooks, wedges, HDA installs, renders and file writes: the artist's to
+    # run, in every mode but unrestricted (PANEL_BLOCKED_TOOLS).
+    if tool_name in PANEL_BLOCKED_TOOLS and mode != _MODE_UNRESTRICTED:
+        return False, PANEL_BLOCKED_TOOLS[tool_name]
 
     if mode == _MODE_PROPOSAL:
         # Proposal interfaces declare intent; application belongs to the host.

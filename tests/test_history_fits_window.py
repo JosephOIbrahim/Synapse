@@ -519,7 +519,8 @@ def test_the_live_session_completes_without_a_refusal(panel):
     assert _result_sizes(worker._messages) == [2000, 32_000]
     # The newest result is sent, cut (12-09: the append-only view may have
     # summarized the build before it into its history note).
-    assert 2000 < _result_sizes(service.accepted[-1][1])[-1] < 32_000
+    # Cut to the reply budget (panel/model_reply.REPLY_BUDGET_CHARS), structurally.
+    assert 0 < _result_sizes(service.accepted[-1][1])[-1] <= 2000 + 200
     assert worker._messages[-1]["content"][0]["text"] == "Done."
     # The next task, same conversation, as the panel starts it.
     service.replies = [_use(2, "synapse_recall"), _DONE]
@@ -566,7 +567,8 @@ def test_dense_text_is_refused_then_fits(panel, density):
     assert worker._messages[-1]["content"][0]["text"] == "Done."
     assert len(service.accepted) == 3 and all(count <= WINDOW for count, _ in service.accepted)
     assert len(service.refused) <= 3 * 2                  # at most three refits a request
-    assert service.refused or density > 2           # near 1 character a token the estimate cannot hold
+    # With each result cut to the 2,000-char reply budget, a two-call task fits
+    # even near 1 character a token; when it does not, the refusal path above holds.
     assert worker._fit_cap_chars is None                  # a cap is for the request that was refused
     assert _result_sizes(worker._messages) == [9000, 9000]
     for _, sent in service.accepted:

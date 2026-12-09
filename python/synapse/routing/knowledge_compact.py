@@ -30,9 +30,12 @@ returns the full parameter list.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 # The whole serialized reply (json.dumps of the returned dict) stays under this.
 COMPACT_CAP = 1500
@@ -114,7 +117,8 @@ def catalog_root(rag_root: Optional[Path], build: Optional[str]) -> Optional[Pat
     try:
         from ..validation.catalog import default_catalog
         return default_catalog().root
-    except Exception:  # noqa: BLE001 - no catalogue is an honest "not found"
+    except Exception as exc:  # noqa: BLE001 - no catalogue is an honest "not found"
+        logger.debug("compact lookup: no default catalogue: %s", exc)
         return None
 
 
@@ -143,7 +147,8 @@ def _type_index(root: Path) -> Dict[str, List[str]]:
 def _signature(root: Path, category: str, ntype: str) -> Optional[List[dict]]:
     try:
         from ..validation.catalog import Catalog
-    except Exception:  # noqa: BLE001
+    except ImportError as exc:
+        logger.debug("compact lookup: catalogue reader unavailable: %s", exc)
         return None
     return Catalog(root).signature(category, ntype)
 
@@ -153,7 +158,8 @@ def _type_label(root: Path, category: str, ntype: str) -> str:
         from ..validation.catalog import _load_types
         entry = (_load_types(str(root), category) or {}).get(ntype) or {}
         return str(entry.get("label") or "")
-    except Exception:  # noqa: BLE001
+    except (ImportError, AttributeError, TypeError) as exc:
+        logger.debug("compact lookup: no label for %s/%s: %s", category, ntype, exc)
         return ""
 
 
@@ -425,7 +431,8 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
     if stems:
         try:
             docs = _corpus_docs(corpus_entry, visible)
-        except Exception:  # noqa: BLE001 - notes are a bonus, never a failure
+        except Exception as exc:  # noqa: BLE001 - notes are a bonus, never a failure
+            logger.debug("compact lookup: corpus notes for %s skipped: %s", ntype, exc)
             docs = {}
     curated = {pname: text for (t, pname), text in CURATED_NOTES.items()
                if t == ntype}
@@ -507,8 +514,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
             from . import solaris_recipes as _recipes
             if _recipes.match(set(index_obj._tokenize(query.lower()))):
                 tokens = []
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001 - the recipe check is advisory
+            logger.debug("compact lookup: recipe match skipped: %s", exc)
     rest: List[str] = []
     if root is not None and root.is_dir():
         index = _type_index(root)
@@ -547,7 +554,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     full_query = query if not words else "%s %s" % (query, words)
     try:
         result = index_obj.lookup(full_query, **({"context": ctx} if ctx else {}))
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - an unanswerable query is not-found
+        logger.debug("compact lookup: fallback lookup failed for %r: %s", full_query, exc)
         result = None
     if result is None or not getattr(result, "found", False):
         return _reply("Not found: '%s' is not a node type here and no guide "
