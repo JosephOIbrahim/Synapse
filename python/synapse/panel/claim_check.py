@@ -286,13 +286,13 @@ def done_after_error(text: str, calls) -> bool:
 # statements of where the flag IS are read; advice ("you'll need to move the
 # display flag", "set the display flag on X") and conditionals are not claims.
 
-_NODE = r"(?<![\w/])[`'\"*]*(?P<name>/?[A-Za-z_][\w./-]*)[`'\"*]*"
+_NODE = r"(?<![\w/])(?P<mark>[`'\"*]*)(?P<name>/?[A-Za-z_][\w./-]*)[`'\"*]*"
 _DISPLAY_CLAIMS = (
     # "light_merge, which is now the display node", "X is still the display"
     re.compile(_NODE + r",?\s+(?:(?:which|that)\s+)?(?:is|has\s+become|became)\s+"
                r"(?:now\s+|currently\s+|still\s+)?(?:set\s+as\s+)?the\s+display\b", re.I),
     # "the display flag is now on X", "the display flag stayed on X"
-    re.compile(r"\bdisplay\s+flag\s+(?:is|was|has\s+been|now\s+sits|sits|stays|stayed|"
+    re.compile(r"\bdisplay\s+flag\s+(?:is|has\s+been|now\s+sits|sits|stays|stayed|"
                r"remains|remained|moved|went)\s+(?:now\s+|still\s+)?(?:on|at|to)\s+" + _NODE,
                re.I),
     # "I set the display flag on X", "I've moved the display flag to X"
@@ -315,7 +315,37 @@ def _base(name: str) -> str:
     return name.rstrip(".,;:!?").rstrip("/").rsplit("/", 1)[-1].lower()
 
 
-def display_claims(text: str) -> List[str]:
+def _looks_like_node(name: str, marked: bool, known) -> bool:
+    """A plain noun ("library", "merge", "null") is prose, not a node name.
+    A name counts when it was quoted or bolded, has '_', '/' or a digit, or
+    is a node this request's calls named."""
+    return bool(marked or re.search(r"[_/\d]", name) or _base(name) in known)
+
+
+def _known_nodes(calls) -> set:
+    """Basenames of every path string in this request's inputs and results."""
+    found: set = set()
+
+    def walk(value, depth=0):
+        if depth > 6 or len(found) > 2000:
+            return
+        if isinstance(value, str):
+            if value.startswith("/") and " " not in value:
+                found.add(_base(value))
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item, depth + 1)
+        elif isinstance(value, list):
+            for item in value[:500]:
+                walk(item, depth + 1)
+
+    for call in calls:
+        walk(call.get("input"))
+        walk(call.get("result"))
+    return found
+
+
+def display_claims(text: str, known=frozenset()) -> List[str]:
     """Node names the reply states hold the display flag."""
     text = text or ""
     names: List[str] = []
@@ -323,6 +353,8 @@ def display_claims(text: str) -> List[str]:
         for match in pattern.finditer(text):
             name = match.group("name").rstrip(".,;:!?")
             if not name or _base(name) in _NOT_A_NODE:
+                continue
+            if not _looks_like_node(name, bool(match.group("mark")), known):
                 continue
             clause_start = max(text.rfind(c, 0, match.start()) for c in ".!?\n") + 1
             if _NOT_A_CLAIM.search(text[clause_start:match.start()]):
@@ -357,7 +389,10 @@ def display_mismatches(text: str, calls) -> List[str]:
     reported = _reported_display(calls)
     if reported is None:
         return []
-    for name in display_claims(text):
+    claimed = display_claims(text, _known_nodes(calls))
+    if any(_base(name) == _base(reported) for name in claimed):
+        return []       # the reply names the true node somewhere: no contradiction
+    for name in claimed:
         if _base(name) != _base(reported):
             return ["the reply says %s is the display node, but the last result reports "
                     "the display flag on %s" % (name, reported)]

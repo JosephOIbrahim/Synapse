@@ -52,10 +52,10 @@ _LAYOUT = [("/World", "Xform"), ("/World/geo", "Xform"), ("/materials", "Scope")
            ("/materials/old_shader", "Material")]
 
 
-def _real_stage():
+def _real_stage(layout=_LAYOUT):
     from pxr import Usd, UsdGeom, UsdShade
     stage = Usd.Stage.CreateInMemory()
-    for path, kind in _LAYOUT:
+    for path, kind in layout:
         if kind == "Material":
             UsdShade.Material.Define(stage, path)
         elif kind == "Scope":
@@ -93,8 +93,8 @@ class _FakePrim:
 
 
 class _FakeStage:
-    def __init__(self):
-        self.prims = {p: _FakePrim(self, p, k) for p, k in _LAYOUT}
+    def __init__(self, layout=_LAYOUT):
+        self.prims = {p: _FakePrim(self, p, k) for p, k in layout}
 
     def GetPrimAtPath(self, path):
         prim = self.prims.get(path)
@@ -107,18 +107,29 @@ class _FakeStage:
 
 
 @pytest.fixture(params=["real", "fake"])
-def stage(request, monkeypatch):
+def make_stage(request, monkeypatch):
+    """A factory for a stage with a given layout, real or fake."""
     if request.param == "real":
         if _real_pxr() is None:
             pytest.skip("pxr not installed")
-        return _real_stage()
-    fake = _FakeStage()
-    usd = SimpleNamespace(PrimRange=lambda root: fake.descendants(str(root.GetPath())))
+        return _real_stage
+    holder = {}
+    usd = SimpleNamespace(
+        PrimRange=lambda root: holder["stage"].descendants(str(root.GetPath())))
     pxr = types.ModuleType("pxr")
     pxr.Usd = usd
     pxr.UsdShade = SimpleNamespace(Material=_FakeMaterial)
     monkeypatch.setitem(sys.modules, "pxr", pxr)
-    return fake
+
+    def make(layout=_LAYOUT):
+        holder["stage"] = _FakeStage(layout)
+        return holder["stage"]
+    return make
+
+
+@pytest.fixture
+def stage(make_stage):
+    return make_stage()
 
 
 class _Matlib:
@@ -171,6 +182,15 @@ def test_ambiguous_contains_is_not_a_guess(stage):
     """'o' is in glossy_red and old_shader (and product's matte_grey: no)."""
     got = hm._query_material_usd_path(_Matlib(stage), "o")
     assert got["material_usd_path_verified"] is False
+
+
+def test_uncategorised_name_beside_a_category_copy_is_verified(make_stage):
+    """No category: /materials/matte_grey is the expected path. A second
+    matte_grey under /materials/product must not make it ambiguous."""
+    st = make_stage(_LAYOUT + [("/materials/matte_grey", "Material")])
+    got = hm._query_material_usd_path(_Matlib(st), "matte_grey")
+    assert got == {"material_usd_path": "/materials/matte_grey",
+                   "material_usd_path_verified": True}
 
 
 def test_missing_material_is_a_reported_miss(stage):

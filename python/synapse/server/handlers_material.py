@@ -173,7 +173,7 @@ def _query_material_usd_path(matlib_node, desired_name: str,
         if stage is None:
             reason = "the material library has no stage after cooking"
         else:
-            found = _find_material_path(stage, desired_name, expected_path)
+            found = _find_material_path(stage, desired_name, fallback)
             if found:
                 result["material_usd_path"] = found
                 result["material_usd_path_verified"] = True
@@ -220,11 +220,14 @@ def _check_material_path(stage, material_path: str) -> Dict:
                 material_path, prim.GetTypeName() or "typeless prim")
         else:
             what = "no prim at %s on the stage this node reads" % material_path
+        available = _listed_materials(stage)
+        hint = ("Use one of materials_available." if available
+                else "No Material prims are under %s yet." % _MATERIALS_ROOT)
         return {
             "material_path_verified": False,
             "material_error": "material not found: %s, so the assignment binds "
-                              "nothing. Use one of materials_available." % what,
-            "materials_available": _listed_materials(stage),
+                              "nothing. %s" % (what, hint),
+            "materials_available": available,
         }
     except Exception as exc:
         _log.warning("_check_material_path: could not check %s: %s", material_path, exc)
