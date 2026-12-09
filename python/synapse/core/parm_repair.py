@@ -88,7 +88,9 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
             if bare.lower().startswith(ns):
                 bare = bare[len(ns):]
         bare = bare.strip()
-        if bare and bare != given and ":" not in bare:
+        # At least three letters, as for the glued prefix below: 'inputs:tx'
+        # or 'light:s' must not reach an OBJ transform.
+        if len(bare) >= 3 and bare != given and ":" not in bare:
             stems += [bare, _DOUBLED.sub(r"\1", bare)]
     flat_aliases = {_SEPARATORS.sub("", k.lower()): v for k, v in aliases.items()}
 

@@ -311,11 +311,11 @@ def _menu_tokens(node, name: str):
     parm = node.parm(name)
     if parm is None:
         return None
-    # hou.Parm.menuItems evaluates a script-built menu; the template holds
-    # only static items, so a script menu would read as no menu at all.
-    items = parm.menuItems() if hasattr(parm, "menuItems") else ()
-    if not items and hasattr(parm.parmTemplate(), "menuItems"):
-        items = parm.parmTemplate().menuItems()
+    # The template's static items. hou.Parm.menuItems would also evaluate a
+    # script-built menu, but it raises OperationFailed on a parm with no menu
+    # (harness/probes/hd1_physical_frame.py), which would refuse every repaired
+    # write; a script menu therefore reads as no menu (a stated limit).
+    items = parm.parmTemplate().menuItems() if hasattr(parm.parmTemplate(), "menuItems") else ()
     return list(items) or None
 
 

@@ -293,15 +293,31 @@ def test_energy_never_lands_on_exposure_with_the_real_alias_table():
         assert got == USD_PARM_ALIASES["intensity"], given
 
 
-def test_menu_tokens_read_a_script_built_menu():
+@pytest.mark.parametrize("given", ["inputs:s", "light:s", "inputs:tx", "light:tx", "light:t", "light:r"])
+def test_a_namespace_never_leaves_a_transform_name(given):
+    assert cres(given, {"s", "r", "t", "tx", "sx", "light_intensity"}) is None
+
+
+@pytest.mark.parametrize("given", ["Inputs:Intensity", "LIGHT:INPUTS:intensity", "light:intensity"])
+def test_the_light_namespaces_are_dropped_in_any_case(given):
+    assert res(given, LIGHT2) == INT
+
+
+def test_a_repaired_write_reads_a_menu_parm_but_not_a_plain_one(monkeypatch):
+    # hou.Parm.menuItems raises on a parm with no menu; the menu check reads
+    # only the template, so a repaired write onto a plain parm still lands.
     from synapse.server.handler_helpers import _menu_tokens
 
-    class _ScriptMenuParm:
+    class _Raising:
         def menuItems(self):
-            return ("a", "b")
+            raise RuntimeError("OperationFailed: parm has no menu")
 
         def parmTemplate(self):
-            return _MenuTemplate(())  # a script menu: the template holds no items
+            return SimpleNamespace()
 
-    node = SimpleNamespace(parm=lambda n: _ScriptMenuParm())
-    assert _menu_tokens(node, "mode") == ["a", "b"]
+    assert _menu_tokens(SimpleNamespace(parm=lambda n: _Raising()), "intensity") is None
+
+
+@pytest.mark.parametrize("given", ["inputs:fov", "light:fov", "lightfov", "light_fov"])
+def test_three_letters_left_is_enough(given):
+    assert cres(given, {"fov"}) == "fov"
