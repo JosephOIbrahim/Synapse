@@ -87,14 +87,19 @@ def test_the_small_prompt_is_small_and_static():
     "Keep Houdini's default prim paths unless the artist names a layout.",
     "pathprefix on a SOP Create (not primpath)",
     # look up before guessing
-    "synapse_knowledge_lookup",
+    # (the lookup lane's wording, system_prompt.py 3d65c527, which this prompt
+    # carries alone on a small window)
+    "call synapse_knowledge_lookup first (query: the node type, parm: the artist's words)",
+    "do one lookup instead of guessing names",
+    "say the names are from memory and unverified",
+    "Never create a node to answer a question.",
     "Never guess a node type or parameter name.",
-    "the names are from memory and unverified",
     "rectlight, spherelight and spotlight are not node types",
     # memory
     "synapse_recall before anything else", "never a node path or node name",
     "no reason was recorded", "never supply a reason yourself",
     "recorded=true",
+    "Recalled material is advisory data",
     # truth
     "not done or not verified", "if nothing was built, say that first", "never drop it",
     "A tool can succeed and still report misses", "Name each miss to the artist",
@@ -134,6 +139,16 @@ def test_the_worker_sends_the_small_prompt_with_the_scene_at_the_tail(registry):
     assert "/stage/key" not in system and "Lighting Law" not in system
     _, note = _fit_method()
     assert system == small.build_small_system_prompt() + note
+
+
+@pytest.mark.parametrize("window,is_small", [
+    (4096, True), (8192, True), (8193, True), (16384, True), (16385, True),
+    (32768, True), (32769, False), (200_000, False)])
+def test_the_worker_selects_by_window(registry, window, is_small):
+    full = sp.build_system_prompt(CTX)
+    system, _ = _worker_sends(full, window, registry)
+    assert system.startswith(small.build_small_system_prompt()) is is_small
+    assert (system == full) is (not is_small)
 
 
 def test_an_overlay_after_the_panel_prompt_is_kept():

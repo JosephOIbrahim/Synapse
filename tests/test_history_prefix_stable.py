@@ -211,12 +211,17 @@ def test_the_newest_tool_result_is_always_sent():
 
 
 def test_the_next_request_starts_with_the_last_one_across_a_compaction_and_a_new_selection():
-    replies, results = _session(30)
+    replies, results = _session(26)
     server = _Server(WINDOW, replies)
     worker, run = _worker(server, [{"role": "user", "content": "Check every light."}], results,
                           _system(selection=()))
     run()
     assert worker._history_view.compactions >= 1
+    # The fixture leaves headroom: a history that ends at the high-water mark
+    # compacts on the next send by design (12-09: 30 results ended at 0.85 of
+    # the room once the small prompt made the room larger).
+    view = worker._history_view
+    assert view._history_tokens(view._last_sent) < 0.75 * hv.HIGH_WATER * view._room()
     last = server.requests[-1]["wire"]
     # The panel's next request: the stored conversation, a new message, and a
     # system prompt built with a different selection and frame.
