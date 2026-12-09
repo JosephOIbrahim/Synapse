@@ -390,7 +390,7 @@ PYTHON_NODE_REFUSAL = ("I can't create or edit Python nodes from the panel; "
 _CODE_EXPRESSION_REFUSAL = (
     "I can't put an expression that runs code (pythonexprs, run, system, "
     "execute, eval) into a parameter from the panel. You can add it "
-    "yourself, or I can do it with VEX.")
+    "yourself, or I can set a plain value.")
 
 # Node types whose cook runs Python held in a parameter, by category, as core
 # names (no namespace, no version: kinefx::rigpython reads rigpython).
@@ -475,7 +475,7 @@ _CODE_PARM_KEYS = frozenset(
 # button (a Button: writing it is refused too, harmlessly).
 SHELL_NODE_REFUSAL = ("I can't create or edit nodes that run shell commands "
                       "from the panel; that runs code. You can add it "
-                      "yourself, or I can do it with VEX.")
+                      "yourself.")
 SHELL_NODE_TYPES = {
     "Driver": ("shell",),
     "Sop": ("unix",),
@@ -511,6 +511,10 @@ _PARM_DICT_KEYS = ("parms", "parameters", "params", "settings",
 _VALUE_KEYS = ("value", "val", "v", "values")
 # Read-only by flag but its payload is what synapse_instantiate_graph builds.
 _ALWAYS_INSPECTED = frozenset({"synapse_propose_graph"})
+# Tools whose strings are notes in SYNAPSE's own memory, never a parm: a
+# backtick there is text. Their type and parm keys are still read.
+_TEXT_ONLY_TOOLS = frozenset({"synapse_add_memory", "synapse_memory_write",
+                              "synapse_decide"})
 _MAX_INSPECT_DEPTH = 32
 
 
@@ -555,8 +559,13 @@ def _parm_folds(parm_name) -> set:
     if not isinstance(parm_name, str):
         return set()
     from synapse.core.parm_repair import _forms
-    names = {parm_name, parm_name.strip()}
+    # hou.Node.parm() takes a relative path ('py1/python' from the parent
+    # resolves the child's parm on 22.0.400, hython probe 2026-12-09): the
+    # name is what follows the last '/'.
+    leaf = parm_name.strip().rsplit("/", 1)[-1]
+    names = {parm_name, parm_name.strip(), leaf}
     names.update(_forms(parm_name.strip(), {}))
+    names.update(_forms(leaf, {}))
     folds = set()
     for name in names:
         folded = _SEPARATORS_RE.sub("", name.replace("#", "").lower())
@@ -678,6 +687,10 @@ def python_node_decision(tool_name: str, tool_input) -> tuple[bool, str]:
     reason = _python_code_reason(tool_input)
     if reason:
         return False, reason
+    # Any string argument may land in a string parm (a file path, a prim
+    # pattern, a texture map), and a string parm evaluates backticks.
+    if tool_name not in _TEXT_ONLY_TOOLS and _value_runs_code(tool_input):
+        return False, _CODE_EXPRESSION_REFUSAL
     return True, ""
 
 

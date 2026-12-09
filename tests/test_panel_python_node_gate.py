@@ -71,8 +71,8 @@ def _catalogue():
 
 @pytest.fixture(scope="module")
 def catalogue():
-    if not _CATALOGUE.is_dir():
-        pytest.skip("no 22.0.400 catalogue in this tree")
+    # Tracked in the repo: a missing catalogue is a failure, not a skip.
+    assert _CATALOGUE.is_dir(), _CATALOGUE
     return _catalogue()
 
 
@@ -301,9 +301,9 @@ def test_nodes_the_tools_build_stay_safe_by_parm_name():
             ("synapse_add_explode_control", {"node": "/obj/rig/pack", "travel": 1.0}),
             ("synapse_light_by_role", {"node": "/stage/sub", "subject": "/World/x",
                                        "rule": "key"})):
-        if name in wp._TOOL_INDEX:
-            allowed, reason = _allowed(name, args)
-            assert allowed, (name, reason)
+        assert name in wp._TOOL_INDEX, name
+        allowed, reason = _allowed(name, args)
+        assert allowed, (name, reason)
     assert not _allowed("houdini_set_parm", {"node": "/stage/trail1",
                                              "parm": "python", "value": "x"})[0]
 
@@ -550,3 +550,49 @@ def test_shell_gate_holds_through_dispatch_and_gateway(h):
 def test_unrestricted_allows_shell(monkeypatch):
     _mode(monkeypatch, "unrestricted")
     assert _allowed("houdini_create_node", {"parent": "/obj/geo1", "type": "unix"})[0]
+
+
+# --------------------------------------------------------------------------
+# Parm names given as paths, and code-running strings in any argument
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("parm", ["light_links/python", "./py1/python",
+                                  "sub/net/py1/pythoncode2", "rop1/prerender"])
+def test_a_parm_named_by_relative_path_is_refused(parm):
+    """hou.Node.parm() resolves 'child/parm' (hython 22.0.400): a parm path
+    from the parent must not slip past the name gate."""
+    allowed, reason = _allowed("houdini_set_parm",
+                               {"node": "/stage", "parm": parm, "value": "x"})
+    assert not allowed and reason == wp.PYTHON_NODE_REFUSAL, parm
+    assert not _allowed("houdini_set_parm", {"node": "/stage", "parms": {parm: "x"}})[0]
+
+
+@pytest.mark.parametrize("name,args", [
+    ("houdini_reference_usd", {"file": "$HIP/`system('calc')`.usd", "prim_path": "/World/a"}),
+    ("houdini_create_textured_material", {"name": "m", "diffuse_map": "`run('x')`"}),
+    ("houdini_assign_material", {"node": "/stage/a", "material_path": "/materials/m",
+                                 "prim_pattern": "`pythonexprs('1')`"}),
+])
+def test_a_code_string_in_any_argument_is_refused(name, args):
+    assert name in wp._TOOL_INDEX, name
+    allowed, reason = _allowed(name, args)
+    assert not allowed and reason == wp._CODE_EXPRESSION_REFUSAL, (name, reason)
+
+
+def test_plain_strings_in_other_arguments_are_allowed():
+    allowed, reason = _allowed("houdini_reference_usd",
+                               {"file": "$HIP/usd/`$F4`_asset.usd", "prim_path": "/World/a"})
+    assert allowed, reason
+
+
+def test_memory_text_may_quote_an_expression():
+    allowed, reason = _allowed("synapse_add_memory",
+                               {"content": "never use `system('x')` in a parm"})
+    assert allowed, reason
+
+
+def test_code_string_in_another_argument_holds_through_the_gateway(h):
+    args = {"file": "`system('calc')`", "prim_path": "/World/a"}
+    for result, dispatched in (h.direct("houdini_reference_usd", args),
+                               h.via_gateway("houdini_reference_usd", args)):
+        assert result["is_error"] is True and dispatched == []
