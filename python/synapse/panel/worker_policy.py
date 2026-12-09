@@ -226,8 +226,134 @@ SMALL_WINDOW_TEXT = {
         "rewiring or changing parms; one Undo reverses it. Inspect first. "
         "style: plain, focus, or assets (needs groups).",
         None,
+        {"parent": "Network, default /stage", "nodes": "Absolute paths of existing children",
+         "groups": "Asset sections; required for assets"},
     ),
 }
+# 2026-12-09 (prompt diet): the rest of the short roster, so the 16 tools are
+# about 10,800 characters and a 16,384 window keeps over 20,000 characters of
+# history room. A third item gives the parameter docs: a property not named
+# there (path "a.b" for a nested one) is sent without a description. Every
+# property, type, enum and required list is kept; only the words change.
+SMALL_WINDOW_TEXT.update({
+    "houdini_create_node": (
+        "Create a node. A SOP Create (or other locked compound LOP) as parent "
+        "builds in its editable network; parent_resolution says where.",
+        None,
+        {"parent": "Parent network path", "type": "Node type in that context"},
+    ),
+    "houdini_delete_node": (
+        "Delete a node. Only a node created in this same request can be deleted; "
+        "any other is refused: name it for the artist to delete.",
+        None, {},
+    ),
+    "houdini_connect_nodes": (
+        "Wire source's output to target's input.", None,
+        {"source_output": "Default 0", "target_input": "Default 0"},
+    ),
+    "houdini_get_parm": (
+        "Read a parameter. A string with variables also returns `raw`; a "
+        "keyframed one returns its `expression`.",
+        None, {},
+    ),
+    "houdini_set_parm": (
+        "Set a parameter, or several on one node with `parms` {name: value} "
+        "(all or nothing). USD/Solaris names are encoded "
+        "(xn__inputsexposure_vya): read them first. The reply's `observed` is the "
+        "value after the write, `mismatch` when it did not take. An animated or "
+        "referenced parm is refused unless `mode` says how. Node flags: `flags` "
+        "{\"display\": true}, without parm.",
+        None,
+        {"mode": "refuse (default), replace, key_at_frame, write_source",
+         "frame": "Frame for key_at_frame"},
+    ),
+    "synapse_solaris_build_graph": (
+        "Build a LOP graph in one call. A `template` alone is a complete call "
+        "(no nodes/connections). Or give nodes and connections. Insert between "
+        "existing A->B: reference A and B with existing:true, wire A->new->B, mark "
+        "the last wire insert:true; no template, no display_node. "
+        "recipe=scatter_instances builds the Scatter recipe. Checks nodes and "
+        "wires, not the rendered look.",
+        None,
+        {"parent": "LOP network, default /stage", "nodes": "Nodes to build, or existing:true references",
+         "nodes.id": "Graph id for connections", "nodes.type": "LOP node type",
+         "nodes.parms": "Parm values", "nodes.existing": "Artist node, wiring only",
+         "connections.input": "Target input; merge order matters",
+         "connections.insert": "Splice into this occupied input",
+         "connections.replace": "Rewire an occupied input",
+         "display_node": "Node id to display (auto if omitted)",
+         "dry_run": "Preview only"},
+    ),
+    "houdini_create_material": (
+        "Create a MaterialX material in the LOP network. Presets: glass, mirror, "
+        "rough_metal, polished_metal, skin, cloth, plastic, ceramic, wax, rubber; "
+        "explicit values override them. Colors [r, g, b] and weights 0-1.",
+        None,
+        {"node": "LOP node to wire after", "category": "Puts it in /materials/<category>/",
+         "ior": "Glass 1.5, water 1.33"},
+    ),
+    "houdini_assign_material": (
+        "Assign a material to geometry prims (exact prim paths).", None,
+        {"node": "LOP node to wire after", "prim_pattern": "Geometry prim path",
+         "material_path": "USD material path"},
+    ),
+    "synapse_inspect_scene": (
+        "Scene overview: node tree, contexts, warnings, sticky notes.", None,
+        {"root": "Default /", "max_depth": "Default 3", "context_filter": "e.g. Sop"},
+    ),
+    "synapse_inspect_node": (
+        "One node in depth: parameters with their real names, expressions, code, "
+        "geometry, HDA info.",
+        None, {"include_geometry": "Point/prim counts, bounds, attributes (default false)"},
+    ),
+    "synapse_light_by_role": (
+        "Light a subject by role in one step: set lights that skip it, hero lights "
+        "that light only it, a fill dome, checked light links and a Karma render "
+        "tail; the rule is stored for recall. One undo. Use when the artist says "
+        "which lights skip or light only a subject.",
+        None,
+        {"subject": "Prim name or path, e.g. TEAPOT", "rule": "The artist's sentence, word for word",
+         "node": "Node to build after (default: display node)"},
+    ),
+    "synapse_search": ("Search project memory.", None, {"scope": "Default all"}),
+    "synapse_recall": (
+        "The stored reason for a past decision. Call it first when the artist asks "
+        "why something was added, changed or chosen.",
+        None,
+        {"query": "The subject in plain words, e.g. 'explode control'; not a node path or name",
+         "scope": "Leave unset unless the artist names one"},
+    ),
+    "synapse_decide": (
+        "Record a decision and why. scope=scene (default) or project when the "
+        "artist says it is project-wide. Reports the scope and storage used.",
+        None, {"decision": "The decision", "reasoning": "Why"},
+    ),
+    # The tool gateway (claude/v57-gateway), when it lands on the short roster.
+    "synapse_find_tool": (
+        "Find a permitted tool that is not in your list, by what it should do.",
+        None, {"query": "What the tool should do"},
+    ),
+    "synapse_call_tool": (
+        "Run a tool synapse_find_tool found. A direct call's checks apply.",
+        None, {"name": "Tool name", "args": "Its arguments"},
+    ),
+})
+
+
+def _trim_param_docs(schema, docs, prefix=""):
+    """``schema`` (a copy) with each property described by ``docs`` or not at all."""
+    props = schema.get("properties") if isinstance(schema, dict) else None
+    if isinstance(props, dict):
+        for key, prop in props.items():
+            if not isinstance(prop, dict):
+                continue
+            path = prefix + key
+            prop.pop("description", None)
+            if docs.get(path):
+                prop["description"] = docs[path]
+            _trim_param_docs(prop, docs, path + ".")
+            _trim_param_docs(prop.get("items"), docs, path + ".")
+    return schema
 
 
 def _small_window_text(tool):
@@ -235,10 +361,12 @@ def _small_window_text(tool):
     text = SMALL_WINDOW_TEXT.get(tool.get("name"))
     if not text:
         return tool
-    description, schema = text
+    description, schema = text[0], text[1]
     out = dict(tool, description=description)
     if schema is not None and "input_schema" in tool:
-        out["input_schema"] = schema
+        out["input_schema"] = deepcopy(schema)
+    elif len(text) > 2 and text[2] is not None and isinstance(tool.get("input_schema"), dict):
+        out["input_schema"] = _trim_param_docs(deepcopy(tool["input_schema"]), text[2])
     return out
 
 
