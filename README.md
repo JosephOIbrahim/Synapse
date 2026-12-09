@@ -409,12 +409,13 @@ flowchart LR
     linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
-- **Repaired:** a doubled or glued `light` prefix, spaces for underscores, `inputs:intensity`, `focal`, light colour channels (`lightcolorr`) and brightness names (`energy`, which goes to intensity, never exposure).
+- **Repaired:** a doubled or glued `light` prefix, spaces for underscores, a light input's USD name (`inputs:intensity`), `focal`, light colour channels (`lightcolorr`) and brightness names (`energy`, which goes to intensity, never exposure).
 - **Several at once:** `houdini_set_parm` with `parms`, `{name: value, ...}`. One undo step, all or nothing.
 
 **Limits**
 
 - The repair runs only after the name and its USD alias were refused, and only onto a parameter the node has. A menu also needs one of its values.
+- A nested USD name such as `inputs:shadow:color` is refused, never cut down to `color`. Two names that land on one parameter refuse the whole call.
 - Any other wrong name is refused with suggestions, for example `lightpower`.
 - `parms` covers one node per call. It saves calls and time, not model rounds.
 

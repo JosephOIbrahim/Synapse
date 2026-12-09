@@ -265,3 +265,43 @@ def test_similar_offers_the_light_color_before_shadow_color(given):
 
 def test_similar_offers_intensity_for_an_energy_name():
     assert R.similar("lightenergymultiplier", sorted(LIGHT2), CALIASES)[0] == INT
+
+
+# -- 2026-12-09 crux review: names the repair must not cut down --------------------
+def test_a_nested_usd_name_never_lands_on_the_light_color():
+    # inputs:shadow:color is the shadow color; cut to 'color' it would black out the light.
+    assert cres("inputs:shadow:color", LIGHT_RGB | {COL, SHADOW}) is None
+    assert cres("light:inputs:shadow:color", LIGHT_RGB | {COL, SHADOW}) is None
+
+
+def test_another_namespace_keeps_its_meaning():
+    assert cres("primvars:color", LIGHT_RGB | {COL}) is None
+    assert cres("inputs:color", LIGHT_RGB | {COL}) == COL
+
+
+@pytest.mark.parametrize("given", ["lights", "light_s", "lightr", "lightp", "lighttx", "light_t"])
+def test_a_light_prefix_never_leaves_a_transform_name(given):
+    obj = {"s", "r", "p", "t", "tx", "sx", "light_intensity"}
+    assert cres(given, obj) is None
+
+
+def test_energy_never_lands_on_exposure_with_the_real_alias_table():
+    from synapse.core.aliases import USD_PARM_ALIASES
+    have = {USD_PARM_ALIASES["intensity"], USD_PARM_ALIASES["exposure"]}
+    for given in ("energy", "lightenergymultiplier", "intensity_multiplier"):
+        got = R.resolve(given, lambda c: c in have, dict(USD_PARM_ALIASES))
+        assert got == USD_PARM_ALIASES["intensity"], given
+
+
+def test_menu_tokens_read_a_script_built_menu():
+    from synapse.server.handler_helpers import _menu_tokens
+
+    class _ScriptMenuParm:
+        def menuItems(self):
+            return ("a", "b")
+
+        def parmTemplate(self):
+            return _MenuTemplate(())  # a script menu: the template holds no items
+
+    node = SimpleNamespace(parm=lambda n: _ScriptMenuParm())
+    assert _menu_tokens(node, "mode") == ["a", "b"]

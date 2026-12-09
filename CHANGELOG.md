@@ -9,7 +9,8 @@ The full version-by-version history and per-tool capability detail. The [README]
 
 - **Parameter repair.** `python/synapse/core/parm_repair.py` (new, pure) resolves near-miss parm
   names after the name and its USD alias were refused: doubled or glued `light` prefixes, spaces
-  for underscores, `focal`, the part after a USD namespace (`inputs:intensity`), light colour
+  for underscores, `focal`, the name after a leading `inputs:` or `light:inputs:` (`inputs:intensity`; a nested
+  name such as `inputs:shadow:color` is never cut), light colour
   channels (`lightcolorr` to the colour tuple's `r`/`g`/`b` or `0`/`1`/`2`, never the shadow
   colour) and `energy`-style names (to intensity, or `light_intensity` on an OBJ light; never
   exposure). A rewrite must exist on the node, and a menu parm needs a valid value. `get_parm`
@@ -18,9 +19,10 @@ The full version-by-version history and per-tool capability detail. The [README]
   repair rewrites, the USD alias table, containment, then spelling. Encoded parms show their
   label.
 - **Several parms in one call.** `houdini_set_parm` takes an optional `parms` object; only `node`
-  is required. All or nothing, one undo group, one receipt; `ParameterError` takes an optional
+  is required. All or nothing, one undo group, one receipt; two names that resolve to one parm
+  are refused; `ParameterError` takes an optional
   message so a refused batch reads as one sentence.
-- **Tests.** `tests/test_parm_repair.py` (61) and `tests/test_set_parm_batch.py` (16).
+- **Tests.** `tests/test_parm_repair.py` (71) and `tests/test_set_parm_batch.py` (20).
 
 ## v5.105.5 - Ask once at connect, and a Local only switch
 

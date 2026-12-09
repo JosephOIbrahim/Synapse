@@ -76,11 +76,19 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
 
     undoubled = _DOUBLED.sub(r"\1", given)  # lightlight_type -> light_type
     stems = [given, undoubled]
-    # A USD attribute name ('inputs:intensity', 'primvars:displayColor'): the
-    # part after the namespace, which the alias table and the node know.
+    # A light input's USD attribute name ('inputs:intensity',
+    # 'light:inputs:intensity'): the name after a leading 'light:' and
+    # 'inputs:', which the alias table and the node know. Only those two
+    # namespaces are dropped, and only when one plain name is left: a nested
+    # name ('inputs:shadow:color') or another namespace ('primvars:color')
+    # keeps its meaning, so it is never cut down to a parm it does not name.
     if ":" in given:
-        bare = given.rsplit(":", 1)[1].strip()
-        if bare:
+        bare = given.strip()
+        for ns in ("light:", "inputs:"):
+            if bare.lower().startswith(ns):
+                bare = bare[len(ns):]
+        bare = bare.strip()
+        if bare and bare != given and ":" not in bare:
             stems += [bare, _DOUBLED.sub(r"\1", bare)]
     flat_aliases = {_SEPARATORS.sub("", k.lower()): v for k, v in aliases.items()}
 
@@ -101,7 +109,10 @@ def _forms(name: str, aliases: Dict[str, str]) -> List[str]:
         for channel in _component(flat, aliases):
             add(channel)
         # 'light_type' / 'lighttype' -> the parm after a leading 'light'
-        if flat.startswith("light") and len(flat) > len("light"):
+        # The rest must be a word, not a one- or two-letter transform name:
+        # 'lights' -> 's' (scale) or 'lighttx' -> 'tx' would write the node's
+        # transform.
+        if flat.startswith("light") and len(flat) >= len("light") + 3:
             rest = flat[len("light"):]
             add(rest)
             renamed(rest)

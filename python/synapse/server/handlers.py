@@ -2186,11 +2186,19 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     node_path, ", ".join(missing),
                     message=(f"Couldn't find {noun} on {node_path}: " + "; ".join(named)
                              + ". Nothing was written."))
-            parms, values = [], []
-            for _name, ps, vs, _req in resolved:
+            parms, values, owner = [], [], {}
+            for (_name, ps, vs, _req), (given, _v) in zip(resolved, entries):
                 if len(vs) != len(ps):
                     raise refuse(f"{len(vs)} value(s) for {len(ps)} component(s) of "
                                  f"'{_name}'.", "parm.arity_mismatch")
+                # Two names that resolve to one parm (two spellings, or a tuple
+                # and one of its components) would write it twice, last one wins.
+                for p in ps:
+                    key = p.name()
+                    if key in owner:
+                        raise refuse(f"'{owner[key]}' and '{given}' both set '{key}'.",
+                                     "parm.parms_invalid")
+                    owner[key] = given
                 parms += ps
                 values += vs
             request_context["parm"] = [r[0] for r in resolved]

@@ -194,3 +194,39 @@ def test_the_schema_offers_parms_and_requires_only_node():
     assert build({"node": "/n", "parms": {"a": 1}}) == {"node": "/n", "parms": {"a": 1}}
     for word in ("key light", "fill", "rim", "three-point"):
         assert word not in desc.lower()
+
+
+# -- 2026-12-09 crux review -------------------------------------------------------
+def test_two_names_for_one_parm_are_refused_unwritten(monkeypatch):
+    parms = _light()
+    handlers, _ = _install(monkeypatch, parms)
+    with pytest.raises(Exception, match="both set"):
+        _set(handlers, parms={"intensity": 0.5, "lightintensity": 2.0})
+    assert _writes(parms) == {}
+
+
+def test_a_tuple_and_its_component_are_refused_unwritten(monkeypatch):
+    parms = _light()
+    handlers, _ = _install(monkeypatch, parms, tuples={"t": ["tx", "ty", "tz"]})
+    with pytest.raises(Exception, match="both set"):
+        _set(handlers, parms={"t": [1.0, 2.0, 3.0], "tx": 5.0})
+    assert _writes(parms) == {}
+
+
+def test_each_tuple_needs_its_own_count_of_values(monkeypatch):
+    parms = _light(rx=_P("rx"), ry=_P("ry"), rz=_P("rz"))
+    handlers, _ = _install(monkeypatch, parms,
+                           tuples={"t": ["tx", "ty", "tz"], "r": ["rx", "ry", "rz"]})
+    with pytest.raises(Exception, match="component"):
+        _set(handlers, parms={"t": [1.0, 2.0], "r": [3.0, 4.0, 5.0, 6.0]})
+    assert _writes(parms) == {}
+
+
+def test_a_nested_usd_name_is_refused_not_repaired(monkeypatch):
+    col = {c: _P("xn__inputscolor_zta" + c) for c in "rgb"}
+    parms = _light(**{p.name(): p for p in col.values()})
+    handlers, _ = _install(monkeypatch, parms, tuples={"xn__inputscolor_zta": [
+        "xn__inputscolor_ztar", "xn__inputscolor_ztag", "xn__inputscolor_ztab"]})
+    with pytest.raises(Exception):
+        _set(handlers, parms={"inputs:shadow:color": [0, 0, 0], "intensity": 0.5})
+    assert _writes(parms) == {}

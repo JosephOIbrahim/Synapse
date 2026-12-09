@@ -311,7 +311,11 @@ def _menu_tokens(node, name: str):
     parm = node.parm(name)
     if parm is None:
         return None
-    items = parm.parmTemplate().menuItems() if hasattr(parm.parmTemplate(), "menuItems") else ()
+    # hou.Parm.menuItems evaluates a script-built menu; the template holds
+    # only static items, so a script menu would read as no menu at all.
+    items = parm.menuItems() if hasattr(parm, "menuItems") else ()
+    if not items and hasattr(parm.parmTemplate(), "menuItems"):
+        items = parm.parmTemplate().menuItems()
     return list(items) or None
 
 
