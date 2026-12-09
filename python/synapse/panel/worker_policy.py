@@ -24,6 +24,7 @@ Pure Python. Zero hou/Qt imports -- safe to import headlessly.
 from __future__ import annotations
 
 import os
+import re
 from copy import deepcopy
 
 from synapse.mcp._tool_registry import TOOL_DEFS
@@ -376,6 +377,243 @@ PANEL_BLOCKED_TOOLS = {
 }
 
 
+# Python-evaluating nodes (P0, 2026-12-09). The panel model is refused
+# houdini_execute_python and houdini_execute_vex (the 2026-08-18 consent
+# ruling: the interactive panel worker may NOT run code). A node that runs
+# Python when it cooks, or a parameter that holds Python, is the same thing
+# one step removed, so the panel may neither create such a node nor write such
+# a parameter. Refused in every mode but unrestricted, like PANEL_BLOCKED_TOOLS.
+# VEX wrangles, VOPs and their snippet parms stay allowed.
+PYTHON_NODE_REFUSAL = ("I can't create or edit Python nodes from the panel; "
+                       "that runs code. You can add it yourself, or I can do "
+                       "it with VEX.")
+_CODE_EXPRESSION_REFUSAL = (
+    "I can't put an expression that runs code (pythonexprs, run, system, "
+    "execute, eval) into a parameter from the panel. You can add it "
+    "yourself, or I can do it with VEX.")
+
+# Node types whose cook runs Python held in a parameter, by category, as core
+# names (no namespace, no version: kinefx::rigpython reads rigpython).
+# Derived 2026-12-09 from two sources on 22.0.400:
+#   1. the live catalogue rag/catalog/h22.0.400/<Category>.json: every type
+#      with a String parm labelled "Python Code", "Python Snippet" or "Python
+#      Expression", or a "...Callback" parm whose default is Python, plus
+#      every type whose core name starts with "python";
+#   2. a headless hython 22.0.400 sweep of every node type's parm templates
+#      for the editorlang=python tag (the catalogue does not record tags),
+#      which added Top sendcommand.
+# Left creatable, their Python parms refused by name below: guidegroom (brush
+# callbacks), posescope, mcacclaim, the ML train TOPs, hqueuescheduler. Left
+# alone: the APEX Script SOPs (apex::script, autorigcomponent), whose
+# editorlang=python 'snippet' is APEX Script compiled to a graph, not Python.
+# Pinned against the catalogue by tests/test_panel_python_node_gate.py.
+PYTHON_NODE_TYPES = {
+    "Cop": ("pythonsnippet",),
+    "Dop": ("scriptsolver",),
+    "Lop": ("modifypaths", "pythonscript", "scenedoctor"),
+    "Object": ("pythonscript",),
+    "Sop": ("python", "pythonsnippet", "rigpython"),
+    "Top": ("csvmodify", "pythonmapper", "pythonpartitioner", "pythonprocessor",
+            "pythonscheduler", "pythonscript", "pythonserver", "pythonvenv",
+            "sendcommand", "usdmodifypaths"),
+}
+_PYTHON_TYPE_NAMES = frozenset(
+    name for names in PYTHON_NODE_TYPES.values() for name in names)
+
+# Parameters that hold code, refused by name on ANY node: the panel's tools
+# name a node by path and the policy does not see its type. Sources, same
+# day: (1) the hython sweep's editorlang=python parms on every type (APEX
+# Script 'snippet', 'header', 'footer' and 'subgraphs' excepted, see above);
+# (2) catalogue String parms labelled Python Code / Snippet / Expression,
+# "Pre/Post Python" or "Python Tile Callback", and Python executables or
+# script files; (3) the ROP pre/post render and frame scripts and their
+# language menus (l<name>, tokens hscript/python in the catalogue): HScript
+# there is a command line too. Multiparm names are stored with '#'.
+# Over-blocks by design (a same-named, non-Python parm elsewhere): script
+# (vex/attribvop), expr (volumemix, tilepattern, ffmpeg TOPs), generate (Cop2
+# bump), partition (voronoifracture), python (ML TOPs' Python executable),
+# mapstatic/mapdynamic (mapbyexpression), python# (posescope).
+# 'snippet' and 'vexsnippet' (VEX) are NOT listed.
+PYTHON_CODE_PARMS = frozenset({
+    # Python code and snippets
+    "python", "python#", "pythoncode", "pythoncode#", "pythonsnippet",
+    "expr", "replaceprefix#", "commandstring", "cmdout", "hqueue_conditions",
+    # Top pythonscript
+    "script", "prescript", "expectedscript", "scriptfile", "pythonargs",
+    # Python TOP callbacks
+    "generate", "regeneratestatic", "addinternaldependencies", "cooktask",
+    "mapstatic", "mapdynamic", "partition",
+    "onschedule", "onschedulestatic", "submitasjob", "onstart", "onstop",
+    "onstartcook", "onstopcook", "ontick", "endsharedserver", "transferfile",
+    "getloguri", "getstatusuri",
+    # ML train TOPs: module scripts
+    "backbonecreationscript", "neckcreationscript",
+    "proposalgeneratorcreationscript", "roiheadscreationscript",
+    "modelcreationscript", "losscreationscript", "unifiedcreationscript",
+    # guidegroom brush callbacks
+    "callback_startstroke", "callback_move", "callback_endstroke",
+    # scheduler pre/post Python, tile callbacks
+    "hqueue_prepy", "hqueue_postpy", "tractor_prepy", "tractor_postpy",
+    "deadline_python", "vm_tilecallback",
+    # ROP scripts and their language menus
+    "prerender", "preframe", "postframe", "postrender", "postwrite",
+    "lprerender", "lpreframe", "lpostframe", "lpostrender", "lpostwrite",
+})
+
+_SEPARATORS_RE = re.compile(r"[_\-\s:]+")
+_DIGITS_RE = re.compile(r"\d+$")
+_CODE_PARM_KEYS = frozenset(
+    _SEPARATORS_RE.sub("", name.replace("#", "").lower())
+    for name in PYTHON_CODE_PARMS)
+
+# HScript expression functions that run code. A string parm evaluates
+# backticks, and on 22.0.400 (hython probe, same day) `pythonexprs(...)`,
+# `run(...)` and `system(...)` in a plain string value all executed. The
+# handlers write values with parm.set and never set a Python expression
+# language, so a backtick in a written string is the expression path.
+_CODE_CALL_RE = re.compile(
+    r"\b(?:pythonexpr[fs]?|python|evals?|execute[be]?|run[be]?|"
+    r"system(?:es|raw)?)\s*\(", re.IGNORECASE)
+
+# Where tool inputs carry node types, parm names, parm dicts and values
+# (core/aliases.py PARAM_ALIASES spellings included: _identity tools pass
+# them through to resolve_param).
+_TYPE_KEYS = ("type", "node_type", "nodeType", "starter")
+_TYPE_LIST_KEYS = ("initial_nodes",)
+_PARM_NAME_KEYS = ("parm", "parameter", "param", "attr", "attribute")
+_PARM_DICT_KEYS = ("parms", "parameters", "params", "settings",
+                   "parameter_overrides", "overrides", "template_params")
+_VALUE_KEYS = ("value", "val", "v", "values")
+# Read-only by flag but its payload is what synapse_instantiate_graph builds.
+_ALWAYS_INSPECTED = frozenset({"synapse_propose_graph"})
+_MAX_INSPECT_DEPTH = 32
+
+
+def is_python_node_type(type_name) -> bool:
+    """Whether ``type_name``, as the create handlers would resolve it, names a
+    Python-evaluating node type. Case, scope network, namespace and version
+    are dropped (locked_hda.core_type_name, as type_base reads a node), and
+    every type_alias spelling is tried ('Python Script', 'lop_pythonscript',
+    'sop_python', 'pythonscript::9.9'). Any core name starting with 'python'
+    counts."""
+    if not isinstance(type_name, str):
+        return False
+    from synapse.core.type_alias import _forms
+    from synapse.server.locked_hda import core_type_name
+    given = type_name.strip()
+    candidates = {given.lower()}
+    candidates.add(given.rsplit("/", 1)[-1].lower())
+    for item in list(candidates):
+        candidates.add(core_type_name(item).lower())
+    for item in list(candidates):
+        candidates.update(_forms(item, "", every_prefix=True))
+    for item in candidates:
+        flat = _SEPARATORS_RE.sub("", item)
+        if item in _PYTHON_TYPE_NAMES or flat in _PYTHON_TYPE_NAMES:
+            return True
+        if flat.startswith("python"):
+            return True
+    return False
+
+
+def is_code_parm_name(parm_name) -> bool:
+    """Whether ``parm_name`` is, or the set_parm name repair could turn it
+    into, a parameter that holds code (PYTHON_CODE_PARMS). Folded: lower
+    case, separators out, a multiparm instance number dropped."""
+    if not isinstance(parm_name, str):
+        return False
+    from synapse.core.parm_repair import _forms
+    names = {parm_name, parm_name.strip()}
+    names.update(_forms(parm_name.strip(), {}))
+    for name in names:
+        folded = _SEPARATORS_RE.sub("", name.replace("#", "").lower())
+        if folded in _CODE_PARM_KEYS or _DIGITS_RE.sub("", folded) in _CODE_PARM_KEYS:
+            return True
+    return False
+
+
+def runs_code_in_value(value) -> bool:
+    """Whether a string to be written evaluates HScript that runs code: a
+    backtick and a code-running expression function call."""
+    return (isinstance(value, str) and "`" in value
+            and _CODE_CALL_RE.search(value) is not None)
+
+
+def _value_runs_code(value, depth=0) -> bool:
+    if depth > _MAX_INSPECT_DEPTH:
+        return True
+    if isinstance(value, str):
+        return runs_code_in_value(value)
+    if isinstance(value, dict):
+        return any(_value_runs_code(v, depth + 1) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_value_runs_code(v, depth + 1) for v in value)
+    return False
+
+
+def _python_code_reason(tool_input, depth=0):
+    """The refusal for a tool input that creates a Python node, writes a code
+    parm, or writes a string that runs code; None when it does none. Walks
+    every nested dict and list (synapse_batch commands, build_graph nodes,
+    graph proposals). Too deep to read is refused."""
+    if depth > _MAX_INSPECT_DEPTH:
+        return PYTHON_NODE_REFUSAL
+    if isinstance(tool_input, (list, tuple)):
+        for item in tool_input:
+            reason = _python_code_reason(item, depth + 1)
+            if reason:
+                return reason
+        return None
+    if not isinstance(tool_input, dict):
+        return None
+    for key in _TYPE_KEYS:
+        if is_python_node_type(tool_input.get(key)):
+            return PYTHON_NODE_REFUSAL
+    for key in _TYPE_LIST_KEYS:
+        items = tool_input.get(key)
+        if isinstance(items, (list, tuple)) and any(
+                is_python_node_type(item) for item in items):
+            return PYTHON_NODE_REFUSAL
+    for key in _PARM_NAME_KEYS:
+        if is_code_parm_name(tool_input.get(key)):
+            return PYTHON_NODE_REFUSAL
+    for key in _PARM_DICT_KEYS:
+        parms = tool_input.get(key)
+        if isinstance(parms, dict):
+            if any(is_code_parm_name(name) for name in parms):
+                return PYTHON_NODE_REFUSAL
+            if _value_runs_code(parms, depth + 1):
+                return _CODE_EXPRESSION_REFUSAL
+    for key in _VALUE_KEYS:
+        if key in tool_input and _value_runs_code(tool_input[key], depth + 1):
+            return _CODE_EXPRESSION_REFUSAL
+    for value in tool_input.values():
+        if isinstance(value, (dict, list, tuple)):
+            reason = _python_code_reason(value, depth + 1)
+            if reason:
+                return reason
+    return None
+
+
+def python_node_decision(tool_name: str, tool_input) -> tuple[bool, str]:
+    """The Python-node gate for one call, in every mode but unrestricted.
+    Reads the input of every tool that can change the scene (and of
+    synapse_propose_graph); a read-only tool and an absent input (the roster
+    and gateway listing ask without one) pass."""
+    if tool_input is None:
+        return True, ""
+    if tool_name.startswith(_GROUP_PREFIX):
+        return True, ""
+    info = _TOOL_INDEX.get(tool_name)
+    if (info is not None and info["read_only"]
+            and tool_name not in _ALWAYS_INSPECTED):
+        return True, ""
+    reason = _python_code_reason(tool_input)
+    if reason:
+        return False, reason
+    return True, ""
+
+
 # Tools the standard-mode worker may call ONLY on nodes the same request
 # created (core/request_scope.py). Joe's ruling 2026-12-09: the panel worker
 # may delete what it made this request; any other delete stays the artist's.
@@ -494,6 +732,13 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
     # run, in every mode but unrestricted (PANEL_BLOCKED_TOOLS).
     if tool_name in PANEL_BLOCKED_TOOLS and mode != _MODE_UNRESTRICTED:
         return False, PANEL_BLOCKED_TOOLS[tool_name]
+
+    # Python nodes, code parms and code-running expressions: the same code
+    # execution the execute_python refusal covers (python_node_decision).
+    if mode != _MODE_UNRESTRICTED:
+        allowed, reason = python_node_decision(tool_name, tool_input)
+        if not allowed:
+            return False, reason
 
     if mode == _MODE_PROPOSAL:
         # Proposal interfaces declare intent; application belongs to the host.
