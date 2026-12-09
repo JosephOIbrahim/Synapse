@@ -901,6 +901,13 @@ def _request_scoped_decision(tool_name, request_scope, tool_input) -> tuple[bool
     return True, "request-scoped: deletes only nodes created in this request"
 
 
+def is_read_only_tool(tool_name: str) -> bool:
+    """True when the tool's own definition marks it read-only (the flag this
+    policy's allow decisions use). Unknown tools are not read-only."""
+    info = _TOOL_INDEX.get(tool_name)
+    return bool(info and info["read_only"])
+
+
 def is_tool_advertised_for_worker(tool_name: str, *, profile: str | None = None) -> bool:
     """Whether the worker is SHOWN ``tool_name``. Every allowed tool, plus the
     request-scoped tools in standard mode: those are offered, and each call is

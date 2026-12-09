@@ -856,7 +856,7 @@ class ClaudeWorker(QThread):
                             "content": kept + [{"type": "text", "text": closing}],
                         })
                         ledger["no_progress"] = {key: stuck[key] for key in
-                                                 ("reason", "rounds", "call", "times")
+                                                 ("reason", "rounds", "call", "times", "nudged")
                                                  if key in stuck}
                         logger.warning(
                             "Turn ended without progress after %d rounds and %d tool calls: %s",
@@ -882,6 +882,18 @@ class ClaudeWorker(QThread):
                                 ledger["tools"].append(
                                     {"name": block.get("name"), "is_error": True,
                                      "misses": None})
+                                continue
+
+                            nudge = watch.nudges.get(index) if watch is not None else None
+                            if nudge is not None:
+                                # L4: a repeat of a read that already answered is
+                                # not run; the model is told so, with that answer.
+                                tool_results.append({
+                                    "type": "tool_result", "tool_use_id": block.get("id", ""),
+                                    "content": nudge, "is_error": False,
+                                })
+                                ledger["repeat_replies"] = ledger.get("repeat_replies", 0) + 1
+                                watch.record_nudge(block)
                                 continue
 
                             tool_t0 = _perf() if _perf is not None else None
@@ -934,7 +946,9 @@ class ClaudeWorker(QThread):
                                 watch.record(block, _is_error,
                                              getattr(self, "_last_tool_misses", None),
                                              getattr(self, "_last_tool_noop", None),
-                                             getattr(self, "_last_tool_changed", None))
+                                             getattr(self, "_last_tool_changed", None),
+                                             result=(result_msg.get("content")
+                                                     if isinstance(result_msg, dict) else None))
                     finally:
                         # Also commit earlier results when a later dispatch raises.
                         if tool_results:

@@ -47,7 +47,10 @@ def _loop():
 
 
 def _call(i):
-    return {"type": "tool_use", "id": "call-%d" % i, "name": "houdini_stage_info", "input": {}}
+    # Distinct arguments per round: an identical read repeated is answered
+    # without running (panel/progress_watch.py), which is not under test here.
+    return {"type": "tool_use", "id": "call-%d" % i, "name": "houdini_stage_info",
+            "input": {"prim_path": "/n%d" % i}}
 
 
 class _Script:
