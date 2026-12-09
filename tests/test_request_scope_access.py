@@ -250,3 +250,35 @@ def test_worker_delete_carries_its_token(worker, monkeypatch, route):
     assert result["is_error"] is False
     assert seen[-1][request_scope.SCOPE_ARG] == scope.token
     assert request_scope.SCOPE_ARG not in block_input
+
+
+# ── finding 2: the record dies with the turn ────────────────────────
+
+def test_after_the_turn_the_worker_holds_no_record(worker, monkeypatch):
+    value, worker_module = worker
+    seen = []
+
+    class _Provider:
+        model_identity = "synthetic-model"
+        _model_scope = MagicMock()
+
+        def resolve_key(self):
+            # Inside the turn: the record exists and this request made geo1.
+            value._request_scope.record(["/obj/geo1"])
+            seen.append(value._request_scope)
+            return ""
+
+        def key_error_message(self):
+            return "no key"
+
+    value._provider = _Provider()
+    value.run()
+    assert seen and value._request_scope is None
+    assert request_scope.for_token(seen[0].token) is None
+
+    calls = []
+    monkeypatch.setattr(worker_module, "try_mcp_tool_call",
+                        lambda name, args: calls.append(args) or {"deleted": "x"})
+    result = value._execute_tool_block(
+        {"id": "late", "name": "houdini_delete_node", "input": {"node": "/obj/geo1"}})
+    assert result["is_error"] is True and calls == []

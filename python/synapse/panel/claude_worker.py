@@ -527,6 +527,7 @@ class ClaudeWorker(QThread):
             if self._abort:
                 outcome = "stopped"
             _request_scope.end(getattr(self, "_request_scope", None))
+            self._request_scope = None   # a call after the turn has no record
             self._publish_terminal_messages(outcome)
             self._model_scope.active = False
             grant = getattr(self._provider, "_model_grant", None)
@@ -1588,6 +1589,7 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     finally:
         timer.cancel()
         _request_scope.end(worker._request_scope)
+        worker._request_scope = None
         worker._model_scope.active = False
         grant = getattr(worker._provider, "_model_grant", None)
         if grant is not None:
