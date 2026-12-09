@@ -168,6 +168,158 @@ def strip_for_model(payload: Any) -> Any:
 
 
 # ---------------------------------------------------------------------------
+# A2: the reply budget on the small-window path
+# ---------------------------------------------------------------------------
+#
+# 16k-token window, about 9k taken by the prompt and the tools: one 10,656-char
+# inspect_node (the run's median) was most of what was left. On that path each
+# reply is cut to REPLY_BUDGET_CHARS, structurally: the error, names, paths and
+# misses first, lists shortened with "...N more", and one last key saying how
+# to ask for the rest. The reply stays one JSON object (history readers parse
+# it). Large-window providers never get here.
+
+#: Characters one tool reply may take on the small-window path.
+REPLY_BUDGET_CHARS = 2000
+#: Characters one error reply may take on the small-window path.
+ERROR_BUDGET_CHARS = 300
+#: Windows up to this many tokens are the small path (panel/history_view.py
+#: sends these the append-only view).
+SMALL_PATH_MAX_TOKENS = 32_768
+
+#: Keys kept ahead of everything else, and never dropped for room.
+_PRIORITY_KEYS = (
+    "synapse_reported_misses", "error", "success", "status", "outcome", "name",
+    "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
+    "noop_warning", "orphaned_upstream", "mismatch", "issues", "connections",
+)
+_PRIORITY_WORDS = ("miss", "error", "warn", "hint", "similar", "suggest", "closest",
+                   "note", "orphan")
+#: Other keys worth room before the rest, and keys that go first when room runs out.
+_PREFERRED_KEYS = ("parameters", "parms", "children", "nodes", "nodes_created",
+                   "connections_made", "network_tree", "results", "overview")
+_LOW_KEYS = ("hda", "child_category", "category", "keyframed_parms", "spare_parms",
+             "compact", "layout", "badges", "frame_skipped", "framed", "expressions",
+             "token_budget", "token_estimate", "node_ceiling", "visit_ceiling")
+#: Key the rest-line is written under; json keeps it last.
+REST_KEY = "rest"
+
+#: (list items, string chars, other keys per dict), loosest first.
+_LEVELS = ((20, 300, 40), (12, 200, 24), (8, 120, 14), (5, 80, 8),
+           (3, 60, 5), (2, 40, 3), (1, 40, 1), (1, 40, 0))
+
+#: How to ask for the rest, per tool; real arguments of each tool's schema.
+_REST_HINTS = {
+    "synapse_inspect_node": ("read the parms you need with houdini_get_parm (node, parm), "
+                             "or call synapse_inspect_node again with include_code=false, "
+                             "include_geometry=false and include_expressions=false"),
+    "synapse_inspect_scene": ("call synapse_inspect_scene again with a deeper root, "
+                              "a smaller max_depth or a context_filter"),
+    "synapse_knowledge_lookup": "call synapse_knowledge_lookup again with a narrower query or a smaller k",
+    "synapse_solaris_build_graph": "read one node's result with synapse_inspect_node (node)",
+}
+
+
+def _is_priority(key: Any) -> bool:
+    if not isinstance(key, str):
+        return False
+    low = key.lower()
+    return key in _PRIORITY_KEYS or any(word in low for word in _PRIORITY_WORDS)
+
+
+def _trim(value: Any, items: int, chars: int, keys: int, priority: bool = False) -> Any:
+    """``value`` with lists, strings and dicts cut to the level's sizes. A
+    priority value keeps more list items; a name is never cut mid-word because
+    whole items are dropped, never parts of one."""
+    if isinstance(value, str):
+        limit = chars * 3 if priority else chars
+        return value if len(value) <= limit else value[:limit] + "…"
+    if isinstance(value, list):
+        room = max(items, 10) if priority else items
+        kept = [_trim(v, items, chars, keys, priority) for v in value[:room]]
+        if len(value) > room:
+            kept.append("…%d more" % (len(value) - room))
+        return kept
+    if isinstance(value, dict):
+        out: Dict[str, Any] = {}
+        first = [k for k in value if _is_priority(k)]
+        rest = [k for k in value if not _is_priority(k)]
+        rest.sort(key=lambda k: (0 if k in _PREFERRED_KEYS else 2 if k in _LOW_KEYS else 1))
+        for key in first:
+            out[key] = _trim(value[key], items, chars, keys, True)
+        for key in rest[:keys]:
+            out[key] = _trim(value[key], items, chars, keys, priority)
+        if len(rest) > keys:
+            left = rest[keys:]
+            out["…"] = "%d more keys: %s" % (len(left), ", ".join(str(k) for k in left[:12]))
+        return out
+    return value
+
+
+def rest_line(name: Optional[str], kept: int, total: int) -> str:
+    how = _REST_HINTS.get(name or "") or (
+        "call %s again with a narrower argument (one node, one parm, or a filter)"
+        % (name or "the same tool"))
+    return "Cut to fit this model's window (%d of %d chars). For the rest, %s." % (kept, total, how)
+
+
+def budget_value(data: Any, name: Optional[str] = None,
+                 limit: int = REPLY_BUDGET_CHARS) -> Any:
+    """``data`` (a decoded reply) within ``limit`` characters as JSON, or
+    ``data`` itself when it fits."""
+    total = len(json.dumps(data, default=str))
+    if total <= limit:
+        return data
+    note_room = len(rest_line(name, total, total)) + 16
+    for items, chars, keys in _LEVELS:
+        trimmed = _trim(data, items, chars, keys)
+        if len(json.dumps(trimmed, default=str)) + note_room <= limit:
+            break
+    else:
+        # Still too big: the leading part of the text, as one string.
+        text = json.dumps(_trim(data, 1, 40, 0), default=str)
+        trimmed = {"partial": text[:max(limit - note_room - 20, 0)] + "…"}
+    if isinstance(trimmed, dict):
+        out = dict(trimmed)
+    else:
+        out = {"items": trimmed}
+    out.pop(REST_KEY, None)
+    out[REST_KEY] = rest_line(name, len(json.dumps(out, default=str)), total)
+    return out
+
+
+def budget_text(text: str, name: Optional[str] = None,
+                limit: int = REPLY_BUDGET_CHARS) -> str:
+    """Plain (not JSON) reply text within ``limit``, cut at a line or word."""
+    if not isinstance(text, str) or len(text) <= limit:
+        return text
+    line = rest_line(name, limit, len(text))
+    room = max(limit - len(line) - 2, 0)
+    cut = text[:room]
+    for sep in ("\n", " "):
+        at = cut.rfind(sep)
+        if at > room // 2:
+            cut = cut[:at]
+            break
+    return cut + "…\n" + line
+
+
+def small_path(worker: Any) -> bool:
+    """True when the worker's model is on the small-window path: a window up
+    to ``SMALL_PATH_MAX_TOKENS`` it reported, or the small window a provider
+    asked to assume (``_compact_inspect``). Never raises."""
+    try:
+        if getattr(worker, "_compact_inspect", False) is True:
+            return True
+        if getattr(worker, "_stable_history", False) is True:
+            return True
+        window = getattr(worker, "_window", None)
+        return (isinstance(window, int) and not isinstance(window, bool)
+                and 0 < window <= SMALL_PATH_MAX_TOKENS)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ---------------------------------------------------------------------------
 # The blocks the worker puts in the conversation
 # ---------------------------------------------------------------------------
 
@@ -182,7 +334,12 @@ def _shape_text(text: str, is_error: bool, name: Optional[str], small_window: bo
     """One text body of a tool result, as the model should read it."""
     data = _load(text)
     if isinstance(data, (dict, list)):
-        return json.dumps(strip_for_model(data), default=str)
+        data = strip_for_model(data)
+        if small_window:
+            data = budget_value(data, name)
+        return json.dumps(data, default=str)
+    if small_window:
+        return budget_text(text, name)
     return text
 
 

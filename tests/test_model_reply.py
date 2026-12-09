@@ -133,3 +133,95 @@ def test_a_success_reply_stays_one_json_object():
     """recall_card and other history readers json.loads the stored content."""
     out = M.shape_tool_results([_block(FIXTURE["set_parm"])])[0]["content"]
     assert isinstance(json.loads(out), dict)
+
+
+# ── A2: the reply budget on the small-window path ───────────────────────────
+
+def _compact_inspect(n_folders=8, per_folder=12):
+    """The shape introspection.inspect_node_detail(compact=True) returns for a
+    Karma Render Settings LOP with many non-default parms (built here: the
+    real one needs Houdini)."""
+    params = {}
+    for f in range(n_folders):
+        params["Folder %d > Sub" % f] = [
+            {"name": "xn__karmaglobalparm%d_%d_abc" % (f, i), "label": "Parm %d %d" % (f, i),
+             "value": [0.5, 1.0, 2.0] if i % 3 == 0 else i}
+            for i in range(per_folder)]
+    return {"name": "karma_xpu", "path": "/stage/karma_xpu", "type": "karmarendersettings",
+            "category": "Lop", "connections": {"inputs": [{"index": 0, "path": "/stage/shot_cam"}],
+                                               "outputs": []},
+            "issues": {"errors": [], "warnings": ["w1"], "bypass": False, "display_flag": True},
+            "parameters": params, "expressions": [{"parm": "p%d" % i, "expression": "@fstart"} for i in range(20)],
+            "keyframed_parms": [], "spare_parms": [], "compact": {"omitted_default_parms": 310},
+            "hda": {"label": "Karma Render Settings", "sections": ["a"] * 12}}
+
+
+def test_compact_inspect_is_over_budget_and_is_cut_structurally():
+    reply = _compact_inspect()
+    assert len(json.dumps(reply)) > M.REPLY_BUDGET_CHARS
+    text = M.shape_tool_results([_block(reply)], small_window=True,
+                                calls=[{"id": "t1", "name": "synapse_inspect_node"}])[0]["content"]
+    assert len(text) <= M.REPLY_BUDGET_CHARS
+    out = json.loads(text)
+    assert (out["name"], out["path"], out["type"]) == ("karma_xpu", "/stage/karma_xpu",
+                                                        "karmarendersettings")
+    assert out["issues"]["warnings"] == ["w1"]
+    assert "parameters" in out
+    assert list(out)[-1] == M.REST_KEY
+    assert "houdini_get_parm" in out[M.REST_KEY]
+
+
+def test_misses_and_errors_come_first_and_lists_say_how_many_more():
+    reply = {"nodes_created": [{"id": "n%d" % i, "path": "/stage/n%d" % i} for i in range(80)],
+             "parms_missed": [{"node": "/stage/n1", "parm": "focal"}],
+             "error": "one node failed", "name": "graph",
+             "similar": ["focalLength", "focus", "fstop"]}
+    out = json.loads(M.shape_tool_results([_block(reply)], small_window=True)[0]["content"])
+    assert list(out)[:4] == ["parms_missed", "error", "name", "similar"]
+    assert out["parms_missed"] == reply["parms_missed"]
+    assert out["similar"] == reply["similar"]
+    assert out["nodes_created"][-1].startswith("…") and "more" in out["nodes_created"][-1]
+    assert out[M.REST_KEY].startswith("Cut to fit this model's window")
+
+
+def test_every_tool_gets_the_budget_including_unknown_ones():
+    reply = {"items": ["x" * 50] * 200}
+    text = M.shape_tool_results([_block(reply)], small_window=True,
+                                calls=[{"id": "t1", "name": "a_tool_added_later"}])[0]["content"]
+    assert len(text) <= M.REPLY_BUDGET_CHARS
+    assert "a_tool_added_later again" in json.loads(text)[M.REST_KEY]
+
+
+def test_plain_text_is_cut_at_a_word_with_the_rest_line():
+    text = "word " * 1000
+    out = M.shape_tool_results([_block(text)], small_window=True)[0]["content"]
+    assert len(out) <= M.REPLY_BUDGET_CHARS
+    assert out.splitlines()[-1].startswith("Cut to fit this model's window")
+
+
+def test_large_window_is_not_budgeted():
+    reply = _compact_inspect()
+    out = json.loads(M.shape_tool_results([_block(reply)], small_window=False)[0]["content"])
+    assert out == reply
+
+
+def test_a_reply_within_budget_is_unchanged():
+    reply = {"name": "a", "path": "/stage/a", "type": "null"}
+    assert json.loads(M.shape_tool_results([_block(reply)], small_window=True)[0]["content"]) == reply
+
+
+@pytest.mark.parametrize("attrs,expected", [
+    ({"_compact_inspect": True}, True),
+    ({"_window": 16384}, True),
+    ({"_window": 32768}, True),
+    ({"_window": 200000}, False),
+    ({"_stable_history": True}, True),
+    ({}, False),
+])
+def test_small_path_reads_the_worker(attrs, expected):
+    class W:
+        pass
+    w = W()
+    for k, v in attrs.items():
+        setattr(w, k, v)
+    assert M.small_path(w) is expected
