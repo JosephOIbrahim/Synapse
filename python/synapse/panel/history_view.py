@@ -87,6 +87,10 @@ STUB_PER_RESULT = 600
 NOTE_MAX_CHARS = 2400
 
 NOTE_PREFIX = "[SYNAPSE history note]"
+#: User-role text SYNAPSE writes itself (claude_worker._publish_terminal_messages).
+#: Not something the artist typed: no scene line rides it, and a history note
+#: lists it as a note, not as an ask.
+GENERATED_PREFIXES = ("[SYNAPSE task status]", NOTE_PREFIX)
 SCENE_PREFIX = "[Scene when this was sent]"
 _SCENE_HEADING = "## Current Scene Context"
 
@@ -178,14 +182,19 @@ def _per_result(window):
     return max(MIN_PER_RESULT, int(window * HISTORY_CHARS_PER_TOKEN * PER_RESULT_SHARE) // 1000 * 1000)
 
 
+def _is_generated(text):
+    return isinstance(text, str) and text.lstrip().startswith(GENERATED_PREFIXES)
+
+
 def _is_typed(message):
     """A message the artist sent: plain text, or blocks (text and an attached
-    image) with no tool result among them."""
+    image) with no tool result among them. Text SYNAPSE wrote itself
+    (``GENERATED_PREFIXES``) is not."""
     if not (isinstance(message, dict) and message.get("role") == "user"):
         return False
     content = message.get("content")
     if isinstance(content, str):
-        return True
+        return not _is_generated(content)
     return (isinstance(content, list) and bool(content)
             and not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content))
 
@@ -216,6 +225,10 @@ def _note_lines(messages, start, stop):
         role = message.get("role")
         if _is_typed(message):
             lines.append(("ask", 'Artist asked: "%s"' % _clip(_typed_text(message), 1500)))
+            continue
+        if role == "user" and _is_generated(content):
+            if not content.lstrip().startswith(NOTE_PREFIX):
+                lines.append(("note", "Note: %s" % _clip(content, 200)))
             continue
         if not isinstance(content, list):
             continue

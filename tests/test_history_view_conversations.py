@@ -154,3 +154,29 @@ def test_shorter_results_after_a_refusal_are_kept_without_a_compaction():
     other = hv.HistoryView(WINDOW, 1000)
     other.adopt([{"role": "user", "content": "hi"}])
     assert other.per_result == hv._per_result(WINDOW)
+
+
+def test_the_task_status_line_is_not_an_artist_message(claude_worker_module):
+    """Review 8c: the "[SYNAPSE task status]" message the worker adds after a
+    stop is SYNAPSE's, not the artist's: no scene rides it, and a history note
+    lists it as a note while keeping the artist's own newest request."""
+    cw = claude_worker_module
+    worker = cw.ClaudeWorker([{"role": "user", "content": "build a forest"}], tools=[],
+                             enforce_worker_policy=False)
+    worker._messages.append({"role": "assistant", "content": [{"type": "tool_use", "id": "t1",
+                             "name": "synapse_inspect_node", "input": {"node": "/stage"}}]})
+    worker._messages.append({"role": "user", "content": [{"type": "tool_result",
+                             "tool_use_id": "t1", "content": "ok"}]})
+    worker._publish_terminal_messages("stopped")
+    stored = worker.get_terminal_messages()
+    status = stored[-1]
+    assert status["role"] == "user" and isinstance(status["content"], str)
+    assert not hv._is_typed(status)
+    view = hv.HistoryView(WINDOW, 1000)
+    view.add_scene(stored, "Frame: 3")
+    assert not any(hv._SCENES.values())                  # nothing rides the status line
+    lines = hv._note_lines(stored, 0, len(stored))
+    assert [kind for kind, _ in lines] == ["ask", "call", "note"]
+    assert lines[0][1] == 'Artist asked: "build a forest"'
+    assert lines[2][1].startswith("Note: [SYNAPSE task status] The artist stopped")
+    assert 'build a forest' in hv._note_text(lines, len(stored))
