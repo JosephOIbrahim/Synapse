@@ -1,0 +1,40 @@
+{
+  "version": "5.105.5",
+  "review": "REL-5.105.5-CODE-CHALLENGE-PLUS-TEXT-PLUS-FIX-REVIEW",
+  "reviewer": "Claude Code independent read-only review agents: one adversarial code and release-text round with mutations over the consent commits b6eb2d02..7234b109 and the release text of 54b1d6ee, then one single-pass review with mutations of the fix 93be78d0 (both 2026-12-08, local time)",
+  "reviewed_date": "2026-12-08",
+  "verdict": "PASS",
+  "passed": true,
+  "commit_range": "adc9641b..93be78d0e398ec84f149fae4fbc944b69131a1cc",
+  "coverage": {
+    "first_round": "code commits b6eb2d02, 8c83064c, 7b1c73d5, 38681b5f, 7234b109 and the release text in 54b1d6ee. Verdict PASS WITH FIXES, no blocker. 25 wrong versions tried, 18 caught, 7 survived",
+    "fix_round": "93be78d0 (connect prompt pins the rules it showed; release pins; Local only menu test; text corrections). Verdict PASS, no blocker, no should-fix. Removing scope=, the connection release and the grant release each turn a consent test red (1, 2 and 1 failures); a project-selection change while the question is open is also refused (reviewer's scratch test, red without scope=); every changed release sentence checked against the code; the three panel test files collect 79 tests, matching 77 passed + 2 failed; sync_version --check PASS; README check PASS"
+  },
+  "finding_summary": {
+    "code_findings_fixed": "93be78d0: (should-fix) a rules change saved while the connect question was open could still be granted by Allow; the prompt now captures the scope before the question and passes it to issue_session_grant. (should-fix) the connection and the connect-time task grant are released, now pinned by a test. (should-fix) the Local only menu test now checks a saved Local only, a click and unreadable rules under real Qt",
+    "text_findings_fixed": "93be78d0: Local only off says session permissions ended and that saved Project rules still send without asking; 'Untick it and SYNAPSE asks' scoped to models Project rules do not allow; 'Following tasks send without asking' scoped to the same connection, with routing to another remote model named as asking again; 'A checked local model never asks' scoped to connect; the diagram names the unreadable-rules path; test counts updated",
+    "code_findings_accepted": [
+      "a failed _prepare_connection skips the connect question with a debug-level log only; the send-time prompt still asks",
+      "surviving mutant: set_local_only saving without the read revision (expected_revision=None) is not caught by a test",
+      "surviving mutant: removing the view refresh after the Local only switch is not caught by a test",
+      "the [local_only] case of the open-question rules test also passes on the old code, because Local only refuses the grant anyway; the [ask] case is the one that catches the bug",
+      "no committed test pins a project-selection change while the connect question is open (the fix handles it; reviewer's scratch test)",
+      "a refused Allow at connect shows the send-time wording 'This task's project rules changed. Start a new task', which reads oddly at connect time"
+    ],
+    "text_findings_accepted": [
+      "the release note's Evidence intro names the fix commit, while its broad hermetic run line (6,791 passed) is on the earlier feature branch, as that line itself says"
+    ],
+    "accepted_limits": [
+      "the connect question has not been seen in a live Houdini session with a real cloud model",
+      "Local only and saved permissions reset when a new version is installed",
+      "the limits listed in docs/releases/v5.105.5.md and those of 5.105.4"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "stock_suite": "on 93be78d0 (2026-12-08 23:08-23:20 UTC), fenced, CPython 3.14.2: 14,434 passed, 0 failed",
+    "seat_suite_400": "on 93be78d0 under hython 22.0.400: 101 failed + 4 errors = 105 failing tests, against 103 for 5.105.4; 1 gone; 3 new, the same three as the run on 54b1d6ee: test_doctor_button::test_deleted_panel_does_not_destroy_running_diagnostic and test_loop_subprocess_limits::test_nonreading_child_times_out_and_releases_all_pipe_workers pass 3 of 3 when run alone on 54b1d6ee; test_loop_subprocess_limits::test_substrate_timeout_remains_unavailable fails alone on the published 5.105.4 tree too (a 0.15 s timeout races a hython -I child); no changed file touches any of the three",
+    "seat_suite_429": "on 93be78d0 under hython 22.0.429: 101 failed + 4 errors = 105 failing tests, against 108 for 5.105.4; 0 new, 3 gone",
+    "setup": "SYNAPSE-5.105.5-Setup.exe built from 93be78d0, sha256 f765f0a80d84b8bbf74022d3845bf12edeb161ca7776fa4c8a303bfeba290565, payload 5.105.5-32aa3b1755101503; the source archive audit passed (4,195 files) and the archive is the archive of that commit; on 22.0.400 and again on 22.0.429: A 19 of 19, B 12 of 12 (upgrade from the published 5.105.4), C 18 of 19 (the known per-user registration precondition), D2 and D passed; installer unit tests 94 of 94; the real seat unchanged",
+    "after_the_build": "this record's commit changes only harness/notes/release-5.105.5/. Setup's payload carries none of it, so the Setup built from 93be78d0 is the Setup for this tip"
+  }
+}
