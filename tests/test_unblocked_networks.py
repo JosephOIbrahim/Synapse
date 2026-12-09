@@ -763,3 +763,58 @@ def test_an_unchanged_stage_after_a_path_parm_write_names_the_right_parm(monkeyp
     before, target = handlers._noop_before(payload)
     out = handlers._noop_annotate(payload, {}, before, target)
     assert "set pathprefix" in out["noop_warning"]["note"]
+
+
+# ── build_graph parm-miss hints ──────────────────────────────────────
+
+class _Tmpl:
+    def __init__(self, label, items=(), labels=()):
+        self._label, self._items, self._labels = label, list(items), list(labels)
+
+    def label(self):
+        return self._label
+
+    def menuItems(self):
+        return self._items
+
+    def menuLabels(self):
+        return self._labels
+
+
+class _P:
+    def __init__(self, name, tmpl):
+        self._name, self._tmpl = name, tmpl
+
+    def name(self):
+        return self._name
+
+    def parmTemplate(self):
+        return self._tmpl
+
+
+def _cam():
+    parms = {"focal": _P("focal", _Tmpl("Focal Length")),
+             "horizontalaperture": _P("horizontalaperture", _Tmpl("Horizontal Aperture")),
+             "matspecmethod": _P("matspecmethod", _Tmpl("Method", ["0", "1"],
+                                                       ["Explicit path", "VEXpression"])),
+             "lighttype": _P("lighttype", _Tmpl("Light Type", ["distant", "point"],
+                                                ["Distant", "Point"]))}
+    return types.SimpleNamespace(parm=lambda n: parms.get(n), parmTuple=lambda n: None,
+                                 parms=lambda: list(parms.values()), parmTuples=lambda: [])
+
+
+def test_a_wrong_name_gets_labelled_similar_names():
+    from synapse.server.parm_miss import miss_hint
+    out = miss_hint(_cam(), "focallength", 35)
+    assert out["similar"][0] == "focal (Focal Length)"
+    assert len(out["similar"]) <= 5
+
+
+def test_a_bad_menu_value_gets_tokens_and_the_node_to_use():
+    from synapse.server.parm_miss import miss_hint
+    out = miss_hint(_cam(), "matspecmethod", "explicit")
+    assert out["menu"] == ["0=Explicit path", "1=VEXpression"]
+    out = miss_hint(_cam(), "lighttype", "UsdLuxDomeLight",
+                    lambda t: t == "domelight")
+    assert out["menu"] == ["distant=Distant", "point=Point"]
+    assert "'domelight' LOP" in out["use_node"]

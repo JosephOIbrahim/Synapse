@@ -157,6 +157,22 @@ def _wrong_network(parent_node, category, type_name: str) -> Optional[str]:
         return None
 
 
+def _miss_hint(node, parm_name: str, value) -> Dict[str, Any]:
+    """Similar names (with labels), menu tokens, or the LOP a value names,
+    for one parms_missed entry (server/parm_miss.py). Never raises."""
+    try:
+        from .parm_miss import miss_hint
+        category = node.type().category()
+
+        def _lop_exists(type_name):
+            return hou.nodeType(category, type_name) is not None
+
+        return miss_hint(node, parm_name, value, _lop_exists)
+    except Exception as exc:  # noqa: BLE001 -- guidance is best-effort
+        logger.debug("build_graph: miss hint unavailable: %s", exc)
+        return {}
+
+
 def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
     """Set ``parm_name`` on ``node``, resolving USD punycode + tuples.
 
@@ -1338,11 +1354,11 @@ class SolarisGraphMixin:
                                     if changed:
                                         parms_changed = True
                                     continue
-                                parms_missed.append({
+                                parms_missed.append(dict({
                                     "node": node.path(),
                                     "parm": parm_name,
                                     "value": repr(parm_value)[:80],
-                                })
+                                }, **_miss_hint(node, parm_name, parm_value)))
 
                         # STAGE-NOOP: a parm the node's current mode ignores
                         # (disable-when / hide-when) took the value and does
