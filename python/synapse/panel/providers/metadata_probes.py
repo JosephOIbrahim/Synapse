@@ -8,6 +8,7 @@ from __future__ import annotations
 import http.client
 import json
 import math
+import ssl
 import time
 
 MAX_RESPONSE_BYTES = 2_000_000
@@ -55,7 +56,17 @@ def request_json(endpoint, path, headers=None, *, method="GET", body=None, timeo
     conn = cls(p.netloc, timeout=timeout)
     deadline = time.monotonic() + timeout
     try:
-        conn.request(method, path, body=encoded, headers=headers)
+        try:
+            conn.request(method, path, body=encoded, headers=headers)
+        except ssl.SSLError:
+            raise                   # a TLS problem is not a server that is down
+        except OSError:
+            if getattr(conn, "sock", None) is not None:
+                raise
+            # No socket: refused, timed out before connecting, or the address
+            # did not resolve. No connection opened and nothing was sent.
+            raise MetadataError("The service isn't running or isn't reachable at this address. "
+                                "Start it, then check again.", "not_running") from None
         response = conn.getresponse()
         if response.status in (401, 403):
             raise MetadataError("The service rejected this key. Check the key and account access.", "unauthorized")

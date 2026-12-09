@@ -148,3 +148,32 @@ def test_facts_for_another_model_are_not_taken(monkeypatch):
     before = conn.facts
     panel.check(conn)
     assert conn.facts is before and panel._connection_facts == {}
+
+
+def _dead_port():
+    import socket
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))      # bound, never listening: refuses connections
+    return sock
+
+
+def test_a_stopped_local_server_stops_the_send_with_the_reason():
+    """A dead port, not :18442. The real check runs and finds nothing listening:
+    the send stops with the address and how to start the server, instead of an
+    Allow prompt or a Local only refusal for a stale check."""
+    import pytest
+    sock = _dead_port()
+    try:
+        spec = cn.ConnectionSpec("custom", LOCAL.model,
+                                 "http://127.0.0.1:%d/v1/chat/completions" % sock.getsockname()[1])
+        panel = _panel()
+        for _ in range(2):           # not remembered: the next send checks again
+            with pytest.raises(ValueError) as info:
+                panel.check(_connection(spec))
+            text = str(info.value)
+            assert "local model server at 127.0.0.1:%d" % sock.getsockname()[1] in text
+            assert "isn't running or isn't reachable" in text and "press Send again" in text
+        assert spec not in getattr(panel, "_local_check_failed", {})
+        assert panel._connection_facts == {}
+    finally:
+        sock.close()
