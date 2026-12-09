@@ -1019,6 +1019,13 @@ class ClaudeWorker(QThread):
 
         Returns a tool_result content block for the next API call.
         """
+        # Tool gateway (tool_gateway.py): synapse_find_tool / synapse_call_tool.
+        # A call re-enters this method with the inner tool's name, so every
+        # check below applies to it. None for every other tool.
+        from .tool_gateway import intercept as _gateway_intercept
+        gateway_result = _gateway_intercept(self, block)
+        if gateway_result is not None:
+            return gateway_result
         tool_use_id = block["id"]
         tool_name = block["name"]
         tool_input = block.get("input", {})

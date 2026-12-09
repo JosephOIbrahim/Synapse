@@ -88,22 +88,12 @@ def cw():
 
 
 class _Harness:
-    """Builds workers whose dispatch has the gateway hook in front of it,
-    and records every call that reaches the MCP dispatch."""
+    """Builds workers (the real dispatch, gateway hook included) and records
+    every call that reaches the MCP dispatch."""
 
     def __init__(self, cw, monkeypatch):
         self.cw = cw
         self.dispatched = []
-        original = cw.ClaudeWorker._execute_tool_block
-
-        def hooked(worker, block):
-            # The hook, as it is to be placed in _execute_tool_block.
-            gateway_result = gw.intercept(worker, block)
-            if gateway_result is not None:
-                return gateway_result
-            return original(worker, block)
-
-        monkeypatch.setattr(cw.ClaudeWorker, "_execute_tool_block", hooked)
 
         def fake_mcp(name, arguments):
             self.dispatched.append((name, json.loads(json.dumps(arguments))))
@@ -397,24 +387,32 @@ def test_the_fallback_dispatch_gets_the_inner_tool(cw, monkeypatch):
     assert result["is_error"] is True and len(seen) == 1
 
 
-def test_without_the_hook_the_worker_refuses_the_gateway(cw, monkeypatch):
-    """Merged without the claude_worker hook, nothing changes: the gateway is
-    not advertised, and a call to it is refused as an unknown tool."""
-    dispatched = []
-    monkeypatch.setattr(cw, "try_mcp_tool_call",
-                        lambda name, args: dispatched.append(name) or {"ok": True})
-    worker = cw.ClaudeWorker(messages=[], enforce_worker_policy=True)
-    worker.tool_status = MagicMock()
+def test_the_hook_comes_first_in_the_worker_dispatch():
+    """The hook is the first statement of _execute_tool_block, so nothing in
+    the worker runs on the gateway name, and the inner call meets every check
+    below it. Read as text: the module needs a Qt binding to import."""
+    from synapse import panel
+    src = (Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
+                  and n.name == "_execute_tool_block")
+    body = method.body[1:]  # after the docstring
+    assert isinstance(body[0], ast.ImportFrom) and body[0].module == "tool_gateway"
+    assert ast.unparse(body[1]) == "gateway_result = _gateway_intercept(self, block)"
+    assert ast.unparse(body[2]).startswith("if gateway_result is not None:")
+    assert src.count("_gateway_intercept(") == 1
+
+
+def test_the_policy_alone_does_not_know_the_gateway():
+    """is_tool_allowed_for_worker refuses the gateway names as unknown, so a
+    dispatch that does not route them never runs them; the roster carries
+    them only when the setting is on."""
     for name in wp.GATEWAY_TOOLS:
-        result = worker._execute_tool_block(
-            {"id": "tu_1", "name": name, "input": {"name": "houdini_get_parm", "args": {}}})
-        assert result["is_error"] is True and "fail-closed" in result["content"]
-        assert wp.is_tool_allowed_for_worker(name)[0] is False
-    assert dispatched == []
+        allowed, reason = wp.is_tool_allowed_for_worker(name)
+        assert allowed is False and "fail-closed" in reason
     tools = get_anthropic_tools_for_worker()
     assert not {t["name"] for t in tools} & wp.GATEWAY_TOOLS
     assert wp.fit_roster_to_window(tools, 16384) == wp.fit_roster_to_window(tools, 16384, gateway=False)
-
 
 def test_the_setting_is_off_by_default_and_turns_the_roster_entry_on(monkeypatch):
     """2026-12-09 budget (tests/test_history_fits_window.py): the 16,384 short
