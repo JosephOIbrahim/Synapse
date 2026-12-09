@@ -90,6 +90,8 @@ import logging
 import os
 import re
 
+from synapse.panel.history_view import STOP_PREFIX
+
 logger = logging.getLogger(__name__)
 
 ROUNDS = 4
@@ -132,6 +134,14 @@ MOVING_READS = frozenset({
 #: A narrower argument to suggest in the repeat reply, per tool.
 NARROWER = {
     "synapse_knowledge_lookup": "pass parm=<the artist's words for the parameter>",
+}
+
+#: Result keys that name a node the tool made, for tools request_scope's
+#: reading does not list. Each call to these makes new nodes
+#: (server/handlers_material.py), never reuses one.
+_CREATED_KEYS = {
+    "houdini_assign_material": ("node_path",),
+    "houdini_create_textured_material": ("matlib_path", "assign_node"),
 }
 
 #: Node paths in a failed build's badge report: "...after cooking: /stage/a: msg; /stage/b: msg".
@@ -222,18 +232,35 @@ def left_by_failed_build(text):
 
 
 def _created_by(name, text):
-    """Node paths a successful result says it created (request_scope's reading)."""
+    """Node paths a successful result says it created: request_scope's reading,
+    plus ``_CREATED_KEYS``. A dry run names nodes it did not make."""
     try:
         payload = json.loads(text)
     except (ValueError, TypeError):
         return []
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or payload.get("dry_run"):
         return []
+    if name in _CREATED_KEYS:
+        return [payload[key] for key in _CREATED_KEYS[name]
+                if isinstance(payload.get(key), str) and payload[key].startswith("/")]
     try:
         from synapse.core.request_scope import created_paths_from_result
     except ImportError:
         return []
     return created_paths_from_result(name, payload)
+
+
+def _deleted_by(tool_input, text):
+    """The path a successful houdini_delete_node removed: the result's, else
+    the call's (``node`` or one of its aliases)."""
+    try:
+        payload = json.loads(text)
+    except (ValueError, TypeError):
+        payload = None
+    named = [payload.get("deleted")] if isinstance(payload, dict) else []
+    if isinstance(tool_input, dict):
+        named += [tool_input.get(key) for key in ("node", "path", "node_path")]
+    return next((p.rstrip("/") for p in named if isinstance(p, str) and p.rstrip("/")), None)
 
 
 def _clip(text, limit):
@@ -445,10 +472,15 @@ class ProgressWatch:
             else:
                 # Misses or not, it landed (in part): a change.
                 self._changed = True
+        if is_error is False and not read_only:
+            # A node that was made is there even when it changed nothing (noop).
             for path in _created_by(name, text):
                 self.left.setdefault(path, "was made in this request")
-            if name == "houdini_delete_node" and isinstance(tool_input, dict):
-                self.left.pop(tool_input.get("node"), None)
+            if name == "houdini_delete_node":
+                gone = _deleted_by(tool_input, text)
+                if gone:
+                    self.left = {path: how for path, how in self.left.items()
+                                 if path != gone and not path.startswith(gone + "/")}
         self._note(key, name, outcome)
 
     def end_round(self, ran_calls):
@@ -480,6 +512,12 @@ class ProgressWatch:
 
     # -- the reply ---------------------------------------------------------------
 
+    def left_nodes(self):
+        """The nodes this request left in the scene, top-most only: one inside
+        another listed node is not named."""
+        return [path for path in self.left
+                if not any(path.startswith(other + "/") for other in self.left)]
+
     def closing_text(self, stop):
         if stop.get("reason") == "repeat":
             if stop.get("nudged"):
@@ -496,14 +534,14 @@ class ProgressWatch:
         else:
             why = ("the last %d rounds of tool calls changed nothing in the scene"
                    % stop.get("rounds", 0))
-        lines = ["I stopped without finishing this request: %s, so I was not getting "
+        lines = [STOP_PREFIX + "%s, so I was not getting "
                  "anywhere. That next step did not run, and nothing changed after the "
                  "last tool result." % why]
         if self.left:
             lines.append("")
-            left = list(self.left.items())
-            for path, how in left[:8]:
-                lines.append("%s %s." % (path, how))
+            left = self.left_nodes()
+            for path in left[:8]:
+                lines.append("%s %s." % (path, self.left[path]))
             if len(left) > 8:
                 lines.append("(%d more nodes not listed)" % (len(left) - 8))
         if self.tried:
