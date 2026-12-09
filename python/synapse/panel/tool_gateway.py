@@ -59,6 +59,8 @@ MAX_RESULTS = 5
 USAGE_CHARS = 110
 #: Optional argument names listed after the required ones.
 MAX_OPTIONAL = 4
+#: Longest ``args`` string read as JSON. Longer is refused unread.
+MAX_ARGS_CHARS = 20_000
 
 # Fixed schemas. They never change between rounds, so the prompt prefix the
 # model sees stays byte-identical (a cache hit on servers that keep one).
@@ -245,9 +247,11 @@ def _parse_args(raw):
     if isinstance(raw, dict):
         return raw
     if isinstance(raw, str):
+        if len(raw) > MAX_ARGS_CHARS:
+            return None
         try:
             value = json.loads(raw) if raw.strip() else {}
-        except ValueError:
+        except Exception:  # noqa: BLE001 -- ValueError, RecursionError, ...
             return None
         return value if isinstance(value, dict) else None
     return None
@@ -270,6 +274,29 @@ def intercept(worker, block) -> dict | None:
 
 
 def handle_gateway_block(worker, block) -> dict:
+    """The tool_result for one gateway block. An error inside the gateway
+    comes back as an error result and never ends the turn; only the inner
+    call (the worker's own dispatch) behaves as a direct call does."""
+    tool_use_id = block.get("id", "") if isinstance(block, dict) else ""
+    try:
+        prepared = _prepare(worker, block)
+    except Exception:  # noqa: BLE001 -- the gateway's own failure, nothing ran
+        return _error(tool_use_id, "The tool gateway could not handle this "
+                      "request. Nothing was run. Try again with other words, "
+                      "or use a tool from your list.")
+    if prepared.get("type") == "tool_result":
+        return prepared
+    # Re-enter the worker's own dispatch with the inner tool's name: every
+    # check a direct call meets runs on it, in the same order.
+    worker._gateway_depth = getattr(worker, "_gateway_depth", 0) + 1
+    try:
+        return worker._execute_tool_block(prepared)
+    finally:
+        worker._gateway_depth -= 1
+
+
+def _prepare(worker, block) -> dict:
+    """A finished tool_result, or the inner tool_use block to dispatch."""
     tool_use_id = block.get("id", "")
     tool_name = block.get("name")
     tool_input = block.get("input")
@@ -321,13 +348,5 @@ def handle_gateway_block(worker, block) -> dict:
         return _error(tool_use_id,
                       "args must be an object of the tool's arguments, "
                       "for example {\"node\": \"/obj/geo1\"}. Nothing was run.")
-
-    # Re-enter the worker's own dispatch with the inner tool's name: every
-    # check a direct call meets runs on it, in the same order.
-    inner_block = {"type": "tool_use", "id": tool_use_id,
-                   "name": inner_name, "input": inner_args}
-    worker._gateway_depth = getattr(worker, "_gateway_depth", 0) + 1
-    try:
-        return worker._execute_tool_block(inner_block)
-    finally:
-        worker._gateway_depth -= 1
+    return {"type": "tool_use", "id": tool_use_id,
+            "name": inner_name, "input": inner_args}

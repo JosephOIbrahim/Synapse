@@ -454,3 +454,56 @@ def test_the_short_roster_carries_the_gateway_and_the_tiny_one_does_not():
     assert wp.fit_roster_to_window(tools, wp.TINY_WINDOW_TOKENS, gateway=True) == tiny
     for window in (None, 0, wp.SMALL_WINDOW_TOKENS + 1, 200_000):
         assert wp.fit_roster_to_window(tools, window, gateway=True) == tools
+
+
+# ---------------------------------------------------------------------------
+# An error inside the gateway never ends the turn.
+# ---------------------------------------------------------------------------
+
+def test_a_deeply_nested_or_huge_args_string_is_refused_not_raised(h):
+    deep = "[" * 200_000 + "]" * 200_000
+    for raw in (deep, '{"a": ' * 50_000 + "1" + "}" * 50_000,
+                '{"node": "' + "x" * (gw.MAX_ARGS_CHARS + 10) + '"}'):
+        result, calls = h.via_gateway("houdini_get_parm", raw)
+        assert result["is_error"] is True and calls == []
+        assert "Nothing was run" in result["content"]
+    # Under the cap and deep enough to raise RecursionError in json.loads.
+    nested = "[" * 9_000 + "]" * 9_000
+    assert len(nested) < gw.MAX_ARGS_CHARS
+    with pytest.raises(RecursionError):
+        json.loads(nested)
+    assert gw._parse_args(nested) is None
+    result, calls = h.via_gateway("houdini_get_parm", nested)
+    assert result["is_error"] is True and calls == []
+
+
+def test_a_failure_inside_the_gateway_comes_back_as_an_error_result(h, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("roster unavailable")
+
+    monkeypatch.setattr("synapse.panel.tool_bridge.get_anthropic_tools_for_worker", boom)
+    result = h.find("render settings")
+    assert result["is_error"] is True and result["tool_use_id"] == "tu_1"
+    assert "Nothing was run" in result["content"]
+    monkeypatch.setattr(gw, "find_tools", boom)
+    assert h.find("render settings")["is_error"] is True
+    monkeypatch.setattr(gw, "is_gateway_allowed_for_worker", boom)
+    result, calls = h.via_gateway("houdini_get_parm", {"node": "/obj/a", "parm": "tx"})
+    assert result["is_error"] is True and calls == []
+    # A malformed block, too.
+    worker = h.worker()
+    assert gw.handle_gateway_block(worker, {"name": gw.FIND_TOOL, "input": None, "id": "x"})["tool_use_id"] == "x"
+    assert h.dispatched == []
+
+
+def test_the_inner_call_is_not_wrapped(h, monkeypatch):
+    """The inner dispatch behaves exactly as a direct call: what it raises
+    reaches the conversation loop, which pairs the result truthfully."""
+    def raising(name, args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(h.cw, "try_mcp_tool_call", raising)
+    with pytest.raises(KeyboardInterrupt):
+        h.via_gateway("houdini_get_parm", {"node": "/obj/a", "parm": "tx"})
+    with pytest.raises(KeyboardInterrupt):
+        h.direct("houdini_get_parm", {"node": "/obj/a", "parm": "tx"})
