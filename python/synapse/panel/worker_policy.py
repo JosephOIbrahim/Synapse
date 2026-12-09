@@ -326,6 +326,56 @@ def demo_tool_definitions() -> list[dict]:
                      "input_schema": deepcopy(RUN_RECIPE_INPUT_SCHEMA)}]
 
 
+# Work the panel model hands to the artist (Joe, 2026-12-09: "Block them for
+# the panel"): TOP cooks, wedges, HDA installs, and anything else that
+# renders or writes files outside SYNAPSE's own stores. Refused in every mode
+# except the opt-in unrestricted mode (which also skips the same-request
+# delete rule). Each reason is what the artist reads, and the model re-plans
+# from it. Several of these were already refused by their gate; they are
+# listed so the refusal holds if a gate changes, and reads plainly.
+_COOK = ("I can't run TOP cooks from the panel. Run it yourself from the TOP "
+         "network (right-click > Cook), or ask me to set it up.")
+_WEDGE = ("I can't run wedges from the panel. Build and cook the Wedge TOP "
+          "yourself in the TOP network, and I can tell you which parameters "
+          "to vary.")
+_HDA = ("I can't create or change digital assets from the panel, because that "
+        "writes the asset file. Use the Assets menu yourself, or ask me which "
+        "parameters to promote.")
+_RENDER = ("I can't render from the panel. Render it yourself from the ROP "
+           "(Render to Disk), or ask me to check the render settings first.")
+_FARM = ("I can't send work to the render farm from the panel. Submit it "
+         "yourself, or ask me to check the scene first.")
+_FILES = ("I can't write files to disk from the panel. Save or export it "
+          "yourself, or ask me what it should contain.")
+PANEL_BLOCKED_TOOLS = {
+    "tops_cook_node": _COOK,              # cooks a TOP node
+    "tops_generate_items": _COOK,         # runs a TOP node's generate step
+    "tops_resume_cook": _COOK,            # restarts a paused cook
+    "tops_batch_cook": _COOK,             # cooks TOP nodes in sequence
+    "tops_cook_and_validate": _COOK,      # cooks, dirties and re-cooks
+    "cops_batch_cook": ("I can't batch-cook nodes from the panel. Cook them "
+                        "yourself, or ask me which ones need it."),  # COP cooks
+    "houdini_wedge": _WEDGE,              # cooks a TOPs wedge
+    "tops_setup_wedge": _WEDGE,           # builds a Wedge TOP to cook
+    "houdini_hda_create": _HDA,           # installs a new .hda file
+    "houdini_hda_package": _HDA,          # creates and installs an .hda file
+    "houdini_hda_promote_parm": _HDA,     # rewrites the HDA definition on disk
+    "houdini_hda_set_help": _HDA,         # rewrites the HDA definition on disk
+    "houdini_render": _RENDER,            # renders a frame
+    "synapse_safe_render": _RENDER,       # renders a frame
+    "synapse_render_sequence": _RENDER,   # renders frames
+    "synapse_render_progressively": _RENDER,  # renders passes
+    "synapse_autonomous_render": _RENDER,  # renders through TOPs
+    "houdini_shot_render_ready": _RENDER,  # ends in safe_render
+    "tops_render_sequence": _RENDER,      # renders frames through TOPs
+    "tops_multi_shot": _RENDER,           # builds and renders shots in TOPs
+    "synapse_farm_prepare": _FARM,        # writes a saved-scene package
+    "synapse_farm_submit": _FARM,         # renders on the farm
+    "synapse_write_report": _FILES,       # writes a file to the reports dir
+    "synapse_solaris_shotsetup_karma_xpu": _FILES,  # writes .usd layer files
+}
+
+
 # Tools the standard-mode worker may call ONLY on nodes the same request
 # created (core/request_scope.py). Joe's ruling 2026-12-09: the panel worker
 # may delete what it made this request; any other delete stays the artist's.
@@ -433,6 +483,11 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
     allowlist = active_tool_allowlist()
     if allowlist is not None and tool_name not in allowlist:
         return False, "outside the configured worker tool allowlist"
+
+    # Cooks, wedges, HDA installs, renders and file writes: the artist's to
+    # run, in every mode but unrestricted (PANEL_BLOCKED_TOOLS).
+    if tool_name in PANEL_BLOCKED_TOOLS and mode != _MODE_UNRESTRICTED:
+        return False, PANEL_BLOCKED_TOOLS[tool_name]
 
     if mode == _MODE_PROPOSAL:
         # Proposal interfaces declare intent; application belongs to the host.

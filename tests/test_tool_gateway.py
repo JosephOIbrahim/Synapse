@@ -559,3 +559,104 @@ def test_gateway_names_back_no_claim():
     assert unbacked_claims("I deleted the old box.", ["houdini_get_parm"]) == ["delete"]
     # An unknown tool still stays quiet, as before.
     assert unbacked_claims("I deleted the old box.", ["some_recipe"]) == []
+
+
+# ---------------------------------------------------------------------------
+# Panel block (Joe, 2026-12-09, "Block them for the panel"): cooks, wedges,
+# HDA installs, renders and file writes are the artist's to run.
+# ---------------------------------------------------------------------------
+
+_BLOCKING_MODES = ("standard", "strict", "demo", "proposal")
+_JOE_NAMED = ("tops_cook_node", "tops_generate_items", "houdini_wedge",
+              "tops_setup_wedge", "houdini_hda_create")
+
+# Every registry tool whose name says cook, render, wedge, hda, bake,
+# export, save, package, write or farm is classified: blocked for the panel
+# (worker_policy.PANEL_BLOCKED_TOOLS) or kept, with the reason it may stay.
+_DISK_WORK = __import__("re").compile(
+    r"cook|render|wedge|hda_|bake|export|save|package|write|farm")
+KEPT_FOR_THE_PANEL = {
+    "synapse_configure_render_passes": "authors RenderVar prims; renders nothing",
+    "houdini_render_settings": "reads or sets ROP parameters; renders nothing",
+    "tops_get_cook_stats": "read",
+    "tops_cancel_cook": "stops a cook; starts none",
+    "tops_pause_cook": "pauses a cook; starts none",
+    "synapse_assess_render_ready": "read",
+    "synapse_memory_write": "SYNAPSE's own memory files (claude/ beside the scene)",
+    "houdini_hda_list": "read",
+    "synapse_farm_inspect": "read; never cooks",
+    "synapse_farm_capabilities": "read",
+    "synapse_farm_jobs": "read of local render history",
+    "synapse_farm_job": "read; never submits or retries",
+    "synapse_farm_cancel": "stops a farm job (already refused by its approve gate)",
+    "synapse_render_farm_status": "read",
+    "synapse_render_farm_cancel": "stops a render loop (already refused: no gate)",
+    "synapse_render_processes": "read",
+    "synapse_render_stop": "stops a render (already refused: no gate)",
+    "cops_analyze_render": "read; does not read pixels",
+    "cops_bake_textures": "scaffold only: writes no files (already refused by its approve gate)",
+}
+
+
+def _disk_work_names():
+    return [entry[0] for entry in TOOL_DEFS if _DISK_WORK.search(entry[0])]
+
+
+def test_every_disk_work_tool_is_classified():
+    """A new registry tool that cooks, renders or writes must be put in
+    PANEL_BLOCKED_TOOLS or KEPT_FOR_THE_PANEL before this passes."""
+    registry = {entry[0] for entry in TOOL_DEFS}
+    for name in _disk_work_names():
+        assert (name in wp.PANEL_BLOCKED_TOOLS) != (name in KEPT_FOR_THE_PANEL), name
+    for name in list(wp.PANEL_BLOCKED_TOOLS) + list(KEPT_FOR_THE_PANEL):
+        assert name in registry, "stale classification: %s" % name
+    for name in _JOE_NAMED:
+        assert name in wp.PANEL_BLOCKED_TOOLS, name
+
+
+@pytest.mark.parametrize("mode", _BLOCKING_MODES)
+def test_blocked_tools_are_refused_direct_and_through_the_gateway(h, monkeypatch, mode):
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
+    for name, reason in wp.PANEL_BLOCKED_TOOLS.items():
+        assert wp.is_tool_allowed_for_worker(name) == (False, reason), (mode, name)
+        direct, direct_calls = h.direct(name, {"node": "/obj/topnet1/x"})
+        assert direct["is_error"] is True and direct_calls == [], (mode, name)
+        assert reason in direct["content"]
+        if mode in ("standard", "strict"):
+            gated, calls = h.via_gateway(name, {"node": "/obj/topnet1/x"})
+            assert gated == direct and calls == [], (mode, name)
+        else:  # demo and proposal refuse the gateway itself
+            gated, calls = h.via_gateway(name, {"node": "/obj/topnet1/x"})
+            assert gated["is_error"] is True and calls == []
+
+
+def test_blocked_tools_are_allowed_in_unrestricted_mode(h, monkeypatch):
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", "unrestricted")
+    for name in wp.PANEL_BLOCKED_TOOLS:
+        assert wp.is_tool_allowed_for_worker(name)[0] is True, name
+        for result, calls in (h.direct(name, {"node": "/obj/a"}),
+                              h.via_gateway(name, {"node": "/obj/a"})):
+            assert result["is_error"] is False and calls == [(name, {"node": "/obj/a"})], name
+
+
+def test_the_refusal_is_plain_artist_language():
+    for name, reason in wp.PANEL_BLOCKED_TOOLS.items():
+        assert reason.startswith("I can't "), name
+        assert "gate" not in reason and "policy" not in reason, name
+    assert wp.PANEL_BLOCKED_TOOLS["tops_cook_node"] == (
+        "I can't run TOP cooks from the panel. Run it yourself from the TOP "
+        "network (right-click > Cook), or ask me to set it up.")
+
+
+def test_find_never_lists_a_blocked_tool(monkeypatch):
+    queries = ("cook top node", "generate work items", "wedge parameter variations",
+               "create hda digital asset", "promote parameter hda help",
+               "render frame karma", "render sequence frames", "farm submit prepare",
+               "write report file", "shot setup karma xpu", "batch cook", "resume cook")
+    for mode in ("standard", "strict"):
+        monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
+        listed = {t["name"] for t in gw.searchable_tools()}
+        assert not listed & set(wp.PANEL_BLOCKED_TOOLS), mode
+        for query in queries:
+            found = {f["name"] for f in gw.find_tools(query, limit=50)}
+            assert not found & set(wp.PANEL_BLOCKED_TOOLS), (mode, query)
