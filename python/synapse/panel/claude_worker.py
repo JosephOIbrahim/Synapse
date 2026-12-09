@@ -334,8 +334,15 @@ class ClaudeWorker(QThread):
             try:
                 # The prompt names tools by habit; some are not offered now.
                 system = getattr(self, "_system", "")
-                if isinstance(system, str) and system and _SHORT_ROSTER_NOTE not in system:
-                    self._system = system + _SHORT_ROSTER_NOTE
+                note = _SHORT_ROSTER_NOTE
+                if any(t.get("name") == "synapse_find_tool" for t in fitted):
+                    # The gateway is on: other permitted tools are reachable.
+                    note = ("\n\nOther permitted tools are not in your list but can "
+                            "be reached: synapse_find_tool finds one, synapse_call_tool "
+                            "runs it. Where an instruction above names a tool that "
+                            "neither reaches, say it is not available with this model.")
+                if isinstance(system, str) and system and note not in system:
+                    self._system = system + note
             except (TypeError, AttributeError) as exc:  # leave the prompt as is
                 logger.debug("short roster note skipped: %s", exc)
         try:

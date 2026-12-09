@@ -166,4 +166,6 @@ def test_a_cut_roster_tells_the_model_other_tools_are_not_there():
     assert "Only the tools in this session's tool list exist" in note
     src = (Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8")
     fit = src[src.index("    def _fit_roster_to_window"):src.index("    def run(self)")]
-    assert "if len(fitted) != len(tools):" in fit and "system + _SHORT_ROSTER_NOTE" in fit
+    assert "if len(fitted) != len(tools):" in fit and "note = _SHORT_ROSTER_NOTE" in fit
+    # 12-09: with the tool gateway on, the note names synapse_find_tool instead.
+    assert "system + note" in fit and "synapse_find_tool finds one" in fit

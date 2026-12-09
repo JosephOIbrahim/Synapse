@@ -357,15 +357,6 @@ SMALL_WINDOW_TEXT.update({
         "artist says it is project-wide. Reports the scope and storage used.",
         None, {"decision": "The decision", "reasoning": "Why"},
     ),
-    # The tool gateway (claude/v57-gateway), when it lands on the short roster.
-    "synapse_find_tool": (
-        "Find a permitted tool that is not in your list, by what it should do.",
-        None, {"query": "What the tool should do"},
-    ),
-    "synapse_call_tool": (
-        "Run a tool synapse_find_tool found. A direct call's checks apply.",
-        None, {"name": "Tool name", "args": "Its arguments"},
-    ),
 })
 
 

@@ -105,7 +105,7 @@ def test_the_small_prompt_is_small_and_static():
     "The artist makes the creative decisions",
     "frame suggestions as options",
     "creating a node does not make it the output",
-    "say so on the first round and explain the gap",
+    "say so and explain the gap rather than trying other tools",
     "A missing tool does not authorize another tool's effects.",
     "with its actual record ID and scope",
     "Say when an answer comes from memory records rather than the live scene.",
@@ -190,3 +190,22 @@ def test_the_large_window_worker_output_equals_the_previous_builder_output(regis
         assert system == full
         assert json.dumps(tools) == before
     assert wp.fit_roster_to_window(registry, None) == registry
+
+
+@pytest.mark.parametrize("gateway", [False, True])
+def test_the_gateway_changes_only_the_short_roster_note(registry, monkeypatch, gateway):
+    """With the tool gateway on, other permitted tools are reachable through
+    synapse_find_tool, so 'say it is not available' would be wrong. Only the
+    short-roster note says so; the prompt bytes are the same either way."""
+    if gateway:
+        monkeypatch.setenv("SYNAPSE_WORKER_TOOL_GATEWAY", "1")
+    system, tools = _worker_sends(sp.build_system_prompt(CTX), 16384, registry)
+    _, plain_note = _fit_method()
+    assert system.startswith(small.build_small_system_prompt())
+    note = system[len(small.build_small_system_prompt()):]
+    names = {t["name"] for t in tools}
+    assert ("synapse_find_tool" in names) is gateway
+    if gateway:
+        assert note != plain_note and "synapse_find_tool finds one" in note
+    else:
+        assert note == plain_note

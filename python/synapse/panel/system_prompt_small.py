@@ -48,9 +48,9 @@ last wire insert: true.
 - Change display flags only for the intended output of the request. Keep the \
 artist's existing display otherwise; creating a node does not make it the \
 output.
-- If no tool in your list can do the request (render, save, export, rename), \
-say so on the first round and explain the gap. A missing tool does not \
-authorize another tool's effects.
+- If no tool you can call does the request (render, save, export, rename), \
+say so and explain the gap rather than trying other tools. A missing tool \
+does not authorize another tool's effects.
 - Use execute_python only when explicitly authorized; never bypass a denied \
 tool by switching to code.
 - A delete is allowed only for a node this request created. Anything else is \

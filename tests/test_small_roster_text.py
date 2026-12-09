@@ -14,25 +14,6 @@ import pytest
 from synapse.panel import worker_policy as wp
 from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
 
-# The tool gateway's two schemas as they stand on claude/v57-gateway
-# (panel/tool_gateway.py _FIND_DEF / _CALL_DEF, 754 chars), so the roster
-# budget below holds with the gateway turned on.
-GATEWAY_TOOLS = [
-    {"name": "synapse_find_tool", "description": (
-        "Find a SYNAPSE tool that is not in your tool list. Returns up to 5 tools you "
-        "may use, each with what it does and its arguments. Run one with synapse_call_tool."),
-     "input_schema": {"type": "object", "properties": {"query": {
-         "type": "string", "description": "What the tool should do, in a few words."}},
-         "required": ["query"]}},
-    {"name": "synapse_call_tool", "description": (
-        "Run a tool that synapse_find_tool found. The same permission checks as a "
-        "direct call apply: a refused tool stays refused."),
-     "input_schema": {"type": "object", "properties": {
-         "name": {"type": "string", "description": "The tool name."},
-         "args": {"type": "object", "description": "The tool's arguments."}},
-         "required": ["name", "args"]}},
-]
-
 @pytest.fixture()
 def registry(monkeypatch):
     monkeypatch.delenv("SYNAPSE_WORKER_TOOL_ALLOWLIST", raising=False)
@@ -51,13 +32,12 @@ def _schema_shape(schema):
 
 
 def test_the_short_roster_text_fits_its_budget_with_the_gateway(registry):
-    fitted = wp.fit_roster_to_window(registry, 16384)
-    names = {t["name"] for t in fitted}
-    assert "synapse_knowledge_lookup" in names
-    assert len(json.dumps(fitted)) <= 12_000 - len(json.dumps(GATEWAY_TOOLS))
-    gateway = [wp._small_window_text(t) for t in GATEWAY_TOOLS]
-    assert len(json.dumps(fitted + gateway)) <= 12_000
-    assert len(json.dumps(fitted + GATEWAY_TOOLS)) <= 12_000     # the gateway's own text too
+    """Measured on the merged roster, gateway off and on (panel/tool_gateway.py)."""
+    off = wp.fit_roster_to_window(registry, 16384, gateway=False)
+    on = wp.fit_roster_to_window(registry, 16384, gateway=True)
+    assert "synapse_knowledge_lookup" in {t["name"] for t in off}
+    assert {t["name"] for t in on} - {t["name"] for t in off} == {"synapse_find_tool", "synapse_call_tool"}
+    assert len(json.dumps(off)) <= len(json.dumps(on)) <= 12_000
 
 
 def test_the_short_roster_changes_words_only(registry):
