@@ -1,0 +1,401 @@
+"""What a small-window model is sent: an append-only view of the conversation.
+
+12-09 measurement (llama.cpp log, 15 panel prompts, 179 model requests, a
+16,384-token window): in 111 requests the server's prompt cache missed. In 106
+of them the prompt first differed more than 8,000 tokens in, after the system
+prompt and the tool roster. The history after them was being rewritten. Each
+request refitted the WHOLE stored conversation to the window
+(core.tool_results.fit_history_to_window): once it ran over, the oldest results
+were stubbed and the oldest calls dropped one at a time, so the start of the
+history changed on every round and the server read about 4,000 tokens again
+each time (about 344 s of 416 s of prompt reading).
+
+This module keeps the prompt's start fixed. What is sent is:
+
+    [history note]? + the stored messages from ``cut`` on, each tool result
+    cut once, the same way every time, to ``per_result`` characters
+
+Between compactions nothing already sent changes: the next request is the
+previous one plus what was appended. When the estimate reaches the high-water
+mark (``HIGH_WATER`` of the room the history has), one compaction moves ``cut``
+forward to bring it down to ``TARGET`` of that room, and the messages before
+``cut`` become a short, fixed history note. The newest call and its results
+are never cut away.
+
+The room is the window less the reply reserve and the system prompt plus tool
+schemas, which are sent with every request and are not counted as history.
+For the /stage prompt and the 15-tool short roster that is about 9,700 tokens
+measured (the first request in the log), so a 16,384-token window leaves
+about 5,600 tokens of history.
+
+The view outlives the worker: the panel builds a new worker for every request
+the artist sends, and the view that worker builds would otherwise start over.
+The compaction points and the scene lines (below) are kept in this module,
+each checked against a hash of the stored messages it covers. The stored
+conversation is never changed here; a model with a larger window still gets
+all of it.
+
+Scene lines: the panel's system prompt carries the network, selection, frame
+and file at send. They change between requests, and the system prompt comes
+first, so every change made the server read the whole prompt again. On this
+path the worker takes them out of the system prompt and the view adds them to
+the artist's message they were sent with, where they stay the same from then on.
+
+No Qt, no hou.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import threading
+
+logger = logging.getLogger(__name__)
+
+#: Compact when the history estimate passes this share of its room.
+HIGH_WATER = 0.85
+#: A compaction brings the history estimate down to this share of its room.
+TARGET = 0.50
+#: Windows up to this many tokens get the view. Larger ones (cloud models) keep
+#: the per-request fit: their sessions rarely reach the budget.
+MAX_WINDOW_TOKENS = 32_768
+#: Tokens kept free for the reply (as core.tool_results).
+REPLY_TOKENS = 1024
+#: Characters per token the estimate starts from, until the server's own count
+#: is known (as core.tool_results: 3.0 for history, 3.6 for the prompt and tools).
+HISTORY_CHARS_PER_TOKEN = 3.0
+OVERHEAD_CHARS_PER_TOKEN = 3.6
+#: The per-result cut, as a share of the window in characters at 3.0 a token,
+#: rounded down to a thousand so a few characters more or less of system
+#: prompt never moves it.
+PER_RESULT_SHARE = 0.2
+MIN_PER_RESULT = 2000
+STUB_PER_RESULT = 600
+#: The history note's list of earlier calls is kept under this many characters.
+NOTE_MAX_CHARS = 2400
+
+NOTE_PREFIX = "[SYNAPSE history note]"
+SCENE_PREFIX = "[Scene when this was sent]"
+_SCENE_HEADING = "## Current Scene Context"
+
+_lock = threading.Lock()
+#: Compaction records, newest first: {"digest", "cut", "note", "lines", "per_result", "window"}.
+_RECORDS: list = []
+#: Scene lines by (index, digest of the artist message) -> text.
+_SCENES: dict = {}
+#: The last calibration, by window: server tokens / estimated tokens.
+_SCALES: dict = {}
+_MAX_RECORDS = 16
+_MAX_SCENES = 256
+
+
+def applies(window) -> bool:
+    """True when a model with this window is sent the append-only view."""
+    return (isinstance(window, int) and not isinstance(window, bool)
+            and 0 < window <= MAX_WINDOW_TOKENS)
+
+
+def split_scene(system):
+    """``(system without the scene block, scene block)``; the block is None when
+    the prompt has none (any prompt the panel did not build)."""
+    if not isinstance(system, str) or _SCENE_HEADING not in system:
+        return system, None
+    start = system.index(_SCENE_HEADING)
+    # The heading is followed by one blank line, then the "- " lines.
+    body = start + len(_SCENE_HEADING)
+    while system.startswith("\n", body):
+        body += 1
+    end = system.find("\n\n", body)
+    block = system[start:] if end < 0 else system[start:end]
+    before = system[:start].rstrip("\n")
+    after = "" if end < 0 else system[end:].lstrip("\n")
+    rest = before + ("\n\n" + after if after and before else after)
+    lines = [ln[2:] if ln.startswith("- ") else ln
+             for ln in block.splitlines()[1:] if ln.strip()]
+    return rest, "; ".join(lines)
+
+
+def reset():
+    """Forget every record (tests)."""
+    with _lock:
+        _RECORDS.clear()
+        _SCENES.clear()
+        _SCALES.clear()
+
+
+def _digest(messages):
+    return hashlib.sha256(
+        json.dumps(messages, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def _per_result(window):
+    return max(MIN_PER_RESULT, int(window * HISTORY_CHARS_PER_TOKEN * PER_RESULT_SHARE) // 1000 * 1000)
+
+
+def _is_typed(message):
+    """A message the artist sent: plain text, or blocks (text and an attached
+    image) with no tool result among them."""
+    if not (isinstance(message, dict) and message.get("role") == "user"):
+        return False
+    content = message.get("content")
+    if isinstance(content, str):
+        return True
+    return (isinstance(content, list) and bool(content)
+            and not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content))
+
+
+def _typed_text(message):
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    text = " ".join(str(b.get("text") or "") for b in content
+                    if isinstance(b, dict) and b.get("type") == "text").strip()
+    images = sum(1 for b in content if isinstance(b, dict) and b.get("type") == "image")
+    return text + (" [%d image%s attached]" % (images, "" if images == 1 else "s") if images else "")
+
+
+def _clip(text, limit):
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def _note_lines(messages, start, stop):
+    """One fixed line per thing in ``messages[start:stop]`` worth remembering."""
+    lines = []
+    for index in range(start, stop):
+        message = messages[index]
+        if not isinstance(message, dict):
+            continue
+        content = message.get("content")
+        role = message.get("role")
+        if _is_typed(message):
+            lines.append(("ask", 'Artist asked: "%s"' % _clip(_typed_text(message), 1500)))
+            continue
+        if not isinstance(content, list):
+            continue
+        if role == "assistant":
+            said = " ".join(str(b.get("text") or "") for b in content
+                            if isinstance(b, dict) and b.get("type") == "text").strip()
+            if said:
+                lines.append(("said", 'You said: "%s"' % _clip(said, 160)))
+            results = {}
+            following = messages[index + 1] if index + 1 < len(messages) else None
+            if isinstance(following, dict) and isinstance(following.get("content"), list):
+                for block in following["content"]:
+                    if isinstance(block, dict) and block.get("type") == "tool_result":
+                        results[block.get("tool_use_id")] = block
+            for block in content:
+                if not (isinstance(block, dict) and block.get("type") == "tool_use"):
+                    continue
+                args = _clip(json.dumps(block.get("input") or {}, sort_keys=True, default=str), 140)
+                result = results.get(block.get("id"))
+                if result is None:
+                    outcome = "no result"
+                else:
+                    text = result.get("content")
+                    if isinstance(text, list):
+                        text = " ".join(str(p.get("text") or "") for p in text
+                                        if isinstance(p, dict) and p.get("type") == "text")
+                    outcome = ("failed: " if result.get("is_error") else "ok: ") + _clip(text or "", 110)
+                lines.append(("call", "%s %s -> %s" % (block.get("name"), args, outcome)))
+        elif role == "user":
+            said = " ".join(str(b.get("text") or "") for b in content
+                            if isinstance(b, dict) and b.get("type") == "text").strip()
+            if said and not said.startswith(NOTE_PREFIX):
+                lines.append(("note", "Note: %s" % _clip(said, 200)))
+    return lines
+
+
+def _note_text(lines, elided):
+    """The history note for these lines. Keeps the newest lines under
+    ``NOTE_MAX_CHARS``, and always the newest request the artist typed."""
+    kept, total = [], 0
+    newest_ask = next((i for i in range(len(lines) - 1, -1, -1) if lines[i][0] == "ask"), None)
+    for i in range(len(lines) - 1, -1, -1):
+        kind, text = lines[i]
+        if kind == "ask" and i != newest_ask:
+            text = _clip(text, 300)
+        size = len(text) + 3
+        if total + size > NOTE_MAX_CHARS and i != newest_ask:
+            continue
+        kept.append(text)
+        total += size
+    kept.reverse()
+    dropped = len(lines) - len(kept)
+    head = ("%s So the conversation fits this model's context window, its first %d messages "
+            "are not sent; this is what they held, oldest first%s:"
+            % (NOTE_PREFIX, elided, (" (%d older lines left out)" % dropped) if dropped else ""))
+    tail = ("Everything after this note is sent in full. Do not repeat a call listed here "
+            "unless the current request needs a value it did not show.")
+    return "\n".join([head] + ["- " + line for line in kept] + [tail])
+
+
+class HistoryView:
+    """The append-only view for one worker. See the module docstring."""
+
+    def __init__(self, window, overhead_chars):
+        self.window = window
+        self.overhead_chars = max(int(overhead_chars or 0), 0)
+        self.per_result = _per_result(window)
+        self.cut = 0
+        self.note = None
+        self.lines = []
+        self.compactions = 0
+        self.scale = _SCALES.get(window, 1.0)
+        self._shortened = {}
+        self._last_sent = None
+
+    # -- the record that outlives the worker ------------------------------
+
+    def adopt(self, messages):
+        """Take up the newest compaction this conversation already had."""
+        with _lock:
+            records = list(_RECORDS)
+        for record in records:
+            if record["window"] != self.window or record["cut"] > len(messages):
+                continue
+            if _digest(messages[:record["cut"]]) == record["digest"]:
+                self.cut, self.note = record["cut"], record["note"]
+                self.lines, self.per_result = list(record["lines"]), record["per_result"]
+                return True
+        return False
+
+    def _remember(self, messages):
+        record = {"digest": _digest(messages[:self.cut]), "cut": self.cut, "note": self.note,
+                  "lines": list(self.lines), "per_result": self.per_result, "window": self.window}
+        with _lock:
+            _RECORDS.insert(0, record)
+            del _RECORDS[_MAX_RECORDS:]
+
+    @staticmethod
+    def add_scene(messages, scene):
+        """Keep ``scene`` with the newest message when the artist typed it."""
+        if not scene or not messages or not _is_typed(messages[-1]):
+            return
+        key = (len(messages) - 1, _digest(messages[-1]))
+        with _lock:
+            _SCENES.setdefault(key, scene)
+            while len(_SCENES) > _MAX_SCENES:
+                _SCENES.pop(next(iter(_SCENES)))
+
+    # -- what is sent -------------------------------------------------------
+
+    def _message(self, messages, index):
+        message = messages[index]
+        cached = self._shortened.get(index)
+        if cached is not None and cached[0] is message:
+            return cached[1]
+        from synapse.core.tool_results import _shorten_results
+        sent = _shorten_results(message, self.per_result)
+        if _is_typed(message):
+            with _lock:
+                scene = _SCENES.get((index, _digest(message)))
+            if scene:
+                line = "%s %s" % (SCENE_PREFIX, scene)
+                if isinstance(sent.get("content"), str):
+                    sent = dict(sent, content="%s\n\n%s" % (sent["content"], line))
+                else:   # an attached image: the scene rides as one more text block
+                    sent = dict(sent, content=list(sent["content"]) + [{"type": "text", "text": line}])
+        self._shortened[index] = (message, sent)
+        return sent
+
+    def _assemble(self, messages, cut, note):
+        sent = [] if note is None else [{"role": "user", "content": [{"type": "text", "text": note}]}]
+        return sent + [self._message(messages, i) for i in range(cut, len(messages))]
+
+    def _history_tokens(self, sent):
+        from synapse.core.tool_results import history_chars
+        return self.scale * history_chars(sent) / HISTORY_CHARS_PER_TOKEN
+
+    def _room(self):
+        overhead = self.scale * self.overhead_chars / OVERHEAD_CHARS_PER_TOKEN
+        return max(self.window - REPLY_TOKENS - overhead, 0.0)
+
+    def request(self, messages):
+        """The messages for the next request (a new list; ``messages`` is untouched)."""
+        sent = self._assemble(messages, self.cut, self.note)
+        room = self._room()
+        if self._history_tokens(sent) > HIGH_WATER * room:
+            if self.compact(messages, TARGET * room):
+                sent = self._assemble(messages, self.cut, self.note)
+        self._last_sent = sent
+        return sent
+
+    def compact(self, messages, target_tokens):
+        """Move ``cut`` forward, once, to the first point where the history fits
+        ``target_tokens``; at most to the newest assistant message. True when it moved."""
+        last = max((i for i, m in enumerate(messages)
+                    if isinstance(m, dict) and m.get("role") == "assistant"), default=-1)
+        candidates = [i for i in range(self.cut + 1, last + 1)
+                      if isinstance(messages[i], dict) and messages[i].get("role") == "assistant"]
+        if not candidates:
+            return False
+        from synapse.core.tool_results import history_chars
+        current = history_chars(self._assemble(messages, self.cut, self.note))
+        base_lines = list(self.lines)
+        chosen = None
+        for cut in candidates:
+            lines = base_lines + _note_lines(messages, self.cut, cut)
+            note = _note_text(lines, cut)
+            sent = self._assemble(messages, cut, note)
+            chosen = (cut, note, lines, history_chars(sent))
+            if self._history_tokens(sent) <= target_tokens:
+                break
+        if chosen[3] >= current:
+            return False        # the note would cost as much as what it replaces
+        self.cut, self.note, self.lines = chosen[:3]
+        self.compactions += 1
+        self._remember(messages)
+        logger.info("Model window %d tokens: history compacted once; the first %d stored "
+                    "messages are summarized (compaction %d this request)",
+                    self.window, self.cut, self.compactions)
+        return True
+
+    # -- what the server said -----------------------------------------------
+
+    def _estimate_total(self, sent):
+        from synapse.core.tool_results import history_chars
+        return (self.overhead_chars / OVERHEAD_CHARS_PER_TOKEN
+                + history_chars(sent or []) / HISTORY_CHARS_PER_TOKEN)
+
+    def accepted(self, usage):
+        """Calibrate the estimate from the server's count of the request just sent."""
+        tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
+        if not isinstance(tokens, int) or isinstance(tokens, bool) or tokens <= 0:
+            return
+        estimate = self._estimate_total(self._last_sent)
+        if estimate <= 0 or tokens < 0.5 * estimate:
+            return       # a count of new tokens only, not the whole prompt: not used
+        self.scale = min(max(tokens / estimate, 0.3), 4.0)
+        _SCALES[self.window] = self.scale
+
+    def refused(self, messages, request_tokens, window_tokens):
+        """The service refused the last request for size. Calibrate from its
+        count and compact; when that sends nothing less, cut results shorter.
+        Without a count, what is sent is halved. True when the next request
+        will be smaller; False when nothing is left to cut."""
+        from synapse.core.tool_results import history_chars
+        last = self._last_sent or []
+        before = history_chars(last)
+        if isinstance(window_tokens, int) and window_tokens > 0 and window_tokens != self.window:
+            self.window = window_tokens
+        counted = isinstance(request_tokens, int) and request_tokens > 0
+        estimate = self._estimate_total(last)
+        if counted and estimate > 0:
+            self.scale = min(max(request_tokens / estimate, self.scale), 8.0)
+            _SCALES[self.window] = self.scale
+        target = TARGET * self._room() if counted else 0.5 * self._history_tokens(last)
+        self.compact(messages, target)
+        if history_chars(self._assemble(messages, self.cut, self.note)) < before:
+            return True
+        kept = self.per_result
+        while self.per_result > STUB_PER_RESULT:
+            self.per_result = max(STUB_PER_RESULT, self.per_result // 2)
+            self._shortened.clear()
+            if history_chars(self._assemble(messages, self.cut, self.note)) < before:
+                if self.cut:
+                    self._remember(messages)
+                return True
+        self.per_result = kept
+        self._shortened.clear()
+        return False

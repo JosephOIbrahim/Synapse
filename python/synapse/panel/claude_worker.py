@@ -332,6 +332,20 @@ class ClaudeWorker(QThread):
                 getattr(self, "_system", ""), fitted)
         except (TypeError, ValueError, AttributeError) as exc:  # the warning is advice only
             logger.debug("window check skipped: %s", exc)
+        try:
+            # L3 (12-09): a reported small window is sent an append-only view
+            # of the conversation (panel/history_view.py). The scene lines in
+            # the system prompt change between requests and the system prompt
+            # comes first, so they move to the artist's message they came with.
+            from synapse.panel import history_view as _hv
+            self._stable_history = _hv.applies(getattr(self, "_window", None))
+            if self._stable_history:
+                rest, scene = _hv.split_scene(getattr(self, "_system", ""))
+                if scene:
+                    self._system, self._scene_note = rest, scene
+        except Exception as exc:  # noqa: BLE001 -- unknown: the per-request fit stays
+            logger.debug("append-only history skipped: %s", exc)
+            self._stable_history = False
         return fitted
 
     # ------------------------------------------------------------------
@@ -342,11 +356,28 @@ class ClaudeWorker(QThread):
         """The conversation as this request sends it: fitted to the model's
         context window (core.tool_results.fit_history_to_window). The stored
         conversation is not changed, so a model with a larger window still
-        gets all of it. An unknown window, or any failure, sends it whole."""
+        gets all of it. An unknown window, or any failure, sends it whole.
+
+        A reported small window gets the append-only view instead
+        (panel/history_view.py): what was sent is not rewritten from one
+        request to the next, so the model server's prompt cache holds."""
         try:
             from synapse.core.tool_results import fit_history_to_window, history_chars
             overhead = len(system) if isinstance(system, str) else 0
             overhead += len(json.dumps(self._tools, default=str)) if self._tools else 0
+            if getattr(self, "_stable_history", False):
+                from synapse.panel import history_view as _hv
+                window = getattr(self, "_window", None)
+                view = getattr(self, "_history_view", None)
+                if _hv.applies(window):
+                    if view is None:
+                        view = _hv.HistoryView(window, overhead)
+                        view.adopt(self._messages)
+                        _hv.HistoryView.add_scene(self._messages, getattr(self, "_scene_note", None))
+                        self._history_view = view
+                    fitted = view.request(self._messages)
+                    self._sent_chars = (history_chars(fitted), overhead)
+                    return fitted
             fitted = fit_history_to_window(
                 self._messages, getattr(self, "_window", None), overhead,
                 getattr(self, "_fit_cap_chars", None))
@@ -378,6 +409,17 @@ class ClaudeWorker(QThread):
             return False
         if getattr(self, "_abort", False):
             return False
+        view = getattr(self, "_history_view", None)
+        if view is not None and getattr(self, "_stable_history", False):
+            # The append-only view compacts once, from the service's count,
+            # and stays compacted (panel/history_view.py).
+            changed = view.refused(self._messages, exc.request_tokens, exc.window_tokens)
+            if exc.request_tokens and exc.window_tokens:
+                self._window = view.window
+            if changed:
+                logger.info("Model service refused the request for size (%s of %s tokens); "
+                            "history compacted", exc.request_tokens, exc.window_tokens)
+            return changed
         sent = getattr(self, "_sent_chars", None)
         if not sent or sent[0] <= 0:
             return False
@@ -528,7 +570,7 @@ class ClaudeWorker(QThread):
             "worker_ms": None,
             "task_id": getattr(getattr(self, "_model_scope", None), "task_id", None),
             "stop_reason": None,
-            "outcome": "error",     # completed | stopped | error | cap_hit | truncated
+            "outcome": "error",     # completed | stopped | error | cap_hit | truncated | no_progress
             "wrap_up": None,        # cap_hit only: answered | closed (see the last round below)
             "cap": None,            # cap_hit only: rounds | time | tokens
         }
@@ -632,6 +674,14 @@ class ClaudeWorker(QThread):
                 except Exception:
                     pass
             context_recorded = False   # J2: the window is looked up once per task
+            # L4 (12-09): a turn that has stopped changing the scene ends in
+            # words before the round cap (panel/progress_watch.py).
+            try:
+                from synapse.panel.progress_watch import ProgressWatch
+                watch = ProgressWatch()
+            except Exception as exc:  # noqa: BLE001 -- unloadable: no early stop
+                logger.debug("no-progress watch unavailable: %s", exc)
+                watch = None
             for iteration in range(_MAX_TOOL_ITERATIONS):
                 ledger["turns"] = iteration + 1
                 _narration["this_turn"] = False
@@ -648,8 +698,14 @@ class ClaudeWorker(QThread):
                         begin_shadow()
 
                 system = self._system
+                tail_note = None
                 if last_round and isinstance(system, str):
-                    system = (system + "\n\n" if system else "") + _last_round_directive
+                    if getattr(self, "_stable_history", False):
+                        # L3: the system prompt stays byte-identical; the
+                        # directive rides after the history, in this request only.
+                        tail_note = _last_round_directive
+                    else:
+                        system = (system + "\n\n" if system else "") + _last_round_directive
 
                 self.activity_changed.emit("Waiting for model response…")
                 # Fitted to the model's window for this request; the stored
@@ -662,6 +718,9 @@ class ClaudeWorker(QThread):
                 overflow_tries = 0
                 while True:
                     to_send = fit_history(system) if callable(fit_history) else self._messages
+                    if tail_note:
+                        to_send = list(to_send) + [{"role": "user", "content": [
+                            {"type": "text", "text": tail_note}]}]
                     try:
                         stream_t0 = _perf() if _perf is not None else None
                         try:
@@ -689,6 +748,11 @@ class ClaudeWorker(QThread):
                         # Accepted. The cap a refusal set was for this request;
                         # the next one starts from the window again.
                         self._fit_cap_chars = None
+                        view = getattr(self, "_history_view", None)
+                        if view is not None:
+                            # L3: the server's own count calibrates when to compact.
+                            view.accepted(getattr(self._provider, "last_usage", None))
+                            ledger["history_compactions"] = view.compactions
                         break
                     except _ModelRequestFailed as exc:   # only a size refusal is retried
                         if not callable(refit) or not refit(exc, overflow_tries):
@@ -744,6 +808,27 @@ class ClaudeWorker(QThread):
                     return "cap_hit"
 
                 if stop_reason == "tool_use":
+                    stuck = (watch.check([block for block in content_blocks
+                                          if block.get("type") == "tool_use"])
+                             if watch is not None else None)
+                    if stuck is not None:
+                        # As the cap close: the asked-for call is not run, what
+                        # the model said is kept, and the turn ends on words.
+                        kept = [block for block in content_blocks
+                                if block.get("type") != "tool_use"]
+                        closing = watch.closing_text(stuck)
+                        _emit_token(("\n\n" if _narration["this_turn"] else "") + closing)
+                        self._messages.append({
+                            "role": "assistant",
+                            "content": kept + [{"type": "text", "text": closing}],
+                        })
+                        ledger["no_progress"] = {key: stuck[key] for key in
+                                                 ("reason", "rounds", "call", "times")
+                                                 if key in stuck}
+                        logger.warning(
+                            "Turn ended without progress after %d rounds and %d tool calls: %s",
+                            iteration + 1, tool_calls_total, ledger["no_progress"])
+                        return "no_progress"
                     # Append the assistant message with all content blocks
                     self._messages.append({
                         "role": "assistant",
@@ -769,6 +854,7 @@ class ClaudeWorker(QThread):
                             tool_t0 = _perf() if _perf is not None else None
                             # TT-8: reset first, so a count can only come from THIS call.
                             self._last_tool_misses = None
+                            self._last_tool_noop = None
                             try:
                                 result_msg = self._execute_tool_block(block)
                             except BaseException:
@@ -808,6 +894,10 @@ class ClaudeWorker(QThread):
                                 "misses": (None if _is_error is not False
                                            else getattr(self, "_last_tool_misses", None)),
                             })
+                            if watch is not None:
+                                watch.record(block, _is_error,
+                                             getattr(self, "_last_tool_misses", None),
+                                             getattr(self, "_last_tool_noop", None))
                     finally:
                         # Also commit earlier results when a later dispatch raises.
                         if tool_results:
@@ -818,6 +908,8 @@ class ClaudeWorker(QThread):
                                 "role": "user",
                                 "content": cap_tool_results(tool_results),
                             })
+                    if watch is not None:
+                        watch.end_round(len(calls))
 
                 else:
                     # end_turn, max_tokens, or anything else -- we're done.
@@ -999,6 +1091,9 @@ class ClaudeWorker(QThread):
                 self._emit_render_receipt(tool_name, mcp_result)
                 misses = result_misses(mcp_result)
                 self._last_tool_misses = len(misses)
+                # L4: a write that landed and changed nothing (server/stage_noop.py).
+                self._last_tool_noop = bool(isinstance(mcp_result, dict)
+                                            and mcp_result.get("noop_warning"))
                 self._emit_landed(tool_name, summary, mcp_result, misses)
                 self._note_request_effects(tool_name, tool_input, mcp_result)
                 content_str = _result_content(mcp_result, misses)
@@ -1138,6 +1233,8 @@ class ClaudeWorker(QThread):
         else:
             misses = result_misses(request.result)
             self._last_tool_misses = len(misses)
+            self._last_tool_noop = bool(isinstance(request.result, dict)
+                                        and request.result.get("noop_warning"))
             self._emit_landed(tool_name, summary, request.result, misses)
             self._note_request_effects(tool_name, tool_input, request.result)
             self._retry_abandons.pop(cmd_key, None)  # F2: success clears
@@ -1474,11 +1571,16 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     # overrun. That is a real limit, stated rather than hidden.
     timer = threading.Timer(timeout, worker.abort)
     timer.daemon = True
+    # The same request record run() opens: the unlock and delete rules read it
+    # (core/request_scope.py), so a headless turn is judged as a panel one is.
+    from synapse.core import request_scope as _request_scope
+    worker._request_scope = _request_scope.begin("headless")
     timer.start()
     try:
         worker._conversation_loop(api_key)
     finally:
         timer.cancel()
+        _request_scope.end(worker._request_scope)
         worker._model_scope.active = False
         grant = getattr(worker._provider, "_model_grant", None)
         if grant is not None:
