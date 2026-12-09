@@ -138,9 +138,14 @@ SMALL_WINDOW_TOKENS = 16384
 # request created), houdini_create_material, houdini_assign_material;
 # - synapse_add_explode_control, houdini_configure_light_linking
 # (light_by_role already writes light links). Flags ride on houdini_set_parm.
+# 2026-12-09: + synapse_knowledge_lookup. The seat model answered six node and
+# parm questions from memory with invented names (0 of 6 fully right); the
+# lookup has the verified names, and the worker asks it for the compact reply
+# (matching parms only, about 1,500 characters; routing/knowledge_compact.py).
 COMPACT_WORKER_TOOLS = (
     "synapse_inspect_scene",
     "synapse_inspect_node",
+    "synapse_knowledge_lookup",
     "synapse_recall",
     "synapse_decide",
     "synapse_search",
@@ -213,7 +218,7 @@ def fit_roster_to_window(tools, window, *, gateway=None):
     keep = set(COMPACT_WORKER_TOOLS)
     if window <= TINY_WINDOW_TOKENS:
         keep -= set(TINY_WINDOW_DROPS)
-    compact = [t for t in tools if t.get("name") in keep]
+    compact = [_small_window_text(t) for t in tools if t.get("name") in keep]
     if not compact:
         return list(tools)
     if gateway is None:
@@ -225,6 +230,44 @@ def fit_roster_to_window(tools, window, *, gateway=None):
                     if t["name"] not in present
                     and is_gateway_allowed_for_worker(t["name"])[0]]
     return compact
+
+
+# Shorter static text a small-window model is shown for two short-roster tools
+# (the registry text is unchanged for every other caller). 2026-12-09: a
+# 16,384-token window may spend at most 40,080 characters on the system prompt
+# and short roster (tests/test_history_fits_window.py), and adding
+# synapse_knowledge_lookup must not take history room. Its small form names the
+# compact arguments only (the worker adds compact=True); layout_network's
+# 577-character description gives back the rest.
+SMALL_WINDOW_TEXT = {
+    "synapse_knowledge_lookup": (
+        "Verified parm names for a Houdini node type: label -> internal name, "
+        "type, menu items. Also workflow recipes ('karma blocker').",
+        {"type": "object", "properties": {
+            "query": {"type": "string", "description": "Node type, e.g. sopcreate"},
+            "parm": {"type": "string", "description": "Artist's words, e.g. root prim path"},
+            "context": {"type": "string", "description": "lop, sop, cop ... (optional)"},
+        }, "required": ["query"]},
+    ),
+    "houdini_layout_network": (
+        "Tidy named existing nodes (positions, boxes, labels) without rebuilding, "
+        "rewiring or changing parms; one Undo reverses it. Inspect first. "
+        "style: plain, focus, or assets (needs groups).",
+        None,
+    ),
+}
+
+
+def _small_window_text(tool):
+    """``tool`` with its SMALL_WINDOW_TEXT, as a copy; unchanged otherwise."""
+    text = SMALL_WINDOW_TEXT.get(tool.get("name"))
+    if not text:
+        return tool
+    description, schema = text
+    out = dict(tool, description=description)
+    if schema is not None and "input_schema" in tool:
+        out["input_schema"] = schema
+    return out
 
 
 def resolve_mode(profile: str | None = None) -> str:

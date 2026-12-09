@@ -1,0 +1,561 @@
+"""Compact node-type answers for a small context window.
+
+The full ``knowledge_lookup`` node answer lists every parameter: 52 KB for
+sopcreate and 82 KB for karmarendersettings. A local model with a 16,384-token
+window that already carries about 9,000 tokens of prompt and tools cannot read
+that. This module answers the same question in about 1,500 characters.
+
+Given a node type and the artist's words ("root prim path", "xpu"), it returns
+only the parameters those words match, each with its label, internal name, parm
+type, menu items and a one-line note. With no words, or no match, it returns a
+names-only index under the same cap, and a hint to ask again with words.
+
+Where each fact comes from:
+  * names, labels, parm types, menu tokens and labels, and short help: the live
+    node catalogue ``rag/catalog/<build>/<Category>.json``, dumped from the
+    running build. It is the authority on names.
+  * the longer doc notes: the H22 node corpus ``rag/corpus/h22_nodes.json``
+    (help pages). Its ids are not trusted for names: they are missing for
+    assignmaterial and stale for domelight::3.0. A note is joined to a parm by
+    an id the catalogue also has, or else by a label that is unique on both sides.
+
+A bare type name resolves the way ``createNode`` does: to the newest version
+when versioned types exist (``domelight`` -> ``domelight::3.0``). The reply says
+which version it describes and names the others.
+
+The serialized reply is capped at COMPACT_CAP characters. This path never
+returns the full parameter list.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+# The whole serialized reply (json.dumps of the returned dict) stays under this.
+COMPACT_CAP = 1500
+# A verified workflow recipe carries one build_graph payload the model copies
+# whole; cut, it would be broken JSON. The three shipped recipes render at
+# 1,598 to 1,835 characters, so they get this cap instead.
+RECIPE_CAP = 2400
+
+# Catalogue file (category) for each context id, and back.
+_CTX_TO_CATEGORY = {
+    "sop": "Sop", "lop": "Lop", "cop": "Cop", "cop2": "Cop2", "obj": "Object",
+    "out": "Driver", "rop": "Driver", "top": "Top", "dop": "Dop", "vop": "Vop",
+    "chop": "Chop", "shop": "Shop",
+}
+_CATEGORY_TO_CTX = {
+    "Sop": "sop", "Lop": "lop", "Cop": "cop", "Cop2": "cop2", "Object": "obj",
+    "Driver": "out", "Top": "top", "Dop": "dop", "Vop": "vop", "Chop": "chop",
+    "Shop": "shop",
+}
+# Order a type found in several contexts is listed in: current contexts first.
+_CATEGORY_ORDER = ("Lop", "Sop", "Cop", "Object", "Driver", "Top", "Dop",
+                   "Vop", "Chop", "Cop2", "Shop")
+# Artist words for a context ("solaris" -> lop).
+_CONTEXT_WORDS = {
+    "sop": "sop", "sops": "sop", "lop": "lop", "lops": "lop", "solaris": "lop",
+    "cop": "cop", "cops": "cop", "copernicus": "cop", "cop2": "cop2",
+    "obj": "obj", "object": "obj", "out": "out", "rop": "out", "rops": "out",
+    "top": "top", "tops": "top", "dop": "dop", "dops": "dop", "vop": "vop",
+    "vops": "vop", "chop": "chop", "chops": "chop", "shop": "shop",
+}
+
+# Words that say nothing about which parameter is meant.
+_STOP = frozenset({
+    "a", "an", "the", "of", "on", "in", "to", "for", "and", "or", "is", "are",
+    "what", "which", "how", "do", "does", "can", "i", "it", "its", "my", "me",
+    "set", "change", "use", "using", "with", "this", "that", "node", "nodes",
+    "parm", "parms", "parameter", "parameters", "setting", "settings", "name",
+    "names", "called", "where", "find", "about", "value", "control",
+})
+
+# Artist shorthand -> the word Houdini's labels use.
+_SHORTHAND = {
+    "prim": "primitive", "prims": "primitive", "xform": "transform",
+    "geo": "geometry", "mat": "material", "mtl": "material", "attrib": "attribute",
+    "attr": "attribute", "res": "resolution", "cam": "camera", "tex": "texture",
+    "hdri": "texture", "spp": "samples", "env": "environment",
+}
+
+_TYPE_KEY_RE = re.compile(r'^  "([^"]+)": \{', re.MULTILINE)
+_VERSION_RE = re.compile(r"^(.*)::(\d+(?:\.\d+)*)$")
+_WORD_RE = re.compile(r"[a-z0-9]+")
+# A LOP USD attribute's companion menu (set / block / none ...).
+_CONTROL_RE = re.compile(r"_control(?:_[a-z0-9]+)?$")
+
+# Process cache: catalogue root -> {type name -> [categories]}.
+_TYPE_INDEX: Dict[str, Dict[str, List[str]]] = {}
+
+
+def _stem(word: str) -> str:
+    """A crude stem, enough for "samples" == "sample", "textures" == "texture"."""
+    w = word.lower()
+    for suf, rep in (("ies", "y"), ("ing", ""), ("es", ""), ("ed", ""), ("s", "")):
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            return w[: len(w) - len(suf)] + rep
+    return w
+
+
+def _words(text: str) -> List[str]:
+    return _WORD_RE.findall(str(text or "").lower())
+
+
+def catalog_root(rag_root: Optional[Path], build: Optional[str]) -> Optional[Path]:
+    """``<rag>/catalog/h<build>``, else the default validation catalogue root."""
+    if rag_root is not None:
+        base = Path(rag_root) / "catalog"
+        for name in (("h%s" % build) if build else None, "h22.0.400"):
+            if name and (base / name).is_dir():
+                return base / name
+    try:
+        from ..validation.catalog import default_catalog
+        return default_catalog().root
+    except Exception:  # noqa: BLE001 - no catalogue is an honest "not found"
+        return None
+
+
+def _type_index(root: Path) -> Dict[str, List[str]]:
+    """Every type name in the catalogue -> the categories that hold it.
+
+    Read from the files' text (the type keys sit at a fixed indent), so finding
+    a type's context does not load every category's parameters."""
+    key = str(root)
+    cached = _TYPE_INDEX.get(key)
+    if cached is not None:
+        return cached
+    index: Dict[str, List[str]] = {}
+    for category in _CATEGORY_ORDER:
+        path = root / ("%s.json" % category)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for name in _TYPE_KEY_RE.findall(text):
+            index.setdefault(name.lower(), []).append(category)
+    _TYPE_INDEX[key] = index
+    return index
+
+
+def _signature(root: Path, category: str, ntype: str) -> Optional[List[dict]]:
+    try:
+        from ..validation.catalog import Catalog
+    except Exception:  # noqa: BLE001
+        return None
+    return Catalog(root).signature(category, ntype)
+
+
+def _type_label(root: Path, category: str, ntype: str) -> str:
+    try:
+        from ..validation.catalog import _load_types
+        entry = (_load_types(str(root), category) or {}).get(ntype) or {}
+        return str(entry.get("label") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _versions(index: Dict[str, List[str]], base: str, category: str) -> List[str]:
+    """``base`` and every ``base::<version>`` in ``category``, oldest first."""
+    found = []
+    for name, cats in index.items():
+        if category not in cats:
+            continue
+        if name == base:
+            found.append((( -1,), name))
+        else:
+            m = _VERSION_RE.match(name)
+            if m and m.group(1) == base:
+                found.append((tuple(int(x) for x in m.group(2).split(".")), name))
+    return [n for _, n in sorted(found)]
+
+
+def _resolve(index, token: str, ctx: Optional[str]):
+    """(category, type, other_versions) for one token, a list of contexts when
+    the token names a type in several, or None."""
+    token = token.lower()
+    m = _VERSION_RE.match(token)
+    base = m.group(1) if m else token
+    cats = set(index.get(token, []))
+    for name, ncats in index.items():
+        vm = _VERSION_RE.match(name)
+        if vm and vm.group(1) == base:
+            cats.update(ncats)
+    if ctx:
+        category = _CTX_TO_CATEGORY.get(ctx)
+        cats = {category} if category in cats else set()
+    if not cats:
+        return None
+    ordered = [c for c in _CATEGORY_ORDER if c in cats]
+    if len(ordered) > 1:
+        return [_CATEGORY_TO_CTX.get(c, c.lower()) for c in ordered]
+    category = ordered[0]
+    versions = _versions(index, base, category)
+    if m and token in versions:
+        chosen = token                       # an explicit version is honoured
+    else:
+        chosen = versions[-1] if versions else token   # createNode: newest
+    others = [v for v in versions if v != chosen]
+    return category, chosen, others
+
+
+def _note(text: str, limit: int = 110) -> str:
+    """The first sentence of a doc note, trimmed to ``limit`` characters."""
+    t = " ".join(str(text or "").split())
+    t = re.sub(r"Smallicon:\S+\s*", "", t)
+    m = re.match(r"(.+?[.!?])(\s|$)", t)
+    if m:
+        t = m.group(1)
+    if len(t) > limit:
+        t = t[: limit - 3].rstrip() + "..."
+    return t
+
+
+def _corpus_docs(entry: Optional[dict], parms: List[dict]) -> Dict[str, str]:
+    """Catalogue parm name -> the corpus entry's full doc text for it."""
+    if not entry:
+        return {}
+    names = {p.get("name") for p in parms}
+    label_count: Dict[str, int] = {}
+    for p in parms:
+        lab = str(p.get("label") or "").lower()
+        label_count[lab] = label_count.get(lab, 0) + 1
+    by_label = {str(p.get("label") or "").lower(): p.get("name") for p in parms}
+    corpus_labels: Dict[str, int] = {}
+    for cp in entry.get("parameters") or []:
+        lab = str(cp.get("label") or "").lower()
+        corpus_labels[lab] = corpus_labels.get(lab, 0) + 1
+    notes: Dict[str, str] = {}
+    for cp in entry.get("parameters") or []:
+        desc = cp.get("description")
+        if not desc:
+            continue
+        target = next((i for i in (cp.get("ids") or []) if i in names), None)
+        lab = str(cp.get("label") or "").lower()
+        if target is None and label_count.get(lab) == 1 and corpus_labels.get(lab) == 1:
+            target = by_label.get(lab)
+        if target and target not in notes:
+            notes[target] = " ".join(str(desc).split())
+    return notes
+
+
+def _settable_name(name: str) -> str:
+    """A multiparm template name (``matspecmethod#``) as the first instance."""
+    return name.replace("#", "1")
+
+
+def _visible_parms(parms: List[dict]) -> Tuple[List[dict], int]:
+    """Parms worth naming: no folders, no USD ``_control`` companions whose
+    value parm shares their label. Returns (parms, companions_skipped)."""
+    value_labels = {}
+    for p in parms:
+        if not _CONTROL_RE.search(str(p.get("name") or "")):
+            value_labels.setdefault(str(p.get("label") or ""), True)
+    out, skipped = [], 0
+    for p in parms:
+        ptype = str(p.get("type") or "")
+        if ptype in ("Folder", "FolderSet", "Separator", "Label"):
+            continue
+        name = str(p.get("name") or "")
+        if not name:
+            continue
+        if _CONTROL_RE.search(name) and str(p.get("label") or "") in value_labels:
+            skipped += 1
+            continue
+        out.append(p)
+    return out, skipped
+
+
+# Notes for parms verified by hand on 2026-12-09, where the catalogue has no
+# help and the corpus note's first sentence misses the point. Each is a
+# paraphrase of the SideFX node page in the docs snapshot
+# D:/Houdini_AI_Reference/upstream_sidefx/snapshot-2026-10-04/docs/nodes/lop/.
+# They are shown, and searched, ahead of any other note for the parm.
+CURATED_NOTES = {
+    # sopcreate.md:105-106; the reference block (:73-:106) applies "only when
+    # Load As Reference is on" (:74, :89).
+    ("sopcreate", "primpath"):
+        "Prim path the referenced geometry attaches to; used only in Load As "
+        "Reference mode.",
+    # sopcreate.md:31, :130-:133 (default /$OS, a root prim named after the node).
+    ("sopcreate", "pathprefix"):
+        "Root prim path for imported geometry that has no absolute path "
+        "attribute; default /$OS.",
+    # karmarendersettings.md:57-58.
+    ("karmarendersettings", "samplesperpixel"):
+        "Pixel samples when Engine Settings is CPU.",
+    # karmarendersettings.md:63-64.
+    ("karmarendersettings", "pathtracedsamples"):
+        "Pixel samples when Engine Settings is XPU (path-traced convergence).",
+    # assignmaterial.md:107-118.
+    ("assignmaterial", "matspecmethod#"):
+        "path: set Material Path to the material prim; vexpr or cvex compute it.",
+}
+
+# A match ranks by, in order: the artist's words as a phrase in the label;
+# every word in the label; the words (two or more) as a phrase in the doc
+# note; then how many words are in the label, fewer unmatched label words,
+# how many are in the internal name or menu, how many in the doc text. Ties
+# keep catalogue order. A word found only in the doc text still matches, last.
+MAX_MATCHES = 8
+
+
+def _stems_of(text) -> List[str]:
+    return [_stem(w) for w in _words(text)]
+
+
+def _rank(p: dict, stems: List[List[str]], doc: str):
+    """A sort key (larger is better) for one parm, or None for no match. Each
+    item of ``stems`` is one artist word: its stem plus any shorthand form."""
+    label_seq = _stems_of(p.get("label"))
+    label_set = set(label_seq)
+    name = str(p.get("name") or "").lower()
+    name_set = set(_stem(w) for w in re.split(r"[^a-z0-9]+", name) if w)
+    for item in list(p.get("menu_tokens") or []) + list(p.get("menu_labels") or []):
+        name_set.update(_stems_of(item))
+    doc_set = set(_stems_of(doc))
+
+    def in_label(forms):
+        return any(f in label_set for f in forms)
+
+    def in_name(forms):
+        return any(f in name_set or (len(f) >= 3 and f in name) for f in forms)
+
+    def in_doc(forms):
+        return any(f in doc_set for f in forms)
+
+    label_hits = sum(1 for f in stems if in_label(f))
+    name_hits = sum(1 for f in stems if in_name(f))
+    doc_hits = sum(1 for f in stems if in_doc(f))
+    if not (label_hits or name_hits or doc_hits):
+        return None
+    n = len(stems)
+
+    def phrase_in(seq):
+        return any(all(seq[i + j] in stems[j] for j in range(n))
+                   for i in range(len(seq) - n + 1))
+
+    all_in_label = label_hits == n
+    doc_phrase = n > 1 and phrase_in(_stems_of(doc))
+    label_extra = len(label_seq) - label_hits
+    return (phrase_in(label_seq), all_in_label, doc_phrase, label_hits,
+            -label_extra, name_hits, doc_hits)
+
+
+def _parm_line(p: dict, note: str, with_type: bool, with_note: bool,
+               menu_items: int) -> str:
+    name = str(p.get("name") or "")
+    line = "%s -> %s" % (p.get("label") or "(no label)", _settable_name(name))
+    if "#" in name:
+        line += " (multiparm, 1 = first)"
+    if with_type:
+        line += " [%s]" % (p.get("type") or p.get("data_type") or "?")
+    tokens = list(p.get("menu_tokens") or [])
+    if tokens and menu_items:
+        labels = list(p.get("menu_labels") or [])
+        items = []
+        for i, tok in enumerate(tokens[:menu_items]):
+            lab = labels[i] if i < len(labels) else ""
+            items.append("%s=%s" % (tok, lab) if lab and lab != tok else str(tok))
+        more = "" if len(tokens) <= menu_items else ", +%d" % (len(tokens) - menu_items)
+        line += " menu: %s%s" % (", ".join(items), more)
+    if with_note and note:
+        line += " - " + note
+    return line
+
+
+def _fit(header: List[str], lines: List[str], footer: List[str],
+         total: int, unit: str) -> str:
+    """Header + as many lines as fit + footer, under COMPACT_CAP once wrapped
+    in the reply JSON. Says how many lines were left out."""
+    def render(n):
+        body = header + lines[:n]
+        if n < total:
+            body = body + ["+%d more %s; ask with narrower words." % (total - n, unit)]
+        return "\n".join(body + footer)
+
+    n = len(lines)
+    while n > 0 and len(_wrap(render(n), True)) > COMPACT_CAP:
+        n -= 1
+    return render(n)
+
+
+def _wrap(answer: str, found: bool) -> str:
+    return json.dumps({"found": found, "compact": True, "answer": answer},
+                      ensure_ascii=False)
+
+
+def _reply(answer: str, found: bool, cap: int = COMPACT_CAP) -> Dict[str, Any]:
+    if len(_wrap(answer, found)) > cap:
+        # Last resort for text this module did not shape (prose, recipes).
+        marker = "\n[cut to fit a small window]"
+        lo, hi = 0, len(answer)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if len(_wrap(answer[:mid] + marker, found)) <= cap:
+                lo = mid
+            else:
+                hi = mid - 1
+        answer = answer[:lo] + marker
+    return {"found": found, "compact": True, "answer": answer}
+
+
+def node_answer(root: Path, category: str, ntype: str, others: List[str],
+                words: str, corpus_entry: Optional[dict], build: str) -> Dict[str, Any]:
+    """The compact answer for one resolved node type."""
+    parms = _signature(root, category, ntype) or []
+    ctx = _CATEGORY_TO_CTX.get(category, category.lower())
+    visible, companions = _visible_parms(parms)
+    label = _type_label(root, category, ntype)
+    head = "%s/%s%s, Houdini %s, verified names (catalogue)." % (
+        ctx, ntype, (" (%s)" % label) if label else "", build)
+    header = [head]
+    if others:
+        header.append("Also: %s. A new node gets %s." % (", ".join(others), ntype))
+    footer = []
+    if companions:
+        footer.append("A USD parm X also has X_control (set/none/block); "
+                      "'set' authors X.")
+
+    stems = [[_stem(w)] + ([_stem(_SHORTHAND[w])] if w in _SHORTHAND else [])
+             for w in _words(words) if w not in _STOP]
+    docs: Dict[str, str] = {}
+    if stems:
+        try:
+            docs = _corpus_docs(corpus_entry, visible)
+        except Exception:  # noqa: BLE001 - notes are a bonus, never a failure
+            docs = {}
+    curated = {pname: text for (t, pname), text in CURATED_NOTES.items()
+               if t == ntype}
+
+    def doc_of(p):
+        pname = p.get("name")
+        return " ".join(x for x in (curated.get(pname), p.get("help"),
+                                    docs.get(pname)) if x)
+
+    scored = []
+    if stems:
+        for i, p in enumerate(visible):
+            key = _rank(p, stems, doc_of(p))
+            if key is not None:
+                scored.append((key, -i, p))
+        scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
+
+    if not scored:
+        lines = ["%s -> %s" % (p.get("label") or "(no label)",
+                               _settable_name(str(p.get("name"))))
+                 for p in visible]
+        lead = ("No parm matches '%s'. " % words) if stems else ""
+        header.append("%sParameters (%d), label -> name:" % (lead, len(visible)))
+        footer = footer + ["Ask again with parm=<the artist's words> for types, "
+                           "menus and notes."]
+        return _reply(_fit(header, lines, footer, len(lines), "parms"), True)
+
+    notes = {}
+    for p in visible:
+        pname = p.get("name")
+        text = curated.get(pname) or p.get("help") or docs.get(pname)
+        if text:
+            notes[pname] = curated.get(pname) or _note(text)
+    total = len(scored)
+    matched = [p for _, _, p in scored[:MAX_MATCHES]]
+    header.append("Parms matching '%s', best first, label -> name [type]:" % words)
+    more = (["+%d more matches; ask with narrower words." % (total - len(matched))]
+            if total > len(matched) else [])
+
+    # Richest form first; shed notes (lowest ranked first), then long menus,
+    # then types, then lines.
+    for noted, menu_items, with_type in ((MAX_MATCHES, 8, True), (3, 8, True),
+                                         (0, 8, True), (0, 4, True), (0, 4, False)):
+        lines = [_parm_line(p, notes.get(p.get("name"), ""), with_type,
+                            i < noted, menu_items) for i, p in enumerate(matched)]
+        text = "\n".join(header + lines + more + footer)
+        if len(_wrap(text, True)) <= COMPACT_CAP:
+            return _reply(text, True)
+    return _reply(_fit(header, lines, footer, total, "matches"), True)
+
+
+def compact_lookup(index_obj, query: str, context: Optional[str] = None,
+                   words: Optional[str] = None) -> Dict[str, Any]:
+    """The compact reply for ``knowledge_lookup``: a node type's matching parms,
+    a names-only index, a short disambiguation, or the ordinary lookup's answer
+    cut to the cap. ``index_obj`` is the KnowledgeIndex (for the corpus notes and
+    the fallback lookup); it may be None."""
+    query = str(query or "").strip()
+    words = str(words or "").strip()
+    if not query:
+        return _reply("Give a node type, e.g. query='sopcreate', and the "
+                      "artist's words in parm.", False)
+
+    rag_root = getattr(index_obj, "_rag_root", None)
+    build = str(getattr(index_obj, "_corpus_build", None) or "22.0.400")
+    root = catalog_root(rag_root, build)
+
+    ctx = None
+    if context:
+        c = str(context).lower().strip()
+        ctx = _CONTEXT_WORDS.get(c, c)
+
+    tokens = query.lower().split()
+    resolved = None
+    # A workflow recipe named in the artist's words ("karma blocker") is not a
+    # node question, even when one word is also a type name.
+    if len(tokens) > 1 and index_obj is not None and not words:
+        try:
+            from . import solaris_recipes as _recipes
+            if _recipes.match(set(index_obj._tokenize(query.lower()))):
+                tokens = []
+        except Exception:  # noqa: BLE001
+            pass
+    rest: List[str] = []
+    if root is not None and root.is_dir():
+        index = _type_index(root)
+        if ctx is None:
+            named = {_CONTEXT_WORDS[t] for t in tokens if t in _CONTEXT_WORDS}
+            if len(named) == 1:
+                ctx = next(iter(named))
+        for i, tok in enumerate(tokens):
+            tok = tok.strip("?!.,;'\"")
+            if tok in _CONTEXT_WORDS and tok not in index:
+                continue
+            hit = _resolve(index, tok, ctx)
+            if hit is not None:
+                resolved = hit
+                rest = [t for j, t in enumerate(tokens) if j != i]
+                break
+
+    if isinstance(resolved, list):
+        return _reply("'%s' is a node type in: %s. Ask again with context=<one of "
+                      "these>." % (query, ", ".join(resolved)), True)
+
+    if resolved is not None:
+        category, ntype, others = resolved
+        if not words:
+            words = " ".join(t for t in rest if t not in _CONTEXT_WORDS)
+        ctx_id = _CATEGORY_TO_CTX.get(category, category.lower())
+        entry = None
+        nodes = getattr(index_obj, "_h22_nodes", None) or {}
+        entry = nodes.get((ctx_id, ntype))
+        return node_answer(root, category, ntype, others, words, entry, build)
+
+    # Not a node type in the catalogue: the ordinary lookup, cut to the cap.
+    if index_obj is None:
+        return _reply("No knowledge index is loaded; parameter names from "
+                      "memory are unverified.", False)
+    full_query = query if not words else "%s %s" % (query, words)
+    try:
+        result = index_obj.lookup(full_query, **({"context": ctx} if ctx else {}))
+    except Exception:  # noqa: BLE001
+        result = None
+    if result is None or not getattr(result, "found", False):
+        return _reply("Not found: '%s' is not a node type here and no guide "
+                      "matched. Say any parm names are from memory and "
+                      "unverified." % query, False)
+    text = result.answer or result.summary or ""
+    hint = getattr(result, "agent_hint", "") or ""
+    if hint:
+        text = "[%s]\n%s" % (hint, text)
+    cap = RECIPE_CAP if hint.startswith("VERIFIED-RECIPE") else COMPACT_CAP
+    return _reply(text, True, cap)
