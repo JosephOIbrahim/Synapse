@@ -141,9 +141,10 @@ def test_shorter_results_after_a_refusal_are_kept_without_a_compaction():
                                               "content": "x" * 20000}]}]
     view = hv.HistoryView(WINDOW, 1000)
     view.adopt(messages)
+    assert view.per_result == hv.REPLY_PER_RESULT           # the reply lane's 2,000-char cut
     view.request(messages)
     assert view.refused(messages, None, None) is True
-    assert view.cut == 0 and view.per_result < hv._per_result(WINDOW)
+    assert view.cut == 0 and view.per_result == hv.REPLY_PER_RESULT // 2
     sent = view.request(messages)
     _answer(view, messages, "It is a sphere.")
     messages.append({"role": "user", "content": "and its size?"})
@@ -153,7 +154,7 @@ def test_shorter_results_after_a_refusal_are_kept_without_a_compaction():
     assert later.request(messages)[:len(sent)] == sent
     other = hv.HistoryView(WINDOW, 1000)
     other.adopt([{"role": "user", "content": "hi"}])
-    assert other.per_result == hv._per_result(WINDOW)
+    assert other.per_result == hv.REPLY_PER_RESULT
 
 
 def test_the_task_status_line_is_not_an_artist_message(claude_worker_module):

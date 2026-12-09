@@ -30,9 +30,12 @@ returns the full parameter list.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 # The whole serialized reply (json.dumps of the returned dict) stays under this.
 COMPACT_CAP = 1500
@@ -114,7 +117,8 @@ def catalog_root(rag_root: Optional[Path], build: Optional[str]) -> Optional[Pat
     try:
         from ..validation.catalog import default_catalog
         return default_catalog().root
-    except Exception:  # noqa: BLE001 - no catalogue is an honest "not found"
+    except Exception as exc:  # noqa: BLE001 - no catalogue is an honest "not found"
+        logger.debug("compact lookup: no default catalogue: %s", exc)
         return None
 
 
@@ -143,7 +147,8 @@ def _type_index(root: Path) -> Dict[str, List[str]]:
 def _signature(root: Path, category: str, ntype: str) -> Optional[List[dict]]:
     try:
         from ..validation.catalog import Catalog
-    except Exception:  # noqa: BLE001
+    except ImportError as exc:
+        logger.debug("compact lookup: catalogue reader unavailable: %s", exc)
         return None
     return Catalog(root).signature(category, ntype)
 
@@ -153,7 +158,8 @@ def _type_label(root: Path, category: str, ntype: str) -> str:
         from ..validation.catalog import _load_types
         entry = (_load_types(str(root), category) or {}).get(ntype) or {}
         return str(entry.get("label") or "")
-    except Exception:  # noqa: BLE001
+    except (ImportError, AttributeError, TypeError) as exc:
+        logger.debug("compact lookup: no label for %s/%s: %s", category, ntype, exc)
         return ""
 
 
@@ -213,8 +219,8 @@ def _note(text: str, limit: int = 110) -> str:
     return t
 
 
-def _corpus_notes(entry: Optional[dict], parms: List[dict]) -> Dict[str, str]:
-    """Catalogue parm name -> doc note from the corpus entry."""
+def _corpus_docs(entry: Optional[dict], parms: List[dict]) -> Dict[str, str]:
+    """Catalogue parm name -> the corpus entry's full doc text for it."""
     if not entry:
         return {}
     names = {p.get("name") for p in parms}
@@ -237,7 +243,7 @@ def _corpus_notes(entry: Optional[dict], parms: List[dict]) -> Dict[str, str]:
         if target is None and label_count.get(lab) == 1 and corpus_labels.get(lab) == 1:
             target = by_label.get(lab)
         if target and target not in notes:
-            notes[target] = _note(desc)
+            notes[target] = " ".join(str(desc).split())
     return notes
 
 
@@ -268,25 +274,80 @@ def _visible_parms(parms: List[dict]) -> Tuple[List[dict], int]:
     return out, skipped
 
 
-def _score(p: dict, stems: List[List[str]]) -> int:
-    """How well the artist's words match one parm (0 = not at all). Each item of
-    ``stems`` is one artist word as its stem plus any shorthand expansion."""
-    label_stems = {_stem(w) for w in _words(p.get("label"))}
+# Notes for parms verified by hand on 2026-12-09, where the catalogue has no
+# help and the corpus note's first sentence misses the point. Each is a
+# paraphrase of the SideFX node page in the docs snapshot
+# D:/Houdini_AI_Reference/upstream_sidefx/snapshot-2026-10-04/docs/nodes/lop/.
+# They are shown, and searched, ahead of any other note for the parm.
+CURATED_NOTES = {
+    # sopcreate.md:105-106; the reference block (:73-:106) applies "only when
+    # Load As Reference is on" (:74, :89).
+    ("sopcreate", "primpath"):
+        "Prim path the referenced geometry attaches to; used only in Load As "
+        "Reference mode.",
+    # sopcreate.md:31, :130-:133 (default /$OS, a root prim named after the node).
+    ("sopcreate", "pathprefix"):
+        "Root prim path for imported geometry that has no absolute path "
+        "attribute; default /$OS.",
+    # karmarendersettings.md:57-58.
+    ("karmarendersettings", "samplesperpixel"):
+        "Pixel samples when Engine Settings is CPU.",
+    # karmarendersettings.md:63-64.
+    ("karmarendersettings", "pathtracedsamples"):
+        "Pixel samples when Engine Settings is XPU (path-traced convergence).",
+    # assignmaterial.md:107-118.
+    ("assignmaterial", "matspecmethod#"):
+        "path: set Material Path to the material prim; vexpr or cvex compute it.",
+}
+
+# A match ranks by, in order: the artist's words as a phrase in the label;
+# every word in the label; the words (two or more) as a phrase in the doc
+# note; then how many words are in the label, fewer unmatched label words,
+# how many are in the internal name or menu, how many in the doc text. Ties
+# keep catalogue order. A word found only in the doc text still matches, last.
+MAX_MATCHES = 8
+
+
+def _stems_of(text) -> List[str]:
+    return [_stem(w) for w in _words(text)]
+
+
+def _rank(p: dict, stems: List[List[str]], doc: str):
+    """A sort key (larger is better) for one parm, or None for no match. Each
+    item of ``stems`` is one artist word: its stem plus any shorthand form."""
+    label_seq = _stems_of(p.get("label"))
+    label_set = set(label_seq)
     name = str(p.get("name") or "").lower()
-    name_stems = {_stem(w) for w in re.split(r"[^a-z0-9]+", name) if w}
-    menu_stems = set()
+    name_set = set(_stem(w) for w in re.split(r"[^a-z0-9]+", name) if w)
     for item in list(p.get("menu_tokens") or []) + list(p.get("menu_labels") or []):
-        menu_stems.update(_stem(w) for w in _words(item))
-    def one(s):
-        if s in label_stems:
-            return 3
-        if s in name_stems or (len(s) >= 3 and s in name) or s in menu_stems:
-            return 2
-        if len(s) >= 4 and any(ls.startswith(s) or s.startswith(ls)
-                               for ls in label_stems if len(ls) >= 4):
-            return 1
-        return 0
-    return sum(max(one(form) for form in forms) for forms in stems)
+        name_set.update(_stems_of(item))
+    doc_set = set(_stems_of(doc))
+
+    def in_label(forms):
+        return any(f in label_set for f in forms)
+
+    def in_name(forms):
+        return any(f in name_set or (len(f) >= 3 and f in name) for f in forms)
+
+    def in_doc(forms):
+        return any(f in doc_set for f in forms)
+
+    label_hits = sum(1 for f in stems if in_label(f))
+    name_hits = sum(1 for f in stems if in_name(f))
+    doc_hits = sum(1 for f in stems if in_doc(f))
+    if not (label_hits or name_hits or doc_hits):
+        return None
+    n = len(stems)
+
+    def phrase_in(seq):
+        return any(all(seq[i + j] in stems[j] for j in range(n))
+                   for i in range(len(seq) - n + 1))
+
+    all_in_label = label_hits == n
+    doc_phrase = n > 1 and phrase_in(_stems_of(doc))
+    label_extra = len(label_seq) - label_hits
+    return (phrase_in(label_seq), all_in_label, doc_phrase, label_hits,
+            -label_extra, name_hits, doc_hits)
 
 
 def _parm_line(p: dict, note: str, with_type: bool, with_note: bool,
@@ -366,16 +427,28 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
 
     stems = [[_stem(w)] + ([_stem(_SHORTHAND[w])] if w in _SHORTHAND else [])
              for w in _words(words) if w not in _STOP]
+    docs: Dict[str, str] = {}
+    if stems:
+        try:
+            docs = _corpus_docs(corpus_entry, visible)
+        except Exception as exc:  # noqa: BLE001 - notes are a bonus, never a failure
+            logger.debug("compact lookup: corpus notes for %s skipped: %s", ntype, exc)
+            docs = {}
+    curated = {pname: text for (t, pname), text in CURATED_NOTES.items()
+               if t == ntype}
+
+    def doc_of(p):
+        pname = p.get("name")
+        return " ".join(x for x in (curated.get(pname), p.get("help"),
+                                    docs.get(pname)) if x)
+
     scored = []
     if stems:
         for i, p in enumerate(visible):
-            s = _score(p, stems)
-            if s:
-                scored.append((-s, i, p))
-        # Keep the parms that match at least half as well as the best one.
-        best = -min(t[0] for t in scored) if scored else 0
-        scored = [t for t in scored if -t[0] * 2 >= best]
-        scored.sort(key=lambda t: (t[0], t[1]))
+            key = _rank(p, stems, doc_of(p))
+            if key is not None:
+                scored.append((key, -i, p))
+        scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
     if not scored:
         lines = ["%s -> %s" % (p.get("label") or "(no label)",
@@ -388,25 +461,27 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
         return _reply(_fit(header, lines, footer, len(lines), "parms"), True)
 
     notes = {}
-    try:
-        notes = _corpus_notes(corpus_entry, visible)
-    except Exception:  # noqa: BLE001 - notes are a bonus, never a failure
-        notes = {}
-    for p in parms:
-        if p.get("help") and p.get("name") not in notes:
-            notes[p.get("name")] = _note(p.get("help"))
-    matched = [p for _, _, p in scored]
-    header.append("Parms matching '%s', label -> name [type]:" % words)
+    for p in visible:
+        pname = p.get("name")
+        text = curated.get(pname) or p.get("help") or docs.get(pname)
+        if text:
+            notes[pname] = curated.get(pname) or _note(text)
+    total = len(scored)
+    matched = [p for _, _, p in scored[:MAX_MATCHES]]
+    header.append("Parms matching '%s', best first, label -> name [type]:" % words)
+    more = (["+%d more matches; ask with narrower words." % (total - len(matched))]
+            if total > len(matched) else [])
 
-    # Richest form first; shed notes, then long menus, then types, then lines.
-    for with_note, menu_items, with_type in ((True, 8, True), (False, 8, True),
-                                             (False, 4, True), (False, 4, False)):
+    # Richest form first; shed notes (lowest ranked first), then long menus,
+    # then types, then lines.
+    for noted, menu_items, with_type in ((MAX_MATCHES, 8, True), (3, 8, True),
+                                         (0, 8, True), (0, 4, True), (0, 4, False)):
         lines = [_parm_line(p, notes.get(p.get("name"), ""), with_type,
-                            with_note, menu_items) for p in matched]
-        text = "\n".join(header + lines + footer)
+                            i < noted, menu_items) for i, p in enumerate(matched)]
+        text = "\n".join(header + lines + more + footer)
         if len(_wrap(text, True)) <= COMPACT_CAP:
             return _reply(text, True)
-    return _reply(_fit(header, lines, footer, len(lines), "matches"), True)
+    return _reply(_fit(header, lines, footer, total, "matches"), True)
 
 
 def compact_lookup(index_obj, query: str, context: Optional[str] = None,
@@ -439,8 +514,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
             from . import solaris_recipes as _recipes
             if _recipes.match(set(index_obj._tokenize(query.lower()))):
                 tokens = []
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001 - the recipe check is advisory
+            logger.debug("compact lookup: recipe match skipped: %s", exc)
     rest: List[str] = []
     if root is not None and root.is_dir():
         index = _type_index(root)
@@ -479,7 +554,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     full_query = query if not words else "%s %s" % (query, words)
     try:
         result = index_obj.lookup(full_query, **({"context": ctx} if ctx else {}))
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - an unanswerable query is not-found
+        logger.debug("compact lookup: fallback lookup failed for %r: %s", full_query, exc)
         result = None
     if result is None or not getattr(result, "found", False):
         return _reply("Not found: '%s' is not a node type here and no guide "

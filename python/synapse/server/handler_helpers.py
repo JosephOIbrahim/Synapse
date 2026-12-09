@@ -5,6 +5,7 @@ Utilities used across multiple handler files (handlers.py, handlers_render.py).
 Extracted to avoid circular imports between handler modules.
 """
 
+import logging
 import os
 import re
 import subprocess
@@ -14,6 +15,8 @@ from typing import Any, Dict, List, Optional
 
 from ..core.aliases import USD_PARM_ALIASES
 from ..core.tool_results import UNDO_RECEIPT_PREFIX
+
+logger = logging.getLogger(__name__)
 
 try:
     import hou
@@ -358,6 +361,19 @@ def _suggest_parms(node, invalid_name: str, limit: int = 8) -> str:
         matches = parm_repair.similar(invalid_name, all_names, USD_PARM_ALIASES, limit)
     except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
         matches = []
+    if not matches:
+        # No real name is spelled like it: offer the ones that share its words
+        # ('pathtracing_samplecount' -> the Path Traced Samples parm).
+        try:
+            labels = {}
+            for p in node.parms():
+                try:
+                    labels[p.name()] = p.parmTemplate().label()
+                except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+                    continue
+            matches = parm_repair.by_shared_words(invalid_name, all_names, labels, min(limit, 5))
+        except (RuntimeError, TypeError, ValueError, AttributeError, LookupError):
+            matches = []
     if not matches and not usd_hint:
         return ""
 
@@ -1010,3 +1026,45 @@ def _apply_section_boxes(parent_node, id_to_hou: Dict[str, Any],
         except Exception:  # noqa: BLE001 -- cosmetic; never break the build
             continue
     return drawn
+
+
+#: hou.OperationFailed's own description: names no cause on its own.
+_GENERIC_HOU_FAILURE = "The attempted operation failed."
+_SNAG_ARG_KEYS = ("node", "path", "parm", "source", "target", "parent", "type")
+
+
+def snag_detail(exc: BaseException, cmd_type: str = "", payload: Any = None) -> str:
+    """The text after "Hit a snag processing that request: " for an exception
+    no handler classified.
+
+    5.105.6 seat run, 2026-12-09: a connect_nodes failure reached the model as
+    "Hit a snag processing that request: The attempted operation failed." That
+    is hou.OperationFailed's generic description; the cause is in its instance
+    message, or on a later line of the text. This takes the first line that is
+    not the generic one, names the exception type, and when nothing else names
+    the cause, the command and its key arguments."""
+    lines = []
+    instance = getattr(exc, "instanceMessage", None)
+    if callable(instance):
+        try:
+            lines.extend(str(instance() or "").splitlines())
+        except Exception:  # noqa: BLE001 -- best-effort detail
+            logger.debug("snag_detail: instanceMessage unreadable", exc_info=True)
+    lines.extend(str(exc).splitlines())
+    lines = [ln.strip() for ln in lines if ln and ln.strip()]
+    specific = [ln for ln in lines if ln != _GENERIC_HOU_FAILURE]
+    kind = type(exc).__name__
+    if specific:
+        generic = _GENERIC_HOU_FAILURE in lines
+        return "%s (%s)" % (specific[0], kind) if generic else specific[0]
+    text = "%s: %s" % (kind, lines[0] if lines else "no message")
+    if cmd_type:
+        args = []
+        if isinstance(payload, dict):
+            for key in _SNAG_ARG_KEYS:
+                value = payload.get(key)
+                if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+                    args.append("%s=%s" % (key, value))
+        text += " Houdini gave no reason for %s%s." % (
+            cmd_type, (" (" + ", ".join(args) + ")") if args else "")
+    return text
