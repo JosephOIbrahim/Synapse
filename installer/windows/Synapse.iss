@@ -62,7 +62,7 @@ var
   HoudiniPage, PrefsPage: TInputDirWizardPage;
   Builds, PrefChoices: TNewComboBox;
   Compatibility, Migration: TNewCheckBox;
-  SourceLabel: TNewStaticText;
+  SourceLabel, NativeLabel: TNewStaticText;
   Boot, DiscoveryIni, ReportFile, TestRoot: String;
   DiscoveryCount: Integer;
 
@@ -183,6 +183,14 @@ begin
   Compatibility.Width := HoudiniPage.SurfaceWidth;
   Compatibility.Height := ScaleY(48);
   Compatibility.Caption := 'Allow a Houdini build with unverified compatibility';
+  { MONETA_NATIVE=1: the engine names a native-supported default or a warning. }
+  NativeLabel := TNewStaticText.Create(WizardForm);
+  NativeLabel.Parent := HoudiniPage.Surface;
+  NativeLabel.Top := ScaleY(200);
+  NativeLabel.Width := HoudiniPage.SurfaceWidth;
+  NativeLabel.Height := ScaleY(60);
+  NativeLabel.WordWrap := True;
+  NativeLabel.Caption := GetIniString('discovery', 'warning', '', DiscoveryIni);
 
   PrefsPage := CreateInputDirPage(HoudiniPage.ID, 'Choose Houdini preferences',
     'Register SYNAPSE for this Houdini preference folder',
@@ -217,7 +225,9 @@ begin
     Builds.Items.Add(Title);
   end;
   if DiscoveryCount > 0 then begin
-    Builds.ItemIndex := 0;
+    I := ReadNumber('discovery', 'default', 0, DiscoveryIni);
+    if (I < 0) or (I >= DiscoveryCount) then I := 0;
+    Builds.ItemIndex := I;
     BuildChanged(nil);
   end;
   if ExpandConstant('{param:HFS|}') <> '' then HoudiniPage.Values[0] := ExpandConstant('{param:HFS|}');

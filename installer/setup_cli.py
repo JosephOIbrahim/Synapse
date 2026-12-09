@@ -3,10 +3,11 @@ import argparse
 import configparser
 import ctypes
 import json
+import os
 from pathlib import Path
 import sys
 
-from synapse_setup import discovery, engine
+from synapse_setup import discovery, engine, native_policy
 from synapse_setup.safety import SetupError, atomic_write, json_bytes, read_json, maintenance_lock, no_links
 
 
@@ -28,9 +29,24 @@ def main(argv=None):
     try:
         if args.action == "discover":
             result = discovery.discover()
+            default, warning = 0, None
+            if native_policy.native_requested(os.environ.get("MONETA_NATIVE")):
+                try:
+                    policy = native_policy.policy()
+                except (SetupError, OSError, ValueError, KeyError):
+                    warning = "MONETA_NATIVE is on, but the native artifact policy could not be read; the default build was not changed."
+                else:
+                    default, warning = native_policy.default_installation(result["installations"], policy, True)
+                result["default"] = default
+                if warning:
+                    result["warning"] = warning
             if args.ini:
                 config = configparser.ConfigParser(interpolation=None)
                 config["discovery"] = {"count": str(len(result["installations"]))}
+                if "default" in result:
+                    config["discovery"]["default"] = str(result["default"])
+                if result.get("warning"):
+                    config["discovery"]["warning"] = result["warning"]
                 for i, entry in enumerate(result["installations"]):
                     prefs = entry["preferences"]
                     config[str(i)] = {"hfs": entry["hfs"], "version": entry["version"], "python": entry["python"], "tested": str(int(entry["tested"])),
