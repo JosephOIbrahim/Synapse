@@ -1,0 +1,363 @@
+{
+ "create_node": {
+  "_integrity": {
+   "agent": "HANDS",
+   "anchors_hold": true,
+   "composition": true,
+   "composition_applicable": true,
+   "composition_checks_reduced": false,
+   "consent": true,
+   "consent_applicable": true,
+   "delta_hash": "cc5c92f0e04063cd",
+   "execution_path": "mcp",
+   "external_change_detected": false,
+   "fidelity": 1.0,
+   "hash_target": "",
+   "operation": "create_node",
+   "scene_hash_after": "1b8173a5cc930c60",
+   "scene_hash_before": "56cffe2a4ad7813c",
+   "stage_hash_full_fidelity": true,
+   "stage_hash_mode": "full",
+   "success": true,
+   "thread": true,
+   "timestamp": "2026-12-09T11:24:57.345771",
+   "undo": true,
+   "undo_applicable": true
+  },
+  "memory_loop": {
+   "error_message": null,
+   "payload": {
+    "attempt_id": "4fe9c799951e43189d6029b81b4d2e50",
+    "context": {
+     "error_message": null,
+     "payload": {
+      "anonymous_stage": true,
+      "composer_file": "C:\\Users\\User\\Octavius\\src\\stage\\composer.py",
+      "composer_sha256": "ab690d9e01000a84df0e4709c1e66878d8ba127940566718f235c416a996c4c9",
+      "context": {
+       "frame": 1.0,
+       "houdini_build": "22.0.400",
+       "nodes": [
+        {
+         "path": "/stage/geo_set",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/OUTPUT",
+         "type": "null"
+        },
+        {
+         "path": "/stage/hero_box",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/ground",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/hero_sphere",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/merge_geo",
+         "type": "merge"
+        }
+       ],
+       "recall_refs": [],
+       "schema": 1,
+       "selection": [
+        "/stage/ground"
+       ]
+      },
+      "context_sha256": "b81fb43b9e6a1f9f64e297c6f26dbcb9eb5bbda58e913f8e7ce886da5c154fad",
+      "coordination": "not_run",
+      "production_stage_written": false,
+      "sanitization": "synapse_allowlisted_context_v1",
+      "scope": "context_only",
+      "source": "octavius_private_context_stage"
+     },
+     "status": "SUCCESS"
+    },
+    "forecast_digest": "sha256:29331b9d4ec32adca4731e7eb495927e3ceb179d14ee20df544a88d82223559a",
+    "memory": {
+     "durable": true,
+     "inserted": true,
+     "record_id": "loop_4fe9c799951e43189d6029b81b4d2e50"
+    },
+    "mode": "observe_only",
+    "outcome": {
+     "brier": 0.25,
+     "calibration_eligible": false,
+     "forecast_id": "f_4fe9c799951e43189d6029b81b4d2e50",
+     "observation_key": [
+      "synapse:handler",
+      "synapse-terminal:4fe9c799951e43189d6029b81b4d2e50:1"
+     ],
+     "observed": true,
+     "outcome_id": "o_096e8d92ac26",
+     "predicted": 0.5,
+     "reason": "first valid terminal observation",
+     "resolved_at": "2026-12-09T16:24:57.478623+00:00",
+     "terminal": "RESOLVED",
+     "verdict": "HIT"
+    }
+   },
+   "status": "SUCCESS"
+  },
+  "name": "ground",
+  "path": "/stage/geo_set/sopnet/create/ground",
+  "type": "grid",
+  "undo": {
+   "artist": "One Ctrl+Z reverses: node create",
+   "label": "synapse_node_create",
+   "on_failure": "If it fails partway, the partial work stays in the scene until you undo it.",
+   "rolls_back_on_failure": false
+  }
+ },
+ "set_parm": {
+  "_integrity": {
+   "agent": "HANDS",
+   "anchors_hold": true,
+   "composition": true,
+   "composition_applicable": true,
+   "composition_checks_reduced": false,
+   "consent": true,
+   "consent_applicable": true,
+   "delta_hash": "ee08d859eb0f9783",
+   "execution_path": "mcp",
+   "external_change_detected": false,
+   "fidelity": 1.0,
+   "hash_target": "",
+   "operation": "set_parameter",
+   "scene_hash_after": "d984db0040a4a0bd",
+   "scene_hash_before": "1b8173a5cc930c60",
+   "stage_hash_full_fidelity": true,
+   "stage_hash_mode": "full",
+   "success": true,
+   "thread": true,
+   "timestamp": "2026-12-09T11:25:07.148138",
+   "undo": true,
+   "undo_applicable": true
+  },
+  "authored": {
+   "frame": null,
+   "keyframe_count": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "mode": "refuse",
+   "wrote": [
+    "/stage/geo_set/sopnet/create/ground/cols",
+    "/stage/geo_set/sopnet/create/ground/rows",
+    "/stage/geo_set/sopnet/create/ground/sizex",
+    "/stage/geo_set/sopnet/create/ground/sizey"
+   ]
+  },
+  "memory_loop": {
+   "error_message": null,
+   "payload": {
+    "attempt_id": "883f119931864073abda5be39807428c",
+    "context": {
+     "error_message": null,
+     "payload": {
+      "anonymous_stage": true,
+      "composer_file": "C:\\Users\\User\\Octavius\\src\\stage\\composer.py",
+      "composer_sha256": "ab690d9e01000a84df0e4709c1e66878d8ba127940566718f235c416a996c4c9",
+      "context": {
+       "frame": 1.0,
+       "houdini_build": "22.0.400",
+       "nodes": [
+        {
+         "path": "/stage/geo_set",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/OUTPUT",
+         "type": "null"
+        },
+        {
+         "path": "/stage/hero_box",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/ground",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/hero_sphere",
+         "type": "sopcreate"
+        },
+        {
+         "path": "/stage/merge_geo",
+         "type": "merge"
+        }
+       ],
+       "recall_refs": [],
+       "schema": 1,
+       "selection": [
+        "/stage/ground"
+       ]
+      },
+      "context_sha256": "b81fb43b9e6a1f9f64e297c6f26dbcb9eb5bbda58e913f8e7ce886da5c154fad",
+      "coordination": "not_run",
+      "production_stage_written": false,
+      "sanitization": "synapse_allowlisted_context_v1",
+      "scope": "context_only",
+      "source": "octavius_private_context_stage"
+     },
+     "status": "SUCCESS"
+    },
+    "forecast_digest": "sha256:68073b4000b6e3c726669a047bdd7baf1320192703aae5eabf5193ccb92b78f1",
+    "memory": {
+     "durable": true,
+     "inserted": true,
+     "record_id": "loop_883f119931864073abda5be39807428c"
+    },
+    "mode": "observe_only",
+    "outcome": {
+     "brier": 0.25,
+     "calibration_eligible": false,
+     "forecast_id": "f_883f119931864073abda5be39807428c",
+     "observation_key": [
+      "synapse:handler",
+      "synapse-terminal:883f119931864073abda5be39807428c:1"
+     ],
+     "observed": true,
+     "outcome_id": "o_96db16aee31e",
+     "predicted": 0.5,
+     "reason": "first valid terminal observation",
+     "resolved_at": "2026-12-09T16:25:07.282862+00:00",
+     "terminal": "RESOLVED",
+     "verdict": "HIT"
+    }
+   },
+   "status": "SUCCESS"
+  },
+  "mismatch": false,
+  "node": "/stage/geo_set/sopnet/create/ground",
+  "observed": [
+   20,
+   20,
+   20.0,
+   20.0
+  ],
+  "parm": [
+   "cols",
+   "rows",
+   "sizex",
+   "sizey"
+  ],
+  "parms": {
+   "cols": 20,
+   "rows": 20,
+   "sizex": 20,
+   "sizey": 20
+  },
+  "receipt": {
+   "error": {
+    "code": null,
+    "message": null
+   },
+   "readback": {
+    "domain": "numeric",
+    "evaluated_equal": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "observed": [
+     20,
+     20,
+     20.0,
+     20.0
+    ],
+    "raw_authored": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "requested": [
+     20,
+     20,
+     20,
+     20
+    ],
+    "state": "match"
+   },
+   "recovery": {
+    "actions": [],
+    "evidence": {},
+    "state": "not_needed"
+   },
+   "request": {
+    "expect": null,
+    "expected_session": null,
+    "frame": null,
+    "mode": "refuse",
+    "node": "/stage/geo_set/sopnet/create/ground",
+    "observed_frame": 1.0,
+    "observed_session": null,
+    "observed_target": [
+     "/stage/geo_set/sopnet/create/ground/cols",
+     "/stage/geo_set/sopnet/create/ground/rows",
+     "/stage/geo_set/sopnet/create/ground/sizex",
+     "/stage/geo_set/sopnet/create/ground/sizey"
+    ],
+    "parm": [
+     "cols",
+     "rows",
+     "sizex",
+     "sizey"
+    ],
+    "queued": false,
+    "request_id": null,
+    "value": [
+     20,
+     20,
+     20,
+     20
+    ]
+   },
+   "schema": "synapse.parm-write/1",
+   "target": [
+    {
+     "action": "set",
+     "requested": "/stage/geo_set/sopnet/create/ground/cols",
+     "target": "/stage/geo_set/sopnet/create/ground/cols"
+    },
+    {
+     "action": "set",
+     "requested": "/stage/geo_set/sopnet/create/ground/rows",
+     "target": "/stage/geo_set/sopnet/create/ground/rows"
+    },
+    {
+     "action": "set",
+     "requested": "/stage/geo_set/sopnet/create/ground/sizex",
+     "target": "/stage/geo_set/sopnet/create/ground/sizex"
+    },
+    {
+     "action": "set",
+     "requested": "/stage/geo_set/sopnet/create/ground/sizey",
+     "target": "/stage/geo_set/sopnet/create/ground/sizey"
+    }
+   ],
+   "write": "applied"
+  },
+  "undo": {
+   "artist": "One Ctrl+Z reverses: set parameter",
+   "label": "synapse_set_parm",
+   "on_failure": "If it fails partway, the partial work stays in the scene until you undo it.",
+   "rolls_back_on_failure": false
+  },
+  "value": [
+   20,
+   20,
+   20,
+   20
+  ]
+ }
+}
