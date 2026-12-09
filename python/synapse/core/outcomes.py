@@ -394,7 +394,7 @@ def model_error_text(text: str, limit: Optional[int] = None, reading: bool = Fal
     out = _dedupe_nothing(out).strip()
     _, flag, _ = _patterns()
     match = flag.search(out)
-    if match:
+    if match and "is a node flag, not a parameter" not in out:
         hint = flag_hint(match.group(1), match.group(2), reading)
         if hint:
             head = out.rstrip()
@@ -402,14 +402,25 @@ def model_error_text(text: str, limit: Optional[int] = None, reading: bool = Fal
             if limit and len(out) > limit:
                 # The flag route is the useful part; the miss itself is short.
                 out = "%s. %s" % (match.group(0), hint)
-    if limit and len(out) > limit:
+    # Only a plain failure is cut. Every other class (unknown_outcome,
+    # retryable, a refusal, a worker denial, the retry breaker) ends in what
+    # to do next, often "check the scene before trying again".
+    if limit and len(out) > limit and out.startswith(Outcome.FAILED.value + ":"):
+        ends = []
+        at = out.rfind(" Next: ")
+        if at > 0:
+            # A specific next step is kept whole, at the end.
+            ends.append(out[at + 1:])
+            out = out[:at]
         nothing, _, _ = _patterns()
         said = nothing.search(out)
         if said:
-            # "Nothing was written." is kept whole, at the end.
-            last = said.group(0).strip()
-            body = nothing.sub("", out).rstrip()
-            out = "%s %s" % (_fit(body, limit - len(last) - 1), last)
-        else:
-            out = _fit(out, limit)
+            # "Nothing was written." is kept whole, before it.
+            ends.insert(0, said.group(0).strip())
+            out = nothing.sub("", out).rstrip()
+        tail = " ".join(ends)
+        room = limit - (len(tail) + 1 if tail else 0)
+        out = _fit(out, max(room, 40))
+        if tail:
+            out = "%s %s" % (out, tail)
     return out

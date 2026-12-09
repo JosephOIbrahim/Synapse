@@ -96,3 +96,31 @@ def test_a_failure_with_a_receipt_keeps_its_json():
     out = json.loads(M.shape_tool_results([block])[0]["content"])
     assert out["error"] == "failed: refused"
     assert out["receipt"]["write"] == "refused"
+
+
+@pytest.mark.parametrize("text", [
+    O.outcome_line(O.info("transport.timeout", "set_parm on /stage/karma_xpu took longer than 30 s "
+                          "while Houdini was cooking a large network with many nodes " * 3).to_dict()),
+    ("Tool 'houdini_delete_node' is not permitted for the panel worker: it may only delete nodes "
+     "created in this request, and /stage/geo_set was not created here. " * 2
+     + "Choose a different, lower-privilege approach."),
+    ("Tool 'houdini_set_parm' did not finish within 30s -- it may STILL be running inside "
+     "Houdini. Do not retry; check the scene/cook state first. " * 3),
+])
+def test_other_classes_keep_their_instruction_whole(text):
+    assert O.model_error_text(text, 300) == text.strip()
+
+
+def test_a_specific_next_step_survives_the_cap():
+    line = O.outcome_line(O.info("cook.error", "the cook failed on /stage/karma_xpu: " + "x " * 200)
+                          .to_dict())
+    out = O.model_error_text(line, 300)
+    assert len(out) <= 300
+    assert out.endswith("Next: Read the cook error on the node, fix it, then try again.")
+
+
+def test_the_panel_copy_is_stable_when_shaped_twice():
+    text = "failed: Bridge: Couldn't find parameter 'bypass' on /stage/ground" + GENERIC
+    once = O.model_error_text(text, 300)
+    assert O.model_error_text(once, 300) == once
+    assert once.count("node flag") == 1
