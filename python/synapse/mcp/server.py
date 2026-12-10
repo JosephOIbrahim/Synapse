@@ -43,7 +43,7 @@ from .protocol import (
 )
 from .session import MCPSessionManager
 from .resources import get_resources, get_resource_templates, resolve_resource
-from .tools import dispatch_tool, get_tools, has_tool
+from .tools import dispatch_tool, get_tools, has_tool, role_refusal_for_tool
 from . import read_only_mode
 from ..core.outcomes import info as _outcome, outcome_line as _outcome_line, tool_result as _tool_result
 from ..core.outcomes import is_service_failure
@@ -697,6 +697,11 @@ class MCPServer:
             # message is its outcome line (Level 1, R-6).
             refused = _outcome("policy.read_only", refusal).to_dict()
             raise JsonRpcError(READ_ONLY_REFUSED, _outcome_line(refused), {"outcome": refused})
+
+        # Check at ingress as well as generic dispatch: doctor has a dedicated route.
+        role_message = role_refusal_for_tool(tool_name)
+        if role_message is not None:
+            return {"content": [{"type": "text", "text": role_message}], "isError": True}
 
         arguments = params.get("arguments", {})
         handler = self._get_handler()

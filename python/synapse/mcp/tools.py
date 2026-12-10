@@ -15,6 +15,7 @@ This module re-exports the public API that server.py and mcp_server.py consume.
 import time
 
 from ..core.protocol import SynapseCommand
+from ..server.rbac import rbac_refusal
 
 # =========================================================================
 # Import everything from the canonical tool registry
@@ -68,6 +69,12 @@ def has_tool(name: str) -> bool:
     return name in _TOOL_DISPATCH
 
 
+def role_refusal_for_tool(tool_name: str):
+    """Check a known HTTP tool using its registered command and sessionless role."""
+    command_type, _ = _TOOL_DISPATCH[tool_name]
+    return rbac_refusal(None, command_type)
+
+
 def _truncate_args(args, max_keys=5, max_val_len=100):
     """Truncate tool arguments for journal logging."""
     if not args or not isinstance(args, dict):
@@ -106,6 +113,9 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
             }
 
         cmd_type, payload_fn = entry
+        error_text = rbac_refusal(None, cmd_type)
+        if error_text is not None:
+            return {"content": [{"type": "text", "text": error_text}], "isError": True}
         payload = payload_fn(arguments)
 
         # Create a SynapseCommand and dispatch through the handler
