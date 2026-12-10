@@ -273,6 +273,21 @@ if HWEBSERVER_AVAILABLE:
                     }), is_binary=False)
                     return
 
+                # This transport authenticates a shared key and has no user session.
+                from synapse.server.rbac import rbac_refusal
+                refusal = rbac_refusal(None, command.type)
+                if refusal is not None:
+                    from ..core.outcomes import info as _outcome
+
+                    await self.send(SynapseResponse(
+                        id=command.id,
+                        success=False,
+                        error=refusal,
+                        data={"outcome": _outcome("policy.rbac", refusal).to_dict()},
+                        sequence=command.sequence,
+                    ).to_json(), is_binary=False)
+                    return
+
                 # Ping/health bypass rate limiting
                 if command.type in ("ping", "get_health"):
                     handler = _get_handler()

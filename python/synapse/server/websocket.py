@@ -47,7 +47,7 @@ from ..mcp.read_only_mode import refusal_for_command as _read_only_refusal_for_c
 from ..mcp.read_only_mode import tool_for_command as _read_only_tool_for_command
 from ..mcp.session import WEBSOCKET_CLIENT, schedule_session_end
 from ..core.outcomes import info as _outcome
-from .rbac import Role, check_permission, is_rbac_enabled
+from .rbac import Role, is_rbac_enabled, rbac_refusal
 from .sessions import (
     SessionManager,
     DeployConfig,
@@ -728,25 +728,22 @@ class SynapseServer:
                 websocket.send(response.to_json())
                 return
 
-            # RBAC check (studio mode only)
-            if is_rbac_enabled() and self._session_manager:
-                user_session = self._session_manager.get_by_client(client_id)
-                if user_session:
-                    if not check_permission(user_session.role, command.type):
-                        message = (
-                            f"Your role ({user_session.role.value}) doesn't have "
-                            f"permission for '{command.type}'"
-                        )
-                        websocket.send(SynapseResponse(
-                            id=command.id,
-                            success=False,
-                            error=message,
-                            data={"outcome": _outcome("policy.rbac", message).to_dict()},
-                            sequence=command.sequence,
-                        ).to_json())
-                        return
-                    # Touch session to keep it alive
-                    self._session_manager.touch(user_session.session_id)
+            if is_rbac_enabled():
+                manager = self._session_manager
+                user_session = manager.get_by_client(client_id) if manager is not None else None
+                role = user_session.role if user_session is not None else None
+                refusal = rbac_refusal(role, command.type)
+                if refusal is not None:
+                    websocket.send(SynapseResponse(
+                        id=command.id,
+                        success=False,
+                        error=refusal,
+                        data={"outcome": _outcome("policy.rbac", refusal).to_dict()},
+                        sequence=command.sequence,
+                    ).to_json())
+                    return
+                if user_session is not None:
+                    manager.touch(user_session.session_id)
 
             # BP12 item 12: SYNAPSE_MCP_READ_ONLY fences external clients to the
             # tools that are read-only under both gating sets. A command that is

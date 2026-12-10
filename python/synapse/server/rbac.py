@@ -11,7 +11,7 @@ for existing single-user setups.
 import fnmatch
 import os
 from enum import Enum
-from typing import FrozenSet, Set
+from typing import FrozenSet, Optional, Set
 
 
 class Role(Enum):
@@ -30,8 +30,10 @@ class Role(Enum):
 # defines its own full allow set for clarity and auditability.
 # ---------------------------------------------------------------------------
 
-# Read-only commands available to all roles including VIEWER
-_VIEWER_COMMANDS: FrozenSet[str] = frozenset({
+_KILL_SWITCHES: FrozenSet[str] = frozenset({"render_stop", "emergency_halt"})
+
+# Reads and emergency stops available to all roles including VIEWER
+_VIEWER_COMMANDS: FrozenSet[str] = _KILL_SWITCHES | frozenset({
     "farm_inspect", "farm_capabilities", "farm_jobs", "farm_job",
     "ping", "get_health", "get_help", "heartbeat",
     "get_parm", "get_scene_info", "get_selection",
@@ -80,10 +82,7 @@ _ARTIST_COMMANDS: FrozenSet[str] = frozenset({
     "tops_configure_scheduler", "tops_cancel_cook", "tops_dirty_node",
     "tops_setup_wedge", "tops_batch_cook",
     "tops_cook_and_validate",
-    # H3b -- an artist must be able to stop their own render and halt the
-    # pipeline. Gating a kill switch above the role that triggers the work is
-    # the same defect as a Stop that does not stop.
-    "render_processes", "render_stop", "emergency_halt",
+    "render_processes",
     "project_setup", "memory_write", "evolve_memory",
 })
 
@@ -210,6 +209,17 @@ def is_rbac_enabled() -> bool:
     """
     mode = os.environ.get("SYNAPSE_DEPLOY_MODE", "local").strip().lower()
     return mode != "local"
+
+
+def rbac_refusal(role: Optional[Role], command_type: str) -> Optional[str]:
+    """Return a transport-safe refusal, or None when dispatch may proceed."""
+    if not is_rbac_enabled():
+        return None
+    if check_permission(role or Role.VIEWER, command_type):
+        return None
+    if role is None:
+        return f"This client has no role and doesn't have permission for '{command_type}'"
+    return f"Your role ({role.value}) doesn't have permission for '{command_type}'"
 
 
 # Role hierarchy for comparison
