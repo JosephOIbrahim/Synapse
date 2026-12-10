@@ -39,7 +39,11 @@ class _MockVector2:
         return f"Vector2({self.x:.3f}, {self.y:.3f})"
 
 
-_mock_hou.Vector2 = _MockVector2
+@pytest.fixture(autouse=True)
+def _stand_in_vector2(monkeypatch):
+    """For one test at a time. Under hython `_mock_hou` is the real module, and
+    a replaced Vector2 broke every later test that places a node."""
+    monkeypatch.setattr(_mock_hou, "Vector2", _MockVector2, raising=False)
 
 
 # W5-UNDO: handlers_node now wraps every mutation in `hou.undos.group(...)`.
