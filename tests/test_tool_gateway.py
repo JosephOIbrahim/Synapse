@@ -682,6 +682,23 @@ def test_cops_analyze_render_is_refused_as_a_cop_cook(h, monkeypatch, mode):
 
 
 @pytest.mark.parametrize("mode", _BLOCKING_MODES)
+def test_cops_temporal_analysis_is_refused_and_not_marked_read_only(h, monkeypatch, mode):
+    """It cooks the COP on every frame and steps the playhead
+    (handlers_cops.py, hou.setFrame + node.cook(force=True)). The panel
+    refuses it before dispatch, and the registry no longer calls it a read,
+    agreeing with the server's _READ_ONLY_COMMANDS."""
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
+    reason = wp.PANEL_BLOCKED_TOOLS["cops_temporal_analysis"]
+    assert reason == ("I can't cook COP nodes or step through frames from the "
+                      "panel. Run it yourself, or ask me which frames need it.")
+    assert wp.is_tool_allowed_for_worker("cops_temporal_analysis") == (False, reason)
+    result, calls = h.direct("cops_temporal_analysis", {"node": "/img/comp/OUT"})
+    assert result["is_error"] is True and calls == [] and reason in result["content"]
+    entry = next(e for e in TOOL_DEFS if e[0] == "cops_temporal_analysis")
+    assert entry[5] is False
+
+
+@pytest.mark.parametrize("mode", _BLOCKING_MODES)
 def test_blocked_tools_are_refused_direct_and_through_the_gateway(h, monkeypatch, mode):
     monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
     for name, reason in wp.PANEL_BLOCKED_TOOLS.items():

@@ -117,7 +117,9 @@ def test_inspect_scene_ws_marshal_budget():
 # ── Item 6: read-only divergence membership pinned (counts re-derived) ───
 
 def test_read_only_divergence_membership_pinned():
-    """The four tools read-only to the transport but MUTATING to the bridge.
+    """The tools read-only to the transport but MUTATING to the bridge.
+    cops_temporal_analysis left the set when its registry mark became
+    read_only=False (it cooks every frame and steps the playhead).
     If either set changes, this fails loud instead of drifting silently.
     Membership (not the count) is the authority: the doc comment is a
     snapshot, read_only_set_divergence() recomputes live."""
@@ -125,7 +127,6 @@ def test_read_only_divergence_membership_pinned():
     from synapse.mcp.server import read_only_set_divergence
 
     assert set(read_only_set_divergence()) == {
-        "cops_temporal_analysis",
         "synapse_propose_graph",
         "synapse_render_processes",
         "synapse_validate_frame",

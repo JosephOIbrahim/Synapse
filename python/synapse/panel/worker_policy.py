@@ -497,6 +497,11 @@ PANEL_BLOCKED_TOOLS = {
     # (handlers_cops.py, node.cook(force=True)) before it reads the pixels.
     "cops_analyze_render": ("I can't cook COP nodes from the panel. Cook it "
                             "yourself, or ask me which ones need it."),
+    # Cooks the COP on every frame of a range and steps the playhead
+    # (handlers_cops.py, hou.setFrame + node.cook(force=True)).
+    "cops_temporal_analysis": ("I can't cook COP nodes or step through "
+                               "frames from the panel. Run it yourself, or "
+                               "ask me which frames need it."),
     "houdini_wedge": _WEDGE,              # cooks a TOPs wedge
     "tops_setup_wedge": _WEDGE,           # builds a Wedge TOP to cook
     "houdini_hda_create": _HDA,           # installs a new .hda file

@@ -1999,7 +1999,7 @@ TOOL_DEFS: list[tuple] = [
          "frame_range": {"type": "array", "items": {"type": "integer"}, "description": "[start, end]"},
          "metrics": {"type": "array", "items": {"type": "string"}, "description": "Metrics to compute"},
      }, "required": ["node"]},
-     True, False, True),
+     False, False, True),
 
     ("cops_stamp_scatter", "cops_stamp_scatter", _identity,
      "Stamp image scattering with randomized transform per instance.",
