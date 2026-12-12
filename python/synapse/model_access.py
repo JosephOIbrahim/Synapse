@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from functools import wraps
 import hashlib
 import inspect
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ import tempfile
 import threading
 import time
 import types
+from urllib.parse import urlsplit
 import uuid
 import weakref
 
@@ -523,6 +525,45 @@ def set_local_only(enabled):
         return policy
     return save_policy(mode, policy.approved_models, path=policy.path,
                        expected_revision=policy.revision)
+
+
+def local_only_active():
+    """True when Local only is on. Unreadable or unselectable rules count as on,
+    the same fail-closed reading require_access gives them."""
+    try:
+        return load_policy().mode == "local_only"
+    except ModelAccessDenied:
+        return True
+
+
+def is_loopback_host(host):
+    """127.0.0.0/8, ::1 or the literal name localhost. Never resolves a name."""
+    if not isinstance(host, str) or not host:
+        return False
+    host = host.strip().strip("[]").lower()
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def local_only_refusal(target):
+    """None, or the message to show instead of contacting ``target``.
+
+    ``target`` is a URL or a bare host name. A loopback host is never refused;
+    any other host is refused while Local only is on."""
+    target = target if isinstance(target, str) else ""
+    try:
+        host = urlsplit(target).hostname if "://" in target else target
+    except ValueError:
+        host = None
+    if host and is_loopback_host(host):
+        return None
+    if not local_only_active():
+        return None
+    return "Local only is on, so SYNAPSE did not contact %s." % (host or "that address")
 
 
 def issue_task_grant(spec, *, key=None, facts=None, approved=False, scope=None):

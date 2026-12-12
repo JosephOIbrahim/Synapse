@@ -356,9 +356,18 @@ def _model_rows(payload, collection, provider):
     return rows
 
 
+def _local_only_stop(endpoint):
+    """Raise before any request when Local only is on and the host is not loopback."""
+    from synapse.model_access import local_only_refusal  # lazy: model_access imports this module
+    refusal = local_only_refusal(endpoint)
+    if refusal:
+        raise MetadataError(refusal, "local_only")
+
+
 def list_ollama_models(endpoint):
     """List-only discovery: bounded metadata, no credentials, prompts or grants."""
     p = validate_endpoint(endpoint)
+    _local_only_stop(endpoint)
     path = p.path.removesuffix("/v1/chat/completions").rstrip("/") + "/api/tags"
     payload = _get_json(endpoint, path, {}, timeout=2.0)
     return tuple(_model_rows(payload, "models", "ollama"))
@@ -370,6 +379,7 @@ def check_connection(spec, key):
         if spec.provider not in ("claude", "gemini", "ollama", "nemotron", "custom"):
             raise MetadataError("This engine is unavailable. Choose an available model service.")
         p = validate_endpoint(spec.endpoint)
+        _local_only_stop(spec.endpoint)
         if key and key != "not-needed" and p.scheme == "http" and not is_loopback(spec.endpoint):
             raise MetadataError("Use HTTPS before sending a key to a remote service.")
         headers = {}
