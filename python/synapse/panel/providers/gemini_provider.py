@@ -120,6 +120,9 @@ class GeminiProvider(StreamProvider):
         api_key = self.resolve_key()
         if not api_key:
             return self._ctx_facts
+        from synapse.model_access import local_only_refusal
+        if local_only_refusal(_API_HOST):
+            return self._ctx_facts      # Local only: the documented table, no request
         try:
             ctx = ssl.create_default_context()
             conn = http.client.HTTPSConnection(_API_HOST, timeout=_MODELS_GET_TIMEOUT, context=ctx)

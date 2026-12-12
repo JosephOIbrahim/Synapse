@@ -139,6 +139,14 @@ def splat_outputs(operation: dict) -> list[dict]:
     return rows
 
 
+def _local_only_stop(url: str) -> None:
+    """Refuse before contacting a non-loopback host while Local only is on. Names the host, never the URL."""
+    from synapse.model_access import local_only_refusal  # lazy: keeps this module import-light
+    refusal = local_only_refusal(url)
+    if refusal:
+        raise WorldLabsError(refusal)
+
+
 class AtlasClient:
     def __init__(self, api_key: str = '', *, opener=None, timeout: float = 30.0, saved_key=cli_saved_key):
         self._api_key, self.key_source = resolve_key(api_key, saved=saved_key)
@@ -148,6 +156,7 @@ class AtlasClient:
     def _request(self, method: str, route: str, query=None) -> dict:
         if not any(method == m and pattern.fullmatch(route) for m, pattern in _ROUTES):
             raise WorldLabsError('SYNAPSE only reads from Atlas; it does not start Atlas tasks.')
+        _local_only_stop(API_ORIGIN)
         if not self._api_key:
             raise AuthenticationError('Add your Atlas API key, or sign in with `worldlabs auth login`.')
         if any(ord(c) < 32 or ord(c) > 126 for c in self._api_key):
@@ -234,6 +243,7 @@ class AtlasClient:
         asset = chosen['asset']
         asset_id = asset.get('assetId')
         url = self.read_url(asset_id) if asset_id else _safe_asset_url(asset.get('url', ''))
+        _local_only_stop(url)
         directory = Path(cache_dir).expanduser().resolve() / 'atlas' / op_id
         temporary = None
         try:

@@ -491,6 +491,11 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         else:
             target = QtCore.QUrl(url_str)
             if target.isValid() and target.scheme() in ("http", "https") and target.host() and not target.userInfo():
+                from synapse.model_access import local_only_refusal
+                refusal = local_only_refusal(target.host())
+                if refusal:
+                    self.append_system_message(refusal)
+                    return
                 QtGui.QDesktopServices.openUrl(target)
 
     def _copy_code(self, href):

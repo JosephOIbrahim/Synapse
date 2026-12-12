@@ -218,8 +218,9 @@ class SentenceTransformerEmbedder:
     """Reference local embedder. Only loaded if the manifest names it AND the
     dependency is importable in this interpreter."""
     def __init__(self, model_name: str):
-        from sentence_transformers import SentenceTransformer  # guarded: optional
-        self._m = SentenceTransformer(model_name)
+        # guarded: optional. With Local only on it loads from the cache only, never downloads.
+        from synapse.cognitive.tools.scout_ingest import open_sentence_transformer
+        self._m = open_sentence_transformer(model_name)
         self.dim = int(self._m.get_sentence_embedding_dimension())
 
     def encode(self, text: str) -> list[float]:
@@ -254,6 +255,12 @@ def _load_embedder(index_dir: Path) -> Optional[Embedder]:
     except ImportError as e:             # dep not in THIS interpreter's site-packages
         # Common + expected (e.g. torch absent in hython). Degrade loudly.
         _WARN.append(f"semantic path disabled: {name} dependency unavailable ({e}).")
+        return None
+    except RuntimeError as e:
+        from synapse.cognitive.tools.scout_ingest import EmbedderNotCached
+        if not isinstance(e, EmbedderNotCached):
+            raise
+        _WARN.append(f"semantic path disabled: {e}.")
         return None
 
 

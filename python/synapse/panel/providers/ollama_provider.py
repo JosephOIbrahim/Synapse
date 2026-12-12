@@ -228,6 +228,9 @@ class OllamaProvider(NemotronProvider):
         self._ctx_facts = None
         scheme, host, path = (self._panel_ollama_base if hasattr(self, "_panel_ollama_base")
                               else _ollama_endpoint())
+        from synapse.model_access import local_only_refusal
+        if local_only_refusal("%s://%s" % (scheme, host)):
+            return None                 # Local only: a remote daemon is not asked
         conn_cls = (http.client.HTTPConnection if scheme == "http"
                     else http.client.HTTPSConnection)
         try:

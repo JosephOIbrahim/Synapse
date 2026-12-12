@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -43,6 +44,30 @@ NODE_INDEX_DIRNAME = "semantic_index_nodes"
 # corpus embed with the SAME model, else the fused vector spaces are garbage).
 NODE_EMBED_MODEL = "all-MiniLM-L6-v2"
 NODE_INDEX_SCHEMA = "scout_node_dense_index/v1"
+
+logger = logging.getLogger(__name__)
+
+EMBEDDER_NOT_CACHED = ("the scout embedder model is not cached; Local only is on, "
+                       "so it was not downloaded")
+
+
+class EmbedderNotCached(RuntimeError):
+    """Local only is on and the embedder model is not on this machine."""
+
+
+def open_sentence_transformer(model_name, **kwargs):
+    """``SentenceTransformer(model_name, **kwargs)``. With Local only on it loads
+    from the local cache only (``local_files_only=True``) and never downloads;
+    a model that is not cached raises ``EmbedderNotCached``. ImportError passes
+    through unchanged, as before."""
+    from sentence_transformers import SentenceTransformer
+    from synapse.model_access import local_only_active
+    if not local_only_active():
+        return SentenceTransformer(model_name, **kwargs)
+    try:
+        return SentenceTransformer(model_name, local_files_only=True, **kwargs)
+    except Exception:  # noqa: BLE001 -- not cached, or a version without local_files_only
+        raise EmbedderNotCached(EMBEDDER_NOT_CACHED) from None
 
 
 def _repo_root() -> Path:
@@ -219,13 +244,17 @@ def _build_node_semantic_index(node_entries: list[dict], sem_nodes_dir: Path,
     if not node_entries:
         return None
     try:
-        from sentence_transformers import SentenceTransformer
+        import sentence_transformers  # noqa: F401 -- availability probe only
         import numpy as np
     except ImportError:
         return None  # graceful: embedder unavailable here → nodes stay lexical
 
     node_entries = sorted(node_entries, key=lambda e: str(e["id"]))
-    model = SentenceTransformer(NODE_EMBED_MODEL, device="cpu")  # CPU → deterministic rebuild
+    try:
+        model = open_sentence_transformer(NODE_EMBED_MODEL, device="cpu")  # CPU → deterministic rebuild
+    except EmbedderNotCached as exc:
+        logger.warning("[scout_ingest] %s; nodes stay lexical.", exc)
+        return None
     dim = int(model.get_sentence_embedding_dimension())
     texts = [str(e["searchable_text"]) for e in node_entries]
     vectors = np.asarray(

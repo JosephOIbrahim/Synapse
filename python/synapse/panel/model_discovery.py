@@ -32,6 +32,7 @@ class OllamaDiscovery(QtCore.QObject):
         self._endpoint = None
         self._names = None
         self._error = False
+        self._stopped = ""    # Local only refused this endpoint: say so, not "unavailable"
         self._revision = 0
         self._future = None
         self._request = None
@@ -58,6 +59,8 @@ class OllamaDiscovery(QtCore.QObject):
     def message(self):
         if self.loading:
             return "Loading Ollama models…"
+        if self._error and self._stopped:
+            return self._stopped
         if self._error:
             return "Model list unavailable · check connection" if self.names() is None else "Last model list · service unavailable"
         if self.names() == ():
@@ -72,6 +75,7 @@ class OllamaDiscovery(QtCore.QObject):
             self._endpoint, self._names = endpoint, None
             self._revision += 1
         self._error = endpoint is None
+        self._stopped = ""
         if endpoint is None:
             self.changed.emit()
             return
@@ -111,9 +115,14 @@ class OllamaDiscovery(QtCore.QObject):
         try:
             self._names = future.result()
             self._error = False
+            self._stopped = ""
+        except cn.MetadataError as exc:
+            self._error = True
+            self._stopped = str(exc) if exc.reason == "local_only" else ""
         except Exception:
             # Retain the last list for this endpoint; never display response bodies.
             self._error = True
+            self._stopped = ""
         self.changed.emit()
 
     def close(self):
