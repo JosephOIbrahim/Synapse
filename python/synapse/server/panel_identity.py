@@ -20,12 +20,15 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+import logging
 import secrets
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Iterator, Optional
 
 from .rbac import Role
+
+logger = logging.getLogger(__name__)
 
 PANEL_HEADER = "X-Synapse-Panel-Token"
 PANEL_ROLE = Role.ARTIST
@@ -89,8 +92,20 @@ def panel_role_for(header_token: Optional[str], peer: Optional[str]) -> Optional
 
 
 def role_for_request(request, header_lookup) -> Optional[Role]:
-    """Role for one /mcp request. ``header_lookup(request, name)`` reads a header."""
-    return panel_role_for(header_lookup(request, PANEL_HEADER), request_peer(request))
+    """Role for one /mcp request. ``header_lookup(request, name)`` reads a header.
+
+    The /mcp glue calls this on every POST, local mode included. A peer accessor
+    that raises an error ``request_peer`` does not name (a hou error, a
+    ValueError) leaves the caller with no role. It never becomes an HTTP 500,
+    and it never falls back to the secret alone.
+    """
+    try:
+        peer = request_peer(request)
+    except Exception as exc:  # any unlisted accessor error: roleless, logged
+        logger.warning("The /mcp peer accessor raised %s; this caller has no role.",
+                       type(exc).__name__)
+        return None
+    return panel_role_for(header_lookup(request, PANEL_HEADER), peer)
 
 
 @contextmanager
