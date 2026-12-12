@@ -477,6 +477,7 @@ class NemotronProvider(StreamProvider):
         # can never surface the previous call's numbers as its own (J2; the
         # anthropic_provider idiom).
         self.last_usage = None
+        self.last_timings = None   # same rule as last_usage: never the previous call's
         body = self._request_body(stream_spec(self).model, messages, tools, system)
 
         payload = json.dumps(body).encode("utf-8")

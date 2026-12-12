@@ -631,8 +631,9 @@ class ClaudeWorker(QThread):
                 "max_tokens": getattr(self._provider, "_max_tokens", None),
                 "fit_reply_tokens": _reply_room,
             }
-        except Exception:
-            ledger["sampling"] = None   # bookkeeping only; never fails a turn
+        except Exception as exc:  # noqa: BLE001 -- bookkeeping only; never fails a turn
+            logger.debug("ledger sampling not recorded: %s", exc)
+            ledger["sampling"] = None
         _worker_t0 = _perf() if _perf is not None else None
 
         # R3 (10/1): narration streamed by successive model turns (between tool
