@@ -68,8 +68,8 @@ def request_peer(request) -> Optional[str]:
             continue
         try:
             value = value() if callable(value) else value
-        except Exception:
-            continue
+        except (TypeError, AttributeError, OSError, RuntimeError):
+            continue  # this transport doesn't expose that peer accessor
         if isinstance(value, (tuple, list)) and value:
             value = value[0]
         if value:
