@@ -34,6 +34,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import shutil
 import tempfile
 import threading
@@ -378,6 +379,35 @@ def load_conversation_scoped(path: Optional[str] = None,
 def has_previous_conversation(path: Optional[str] = None) -> bool:
     """True when a parked previous-boot conversation exists."""
     return os.path.exists(previous_path(path))
+
+
+def park_current_conversation(path: Optional[str] = None,
+                              stamp: Optional[str] = None) -> bool:
+    """Start fresh without losing anything: move the active conversation to
+    the parked-previous slot, where ``restore_previous_conversation`` brings it
+    back. A conversation already parked there is kept beside it under a
+    timestamped name, never overwritten. Returns ``True`` when something was
+    parked, ``False`` when there was no active conversation (or on I/O error,
+    logged; the active file is then left where it was)."""
+    target = conversation_path(path)
+    prev = previous_path(path)
+    with _lock:
+        if not os.path.exists(target):
+            return False
+        try:
+            if os.path.exists(prev):
+                tag = stamp or time.strftime("%Y%m%dT%H%M%S")
+                keep = prev[:-len(".json")] + "." + tag + ".json"
+                n = 1
+                while os.path.exists(keep):
+                    keep = prev[:-len(".json")] + ".%s-%d.json" % (tag, n)
+                    n += 1
+                os.replace(prev, keep)
+            os.replace(target, prev)
+        except OSError as exc:
+            logger.warning("session store: park failed (%s): %s", target, exc)
+            return False
+    return True
 
 
 def restore_previous_conversation(path: Optional[str] = None,

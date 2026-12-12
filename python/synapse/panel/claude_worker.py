@@ -768,6 +768,10 @@ class ClaudeWorker(QThread):
                 cut_rounds_stop = 2
             for iteration in range(_MAX_TOOL_ITERATIONS):
                 ledger["turns"] = iteration + 1
+                # Read by the panel's working line (capability_view.step_line):
+                # a plain tuple, replaced whole, so a Qt-thread read is atomic. No
+                # total: the token budget can end a task before the round limit.
+                self._progress = (iteration + 1, None)
                 _narration["this_turn"] = False
                 cap = "rounds" if iteration == _MAX_TOOL_ITERATIONS - 1 else _spent()
                 last_round = cap is not None

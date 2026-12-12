@@ -1537,6 +1537,9 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             connection = self._prepare_connection()
             self._engine_keyed = bool(connection.provider.resolve_key())
+            # The palette judges rows against the roster this engine was last
+            # given (capability_view.roster_for), keyed by this identity.
+            self._engine_identity = getattr(getattr(connection, "spec", None), "identity", None)
             task = getattr(self, "_task_connection", None)
             shown = task or connection
             self._refresh_session_permission(shown)
@@ -1754,16 +1757,127 @@ class SynapsePanel(QtWidgets.QWidget):
         of the next _send. One signal, one destination (F11)."""
         w = self._section()
         w.setProperty("rhythm_role", "stack")
-        row = QtWidgets.QHBoxLayout(w)
+        stack = QtWidgets.QVBoxLayout(w)
+        top = QtWidgets.QWidget(w)
+        top.setProperty("rhythm_role", "stack")
+        row = QtWidgets.QHBoxLayout(top)
         self._receipt_badge = c.Badge("")
         self._receipt_badge.setProperty("rhythm_role", "tag")
         self._receipt_badge.setFont(fontload.apply_family(self._receipt_badge.font(), mono=True))
         row.addWidget(self._receipt_badge)
+        # Where the reply's words came from (capability_view.scene_stamp):
+        # never "verified" - the scene rewrite halves false claims, it does
+        # not end them. Hidden when there is nothing true to say.
+        self._receipt_stamp = c.label("", role="caption")
+        self._receipt_stamp.setObjectName("DsReceiptStamp")
+        self._receipt_stamp.hide()
+        row.addWidget(self._receipt_stamp)
         row.addStretch(1)
+        # The changed nodes, one click each to select and frame them.
+        self._receipt_toggle = self._verb("Show", lambda _=False: self._toggle_receipt_list())
+        self._receipt_toggle.setToolTip("List the nodes this turn changed")
+        self._receipt_toggle.hide()
+        row.addWidget(self._receipt_toggle)
         self._receipt_revert = self._verb("\u2190 REVERT", lambda _=False: self._on_revert())
         row.addWidget(self._receipt_revert)
+        stack.addWidget(top)
+        self._receipt_list = QtWidgets.QWidget(w)
+        self._receipt_list.setObjectName("DsReceiptList")
+        self._receipt_list.setProperty("rhythm_role", "stack")
+        QtWidgets.QVBoxLayout(self._receipt_list)
+        self._receipt_list.hide()
+        stack.addWidget(self._receipt_list)
         w.hide()
         return w
+
+    def _fill_turn_receipt(self, credit, scene_check=None):
+        """Badge, stamp and node list for a finished turn. Shows the receipt
+        when the turn changed something or the stamp has something to say."""
+        from synapse.panel import capability_view as cv
+        count = len(credit or ())
+        stamp = cv.scene_stamp(scene_check, count)
+        label = getattr(self, "_receipt_stamp", None)
+        if label is not None:
+            label.setText(stamp[0] if stamp else "")
+            label.setProperty("tone", stamp[1] if stamp else "")
+            label.setVisible(bool(stamp))
+            c.repolish(label)
+        rows = cv.receipt_rows(credit)
+        self._set_receipt_rows(rows)
+        if count:
+            self._show_turn_receipt(count)
+        elif stamp:
+            badge = getattr(self, "_receipt_badge", None)
+            if badge is not None:
+                badge.hide()
+            revert = getattr(self, "_receipt_revert", None)
+            if revert is not None:
+                revert.hide()
+            receipt = getattr(self, "_turn_receipt", None)
+            if receipt is not None:
+                receipt.show()
+            self._sync_consent_slot()
+        else:
+            self._hide_turn_receipt()
+
+    def _set_receipt_rows(self, rows):
+        box = getattr(self, "_receipt_list", None)
+        if box is None:
+            return
+        lay = box.layout()
+        while lay.count():
+            item = lay.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        for path, verbs in rows:
+            btn = self._verb("%s   %s" % (verbs, path),
+                             lambda _=False, p=path: self._focus_changed_node(p))
+            btn.setToolTip("Select %s and frame it in the network editor" % path)
+            lay.addWidget(btn)
+        box.hide()
+        toggle = getattr(self, "_receipt_toggle", None)
+        if toggle is not None:
+            toggle.setText("Show")
+            toggle.setVisible(bool(rows))
+
+    def _toggle_receipt_list(self):
+        box = getattr(self, "_receipt_list", None)
+        toggle = getattr(self, "_receipt_toggle", None)
+        if box is None:
+            return
+        box.setVisible(box.isHidden())
+        if toggle is not None:
+            toggle.setText("Hide" if box.isVisible() else "Show")
+
+    def _focus_changed_node(self, path):
+        """The artist clicked a receipt row: select that node and frame it.
+        An artist action, so it may move the view. A node that is gone (or a
+        USD prim path, not a node) is said plainly, nothing else moves."""
+        try:
+            import hou
+        except Exception:
+            return
+        try:
+            node = hou.node(path)
+        except Exception:
+            node = None
+        if node is None:
+            self._chat.append_system_message(
+                "%s is not a node in this scene any more (it may have been undone)." % path)
+            return
+        try:
+            node.setSelected(True, clear_all_selected=True)
+            node.setCurrent(True, clear_all_selected=True)
+            editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
+            if editor is not None:
+                parent = node.parent()
+                if parent is not None:
+                    editor.setPwd(parent)
+                home = getattr(editor, "homeToSelection", None)
+                if callable(home):
+                    home()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("receipt row focus failed for %s: %s", path, exc)
 
     def _sync_consent_slot(self):
         """Show the consent slot iff something in it is live: the turn receipt
@@ -1788,7 +1902,11 @@ class SynapsePanel(QtWidgets.QWidget):
         badge = getattr(self, "_receipt_badge", None)
         if badge is not None:
             badge.setText("%d CHANGE%s" % (count, "" if count == 1 else "S"))
+            badge.show()
             c.repolish(badge)
+        revert = getattr(self, "_receipt_revert", None)
+        if revert is not None:
+            revert.show()
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is not None:
             receipt.show()
@@ -2661,6 +2779,16 @@ class SynapsePanel(QtWidgets.QWidget):
                  "render", "author", "delete", "apply", "configure",
                  "trail", "assemble", "add_explode", "light_by_role")
 
+    def _turn_changes(self, credit):
+        """The credit rows with each call's FULL summary (credit keeps 90
+        characters, which can cut the node path off), same order and count."""
+        full = [(name, detail) for name, verb, detail in
+                (getattr(self, "_turn_tools", None) or [])
+                if verb == "ok" and any(k in name.lower() for k in self._MUTATORS)]
+        if len(full) != len(credit or ()):
+            return list(credit or ())
+        return [("DECISION", name, str(detail or "")) for name, detail in full]
+
     def _turn_evidence(self):
         """(credit, flags, paths) from what the turn actually did.
 
@@ -3288,6 +3416,9 @@ class SynapsePanel(QtWidgets.QWidget):
         J4 (Joe's five): no Profile submenu - the profile switch left the UI;
         'Larger text / Default text' are the Aa font scale, not density."""
         menu = QtWidgets.QMenu(self)
+        # A disabled item carries its reason as a tooltip (Build HDA, Local only).
+        menu.setToolTipsVisible(True)
+        menu.addAction("New conversation", self._new_conversation)
         menu.addAction("Copy conversation", self._copy_conversation)
         if getattr(self, "_status_compact", False):
             menu.addAction("Doctor", self._open_doctor)
@@ -3303,7 +3434,19 @@ class SynapsePanel(QtWidgets.QWidget):
         local_only.toggled.connect(self._set_local_only)
         menu.addAction("Revoke session model permissions", self._revoke_session_approvals)
         # Build HDA: the form is unchanged; only the way in moved (BC-1).
-        menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
+        hda_act = menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
+        # The form asks the model for houdini_hda_package. When the worker
+        # policy refuses that tool, the item says so instead of opening a form
+        # whose send can only fail (capability_view.row_availability).
+        try:
+            from synapse.panel import capability_view
+            hda_reason = capability_view.row_availability(("houdini_hda_package",))
+        except Exception:
+            hda_reason = None
+        if hda_reason:
+            hda_act.setEnabled(False)
+            hda_act.setToolTip(hda_reason)
+            hda_act.setStatusTip(hda_reason)
         menu.addAction("Saved lookdev suggestion…", self._open_lookdev_suggestion)
         menu.addAction("Selected network…", self._open_selection_inspector)
         # BC-2: the rail's chrome reads here. Commands names the ACTUAL bound
@@ -3552,6 +3695,8 @@ class SynapsePanel(QtWidgets.QWidget):
             if pal is None:
                 pal = ToolPalette(self, scale=getattr(self, "_chrome_scale", t.FONT_SCALE_DEFAULT))
                 pal.command_selected.connect(self._on_tool_picked)
+                pal.unavailable.connect(self._on_tool_unavailable)
+                pal.availability = self._palette_row_reason
                 pal.cancelled.connect(self._input.setFocus)
                 self._palette = pal
             elif not pal.isVisible():
@@ -3620,6 +3765,39 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_tool_picked(self, prompt):
         """Dispatch the selected command or prompt through the existing handler."""
         self._send(prompt)
+
+    def _palette_row_reason(self, row):
+        """Why a palette row cannot run for this panel's model, or None.
+
+        Two truths only (capability_view.row_availability): the worker policy
+        refuses the row's tool on every model, or the current engine was last
+        given a roster without it. Before an engine's first task its roster
+        is unknown, and unknown never dims a row."""
+        from synapse.panel import capability_view
+        roster = capability_view.roster_for("panel", getattr(self, "_engine_identity", None))
+        return capability_view.row_availability(row.get("requires"), roster)
+
+    def _on_tool_unavailable(self, reason):
+        """A dimmed palette row was picked: say why instead of spending a turn."""
+        try:
+            self._chat.append_system_message(reason)
+        except Exception:
+            pass
+        if getattr(self, "_input", None) is not None:
+            self._input.setFocus()
+
+    def _remember_worker_roster(self, worker, connection):
+        """Keep the tool names this task's model was given, so the palette can
+        dim rows it would not see. Best-effort: completion never fails here."""
+        try:
+            from synapse.panel import capability_view
+            tools = getattr(worker, "_tools", None)
+            if connection is None or not isinstance(tools, list):
+                return
+            names = [t.get("name") for t in tools if isinstance(t, dict)]
+            capability_view.remember_roster("panel", connection.spec.identity, names)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("roster not remembered: %s", exc)
 
     def _open_lookdev_suggestion(self):
         card = getattr(self, "_lookdev_suggestion", None)
@@ -4003,6 +4181,9 @@ class SynapsePanel(QtWidgets.QWidget):
         if (text or "").strip().lower() in ("/restore-session", "/restore_session"):
             self._restore_previous_session()
             return True
+        if (text or "").strip().lower() in ("/new", "/new-conversation"):
+            self._new_conversation()
+            return True
         if ClaudeWorker is None:
             self._chat.append_system_message("The chat worker is unavailable in this build.")
             return False
@@ -4105,6 +4286,46 @@ class SynapsePanel(QtWidgets.QWidget):
                 "model still has the earlier turns." % len(self._messages))
         except (RuntimeError, AttributeError, TypeError) as exc:  # the notice is cosmetic
             logger.debug("reattach notice skipped: %s", exc)
+
+    def _new_conversation(self):
+        """Start fresh, parking (never deleting) the current conversation.
+
+        A small local window fills in a few turns, and a long history stops
+        the model server reusing its prompt cache. The current conversation
+        is saved, then parked where 'Restore last session' brings it back."""
+        worker = getattr(self, "_worker", None)
+        if worker is not None and worker.isRunning():
+            self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
+            return False
+        parked = False
+        try:
+            from synapse.server import session_store as _session_store
+            pinned = getattr(self, "_conversation_path", None)
+            if self._messages:
+                _session_store.save_conversation_pinned(self._messages, pinned)
+            parked = _session_store.park_current_conversation(path=pinned or None)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("New conversation: could not park the current one: %s", exc)
+            self._chat.append_system_message(
+                "Could not park the current conversation, so it was kept. Nothing was cleared.")
+            return False
+        self._messages = []
+        self._parked_previous = parked
+        self._hide_turn_receipt()
+        try:
+            self._chat.clear()
+        except Exception:
+            pass
+        try:
+            from synapse.panel.usage_sink import USAGE_SINK
+            USAGE_SINK.clear()
+        except Exception:
+            pass
+        self._rest_hints()
+        self._chat.append_system_message(
+            "New conversation. The previous one is parked: 'Restore last session' "
+            "brings it back." if parked else "New conversation.")
+        return True
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked previous-boot conversation back in as
@@ -4405,6 +4626,70 @@ class SynapsePanel(QtWidgets.QWidget):
         face = getattr(self, "_work_face", None)
         if face is not None:
             face.set_activity(text)
+        waiting = isinstance(text, str) and text.startswith("Waiting for model")
+        self._show_step(activity=None if waiting else text, waiting=waiting)
+
+    # -- the working line (composer hints) ---------------------------------
+    _REST_HINT = "Enter sends"
+    _REST_NEWLINE_HINT = "Shift+Enter newline"
+
+    def _show_step(self, tool=None, detail=None, activity=None, waiting=False):
+        """While a task runs, the composer's left hint names the step:
+        'Round 2 · setting parameters (10) · /stage/key_light'. The hint is
+        an instruction ('Enter sends') that means nothing while Send is off,
+        so the working line takes its place and gives it back at the end."""
+        hint = getattr(self, "_khint", None)
+        if hint is None:
+            return
+        try:
+            from synapse.panel import capability_view as cv
+            prog = getattr(getattr(self, "_worker", None), "_progress", None)
+            rnd, total = prog if isinstance(prog, tuple) and len(prog) == 2 else (None, None)
+            if rnd != getattr(self, "_step_round", None):
+                self._step_round, self._step_counts = rnd, {}
+            counts = getattr(self, "_step_counts", None)
+            if counts is None:
+                counts = self._step_counts = {}
+            if tool:
+                counts[tool] = counts.get(tool, 0) + 1
+            if activity:
+                head = cv.step_line(rnd, total)
+                text = "%s \u00b7 %s" % (head, activity) if head else activity
+            else:
+                text = cv.step_line(rnd, total, tool, counts.get(tool),
+                                    cv.detail_path(detail), waiting)
+            self._set_composer_hint(text or "Working")
+            self._step_active = True
+        except Exception as exc:  # noqa: BLE001 -- a hint never breaks a task
+            logger.debug("working line not updated: %s", exc)
+
+    def _rest_hints(self):
+        """Back to the resting instructions; the right hint carries the
+        context line once the window is at least half full."""
+        self._step_round, self._step_counts = None, {}
+        self._step_active = False
+        right = self._REST_NEWLINE_HINT
+        try:
+            from synapse.panel import capability_view as cv
+            from synapse.panel.usage_sink import USAGE_SINK
+            line = cv.context_line(USAGE_SINK.snapshot())
+            if line:
+                right = line
+        except Exception:
+            pass
+        self._set_composer_hint(self._REST_HINT, right)
+
+    def _set_composer_hint(self, left, right=None):
+        hints = getattr(self, "_composer_hints", None)
+        if hints is None:
+            return
+        try:
+            hints.left.setText(left)
+            if right is not None:
+                hints.right.setText(right)
+            hints.fit_width(hints.width())
+        except Exception:
+            pass
 
     def _on_worker_finished(self, worker, connection):
         # Aborting intentionally omits stream_done in the existing worker.
@@ -4453,6 +4738,9 @@ class SynapsePanel(QtWidgets.QWidget):
         connection = getattr(self, "_task_connection", None)
         if connection is not None:
             connection.revoke()
+        remember = getattr(self, "_remember_worker_roster", None)
+        if remember is not None:
+            remember(getattr(self, "_worker", None), connection)
         signed = connection.spec.identity if connection else self._author_token()
         if getattr(self, "_streaming_started", False):
             # finalize the live stream → fully formatted (links, code blocks)
@@ -4508,7 +4796,14 @@ class SynapsePanel(QtWidgets.QWidget):
             self._turn_undo_after = None
         try:
             credit = self._turn_evidence()[0]
-            if credit:
+            fill = getattr(self, "_fill_turn_receipt", None)
+            if fill is not None:
+                # The 5.105.7 scene rewrite publishes its record on the worker
+                # (scene_check: rewritten | shown_as_written | not_checked); a
+                # worker without one leaves the stamp to the change count alone.
+                scene_check = getattr(getattr(self, "_worker", None), "scene_check", None)
+                fill(self._turn_changes(credit), scene_check)
+            elif credit:
                 self._show_turn_receipt(len(credit))
             else:
                 self._hide_turn_receipt()
@@ -4601,6 +4896,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_tool_status(self, name, phase, _detail):
         if phase == "running":
             self._last_tool = name          # C8: remember what's in flight for Stop
+            self._show_step(tool=name, detail=_detail)
             # H3b: also remember WHERE. _detail is json.dumps(tool_input)[:120]
             # — often truncated, so the reader handles fragments (direct_tool).
             if extract_node_path is not None:
@@ -4712,6 +5008,12 @@ class SynapsePanel(QtWidgets.QWidget):
             phrase = None
         self._set_header(status, phrase)
         self._render_token_state()
+        # The working line (composer hint) goes back to its instructions the
+        # moment the panel is no longer working, whatever ended the task.
+        if not getattr(self, "_was_busy", False) and getattr(self, "_step_active", False):
+            rest = getattr(self, "_rest_hints", None)
+            if rest is not None:
+                rest()
 
     def _render_token_state(self):
         """Keep liveness metadata and truthful tooltips on the model selector.

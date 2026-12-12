@@ -34,6 +34,10 @@ except Exception:  # pragma: no cover
     PALETTE_CONTEXTS = ("SOP", "LOP", "COP", "Karma", "USD")
 
 
+# The item role that carries a row's "not available here" reason.
+_REASON_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+
+
 def _ctx_rank(ctx):
     return list(PALETTE_CONTEXTS).index(ctx) if ctx in PALETTE_CONTEXTS else len(PALETTE_CONTEXTS)
 
@@ -177,7 +181,7 @@ def _load_entries():
             verb, ctx = _classify(name, title, desc)
             entries.append(dict(domain=_domain(name), title=title, desc=desc,
                                 send="Use the `%s` tool." % name, destructive=destr,
-                                verb=verb, context=ctx,
+                                verb=verb, context=ctx, requires=(name,),
                                 group="TOOLS", head=None, order=0))
     except Exception:
         pass
@@ -207,7 +211,7 @@ def _load_entries():
                 group, head, order = "RECIPES", "Recipes", 0
             entries.append(dict(domain=_CATEGORY_DOMAIN.get(e.category, "Commands"),
                                 title=e.label, desc=e.description or "", send=send,
-                                destructive=False,
+                                destructive=False, requires=tuple(getattr(e, "requires", ()) or ()),
                                 verb=getattr(e, "verb", "build"),
                                 context=getattr(e, "context", None),
                                 panel_answered=answered,
@@ -223,12 +227,14 @@ def _load_entries():
                             send="Create a %s material (houdini_create_material) and assign it "
                                  "to the selected geometry." % m,
                             destructive=False, verb="build", context="Karma",
+                            requires=("houdini_create_material",),
                             group="PRESETS", head="Presets", order=0))
     for tier in _RENDER_TIERS:
         entries.append(dict(domain="Render", title="Render: %s" % tier.title(),
                             desc="Render at %s quality" % tier,
                             send="Render the current scene at %s quality (render_progressively)." % tier,
                             destructive=False, verb="render", context="Karma",
+                            requires=("synapse_render_progressively",),
                             group="PRESETS", head="Presets", order=0))
 
     # d) the quick actions (bc-wave BC-1): EXPLAIN / FIX / OPTIMIZE left the
@@ -260,6 +266,12 @@ class ToolPalette(QtWidgets.QWidget):
 
     command_selected = Signal(str)  # selected canonical command or prompt
     cancelled = Signal()
+    # A row whose tool the panel's model cannot run: the reason, not a send.
+    unavailable = Signal(str)
+
+    # (row) -> reason or None. Set by the panel (capability_view): None means
+    # no row is judged, which is the honest default when nothing is known.
+    availability = None
 
     def __init__(self, parent=None, scale=None):
         super().__init__(parent)
@@ -476,16 +488,25 @@ class ToolPalette(QtWidgets.QWidget):
             if grouped and group != last_domain:
                 self._list.addItem(group_head_item(group, self._scale))
                 last_domain = group
+            reason = self._row_reason(e)
             label = ("  ⚠ " if e["destructive"] else "  ") + e["title"]
             item = QtWidgets.QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, e["send"])
+            item.setData(_REASON_ROLE, reason)
             # The whole title first (a row wider than the view elides right -
             # fit_rows - so the tooltip is where it reads whole), then the
             # description / prompt.
-            item.setToolTip("%s\n%s%s" % (
+            item.setToolTip("%s\n%s%s%s" % (
                 e["title"], e["desc"],
-                "\n\n(destructive — will ask before running)" if e["destructive"] else ""))
-            if e["destructive"]:
+                "\n\n(destructive — will ask before running)" if e["destructive"] else "",
+                "\n\nNot available here: %s" % reason if reason else ""))
+            if reason:
+                # Quiet, not hidden: the row still teaches what exists.
+                try:
+                    item.setForeground(QColor(t.TEXT_TERTIARY))
+                except Exception:
+                    pass
+            elif e["destructive"]:
                 try:
                     item.setForeground(QColor(t.WARN))
                 except Exception:
@@ -514,10 +535,25 @@ class ToolPalette(QtWidgets.QWidget):
                 rows = rank_rows(q, rows)
         self._populate(rows, grouped=not q)
 
+    def _row_reason(self, row):
+        judge = self.availability
+        if not callable(judge):
+            return None
+        try:
+            return judge(row) or None
+        except Exception:
+            return None
+
     def _choose(self, item):
         if not self.isVisible():
             return
         send = item.data(Qt.ItemDataRole.UserRole)
+        reason = item.data(_REASON_ROLE)
+        if send and reason:
+            # Never spend a turn finding out: say why, send nothing.
+            self.close()
+            self.unavailable.emit(reason)
+            return
         if send:
             self.close()
             self.command_selected.emit(send)
