@@ -88,6 +88,35 @@ def scene_stamp(scene_check=None, changes=None):
     return None
 
 
+def no_change_line(failed=0, warned=0):
+    """The receipt line for a turn with no successful scene-changing call,
+    as ``(text, tone)``. Always shown, so the artist learns one place to look.
+
+    It speaks only for SYNAPSE's own calls (the dispatch log), never for what
+    the artist did, and never reads the reply's wording.
+
+    * nothing attempted -> "SYNAPSE made no changes this turn" (tone muted)
+    * scene-changing calls that failed
+      -> "SYNAPSE made no changes · 2 attempts failed" (tone warn): the case
+      most likely to sit under a reply that claims success
+    * calls that ran but reported misses may have written part of the work,
+      so they are never called "no changes"
+      -> "No changes confirmed · 1 call reported problems" (tone warn)
+    """
+    failed = _count(failed) or 0
+    warned = _count(warned) or 0
+    if warned:
+        text = "No changes confirmed · %d call%s reported problems" % (
+            warned, "" if warned == 1 else "s")
+        if failed:
+            text += " · %d failed" % failed
+        return (text, "warn")
+    if failed:
+        return ("SYNAPSE made no changes · %d attempt%s failed"
+                % (failed, "" if failed == 1 else "s"), "warn")
+    return ("SYNAPSE made no changes this turn", "muted")
+
+
 # ---------------------------------------------------------------------------
 # 2 · command rows vs the worker's tools
 # ---------------------------------------------------------------------------

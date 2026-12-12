@@ -278,13 +278,17 @@ def test_receipt_lists_changed_nodes_and_carries_the_stamp():
         p._toggle_receipt_list()
         rows = [b.text() for b in p._receipt_list.findChildren(QtWidgets.QAbstractButton)]
         assert rows == ["created, edited   /stage/key"]
-        # A turn with no changes and no check shows no receipt at all.
+        # A turn with no changes still shows the row, saying so, without
+        # badge or REVERT.
         p._fill_turn_receipt([], None)
-        assert p._turn_receipt.isHidden()
-        # A skipped check with nothing changed still says so (never silent).
-        p._fill_turn_receipt([], {"state": "shown_as_written", "why": "unread"})
         assert not p._turn_receipt.isHidden() and p._receipt_badge.isHidden()
-        assert p._receipt_stamp.text().startswith("Shown as written")
+        assert p._receipt_revert.isHidden()
+        assert p._receipt_stamp.text() == "SYNAPSE made no changes this turn"
+        assert p._receipt_stamp.property("tone") == "muted"
+        # A skipped check with nothing changed carries both lines.
+        p._fill_turn_receipt([], {"state": "shown_as_written", "why": "unread"})
+        assert p._receipt_stamp.text().startswith("SYNAPSE made no changes this turn · Shown as written")
+        assert p._receipt_stamp.property("tone") == "warn"
     finally:
         p.close()
 
@@ -304,5 +308,35 @@ def test_new_conversation_parks_and_clears(tmp_path):
         with open(ss.previous_path(active), encoding="utf-8") as fh:
             assert json.load(fh)[0]["content"] == "keep me"
         assert "parked" in p._chat.toPlainText()
+    finally:
+        p.close()
+
+
+def test_no_change_line_speaks_only_for_synapse_calls():
+    assert cv.no_change_line() == ("SYNAPSE made no changes this turn", "muted")
+    assert cv.no_change_line(2, 0) == ("SYNAPSE made no changes · 2 attempts failed", "warn")
+    assert cv.no_change_line(1, 0)[0].endswith("1 attempt failed")
+    # A call that ran with misses may have written part of the work.
+    text, tone = cv.no_change_line(1, 1)
+    assert text == "No changes confirmed · 1 call reported problems · 1 failed" and tone == "warn"
+    assert "no changes" not in cv.no_change_line(0, 2)[0].lower().replace("no changes confirmed", "")
+    assert cv.no_change_line(True, None)[1] == "muted"     # bool is never a count
+
+
+@qt
+def test_failed_scene_calls_are_named_under_a_turn_with_no_changes():
+    p = _panel()
+    try:
+        p._turn_tools = [
+            ("houdini_create_node", "failed", json.dumps({"parent": "/stage", "type": "lite"})),
+            ("houdini_set_parm", "failed", json.dumps({"node": "/stage/key", "parm": "x"})),
+            ("synapse_inspect_scene", "failed", "{}"),      # a read, not counted
+        ]
+        assert p._turn_attempts() == (2, 0)
+        credit = p._turn_evidence()[0]
+        assert not credit
+        p._fill_turn_receipt(p._turn_changes(credit), None, p._turn_attempts())
+        assert p._receipt_stamp.text() == "SYNAPSE made no changes · 2 attempts failed"
+        assert p._receipt_badge.isHidden() and p._receipt_toggle.isHidden()
     finally:
         p.close()

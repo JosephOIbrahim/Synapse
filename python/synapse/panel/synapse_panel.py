@@ -1753,8 +1753,9 @@ class SynapsePanel(QtWidgets.QWidget):
     def _build_turn_receipt(self):
         """The quiet turn's receipt: a `stack` row - '{n} CHANGES' as a `tag`
         + '<- REVERT' (the panel's own verb) -> _on_revert. Shown by _on_done
-        when the turn's evidence holds a successful mutator, hidden at the top
-        of the next _send. One signal, one destination (F11)."""
+        after every finished turn (a turn with no successful mutator says so,
+        without badge or REVERT), hidden at the top of the next _send. One
+        signal, one destination (F11)."""
         w = self._section()
         w.setProperty("rhythm_role", "stack")
         stack = QtWidgets.QVBoxLayout(w)
@@ -1767,7 +1768,7 @@ class SynapsePanel(QtWidgets.QWidget):
         row.addWidget(self._receipt_badge)
         # Where the reply's words came from (capability_view.scene_stamp):
         # never "verified" - the scene rewrite halves false claims, it does
-        # not end them. Hidden when there is nothing true to say.
+        # not end them. On a turn with no changes it carries the no-change line.
         self._receipt_stamp = c.label("", role="caption")
         self._receipt_stamp.setObjectName("DsReceiptStamp")
         self._receipt_stamp.hide()
@@ -1790,12 +1791,22 @@ class SynapsePanel(QtWidgets.QWidget):
         w.hide()
         return w
 
-    def _fill_turn_receipt(self, credit, scene_check=None):
-        """Badge, stamp and node list for a finished turn. Shows the receipt
-        when the turn changed something or the stamp has something to say."""
+    def _fill_turn_receipt(self, credit, scene_check=None, attempts=(0, 0)):
+        """Badge, stamp and node list for a finished turn. The receipt row is
+        always shown: a turn with no successful scene-changing call says so
+        (capability_view.no_change_line), with ``attempts`` = (failed, warned)
+        scene-changing calls from the dispatch log."""
         from synapse.panel import capability_view as cv
         count = len(credit or ())
         stamp = cv.scene_stamp(scene_check, count)
+        if not count:
+            failed, warned = (tuple(attempts or ()) + (0, 0))[:2]
+            line = cv.no_change_line(failed, warned)
+            if stamp:
+                tone = "warn" if "warn" in (line[1], stamp[1]) else line[1]
+                stamp = ("%s · %s" % (line[0], stamp[0]), tone)
+            else:
+                stamp = line
         label = getattr(self, "_receipt_stamp", None)
         if label is not None:
             label.setText(stamp[0] if stamp else "")
@@ -1806,19 +1817,30 @@ class SynapsePanel(QtWidgets.QWidget):
         self._set_receipt_rows(rows)
         if count:
             self._show_turn_receipt(count)
-        elif stamp:
-            badge = getattr(self, "_receipt_badge", None)
-            if badge is not None:
-                badge.hide()
-            revert = getattr(self, "_receipt_revert", None)
-            if revert is not None:
-                revert.hide()
-            receipt = getattr(self, "_turn_receipt", None)
-            if receipt is not None:
-                receipt.show()
-            self._sync_consent_slot()
-        else:
-            self._hide_turn_receipt()
+            return
+        badge = getattr(self, "_receipt_badge", None)
+        if badge is not None:
+            badge.hide()
+        revert = getattr(self, "_receipt_revert", None)
+        if revert is not None:
+            revert.hide()
+        receipt = getattr(self, "_turn_receipt", None)
+        if receipt is not None:
+            receipt.show()
+        self._sync_consent_slot()
+
+    def _turn_attempts(self):
+        """(failed, warned): scene-changing calls this turn that did not come
+        back clean, from the same dispatch log and mutator test as credit."""
+        failed = warned = 0
+        for name, verb, _detail in (getattr(self, "_turn_tools", None) or []):
+            if not any(k in str(name).lower() for k in self._MUTATORS):
+                continue
+            if verb == "failed":
+                failed += 1
+            elif verb == "warn":
+                warned += 1
+        return failed, warned
 
     def _set_receipt_rows(self, rows):
         box = getattr(self, "_receipt_list", None)
@@ -4802,7 +4824,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 # (scene_check: rewritten | shown_as_written | not_checked); a
                 # worker without one gets no stamp (nothing checks its replies).
                 scene_check = getattr(getattr(self, "_worker", None), "scene_check", None)
-                fill(self._turn_changes(credit), scene_check)
+                fill(self._turn_changes(credit), scene_check,
+                     self._turn_attempts())
             elif credit:
                 self._show_turn_receipt(len(credit))
             else:
