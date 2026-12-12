@@ -1510,6 +1510,7 @@ class ClaudeWorker(QThread):
             return record
         except Exception as exc:  # noqa: BLE001 -- bookkeeping only
             logger.debug("turn check not recorded: %s", exc)
+            self.last_turn_check = None   # never a stale record beside a None row
             return None
 
     def _note_request_effects(self, tool_name, tool_input, result):

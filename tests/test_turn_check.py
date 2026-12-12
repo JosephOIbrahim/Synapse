@@ -238,6 +238,12 @@ def test_reply_text_skips_harness_endings_and_earlier_requests():
     msgs = _turn([])
     msgs[-1] = {"role": "assistant", "content": [ending_block("I stopped: no progress.")]}
     assert T.reply_text(msgs) == ""     # not the previous request's "Set it."
+    # Narration from an earlier round of this request is not the answer.
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0)])
+    msgs[-3]["content"].insert(0, {"type": "text", "text": "I created a light first."})
+    msgs[-1] = {"role": "assistant", "content": [{"type": "tool_use", "id": "z",
+                                                  "name": "x", "input": {}}]}
+    assert T.reply_text(msgs) == ""
 
 
 @pytest.mark.parametrize("messages, scope, ledger, text", [
@@ -305,13 +311,20 @@ def _worker(cw, provider):
 def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
         claude_worker_module, ledger_path, monkeypatch):
     cw = claude_worker_module
-    monkeypatch.setattr(cw, "try_mcp_tool_call", lambda name, inp: {
-        "node": inp.get("node"), "parm": "exposure", "value": inp.get("value"),
-        "observed": inp.get("value"), "mismatch": False})
+    # The MCP envelope the panel's client returns (one JSON text block), with
+    # the handler's repaired parm name inside: the worker unwraps it
+    # (core.tool_results.unpack_tool_result) before it reaches the history.
+    def _mcp(name, inp):
+        payload = {"node": inp.get("node"), "parm": "xn__inputsexposure_vya",
+                   "parm_requested": inp.get("parm"), "value": inp.get("value"),
+                   "observed": inp.get("value"), "mismatch": False}
+        return {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
+    monkeypatch.setattr(cw, "try_mcp_tool_call", _mcp)
     blocks = [{"type": "tool_use", "id": "t1", "name": "houdini_set_parm",
                "input": {"node": "/stage/key", "parm": "exposure", "value": 2}}]
     w = _worker(cw, _Provider([("tool_use", blocks),
-                               ("end_turn", [{"type": "text", "text": "Exposure is 2."}])]))
+                               ("end_turn", [{"type": "text",
+                                              "text": "I deleted the old light. Exposure is 2."}])]))
     w._request_scope = RS.begin("test")
     try:
         w._request_scope.record(["/stage/key_made"])
@@ -326,8 +339,10 @@ def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
     assert rec["state"] == "changed"
     assert rec["made"] == ["/stage/key_made"]
     assert rec["changed"] == ["/stage/key"]
-    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 2}]
-    assert rec["unbacked"] == {}
+    assert rec["set"] == [{"node": "/stage/key", "parm": "xn__inputsexposure_vya", "value": 2}]
+    # The same findings the claim check recorded on the row today.
+    assert rec["unbacked"]["unbacked"] == ["delete"]
+    assert rec["unbacked"] == rows[0]["reply_findings"]
 
 
 def test_the_worker_row_survives_a_turn_check_that_cannot_build(

@@ -187,9 +187,11 @@ def _changes_scene(name) -> bool:
 
 
 def reply_text(messages) -> str:
-    """The text the model wrote after the artist's last typed message,
-    without the endings SYNAPSE wrote itself (history_view.ending_block).
-    "" when the request has no assistant text."""
+    """The text of the request's LAST assistant message (the final answer,
+    as the claim check reads it today), without the endings SYNAPSE wrote
+    itself (history_view.ending_block). "" when that message has no text,
+    or the request (after the artist's last typed message) has no assistant
+    message: an earlier round's narration is not the answer."""
     try:
         from synapse.panel.claim_check import _is_typed_message
         from synapse.panel.history_view import ENDING_KEY
@@ -206,12 +208,11 @@ def reply_text(messages) -> str:
             if isinstance(content, str):
                 return content
             if not isinstance(content, list):
-                continue
+                return ""
             parts = [str(b.get("text") or "") for b in content
                      if isinstance(b, dict) and b.get("type") == "text"
                      and ENDING_KEY not in b]
-            if any(p.strip() for p in parts):
-                return " ".join(parts)
+            return " ".join(parts) if any(p.strip() for p in parts) else ""
         return ""
     except Exception as exc:  # noqa: BLE001 -- no text is a valid answer
         logger.debug("turn check: reply text not read: %s", exc)
