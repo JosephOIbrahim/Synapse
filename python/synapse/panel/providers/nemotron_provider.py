@@ -478,6 +478,7 @@ class NemotronProvider(StreamProvider):
         # anthropic_provider idiom).
         self.last_usage = None
         self.last_timings = None   # same rule as last_usage: never the previous call's
+        self.last_cut = {}         # tool_use id -> why its arguments are not the model's whole call
         body = self._request_body(stream_spec(self).model, messages, tools, system)
 
         payload = json.dumps(body).encode("utf-8")
@@ -616,18 +617,39 @@ class NemotronProvider(StreamProvider):
         text = "".join(text_acc)
         if text.strip():
             blocks.append({"type": "text", "text": text})
-        for _idx, slot in sorted(tool_acc.items()):
+        # Round 3 (12-12): a reply that hit its length limit, or arguments that
+        # are not JSON, used to come back as a complete call with input {} --
+        # one ran build_graph({}) after 4,096 tokens and reported "created".
+        # Such a call is marked here (last_cut) and the worker does not run it.
+        ordered = sorted(tool_acc.items())
+        cut = {}
+        for position, (_idx, slot) in enumerate(ordered):
+            block_id = slot["id"] or ("nemotron-%s-%d" % (slot["name"], _idx))
+            why = None
             try:
                 args = json.loads(slot["arguments"]) if slot["arguments"] else {}
             except json.JSONDecodeError:
-                logger.error("Failed to parse NVIDIA tool arguments")
+                logger.error("Failed to parse tool arguments for %s", slot["name"])
                 args = {}
+                why = "length" if finish == "length" else "bad_json"
+            if why is None and not isinstance(args, dict):
+                args, why = {}, "bad_json"
+            if why is None and finish == "length" and position == len(ordered) - 1:
+                # The reply stopped right after this call. Arguments that parse
+                # as a whole object may be the whole call, but nothing says the
+                # model was done with it: it is not run either, and the model
+                # is told it ended at the limit (not that it was cut mid-way).
+                # Empty arguments are a call that never arrived: cut.
+                why = "length_after" if slot["arguments"] else "length"
+            if why is not None:
+                cut[block_id] = {"reason": why, "chars": len(slot["arguments"] or "")}
             blocks.append({
                 "type": "tool_use",
-                "id": slot["id"] or ("nemotron-%s-%d" % (slot["name"], _idx)),
+                "id": block_id,
                 "name": slot["name"],
-                "input": args if isinstance(args, dict) else {},
+                "input": args,
             })
+        self.last_cut = cut
 
         stop_reason = "tool_use" if tool_acc else (
             "end_turn" if finish in (None, "stop") else finish)

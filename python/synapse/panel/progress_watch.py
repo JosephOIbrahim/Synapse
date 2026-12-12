@@ -131,6 +131,12 @@ MOVING_READS = frozenset({
     "cops_temporal_analysis", "houdini_capture_viewport", "houdini_get_selection",
     "synapse_inspect_selection",
 })
+#: Round 3 (12-12): rounds in a row in which every tool call arrived cut (its
+#: reply hit the length limit, or its arguments were not JSON) that end the
+#: turn. Cut calls never run and never reach this watch (claude_worker), so
+#: they are stopped by their own count.
+CUT_ROUNDS = 2
+
 #: A narrower argument to suggest in the repeat reply, per tool.
 NARROWER = {
     "synapse_knowledge_lookup": "pass parm=<the artist's words for the parameter>",
@@ -555,6 +561,19 @@ class ProgressWatch:
         lines.append("")
         lines.append("Tell me what to change or check first, and send the request again.")
         return "\n".join(lines)
+
+
+def cut_closing_text(rounds, reasons):
+    """The closing line for a turn ended by ``CUT_ROUNDS`` all-cut rounds.
+    ``reasons`` are the cut reasons of those rounds' calls."""
+    if all(reason in ("length", "length_after") for reason in reasons):
+        why = "my replies kept hitting their length limit"
+    else:
+        why = ("my replies kept arriving cut off (at their length limit, or with "
+               "arguments that were not valid JSON)")
+    return (STOP_PREFIX + "%s, %d rounds in a row, so no tool call was finished. Nothing "
+            "was built or changed in Houdini.\n\nYou can ask again with a smaller "
+            "request." % (why, rounds))
 
 
 def _ordinal(n):

@@ -1241,9 +1241,23 @@ class SolarisGraphMixin:
                 suggestion="Check node IDs and connection references for typos or cycles",
             )
 
+        if not raw_nodes and not dry_run:
+            # Round 3 (12-12): build_graph({}) reported "created" with nothing
+            # built. A build with nothing in it -- no nodes given, or a template
+            # that expanded to none -- is refused, never a success. Checked here,
+            # after the nodes and display_node checks, so a malformed request
+            # keeps its own error. A dry run creates nothing and claims nothing,
+            # so an empty one still answers "preview".
+            if template_name:
+                raise SynapseUserError(
+                    "Nothing to build: the template '%s' expanded to no nodes. Nothing "
+                    "was created." % template_name)
+            raise SynapseUserError(
+                "Nothing to build: give 'nodes' (a list of {id, type, ...}) or a "
+                "'template'. Nothing was created.")
         if not raw_nodes:
             return {
-                "status": "preview" if dry_run else "created",
+                "status": "preview",
                 "nodes_created": [],
                 "connections_made": [],
                 "display_node": None,

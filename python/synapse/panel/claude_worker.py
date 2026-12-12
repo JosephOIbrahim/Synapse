@@ -168,6 +168,23 @@ def _window_too_small(window, source, system, tools):
 
 
 
+def cut_call_text(name, cut):
+    """What the model is told about a call it did not finish (round 3)."""
+    name = name or "the tool"
+    if (cut or {}).get("reason") == "length_after":
+        # The call arrived whole, but the reply ended at its limit right after it.
+        return ("Not run: your reply ended at its length limit right after this %s call, "
+                "so it may not be the call you meant to send. Nothing ran in Houdini. Send "
+                "it again." % name)
+    if (cut or {}).get("reason") == "length":
+        why = ("your reply reached its length limit after %d characters of its arguments"
+               % int((cut or {}).get("chars") or 0))
+    else:
+        why = "its arguments were not valid JSON"
+    return ("Not run: the %s call was cut off -- %s. Nothing ran in Houdini. Send the "
+            "call again, complete; if it is long, split it into smaller calls." % (name, why))
+
+
 class ClaudeWorker(QThread):
     """Background worker that streams Claude API responses with tool-use loops.
 
@@ -737,6 +754,14 @@ class ClaudeWorker(QThread):
             except Exception as exc:  # noqa: BLE001 -- unloadable: no early stop
                 logger.debug("no-progress watch unavailable: %s", exc)
                 watch = None
+            # Round 3: rounds in a row made only of cut calls. Cut calls never
+            # reach the watch, so without this stop a model that keeps running
+            # out of reply budget would spend every round to the cap.
+            cut_rounds, cut_reasons = 0, []
+            try:
+                from synapse.panel.progress_watch import CUT_ROUNDS as cut_rounds_stop
+            except ImportError:   # unloadable: the same default
+                cut_rounds_stop = 2
             for iteration in range(_MAX_TOOL_ITERATIONS):
                 ledger["turns"] = iteration + 1
                 _narration["this_turn"] = False
@@ -845,6 +870,12 @@ class ClaudeWorker(QThread):
                         pass
 
                 ledger["stop_reason"] = stop_reason
+                # Round 3: read once, for this reply, which calls arrived cut
+                # ({tool_use id: {reason, chars}}). Only a dict counts: a
+                # stand-in provider's attribute can be anything (a MagicMock).
+                cut_by_id = getattr(self._provider, "last_cut", None)
+                if not isinstance(cut_by_id, dict):
+                    cut_by_id = {}
                 if self._abort:
                     return "stopped"
 
@@ -872,9 +903,49 @@ class ClaudeWorker(QThread):
                     return "cap_hit"
 
                 if stop_reason == "tool_use":
-                    stuck = (watch.check([block for block in content_blocks
-                                          if block.get("type") == "tool_use"])
+                    calls = [block for block in content_blocks if block.get("type") == "tool_use"]
+
+                    def _cut_of(block):
+                        entry = cut_by_id.get(block.get("id"))
+                        return entry if isinstance(entry, dict) else None
+
+                    whole = [index for index, block in enumerate(calls) if _cut_of(block) is None]
+                    if calls and not whole:
+                        cut_rounds += 1
+                        cut_reasons.extend(str(_cut_of(block).get("reason")) for block in calls)
+                    else:
+                        cut_rounds, cut_reasons = 0, []
+                    if cut_rounds >= cut_rounds_stop:
+                        # Round 3: every call of the last rounds arrived cut, so
+                        # nothing has run. End as the no-progress stop does: the
+                        # calls are not run, what the model said is kept, and the
+                        # turn ends on words.
+                        kept = [block for block in content_blocks
+                                if block.get("type") != "tool_use"]
+                        from synapse.panel.progress_watch import cut_closing_text
+                        closing = cut_closing_text(cut_rounds, cut_reasons)
+                        _emit_token(("\n\n" if _narration["this_turn"] else "") + closing)
+                        from synapse.panel.history_view import ending_block as _ending_block
+                        self._messages.append({
+                            "role": "assistant",
+                            "content": kept + [_ending_block(
+                                closing, watch.left_nodes() if watch is not None else ())],
+                        })
+                        ledger["cut_calls"] = ledger.get("cut_calls", 0) + len(calls)
+                        ledger["no_progress"] = {"reason": "cut", "rounds": cut_rounds}
+                        logger.warning(
+                            "Turn ended after %d rounds in a row of cut tool calls "
+                            "(round %d, %d tool calls run)",
+                            cut_rounds, iteration + 1, tool_calls_total)
+                        return "no_progress"
+                    # Cut calls never reach the watch: a cut call's stand-in input
+                    # ({}) must not count as a repeat of an earlier real call.
+                    stuck = (watch.check([calls[index] for index in whole])
                              if watch is not None else None)
+                    # The watch numbers its replies by position among the calls it
+                    # saw; dispatch numbers every call.
+                    nudges = ({whole[index]: text for index, text in watch.nudges.items()}
+                              if watch is not None else {})
                     if stuck is not None:
                         # As the cap close: the asked-for call is not run, what
                         # the model said is kept, and the turn ends on words.
@@ -902,7 +973,6 @@ class ClaudeWorker(QThread):
 
                     # Process every tool_use block, collect results
                     tool_results: list[dict] = []
-                    calls = [block for block in content_blocks if block.get("type") == "tool_use"]
                     try:
                         for index, block in enumerate(calls):
                             if self._abort:
@@ -916,7 +986,24 @@ class ClaudeWorker(QThread):
                                      "misses": None})
                                 continue
 
-                            nudge = watch.nudges.get(index) if watch is not None else None
+                            cut = _cut_of(block)
+                            if cut is not None:
+                                # Round 3: a call the model did not finish (its reply hit
+                                # the length limit, or its arguments are not JSON) is not
+                                # run with whatever arrived. The model is told, and the
+                                # turn goes on so it can send the call whole.
+                                tool_results.append({
+                                    "type": "tool_result", "tool_use_id": block.get("id", ""),
+                                    "content": cut_call_text(block.get("name"), cut),
+                                    "is_error": True,
+                                })
+                                ledger["cut_calls"] = ledger.get("cut_calls", 0) + 1
+                                ledger["tools"].append(
+                                    {"name": block.get("name"), "is_error": True,
+                                     "misses": None, "cut": cut.get("reason")})
+                                continue
+
+                            nudge = nudges.get(index)
                             if nudge is not None:
                                 # L4: a repeat of a read that already answered is
                                 # not run; the model is told so, with that answer.
@@ -993,7 +1080,7 @@ class ClaudeWorker(QThread):
                                 "content": cap_tool_results(shape_tool_results(tool_results, calls=calls)),
                             })
                     if watch is not None:
-                        watch.end_round(len(calls))
+                        watch.end_round(len(whole))   # cut calls did not run
 
                 else:
                     # end_turn, max_tokens, or anything else -- we're done.
