@@ -27,7 +27,7 @@ from synapse.core import outcomes as _outcomes
 from synapse.mcp.protocol import (
     JsonRpcError, JsonRpcInvalidParams, INTERNAL_ERROR, INVALID_PARAMS, READ_ONLY_REFUSED,
 )
-from synapse.mcp.tools import dispatch_tool
+from synapse.mcp.tools import dispatch_tool, role_refusal_for_tool
 
 
 def source_method(path, class_name, method_name, globals_map):
@@ -112,6 +112,8 @@ def rig(monkeypatch):
         # loader strips module imports, so seed it (same shape as the hweb rig).
         "is_farm_control": is_farm_control,
         "dispatch_tool": dispatch_tool, "logger": logging.getLogger("probe"),
+        # S2 role check at ingress; the AST loader strips its import, so seed it.
+        "role_refusal_for_tool": role_refusal_for_tool,
         "JsonRpcInvalidParams": JsonRpcInvalidParams, "JsonRpcError": JsonRpcError, "INTERNAL_ERROR": INTERNAL_ERROR,
         "read_only_mode": SimpleNamespace(refusal_for_tool=lambda _name: None),
         "READ_ONLY_REFUSED": READ_ONLY_REFUSED, "INVALID_PARAMS": INVALID_PARAMS,
