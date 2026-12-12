@@ -4390,8 +4390,8 @@ class SynapsePanel(QtWidgets.QWidget):
                        "session' brings it back." if swapped else ""))
             elif had_parked:
                 self._chat.append_system_message(
-                    "Could not restore the parked conversation. It is still on disk, "
-                    "and the current one was kept.")
+                    "Could not read the parked conversation, so it was left in "
+                    "place on disk and the current one was kept.")
             else:
                 self._chat.append_system_message("No parked previous session to restore.")
         except Exception:
@@ -4447,7 +4447,18 @@ class SynapsePanel(QtWidgets.QWidget):
         new = _session_store.conversation_path()
         if _session_store.same_store(old, new):
             return
+        import os as _os
         _session_store.move_conversation(old, new)
+        if old and _os.path.exists(old) and _os.path.exists(new):
+            # The move failed partway (a locked file: antivirus, a sync
+            # client) and left the destination's own chat unparked. Saving
+            # here would write over it: stay with the source store instead.
+            self._chat.append_system_message(
+                "Could not move this conversation beside the saved scene (a file "
+                "was in use). It stays with the previous scene's folder, and the "
+                "chat already in the new folder was left as it is.")
+            _session_store.save_conversation_pinned(self._messages, old)
+            return
         self._conversation_path = new
         _session_store.save_conversation_pinned(self._messages, new)
 

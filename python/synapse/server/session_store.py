@@ -452,6 +452,19 @@ def restore_previous_conversation(path: Optional[str] = None,
     with _lock:
         if not os.path.exists(prev):
             return []
+        # A parked file that does not read as a conversation stays where it
+        # is: moved into the active slot, the next save would overwrite it.
+        try:
+            with open(prev, "r", encoding="utf-8") as fh:
+                parked = json.load(fh)
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
+            logger.warning("session store: parked conversation unreadable (%s): %s",
+                           prev, exc)
+            return []
+        if not isinstance(parked, list) or not parked:
+            logger.warning("session store: parked conversation is empty or not a "
+                           "list (%s); left in place", prev)
+            return []
         swap = None
         try:
             if os.path.exists(target):

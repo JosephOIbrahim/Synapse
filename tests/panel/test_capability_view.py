@@ -479,3 +479,54 @@ def test_save_as_onto_a_parked_folder_keeps_every_chat(tmp_path):
     ss.save_conversation([{"role": "user", "content": "src"}], path=src)
     ss.move_conversation(src, dst)
     assert {"dst-old", "dst-live", "src"} <= _every_chat(str(tmp_path / "b"))
+
+
+def test_restore_leaves_an_unreadable_parked_file_in_place(tmp_path):
+    from synapse.server import session_store as ss
+    active = str(tmp_path / "conversation.json")
+    ss.save_conversation([{"role": "user", "content": "live"}], path=active)
+    prev = ss.previous_path(active)
+    with open(prev, "w", encoding="utf-8") as fh:
+        fh.write("{not json")
+    assert ss.restore_previous_conversation(path=active) == []
+    with open(prev, encoding="utf-8") as fh:
+        assert fh.read() == "{not json"                    # untouched
+    with open(active, encoding="utf-8") as fh:
+        assert json.load(fh)[0]["content"] == "live"
+
+
+def test_save_as_that_fails_partway_never_writes_over_the_destination(tmp_path, monkeypatch):
+    from synapse.server import session_store as ss
+    from synapse.panel import synapse_panel as sp
+    src = str(tmp_path / "a" / "conversation.json")
+    dst = str(tmp_path / "b" / "conversation.json")
+    ss.save_conversation([{"role": "user", "content": "src"}], path=src)
+    ss.save_conversation([{"role": "user", "content": "dst-own"}], path=dst)
+    real = os.replace
+
+    def locked(a, b):
+        if a == dst:
+            raise OSError("in use")
+        return real(a, b)
+    real_move = ss.shutil.move
+
+    def locked_move(a, b):
+        if a == dst:
+            raise OSError("in use")
+        return real_move(a, b)
+    monkeypatch.setattr(ss.os, "replace", locked)
+    monkeypatch.setattr(ss.shutil, "move", locked_move)
+    monkeypatch.setattr(ss, "conversation_path", lambda path=None: path or dst)
+    said = []
+    fake = types.SimpleNamespace(
+        _conversation_rebind_pending=False, _conversation_path=src,
+        _messages=[{"role": "user", "content": "src"}, {"role": "assistant", "content": "more"}],
+        _chat=types.SimpleNamespace(append_system_message=said.append))
+    sp.SynapsePanel._follow_save_as(fake)
+    monkeypatch.setattr(ss.os, "replace", real)
+    monkeypatch.setattr(ss.shutil, "move", real_move)
+    with open(dst, encoding="utf-8") as fh:
+        assert json.load(fh)[0]["content"] == "dst-own"     # never overwritten
+    with open(src, encoding="utf-8") as fh:
+        assert len(json.load(fh)) == 2                       # live chat saved at the source
+    assert fake._conversation_path == src and said
