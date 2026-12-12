@@ -80,20 +80,31 @@ def _read_error_detail(response):
 
 
 def _strip_internal_keys(messages):
-    """Return a copy of the history with provider-internal keys (e.g. a Gemini
-    ``_gemini_thought_signature`` stashed on a tool_use block) removed from
-    content blocks, so the Anthropic API never sees an unrecognized field.
+    """Return a copy of the history without SYNAPSE's and other providers'
+    internal keys: every key that starts with ``_`` on a message, on a content
+    block, and on a block inside a tool_result's content (e.g. a Gemini
+    ``_gemini_thought_signature`` on a tool_use block, or a ``_synapse_ending``
+    mark), so the Anthropic API never sees an unrecognized field. A tool_use
+    ``input`` is the model's own arguments and is never touched.
     Non-mutating: the worker reuses the same history for the next (possibly
     Gemini) turn, which still needs the signature. A no-op data copy when no such
     keys exist — preserving the Claude path's zero-behaviour-change guarantee."""
+    def _clean(item):
+        if isinstance(item, dict) and any(str(k).startswith("_") for k in item):
+            return {k: v for k, v in item.items() if not str(k).startswith("_")}
+        return item
+
     out = []
     for msg in messages:
-        content = msg.get("content")
+        msg = _clean(msg)
+        content = msg.get("content") if isinstance(msg, dict) else None
         if isinstance(content, list):
             new_content = []
             for block in content:
-                if isinstance(block, dict) and any(str(k).startswith("_gemini") for k in block):
-                    block = {k: v for k, v in block.items() if not str(k).startswith("_gemini")}
+                block = _clean(block)
+                inner = block.get("content") if isinstance(block, dict) else None
+                if isinstance(inner, list):
+                    block = {**block, "content": [_clean(part) for part in inner]}
                 new_content.append(block)
             msg = {**msg, "content": new_content}
         out.append(msg)
