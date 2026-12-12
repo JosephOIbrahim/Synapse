@@ -1894,11 +1894,14 @@ class SynapsePanel(QtWidgets.QWidget):
         USD prim path, not a node) is said plainly, nothing else moves."""
         try:
             import hou
-        except Exception:
+        except ImportError as exc:
+            logger.debug("receipt row focus needs Houdini: %s", exc)
             return
         try:
             node = hou.node(path)
-        except Exception:
+        except (AttributeError, TypeError, getattr(hou, "OperationFailed", AttributeError)) as exc:
+            # Not a node path (a USD prim path, or a stand-in hou): said below as gone.
+            logger.debug("receipt row %r is not a node: %s", path, exc)
             node = None
         if node is None:
             self._chat.append_system_message(
@@ -3481,7 +3484,8 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             from synapse.panel import capability_view
             hda_reason = capability_view.row_availability(("houdini_hda_package",))
-        except Exception:
+        except ImportError as exc:
+            logger.debug("capability_view unavailable, Build HDA left on: %s", exc)
             hda_reason = None
         if hda_reason:
             hda_act.setEnabled(False)
@@ -3821,8 +3825,8 @@ class SynapsePanel(QtWidgets.QWidget):
         """A dimmed palette row was picked: say why instead of spending a turn."""
         try:
             self._chat.append_system_message(reason)
-        except Exception:
-            pass
+        except (AttributeError, RuntimeError) as exc:
+            logger.debug("unavailable-row reason not shown: %s", exc)
         if getattr(self, "_input", None) is not None:
             self._input.setFocus()
 
@@ -4354,8 +4358,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._hide_turn_receipt()
         try:
             self._chat.clear()
-        except Exception:
-            pass
+        except (AttributeError, RuntimeError) as exc:
+            logger.debug("chat view not cleared: %s", exc)
         # The session's token totals stay (they are spend, not context); only
         # the context line waits for the next task's own figure.
         self._context_stale = True
@@ -4748,8 +4752,8 @@ class SynapsePanel(QtWidgets.QWidget):
                     else cv.context_line(USAGE_SINK.snapshot()))
             if line:
                 right = line
-        except Exception:
-            pass
+        except (ImportError, AttributeError) as exc:
+            logger.debug("context line unavailable: %s", exc)
         self._set_composer_hint(self._REST_HINT, right)
 
     def _set_composer_hint(self, left, right=None):
@@ -4761,8 +4765,10 @@ class SynapsePanel(QtWidgets.QWidget):
             if right is not None:
                 hints.right.setText(right)
             hints.fit_width(hints.width())
-        except Exception:
-            pass
+        except (AttributeError, RuntimeError) as exc:
+            # Headless, or the hint widgets are already gone (RuntimeError is
+            # what PySide raises for a deleted C++ object).
+            logger.debug("composer hint not set: %s", exc)
 
     def _on_worker_finished(self, worker, connection):
         # Aborting intentionally omits stream_done in the existing worker.

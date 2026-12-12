@@ -12,10 +12,13 @@ Usage:
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 import html as _html
 from typing import List, Optional
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Qt import guard (PySide6 first, PySide2 fallback)
@@ -354,7 +357,8 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
         title, prompt = decided
         try:
             from synapse.panel.capability_view import ROW_REQUIRES as _requires
-        except Exception:  # pragma: no cover
+        except ImportError as exc:  # pragma: no cover
+            logger.debug("capability_view unavailable, no row requirements: %s", exc)
             _requires = {}
         entries.append(PaletteEntry(
             label=title,

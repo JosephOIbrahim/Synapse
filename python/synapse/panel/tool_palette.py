@@ -10,6 +10,8 @@ Picks retain their command or prompt identity. Local view commands reach the
 panel directly; other choices use its existing model and permission path.
 """
 
+import logging
+
 try:
     from PySide6 import QtWidgets, QtCore
     from PySide6.QtCore import Qt, Signal
@@ -23,6 +25,8 @@ from synapse.panel.designsystem import tokens as t
 from synapse.panel.designsystem import components as c
 from synapse.panel.designsystem import qss
 from synapse.panel.designsystem import fontload
+
+logger = logging.getLogger(__name__)
 
 try:
     from synapse.panel.tool_filter import (
@@ -511,8 +515,9 @@ class ToolPalette(QtWidgets.QWidget):
                 # Quiet, not hidden: the row still teaches what exists.
                 try:
                     item.setForeground(QColor(t.TEXT_TERTIARY))
-                except Exception:
-                    pass
+                except (AttributeError, TypeError, RuntimeError) as exc:
+                    # Headless or a deleted item: the row keeps its default colour.
+                    logger.debug("palette row not dimmed: %s", exc)
             elif e["destructive"]:
                 try:
                     item.setForeground(QColor(t.WARN))
@@ -548,7 +553,10 @@ class ToolPalette(QtWidgets.QWidget):
             return None
         try:
             return judge(row) or None
-        except Exception:
+        except (ImportError, AttributeError, TypeError, ValueError, LookupError) as exc:
+            # An unreadable verdict never blocks a row; the worker still
+            # enforces the policy when the request is sent.
+            logger.debug("palette row availability unreadable: %s", exc)
             return None
 
     def _choose(self, item):

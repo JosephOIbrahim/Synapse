@@ -24,8 +24,11 @@ empty string when its input is missing, never a guessed figure.
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
+
+logger = logging.getLogger(__name__)
 
 def _count(value):
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
@@ -93,6 +96,29 @@ def _same(want, got):
     raise _NotCompared()
 
 
+def _no_value_errors():
+    """What a parm read raises for "no value here": hou.OperationFailed in
+    Houdini (no expression, not a string parm), RuntimeError from the test
+    fake. hou is imported lazily, so this module stays importable without it."""
+    try:
+        import hou
+        failed = getattr(hou, "OperationFailed", None)
+    except ImportError:
+        failed = None
+    if isinstance(failed, type) and issubclass(failed, BaseException):
+        return (failed, RuntimeError)
+    return (RuntimeError,)
+
+
+def _readback_errors(hou_mod):
+    """What one read-back entry may raise and still count as "not compared":
+    any hou error (hou.Error is the base of OperationFailed and
+    ObjectWasDeleted), and a value the comparison cannot handle."""
+    base = getattr(hou_mod, "Error", None)
+    extra = (base,) if isinstance(base, type) and issubclass(base, BaseException) else ()
+    return extra + _no_value_errors() + (AttributeError, TypeError, ValueError, LookupError)
+
+
 def _read_parm(node, name, want):
     """The parm's current value in a shape comparable to ``want``, or raise
     _NotCompared when a fair comparison is not possible."""
@@ -109,8 +135,8 @@ def _read_parm(node, name, want):
         raise _NotCompared()            # driven by an expression
     except _NotCompared:
         raise
-    except Exception:
-        pass                             # no expression: hou raises here
+    except _no_value_errors():
+        pass                             # no expression: hou's normal answer, not an error
     if isinstance(want, str):
         items = tuple(parm.menuItems() or ())
         got = parm.evalAsString()
@@ -119,10 +145,10 @@ def _read_parm(node, name, want):
         if not items:
             try:
                 raw = parm.unexpandedString()
-                if raw == want:
-                    return raw
-            except Exception:
-                pass
+            except _no_value_errors():
+                return got               # not a string parm: the evaluated string
+            if raw == want:
+                return raw
         return got
     return parm.eval()
 
@@ -175,7 +201,9 @@ def scene_readback(record, hou_mod, clock=None):
                 out["differs"].append((node_path, name, want, got))
         except _NotCompared:
             out["not_compared"] += 1
-        except Exception:
+        except _readback_errors(hou_mod) as exc:
+            # Unreadable here: not compared, never a difference.
+            logger.debug("read-back of %s %s not compared: %s", node_path, name, exc)
             out["not_compared"] += 1
     return out
 
@@ -326,12 +354,16 @@ def row_availability(requires, roster=None, allowed=None):
     if allowed is None:
         try:
             from synapse.panel.worker_policy import is_tool_allowed_for_worker as allowed
-        except Exception:  # pragma: no cover - policy unavailable: say nothing
+        except ImportError as exc:  # pragma: no cover - policy unavailable: say nothing
+            logger.debug("worker policy unavailable, rows not dimmed: %s", exc)
             return None
     for name in requires:
         try:
             ok, _why = allowed(name)
-        except Exception:
+        except (TypeError, ValueError, LookupError, AttributeError) as exc:
+            # An unreadable verdict never dims a row: the worker still
+            # enforces the policy when the request is sent.
+            logger.debug("policy verdict for %s unreadable: %s", name, exc)
             ok = True
         if not ok:
             return REASON_REFUSED
