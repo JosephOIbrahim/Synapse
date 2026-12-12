@@ -213,12 +213,66 @@ def _failure_words(entry):
     return text + (": %s" % why[:120] if why else "")
 
 
-def turn_row(record, readback=None):
+def net_changes(record):
+    """The nodes a checked turn left made or changed: the distinct paths in
+    ``made`` and ``changed``. The receipt badge counts this, so it agrees
+    with the line beside it; a create and a set on one node is one change."""
+    seen = []
+    for path in _paths(record.get("made")) + _paths(record.get("changed")):
+        if path not in seen:
+            seen.append(path)
+    return len(seen)
+
+
+def _call_verb(tool):
+    """'deleted', 'created' or '' for one credited call, by its tool name
+    (a delete is read first, as the receipt's verb table did)."""
+    low = str(tool or "").lower()
+    if "delete" in low:
+        return "deleted"
+    if "create" in low:
+        return "created"
+    return ""
+
+
+def _net_zero_words(credit):
+    """The line for an "unchanged" record whose turn still ran successful
+    scene-changing calls (``credit``: ("DECISION", tool, detail) rows).
+
+    "Made and removed" only when every call was a create or a delete and the
+    counts match: the request record forgets a created node when it is
+    deleted (claude_worker -> request_scope.forget), so an empty ``made``
+    then means the deletes took the turn's own nodes away. Any other call
+    (a delete of a node that was already there, a render, a build) is one
+    the check does not follow, so the line says that, never "no changes"."""
+    verbs = []
+    for entry in credit or ():
+        try:
+            _kind, tool, _detail = entry
+        except (TypeError, ValueError):
+            continue
+        verbs.append(_call_verb(tool))
+    if not verbs:
+        return None
+    creates = sum(1 for v in verbs if v == "created")
+    deletes = sum(1 for v in verbs if v == "deleted")
+    if creates and creates == deletes and creates + deletes == len(verbs):
+        return ("SYNAPSE made and removed %s; the scene is as it was"
+                % _n("node", creates), "muted")
+    return ("SYNAPSE ran %s the check does not follow"
+            % _n("scene-changing call", len(verbs)), "warn")
+
+
+def turn_row(record, readback=None, credit=None):
     """The receipt line for a checked turn, as ``(text, tone, extra_rows)``.
 
     ``extra_rows`` are ``(path, words)`` rows for the receipt list (missing
     nodes, differing parms, failures beyond the first). Never "verified":
-    the source line names what the check compared against."""
+    the source line names what the check compared against.
+
+    ``credit`` (optional) is the turn's successful scene-changing calls, as
+    ("DECISION", tool, detail) rows. On an "unchanged" record it keeps the
+    line from saying "no changes" when calls did run (_net_zero_words)."""
     state = record.get("state")
     source = CHECKED_SCENE if readback is not None else CHECKED_CALLS
     parts, tone, rows = [], "ok", []
@@ -236,8 +290,9 @@ def turn_row(record, readback=None):
         parts.append("SYNAPSE's changes did not land as asked")
         tone = "warn"
     elif state == "unchanged":
-        parts.append("SYNAPSE made no changes this turn")
-        tone = "muted"
+        words = _net_zero_words(credit)
+        text, tone = words or ("SYNAPSE made no changes this turn", "muted")
+        parts.append(text)
     if state in ("changed", "stopped", "failed") and (made or changed):
         counts = []
         if made:

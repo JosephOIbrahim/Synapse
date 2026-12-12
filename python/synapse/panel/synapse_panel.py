@@ -1782,10 +1782,18 @@ class SynapsePanel(QtWidgets.QWidget):
         capability_view.turn_row plus a scene read-back here on the UI thread
         (any exception there: the calls-only line). Without one, the line is
         the dispatch log's (no_change_line on a turn with no changes).
-        ``attempts`` = (failed, warned) scene-changing calls for that case."""
+        ``attempts`` = (failed, warned) scene-changing calls for that case.
+
+        The badge counts what the line speaks for: with a check, the nodes it
+        says were made or changed (capability_view.net_changes), so a create
+        and a delete of one box reads no badge, not "2 CHANGES" beside "the
+        scene is as it was". REVERT stays whenever calls changed the scene
+        during the turn (``credit``). Without a check, the badge is the count
+        of those calls, as before."""
         from synapse.panel import capability_view as cv
         count = len(credit or ())
         record = cv.turn_check(check)
+        badge_count = count
         if record is not None:
             readback = None
             try:
@@ -1796,8 +1804,9 @@ class SynapsePanel(QtWidgets.QWidget):
             # turn_row's extra rows (missing nodes, values not as set, further
             # failures) had their home in the declined node list; the line
             # still counts them.
-            text, tone, _extra = cv.turn_row(record, readback)
+            text, tone, _extra = cv.turn_row(record, readback, credit=credit)
             stamp = (text, tone)
+            badge_count = cv.net_changes(record)
         elif count:
             stamp = None
         else:
@@ -1810,7 +1819,7 @@ class SynapsePanel(QtWidgets.QWidget):
             label.setVisible(bool(stamp))
             c.repolish(label)
         if count:
-            self._show_turn_receipt(count)
+            self._show_turn_receipt(badge_count)
             return
         badge = getattr(self, "_receipt_badge", None)
         if badge is not None:
@@ -1856,11 +1865,15 @@ class SynapsePanel(QtWidgets.QWidget):
         slot.setVisible(live)
 
     def _show_turn_receipt(self, count):
+        """The receipt with REVERT. ``count`` 0 shows no badge (a turn whose
+        calls left nothing made or changed): no number beside the line."""
         badge = getattr(self, "_receipt_badge", None)
-        if badge is not None:
+        if badge is not None and count:
             badge.setText("%d CHANGE%s" % (count, "" if count == 1 else "S"))
             badge.show()
             c.repolish(badge)
+        elif badge is not None:
+            badge.hide()
         revert = getattr(self, "_receipt_revert", None)
         if revert is not None:
             revert.show()

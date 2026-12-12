@@ -153,6 +153,48 @@ def test_turn_row_by_state_and_never_verified():
         assert "verif" not in cv.turn_row(_record(state=state))[0].lower()
 
 
+def _calls(*pairs):
+    return [("DECISION", tool, detail) for tool, detail in pairs]
+
+
+def test_a_made_and_removed_turn_never_reads_no_changes():
+    """Live: a box made and deleted in one request read "2 CHANGES" beside
+    "SYNAPSE made no changes this turn". The old turn_row took no calls and
+    returned the "no changes" line here."""
+    credit = _calls(("houdini_create_node", '{"parent": "/obj", "type": "box", "name": "box1"}'),
+                    ("houdini_delete_node", '{"node": "/obj/box1"}'))
+    rec = _record(state="unchanged")
+    text, tone, rows = cv.turn_row(rec, {"missing": [], "differs": [], "not_compared": 0},
+                                   credit=credit)
+    assert text == ("SYNAPSE made and removed 1 node; the scene is as it was · "
+                    "Checked against this turn's calls and the scene")
+    assert tone == "muted" and "no changes" not in text and rows == []
+    assert cv.net_changes(rec) == 0
+    # No calls given: the old line, unchanged.
+    assert cv.turn_row(rec)[0] == "SYNAPSE made no changes this turn · Checked against this turn's calls"
+
+
+def test_an_unchanged_record_with_calls_it_does_not_follow_never_reads_no_changes():
+    # A delete of a node that was there before the turn: the check tracks no
+    # deletes, so it may not say "no changes", nor "as it was".
+    text, tone, _ = cv.turn_row(_record(state="unchanged"),
+                                credit=_calls(("houdini_delete_node", '{"node": "/obj/old"}')))
+    assert text == ("SYNAPSE ran 1 scene-changing call the check does not follow · "
+                    "Checked against this turn's calls") and tone == "warn"
+    # Creates and deletes that do not pair up are not "made and removed".
+    text, _, _ = cv.turn_row(_record(state="unchanged"), credit=_calls(
+        ("houdini_create_node", '{"parent": "/obj", "name": "a"}'),
+        ("houdini_delete_node", '{"node": "/obj/a"}'),
+        ("houdini_delete_node", '{"node": "/obj/old"}')))
+    assert text.startswith("SYNAPSE ran 3 scene-changing calls the check does not follow")
+
+
+def test_net_changes_counts_distinct_made_and_changed_nodes():
+    assert cv.net_changes(_record(made=["/a", "/b"])) == 2
+    assert cv.net_changes(_record(made=["/a"], changed=["/a", "/c"])) == 2
+    assert cv.net_changes(_record(state="unchanged")) == 0
+
+
 # ---------------------------------------------------------------- 4 · paths
 def test_detail_path_reads_only_a_whole_path():
     assert cv.detail_path('{"node": "/obj/geo1", "parm": "tx"}') == "/obj/geo1"
@@ -272,7 +314,9 @@ def test_receipt_carries_the_turn_check(monkeypatch):
                             raising=False)
         p._fill_turn_receipt(credit, rec)
         _app().processEvents()
-        assert p._receipt_badge.text() == "2 CHANGES"
+        # Two calls, one node made: the badge counts the check's net change,
+        # so it agrees with "1 made" (it read "2 CHANGES" before).
+        assert p._receipt_badge.text() == "1 CHANGE"
         assert p._receipt_stamp.text() == \
             "1 made · Checked against this turn's calls and the scene"
         # The scene half failing falls back to the calls-only line.
@@ -288,6 +332,43 @@ def test_receipt_carries_the_turn_check(monkeypatch):
         p._fill_turn_receipt([], _record(state="failed", failed=[
             {"tool": "a", "node": "/x", "why": "w"}, {"tool": "b", "node": "", "why": "v"}]))
         assert p._receipt_stamp.property("tone") == "warn"
+    finally:
+        p.close()
+
+
+@qt
+def test_a_net_zero_turn_shows_no_badge_and_keeps_revert(monkeypatch):
+    """The old row showed "2 CHANGES" (len(credit)) beside a line that said
+    the turn changed nothing."""
+    p = _panel()
+    try:
+        p._turn_tools = [
+            ("houdini_create_node", "ok", json.dumps({"parent": "/obj", "type": "box", "name": "box1"})),
+            ("houdini_delete_node", "ok", json.dumps({"node": "/obj/box1"})),
+        ]
+        credit = p._turn_evidence()[0]
+        assert len(credit) == 2
+        monkeypatch.setattr(sys.modules["hou"], "node", _Hou({}).node, raising=False)
+        p._fill_turn_receipt(credit, _record(state="unchanged"))
+        _app().processEvents()
+        assert p._receipt_stamp.text().startswith(
+            "SYNAPSE made and removed 1 node; the scene is as it was")
+        assert p._receipt_badge.isHidden()
+        assert not p._receipt_revert.isHidden() and not p._turn_receipt.isHidden()
+        # A normal two-node create: the badge and the line agree on 2.
+        p._turn_tools = [
+            ("houdini_create_node", "ok", json.dumps({"parent": "/obj", "type": "geo", "name": "a"})),
+            ("houdini_create_node", "ok", json.dumps({"parent": "/obj", "type": "geo", "name": "b"})),
+        ]
+        credit = p._turn_evidence()[0]
+        monkeypatch.setattr(sys.modules["hou"], "node",
+                            _Hou({"/obj/a": _Node({}), "/obj/b": _Node({})}).node, raising=False)
+        p._fill_turn_receipt(credit, _record(made=["/obj/a", "/obj/b"]))
+        assert p._receipt_badge.text() == "2 CHANGES" and not p._receipt_badge.isHidden()
+        assert p._receipt_stamp.text() == "2 made · Checked against this turn's calls and the scene"
+        # No check from the worker: the badge is the call count, as before.
+        p._fill_turn_receipt(credit, None)
+        assert p._receipt_badge.text() == "2 CHANGES" and not p._receipt_badge.isHidden()
     finally:
         p.close()
 
