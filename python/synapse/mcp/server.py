@@ -839,10 +839,15 @@ class MCPServer:
             result = _dispatch_doctor_off_main(handler, tool_name, arguments)
         else:
             dispatch_started = False
+            # run_on_main may run dispatch_once on Houdini's main thread. Carry this
+            # request's context (the caller's role) there, so the role check inside
+            # dispatch_tool sees the same caller as the ingress check above.
+            from contextvars import copy_context
+            request_context = copy_context()
             def dispatch_once():
                 nonlocal dispatch_started
                 dispatch_started = True
-                return dispatch_tool(handler, tool_name, arguments)
+                return request_context.run(dispatch_tool, handler, tool_name, arguments)
             try:
                 # Route through run_on_main so a heavy cook/render holding the busy
                 # main thread fast-fails THIS dispatch at the per-tool budget instead
@@ -1176,7 +1181,11 @@ try:
                 body = body.encode("utf-8")
 
             session_id = _request_header(request, "Mcp-Session-Id")
-            response_body, headers = server.handle_request(body, session_id)
+            # The in-process panel proves itself with its per-process secret over
+            # loopback and gets the artist's role; every other caller has none.
+            from ..server.panel_identity import caller_role, role_for_request
+            with caller_role(role_for_request(request, _request_header)):
+                response_body, headers = server.handle_request(body, session_id)
             data, status, content_type, extra = _post_response(response_body, headers)
             resp = hwebserver.Response(data, status=status, content_type=content_type)
             for key, val in extra.items():

@@ -264,6 +264,10 @@ class _MCPLocalClient:
         key = get_auth_key()
         if key:
             all_headers["Authorization"] = "Bearer " + key
+        # The panel's per-process identity (artist role under studio RBAC).
+        # Same loopback-only rule as the key above; never log it.
+        from synapse.server.panel_identity import PANEL_HEADER, panel_token
+        all_headers[PANEL_HEADER] = panel_token()
 
         payload = json.dumps(body, sort_keys=True).encode("utf-8")
 

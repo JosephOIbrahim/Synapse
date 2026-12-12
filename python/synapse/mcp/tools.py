@@ -16,6 +16,7 @@ import time
 
 from ..core.protocol import SynapseCommand
 from ..server.rbac import rbac_refusal
+from ..server.panel_identity import current_caller_role
 
 # =========================================================================
 # Import everything from the canonical tool registry
@@ -70,9 +71,13 @@ def has_tool(name: str) -> bool:
 
 
 def role_refusal_for_tool(tool_name: str):
-    """Check a known HTTP tool using its registered command and sessionless role."""
+    """Check a known HTTP tool using its registered command and the caller's role.
+
+    The role is the one bound for this /mcp request (the in-process panel gets
+    the artist's role); any other caller has none.
+    """
     command_type, _ = _TOOL_DISPATCH[tool_name]
-    return rbac_refusal(None, command_type)
+    return rbac_refusal(current_caller_role(), command_type)
 
 
 def _truncate_args(args, max_keys=5, max_val_len=100):
@@ -113,7 +118,7 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
             }
 
         cmd_type, payload_fn = entry
-        error_text = rbac_refusal(None, cmd_type)
+        error_text = rbac_refusal(current_caller_role(), cmd_type)
         if error_text is not None:
             return {"content": [{"type": "text", "text": error_text}], "isError": True}
         payload = payload_fn(arguments)
