@@ -699,11 +699,11 @@ class MCPServer:
             raise JsonRpcError(READ_ONLY_REFUSED, _outcome_line(refused), {"outcome": refused})
 
         # Check at ingress as well as generic dispatch: doctor has a dedicated route.
-        role_message = role_refusal_for_tool(tool_name)
+        arguments = params.get("arguments", {})
+        role_message = role_refusal_for_tool(tool_name, arguments)
         if role_message is not None:
             return {"content": [{"type": "text", "text": role_message}], "isError": True}
 
-        arguments = params.get("arguments", {})
         handler = self._get_handler()
 
         # Read-only tools bypass resilience (cheap reads can't cause cascading

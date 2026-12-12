@@ -70,14 +70,15 @@ def has_tool(name: str) -> bool:
     return name in _TOOL_DISPATCH
 
 
-def role_refusal_for_tool(tool_name: str):
+def role_refusal_for_tool(tool_name: str, arguments: dict = None):
     """Check a known HTTP tool using its registered command and the caller's role.
 
     The role is the one bound for this /mcp request (the in-process panel gets
-    the artist's role); any other caller has none.
+    the artist's role); any other caller has none. ``arguments`` matter for the
+    tools whose tier depends on them (``rbac.effective_command``).
     """
     command_type, _ = _TOOL_DISPATCH[tool_name]
-    return rbac_refusal(current_caller_role(), command_type)
+    return rbac_refusal(current_caller_role(), command_type, arguments)
 
 
 def _truncate_args(args, max_keys=5, max_val_len=100):
@@ -118,7 +119,7 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
             }
 
         cmd_type, payload_fn = entry
-        error_text = rbac_refusal(current_caller_role(), cmd_type)
+        error_text = rbac_refusal(current_caller_role(), cmd_type, arguments)
         if error_text is not None:
             return {"content": [{"type": "text", "text": error_text}], "isError": True}
         payload = payload_fn(arguments)

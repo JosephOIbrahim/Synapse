@@ -117,7 +117,13 @@ _ARTIST_TOOL_COMMANDS: FrozenSet[str] = frozenset({
     "solaris_component_builder", "solaris_create_variants",
     "solaris_import_megascans", "solaris_scene_template", "solaris_set_purpose",
     "solaris_shotsetup_karma_xpu", "undo", "write_report",
+    # query_prims with a name_pattern compiles the caller's regex and matches it
+    # against every visited prim name on Houdini's main thread, so a hostile
+    # pattern can pin the main thread. That form is artist tier; query_prims
+    # without a pattern stays viewer tier (see effective_command).
+    "query_prims_pattern",
 })
+QUERY_PRIMS_PATTERN = "query_prims_pattern"
 
 # User management commands available to LEAD and above
 _LEAD_COMMANDS: FrozenSet[str] = frozenset({
@@ -248,15 +254,36 @@ def is_rbac_enabled() -> bool:
     return mode != "local"
 
 
-def rbac_refusal(role: Optional[Role], command_type: str) -> Optional[str]:
-    """Return a transport-safe refusal, or None when dispatch may proceed."""
+def effective_command(command_type: str, payload: Optional[dict] = None) -> str:
+    """The command the role check judges, when an argument changes the cost.
+
+    ``query_prims`` with a ``name_pattern`` (or any alias the handler resolves
+    to it) is judged as ``query_prims_pattern``, which is artist tier. Every
+    other command is judged as itself.
+    """
+    if command_type == "query_prims" and isinstance(payload, dict) and payload:
+        from ..core.aliases import resolve_param
+        if resolve_param(payload, "name_pattern", required=False):
+            return QUERY_PRIMS_PATTERN
+    return command_type
+
+
+def rbac_refusal(role: Optional[Role], command_type: str,
+                 payload: Optional[dict] = None) -> Optional[str]:
+    """Return a transport-safe refusal, or None when dispatch may proceed.
+
+    ``payload`` is the command's arguments, for the commands whose tier depends
+    on them (``effective_command``). Callers without it judge the bare command.
+    """
     if not is_rbac_enabled():
         return None
-    if check_permission(role or Role.VIEWER, command_type):
+    judged = effective_command(command_type, payload)
+    if check_permission(role or Role.VIEWER, judged):
         return None
+    what = command_type if judged == command_type else f"{command_type}' with a 'name_pattern"
     if role is None:
-        return f"This client has no role and doesn't have permission for '{command_type}'"
-    return f"Your role ({role.value}) doesn't have permission for '{command_type}'"
+        return f"This client has no role and doesn't have permission for '{what}'"
+    return f"Your role ({role.value}) doesn't have permission for '{what}'"
 
 
 # Role hierarchy for comparison

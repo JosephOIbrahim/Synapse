@@ -275,7 +275,7 @@ if HWEBSERVER_AVAILABLE:
 
                 # This transport authenticates a shared key and has no user session.
                 from synapse.server.rbac import rbac_refusal
-                refusal = rbac_refusal(None, command.type)
+                refusal = rbac_refusal(None, command.type, command.payload)
                 if refusal is not None:
                     from ..core.outcomes import info as _outcome
 

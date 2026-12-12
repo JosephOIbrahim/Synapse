@@ -732,7 +732,7 @@ class SynapseServer:
                 manager = self._session_manager
                 user_session = manager.get_by_client(client_id) if manager is not None else None
                 role = user_session.role if user_session is not None else None
-                refusal = rbac_refusal(role, command.type)
+                refusal = rbac_refusal(role, command.type, command.payload)
                 if refusal is not None:
                     websocket.send(SynapseResponse(
                         id=command.id,

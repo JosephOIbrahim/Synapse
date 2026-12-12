@@ -54,3 +54,58 @@ def test_read_only_exceptions_are_artist_not_viewer(tool):
     command = TOOL_DISPATCH[tool][0]
     assert check_permission(Role.ARTIST, command)
     assert not check_permission(Role.VIEWER, command)
+
+
+# --- query_prims: the regex form is artist tier ---------------------------------
+# The bare query only walks the stage (viewer). With a name_pattern the handler
+# compiles the caller's regex and runs it on every visited prim name on the main
+# thread, so that form is artist tier (rbac.effective_command).
+
+def test_query_prims_without_a_pattern_is_viewer_tier(monkeypatch):
+    from synapse.server.rbac import rbac_refusal
+    monkeypatch.setenv("SYNAPSE_DEPLOY_MODE", "studio-lan")
+    assert TOOL_DISPATCH["houdini_query_prims"][0] == "query_prims"
+    for payload in (None, {}, {"prim_type": "Mesh"}, {"name_pattern": ""}):
+        assert rbac_refusal(None, "query_prims", payload) is None
+        assert rbac_refusal(Role.VIEWER, "query_prims", payload) is None
+
+
+@pytest.mark.parametrize("pattern", ["key.*", "(a+)+$", "light"])
+def test_query_prims_with_a_pattern_is_artist_tier(monkeypatch, pattern):
+    from synapse.server.rbac import QUERY_PRIMS_PATTERN, effective_command, rbac_refusal
+    monkeypatch.setenv("SYNAPSE_DEPLOY_MODE", "studio-lan")
+    payload = {"name_pattern": pattern}
+    assert effective_command("query_prims", payload) == QUERY_PRIMS_PATTERN
+    assert not check_permission(Role.VIEWER, QUERY_PRIMS_PATTERN)
+    assert check_permission(Role.ARTIST, QUERY_PRIMS_PATTERN)
+    for role in (None, Role.VIEWER):
+        message = rbac_refusal(role, "query_prims", payload)
+        assert message is not None and "name_pattern" in message
+    assert rbac_refusal(Role.ARTIST, "query_prims", payload) is None
+
+
+def test_query_prims_pattern_is_refused_at_mcp_dispatch_for_a_roleless_caller(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from synapse.mcp import tools
+
+    handler = Mock()
+    handler.handle.return_value = SimpleNamespace(success=True, data="ok")
+    monkeypatch.setitem(sys.modules, "synapse.panel.bridge_adapter", SimpleNamespace(
+        is_read_only=lambda name: True, is_farm_control=lambda name: False,
+        execute_farm_control=Mock(), execute_through_bridge=Mock()))
+    monkeypatch.setitem(sys.modules, "synapse.panel.session_journal", SimpleNamespace(get_journal=Mock()))
+    monkeypatch.setenv("SYNAPSE_DEPLOY_MODE", "studio-lan")
+
+    assert tools.role_refusal_for_tool("houdini_query_prims", {"name_pattern": "x.*"}) is not None
+    refused = tools.dispatch_tool(handler, "houdini_query_prims", {"name_pattern": "x.*"})
+    assert refused.get("isError")
+    handler.handle.assert_not_called()
+
+    assert tools.role_refusal_for_tool("houdini_query_prims", {"prim_type": "Mesh"}) is None
+    assert not tools.dispatch_tool(handler, "houdini_query_prims", {"prim_type": "Mesh"}).get("isError")
+    handler.handle.assert_called_once()
+
+    monkeypatch.setenv("SYNAPSE_DEPLOY_MODE", "local")
+    assert tools.role_refusal_for_tool("houdini_query_prims", {"name_pattern": "x.*"}) is None
