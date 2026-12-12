@@ -598,6 +598,9 @@ class ClaudeWorker(QThread):
             "tools": [],            # [{"name", "is_error", "misses"}] in dispatch order;
                                     # misses: int count from result_misses, None = unmeasured
             "stream_ms": [],        # perf_counter wall ms per provider.stream()
+            "llm_timings": [],      # per stream(): llama.cpp timings (prompt_n, cache_n,
+                                    # prompt_ms, predicted_n, predicted_ms) or None
+            "sampling": None,       # what the request asked for and what the server runs with
             "tool_ms": [],          # measured tool dispatch wall times, including errors
             "worker_first_token_ms": None,  # from this worker loop, not from the UI click
             "worker_ms": None,
@@ -613,6 +616,23 @@ class ClaudeWorker(QThread):
         # globals(): a missing ``time`` degrades to an unmeasured (None) stream
         # wall time instead of a NameError inside the artist's turn.
         _perf = getattr(globals().get("time"), "perf_counter", None)
+        # ML report item 2 (2026-12-12): the sampling this turn ran with, so a
+        # seat run and a bench run can be compared. "sent" is what the request
+        # asked for ({} = the server's defaults); "server" is what a local
+        # llama.cpp server reports in /props; max_tokens is the reply cap the
+        # request carries, beside the reply room the history fitter keeps.
+        try:
+            from synapse.core.tool_results import _FIT_REPLY_TOKENS as _reply_room
+            _sent = getattr(self._provider, "_sampling_params", None)
+            _server = getattr(self._provider, "server_sampling", None)
+            ledger["sampling"] = {
+                "sent": _sent() if callable(_sent) else None,
+                "server": _server() if callable(_server) else None,
+                "max_tokens": getattr(self._provider, "_max_tokens", None),
+                "fit_reply_tokens": _reply_room,
+            }
+        except Exception:
+            ledger["sampling"] = None   # bookkeeping only; never fails a turn
         _worker_t0 = _perf() if _perf is not None else None
 
         # R3 (10/1): narration streamed by successive model turns (between tool
@@ -775,6 +795,8 @@ class ClaudeWorker(QThread):
                             ledger["stream_ms"].append(
                                 round((_perf() - stream_t0) * 1000.0, 3)
                                 if stream_t0 is not None else None)
+                            ledger["llm_timings"].append(
+                                getattr(self._provider, "last_timings", None))
                             # A interrupted/failed stream can already have measured tokens.
                             if USAGE_SINK is not None:
                                 try:

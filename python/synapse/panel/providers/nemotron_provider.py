@@ -235,6 +235,24 @@ def _image_part(block):
     raise ValueError("This image format cannot be sent to the selected service. Capture or attach a supported image.")
 
 
+#: llama.cpp ``timings`` fields kept for the turn ledger (2026-12-12, ML
+#: report item 2): tokens actually evaluated vs taken from the prompt cache,
+#: and the server's own milliseconds. Other servers send no ``timings``.
+_TIMING_FIELDS = ("prompt_n", "prompt_ms", "cache_n", "predicted_n", "predicted_ms")
+
+
+def _timings_from_llamacpp(timings):
+    """llama.cpp's ``timings`` object -> the numeric fields above, or None."""
+    if not isinstance(timings, dict):
+        return None
+    out = {}
+    for key in _TIMING_FIELDS:
+        value = timings.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            out[key] = round(value, 3) if isinstance(value, float) else value
+    return out or None
+
+
 def _usage_from_openai(usage):
     """OpenAI ``usage`` (``prompt_tokens`` / ``completion_tokens``) → the
     Anthropic-shaped ``last_usage`` dict, or ``None`` when nothing genuine was
@@ -523,6 +541,8 @@ class NemotronProvider(StreamProvider):
         tool_acc = {}   # index -> {"id","name","arguments"}
         finish = None
         seen_usage = None   # J2: the usage chunk — last wins; it has choices == []
+        seen_timings = None   # llama.cpp ``timings`` — last wins
+        self.last_timings = None
 
         try:
             for raw_line in self._iter_lines(response, should_abort):
@@ -548,6 +568,8 @@ class NemotronProvider(StreamProvider):
                 usage = data.get("usage")
                 if isinstance(usage, dict):
                     seen_usage = usage
+                if isinstance(data.get("timings"), dict):
+                    seen_timings = data["timings"]
                 if "error" in data:
                     raise ModelRequestFailed("Model stream error. Check model access and service limits.")
                 for choice in data.get("choices", []) or []:
@@ -576,6 +598,7 @@ class NemotronProvider(StreamProvider):
             # those tokens were still billed. Nothing reported ⇒ None: "not
             # measured" stays visible, never estimated (the anthropic idiom).
             self.last_usage = _usage_from_openai(seen_usage)
+            self.last_timings = _timings_from_llamacpp(seen_timings)
 
         # Flush the filter: surface any held-back partial-tag tail; warn (don't
         # silently swallow) if the model left a <think> unclosed (truncation).

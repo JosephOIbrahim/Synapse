@@ -63,3 +63,47 @@ def test_body_carries_sampling(monkeypatch):
     monkeypatch.delenv(cp.SEED_ENV)
     body = _prov()._request_body("m", [{"role": "user", "content": "hi"}], [], "s")
     assert "temperature" not in body and "seed" not in body
+
+
+# -- llama.cpp timings (ML report item 2) ------------------------------------
+
+def test_llamacpp_timings_land_on_last_timings():
+    import json
+    from synapse.panel.providers.nemotron_provider import _TIMING_FIELDS
+
+    class _Resp:
+        def __init__(self, data):
+            self._buf = data
+
+        def read(self, n=4096):
+            chunk, self._buf = self._buf[:n], self._buf[n:]
+            return chunk
+
+    final = {"choices": [{"delta": {}, "finish_reason": "stop"}],
+             "timings": {"prompt_n": 37, "cache_n": 10450, "prompt_ms": 812.5,
+                         "predicted_n": 12, "predicted_ms": 400.0, "other": "x"}}
+    lines = ["data: " + json.dumps({"choices": [{"delta": {"content": "ok"}}]}), "",
+             "data: " + json.dumps(final), "", "data: [DONE]", ""]
+    p = _prov()
+    p._parse_sse_stream(_Resp(("\n".join(lines) + "\n").encode()), lambda t: None, lambda: False)
+    assert p.last_timings == {"prompt_n": 37, "cache_n": 10450, "prompt_ms": 812.5,
+                              "predicted_n": 12, "predicted_ms": 400.0}
+    assert set(p.last_timings) <= set(_TIMING_FIELDS)
+
+
+def test_no_timings_is_none():
+    import json
+
+    class _Resp:
+        def __init__(self, data):
+            self._buf = data
+
+        def read(self, n=4096):
+            chunk, self._buf = self._buf[:n], self._buf[n:]
+            return chunk
+
+    lines = ["data: " + json.dumps({"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}]}),
+             "", "data: [DONE]", ""]
+    p = _prov()
+    p._parse_sse_stream(_Resp(("\n".join(lines) + "\n").encode()), lambda t: None, lambda: False)
+    assert p.last_timings is None
