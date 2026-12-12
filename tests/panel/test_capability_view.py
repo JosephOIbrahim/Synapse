@@ -6,7 +6,7 @@ Five surfaces, each tied to a real capability:
    ``last_turn_check`` and a read-back of the scene (fake ``hou`` here).
 2. (declined: the change receipt's node list)
 3. (declined: palette dimming)
-4. The composer's working line names the step while a task runs.
+4. (declined: the working line)
 5. The context line and New conversation (parked, never deleted).
 
 Pure rules first (no Qt), then the panel wiring under offscreen Qt.
@@ -153,15 +153,8 @@ def test_turn_row_by_state_and_never_verified():
         assert "verif" not in cv.turn_row(_record(state=state))[0].lower()
 
 
-# ---------------------------------------------------------------- 4 · step
-def test_step_line_says_only_what_is_known():
-    assert cv.step_line(2, None, "houdini_set_parm", 10, "/stage/key") == \
-        "Round 2 · setting parameters (10) · /stage/key"
-    assert cv.step_line(1, None, waiting=True) == "Round 1 · waiting for the model"
-    assert cv.step_line(None, None, waiting=True) == "Waiting for the model"
-    assert cv.step_line(3, 6, "houdini_create_node", 1) == "Round 3 of 6 · creating nodes"
-    assert cv.step_line(None, None, "synapse_brand_new_tool") == "Brand new tool"
-    assert cv.step_line() == ""
+# ---------------------------------------------------------------- 4 · paths
+def test_detail_path_reads_only_a_whole_path():
     assert cv.detail_path('{"node": "/obj/geo1", "parm": "tx"}') == "/obj/geo1"
     assert cv.detail_path('{"node": "/obj/ge') is None
 
@@ -285,27 +278,6 @@ def test_overflow_build_hda_is_on():
         acts = {a.text(): a for a in menu.actions()}
         assert "New conversation" in acts
         assert acts["Build HDA…"].isEnabled()
-    finally:
-        p.close()
-
-
-@qt
-def test_working_line_takes_the_hint_and_gives_it_back():
-    p = _panel()
-    try:
-        assert p._khint.text() == "Enter sends"
-        p._set_busy(True)
-        p._worker = types.SimpleNamespace(_progress=(2, None), isRunning=lambda: False)
-        p._on_tool_status("houdini_set_parm", "running", '{"node": "/stage/key", "parm": "a"}')
-        p._on_tool_status("houdini_set_parm", "running", '{"node": "/stage/key", "parm": "b"}')
-        assert p._khint.text() == "Round 2 · setting parameters (2) · /stage/key"
-        p._on_activity("Checking the reply against the scene…")
-        assert p._khint.text() == "Round 2 · Checking the reply against the scene…"
-        p._on_activity("Waiting for model response…")
-        assert p._khint.text() == "Round 2 · waiting for the model"
-        p._worker = None
-        p._set_busy(False)
-        assert p._khint.text() == "Enter sends"
     finally:
         p.close()
 

@@ -4558,48 +4558,14 @@ class SynapsePanel(QtWidgets.QWidget):
         face = getattr(self, "_work_face", None)
         if face is not None:
             face.set_activity(text)
-        waiting = isinstance(text, str) and text.startswith("Waiting for model")
-        self._show_step(activity=None if waiting else text, waiting=waiting)
 
-    # -- the working line (composer hints) ---------------------------------
+    # -- the composer hints --------------------------------------------------
     _REST_HINT = "Enter sends"
     _REST_NEWLINE_HINT = "Shift+Enter newline"
-
-    def _show_step(self, tool=None, detail=None, activity=None, waiting=False):
-        """While a task runs, the composer's left hint names the step:
-        'Round 2 · setting parameters (10) · /stage/key_light'. The hint is
-        an instruction ('Enter sends') that means nothing while Send is off,
-        so the working line takes its place and gives it back at the end."""
-        hint = getattr(self, "_khint", None)
-        if hint is None:
-            return
-        try:
-            from synapse.panel import capability_view as cv
-            prog = getattr(getattr(self, "_worker", None), "_progress", None)
-            rnd, total = prog if isinstance(prog, tuple) and len(prog) == 2 else (None, None)
-            if rnd != getattr(self, "_step_round", None):
-                self._step_round, self._step_counts = rnd, {}
-            counts = getattr(self, "_step_counts", None)
-            if counts is None:
-                counts = self._step_counts = {}
-            if tool:
-                counts[tool] = counts.get(tool, 0) + 1
-            if activity:
-                head = cv.step_line(rnd, total)
-                text = "%s \u00b7 %s" % (head, activity) if head else activity
-            else:
-                text = cv.step_line(rnd, total, tool, counts.get(tool),
-                                    cv.detail_path(detail), waiting)
-            self._set_composer_hint(text or "Working")
-            self._step_active = True
-        except Exception as exc:  # noqa: BLE001 -- a hint never breaks a task
-            logger.debug("working line not updated: %s", exc)
 
     def _rest_hints(self):
         """Back to the resting instructions; the right hint carries the
         context line once the window is at least half full."""
-        self._step_round, self._step_counts = None, {}
-        self._step_active = False
         right = self._REST_NEWLINE_HINT
         try:
             from synapse.panel import capability_view as cv
@@ -4832,7 +4798,6 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_tool_status(self, name, phase, _detail):
         if phase == "running":
             self._last_tool = name          # C8: remember what's in flight for Stop
-            self._show_step(tool=name, detail=_detail)
             # H3b: also remember WHERE. _detail is json.dumps(tool_input)[:120]
             # — often truncated, so the reader handles fragments (direct_tool).
             if extract_node_path is not None:
@@ -4910,6 +4875,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._set_work_substate("done")
             self._stopping = False
             self._turn_state = "done"
+            # The context line takes this task's figure (the working line
+            # that used to trigger this was declined).
+            self._rest_hints()
         elif busy:
             self._turn_state = "working"
         else:
@@ -4944,12 +4912,6 @@ class SynapsePanel(QtWidgets.QWidget):
             phrase = None
         self._set_header(status, phrase)
         self._render_token_state()
-        # The working line (composer hint) goes back to its instructions the
-        # moment the panel is no longer working, whatever ended the task.
-        if not getattr(self, "_was_busy", False) and getattr(self, "_step_active", False):
-            rest = getattr(self, "_rest_hints", None)
-            if rest is not None:
-                rest()
 
     def _render_token_state(self):
         """Keep liveness metadata and truthful tooltips on the model selector.

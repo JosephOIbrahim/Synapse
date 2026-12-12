@@ -8,8 +8,8 @@ headless; the panel supplies the labels and menus):
    the scene on the UI thread (nodes still there, parms as set). It names
    what it checked against and never says "verified".
 2. (declined: palette row availability)
-3. ``step_line`` - the working line: round, what the model is doing in the
-   artist's words, how many calls of that kind, and where.
+3. (declined: the working line) ``tool_words`` remains for the turn row;
+   ``detail_path`` is kept but has no caller left.
 4. ``context_line`` - how full the model's window was on its last call, from
    the provider's own figures only (UNKNOWN stays empty), and when to start
    a new conversation.
@@ -324,7 +324,7 @@ def no_change_line(failed=0, warned=0):
 
 
 # ---------------------------------------------------------------------------
-# 3 · the working line
+# 3 · tool words and paths (the working line was declined)
 # ---------------------------------------------------------------------------
 
 # Tool -> what the artist sees it doing. Unlisted tools read as their name
@@ -364,33 +364,6 @@ def detail_path(detail):
         return None
     m = _PATH.search(detail)
     return m.group(1) if m else None
-
-
-def step_line(round_no=None, rounds=None, tool=None, count=None, path=None, waiting=False):
-    """'Round 2 of 6 · setting parameters (10) · /stage/key_light'.
-
-    Every part is optional and only a real value is shown: no round when the
-    worker did not report one, no count below 2, no path the summary lacked.
-    ``waiting`` (the model is thinking, no tool in flight) reads
-    'waiting for the model'. Returns '' when there is nothing true to say.
-    """
-    parts = []
-    r, total = _count(round_no), _count(rounds)
-    if r and total:
-        parts.append("Round %d of %d" % (r, total))
-    elif r:
-        parts.append("Round %d" % r)
-    if waiting:
-        parts.append("waiting for the model")
-    else:
-        words = tool_words(tool)
-        if words:
-            n = _count(count)
-            parts.append("%s (%d)" % (words, n) if n and n > 1 else words)
-        if isinstance(path, str) and path.startswith("/"):
-            parts.append(path)
-    text = " · ".join(parts)
-    return text[:1].upper() + text[1:]
 
 
 # ---------------------------------------------------------------------------
