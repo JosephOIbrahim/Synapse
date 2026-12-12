@@ -175,6 +175,9 @@ if HWEBSERVER_AVAILABLE:
 
             self._client_id = _next_client_id()
             self._session_id = None
+            # The peer address, for the roleless halt/stop record only.
+            from synapse.server.panel_identity import safe_request_peer
+            self._peer = safe_request_peer(req)
             self._ws_id = _client_counter
             self._authenticated = False
             await self.accept()
@@ -287,6 +290,11 @@ if HWEBSERVER_AVAILABLE:
                         sequence=command.sequence,
                     ).to_json(), is_binary=False)
                     return
+                # A halt or stop from this roleless transport is open by design;
+                # record the peer and the time.
+                from synapse.server.rbac import record_roleless_kill_switch
+                record_roleless_kill_switch(
+                    command.type, None, getattr(self, "_peer", None), "synapse-ws")
 
                 # Ping/health bypass rate limiting
                 if command.type in ("ping", "get_health"):

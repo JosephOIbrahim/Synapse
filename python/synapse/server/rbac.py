@@ -9,9 +9,13 @@ for existing single-user setups.
 """
 
 import fnmatch
+import logging
 import os
+from datetime import datetime, timezone
 from enum import Enum
 from typing import FrozenSet, Optional, Set
+
+logger = logging.getLogger(__name__)
 
 
 class Role(Enum):
@@ -284,6 +288,40 @@ def rbac_refusal(role: Optional[Role], command_type: str,
     if role is None:
         return f"This client has no role and doesn't have permission for '{what}'"
     return f"Your role ({role.value}) doesn't have permission for '{what}'"
+
+
+def is_kill_switch(command_type: str) -> bool:
+    """True for the halt and stop commands every caller may send."""
+    return command_type in _KILL_SWITCHES
+
+
+def record_roleless_kill_switch(command_type: str, role: Optional[Role],
+                                peer: Optional[str], transport: str) -> bool:
+    """Log a halt or stop sent by a caller with no role: its peer and the UTC time.
+
+    ``emergency_halt`` and ``render_stop`` stay open to a keyed caller with no
+    role, by design, in every deploy mode. Each one is written to this module's
+    log and to the audit log with the peer address (``"unknown"`` when the
+    transport exposes none), the time and the transport. Returns True when it
+    recorded the call. Never raises into the caller's dispatch.
+    """
+    if role is not None or not is_kill_switch(command_type):
+        return False
+    when = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    who = str(peer) if peer else "unknown"
+    logger.warning("Roleless %s from peer %s at %s via %s", command_type, who, when, transport)
+    try:
+        from ..core.audit import AuditCategory, AuditLevel, audit_log
+        audit_log().log(
+            operation=command_type,
+            message=f"Roleless {command_type} from peer {who} at {when} via {transport}",
+            level=AuditLevel.WARNING,
+            category=AuditCategory.GATE,
+            input_data={"peer": who, "time_utc": when, "transport": transport, "role": None},
+        )
+    except (ImportError, OSError, ValueError, TypeError, RuntimeError) as exc:
+        logger.warning("No audit entry for the roleless %s: %s", command_type, type(exc).__name__)
+    return True
 
 
 # Role hierarchy for comparison

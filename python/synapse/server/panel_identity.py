@@ -35,6 +35,7 @@ PANEL_ROLE = Role.ARTIST
 
 _TOKEN = secrets.token_urlsafe(32)
 _CALLER_ROLE: ContextVar[Optional[Role]] = ContextVar("synapse_mcp_caller_role", default=None)
+_CALLER_PEER: ContextVar[Optional[str]] = ContextVar("synapse_mcp_caller_peer", default=None)
 
 # Ways a transport request may expose its peer, tried in order. Never a header.
 _PEER_ATTRS = ("clientAddress", "remoteAddress", "client_address", "remote_addr", "peer")
@@ -108,16 +109,33 @@ def role_for_request(request, header_lookup) -> Optional[Role]:
     return panel_role_for(header_lookup(request, PANEL_HEADER), peer)
 
 
+def safe_request_peer(request) -> Optional[str]:
+    """``request_peer`` for logging: any accessor error gives None, never raises."""
+    try:
+        return request_peer(request)
+    except Exception as exc:  # logging only; role_for_request decides the role
+        logger.warning("The peer accessor raised %s; peer logged as unknown.",
+                       type(exc).__name__)
+        return None
+
+
 @contextmanager
-def caller_role(role: Optional[Role]) -> Iterator[None]:
-    """Bind the caller's role for the duration of one /mcp request."""
+def caller_role(role: Optional[Role], peer: Optional[str] = None) -> Iterator[None]:
+    """Bind the caller's role (and peer address, for the audit) for one /mcp request."""
     token = _CALLER_ROLE.set(role)
+    peer_token = _CALLER_PEER.set(peer)
     try:
         yield
     finally:
+        _CALLER_PEER.reset(peer_token)
         _CALLER_ROLE.reset(token)
 
 
 def current_caller_role() -> Optional[Role]:
     """The role bound for the current /mcp request, or None (no role)."""
     return _CALLER_ROLE.get()
+
+
+def current_caller_peer() -> Optional[str]:
+    """The peer address bound for the current /mcp request, or None (unknown)."""
+    return _CALLER_PEER.get()

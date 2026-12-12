@@ -1183,8 +1183,9 @@ try:
             session_id = _request_header(request, "Mcp-Session-Id")
             # The in-process panel proves itself with its per-process secret over
             # loopback and gets the artist's role; every other caller has none.
-            from ..server.panel_identity import caller_role, role_for_request
-            with caller_role(role_for_request(request, _request_header)):
+            from ..server.panel_identity import caller_role, role_for_request, safe_request_peer
+            with caller_role(role_for_request(request, _request_header),
+                             peer=safe_request_peer(request)):
                 response_body, headers = server.handle_request(body, session_id)
             data, status, content_type, extra = _post_response(response_body, headers)
             resp = hwebserver.Response(data, status=status, content_type=content_type)

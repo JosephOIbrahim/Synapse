@@ -47,7 +47,7 @@ from ..mcp.read_only_mode import refusal_for_command as _read_only_refusal_for_c
 from ..mcp.read_only_mode import tool_for_command as _read_only_tool_for_command
 from ..mcp.session import WEBSOCKET_CLIENT, schedule_session_end
 from ..core.outcomes import info as _outcome
-from .rbac import Role, is_rbac_enabled, rbac_refusal
+from .rbac import Role, is_kill_switch, is_rbac_enabled, rbac_refusal, record_roleless_kill_switch
 from .sessions import (
     SessionManager,
     DeployConfig,
@@ -71,6 +71,14 @@ from ..session.tracker import get_bridge
 from .bridge_endpoint import publish_endpoint, clear_endpoint
 
 logger = logging.getLogger("synapse.server")
+
+
+def _websocket_peer(websocket):
+    """The connection's peer host, for the roleless halt/stop record; None if unknown."""
+    address = getattr(websocket, "remote_address", None)
+    if isinstance(address, (tuple, list)) and address:
+        address = address[0]
+    return str(address) if address else None
 
 
 # D3 — process-wide live-server registry. start() registers, stop() deregisters.
@@ -744,6 +752,15 @@ class SynapseServer:
                     return
                 if user_session is not None:
                     manager.touch(user_session.session_id)
+
+            if is_kill_switch(command.type):
+                # A halt or stop from a caller with no role is open by design;
+                # record the peer and the time (local mode included).
+                manager = self._session_manager
+                user_session = manager.get_by_client(client_id) if manager is not None else None
+                record_roleless_kill_switch(
+                    command.type, user_session.role if user_session is not None else None,
+                    _websocket_peer(websocket), "websocket")
 
             # BP12 item 12: SYNAPSE_MCP_READ_ONLY fences external clients to the
             # tools that are read-only under both gating sets. A command that is

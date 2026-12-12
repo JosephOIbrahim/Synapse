@@ -15,8 +15,8 @@ This module re-exports the public API that server.py and mcp_server.py consume.
 import time
 
 from ..core.protocol import SynapseCommand
-from ..server.rbac import rbac_refusal
-from ..server.panel_identity import current_caller_role
+from ..server.rbac import rbac_refusal, record_roleless_kill_switch
+from ..server.panel_identity import current_caller_peer, current_caller_role
 
 # =========================================================================
 # Import everything from the canonical tool registry
@@ -122,6 +122,8 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
         error_text = rbac_refusal(current_caller_role(), cmd_type, arguments)
         if error_text is not None:
             return {"content": [{"type": "text", "text": error_text}], "isError": True}
+        # A halt or stop from a caller with no role is open by design; record who.
+        record_roleless_kill_switch(cmd_type, current_caller_role(), current_caller_peer(), "mcp")
         payload = payload_fn(arguments)
 
         # Create a SynapseCommand and dispatch through the handler
