@@ -51,9 +51,13 @@ def _is_loopback(address: str) -> bool:
     if host.lower() == "localhost":
         return True
     try:
-        return ipaddress.ip_address(host).is_loopback
+        ip = ipaddress.ip_address(host)
     except ValueError:
         return False
+    # A dual-stack listener may report an IPv4 peer as ::ffff:127.0.0.1; older
+    # Pythons (Houdini's 3.11 build) don't call that loopback, so unwrap it.
+    mapped = getattr(ip, "ipv4_mapped", None)
+    return (mapped or ip).is_loopback
 
 
 def request_peer(request) -> Optional[str]:

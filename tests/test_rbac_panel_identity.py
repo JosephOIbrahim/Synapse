@@ -68,7 +68,8 @@ def test_local_mode_passes_with_or_without_panel_identity(monkeypatch, handler, 
 
 # --- studio mode: the panel can build ----------------------------------------
 
-@pytest.mark.parametrize("peer", ["127.0.0.1", "::1", "[::1]:51234", "127.0.0.1:51234", "localhost", None])
+@pytest.mark.parametrize("peer", ["127.0.0.1", "::1", "[::1]:51234", "127.0.0.1:51234", "localhost",
+                                  "::ffff:127.0.0.1", "[::ffff:127.0.0.1]:5000", None])
 @pytest.mark.parametrize("tool", WRITE_TOOLS)
 def test_studio_panel_over_loopback_gets_artist(monkeypatch, handler, tool, peer):
     monkeypatch.setenv("SYNAPSE_DEPLOY_MODE", "studio-lan")
@@ -97,7 +98,7 @@ def test_studio_caller_without_the_secret_is_a_viewer(monkeypatch, handler, head
     handler.handle.assert_not_called()
 
 
-@pytest.mark.parametrize("peer", ["10.0.0.5", "192.168.1.20:40000", "[2001:db8::1]:9", "evil.example"])
+@pytest.mark.parametrize("peer", ["10.0.0.5", "192.168.1.20:40000", "[2001:db8::1]:9", "evil.example", "::ffff:10.0.0.5"])
 def test_studio_secret_from_a_lan_peer_is_refused(monkeypatch, handler, peer):
     monkeypatch.setenv("SYNAPSE_DEPLOY_MODE", "studio-lan")
     request = _Request({pid.PANEL_HEADER: pid.panel_token()}, peer)

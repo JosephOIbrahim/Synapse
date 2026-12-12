@@ -10,15 +10,27 @@ from synapse.panel.bridge_adapter import _READ_ONLY_TOOLS  # noqa: E402
 
 COMMANDS = sorted({entry[0] for entry in TOOL_DISPATCH.values()})
 
+# Registered commands deliberately above artist tier. Add a tool here (with its
+# reason) instead of demoting it to artist to make the tier test pass.
+ABOVE_ARTIST = {
+    # "run_recipe": "lead and above, pinned in rbac._LEAD_COMMANDS",
+}
 
-@pytest.mark.parametrize("command", COMMANDS)
+# Read-only for the panel's bridge, but not safe for a roleless caller.
+READ_ONLY_BUT_ARTIST = {
+    "cops_analyze_render": "forces a COP cook on the main thread",
+}
+
+
+@pytest.mark.parametrize("command", [c for c in COMMANDS if c not in ABOVE_ARTIST])
 def test_every_registered_command_is_artist_tier(command):
     assert check_permission(Role.ARTIST, command), (
         f"'{command}' is registered but has no tier in rbac.py; add it to "
         "_VIEWER_TOOL_COMMANDS (read-only) or _ARTIST_TOOL_COMMANDS")
 
 
-@pytest.mark.parametrize("tool", sorted(t for t in TOOL_DISPATCH if t in _READ_ONLY_TOOLS))
+@pytest.mark.parametrize("tool", sorted(t for t in TOOL_DISPATCH
+                                         if t in _READ_ONLY_TOOLS and t not in READ_ONLY_BUT_ARTIST))
 def test_read_only_tools_are_viewer_tier(tool):
     assert check_permission(Role.VIEWER, TOOL_DISPATCH[tool][0])
 
@@ -35,3 +47,10 @@ def test_viewer_cannot_run_writing_tools(tool):
 @pytest.mark.parametrize("command", ["server_config", "reload_config", "manage_users"])
 def test_admin_and_lead_gates_unchanged(command):
     assert not check_permission(Role.ARTIST, command)
+
+
+@pytest.mark.parametrize("tool", sorted(READ_ONLY_BUT_ARTIST))
+def test_read_only_exceptions_are_artist_not_viewer(tool):
+    command = TOOL_DISPATCH[tool][0]
+    assert check_permission(Role.ARTIST, command)
+    assert not check_permission(Role.VIEWER, command)

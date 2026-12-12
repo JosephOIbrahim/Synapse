@@ -93,11 +93,14 @@ _ARTIST_COMMANDS: FrozenSet[str] = frozenset({
 # registered tool is artist tier. tests/test_rbac_tool_tiers.py fails when a
 # newly registered tool has no tier.
 _VIEWER_TOOL_COMMANDS: FrozenSet[str] = frozenset({
-    "assess_render_ready", "cops_analyze_render", "cops_read_layer_info",
+    "assess_render_ready", "cops_read_layer_info",
     "hda_list", "network_explain", "query_prims", "render_farm_status",
     "solaris_validate_ordering",
 })
 _ARTIST_TOOL_COMMANDS: FrozenSet[str] = frozenset({
+    # Read-only in the panel's sense, but it force-cooks the COP node on the
+    # main thread, so a roleless caller may not run it.
+    "cops_analyze_render",
     "autonomous_render", "configure_light_linking", "configure_render_passes",
     "cops_bake_textures", "cops_batch_cook", "cops_composite_aovs", "cops_connect",
     "cops_create_copnet", "cops_create_network", "cops_create_node",
