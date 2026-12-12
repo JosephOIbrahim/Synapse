@@ -285,6 +285,41 @@ def _no_armed_freeze_chain():
         pass
 
 
+@pytest.fixture
+def panel_class():
+    """``SynapsePanel`` for tests that run its real methods on a fake ``self``.
+
+    This file's own Qt stand-in (tests/qt_stub_window.py), so the result never
+    depends on which test file ran first. With real, file-backed PySide6
+    (hython) nothing is planted and the real class is used. Without it, a rich
+    in-memory PySide6 stub is live only while synapse_panel imports, then
+    removed by identity. A synapse_panel left in sys.modules by another file's
+    thinner stub, whose SynapsePanel is not a real class, is imported again
+    under this stand-in.
+
+    Covers: the panel's own Python (session store moves, Save As follow-up,
+    the messages it posts) on an object standing in for the panel. Cannot
+    cover: widgets, layout, signals, painting or anything that needs a
+    QApplication; those tests stay under @qt and run only with real Qt."""
+    tests_dir = os.path.dirname(_HERE)
+    if tests_dir not in sys.path:
+        sys.path.insert(0, tests_dir)
+    from qt_stub_window import qt_stub_window
+
+    def _real(module):
+        cls = getattr(module, "SynapsePanel", None)
+        return isinstance(cls, type) and "_follow_save_as" in vars(cls)
+
+    with qt_stub_window():
+        from synapse.panel import synapse_panel as module
+        if not _real(module):
+            sys.modules.pop("synapse.panel.synapse_panel", None)
+            import importlib
+            module = importlib.import_module("synapse.panel.synapse_panel")
+    assert _real(module), "SynapsePanel did not import as a real class"
+    return module.SynapsePanel
+
+
 def _panel():
     _app()
     from synapse.panel.synapse_panel import SynapsePanel
@@ -601,9 +636,9 @@ def test_restore_leaves_an_unreadable_parked_file_in_place(tmp_path):
         assert json.load(fh)[0]["content"] == "live"
 
 
-def test_save_as_that_fails_partway_never_writes_over_the_destination(tmp_path, monkeypatch):
+def test_save_as_that_fails_partway_never_writes_over_the_destination(tmp_path, monkeypatch,
+                                                                     panel_class):
     from synapse.server import session_store as ss
-    from synapse.panel import synapse_panel as sp
     src = str(tmp_path / "a" / "conversation.json")
     dst = str(tmp_path / "b" / "conversation.json")
     ss.save_conversation([{"role": "user", "content": "src"}], path=src)
@@ -628,7 +663,7 @@ def test_save_as_that_fails_partway_never_writes_over_the_destination(tmp_path, 
         _conversation_rebind_pending=False, _conversation_path=src,
         _messages=[{"role": "user", "content": "src"}, {"role": "assistant", "content": "more"}],
         _chat=types.SimpleNamespace(append_system_message=said.append))
-    sp.SynapsePanel._follow_save_as(fake)
+    panel_class._follow_save_as(fake)
     monkeypatch.setattr(ss.os, "replace", real)
     monkeypatch.setattr(ss.shutil, "move", real_move)
     with open(dst, encoding="utf-8") as fh:
