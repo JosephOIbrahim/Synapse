@@ -86,6 +86,36 @@ _ARTIST_COMMANDS: FrozenSet[str] = frozenset({
     "project_setup", "memory_write", "evolve_memory",
 })
 
+
+# Registered tools that had no tier, so only admin could run them under studio
+# RBAC (found 2026-12-12 when /mcp gained its role check). Read-only tools
+# (panel.bridge_adapter._READ_ONLY_TOOLS) are viewer tier; every other
+# registered tool is artist tier. tests/test_rbac_tool_tiers.py fails when a
+# newly registered tool has no tier.
+_VIEWER_TOOL_COMMANDS: FrozenSet[str] = frozenset({
+    "assess_render_ready", "cops_analyze_render", "cops_read_layer_info",
+    "hda_list", "network_explain", "query_prims", "render_farm_status",
+    "solaris_validate_ordering",
+})
+_ARTIST_TOOL_COMMANDS: FrozenSet[str] = frozenset({
+    "autonomous_render", "configure_light_linking", "configure_render_passes",
+    "cops_bake_textures", "cops_batch_cook", "cops_composite_aovs", "cops_connect",
+    "cops_create_copnet", "cops_create_network", "cops_create_node",
+    "cops_create_solver", "cops_growth_propagation", "cops_pixel_sort",
+    "cops_procedural_texture", "cops_reaction_diffusion", "cops_set_opencl",
+    "cops_slap_comp", "cops_stamp_scatter", "cops_stylize",
+    "cops_temporal_analysis", "cops_to_materialx", "cops_wetmap",
+    "create_point_instancer", "create_textured_material", "doctor", "hda_create",
+    "hda_package", "hda_promote_parm", "hda_set_help", "instantiate_graph",
+    "manage_collection", "manage_variant_set", "matlib_bind", "propose_graph",
+    "redo", "render_farm_cancel", "render_progressively", "render_sequence",
+    "safe_render", "set_payload_loadstate", "set_usd_primvar", "shot_render_ready",
+    "sleep_pass", "solaris_assemble_chain", "solaris_build_graph",
+    "solaris_component_builder", "solaris_create_variants",
+    "solaris_import_megascans", "solaris_scene_template", "solaris_set_purpose",
+    "solaris_shotsetup_karma_xpu", "undo", "write_report",
+})
+
 # User management commands available to LEAD and above
 _LEAD_COMMANDS: FrozenSet[str] = frozenset({
     "manage_users",
@@ -107,13 +137,17 @@ _ADMIN_COMMANDS: FrozenSet[str] = frozenset({
 # Per-role allow sets (with wildcard patterns)
 ROLE_PERMISSIONS: dict[str, tuple[FrozenSet[str], list[str]]] = {
     # (exact commands, wildcard patterns)
-    "viewer": (_VIEWER_COMMANDS, ["inspect_*", "get_*", "tops_get_*", "tops_query_*"]),
+    "viewer": (
+        _VIEWER_COMMANDS | _VIEWER_TOOL_COMMANDS,
+        ["inspect_*", "get_*", "tops_get_*", "tops_query_*"],
+    ),
     "artist": (
-        _VIEWER_COMMANDS | _ARTIST_COMMANDS,
+        _VIEWER_COMMANDS | _VIEWER_TOOL_COMMANDS | _ARTIST_COMMANDS | _ARTIST_TOOL_COMMANDS,
         ["inspect_*", "get_*", "tops_*", "memory_*"],
     ),
     "lead": (
-        _VIEWER_COMMANDS | _ARTIST_COMMANDS | _LEAD_COMMANDS,
+        _VIEWER_COMMANDS | _VIEWER_TOOL_COMMANDS | _ARTIST_COMMANDS | _ARTIST_TOOL_COMMANDS
+        | _LEAD_COMMANDS,
         ["inspect_*", "get_*", "tops_*", "memory_*", "manage_*", "list_*"],
     ),
     "admin": (
