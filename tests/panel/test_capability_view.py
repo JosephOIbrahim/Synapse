@@ -2,8 +2,8 @@
 
 Five surfaces, each tied to a real capability:
 
-1. Scene stamp under a finished turn, from the worker's ``scene_check``
-   record (5.105.7 fact-sheet rewrite contract) and the change count.
+1. The receipt line under a finished turn, from the worker's
+   ``last_turn_check`` and a read-back of the scene (fake ``hou`` here).
 2. The change receipt lists the nodes a turn changed; a row selects them.
 3. Palette rows whose tool the panel's model cannot run are dimmed with the
    reason, and picking one sends nothing.
@@ -30,33 +30,128 @@ import pytest
 from synapse.panel import capability_view as cv
 
 
-# ---------------------------------------------------------------- 1 · stamp
-def test_stamp_names_the_source_and_never_claims_verification():
-    text, tone = cv.scene_stamp({"state": "rewritten", "why": None, "nodes_read": 4, "sheet_cut": 0}, 3)
-    assert text == "Written from the scene · 4 nodes read" and tone == "ok"
-    assert cv.scene_stamp({"state": "rewritten", "nodes_read": 1}, 0)[0].endswith("1 node read")
-    assert cv.scene_stamp({"state": "rewritten", "nodes_read": 0}, 0)[0] == "Written from the scene"
-    for state in ("rewritten", "shown_as_written", "not_checked"):
-        stamp = cv.scene_stamp({"state": state, "why": "unread", "nodes_read": 2}, 2)
-        low = stamp[0].lower()
-        assert "verified" not in low and "checked ·" not in low and "correct" not in low
+# ---------------------------------------------------------------- 1 · turn check
+class _Parm:
+    def __init__(self, value, locked=False, expr=None, menu=(), labels=()):
+        self.value, self.locked, self.expr = value, locked, expr
+        self.menu, self.labels = menu, labels
+
+    def isLocked(self):
+        return self.locked
+
+    def expression(self):
+        if self.expr is None:
+            raise RuntimeError("no expression")
+        return self.expr
+
+    def menuItems(self):
+        return self.menu
+
+    def menuLabels(self):
+        return self.labels
+
+    def evalAsString(self):
+        return str(self.value)
+
+    def unexpandedString(self):
+        return str(self.value)
+
+    def eval(self):
+        return self.value
 
 
-def test_a_skipped_check_is_shown_with_its_reason():
-    text, tone = cv.scene_stamp({"state": "shown_as_written", "why": "last_round"}, 2)
-    assert text == "Shown as written · the round limit was reached" and tone == "warn"
-    # An unknown code never leaks to the artist.
-    assert cv.scene_stamp({"state": "shown_as_written", "why": "zzz"}, 0)[0] == \
-        "Shown as written · the check did not finish"
+class _Node:
+    def __init__(self, parms):
+        self.parms = parms
+
+    def parm(self, name):
+        return self.parms.get(name)
+
+    def parmTuple(self, name):
+        return None
 
 
-def test_changes_with_no_check_say_so_and_a_plain_answer_gets_nothing():
-    # No record = no checker in this build: no stamp, not a line on every turn.
-    assert cv.scene_stamp(None, 2) is None
-    assert cv.scene_stamp({"state": "not_checked"}, 1) == ("Not checked against the scene", "warn")
-    assert cv.scene_stamp(None, 0) is None
-    assert cv.scene_stamp({"state": "not_checked"}, None) is None
-    assert cv.scene_stamp("garbage", True) is None      # bool is never a count
+class _Hou:
+    def __init__(self, nodes):
+        self.nodes = nodes
+
+    def node(self, path):
+        return self.nodes.get(path)
+
+
+def _record(**kw):
+    rec = {"version": 1, "state": "changed", "stop_reason": "", "made": [], "changed": [],
+           "set": [], "failed": [], "unbacked": {}, "source": "calls"}
+    rec.update(kw)
+    return rec
+
+
+def test_turn_check_reads_only_its_own_contract():
+    assert cv.turn_check(_record()) is not None
+    assert cv.turn_check(_record(version=2)) is None
+    assert cv.turn_check(_record(state="rewritten")) is None
+    assert cv.turn_check(None) is None
+
+
+def test_readback_finds_missing_equal_differing_and_not_compared():
+    hou = _Hou({
+        "/stage/key": _Node({
+            "intensity": _Parm(5.00001),          # equal within tolerance
+            "exposure": _Parm(2.0),               # differs
+            "color": _Parm(1.0, expr="ch('x')"),  # expression: not compared
+            "kind": _Parm("rect", menu=("rect", "disk"), labels=("Rectangle", "Disk")),
+            "frozen": _Parm(1.0, locked=True),    # locked: not compared
+            "count": _Parm(3),
+        }),
+    })
+    rec = _record(made=["/stage/key", "/stage/gone"], changed=["/stage/key"], set=[
+        {"node": "/stage/key", "parm": "intensity", "value": 5},
+        {"node": "/stage/key", "parm": "exposure", "value": 1.5},
+        {"node": "/stage/key", "parm": "color", "value": 1.0},
+        {"node": "/stage/key", "parm": "kind", "value": "Rectangle"},   # label, not token
+        {"node": "/stage/key", "parm": "frozen", "value": 0.0},
+        {"node": "/stage/key", "parm": "nope", "value": 1},             # missing parm
+        {"node": "/stage/key", "parm": "count", "value": "3"},          # "3" for an int
+    ])
+    rb = cv.scene_readback(rec, hou)
+    assert rb["missing"] == ["/stage/gone"]
+    assert rb["differs"] == [("/stage/key", "exposure", 1.5, 2.0)]
+    assert rb["not_compared"] == 4 and rb["complete"]
+
+
+def test_readback_budget_never_calls_unreached_work_a_difference():
+    ticks = iter([0.0] + [1.0] * 50)
+    hou = _Hou({"/a": _Node({"x": _Parm(9.0)})})
+    rec = _record(made=["/a"], set=[{"node": "/a", "parm": "x", "value": 1.0}])
+    rb = cv.scene_readback(rec, hou, clock=lambda: next(ticks))
+    assert not rb["complete"] and rb["differs"] == [] and rb["not_compared"] == 1
+
+
+def test_turn_row_by_state_and_never_verified():
+    text, tone, _ = cv.turn_row(_record(made=["/stage/key"], changed=["/stage/key", "/stage/fill"]),
+                                {"missing": [], "differs": [], "not_compared": 0})
+    assert text == "1 made, 1 changed · Checked against this turn's calls and the scene" and tone == "ok"
+    text, tone, _ = cv.turn_row(_record(state="unchanged"))
+    assert text == "SYNAPSE made no changes this turn · Checked against this turn's calls"
+    assert tone == "muted"
+    text, tone, rows = cv.turn_row(_record(state="failed", failed=[
+        {"tool": "houdini_create_node", "node": "/stage", "why": "unknown node type 'lite'"},
+        {"tool": "houdini_set_parm", "node": "/stage/key", "why": "no parm 'energy'"}]))
+    assert text.startswith("Creating nodes on /stage failed: unknown node type 'lite'") and tone == "warn"
+    assert rows == [("/stage/key", "Setting parameters on /stage/key failed: no parm 'energy'")]
+    text, tone, _ = cv.turn_row(_record(state="stopped", stop_reason="rounds_cap", made=["/a"]))
+    assert text == ("Stopped at the round limit · 1 made before the stop · the request is "
+                    "not finished · Checked against this turn's calls") and tone == "warn"
+    assert cv.turn_row(_record(state="stopped", stop_reason="artist"))[0].startswith(
+        "Stopped by you · the request is not finished")
+    assert cv.turn_row(_record(state="stopped", stop_reason="zzz"))[0].startswith("Stopped ·")
+    text, tone, rows = cv.turn_row(_record(made=["/a"], unbacked={"display": "x"}),
+                                   {"missing": ["/a"], "differs": [("/a", "x", 1, 2)], "not_compared": 2})
+    assert "1 node not in the scene" in text and "1 value not as set" in text
+    assert "2 not compared" in text and "the reply claims work no call did" in text
+    assert rows == [("/a", "not in the scene"), ("/a", "x set to 1, reads 2")]
+    for state in cv.TURN_STATES:
+        assert "verif" not in cv.turn_row(_record(state=state))[0].lower()
 
 
 # ---------------------------------------------------------------- 2 · receipt
@@ -260,7 +355,7 @@ def test_working_line_takes_the_hint_and_gives_it_back():
 
 
 @qt
-def test_receipt_lists_changed_nodes_and_carries_the_stamp():
+def test_receipt_lists_changed_nodes_and_carries_the_turn_check(monkeypatch):
     p = _panel()
     try:
         p._turn_tools = [
@@ -269,26 +364,37 @@ def test_receipt_lists_changed_nodes_and_carries_the_stamp():
             ("synapse_inspect_scene", "ok", "{}"),
         ]
         credit = p._turn_evidence()[0]
-        p._fill_turn_receipt(p._turn_changes(credit),
-                             {"state": "rewritten", "why": None, "nodes_read": 2, "sheet_cut": 0})
+        # Houdini named the node key1: the check's real path is listed.
+        rec = _record(made=["/stage/key1"], changed=["/stage/key1"],
+                      set=[{"node": "/stage/key1", "parm": "x", "value": 1}])
+        hou = sys.modules["hou"]
+        monkeypatch.setattr(hou, "node", _Hou({"/stage/key1": _Node({"x": _Parm(1)})}).node,
+                            raising=False)
+        p._fill_turn_receipt(p._turn_changes(credit), rec)
         _app().processEvents()
         assert p._receipt_badge.text() == "2 CHANGES"
-        assert p._receipt_stamp.text() == "Written from the scene · 2 nodes read"
+        assert p._receipt_stamp.text() == \
+            "1 made · Checked against this turn's calls and the scene"
         assert p._receipt_toggle.isVisible() and p._receipt_list.isHidden()
         p._toggle_receipt_list()
         rows = [b.text() for b in p._receipt_list.findChildren(QtWidgets.QAbstractButton)]
-        assert rows == ["created, edited   /stage/key"]
-        # A turn with no changes still shows the row, saying so, without
-        # badge or REVERT.
+        assert rows == ["created   /stage/key1"]
+        # The scene half failing falls back to the calls-only line.
+        monkeypatch.setattr(hou, "node", lambda _p: 1 / 0, raising=False)
+        p._fill_turn_receipt(p._turn_changes(credit), rec)
+        assert p._receipt_stamp.text() == "1 made · Checked against this turn's calls"
+        # No check from the worker: dispatch log only.
         p._fill_turn_receipt([], None)
         assert not p._turn_receipt.isHidden() and p._receipt_badge.isHidden()
         assert p._receipt_revert.isHidden()
         assert p._receipt_stamp.text() == "SYNAPSE made no changes this turn"
         assert p._receipt_stamp.property("tone") == "muted"
-        # A skipped check with nothing changed carries both lines.
-        p._fill_turn_receipt([], {"state": "shown_as_written", "why": "unread"})
-        assert p._receipt_stamp.text().startswith("SYNAPSE made no changes this turn · Shown as written")
+        # A failure row with no node is plain text, not a button.
+        p._fill_turn_receipt([], _record(state="failed", failed=[
+            {"tool": "a", "node": "/x", "why": "w"}, {"tool": "b", "node": "", "why": "v"}]))
         assert p._receipt_stamp.property("tone") == "warn"
+        p._toggle_receipt_list()
+        assert [b.text() for b in p._receipt_list.findChildren(QtWidgets.QAbstractButton)] == []
     finally:
         p.close()
 
@@ -530,3 +636,40 @@ def test_save_as_that_fails_partway_never_writes_over_the_destination(tmp_path, 
     with open(src, encoding="utf-8") as fh:
         assert len(json.load(fh)) == 2                       # live chat saved at the source
     assert fake._conversation_path == src and said
+
+
+def test_readback_compares_a_list_value_component_by_component():
+    class _Tuple:
+        def eval(self):
+            return (1.0, 0.5, 0.25)
+
+    node = _Node({})
+    node.parmTuple = lambda name: _Tuple() if name == "color" else None
+    hou = _Hou({"/l": node})
+    ok = cv.scene_readback(_record(set=[{"node": "/l", "parm": "color", "value": [1, 0.5, 0.25]}]), hou)
+    bad = cv.scene_readback(_record(set=[{"node": "/l", "parm": "color", "value": [1, 0.5, 0.3]}]), hou)
+    assert ok["differs"] == [] and ok["not_compared"] == 0
+    assert bad["differs"] == [("/l", "color", [1, 0.5, 0.3], [1.0, 0.5, 0.25])]
+
+
+def test_the_worker_record_drives_the_row_end_to_end():
+    """Contract check against the worker half (panel/turn_check.py): a real
+    record, built from calls, read back against a fake scene."""
+    T = pytest.importorskip("synapse.panel.turn_check")
+    use = {"type": "tool_use", "id": "c1", "name": "houdini_set_parm",
+           "input": {"node": "/stage/key", "parm": "exposure", "value": 2.0}}
+    res = {"type": "tool_result", "tool_use_id": "c1", "is_error": False,
+           "content": json.dumps({"node": "/stage/key", "parm": "exposure", "value": 2.0,
+                                  "observed": 2.0, "mismatch": False})}
+    msgs = [{"role": "user", "content": "set the exposure"},
+            {"role": "assistant", "content": [use]}, {"role": "user", "content": [res]},
+            {"role": "assistant", "content": [{"type": "text", "text": "Done."}]}]
+    rec = T.build_turn_check(msgs, [], {"outcome": "completed", "cap": None}, T.reply_text(msgs))
+    assert cv.turn_check(rec) is rec
+    same = _Hou({"/stage/key": _Node({"exposure": _Parm(2.0)})})
+    text, tone, rows = cv.turn_row(rec, cv.scene_readback(rec, same))
+    assert text == "1 changed · Checked against this turn's calls and the scene" and tone == "ok"
+    moved = _Hou({"/stage/key": _Node({"exposure": _Parm(0.5)})})
+    text, tone, rows = cv.turn_row(rec, cv.scene_readback(rec, moved))
+    assert "1 value not as set" in text and tone == "warn"
+    assert rows == [("/stage/key", "exposure set to 2, reads 0.5")]

@@ -3,13 +3,10 @@
 Five display rules, one module, no Qt and no ``hou`` (every rule tests
 headless; the panel supplies the labels and menus):
 
-1. ``scene_stamp`` - the one line under a finished reply that says where the
-   reply came from. It reads the worker's ``scene_check`` record (the 5.105.7
-   fact-sheet rewrite contract: ``state`` rewritten | shown_as_written |
-   not_checked, ``why``, ``nodes_read``) and the turn receipt's change count.
-   It never says "verified" or "checked": the rewrite halves false claims, it
-   does not end them, so the stamp names the SOURCE of the words, not a
-   guarantee. A skipped check is shown, never silent.
+1. ``turn_row`` / ``scene_readback`` - the line under a finished reply, from
+   the worker's ``last_turn_check`` (tool results only) plus a read-back of
+   the scene on the UI thread (nodes still there, parms as set). It names
+   what it checked against and never says "verified".
 2. ``row_availability`` - whether a command row's tool can run for the panel's
    worker: refused by the worker policy (every model), or off the roster the
    current model was last given (a small window gets the short roster).
@@ -30,62 +27,236 @@ from __future__ import annotations
 import re
 import threading
 
-# ---------------------------------------------------------------------------
-# 1 · scene stamp
-# ---------------------------------------------------------------------------
-
-STAMP_STATES = ("rewritten", "shown_as_written", "not_checked")
-
-# The contract's ``why`` codes, in the artist's words. An unknown code falls
-# back to a plain sentence rather than leaking the code.
-_WHY_WORDS = {
-    "last_round": "the round limit was reached",
-    "unread": "the scene could not be read",
-    "no_window": "the model's window was too small",
-    "tool_use": "the model asked for another tool",
-    "cut_off": "the rewrite was cut off",
-    "empty": "the rewrite came back empty",
-    "aborted": "the task was stopped",
-    "error": "the check failed",
-}
-
-
 def _count(value):
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
-def scene_stamp(scene_check=None, changes=None):
-    """The line under a finished reply, as ``(text, tone)``, or ``None``.
+# ---------------------------------------------------------------------------
+# 1 · the turn check (worker.last_turn_check + a scene read-back)
+# ---------------------------------------------------------------------------
 
-    ``scene_check`` is the worker's record (or ``None`` when this build's
-    worker publishes none). ``changes`` is the turn receipt's count of
-    SYNAPSE undo entries (``None`` when the undo history was unreadable).
+TURN_STATES = ("changed", "unchanged", "failed", "stopped")
 
-    * rewritten -> "Written from the scene · N nodes read" (tone ok)
-    * shown_as_written -> "Shown as written · <why>" (tone warn)
-    * not_checked with changes in the receipt
-      -> "Not checked against the scene" (tone warn)
-    * no record at all (no checking worker in this build) -> None
-    * not_checked and no changes -> None
-    """
-    record = scene_check if isinstance(scene_check, dict) else {}
+_STOP_WORDS = {
+    "artist": "Stopped by you",
+    "no_progress": "Stopped: no progress",
+    "cut": "Stopped: the model's replies kept getting cut off",
+    "rounds_cap": "Stopped at the round limit",
+    "time_cap": "Stopped at the time limit",
+    "token_cap": "Stopped at the token limit",
+    "error": "Stopped on an error",
+}
+
+CHECKED_CALLS = "Checked against this turn's calls"
+CHECKED_SCENE = "Checked against this turn's calls and the scene"
+
+# Read-back budget: the row is drawn on the UI thread, so the scene half
+# stops early (what it did not reach is "not compared", never a verdict).
+READBACK_PATHS = 100
+READBACK_SETS = 50
+READBACK_SECONDS = 0.05
+FLOAT_TOL = 1e-4
+
+
+def turn_check(record):
+    """The worker's ``last_turn_check`` if it is one this panel can read
+    (version 1, a known state), else ``None``."""
+    if not isinstance(record, dict) or record.get("version") != 1:
+        return None
+    if record.get("state") not in TURN_STATES:
+        return None
+    return record
+
+
+def _paths(values):
+    return [v for v in (values or ()) if isinstance(v, str) and v.startswith("/")]
+
+
+class _NotCompared(Exception):
+    pass
+
+
+def _same(want, got):
+    if isinstance(want, str) and isinstance(got, (int, float)) and not isinstance(got, bool):
+        try:
+            want = float(want)          # a model often sends "5" for a float parm
+        except ValueError:
+            raise _NotCompared()
+    if isinstance(want, bool) or isinstance(got, bool):
+        return int(want) == int(got)
+    if isinstance(want, (int, float)) and isinstance(got, (int, float)):
+        return abs(float(want) - float(got)) <= FLOAT_TOL * max(1.0, abs(float(want)))
+    if isinstance(want, (list, tuple)) and isinstance(got, (list, tuple)):
+        return len(want) == len(got) and all(_same(a, b) for a, b in zip(want, got))
+    if isinstance(want, str) and isinstance(got, str):
+        return want == got
+    raise _NotCompared()
+
+
+def _read_parm(node, name, want):
+    """The parm's current value in a shape comparable to ``want``, or raise
+    _NotCompared when a fair comparison is not possible."""
+    parm = node.parm(name)
+    if parm is None:
+        tup = getattr(node, "parmTuple", lambda _n: None)(name)
+        if tup is None or not isinstance(want, (list, tuple)):
+            raise _NotCompared()
+        return list(tup.eval())
+    if parm.isLocked():
+        raise _NotCompared()
+    try:
+        parm.expression()
+        raise _NotCompared()            # driven by an expression
+    except _NotCompared:
+        raise
+    except Exception:
+        pass                             # no expression: hou raises here
+    if isinstance(want, str):
+        items = tuple(parm.menuItems() or ())
+        got = parm.evalAsString()
+        if items and want != got and want in tuple(parm.menuLabels() or ()):
+            raise _NotCompared()        # a label where the menu keeps a token
+        if not items:
+            try:
+                raw = parm.unexpandedString()
+                if raw == want:
+                    return raw
+            except Exception:
+                pass
+        return got
+    return parm.eval()
+
+
+def scene_readback(record, hou_mod, clock=None):
+    """The scene half, run on the UI thread when the row is drawn.
+
+    Returns ``{"missing": [paths], "differs": [(node, parm, want, got)],
+    "not_compared": int, "complete": bool}``. Every path in ``made`` and
+    ``changed`` must still exist; every ``set`` entry is read back. Anything
+    that cannot be compared fairly, or that the time budget did not reach, is
+    counted as not compared, never as differing. Raises nothing the caller
+    has to fear: an exception inside is the caller's cue for the calls-only
+    row, so it is allowed to propagate."""
+    import time
+    clock = clock or time.monotonic
+    deadline = clock() + READBACK_SECONDS
+    out = {"missing": [], "differs": [], "not_compared": 0, "complete": True}
+    seen = []
+    for path in _paths(record.get("made")) + _paths(record.get("changed")):
+        if path not in seen:
+            seen.append(path)
+    for path in seen[:READBACK_PATHS]:
+        if clock() > deadline:
+            out["complete"] = False
+            break
+        if hou_mod.node(path) is None:
+            out["missing"].append(path)
+    if len(seen) > READBACK_PATHS:
+        out["complete"] = False
+    sets = [e for e in (record.get("set") or ()) if isinstance(e, dict)]
+    for i, entry in enumerate(sets[:READBACK_SETS]):
+        if clock() > deadline:
+            out["complete"] = False
+            out["not_compared"] += len(sets[:READBACK_SETS]) - i
+            break
+        node_path, name = entry.get("node"), entry.get("parm")
+        if not (isinstance(node_path, str) and isinstance(name, str)):
+            out["not_compared"] += 1
+            continue
+        node = hou_mod.node(node_path)
+        if node is None:
+            if node_path not in out["missing"]:
+                out["missing"].append(node_path)
+            continue
+        want = entry.get("value")
+        try:
+            got = _read_parm(node, name, want)
+            if not _same(want, got):
+                out["differs"].append((node_path, name, want, got))
+        except _NotCompared:
+            out["not_compared"] += 1
+        except Exception:
+            out["not_compared"] += 1
+    return out
+
+
+def _n(word, count):
+    return "%d %s%s" % (count, word, "" if count == 1 else "s")
+
+
+def _failure_words(entry):
+    tool = tool_words(entry.get("tool")) or "a call"
+    node = entry.get("node") or ""
+    why = str(entry.get("why") or "").strip()
+    text = tool[:1].upper() + tool[1:] + (" on %s" % node if node else "") + " failed"
+    return text + (": %s" % why[:120] if why else "")
+
+
+def turn_row(record, readback=None):
+    """The receipt line for a checked turn, as ``(text, tone, extra_rows)``.
+
+    ``extra_rows`` are ``(path, words)`` rows for the receipt list (missing
+    nodes, differing parms, failures beyond the first). Never "verified":
+    the source line names what the check compared against."""
     state = record.get("state")
-    if state == "rewritten":
-        read = _count(record.get("nodes_read"))
-        if read:
-            return ("Written from the scene · %d node%s read"
-                    % (read, "" if read == 1 else "s"), "ok")
-        return ("Written from the scene", "ok")
-    if state == "shown_as_written":
-        why = _WHY_WORDS.get(record.get("why"), "the check did not finish")
-        return ("Shown as written · %s" % why, "warn")
-    # No record means nothing in this build checks replies: say nothing,
-    # rather than "Not checked" under every turn. Only an explicit
-    # not_checked from a checking worker, on a turn that changed the scene,
-    # earns that line.
-    if state == "not_checked" and _count(changes):
-        return ("Not checked against the scene", "warn")
-    return None
+    source = CHECKED_SCENE if readback is not None else CHECKED_CALLS
+    parts, tone, rows = [], "ok", []
+    made, changed = _paths(record.get("made")), _paths(record.get("changed"))
+    failed = [f for f in (record.get("failed") or ()) if isinstance(f, dict)]
+    if state == "stopped":
+        parts.append(_STOP_WORDS.get(record.get("stop_reason"), "Stopped"))
+        tone = "warn"
+    elif state == "failed":
+        parts.append(_failure_words(failed[0]) if failed else "SYNAPSE's calls failed")
+        tone = "warn"
+    elif state == "unchanged":
+        parts.append("SYNAPSE made no changes this turn")
+        tone = "muted"
+    if state in ("changed", "stopped", "failed") and (made or changed):
+        counts = []
+        if made:
+            counts.append("%d made" % len(made))
+        extra = [p for p in changed if p not in made]
+        if extra:
+            counts.append("%d changed" % len(extra))
+        parts.append(", ".join(counts) + (" before the stop" if state == "stopped" else ""))
+    if state == "stopped":
+        parts.append("the request is not finished")
+    if readback is not None:
+        if readback.get("missing"):
+            parts.append("%s not in the scene" % _n("node", len(readback["missing"])))
+            tone = "warn"
+            rows += [(p, "not in the scene") for p in readback["missing"]]
+        if readback.get("differs"):
+            parts.append("%s not as set" % _n("value", len(readback["differs"])))
+            tone = "warn"
+            rows += [(node, "%s set to %s, reads %s" % (parm, _short(want), _short(got)))
+                     for node, parm, want, got in readback["differs"]]
+        if readback.get("not_compared"):
+            parts.append("%d not compared" % readback["not_compared"])
+    for f in failed[1 if state == "failed" else 0:]:
+        rows.append((f.get("node") or "", _failure_words(f)))
+    if failed and state != "failed":
+        parts.append("%s failed" % _n("call", len(failed)))
+        tone = "warn"
+    if record.get("unbacked"):
+        parts.append("the reply claims work no call did")
+        tone = "warn"
+    parts.append(source)
+    return (" · ".join(parts), tone, rows)
+
+
+def _short(value):
+    text = json_safe(value)
+    return text if len(text) <= 24 else text[:23] + "…"
+
+
+def json_safe(value):
+    if isinstance(value, float):
+        return "%g" % value
+    if isinstance(value, (list, tuple)):
+        return "(" + ", ".join(json_safe(v) for v in value) + ")"
+    return str(value)
 
 
 def no_change_line(failed=0, warned=0):

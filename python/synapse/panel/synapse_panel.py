@@ -1766,9 +1766,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._receipt_badge.setProperty("rhythm_role", "tag")
         self._receipt_badge.setFont(fontload.apply_family(self._receipt_badge.font(), mono=True))
         row.addWidget(self._receipt_badge)
-        # Where the reply's words came from (capability_view.scene_stamp):
-        # never "verified" - the scene rewrite halves false claims, it does
-        # not end them. On a turn with no changes it carries the no-change line.
+        # What the turn did and what it was checked against
+        # (capability_view.turn_row): never "verified". On a turn with no changes it carries the no-change line.
         self._receipt_stamp = c.label("", role="caption")
         self._receipt_stamp.setObjectName("DsReceiptStamp")
         self._receipt_stamp.hide()
@@ -1791,30 +1790,43 @@ class SynapsePanel(QtWidgets.QWidget):
         w.hide()
         return w
 
-    def _fill_turn_receipt(self, credit, scene_check=None, attempts=(0, 0)):
-        """Badge, stamp and node list for a finished turn. The receipt row is
-        always shown: a turn with no successful scene-changing call says so
-        (capability_view.no_change_line), with ``attempts`` = (failed, warned)
-        scene-changing calls from the dispatch log."""
+    def _fill_turn_receipt(self, credit, check=None, attempts=(0, 0)):
+        """Badge, line and node list for a finished turn; the row shows after
+        every turn. With the worker's ``last_turn_check`` the line comes from
+        capability_view.turn_row plus a scene read-back here on the UI thread
+        (any exception there: the calls-only line). Without one, the line is
+        the dispatch log's (no_change_line on a turn with no changes).
+        ``attempts`` = (failed, warned) scene-changing calls for that case."""
         from synapse.panel import capability_view as cv
         count = len(credit or ())
-        stamp = cv.scene_stamp(scene_check, count)
-        if not count:
+        record = cv.turn_check(check)
+        rows = None
+        if record is not None:
+            readback = None
+            try:
+                import hou
+                readback = cv.scene_readback(record, hou)
+            except Exception as exc:  # noqa: BLE001 -- calls-only row
+                logger.debug("turn read-back skipped: %s", exc)
+            text, tone, extra = cv.turn_row(record, readback)
+            stamp = (text, tone)
+            made = [p for p in (record.get("made") or ()) if isinstance(p, str)]
+            changed = [p for p in (record.get("changed") or ()) if isinstance(p, str)]
+            listed = [(p, "created") for p in made]
+            listed += [(p, "edited") for p in changed if p not in made]
+            rows = (listed or cv.receipt_rows(credit)) + list(extra)
+        elif count:
+            stamp = None
+        else:
             failed, warned = (tuple(attempts or ()) + (0, 0))[:2]
-            line = cv.no_change_line(failed, warned)
-            if stamp:
-                tone = "warn" if "warn" in (line[1], stamp[1]) else line[1]
-                stamp = ("%s · %s" % (line[0], stamp[0]), tone)
-            else:
-                stamp = line
+            stamp = cv.no_change_line(failed, warned)
         label = getattr(self, "_receipt_stamp", None)
         if label is not None:
             label.setText(stamp[0] if stamp else "")
             label.setProperty("tone", stamp[1] if stamp else "")
             label.setVisible(bool(stamp))
             c.repolish(label)
-        rows = cv.receipt_rows(credit)
-        self._set_receipt_rows(rows)
+        self._set_receipt_rows(rows if rows is not None else cv.receipt_rows(credit))
         if count:
             self._show_turn_receipt(count)
             return
@@ -1849,13 +1861,18 @@ class SynapsePanel(QtWidgets.QWidget):
         lay = box.layout()
         while lay.count():
             item = lay.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)      # gone from the list now, deleted later
+                w.deleteLater()
         for path, verbs in rows:
-            btn = self._verb("%s   %s" % (verbs, path),
-                             lambda _=False, p=path: self._focus_changed_node(p))
-            btn.setToolTip("Select %s and frame it in the network editor" % path)
-            lay.addWidget(btn)
+            if path:
+                btn = self._verb("%s   %s" % (verbs, path),
+                                 lambda _=False, p=path: self._focus_changed_node(p))
+                btn.setToolTip("Select %s and frame it in the network editor" % path)
+                lay.addWidget(btn)
+            else:
+                lay.addWidget(c.label(verbs, role="caption"))
         box.hide()
         toggle = getattr(self, "_receipt_toggle", None)
         if toggle is not None:
@@ -4854,11 +4871,10 @@ class SynapsePanel(QtWidgets.QWidget):
             credit = self._turn_evidence()[0]
             fill = getattr(self, "_fill_turn_receipt", None)
             if fill is not None:
-                # The 5.105.7 scene rewrite publishes its record on the worker
-                # (scene_check: rewritten | shown_as_written | not_checked); a
-                # worker without one gets no stamp (nothing checks its replies).
-                scene_check = getattr(getattr(self, "_worker", None), "scene_check", None)
-                fill(self._turn_changes(credit), scene_check,
+                # The worker's turn check (tool results only; the scene half
+                # runs in _fill_turn_receipt). None on a worker without it.
+                check = getattr(getattr(self, "_worker", None), "last_turn_check", None)
+                fill(self._turn_changes(credit), check,
                      self._turn_attempts())
             elif credit:
                 self._show_turn_receipt(len(credit))
