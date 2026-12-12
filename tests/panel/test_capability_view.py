@@ -180,13 +180,37 @@ def test_an_unchanged_record_with_calls_it_does_not_follow_never_reads_no_change
     text, tone, _ = cv.turn_row(_record(state="unchanged"),
                                 credit=_calls(("houdini_delete_node", '{"node": "/obj/old"}')))
     assert text == ("SYNAPSE ran 1 scene-changing call the check does not follow · "
-                    "Checked against this turn's calls") and tone == "warn"
+                    "Checked against this turn's calls") and tone == "muted"
     # Creates and deletes that do not pair up are not "made and removed".
     text, _, _ = cv.turn_row(_record(state="unchanged"), credit=_calls(
         ("houdini_create_node", '{"parent": "/obj", "name": "a"}'),
         ("houdini_delete_node", '{"node": "/obj/a"}'),
         ("houdini_delete_node", '{"node": "/obj/old"}')))
     assert text.startswith("SYNAPSE ran 3 scene-changing calls the check does not follow")
+
+
+def test_made_and_removed_is_decided_by_path():
+    def line(*pairs):
+        return cv.turn_row(_record(state="unchanged"), credit=_calls(*pairs))[0]
+    # A node made inside one that was already there, then that one deleted:
+    # 1 create, 1 delete, an empty "made", and a node lost. Not "as it was".
+    assert line(("houdini_create_node", '{"parent": "/obj/geo1", "type": "box", "name": "b"}'),
+                ("houdini_delete_node", '{"node": "/obj/geo1"}')).startswith(
+        "SYNAPSE ran 2 scene-changing calls the check does not follow")
+    # A geo, a box inside it, the geo deleted: both of the turn's own nodes.
+    assert line(("houdini_create_node", '{"parent": "/obj", "type": "geo", "name": "g"}'),
+                ("houdini_create_node", '{"parent": "/obj/g", "type": "box", "name": "b"}'),
+                ("houdini_delete_node", '{"node": "/obj/g"}')).startswith(
+        "SYNAPSE made and removed 2 nodes; the scene is as it was")
+    # No name (Houdini picks one), or a delete of another path: not proven.
+    assert line(("houdini_create_node", '{"parent": "/obj", "type": "box"}'),
+                ("houdini_delete_node", '{"node": "/obj/box1"}')).startswith("SYNAPSE ran 2")
+    assert line(("houdini_create_node", '{"parent": "/obj", "type": "box", "name": "box1"}'),
+                ("houdini_delete_node", '{"node": "/obj/box2"}')).startswith("SYNAPSE ran 2")
+    # A delete before the create it would match does not count.
+    assert line(("houdini_delete_node", '{"node": "/obj/a"}'),
+                ("houdini_create_node", '{"parent": "/obj", "type": "box", "name": "a"}')
+                ).startswith("SYNAPSE ran 2")
 
 
 def test_net_changes_counts_distinct_made_and_changed_nodes():

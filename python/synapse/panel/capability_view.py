@@ -242,43 +242,63 @@ def net_changes(record):
     return len(seen)
 
 
-def _call_verb(tool):
-    """'deleted', 'created' or '' for one credited call, by its tool name
-    (a delete is read first, as the receipt's verb table did)."""
-    low = str(tool or "").lower()
-    if "delete" in low:
-        return "deleted"
-    if "create" in low:
-        return "created"
-    return ""
+_CREATED_NAME = re.compile(r'"name"\s*:\s*"([A-Za-z0-9_.\-]{1,80})"')
+
+
+def _round_trip(credit):
+    """The node paths a turn created and then deleted, or None when its
+    calls are not only that.
+
+    Decided by paths, in call order: a create counts only as a
+    houdini_create_node whose summary names both ``parent`` and ``name``
+    (its path is parent/name); every delete must hit a path created earlier
+    in the turn, or one under it; every created path must be taken by such a
+    delete. Anything else (another tool, a summary cut short, a delete of a
+    node the turn did not make, a node Houdini renamed) is None."""
+    created, deleted = [], []
+    for entry in credit or ():
+        try:
+            _kind, tool, detail = entry
+        except (TypeError, ValueError):
+            return None
+        tool = str(tool or "")
+        path = detail_path(detail)
+        if tool == "houdini_create_node":
+            name = _CREATED_NAME.search(detail) if isinstance(detail, str) else None
+            if not (path and name and '"parent"' in detail):
+                return None
+            created.append(path.rstrip("/") + "/" + name.group(1))
+        elif tool == "houdini_delete_node":
+            if not path or not any(path == c or path.startswith(c + "/") for c in created):
+                return None
+            deleted.append(path)
+        else:
+            return None
+    if not created:
+        return None
+    if not all(any(c == d or c.startswith(d + "/") for d in deleted) for c in created):
+        return None
+    return created
 
 
 def _net_zero_words(credit):
     """The line for an "unchanged" record whose turn still ran successful
     scene-changing calls (``credit``: ("DECISION", tool, detail) rows).
 
-    "Made and removed" only when every call was a create or a delete and the
-    counts match: the request record forgets a created node when it is
-    deleted (claude_worker -> request_scope.forget), so an empty ``made``
-    then means the deletes took the turn's own nodes away. Any other call
-    (a delete of a node that was already there, a render, a build) is one
-    the check does not follow, so the line says that, never "no changes"."""
-    verbs = []
-    for entry in credit or ():
-        try:
-            _kind, tool, _detail = entry
-        except (TypeError, ValueError):
-            continue
-        verbs.append(_call_verb(tool))
-    if not verbs:
+    "Made and removed" only when _round_trip proves, by path, that the turn
+    deleted exactly the nodes it created. Any other call (a delete of a node
+    that was already there, a render, a USD edit) is one the check does not
+    follow: the line says so, never "no changes" and never "as it was". Its
+    tone is muted, as nothing failed."""
+    calls = [e for e in (credit or ()) if isinstance(e, (list, tuple)) and len(e) == 3]
+    if not calls:
         return None
-    creates = sum(1 for v in verbs if v == "created")
-    deletes = sum(1 for v in verbs if v == "deleted")
-    if creates and creates == deletes and creates + deletes == len(verbs):
+    made = _round_trip(calls)
+    if made:
         return ("SYNAPSE made and removed %s; the scene is as it was"
-                % _n("node", creates), "muted")
+                % _n("node", len(made)), "muted")
     return ("SYNAPSE ran %s the check does not follow"
-            % _n("scene-changing call", len(verbs)), "warn")
+            % _n("scene-changing call", len(calls)), "muted")
 
 
 def turn_row(record, readback=None, credit=None):
