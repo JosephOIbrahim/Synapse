@@ -1,0 +1,346 @@
+"""The per-turn self-check record (panel/turn_check.py) and its worker seam.
+
+The record is built with no model call from the request's calls, the request
+record of created nodes, the ledger row and the final text. The pure helper
+is tested directly; the worker tests reuse the PySide-stubbing fixture from
+test_worker_tool_policy (as test_turn_usage_ledger does).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from unittest.mock import MagicMock
+
+import pytest
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+for _p in (_ROOT, os.path.join(_ROOT, "python"), _HERE):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from synapse.core import request_scope as RS  # noqa: E402
+from synapse.panel import turn_check as T  # noqa: E402
+from test_worker_tool_policy import claude_worker_module  # noqa: E402,F401
+
+
+def _use(i, name, **inp):
+    return {"type": "tool_use", "id": "c%d" % i, "name": name, "input": inp}
+
+
+def _res(i, payload, is_error=False):
+    text = payload if isinstance(payload, str) else json.dumps(payload)
+    return {"type": "tool_result", "tool_use_id": "c%d" % i, "content": text,
+            "is_error": is_error}
+
+
+def _turn(pairs, answer="Done."):
+    msgs = [{"role": "user", "content": "earlier request"},
+            {"role": "assistant", "content": [_use(90, "houdini_set_parm", node="/obj/old",
+                                                   parm="tx", value=1)]},
+            {"role": "user", "content": [_res(90, {"node": "/obj/old", "parm": "tx",
+                                                   "value": 1})]},
+            {"role": "assistant", "content": [{"type": "text", "text": "Set it."}]},
+            {"role": "user", "content": "now this request"}]
+    for use, res in pairs:
+        msgs.append({"role": "assistant", "content": [use]})
+        msgs.append({"role": "user", "content": [res]})
+    msgs.append({"role": "assistant", "content": [{"type": "text", "text": answer}]})
+    return msgs
+
+
+_DONE = {"outcome": "completed", "cap": None}
+
+
+def _set_ok(i, node, parm, value, **extra):
+    result = {"node": node, "parm": parm, "value": value, "observed": value,
+              "mismatch": False}
+    result.update(extra)
+    return (_use(i, "houdini_set_parm", node=node, parm=extra.get("parm_requested", parm),
+                 value=value), _res(i, result))
+
+
+# ---------------------------------------------------------------------------
+# One test per state
+# ---------------------------------------------------------------------------
+
+def test_state_changed_from_a_successful_set_parm():
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0)])
+    rec = T.build_turn_check(msgs, [], _DONE, T.reply_text(msgs))
+    assert rec["state"] == "changed"
+    assert rec["stop_reason"] == ""
+    assert rec["changed"] == ["/stage/key"]
+    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 2.0}]
+    assert rec["failed"] == []
+    assert rec["version"] == 1 and rec["source"] == "calls"
+    # The earlier request's call is not this request's.
+    assert "/obj/old" not in rec["changed"]
+
+
+def test_state_unchanged_when_only_reads_ran():
+    msgs = _turn([(_use(1, "synapse_inspect_node", node="/stage/key"),
+                   _res(1, {"node": "/stage/key"}))], "It is a light.")
+    rec = T.build_turn_check(msgs, [], _DONE, T.reply_text(msgs))
+    assert rec["state"] == "unchanged"
+    assert rec["made"] == [] and rec["changed"] == [] and rec["set"] == []
+    assert rec["unbacked"] == {}
+
+
+def test_state_failed_when_the_last_changing_call_failed():
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0),
+                  (_use(2, "houdini_set_parm", node="/stage/karma", parm="samples", value=9),
+                   _res(2, {"error": "Couldn't find parameter samples on /stage/karma. " + "x" * 300},
+                        is_error=True)),
+                  (_use(3, "synapse_inspect_node", node="/stage/karma"),
+                   _res(3, {"node": "/stage/karma"}))])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["state"] == "failed"
+    assert rec["changed"] == ["/stage/key"]
+    assert rec["failed"] == [{"tool": "houdini_set_parm", "node": "/stage/karma",
+                              "why": rec["failed"][0]["why"]}]
+    assert rec["failed"][0]["why"].startswith("Couldn't find parameter samples")
+    assert len(rec["failed"][0]["why"]) == T.WHY_CHARS
+
+
+def test_a_failure_followed_by_a_success_is_changed_not_failed():
+    msgs = _turn([(_use(1, "houdini_set_parm", node="/stage/key", parm="x", value=1),
+                   _res(1, "no such parm", is_error=True)),
+                  _set_ok(2, "/stage/key", "exposure", 1.0)])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["state"] == "changed"
+    assert rec["failed"][0]["why"] == "no such parm"
+
+
+@pytest.mark.parametrize("ledger, reason", [
+    ({"outcome": "no_progress", "no_progress": {"reason": "repeat"}}, "no_progress"),
+    ({"outcome": "no_progress", "no_progress": {"reason": "cut"}}, "cut"),
+    ({"outcome": "truncated", "cap": None}, "cut"),
+    ({"outcome": "cap_hit", "cap": "rounds"}, "rounds_cap"),
+])
+def test_state_stopped_names_the_stop(ledger, reason):
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0)])
+    rec = T.build_turn_check(msgs, ["/stage/new"], ledger, "")
+    assert rec["state"] == "stopped"
+    assert rec["stop_reason"] == reason
+    # The record still says what the turn did.
+    assert rec["changed"] == ["/stage/key"] and rec["made"] == ["/stage/new"]
+
+
+@pytest.mark.parametrize("ledger", [
+    {"outcome": "completed", "cap": None},
+    {"outcome": "stopped", "cap": None},          # the artist's stop
+    {"outcome": "error", "cap": "rounds"},        # cap entered, then a raise
+    {"outcome": "cap_hit", "cap": "time"},
+    {"outcome": "cap_hit", "cap": "tokens"},
+    {"outcome": "truncated_unknown"},
+    None,
+])
+def test_other_endings_are_not_stopped(ledger):
+    msgs = _turn([])
+    rec = T.build_turn_check(msgs, [], ledger, "")
+    assert rec["stop_reason"] == "" and rec["state"] == "unchanged"
+
+
+# ---------------------------------------------------------------------------
+# made / set details
+# ---------------------------------------------------------------------------
+
+def test_a_node_made_and_deleted_in_the_request_is_not_made():
+    scope = RS.RequestScope("test")
+    scope.record(["/stage/a", "/stage/b", "/stage/b/inner"])
+    scope.forget("/stage/b")        # what _note_request_effects does on delete
+    msgs = _turn([(_use(1, "houdini_create_node", parent="/stage", type="null"),
+                   _res(1, {"path": "/stage/a"})),
+                  (_use(2, "houdini_delete_node", node="/stage/b"),
+                   _res(2, {"deleted": "/stage/b"}))])
+    rec = T.build_turn_check(msgs, scope.created(), _DONE, "")
+    assert rec["made"] == ["/stage/a"]
+    assert rec["state"] == "changed"
+
+
+def test_a_repaired_parm_name_appears_in_set():
+    msgs = _turn([_set_ok(1, "/stage/key", "xn__inputsintensity_i0a", 0.5,
+                          parm_requested="lightintensity",
+                          note="'lightintensity' resolved to 'xn__inputsintensity_i0a'")])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["set"] == [{"node": "/stage/key", "parm": "xn__inputsintensity_i0a",
+                           "value": 0.5}]
+
+
+def test_the_parms_form_gives_one_entry_per_resolved_name_and_flags_none():
+    parms_result = {"node": "/stage/cam", "parm": ["focal", "xn__inputsaperture_x"],
+                    "parms": {"focal": 50, "xn__inputsaperture_x": 41.4},
+                    "parm_requested": {"xn__inputsaperture_x": "aperture"},
+                    "value": [50, 41.4]}
+    msgs = _turn([(_use(1, "houdini_set_parm", node="/stage/cam",
+                        parms={"focal": 50, "aperture": 41.4}), _res(1, parms_result)),
+                  (_use(2, "houdini_set_parm", node="/stage/OUT", flags={"display": True}),
+                   _res(2, {"node": "/stage/OUT", "flags": {"display": True}})),
+                  _set_ok(3, "/stage/cam", "res", [1920, 1080])])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["set"] == [{"node": "/stage/cam", "parm": "focal", "value": 50},
+                          {"node": "/stage/cam", "parm": "xn__inputsaperture_x", "value": 41.4},
+                          {"node": "/stage/cam", "parm": "res", "value": [1920, 1080]}]
+    assert rec["changed"] == ["/stage/cam", "/stage/OUT"]
+
+
+def test_set_keeps_the_first_fifty_in_call_order():
+    pairs = [_set_ok(i, "/obj/n%d" % i, "tx", i) for i in range(1, 61)]
+    rec = T.build_turn_check(_turn(pairs), [], _DONE, "")
+    assert len(rec["set"]) == T.SET_CAP == 50
+    assert [e["value"] for e in rec["set"]] == list(range(1, 51))
+    assert len(rec["changed"]) == 60
+
+
+def test_changed_covers_connect_keyframe_and_assign_material():
+    msgs = _turn([
+        (_use(1, "houdini_connect_nodes", source="/obj/geo/a", target=" /obj/geo/b "),
+         _res(1, {"source": "/obj/geo/a", "target": "/obj/geo/b"})),
+        (_use(2, "houdini_set_keyframe", node="/obj/geo/b", parm="tx", value=1, frame=1),
+         _res(2, {"node": "/obj/geo/b", "parm": "tx"})),
+        (_use(3, "houdini_assign_material", node="/stage/sop", prim_pattern="/geo",
+              material_path="/materials/m"),
+         _res(3, {"node_path": "/stage/assign1"})),
+        (_use(4, "cops_connect", source="/img/a", target="/img/b"),
+         _res(4, {"ok": True})),
+        (_use(5, "houdini_layout_network", node="/obj"), _res(5, {"ok": True})),
+    ])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["changed"] == ["/obj/geo/b", "/stage/assign1", "/img/b"]
+    assert rec["set"] == []
+
+
+def test_a_gateway_call_is_read_as_its_inner_tool():
+    gateway = {"type": "tool_use", "id": "c1", "name": "synapse_call_tool",
+               "input": {"name": "houdini_set_parm",
+                         "args": {"node": "/stage/key", "parm": "exposure", "value": 3}}}
+    msgs = _turn([(gateway,
+                   _res(1,{"node": "/stage/key", "parm": "exposure", "value": 3}))])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 3}]
+    assert rec["state"] == "changed"
+
+
+def test_unbacked_is_reply_findings_as_today():
+    from synapse.panel.claim_check import reply_findings
+    msgs = _turn([(_use(1, "synapse_inspect_node", node="/stage/a"), _res(1, {}))],
+                 "I deleted the old nodes.")
+    text = T.reply_text(msgs)
+    assert text == "I deleted the old nodes."
+    rec = T.build_turn_check(msgs, [], _DONE, text)
+    assert rec["unbacked"] == reply_findings(text, msgs)
+    assert rec["unbacked"]["unbacked"] == ["delete"]
+
+
+def test_reply_text_skips_harness_endings_and_earlier_requests():
+    from synapse.panel.history_view import ending_block
+    msgs = _turn([])
+    msgs[-1] = {"role": "assistant", "content": [ending_block("I stopped: no progress.")]}
+    assert T.reply_text(msgs) == ""     # not the previous request's "Set it."
+
+
+@pytest.mark.parametrize("messages, scope, ledger, text", [
+    (None, None, None, None),
+    ("garbage", 7, "ledger", 3),
+    ([1, "x", {"role": "user"}, {"content": [None, 5, {"type": "tool_use"}]}], ["/a", None, 3],
+     {"outcome": object()}, ""),
+    ([{"role": "user", "content": "go"},
+      {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": None,
+                                         "input": "notadict"},
+                                        {"type": "tool_use", "id": "b",
+                                         "name": "houdini_set_parm", "input": None}]},
+      {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "b",
+                                    "content": [{"type": "text", "text": "[1,2"}],
+                                    "is_error": False}]}],
+     object(), {"outcome": "no_progress", "no_progress": "x"}, None),
+])
+def test_never_raises_on_garbage(messages, scope, ledger, text):
+    rec = T.build_turn_check(messages, scope, ledger, text)
+    assert set(rec) == {"version", "state", "stop_reason", "made", "changed", "set",
+                        "failed", "unbacked", "source"}
+    assert rec["state"] in ("changed", "unchanged", "failed", "stopped")
+    assert T.reply_text(messages) in ("",) or isinstance(T.reply_text(messages), str)
+
+
+# ---------------------------------------------------------------------------
+# The worker seam
+# ---------------------------------------------------------------------------
+
+class _Provider:
+    id = "fake"
+    model_identity = "fake-model-1"
+
+    def __init__(self, script):
+        self._script = list(script)
+        self.last_usage = None
+
+    def resolve_key(self):
+        return "key"
+
+    def key_error_message(self):
+        return "no key"
+
+    def stream(self, **_kw):
+        self.last_usage = {"input_tokens": 1, "output_tokens": 1}
+        return self._script.pop(0)
+
+
+@pytest.fixture
+def ledger_path(tmp_path, monkeypatch):
+    path = tmp_path / "usage" / "turns.jsonl"
+    monkeypatch.setenv("SYNAPSE_USAGE_LEDGER", str(path))
+    return path
+
+
+def _worker(cw, provider):
+    w = cw.ClaudeWorker([{"role": "user", "content": "set the exposure"}], tools=[],
+                        provider=provider)
+    for sig in ("tool_status", "activity_changed", "token_received",
+                "stream_done", "stream_error"):
+        setattr(w, sig, MagicMock())
+    return w
+
+
+def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
+        claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    monkeypatch.setattr(cw, "try_mcp_tool_call", lambda name, inp: {
+        "node": inp.get("node"), "parm": "exposure", "value": inp.get("value"),
+        "observed": inp.get("value"), "mismatch": False})
+    blocks = [{"type": "tool_use", "id": "t1", "name": "houdini_set_parm",
+               "input": {"node": "/stage/key", "parm": "exposure", "value": 2}}]
+    w = _worker(cw, _Provider([("tool_use", blocks),
+                               ("end_turn", [{"type": "text", "text": "Exposure is 2."}])]))
+    w._request_scope = RS.begin("test")
+    try:
+        w._request_scope.record(["/stage/key_made"])
+        assert w.last_turn_check is None
+        w._conversation_loop("key")
+    finally:
+        RS.end(w._request_scope)
+    rows = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1
+    rec = rows[0]["turn_check"]
+    assert rec == w.last_turn_check
+    assert rec["state"] == "changed"
+    assert rec["made"] == ["/stage/key_made"]
+    assert rec["changed"] == ["/stage/key"]
+    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 2}]
+    assert rec["unbacked"] == {}
+
+
+def test_the_worker_row_survives_a_turn_check_that_cannot_build(
+        claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    import synapse.panel.turn_check as tc
+
+    def boom(*_a, **_k):
+        raise RuntimeError("no")
+    monkeypatch.setattr(tc, "build_turn_check", boom)
+    w = _worker(cw, _Provider([("end_turn", [{"type": "text", "text": "hi"}])]))
+    w._conversation_loop("key")
+    rows = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1 and rows[0]["turn_check"] is None
+    assert rows[0]["outcome"] == "completed"
+    assert w.last_turn_check is None

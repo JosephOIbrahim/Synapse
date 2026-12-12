@@ -211,6 +211,10 @@ class ClaudeWorker(QThread):
     integrity_updated = Signal(object)
     activity_changed = Signal(str)
 
+    #: The turn's self-check record (panel/turn_check.py). None until a turn
+    #: has ended; set beside the ledger row by _record_turn_check.
+    last_turn_check = None
+
     def __init__(
         self,
         messages: list[dict],
@@ -1155,7 +1159,11 @@ class ClaudeWorker(QThread):
         finally:
             try:
                 row = dict(ledger)
-                row["worker_ms"] = (round((_perf() - _worker_t0) * 1000., 3)
+                # The turn's self-check record, read from the ledger as it
+                # ends (panel/turn_check.py). Never raises; None if absent.
+                _turn_check = getattr(self, "_record_turn_check", None)
+                row["turn_check"] = _turn_check(ledger) if callable(_turn_check) else None
+                row["worker_ms"] =(round((_perf() - _worker_t0) * 1000., 3)
                                     if _worker_t0 is not None else None)
                 shadow = getattr(self, "_shadow_job", None)
                 row["jev"] = shadow.snapshot() if shadow is not None else None
@@ -1486,6 +1494,23 @@ class ClaudeWorker(QThread):
         except Exception as exc:  # noqa: BLE001 -- advisory only
             logger.debug("claim check skipped: %s", exc)
         return None
+
+    def _record_turn_check(self, ledger):
+        """Build the turn's self-check record from the ledger row as the turn
+        ends, keep it as ``last_turn_check`` and return it. The request
+        record is still open here (run() closes it after the loop). Never
+        raises: returns None when the record cannot be built."""
+        try:
+            from .turn_check import build_turn_check, reply_text
+            scope = getattr(self, "_request_scope", None)
+            made = scope.created() if scope is not None else []
+            messages = getattr(self, "_messages", None)
+            record = build_turn_check(messages, made, ledger, reply_text(messages))
+            self.last_turn_check = record
+            return record
+        except Exception as exc:  # noqa: BLE001 -- bookkeeping only
+            logger.debug("turn check not recorded: %s", exc)
+            return None
 
     def _note_request_effects(self, tool_name, tool_input, result):
         """Keep the request record current after a successful call: add the
