@@ -107,3 +107,18 @@ def test_no_timings_is_none():
     p = _prov()
     p._parse_sse_stream(_Resp(("\n".join(lines) + "\n").encode()), lambda t: None, lambda: False)
     assert p.last_timings is None
+
+
+def test_ledger_seed_of_record_is_the_seed_sent():
+    """12-12 audit: the ledger read the server default (4294967295) as the
+    seed on every row. The seed of record is what the request sent."""
+    from synapse.panel.sampling_ledger import sampling_record
+    rec = sampling_record({"temperature": 0.6, "seed": 42},
+                          {"temperature": 0.6, "seed": 4294967295}, 4096, 1024)
+    assert rec["seed"] == 42 and rec["seed_source"] == "sent"
+    assert rec["server_defaults"]["seed"] == 4294967295 and "server" not in rec
+    rec = sampling_record({}, {"temperature": 0.8, "seed": 4294967295}, 4096, 1024)
+    assert rec["seed"] is None and rec["seed_source"] == "server_default"
+    assert rec["temperature"] == 0.8 and rec["temperature_source"] == "server_default"
+    rec = sampling_record(None, None, None, 1024)
+    assert rec["seed"] is None and rec["temperature"] is None and rec["temperature_source"] is None

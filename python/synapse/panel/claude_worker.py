@@ -167,6 +167,7 @@ def _window_too_small(window, source, system, tools):
                 window, need)
 
 
+
 class ClaudeWorker(QThread):
     """Background worker that streams Claude API responses with tool-use loops.
 
@@ -625,12 +626,11 @@ class ClaudeWorker(QThread):
             from synapse.core.tool_results import _FIT_REPLY_TOKENS as _reply_room
             _sent = getattr(self._provider, "_sampling_params", None)
             _server = getattr(self._provider, "server_sampling", None)
-            ledger["sampling"] = {
-                "sent": _sent() if callable(_sent) else None,
-                "server": _server() if callable(_server) else None,
-                "max_tokens": getattr(self._provider, "_max_tokens", None),
-                "fit_reply_tokens": _reply_room,
-            }
+            from synapse.panel.sampling_ledger import sampling_record
+            ledger["sampling"] = sampling_record(
+                _sent() if callable(_sent) else None,
+                _server() if callable(_server) else None,
+                getattr(self._provider, "_max_tokens", None), _reply_room)
         except Exception as exc:  # noqa: BLE001 -- bookkeeping only; never fails a turn
             logger.debug("ledger sampling not recorded: %s", exc)
             ledger["sampling"] = None
