@@ -4,7 +4,7 @@ Five surfaces, each tied to a real capability:
 
 1. The receipt line under a finished turn, from the worker's
    ``last_turn_check`` and a read-back of the scene (fake ``hou`` here).
-2. The change receipt lists the nodes a turn changed; a row selects them.
+2. (declined: the change receipt's node list)
 3. Palette rows whose tool the panel's model cannot run are dimmed with the
    reason, and picking one sends nothing.
 4. The composer's working line names the step while a task runs.
@@ -152,21 +152,6 @@ def test_turn_row_by_state_and_never_verified():
     assert rows == [("/a", "not in the scene"), ("/a", "x set to 1, reads 2")]
     for state in cv.TURN_STATES:
         assert "verif" not in cv.turn_row(_record(state=state))[0].lower()
-
-
-# ---------------------------------------------------------------- 2 · receipt
-def test_receipt_rows_name_the_created_node_and_merge_verbs():
-    credit = [
-        ("DECISION", "houdini_create_node",
-         "Undo: Ctrl+Z · " + json.dumps({"parent": "/stage", "type": "light", "name": "key"})),
-        ("DECISION", "houdini_set_parm", json.dumps({"node": "/stage/key", "parm": "x", "value": 2})),
-        ("DECISION", "houdini_create_node", json.dumps({"parent": "/stage", "type": "camera"})),
-        ("DECISION", "houdini_connect_nodes", '{"source": "/stage/key", "tar'),   # cut summary
-        ("DECISION", "houdini_set_parm", "no path at all"),
-    ]
-    assert cv.receipt_rows(credit) == [("/stage/key", "created, edited"),
-                                       ("/stage", "created inside")]
-    assert cv.receipt_rows(None) == [] and cv.receipt_rows([("bad",)]) == []
 
 
 # ---------------------------------------------------------------- 3 · rows
@@ -390,7 +375,7 @@ def test_working_line_takes_the_hint_and_gives_it_back():
 
 
 @qt
-def test_receipt_lists_changed_nodes_and_carries_the_turn_check(monkeypatch):
+def test_receipt_carries_the_turn_check(monkeypatch):
     p = _panel()
     try:
         p._turn_tools = [
@@ -405,18 +390,14 @@ def test_receipt_lists_changed_nodes_and_carries_the_turn_check(monkeypatch):
         hou = sys.modules["hou"]
         monkeypatch.setattr(hou, "node", _Hou({"/stage/key1": _Node({"x": _Parm(1)})}).node,
                             raising=False)
-        p._fill_turn_receipt(p._turn_changes(credit), rec)
+        p._fill_turn_receipt(credit, rec)
         _app().processEvents()
         assert p._receipt_badge.text() == "2 CHANGES"
         assert p._receipt_stamp.text() == \
             "1 made · Checked against this turn's calls and the scene"
-        assert p._receipt_toggle.isVisible() and p._receipt_list.isHidden()
-        p._toggle_receipt_list()
-        rows = [b.text() for b in p._receipt_list.findChildren(QtWidgets.QAbstractButton)]
-        assert rows == ["created   /stage/key1"]
         # The scene half failing falls back to the calls-only line.
         monkeypatch.setattr(hou, "node", lambda _p: 1 / 0, raising=False)
-        p._fill_turn_receipt(p._turn_changes(credit), rec)
+        p._fill_turn_receipt(credit, rec)
         assert p._receipt_stamp.text() == "1 made · Checked against this turn's calls"
         # No check from the worker: dispatch log only.
         p._fill_turn_receipt([], None)
@@ -424,12 +405,9 @@ def test_receipt_lists_changed_nodes_and_carries_the_turn_check(monkeypatch):
         assert p._receipt_revert.isHidden()
         assert p._receipt_stamp.text() == "SYNAPSE made no changes this turn"
         assert p._receipt_stamp.property("tone") == "muted"
-        # A failure row with no node is plain text, not a button.
         p._fill_turn_receipt([], _record(state="failed", failed=[
             {"tool": "a", "node": "/x", "why": "w"}, {"tool": "b", "node": "", "why": "v"}]))
         assert p._receipt_stamp.property("tone") == "warn"
-        p._toggle_receipt_list()
-        assert [b.text() for b in p._receipt_list.findChildren(QtWidgets.QAbstractButton)] == []
     finally:
         p.close()
 
@@ -476,9 +454,9 @@ def test_failed_scene_calls_are_named_under_a_turn_with_no_changes():
         assert p._turn_attempts() == (2, 0)
         credit = p._turn_evidence()[0]
         assert not credit
-        p._fill_turn_receipt(p._turn_changes(credit), None, p._turn_attempts())
+        p._fill_turn_receipt(credit, None, p._turn_attempts())
         assert p._receipt_stamp.text() == "SYNAPSE made no changes · 2 attempts failed"
-        assert p._receipt_badge.isHidden() and p._receipt_toggle.isHidden()
+        assert p._receipt_badge.isHidden()
     finally:
         p.close()
 

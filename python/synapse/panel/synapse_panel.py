@@ -1773,25 +1773,14 @@ class SynapsePanel(QtWidgets.QWidget):
         self._receipt_stamp.hide()
         row.addWidget(self._receipt_stamp)
         row.addStretch(1)
-        # The changed nodes, one click each to select and frame them.
-        self._receipt_toggle = self._verb("Show", lambda _=False: self._toggle_receipt_list())
-        self._receipt_toggle.setToolTip("List the nodes this turn changed")
-        self._receipt_toggle.hide()
-        row.addWidget(self._receipt_toggle)
         self._receipt_revert = self._verb("\u2190 REVERT", lambda _=False: self._on_revert())
         row.addWidget(self._receipt_revert)
         stack.addWidget(top)
-        self._receipt_list = QtWidgets.QWidget(w)
-        self._receipt_list.setObjectName("DsReceiptList")
-        self._receipt_list.setProperty("rhythm_role", "stack")
-        QtWidgets.QVBoxLayout(self._receipt_list)
-        self._receipt_list.hide()
-        stack.addWidget(self._receipt_list)
         w.hide()
         return w
 
     def _fill_turn_receipt(self, credit, check=None, attempts=(0, 0)):
-        """Badge, line and node list for a finished turn; the row shows after
+        """Badge and line for a finished turn; the row shows after
         every turn. With the worker's ``last_turn_check`` the line comes from
         capability_view.turn_row plus a scene read-back here on the UI thread
         (any exception there: the calls-only line). Without one, the line is
@@ -1800,7 +1789,6 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel import capability_view as cv
         count = len(credit or ())
         record = cv.turn_check(check)
-        rows = None
         if record is not None:
             readback = None
             try:
@@ -1808,13 +1796,11 @@ class SynapsePanel(QtWidgets.QWidget):
                 readback = cv.scene_readback(record, hou)
             except Exception as exc:  # noqa: BLE001 -- calls-only row
                 logger.debug("turn read-back skipped: %s", exc)
-            text, tone, extra = cv.turn_row(record, readback)
+            # turn_row's extra rows (missing nodes, values not as set, further
+            # failures) had their home in the declined node list; the line
+            # still counts them.
+            text, tone, _extra = cv.turn_row(record, readback)
             stamp = (text, tone)
-            made = [p for p in (record.get("made") or ()) if isinstance(p, str)]
-            changed = [p for p in (record.get("changed") or ()) if isinstance(p, str)]
-            listed = [(p, "created") for p in made]
-            listed += [(p, "edited") for p in changed if p not in made]
-            rows = (listed or cv.receipt_rows(credit)) + list(extra)
         elif count:
             stamp = None
         else:
@@ -1826,7 +1812,6 @@ class SynapsePanel(QtWidgets.QWidget):
             label.setProperty("tone", stamp[1] if stamp else "")
             label.setVisible(bool(stamp))
             c.repolish(label)
-        self._set_receipt_rows(rows if rows is not None else cv.receipt_rows(credit))
         if count:
             self._show_turn_receipt(count)
             return
@@ -1853,74 +1838,6 @@ class SynapsePanel(QtWidgets.QWidget):
             elif verb == "warn":
                 warned += 1
         return failed, warned
-
-    def _set_receipt_rows(self, rows):
-        box = getattr(self, "_receipt_list", None)
-        if box is None:
-            return
-        lay = box.layout()
-        while lay.count():
-            item = lay.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.setParent(None)      # gone from the list now, deleted later
-                w.deleteLater()
-        for path, verbs in rows:
-            if path:
-                btn = self._verb("%s   %s" % (verbs, path),
-                                 lambda _=False, p=path: self._focus_changed_node(p))
-                btn.setToolTip("Select %s and frame it in the network editor" % path)
-                lay.addWidget(btn)
-            else:
-                lay.addWidget(c.label(verbs, role="caption"))
-        box.hide()
-        toggle = getattr(self, "_receipt_toggle", None)
-        if toggle is not None:
-            toggle.setText("Show")
-            toggle.setVisible(bool(rows))
-
-    def _toggle_receipt_list(self):
-        box = getattr(self, "_receipt_list", None)
-        toggle = getattr(self, "_receipt_toggle", None)
-        if box is None:
-            return
-        box.setVisible(box.isHidden())
-        if toggle is not None:
-            toggle.setText("Hide" if box.isVisible() else "Show")
-
-    def _focus_changed_node(self, path):
-        """The artist clicked a receipt row: select that node and frame it.
-        An artist action, so it may move the view. A node that is gone (or a
-        USD prim path, not a node) is said plainly, nothing else moves."""
-        try:
-            import hou
-        except ImportError as exc:
-            logger.debug("receipt row focus needs Houdini: %s", exc)
-            return
-        try:
-            node = hou.node(path)
-        except (AttributeError, TypeError, getattr(hou, "OperationFailed", AttributeError)) as exc:
-            # Not a node path (a USD prim path, or a stand-in hou): said below as gone.
-            logger.debug("receipt row %r is not a node: %s", path, exc)
-            node = None
-        if node is None:
-            self._chat.append_system_message(
-                "%s isn't in the scene now. It may have been undone, or Houdini "
-                "gave the node another name when it was made." % path)
-            return
-        try:
-            node.setSelected(True, clear_all_selected=True)
-            node.setCurrent(True, clear_all_selected=True)
-            editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-            if editor is not None:
-                parent = node.parent()
-                if parent is not None:
-                    editor.setPwd(parent)
-                home = getattr(editor, "homeToSelection", None)
-                if callable(home):
-                    home()
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("receipt row focus failed for %s: %s", path, exc)
 
     def _sync_consent_slot(self):
         """Show the consent slot iff something in it is live: the turn receipt
@@ -2821,16 +2738,6 @@ class SynapsePanel(QtWidgets.QWidget):
     _MUTATORS = ("create", "set_", "assign", "build", "wire", "connect",
                  "render", "author", "delete", "apply", "configure",
                  "trail", "assemble", "add_explode", "light_by_role")
-
-    def _turn_changes(self, credit):
-        """The credit rows with each call's FULL summary (credit keeps 90
-        characters, which can cut the node path off), same order and count."""
-        full = [(name, detail) for name, verb, detail in
-                (getattr(self, "_turn_tools", None) or [])
-                if verb == "ok" and any(k in name.lower() for k in self._MUTATORS)]
-        if len(full) != len(credit or ()):
-            return list(credit or ())
-        return [("DECISION", name, str(detail or "")) for name, detail in full]
 
     def _turn_evidence(self):
         """(credit, flags, paths) from what the turn actually did.
@@ -4880,8 +4787,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 # The worker's turn check (tool results only; the scene half
                 # runs in _fill_turn_receipt). None on a worker without it.
                 check = getattr(getattr(self, "_worker", None), "last_turn_check", None)
-                fill(self._turn_changes(credit), check,
-                     self._turn_attempts())
+                fill(credit, check, self._turn_attempts())
             elif credit:
                 self._show_turn_receipt(len(credit))
             else:
