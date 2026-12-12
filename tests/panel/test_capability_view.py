@@ -7,7 +7,7 @@ Five surfaces, each tied to a real capability:
 2. (declined: the change receipt's node list)
 3. (declined: palette dimming)
 4. (declined: the working line)
-5. The context line and New conversation (parked, never deleted).
+5. New conversation (parked, never deleted); the context line was declined.
 
 Pure rules first (no Qt), then the panel wiring under offscreen Qt.
 """
@@ -157,16 +157,6 @@ def test_turn_row_by_state_and_never_verified():
 def test_detail_path_reads_only_a_whole_path():
     assert cv.detail_path('{"node": "/obj/geo1", "parm": "tx"}') == "/obj/geo1"
     assert cv.detail_path('{"node": "/obj/ge') is None
-
-
-# ---------------------------------------------------------------- 5 · context
-def test_context_line_is_quiet_until_it_matters():
-    assert cv.context_line(None) == ""
-    assert cv.context_line({"last_prompt": None, "context_window": 16384}) == ""
-    assert cv.context_line({"last_prompt": 4000, "context_window": 16384}) == ""
-    assert cv.context_line({"last_prompt": 9000, "context_window": 16384}) == "Context 55% of 16k"
-    assert cv.context_line({"last_prompt": 13000, "context_window": 16384}) == \
-        "Context 79% of 16k · start a new conversation"
 
 
 def test_park_keeps_an_older_parked_conversation(tmp_path):
@@ -413,7 +403,7 @@ def test_new_then_restore_loses_nothing(tmp_path):
         p._conversation_path = active
         p._messages = [{"role": "user", "content": "A"}]
         assert p._new_conversation()
-        assert p._context_stale and p._messages == []
+        assert p._messages == []
         p._messages = [{"role": "user", "content": "B"}]
         p._restore_previous_session()
         assert p._messages[0]["content"] == "A"

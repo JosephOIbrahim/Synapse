@@ -10,9 +10,7 @@ headless; the panel supplies the labels and menus):
 2. (declined: palette row availability)
 3. (declined: the working line) ``tool_words`` remains for the turn row;
    ``detail_path`` is kept but has no caller left.
-4. ``context_line`` - how full the model's window was on its last call, from
-   the provider's own figures only (UNKNOWN stays empty), and when to start
-   a new conversation.
+4. (declined: the context line)
 
 Law 4 (unmeasured renders UNKNOWN): every function returns ``None`` or an
 empty string when its input is missing, never a guessed figure.
@@ -364,42 +362,3 @@ def detail_path(detail):
         return None
     m = _PATH.search(detail)
     return m.group(1) if m else None
-
-
-# ---------------------------------------------------------------------------
-# 4 · the context line
-# ---------------------------------------------------------------------------
-
-# Below SHOW_AT the line stays empty: on a large window "3% of 200k" is noise.
-SHOW_AT = 0.5
-SUGGEST_NEW_AT = 0.75
-
-
-def _k(n):
-    return "%dk" % round(n / 1000.0) if n >= 1000 else str(n)
-
-
-def context_fill(snap):
-    """(last_prompt, window, fraction) from a usage_sink snapshot, or None."""
-    if not isinstance(snap, dict):
-        return None
-    used, window = _count(snap.get("last_prompt")), _count(snap.get("context_window"))
-    if not used or not window:
-        return None
-    return used, window, used / float(window)
-
-
-def context_line(snap):
-    """'Context 61% of 16k', or past SUGGEST_NEW_AT
-    'Context 82% of 16k · start a new conversation'; '' when unmeasured or
-    below SHOW_AT."""
-    fill = context_fill(snap)
-    if fill is None:
-        return ""
-    _used, window, frac = fill
-    if frac < SHOW_AT:
-        return ""
-    text = "Context %d%% of %s" % (min(int(round(frac * 100)), 999), _k(window))
-    if frac >= SUGGEST_NEW_AT:
-        text += " · start a new conversation"
-    return text

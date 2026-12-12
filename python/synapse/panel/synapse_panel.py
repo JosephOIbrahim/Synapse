@@ -4216,9 +4216,6 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.clear()
         except (AttributeError, RuntimeError) as exc:
             logger.debug("chat view not cleared: %s", exc)
-        # The session's token totals stay (they are spend, not context); only
-        # the context line waits for the next task's own figure.
-        self._context_stale = True
         self._rest_hints()
         self._chat.append_system_message(
             "New conversation. The model starts without the earlier messages. "
@@ -4258,7 +4255,6 @@ class SynapsePanel(QtWidgets.QWidget):
             if restored:
                 self._messages = restored
                 self._parked_previous = swapped
-                self._context_stale = True
                 self._rest_hints()
                 self._chat.append_system_message(
                     "Restored %d messages from the previous session - context "
@@ -4564,19 +4560,9 @@ class SynapsePanel(QtWidgets.QWidget):
     _REST_NEWLINE_HINT = "Shift+Enter newline"
 
     def _rest_hints(self):
-        """Back to the resting instructions; the right hint carries the
-        context line once the window is at least half full."""
-        right = self._REST_NEWLINE_HINT
-        try:
-            from synapse.panel import capability_view as cv
-            from synapse.panel.usage_sink import USAGE_SINK
-            line = ("" if getattr(self, "_context_stale", False)
-                    else cv.context_line(USAGE_SINK.snapshot()))
-            if line:
-                right = line
-        except (ImportError, AttributeError) as exc:
-            logger.debug("context line unavailable: %s", exc)
-        self._set_composer_hint(self._REST_HINT, right)
+        """Back to the resting instructions (the working line and the context
+        line were declined)."""
+        self._set_composer_hint(self._REST_HINT, self._REST_NEWLINE_HINT)
 
     def _set_composer_hint(self, left, right=None):
         hints = getattr(self, "_composer_hints", None)
@@ -4711,10 +4697,6 @@ class SynapsePanel(QtWidgets.QWidget):
         # — event-driven from completion here, NEVER a QTimer (V3: a probe must
         # not trip the rate limit it reports on). Best-effort; never breaks the
         # completion path.
-        if getattr(self, "_context_stale", False):
-            # The first task after New/Restore: its own figure is in now.
-            self._context_stale = False
-            self._rest_hints()
         self._refresh_token_surfaces()
         self._task_connection = None
         self._worker = None
@@ -4782,7 +4764,6 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
-        self._context_stale = False      # the next rest shows the line again
         self._refresh_token_surfaces()
         self._task_connection = None
         self._worker = None
