@@ -11,7 +11,8 @@ Shape (``version`` 1)::
 
     {"version": 1,
      "state": "changed" | "unchanged" | "failed" | "stopped",
-     "stop_reason": "" | "no_progress" | "cut" | "rounds_cap",
+     "stop_reason": "" | "artist" | "no_progress" | "cut" | "rounds_cap"
+                    | "time_cap" | "token_cap" | "error",
      "made": [created node paths still in the request record],
      "changed": [node paths of successful changing calls, in call order],
      "set": [{"node", "parm", "value"}],   # first SET_CAP, in call order
@@ -21,24 +22,40 @@ Shape (``version`` 1)::
 
 State rule, first match wins:
 
-1. ``stopped`` when the turn ended on a stop the harness made:
+1. ``stopped`` when the turn did not end with the model's own final answer
+   (ledger ``outcome`` ``completed`` is the only ending that did). The
+   ledger row's ``outcome`` and ``cap`` (claude_worker._conversation_loop)
+   map to ``stop_reason``:
 
-   =================================  ===============
-   ledger row                         ``stop_reason``
-   =================================  ===============
-   outcome ``no_progress``, reason    ``cut``
-   ``"cut"`` (cut-call rounds)
-   outcome ``no_progress``, other     ``no_progress``
-   outcome ``truncated`` (the reply   ``cut``
-   hit its token limit; a tool call
-   was cut or nothing was shown)
-   outcome ``cap_hit``, cap           ``rounds_cap``
-   ``"rounds"``
-   =================================  ===============
+   =====================================  ===============
+   ledger row                             ``stop_reason``
+   =====================================  ===============
+   outcome ``stopped`` (the artist        ``artist``
+   halted it; run_turns saw _abort)
+   outcome ``no_progress``,               ``cut``
+   ``no_progress.reason == "cut"``
+   (rounds made only of cut calls)
+   outcome ``no_progress``, any other     ``no_progress``
+   reason
+   outcome ``truncated`` (the reply hit   ``cut``
+   its token limit: a tool call was cut,
+   or nothing was shown)
+   outcome ``cap_hit``, cap ``"rounds"``  ``rounds_cap``
+   (or no cap recorded: the loop ran
+   out of rounds)
+   outcome ``cap_hit``, cap ``"time"``    ``time_cap``
+   outcome ``cap_hit``, cap ``"tokens"``  ``token_cap``
+   outcome ``error`` (a raise ended the   ``error``
+   turn: model server down, an
+   exception; also the row's default),
+   or any outcome not listed here
+   =====================================  ===============
 
-   Every other ending -- ``completed``, an artist stop (``stopped``),
-   ``error``, and ``cap_hit`` on the time or token budget -- is not one of
-   the three and falls through to rules 2-4 with ``stop_reason`` "".
+   A ``cap_hit`` row is stopped whether the last round closed in words
+   (``wrap_up`` "closed") or the model answered because the budget ran out
+   (``wrap_up`` "answered"): the cap, not the model, ended the turn.
+   ``made``, ``changed``, ``set`` and ``failed`` are filled in for a
+   stopped turn as for any other.
 2. ``failed`` when the last scene-changing call of the request failed.
 3. ``changed`` when ``made`` or ``changed`` is non-empty.
 4. ``unchanged``.
@@ -86,7 +103,9 @@ _CHANGED_KEYS = {
 #: Input keys that name the node a failed call was about.
 _FAILED_NODE_KEYS = ("node", "path", "node_path")
 
-_STOP_OUTCOMES = {"no_progress": "no_progress", "truncated": "cut"}
+_STOP_OUTCOMES = {"stopped": "artist", "truncated": "cut", "error": "error"}
+_CAP_REASONS = {"rounds": "rounds_cap", "time": "time_cap", "tokens": "token_cap",
+                None: "rounds_cap"}
 
 
 def _empty(stop_reason: str = "") -> Dict:
@@ -101,19 +120,23 @@ def _path(value) -> str:
 
 
 def stop_reason(ledger) -> str:
-    """The stop_reason the ledger row's ending maps to, or "" (see the table
-    in the module docstring)."""
+    """The stop_reason the ledger row's ending maps to, "" for a turn that
+    ended on the model's own final answer (see the table in the module
+    docstring)."""
     if not isinstance(ledger, dict):
-        return ""
+        return "error"
     outcome = ledger.get("outcome")
+    if outcome == "completed":
+        return ""
     if outcome == "no_progress":
         detail = ledger.get("no_progress")
         if isinstance(detail, dict) and detail.get("reason") == "cut":
             return "cut"
         return "no_progress"
     if outcome == "cap_hit":
-        return "rounds_cap" if ledger.get("cap") == "rounds" else ""
-    return _STOP_OUTCOMES.get(outcome, "")
+        cap = ledger.get("cap")
+        return _CAP_REASONS.get(cap if isinstance(cap, str) else None, "rounds_cap")
+    return _STOP_OUTCOMES.get(outcome, "error") if isinstance(outcome, str) else "error"
 
 
 def _effective(call):

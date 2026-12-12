@@ -112,33 +112,61 @@ def test_a_failure_followed_by_a_success_is_changed_not_failed():
     assert rec["failed"][0]["why"] == "no such parm"
 
 
-@pytest.mark.parametrize("ledger, reason", [
-    ({"outcome": "no_progress", "no_progress": {"reason": "repeat"}}, "no_progress"),
-    ({"outcome": "no_progress", "no_progress": {"reason": "cut"}}, "cut"),
-    ({"outcome": "truncated", "cap": None}, "cut"),
-    ({"outcome": "cap_hit", "cap": "rounds"}, "rounds_cap"),
-])
-def test_state_stopped_names_the_stop(ledger, reason):
-    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0)])
+def _stopped(ledger, reason):
+    """A stopped turn names its reason and still says what it did."""
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0),
+                  (_use(2, "houdini_set_parm", node="/stage/karma", parm="x", value=1),
+                   _res(2, "no such parm", is_error=True))])
     rec = T.build_turn_check(msgs, ["/stage/new"], ledger, "")
     assert rec["state"] == "stopped"
     assert rec["stop_reason"] == reason
-    # The record still says what the turn did.
-    assert rec["changed"] == ["/stage/key"] and rec["made"] == ["/stage/new"]
+    assert rec["made"] == ["/stage/new"]
+    assert rec["changed"] == ["/stage/key"]
+    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 2.0}]
+    assert rec["failed"] == [{"tool": "houdini_set_parm", "node": "/stage/karma",
+                              "why": "no such parm"}]
+
+
+def test_stopped_artist():
+    _stopped({"outcome": "stopped", "cap": None}, "artist")
+
+
+def test_stopped_no_progress():
+    _stopped({"outcome": "no_progress", "no_progress": {"reason": "repeat"}}, "no_progress")
 
 
 @pytest.mark.parametrize("ledger", [
-    {"outcome": "completed", "cap": None},
-    {"outcome": "stopped", "cap": None},          # the artist's stop
-    {"outcome": "error", "cap": "rounds"},        # cap entered, then a raise
-    {"outcome": "cap_hit", "cap": "time"},
-    {"outcome": "cap_hit", "cap": "tokens"},
-    {"outcome": "truncated_unknown"},
-    None,
+    {"outcome": "truncated", "cap": None},                          # token-limit stop
+    {"outcome": "no_progress", "no_progress": {"reason": "cut", "rounds": 2}},
 ])
-def test_other_endings_are_not_stopped(ledger):
-    msgs = _turn([])
-    rec = T.build_turn_check(msgs, [], ledger, "")
+def test_stopped_cut(ledger):
+    _stopped(ledger, "cut")
+
+
+@pytest.mark.parametrize("wrap_up", ["closed", "answered", None])
+def test_stopped_rounds_cap(wrap_up):
+    _stopped({"outcome": "cap_hit", "cap": "rounds", "wrap_up": wrap_up}, "rounds_cap")
+
+
+def test_stopped_time_cap():
+    _stopped({"outcome": "cap_hit", "cap": "time", "wrap_up": "closed"}, "time_cap")
+
+
+def test_stopped_token_cap():
+    _stopped({"outcome": "cap_hit", "cap": "tokens", "wrap_up": "answered"}, "token_cap")
+
+
+@pytest.mark.parametrize("ledger", [
+    {"outcome": "error", "cap": None},          # a raise ended the turn
+    {"outcome": "error", "cap": "rounds"},      # entered the last round, then raised
+    {"outcome": "something_new"},
+])
+def test_stopped_error(ledger):
+    _stopped(ledger, "error")
+
+
+def test_a_completed_turn_is_not_stopped():
+    rec = T.build_turn_check(_turn([]), [], {"outcome": "completed", "cap": "rounds"}, "")
     assert rec["stop_reason"] == "" and rec["state"] == "unchanged"
 
 
