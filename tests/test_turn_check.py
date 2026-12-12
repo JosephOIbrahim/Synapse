@@ -297,7 +297,7 @@ def test_reply_text_skips_harness_endings_and_earlier_requests():
 def test_never_raises_on_garbage(messages, scope, ledger, text):
     rec = T.build_turn_check(messages, scope, ledger, text)
     assert set(rec) == {"version", "state", "stop_reason", "made", "changed", "set",
-                        "failed", "unbacked", "source"}
+                        "landed_differently", "failed", "unbacked", "source"}
     assert rec["state"] in ("changed", "unchanged", "failed", "stopped")
     assert T.reply_text(messages) in ("",) or isinstance(T.reply_text(messages), str)
 
