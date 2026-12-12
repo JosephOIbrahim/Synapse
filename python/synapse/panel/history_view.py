@@ -467,8 +467,11 @@ class HistoryView:
         sent = _neutral_message(_budgeted(messages, index))
         sent = _shorten_results(sent, self.per_result)
         if _is_typed(message):
+            # Resolve the conversation before taking the lock: _conversation_for
+            # may call _find_conversation, which takes the same (non-reentrant) lock.
+            conversation = self._conversation_for(messages)
             with _lock:
-                scene = _SCENES.get(self._conversation_for(messages), {}).get((index, _digest(message)))
+                scene = _SCENES.get(conversation, {}).get((index, _digest(message)))
             if scene:
                 line = "%s %s" % (SCENE_PREFIX, scene)
                 if isinstance(sent.get("content"), str):
