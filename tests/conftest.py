@@ -572,6 +572,24 @@ def _scrub_worker_tool_allowlist():
         os.environ["SYNAPSE_WORKER_TOOL_ALLOWLIST"] = saved
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _private_usage_ledger(tmp_path_factory):
+    """Every worker turn a test drives writes a row to the usage ledger
+    (panel/claude_worker.py _usage_ledger_path: SYNAPSE_USAGE_LEDGER, else
+    ~/.synapse/usage/turns.jsonl). Tests that did not set the variable wrote
+    fake turns into the artist's real ledger; on 2026-12-12 one landed inside a
+    live measured run. The session points it at a private file; tests that set
+    it per test with monkeypatch still win. Session scope and no monkeypatch,
+    for the ordering reason given in _scrub_worker_tool_allowlist."""
+    saved = os.environ.get("SYNAPSE_USAGE_LEDGER")
+    os.environ["SYNAPSE_USAGE_LEDGER"] = str(tmp_path_factory.mktemp("usage") / "turns.jsonl")
+    yield
+    if saved is None:
+        os.environ.pop("SYNAPSE_USAGE_LEDGER", None)
+    else:
+        os.environ["SYNAPSE_USAGE_LEDGER"] = saved
+
+
 # ===========================================================================
 # Inspector subsystem fixtures (added Sprint 2 Week 1, 2026-04-18)
 # ---------------------------------------------------------------------------
