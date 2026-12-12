@@ -192,8 +192,8 @@ def move_conversation(src_path: str, dst_path: str) -> bool:
     Moves ``conversation.json``, its owner sidecar and the parked
     ``conversation.previous.json`` from beside *src_path* to beside *dst_path*.
     Same folder: nothing to do. A conversation already at the destination is
-    parked into the destination's previous slot, never overwritten (parking
-    replaces an older previous, as a new boot does); the source's own previous
+    parked into the destination's previous slot, never overwritten (an older
+    previous there is kept under a timestamped name); the source's own previous
     then stays where it is. A second panel following the same Save As finds
     its store already carried here and changes nothing, even when that source
     previous was left behind or there was nothing at the source to carry, so
@@ -212,6 +212,7 @@ def move_conversation(src_path: str, dst_path: str) -> bool:
             os.makedirs(os.path.dirname(dst_path), exist_ok=True)
             parked = os.path.exists(dst_path)
             if parked:
+                _keep_aside(dst_prev)       # never overwrite a parked chat
                 _carry(dst_path, dst_prev)
                 _carry(_owner_path(dst_path), _owner_path(dst_prev))
             pairs = [(src_path, dst_path),
@@ -352,8 +353,9 @@ def load_conversation_scoped(path: Optional[str] = None,
     ``"same_boot"`` (reattached - the close/reopen case), ``"empty"`` (nothing
     stored), or ``"previous_parked"`` (a conversation from an earlier boot -
     or with no owner stamp, the legacy case - was moved to the previous slot
-    and the caller starts clean). Parking replaces any older previous: the slot
-    always holds the most recent prior boot's work."""
+    and the caller starts clean). The slot always holds the most recent prior
+    boot's work; an older one there is kept beside it under a timestamped
+    name, never overwritten."""
     target = conversation_path(path)
     _carried.pop(_store_key(target), None)  # bound afresh: no longer a follower
     messages = load_conversation(path)
@@ -364,6 +366,9 @@ def load_conversation_scoped(path: Optional[str] = None,
     prev = previous_path(path)
     with _lock:
         try:
+            # An older parked conversation is kept beside the slot under a
+            # timestamped name, never overwritten.
+            _keep_aside(prev)
             os.replace(target, prev)
             try:
                 os.replace(_owner_path(target), _owner_path(prev))
@@ -379,6 +384,29 @@ def load_conversation_scoped(path: Optional[str] = None,
 def has_previous_conversation(path: Optional[str] = None) -> bool:
     """True when a parked previous-boot conversation exists."""
     return os.path.exists(previous_path(path))
+
+
+def _keep_aside(prev: str, stamp: Optional[str] = None) -> Optional[str]:
+    """Move an occupied parked slot (and its owner sidecar) to a timestamped
+    name beside it, so the slot can take a newer conversation without ever
+    overwriting one. Returns the kept path, or ``None`` when the slot was
+    empty. Caller holds ``_lock``; an ``OSError`` propagates."""
+    if not os.path.exists(prev):
+        return None
+    tag = stamp or time.strftime("%Y%m%dT%H%M%S")
+    base = prev[:-len(".json")]
+    keep = base + "." + tag + ".json"
+    n = 1
+    while os.path.exists(keep):
+        keep = base + ".%s-%d.json" % (tag, n)
+        n += 1
+    os.replace(prev, keep)
+    try:
+        if os.path.exists(_owner_path(prev)):
+            os.replace(_owner_path(prev), _owner_path(keep))
+    except OSError:
+        pass
+    return keep
 
 
 def park_current_conversation(path: Optional[str] = None,
@@ -397,14 +425,7 @@ def park_current_conversation(path: Optional[str] = None,
             return False
         keep = None
         try:
-            if os.path.exists(prev):
-                tag = stamp or time.strftime("%Y%m%dT%H%M%S")
-                keep = prev[:-len(".json")] + "." + tag + ".json"
-                n = 1
-                while os.path.exists(keep):
-                    keep = prev[:-len(".json")] + ".%s-%d.json" % (tag, n)
-                    n += 1
-                os.replace(prev, keep)
+            keep = _keep_aside(prev, stamp)
             os.replace(target, prev)
         except OSError as exc:
             logger.warning("session store: park failed (%s): %s", target, exc)

@@ -4358,6 +4358,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return
         swapped = bool(getattr(self, "_messages", None))
+        had_parked = False
         try:
             from synapse.server import session_store as _session_store
             # PUX-01: restore into the scene this conversation was loaded from.
@@ -4368,6 +4369,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._chat.append_system_message(
                     "Could not save the current conversation, so nothing was restored.")
                 return
+            had_parked = _session_store.has_previous_conversation(
+                path=pinned if isinstance(pinned, str) and pinned else None)
             if isinstance(pinned, str) and pinned:
                 restored = _session_store.restore_previous_conversation(path=pinned)
             else:
@@ -4385,6 +4388,10 @@ class SynapsePanel(QtWidgets.QWidget):
                     "is live; new replies continue from that history." % len(restored)
                     + (" The conversation you were in is parked: 'Restore last "
                        "session' brings it back." if swapped else ""))
+            elif had_parked:
+                self._chat.append_system_message(
+                    "Could not restore the parked conversation. It is still on disk, "
+                    "and the current one was kept.")
             else:
                 self._chat.append_system_message("No parked previous session to restore.")
         except Exception:
@@ -4924,6 +4931,7 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
+        self._context_stale = False      # the next rest shows the line again
         self._refresh_token_surfaces()
         self._task_connection = None
         self._worker = None

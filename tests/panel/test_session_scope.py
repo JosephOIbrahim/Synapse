@@ -49,13 +49,23 @@ def test_restore_with_nothing_parked_is_empty(tmp_path):
     assert ss.restore_previous_conversation(path=p, token="bootB") == []
 
 
-def test_park_replaces_older_previous(tmp_path):
+# AMENDED BY DECLARATION (panel UX, 2026-12-12): parking used to replace an
+# older previous. New conversation promises Restore brings work back, so the
+# older one is now kept beside the slot under a timestamped name.
+def test_park_keeps_older_previous_beside_the_slot(tmp_path):
+    import glob
+    import json
     p = _paths(tmp_path)
     ss.save_conversation(MSGS_A, path=p, token="bootA")
     ss.load_conversation_scoped(path=p, token="bootB")        # parks A
     ss.save_conversation(MSGS_B, path=p, token="bootB")
-    msgs, scope = ss.load_conversation_scoped(path=p, token="bootC")  # parks B over A
+    msgs, scope = ss.load_conversation_scoped(path=p, token="bootC")  # parks B, keeps A
     assert scope == "previous_parked" and msgs == []
+    kept = [f for f in glob.glob(str(tmp_path / "conversation.previous.*.json"))
+            if not f.endswith(".owner.json")]
+    assert len(kept) == 1
+    with open(kept[0], encoding="utf-8") as fh:
+        assert json.load(fh) == MSGS_A
     assert ss.restore_previous_conversation(path=p, token="bootC") == MSGS_B
 
 

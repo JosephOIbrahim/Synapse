@@ -4,7 +4,8 @@ Scene A (or an untitled scene) and the destination B each start in one of four
 states: no files, a chat, only a parked previous, or both. One to three panels
 pinned to the source follow the same Save As into B. The first panel defines
 the outcome (the single-panel park design: B's chat is parked into B's one
-previous slot, replacing an older previous, and A's previous travels only into
+previous slot, keeping an older previous aside under a timestamped name, and
+A's previous travels only into
 an empty slot). Every later panel is a follower and must change nothing.
 
 On 74b0e52d a first panel that found nothing to carry or park (no chat at the
@@ -39,13 +40,22 @@ def _seed_state(store, state, chat, previous):
 
 
 def _files(store):
-    """Conversation files in one store folder, by name (owner sidecars aside)."""
+    """Conversation files in one store folder, by name (owner sidecars aside).
+    A parked chat kept aside under a timestamped name is listed as
+    ``conversation.previous.<kept>.json`` so rows need no clock."""
     folder = store.parent
     if not folder.exists():
         return {}
-    return {p.name: _read(p) for p in folder.iterdir()
-            if p.name.startswith("conversation") and p.name.endswith(".json")
-            and not p.name.endswith(".owner.json")}
+    out = {}
+    for p in folder.iterdir():
+        name = p.name
+        if not (name.startswith("conversation") and name.endswith(".json")
+                and not name.endswith(".owner.json")):
+            continue
+        if name.startswith("conversation.previous.") and name != "conversation.previous.json":
+            name = "conversation.previous.<kept>.json"
+        out[name] = _read(p)
+    return out
 
 
 def _expected(src_state, dst_state):
@@ -54,6 +64,10 @@ def _expected(src_state, dst_state):
     src = {}
     if dst_state in ("chat", "both"):
         dst["conversation.previous.json"] = CHAT_B      # B's chat is parked
+    if dst_state == "both":
+        # AMENDED BY DECLARATION (panel UX, 2026-12-12): B's older previous
+        # is kept aside under a timestamped name, no longer overwritten.
+        dst["conversation.previous.<kept>.json"] = B_PREVIOUS
     elif dst_state == "prev":
         dst["conversation.previous.json"] = B_PREVIOUS  # B's slot is kept
     if src_state in ("prev", "both"):

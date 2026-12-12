@@ -128,8 +128,8 @@ ROW_REQUIRES = {
     "/hda": ("houdini_hda_package",),
 }
 
-REASON_REFUSED = ("SYNAPSE can't do this from the panel. Packaging an asset "
-                  "needs your approval, so use Houdini's own UI for this step.")
+REASON_REFUSED = ("SYNAPSE can't do this from the panel: this step needs your "
+                  "own hand, so use Houdini's UI for it.")
 REASON_OFF_ROSTER = ("The current model's last tool list left this out (small "
                      "context window), so it may not manage it. A larger model will.")
 

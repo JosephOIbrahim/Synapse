@@ -431,3 +431,51 @@ def test_new_keeps_everything_when_the_save_fails(tmp_path):
         assert p._messages == [{"role": "user", "content": "keep"}]
     finally:
         p.close()
+
+
+def _every_chat(folder):
+    """Every conversation content on disk in *folder*, active, parked or kept."""
+    out = set()
+    for name in os.listdir(folder):
+        if name.endswith(".json") and not name.endswith(".owner.json") and "conversation" in name:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                out.add(json.load(fh)[0]["content"])
+    return out
+
+
+@pytest.mark.parametrize("steps", [
+    ["new"],                       # New, then restart
+    ["new", "new"],                # New twice, then restart
+    ["new", "restore"],            # New, Restore, then restart
+])
+def test_no_sequence_of_new_restore_and_restart_loses_a_chat(tmp_path, steps):
+    from synapse.server import session_store as ss
+    active = str(tmp_path / "conversation.json")
+    written = []
+    for i, step in enumerate(steps):
+        text = "chat%d" % i
+        ss.save_conversation([{"role": "user", "content": text}], path=active, token="boot1")
+        written.append(text)
+        if step == "new":
+            ss.park_current_conversation(path=active, stamp="S%d" % i)
+        else:
+            ss.restore_previous_conversation(path=active, token="boot1")
+    if not os.path.exists(active):
+        # A fresh conversation after New. (After Restore the active one IS
+        # the restored chat; a save there continues it, so none is made.)
+        ss.save_conversation([{"role": "user", "content": "last"}], path=active, token="boot1")
+        written.append("last")
+    ss.load_conversation_scoped(path=active, token="boot2")     # restart
+    assert set(written) <= _every_chat(str(tmp_path))
+
+
+def test_save_as_onto_a_parked_folder_keeps_every_chat(tmp_path):
+    from synapse.server import session_store as ss
+    src = str(tmp_path / "a" / "conversation.json")
+    dst = str(tmp_path / "b" / "conversation.json")
+    ss.save_conversation([{"role": "user", "content": "dst-old"}], path=dst)
+    ss.park_current_conversation(path=dst, stamp="P")
+    ss.save_conversation([{"role": "user", "content": "dst-live"}], path=dst)
+    ss.save_conversation([{"role": "user", "content": "src"}], path=src)
+    ss.move_conversation(src, dst)
+    assert {"dst-old", "dst-live", "src"} <= _every_chat(str(tmp_path / "b"))
