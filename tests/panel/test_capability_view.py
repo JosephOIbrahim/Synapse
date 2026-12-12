@@ -7,7 +7,7 @@ Five surfaces, each tied to a real capability:
 2. (declined: the change receipt's node list)
 3. (declined: palette dimming)
 4. (declined: the working line)
-5. New conversation (parked, never deleted); the context line was declined.
+5. (declined: the context line and New conversation)
 
 Pure rules first (no Qt), then the panel wiring under offscreen Qt.
 """
@@ -159,24 +159,6 @@ def test_detail_path_reads_only_a_whole_path():
     assert cv.detail_path('{"node": "/obj/ge') is None
 
 
-def test_park_keeps_an_older_parked_conversation(tmp_path):
-    from synapse.server import session_store as ss
-    active = str(tmp_path / "conversation.json")
-    assert ss.park_current_conversation(path=active) is False
-    ss.save_conversation([{"role": "user", "content": "one"}], path=active)
-    assert ss.park_current_conversation(path=active, stamp="T1") is True
-    assert not os.path.exists(active)
-    ss.save_conversation([{"role": "user", "content": "two"}], path=active)
-    assert ss.park_current_conversation(path=active, stamp="T2") is True
-    prev = ss.previous_path(active)
-    with open(prev, encoding="utf-8") as fh:
-        assert json.load(fh)[0]["content"] == "two"
-    kept = prev[:-len(".json")] + ".T2.json"
-    with open(kept, encoding="utf-8") as fh:
-        assert json.load(fh)[0]["content"] == "one"
-    assert ss.restore_previous_conversation(path=active)[0]["content"] == "two"
-
-
 # ================================================================ Qt wiring
 sys.modules.setdefault("hou", types.ModuleType("hou"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -266,7 +248,7 @@ def test_overflow_build_hda_is_on():
     try:
         menu = p._build_overflow_menu()
         acts = {a.text(): a for a in menu.actions()}
-        assert "New conversation" in acts
+        assert "New conversation" not in acts
         assert acts["Build HDA…"].isEnabled()
     finally:
         p.close()
@@ -310,25 +292,6 @@ def test_receipt_carries_the_turn_check(monkeypatch):
         p.close()
 
 
-@qt
-def test_new_conversation_parks_and_clears(tmp_path):
-    from unittest import mock
-    from synapse.server import session_store as ss
-    p = _panel()
-    try:
-        active = str(tmp_path / "conversation.json")
-        p._conversation_path = active
-        p._messages = [{"role": "user", "content": "keep me"}]
-        with mock.patch.object(ss, "_write_owner", lambda *a, **k: None):
-            assert p._send("/new") is True
-        assert p._messages == []
-        with open(ss.previous_path(active), encoding="utf-8") as fh:
-            assert json.load(fh)[0]["content"] == "keep me"
-        assert "parked" in p._chat.toPlainText()
-    finally:
-        p.close()
-
-
 def test_no_change_line_speaks_only_for_synapse_calls():
     assert cv.no_change_line() == ("SYNAPSE made no changes this turn", "muted")
     assert cv.no_change_line(2, 0) == ("SYNAPSE made no changes · 2 attempts failed", "warn")
@@ -359,35 +322,12 @@ def test_failed_scene_calls_are_named_under_a_turn_with_no_changes():
         p.close()
 
 
-def test_park_raises_and_puts_back_on_io_error(tmp_path, monkeypatch):
-    from synapse.server import session_store as ss
-    active = str(tmp_path / "conversation.json")
-    ss.save_conversation([{"role": "user", "content": "old"}], path=active)
-    ss.park_current_conversation(path=active, stamp="T1")
-    ss.save_conversation([{"role": "user", "content": "live"}], path=active)
-    real = os.replace
-    prev = ss.previous_path(active)
-
-    def flaky(src, dst):
-        if src == active:
-            raise OSError("locked")
-        return real(src, dst)
-    monkeypatch.setattr(ss.os, "replace", flaky)
-    with pytest.raises(OSError):
-        ss.park_current_conversation(path=active, stamp="T2")
-    monkeypatch.setattr(ss.os, "replace", real)
-    with open(active, encoding="utf-8") as fh:
-        assert json.load(fh)[0]["content"] == "live"
-    with open(prev, encoding="utf-8") as fh:
-        assert json.load(fh)[0]["content"] == "old"      # put back
-
-
 def test_restore_swaps_and_never_overwrites(tmp_path):
     from synapse.server import session_store as ss
     active = str(tmp_path / "conversation.json")
-    ss.save_conversation([{"role": "user", "content": "first"}], path=active)
-    ss.park_current_conversation(path=active)
-    ss.save_conversation([{"role": "user", "content": "second"}], path=active)
+    ss.save_conversation([{"role": "user", "content": "first"}], path=active, token="boot1")
+    ss.load_conversation_scoped(path=active, token="boot2")     # a restart parks it
+    ss.save_conversation([{"role": "user", "content": "second"}], path=active, token="boot2")
     assert ss.restore_previous_conversation(path=active)[0]["content"] == "first"
     # The conversation that was live is parked, and Restore brings it back.
     assert ss.restore_previous_conversation(path=active)[0]["content"] == "second"
@@ -395,26 +335,7 @@ def test_restore_swaps_and_never_overwrites(tmp_path):
 
 
 @qt
-def test_new_then_restore_loses_nothing(tmp_path):
-    from synapse.server import session_store as ss
-    p = _panel()
-    try:
-        active = str(tmp_path / "conversation.json")
-        p._conversation_path = active
-        p._messages = [{"role": "user", "content": "A"}]
-        assert p._new_conversation()
-        assert p._messages == []
-        p._messages = [{"role": "user", "content": "B"}]
-        p._restore_previous_session()
-        assert p._messages[0]["content"] == "A"
-        p._restore_previous_session()
-        assert p._messages[0]["content"] == "B"
-    finally:
-        p.close()
-
-
-@qt
-def test_new_keeps_everything_when_the_save_fails(tmp_path):
+def test_restore_keeps_everything_when_the_save_fails(tmp_path):
     from unittest import mock
     from synapse.server import session_store as ss
     p = _panel()
@@ -422,7 +343,6 @@ def test_new_keeps_everything_when_the_save_fails(tmp_path):
         p._conversation_path = str(tmp_path / "conversation.json")
         p._messages = [{"role": "user", "content": "keep"}]
         with mock.patch.object(ss, "save_conversation_pinned", return_value=False):
-            assert p._new_conversation() is False
             p._restore_previous_session()
         assert p._messages == [{"role": "user", "content": "keep"}]
     finally:
@@ -440,28 +360,28 @@ def _every_chat(folder):
 
 
 @pytest.mark.parametrize("steps", [
-    ["new"],                       # New, then restart
-    ["new", "new"],                # New twice, then restart
-    ["new", "restore"],            # New, Restore, then restart
+    ["restart"],                   # restart, then restart
+    ["restart", "restart"],        # restart twice, then restart
+    ["restart", "restore"],        # restart, Restore, then restart
 ])
-def test_no_sequence_of_new_restore_and_restart_loses_a_chat(tmp_path, steps):
+def test_no_sequence_of_restore_and_restart_loses_a_chat(tmp_path, steps):
     from synapse.server import session_store as ss
     active = str(tmp_path / "conversation.json")
     written = []
     for i, step in enumerate(steps):
         text = "chat%d" % i
-        ss.save_conversation([{"role": "user", "content": text}], path=active, token="boot1")
+        ss.save_conversation([{"role": "user", "content": text}], path=active, token="boot%d" % i)
         written.append(text)
-        if step == "new":
-            ss.park_current_conversation(path=active, stamp="S%d" % i)
+        if step == "restart":
+            ss.load_conversation_scoped(path=active, token="boot%d" % (i + 1))
         else:
-            ss.restore_previous_conversation(path=active, token="boot1")
+            ss.restore_previous_conversation(path=active, token="boot%d" % i)
     if not os.path.exists(active):
-        # A fresh conversation after New. (After Restore the active one IS
-        # the restored chat; a save there continues it, so none is made.)
-        ss.save_conversation([{"role": "user", "content": "last"}], path=active, token="boot1")
+        # A fresh conversation after a restart. (After Restore the active one
+        # IS the restored chat; a save there continues it, so none is made.)
+        ss.save_conversation([{"role": "user", "content": "last"}], path=active, token="bootL")
         written.append("last")
-    ss.load_conversation_scoped(path=active, token="boot2")     # restart
+    ss.load_conversation_scoped(path=active, token="bootZ")     # restart
     assert set(written) <= _every_chat(str(tmp_path))
 
 
@@ -469,9 +389,9 @@ def test_save_as_onto_a_parked_folder_keeps_every_chat(tmp_path):
     from synapse.server import session_store as ss
     src = str(tmp_path / "a" / "conversation.json")
     dst = str(tmp_path / "b" / "conversation.json")
-    ss.save_conversation([{"role": "user", "content": "dst-old"}], path=dst)
-    ss.park_current_conversation(path=dst, stamp="P")
-    ss.save_conversation([{"role": "user", "content": "dst-live"}], path=dst)
+    ss.save_conversation([{"role": "user", "content": "dst-old"}], path=dst, token="boot1")
+    ss.load_conversation_scoped(path=dst, token="boot2")        # a restart parks it
+    ss.save_conversation([{"role": "user", "content": "dst-live"}], path=dst, token="boot2")
     ss.save_conversation([{"role": "user", "content": "src"}], path=src)
     ss.move_conversation(src, dst)
     assert {"dst-old", "dst-live", "src"} <= _every_chat(str(tmp_path / "b"))

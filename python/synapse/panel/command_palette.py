@@ -99,7 +99,6 @@ PANEL_ANSWERED_COMMANDS: frozenset[str] = frozenset({
     "/saved-recipes",
     "/lookdev-suggestion",
     "/restore-session",
-    "/new",
     "/identify",
     "/spatial",
 })
@@ -129,7 +128,6 @@ _SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/lookdev-suggestion", "Ask for a saved lookdev setup and prepare an editable prompt"),
     ("/events", "See local work updates and watch selected render or cache outputs"),
     ("/restore-session", "Bring back the conversation parked by the last fresh boot"),
-    ("/new", "Start a new conversation; the current one is parked and can be restored"),
     ("/hda", "Create HDA from selection or description"),
     ("/login", "Shot login and context setup"),
     ("/apex", "APEX rigging overview"),
@@ -156,7 +154,6 @@ PANEL_ROW_ORDER: tuple[str, ...] = (
     "/saved-recipes",
     "/lookdev-suggestion",
     "/restore-session",
-    "/new",
     "/identify",
     "/spatial",
 )
@@ -166,9 +163,6 @@ PANEL_ROW_TITLES: dict[str, str] = {
     "/saved-recipes": "Saved networks",
     "/lookdev-suggestion": "Saved lookdev suggestion",
     "/restore-session": "Restore last session",
-    # A small local window fills fast; a fresh conversation is the fix that
-    # keeps the model's prompt cache warm. Parked, never deleted.
-    "/new": "Start a new conversation",
     "/identify": "Identify selected nodes",
     # Jev 0.89 over "Draw the camera path" and "Spatial" (10/2).
     "/spatial": "Read the shot and draw the camera path",

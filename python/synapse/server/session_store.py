@@ -436,44 +436,14 @@ def _keep_aside(prev: str, stamp: Optional[str] = None) -> Optional[str]:
     return keep
 
 
-def park_current_conversation(path: Optional[str] = None,
-                              stamp: Optional[str] = None) -> bool:
-    """Start fresh without losing anything: move the active conversation to
-    the parked-previous slot, where ``restore_previous_conversation`` brings it
-    back. A conversation already parked there is kept beside it under a
-    timestamped name, never overwritten. Returns ``True`` when something was
-    parked, ``False`` when there was no active conversation. An I/O error is
-    RAISED (after putting back anything already moved): the caller must keep
-    the conversation, since the next save would otherwise write over it."""
-    target = conversation_path(path)
-    prev = previous_path(path)
-    with _lock:
-        if not os.path.exists(target):
-            return False
-        keep = None
-        try:
-            keep = _keep_aside(prev, stamp)
-            os.replace(target, prev)
-        except OSError as exc:
-            logger.warning("session store: park failed (%s): %s", target, exc)
-            if keep is not None and os.path.exists(keep) and not os.path.exists(prev):
-                try:
-                    os.replace(keep, prev)
-                except OSError:
-                    pass
-            raise
-    return True
-
-
 def restore_previous_conversation(path: Optional[str] = None,
                                   token: Optional[str] = None) -> List[dict]:
     """Move the parked previous conversation back to the active slot, stamp it
     with the CURRENT boot token, and return its messages ([] if none parked).
 
-    A SWAP, never an overwrite: an active conversation already on disk (one
-    started after New conversation, say) moves into the parked slot, so
-    Restore run again brings it back. On an I/O error midway, whatever moved
-    is put back and ``[]`` is returned."""
+    A SWAP, never an overwrite: an active conversation already on disk moves
+    into the parked slot, so Restore run again brings it back. On an I/O
+    error midway, whatever moved is put back and ``[]`` is returned."""
     prev = previous_path(path)
     target = conversation_path(path)
     with _lock:

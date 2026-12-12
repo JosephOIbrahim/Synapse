@@ -31,8 +31,7 @@ def test_stale_five_count_removed():
 
 def test_any_count_in_comment_matches_tuple():
     _, comment, count = _panel_row_comment_and_count()
-    # AMENDED BY DECLARATION (panel UX, 2026-12-12): /new joined the panel rows.
-    assert count == 8
+    assert count == 7
     for word, n in _NUMBER_WORDS.items():
         if re.search(rf"\b{word}\s+panel rows\b", comment):
             assert n == count, f"comment says {word} panel rows, tuple has {count}"
