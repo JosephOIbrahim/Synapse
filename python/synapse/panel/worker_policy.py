@@ -472,6 +472,8 @@ def demo_tool_definitions() -> list[dict]:
 # listed so the refusal holds if a gate changes, and reads plainly.
 _COOK = ("I can't run TOP cooks from the panel. Run it yourself from the TOP "
          "network (right-click > Cook), or ask me to set it up.")
+_COP_COOK = ("I can't batch-cook nodes from the panel. Cook them "
+             "yourself, or ask me which ones need it.")
 _WEDGE = ("I can't run wedges from the panel. Build and cook the Wedge TOP "
           "yourself in the TOP network, and I can tell you which parameters "
           "to vary.")
@@ -490,8 +492,10 @@ PANEL_BLOCKED_TOOLS = {
     "tops_resume_cook": _COOK,            # restarts a paused cook
     "tops_batch_cook": _COOK,             # cooks TOP nodes in sequence
     "tops_cook_and_validate": _COOK,      # cooks, dirties and re-cooks
-    "cops_batch_cook": ("I can't batch-cook nodes from the panel. Cook them "
-                        "yourself, or ask me which ones need it."),  # COP cooks
+    "cops_batch_cook": _COP_COOK,         # COP cooks
+    # TOOL_DEFS marks it read-only, but its handler force-cooks the node
+    # (handlers_cops.py, node.cook(force=True)) before it reads the pixels.
+    "cops_analyze_render": _COP_COOK,
     "houdini_wedge": _WEDGE,              # cooks a TOPs wedge
     "tops_setup_wedge": _WEDGE,           # builds a Wedge TOP to cook
     "houdini_hda_create": _HDA,           # installs a new .hda file

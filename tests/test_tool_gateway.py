@@ -647,7 +647,6 @@ KEPT_FOR_THE_PANEL = {
     "synapse_render_farm_cancel": "stops a render loop (already refused: no gate)",
     "synapse_render_processes": "read",
     "synapse_render_stop": "stops a render (already refused: no gate)",
-    "cops_analyze_render": "read; does not read pixels",
     "cops_bake_textures": "scaffold only: writes no files (already refused by its approve gate)",
 }
 
@@ -666,6 +665,19 @@ def test_every_disk_work_tool_is_classified():
         assert name in registry, "stale classification: %s" % name
     for name in _JOE_NAMED:
         assert name in wp.PANEL_BLOCKED_TOOLS, name
+
+
+@pytest.mark.parametrize("mode", _BLOCKING_MODES)
+def test_cops_analyze_render_is_refused_as_a_cop_cook(h, monkeypatch, mode):
+    """TOOL_DEFS marks it read-only, but its handler force-cooks the node
+    (handlers_cops.py, node.cook(force=True)). The panel refuses it with the
+    words of the other COP cook refusal, before anything is dispatched."""
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
+    reason = wp.PANEL_BLOCKED_TOOLS["cops_analyze_render"]
+    assert reason == wp.PANEL_BLOCKED_TOOLS["cops_batch_cook"]
+    assert wp.is_tool_allowed_for_worker("cops_analyze_render") == (False, reason)
+    result, calls = h.direct("cops_analyze_render", {"node": "/img/comp/OUT"})
+    assert result["is_error"] is True and calls == [] and reason in result["content"]
 
 
 @pytest.mark.parametrize("mode", _BLOCKING_MODES)
