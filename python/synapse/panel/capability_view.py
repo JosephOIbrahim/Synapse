@@ -146,6 +146,24 @@ def _read_parm(node, name, want):
     return parm.eval()
 
 
+def _last_per_parm(entries):
+    """One entry per (node, parm), the LAST one written, in first-seen order.
+    The scene holds one value per parm: a set the turn wrote over is not
+    compared again (rows=1 then rows=3 is not "rows set to 1, reads 3"), and
+    the same parm tried twice is one row, not two."""
+    order, last = [], {}
+    for entry in entries:
+        key = (entry.get("node"), entry.get("parm"))
+        try:
+            hash(key)
+        except TypeError:
+            key = (repr(key[0]), repr(key[1]))
+        if key not in last:
+            order.append(key)
+        last[key] = entry
+    return [last[k] for k in order]
+
+
 def scene_readback(record, hou_mod, clock=None):
     """The scene half, run on the UI thread when the row is drawn.
 
@@ -172,7 +190,7 @@ def scene_readback(record, hou_mod, clock=None):
             out["missing"].append(path)
     if len(seen) > READBACK_PATHS:
         out["complete"] = False
-    sets = [e for e in (record.get("set") or ()) if isinstance(e, dict)]
+    sets = _last_per_parm([e for e in (record.get("set") or ()) if isinstance(e, dict)])
     for i, entry in enumerate(sets[:READBACK_SETS]):
         if clock() > deadline:
             out["complete"] = False
@@ -279,6 +297,19 @@ def turn_row(record, readback=None, credit=None):
     made, changed = _paths(record.get("made")), _paths(record.get("changed"))
     failed = [f for f in (record.get("failed") or ()) if isinstance(f, dict)]
     landed = [e for e in (record.get("landed_differently") or ()) if isinstance(e, dict)]
+    # One row per (node, parm), and one count: the scene read-back speaks for
+    # a parm when it has it (what the scene holds now); the calls' own
+    # read-back speaks for the rest. Each value is counted once, in the
+    # phrase beside its row, so the counts add up to the value rows.
+    differs = []
+    if readback is not None:
+        differs = [{"node": d[0], "parm": d[1], "want": d[2], "got": d[3]}
+                   for d in (readback.get("differs") or ())
+                   if isinstance(d, (list, tuple)) and len(d) == 4]
+        differs = _last_per_parm(differs)
+    spoken = {(d["node"], d["parm"]) for d in differs}
+    landed_rows = [e for e in _last_per_parm(landed)
+                   if (e.get("node"), e.get("parm")) not in spoken]
     if state == "stopped":
         parts.append(_STOP_WORDS.get(record.get("stop_reason"), "Stopped"))
         tone = "warn"
@@ -303,23 +334,23 @@ def turn_row(record, readback=None, credit=None):
         parts.append(", ".join(counts) + (" before the stop" if state == "stopped" else ""))
     if state == "stopped":
         parts.append("the request is not finished")
-    if landed:
+    if landed_rows:
         # From the calls' own read-back (turn_check._set_entries): what the
         # parm held right after the write, not what was asked.
-        parts.append("%s landed differently" % _n("value", len(landed)))
+        parts.append("%s landed differently" % _n("value", len(landed_rows)))
         tone = "warn"
         rows += [(e.get("node") or "", "%s asked %s, landed %s" % (
-            e.get("parm"), _short(e.get("asked")), _short(e.get("landed")))) for e in landed]
+            e.get("parm"), _short(e.get("asked")), _short(e.get("landed")))) for e in landed_rows]
     if readback is not None:
         if readback.get("missing"):
             parts.append("%s not in the scene" % _n("node", len(readback["missing"])))
             tone = "warn"
             rows += [(p, "not in the scene") for p in readback["missing"]]
-        if readback.get("differs"):
-            parts.append("%s not as set" % _n("value", len(readback["differs"])))
+        if differs:
+            parts.append("%s not as set" % _n("value", len(differs)))
             tone = "warn"
-            rows += [(node, "%s set to %s, reads %s" % (parm, _short(want), _short(got)))
-                     for node, parm, want, got in readback["differs"]]
+            rows += [(d["node"], "%s set to %s, reads %s" % (
+                d["parm"], _short(d["want"]), _short(d["got"]))) for d in differs]
         if readback.get("not_compared"):
             parts.append("%d not compared" % readback["not_compared"])
     for f in failed[1 if state == "failed" else 0:]:

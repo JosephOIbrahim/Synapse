@@ -195,6 +195,56 @@ def test_net_changes_counts_distinct_made_and_changed_nodes():
     assert cv.net_changes(_record(state="unchanged")) == 0
 
 
+def _clamp_record():
+    """Live: rows asked 1 twice on a Sphere whose rows clamp to 3."""
+    entry = {"node": "/obj/geo/sphere1", "parm": "rows", "value": 1, "asked": 1,
+             "landed": 3, "as_asked": False}
+    off = {"node": "/obj/geo/sphere1", "parm": "rows", "asked": 1, "landed": 3}
+    return _record(state="unchanged", set=[dict(entry), dict(entry)],
+                   landed_differently=[dict(off), dict(off)])
+
+
+def test_a_parm_tried_twice_is_one_row_and_one_count():
+    """The old row listed 4 rows ("rows asked 1, landed 3" twice and "rows
+    set to 1, reads 3" twice) under "2 values landed differently · 2 values
+    not as set"."""
+    rec = _clamp_record()
+    scene = _Hou({"/obj/geo/sphere1": _Node({"rows": _Parm(3)})})
+    readback = cv.scene_readback(rec, scene)
+    assert readback["differs"] == [("/obj/geo/sphere1", "rows", 1, 3)]
+    text, tone, rows = cv.turn_row(rec, readback, credit=_calls(
+        ("houdini_set_parm", '{"node": "/obj/geo/sphere1"}'),
+        ("houdini_set_parm", '{"node": "/obj/geo/sphere1"}')))
+    # Both sources speak of rows: one row, the scene's wording.
+    assert rows == [("/obj/geo/sphere1", "rows set to 1, reads 3")]
+    assert text == ("SYNAPSE's changes did not land as asked · 1 value not as set · "
+                    "Checked against this turn's calls and the scene") and tone == "warn"
+    # Calls only (the scene half did not run): one row, the calls' wording.
+    text, tone, rows = cv.turn_row(rec)
+    assert rows == [("/obj/geo/sphere1", "rows asked 1, landed 3")]
+    assert text == ("SYNAPSE's changes did not land as asked · 1 value landed differently · "
+                    "Checked against this turn's calls")
+
+
+def test_readback_compares_the_last_set_of_a_parm_only():
+    # rows=1 (clamped) then rows=3: the scene holds the last write, as asked.
+    rec = _record(set=[{"node": "/s", "parm": "rows", "value": 1},
+                       {"node": "/s", "parm": "rows", "value": 3},
+                       {"node": "/s", "parm": "cols", "value": 9}])
+    rb = cv.scene_readback(rec, _Hou({"/s": _Node({"rows": _Parm(3), "cols": _Parm(4)})}))
+    assert rb["differs"] == [("/s", "cols", 9, 4)] and rb["not_compared"] == 0
+
+
+def test_landed_and_differs_on_different_parms_each_keep_their_row():
+    rec = _record(state="unchanged", landed_differently=[
+        {"node": "/s", "parm": "rows", "asked": 1, "landed": 3},
+        {"node": "/s", "parm": "cols", "asked": 1, "landed": 3}])
+    text, _, rows = cv.turn_row(rec, {"missing": [], "not_compared": 0,
+                                      "differs": [("/s", "rows", 1, 3)]})
+    assert rows == [("/s", "cols asked 1, landed 3"), ("/s", "rows set to 1, reads 3")]
+    assert "1 value landed differently" in text and "1 value not as set" in text
+
+
 # ---------------------------------------------------------------- 4 · paths
 def test_detail_path_reads_only_a_whole_path():
     assert cv.detail_path('{"node": "/obj/geo1", "parm": "tx"}') == "/obj/geo1"
