@@ -671,10 +671,11 @@ def test_every_disk_work_tool_is_classified():
 def test_cops_analyze_render_is_refused_as_a_cop_cook(h, monkeypatch, mode):
     """TOOL_DEFS marks it read-only, but its handler force-cooks the node
     (handlers_cops.py, node.cook(force=True)). The panel refuses it with the
-    words of the other COP cook refusal, before anything is dispatched."""
+    sentence the coordinator ruled, before anything is dispatched."""
     monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
     reason = wp.PANEL_BLOCKED_TOOLS["cops_analyze_render"]
-    assert reason == wp.PANEL_BLOCKED_TOOLS["cops_batch_cook"]
+    assert reason == ("I can't cook COP nodes from the panel. Cook it yourself, "
+                      "or ask me which ones need it.")
     assert wp.is_tool_allowed_for_worker("cops_analyze_render") == (False, reason)
     result, calls = h.direct("cops_analyze_render", {"node": "/img/comp/OUT"})
     assert result["is_error"] is True and calls == [] and reason in result["content"]

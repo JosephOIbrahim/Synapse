@@ -495,7 +495,8 @@ PANEL_BLOCKED_TOOLS = {
     "cops_batch_cook": _COP_COOK,         # COP cooks
     # TOOL_DEFS marks it read-only, but its handler force-cooks the node
     # (handlers_cops.py, node.cook(force=True)) before it reads the pixels.
-    "cops_analyze_render": _COP_COOK,
+    "cops_analyze_render": ("I can't cook COP nodes from the panel. Cook it "
+                            "yourself, or ask me which ones need it."),
     "houdini_wedge": _WEDGE,              # cooks a TOPs wedge
     "tops_setup_wedge": _WEDGE,           # builds a Wedge TOP to cook
     "houdini_hda_create": _HDA,           # installs a new .hda file
