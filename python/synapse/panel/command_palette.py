@@ -12,13 +12,10 @@ Usage:
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass, field
 import html as _html
 from typing import List, Optional
-
-logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Qt import guard (PySide6 first, PySide2 fallback)
@@ -82,10 +79,6 @@ class PaletteEntry:
     context: Optional[str] = None  # two-axis (Mile 6): where they are
     # PNL-L3A: True when the PANEL answers this pick locally (no model turn).
     panel_answered: bool = False
-    # Tools this row's outcome depends on (capability_view.ROW_REQUIRES):
-    # the palette dims the row, with the reason, when the panel's model
-    # cannot run one of them.
-    requires: tuple = ()
 
 
 # ===================================================================
@@ -355,17 +348,11 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
         if decided is None:
             continue
         title, prompt = decided
-        try:
-            from synapse.panel.capability_view import ROW_REQUIRES as _requires
-        except ImportError as exc:  # pragma: no cover
-            logger.debug("capability_view unavailable, no row requirements: %s", exc)
-            _requires = {}
         entries.append(PaletteEntry(
             label=title,
             command=prompt,
             category="command",
             description=desc,
-            requires=tuple(_requires.get(cmd, ())),
         ))
 
     # -- b) Recipes from recipe_book.RECIPES ------------------------------

@@ -7,16 +7,12 @@ headless; the panel supplies the labels and menus):
    the worker's ``last_turn_check`` (tool results only) plus a read-back of
    the scene on the UI thread (nodes still there, parms as set). It names
    what it checked against and never says "verified".
-2. ``row_availability`` - whether a command row's tool can run for the panel's
-   worker: refused by the worker policy (every model), or off the roster the
-   current model was last given (a small window gets the short roster).
+2. (declined: palette row availability)
 3. ``step_line`` - the working line: round, what the model is doing in the
    artist's words, how many calls of that kind, and where.
 4. ``context_line`` - how full the model's window was on its last call, from
    the provider's own figures only (UNKNOWN stays empty), and when to start
    a new conversation.
-5. ``remember_roster`` / ``roster_for`` - the roster the worker last
-   advertised per (provider, model), so the palette can tell before a send.
 
 Law 4 (unmeasured renders UNKNOWN): every function returns ``None`` or an
 empty string when its input is missing, never a guessed figure.
@@ -26,7 +22,6 @@ from __future__ import annotations
 
 import logging
 import re
-import threading
 
 logger = logging.getLogger(__name__)
 
@@ -326,91 +321,6 @@ def no_change_line(failed=0, warned=0):
         return ("SYNAPSE made no changes · %d attempt%s failed"
                 % (failed, "" if failed == 1 else "s"), "warn")
     return ("SYNAPSE made no changes this turn", "muted")
-
-
-# ---------------------------------------------------------------------------
-# 2 · command rows vs the worker's tools
-# ---------------------------------------------------------------------------
-
-# Rows whose outcome depends on one named tool. Only rows whose prompt NAMES
-# the tool, or whose outcome no other tool can produce, are listed: a row a
-# model can attempt with create/connect/set is not guessed at.
-ROW_REQUIRES = {
-    "/hda": ("houdini_hda_package",),
-}
-
-REASON_REFUSED = ("SYNAPSE can't do this from the panel: this step needs your "
-                  "own hand, so use Houdini's UI for it.")
-REASON_OFF_ROSTER = ("The current model's last tool list left this out (small "
-                     "context window), so it may not manage it. A larger model will.")
-
-
-def blocks(reason):
-    """True when a row's reason means it must send nothing. Only the worker
-    policy's refusal is certain on every model; a roster miss is last task's
-    list, which can change with the window or the build, so that row dims and
-    warns but still sends."""
-    return reason == REASON_REFUSED
-
-
-def row_availability(requires, roster=None, allowed=None):
-    """``None`` when every tool in ``requires`` can run, else the reason.
-
-    ``allowed`` is ``worker_policy.is_tool_allowed_for_worker`` (injected so
-    this stays pure). ``roster`` is the set of names the current model was
-    last given, or ``None`` when unknown (no send yet): unknown never blocks.
-    A policy refusal wins over a roster miss, because it holds on every model.
-    """
-    if not requires:
-        return None
-    if allowed is None:
-        try:
-            from synapse.panel.worker_policy import is_tool_allowed_for_worker as allowed
-        except ImportError as exc:  # pragma: no cover - policy unavailable: say nothing
-            logger.debug("worker policy unavailable, rows not dimmed: %s", exc)
-            return None
-    for name in requires:
-        try:
-            ok, _why = allowed(name)
-        except (TypeError, ValueError, LookupError, AttributeError) as exc:
-            # An unreadable verdict never dims a row: the worker still
-            # enforces the policy when the request is sent.
-            logger.debug("policy verdict for %s unreadable: %s", name, exc)
-            ok = True
-        if not ok:
-            return REASON_REFUSED
-    if roster is not None:
-        names = set(roster)
-        if any(name not in names for name in requires):
-            return REASON_OFF_ROSTER
-    return None
-
-
-_ROSTERS = {}
-_ROSTER_LOCK = threading.Lock()
-
-
-def remember_roster(provider, model, names):
-    """Record the tool names the worker advertised to (provider, model).
-    Called from the worker thread; read on the Qt thread."""
-    if not isinstance(names, (list, tuple, set, frozenset)):
-        return
-    key = (str(provider or ""), str(model or ""))
-    with _ROSTER_LOCK:
-        _ROSTERS[key] = frozenset(n for n in names if isinstance(n, str))
-
-
-def roster_for(provider, model):
-    """The last advertised roster for (provider, model), or ``None``."""
-    key = (str(provider or ""), str(model or ""))
-    with _ROSTER_LOCK:
-        return _ROSTERS.get(key)
-
-
-def forget_rosters():
-    """Tests / teardown."""
-    with _ROSTER_LOCK:
-        _ROSTERS.clear()
 
 
 # ---------------------------------------------------------------------------

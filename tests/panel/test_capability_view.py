@@ -5,8 +5,7 @@ Five surfaces, each tied to a real capability:
 1. The receipt line under a finished turn, from the worker's
    ``last_turn_check`` and a read-back of the scene (fake ``hou`` here).
 2. (declined: the change receipt's node list)
-3. Palette rows whose tool the panel's model cannot run are dimmed with the
-   reason, and picking one sends nothing.
+3. (declined: palette dimming)
 4. The composer's working line names the step while a task runs.
 5. The context line and New conversation (parked, never deleted).
 
@@ -154,45 +153,6 @@ def test_turn_row_by_state_and_never_verified():
         assert "verif" not in cv.turn_row(_record(state=state))[0].lower()
 
 
-# ---------------------------------------------------------------- 3 · rows
-def _policy(refused):
-    return lambda name: (name not in refused, "why")
-
-
-def test_row_availability_policy_beats_roster_and_unknown_never_dims():
-    allowed = _policy({"houdini_hda_package"})
-    assert cv.row_availability(("houdini_hda_package",), None, allowed) == cv.REASON_REFUSED
-    assert cv.row_availability(("houdini_hda_package",), {"x"}, allowed) == cv.REASON_REFUSED
-    assert cv.row_availability(("houdini_create_material",), {"houdini_create_node"}, allowed) \
-        == cv.REASON_OFF_ROSTER
-    assert cv.row_availability(("houdini_create_material",), None, allowed) is None
-    assert cv.row_availability((), {"a"}, allowed) is None
-
-
-def test_the_real_policy_refuses_hda_packaging_for_the_panel_worker():
-    """The row and the overflow item exist because this is true on master."""
-    assert cv.row_availability(("houdini_hda_package",)) == cv.REASON_REFUSED
-    assert cv.row_availability(("houdini_create_node",)) is None
-
-
-def test_roster_memory_is_per_engine():
-    cv.forget_rosters()
-    try:
-        assert cv.roster_for("panel", "local/qwen") is None
-        cv.remember_roster("panel", "local/qwen", ["a", "b", 3])
-        assert cv.roster_for("panel", "local/qwen") == frozenset({"a", "b"})
-        assert cv.roster_for("panel", "cloud/opus") is None
-    finally:
-        cv.forget_rosters()
-
-
-def test_prompt_rows_carry_their_tool():
-    from synapse.panel.command_palette import COMMAND_PROMPTS, build_palette_entries
-    hda_prompt = COMMAND_PROMPTS["/hda"][1]
-    rows = {e.command: e for e in build_palette_entries(force_rebuild=True)}
-    assert rows[hda_prompt].requires == ("houdini_hda_package",)
-
-
 # ---------------------------------------------------------------- 4 · step
 def test_step_line_says_only_what_is_known():
     assert cv.step_line(2, None, "houdini_set_parm", 10, "/stage/key") == \
@@ -318,37 +278,13 @@ def _panel():
 
 
 @qt
-def test_palette_dims_a_refused_row_and_picking_it_sends_nothing():
-    _app()
-    from synapse.panel.tool_palette import ToolPalette, _REASON_ROLE
-    pal = ToolPalette(scale=1.0)
-    pal.availability = lambda row: cv.row_availability(row.get("requires"))
-    pal._refilter("")
-    items = [pal._list.item(i) for i in range(pal._list.count())]
-    hda = [it for it in items if it.text().strip() == "Make a digital asset"]
-    assert hda and hda[0].data(_REASON_ROLE) == cv.REASON_REFUSED
-    assert "Not available here" in hda[0].toolTip()
-    sent, said = [], []
-    pal.command_selected.connect(sent.append)
-    pal.unavailable.connect(said.append)
-    pal.show()
-    pal._choose(hda[0])
-    assert sent == [] and said == [cv.REASON_REFUSED]
-    ok = [it for it in items if it.data(_REASON_ROLE) is None and it.data(0x0100)]
-    assert ok, "rows the worker can run stay plain"
-    pal.close()
-
-
-@qt
-def test_overflow_build_hda_says_why_it_is_off():
+def test_overflow_build_hda_is_on():
     p = _panel()
     try:
         menu = p._build_overflow_menu()
         acts = {a.text(): a for a in menu.actions()}
         assert "New conversation" in acts
-        hda = acts["Build HDA…"]
-        assert not hda.isEnabled() and hda.toolTip() == cv.REASON_REFUSED
-        assert menu.toolTipsVisible()
+        assert acts["Build HDA…"].isEnabled()
     finally:
         p.close()
 
@@ -494,27 +430,6 @@ def test_restore_swaps_and_never_overwrites(tmp_path):
     # The conversation that was live is parked, and Restore brings it back.
     assert ss.restore_previous_conversation(path=active)[0]["content"] == "second"
     assert ss.restore_previous_conversation(path=active)[0]["content"] == "first"
-
-
-@qt
-def test_off_roster_row_dims_but_still_sends():
-    _app()
-    from synapse.panel.tool_palette import ToolPalette, _REASON_ROLE
-    pal = ToolPalette(scale=1.0)
-    pal.availability = lambda row: (cv.REASON_OFF_ROSTER if row.get("requires")
-                                    and not cv.blocks(cv.row_availability(row.get("requires")))
-                                    else cv.row_availability(row.get("requires")))
-    pal._refilter("")
-    items = [pal._list.item(i) for i in range(pal._list.count())]
-    soft = [it for it in items if it.data(_REASON_ROLE) == cv.REASON_OFF_ROSTER and it.data(0x0100)]
-    assert soft and "May not work with this model" in soft[0].toolTip()
-    sent, said = [], []
-    pal.command_selected.connect(sent.append)
-    pal.unavailable.connect(said.append)
-    pal.show()
-    pal._choose(soft[0])
-    assert sent and said == []
-    pal.close()
 
 
 @qt

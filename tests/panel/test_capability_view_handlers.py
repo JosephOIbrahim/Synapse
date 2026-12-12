@@ -117,9 +117,3 @@ def test_an_unexpected_error_is_no_longer_swallowed(fake_hou):
 def test_without_hou_the_no_value_signal_is_runtimeerror(monkeypatch):
     monkeypatch.setitem(sys.modules, "hou", types.ModuleType("hou"))
     assert cv._no_value_errors() == (RuntimeError,)
-
-
-def test_an_unreadable_policy_verdict_never_dims_a_row():
-    def broken(name):
-        raise LookupError(name)
-    assert cv.row_availability(("houdini_create_node",), roster=None, allowed=broken) is None

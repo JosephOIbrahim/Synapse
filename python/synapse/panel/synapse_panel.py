@@ -1537,9 +1537,6 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             connection = self._prepare_connection()
             self._engine_keyed = bool(connection.provider.resolve_key())
-            # The palette judges rows against the roster this engine was last
-            # given (capability_view.roster_for), keyed by this identity.
-            self._engine_identity = getattr(getattr(connection, "spec", None), "identity", None)
             task = getattr(self, "_task_connection", None)
             shown = task or connection
             self._refresh_session_permission(shown)
@@ -3366,7 +3363,7 @@ class SynapsePanel(QtWidgets.QWidget):
         J4 (Joe's five): no Profile submenu - the profile switch left the UI;
         'Larger text / Default text' are the Aa font scale, not density."""
         menu = QtWidgets.QMenu(self)
-        # A disabled item carries its reason as a tooltip (Build HDA, Local only).
+        # A disabled item carries its reason as a tooltip (Local only).
         menu.setToolTipsVisible(True)
         menu.addAction("New conversation", self._new_conversation)
         menu.addAction("Copy conversation", self._copy_conversation)
@@ -3384,20 +3381,7 @@ class SynapsePanel(QtWidgets.QWidget):
         local_only.toggled.connect(self._set_local_only)
         menu.addAction("Revoke session model permissions", self._revoke_session_approvals)
         # Build HDA: the form is unchanged; only the way in moved (BC-1).
-        hda_act = menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
-        # The form asks the model for houdini_hda_package. When the worker
-        # policy refuses that tool, the item says so instead of opening a form
-        # whose send can only fail (capability_view.row_availability).
-        try:
-            from synapse.panel import capability_view
-            hda_reason = capability_view.row_availability(("houdini_hda_package",))
-        except ImportError as exc:
-            logger.debug("capability_view unavailable, Build HDA left on: %s", exc)
-            hda_reason = None
-        if hda_reason:
-            hda_act.setEnabled(False)
-            hda_act.setToolTip(hda_reason)
-            hda_act.setStatusTip(hda_reason)
+        menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
         menu.addAction("Saved lookdev suggestion…", self._open_lookdev_suggestion)
         menu.addAction("Selected network…", self._open_selection_inspector)
         # BC-2: the rail's chrome reads here. Commands names the ACTUAL bound
@@ -3646,8 +3630,6 @@ class SynapsePanel(QtWidgets.QWidget):
             if pal is None:
                 pal = ToolPalette(self, scale=getattr(self, "_chrome_scale", t.FONT_SCALE_DEFAULT))
                 pal.command_selected.connect(self._on_tool_picked)
-                pal.unavailable.connect(self._on_tool_unavailable)
-                pal.availability = self._palette_row_reason
                 pal.cancelled.connect(self._input.setFocus)
                 self._palette = pal
             elif not pal.isVisible():
@@ -3716,39 +3698,6 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_tool_picked(self, prompt):
         """Dispatch the selected command or prompt through the existing handler."""
         self._send(prompt)
-
-    def _palette_row_reason(self, row):
-        """Why a palette row cannot run for this panel's model, or None.
-
-        Two truths only (capability_view.row_availability): the worker policy
-        refuses the row's tool on every model, or the current engine was last
-        given a roster without it. Before an engine's first task its roster
-        is unknown, and unknown never dims a row."""
-        from synapse.panel import capability_view
-        roster = capability_view.roster_for("panel", getattr(self, "_engine_identity", None))
-        return capability_view.row_availability(row.get("requires"), roster)
-
-    def _on_tool_unavailable(self, reason):
-        """A dimmed palette row was picked: say why instead of spending a turn."""
-        try:
-            self._chat.append_system_message(reason)
-        except (AttributeError, RuntimeError) as exc:
-            logger.debug("unavailable-row reason not shown: %s", exc)
-        if getattr(self, "_input", None) is not None:
-            self._input.setFocus()
-
-    def _remember_worker_roster(self, worker, connection):
-        """Keep the tool names this task's model was given, so the palette can
-        dim rows it would not see. Best-effort: completion never fails here."""
-        try:
-            from synapse.panel import capability_view
-            tools = getattr(worker, "_tools", None)
-            if connection is None or not isinstance(tools, list):
-                return
-            names = [t.get("name") for t in tools if isinstance(t, dict)]
-            capability_view.remember_roster("panel", connection.spec.identity, names)
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("roster not remembered: %s", exc)
 
     def _open_lookdev_suggestion(self):
         card = getattr(self, "_lookdev_suggestion", None)
@@ -4724,9 +4673,6 @@ class SynapsePanel(QtWidgets.QWidget):
         connection = getattr(self, "_task_connection", None)
         if connection is not None:
             connection.revoke()
-        remember = getattr(self, "_remember_worker_roster", None)
-        if remember is not None:
-            remember(getattr(self, "_worker", None), connection)
         signed = connection.spec.identity if connection else self._author_token()
         if getattr(self, "_streaming_started", False):
             # finalize the live stream → fully formatted (links, code blocks)
