@@ -400,6 +400,12 @@ class NemotronProvider(StreamProvider):
         """``(scheme, host, request_path)`` for the chat-completions call."""
         return _endpoint()
 
+    def _sampling_params(self):
+        """Extra sampling fields for the request body (``{}`` ⇒ the endpoint's
+        own defaults). Nemotron and Ollama send none; CustomProvider sends
+        what the artist configured."""
+        return {}
+
     def _system_directive(self):
         """Reasoning directive merged into the system turn (``None`` ⇒ none).
         Nemotron-specific — backends without the on/off toggle return None."""
@@ -429,25 +435,31 @@ class NemotronProvider(StreamProvider):
     # Streaming request
     # ------------------------------------------------------------------
 
-    @guarded_stream
-    def stream(self, *, messages, tools, system, api_key, emit_token, should_abort):
-        # Reset the per-call usage record BEFORE the request so a failed call
-        # can never surface the previous call's numbers as its own (J2; the
-        # anthropic_provider idiom).
-        self.last_usage = None
+    def _request_body(self, model, messages, tools, system):
+        """The chat-completions request body (no I/O; tested directly)."""
         body = {
-            "model": stream_spec(self).model,
+            "model": model,
             "max_tokens": self._max_tokens,
             "stream": True,
             "messages": _to_openai_messages(
                 messages, system, directive=self._system_directive()),
         }
+        body.update(self._sampling_params())
         if self._SEND_STREAM_OPTIONS:
             # J2: the final chunk then carries ``usage`` (with choices == []).
             body["stream_options"] = {"include_usage": True}
         otools = _to_openai_tools(tools)
         if otools:
             body["tools"] = otools
+        return body
+
+    @guarded_stream
+    def stream(self, *, messages, tools, system, api_key, emit_token, should_abort):
+        # Reset the per-call usage record BEFORE the request so a failed call
+        # can never surface the previous call's numbers as its own (J2; the
+        # anthropic_provider idiom).
+        self.last_usage = None
+        body = self._request_body(stream_spec(self).model, messages, tools, system)
 
         payload = json.dumps(body).encode("utf-8")
         endpoint = validate_endpoint(stream_spec(self).endpoint)

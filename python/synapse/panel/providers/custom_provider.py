@@ -40,6 +40,50 @@ def _parse_props_context(data):
     return None
 
 
+def _env_number(name, kind):
+    """``kind(os.environ[name])`` when set and parseable, else None.
+    A bad value is logged and ignored: sampling falls back to the server's."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = kind(raw)
+    except ValueError:
+        logger.warning("%s=%r is not a number; the server's own value is used", name, raw)
+        return None
+    if kind is float and not (0.0 <= value <= 2.0):
+        logger.warning("%s=%r is outside 0..2; the server's own value is used", name, raw)
+        return None
+    return value
+
+
+#: Opt-in sampling for the custom endpoint (2026-12-12, ML report item 2).
+#: Unset (the default) sends nothing, so a llama.cpp server keeps the
+#: temperature and seed it was launched with. Set them to make the panel
+#: request match a bench run (harness/scorecard/probe_build.py --provider
+#: llamacpp sets both). What the server actually used is read from /props
+#: and written to the turn ledger (``server_sampling``).
+TEMPERATURE_ENV = "SYNAPSE_CUSTOM_TEMPERATURE"
+SEED_ENV = "SYNAPSE_CUSTOM_SEED"
+
+
+def _parse_props_sampling(data):
+    """llama.cpp ``GET /props`` JSON -> ``{"temperature", "seed", "n_predict"}``
+    as the server runs them (only real numbers), or None."""
+    if not isinstance(data, dict):
+        return None
+    settings = data.get("default_generation_settings")
+    if not isinstance(settings, dict):
+        return None
+    params = settings.get("params") if isinstance(settings.get("params"), dict) else settings
+    out = {}
+    for key in ("temperature", "seed", "n_predict", "top_p", "top_k"):
+        value = params.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            out[key] = value
+    return out or None
+
+
 class CustomProvider(NemotronProvider):
     """Streams a user-configured OpenAI-compat endpoint into the Anthropic
     envelope via the inherited Nemotron transport."""
@@ -109,6 +153,39 @@ class CustomProvider(NemotronProvider):
         with small windows; a full roster that overflows one is refused by
         the server (HTTP 400) and the artist gets nothing."""
         return self.context_window() is None and self._configured() and self._is_local()
+
+    def _sampling_params(self):
+        """Temperature and seed, each sent only when the artist set it
+        (TEMPERATURE_ENV / SEED_ENV). Read per request, so a change applies
+        to the next message without a restart."""
+        out = {}
+        temperature = _env_number(TEMPERATURE_ENV, float)
+        if temperature is not None:
+            out["temperature"] = temperature
+        seed = _env_number(SEED_ENV, int)
+        if seed is not None:
+            out["seed"] = seed
+        return out
+
+    def server_sampling(self):
+        """What a local llama.cpp server samples with (``/props``), looked up
+        once per instance; None when not local or not llama.cpp. Recorded in
+        the turn ledger so a seat run says which temperature it ran at."""
+        cached = getattr(self, "_server_sampling", _NOT_LOOKED_UP)
+        if cached is not _NOT_LOOKED_UP:
+            return cached
+        self._server_sampling = None
+        if not self._configured() or not self._is_local():
+            return None
+        try:
+            from .metadata_probes import request_json
+            scheme, host, _path = self._get_endpoint()
+            data = request_json("%s://%s" % (scheme, host), "/props",
+                                timeout=self._PROPS_TIMEOUT)
+            self._server_sampling = _parse_props_sampling(data)
+        except Exception as exc:  # noqa: BLE001 -- not a llama.cpp server, or down
+            logger.debug("custom /props sampling unavailable: %s", exc)
+        return self._server_sampling
 
     def _system_directive(self):
         # Nemotron's "detailed thinking on/off" toggle is meaningless to an

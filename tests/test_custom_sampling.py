@@ -1,0 +1,65 @@
+"""Opt-in sampling for the custom (llama.cpp) endpoint (ML report item 2).
+
+Unset env sends nothing, so the server keeps its launch values; set values
+are sent as numbers; bad values are ignored, never sent. /props parsing reads
+what the server actually samples with. Qt-free, hou-free, network-free."""
+from synapse.panel.providers import custom_provider as cp
+from synapse.panel.providers.custom_provider import CustomProvider
+from synapse.panel.providers.nemotron_provider import NemotronProvider
+
+
+def _prov():
+    return CustomProvider(base_url="http://127.0.0.1:18442", model="m", max_tokens=4096)
+
+
+def test_unset_sends_nothing(monkeypatch):
+    monkeypatch.delenv(cp.TEMPERATURE_ENV, raising=False)
+    monkeypatch.delenv(cp.SEED_ENV, raising=False)
+    assert _prov()._sampling_params() == {}
+
+
+def test_set_values_are_sent(monkeypatch):
+    monkeypatch.setenv(cp.TEMPERATURE_ENV, "0")
+    monkeypatch.setenv(cp.SEED_ENV, "42")
+    assert _prov()._sampling_params() == {"temperature": 0.0, "seed": 42}
+
+
+def test_bad_values_are_ignored(monkeypatch):
+    monkeypatch.setenv(cp.TEMPERATURE_ENV, "hot")
+    monkeypatch.setenv(cp.SEED_ENV, "4.2")
+    assert _prov()._sampling_params() == {}
+    monkeypatch.setenv(cp.TEMPERATURE_ENV, "7")
+    assert _prov()._sampling_params() == {}
+
+
+def test_nemotron_sends_no_sampling():
+    assert NemotronProvider(model="x", max_tokens=8)._sampling_params() == {}
+
+
+def test_props_sampling_parses_both_shapes():
+    flat = {"default_generation_settings": {"temperature": 0.8, "seed": -1, "n_ctx": 16384}}
+    nested = {"default_generation_settings": {"n_ctx": 16384,
+                                              "params": {"temperature": 0.6, "seed": 7, "top_k": 20}}}
+    assert cp._parse_props_sampling(flat) == {"temperature": 0.8, "seed": -1}
+    assert cp._parse_props_sampling(nested) == {"temperature": 0.6, "seed": 7, "top_k": 20}
+    assert cp._parse_props_sampling({"default_generation_settings": {"temperature": True}}) is None
+    assert cp._parse_props_sampling(None) is None
+
+
+def test_server_sampling_remote_is_none():
+    p = CustomProvider(base_url="https://example.invalid", model="m", max_tokens=8)
+    assert p.server_sampling() is None
+
+
+def test_body_carries_sampling(monkeypatch):
+    """The request body stream() sends includes the configured fields, and
+    nothing else changes in it."""
+    monkeypatch.setenv(cp.TEMPERATURE_ENV, "0.2")
+    monkeypatch.setenv(cp.SEED_ENV, "42")
+    body = _prov()._request_body("m", [{"role": "user", "content": "hi"}], [], "s")
+    assert body["temperature"] == 0.2 and body["seed"] == 42
+    assert body["max_tokens"] == 4096 and body["stream"] is True
+    monkeypatch.delenv(cp.TEMPERATURE_ENV)
+    monkeypatch.delenv(cp.SEED_ENV)
+    body = _prov()._request_body("m", [{"role": "user", "content": "hi"}], [], "s")
+    assert "temperature" not in body and "seed" not in body
