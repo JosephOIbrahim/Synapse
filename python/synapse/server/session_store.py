@@ -24,6 +24,14 @@ atomic (``.tmp`` + ``os.replace``, the repo's durability idiom) and
 thread-safe; reads tolerate a missing or corrupt file by returning ``[]`` so a
 damaged store degrades to "fresh session", never a crash.
 
+What is on disk is only what 5.105.6 already reads (``role``/``content``
+messages; text, tool_use, tool_result, thinking and image blocks). The one
+SYNAPSE-internal block key, the ending mark (``_synapse_ending``,
+panel/history_view.ending_block), is taken off before the write and not kept
+anywhere: the live list in the panel still has it, a reloaded chat does not.
+After a reload an ending is still sent as ``ENDED_TEXT`` (matched by its
+prefix), without the "Nodes left in the scene" line, as 5.105.6 sends it.
+
 Headless: with no ``hou`` the path falls back to a temp dir, so the whole
 save/restore round-trip is exercisable in pytest. Zero ``hou`` required; ``hou``
 is only consulted, guarded, to resolve the HIP directory.
@@ -53,6 +61,9 @@ except ImportError:
     hou = None  # type: ignore[assignment]
 
 _CONVERSATION_FILENAME = "conversation.json"
+#: The mark SYNAPSE puts on an ending it wrote (panel/history_view.ENDING_KEY;
+#: pinned equal by test). Never written into a chat file: see _stored_form.
+ENDING_KEY = "_synapse_ending"
 _lock = threading.Lock()
 
 
@@ -121,7 +132,7 @@ def save_conversation(messages: List[dict], path: Optional[str] = None,
             with open(tmp, "w", encoding="utf-8") as fh:
                 # default=str is the safety net for any exotic block; the
                 # Anthropic format is JSON-native so it is rarely exercised.
-                json.dump(messages, fh, ensure_ascii=False, default=str)
+                json.dump(_stored_form(messages), fh, ensure_ascii=False, default=str)
             os.replace(tmp, target)
             _write_owner(target, token)
             return True
@@ -134,6 +145,22 @@ def save_conversation(messages: List[dict], path: Optional[str] = None,
             except OSError:
                 pass
             return False
+
+
+def _stored_form(messages):
+    """The chat as it is written: ``messages`` without any ending mark.
+    ``messages`` is not changed; a message without a mark is the same object."""
+    stored = []
+    for message in messages:
+        content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(content, list) and any(
+                isinstance(b, dict) and ENDING_KEY in b for b in content):
+            message = dict(message, content=[
+                {k: v for k, v in b.items() if k != ENDING_KEY}
+                if isinstance(b, dict) and ENDING_KEY in b else b
+                for b in content])
+        stored.append(message)
+    return stored
 
 
 def save_conversation_pinned(messages: List[dict],
