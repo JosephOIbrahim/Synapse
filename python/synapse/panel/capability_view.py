@@ -130,8 +130,16 @@ ROW_REQUIRES = {
 
 REASON_REFUSED = ("SYNAPSE can't do this from the panel. Packaging an asset "
                   "needs your approval, so use Houdini's own UI for this step.")
-REASON_OFF_ROSTER = ("The current model was given a short tool list (small "
-                     "context window). Switch to a larger model for this.")
+REASON_OFF_ROSTER = ("The current model's last tool list left this out (small "
+                     "context window), so it may not manage it. A larger model will.")
+
+
+def blocks(reason):
+    """True when a row's reason means it must send nothing. Only the worker
+    policy's refusal is certain on every model; a roster miss is last task's
+    list, which can change with the window or the build, so that row dims and
+    warns but still sends."""
+    return reason == REASON_REFUSED
 
 
 def row_availability(requires, roster=None, allowed=None):

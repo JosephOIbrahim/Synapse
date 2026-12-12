@@ -345,9 +345,11 @@ def test_every_panel_save_goes_through_the_pin():
     assert _calls(tree, "save_conversation") == [], "an unpinned save is back"
     sites = {_enclosing(tree, call) for call in _calls(tree, "save_conversation_pinned")}
     # AMENDED BY DECLARATION (panel UX, 2026-12-12): New conversation saves
-    # the transcript through the pin before parking it.
+    # the transcript through the pin before parking it, and Restore saves the
+    # live one before swapping it into the parked slot.
     assert sites == {"_spatial_remember", "_on_done", "_on_error", "closeEvent",
-                     "_follow_save_as", "_rebind_conversation", "_new_conversation"}
+                     "_follow_save_as", "_rebind_conversation", "_new_conversation",
+                     "_restore_previous_session"}
 
 
 def test_the_panel_pins_at_load_listens_at_init_and_stops_at_close():

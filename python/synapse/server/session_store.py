@@ -387,13 +387,15 @@ def park_current_conversation(path: Optional[str] = None,
     the parked-previous slot, where ``restore_previous_conversation`` brings it
     back. A conversation already parked there is kept beside it under a
     timestamped name, never overwritten. Returns ``True`` when something was
-    parked, ``False`` when there was no active conversation (or on I/O error,
-    logged; the active file is then left where it was)."""
+    parked, ``False`` when there was no active conversation. An I/O error is
+    RAISED (after putting back anything already moved): the caller must keep
+    the conversation, since the next save would otherwise write over it."""
     target = conversation_path(path)
     prev = previous_path(path)
     with _lock:
         if not os.path.exists(target):
             return False
+        keep = None
         try:
             if os.path.exists(prev):
                 tag = stamp or time.strftime("%Y%m%dT%H%M%S")
@@ -406,23 +408,46 @@ def park_current_conversation(path: Optional[str] = None,
             os.replace(target, prev)
         except OSError as exc:
             logger.warning("session store: park failed (%s): %s", target, exc)
-            return False
+            if keep is not None and os.path.exists(keep) and not os.path.exists(prev):
+                try:
+                    os.replace(keep, prev)
+                except OSError:
+                    pass
+            raise
     return True
 
 
 def restore_previous_conversation(path: Optional[str] = None,
                                   token: Optional[str] = None) -> List[dict]:
     """Move the parked previous conversation back to the active slot, stamp it
-    with the CURRENT boot token, and return its messages ([] if none parked)."""
+    with the CURRENT boot token, and return its messages ([] if none parked).
+
+    A SWAP, never an overwrite: an active conversation already on disk (one
+    started after New conversation, say) moves into the parked slot, so
+    Restore run again brings it back. On an I/O error midway, whatever moved
+    is put back and ``[]`` is returned."""
     prev = previous_path(path)
     target = conversation_path(path)
     with _lock:
-        try:
-            os.replace(prev, target)
-        except FileNotFoundError:
+        if not os.path.exists(prev):
             return []
+        swap = None
+        try:
+            if os.path.exists(target):
+                swap = target + ".swap"
+                os.replace(target, swap)
+            os.replace(prev, target)
+            if swap is not None:
+                os.replace(swap, prev)
         except OSError as exc:
             logger.warning("session store: restore failed (%s): %s", prev, exc)
+            try:
+                if swap is not None and os.path.exists(swap):
+                    if os.path.exists(target) and not os.path.exists(prev):
+                        os.replace(target, prev)
+                    os.replace(swap, target)
+            except OSError:
+                pass
             return []
     _write_owner(target, token)
     return load_conversation(path)

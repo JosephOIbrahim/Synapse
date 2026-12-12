@@ -38,6 +38,11 @@ except Exception:  # pragma: no cover
 _REASON_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 
 
+def _blocks(reason):
+    from synapse.panel import capability_view
+    return capability_view.blocks(reason)
+
+
 def _ctx_rank(ctx):
     return list(PALETTE_CONTEXTS).index(ctx) if ctx in PALETTE_CONTEXTS else len(PALETTE_CONTEXTS)
 
@@ -499,7 +504,9 @@ class ToolPalette(QtWidgets.QWidget):
             item.setToolTip("%s\n%s%s%s" % (
                 e["title"], e["desc"],
                 "\n\n(destructive — will ask before running)" if e["destructive"] else "",
-                "\n\nNot available here: %s" % reason if reason else ""))
+                ("\n\n%s: %s" % ("Not available here" if _blocks(reason)
+                                   else "May not work with this model", reason))
+                if reason else ""))
             if reason:
                 # Quiet, not hidden: the row still teaches what exists.
                 try:
@@ -550,10 +557,12 @@ class ToolPalette(QtWidgets.QWidget):
         send = item.data(Qt.ItemDataRole.UserRole)
         reason = item.data(_REASON_ROLE)
         if send and reason:
-            # Never spend a turn finding out: say why, send nothing.
-            self.close()
-            self.unavailable.emit(reason)
-            return
+            from synapse.panel import capability_view
+            if capability_view.blocks(reason):
+                # The policy refuses this on every model: say why, send nothing.
+                self.close()
+                self.unavailable.emit(reason)
+                return
         if send:
             self.close()
             self.command_selected.emit(send)

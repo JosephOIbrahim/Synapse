@@ -340,3 +340,94 @@ def test_failed_scene_calls_are_named_under_a_turn_with_no_changes():
         assert p._receipt_badge.isHidden() and p._receipt_toggle.isHidden()
     finally:
         p.close()
+
+
+def test_park_raises_and_puts_back_on_io_error(tmp_path, monkeypatch):
+    from synapse.server import session_store as ss
+    active = str(tmp_path / "conversation.json")
+    ss.save_conversation([{"role": "user", "content": "old"}], path=active)
+    ss.park_current_conversation(path=active, stamp="T1")
+    ss.save_conversation([{"role": "user", "content": "live"}], path=active)
+    real = os.replace
+    prev = ss.previous_path(active)
+
+    def flaky(src, dst):
+        if src == active:
+            raise OSError("locked")
+        return real(src, dst)
+    monkeypatch.setattr(ss.os, "replace", flaky)
+    with pytest.raises(OSError):
+        ss.park_current_conversation(path=active, stamp="T2")
+    monkeypatch.setattr(ss.os, "replace", real)
+    with open(active, encoding="utf-8") as fh:
+        assert json.load(fh)[0]["content"] == "live"
+    with open(prev, encoding="utf-8") as fh:
+        assert json.load(fh)[0]["content"] == "old"      # put back
+
+
+def test_restore_swaps_and_never_overwrites(tmp_path):
+    from synapse.server import session_store as ss
+    active = str(tmp_path / "conversation.json")
+    ss.save_conversation([{"role": "user", "content": "first"}], path=active)
+    ss.park_current_conversation(path=active)
+    ss.save_conversation([{"role": "user", "content": "second"}], path=active)
+    assert ss.restore_previous_conversation(path=active)[0]["content"] == "first"
+    # The conversation that was live is parked, and Restore brings it back.
+    assert ss.restore_previous_conversation(path=active)[0]["content"] == "second"
+    assert ss.restore_previous_conversation(path=active)[0]["content"] == "first"
+
+
+@qt
+def test_off_roster_row_dims_but_still_sends():
+    _app()
+    from synapse.panel.tool_palette import ToolPalette, _REASON_ROLE
+    pal = ToolPalette(scale=1.0)
+    pal.availability = lambda row: (cv.REASON_OFF_ROSTER if row.get("requires")
+                                    and not cv.blocks(cv.row_availability(row.get("requires")))
+                                    else cv.row_availability(row.get("requires")))
+    pal._refilter("")
+    items = [pal._list.item(i) for i in range(pal._list.count())]
+    soft = [it for it in items if it.data(_REASON_ROLE) == cv.REASON_OFF_ROSTER and it.data(0x0100)]
+    assert soft and "May not work with this model" in soft[0].toolTip()
+    sent, said = [], []
+    pal.command_selected.connect(sent.append)
+    pal.unavailable.connect(said.append)
+    pal.show()
+    pal._choose(soft[0])
+    assert sent and said == []
+    pal.close()
+
+
+@qt
+def test_new_then_restore_loses_nothing(tmp_path):
+    from synapse.server import session_store as ss
+    p = _panel()
+    try:
+        active = str(tmp_path / "conversation.json")
+        p._conversation_path = active
+        p._messages = [{"role": "user", "content": "A"}]
+        assert p._new_conversation()
+        assert p._context_stale and p._messages == []
+        p._messages = [{"role": "user", "content": "B"}]
+        p._restore_previous_session()
+        assert p._messages[0]["content"] == "A"
+        p._restore_previous_session()
+        assert p._messages[0]["content"] == "B"
+    finally:
+        p.close()
+
+
+@qt
+def test_new_keeps_everything_when_the_save_fails(tmp_path):
+    from unittest import mock
+    from synapse.server import session_store as ss
+    p = _panel()
+    try:
+        p._conversation_path = str(tmp_path / "conversation.json")
+        p._messages = [{"role": "user", "content": "keep"}]
+        with mock.patch.object(ss, "save_conversation_pinned", return_value=False):
+            assert p._new_conversation() is False
+            p._restore_previous_session()
+        assert p._messages == [{"role": "user", "content": "keep"}]
+    finally:
+        p.close()

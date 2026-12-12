@@ -1885,7 +1885,8 @@ class SynapsePanel(QtWidgets.QWidget):
             node = None
         if node is None:
             self._chat.append_system_message(
-                "%s is not a node in this scene any more (it may have been undone)." % path)
+                "%s isn't in the scene now. It may have been undone, or Houdini "
+                "gave the node another name when it was made." % path)
             return
         try:
             node.setSelected(True, clear_all_selected=True)
@@ -4323,8 +4324,8 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             from synapse.server import session_store as _session_store
             pinned = getattr(self, "_conversation_path", None)
-            if self._messages:
-                _session_store.save_conversation_pinned(self._messages, pinned)
+            if self._messages and not _session_store.save_conversation_pinned(self._messages, pinned):
+                raise OSError("the conversation could not be saved")
             parked = _session_store.park_current_conversation(path=pinned or None)
         except Exception as exc:  # noqa: BLE001
             logger.warning("New conversation: could not park the current one: %s", exc)
@@ -4338,25 +4339,35 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.clear()
         except Exception:
             pass
-        try:
-            from synapse.panel.usage_sink import USAGE_SINK
-            USAGE_SINK.clear()
-        except Exception:
-            pass
+        # The session's token totals stay (they are spend, not context); only
+        # the context line waits for the next task's own figure.
+        self._context_stale = True
         self._rest_hints()
         self._chat.append_system_message(
-            "New conversation. The previous one is parked: 'Restore last session' "
-            "brings it back." if parked else "New conversation.")
+            "New conversation. The model starts without the earlier messages. "
+            "The previous one is parked: 'Restore last session' brings it back."
+            if parked else "New conversation. The model starts without the earlier messages.")
         return True
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked previous-boot conversation back in as
         the live context. Display continues from here (full re-render of old
         turns is docketed); the model sees the complete restored history."""
+        worker = getattr(self, "_worker", None)
+        if worker is not None and worker.isRunning():
+            self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
+            return
+        swapped = bool(getattr(self, "_messages", None))
         try:
             from synapse.server import session_store as _session_store
             # PUX-01: restore into the scene this conversation was loaded from.
             pinned = getattr(self, "_conversation_path", None)
+            if swapped and not _session_store.save_conversation_pinned(self._messages, pinned):
+                # On disk first, so the restore swaps it into the parked slot.
+                # Unsaved, it would exist only in memory: keep it, restore nothing.
+                self._chat.append_system_message(
+                    "Could not save the current conversation, so nothing was restored.")
+                return
             if isinstance(pinned, str) and pinned:
                 restored = _session_store.restore_previous_conversation(path=pinned)
             else:
@@ -4366,10 +4377,14 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             if restored:
                 self._messages = restored
-                self._parked_previous = False
+                self._parked_previous = swapped
+                self._context_stale = True
+                self._rest_hints()
                 self._chat.append_system_message(
                     "Restored %d messages from the previous session - context "
-                    "is live; new replies continue from that history." % len(restored))
+                    "is live; new replies continue from that history." % len(restored)
+                    + (" The conversation you were in is parked: 'Restore last "
+                       "session' brings it back." if swapped else ""))
             else:
                 self._chat.append_system_message("No parked previous session to restore.")
         except Exception:
@@ -4694,7 +4709,8 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             from synapse.panel import capability_view as cv
             from synapse.panel.usage_sink import USAGE_SINK
-            line = cv.context_line(USAGE_SINK.snapshot())
+            line = ("" if getattr(self, "_context_stale", False)
+                    else cv.context_line(USAGE_SINK.snapshot()))
             if line:
                 right = line
         except Exception:
@@ -4837,6 +4853,10 @@ class SynapsePanel(QtWidgets.QWidget):
         # — event-driven from completion here, NEVER a QTimer (V3: a probe must
         # not trip the rate limit it reports on). Best-effort; never breaks the
         # completion path.
+        if getattr(self, "_context_stale", False):
+            # The first task after New/Restore: its own figure is in now.
+            self._context_stale = False
+            self._rest_hints()
         self._refresh_token_surfaces()
         self._task_connection = None
         self._worker = None
