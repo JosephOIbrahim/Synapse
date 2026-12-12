@@ -455,3 +455,26 @@ def test_b9_remote_ollama_window_read_off_as_before(ask, conns, monkeypatch):
     monkeypatch.setenv("OLLAMA_HOST", "http://10.0.0.5:11434")
     OllamaProvider(model="m", max_tokens=4)._context_facts()
     assert conns[0] == ("10.0.0.5:11434", "POST", "/api/show")
+
+
+def test_deeply_nested_rules_fail_closed_with_the_rules_message(tmp_path, monkeypatch):
+    """Breaker S1/S2 (12-12): a rules file nested past the recursion limit
+    must refuse (not raise), and the refusal names the rules error, not
+    'Local only is on' -- the artist never turned it on."""
+    from synapse import model_access as ma
+    rules = tmp_path / "model_access.json"
+    rules.write_bytes(b"[" * 60000)
+    monkeypatch.setenv("SYNAPSE_MODEL_POLICY", str(rules))
+    assert ma.local_only_active() is True
+    text = ma.local_only_refusal("https://api.example.com/v1")
+    assert text and "could not be read" in text and "Local only is on" not in text
+
+
+def test_unreadable_rules_say_so_in_the_refusal(tmp_path, monkeypatch):
+    from synapse import model_access as ma
+    rules = tmp_path / "model_access.json"
+    rules.write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("SYNAPSE_MODEL_POLICY", str(rules))
+    text = ma.local_only_refusal("https://api.example.com/v1")
+    assert "could not be read" in text and "api.example.com" in text
+    assert ma.local_only_refusal("http://127.0.0.1:18442/v1") is None

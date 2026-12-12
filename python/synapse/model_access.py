@@ -1,6 +1,7 @@
 """Shared, local model-request permission. No Qt, Houdini, prompts or credentials on disk."""
 from __future__ import annotations
 
+import logging
 from collections import deque
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -22,6 +23,8 @@ import uuid
 import weakref
 
 from synapse.panel.connections import ConnectionFacts, ConnectionSpec, is_loopback, validate_endpoint
+
+logger = logging.getLogger(__name__)
 
 MODES = ("ask", "local_only")
 MAX_POLICY_BYTES = 65536
@@ -209,7 +212,7 @@ def load_policy(path=None):
         return ModelPolicy(target, revision, mode, approved)
     except FileNotFoundError:
         return ModelPolicy(target, "missing")
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         return ModelPolicy(target, "unreadable", "local_only", error="Project model rules could not be read. Open Project rules to review them.")
 
 
@@ -527,13 +530,23 @@ def set_local_only(enabled):
                        expected_revision=policy.revision)
 
 
-def local_only_active():
-    """True when Local only is on. Unreadable or unselectable rules count as on,
-    the same fail-closed reading require_access gives them."""
+def _local_only_state():
+    """(on, why): why is the rules error when the rules could not be read."""
     try:
-        return load_policy().mode == "local_only"
-    except ModelAccessDenied:
-        return True
+        policy = load_policy()
+    except ModelAccessDenied as exc:
+        return True, str(exc) or None
+    except Exception:  # noqa: BLE001 -- any failure reading the rules fails closed
+        logger.debug("model rules could not be read; treating Local only as on", exc_info=True)
+        return True, "Project model rules could not be read. Open Project rules to review them."
+    return policy.mode == "local_only", getattr(policy, "error", None)
+
+
+def local_only_active():
+    """True when Local only is on. Unreadable or unselectable rules, and any
+    failure reading them, count as on: the fail-closed reading require_access
+    gives them."""
+    return _local_only_state()[0]
 
 
 def is_loopback_host(host):
@@ -561,9 +574,13 @@ def local_only_refusal(target):
         host = None
     if host and is_loopback_host(host):
         return None
-    if not local_only_active():
+    on, why = _local_only_state()
+    if not on:
         return None
-    return "Local only is on, so SYNAPSE did not contact %s." % (host or "that address")
+    where = host or "that address"
+    if why:   # the artist did not turn Local only on: the rules could not be read
+        return "%s SYNAPSE did not contact %s." % (why, where)
+    return "Local only is on, so SYNAPSE did not contact %s." % where
 
 
 def issue_task_grant(spec, *, key=None, facts=None, approved=False, scope=None):
