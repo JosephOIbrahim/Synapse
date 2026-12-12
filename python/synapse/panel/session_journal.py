@@ -35,27 +35,64 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Tool summarisation helpers
 # ---------------------------------------------------------------------------
+def _first(inp: dict, *keys: str) -> str:
+    """The first non-empty value among ``keys``, as text; "" when none.
+    Each summary names the tool's real input keys (mcp/_tool_registry.py)
+    first and ``path`` last, for older callers that sent it."""
+    for key in keys:
+        value = inp.get(key)
+        if value not in (None, ""):
+            return str(value)
+    return ""
+
+
+def _created_at(inp: dict) -> str:
+    """houdini_create_node sends ``parent`` and an optional ``name``: the
+    node's requested path is parent/name (Houdini may rename it)."""
+    parent = _first(inp, "parent")
+    name = _first(inp, "name")
+    if parent and name:
+        return parent.rstrip("/") + "/" + name
+    return parent or _first(inp, "path")
+
+
+def _set_words(inp: dict) -> str:
+    """houdini_set_parm sends ``node`` with ``parm`` and ``value``, or
+    ``parms`` ({name: value}), or ``flags``."""
+    node = _first(inp, "node", "path")
+    parms = inp.get("parms")
+    if isinstance(parms, dict) and parms:
+        return "Set %s: %s" % (node, ", ".join(
+            "%s = %s" % (k, v) for k, v in parms.items()))
+    flags = inp.get("flags")
+    if isinstance(flags, dict) and flags:
+        return "Set flags on %s: %s" % (node, ", ".join(
+            "%s = %s" % (k, v) for k, v in flags.items()))
+    return "Set %s/%s = %s" % (node, inp.get("parm", ""), inp.get("value", ""))
+
+
+# Keys checked against each tool's input schema in mcp/_tool_registry.py.
 TOOL_SUMMARIES: Dict[str, Any] = {
     "houdini_create_node": lambda inp, res, err: (
-        f"Created {inp.get('type', '')} at {inp.get('path', '')}"
+        f"Created {inp.get('type', '')} at {_created_at(inp)}"
     ),
-    "houdini_set_parm": lambda inp, res, err: (
-        f"Set {inp.get('path', '')}/{inp.get('parm', '')} = {inp.get('value', '')}"
-    ),
+    "houdini_set_parm": lambda inp, res, err: _set_words(inp),
     "houdini_connect_nodes": lambda inp, res, err: (
-        f"Connected {inp.get('source', '')} -> {inp.get('destination', '')}"
+        f"Connected {_first(inp, 'source')} -> {_first(inp, 'target', 'destination')}"
     ),
     "houdini_delete_node": lambda inp, res, err: (
-        f"Deleted {inp.get('path', '')}"
+        f"Deleted {_first(inp, 'node', 'path')}"
     ),
     "houdini_execute_python": lambda inp, res, err: (
         f"Ran Python ({len(inp.get('code', ''))} chars)"
     ),
     "houdini_execute_vex": lambda inp, res, err: (
-        f"Ran VEX on {inp.get('node_path', '')}"
+        f"Ran VEX on {_first(inp, 'input_node', 'node_path', 'path')}"
+        if _first(inp, 'input_node', 'node_path', 'path')
+        else f"Ran VEX ({len(inp.get('snippet', ''))} chars)"
     ),
     "houdini_render": lambda inp, res, err: (
-        f"Rendered {inp.get('rop_path', '')}"
+        f"Rendered {_first(inp, 'node', 'rop_path', 'path') or 'the ROP the server found'}"
     ),
     "houdini_hda_package": lambda inp, res, err: (
         f"Packaged HDA '{inp.get('name', '')}'"
