@@ -4800,7 +4800,7 @@ class SynapsePanel(QtWidgets.QWidget):
             if fill is not None:
                 # The 5.105.7 scene rewrite publishes its record on the worker
                 # (scene_check: rewritten | shown_as_written | not_checked); a
-                # worker without one leaves the stamp to the change count alone.
+                # worker without one gets no stamp (nothing checks its replies).
                 scene_check = getattr(getattr(self, "_worker", None), "scene_check", None)
                 fill(self._turn_changes(credit), scene_check)
             elif credit:

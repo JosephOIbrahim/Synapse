@@ -63,10 +63,10 @@ def scene_stamp(scene_check=None, changes=None):
 
     * rewritten -> "Written from the scene · N nodes read" (tone ok)
     * shown_as_written -> "Shown as written · <why>" (tone warn)
-    * not_checked, or no record, with changes in the receipt
+    * not_checked with changes in the receipt
       -> "Not checked against the scene" (tone warn)
-    * not_checked, or no record, and no changes -> None (a plain answer
-      gets no stamp: there is nothing to check it against)
+    * no record at all (no checking worker in this build) -> None
+    * not_checked and no changes -> None
     """
     record = scene_check if isinstance(scene_check, dict) else {}
     state = record.get("state")
@@ -79,8 +79,11 @@ def scene_stamp(scene_check=None, changes=None):
     if state == "shown_as_written":
         why = _WHY_WORDS.get(record.get("why"), "the check did not finish")
         return ("Shown as written · %s" % why, "warn")
-    made = _count(changes)
-    if made:
+    # No record means nothing in this build checks replies: say nothing,
+    # rather than "Not checked" under every turn. Only an explicit
+    # not_checked from a checking worker, on a turn that changed the scene,
+    # earns that line.
+    if state == "not_checked" and _count(changes):
         return ("Not checked against the scene", "warn")
     return None
 

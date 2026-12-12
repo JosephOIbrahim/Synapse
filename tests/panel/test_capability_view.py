@@ -51,7 +51,8 @@ def test_a_skipped_check_is_shown_with_its_reason():
 
 
 def test_changes_with_no_check_say_so_and_a_plain_answer_gets_nothing():
-    assert cv.scene_stamp(None, 2) == ("Not checked against the scene", "warn")
+    # No record = no checker in this build: no stamp, not a line on every turn.
+    assert cv.scene_stamp(None, 2) is None
     assert cv.scene_stamp({"state": "not_checked"}, 1) == ("Not checked against the scene", "warn")
     assert cv.scene_stamp(None, 0) is None
     assert cv.scene_stamp({"state": "not_checked"}, None) is None
