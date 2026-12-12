@@ -177,7 +177,10 @@ def test_malformed_payload_is_a_quiet_no_op(monkeypatch, href):
     assert opened == []
 
 
-def test_node_and_https_links_unchanged(monkeypatch):
+def test_node_and_https_links_unchanged(monkeypatch, tmp_path):
+    # Local only off (no rules file): an https link opens as before.
+    monkeypatch.setenv("SYNAPSE_MODEL_POLICY", str(tmp_path / "model_access.json"))
+    monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "panel_settings.json"))
     _root, w = _chat()
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda u: opened.append(u.toString()))
