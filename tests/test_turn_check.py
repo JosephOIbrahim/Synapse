@@ -53,6 +53,11 @@ def _turn(pairs, answer="Done."):
 _DONE = {"outcome": "completed", "cap": None}
 
 
+def _sets(rec):
+    """The set entries' node, parm and value (asked/landed are tested below)."""
+    return [{k: e[k] for k in ("node", "parm", "value")} for e in rec["set"]]
+
+
 def _set_ok(i, node, parm, value, **extra):
     result = {"node": node, "parm": parm, "value": value, "observed": value,
               "mismatch": False}
@@ -71,7 +76,7 @@ def test_state_changed_from_a_successful_set_parm():
     assert rec["state"] == "changed"
     assert rec["stop_reason"] == ""
     assert rec["changed"] == ["/stage/key"]
-    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 2.0}]
+    assert _sets(rec) == [{"node": "/stage/key", "parm": "exposure", "value": 2.0}]
     assert rec["failed"] == []
     assert rec["version"] == 1 and rec["source"] == "calls"
     # The earlier request's call is not this request's.
@@ -122,7 +127,7 @@ def _stopped(ledger, reason):
     assert rec["stop_reason"] == reason
     assert rec["made"] == ["/stage/new"]
     assert rec["changed"] == ["/stage/key"]
-    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 2.0}]
+    assert _sets(rec) == [{"node": "/stage/key", "parm": "exposure", "value": 2.0}]
     assert rec["failed"] == [{"tool": "houdini_set_parm", "node": "/stage/karma",
                               "why": "no such parm"}]
 
@@ -192,7 +197,7 @@ def test_a_repaired_parm_name_appears_in_set():
                           parm_requested="lightintensity",
                           note="'lightintensity' resolved to 'xn__inputsintensity_i0a'")])
     rec = T.build_turn_check(msgs, [], _DONE, "")
-    assert rec["set"] == [{"node": "/stage/key", "parm": "xn__inputsintensity_i0a",
+    assert _sets(rec) == [{"node": "/stage/key", "parm": "xn__inputsintensity_i0a",
                            "value": 0.5}]
 
 
@@ -207,7 +212,7 @@ def test_the_parms_form_gives_one_entry_per_resolved_name_and_flags_none():
                    _res(2, {"node": "/stage/OUT", "flags": {"display": True}})),
                   _set_ok(3, "/stage/cam", "res", [1920, 1080])])
     rec = T.build_turn_check(msgs, [], _DONE, "")
-    assert rec["set"] == [{"node": "/stage/cam", "parm": "focal", "value": 50},
+    assert _sets(rec) == [{"node": "/stage/cam", "parm": "focal", "value": 50},
                           {"node": "/stage/cam", "parm": "xn__inputsaperture_x", "value": 41.4},
                           {"node": "/stage/cam", "parm": "res", "value": [1920, 1080]}]
     assert rec["changed"] == ["/stage/cam", "/stage/OUT"]
@@ -246,7 +251,7 @@ def test_a_gateway_call_is_read_as_its_inner_tool():
     msgs = _turn([(gateway,
                    _res(1,{"node": "/stage/key", "parm": "exposure", "value": 3}))])
     rec = T.build_turn_check(msgs, [], _DONE, "")
-    assert rec["set"] == [{"node": "/stage/key", "parm": "exposure", "value": 3}]
+    assert _sets(rec) == [{"node": "/stage/key", "parm": "exposure", "value": 3}]
     assert rec["state"] == "changed"
 
 
@@ -367,7 +372,7 @@ def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
     assert rec["state"] == "changed"
     assert rec["made"] == ["/stage/key_made"]
     assert rec["changed"] == ["/stage/key"]
-    assert rec["set"] == [{"node": "/stage/key", "parm": "xn__inputsexposure_vya", "value": 2}]
+    assert _sets(rec) == [{"node": "/stage/key", "parm": "xn__inputsexposure_vya", "value": 2}]
     # The same findings the claim check recorded on the row today.
     assert rec["unbacked"]["unbacked"] == ["delete"]
     assert rec["unbacked"] == rows[0]["reply_findings"]
@@ -387,3 +392,106 @@ def test_the_worker_row_survives_a_turn_check_that_cannot_build(
     assert len(rows) == 1 and rows[0]["turn_check"] is None
     assert rows[0]["outcome"] == "completed"
     assert w.last_turn_check is None
+
+
+# ---------------------------------------------------------------------------
+# asked / landed: the row speaks for what the parm read back, not the request
+# ---------------------------------------------------------------------------
+
+def _run_26481e():
+    path = os.path.join("C:/synapse-build/loop-runs/v5.105.7/dialogue-loop/runsL/26481e/p1.json")
+    return path if os.path.exists(path) else None
+
+
+# The call and result exactly as run 26481e (dialogue-loop runsL/26481e/p1.json,
+# messages 17-18) recorded them: asked "1600 900 1", read back "8192 8192 1".
+_R26481E_USE = {"type": "tool_use", "id": "HysfqEVcNNm90zvmCCu7MdQ3Mt36763Y",
+                "name": "houdini_set_parm",
+                "input": {"node": "/out/karma_settings", "parm": "resolutionMenu",
+                          "value": "1600 900 1", "mode": "replace"}}
+_R26481E_RESULT = {
+    "type": "tool_result", "tool_use_id": "HysfqEVcNNm90zvmCCu7MdQ3Mt36763Y",
+    "content": json.dumps({
+        "synapse_reported_misses": {"note": "This call ran but reported misses. Name each one to the artist.",
+                                    "misses": ["readback mismatch"]},
+        "authored": {"keyframe_count": [1], "mode": "replace"}, "mismatch": True,
+        "node": "/out/karma_settings", "observed": "8192 8192 1", "parm": "resolutionMenu",
+        "receipt": {"write": "applied", "readback": {"state": "mismatch", "requested": "1600 900 1",
+                                                     "observed": "8192 8192 1", "raw_authored": None}},
+        "undo": "One Ctrl+Z reverses: set parameter", "value": "1600 900 1"}),
+    "is_error": False}
+
+
+def test_26481e_resolution_menu_landed_differently():
+    msgs = _turn([(_R26481E_USE, _R26481E_RESULT)])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    entry = rec["set"][0]
+    assert entry["asked"] == "1600 900 1" and entry["landed"] == "8192 8192 1"
+    assert entry["as_asked"] is False
+    assert rec["landed_differently"] == [{"node": "/out/karma_settings", "parm": "resolutionMenu",
+                                          "asked": "1600 900 1", "landed": "8192 8192 1"}]
+    assert rec["changed"] == [] and rec["state"] == "unchanged"
+    from synapse.panel import capability_view as cv
+    text, tone, rows = cv.turn_row(rec)
+    assert "1 value landed differently" in text and "made no changes" not in text
+    assert tone == "warn"
+    assert ("/out/karma_settings", "resolutionMenu asked 1600 900 1, landed 8192 8192 1") in rows
+
+
+def test_26481e_as_recorded_on_disk():
+    path = _run_26481e()
+    if path is None:
+        pytest.skip("run 26481e not on this machine")
+    with open(path, encoding="utf-8") as fh:
+        msgs = json.load(fh)["turn_messages"]
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    off = [e for e in rec["landed_differently"] if e["parm"] == "resolutionMenu"]
+    assert off and off[0]["asked"] == "1600 900 1" and off[0]["landed"] == "8192 8192 1"
+    ok = [e for e in rec["set"] if e["parm"] == "rendersettings"]
+    assert ok and ok[0]["as_asked"] is True
+
+
+def test_landed_uses_readbacks_tolerance_not_a_new_one():
+    from synapse.server import parm_authored
+    near = 2.0 + 1e-12
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0, observed=near, mismatch=None)])
+    assert T.build_turn_check(msgs, [], _DONE, "")["set"][0]["as_asked"] is True
+    far = 2.0 + 1e-6
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0, observed=far, mismatch=None)])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["set"][0]["as_asked"] is False and rec["landed_differently"]
+    assert parm_authored._close(2.0, near) and not parm_authored._close(2.0, far)
+
+
+def test_a_clamped_value_is_landed_differently_and_a_good_one_is_changed():
+    msgs = _turn([_set_ok(1, "/stage/key", "exposure", 2.0),
+                  _set_ok(2, "/obj/geo/scatter", "npts", -5, observed=0, mismatch=True)])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["changed"] == ["/stage/key"]
+    assert rec["landed_differently"] == [{"node": "/obj/geo/scatter", "parm": "npts",
+                                          "asked": -5, "landed": 0}]
+    assert rec["state"] == "changed"
+
+
+def test_parms_form_splits_the_read_back_per_parm():
+    result = {"authored": {"wrote": ["/out/karma_settings/res_fraction",
+                                     "/out/karma_settings/res_overridex",
+                                     "/out/karma_settings/res_overridey"]},
+              "mismatch": True, "node": "/out/karma_settings",
+              "observed": ["specific", 1, 2], "parm": ["res_fraction", "res_override"],
+              "parms": {"res_fraction": "specific", "res_override": 1}}
+    msgs = _turn([(_use(1, "houdini_set_parm", node="/out/karma_settings",
+                        parms={"res_fraction": "specific", "res_override": 1}), _res(1, result))])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    by = {e["parm"]: e for e in rec["set"]}
+    assert by["res_fraction"]["landed"] == "specific" and by["res_fraction"]["as_asked"] is True
+    assert by["res_override"]["landed"] == [1, 2] and by["res_override"]["as_asked"] is False
+    assert rec["changed"] == ["/out/karma_settings"]
+
+
+def test_no_read_back_keeps_the_old_entry_and_counts_as_changed():
+    msgs = _turn([(_use(1, "houdini_set_parm", node="/stage/key", parm="exposure", value=3),
+                   _res(1, {"node": "/stage/key", "parm": "exposure", "value": 3}))])
+    rec = T.build_turn_check(msgs, [], _DONE, "")
+    assert rec["set"][0]["landed"] is None and "as_asked" not in rec["set"][0]
+    assert rec["changed"] == ["/stage/key"] and rec["landed_differently"] == []

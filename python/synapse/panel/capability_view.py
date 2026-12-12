@@ -231,11 +231,16 @@ def turn_row(record, readback=None):
     parts, tone, rows = [], "ok", []
     made, changed = _paths(record.get("made")), _paths(record.get("changed"))
     failed = [f for f in (record.get("failed") or ()) if isinstance(f, dict)]
+    landed = [e for e in (record.get("landed_differently") or ()) if isinstance(e, dict)]
     if state == "stopped":
         parts.append(_STOP_WORDS.get(record.get("stop_reason"), "Stopped"))
         tone = "warn"
     elif state == "failed":
         parts.append(_failure_words(failed[0]) if failed else "SYNAPSE's calls failed")
+        tone = "warn"
+    elif state == "unchanged" and landed:
+        # A write ran but read back something else: not "no changes".
+        parts.append("SYNAPSE's changes did not land as asked")
         tone = "warn"
     elif state == "unchanged":
         parts.append("SYNAPSE made no changes this turn")
@@ -250,6 +255,13 @@ def turn_row(record, readback=None):
         parts.append(", ".join(counts) + (" before the stop" if state == "stopped" else ""))
     if state == "stopped":
         parts.append("the request is not finished")
+    if landed:
+        # From the calls' own read-back (turn_check._set_entries): what the
+        # parm held right after the write, not what was asked.
+        parts.append("%s landed differently" % _n("value", len(landed)))
+        tone = "warn"
+        rows += [(e.get("node") or "", "%s asked %s, landed %s" % (
+            e.get("parm"), _short(e.get("asked")), _short(e.get("landed")))) for e in landed]
     if readback is not None:
         if readback.get("missing"):
             parts.append("%s not in the scene" % _n("node", len(readback["missing"])))

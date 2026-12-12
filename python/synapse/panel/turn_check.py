@@ -15,7 +15,9 @@ Shape (``version`` 1)::
                     | "time_cap" | "token_cap" | "error",
      "made": [created node paths still in the request record],
      "changed": [node paths of successful changing calls, in call order],
-     "set": [{"node", "parm", "value"}],   # first SET_CAP, in call order
+     "set": [{"node", "parm", "value", "asked", "landed"}],
+                                         # first SET_CAP, in call order
+     "landed_differently": [{"node", "parm", "asked", "landed"}],
      "failed": [{"tool", "node", "why"}],
      "unbacked": claim_check.reply_findings(reply_text, messages) or {},
      "source": "calls"}
@@ -57,7 +59,10 @@ State rule, first match wins:
    ``made``, ``changed``, ``set`` and ``failed`` are filled in for a
    stopped turn as for any other.
 2. ``failed`` when the last scene-changing call of the request failed.
-3. ``changed`` when ``made`` or ``changed`` is non-empty.
+3. ``changed`` when ``made`` or ``changed`` is non-empty. A houdini_set_parm
+   call puts its node in ``changed`` only when at least one of its entries
+   landed as asked (or was not read back); a call whose every entry landed
+   differently is in ``landed_differently`` instead.
 4. ``unchanged``.
 
 ``build_turn_check`` never raises: on input it cannot read it returns the
@@ -110,8 +115,8 @@ _CAP_REASONS = {"rounds": "rounds_cap", "time": "time_cap", "tokens": "token_cap
 
 def _empty(stop_reason: str = "") -> Dict:
     return {"version": VERSION, "state": "unchanged", "stop_reason": stop_reason,
-            "made": [], "changed": [], "set": [], "failed": [], "unbacked": {},
-            "source": "calls"}
+            "made": [], "changed": [], "set": [], "landed_differently": [],
+            "failed": [], "unbacked": {}, "source": "calls"}
 
 
 def _path(value) -> str:
@@ -169,29 +174,120 @@ def _set_entries(tool_input, result) -> List[Dict]:
 
     - single form: ``{"node", "parm", "value"}`` from the result's ``node``,
       ``parm`` (the resolved name) and ``value`` (what was written; a tuple
-      write gives one entry whose value is the list). ``observed`` (the
-      read-back) is not used.
+      write gives one entry whose value is the list).
     - ``parms`` form: one entry per resolved name in the result's ``parms``
       object ({resolved name: value}), in its order.
     - ``flags`` form: no entry (no parm was set; the node is in "changed").
 
     A result that names no parm falls back to the input's ``parm``/``value``.
+
+    Each entry also carries ``asked`` (= ``value``) and ``landed``: what the
+    parm read back after the write, from the call's own result
+    (parm_authored.author_parm_write's ``observed``, the eval() after the
+    write; for the ``parms`` form split per parm along ``authored.wrote``).
+    ``landed`` is None when the result has no read-back. ``as_asked`` is the
+    handler's own verdict where the result has it (``mismatch``, decided by
+    parm_authored._readback), else _readback's comparison applied here
+    (see _landed_as_asked). 2026-12-12, run 26481e: resolutionMenu asked
+    "1600 900 1" and read back "8192 8192 1"; the row said it was set.
     """
     result = result if isinstance(result, dict) else {}
     node = _path(result.get("node")) or _path(tool_input.get("node"))
     if "flags" in result or tool_input.get("flags") is not None:
         return []
+    observed = result.get("observed")
+    verdict = result.get("mismatch") if isinstance(result.get("mismatch"), bool) else None
+    raw = _raw_authored(result)
     parms = result.get("parms")
     if isinstance(parms, dict) and parms:
-        return [{"node": node, "parm": str(k), "value": v} for k, v in parms.items()]
+        landed = _split_observed(parms, result)
+        out = []
+        for k, v in parms.items():
+            got = landed.get(k) if landed is not None else None
+            if verdict is False:
+                same = True
+            elif got is None:
+                same = None if verdict is None else False
+            else:
+                same = _landed_as_asked(v, got)
+            out.append(_entry(node, str(k), v, got, same))
+        return out
     parm = result.get("parm")
     if isinstance(parm, str) and parm:
         value = result["value"] if "value" in result else tool_input.get("value")
-        return [{"node": node, "parm": parm, "value": value}]
+        if verdict is not None:
+            same = not verdict
+        elif "observed" in result:
+            same = _landed_as_asked(value, observed, raw)
+        else:
+            same = None
+        return [_entry(node, parm, value, observed if "observed" in result else None, same)]
     parm = tool_input.get("parm")
     if isinstance(parm, str) and parm:
-        return [{"node": node, "parm": parm, "value": tool_input.get("value")}]
+        return [_entry(node, parm, tool_input.get("value"), None, None)]
     return []
+
+
+def _entry(node, parm, asked, landed, same):
+    entry = {"node": node, "parm": parm, "value": asked, "asked": asked, "landed": landed}
+    if same is not None:
+        entry["as_asked"] = bool(same)
+    return entry
+
+
+def _raw_authored(result):
+    """The authored text the handler read back, when the result kept it."""
+    receipt = result.get("receipt")
+    readback = receipt.get("readback") if isinstance(receipt, dict) else None
+    raw = readback.get("raw_authored") if isinstance(readback, dict) else None
+    return raw if isinstance(raw, str) else None
+
+
+def _split_observed(parms, result):
+    """``{parm: what it read back}`` for a ``parms`` write, or None.
+
+    ``observed`` is one flat list over every component written, in the order
+    of ``authored.wrote`` (component names): a parm's components are the run
+    of names equal to it, or starting with it (``res_override`` ->
+    ``res_overridex``, ``res_overridey``). One component reads back as a
+    value, several as a list."""
+    observed = result.get("observed")
+    authored = result.get("authored")
+    wrote = authored.get("wrote") if isinstance(authored, dict) else None
+    if not (isinstance(observed, list) and isinstance(wrote, list)
+            and len(observed) == len(wrote)):
+        return None
+    names = [str(w).rsplit("/", 1)[-1] for w in wrote]
+    keys = [str(k) for k in parms]
+    out, i = {}, 0
+    for key in keys:
+        if i < len(names) and names[i] == key:
+            n = 1
+        else:
+            n = 0
+            while (i + n < len(names) and names[i + n].startswith(key)
+                   and names[i + n] not in keys):
+                n += 1
+        if n == 0:
+            return None
+        out[key] = observed[i] if n == 1 else observed[i:i + n]
+        i += n
+    return out if i == len(names) else None
+
+
+def _landed_as_asked(asked, landed, raw=None) -> bool:
+    """parm_authored._readback's rule, on values a result carries: a string
+    request against the authored text when the result kept it, else each
+    component under parm_authored._close (1e-9). One value asked for a tuple
+    is compared against every component, as the handler writes it."""
+    from synapse.server.parm_authored import _close
+    if isinstance(asked, str) and raw is not None:
+        return raw == asked
+    want = list(asked) if isinstance(asked, (list, tuple)) else [asked]
+    got = list(landed) if isinstance(landed, (list, tuple)) else [landed]
+    if len(want) == 1 and len(got) > 1:
+        want = want * len(got)
+    return len(want) == len(got) and all(_close(a, b) for a, b in zip(want, got))
 
 
 def _why(result) -> str:
@@ -273,12 +369,19 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
                 continue
             if call.get("is_error") is not False:
                 continue        # no result came back: neither failed nor landed
-            if name in CHANGED_TOOLS:
+            entries = _set_entries(tool_input, result) if name in SET_TOOLS else []
+            off = [e for e in entries if e.get("as_asked") is False]
+            for e in off:
+                if len(record["landed_differently"]) < SET_CAP:
+                    record["landed_differently"].append(
+                        {"node": e["node"], "parm": e["parm"],
+                         "asked": e["asked"], "landed": e["landed"]})
+            if name in CHANGED_TOOLS and not (entries and len(off) == len(entries)):
                 node = _changed_node(name, tool_input, result)
                 if node and node not in record["changed"]:
                     record["changed"].append(node)
-            if name in SET_TOOLS and len(record["set"]) < SET_CAP:
-                record["set"].extend(_set_entries(tool_input, result))
+            if entries and len(record["set"]) < SET_CAP:
+                record["set"].extend(entries)
                 del record["set"][SET_CAP:]
 
         try:
