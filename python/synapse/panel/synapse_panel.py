@@ -4198,9 +4198,31 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
 
+    def _replay_history(self, messages):
+        """Draw a stored conversation in the chat view, so what the artist sees
+        matches what the model holds: the artist's messages and SYNAPSE's
+        text (capability_view.history_for_view), and, when only the latest
+        turns are drawn, the line saying how many of how many. Clears the
+        view first. Returns the number of rows drawn."""
+        from synapse.panel import capability_view as cv
+        rows, shown, total = cv.history_for_view(messages)
+        chat = self._chat
+        chat.clear()
+        line = cv.history_cut_line(shown, total)
+        if line:
+            chat.append_system_message(line)
+        for who, text in rows:
+            if who == "user":
+                chat.append_user_message(text)
+            else:
+                chat.append_synapse_message(text)
+        return len(rows)
+
     def _announce_reattached(self):
-        """Say that this panel opened onto a stored conversation. Best-effort."""
+        """Say that this panel opened onto a stored conversation, drawn in the
+        view. Best-effort."""
         try:
+            self._replay_history(self._messages)
             self._chat.append_system_message(
                 "Continuing this scene's conversation (%d messages). The "
                 "model still has the earlier turns." % len(self._messages))
@@ -4209,8 +4231,8 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked previous-boot conversation back in as
-        the live context. Display continues from here (full re-render of old
-        turns is docketed); the model sees the complete restored history."""
+        the live context, and draw it in the view (_replay_history), so the
+        artist sees what the model holds."""
         worker = getattr(self, "_worker", None)
         if worker is not None and worker.isRunning():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
@@ -4240,6 +4262,11 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._messages = restored
                 self._parked_previous = swapped
                 self._rest_hints()
+                self._hide_turn_receipt()
+                try:
+                    self._replay_history(restored)
+                except (RuntimeError, AttributeError, TypeError) as exc:
+                    logger.debug("restored history not drawn: %s", exc)
                 self._chat.append_system_message(
                     "Restored %d messages from the previous session - context "
                     "is live; new replies continue from that history." % len(restored)
@@ -4341,12 +4368,18 @@ class SynapsePanel(QtWidgets.QWidget):
         self._parked_previous = (scope == "previous_parked")
         try:
             if self._parked_previous:
+                getattr(self._chat, "clear", lambda: None)()   # not this scene's chat
                 self._announce_parked()
             elif self._messages:
+                # The view shows this scene's conversation, not the last one's.
+                replay = getattr(self, "_replay_history", None)
+                if callable(replay):
+                    replay(self._messages)
                 self._chat.append_system_message(
                     "Scene changed - continuing this scene's conversation "
                     "(%d messages)." % len(self._messages))
             else:
+                getattr(self._chat, "clear", lambda: None)()
                 self._chat.append_system_message(
                     "Scene changed - this scene has no conversation yet.")
         except Exception as exc:  # noqa: BLE001 -- the notice is cosmetic

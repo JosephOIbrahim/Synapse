@@ -468,3 +468,57 @@ def detail_path(detail):
         return None
     m = _PATH.search(detail)
     return m.group(1) if m else None
+
+
+# ---------------------------------------------------------------------------
+# 4 · the chat view of a stored conversation
+# ---------------------------------------------------------------------------
+
+REPLAY_TURNS = 20
+_CONTEXT_PREFIX = re.compile(r"^\[Context: [^\]\n]*\]\n")
+
+
+def _assistant_text(message):
+    content = message.get("content")
+    if isinstance(content, str):
+        return content.strip()
+    if not isinstance(content, list):
+        return ""
+    return "\n\n".join(str(b.get("text") or "").strip() for b in content
+                       if isinstance(b, dict) and b.get("type") == "text"
+                       and str(b.get("text") or "").strip())
+
+
+def history_for_view(messages, max_turns=REPLAY_TURNS):
+    """What the chat view shows of a stored conversation, as
+    ``(rows, shown, total)``: ``rows`` are ``("user" | "synapse", text)`` in
+    order; ``shown`` is how many stored messages the rows cover (from the cut
+    to the end) and ``total`` how many the model holds. The artist's own
+    messages and SYNAPSE's text are shown; tool calls, tool results and status
+    lines SYNAPSE wrote for the model are not (they never were). With more
+    than ``max_turns`` typed messages, the view starts at the
+    ``max_turns``-th last one, and the caller must say so."""
+    from synapse.panel.history_view import _is_typed, _typed_text
+    stored = [m for m in (messages or ()) if isinstance(m, dict)]
+    total = len(stored)
+    typed = [i for i, m in enumerate(stored) if _is_typed(m)]
+    start = typed[-max_turns] if len(typed) > max_turns else 0
+    rows = []
+    for message in stored[start:]:
+        if _is_typed(message):
+            text = _CONTEXT_PREFIX.sub("", _typed_text(message)).strip()
+            if text:
+                rows.append(("user", text))
+        elif message.get("role") == "assistant":
+            text = _assistant_text(message)
+            if text:
+                rows.append(("synapse", text))
+    return rows, total - start, total
+
+
+def history_cut_line(shown, total):
+    """The line the view must carry when it shows less than the model holds."""
+    if shown >= total:
+        return ""
+    return ("Showing the last %d of %d messages. The model holds all %d."
+            % (shown, total, total))

@@ -358,6 +358,18 @@ def _panel():
     return p
 
 
+def _dispose(p):
+    """Close a test panel and stop its timers: a closed panel left with a
+    live health timer keeps scanning gc for the bridge every 4 s for the
+    rest of the worker's run."""
+    from PySide6.QtCore import QTimer
+    for t in p.findChildren(QTimer):
+        t.stop()
+    p.close()
+    p.deleteLater()
+    _app().processEvents()
+
+
 @qt
 def test_overflow_build_hda_is_on():
     p = _panel()
@@ -638,3 +650,56 @@ def test_the_worker_record_drives_the_row_end_to_end():
     text, tone, rows = cv.turn_row(rec, cv.scene_readback(rec, moved))
     assert "1 value not as set" in text and tone == "warn"
     assert rows == [("/stage/key", "exposure set to 2, reads 0.5")]
+
+
+# ------------------------------------------------- 6 · the view of a stored chat
+def _convo(turns):
+    msgs = []
+    for i in range(turns):
+        msgs.append({"role": "user", "content": "[Context: /obj/ball]\nask %d" % i if i == 0 else "ask %d" % i})
+        msgs.append({"role": "assistant", "content": [
+            {"type": "text", "text": "looking"},
+            {"type": "tool_use", "id": "t%d" % i, "name": "synapse_inspect_scene", "input": {}}]})
+        msgs.append({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t%d" % i, "content": "{}"}]})
+        msgs.append({"role": "assistant", "content": [{"type": "text", "text": "answer %d" % i}]})
+    return msgs
+
+
+def test_history_view_shows_what_the_artist_and_synapse_said():
+    rows, shown, total = cv.history_for_view(_convo(2))
+    assert rows == [("user", "ask 0"), ("synapse", "looking"), ("synapse", "answer 0"),
+                    ("user", "ask 1"), ("synapse", "looking"), ("synapse", "answer 1")]
+    assert shown == total == 8 and cv.history_cut_line(shown, total) == ""
+
+
+def test_history_view_cut_always_says_how_much_the_model_holds():
+    rows, shown, total = cv.history_for_view(_convo(25), max_turns=20)
+    assert rows[0] == ("user", "ask 5") and total == 100 and shown == 80
+    assert cv.history_cut_line(shown, total) == \
+        "Showing the last 80 of 100 messages. The model holds all 100."
+
+
+@qt
+def test_restore_draws_the_restored_chat_and_says_when_it_is_cut(tmp_path):
+    p = _panel()
+    try:
+        from synapse.server import session_store
+        path = str(tmp_path / "conversation.json")
+        # An earlier boot's chat parks when this boot loads the scene.
+        assert session_store.save_conversation(_convo(25), path, token="earlier-boot")
+        assert session_store.load_conversation_scoped(path, token="this-boot") == (
+            [], "previous_parked")
+        p._conversation_path = path
+        p._messages = []
+        p._chat.clear()
+        assert "ask" not in p._chat.toPlainText()
+        p._restore_previous_session()
+        text = p._chat.toPlainText()
+        assert len(p._messages) == 100
+        assert "Showing the last 80 of 100 messages. The model holds all 100." in text
+        assert "ask 24" in text and "answer 24" in text and "ask 5" in text
+        assert "ask 4\n" not in text and "Restored 100 messages" in text
+    finally:
+        _dispose(p)
+
