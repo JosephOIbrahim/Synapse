@@ -586,6 +586,52 @@ def write_refusal(message, code="parm.refused", request=None, mode="refuse",
     return refused
 
 
+def _menu_token(parm, value) -> Optional[str]:
+    """The menu token ``value`` names on a menu parm, or None.
+
+    A string is a token, or failing that a label; an integer is an index. A
+    bool is never an index. None when the parm has no readable menu (a
+    non-menu parm raises OperationFailed on menuItems), the string is neither
+    a token nor a label, or the index is out of range. Houdini clamps an
+    out-of-range index on set, so an index is only read, never clamped here.
+    """
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    try:
+        tokens = list(parm.menuItems())
+    except Exception:  # noqa: BLE001 - no menu, or a stand-in without one
+        return None
+    if not tokens:
+        return None
+    if isinstance(value, int):
+        return tokens[value] if 0 <= value < len(tokens) else None
+    if value in tokens:
+        return value
+    try:
+        labels = list(parm.menuLabels())
+    except Exception:  # noqa: BLE001
+        return None
+    if value in labels and len(labels) == len(tokens):
+        return tokens[labels.index(value)]
+    return None
+
+
+def _menu_match(parm, requested, held) -> bool:
+    """Whether a token-against-index pair names the same menu entry.
+
+    Only consulted for an element the numeric rule already calls a mismatch,
+    and only when one side is a string and the other an integer: a menu parm
+    written by token reads back its index under eval(), and the reverse. Any
+    pair that does not resolve on both sides stays a mismatch.
+    """
+    kinds = {type(requested), type(held)}
+    if bool in kinds or kinds != {str, int}:
+        return False
+    want = _menu_token(parm, requested)
+    got = _menu_token(parm, held)
+    return want is not None and want == got
+
+
 def _target_mapping(parms, targets) -> List[Dict[str, Any]]:
     return [
         {"requested": _label(original), "target": _label(target),
@@ -624,7 +670,8 @@ def _readback(targets, values) -> Dict[str, Any]:
         match = [text == value for text, value in zip(raw, requested)]
         domain = "authored-text"
     else:
-        match = [_close(value, held) for value, held in zip(requested, observed)]
+        match = [_close(value, held) or _menu_match(target, value, held)
+                 for (target, _), value, held in zip(targets, requested, observed)]
         domain = "numeric"
     evaluated_equal = [_close(value, held)
                        for value, held in zip(requested, observed)]
