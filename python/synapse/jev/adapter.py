@@ -278,7 +278,10 @@ def judge(state, questions, *, lane, mode="shadow", model=None, scope=None,
         from synapse.model_access import local_only_refusal
         if local_only_refusal(ENDPOINT):
             # TypeSafe is never on this machine: no key is read. The reason the
-            # require_access refusal below has always recorded.
+            # require_access refusal below has always recorded. The row keeps
+            # the shape of that refusal's row: the model and endpoint asked for.
+            base.update(requested_model=connection_spec(model if model is not None else DEFAULT_MODEL).model,
+                        endpoint=ENDPOINT)
             finish("fallback", "permission_or_scope")
             return None
         key = resolve_key()

@@ -189,6 +189,39 @@ def probe(monkeypatch):
     return module
 
 
+class RecordingEnviron(dict):
+    """os.environ stand-in that records every read of a key variable."""
+
+    def __init__(self, base, reads):
+        super().__init__(base)
+        self.reads = reads
+
+    def _note(self, name):
+        if isinstance(name, str) and (name in KEY_ENV or name.endswith("_API_KEY")):
+            self.reads.append(name)
+
+    def get(self, name, default=None):
+        self._note(name)
+        return super().get(name, default)
+
+    def __getitem__(self, name):
+        self._note(name)
+        return super().__getitem__(name)
+
+    def __contains__(self, name):
+        self._note(name)
+        return super().__contains__(name)
+
+
+@pytest.fixture
+def key_reads(monkeypatch):
+    """Records every read of a key variable (os.environ and os.getenv)."""
+    import os
+    reads = []
+    monkeypatch.setattr(os, "environ", RecordingEnviron(os.environ, reads))
+    return reads
+
+
 @pytest.fixture
 def no_probe_request(monkeypatch, probe):
     """The per-probe stop comes before the transport: _request is never called."""
@@ -210,25 +243,25 @@ def test_probe_anthropic_reads_no_key_under_local_only(local_only, monkeypatch, 
     assert calls == [] and no_connections == [] and no_probe_request == []
 
 
-def test_probe_gemini_stops_before_its_key_under_local_only(local_only, probe, no_connections, no_probe_request):
+def test_probe_gemini_stops_before_its_key_under_local_only(local_only, probe, no_connections, no_probe_request, key_reads):
     rows = probe.probe_gemini()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert no_connections == [] and no_probe_request == []
+    assert no_connections == [] and no_probe_request == [] and key_reads == []
 
 
-def test_probe_nvidia_stops_before_its_key_under_local_only(local_only, probe, no_connections, no_probe_request):
+def test_probe_nvidia_stops_before_its_key_under_local_only(local_only, probe, no_connections, no_probe_request, key_reads):
     rows = probe.probe_nvidia()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert no_connections == [] and no_probe_request == []
+    assert no_connections == [] and no_probe_request == [] and key_reads == []
 
 
-def test_probe_custom_stops_before_its_key_under_local_only(local_only, monkeypatch, probe, no_connections, no_probe_request):
+def test_probe_custom_stops_before_its_key_under_local_only(local_only, monkeypatch, probe, no_connections, no_probe_request, key_reads):
     from synapse.panel.providers import registry
     monkeypatch.setattr(registry, "_custom_config", lambda: {
         "base_url": "https://llm.example.com/v1", "model": "remote-model", "key_env": "NVIDIA_API_KEY"})
     rows = probe.probe_custom()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert no_connections == [] and no_probe_request == []
+    assert no_connections == [] and no_probe_request == [] and key_reads == []
 
 
 def test_probe_transport_refuses_a_remote_host_under_local_only(local_only, probe, no_connections):
@@ -273,6 +306,7 @@ def test_jev_judge_reads_no_key_under_local_only(local_only, monkeypatch, jev):
     ledger = jev.ledger_path("local-only").read_text(encoding="utf-8")
     row = json.loads(ledger.splitlines()[-1])
     assert row["result"] == "fallback" and row["reason"] == "permission_or_scope"
+    assert row["endpoint"] == jev.ENDPOINT and row["requested_model"] == jev.DEFAULT_MODEL
     assert SENTINEL not in ledger
 
 
@@ -318,6 +352,47 @@ def test_stream_with_a_held_key_builds_no_request_and_leaves_no_trace(
     assert SENTINEL not in json.dumps(ma.recent_attempts())
     assert SENTINEL not in caplog.text
     assert ma.recent_attempts()[-1]["result"] == "blocked"
+
+
+# ============================================================ 1+2: .env addresses, metadata, Ollama
+
+
+def test_an_address_set_only_in_dotenv_counts_before_the_check(local_only, monkeypatch, tmp_path):
+    """NVIDIA_BASE_URL set only in <repo>/.env to this machine: not withheld.
+
+    The .env is a temp file (SYNAPSE_ROOT); synapse.host.auth is imported
+    afresh so its import-time loader reads it, as on a first panel send."""
+    import sys
+    import synapse.host
+    import synapse.host.auth as auth
+    from synapse.panel.providers.nemotron_provider import NemotronProvider
+    root = tmp_path / "configured_root"
+    root.mkdir()
+    (root / ".env").write_text("NVIDIA_BASE_URL=http://127.0.0.1:8000/v1\n", encoding="utf-8")
+    monkeypatch.setenv("SYNAPSE_ROOT", str(root))
+    monkeypatch.setenv("NVIDIA_BASE_URL", "placeholder")   # records the prior state for teardown
+    monkeypatch.delenv("NVIDIA_BASE_URL")
+    monkeypatch.setattr(synapse.host, "auth", auth)          # the re-import rebinds it; restore after
+    monkeypatch.delitem(sys.modules, "synapse.host.auth")
+    connection = cn.bind_provider(NemotronProvider(model="local-nim", max_tokens=4))
+    assert connection.key_withheld is None
+    assert connection.spec.endpoint.startswith("http://127.0.0.1:8000/")
+
+
+def test_metadata_request_to_a_remote_host_is_refused(local_only, no_connections):
+    from synapse.panel.providers.metadata_probes import MetadataError, request_json
+    with pytest.raises(MetadataError) as info:
+        request_json("https://llm.example.com", "/v1/models", headers={"Authorization": "Bearer " + SENTINEL})
+    assert info.value.reason == "local_only"
+    assert str(info.value) == "Local only is on, so SYNAPSE did not contact llm.example.com."
+    assert no_connections == []
+
+
+def test_ollama_model_list_on_a_remote_host_is_not_asked(local_only, monkeypatch, no_connections):
+    from synapse.panel.providers.ollama_provider import OllamaProvider
+    monkeypatch.setenv("OLLAMA_HOST", "https://ollama.example.com")
+    assert OllamaProvider.available_models() is None
+    assert no_connections == []
 
 
 # ============================================================ 3: switching Local only on

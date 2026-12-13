@@ -84,6 +84,22 @@ def test_prepare_connection_with_local_only_off_uses_the_typed_key(policy, monke
         connection.release()
 
 
+def test_panel_typed_keys_are_dropped_when_local_only_turns_on(policy):
+    """The panel's own _session_keys (synapse_panel.py __init__) is a SessionKeys,
+    so the switch finds and empties its remote entries."""
+    tree = ast.parse(PANEL_SOURCE.read_text(encoding="utf-8"))
+    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "SynapsePanel")
+    init = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__")
+    assign = next(n for n in ast.walk(init) if isinstance(n, ast.Assign) and any(
+        isinstance(target, ast.Attribute) and target.attr == "_session_keys" for target in n.targets))
+    keys = eval(compile(ast.Expression(assign.value), str(PANEL_SOURCE), "eval"),
+                {"SessionKeys": cn.SessionKeys})
+    access.save_policy("ask", path=policy)
+    keys[("claude", CLAUDE_ENDPOINT)] = "sk-SENTINEL-typed"
+    access.set_local_only(True)
+    assert ("claude", CLAUDE_ENDPOINT) not in keys
+
+
 def test_send_under_local_only_names_local_only_not_connect_a_model(make_panel, policy):
     access.save_policy("local_only", path=policy)
     panel = make_panel()

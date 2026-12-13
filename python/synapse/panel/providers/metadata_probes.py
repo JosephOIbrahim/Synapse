@@ -29,6 +29,10 @@ def request_json(endpoint, path, headers=None, *, method="GET", body=None, timeo
     from ..connections import is_loopback, validate_endpoint
 
     p = validate_endpoint(endpoint)
+    from synapse.model_access import local_only_refusal  # lazy: model_access imports connections
+    refusal = local_only_refusal(endpoint)
+    if refusal:  # Local only: no request (and no key) for a service off this machine
+        raise MetadataError(refusal, "local_only")
     if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
             or any(ord(c) < 32 for c in path) or "\\" in path):
         raise MetadataError("The metadata path is invalid.", "invalid_path")

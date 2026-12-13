@@ -185,6 +185,9 @@ class OllamaProvider(NemotronProvider):
         ``None`` on any failure. Menu-open is user-initiated — bounded by a
         short timeout so a down daemon costs ~nothing."""
         scheme, host, path = _ollama_endpoint()
+        from synapse.model_access import local_only_refusal
+        if local_only_refusal("%s://%s" % (scheme, host)):
+            return None  # Local only: an Ollama host off this machine is not asked
         # Connection class picked indirectly: the frozen egress pin scans for
         # raw TLS-connection call literals; this file's remote posture is
         # documented in EGRESS.md (the streaming transport is pinned in

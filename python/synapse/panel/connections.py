@@ -346,7 +346,18 @@ def drop_remote_keys():
     and the JEV session key; a loopback service keeps its key. This drops
     SYNAPSE's own references only: the environment, hou.secure and a key
     already inside a running request's frame are not touched. Returns how many
-    keys were dropped."""
+    keys were dropped.
+
+    Still held in memory under Local only, every send refused before a request
+    is built (harness/local_only_fix/IN_MEMORY.md):
+    - host/daemon.py:241 and :532: the daemon's SDK key and client
+      (guarded_create, model_access.py begin_attempt);
+    - routing/router.py:1029-1036: the router's SDK client (guarded_create);
+    - worldlabs/client.py:152-154: AtlasClient reads its key at construction
+      (_local_only_stop before every request);
+    - panel/providers/probe.py:1001: configured_providers() reads each key to
+      say whether one is set (no request);
+    - a worker frame that read the key before the switch (guarded_stream)."""
     with _KEY_HOLDERS.lock:
         holders = [ref() for ref in _KEY_HOLDERS.refs]
         holders = [holder for holder in holders if holder is not None]
@@ -379,6 +390,13 @@ def key_for(provider, session_keys=None):
     Local only on and a service off this machine: None, and neither the
     configured key nor a typed session key is read. Otherwise the typed key for
     this exact service, else the provider's configured key, as before."""
+    try:
+        # Importing auth loads <repo>/.env once, as resolve_key always did: a
+        # service address set only there (NVIDIA_BASE_URL) must count before
+        # the check, or a loopback server reads as the cloud.
+        import synapse.host.auth  # noqa: F401
+    except Exception:  # noqa: BLE001 -- best-effort, as the loader itself is
+        pass
     if _key_withheld(provider_spec(provider).endpoint):
         return None
     # Resolve legacy .env configuration BEFORE taking the endpoint snapshot.

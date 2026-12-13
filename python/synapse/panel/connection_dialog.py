@@ -24,7 +24,8 @@ class ConnectionDialog(QtWidgets.QDialog):
         self.setMinimumWidth(380)
         self._picks = dict(models or {})
         self._custom = dict(custom or {})
-        self._keys = dict(session_keys or {})
+        # A SessionKeys copy: turning Local only on drops its remote entries too.
+        self._keys = cn.SessionKeys(session_keys or {})
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="synapse-connection")
         self._future = None
         self._checked = None
@@ -263,7 +264,8 @@ class ConnectionDialog(QtWidgets.QDialog):
                 raise ValueError("Choose an available service.")
             provider = registry.build_provider(pid, model=model)
         spec = cn.provider_spec(provider)
-        key = entered or self._keys.get((pid, spec.endpoint)) or provider.resolve_key()
+        # key_for: no configured key is read for a service Local only withholds.
+        key = entered or self._keys.get((pid, spec.endpoint)) or cn.key_for(provider)
         return cn.bind_provider(provider, key=key)
 
     def _invalidate(self, *_):
@@ -290,6 +292,11 @@ class ConnectionDialog(QtWidgets.QDialog):
             return
         except Exception:
             self.status.setText("Could not configure this service. Check the address and model.")
+            return
+        if getattr(bound, "key_withheld", None):
+            # Local only: say so, not "Paste an API key" (a pasted key is withheld too).
+            self.status.setText(bound.key_withheld)
+            bound.release()
             return
         if not bound.provider.resolve_key():
             self.status.setText("Paste an API key to check this service.")
@@ -388,7 +395,13 @@ class ConnectionDialog(QtWidgets.QDialog):
         self.jev_key.setFocus(QtCore.Qt.OtherFocusReason)
 
     def _save_jev_key(self):
-        from synapse.jev import credentials
+        from synapse.jev import adapter, credentials
+        from synapse.model_access import local_only_refusal
+        refusal = local_only_refusal(adapter.ENDPOINT)
+        if refusal:  # Local only: TypeSafe is never on this machine; the key is not kept
+            self.jev_key.clear()
+            self.jev_key_status.setText(refusal)
+            return
         try:
             credentials.set_session_key(self.jev_key.text())
         except ValueError as exc:
@@ -431,6 +444,10 @@ class ConnectionDialog(QtWidgets.QDialog):
         if not adapter.enabled(opt_in=True):
             self.jev_status.setText("Unavailable: disabled by SYNAPSE_JEV. Your chosen model is unchanged.")
             return
+        refusal = access.local_only_refusal(adapter.ENDPOINT)
+        if refusal:  # Local only: the key is not read
+            self.jev_status.setText("Unavailable: " + refusal)
+            return
         key = adapter.resolve_key()
         if not key:
             self.jev_status.setText("Add a TypeSafe API key above to use JEV. Your chosen model is unchanged.")
@@ -453,6 +470,7 @@ class ConnectionDialog(QtWidgets.QDialog):
         dialog = ProjectRulesDialog(self, spec=connection_spec())
         dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()
         dialog.deleteLater()
+        self._refresh_jev_key_status()  # saving Local only may have dropped the session key
         self._refresh_jev_status()
 
     def done(self, result):
