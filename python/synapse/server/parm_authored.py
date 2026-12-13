@@ -36,6 +36,11 @@ _READ_ERRORS = (_OPERATION_FAILED, AttributeError, TypeError)
 # absorbs the errors a setter can raise for a bad value.
 _RESTORE_ERRORS = _READ_ERRORS + (RuntimeError, ValueError)
 
+# Reading a parm's menu: any hou error (a parm with no menu raises
+# OperationFailed, a preset button raises too), plus the read errors above
+# (a stand-in without the method, a callback that returns a non-list).
+_MENU_READ_ERRORS = tuple(e for e in (getattr(hou, "Error", None),) if isinstance(e, type)) + _READ_ERRORS
+
 
 def raw_string(parm, evaluated) -> Optional[str]:
     """The string a string parm holds as written, when it differs from
@@ -599,7 +604,7 @@ def _menu_token(parm, value) -> Optional[str]:
         return None
     try:
         tokens = list(parm.menuItems())
-    except Exception:  # noqa: BLE001 - no menu, or a stand-in without one
+    except _MENU_READ_ERRORS:  # no menu, or a stand-in without one
         return None
     if not tokens:
         return None
@@ -609,7 +614,7 @@ def _menu_token(parm, value) -> Optional[str]:
         return value
     try:
         labels = list(parm.menuLabels())
-    except Exception:  # noqa: BLE001
+    except _MENU_READ_ERRORS:
         return None
     if value in labels and len(labels) == len(tokens):
         return tokens[labels.index(value)]
