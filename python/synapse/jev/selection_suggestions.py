@@ -61,6 +61,8 @@ def _permission(record):
         return False
     try:
         from synapse import model_access as access
+        if access.local_only_refusal(adapter.ENDPOINT):
+            return False  # Local only: the key is not read
         key = adapter.resolve_key()
         if not key:
             return False

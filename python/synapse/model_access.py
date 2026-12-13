@@ -247,6 +247,8 @@ def save_policy(mode, approved_models=(), *, path=None, expected_revision=None):
         os.replace(temporary, target)
         temporary = None
         _expire_session_path(target)
+        if mode == "local_only":
+            _drop_remote_keys()
         return load_policy(target)
     except OSError:
         raise ModelAccessDenied("Project model rules could not be saved. The previous rules remain in place.") from None
@@ -256,6 +258,16 @@ def save_policy(mode, approved_models=(), *, path=None, expected_revision=None):
         if lock is not None:
             os.close(lock)
             lock_path.unlink(missing_ok=True)
+
+
+def _drop_remote_keys():
+    """Local only was saved in this process: forget the keys SYNAPSE holds in
+    memory for services off this machine. Never fails the save."""
+    try:
+        from synapse.panel.connections import drop_remote_keys
+        drop_remote_keys()
+    except Exception:  # noqa: BLE001 -- the rules are saved; every send still refuses
+        logger.debug("remote model keys could not be dropped", exc_info=True)
 
 
 @dataclass

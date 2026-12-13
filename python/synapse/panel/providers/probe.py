@@ -402,6 +402,9 @@ def _request(scheme: str, host: str, path: str, *, method: str = "GET",
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
         raise MetadataError("The metadata timeout is invalid.", "invalid_timeout")
     timeout = min(timeout, MAX_TIMEOUT_S)
+    from synapse.model_access import local_only_refusal
+    if local_only_refusal(endpoint):
+        raise MetadataError(local_only_refusal(endpoint), "local_only")
     if scheme == "http" and not is_loopback(endpoint) and any(
             key.lower() in ("authorization", "x-api-key", "x-goog-api-key") and value
             for key, value in (headers or {}).items()):
@@ -599,6 +602,17 @@ def _unreachable(provider: str, declared: Sequence[str], *, probed_at: float,
 # Per-provider probes. Each returns a list of ProbeResult.
 # ---------------------------------------------------------------------------
 
+def _local_only_rows(provider: str, declared: Sequence[str], endpoint: str, *,
+                     probed_at: float) -> Optional[list[ProbeResult]]:
+    """Rows saying Local only stopped this probe, or None. Checked before any
+    key is read, so a service off this machine is never sent one."""
+    from synapse.model_access import local_only_refusal
+    if not local_only_refusal(endpoint):
+        return None
+    return _unreachable(provider, declared, probed_at=probed_at,
+                        method="local:local_only", reason="local_only")
+
+
 def _declared_models(provider_id: str) -> tuple[str, ...]:
     """The model ids ``registry.py`` declares for a provider — the claim under
     test, never the answer."""
@@ -707,6 +721,9 @@ def probe_anthropic(*, now: Optional[float] = None,
     probed_at = time.time() if now is None else now
     declared = _declared_models("claude")
     method = "anthropic:GET /v1/models"
+    stopped = _local_only_rows("claude", declared, "https://" + _ANTHROPIC_HOST, probed_at=probed_at)
+    if stopped is not None:
+        return stopped
     try:
         from synapse.host.auth import get_anthropic_api_key
         key = get_anthropic_api_key()
@@ -777,6 +794,9 @@ def probe_nvidia(*, now: Optional[float] = None,
     else:
         scheme, host, path = "https", _NVIDIA_HOST, "/v1/models"
 
+    stopped = _local_only_rows("nemotron", declared, "%s://%s" % (scheme, host), probed_at=probed_at)
+    if stopped is not None:
+        return stopped
     key = (os.environ.get("NVIDIA_API_KEY") or "").strip()
     if not key and host == _NVIDIA_HOST:
         return _unreachable("nemotron", declared, probed_at=probed_at,
@@ -834,6 +854,9 @@ def probe_gemini(*, now: Optional[float] = None,
         import synapse.host.auth  # noqa: F401 — side effect: loads <repo>/.env
     except Exception:
         pass
+    stopped = _local_only_rows("gemini", declared, "https://" + _GEMINI_HOST, probed_at=probed_at)
+    if stopped is not None:
+        return stopped
     key = ""
     for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
         key = (os.environ.get(var) or "").strip()
@@ -909,6 +932,10 @@ def probe_custom(*, now: Optional[float] = None,
     scheme = parts.scheme or "https"
     host = parts.netloc
     path = (parts.path.rstrip("/") or "/v1") + "/models"
+    stopped = _local_only_rows("custom", declared or (cfg.get("model") or "",),
+                               "%s://%s" % (scheme, host), probed_at=probed_at)
+    if stopped is not None:
+        return stopped
     headers = {"Accept": "application/json"}
     key_env = (cfg.get("key_env") or "").strip()
     if key_env:

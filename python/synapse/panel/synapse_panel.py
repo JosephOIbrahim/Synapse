@@ -810,7 +810,10 @@ class SynapsePanel(QtWidgets.QWidget):
         # never populated. This is the missing half.
         self._turn_tools = []        # [(name, verb, detail), ...] per turn
         self._worker = None
-        self._session_keys = {}       # panel lifetime only; never settings/history
+        from synapse.panel.connections import SessionKeys
+        # Panel lifetime only; never settings/history. Turning Local only on
+        # drops every entry for a service off this machine.
+        self._session_keys = SessionKeys()
         self.destroyed.connect(self._session_keys.clear)
         self._connection_facts = {}
         self._task_connection = None
@@ -2416,9 +2419,9 @@ class SynapsePanel(QtWidgets.QWidget):
     def _prepare_connection(self):
         from synapse.panel import connections as cn
         provider = self._make_provider()
-        configured_key = provider.resolve_key()
+        # Local only and a service off this machine: no key is read (key_for).
+        secret = cn.key_for(provider, getattr(self, "_session_keys", {}))
         spec = cn.provider_spec(provider)
-        secret = getattr(self, "_session_keys", {}).get((spec.provider, spec.endpoint), configured_key)
         return cn.bind_provider(provider, key=secret,
                                 facts=getattr(self, "_connection_facts", {}).get(spec))
 
@@ -2721,7 +2724,7 @@ class SynapsePanel(QtWidgets.QWidget):
             provider = build_provider(target.spec.provider, model=target.spec.model)
             if cn.provider_spec(provider) != target.spec:
                 raise ValueError("The local service changed. Check the model again before using it.")
-            key = self._session_keys.get((target.spec.provider, target.spec.endpoint), provider.resolve_key())
+            key = cn.key_for(provider, self._session_keys)
             replacement = cn.bind_provider(provider, key=key, facts=target)
             if replacement.spec != target.spec:
                 replacement.release()
@@ -4113,7 +4116,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 connection.release()
             self._chat.append_system_message("Could not prepare this model. Open Connect models to check the selection.")
             return False
-        if not connection.provider.resolve_key():
+        # A key Local only withheld is refused below with the Local only reason.
+        if not connection.provider.resolve_key() and not getattr(connection, "key_withheld", None):
             connection.release()
             self._chat.append_system_message("Connect a model before sending. Use Connect models below the prompt.")
             return False

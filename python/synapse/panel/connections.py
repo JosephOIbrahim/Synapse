@@ -11,15 +11,29 @@ import http.client
 import ipaddress
 import logging
 import math
+import sys
+import threading
 import time
+import types
 from types import MappingProxyType
 from urllib.parse import urlsplit
+import weakref
 
 from .providers.metadata_probes import MetadataError, ollama_show, request_json
 
 logger = logging.getLogger(__name__)
 
 CHECK_TTL_S = 180.0
+
+# Everything that holds a model key in memory for the panel: bound providers
+# and the panels' typed session keys (SessionKeys). Weak references only, so a
+# holder is never kept alive by this list. One process anchor, so a panel
+# module reload cannot hide an older holder from drop_remote_keys().
+_holders_candidate = types.ModuleType("_synapse_model_key_holders_v1")
+_holders_candidate.lock = threading.Lock()
+_holders_candidate.refs = []
+_KEY_HOLDERS = sys.modules.setdefault(_holders_candidate.__name__, _holders_candidate)
+del _holders_candidate
 
 
 def validate_endpoint(endpoint):
@@ -265,6 +279,8 @@ class BoundConnection:
     provider: object = field(repr=False)
     facts: ConnectionFacts
     _revoked: bool = field(default=False, repr=False)
+    # The Local only refusal when bind_provider held no key for this service.
+    key_withheld: str | None = field(default=None, repr=False)
 
     def revoke(self):
         """Stop future requests immediately, retaining an in-flight secret."""
@@ -286,16 +302,110 @@ class BoundConnection:
 _UNSET = object()
 
 
+def _key_withheld(endpoint):
+    """The Local only refusal for ``endpoint``, or None. A loopback endpoint is
+    never withheld; unreadable rules withhold, as they refuse every send."""
+    from synapse.model_access import local_only_refusal  # lazy: model_access imports this module
+    return local_only_refusal(endpoint)
+
+
+def _remember_key_holder(holder):
+    with _KEY_HOLDERS.lock:
+        _KEY_HOLDERS.refs[:] = [ref for ref in _KEY_HOLDERS.refs if ref() is not None]
+        try:
+            _KEY_HOLDERS.refs.append(weakref.ref(holder))
+        except TypeError:
+            pass  # not weak-referenceable (a SimpleNamespace test double)
+
+
+class SessionKeys(dict):
+    """A panel's typed keys, ``(provider, endpoint) -> key``, in memory only.
+
+    A plain dict that drop_remote_keys() can find: turning Local only on
+    forgets every entry for a service off this machine."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _remember_key_holder(self)
+
+
+def _is_loopback_endpoint(endpoint):
+    try:
+        return is_loopback(endpoint)
+    except Exception:  # noqa: BLE001 -- an unreadable address is not this machine
+        return False
+
+
+def _is_real_key(value):
+    return value not in (None, "", "not-needed")
+
+
+def drop_remote_keys():
+    """Local only was turned on: forget every key SYNAPSE holds in memory for
+    a service off this machine. Bound providers, the panels' typed session keys
+    and the JEV session key; a loopback service keeps its key. This drops
+    SYNAPSE's own references only: the environment, hou.secure and a key
+    already inside a running request's frame are not touched. Returns how many
+    keys were dropped."""
+    with _KEY_HOLDERS.lock:
+        holders = [ref() for ref in _KEY_HOLDERS.refs]
+        holders = [holder for holder in holders if holder is not None]
+        _KEY_HOLDERS.refs[:] = [weakref.ref(holder) for holder in holders]
+    dropped = 0
+    for holder in holders:
+        if isinstance(holder, dict):
+            for name in list(holder):
+                endpoint = name[1] if isinstance(name, tuple) and len(name) == 2 else None
+                if _is_real_key(holder.get(name)) and not _is_loopback_endpoint(endpoint):
+                    holder.pop(name, None)
+                    dropped += 1
+        elif (_is_real_key(getattr(holder, "_panel_session_key", None))
+                and not _is_loopback_endpoint(getattr(holder, "_panel_bound_endpoint", None))):
+            holder._panel_session_key = None
+            dropped += 1
+    try:
+        from synapse.jev import credentials as jev_credentials
+        if jev_credentials.session_key():
+            jev_credentials.clear_session_key()  # TypeSafe is never on this machine
+            dropped += 1
+    except Exception:  # noqa: BLE001 -- the panel keys above are already dropped
+        logger.debug("JEV session key could not be dropped", exc_info=True)
+    return dropped
+
+
+def key_for(provider, session_keys=None):
+    """The key a panel connection to ``provider`` may hold.
+
+    Local only on and a service off this machine: None, and neither the
+    configured key nor a typed session key is read. Otherwise the typed key for
+    this exact service, else the provider's configured key, as before."""
+    if _key_withheld(provider_spec(provider).endpoint):
+        return None
+    # Resolve legacy .env configuration BEFORE taking the endpoint snapshot.
+    configured = provider.resolve_key()
+    spec = provider_spec(provider)
+    if _key_withheld(spec.endpoint):
+        return None
+    return (session_keys or {}).get((spec.provider, spec.endpoint), configured)
+
+
 def bind_provider(provider, key=_UNSET, facts=None):
     """Freeze credentials and every endpoint used by this provider instance."""
     # Resolve legacy .env configuration BEFORE taking the endpoint snapshot.
-    secret = provider.resolve_key() if key is _UNSET else key
+    secret = key_for(provider) if key is _UNSET else key
     spec = provider_spec(provider)
     p = validate_endpoint(spec.endpoint)
+    withheld = _key_withheld(spec.endpoint)
+    if withheld:
+        secret = None  # Local only: a service off this machine holds no key
     if p.scheme == "http" and not is_loopback(spec.endpoint) and secret not in (None, "", "not-needed"):
         raise ValueError("Use HTTPS to send an API key to a remote service.")
     provider._panel_session_key = secret
+    provider._panel_bound_endpoint = spec.endpoint
     provider.resolve_key = lambda: provider._panel_session_key
+    if withheld:
+        provider.key_error_message = lambda: withheld
+    _remember_key_holder(provider)
     original_stream = provider.stream
 
     def safe_stream(**kwargs):
@@ -317,7 +427,8 @@ def bind_provider(provider, key=_UNSET, facts=None):
         provider._panel_ollama_base = (p.scheme, p.netloc,
                                       p.path.removesuffix("/v1/chat/completions"))
     return BoundConnection(spec, provider,
-                           facts if facts and facts.spec == spec else ConnectionFacts(spec))
+                           facts if facts and facts.spec == spec else ConnectionFacts(spec),
+                           key_withheld=withheld)
 
 
 @dataclass(frozen=True)
