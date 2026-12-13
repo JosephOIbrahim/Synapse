@@ -24,8 +24,8 @@ These are the places that can still hold an API key while Local only is on. In e
 - **Holds:** `claude_worker.py:1779`, `api_key = worker._provider.resolve_key()` in `run_turn_blocking` (bench harness).
   - The provider there is unbound, so this reads the configured key.
 - **Guard:** the same `guarded_stream`, `model_access.py:892` and `:905`.
-- **Optional commit b50d9597 + dc38b9b9 (for ruling):** under Local only the turn raises `headless turn: Local only is on, so SYNAPSE did not contact <host>.` before the read. An engine with no service address (a bench fake) falls through to the old path.
-- **Test:** none for the headless entry. `tests/test_no_progress_stop.py` covers the fall-through for the bench fake.
+- **Commits b50d9597 + dc38b9b9 + 26f5e9b7 (for ruling):** under Local only the turn raises `headless turn: Local only is on, so SYNAPSE did not contact <host>.` before the read. An engine whose address cannot be read logs a warning and fails closed: the address counts as off this machine, so Local only refuses (`... did not contact that address.`). With Local only off nothing changes, so the bench fake still runs.
+- **Test:** `tests/test_local_only_headless_atlas.py` (refusal without a key read; forced address error logs and refuses; both controls with Local only off). `tests/test_no_progress_stop.py` covers the bench fake.
 
 **Router SDK client**
 
@@ -46,7 +46,8 @@ These are the places that can still hold an API key while Local only is on. In e
 - **Holds:** `python/synapse/worldlabs/client.py:152`, `resolve_key(api_key, saved=...)` at construction.
 - **Guard:** `_request` calls `_local_only_stop(API_ORIGIN)` at `client.py:159`, before the key is checked or sent. Downloads stop at `:246`. The stop itself is at `:142`.
 - **Test:** the existing Atlas cases in `tests/test_local_only_guards.py`.
-- **Optional commit b50d9597 (for ruling):** `__init__` reads no key under Local only (`key_source` "none"). No test of its own.
+- **Commit b50d9597 (for ruling):** `__init__` reads no key under Local only (`key_source` "none").
+- **Test:** `tests/test_local_only_headless_atlas.py::test_atlas_client_reads_no_key_under_local_only`, with a Local only off control.
 
 **`configured_providers()` probe**
 
@@ -70,7 +71,7 @@ These are the places that can still hold an API key while Local only is on. In e
 **`os.environ`**
 
 - **Holds:** every provider key variable, set by the artist.
-- **Guard:** none is needed. No code path under Local only reads it for a service off this machine (the paths above), except `run_turn_blocking` without b50d9597 and `configured_providers()` (no request).
+- **Guard:** none is needed. No code path under Local only reads it for a service off this machine (the paths above), except `configured_providers()` (no request). An environment key stays in the environment and is read again once Local only is off (pinned in `tests/test_local_only_wording.py`).
 
 ---
 
@@ -92,6 +93,16 @@ These are the places that can still hold an API key while Local only is on. In e
 
 - **Now:** `provider._panel_session_key` is `None` under Local only (`connections.py:399`). Turning Local only on clears it (`drop_remote_keys`).
 - **Test:** `test_switching_local_only_on_drops_a_bound_providers_cloud_key`.
+
+---
+
+## Call sites with no test of their own
+
+Each keeps its guard; every send is still refused before a request is built.
+
+- `configured_providers()`, `providers/probe.py:1001`: reads keys, builds no request.
+- `_route_connection`, `synapse_panel.py:2733`: `key_for` returns None without a read (tested on its own); sends pass `guarded_stream` / `require_access`.
+- The FIX-005 setter, `synapse_panel.py:1544`: only the chip render is tested; no key is read or sent either way.
 
 ---
 
