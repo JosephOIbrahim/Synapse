@@ -64,6 +64,16 @@ def _find_bridge_instance():
         cached = _BRIDGE_REF()
         if cached is not None:
             return cached
+    # The process-wide bridge (shared.bridge.get_process_bridge) is the only
+    # production instance. Read it directly: until the first scene-changing
+    # call creates it, the scan below found nothing every 4 s, at the cost of
+    # walking every object in Houdini on the UI thread.
+    import shared.bridge as _shared_bridge
+    if hasattr(_shared_bridge, "_process_bridge"):
+        found = _shared_bridge._process_bridge
+        if found is not None:
+            _BRIDGE_REF = weakref.ref(found)
+        return found
     for obj in gc.get_objects():
         if isinstance(obj, LosslessExecutionBridge):
             _BRIDGE_REF = weakref.ref(obj)
