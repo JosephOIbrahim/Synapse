@@ -157,6 +157,7 @@ class ProjectRulesDialog(QtWidgets.QDialog):
         except (access.ModelAccessDenied, ValueError) as exc:
             self.status.setText(str(exc))
             return
-        if getattr(saved, "keys_forgotten", 0):
-            QtWidgets.QMessageBox.information(self, "Project rules", access.KEYS_FORGOTTEN_NOTICE)
+        notice = access.forgotten_keys_notice(getattr(saved, "keys_forgotten", 0))
+        if notice:
+            QtWidgets.QMessageBox.information(self, "Project rules", notice)
         self.accept()

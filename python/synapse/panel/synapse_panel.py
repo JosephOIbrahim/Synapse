@@ -2559,8 +2559,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.append_system_message(
                 "Local only is on. SYNAPSE sends project content only to models checked as running "
                 "on this computer. Session model permissions ended.")
-            if getattr(saved, "keys_forgotten", 0):
-                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)
+            notice = access.forgotten_keys_notice(getattr(saved, "keys_forgotten", 0))
+            if notice:
+                self._chat.append_system_message(notice)
         else:
             self._chat.append_system_message(
                 "Local only is off. Session model permissions ended. SYNAPSE asks before sending project content "

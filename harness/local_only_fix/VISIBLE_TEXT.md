@@ -1,8 +1,8 @@
 # What an artist reads from this branch
 
 Every line this branch can put in front of an artist, quoted exactly, with
-where it is built and where it is shown. Line numbers are at the WORDING
-commit that adds this file.
+where it is built and where it is shown. Line numbers are at the commit
+that last changed this file. Re-check them with grep before citing.
 
 `<host>` is the service's host name, for example `api.anthropic.com`.
 
@@ -10,90 +10,139 @@ commit that adds this file.
 
 ## The Local only refusal
 
-**Built:** `python/synapse/model_access.py:607` (`local_only_refusal`)
+**Built:** `python/synapse/model_access.py:627` (`local_only_refusal`)
 
 > Local only is on, so SYNAPSE did not contact <host>.
 
-When the project rules cannot be read, Local only counts as on and the
-same function builds (`model_access.py:606`, reason text from `:565`):
+When the project rules cannot be read, Local only counts as on. The same
+function then builds this line (`model_access.py:626`, with the reason
+text from `:585`):
 
 > Project model rules could not be read. Open Project rules to review them. SYNAPSE did not contact <host>.
 
 **Shown, GUARD group:**
 
-- **Connect models > Check**, cloud service: the status line shows the
+- **Connect models > Check** on a cloud service. The status line shows the
   refusal instead of "Paste an API key to check this service."
   `python/synapse/panel/connection_dialog.py:298`
-- **TypeSafe > Save session key**: the key field is cleared and the key
+- **TypeSafe > Save session key.** The key field is cleared and the key
   status line shows the refusal for `api.typesafe.ai`.
   `connection_dialog.py:403`
-- **TypeSafe status line**: `connection_dialog.py:449`
+- **TypeSafe status line:** `connection_dialog.py:449`
 
   > Unavailable: Local only is on, so SYNAPSE did not contact api.typesafe.ai.
 
-- **Chat, on send** to a cloud engine whose key was withheld: the worker
+- **Chat, on send** to a cloud engine whose key was withheld. The worker
   shows the provider's `key_error_message()`, which bind sets to the
-  refusal. `python/synapse/panel/claude_worker.py:569` (set at
-  `python/synapse/panel/connections.py`, `bind_provider`).
+  refusal. `python/synapse/panel/claude_worker.py:569`; it is set in
+  `python/synapse/panel/connections.py`, `bind_provider`.
 
 **Shown, earlier commits on this branch (same text, other surfaces):**
 
-- **Model list** in Connect models, cloud address: the list's stop reason.
-  `python/synapse/panel/model_discovery.py:121` (set), `:62-63` (shown).
-  The refusal reaches it as `MetadataError(..., "local_only")`; FIX-006
-  adds that stop to `metadata_probes.request_json` (`:33-35`).
-- **Chat, clicking a web link**: `python/synapse/panel/chat_display.py:495-497`.
-- **World Labs Atlas** requests and downloads: `python/synapse/worldlabs/client.py:142`
-  (`_local_only_stop`, raised at `:161` and `:248`).
+- **Model list** in Connect models, for a cloud address: the list's stop
+  reason. Set at `python/synapse/panel/model_discovery.py:121`, shown at
+  `:63`. The refusal arrives as `MetadataError(..., "local_only")`, from
+  `providers/metadata_probes.py:33` (FIX-006).
+- **Chat, clicking a web link:** `python/synapse/panel/chat_display.py:495`.
+- **World Labs Atlas** requests and downloads:
+  `python/synapse/worldlabs/client.py:142` (`_local_only_stop`, called at
+  `:161` and `:248`).
 
 **Shown, WORDING group:**
 
-- **Engine chip tooltip**, Local only on, cloud engine selected
-  (`python/synapse/panel/synapse_panel.py:4899`, tooltip built at `:4900`
-  and the `setToolTip` after it):
+- **Engine chip tooltip**, with Local only on and a cloud engine selected.
+  The reason is chosen at `synapse_panel.py:4900` and the tooltip is built
+  from `:4901`:
 
   > Engine & model - click to switch
   >
   > <connection detail>
   > Local only is on, so SYNAPSE did not contact <host>.
 
-  Before: the last line read `No key for <engine>`.
+  Before this change, the last line read `No key for <engine>`.
 
 ---
 
 ## The forgotten-keys line (WORDING group)
 
-**Built:** `python/synapse/model_access.py:176` (`KEYS_FORGOTTEN_NOTICE`)
+**Built:** `python/synapse/model_access.py:177` (`forgotten_keys_notice`).
 
-> Keys you typed for services off this computer, including the TypeSafe key, were forgotten. Paste them again after turning Local only off.
+It is built from the per-kind count that `drop_remote_keys` returns
+(`connections.DroppedKeys`: `typed`, `typesafe`, `configured`). It says
+only what happened.
 
-**Shown only when** the save that turned Local only on made SYNAPSE forget
-at least one key:
+**Typed or pasted keys only** (`:190`):
 
-- **Chat**, after the Local only switch: `synapse_panel.py:2563`, right
-  after the existing "Local only is on. ..." line.
+> Keys you typed for services off this computer were forgotten; paste them again after turning Local only off.
+
+**Typed keys and the TypeSafe key** (`:187`):
+
+> Keys you typed for services off this computer, including the TypeSafe key, were forgotten; paste them again after turning Local only off.
+
+**TypeSafe key only** (`:193`):
+
+> The TypeSafe key you typed was forgotten; paste it again after turning Local only off.
+
+**A key from outside SYNAPSE**, such as the environment, .env or Houdini's
+key store (`:195`). On its own:
+
+> Keys set outside SYNAPSE, such as in your environment, are kept and are not used while Local only is on.
+
+When typed keys were dropped too, this sentence follows the typed-key
+sentence after one space.
+
+It is true from the code:
+- Only the bound engine's copy is dropped (`_panel_session_key = None`).
+  The variable stays in `os.environ`.
+- After Local only is off, the next connection builds a fresh engine
+  (`_make_provider`, `synapse_panel.py:2411`), and `key_for` reads the
+  variable again.
+- Pinned by `tests/test_local_only_wording.py::test_an_environment_key_is_kept_and_used_again_once_local_only_is_off`.
+
+**Nothing held:** no line.
+
+**Shown:**
+
+- **Chat**, after the Local only switch, right after the existing
+  "Local only is on. ..." line: `synapse_panel.py:2562`.
 - **Project rules > Save** with Local only chosen: a message box titled
-  "Project rules". `python/synapse/panel/project_rules.py:161`
+  "Project rules". `python/synapse/panel/project_rules.py:160`.
 
-**Known gaps, for ruling.**
-
-1. The sentence says "including the TypeSafe key" whenever any key was
-   forgotten, even when no TypeSafe key was held.
-2. The count includes a bound provider holding a key read from the
-   environment, not typed. With a cloud engine selected and only
-   `ANTHROPIC_API_KEY` set, the line still says "Keys you typed ... Paste
-   them again", which is wrong for that artist.
-
-Both come from one count that does not say which kinds of key were dropped.
-A fix is a per-kind count from `drop_remote_keys`; not done here.
+**How a key is classed.** A bound engine's key counts as typed when some
+panel's typed keys hold the same value. Otherwise it counts as from
+outside SYNAPSE. Each copy counts, so the numbers are not shown, only
+which sentences apply.
 
 ---
 
 ## Not artist-facing
 
 - `headless turn: Local only is on, so SYNAPSE did not contact <host>.`
-  `claude_worker.py:1786`. Bench harness only (`run_turn_blocking`),
-  commit b50d9597, for ruling.
+  Raised at `claude_worker.py:1789`. This is the bench harness only
+  (`run_turn_blocking`, commits b50d9597 and dc38b9b9, for ruling).
+- When the engine's address cannot be read, the line ends `did not contact that address.`:
+  it fails closed, with a warning logged.
 - `ProbeResult` rows with `reason="local_only"` from the provider probes
-  (`python/synapse/panel/providers/probe.py:610`). Whether a surface shows
-  them was not traced here.
+  (`python/synapse/panel/providers/probe.py:613`). Whether any surface
+  shows them was not traced.
+
+---
+
+## Call sites with no test of their own
+
+Each one keeps its guard. In every case the send is still refused before
+any request is built.
+
+- **`configured_providers()`**, `providers/probe.py:1001`, reads each key to
+  say whether one is set. It builds no request.
+- **`_route_connection`**, `synapse_panel.py:2733`, calls
+  `cn.key_for(provider, self._session_keys)`. `key_for` returns None
+  without a read under Local only (tested on its own), and every send
+  passes `guarded_stream` / `require_access`.
+- **The FIX-005 setter**, `synapse_panel.py:1544`
+  (`self._engine_withheld = getattr(connection, "key_withheld", None)`).
+  Only the chip render line is tested. If the setter were lost, the chip
+  would go back to "No key for <engine>"; no key is read or sent either way.
+
+The headless entry and `AtlasClient.__init__` are now tested
+(`tests/test_local_only_headless_atlas.py`).

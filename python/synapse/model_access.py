@@ -169,12 +169,32 @@ class ModelPolicy:
     mode: str = "ask"
     approved_models: tuple = ()
     error: str | None = None
-    # How many remote keys this save made SYNAPSE forget (save_policy only).
+    # The keys this save made SYNAPSE forget (save_policy only): a
+    # connections.DroppedKeys, an int total with a count per kind.
     keys_forgotten: int = field(default=0, compare=False)
 
 
-KEYS_FORGOTTEN_NOTICE = ("Keys you typed for services off this computer, including the TypeSafe key, "
-                         "were forgotten. Paste them again after turning Local only off.")
+def forgotten_keys_notice(dropped):
+    """What to tell the artist after Local only dropped ``dropped`` keys, or
+    None when nothing was held. Says only what happened: the TypeSafe key is
+    named only when one was dropped, and a key from outside SYNAPSE is said to
+    be kept (it is: only the engine's copy was dropped)."""
+    typed = getattr(dropped, "typed", 0)
+    typesafe = getattr(dropped, "typesafe", 0)
+    configured = getattr(dropped, "configured", 0)
+    lines = []
+    if typed and typesafe:
+        lines.append("Keys you typed for services off this computer, including the TypeSafe key, "
+                     "were forgotten; paste them again after turning Local only off.")
+    elif typed:
+        lines.append("Keys you typed for services off this computer were forgotten; "
+                     "paste them again after turning Local only off.")
+    elif typesafe:
+        lines.append("The TypeSafe key you typed was forgotten; paste it again after turning Local only off.")
+    if configured:
+        lines.append("Keys set outside SYNAPSE, such as in your environment, are kept "
+                     "and are not used while Local only is on.")
+    return " ".join(lines) or None
 
 
 def _decode(data):
@@ -276,7 +296,7 @@ def _drop_remote_keys():
     Never fails the save."""
     try:
         from synapse.panel.connections import drop_remote_keys
-        return int(drop_remote_keys() or 0)
+        return drop_remote_keys() or 0
     except Exception:  # noqa: BLE001 -- the rules are saved; every send still refuses
         logger.debug("remote model keys could not be dropped", exc_info=True)
         return 0

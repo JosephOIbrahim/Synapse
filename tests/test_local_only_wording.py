@@ -1,9 +1,11 @@
 """WORDING group: what an artist reads when Local only forgets or withholds a key.
 
-* Turning Local only on in the panel, with keys held for services off this
-  computer, adds the forgotten-keys line to the chat; with none held, it
-  does not.
-* Saving Local only in Project rules with keys held shows the same line.
+* The forgotten-keys line says only what happened, per kind of key:
+  typed or pasted keys, the TypeSafe key, keys from outside SYNAPSE (kept,
+  not used while Local only is on). Nothing held: no line.
+* A key from the environment stays in the environment and is used again
+  once Local only is off.
+* The panel switch adds the line to the chat; Project rules > Save shows it.
 * The engine chip names the Local only refusal instead of "No key for ...".
 
 Host-free: the methods are compiled from source. Each test fails when its
@@ -32,6 +34,13 @@ PANEL_SOURCE = ROOT / "python/synapse/panel/synapse_panel.py"
 RULES_SOURCE = ROOT / "python/synapse/panel/project_rules.py"
 CLOUD = ("claude", "https://api.anthropic.com/v1/messages")
 REFUSAL = "Local only is on, so SYNAPSE did not contact api.anthropic.com."
+TYPED = ("Keys you typed for services off this computer were forgotten; "
+         "paste them again after turning Local only off.")
+TYPED_AND_TYPESAFE = ("Keys you typed for services off this computer, including the TypeSafe key, "
+                      "were forgotten; paste them again after turning Local only off.")
+TYPESAFE_ONLY = "The TypeSafe key you typed was forgotten; paste it again after turning Local only off."
+CONFIGURED = ("Keys set outside SYNAPSE, such as in your environment, are kept "
+              "and are not used while Local only is on.")
 
 
 def _method(source, class_name, name, namespace):
@@ -53,28 +62,93 @@ def _chat_lines(panel):
     return [call.args[0] for call in panel._chat.append_system_message.call_args_list]
 
 
-def test_save_policy_reports_how_many_keys_it_forgot(ask, rules):
+def _only_these_holders(monkeypatch):
+    monkeypatch.setattr(cn._KEY_HOLDERS, "refs", [])  # nothing from other tests counts
+    jev_credentials.clear_session_key()
+
+
+def _bound_claude(key=cn._UNSET):
+    from synapse.panel.providers.anthropic_provider import AnthropicProvider
+    provider = AnthropicProvider("claude-x", 16)
+    cn.bind_provider(provider, key=cn.key_for(provider) if key is cn._UNSET else key)
+    return provider
+
+
+def test_save_policy_counts_typed_keys(ask, rules, monkeypatch):
+    _only_these_holders(monkeypatch)
     keys = cn.SessionKeys({CLOUD: SENTINEL})
-    assert ma.save_policy("local_only", path=rules).keys_forgotten >= 1
+    dropped = ma.save_policy("local_only", path=rules).keys_forgotten
+    assert (dropped.typed, dropped.typesafe, dropped.configured) == (1, 0, 0)
     assert CLOUD not in keys
 
 
-def test_panel_switch_names_the_forgotten_keys(ask):
+def test_save_policy_counts_a_bound_typed_key_as_typed(ask, rules, monkeypatch):
+    _only_these_holders(monkeypatch)
+    keys = cn.SessionKeys({CLOUD: "sk-typed-0123456789"})
+    provider = _bound_claude(key=keys[CLOUD])  # noqa: F841 -- held for the save to find
+    dropped = ma.save_policy("local_only", path=rules).keys_forgotten
+    assert (dropped.typed, dropped.typesafe, dropped.configured) == (2, 0, 0)
+
+
+def test_save_policy_counts_an_environment_key_as_configured(ask, rules, monkeypatch):
+    _only_these_holders(monkeypatch)
+    provider = _bound_claude()  # reads ANTHROPIC_API_KEY (the rules fixture sets it)
+    assert provider._panel_session_key == SENTINEL
+    dropped = ma.save_policy("local_only", path=rules).keys_forgotten
+    assert (dropped.typed, dropped.typesafe, dropped.configured) == (0, 0, 1)
+    assert provider._panel_session_key is None
+
+
+def test_save_policy_counts_the_typesafe_key(ask, rules, monkeypatch):
+    _only_these_holders(monkeypatch)
+    jev_credentials.set_session_key(SENTINEL)
+    dropped = ma.save_policy("local_only", path=rules).keys_forgotten
+    assert (dropped.typed, dropped.typesafe, dropped.configured) == (0, 1, 0)
+
+
+def test_an_environment_key_is_kept_and_used_again_once_local_only_is_off(ask, monkeypatch):
+    """Only the bound engine's copy is dropped: the variable stays, and the
+    next connection (a fresh engine, as _prepare_connection builds) reads it."""
+    import os
+    from synapse.panel.providers.anthropic_provider import AnthropicProvider
+    _only_these_holders(monkeypatch)
+    _bound_claude()
+    ma.set_local_only(True)
+    assert os.environ["ANTHROPIC_API_KEY"] == SENTINEL
+    assert cn.key_for(AnthropicProvider("claude-x", 16)) is None
+    ma.set_local_only(False)
+    assert cn.key_for(AnthropicProvider("claude-x", 16)) == SENTINEL
+
+
+def test_notice_says_only_what_happened():
+    notice = ma.forgotten_keys_notice
+    assert notice(0) is None
+    assert notice(cn.DroppedKeys()) is None
+    assert notice(cn.DroppedKeys(typed=2)) == TYPED
+    assert notice(cn.DroppedKeys(typed=1, typesafe=1)) == TYPED_AND_TYPESAFE
+    assert notice(cn.DroppedKeys(typesafe=1)) == TYPESAFE_ONLY
+    assert notice(cn.DroppedKeys(configured=1)) == CONFIGURED
+    assert notice(cn.DroppedKeys(typed=1, configured=1)) == TYPED + " " + CONFIGURED
+    assert notice(cn.DroppedKeys(typesafe=1, configured=2)) == TYPESAFE_ONLY + " " + CONFIGURED
+
+
+def test_panel_switch_names_the_forgotten_keys(ask, monkeypatch):
+    _only_these_holders(monkeypatch)
     keys = cn.SessionKeys({CLOUD: SENTINEL})  # noqa: F841 -- held for the switch to find
     set_local_only, panel = _panel_switch()
     set_local_only(panel, True)
-    assert _chat_lines(panel)[-1] == ma.KEYS_FORGOTTEN_NOTICE
+    assert _chat_lines(panel)[-1] == TYPED
 
 
 def test_panel_switch_says_nothing_when_no_key_was_held(ask, monkeypatch):
-    monkeypatch.setattr(cn._KEY_HOLDERS, "refs", [])  # nothing held anywhere in this process
-    jev_credentials.clear_session_key()
+    _only_these_holders(monkeypatch)
     set_local_only, panel = _panel_switch()
     set_local_only(panel, True)
-    assert ma.KEYS_FORGOTTEN_NOTICE not in _chat_lines(panel)
+    assert len(_chat_lines(panel)) == 1, _chat_lines(panel)  # only the "Local only is on." line
 
 
-def test_project_rules_save_names_the_forgotten_keys(ask, rules):
+def test_project_rules_save_names_the_forgotten_keys(ask, rules, monkeypatch):
+    _only_these_holders(monkeypatch)
     keys = cn.SessionKeys({CLOUD: SENTINEL})  # noqa: F841 -- held for the save to find
     widgets = SimpleNamespace(QMessageBox=Mock())
     qtcore = SimpleNamespace(Qt=SimpleNamespace(UserRole=0, Checked=2))
@@ -86,7 +160,7 @@ def test_project_rules_save_names_the_forgotten_keys(ask, rules):
     dialog.mode.currentData.return_value = "local_only"
     save(dialog)
     dialog.accept.assert_called_once_with()
-    widgets.QMessageBox.information.assert_called_once_with(dialog, "Project rules", ma.KEYS_FORGOTTEN_NOTICE)
+    widgets.QMessageBox.information.assert_called_once_with(dialog, "Project rules", TYPED)
 
 
 def test_engine_chip_names_local_only_not_no_key():

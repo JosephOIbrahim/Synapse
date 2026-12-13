@@ -139,12 +139,12 @@ MUTATIONS = [
     (KEYS + "::test_drop_never_fails_the_save", ACCESS,
      "    try:\n"
      "        from synapse.panel.connections import drop_remote_keys\n"
-     "        return int(drop_remote_keys() or 0)\n"
+     "        return drop_remote_keys() or 0\n"
      "    except Exception:  # noqa: BLE001 -- the rules are saved; every send still refuses\n"
      '        logger.debug("remote model keys could not be dropped", exc_info=True)\n'
      "        return 0\n",
      "    from synapse.panel.connections import drop_remote_keys\n"
-     "    return int(drop_remote_keys() or 0)\n"),
+     "    return drop_remote_keys() or 0\n"),
     (KEYS + "::test_bind_reads_no_key_for_a_cloud_service_under_local_only", CONN,
      "    if withheld:\n        provider.key_error_message = lambda: withheld\n",
      "    if False:\n        provider.key_error_message = lambda: withheld\n"),
@@ -182,21 +182,29 @@ MUTATIONS = [
      "                        endpoint=ENDPOINT)\n",
      ""),
     # WORDING group
-    (WORDING + "::test_save_policy_reports_how_many_keys_it_forgot", ACCESS,
+    (WORDING + "::test_save_policy_counts_typed_keys", ACCESS,
      "                saved = replace(saved, keys_forgotten=dropped)\n",
      "                pass\n"),
+    (WORDING + "::test_save_policy_counts_an_environment_key_as_configured", CONN,
+     "            if holder._panel_session_key in typed_values:\n",
+     "            if True:\n"),
+    (WORDING + "::test_save_policy_counts_the_typesafe_key", CONN,
+     "            typesafe += 1\n",
+     "            typed += 1\n"),
+    (WORDING + "::test_notice_says_only_what_happened", ACCESS,
+     "    if typed and typesafe:\n",
+     "    if typed:\n"),
+    (WORDING + "::test_notice_says_only_what_happened", ACCESS,
+     "    if configured:\n",
+     "    if False:\n"),
     (WORDING + "::test_panel_switch_names_the_forgotten_keys", PANEL_SRC,
-     "            if getattr(saved, \"keys_forgotten\", 0):\n"
-     "                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)\n",
+     "            if notice:\n                self._chat.append_system_message(notice)\n",
      ""),
     (WORDING + "::test_panel_switch_says_nothing_when_no_key_was_held", PANEL_SRC,
-     "            if getattr(saved, \"keys_forgotten\", 0):\n"
-     "                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)\n",
-     "            if True:\n"
-     "                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)\n"),
+     "            if notice:\n                self._chat.append_system_message(notice)\n",
+     "            if True:\n                self._chat.append_system_message(notice)\n"),
     (WORDING + "::test_project_rules_save_names_the_forgotten_keys", RULES_SRC,
-     "        if getattr(saved, \"keys_forgotten\", 0):\n"
-     "            QtWidgets.QMessageBox.information(self, \"Project rules\", access.KEYS_FORGOTTEN_NOTICE)\n",
+     "        if notice:\n            QtWidgets.QMessageBox.information(self, \"Project rules\", notice)\n",
      ""),
     (WORDING + "::test_engine_chip_names_local_only_not_no_key", PANEL_SRC,
      "            state, reason = \"off\", getattr(self, \"_engine_withheld\", None) or \"No key for %s\" % pid\n",
@@ -234,6 +242,7 @@ GUARDS = [
     HEADLESS + "::test_headless_turn_with_local_only_off_reads_the_key_as_before",
     HEADLESS + "::test_atlas_client_with_local_only_off_reads_the_key_as_before",
     HEADLESS + "::test_headless_check_that_cannot_read_the_address_changes_nothing_with_local_only_off",
+    WORDING + "::test_an_environment_key_is_kept_and_used_again_once_local_only_is_off",
 ]
 
 

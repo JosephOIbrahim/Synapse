@@ -318,6 +318,20 @@ def _remember_key_holder(holder):
             pass  # not weak-referenceable (a SimpleNamespace test double)
 
 
+class DroppedKeys(int):
+    """drop_remote_keys()'s result: the total, as an int, plus how many of
+    each kind were forgotten. ``typed``: keys typed or pasted into the panel
+    or Connect models (each copy counts). ``typesafe``: the TypeSafe session
+    key. ``configured``: a bound engine's copy of a key read from outside
+    SYNAPSE (environment, .env, Houdini's key store); the source is untouched
+    and is read again once Local only is off."""
+
+    def __new__(cls, typed=0, typesafe=0, configured=0):
+        self = super().__new__(cls, typed + typesafe + configured)
+        self.typed, self.typesafe, self.configured = typed, typesafe, configured
+        return self
+
+
 class SessionKeys(dict):
     """A panel's typed keys, ``(provider, endpoint) -> key``, in memory only.
 
@@ -346,8 +360,8 @@ def drop_remote_keys():
     a service off this machine. Bound providers, the panels' typed session keys
     and the JEV session key; a loopback service keeps its key. This drops
     SYNAPSE's own references only: the environment, hou.secure and a key
-    already inside a running request's frame are not touched. Returns how many
-    keys were dropped.
+    already inside a running request's frame are not touched. Returns a
+    DroppedKeys: the total as an int, and the count of each kind.
 
     Still held in memory under Local only, every send refused before a request
     is built (harness/local_only_fix/IN_MEMORY.md):
@@ -363,26 +377,33 @@ def drop_remote_keys():
         holders = [ref() for ref in _KEY_HOLDERS.refs]
         holders = [holder for holder in holders if holder is not None]
         _KEY_HOLDERS.refs[:] = [weakref.ref(holder) for holder in holders]
-    dropped = 0
+    # A bound engine holding a key some panel's typed keys also hold was given
+    # a typed key; any other key it holds was read from outside SYNAPSE.
+    typed_values = {value for holder in holders if isinstance(holder, dict)
+                    for value in holder.values() if _is_real_key(value)}
+    typed = configured = typesafe = 0
     for holder in holders:
         if isinstance(holder, dict):
             for name in list(holder):
                 endpoint = name[1] if isinstance(name, tuple) and len(name) == 2 else None
                 if _is_real_key(holder.get(name)) and not _is_loopback_endpoint(endpoint):
                     holder.pop(name, None)
-                    dropped += 1
+                    typed += 1
         elif (_is_real_key(getattr(holder, "_panel_session_key", None))
                 and not _is_loopback_endpoint(getattr(holder, "_panel_bound_endpoint", None))):
+            if holder._panel_session_key in typed_values:
+                typed += 1
+            else:
+                configured += 1
             holder._panel_session_key = None
-            dropped += 1
     try:
         from synapse.jev import credentials as jev_credentials
         if jev_credentials.session_key():
             jev_credentials.clear_session_key()  # TypeSafe is never on this machine
-            dropped += 1
+            typesafe += 1
     except Exception:  # noqa: BLE001 -- the panel keys above are already dropped
         logger.debug("JEV session key could not be dropped", exc_info=True)
-    return dropped
+    return DroppedKeys(typed=typed, typesafe=typesafe, configured=configured)
 
 
 def key_for(provider, session_keys=None):
