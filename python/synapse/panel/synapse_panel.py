@@ -4198,6 +4198,14 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
 
+    def _scroll_chat_to_end(self):
+        """Show the newest line of the chat view."""
+        try:
+            bar = self._chat.verticalScrollBar()
+            bar.setValue(bar.maximum())
+        except (RuntimeError, AttributeError) as exc:  # view gone at teardown
+            logger.debug("chat scroll skipped: %s", exc)
+
     def _replay_history(self, messages):
         """Draw a stored conversation in the chat view, so what the artist sees
         matches what the model holds: the artist's messages and SYNAPSE's
@@ -4714,6 +4722,12 @@ class SynapsePanel(QtWidgets.QWidget):
         # — event-driven from completion here, NEVER a QTimer (V3: a probe must
         # not trip the rate limit it reports on). Best-effort; never breaks the
         # completion path.
+        # The receipt row just shown takes height from the chat view, which
+        # leaves the new reply below the fold: scroll once layout has settled.
+        try:
+            QTimer.singleShot(0, self, self._scroll_chat_to_end)
+        except (RuntimeError, AttributeError, TypeError, NameError) as exc:  # stub hosts
+            logger.debug("chat scroll not scheduled: %s", exc)
         self._refresh_token_surfaces()
         self._task_connection = None
         self._worker = None

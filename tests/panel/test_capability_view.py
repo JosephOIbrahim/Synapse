@@ -703,3 +703,16 @@ def test_restore_draws_the_restored_chat_and_says_when_it_is_cut(tmp_path):
     finally:
         _dispose(p)
 
+
+@qt
+def test_the_chat_scrolls_to_the_newest_line_when_asked():
+    p = _panel()
+    try:
+        for i in range(60):
+            p._chat.append_system_message("line %d" % i)
+        bar = p._chat.verticalScrollBar()
+        bar.setValue(0)
+        p._scroll_chat_to_end()
+        assert bar.value() == bar.maximum()
+    finally:
+        _dispose(p)
