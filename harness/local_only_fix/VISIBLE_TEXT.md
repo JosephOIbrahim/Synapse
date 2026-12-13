@@ -15,7 +15,7 @@ commit that adds this file.
 > Local only is on, so SYNAPSE did not contact <host>.
 
 When the project rules cannot be read, Local only counts as on and the
-same function builds (`model_access.py:606`):
+same function builds (`model_access.py:606`, reason text from `:565`):
 
 > Project model rules could not be read. Open Project rules to review them. SYNAPSE did not contact <host>.
 
@@ -35,6 +35,16 @@ same function builds (`model_access.py:606`):
   shows the provider's `key_error_message()`, which bind sets to the
   refusal. `python/synapse/panel/claude_worker.py:569` (set at
   `python/synapse/panel/connections.py`, `bind_provider`).
+
+**Shown, earlier commits on this branch (same text, other surfaces):**
+
+- **Model list** in Connect models, cloud address: the list's stop reason.
+  `python/synapse/panel/model_discovery.py:121` (set), `:62-63` (shown).
+  The refusal reaches it as `MetadataError(..., "local_only")`; FIX-006
+  adds that stop to `metadata_probes.request_json` (`:33-35`).
+- **Chat, clicking a web link**: `python/synapse/panel/chat_display.py:495-497`.
+- **World Labs Atlas** requests and downloads: `python/synapse/worldlabs/client.py:142`
+  (`_local_only_stop`, raised at `:161` and `:248`).
 
 **Shown, WORDING group:**
 
@@ -65,9 +75,17 @@ at least one key:
 - **Project rules > Save** with Local only chosen: a message box titled
   "Project rules". `python/synapse/panel/project_rules.py:161`
 
-**Known gap, for ruling.** The sentence says "including the TypeSafe key"
-whenever any key was forgotten, even when no TypeSafe key was held. The
-count does not say which kinds of key were dropped.
+**Known gaps, for ruling.**
+
+1. The sentence says "including the TypeSafe key" whenever any key was
+   forgotten, even when no TypeSafe key was held.
+2. The count includes a bound provider holding a key read from the
+   environment, not typed. With a cloud engine selected and only
+   `ANTHROPIC_API_KEY` set, the line still says "Keys you typed ... Paste
+   them again", which is wrong for that artist.
+
+Both come from one count that does not say which kinds of key were dropped.
+A fix is a per-kind count from `drop_remote_keys`; not done here.
 
 ---
 
@@ -76,6 +94,6 @@ count does not say which kinds of key were dropped.
 - `headless turn: Local only is on, so SYNAPSE did not contact <host>.`
   `claude_worker.py:1786`. Bench harness only (`run_turn_blocking`),
   commit b50d9597, for ruling.
-- `MetadataError(..., "local_only")` from `metadata_probes.request_json`
-  carries the refusal; `model_discovery.py:121` already shows it as the
-  model list's stop reason.
+- `ProbeResult` rows with `reason="local_only"` from the provider probes
+  (`python/synapse/panel/providers/probe.py:610`). Whether a surface shows
+  them was not traced here.
