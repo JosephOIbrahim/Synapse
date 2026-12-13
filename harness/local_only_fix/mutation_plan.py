@@ -48,6 +48,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 KEYS = "tests/test_local_only_keys.py"
 PANEL = "tests/test_local_only_panel_keys.py"
+CANARY = "tests/test_local_only_key_canary.py"
+WORKER = "python/synapse/panel/claude_worker.py"
 CONN = "python/synapse/panel/connections.py"
 ACCESS = "python/synapse/model_access.py"
 PROBE = "python/synapse/panel/providers/probe.py"
@@ -126,6 +128,12 @@ MUTATIONS = [
     (PANEL + "::test_send_under_local_only_names_local_only_not_connect_a_model", PANEL_SRC,
      '        if not connection.provider.resolve_key() and not getattr(connection, "key_withheld", None):\n',
      "        if not connection.provider.resolve_key():\n"),
+    # Not a revert: a planted leak. The usage ledger row (turns.jsonl) gets the
+    # key; the canary disk scan must catch it.
+    (CANARY + "::test_canary_never_reaches_disk[off-claude]", WORKER,
+     '                row["ts"] = time.time()\n',
+     '                row["ts"] = time.time()\n'
+     '                row["key"] = api_key  # planted leak: the canary test must fail\n'),
 ]
 
 GUARDS = [
