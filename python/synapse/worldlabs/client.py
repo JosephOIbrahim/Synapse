@@ -149,7 +149,9 @@ def _local_only_stop(url: str) -> None:
 
 class AtlasClient:
     def __init__(self, api_key: str = '', *, opener=None, timeout: float = 30.0, saved_key=cli_saved_key):
-        self._api_key, self.key_source = resolve_key(api_key, saved=saved_key)
+        from synapse.model_access import local_only_refusal  # lazy, as in _local_only_stop
+        # Local only: Atlas is never on this machine, so no key is read; _request refuses anyway.
+        self._api_key, self.key_source = ("", "none") if local_only_refusal(API_ORIGIN) else resolve_key(api_key, saved=saved_key)
         self._opener = opener if opener is not None else build_opener(_SafeRedirect())
         self._timeout = timeout
 

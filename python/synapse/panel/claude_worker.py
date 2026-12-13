@@ -1776,6 +1776,14 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
 
     worker._dispatch_off_main = _dispatch_inline
 
+    from synapse.model_access import local_only_refusal
+    from synapse.panel.connections import provider_spec
+    try:
+        refused = local_only_refusal(provider_spec(worker._provider).endpoint)
+    except ValueError:  # an engine with no service address (a bench fake): nothing to refuse
+        refused = None
+    if refused:  # Local only: no key is read for a service off this machine
+        raise RuntimeError("headless turn: %s" % refused)
     api_key = worker._provider.resolve_key()
     if not api_key:
         raise RuntimeError("headless turn: %s"
