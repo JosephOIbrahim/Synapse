@@ -2,6 +2,52 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.7 - Faster on a small local model, and the panel touches only what it made
+
+**Install this over 5.105.6.** The full note, with its limits, is
+[docs/releases/v5.105.7.md](docs/releases/v5.105.7.md).
+
+- **Head to head with 5.105.6** (36 requests per build, one run, one machine, a local model on
+  llama.cpp): median 30.4 s against 66.6 s per request, about 2.2x faster. False "done" claims did
+  not go down: 27 of 36 requests against 26.
+- **Small-window path.** `python/synapse/panel/history_view.py` (new) sends a reported window of
+  up to 32,768 tokens an append-only history with one compaction at 85% of its room; `panel/system_prompt_small.py` (new)
+  a small system prompt and `COMPACT_WORKER_TOOLS` 16 tools at 16,384 tokens or fewer, 13 at
+  8,192; tool replies lose internal telemetry, and on a small window are cut to about 2,000
+  characters; `synapse_knowledge_lookup` is a
+  compact lookup. `panel/tool_gateway.py` (new, off by default:
+  `SYNAPSE_WORKER_TOOL_GATEWAY`) reaches the tools left off the short list by name, above 8,192
+  tokens.
+- **No-progress stop.** `panel/progress_watch.py` (new), on any model, ends a turn that has tried
+  a write and then runs 4 counted rounds that change nothing, or that repeats a call with nothing new
+  learned; a turn that only reads different nodes is not stopped (`SYNAPSE_NO_PROGRESS_ROUNDS`,
+  `SYNAPSE_REPEAT_CALLS`; 0 turns one off). Every turn that did not end on the model's answer is
+  marked stopped.
+- **Turn check and reply note.** `panel/turn_check.py` (new) records each turn's calls, nodes made,
+  parameters as read back and its state; the receipt line comes from it.
+  `claim_check.reply_findings` notes an answer whose delete, create or wire no call made, whose
+  pair or vector value a tuple read-back contradicts, or whose "done" follows a failed last change.
+- **Request-scoped nodes.** `server/locked_hda.py` and `core/request_scope.py` (new): the panel
+  may delete, and unlock to build inside, only nodes the same request created
+  (`SYNAPSE_UNLOCK_LOCKED_ASSETS`, default `created_this_request`). `build_graph` takes
+  `replace: true`; `houdini_set_parm` takes `flags`; a partial tuple write returns
+  `tuple_values`; a menu parm written by its token reads back as landed; `server/stage_noop.py`
+  (new) notes a write that changed nothing, without failing it.
+- **Handed to the artist.** `PANEL_BLOCKED_TOOLS` in `panel/worker_policy.py`: 26 tools (TOP
+  cooks, COP cooks, wedges, asset installs and edits, renders, farm, file writes) refused with a plain
+  reason in every mode but unrestricted; Python nodes, code parms, code-running expressions and
+  shell-command nodes likewise.
+- **Local only.** Turning it on forgets the panel's in-memory keys for services off this machine,
+  including the TypeSafe session key (the few copies left elsewhere are refused before any
+  request); discovery, Atlas, links, the scout download and the cloud check make
+  no off-machine request; unreadable rules refuse.
+- **Conversations.** New and Restore never lose a conversation; a parked chat is never
+  overwritten; the chat view shows the conversation the model holds.
+- **Role checks.** Every registered tool has a role tier and both WebSocket transports check it,
+  in studio deployments only (`SYNAPSE_DEPLOY_MODE` not `local`).
+- **Setup.** With `MONETA_NATIVE` on, Choose Houdini preselects the newest build the native
+  artifact supports (`installer/synapse_setup/native_policy.py`).
+
 ## v5.105.6 - Parameter names that land, and several in one call
 
 **Install this over 5.105.5.** The full note, with its limits, is

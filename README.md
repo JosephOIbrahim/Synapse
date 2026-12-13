@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.105.6 · Houdini 22.0.400 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.6 is Latest</sub></p>
+<p align="center"><sub>v5.105.7 · Houdini 22.0.400 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.7 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -17,13 +17,13 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
-<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SYNAPSE-5.105.6-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.6 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.6-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the Windows warning</a>.</sub></p>
+<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/SYNAPSE-5.105.7-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.7 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.7-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the Windows warning</a>.</sub></p>
 
 <div align="center">
 
 **[01 Install](#01-install)** · **[02 What it does](#02-what-it-does)** · **[03 Controls](#03-controls)** · **[04 When you get stuck](#04-when-you-get-stuck)** · **[05 Reference](#05-reference)**
 
-[What's new](docs/releases/v5.105.6.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
+[What's new](docs/releases/v5.105.7.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
 
 </div>
 
@@ -47,9 +47,9 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 ## 01 Install
 
-1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.6.
+1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.7.
 
-   Windows may say **"Windows protected your PC"**, because Setup is not code-signed yet. Choose **More info**, then **Run anyway**. To check the file first, compare it with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SHA256SUMS.txt).
+   Windows may say **"Windows protected your PC"**, because Setup is not code-signed yet. Choose **More info**, then **Run anyway**. To check the file first, compare it with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/SHA256SUMS.txt).
 2. Open Houdini. The first time, the Synapse panel opens by itself beside the Network Editor. After that, use the Synapse shelf tab, or New Pane Tab, then Synapse.
 3. Open Connect models. Choose a provider and model, and add its key if it needs one.
 4. For node creation, select Build and edit networks. Choose Check connection, then Use this model.
@@ -85,13 +85,13 @@ flowchart LR
 
 | You want | Get | Know this |
 |---|---|---|
-| An installer | [Windows Setup v5.105.6](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SYNAPSE-5.105.6-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.6/SHA256SUMS.txt). |
-| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.6` | The annotated tag is the release's source. |
-| To check the tag | `git rev-parse 'v5.105.6^{commit}'` | Resolves the annotated tag to its source commit. |
+| An installer | [Windows Setup v5.105.7](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/SYNAPSE-5.105.7-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/SHA256SUMS.txt). |
+| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.7` | The annotated tag is the release's source. |
+| To check the tag | `git rev-parse 'v5.105.7^{commit}'` | Resolves the annotated tag to its source commit. |
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.105.6 note](docs/releases/v5.105.6.md) carries the test lines from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.6, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.7 note](docs/releases/v5.105.7.md) carries the test lines from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.7, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -107,7 +107,7 @@ Reading the diagrams: a dashed box is your side, what you ask for and what you g
 | 02.4 | [See what nodes do](#024-see-what-nodes-do) | Select nodes, click Identify | A local bubble beside each node, with no model |
 | 02.5 | [Hands-off render](#025-hands-off-render) | Give an intent | Plans, renders, scores and retries within three bounds |
 | 02.6 | [Light a subject by role](#026-light-a-subject-by-role) | Name a subject and a rule | Builds a linked rig in one undo step and stores your reason |
-| 02.7 | [Small local models](#027-small-local-models) | Pick a local model | Sends a short tool list and fits each request to the window |
+| 02.7 | [Small local models](#027-small-local-models) | Pick a local model | Sends a short tool list, a small prompt and an append-only history |
 | 02.8 | [Set parameters by name](#028-set-parameters-by-name) | Ask for a value | Lands near-miss names on the real parameter; several in one call |
 
 ### 02.1 Build in plain words
@@ -350,36 +350,40 @@ flowchart LR
 
 ### 02.7 Small local models
 
-**A local model with a small context window gets a short tool list, and every request is fitted to its window.**
+**A local model with a small context window gets a short tool list and a small system prompt. Its conversation is sent append-only, so a local server can reuse what it already read.**
 
 ```mermaid
 flowchart LR
-    accTitle: How a request is fitted to a small model's window
-    accDescr: The panel learns the model's window from the service or SYNAPSE's model table. A window of 16,384 tokens or fewer gets the short tool list, and 8,192 or fewer gets that list less three tools. Each request sends a copy of the conversation, cut to fit when the window is known. If the service still refuses the request for size, the panel fits again from the service's own count, up to three times, then shows the refusal.
+    accTitle: How a request is sent to a small model's window
+    accDescr: The panel learns the model's window from the service or SYNAPSE's model table. A window of 16,384 tokens or fewer gets the short tool list and a small system prompt, and 8,192 or fewer gets that list less three tools. The conversation is sent append-only (also for windows up to 32,768 tokens, not drawn): what was already sent stays the same, and each request adds what is new. When the history nears its room, or the service refuses a request for size, one compaction replaces the oldest part with a short fixed note. A larger window gets the full list.
     W["Model window<br/>reported or known"] --> R{"16,384 tokens<br/>or fewer?"}
-    R -->|"yes"| S["Short tool list<br/>up to 14 tools, 11 at 8,192"]
+    R -->|"yes"| S["Short tool list, 16 tools<br/>13 at 8,192; small prompt"]
     R -->|"no"| F["Full tool list"]
-    S --> C["Send a copy of the<br/>conversation, fitted"]
-    F --> C
-    C --> A{"Refused<br/>for size?"}
+    S --> C["Send append-only<br/>history"]
+    C --> A{"Near its room, or<br/>refused for size?"}
     A -->|"no"| D["Reply"]
-    A -->|"yes, up to 3 times"| C
-    A -->|"a fourth time"| X["Refusal shown"]
+    A -->|"yes"| K["Compact once, oldest<br/>part becomes a note"]
+    K --> C
+    F --> D
     classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
     classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
     classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
-    class D,X artist
-    class W,R,S,F,C,A synapse
+    class D artist
+    class W,R,S,F,C,A,K synapse
     linkStyle default stroke:#2F5878,stroke-width:2px
 ```
+
+- **A turn that is going nowhere stops,** on any model. After a turn has tried a write, 4 counted rounds in a row that change nothing end it. Separately, the same call asked again with nothing new learned ends any turn. A turn that only reads different nodes is not stopped.
+- **Append-only up to 32,768 tokens.** The append-only history and the shorter replies apply to any reported window up to 32,768 tokens; the short list and small prompt to 16,384 or fewer.
+- **Shorter replies.** Tool replies the model sees lose internal telemetry and are cut to about 2,000 characters.
 
 **Limits**
 
 - The window comes from Ollama, from `GET /props` on a custom endpoint on this machine, from SYNAPSE's model table, or from `OLLAMA_CONTEXT_LENGTH`. A remote custom endpoint is never asked.
-- Ollama cuts an oversized prompt without refusing it, so the refit never runs there.
-- A local model is slower: on the check seat a round of the custom model took up to about three minutes.
+- Ollama cuts an oversized prompt without refusing it, so a size refusal never reaches SYNAPSE there.
+- A local model is slower than a cloud one. On the maintainer's machine the median request took about 30 s on 5.105.7 (one run; see the [5.105.7 note](docs/releases/v5.105.7.md#evidence)).
 
-<sub>Producer: `COMPACT_WORKER_TOOLS` in `python/synapse/panel/worker_policy.py`; `fit_history_to_window` in `python/synapse/core/tool_results.py`. Full limits: the [5.105.0 note](docs/releases/v5.105.0.md#limits).</sub>
+<sub>Producer: `COMPACT_WORKER_TOOLS` and `TINY_WINDOW_DROPS` in `python/synapse/panel/worker_policy.py`; `python/synapse/panel/history_view.py`; `python/synapse/panel/progress_watch.py`. Full limits: the [5.105.7 note](docs/releases/v5.105.7.md#limits).</sub>
 
 ### 02.8 Set parameters by name
 
@@ -421,9 +425,9 @@ flowchart LR
 
 <sub>Producer: `python/synapse/core/parm_repair.py`; the `parms` form in `_handle_set_parms`, `python/synapse/server/handlers.py`. Full limits: the [5.105.6 note](docs/releases/v5.105.6.md#limits).</sub>
 
-### 02.9 Build inside assets, touch only what it made (coming in 5.105.7, not released yet)
+### 02.9 Build inside assets, touch only what it made
 
-**In 5.105.7, the panel's model can build inside a locked asset and delete nodes, but only ones it made in the same request.** Your own locked nodes stay locked. This section describes the next release. The current Setup is 5.105.6.
+**In 5.105.7, the panel's model can build inside a locked asset and delete nodes, but only ones it made in the same request.** Your own locked nodes stay locked.
 
 ```mermaid
 flowchart LR
@@ -454,7 +458,7 @@ flowchart LR
 - The request rule is the panel's. A delete from Claude Code follows Claude Code's own permission prompt, as before. With no panel request open, an unlock under the default setting is refused.
 - The Ctrl+Z re-lock was probed on headless hython 22.0.400. No probe on 22.0.429 is recorded.
 
-<sub>Producer: `python/synapse/server/locked_hda.py`; `python/synapse/core/request_scope.py`; `REQUEST_SCOPED_TOOLS` in `python/synapse/panel/worker_policy.py`. The release note for 5.105.7 is not written yet.</sub>
+<sub>Producer: `python/synapse/server/locked_hda.py`; `python/synapse/core/request_scope.py`; `REQUEST_SCOPED_TOOLS` in `python/synapse/panel/worker_policy.py`. Full limits: the [5.105.7 note](docs/releases/v5.105.7.md#limits).</sub>
 
 ### Models and clients
 
@@ -463,7 +467,7 @@ flowchart LR
 - **Optional JEV assistance:** rank selected-network actions or measure routing. Your generation model stays selected.
 - **Local knowledge:** the [SideFX library](docs/studio/SIDEFX_LIBRARY.md), [project memory](docs/architecture/overview.md#project-and-scene-memory) and [checked lookdev suggestions](docs/development/rsi_stage0.md).
 
-[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.6.md) · [Changelog](CHANGELOG.md)
+[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.7.md) · [Changelog](CHANGELOG.md)
 
 ## 03 Controls
 
@@ -517,36 +521,18 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 Detail you can come back to. Each block opens in place.
 
 <details>
-<summary><strong>Coming in 5.105.7 (not released yet)</strong></summary>
+<summary><strong>What's new in 5.105.7</strong></summary>
 
-**5.105.7 is mostly about small local models, and about which nodes SYNAPSE may touch.** Nothing here is in the current Setup. The list can still change: some of it is still under test.
+**5.105.7 is faster on a small local model, and the panel's model touches only what it made.** On the same 36 requests it was about 2.2x faster than 5.105.6 (median 30 s against 67 s, one run). It did not cut false "done" claims: 27 of 36 requests against 26.
 
-**Small local models**
+- **Small local models:** an append-only history, a small system prompt, a 16-tool list, and a compact lookup. See [02.7](#027-small-local-models).
+- **Any model:** a turn that has tried a write and then gets nowhere stops with a note.
+- **Your nodes:** it can delete nodes, and unlock a locked asset to build inside it, only when the same request made them. See [02.9](#029-build-inside-assets-touch-only-what-it-made).
+- **Handed to you:** the panel's model no longer runs cooks, wedges, asset installs and edits, renders, farm jobs, file writes or Python nodes. It says so and offers what it can do instead.
+- **Local only:** turning it on forgets the keys the panel holds for services off this machine, including the TypeSafe session key. The few copies left in memory elsewhere are refused before any request.
+- **After each turn:** a self-check record, and a note under an answer the calls contradict.
 
-- **It looks before it answers.** Asked a Houdini question, the panel's model is told to read real parameter names and menu labels first, and to say when a name comes from memory. Producer: `python/synapse/panel/system_prompt.py`.
-- **Shorter node reads.** On a small window, node inspection leaves out default values, cuts code at 1,500 characters and drops the asset section list. Producer: `compact` in `python/synapse/server/introspection.py`.
-- **A note when a write changed nothing.** If a parameter is disabled or hidden in the node's mode, or the stage did not change, the reply says so. It never fails the write. Producer: `python/synapse/server/stage_noop.py`.
-- **Real names on a miss.** A `build_graph` parameter that does not exist comes back with the node's real names and a menu's tokens. Producer: `python/synapse/server/parm_miss.py`.
-- **A note under unbacked claims.** If the answer says it deleted, created or wired something and no successful call in that request could have, a note appears under it. Producer: `python/synapse/panel/claim_check.py`.
-
-**Your nodes**
-
-- **New: building inside assets it made, and deleting nodes it made.** See [02.9](#029-build-inside-assets-touch-only-what-it-made-coming-in-51057-not-released-yet).
-- **Rewiring.** `build_graph` connections take `replace: true` to swap an occupied input, and the reply names any old node that now feeds nothing. Producer: `python/synapse/server/handlers_solaris_graph.py`.
-- **Whole values back.** Writing one part of a pair or vector returns the whole value. Producer: `python/synapse/server/handlers.py`.
-- **Node flags.** `houdini_set_parm` takes `flags` for display, render, bypass and template, on their own call. Producer: `_handle_set_flags` in `python/synapse/server/handlers_node.py`.
-- **Houdini's prim paths by default.** The hints keep node defaults unless you name a layout. Producer: `python/synapse/server/stage_noop.py`, `python/synapse/core/type_alias.py`.
-
-**Setup**
-
-- **Choose Houdini picks a build native memory supports.** When `MONETA_NATIVE` is on, set in the environment or stored in an existing SYNAPSE registration, Setup preselects the newest installed build the native artifact supports: today 22.0.400, not 22.0.429. Without it, Setup keeps the newest tested build. If no installed build is supported, it keeps that build and shows a warning on the page. Producer: `default_installation` in `installer/synapse_setup/native_policy.py`; `native_request` in `installer/setup_cli.py`.
-- **5.105.7 changes installer code:** `installer/setup_cli.py`, `installer/synapse_setup/native_policy.py` and `installer/windows/Synapse.iss`. It changes no file under `packages/` or `houdini/`.
-
-**Limits**
-
-- These describe the release candidate's code, not a published Setup. The test lines and their limits go in the release note.
-- The look-up is guidance to the model, not a rule; it can still answer from memory.
-- The claim check reads three actions and never blocks or edits the answer.
+[Full notes and limits](docs/releases/v5.105.7.md).
 
 </details>
 
@@ -761,7 +747,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.6.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.7.md) before relying on it.
 
 ### How SYNAPSE remembers
 
@@ -786,6 +772,8 @@ Native policy depends on the installation route. The [source package](packages/s
 5.105.0 changes no installer code and no file under `packages/` either: `git diff --stat v5.104.2 9b809b11 -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`.
 
 5.105.1 changes no installer code and no file under `packages/` either: `git diff --stat v5.105.0 bde47cea -- installer/ packages/` is empty, and under `installer/` its release commit changes only the text of `installer/README.md`. It changes the shelf script `houdini/scripts/python/synapse_shelf.py`, which Setup installs.
+
+5.105.7 changes installer code: `installer/setup_cli.py`, `installer/synapse_setup/native_policy.py` and `installer/windows/Synapse.iss`, plus the new test `installer/tests/test_native_default.py`. It changes no file under `packages/` or `houdini/`: `git diff --stat v5.105.6 HEAD -- packages/ houdini/` is empty on the release commit.
 
 5.105.6 changes no installer code and no file under `packages/` or `houdini/`: `git diff --stat v5.105.5 HEAD -- installer/ packages/ houdini/` is empty on the release commit.
 
