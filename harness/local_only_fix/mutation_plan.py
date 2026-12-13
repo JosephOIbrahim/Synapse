@@ -73,6 +73,16 @@ KEY_FOR_PRECHECK = (
 
 MUTATIONS = [
     # (test node, file, anchor, revert)
+    # support review F4 (2026-12-13): Local only saved from Connect models clears the pasted key
+    (DIALOG + "::test_project_rules_saving_local_only_clears_the_pasted_key", DIALOG_SRC,
+     "        if local_only_active():\n            self.key.clear()\n",
+     "        if False:\n            self.key.clear()\n"),
+    # support review N6 (2026-12-13): the configured-key line says only what is true
+    (WORDING + "::test_notice_says_only_what_happened", ACCESS,
+     '        lines.append("Keys set outside SYNAPSE, such as in your environment, are kept, "\n'
+     '                     "and SYNAPSE does not send them to services off this computer while Local only is on.")\n',
+     '        lines.append("Keys set outside SYNAPSE, such as in your environment, are kept "\n'
+     '                     "and are not used while Local only is on.")\n'),
     # support review F1 (2026-12-13): an environment key chosen with Use is not kept as typed
     (USE + "::test_an_environment_key_chosen_with_use_is_not_counted_as_typed", CONN,
      '    if getattr(provider, "_panel_key_configured", False) is True:\n        return None\n',
@@ -264,6 +274,7 @@ GUARDS = [
     HEADLESS + "::test_headless_check_that_cannot_read_the_address_changes_nothing_with_local_only_off",
     WORDING + "::test_an_environment_key_is_kept_and_used_again_once_local_only_is_off",
     USE + "::test_a_pasted_key_chosen_with_use_is_still_typed",
+    DIALOG + "::test_project_rules_leaving_local_only_off_keeps_the_pasted_key",
 ]
 
 

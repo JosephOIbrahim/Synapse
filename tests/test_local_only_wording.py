@@ -39,8 +39,8 @@ TYPED = ("Keys you typed for services off this computer were forgotten; "
 TYPED_AND_TYPESAFE = ("Keys you typed for services off this computer, including the TypeSafe key, "
                       "were forgotten; paste them again after turning Local only off.")
 TYPESAFE_ONLY = "The TypeSafe key you typed was forgotten; paste it again after turning Local only off."
-CONFIGURED = ("Keys set outside SYNAPSE, such as in your environment, are kept "
-              "and are not used while Local only is on.")
+CONFIGURED = ("Keys set outside SYNAPSE, such as in your environment, are kept, "
+              "and SYNAPSE does not send them to services off this computer while Local only is on.")
 
 
 def _method(source, class_name, name, namespace):

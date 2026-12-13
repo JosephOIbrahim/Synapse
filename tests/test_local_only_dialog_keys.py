@@ -108,3 +108,64 @@ def test_dialog_key_copy_is_dropped_when_local_only_turns_on(rules):
     ma.save_policy("ask", path=rules)
     ma.set_local_only(True)
     assert ("claude", endpoint) not in keys
+
+
+def test_project_rules_saving_local_only_clears_the_pasted_key(rules, monkeypatch):
+    """Support review F4: saving Local only from Connect models > Project rules
+    forgets the key still in the field, as the notice says it was."""
+    import types
+    from synapse import model_access as ma
+
+    class _Field:
+        def __init__(self, text):
+            self._text = text
+
+        def text(self):
+            return self._text
+
+        def clear(self):
+            self._text = ""
+
+    class _Rules:
+        def __init__(self, parent, spec=None):
+            pass
+
+        def exec(self):
+            ma.save_policy("local_only", path=rules)
+
+        def deleteLater(self):
+            pass
+
+    stub = types.ModuleType("synapse.panel.project_rules")
+    stub.ProjectRulesDialog = _Rules
+    monkeypatch.setitem(sys.modules, "synapse.panel.project_rules", stub)
+    method = dialog_methods("_project_rules")["_project_rules"]
+    dialog = SimpleNamespace(key=_Field("sk-pasted-0123456789"))
+    dialog._candidate = Mock(side_effect=ValueError("no candidate"))
+    method(dialog)
+    assert dialog.key.text() == ""
+
+
+def test_project_rules_leaving_local_only_off_keeps_the_pasted_key(rules, monkeypatch):
+    import types
+
+    class _Rules:
+        def __init__(self, parent, spec=None):
+            pass
+
+        def exec(self):
+            pass
+
+        def deleteLater(self):
+            pass
+
+    stub = types.ModuleType("synapse.panel.project_rules")
+    stub.ProjectRulesDialog = _Rules
+    monkeypatch.setitem(sys.modules, "synapse.panel.project_rules", stub)
+    method = dialog_methods("_project_rules")["_project_rules"]
+    field = SimpleNamespace(_t="sk-pasted-0123456789")
+    field.text = lambda: field._t
+    field.clear = lambda: setattr(field, "_t", "")
+    dialog = SimpleNamespace(key=field, _candidate=Mock(side_effect=ValueError("no candidate")))
+    method(dialog)
+    assert field.text() == "sk-pasted-0123456789"

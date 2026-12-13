@@ -192,8 +192,8 @@ def forgotten_keys_notice(dropped):
     elif typesafe:
         lines.append("The TypeSafe key you typed was forgotten; paste it again after turning Local only off.")
     if configured:
-        lines.append("Keys set outside SYNAPSE, such as in your environment, are kept "
-                     "and are not used while Local only is on.")
+        lines.append("Keys set outside SYNAPSE, such as in your environment, are kept, "
+                     "and SYNAPSE does not send them to services off this computer while Local only is on.")
     return " ".join(lines) or None
 
 

@@ -86,7 +86,9 @@ only what happened.
 **A key from outside SYNAPSE**, such as the environment, .env or Houdini's
 key store (`:195`). On its own:
 
-> Keys set outside SYNAPSE, such as in your environment, are kept and are not used while Local only is on.
+> Keys set outside SYNAPSE, such as in your environment, are kept, and SYNAPSE does not send them to services off this computer while Local only is on.
+
+(Was "are kept and are not used while Local only is on" until 2026-12-13: broader than the truth, since an environment key for a service on this computer is used, and the daemon reads ANTHROPIC_API_KEY at boot. Support review N6.)
 
 When typed keys were dropped too, this sentence follows the typed-key
 sentence after one space.

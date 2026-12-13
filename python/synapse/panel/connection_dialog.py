@@ -371,6 +371,11 @@ class ConnectionDialog(QtWidgets.QDialog):
         dialog = ProjectRulesDialog(self, spec=spec)
         dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()
         dialog.deleteLater()
+        # Local only saved from here: the key pasted in the field is forgotten
+        # too, as the notice says, and cannot be sent once Local only is off.
+        from synapse.model_access import local_only_active
+        if local_only_active():
+            self.key.clear()
 
     def _save_jev(self):
         from synapse.panel.settings import load_settings, save_settings
