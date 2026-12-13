@@ -377,10 +377,8 @@ def drop_remote_keys():
         holders = [ref() for ref in _KEY_HOLDERS.refs]
         holders = [holder for holder in holders if holder is not None]
         _KEY_HOLDERS.refs[:] = [weakref.ref(holder) for holder in holders]
-    # A bound engine holding a key some panel's typed keys also hold was given
-    # a typed key; any other key it holds was read from outside SYNAPSE.
-    typed_values = {value for holder in holders if isinstance(holder, dict)
-                    for value in holder.values() if _is_real_key(value)}
+    # A bound engine's key counts as read from outside SYNAPSE only when
+    # key_for marked it so; a key pasted into a field or typed counts as typed.
     typed = configured = typesafe = 0
     for holder in holders:
         if isinstance(holder, dict):
@@ -391,10 +389,10 @@ def drop_remote_keys():
                     typed += 1
         elif (_is_real_key(getattr(holder, "_panel_session_key", None))
                 and not _is_loopback_endpoint(getattr(holder, "_panel_bound_endpoint", None))):
-            if holder._panel_session_key in typed_values:
-                typed += 1
-            else:
+            if getattr(holder, "_panel_key_configured", False) is True:
                 configured += 1
+            else:
+                typed += 1
             holder._panel_session_key = None
     try:
         from synapse.jev import credentials as jev_credentials
@@ -426,7 +424,15 @@ def key_for(provider, session_keys=None):
     spec = provider_spec(provider)
     if _key_withheld(spec.endpoint):
         return None
-    return (session_keys or {}).get((spec.provider, spec.endpoint), configured)
+    name = (spec.provider, spec.endpoint)
+    from_config = name not in (session_keys or {})
+    try:
+        # Where the key came from, for the forgotten-keys line (drop_remote_keys):
+        # only a key read from outside SYNAPSE is marked; any other counts as typed.
+        provider._panel_key_configured = from_config and configured is not None
+    except AttributeError:   # a provider that takes no attributes: counted as typed
+        pass
+    return configured if from_config else session_keys[name]
 
 
 def bind_provider(provider, key=_UNSET, facts=None):

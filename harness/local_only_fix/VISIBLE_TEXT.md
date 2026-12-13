@@ -108,10 +108,18 @@ It is true from the code:
 - **Project rules > Save** with Local only chosen: a message box titled
   "Project rules". `python/synapse/panel/project_rules.py:160`.
 
-**How a key is classed.** A bound engine's key counts as typed when some
-panel's typed keys hold the same value. Otherwise it counts as from
-outside SYNAPSE. Each copy counts, so the numbers are not shown, only
-which sentences apply.
+**How a key is classed.** A bound engine's key counts as "from outside
+SYNAPSE" only when `key_for` read it from configuration: it sets
+`provider._panel_key_configured`. Every other key counts as typed. That
+includes a key pasted into Connect models and checked, which is bound
+without going through `key_for`. Each copy counts, so the numbers are not
+shown; they only decide which sentences apply.
+
+**Known gap (timing, not false text).** An engine from a connection that
+was released can stay alive until garbage collection. If it is still
+alive at the switch, its key copy is counted and the "kept" sentence can
+appear, or not, depending on when collection runs. Every sentence shown
+is still true.
 
 ---
 

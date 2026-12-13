@@ -67,10 +67,12 @@ def _only_these_holders(monkeypatch):
     jev_credentials.clear_session_key()
 
 
-def _bound_claude(key=cn._UNSET):
+def _bound_claude(key=cn._UNSET, session_keys=None):
+    """As the panel binds (key_for, then bind), or with a key pasted straight
+    into the dialog's field (bind only, no key_for)."""
     from synapse.panel.providers.anthropic_provider import AnthropicProvider
     provider = AnthropicProvider("claude-x", 16)
-    cn.bind_provider(provider, key=cn.key_for(provider) if key is cn._UNSET else key)
+    cn.bind_provider(provider, key=cn.key_for(provider, session_keys) if key is cn._UNSET else key)
     return provider
 
 
@@ -85,9 +87,19 @@ def test_save_policy_counts_typed_keys(ask, rules, monkeypatch):
 def test_save_policy_counts_a_bound_typed_key_as_typed(ask, rules, monkeypatch):
     _only_these_holders(monkeypatch)
     keys = cn.SessionKeys({CLOUD: "sk-typed-0123456789"})
-    provider = _bound_claude(key=keys[CLOUD])  # noqa: F841 -- held for the save to find
+    provider = _bound_claude(session_keys=keys)  # as _prepare_connection binds a typed key
+    assert provider._panel_session_key == "sk-typed-0123456789"
     dropped = ma.save_policy("local_only", path=rules).keys_forgotten
     assert (dropped.typed, dropped.typesafe, dropped.configured) == (2, 0, 0)
+
+
+def test_save_policy_counts_a_pasted_key_held_only_by_a_bound_engine_as_typed(ask, rules, monkeypatch):
+    """Connect models: a key pasted and checked is bound without key_for and
+    is in no SessionKeys until Use. It was typed, so it must not be called kept."""
+    _only_these_holders(monkeypatch)
+    provider = _bound_claude(key="sk-pasted-0123456789")  # noqa: F841 -- held for the save to find
+    dropped = ma.save_policy("local_only", path=rules).keys_forgotten
+    assert (dropped.typed, dropped.typesafe, dropped.configured) == (1, 0, 0)
 
 
 def test_save_policy_counts_an_environment_key_as_configured(ask, rules, monkeypatch):
