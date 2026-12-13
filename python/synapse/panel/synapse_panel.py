@@ -4829,9 +4829,6 @@ class SynapsePanel(QtWidgets.QWidget):
             self._set_work_substate("done")
             self._stopping = False
             self._turn_state = "done"
-            # The context line takes this task's figure (the working line
-            # that used to trigger this was declined).
-            self._rest_hints()
         elif busy:
             self._turn_state = "working"
         else:
