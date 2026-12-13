@@ -213,6 +213,13 @@ def _set_entries(tool_input, result) -> List[Dict]:
             else:
                 same = _landed_as_asked(v, got)
             out.append(_entry(node, str(k), v, got, same))
+        # The handler said something missed and no other parm accounts for it:
+        # a lone token/index pair is then the miss (it was compared against the
+        # menu in the handler). Two or more such pairs stay without a verdict.
+        open_pairs = [e for e in out if "as_asked" not in e and e.get("landed") is not None]
+        if verdict is True and len(open_pairs) == 1 and not any(
+                e.get("as_asked") is False for e in out):
+            open_pairs[0]["as_asked"] = False
         return out
     parm = result.get("parm")
     if isinstance(parm, str) and parm:

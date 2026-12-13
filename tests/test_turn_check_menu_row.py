@@ -82,3 +82,26 @@ def test_parms_string_against_string_still_compared():
                            ["fill", 5.0], mismatch=True)
     v = _verdicts(_set_entries({}, result))
     assert v["label"] is False
+
+
+# -- a real miss is still shown (review 2026-12-13) ---------------------------
+
+def test_parms_lone_token_parm_that_missed_is_still_a_miss():
+    # The only parm in the call; the handler compared it against the menu and said it missed.
+    result = _parms_result({"lighttype": "distant"}, [3], mismatch=True)
+    assert _verdicts(_set_entries({}, result)) == {"lighttype": False}
+
+
+def test_parms_preset_button_asked_by_index_is_still_a_miss():
+    # resolutionMenu has no menu items (a preset button): index 1 asked, a string held.
+    result = _parms_result({"resolutionMenu": 1, "intensity": 5.0},
+                           ["640 480 1", 5.0], mismatch=True)
+    v = _verdicts(_set_entries({}, result))
+    assert v == {"resolutionMenu": False, "intensity": True}
+
+
+def test_parms_two_open_pairs_stay_without_a_verdict():
+    result = _parms_result({"lighttype": "distant", "generateby": "countperprimitive"},
+                           [2, 1], mismatch=True)
+    v = _verdicts(_set_entries({}, result))
+    assert v == {"lighttype": None, "generateby": None}
