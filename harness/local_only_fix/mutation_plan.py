@@ -63,6 +63,8 @@ GEMINI = "python/synapse/panel/providers/gemini_provider.py"
 JEV = "python/synapse/jev/adapter.py"
 SUGGEST = "python/synapse/jev/selection_suggestions.py"
 PANEL_SRC = "python/synapse/panel/synapse_panel.py"
+HEADLESS = "tests/test_local_only_headless_atlas.py"
+ATLAS_SRC = "python/synapse/worldlabs/client.py"
 
 KEY_FOR_PRECHECK = (
     "    if _key_withheld(provider_spec(provider).endpoint):\n        return None\n",
@@ -205,6 +207,13 @@ MUTATIONS = [
      '                row["ts"] = time.time()\n',
      '                row["ts"] = time.time()\n'
      '                row["key"] = api_key  # planted leak: the canary test must fail\n'),
+    # b50d9597 (for ruling): the headless turn and AtlasClient.
+    (HEADLESS + "::test_headless_turn_reads_no_key_under_local_only", WORKER,
+     "    if refused:  # Local only: no key is read for a service off this machine\n",
+     "    if False:\n"),
+    (HEADLESS + "::test_atlas_client_reads_no_key_under_local_only", ATLAS_SRC,
+     '("", "none") if local_only_refusal(API_ORIGIN) else resolve_key(api_key, saved=saved_key)',
+     "resolve_key(api_key, saved=saved_key)"),
 ]
 
 GUARDS = [
@@ -214,6 +223,8 @@ GUARDS = [
     KEYS + "::test_stream_with_a_held_key_builds_no_request_and_leaves_no_trace",
     KEYS + "::test_turning_local_only_off_drops_nothing",
     PANEL + "::test_prepare_connection_with_local_only_off_uses_the_typed_key",
+    HEADLESS + "::test_headless_turn_with_local_only_off_reads_the_key_as_before",
+    HEADLESS + "::test_atlas_client_with_local_only_off_reads_the_key_as_before",
 ]
 
 
