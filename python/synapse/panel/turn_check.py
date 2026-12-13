@@ -208,6 +208,8 @@ def _set_entries(tool_input, result) -> List[Dict]:
                 same = True
             elif got is None:
                 same = None if verdict is None else False
+            elif _menu_pair(v, got):
+                same = None     # token vs index: only the parm's menu can say
             else:
                 same = _landed_as_asked(v, got)
             out.append(_entry(node, str(k), v, got, same))
@@ -217,6 +219,8 @@ def _set_entries(tool_input, result) -> List[Dict]:
         value = result["value"] if "value" in result else tool_input.get("value")
         if verdict is not None:
             same = not verdict
+        elif "observed" in result and _menu_pair(value, observed):
+            same = None         # token vs index: only the parm's menu can say
         elif "observed" in result:
             same = _landed_as_asked(value, observed, raw)
         else:
@@ -273,6 +277,21 @@ def _split_observed(parms, result):
         out[key] = observed[i] if n == 1 else observed[i:i + n]
         i += n
     return out if i == len(names) else None
+
+
+def _menu_pair(asked, landed) -> bool:
+    """True when one side is a menu token and the other an index: a string
+    asked and an int read back, or the other way round (never a bool).
+
+    A menu parm written by token reads back its index (houdini 22.0.400:
+    light::2.0 lighttype, scatter::2.0 generateby), and only the parm's own
+    menu can say whether "point" is index 2. The handler settles that per
+    call (parm_authored._menu_match); a ``parms`` result carries one verdict
+    for the whole call, so when it says something did not land, the row
+    cannot pick out which parm without the menu. Such a pair gets no
+    verdict here: the row does not say it landed differently."""
+    kinds = {type(asked), type(landed)}
+    return kinds == {str, int}
 
 
 def _landed_as_asked(asked, landed, raw=None) -> bool:
