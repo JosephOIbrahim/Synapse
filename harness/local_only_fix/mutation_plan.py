@@ -214,6 +214,14 @@ MUTATIONS = [
     (HEADLESS + "::test_atlas_client_reads_no_key_under_local_only", ATLAS_SRC,
      '("", "none") if local_only_refusal(API_ORIGIN) else resolve_key(api_key, saved=saved_key)',
      "resolve_key(api_key, saved=saved_key)"),
+    # dc38b9b9 (for ruling): an unreadable address logs and fails closed.
+    (HEADLESS + "::test_headless_check_that_cannot_read_the_address_logs_and_refuses", WORKER,
+     "    refused = local_only_refusal(endpoint)\n",
+     "    refused = local_only_refusal(endpoint) if endpoint else None\n"),
+    (HEADLESS + "::test_headless_check_that_cannot_read_the_address_logs_and_refuses", WORKER,
+     '        logger.warning("headless turn: the engine\'s service address could not be read; "\n'
+     '                       "it is treated as off this machine", exc_info=True)\n',
+     ""),
 ]
 
 GUARDS = [
@@ -225,6 +233,7 @@ GUARDS = [
     PANEL + "::test_prepare_connection_with_local_only_off_uses_the_typed_key",
     HEADLESS + "::test_headless_turn_with_local_only_off_reads_the_key_as_before",
     HEADLESS + "::test_atlas_client_with_local_only_off_reads_the_key_as_before",
+    HEADLESS + "::test_headless_check_that_cannot_read_the_address_changes_nothing_with_local_only_off",
 ]
 
 

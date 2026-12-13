@@ -85,3 +85,39 @@ def test_atlas_client_with_local_only_off_reads_the_key_as_before(ask, monkeypat
     atlas = client.AtlasClient(api_key=SENTINEL)
     assert calls == ["read"]
     assert atlas._api_key == SENTINEL and atlas.key_source == "typed"
+
+
+# ============================================================ unreadable address (dc38b9b9)
+
+
+def _unreadable_address(monkeypatch):
+    from synapse.panel import connections as cn
+
+    def broken(_provider):
+        raise RuntimeError("address unreadable (forced)")
+    monkeypatch.setattr(cn, "provider_spec", broken)
+
+
+def test_headless_check_that_cannot_read_the_address_logs_and_refuses(local_only, no_connections,
+                                                                     claude_worker_module, monkeypatch, caplog):
+    """Fails closed: Local only on and the address unreadable means no key
+    read and no request, and the error is logged, not swallowed."""
+    import logging
+    _unreadable_address(monkeypatch)
+    calls = []
+    caplog.set_level(logging.WARNING)
+    message = _headless(claude_worker_module, _claude(monkeypatch, calls))
+    assert message == "headless turn: Local only is on, so SYNAPSE did not contact that address."
+    assert calls == [] and no_connections == []
+    logged = [r for r in caplog.records if r.levelno >= logging.WARNING and r.exc_info
+              and "address unreadable (forced)" in str(r.exc_info[1])]
+    assert logged, "the forced error must be logged with its exception"
+
+
+def test_headless_check_that_cannot_read_the_address_changes_nothing_with_local_only_off(
+        ask, no_connections, claude_worker_module, monkeypatch):
+    _unreadable_address(monkeypatch)
+    calls = []
+    message = _headless(claude_worker_module, _claude(monkeypatch, calls))
+    assert calls == ["read"]
+    assert message.startswith("headless turn: No Anthropic API key found.")

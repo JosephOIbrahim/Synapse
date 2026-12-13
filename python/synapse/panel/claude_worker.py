@@ -1779,10 +1779,12 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     from synapse.model_access import local_only_refusal
     from synapse.panel.connections import provider_spec
     try:
-        refused = local_only_refusal(provider_spec(worker._provider).endpoint)
-    except Exception:  # noqa: BLE001 -- no service address (a bench fake): the old path decides
-        logger.debug("headless turn: no service address to check for Local only", exc_info=True)
-        refused = None
+        endpoint = provider_spec(worker._provider).endpoint
+    except Exception:  # noqa: BLE001 -- logged; an unreadable address fails closed below
+        logger.warning("headless turn: the engine's service address could not be read; "
+                       "it is treated as off this machine", exc_info=True)
+        endpoint = ""   # no host: never loopback, so Local only refuses; off, nothing changes
+    refused = local_only_refusal(endpoint)
     if refused:  # Local only: no key is read for a service off this machine
         raise RuntimeError("headless turn: %s" % refused)
     api_key = worker._provider.resolve_key()
