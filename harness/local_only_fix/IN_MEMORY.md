@@ -1,8 +1,8 @@
 # Key still in memory in Local Only, sends refused
 
-Line numbers are at commit 1bc4c549 (before the optional commit that follows it).
+Written at commit 1bc4c549; updated for the guard commits after it. Line numbers in files those commits changed (`claude_worker.py`, `worldlabs/client.py`, `connection_dialog.py`, `connections.py`) are approximate: re-check with grep before citing. The same list is in the `drop_remote_keys` docstring (`python/synapse/panel/connections.py`).
 
-These are the places that can still hold an API key while Local only is on. In each one, the send is refused before any request is built. The code is left as it is; the optional commit after this file is a separate ruling.
+These are the places that can still hold an API key while Local only is on. In each one, the send is refused before any request is built. The headless turn and `AtlasClient` changes (b50d9597, dc38b9b9) are a separate ruling.
 
 **What every path below ends at.** `model_access.require_access` raises "Local only is active. This model cannot receive project content." for a service off this machine (`python/synapse/model_access.py:646`).
 
@@ -24,12 +24,12 @@ These are the places that can still hold an API key while Local only is on. In e
 - **Holds:** `claude_worker.py:1779`, `api_key = worker._provider.resolve_key()` in `run_turn_blocking` (bench harness).
   - The provider there is unbound, so this reads the configured key.
 - **Guard:** the same `guarded_stream`, `model_access.py:892` and `:905`.
-- **Test:** none for the headless entry.
-- **Optional commit:** refuses before the read.
+- **Optional commit b50d9597 + dc38b9b9 (for ruling):** under Local only the turn raises `headless turn: Local only is on, so SYNAPSE did not contact <host>.` before the read. An engine with no service address (a bench fake) falls through to the old path.
+- **Test:** none for the headless entry. `tests/test_no_progress_stop.py` covers the fall-through for the bench fake.
 
 **Router SDK client**
 
-- **Holds:** `python/synapse/routing/router.py:121` (`RouterConfig.llm_api_key`) and `:1034-1035` (`make_anthropic_client(api_key=...)` in `_get_llm_client`).
+- **Holds:** `python/synapse/routing/router.py:121` (`RouterConfig.llm_api_key`) and `:1029-1036` (`_get_llm_client`: reads `llm_api_key`, then `make_anthropic_client(api_key=...)`).
   - Nothing in `python/synapse` sets `llm_api_key`; only an outside caller can.
 - **Guard:** the sends at `router.py:705` and `:939` go through `guarded_create`. That calls `begin_attempt` at `model_access.py:749`, which calls `require_access` at `:667`.
 - **Test:** the existing `tests/test_model_transports.py::test_sdk_denial_then_approval_then_revocation`.
@@ -46,13 +46,20 @@ These are the places that can still hold an API key while Local only is on. In e
 - **Holds:** `python/synapse/worldlabs/client.py:152`, `resolve_key(api_key, saved=...)` at construction.
 - **Guard:** `_request` calls `_local_only_stop(API_ORIGIN)` at `client.py:159`, before the key is checked or sent. Downloads stop at `:246`. The stop itself is at `:142`.
 - **Test:** the existing Atlas cases in `tests/test_local_only_guards.py`.
-- **Optional commit:** reads no key under Local only.
+- **Optional commit b50d9597 (for ruling):** `__init__` reads no key under Local only (`key_source` "none"). No test of its own.
+
+**`configured_providers()` probe**
+
+- **Holds:** `python/synapse/panel/providers/probe.py:1001`, `bool(prov.resolve_key())` for each probe engine. The key is read to say whether one is set, then dropped with the frame.
+- **Guard:** no request is built here.
+- **Test:** none.
 
 **`ConnectionDialog` key copy**
 
-- **Holds:** `python/synapse/panel/connection_dialog.py:27`, `self._keys = dict(session_keys or {})`, plus the typed key field. It is a plain dict for the life of the modal, so switching Local only on while the dialog is open does not drop it.
-- **Guard:** `check_connection` stops at `python/synapse/panel/connections.py:493`, through `_local_only_stop` at `:470`, before any request. A chosen key then goes through `bind_provider`, which withholds it (`connections.py:398`).
-- **Test:** none for the dialog (Qt).
+- **Holds:** the typed key field while the modal is open.
+- **Now (FIX-003):** `self._keys = cn.SessionKeys(session_keys or {})` in `__init__`, so switching Local only on while the dialog is open drops its remote entries. `_candidate` uses `cn.key_for(provider)`, so no configured key is read for a withheld service. `_check` shows the Local only refusal instead of "Paste an API key". `_save_jev_key` keeps no TypeSafe key under Local only; `_refresh_jev_status` reads no key.
+- **Guard:** `check_connection` stops through `_local_only_stop` (`connections.py`), before any request. A chosen key goes through `bind_provider`, which withholds it.
+- **Test:** `tests/test_local_only_dialog_keys.py` (methods compiled from source, no Qt).
 
 **TypeSafe key in the environment**
 
@@ -63,7 +70,7 @@ These are the places that can still hold an API key while Local only is on. In e
 **`os.environ`**
 
 - **Holds:** every provider key variable, set by the artist.
-- **Guard:** none is needed. No code path under Local only reads it for a service off this machine (the paths above); `run_turn_blocking` is the exception without the optional commit.
+- **Guard:** none is needed. No code path under Local only reads it for a service off this machine (the paths above), except `run_turn_blocking` without b50d9597 and `configured_providers()` (no request).
 
 ---
 
@@ -73,7 +80,7 @@ These are the places that can still hold an API key while Local only is on. In e
 
 - **Was:** `python/synapse/panel/synapse_panel.py:816`, `self._session_keys = SessionKeys()`. It holds typed keys for the panel's lifetime.
 - **Now:** switching Local only on removes every entry for a service off this machine (`drop_remote_keys`, `connections.py:343`, called from `save_policy`). A key typed while Local only is on is withheld at bind (`connections.py:398`).
-- **Test:** `test_switching_local_only_on_drops_typed_session_keys`.
+- **Test:** `test_switching_local_only_on_drops_typed_session_keys`; `tests/test_local_only_panel_keys.py::test_panel_typed_keys_are_dropped_when_local_only_turns_on` (evaluates the real `__init__` assignment).
 
 **`_route_connection`**
 

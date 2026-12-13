@@ -49,6 +49,10 @@ REPO = Path(__file__).resolve().parents[2]
 KEYS = "tests/test_local_only_keys.py"
 PANEL = "tests/test_local_only_panel_keys.py"
 CANARY = "tests/test_local_only_key_canary.py"
+DIALOG = "tests/test_local_only_dialog_keys.py"
+DIALOG_SRC = "python/synapse/panel/connection_dialog.py"
+METADATA = "python/synapse/panel/providers/metadata_probes.py"
+OLLAMA = "python/synapse/panel/providers/ollama_provider.py"
 WORKER = "python/synapse/panel/claude_worker.py"
 CONN = "python/synapse/panel/connections.py"
 ACCESS = "python/synapse/model_access.py"
@@ -128,6 +132,50 @@ MUTATIONS = [
     (PANEL + "::test_send_under_local_only_names_local_only_not_connect_a_model", PANEL_SRC,
      '        if not connection.provider.resolve_key() and not getattr(connection, "key_withheld", None):\n',
      "        if not connection.provider.resolve_key():\n"),
+    (KEYS + "::test_drop_never_fails_the_save", ACCESS,
+     "    try:\n"
+     "        from synapse.panel.connections import drop_remote_keys\n"
+     "        drop_remote_keys()\n"
+     "    except Exception:  # noqa: BLE001 -- the rules are saved; every send still refuses\n"
+     '        logger.debug("remote model keys could not be dropped", exc_info=True)\n',
+     "    from synapse.panel.connections import drop_remote_keys\n"
+     "    drop_remote_keys()\n"),
+    (KEYS + "::test_bind_reads_no_key_for_a_cloud_service_under_local_only", CONN,
+     "    if withheld:\n        provider.key_error_message = lambda: withheld\n",
+     "    if False:\n        provider.key_error_message = lambda: withheld\n"),
+    (PANEL + "::test_panel_typed_keys_are_dropped_when_local_only_turns_on", PANEL_SRC,
+     "        self._session_keys = SessionKeys()\n",
+     "        self._session_keys = dict()\n"),
+    (DIALOG + "::test_check_reads_no_configured_key_and_names_local_only", DIALOG_SRC,
+     "        key = entered or self._keys.get((pid, spec.endpoint)) or cn.key_for(provider)\n",
+     "        key = entered or self._keys.get((pid, spec.endpoint)) or provider.resolve_key()\n"),
+    (DIALOG + "::test_check_with_a_pasted_key_names_local_only_not_paste_a_key", DIALOG_SRC,
+     '        if getattr(bound, "key_withheld", None):\n',
+     "        if False:\n"),
+    (DIALOG + "::test_save_session_key_keeps_no_typesafe_key_under_local_only", DIALOG_SRC,
+     "        if refusal:  # Local only: TypeSafe is never on this machine; the key is not kept\n",
+     "        if False:\n"),
+    (DIALOG + "::test_jev_status_reads_no_key_under_local_only", DIALOG_SRC,
+     "        if refusal:  # Local only: the key is not read\n",
+     "        if False:\n"),
+    (DIALOG + "::test_dialog_key_copy_is_dropped_when_local_only_turns_on", DIALOG_SRC,
+     "        self._keys = cn.SessionKeys(session_keys or {})\n",
+     "        self._keys = dict(session_keys or {})\n"),
+    (KEYS + "::test_an_address_set_only_in_dotenv_counts_before_the_check", CONN,
+     "        import synapse.host.auth  # noqa: F401\n",
+     "        pass\n"),
+    (KEYS + "::test_metadata_request_to_a_remote_host_is_refused", METADATA,
+     "    if refusal:  # Local only: no request (and no key) for a service off this machine\n",
+     "    if False:\n"),
+    (KEYS + "::test_ollama_model_list_on_a_remote_host_is_not_asked", OLLAMA,
+     '        if local_only_refusal("%s://%s" % (scheme, host)):\n'
+     "            return None  # Local only: an Ollama host off this machine is not asked\n",
+     "        if False:\n"
+     "            return None  # Local only: an Ollama host off this machine is not asked\n"),
+    (KEYS + "::test_jev_judge_reads_no_key_under_local_only", JEV,
+     "            base.update(requested_model=connection_spec(model if model is not None else DEFAULT_MODEL).model,\n"
+     "                        endpoint=ENDPOINT)\n",
+     ""),
     # Not a revert: a planted leak. The usage ledger row (turns.jsonl) gets the
     # key; the canary disk scan must catch it.
     (CANARY + "::test_canary_never_reaches_disk[off-claude]", WORKER,
@@ -142,7 +190,6 @@ GUARDS = [
     KEYS + "::test_probe_runs_as_before_with_local_only_off",
     KEYS + "::test_stream_with_a_held_key_builds_no_request_and_leaves_no_trace",
     KEYS + "::test_turning_local_only_off_drops_nothing",
-    KEYS + "::test_drop_never_fails_the_save",
     PANEL + "::test_prepare_connection_with_local_only_off_uses_the_typed_key",
 ]
 
