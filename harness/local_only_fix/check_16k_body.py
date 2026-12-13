@@ -16,7 +16,9 @@ SYNAPSE_USAGE_LEDGER in the temp dir. The child checks that ``synapse``
 imports from its copy.
 
 Prints both sha256 digests and byte counts. Exit 0 when identical, 1 when not,
-2 when a body could not be built.
+2 when a body could not be built (including a fit that left the roster or the
+system prompt at full size). Determinism control: ``--head 91c74eef`` compares
+the tip with itself and must print BYTE-IDENTICAL.
 """
 from __future__ import annotations
 
@@ -60,7 +62,15 @@ exec(compile(ast.Module(body=keep + found, type_ignores=[]), str(source), "exec"
 ctx = {"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"}
 me = types.SimpleNamespace(_system=sp.build_system_prompt(ctx), _provider=types.SimpleNamespace(
     context_window=lambda: 16384, context_window_source=lambda: "reported"))
-tools = ns["_fit_roster_to_window"](me, get_anthropic_tools_for_worker())
+roster = get_anthropic_tools_for_worker()
+tools = ns["_fit_roster_to_window"](me, roster)
+# The fit swallows its own errors and returns the roster unchanged; then both
+# trees would match without a 16k body. Refuse that.
+if not 0 < len(tools) < len(roster):
+    sys.exit("the roster was not fitted to 16k (%d of %d tools)" % (len(tools), len(roster)))
+from synapse.panel.system_prompt_small import build_small_system_prompt
+if not me._system.startswith(build_small_system_prompt()):
+    sys.exit("the small system prompt was not selected at 16k")
 messages = neutral_endings([
     {"role": "user", "content": "Build a sphere in /obj and light it with one key light."},
     {"role": "assistant", "content": [

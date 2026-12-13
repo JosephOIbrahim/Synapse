@@ -77,15 +77,27 @@ def ask(rules):
 
 @pytest.fixture
 def no_connections(monkeypatch):
-    """Any HTTP(S) connection fails the test; the log names who tried."""
+    """Any HTTP(S) connection fails the test; the log names who tried.
+
+    http.client is refused by name, and every socket connect is refused too,
+    so no request can leave this machine even through another HTTP stack."""
     import http.client
+    import socket
     tried = []
 
     def forbidden(host, *a, **k):
         tried.append(host)
         raise AssertionError("Local only is on: no connection may be opened to %s" % host)
+
+    def no_socket(_sock, address, *a, **k):
+        tried.append(address[0] if isinstance(address, tuple) else str(address))
+        raise AssertionError("no socket may connect in these tests: %r" % (address,))
     monkeypatch.setattr(http.client, "HTTPSConnection", forbidden)
     monkeypatch.setattr(http.client, "HTTPConnection", forbidden)
+    monkeypatch.setattr(socket.socket, "connect", no_socket)
+    monkeypatch.setattr(socket.socket, "connect_ex", no_socket)
+    monkeypatch.setattr(socket, "create_connection",
+                        lambda address, *a, **k: forbidden(address[0]))
     return tried
 
 
@@ -177,34 +189,46 @@ def probe(monkeypatch):
     return module
 
 
-def test_probe_anthropic_reads_no_key_under_local_only(local_only, monkeypatch, probe, no_connections):
+@pytest.fixture
+def no_probe_request(monkeypatch, probe):
+    """The per-probe stop comes before the transport: _request is never called."""
+    calls = []
+
+    def request(*a, **k):
+        calls.append(a[:2])
+        raise AssertionError("Local only: the probe must stop before its request")
+    monkeypatch.setattr(probe, "_request", request)
+    return calls
+
+
+def test_probe_anthropic_reads_no_key_under_local_only(local_only, monkeypatch, probe, no_connections, no_probe_request):
     import synapse.host.auth as auth
     calls = []
     monkeypatch.setattr(auth, "get_anthropic_api_key", _spy(calls))
     rows = probe.probe_anthropic()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert calls == [] and no_connections == []
+    assert calls == [] and no_connections == [] and no_probe_request == []
 
 
-def test_probe_gemini_stops_before_its_key_under_local_only(local_only, probe, no_connections):
+def test_probe_gemini_stops_before_its_key_under_local_only(local_only, probe, no_connections, no_probe_request):
     rows = probe.probe_gemini()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert no_connections == []
+    assert no_connections == [] and no_probe_request == []
 
 
-def test_probe_nvidia_stops_before_its_key_under_local_only(local_only, probe, no_connections):
+def test_probe_nvidia_stops_before_its_key_under_local_only(local_only, probe, no_connections, no_probe_request):
     rows = probe.probe_nvidia()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert no_connections == []
+    assert no_connections == [] and no_probe_request == []
 
 
-def test_probe_custom_stops_before_its_key_under_local_only(local_only, monkeypatch, probe, no_connections):
+def test_probe_custom_stops_before_its_key_under_local_only(local_only, monkeypatch, probe, no_connections, no_probe_request):
     from synapse.panel.providers import registry
     monkeypatch.setattr(registry, "_custom_config", lambda: {
         "base_url": "https://llm.example.com/v1", "model": "remote-model", "key_env": "NVIDIA_API_KEY"})
     rows = probe.probe_custom()
     assert rows and all(row.reason == "local_only" for row in rows)
-    assert no_connections == []
+    assert no_connections == [] and no_probe_request == []
 
 
 def test_probe_transport_refuses_a_remote_host_under_local_only(local_only, probe, no_connections):
@@ -258,6 +282,7 @@ def test_jev_suggestion_permission_reads_no_key_under_local_only(local_only, mon
     monkeypatch.setattr(jev, "resolve_key", _spy(calls))
     record = SimpleNamespace(cancelled=threading.Event(), scope=SimpleNamespace(active=True),
                              grant=None, should_abort=lambda: False)
+    assert suggestions._cancelled(record) is False, "the record must reach the Local only check"
     assert suggestions._permission(record) is False
     assert calls == []
 
