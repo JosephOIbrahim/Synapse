@@ -48,7 +48,9 @@ def _fidelity_color(summary):
         return t.SLATE
     violations = summary.get("violations", 0)
     fidelity = summary.get("fidelity", 1.0)
-    if violations == 0 and fidelity >= 1.0:
+    # An op whose change could not be observed is not a proven pass.
+    unseen = summary.get("unobservable_deltas", 0)
+    if violations == 0 and fidelity >= 1.0 and not unseen:
         return t.CONIFEROUS
     if summary.get("should_warn"):
         return t.NO_SOFT
@@ -64,7 +66,14 @@ def _fidelity_text(summary):
     verified = summary.get("verified", 0)
     violations = summary.get("violations", 0)
     fidelity = summary.get("fidelity", 1.0)
+    unseen = summary.get("unobservable_deltas", 0)
+    if not isinstance(unseen, int) or isinstance(unseen, bool) or unseen < 0:
+        unseen = 0
     if violations == 0 and fidelity >= 1.0:
+        if unseen:
+            # Counted as verified by the tracker, but their change was not seen.
+            return "fidelity 100%% · %d verified · %d not observable" % (
+                verified - unseen, unseen)
         return "fidelity 100%% · %d verified" % verified
     return "fidelity %.0f%% · %d violation%s" % (
         fidelity * 100, violations, "" if violations == 1 else "s")
