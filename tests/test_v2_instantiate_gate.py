@@ -12,6 +12,14 @@ from synapse.recipes.contracts import RUN_RECIPE_TOOL_NAME
 from test_worker_tool_policy import claude_worker_module, _make_worker
 
 
+# Registry entries marked read-only whose handler cooks anyway, so the panel
+# worker is refused. The wording is written out here, not read from the policy.
+_COOKING_READS = {
+    "cops_analyze_render": ("I can't cook COP nodes from the panel. Cook it "
+                            "yourself, or ask me which ones need it."),
+}
+
+
 @pytest.fixture(autouse=True)
 def proposal_environment(monkeypatch):
     monkeypatch.delenv("SYNAPSE_WORKER_TOOL_PROFILE", raising=False)
@@ -37,10 +45,12 @@ def test_proposal_mode_normalizes(setting, monkeypatch):
 @pytest.mark.parametrize("entry", TOOL_DEFS, ids=lambda entry: entry[0])
 def test_registry_effects_define_the_proposal_boundary(entry):
     name, _, _, _, _, read_only, _, _ = entry
-    expected = bool(read_only) or name == RUN_RECIPE_TOOL_NAME
+    expected = (bool(read_only) and name not in _COOKING_READS) or name == RUN_RECIPE_TOOL_NAME
     allowed, reason = policy.is_tool_allowed_for_worker(name)
     assert allowed is expected, (name, reason)
     assert reason
+    if name in _COOKING_READS:
+        assert reason == _COOKING_READS[name]
 
 
 def test_real_knowledge_tools_remain_available():
@@ -66,7 +76,7 @@ def test_instantiate_has_review_classification():
 
 
 def test_advertisement_matches_effects_and_declared_proposals():
-    expected = {entry[0] for entry in TOOL_DEFS if entry[5]}
+    expected = {entry[0] for entry in TOOL_DEFS if entry[5]} - set(_COOKING_READS)
     expected.add(RUN_RECIPE_TOOL_NAME)
     expected.update(name for name, _ in tool_bridge._GROUP_TOOLS)
     # G1 filters the existing surface; registering the separate recipe interface
@@ -76,6 +86,7 @@ def test_advertisement_matches_effects_and_declared_proposals():
     assert {tool["name"] for tool in tools} == expected
     assert len(tools) == len(expected)
     assert "synapse_propose_graph" in expected
+    assert not set(_COOKING_READS) & {tool["name"] for tool in tools}
 
 
 def test_tool_cache_cannot_keep_standard_mutations_in_proposal_mode(monkeypatch):
