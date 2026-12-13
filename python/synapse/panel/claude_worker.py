@@ -1781,6 +1781,7 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     try:
         refused = local_only_refusal(provider_spec(worker._provider).endpoint)
     except Exception:  # noqa: BLE001 -- no service address (a bench fake): the old path decides
+        logger.debug("headless turn: no service address to check for Local only", exc_info=True)
         refused = None
     if refused:  # Local only: no key is read for a service off this machine
         raise RuntimeError("headless turn: %s" % refused)

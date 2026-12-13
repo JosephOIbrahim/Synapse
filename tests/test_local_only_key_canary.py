@@ -105,6 +105,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNAPSE_JEV_LEDGER_DIR", str(data / "jev"))
     for name in ("NVIDIA_BASE_URL", "OLLAMA_HOST", "SYNAPSE_JEV"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("SYNAPSE_ROOT", str(root / "no_env_root"))  # no <repo>/.env base URL
     for name in KEY_ENV:
         monkeypatch.setenv(name, CANARY)
     monkeypatch.setattr(tempfile, "tempdir", str(tmp))

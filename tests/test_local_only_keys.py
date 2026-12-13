@@ -56,6 +56,8 @@ def rules(tmp_path, monkeypatch):
         monkeypatch.setenv(name, SENTINEL)
     for name in ("NVIDIA_BASE_URL", "OLLAMA_HOST"):
         monkeypatch.delenv(name, raising=False)
+    # No <repo>/.env reaches these tests (key_for imports auth, which loads it).
+    monkeypatch.setenv("SYNAPSE_ROOT", str(tmp_path / "no_env_root"))
     jev_credentials.clear_session_key()
     yield path
     jev_credentials.clear_session_key()
@@ -220,6 +222,13 @@ def key_reads(monkeypatch):
     reads = []
     monkeypatch.setattr(os, "environ", RecordingEnviron(os.environ, reads))
     return reads
+
+
+def test_key_read_spy_sees_a_provider_read(ask, key_reads):
+    """Positive control for key_reads: a real provider key read is recorded."""
+    from synapse.panel.providers.gemini_provider import GeminiProvider
+    assert GeminiProvider(model="gemini-x", max_tokens=4).resolve_key() == SENTINEL
+    assert "GEMINI_API_KEY" in key_reads
 
 
 @pytest.fixture

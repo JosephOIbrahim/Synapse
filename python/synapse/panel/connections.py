@@ -333,6 +333,7 @@ def _is_loopback_endpoint(endpoint):
     try:
         return is_loopback(endpoint)
     except Exception:  # noqa: BLE001 -- an unreadable address is not this machine
+        logger.debug("endpoint could not be read as loopback", exc_info=True)
         return False
 
 
@@ -396,7 +397,7 @@ def key_for(provider, session_keys=None):
         # the check, or a loopback server reads as the cloud.
         import synapse.host.auth  # noqa: F401
     except Exception:  # noqa: BLE001 -- best-effort, as the loader itself is
-        pass
+        logger.debug(".env configuration could not be loaded", exc_info=True)
     if _key_withheld(provider_spec(provider).endpoint):
         return None
     # Resolve legacy .env configuration BEFORE taking the endpoint snapshot.
