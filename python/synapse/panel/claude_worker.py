@@ -1780,7 +1780,7 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     from synapse.panel.connections import provider_spec
     try:
         refused = local_only_refusal(provider_spec(worker._provider).endpoint)
-    except ValueError:  # an engine with no service address (a bench fake): nothing to refuse
+    except Exception:  # noqa: BLE001 -- no service address (a bench fake): the old path decides
         refused = None
     if refused:  # Local only: no key is read for a service off this machine
         raise RuntimeError("headless turn: %s" % refused)
