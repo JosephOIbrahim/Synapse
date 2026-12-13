@@ -24,8 +24,11 @@ in both modes.
 In ON, the objects the turn created or touched are walked (attributes, dict
 and sequence items, function closures, weakrefs) for the canary: the
 provider, its bound connection, the session keys, the worker, every key holder
-the fix registers, the attempt records, and every http.client connection and
-urllib request created during the turn.
+the fix registers, the attempt records, and every request the turn built
+(recorded at HTTPConnection.request, so a request freed before the walk is
+still seen). OFF must build a request carrying the key (non-vacuity); ON must
+build none for a host off this machine, and the key replay must be refused
+for Local only on a live task scope.
 
 The walk cannot reach, and this test does not claim:
 - frames and tracebacks of calls that already returned;
@@ -43,7 +46,6 @@ test must fail under it.
 """
 from __future__ import annotations
 
-import gc
 import http.client
 import logging
 import os
@@ -51,7 +53,6 @@ import socket
 import sys
 import tempfile
 import types
-import urllib.request
 import weakref
 from unittest.mock import MagicMock
 
@@ -129,6 +130,18 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(socket, "create_connection", refuse_create)
     monkeypatch.setattr(socket, "getaddrinfo", refuse_lookup)
 
+    # Every request a provider builds goes through HTTPConnection.request
+    # (HTTPS inherits it). Record host, path and headers, then call through:
+    # the socket refusal above ends it. Records outlive the request objects.
+    requests = []
+    original_request = http.client.HTTPConnection.request
+
+    def recording_request(conn, method, url, body=None, headers=None, **kwargs):
+        requests.append({"host": str(conn.host), "url": str(url),
+                         "headers": {str(k): str(v) for k, v in dict(headers or {}).items()}})
+        return original_request(conn, method, url, body=body, headers=headers or {}, **kwargs)
+    monkeypatch.setattr(http.client.HTTPConnection, "request", recording_request)
+
     from synapse.core import logfile
     synapse_logger = logging.getLogger("synapse")
     level = synapse_logger.level
@@ -139,7 +152,8 @@ def world(tmp_path, monkeypatch):
     synapse_logger.setLevel(logging.DEBUG)
     jev_credentials.clear_session_key()
     try:
-        yield SimpleWorld(root=root, data=data, rules=data / "rules" / "model_access.json", tried=tried)
+        yield SimpleWorld(root=root, data=data, rules=data / "rules" / "model_access.json",
+                          tried=tried, requests=requests)
     finally:
         logfile.reset_file_logging()
         synapse_logger.setLevel(level)
@@ -218,16 +232,12 @@ def _holders(obj, where, out, seen, depth=0):
             _holders(value, "%s.%s" % (where, name), out, seen, depth + 1)
 
 
-def _transport_objects():
-    return [o for o in gc.get_objects()
-            if isinstance(o, (http.client.HTTPConnection, urllib.request.Request))]
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 
 @pytest.mark.parametrize("mode,kind", CASES, ids=["%s-%s" % case for case in CASES])
 def test_canary_never_reaches_disk(mode, kind, world, claude_worker_module):
     cw = claude_worker_module
-    gc.collect()
-    before = _transport_objects()
 
     # The session, as the panel builds it, with a saved permission so Local
     # only OFF really reaches the network (refused at the socket).
@@ -241,20 +251,30 @@ def test_canary_never_reaches_disk(mode, kind, world, claude_worker_module):
     if mode == "on":
         ma.set_local_only(True)
 
-    worker = cw.ClaudeWorker([{"role": "user", "content": "Make a sphere in /obj."}],
-                             system_prompt="You build Houdini scenes.", provider=provider)
-    for signal in ("stream_error", "stream_done", "token_received", "tool_status",
-                   "tool_requested", "render_receipt", "integrity_updated"):
-        setattr(worker, signal, MagicMock())
+    def new_worker():
+        provider._model_scope = None   # a fresh task scope, as a new send captures
+        made = cw.ClaudeWorker([{"role": "user", "content": "Make a sphere in /obj."}],
+                               system_prompt="You build Houdini scenes.", provider=provider)
+        for signal in ("stream_error", "stream_done", "token_received", "tool_status",
+                       "tool_requested", "render_receipt", "integrity_updated"):
+            setattr(made, signal, MagicMock())
+        return made
+
+    worker = new_worker()
     worker.run()
     errors = [str(call.args[0]) for call in worker.stream_error.emit.call_args_list if call.args]
     if mode == "on":
-        # A key a running task read before the switch: its sends are refused.
+        # A key a task read before the switch, replayed on a live task scope:
+        # the send must be refused by Local only, not by a dead scope.
+        replay = new_worker()
+        refusal = None
         try:
-            worker._conversation_loop(CANARY)
+            replay._conversation_loop(CANARY)
         except Exception as exc:  # noqa: BLE001 -- the refusal is the expected end
-            errors.append(str(exc))
+            refusal = str(exc)
             del exc  # a traceback would keep the frame (and the key) alive
+        assert refusal and "Local only is active" in refusal, refusal
+        errors.append(refusal)
 
     # The writers a panel turn feeds, run on this turn's output.
     from synapse.server import session_store
@@ -284,21 +304,23 @@ def test_canary_never_reaches_disk(mode, kind, world, claude_worker_module):
     assert ledger.is_file() and ledger.read_text(encoding="utf-8").strip(), \
         "the worker wrote no usage row, so the turn did not run"
     if mode == "off":
-        assert world.tried, "Local only OFF must reach the socket (and be refused there)"
+        sent = [r for r in world.requests
+                if r["host"] not in LOOPBACK and any(CANARY in v for v in r["headers"].values())]
+        assert sent, "Local only OFF: the turn must build a request carrying the key: %s" % world.requests
 
     hits, scanned = _files_with_canary(world.root)
     assert hits == [], "the key reached disk in %s (scanned %s)" % (hits, scanned)
 
     if mode == "on":
-        off_machine = [h for h in world.tried if h not in ("127.0.0.1", "::1", "localhost")]
+        off_machine = [h for h in world.tried if h not in LOOPBACK]
         assert off_machine == [], "Local only ON: a host off this machine was tried: %s" % off_machine
-        gc.collect()
-        new_transport = [o for o in _transport_objects() if not any(o is b for b in before)]
+        built = [r for r in world.requests if r["host"] not in LOOPBACK]
+        assert built == [], "Local only ON: a request was built for %s" % built
         roots = {
             "provider": provider, "connection": connection, "session_keys": session_keys,
-            "worker": worker, "errors": errors, "attempt_records": ma.recent_attempts(),
-            "key_holders": list(cn._KEY_HOLDERS.refs), "jev_session_key": jev_credentials.session_key(),
-            "transport_objects": new_transport,
+            "worker": worker, "replay": replay, "errors": errors,
+            "attempt_records": ma.recent_attempts(), "key_holders": list(cn._KEY_HOLDERS.refs),
+            "jev_session_key": jev_credentials.session_key(), "requests": world.requests,
         }
         found, seen = [], set()
         for name, value in roots.items():
