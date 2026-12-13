@@ -1540,6 +1540,8 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             connection = self._prepare_connection()
             self._engine_keyed = bool(connection.provider.resolve_key())
+            # Local only withholds the key: the chip says why, not "No key".
+            self._engine_withheld = getattr(connection, "key_withheld", None)
             task = getattr(self, "_task_connection", None)
             shown = task or connection
             self._refresh_session_permission(shown)
@@ -1569,6 +1571,7 @@ class SynapsePanel(QtWidgets.QWidget):
             connection.release()
         except Exception:
             self._engine_keyed = False
+            self._engine_withheld = None
             permission_button = getattr(self, "_session_permission_btn", None)
             if permission_button is not None:
                 permission_button.hide()
@@ -2546,7 +2549,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _set_local_only(self, enabled):
         from synapse import model_access as access
         try:
-            access.set_local_only(bool(enabled))
+            saved = access.set_local_only(bool(enabled))
         except (access.ModelAccessDenied, ValueError) as exc:
             self._chat.append_system_message(str(exc))
             return
@@ -2556,6 +2559,8 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.append_system_message(
                 "Local only is on. SYNAPSE sends project content only to models checked as running "
                 "on this computer. Session model permissions ended.")
+            if getattr(saved, "keys_forgotten", 0):
+                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)
         else:
             self._chat.append_system_message(
                 "Local only is off. Session model permissions ended. SYNAPSE asks before sending project content "
@@ -4888,7 +4893,7 @@ class SynapsePanel(QtWidgets.QWidget):
             state, reason = "off", "Not connected"
         else:
             pid = (getattr(self, "_provider_id", "claude") or "claude").strip().lower()
-            state, reason = "off", "No key for %s" % pid
+            state, reason = "off", getattr(self, "_engine_withheld", None) or "No key for %s" % pid
         tip = "Engine & model - click to switch"
         detail = getattr(self, "_model_connection_detail", "")
         if detail:

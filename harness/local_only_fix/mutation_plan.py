@@ -50,6 +50,8 @@ KEYS = "tests/test_local_only_keys.py"
 PANEL = "tests/test_local_only_panel_keys.py"
 CANARY = "tests/test_local_only_key_canary.py"
 DIALOG = "tests/test_local_only_dialog_keys.py"
+WORDING = "tests/test_local_only_wording.py"
+RULES_SRC = "python/synapse/panel/project_rules.py"
 DIALOG_SRC = "python/synapse/panel/connection_dialog.py"
 METADATA = "python/synapse/panel/providers/metadata_probes.py"
 OLLAMA = "python/synapse/panel/providers/ollama_provider.py"
@@ -119,8 +121,8 @@ MUTATIONS = [
      "            jev_credentials.clear_session_key()  # TypeSafe is never on this machine\n",
      "            pass\n"),
     (KEYS + "::test_project_rules_saved_as_local_only_drop_keys_too", ACCESS,
-     '        if mode == "local_only":\n            _drop_remote_keys()\n',
-     "        if False:\n            _drop_remote_keys()\n"),
+     '        if mode == "local_only":\n            dropped = _drop_remote_keys()\n',
+     "        if False:\n            dropped = _drop_remote_keys()\n"),
     (PANEL + "::test_prepare_connection_reads_no_key_under_local_only", PANEL_SRC,
      "        # Local only and a service off this machine: no key is read (key_for).\n"
      '        secret = cn.key_for(provider, getattr(self, "_session_keys", {}))\n'
@@ -135,11 +137,12 @@ MUTATIONS = [
     (KEYS + "::test_drop_never_fails_the_save", ACCESS,
      "    try:\n"
      "        from synapse.panel.connections import drop_remote_keys\n"
-     "        drop_remote_keys()\n"
+     "        return int(drop_remote_keys() or 0)\n"
      "    except Exception:  # noqa: BLE001 -- the rules are saved; every send still refuses\n"
-     '        logger.debug("remote model keys could not be dropped", exc_info=True)\n',
+     '        logger.debug("remote model keys could not be dropped", exc_info=True)\n'
+     "        return 0\n",
      "    from synapse.panel.connections import drop_remote_keys\n"
-     "    drop_remote_keys()\n"),
+     "    return int(drop_remote_keys() or 0)\n"),
     (KEYS + "::test_bind_reads_no_key_for_a_cloud_service_under_local_only", CONN,
      "    if withheld:\n        provider.key_error_message = lambda: withheld\n",
      "    if False:\n        provider.key_error_message = lambda: withheld\n"),
@@ -176,6 +179,26 @@ MUTATIONS = [
      "            base.update(requested_model=connection_spec(model if model is not None else DEFAULT_MODEL).model,\n"
      "                        endpoint=ENDPOINT)\n",
      ""),
+    # WORDING group
+    (WORDING + "::test_save_policy_reports_how_many_keys_it_forgot", ACCESS,
+     "                saved = replace(saved, keys_forgotten=dropped)\n",
+     "                pass\n"),
+    (WORDING + "::test_panel_switch_names_the_forgotten_keys", PANEL_SRC,
+     "            if getattr(saved, \"keys_forgotten\", 0):\n"
+     "                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)\n",
+     ""),
+    (WORDING + "::test_panel_switch_says_nothing_when_no_key_was_held", PANEL_SRC,
+     "            if getattr(saved, \"keys_forgotten\", 0):\n"
+     "                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)\n",
+     "            if True:\n"
+     "                self._chat.append_system_message(access.KEYS_FORGOTTEN_NOTICE)\n"),
+    (WORDING + "::test_project_rules_save_names_the_forgotten_keys", RULES_SRC,
+     "        if getattr(saved, \"keys_forgotten\", 0):\n"
+     "            QtWidgets.QMessageBox.information(self, \"Project rules\", access.KEYS_FORGOTTEN_NOTICE)\n",
+     ""),
+    (WORDING + "::test_engine_chip_names_local_only_not_no_key", PANEL_SRC,
+     "            state, reason = \"off\", getattr(self, \"_engine_withheld\", None) or \"No key for %s\" % pid\n",
+     "            state, reason = \"off\", \"No key for %s\" % pid\n"),
     # Not a revert: a planted leak. The usage ledger row (turns.jsonl) gets the
     # key; the canary disk scan must catch it.
     (CANARY + "::test_canary_never_reaches_disk[off-claude]", WORKER,

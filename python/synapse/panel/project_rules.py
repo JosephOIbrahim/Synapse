@@ -152,9 +152,11 @@ class ProjectRulesDialog(QtWidgets.QDialog):
             # A different window may have selected another project meanwhile.
             if access.policy_path() != self._policy.path:
                 raise access.ModelAccessDenied("The selected project changed. Reopen Project rules before saving.")
-            access.save_policy(self.mode.currentData(), approved, path=self._policy.path,
-                               expected_revision=self._policy.revision)
+            saved = access.save_policy(self.mode.currentData(), approved, path=self._policy.path,
+                                       expected_revision=self._policy.revision)
         except (access.ModelAccessDenied, ValueError) as exc:
             self.status.setText(str(exc))
             return
+        if getattr(saved, "keys_forgotten", 0):
+            QtWidgets.QMessageBox.information(self, "Project rules", access.KEYS_FORGOTTEN_NOTICE)
         self.accept()

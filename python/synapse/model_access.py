@@ -169,6 +169,12 @@ class ModelPolicy:
     mode: str = "ask"
     approved_models: tuple = ()
     error: str | None = None
+    # How many remote keys this save made SYNAPSE forget (save_policy only).
+    keys_forgotten: int = field(default=0, compare=False)
+
+
+KEYS_FORGOTTEN_NOTICE = ("Keys you typed for services off this computer, including the TypeSafe key, "
+                         "were forgotten. Paste them again after turning Local only off.")
 
 
 def _decode(data):
@@ -247,9 +253,13 @@ def save_policy(mode, approved_models=(), *, path=None, expected_revision=None):
         os.replace(temporary, target)
         temporary = None
         _expire_session_path(target)
+        saved = load_policy(target)
         if mode == "local_only":
-            _drop_remote_keys()
-        return load_policy(target)
+            dropped = _drop_remote_keys()
+            if dropped:
+                from dataclasses import replace
+                saved = replace(saved, keys_forgotten=dropped)
+        return saved
     except OSError:
         raise ModelAccessDenied("Project model rules could not be saved. The previous rules remain in place.") from None
     finally:
@@ -262,12 +272,14 @@ def save_policy(mode, approved_models=(), *, path=None, expected_revision=None):
 
 def _drop_remote_keys():
     """Local only was saved in this process: forget the keys SYNAPSE holds in
-    memory for services off this machine. Never fails the save."""
+    memory for services off this machine. Returns how many were forgotten.
+    Never fails the save."""
     try:
         from synapse.panel.connections import drop_remote_keys
-        drop_remote_keys()
+        return int(drop_remote_keys() or 0)
     except Exception:  # noqa: BLE001 -- the rules are saved; every send still refuses
         logger.debug("remote model keys could not be dropped", exc_info=True)
+        return 0
 
 
 @dataclass
