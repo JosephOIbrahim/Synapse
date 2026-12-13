@@ -64,6 +64,7 @@ JEV = "python/synapse/jev/adapter.py"
 SUGGEST = "python/synapse/jev/selection_suggestions.py"
 PANEL_SRC = "python/synapse/panel/synapse_panel.py"
 HEADLESS = "tests/test_local_only_headless_atlas.py"
+USE = "tests/test_local_only_use_flow.py"
 ATLAS_SRC = "python/synapse/worldlabs/client.py"
 
 KEY_FOR_PRECHECK = (
@@ -72,6 +73,19 @@ KEY_FOR_PRECHECK = (
 
 MUTATIONS = [
     # (test node, file, anchor, revert)
+    # support review F1 (2026-12-13): an environment key chosen with Use is not kept as typed
+    (USE + "::test_an_environment_key_chosen_with_use_is_not_counted_as_typed", CONN,
+     '    if getattr(provider, "_panel_key_configured", False) is True:\n        return None\n',
+     "    if False:\n        return None\n"),
+    (USE + "::test_choosing_the_environment_key_forgets_an_earlier_typed_one", CONN,
+     "    else:\n        session_keys.pop(name, None)\n",
+     "    else:\n        session_keys[name] = key\n"),
+    (USE + "::test_the_dialog_use_hands_over_key_to_keep", DIALOG_SRC,
+     "        self.selection = (bound.spec, bound.facts, cn.key_to_keep(bound.provider),\n",
+     "        self.selection = (bound.spec, bound.facts, bound.provider.resolve_key(),\n"),
+    (USE + "::test_the_panel_stores_the_use_key_through_store_session_key", PANEL_SRC,
+     "        cn.store_session_key(self._session_keys, (spec.provider, spec.endpoint), key)\n",
+     "        self._session_keys[(spec.provider, spec.endpoint)] = key\n"),
     (KEYS + "::test_bind_reads_no_key_for_a_cloud_service_under_local_only", CONN, *KEY_FOR_PRECHECK),
     (KEYS + "::test_key_for_reads_neither_typed_nor_configured_key_under_local_only", CONN, *KEY_FOR_PRECHECK),
     (KEYS + "::test_bind_drops_a_typed_key_for_a_cloud_service_under_local_only", CONN,
@@ -249,6 +263,7 @@ GUARDS = [
     HEADLESS + "::test_atlas_client_with_local_only_off_reads_the_key_as_before",
     HEADLESS + "::test_headless_check_that_cannot_read_the_address_changes_nothing_with_local_only_off",
     WORDING + "::test_an_environment_key_is_kept_and_used_again_once_local_only_is_off",
+    USE + "::test_a_pasted_key_chosen_with_use_is_still_typed",
 ]
 
 

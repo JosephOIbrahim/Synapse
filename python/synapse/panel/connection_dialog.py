@@ -353,7 +353,7 @@ class ConnectionDialog(QtWidgets.QDialog):
         if not save_settings(settings):
             self.status.setText("The model preferences could not be saved. Try again.")
             return
-        self.selection = (bound.spec, bound.facts, bound.provider.resolve_key(),
+        self.selection = (bound.spec, bound.facts, cn.key_to_keep(bound.provider),
                           self.address.text().strip())
         self.accept()
 

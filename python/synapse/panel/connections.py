@@ -435,6 +435,27 @@ def key_for(provider, session_keys=None):
     return configured if from_config else session_keys[name]
 
 
+def key_to_keep(provider):
+    """The key Connect models > Use hands the panel to keep for this service:
+    a key typed or pasted (or the panel's own typed key), or None when the
+    bound engine's key was read from outside SYNAPSE (environment, .env,
+    Houdini's key store). That key is not copied into the panel's typed keys:
+    the next connection reads it from its source again, and Local only counts
+    it as kept, not as typed."""
+    if getattr(provider, "_panel_key_configured", False) is True:
+        return None
+    return provider.resolve_key()
+
+
+def store_session_key(session_keys, name, key):
+    """Keep ``key`` as the panel's typed key for ``name``; with no key (one
+    read from outside SYNAPSE), forget any typed key held for it."""
+    if _is_real_key(key):
+        session_keys[name] = key
+    else:
+        session_keys.pop(name, None)
+
+
 def bind_provider(provider, key=_UNSET, facts=None):
     """Freeze credentials and every endpoint used by this provider instance."""
     # Resolve legacy .env configuration BEFORE taking the endpoint snapshot.

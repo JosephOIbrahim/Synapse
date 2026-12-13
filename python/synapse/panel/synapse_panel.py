@@ -2430,7 +2430,7 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _open_connections(self, *, provider_id=None):
         from synapse.panel.connection_dialog import ConnectionDialog
-        from synapse.panel import settings as pset
+        from synapse.panel import settings as pset, connections as cn
         settings = pset.load_settings()
         dialog = ConnectionDialog(self, provider_id=provider_id or self._provider_id,
                                   models=self._model_by_provider,
@@ -2453,7 +2453,8 @@ class SynapsePanel(QtWidgets.QWidget):
             cfg.update(base_url=address, model=spec.model)
             settings["custom"] = cfg
             pset.save_settings(settings)
-        self._session_keys[(spec.provider, spec.endpoint)] = key
+        # A key read from outside SYNAPSE is not kept as typed (key_to_keep).
+        cn.store_session_key(self._session_keys, (spec.provider, spec.endpoint), key)
         self._connection_facts[spec] = facts
         self._provider_id = spec.provider
         self._model_by_provider[spec.provider] = spec.model
