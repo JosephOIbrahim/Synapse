@@ -32,7 +32,7 @@
      "error_message": null,
      "payload": {
       "anonymous_stage": true,
-      "composer_file": "C:\\Users\\User\\Octavius\\src\\stage\\composer.py",
+      "composer_file": "C:\\studio\\composer.py",
       "composer_sha256": "ab690d9e01000a84df0e4709c1e66878d8ba127940566718f235c416a996c4c9",
       "context": {
        "frame": 1.0,
@@ -163,7 +163,7 @@
      "error_message": null,
      "payload": {
       "anonymous_stage": true,
-      "composer_file": "C:\\Users\\User\\Octavius\\src\\stage\\composer.py",
+      "composer_file": "C:\\studio\\composer.py",
       "composer_sha256": "ab690d9e01000a84df0e4709c1e66878d8ba127940566718f235c416a996c4c9",
       "context": {
        "frame": 1.0,
