@@ -5,7 +5,7 @@
   "reviewed_date": "2026-12-14",
   "verdict": "Pass 1 BLOCKER FOUND (configure_render_passes wrote names into Python unquoted; pre-existing since 5.105.6). Pass 2 NOT CLOSED (assemble_chain aov_passes reached the same handler; modify_usd_prim active unquoted). Pass 3 on aaa263e8: NO BLOCKER in the fix; its one should-fix (light path expression sources refused) fixed in 818a6eee and pinned by a test. passed=true records that closure for the areas listed in coverage, not a review of the whole range",
   "passed": true,
-  "commit_range": "47d4730624bb12e372927f12a0cf3ee4b44ecebc..818a6eee6c1376e7b1df7e39b672c8aacd36d208",
+  "commit_range": "47d4730624bb12e372927f12a0cf3ee4b44ecebc..9e012b2bb5953ee28b02c9b87c8d3a680041aba6",
   "coverage": {
     "pass_1_areas": "worker_policy blocked list, Python/shell node block and request-scoped delete; locked HDA editing and request-scoped unlock; RBAC on both transports and the panel identity token; history_view compaction (plus 56bc54fb, 08f5f61d); progress_watch stop rule; installer native_policy, setup_cli and Synapse.iss; 1f03b154. 29 test files, 1,248 passed, 0 failed",
     "pass_2": "0c413799 panel block confirmed on direct and gateway calls in four modes; found two further routes (assemble_chain aov_passes, modify_usd_prim active)",
@@ -13,7 +13,8 @@
     "lane_review_local_only": "REVIEW_localonly-fix_36a6647a.md (range 91c74eef..36a6647a, follow-up on 27fb5e95: no new blocker). Its 25 commits are in this range by patch-id; 27fb5e95 = eef24f67",
     "lane_review_menu_readback": "REVIEW_menu-readback_e181c779_plus_3d37e095.md (range 80003b8f..e181c779 + 3d37e095, no blocker). Its 4 commits are in this range by patch-id; 3d37e095 = 1d49dae2",
     "release_text": "three sentence-check rounds on the release text of 85b98469, ending clean; the added text in aaa263e8 and 818a6eee was written against the code and not separately reviewed",
-    "not_reviewed": "the rest of the 165 non-merge commits in the range (latency, reply shaping, small prompt, lookup compaction, telemetry stripping, menu read-back follow-ups, chat view, docs) had no independent code review; they are covered only by the test suites and the live panel check"
+    "not_reviewed": "the rest of the 165 non-merge commits in the range (latency, reply shaping, small prompt, lookup compaction, telemetry stripping, menu read-back follow-ups, chat view, docs) had no independent code review; they are covered only by the test suites and the live panel check",
+    "after_review": "8a8a1611 (tests only) and 9e012b2b (release note text only) came after the reviewer's third pass and were not reviewed by it. 8a8a1611 adds ordinary-value tests that also pass against 85b98469 for every accepted value; 9e012b2b adds two reachability lines to the release note."
   },
   "finding_summary": {
     "code_findings_fixed": "0c413799, aaa263e8, 818a6eee: configure_render_passes quotes every value and checks names; modify_usd_prim active coerced to bool; the panel also refuses configure_render_passes",
@@ -35,6 +36,7 @@
     "seat_suites": "85b98469 under hython 22.0.400 (16,088 passed, 98 failed, 4 errors; 3 new vs published, all doctor_button, each passing 3/3 alone) and 22.0.429 (16,084 passed, 98 failed, 4 errors; 1 new vs the 5.105.6 evidence run, also failing on published 22.0.400). Not rerun on 818a6eee",
     "live_check": "n2S build (code as 85b98469) in Houdini 22.0.400, 2026-12-14 ~00:20Z: menu token write PASS, scoped delete PASS, recap PASS; one wrong menu label; rel-51057/LIVE_CHECK.md",
     "setup": "SYNAPSE-5.105.7-Setup.exe from 818a6eee, sha256 e9f6a271ec2e4a09ffe176e73e7e7108dff5b9d8bcddbdba917a780253601b8d, payload 5.105.7-4599eec835f7398f; on 22.0.400 and 22.0.429: A 19/19, B 12/12, C 18/19 (known per-user registration precondition), D2 and D PASS; installer unit tests 107/107; real seat unchanged",
-    "after_the_build": "this record's commit changes only harness/notes/release-5.105.7/. Setup's payload carries none of it"
+    "after_the_build": "this record's commit changes only harness/notes/release-5.105.7/. Setup's payload carries none of it",
+    "houdini_smoke": "rel-51057/hsmoke/smoke.py, headless hython, single runs 2026-12-14: 9/9 on 22.0.400 and 9/9 on 22.0.429 at 818a6eee code (7 real RenderVars incl. light path expressions cook on a Karma render settings LOP; crafted names refused with nothing made; modify_usd_prim deactivates and reactivates /ball for False, 'true', 'false', 1; assemble_chain aov_passes builds ordinary passes and returns a crafted one as a warning). The same smoke at 85b98469: identical RenderVars; string active values failed; the crafted code ran (its marker printed 3 times; 0 at 818a6eee)"
   }
 }
