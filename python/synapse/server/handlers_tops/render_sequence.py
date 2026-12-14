@@ -429,7 +429,7 @@ class TopsRenderSequenceMixin:
 
             gen_script = (
                 "import json\n"
-                "shots = json.loads('''" + shots_json_str + "''')\n"
+                "shots = json.loads(" + repr(shots_json_str) + ")\n"
                 "for i, shot in enumerate(shots):\n"
                 "    item = item_holder.addWorkItem(index=i)\n"
                 "    item.setStringAttrib('shot_name', shot['name'])\n"

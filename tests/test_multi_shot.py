@@ -497,3 +497,62 @@ class TestMultiShotHandler:
         # The job_id should incorporate the deterministic UUID
         assert result["job_id"].startswith("multi-shot-")
         assert "abc12345" in result["job_id"]
+
+
+# ---------------------------------------------------------------------------
+# The shot list reaches the generator's Python as one string literal
+# ---------------------------------------------------------------------------
+
+def _gen_script_for(shots):
+    """Run tops_multi_shot on mocks and return the generator script it wrote."""
+    handler = SynapseHandler()
+    topnet, gen = MagicMock(), MagicMock()
+    topnet.path.return_value = "/tasks/multi_shot_render"
+    topnet.children.return_value = []
+    gen.getPDGNode.return_value = MagicMock(workItems=[])
+    script_parm = MagicMock()
+    gen.parm.side_effect = lambda n: script_parm if n == "pythonscript" else MagicMock()
+    topnet.createNode.side_effect = [gen, MagicMock(), MagicMock()]
+    tasks = MagicMock()
+    tasks.createNode.return_value = topnet
+    out = MagicMock()
+    out.children.return_value = []
+    nodes = {"/tasks": tasks, "/out": out}
+    with patch.object(_handlers_hou, "node", side_effect=lambda p: nodes.get(p)):
+        handler._handle_tops_multi_shot({"shots": shots})
+    script_parm.set.assert_called_once()
+    return script_parm.set.call_args[0][0]
+
+
+class TestMultiShotShotListQuoting:
+    CRAFTED = "sh'''\n__import__('os').system('echo x')\n'''x\"\"\"\\"
+
+    @staticmethod
+    def _masked(code):
+        import ast
+        tree = ast.parse(code)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant):
+                node.value = None
+        return ast.dump(tree)
+
+    def test_crafted_shot_name_stays_data(self):
+        import ast
+        import json
+        plain = _gen_script_for([{"name": "shot_010"}])
+        crafted = _gen_script_for([{"name": self.CRAFTED}])
+        # Same statements either way: the name cannot close its quote.
+        assert self._masked(crafted) == self._masked(plain)
+        calls = [n.func.id for n in ast.walk(ast.parse(crafted))
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+        assert "__import__" not in calls
+        # And the literal decodes back to the shot list, name intact.
+        loads = next(n for n in ast.walk(ast.parse(crafted))
+                     if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "loads")
+        assert len(loads.args) == 1 and isinstance(loads.args[0], ast.Constant)
+        assert [s["name"] for s in json.loads(loads.args[0].value)] == [self.CRAFTED]
+
+    def test_crafted_camera_stays_data(self):
+        plain = _gen_script_for([{"name": "shot_010", "camera": "/cams/a"}])
+        crafted = _gen_script_for([{"name": "shot_010", "camera": self.CRAFTED}])
+        assert self._masked(crafted) == self._masked(plain)
