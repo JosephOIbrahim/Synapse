@@ -531,6 +531,7 @@ Detail you can come back to. Each block opens in place.
 - **Handed to you:** the panel's model no longer runs cooks, wedges, asset installs and edits, renders, farm jobs, file writes or Python nodes. It says so and offers what it can do instead.
 - **Local only:** turning it on forgets the keys the panel holds for services off this machine, including the TypeSafe session key. The few copies left in memory elsewhere are refused before any request.
 - **After each turn:** a self-check record, and a note under an answer the calls contradict.
+- **Generated code:** adding render passes and setting a prim active could turn a crafted value into Python, in 5.105.6 too. Both now quote every value, for every caller.
 
 [Full notes and limits](docs/releases/v5.105.7.md).
 
