@@ -56,12 +56,20 @@ def qt(monkeypatch, tmp_path):
     yield app
 
 
-def wait_until(app, predicate):
-    deadline = time.monotonic() + 4
+#: The most a Qt worker may take to settle. Only an upper bound: the wait ends
+#: as soon as the condition holds. Was 4 s; the three
+#: test_offline_timeout_and_tool_error_are_visible_and_can_recover cases failed
+#: in a full seat run under load (QThread start and the queued finished
+#: signals waited behind other work) and passed alone.
+SETTLE_SECONDS = 60.0
+
+
+def wait_until(app, predicate, timeout=SETTLE_SECONDS):
+    deadline = time.monotonic() + timeout
     while not predicate() and time.monotonic() < deadline:
         app.processEvents()
         time.sleep(0.005)
-    assert predicate(), "Qt worker did not settle within four seconds"
+    assert predicate(), "Qt worker did not settle within %.0f seconds" % timeout
     app.processEvents()
 
 
