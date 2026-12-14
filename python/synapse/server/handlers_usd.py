@@ -778,6 +778,9 @@ class UsdHandlerMixin:
         if purpose is not None:
             mods["purpose"] = purpose
         if active is not None:
+            # A real bool before it reaches the generated Python below; the
+            # string "false" reads as False, as for set_display.
+            active = _coerce_bool(active)
             mods["active"] = active
         if instanceable is not None:
             mods["instanceable"] = bool(instanceable)
@@ -812,7 +815,7 @@ class UsdHandlerMixin:
                 if purpose is not None:
                     lines.append(f"    UsdGeom.Imageable(prim).GetPurposeAttr().Set({repr(purpose)})")
                 if active is not None:
-                    lines.append(f"    prim.SetActive({active})")
+                    lines.append(f"    prim.SetActive({bool(active)})")
                 if instanceable is not None:
                     lines.append(f"    prim.SetInstanceable({bool(instanceable)})")
 

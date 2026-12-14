@@ -716,6 +716,43 @@ class TestConfigureRenderPasses:
         assert by_name["crypto_asset"]["source_name"] == "crypto_asset"
 
 
+class TestRenderPassNamesNeverBecomeCode:
+    """Pass values are written into a Python LOP's code. A value outside the
+    plain-name pattern is refused before any node is made; an accepted one is
+    written with repr()."""
+
+    CRAFTED = "x')\nimport os\n_=('"
+
+    def _mock(self, handler):
+        return TestConfigureRenderPasses()._setup_lop_mock(handler)
+
+    @pytest.mark.parametrize("field", ["name", "source_name", "data_type", "source_type"])
+    def test_a_crafted_value_is_refused_and_nothing_is_made(self, handler, field):
+        _, parent, _ = self._mock(handler)
+        spec = {"name": "x", field: self.CRAFTED}
+        with pytest.raises(ValueError, match="Couldn't add the render pass"):
+            handler._handle_configure_render_passes({"passes": [spec]})
+        parent.createNode.assert_not_called()
+
+    def test_a_crafted_string_pass_is_refused(self, handler):
+        _, parent, _ = self._mock(handler)
+        with pytest.raises(ValueError, match="Nothing was created"):
+            handler._handle_configure_render_passes({"passes": [self.CRAFTED]})
+        parent.createNode.assert_not_called()
+
+    def test_accepted_values_are_repr_quoted(self, handler):
+        import ast
+        _, _, py_lop = self._mock(handler)
+        handler._handle_configure_render_passes({"passes": [
+            "beauty", {"name": "my pass/a-b", "source_name": "albedo"}, {"name": "rgba", "source_name": "lpe:C",
+                                      "data_type": "color4f", "source_type": "lpe"}]})
+        code = py_lop.parm.return_value.set.call_args[0][0]
+        assert "rv.GetSourceNameAttr().Set('C')" in code
+        assert "UsdRender.Var.Define(stage, '/Render/rendersettings/my_pass_a-b')" in code
+        tree = ast.parse(code)
+        assert [n.names[0].name for n in tree.body if isinstance(n, ast.Import)] == ["hou"]
+
+
 def result_check(result, key, expected):
     """Utility to check a result dict key matches expected value."""
     return result.get(key) == expected

@@ -8,6 +8,7 @@ SynapseHandler class.
 
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Dict
@@ -84,6 +85,13 @@ from .handler_helpers import (
 # render_in_progress token instead of jamming the bridge's serial message
 # loop. Payload wait_budget_s overrides per call; 0 = return immediately.
 _RENDER_WAIT_BUDGET_S = 60.0
+
+# configure_render_passes writes each pass into the code of a Python LOP. A
+# render var's source name, data type and source type are plain tokens; a
+# pass name may also carry spaces, hyphens and slashes, which the prim name
+# replaces. Anything else is refused before any code is built.
+_RENDER_VAR_TOKEN_RE = re.compile(r"[A-Za-z0-9_:.]{1,128}")
+_PASS_NAME_RE = re.compile(r"[A-Za-z0-9_:. /-]{1,128}")
 
 # --- Main-thread marshal budgets (hdefereval self-deadlock fix) --------------
 # Every hou.* leg in this module marshals via server.main_thread.run_on_main,
@@ -2445,14 +2453,32 @@ class RenderHandlerMixin:
                 else:
                     continue
 
+                # These values become Python source that a Python LOP cooks,
+                # so each is checked against a plain-name pattern and quoted
+                # with repr(). A name with anything else is refused, never
+                # rewritten: nothing is created for any pass.
+                for label, value, pattern in (
+                        ("pass name", pass_name, _PASS_NAME_RE),
+                        ("source name", source_name, _RENDER_VAR_TOKEN_RE),
+                        ("data type", data_type, _RENDER_VAR_TOKEN_RE),
+                        ("source type", source_type, _RENDER_VAR_TOKEN_RE)):
+                    if not isinstance(value, str) or not pattern.fullmatch(value):
+                        raise ValueError(
+                            f"Couldn't add the render pass: its {label} "
+                            f"{value!r} may use only letters, digits, "
+                            "underscores, colons and dots"
+                            + (", spaces, hyphens and slashes"
+                               if pattern is _PASS_NAME_RE else "")
+                            + ". Nothing was created.")
+
                 safe_name = pass_name.replace("/", "_").replace(" ", "_")
                 prim_path = f"/Render/rendersettings/{safe_name}"
 
-                lines.append(f"# Render var: {pass_name}")
-                lines.append(f"rv = UsdRender.Var.Define(stage, '{prim_path}')")
-                lines.append(f"rv.GetSourceNameAttr().Set('{source_name}')")
-                lines.append(f"rv.GetDataTypeAttr().Set('{data_type}')")
-                lines.append(f"rv.GetSourceTypeAttr().Set('{source_type}')")
+                lines.append("# Render var")
+                lines.append(f"rv = UsdRender.Var.Define(stage, {prim_path!r})")
+                lines.append(f"rv.GetSourceNameAttr().Set({source_name!r})")
+                lines.append(f"rv.GetDataTypeAttr().Set({data_type!r})")
+                lines.append(f"rv.GetSourceTypeAttr().Set({source_type!r})")
                 lines.append("")
 
                 created_passes.append({

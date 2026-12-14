@@ -37,6 +37,10 @@ The full version-by-version history and per-tool capability detail. The [README]
   cooks, COP cooks, wedges, asset installs and edits, renders, farm, file writes, render passes) refused with a plain
   reason in every mode but unrestricted; Python nodes, code parms, code-running expressions and
   shell-command nodes likewise.
+- **Generated code.** `_handle_configure_render_passes` (`server/handlers_render.py`) refuses a
+  pass whose names are not plain names and quotes them with `repr()`; `_handle_modify_usd_prim`
+  (`server/handlers_usd.py`) reads `active` through `_coerce_bool`. Both wrote their input into
+  a Python LOP's code unquoted, in 5.105.6 too.
 - **Local only.** Turning it on forgets the panel's in-memory keys for services off this machine,
   including the TypeSafe session key (the few copies left elsewhere are refused before any
   request); discovery, Atlas, links, the scout download and the cloud check make

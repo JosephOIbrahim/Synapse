@@ -331,6 +331,33 @@ class TestModifyUsdPrimInstanceable:
         assert "SetInstanceable(False)" in code
 
 
+class TestModifyUsdPrimActive:
+    """``active`` is written into the code of a Python LOP; it reaches that
+    code as a real bool, so a crafted string is inert."""
+
+    def test_crafted_active_string_is_inert(self, handler):
+        import ast
+        _, _, py_lop = _setup_lop_mock(handler)
+        result = handler._handle_modify_usd_prim({
+            "prim_path": "/geo",
+            "active": "True)\nimport os\n_=(1",
+        })
+        code = _last_python_code(py_lop)
+        assert "import os" not in code
+        assert "prim.SetActive(True)" in code
+        assert result["modifications"]["active"] is True
+        tree = ast.parse(code)
+        assert not [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
+                    and any(a.name == "os" for a in n.names)]
+
+    @pytest.mark.parametrize("value,expected", [
+        (False, "False"), ("false", "False"), ("0", "False"), (True, "True"), ("yes", "True")])
+    def test_active_reads_as_a_bool(self, handler, value, expected):
+        _, _, py_lop = _setup_lop_mock(handler)
+        handler._handle_modify_usd_prim({"prim_path": "/World/asset", "active": value})
+        assert "prim.SetActive(%s)" % expected in _last_python_code(py_lop)
+
+
 class TestSetPayloadLoadstate:
     def test_unload_action(self, handler):
         _, _, py_lop = _setup_lop_mock(handler)

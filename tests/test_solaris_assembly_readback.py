@@ -133,3 +133,26 @@ def test_later_layout_callback_cannot_stale_a_verified_receipt(scene, monkeypatc
                         lambda *args, **kwargs: b.links.update({0: (a, 1)}))
     with pytest.raises(SynapseUserError, match="[Cc]onnection"):
         run()
+
+
+def test_crafted_aov_passes_through_assemble_chain_build_no_code(scene, monkeypatch):
+    """assemble_chain hands aov_passes to configure_render_passes in-process,
+    past the panel's blocked list. The handler refuses a crafted name before
+    it makes the Python LOP, and assemble_chain reports it as a warning."""
+    from synapse.server import handlers_render as render
+    _a, _b, _run, _ = scene
+    made = []
+    monkeypatch.setattr(render, "HOU_AVAILABLE", True)
+
+    class Both(assembly.SolarisAssembleMixin, render.RenderHandlerMixin):
+        def _resolve_lop_node(self, path=None):
+            return SimpleNamespace(parent=lambda: SimpleNamespace(
+                createNode=lambda *a: made.append(a)))
+
+    crafted = [{"name": "x", "source_name": "x')\nimport os\n_=('"}]
+    result = Both()._handle_solaris_assemble_chain(
+        {"parent": "/stage", "mode": "nodes", "sort": False,
+         "nodes": ["/stage/a", "/stage/b"], "aov_passes": crafted})
+    assert made == []
+    assert "aov_passes" not in result
+    assert "Couldn't add the render pass" in result["aov_warning"]
