@@ -1,0 +1,40 @@
+{
+  "version": "5.105.7",
+  "review": "REL-5.105.7-SCOPED-CODE-CHALLENGE-THREE-PASSES-PLUS-TWO-LANE-REVIEWS",
+  "reviewer": "One independent read-only Claude Code review agent, three passes on its own detached worktree (2026-12-14 UTC): pass 1 on 85b98469, pass 2 on 0c413799, pass 3 on aaa263e8; plus two earlier lane reviews (Local Only, menu read-back) whose reviewed commits are in the range as rebased copies",
+  "reviewed_date": "2026-12-14",
+  "verdict": "Pass 1 BLOCKER FOUND (configure_render_passes wrote names into Python unquoted; pre-existing since 5.105.6). Pass 2 NOT CLOSED (assemble_chain aov_passes reached the same handler; modify_usd_prim active unquoted). Pass 3 on aaa263e8: NO BLOCKER in the fix; its one should-fix (light path expression sources refused) fixed in 818a6eee and pinned by a test. passed=true records that closure for the areas listed in coverage, not a review of the whole range",
+  "passed": true,
+  "commit_range": "47d4730624bb12e372927f12a0cf3ee4b44ecebc..818a6eee6c1376e7b1df7e39b672c8aacd36d208",
+  "coverage": {
+    "pass_1_areas": "worker_policy blocked list, Python/shell node block and request-scoped delete; locked HDA editing and request-scoped unlock; RBAC on both transports and the panel identity token; history_view compaction (plus 56bc54fb, 08f5f61d); progress_watch stop rule; installer native_policy, setup_cli and Synapse.iss; 1f03b154. 29 test files, 1,248 passed, 0 failed",
+    "pass_2": "0c413799 panel block confirmed on direct and gateway calls in four modes; found two further routes (assemble_chain aov_passes, modify_usd_prim active)",
+    "pass_3": "aaa263e8 handler fix run against stand-in hou on all three routes: refused or inert; sweep table spot-checked (3 rows agreed, 2 rows added); 201 tests passed",
+    "lane_review_local_only": "REVIEW_localonly-fix_36a6647a.md (range 91c74eef..36a6647a, follow-up on 27fb5e95: no new blocker). Its 25 commits are in this range by patch-id; 27fb5e95 = eef24f67",
+    "lane_review_menu_readback": "REVIEW_menu-readback_e181c779_plus_3d37e095.md (range 80003b8f..e181c779 + 3d37e095, no blocker). Its 4 commits are in this range by patch-id; 3d37e095 = 1d49dae2",
+    "release_text": "three sentence-check rounds on the release text of 85b98469, ending clean; the added text in aaa263e8 and 818a6eee was written against the code and not separately reviewed",
+    "not_reviewed": "the rest of the 165 non-merge commits in the range (latency, reply shaping, small prompt, lookup compaction, telemetry stripping, menu read-back follow-ups, chat view, docs) had no independent code review; they are covered only by the test suites and the live panel check"
+  },
+  "finding_summary": {
+    "code_findings_fixed": "0c413799, aaa263e8, 818a6eee: configure_render_passes quotes every value and checks names; modify_usd_prim active coerced to bool; the panel also refuses configure_render_passes",
+    "code_findings_accepted": [
+      "handlers_tops/render_sequence.py shot list inside triple quotes (panel blocked; quarantined folder; 5.105.8)",
+      "houdini_hda_promote_parm accepts a model-written Python callback (panel blocked; 5.105.8)",
+      "routing recipe templates .format() into quoted Python (dormant; 5.105.8)",
+      "history_view compaction can cut past a long current ask (should-fix; 5.105.8)",
+      "progress_watch counts memory and decide tools as writes that make no progress (should-fix; 5.105.8)",
+      "worker_policy comment says unrestricted mode skips the delete scope; the server still refuses (fails closed; 5.105.8)",
+      "nits: capability_view history line; native_policy int() on a version part; Synapse.iss label overlap; set_payload_loadstate bool('false')"
+    ],
+    "accepted_limits": [
+      "the limits in docs/releases/v5.105.7.md, including the tops_render_sequence line"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "stock_suite": "818a6eee, single run 2026-12-14 01:56-02:09Z: 15,939 passed, 0 failed",
+    "seat_suites": "85b98469 under hython 22.0.400 (16,088 passed, 98 failed, 4 errors; 3 new vs published, all doctor_button, each passing 3/3 alone) and 22.0.429 (16,084 passed, 98 failed, 4 errors; 1 new vs the 5.105.6 evidence run, also failing on published 22.0.400). Not rerun on 818a6eee",
+    "live_check": "n2S build (code as 85b98469) in Houdini 22.0.400, 2026-12-14 ~00:20Z: menu token write PASS, scoped delete PASS, recap PASS; one wrong menu label; rel-51057/LIVE_CHECK.md",
+    "setup": "SYNAPSE-5.105.7-Setup.exe from 818a6eee, sha256 e9f6a271ec2e4a09ffe176e73e7e7108dff5b9d8bcddbdba917a780253601b8d, payload 5.105.7-4599eec835f7398f; on 22.0.400 and 22.0.429: A 19/19, B 12/12, C 18/19 (known per-user registration precondition), D2 and D PASS; installer unit tests 107/107; real seat unchanged",
+    "after_the_build": "this record's commit changes only harness/notes/release-5.105.7/. Setup's payload carries none of it"
+  }
+}
