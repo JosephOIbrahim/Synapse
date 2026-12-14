@@ -33,8 +33,8 @@ The full version-by-version history and per-tool capability detail. The [README]
   `replace: true`; `houdini_set_parm` takes `flags`; a partial tuple write returns
   `tuple_values`; a menu parm written by its token reads back as landed; `server/stage_noop.py`
   (new) notes a write that changed nothing, without failing it.
-- **Handed to the artist.** `PANEL_BLOCKED_TOOLS` in `panel/worker_policy.py`: 26 tools (TOP
-  cooks, COP cooks, wedges, asset installs and edits, renders, farm, file writes) refused with a plain
+- **Handed to the artist.** `PANEL_BLOCKED_TOOLS` in `panel/worker_policy.py`: 27 tools (TOP
+  cooks, COP cooks, wedges, asset installs and edits, renders, farm, file writes, render passes) refused with a plain
   reason in every mode but unrestricted; Python nodes, code parms, code-running expressions and
   shell-command nodes likewise.
 - **Local only.** Turning it on forgets the panel's in-memory keys for services off this machine,

@@ -520,6 +520,13 @@ PANEL_BLOCKED_TOOLS = {
     "synapse_farm_submit": _FARM,         # renders on the farm
     "synapse_write_report": _FILES,       # writes a file to the reports dir
     "synapse_solaris_shotsetup_karma_xpu": _FILES,  # writes .usd layer files
+    # Its handler writes the pass names into the code of a Python LOP and
+    # cooks it, without quoting them (handlers_render.py
+    # _handle_configure_render_passes), so a crafted name runs Python. Held
+    # for the panel until the handler quotes or checks its names.
+    "synapse_configure_render_passes": (
+        "I can't add render passes from the panel. Add the Render Var LOPs "
+        "yourself, or ask me which passes and sources to use."),
 }
 
 

@@ -630,7 +630,6 @@ _JOE_NAMED = ("tops_cook_node", "tops_generate_items", "houdini_wedge",
 _DISK_WORK = __import__("re").compile(
     r"cook|render|wedge|hda_|bake|export|save|package|write|farm")
 KEPT_FOR_THE_PANEL = {
-    "synapse_configure_render_passes": "authors RenderVar prims; renders nothing",
     "houdini_render_settings": "reads or sets ROP parameters; renders nothing",
     "tops_get_cook_stats": "read",
     "tops_cancel_cook": "stops a cook; starts none",
@@ -696,6 +695,23 @@ def test_cops_temporal_analysis_is_refused_and_not_marked_read_only(h, monkeypat
     assert result["is_error"] is True and calls == [] and reason in result["content"]
     entry = next(e for e in TOOL_DEFS if e[0] == "cops_temporal_analysis")
     assert entry[5] is False
+
+
+@pytest.mark.parametrize("mode", _BLOCKING_MODES)
+def test_render_passes_with_a_crafted_name_never_reach_the_handler(h, monkeypatch, mode):
+    """Its handler writes pass names into the code of a Python LOP and cooks
+    it without quoting them, so this source_name would run Python. The panel
+    refuses the tool before dispatch, whatever the names are."""
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", mode)
+    reason = wp.PANEL_BLOCKED_TOOLS["synapse_configure_render_passes"]
+    assert reason == ("I can't add render passes from the panel. Add the Render "
+                      "Var LOPs yourself, or ask me which passes and sources to use.")
+    crafted = {"passes": [{"name": "x", "source_name": "x')\nimport os\n_=('"}]}
+    assert wp.is_tool_allowed_for_worker("synapse_configure_render_passes", tool_input=crafted) == (False, reason)
+    result, calls = h.direct("synapse_configure_render_passes", crafted)
+    assert result["is_error"] is True and calls == [] and reason in result["content"]
+    gated, calls = h.via_gateway("synapse_configure_render_passes", crafted)
+    assert gated["is_error"] is True and calls == []
 
 
 @pytest.mark.parametrize("mode", _BLOCKING_MODES)
