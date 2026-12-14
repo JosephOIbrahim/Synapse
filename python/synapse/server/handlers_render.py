@@ -86,12 +86,15 @@ from .handler_helpers import (
 # loop. Payload wait_budget_s overrides per call; 0 = return immediately.
 _RENDER_WAIT_BUDGET_S = 60.0
 
-# configure_render_passes writes each pass into the code of a Python LOP. A
-# render var's source name, data type and source type are plain tokens; a
-# pass name may also carry spaces, hyphens and slashes, which the prim name
-# replaces. Anything else is refused before any code is built.
+# configure_render_passes writes each pass into the code of a Python LOP, and
+# every value is quoted with repr(). A pass name also becomes a prim name, so
+# it is letters, digits and underscores (spaces and slashes become
+# underscores). Data and source types are plain tokens. A source name may be a
+# light path expression, so it is any printable ASCII without a line break.
+# Anything else is refused before any code is built.
 _RENDER_VAR_TOKEN_RE = re.compile(r"[A-Za-z0-9_:.]{1,128}")
-_PASS_NAME_RE = re.compile(r"[A-Za-z0-9_:. /-]{1,128}")
+_PASS_NAME_RE = re.compile(r"[A-Za-z0-9_ /]{1,128}")
+_SOURCE_NAME_RE = re.compile(r"[\x20-\x7e]{1,256}")
 
 # --- Main-thread marshal budgets (hdefereval self-deadlock fix) --------------
 # Every hou.* leg in this module marshals via server.main_thread.run_on_main,
@@ -2459,17 +2462,20 @@ class RenderHandlerMixin:
                 # rewritten: nothing is created for any pass.
                 for label, value, pattern in (
                         ("pass name", pass_name, _PASS_NAME_RE),
-                        ("source name", source_name, _RENDER_VAR_TOKEN_RE),
+                        ("source name", source_name, _SOURCE_NAME_RE),
                         ("data type", data_type, _RENDER_VAR_TOKEN_RE),
                         ("source type", source_type, _RENDER_VAR_TOKEN_RE)):
                     if not isinstance(value, str) or not pattern.fullmatch(value):
+                        allowed = {
+                            _PASS_NAME_RE: "letters, digits, underscores, "
+                                           "spaces and slashes",
+                            _SOURCE_NAME_RE: "printable characters on one line",
+                        }.get(pattern, "letters, digits, underscores, colons "
+                                       "and dots")
                         raise ValueError(
                             f"Couldn't add the render pass: its {label} "
-                            f"{value!r} may use only letters, digits, "
-                            "underscores, colons and dots"
-                            + (", spaces, hyphens and slashes"
-                               if pattern is _PASS_NAME_RE else "")
-                            + ". Nothing was created.")
+                            f"{value!r} may use only {allowed}. "
+                            "Nothing was created.")
 
                 safe_name = pass_name.replace("/", "_").replace(" ", "_")
                 prim_path = f"/Render/rendersettings/{safe_name}"

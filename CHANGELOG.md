@@ -37,8 +37,9 @@ The full version-by-version history and per-tool capability detail. The [README]
   cooks, COP cooks, wedges, asset installs and edits, renders, farm, file writes, render passes) refused with a plain
   reason in every mode but unrestricted; Python nodes, code parms, code-running expressions and
   shell-command nodes likewise.
-- **Generated code.** `_handle_configure_render_passes` (`server/handlers_render.py`) refuses a
-  pass whose names are not plain names and quotes them with `repr()`; `_handle_modify_usd_prim`
+- **Generated code.** `_handle_configure_render_passes` (`server/handlers_render.py`) quotes every
+  pass value with `repr()` and refuses a pass name that is not a valid prim name, a type that is
+  not a plain token, or a source name that is not printable on one line; `_handle_modify_usd_prim`
   (`server/handlers_usd.py`) reads `active` through `_coerce_bool`. Both wrote their input into
   a Python LOP's code unquoted, in 5.105.6 too.
 - **Local only.** Turning it on forgets the panel's in-memory keys for services off this machine,

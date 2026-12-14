@@ -744,11 +744,13 @@ class TestRenderPassNamesNeverBecomeCode:
         import ast
         _, _, py_lop = self._mock(handler)
         handler._handle_configure_render_passes({"passes": [
-            "beauty", {"name": "my pass/a-b", "source_name": "albedo"}, {"name": "rgba", "source_name": "lpe:C",
-                                      "data_type": "color4f", "source_type": "lpe"}]})
+            "beauty", {"name": "my pass/a", "source_name": "albedo"},
+            {"name": "diff_lpe", "source_name": "C<RD>.*L'\"", "data_type": "color3f",
+             "source_type": "lpe"}]})
         code = py_lop.parm.return_value.set.call_args[0][0]
         assert "rv.GetSourceNameAttr().Set('C')" in code
-        assert "UsdRender.Var.Define(stage, '/Render/rendersettings/my_pass_a-b')" in code
+        assert "UsdRender.Var.Define(stage, '/Render/rendersettings/my_pass_a')" in code
+        assert "Set('C<RD>.*L\\'\"')" in code
         tree = ast.parse(code)
         assert [n.names[0].name for n in tree.body if isinstance(n, ast.Import)] == ["hou"]
 
