@@ -351,7 +351,8 @@ class TestModifyUsdPrimActive:
                     and any(a.name == "os" for a in n.names)]
 
     @pytest.mark.parametrize("value,expected", [
-        (False, "False"), ("false", "False"), ("0", "False"), (True, "True"), ("yes", "True")])
+        (False, "False"), ("false", "False"), ("0", "False"), (0, "False"), ("off", "False"),
+        (True, "True"), ("true", "True"), (1, "True"), ("yes", "True"), ("True", "True")])
     def test_active_reads_as_a_bool(self, handler, value, expected):
         _, _, py_lop = _setup_lop_mock(handler)
         handler._handle_modify_usd_prim({"prim_path": "/World/asset", "active": value})

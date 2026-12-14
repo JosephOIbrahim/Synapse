@@ -1087,3 +1087,61 @@ class TestRenderDiagnosticChecklist:
         result = self.helpers._render_diagnostic_checklist(node)
         # output_path_exists depends on actual filesystem — just check the key exists
         assert "output_path_exists" in result
+
+
+class TestRenderPassOrdinaryValuesUnchanged:
+    """Ordinary and real-world values are accepted after the quoting fix, and
+    each lands in the generated code as the same literal the unquoted code
+    wrote, so the stage it builds is unchanged."""
+
+    SOURCES = ["C", "Ci", "N", "P", "depth", "direct_diffuse", "albedo",
+               "lpe:C<RD>.*L", "C<TD>[LO]", "lpe:C.*", "lpe:CV.*L", "lpe:C<RS>[LO]",
+               "primvars:Cd", "Cf+Af"]
+
+    @pytest.mark.parametrize("source", SOURCES)
+    def test_a_real_source_is_accepted_and_written_as_before(self, handler, source):
+        _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
+        source_type = "lpe" if "<" in source or source.startswith("lpe:") else "raw"
+        result = handler._handle_configure_render_passes({"passes": [
+            {"name": "aov_1", "source_name": source, "data_type": "color3f",
+             "source_type": source_type}]})
+        assert result["passes"][0]["source_name"] == source
+        code = py_lop.parm.return_value.set.call_args[0][0]
+        assert f"rv.GetSourceNameAttr().Set('{source}')" in code
+        assert f"rv.GetSourceTypeAttr().Set('{source_type}')" in code
+
+    @pytest.mark.parametrize("data_type", ["color3f", "color4f", "float", "float2",
+                                           "float3", "normal3f", "point3f", "vector3f", "int"])
+    def test_every_common_data_type_is_accepted(self, handler, data_type):
+        _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
+        handler._handle_configure_render_passes({"passes": [
+            {"name": "aov_1", "source_name": "N", "data_type": data_type}]})
+        assert f"rv.GetDataTypeAttr().Set('{data_type}')" in py_lop.parm.return_value.set.call_args[0][0]
+
+    def test_every_preset_still_builds(self, handler):
+        _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
+        presets = ["beauty", "diffuse", "direct_diffuse", "indirect_diffuse", "specular",
+                   "direct_specular", "indirect_specular", "emission", "sss", "normal",
+                   "depth", "position", "albedo", "motion", "crypto_material",
+                   "crypto_object", "crypto_asset"]
+        result = handler._handle_configure_render_passes({"passes": presets})
+        assert result["pass_count"] == len(presets)
+        code = py_lop.parm.return_value.set.call_args[0][0]
+        for name in presets:
+            assert f"UsdRender.Var.Define(stage, '/Render/rendersettings/{name}')" in code
+
+    @pytest.mark.parametrize("name,prim", [("My Pass", "My_Pass"), ("fx/smoke", "fx_smoke"),
+                                           ("aov2", "aov2")])
+    def test_spaces_and_slashes_in_a_pass_name_still_become_underscores(self, handler, name, prim):
+        _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
+        handler._handle_configure_render_passes({"passes": [{"name": name, "source_name": "C"}]})
+        assert f"'/Render/rendersettings/{prim}'" in py_lop.parm.return_value.set.call_args[0][0]
+
+    @pytest.mark.parametrize("name", ["my-pass", "crypto.obj", "a:b"])
+    def test_a_name_that_is_no_prim_name_is_refused_up_front(self, handler, name):
+        """Before the fix these built a LOP whose cook failed on an invalid
+        prim name; now nothing is made."""
+        _, parent, _ = TestConfigureRenderPasses()._setup_lop_mock(handler)
+        with pytest.raises(ValueError, match="pass name"):
+            handler._handle_configure_render_passes({"passes": [{"name": name, "source_name": "C"}]})
+        parent.createNode.assert_not_called()
