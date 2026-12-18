@@ -44,8 +44,8 @@ class _Node:
     def parent(self):
         return None
 
-    def layoutChildren(self):
-        pass
+    def layoutChildren(self, *, items):
+        self.laid_out = tuple(items)
 
     def setUserData(self, *a):
         pass
@@ -56,7 +56,7 @@ def test_missing_material_parm_is_reported(monkeypatch):
     comp = _Node("componentbuilder", "comp", children=[mat])
     fake_hou = SimpleNamespace(
         node=lambda path: comp,
-        copyNodesTo=lambda nodes, parent: [mat],
+        copyNodesTo=lambda nodes, parent: [_Node("componentmaterial", "copy")],
         undos=SimpleNamespace(group=lambda label: contextlib.nullcontext()),
     )
     monkeypatch.setattr(cv, "hou", fake_hou)
@@ -71,3 +71,5 @@ def test_missing_material_parm_is_reported(monkeypatch):
 
     assert result["status"] == "created"
     assert result["parms_missed"] == ["componentmaterial.nope"]
+    assert [item.name() for item in comp.laid_out] == ["mat_a", "mat_b"]
+    assert mat.name() == "componentmaterial1" and mat not in comp.laid_out

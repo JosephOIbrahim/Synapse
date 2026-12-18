@@ -434,3 +434,119 @@ def test_the_store_is_bounded_and_evicts_settled_batches_first():
     assert store.get("settled") is None, "a settled batch is evicted first"
     assert store.get("running") is running, "an in-flight batch is kept"
     assert store.get("newest") is not None
+
+
+@pytest.mark.parametrize("nested", [False, True])
+@pytest.mark.parametrize("stop", [False, True])
+def test_partial_change_stops_even_a_nested_batch_and_cannot_be_replayed(monkeypatch, nested, stop):
+    from synapse.core.created_nodes import warn_partial
+    from synapse.server.handlers import _batch_store
+
+    def partial(_payload):
+        exc = RuntimeError("packaging failed")
+        warn_partial(exc, "Check the file and installed definition.")
+        raise exc
+
+    def sub(payload):
+        return handler._handle_batch_commands(payload)
+
+    _, handler, registry = _make(monkeypatch, {
+        "batch_commands": sub, "package": partial, "after": lambda p: {"done": True},
+    })
+    step = {"type": "package", "payload": {"index": 0}}
+    later = {"type": "after", "payload": {"index": 1}}
+    if nested:
+        step = {"type": "batch_commands", "payload": {
+            "batch_id": "child-partial", "commands": [step, later]}}
+    batch = {"commands": [step, later], "batch_id": "outer-partial", "stop_on_error": stop}
+    first = handler._handle_batch_commands(batch)
+    again = handler._handle_batch_commands(batch)
+    assert _indices(registry) == [0]
+    for receipt in (first, again):
+        assert receipt["statuses"] == ["unknown", "not_run"]
+        assert receipt["results"] == [None, None] and receipt["resumed"] == []
+        assert receipt["batch_status"] != "complete"
+        message = receipt["errors"][0]
+        assert "packaging failed" in message and "installed definition" in message
+        assert "Changes may remain" in message and "not re-run" in message.lower()
+    record = _batch_store(handler).get_or_create(batch["batch_id"], batch["commands"])
+    assert record.error(0) == first["errors"][0] == again["errors"][0]
+    assert record.snapshot()["unknown_steps"] == [0]
+
+
+def test_prewrite_validation_can_retry_and_a_completed_sibling_is_not_repeated(monkeypatch):
+    def first_invalid(_payload):
+        if _indices(registry).count(0) == 1:
+            raise ValueError("missing name")
+        return {"valid": True}
+
+    _, handler, registry = _make(monkeypatch, {
+        "validate": first_invalid, "after": lambda p: {"done": True},
+    })
+    batch = {"commands": [{"type": "validate", "payload": {"index": 0}},
+                          {"type": "after", "payload": {"index": 1}}],
+             "batch_id": "validation"}
+    first = handler._handle_batch_commands(batch)
+    assert first["statuses"] == ["error", "ok"] and "missing name" in first["errors"][0]
+    again = handler._handle_batch_commands(batch)
+    assert again["statuses"] == ["ok", "ok"] and again["resumed"] == [1]
+    assert _indices(registry) == [0, 1, 0]
+
+
+@pytest.mark.parametrize("partial", [True, False])
+def test_nested_group_close_failure_keeps_uncertain_step_stopped(monkeypatch, partial):
+    import contextlib
+    from synapse.core.created_nodes import warn_partial
+
+    depth = 0
+
+    @contextlib.contextmanager
+    def group(_name):
+        nonlocal depth
+        depth += 1
+        try:
+            yield
+            if depth == 2:
+                raise RuntimeError("child close failed")
+        finally:
+            depth -= 1
+
+    def change(_payload):
+        if partial:
+            exc = RuntimeError("asset save failed")
+            warn_partial(exc, "Inspect installed definitions.")
+            raise exc
+        return {"applied": True}
+
+    mod, handler, registry = _make(monkeypatch, {"change": change, "later": lambda p: {}})
+    registry._behaviours["batch_commands"] = handler._handle_batch_commands
+    monkeypatch.setattr(mod, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(mod, "hou", SimpleNamespace(undos=SimpleNamespace(group=group)), raising=False)
+    batch = {"batch_id": "group-close", "commands": [
+        {"type": "batch_commands", "payload": {
+            "commands": [{"type": "change", "payload": {"index": 0}}]}},
+        {"type": "later", "payload": {"index": 1}}]}
+    failed = handler._handle_batch_commands(batch)
+    again = handler._handle_batch_commands(batch)
+    assert _indices(registry) == [0] and failed["statuses"] == ["unknown", "not_run"]
+    assert "child close failed" in failed["errors"][0] and failed["errors"] == again["errors"]
+    if partial:
+        assert "asset save failed" in failed["errors"][0] and "installed definitions" in failed["errors"][0]
+
+
+def test_nested_read_followed_by_prewrite_validation_remains_retryable(monkeypatch):
+    def validate(_payload):
+        if _indices(registry).count(1) == 1:
+            raise ValueError("missing field")
+        return {"valid": True}
+
+    _, handler, registry = _make(monkeypatch, {"get_parm": lambda p: {"value": 1}, "validate": validate})
+    registry._behaviours["batch_commands"] = handler._handle_batch_commands
+    batch = {"batch_id": "read-before-val", "commands": [
+        {"type": "batch_commands", "payload": {"batch_id": "child-val", "commands": [
+            {"type": "get_parm", "payload": {"index": 0}},
+            {"type": "validate", "payload": {"index": 1}}]}}]}
+    first = handler._handle_batch_commands(batch)
+    again = handler._handle_batch_commands(batch)
+    assert first["statuses"] == ["error"] and "missing field" in first["errors"][0]
+    assert again["statuses"] == ["ok"] and _indices(registry) == [0, 1, 1]

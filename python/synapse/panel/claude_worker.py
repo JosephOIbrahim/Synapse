@@ -1226,9 +1226,11 @@ class ClaudeWorker(QThread):
                         sort_keys=True)}
 
         # A refusal must not prompt an alternate mutation in the same turn.
-        from synapse.core.manual_history import STOP as history_stop, includes_history
+        from synapse.core.manual_history import STOP as history_stop, includes_history, refusal_result
         if includes_history(tool_name, tool_input):
             self._history_held = True
+        history_held = getattr(self, "_history_held", False) is True
+        policy_reason = None
 
         # --- Allowlist gate (load-bearing security check) ---
         # The autonomous worker has no human in the loop. Deny anything outside
@@ -1239,17 +1241,15 @@ class ClaudeWorker(QThread):
                 tool_name, request_scope=getattr(self, "_request_scope", None),
                 tool_input=tool_input)
             if not allowed:
-                summary = json.dumps(tool_input, default=str)[:120] if tool_input else ""
-                self.tool_status.emit(tool_name, "error", reason)
-                return denial_tool_result(tool_use_id, tool_name, reason)
+                if not history_held:
+                    self.tool_status.emit(tool_name, "error", reason)
+                    return denial_tool_result(tool_use_id, tool_name, reason)
+                # Preserve the policy refusal without inviting another route.
+                policy_reason = reason
 
-        if getattr(self, "_history_held", False) is True:
+        if history_held:
             self.tool_status.emit(tool_name, "error", history_stop)
-            return {"type": "tool_result", "tool_use_id": tool_use_id,
-                    "is_error": True, "content": json.dumps({
-                        "error": history_stop, "outcome": "refused",
-                        "dispatched": "no", "reason": "history_unavailable"},
-                        sort_keys=True)}
+            return refusal_result(tool_use_id, policy_reason)
 
         # The gateway re-enters here with the actual inner tool. Preserve the
         # existing policy, then stop a repeat before either transport can run.

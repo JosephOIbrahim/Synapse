@@ -1640,7 +1640,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             raise ValueError("Use render preparation, submission and status tools as separate requests, outside a scene-edit batch.")
         from synapse.core.manual_history import STOP, includes_history
         if includes_history("batch_commands", payload):
-            raise ValueError("History commands are unavailable inside or outside a batch. " + STOP)
+            raise HistoryScopeRefused("History commands are unavailable inside or outside a batch. " + STOP)
 
         stop_on_error = payload.get("stop_on_error", False)
 
@@ -1701,6 +1701,28 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     errors.append("Step %d: not run -- the batch stopped "
                                   "before issuing it." % index)
 
+            def _may_have_applied(steps, states):
+                # Read-only completions before a validation error do not
+                # make the validation itself unsafe to retry.
+                for index, state in enumerate(states):
+                    if state == STATUS_UNKNOWN:
+                        return True
+                    if state == STATUS_OK:
+                        if index >= len(steps) or not isinstance(steps[index], dict):
+                            return True
+                        if steps[index].get("type") not in _READ_ONLY_COMMANDS:
+                            return True
+                return False
+
+            def _stop_uncertain(index, detail):
+                # Keep the original reason on same-id retries. Never hide
+                # cleanup residue behind a generic timeout diagnosis.
+                receipts.finish_unknown(index, detail)
+                results.append(None)
+                statuses.append(STATUS_UNKNOWN)
+                errors.append(detail)
+                _stop_remaining(index + 1)
+
             def _run_batch():
                 # R-012: every alias that resolve_param() maps to the execute
                 # handlers' undo toggle. Read live from the alias table, so a
@@ -1719,19 +1741,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         resumed.append(i)
                         continue
                     if state in (STATUS_IN_PROGRESS, STATUS_UNKNOWN):
-                        # It was mid-flight when an earlier attempt's caller
-                        # stopped waiting and no outcome was recorded. It may
-                        # have mutated, so it is NOT re-run; stopping here also
-                        # avoids applying later steps that may depend on it.
-                        note = ("Step %d: state unknown — an earlier attempt "
-                                "had it in flight when its caller stopped "
-                                "waiting. Not re-run: it may already have "
-                                "changed the scene." % i)
-                        receipts.finish_unknown(i, note)
-                        results.append(None)
-                        statuses.append(STATUS_UNKNOWN)
-                        errors.append(note)
-                        _stop_remaining(i + 1)
+                        detail = receipts.error(i) if state == STATUS_UNKNOWN else None
+                        _stop_uncertain(i, detail or (
+                            "Step %d: state unknown — an earlier attempt had it in flight "
+                            "when its caller stopped waiting. Not re-run: it may already "
+                            "have changed the scene." % i))
                         break
                     if deadline is not None and time.monotonic() >= deadline:
                         # The caller has stopped waiting. The in-flight step is
@@ -1777,24 +1791,57 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         result = self._registry.invoke(
                             cmd_type, cmd_payload, ctx=batch_ctx,
                         )
+                        if (cmd_type == "batch_commands" and isinstance(result, dict)
+                                and result.get("batch_status") in ("partial", "stopped", "in_progress")):
+                            # A child can have applied steps even though its own
+                            # dispatcher returned normally. A new child id on
+                            # retry would replay those steps.
+                            states = result.get("statuses") or []
+                            details = result.get("errors") or []
+                            inner = next((d for state, d in zip(states, details)
+                                          if state == STATUS_UNKNOWN and d), None)
+                            if not inner:
+                                inner = next((d for d in details if d), "Incomplete nested batch.")
+                            if _may_have_applied(cmd_payload.get("commands") or [], states):
+                                _stop_uncertain(i, f"Step {i}: nested batch not re-run. {inner}")
+                                break
+                            # No applied or uncertain step. Keep ordinary
+                            # validation errors retryable.
+                            raise ValueError(inner)
                         receipts.finish_ok(i, result)
                         results.append(result)
                         statuses.append(STATUS_OK)
                         errors.append(None)
                     except Exception as e:
-                        receipts.finish_error(i, f"Step {i}: {e}")
+                        detail = f"Step {i}: {failure_text(e)}"
+                        if getattr(e, "synapse_partial", None):
+                            _stop_uncertain(i, detail + " Step not re-run while this batch receipt is retained.")
+                            break
+                        receipts.finish_error(i, detail)
                         results.append(None)
                         statuses.append(STATUS_ERROR)
-                        errors.append(f"Step {i}: {e}")
+                        errors.append(detail)
                         if stop_on_error:
                             break
 
             if HOU_AVAILABLE:
                 # R-012: not conditional on the payload's `atomic` -- see the
                 # handler docstring. A model-reachable batch may not skip the
-                # group that makes its work one artist Ctrl+Z.
-                with hou.undos.group("synapse_batch"):
-                    _run_batch()
+                # group that keeps the edits together for the artist.
+                try:
+                    with hou.undos.group("synapse_batch"):
+                        _run_batch()
+                except Exception as exc:
+                    # A group can fail on exit after a child wrote to the
+                    # scene. Preserve its warning across the parent boundary
+                    # even when the child has no explicit batch id.
+                    snapshot = receipts.snapshot()
+                    states = [step["status"] for step in snapshot["steps"]]
+                    if _may_have_applied(commands, states):
+                        warning = next((receipts.error(i) for i in snapshot["unknown_steps"]
+                                        if receipts.error(i)), "")
+                        warn_partial(exc, warning)
+                    raise
             else:
                 _run_batch()
 

@@ -42,6 +42,7 @@ import logging
 import re
 from copy import deepcopy
 
+from synapse.core import manual_history
 from synapse.panel.worker_policy import (
     GATEWAY_TOOLS,
     denial_tool_result,
@@ -336,19 +337,31 @@ def _prepare(worker, block) -> dict:
         except Exception as exc:  # noqa: BLE001 -- status is display only
             logger.debug("gateway status not shown: %s", exc)
 
-    # A gateway call made by the gateway is refused, whatever its arguments.
-    if getattr(worker, "_gateway_depth", 0):
-        reason = "the tool gateway cannot call itself"
+    # The outer policy can stop the call before worker re-entry. Recognize
+    # the same bounded arguments here so that refusal still holds the turn.
+    inner_args = None
+    if tool_name == CALL_TOOL:
+        inner_args = _parse_args(tool_input.get("args"))
+        if manual_history.includes_history(tool_input.get("name"), inner_args):
+            worker._history_held = True
+
+    def _deny(reason):
+        if getattr(worker, "_history_held", False) is True:
+            _emit("error", manual_history.STOP)
+            return manual_history.refusal_result(tool_use_id, reason)
         _emit("error", reason)
         return denial_tool_result(tool_use_id, tool_name, reason)
+
+    # A gateway call made by the gateway is refused, whatever its arguments.
+    if getattr(worker, "_gateway_depth", 0):
+        return _deny("the tool gateway cannot call itself")
 
     # The gateway tool itself meets the worker policy: the allowlist ceiling
     # applies, and demo and proposal modes refuse it.
     if getattr(worker, "_enforce_worker_policy", True):
         allowed, reason = is_gateway_allowed_for_worker(tool_name)
         if not allowed:
-            _emit("error", reason)
-            return denial_tool_result(tool_use_id, tool_name, reason)
+            return _deny(reason)
 
     if tool_name == FIND_TOOL:
         text, is_error = find_result_text(tool_input.get("query"),
@@ -367,8 +380,10 @@ def _prepare(worker, block) -> dict:
         reason = "the tool gateway cannot call itself"
         _emit("error", reason)
         return denial_tool_result(tool_use_id, inner_name, reason)
-    inner_args = _parse_args(tool_input.get("args"))
     if inner_args is None:
+        if getattr(worker, "_history_held", False) is True:
+            _emit("error", manual_history.STOP)
+            return manual_history.refusal_result(tool_use_id)
         _emit("error", "args is not an object")
         return _error(tool_use_id,
                       "args must be an object of the tool's arguments, "

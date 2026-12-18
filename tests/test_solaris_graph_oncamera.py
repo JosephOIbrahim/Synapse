@@ -378,6 +378,11 @@ class TestBadgeFailureSaysWhatHappened:
         text = str(graph_mod._badge_failure_error(self.DETAIL, False, False))
         assert "undo is off, so remove them by hand" in text and "Ctrl+Z" not in text
 
+    def test_unknown_undo_availability_does_not_mean_disabled(self):
+        exc = graph_mod._badge_failure_error(self.DETAIL, False, None)
+        assert "could not verify" in str(exc) and "undo is off" not in str(exc)
+        assert "Changes may remain" in exc.synapse_partial
+
     def test_a_badge_failure_cannot_claim_automatic_recovery(self):
         src = open(graph_mod.__file__, encoding="utf-8").read()
         raised = src.index("raise _BadgeFailure(")

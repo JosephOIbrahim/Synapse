@@ -1,12 +1,14 @@
 """Compensation within a single open creation group. Never advance global history."""
 
+import logging
+
 from .manual_history import PARTIAL
 
 
 def warn_partial(exc, detail=""):
     """Keep exception types, receipts and outcome codes intact at the command boundary."""
     if not getattr(exc, "synapse_partial", None):
-        exc.synapse_partial = (detail + " " + PARTIAL).strip()
+        exc.synapse_partial = detail if PARTIAL in detail else (detail + " " + PARTIAL).strip()
 
 
 def failure_text(exc, message=None):
@@ -46,7 +48,8 @@ class CreatedNodes:
                 # Only verify by name. Never use a lookup result as a removal target.
                 if parent.node(name) is not None:
                     residue.append(path)
-            except Exception:
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Could not verify cleanup of %s: %s", path, exc)
                 residue.append(path)
         if residue:
             warn_partial(error, "Cleanup incomplete. Inspect " + ", ".join(map(str, residue)) + ".")

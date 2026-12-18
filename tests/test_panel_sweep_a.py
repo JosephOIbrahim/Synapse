@@ -69,6 +69,23 @@ if __name__ != "__main__":
             card = source[source.index("class _ProposalCard"):source.index("class GateWidget")]
             assert "sweep_a_style" not in card and "setStyleSheet" not in card
             assert "_LEVEL_COLORS" not in source
+        elif filename == "face_review.py":
+            # In .8 replace precisely the Revert verb with a noninteractive
+            # note. Keep the constructor, layout and signal freeze everywhere else.
+            before = """        for verb in (
+            _verb("ACCEPT", lambda _=False: self.accepted.emit(), tone="ok"),
+            _verb("↶ REVERT", lambda _=False: self.reverted.emit()),
+        ):
+            verb.setFont(_acts_font)
+            acts.addWidget(verb)"""
+            after = """        from synapse.panel.turn_revert import history_note
+        accept = _verb("ACCEPT", lambda _=False: self.accepted.emit(), tone="ok")
+        accept.setFont(_acts_font)
+        acts.addWidget(accept)
+        acts.addWidget(history_note())"""
+            expected = _amend(_base(path), ((before, after),), "manual Undo")
+            assert source.count(after) == 1 and "self.reverted.emit(" not in source
+            assert _structure(source) == _structure(expected)
         elif filename == "face_work.py":
             # Approved first-session activity copy changes the existing row's text,
             # while preserving constructors, placement, and signal wiring.

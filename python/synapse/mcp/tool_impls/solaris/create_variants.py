@@ -12,6 +12,7 @@ Idempotent: existing variant names are verified against the full expected
 chain before answering already_exists; a half-built set reports "incomplete".
 """
 
+import logging
 from typing import Any, Dict, List, Optional
 
 try:
@@ -208,7 +209,8 @@ def execute(params: Dict) -> Dict:
                         and bool(merge.outputs())
                         and all(out.path() == merge.path()
                                 for node in inputs for out in node.outputs()))
-        except Exception:
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Cannot verify geometry variant wiring: %s", exc)
             verified = False
         if not verified:
             return {"status": "incomplete", "missing_nodes": [],
@@ -259,7 +261,8 @@ def execute(params: Dict) -> Dict:
                         new_mat = own(hou.copyNodesTo([base_mat], comp)[0])
                         new_mat.setName(f"mat_{vname}", unique_name=True)
                     else:
-                        new_mat = own(comp.createNode("componentmaterial", f"mat_{vname}"))
+                        new_mat = comp.createNode("componentmaterial", f"mat_{vname}")
+                        own(new_mat)
 
                     # Apply material params if provided
                     mat_params = v.get("material", {})
@@ -285,14 +288,16 @@ def execute(params: Dict) -> Dict:
                         new_geo = own(hou.copyNodesTo([base_geo], comp)[0])
                         new_geo.setName(f"geo_{vname}", unique_name=True)
                     else:
-                        new_geo = own(comp.createNode("componentgeometry", f"geo_{vname}"))
+                        new_geo = comp.createNode("componentgeometry", f"geo_{vname}")
+                        own(new_geo)
                     created.append(new_geo)
 
                 # Create Component Geometry Variants node to merge.
                 # F6: no bare `except: pass` here. If this cannot be built the
                 # call raises — a status of "created" must never describe a
                 # component whose variant merge silently never happened.
-                geo_variants = own(comp.createNode("componentgeometryvariants", "geo_variants"))
+                geo_variants = comp.createNode("componentgeometryvariants", "geo_variants")
+                own(geo_variants)
 
                 # Wire the base geometry plus every variant copy into it.
                 merge_sources = ([base_geo] if base_geo is not None else []) + created
@@ -322,7 +327,8 @@ def execute(params: Dict) -> Dict:
             # "created" status with an unbuilt node.
             explore_path = None
             if add_explore:
-                explore = own(parent.createNode("explorevariants", f"explore_{comp.name()}"))
+                explore = parent.createNode("explorevariants", f"explore_{comp.name()}")
+                own(explore)
                 explore.setInput(0, comp)
                 explore_path = explore.path()
 

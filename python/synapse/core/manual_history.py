@@ -1,5 +1,6 @@
 """History labels are observations. They do not authorize native Undo or Redo."""
 
+import json
 import re
 import unicodedata
 
@@ -14,6 +15,16 @@ PARTIAL = (
     "Changes may remain. SYNAPSE did not step through history. "
     "Inspect the scene and Houdini's next Undo step before retrying."
 )
+
+
+def refusal_result(tool_use_id, policy_reason=None):
+    """Keep the stricter policy reason without inviting a substitute write."""
+    refusal = {"error": STOP, "outcome": "refused",
+               "dispatched": "no", "reason": "history_unavailable"}
+    if policy_reason:
+        refusal["policy"] = policy_reason
+    return {"type": "tool_result", "tool_use_id": tool_use_id,
+            "is_error": True, "content": json.dumps(refusal, sort_keys=True)}
 
 
 def includes_history(name, payload=None, depth=0):

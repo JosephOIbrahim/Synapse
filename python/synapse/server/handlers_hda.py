@@ -447,10 +447,12 @@ class HdaHandlerMixin:
                 with hou.undos.group("synapse_hda_package"), CreatedNodes() as own:
                     # Step 1: Create a temporary container and subnet
                     if category == "Sop":
-                        container = own(parent_node.createNode("geo", f"temp_{name}"))
+                        container = parent_node.createNode("geo", f"temp_{name}")
+                        own(container)
                         subnet = container.createNode("subnet", name)
                     else:
-                        subnet = own(parent_node.createNode("subnet", name))
+                        subnet = parent_node.createNode("subnet", name)
+                        own(subnet)
                         container = None
 
                     # Step 1b: Build internal network from nodes spec

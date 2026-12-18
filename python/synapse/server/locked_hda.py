@@ -383,6 +383,8 @@ class ParentPlan:
                                "used": _path(self.node), "note": self.note}
         if self.unlock is not None:
             out["unlocked" if not dry_run else "would_unlock"] = _path(self.unlock)
+            if dry_run:
+                out["note"] = self.note.replace("unlocked ", "would unlock ", 1)
         return out
 
 
@@ -466,8 +468,8 @@ def plan_parent(node, *, allow_redirect: bool = True, scope=None) -> ParentPlan:
         raise refusal(owner, reason=why)
     return ParentPlan(
         node, requested, unlock=owner,
-        note="unlocked %s (Allow Editing of Contents) to build inside it; "
-             "one Ctrl+Z puts the lock back" % _path(owner))
+        note="unlocked %s (Allow Editing of Contents) to build inside it. "
+             "Check the lock and Houdini's next step before using Undo." % _path(owner))
 
 
 def resolve_moved_path(hou_mod, path: str):

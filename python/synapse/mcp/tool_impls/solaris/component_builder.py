@@ -303,7 +303,8 @@ def execute(params: Dict) -> Dict:
 
             if use_native:
                 # Path A: native componentbuilder node
-                comp = own(parent.createNode("componentbuilder", component_name))
+                comp = parent.createNode("componentbuilder", component_name)
+                own(comp)
                 created_nodes.append(comp)
                 # Native componentbuilder should already contain internal structure
                 # Find the internal nodes
@@ -320,7 +321,8 @@ def execute(params: Dict) -> Dict:
                         out_node = child
             else:
                 # Path B: manual subnet assembly
-                comp = own(parent.createNode("subnet", component_name))
+                comp = parent.createNode("subnet", component_name)
+                own(comp)
                 created_nodes.append(comp)
 
                 # Create internal nodes

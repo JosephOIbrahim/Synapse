@@ -360,9 +360,18 @@ def test_a_batch_refuses_history_before_any_child_even_when_nested(env, directio
     calls = []
     handler._registry.register("safe_first", lambda payload: calls.append("called"))
     item = {"type": direction, "payload": {}}
+    import json
+    from synapse.core.protocol import SynapseCommand
     for _ in range(3):
-        with pytest.raises(ValueError, match="outside a batch"):
-            handler._handle_batch_commands({"commands": [{"type": "safe_first"}, item]})
+        payload = {"commands": [{"type": "safe_first"}, item]}
+        with pytest.raises(_mod.HistoryScopeRefused, match="outside a batch"):
+            handler._handle_batch_commands(payload)
+        reply = handler.handle(SynapseCommand(id="history", type="batch_commands", payload=payload))
+        wire = json.loads(reply.to_json())
+        assert wire["success"] is False
+        outcome = wire["data"]["outcome"]
+        assert outcome["code"] == "policy.safety_guard" and outcome["dispatched"] == "no"
+        assert outcome["outcome"] == "refused"
         assert not calls and not undos.calls
         item = {"type": "batch_commands", "payload": {"commands": [item]}}
 

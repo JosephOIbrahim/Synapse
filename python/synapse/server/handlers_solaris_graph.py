@@ -393,7 +393,7 @@ class _BadgeFailure(SynapseUserError):
     whether the build was really taken back out (see ``_badge_failure_error``)."""
 
 
-def _badge_failure_error(detail: str, rolled_back: bool, undo_enabled: bool) -> SynapseUserError:
+def _badge_failure_error(detail: str, rolled_back: bool, undo_enabled: Optional[bool]) -> SynapseUserError:
     """Describe the actual build result without suggesting an automatic Undo."""
     retry = ("fix the parameter/input named above and re-run, or pass badge_check:false "
              "to keep the nodes despite the error.")
@@ -404,10 +404,16 @@ def _badge_failure_error(detail: str, rolled_back: bool, undo_enabled: bool) -> 
         where = ("Its nodes may still be in the network. The build may share an Undo "
                  "group with other edits. Check the scene and Houdini's next Undo "
                  "step first. Undo could also affect other changes")
-    else:
+    elif undo_enabled is False:
         where = "Its nodes are still in the network, and undo is off, so remove them by hand"
-    return SynapseUserError("build failed and was NOT rolled back -- " + detail,
-                            suggestion="%s. Then %s" % (where, retry))
+    else:
+        where = ("Its nodes may remain. SYNAPSE could not verify whether Undo is enabled. "
+                 "Check the scene and the next step in Houdini")
+    from ..core.created_nodes import warn_partial
+    error = SynapseUserError("build failed and was NOT rolled back -- " + detail,
+                             suggestion="%s. Then %s" % (where, retry))
+    warn_partial(error)
+    return error
 
 
 _FRAME_PAD = (0.8, 0.6)      # network units around the framed context
@@ -1369,9 +1375,9 @@ class SolarisGraphMixin:
                             "warnings": [], "errors_on_reused": [], "inherited_errors": []}
             from ..core.created_nodes import warn_partial
             try:
-                undo_enabled = bool(hou.undos.areEnabled())
+                undo_enabled = hou.undos.areEnabled()
             except Exception:
-                undo_enabled = False
+                undo_enabled = None
 
             try:
                 with hou.undos.group("SYNAPSE: build_graph"):

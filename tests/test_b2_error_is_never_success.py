@@ -88,15 +88,19 @@ def test_recall_with_no_match_is_still_a_success():
 
 
 def test_the_bridge_does_not_finalize_a_failed_handler_response():
-    """Both execute paths check ``success is False`` before _finalize."""
+    """Check ordinary failure and the unconditional history refusal separately."""
     source = (ROOT / "shared" / "bridge.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
-    checked = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name in ("_execute_houdini", "_execute_history"):
-            body = ast.get_source_segment(source, node)
-            checked[node.name] = 'getattr(result, "success", None) is False' in body
-    assert checked == {"_execute_houdini": True, "_execute_history": True}
+    methods = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+    normal = ast.get_source_segment(source, methods["_execute_houdini"])
+    assert normal.index('getattr(result, "success", None) is False') < normal.rindex("self._finalize(")
+    history = methods["_execute_history"]
+    returns = [node.value for node in ast.walk(history) if isinstance(node, ast.Return)]
+    assert returns and all(isinstance(ret, ast.Call) and isinstance(ret.func, ast.Attribute)
+                           and ret.func.attr == "_fail_with_integrity" for ret in returns)
+    assert not any(isinstance(node, ast.Name) and node.id == "operation"
+                   for node in ast.walk(history))
+    assert '"policy.safety_guard"' in ast.get_source_segment(source, history)
 
 
 def test_command_ids_are_not_unique_per_request():

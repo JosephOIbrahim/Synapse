@@ -2489,7 +2489,8 @@ class RenderHandlerMixin:
             # pythonscript code has import errors.
             try:
                 with hou.undos.group("SYNAPSE: configure_render_passes"), CreatedNodes() as own:
-                    py_lop = own(parent.createNode("pythonscript", "render_passes"))
+                    py_lop = parent.createNode("pythonscript", "render_passes")
+                    own(py_lop)
                     py_lop.setInput(0, node)
                     py_lop.moveToGoodPosition()
                     py_lop.parm("python").set(code)

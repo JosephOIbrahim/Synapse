@@ -202,7 +202,8 @@ class TestGuardedRollback:
         r = bridge.execute(_op(boom))
         assert not r.success
         assert undos.undo_calls == 0
-        assert r.integrity.delta_hash == "no_mutation_no_rollback"
+        assert r.integrity.delta_hash == "observed_hash_unchanged"
+        assert "Changes may remain" in r.error and "no mutation" not in r.error
 
     def test_rollback_incomplete_surfaced(self, hou_env):
         """Failure reports residue and names the target without a history step."""
@@ -268,7 +269,8 @@ class TestGuardedRollback:
         r = asyncio.run(bridge.execute_async(_op(boom)))
         assert not r.success
         assert undos.undo_calls == 0
-        assert r.integrity.delta_hash == "no_mutation_no_rollback"
+        assert r.integrity.delta_hash == "observed_hash_unchanged"
+        assert "Changes may remain" in r.error and "no mutation" not in r.error
 
     def test_failed_op_parks_hash_for_next_attribution(self, hou_env):
         """After a rolled-back failure the post-rollback hash is parked, so a

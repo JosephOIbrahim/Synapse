@@ -313,7 +313,8 @@ def execute(params: Dict) -> Dict:
             parms_missed = []  # B1: guarded writes that did not land
 
             # 1. Primitive LOP — hierarchy root
-            prim = own(parent.createNode("primitive", f"primitive_{scene_name}"))
+            prim = parent.createNode("primitive", f"primitive_{scene_name}")
+            own(prim)
             primpath_parm = prim.parm("primpath")
             if primpath_parm:
                 primpath_parm.set(f"/{scene_name}")
@@ -334,7 +335,8 @@ def execute(params: Dict) -> Dict:
 
             # 2. SOP Imports — CHAINED SEQUENTIALLY, never merged
             for i, sop_path in enumerate(sop_paths):
-                imp = own(parent.createNode("sopimport", f"geo_{i}"))
+                imp = parent.createNode("sopimport", f"geo_{i}")
+                own(imp)
                 soppath_parm = imp.parm("soppath")
                 if soppath_parm:
                     soppath_parm.set(sop_path)
@@ -350,7 +352,8 @@ def execute(params: Dict) -> Dict:
                 prev = imp
 
             # 3. Camera
-            cam = own(parent.createNode("camera", "camera1"))
+            cam = parent.createNode("camera", "camera1")
+            own(cam)
             cp = cam.parm("primpath")
             if cp:
                 cp.set(f"/{scene_name}/cam/$OS")
@@ -361,7 +364,8 @@ def execute(params: Dict) -> Dict:
             prev = cam
 
             # 4. Material Library
-            matlib = own(parent.createNode("materiallibrary", "materials"))
+            matlib = parent.createNode("materiallibrary", "materials")
+            own(matlib)
             mp = matlib.parm("primpath")
             if mp:
                 mp.set(f"/{scene_name}/MTL/$OS")
@@ -372,7 +376,8 @@ def execute(params: Dict) -> Dict:
             prev = matlib
 
             # 5. Karma Physical Sky
-            sky = own(parent.createNode("karmaphysicalsky", "physical_sky"))
+            sky = parent.createNode("karmaphysicalsky", "physical_sky")
+            own(sky)
             sp = sky.parm("primpath")
             if sp:
                 sp.set(f"/{scene_name}/LGT/$OS")
@@ -384,7 +389,8 @@ def execute(params: Dict) -> Dict:
 
             # 6. Karma Render Settings
             # The "karma" node creates render settings + properties
-            rs = own(parent.createNode("karmarendersettings", "render_settings"))
+            rs = parent.createNode("karmarendersettings", "render_settings")
+            own(rs)
             # Engine selection
             eng_parm = rs.parm("engine")
             if eng_parm:
@@ -413,7 +419,8 @@ def execute(params: Dict) -> Dict:
             prev = rs
 
             # 7. USD Render ROP
-            rop = own(parent.createNode("usdrender_rop", "render"))
+            rop = parent.createNode("usdrender_rop", "render")
+            own(rop)
             out_parm = rop.parm("outputimage")
             if out_parm:
                 out_parm.set(output_path)

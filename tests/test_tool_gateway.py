@@ -198,6 +198,9 @@ def test_a_denied_tool_is_refused_with_the_direct_reason(h, name):
     assert result == direct and calls == []
     allowed, reason = wp.is_tool_allowed_for_worker(name)
     assert not allowed and reason in result["content"]
+    if name == "houdini_undo":
+        assert "history_unavailable" in result["content"]
+        assert "Choose a different" not in result["content"]
 
 
 def test_an_unknown_tool_is_refused_fail_closed(h):
@@ -1058,5 +1061,25 @@ def test_history_and_substitute_edits_stay_off_the_wire_in_unrestricted_mode(
             "id": "two", "name": "houdini_create_node", "input": {"type": "null"}})
         assert substitute["is_error"] and not h.dispatched
         assert "Houdini" in substitute["content"]
+    ordinary, calls = h.direct("houdini_create_node", {"type": "null"})
+    assert not ordinary.get("is_error") and len(calls) == 1
+
+
+@pytest.mark.parametrize("name,arguments", [
+    ("houdini_undo", {}), ("houdini_redo", {}),
+    ("synapse_batch", '{"commands":[{"type":"redo"}]}'),
+])
+def test_policy_refusal_of_gateway_preserves_history_hold(h, monkeypatch, name, arguments):
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_ALLOWLIST", "houdini_create_node")
+    worker = h.worker()
+    result = worker._execute_tool_block({"id": "one", "name": gw.CALL_TOOL,
+                                         "input": {"name": name, "args": arguments}})
+    assert result["is_error"] and "outside the configured worker tool allowlist" in result["content"]
+    second = worker._execute_tool_block({"id": "two", "name": "houdini_create_node",
+                                         "input": {"type": "null"}})
+    assert second["is_error"] and not h.dispatched
+    for item in (result, second):
+        assert "history_unavailable" in item["content"]
+        assert "Choose a different" not in item["content"]
     ordinary, calls = h.direct("houdini_create_node", {"type": "null"})
     assert not ordinary.get("is_error") and len(calls) == 1

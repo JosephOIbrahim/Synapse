@@ -101,6 +101,7 @@ def history_note():
     from synapse.core.manual_history import GUIDANCE
     from synapse.panel.designsystem import components as c
     note = c.label("Houdini Undo only", role="caption")
+    note.setWordWrap(True)  # Keep narrow Review and receipt layouts inside their dock.
     note.setToolTip("SYNAPSE Revert is unavailable. " + GUIDANCE)
     note.setAccessibleDescription(note.toolTip())
     return note

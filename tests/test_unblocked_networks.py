@@ -217,7 +217,8 @@ def test_a_locked_asset_created_this_request_is_unlocked_inside_the_caller():
     assert plan.unlock is asset and log == []        # planned, not done
     plan.apply()
     assert log == [("unlock", "/stage/tool1")]
-    assert "one Ctrl+Z puts the lock back" in plan.note
+    assert "Check the lock" in plan.note and "one Ctrl+Z" not in plan.note
+    assert "unlocked " not in plan.receipt(dry_run=True)["note"]
     assert plan.receipt()["unlocked"] == "/stage/tool1"
     assert plan.receipt(dry_run=True)["would_unlock"] == "/stage/tool1"
 

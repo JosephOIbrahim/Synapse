@@ -1701,7 +1701,7 @@ class LosslessExecutionBridge:
         self._parked_hash[hash_target] = scene_hash
 
     def _guarded_rollback(self, integrity: IntegrityBlock,
-                          hash_target: str) -> str | None:
+                          hash_target: str) -> str:
         """Report observable residue. A topology delta cannot identify a history entry."""
         before = integrity.scene_hash_before
         try:
@@ -1711,8 +1711,11 @@ class LosslessExecutionBridge:
         self._park_hash(hash_target, current)
         if not self._is_sentinel_hash(before) and current == before:
             # The observed topology is unchanged. Parameter changes may be invisible.
-            integrity.delta_hash = "no_mutation_no_rollback"
-            return None
+            integrity.delta_hash = "observed_hash_unchanged"
+            return (
+                f"The observed hash on {hash_target} was unchanged. Changes may remain. "
+                "Inspect parameter values and the next Undo step before retrying."
+            )
         integrity.delta_hash = "rollback_incomplete"
         return (
             f"rollback incomplete on {hash_target}. Changes may remain. "

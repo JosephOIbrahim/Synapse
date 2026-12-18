@@ -231,7 +231,8 @@ def execute(params: Dict) -> Dict:
     try:
         with hou.undos.group(f"SYNAPSE: Import Megascans {asset_name}"), CreatedNodes() as own:
             # Create Component Builder subnet
-            comp = own(parent.createNode("subnet", component_name))
+            comp = parent.createNode("subnet", component_name)
+            own(comp)
 
             # Component Geometry
             geo_node = comp.createNode("componentgeometry", f"geo_{asset_name}")

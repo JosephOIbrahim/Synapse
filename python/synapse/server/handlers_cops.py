@@ -1108,7 +1108,8 @@ class CopsHandlerMixin:
             try:
                 with hou.undos.group("synapse_cops_create_solver"), CreatedNodes() as own:
                     # Create Block Begin
-                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
+                    block_begin = parent.createNode("block_begin", f"{name}_begin")
+                    own(block_begin)
                     if block_begin is None:
                         raise RuntimeError(
                             "Couldn't create block_begin node -- "
@@ -1116,7 +1117,8 @@ class CopsHandlerMixin:
                         )
 
                     # Create Block End
-                    block_end = own(parent.createNode("block_end", f"{name}_end"))
+                    block_end = parent.createNode("block_end", f"{name}_end")
+                    own(block_end)
                     if block_end is None:
                         raise RuntimeError("Couldn't create block_end node")
 
@@ -1243,8 +1245,10 @@ class CopsHandlerMixin:
             try:
                 with hou.undos.group("synapse_cops_growth_propagation"), CreatedNodes() as own:
                     # Create solver block
-                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
-                    block_end = own(parent.createNode("block_end", f"{name}_end"))
+                    block_begin = parent.createNode("block_begin", f"{name}_begin")
+                    own(block_begin)
+                    block_end = parent.createNode("block_end", f"{name}_end")
+                    own(block_end)
 
                     if block_begin is None or block_end is None:
                         raise RuntimeError("Couldn't create solver blocks")
@@ -1261,9 +1265,12 @@ class CopsHandlerMixin:
                     # Create processing chain inside solver: dilate -> blur -> threshold.
                     # 'clamp' is the canonical H22 Cop spelling ('limit' only
                     # resolves through the creation-time alias table).
-                    dilate = own(parent.createNode("dilateerode", f"{name}_dilate"))
-                    blur = own(parent.createNode("blur", f"{name}_blur"))
-                    thresh = own(parent.createNode("clamp", f"{name}_threshold"))
+                    dilate = parent.createNode("dilateerode", f"{name}_dilate")
+                    own(dilate)
+                    blur = parent.createNode("blur", f"{name}_blur")
+                    own(blur)
+                    thresh = parent.createNode("clamp", f"{name}_threshold")
+                    own(thresh)
 
                     # Wire: block_begin -> dilate -> blur -> threshold -> block_end
                     if dilate is not None:
@@ -1371,8 +1378,10 @@ class CopsHandlerMixin:
             try:
                 with hou.undos.group("synapse_cops_reaction_diffusion"), CreatedNodes() as own:
                     # Create solver
-                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
-                    block_end = own(parent.createNode("block_end", f"{name}_end"))
+                    block_begin = parent.createNode("block_begin", f"{name}_begin")
+                    own(block_begin)
+                    block_end = parent.createNode("block_end", f"{name}_end")
+                    own(block_end)
 
                     if block_begin is None or block_end is None:
                         raise RuntimeError("Couldn't create solver blocks")
@@ -1386,10 +1395,12 @@ class CopsHandlerMixin:
                     bound = _bind_solver_block(block_begin, block_end)
 
                     # Create OpenCL node for the R-D kernel
-                    opencl_node = own(parent.createNode("opencl", f"{name}_kernel"))
+                    opencl_node = parent.createNode("opencl", f"{name}_kernel")
+                    own(opencl_node)
                     if opencl_node is None:
                         # Fallback: try vopcop2gen
-                        opencl_node = own(parent.createNode("vopcop2gen", f"{name}_kernel"))
+                        opencl_node = parent.createNode("vopcop2gen", f"{name}_kernel")
+                        own(opencl_node)
 
                     if opencl_node is not None:
                         opencl_node.setInput(0, block_begin)
@@ -1605,17 +1616,21 @@ class CopsHandlerMixin:
                     nodes_created = []
 
                     if style_type == "edge_detect":
-                        node = own(parent.createNode("edge", name))
+                        node = parent.createNode("edge", name)
+                        own(node)
                         if node is None:
-                            node = own(parent.createNode("edgedetect", name))
+                            node = parent.createNode("edgedetect", name)
+                            own(node)
                         if node is not None:
                             ep = node.parm("size") or node.parm("width")
                             if ep is not None:
                                 ep.set(edge_width)
                     elif style_type in ("toon", "posterize"):
-                        node = own(parent.createNode("quantize", name))
+                        node = parent.createNode("quantize", name)
+                        own(node)
                         if node is None:
-                            node = own(parent.createNode("limit", name))
+                            node = parent.createNode("limit", name)
+                            own(node)
                         if node is not None:
                             # H22: levels/steps are ABSENT on both quantize
                             # surfaces -- author the live replacement parms.
@@ -1625,8 +1640,10 @@ class CopsHandlerMixin:
                         # H21.0.671 has no 'halftone' COP in any category
                         # (live catalog probe) -- use a vopcop2gen stage
                         # for the halftone pattern instead.
-                        quant = own(parent.createNode("quantize", f"{name}_quant"))
-                        halftone = own(parent.createNode("vopcop2gen", f"{name}_halftone"))
+                        quant = parent.createNode("quantize", f"{name}_quant")
+                        own(quant)
+                        halftone = parent.createNode("vopcop2gen", f"{name}_halftone")
+                        own(halftone)
 
                         if quant is not None:
                             # H22: levels/steps are ABSENT on both quantize
@@ -1726,8 +1743,10 @@ class CopsHandlerMixin:
             try:
                 with hou.undos.group("synapse_cops_wetmap"), CreatedNodes() as own:
                     # Create solver for temporal decay
-                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
-                    block_end = own(parent.createNode("block_end", f"{name}_end"))
+                    block_begin = parent.createNode("block_begin", f"{name}_begin")
+                    own(block_begin)
+                    block_end = parent.createNode("block_end", f"{name}_end")
+                    own(block_end)
 
                     if block_begin is None or block_end is None:
                         raise RuntimeError("Couldn't create solver blocks for wetmap")
@@ -1744,7 +1763,8 @@ class CopsHandlerMixin:
                     bound = _bind_solver_block(block_begin, block_end)
 
                     # Create blur for spreading
-                    blur_node = own(parent.createNode("blur", f"{name}_spread"))
+                    blur_node = parent.createNode("blur", f"{name}_spread")
+                    own(blur_node)
                     if blur_node is not None:
                         blur_node.setInput(0, block_begin)
                         bp = blur_node.parm("blursize") or blur_node.parm("size")
@@ -1752,9 +1772,11 @@ class CopsHandlerMixin:
                             bp.set(blur_amount)
 
                     # Create multiply for decay
-                    decay_node = own(parent.createNode("bright", f"{name}_decay"))
+                    decay_node = parent.createNode("bright", f"{name}_decay")
+                    own(decay_node)
                     if decay_node is None:
-                        decay_node = own(parent.createNode("colorcorrect", f"{name}_decay"))
+                        decay_node = parent.createNode("colorcorrect", f"{name}_decay")
+                        own(decay_node)
                     if decay_node is not None:
                         dp = decay_node.parm("bright") or decay_node.parm("gain")
                         if dp is not None:
