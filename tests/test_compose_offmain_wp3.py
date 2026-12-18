@@ -5,9 +5,9 @@ on the WS handler thread and its docstrings claimed the bridge owned
 undo/integrity/consent -- a fiction on the live /synapse path (handlers are
 dispatched directly; the bridge only wraps the panel/MCP path). Now each
 mutating handler marshals its closure through run_on_main(timeout=_SLOW_TIMEOUT)
-and owns its undo group with the build_graph rollback idiom (hou.undos.group +
-performUndo only when hou.undos.undoLabels() changed); assess_render_ready marshals read-only (no undo
-group, default timeout); build_karma_xpu_shot reports its non-undoable
+and owns a group for manual Undo. Failures must never move the history.
+assess_render_ready marshals read-only (no undo group, default timeout).
+build_karma_xpu_shot reports its non-undoable
 department-layer disk writes; and the panel bridge adapter marks the shotsetup
 tool touches_disk so R4 elevates the gate to APPROVE.
 """
@@ -186,8 +186,8 @@ def test_shotsetup_rolls_back_on_exception(monkeypatch, tmp_path):
     assert not any(e[0] == "performUndo" for e in events)
 
 
-def test_shotsetup_midwrite_failure_undoes_once(monkeypatch):
-    """R-006: a failure after the group recorded a write still rolls back once."""
+def test_shotsetup_midwrite_failure_leaves_history_for_review(monkeypatch):
+    """A label change does not identify ownership."""
     events = []
     in_main, calls, undos = _wire(monkeypatch, events)
     baseline = undos.undoLabels()
@@ -203,12 +203,13 @@ def test_shotsetup_midwrite_failure_undoes_once(monkeypatch):
     )
 
     h = SynapseHandler()
-    with pytest.raises(RuntimeError, match="cook failed mid-write"):
+    with pytest.raises(RuntimeError, match="cook failed mid-write") as caught:
         h._handle_solaris_shotsetup_karma_xpu({})
 
-    assert undos.undo_count == 1  # exactly one performUndo
-    assert [e for e in events if e[0] == "performUndo"] == [("performUndo",)]
-    assert undos.undoLabels() == baseline  # the undo took the recorded write out
+    assert undos.undo_count == 0
+    assert [e for e in events if e[0] == "performUndo"] == []
+    assert undos.undoLabels() == baseline + ("SYNAPSE: solaris_shotsetup_karma_xpu",)
+    assert "shot setup" in caught.value.synapse_partial
 
 
 def test_matlib_bind_pre_mutation_failure_does_not_undo(monkeypatch):

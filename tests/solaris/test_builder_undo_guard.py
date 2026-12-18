@@ -1,25 +1,6 @@
-"""R-007 (HANDS-3): undo + idempotency contract for the Solaris builder tools.
+"""A failed build may remove only nodes it owns. Retrying must rebuild them.
 
-The finding: four of the five registered Solaris builder tools opened
-``hou.undos.group`` and re-raised without ``performUndo`` — a group only
-GROUPS undo entries. Their name-based idempotency guards then answered
-``already_exists`` on every retry, so a half-built component could never be
-completed by the same tool.
-
-These tests pin the control flow the repair owns:
-
-  * a mid-build failure performs EXACTLY ONE guarded ``performUndo``
-    (never zero, never two), and the retry rebuilds instead of answering
-    ``already_exists``;
-  * an existing container whose child chain is not whole reports
-    ``incomplete`` with the missing nodes instead of ``already_exists``;
-  * the guard itself never fires without undo-label evidence.
-
-Mock-``hou`` is acceptable for THIS node: the assertion is the tool's own
-control flow, not a claim about host behaviour. The LIVE half — that a real
-``hou.undos`` group is rolled back by ``performUndo`` under Houdini
-22.0.400 — needs the live tier and is deferred (`live_deferred` on the
-wave receipt; run ``hython tests/solaris/run_live.py``).
+The fake host records actual group context, removals and native Undo calls.
 """
 
 import pytest
@@ -30,10 +11,7 @@ from synapse.mcp.tool_impls.solaris import (
     import_megascans,
     scene_template,
 )
-from synapse.mcp.tool_impls.solaris.builder_guards import (
-    rollback_if_group_left_entry,
-    undo_labels_snapshot,
-)
+from synapse.core.created_nodes import CreatedNodes, failure_text
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +125,10 @@ class FakeNode:
             if node is None:
                 return None
         return node
+
+    def destroy(self):
+        assert self.host.undos.open_groups, "failure cleanup escaped its own group"
+        self._parent._children.remove(self)
 
     def createNode(self, type_name, name=None):
         name = name or type_name
@@ -281,25 +263,39 @@ def _fresh_lopnet():
 class TestGuardedUndo:
     def test_empty_group_is_not_undone(self):
         host = FakeHou()
-        labels = undo_labels_snapshot(host)
-        assert labels == ()
-        assert rollback_if_group_left_entry(host, labels) is False
+        host.undos.labels.append("Artist edit")
+        with pytest.raises(RuntimeError, match="before creation"):
+            with host.undos.group("Build"), CreatedNodes():
+                raise RuntimeError("before creation")
+        assert host.undos.perform_undo_calls == 0
+        assert host.undos.labels == ["Artist edit", "Build"]
+
+    def test_cleanup_failure_surfaces_residual_node_and_original_error(self, monkeypatch):
+        host, parent = _fresh_lopnet()
+        def failed_cleanup():
+            raise RuntimeError("unavailable")
+        with pytest.raises(ValueError, match="could not finish") as caught:
+            with host.undos.group("Build"), CreatedNodes() as own:
+                child = own(parent.createNode("null", "temp"))
+                monkeypatch.setattr(child, "destroy", failed_cleanup)
+                raise ValueError("could not finish")
+        assert parent.node("temp") is child
+        assert "Cleanup incomplete" in failure_text(caught.value)
+        assert child.path() in failure_text(caught.value)
         assert host.undos.perform_undo_calls == 0
 
-    def test_unreadable_evidence_skips_undo(self):
-        class _NoUndos:
-            pass
-
-        assert undo_labels_snapshot(_NoUndos()) is None
-        assert rollback_if_group_left_entry(_NoUndos(), None) is False
-
-    def test_changed_stack_is_undone_exactly_once(self):
-        host = FakeHou()
-        labels = undo_labels_snapshot(host)
-        with host.undos.group("SYNAPSE: test group"):
-            pass
-        assert rollback_if_group_left_entry(host, labels) is True
-        assert host.undos.perform_undo_calls == 1
+    def test_unreadable_history_and_same_name_replacement_never_target_the_replacement(self):
+        host, parent = _fresh_lopnet()
+        host.undos.undoLabels = lambda: pytest.fail("must not inspect labels")
+        with pytest.raises(RuntimeError, match="stopped") as caught:
+            with host.undos.group("Build"), CreatedNodes() as own:
+                temp = own(parent.createNode("null", "temp"))
+                temp.destroy()
+                artist = parent.createNode("null", "temp")
+                raise RuntimeError("stopped")
+        assert parent.node("temp") is artist
+        assert artist.path() in failure_text(caught.value)
+        assert host.undos.perform_undo_calls == 0
 
 
 # ---------------------------------------------------------------------------
@@ -307,7 +303,7 @@ class TestGuardedUndo:
 # ---------------------------------------------------------------------------
 
 class TestComponentBuilderFailurePath:
-    def test_mid_build_failure_undoes_once_and_retry_rebuilds(self, monkeypatch):
+    def test_mid_build_cleans_only_fresh_nodes_and_retry_rebuilds(self, monkeypatch):
         host, net = _fresh_lopnet()
         _bind(monkeypatch, component_builder, host)
         host.fail_on.add(("componentoutput", "output_undo_cb"))
@@ -316,15 +312,15 @@ class TestComponentBuilderFailurePath:
             component_builder.execute(
                 {"asset_name": "undo_cb", "parent_path": net.path()})
 
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
         assert net.node("component_undo_cb") is None, (
-            "the guarded performUndo did not roll the half-built subnet back")
+            "cleanup did not remove the half-built subnet")
 
         host.fail_on.clear()
         result = component_builder.execute(
             {"asset_name": "undo_cb", "parent_path": net.path()})
         assert result["status"] == "created"
-        assert host.undos.perform_undo_calls == 1  # success performs none
+        assert host.undos.perform_undo_calls == 0  # success performs none
 
     def test_half_built_component_reports_incomplete(self, monkeypatch):
         host, net = _fresh_lopnet()
@@ -345,7 +341,7 @@ class TestComponentBuilderFailurePath:
 # ---------------------------------------------------------------------------
 
 class TestImportMegascansFailurePath:
-    def test_mid_build_failure_undoes_once_and_retry_rebuilds(self, monkeypatch):
+    def test_mid_build_cleans_only_fresh_nodes_and_retry_rebuilds(self, monkeypatch):
         host, net = _fresh_lopnet()
         _bind(monkeypatch, import_megascans, host)
         host.fail_on.add(("componentmaterial", "mat_undo_ms"))
@@ -358,14 +354,14 @@ class TestImportMegascansFailurePath:
         with pytest.raises(RuntimeError, match="induced"):
             import_megascans.execute(params)
 
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
         assert net.node("component_undo_ms") is None, (
-            "the guarded performUndo did not roll the half-built component back")
+            "cleanup did not remove the half-built component")
 
         host.fail_on.clear()
         result = import_megascans.execute(params)
         assert result["status"] == "created"
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
 
     def test_half_built_component_reports_incomplete(self, monkeypatch):
         host, net = _fresh_lopnet()
@@ -391,7 +387,7 @@ class TestImportMegascansFailurePath:
 # ---------------------------------------------------------------------------
 
 class TestSceneTemplateFailurePath:
-    def test_mid_build_failure_undoes_once_and_retry_rebuilds(self, monkeypatch):
+    def test_mid_build_cleans_only_fresh_nodes_and_retry_rebuilds(self, monkeypatch):
         host, net = _fresh_lopnet()
         _bind(monkeypatch, scene_template, host)
         host.fail_on.add(("camera", "camera1"))
@@ -400,14 +396,14 @@ class TestSceneTemplateFailurePath:
         with pytest.raises(RuntimeError, match="induced"):
             scene_template.execute(params)
 
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
         assert net.node("primitive_undo_st") is None, (
-            "the guarded performUndo did not roll the half-built chain back")
+            "cleanup did not remove the half-built chain")
 
         host.fail_on.clear()
         result = scene_template.execute(params)
         assert result["status"] == "created"
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
 
     def test_half_built_chain_reports_incomplete(self, monkeypatch):
         host, net = _fresh_lopnet()
@@ -429,7 +425,7 @@ class TestSceneTemplateFailurePath:
 # ---------------------------------------------------------------------------
 
 class TestCreateVariantsFailurePath:
-    def test_mid_build_failure_undoes_once_and_retry_rebuilds(self, monkeypatch):
+    def test_mid_build_cleans_only_fresh_nodes_and_retry_rebuilds(self, monkeypatch):
         host = FakeHou()
         stage = host.make_stage()
         comp = host.add_child(stage, "comp", "subnet")
@@ -445,14 +441,14 @@ class TestCreateVariantsFailurePath:
         with pytest.raises(RuntimeError, match="induced"):
             create_variants.execute(params)
 
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
         assert comp.node("mat_red") is None and comp.node("mat_blue") is None, (
-            "the guarded performUndo did not roll the half-built variants back")
+            "cleanup did not remove the half-built variants")
 
         host.fail_on.clear()
         result = create_variants.execute(params)
         assert result["status"] == "created"
-        assert host.undos.perform_undo_calls == 1
+        assert host.undos.perform_undo_calls == 0
 
     def test_half_built_variant_set_reports_incomplete(self, monkeypatch):
         host = FakeHou()
@@ -472,3 +468,52 @@ class TestCreateVariantsFailurePath:
         assert result["status"] == "incomplete"
         assert result["missing_nodes"] == ["mat_blue"]
         assert host.undos.perform_undo_calls == 0
+
+
+def test_geometry_retry_after_unfinished_rewire_cannot_claim_completion(monkeypatch):
+    host = FakeHou()
+    stage = host.make_stage()
+    comp = host.add_child(stage, "component", "subnet")
+    base = host.add_child(comp, "original", "componentgeometry")
+    terminal = host.add_child(comp, "output", "componentoutput")
+    terminal.setInput(0, base)
+    _bind(monkeypatch, create_variants, host)
+    settings = {
+        "component_path": comp.path(), "variant_type": "geometry",
+        "variants": [{"name": "a"}, {"name": "b"}], "add_explore_node": False,
+    }
+    def stopped(*args):
+        raise RuntimeError("connection stopped")
+    with monkeypatch.context() as patch:
+        patch.setattr(terminal, "setInput", stopped)
+        with pytest.raises(RuntimeError, match="connection stopped"):
+            create_variants.execute(settings)
+    assert terminal.inputs() == [base] and not host.undos.perform_undo_calls
+    children = comp.children()
+    receipt = create_variants.execute(settings)
+    assert receipt["status"] == "incomplete" and "unconfirmed" in receipt["warning"]
+    assert comp.children() == children and terminal.inputs() == [base]
+    terminal.setInput(0, comp.node("geo_variants"))  # simulated artist completes the wire
+    assert create_variants.execute(settings)["status"] == "already_exists"
+    assert not host.undos.perform_undo_calls
+
+
+def test_variant_layout_excludes_artist_owned_siblings(monkeypatch):
+    host = FakeHou()
+    stage = host.make_stage()
+    comp = host.add_child(stage, "component", "subnet")
+    original = host.add_child(comp, "source", "componentmaterial")
+    sibling = host.add_child(stage, "artist", "null")
+    _bind(monkeypatch, create_variants, host)
+    layouts = []
+    def layout(*, items):
+        layouts.append(items)
+    monkeypatch.setattr(comp, "layoutChildren", layout)
+    monkeypatch.setattr(stage, "layoutChildren", layout)
+    result = create_variants.execute({
+        "component_path": comp.path(), "variant_type": "material",
+        "variants": [{"name": "a"}, {"name": "b"}],
+    })
+    assert result["status"] == "created"
+    assert layouts == [(comp.node("mat_a"), comp.node("mat_b")), (stage.node("explore_component"),)]
+    assert all(original not in items and sibling not in items and items for items in layouts)

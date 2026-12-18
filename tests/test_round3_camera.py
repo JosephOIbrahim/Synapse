@@ -51,18 +51,19 @@ AFTER = (BUILD,) + BEFORE
 
 
 class TestTurnRevert:
-    def test_undoes_exactly_the_turns_synapse_entries(self):
+    def test_even_an_exact_label_match_cannot_authorize_undo(self):
         undos = _undos(AFTER)
         ok, message = turn_revert.revert_turn(undos, BEFORE, AFTER)
-        assert ok and "Reverted 1 SYNAPSE change" in message
-        assert tuple(undos.stack) == BEFORE
-        assert undos.performUndo.call_count == 1
+        assert not ok and "REVERT refused" in message and "next" in message
+        assert tuple(undos.stack) == AFTER
+        undos.performUndo.assert_not_called()
 
     def test_several_entries_from_one_turn(self):
         after = ("SYNAPSE: synapse_set_parm: {}", BUILD) + BEFORE
         undos = _undos(after)
         ok, _ = turn_revert.revert_turn(undos, BEFORE, after)
-        assert ok and tuple(undos.stack) == BEFORE and undos.performUndo.call_count == 2
+        assert not ok and tuple(undos.stack) == after
+        undos.performUndo.assert_not_called()
 
     @pytest.mark.parametrize("above", [
         "hou.NetworkMovableItem.setPosition",   # an artist's manual edit
@@ -126,17 +127,18 @@ class TestPanelRevert:
                                _send=mock.Mock(return_value=True), _hide_turn_receipt=mock.Mock(),
                                _turn_undo_before=BEFORE, _turn_undo_after=AFTER)
 
-    def test_receipt_revert_undoes_directly_without_a_model_turn(self, monkeypatch):
+    @pytest.mark.parametrize("operation", ["", "delete_node"])
+    def test_receipt_and_named_revert_never_dispatch(self, monkeypatch, operation):
         undos = _undos(AFTER)
         monkeypatch.setattr(turn_revert, "hou_undos", lambda: undos)
         panel = self._panel()
-        assert _panel_method("_on_revert")(panel) is True
+        assert _panel_method("_on_revert")(panel, operation) is False
         panel._send.assert_not_called()
-        assert tuple(undos.stack) == BEFORE
-        panel._hide_turn_receipt.assert_called_once()
-        panel._set_face.assert_called_once_with("direct")
-        assert panel._turn_undo_after is None          # one turn, one revert
-        assert "Reverted" in panel._chat.append_system_message.call_args[0][0]
+        assert tuple(undos.stack) == AFTER
+        panel._hide_turn_receipt.assert_not_called()
+        panel._set_face.assert_not_called()
+        assert panel._turn_undo_after == AFTER
+        assert "REVERT refused" in panel._chat.append_system_message.call_args[0][0]
 
     def test_refusal_says_so_and_keeps_the_receipt(self, monkeypatch):
         undos = _undos(("Change Selection",) + AFTER)
@@ -153,9 +155,12 @@ class TestPanelRevert:
         monkeypatch.setattr(turn_revert, "hou_undos", lambda: undos)
         panel = self._panel()
         revert = _panel_method("_on_revert")
-        assert revert(panel) is True
         assert revert(panel) is False
-        assert undos.performUndo.call_count == 1
+        assert revert(panel) is False
+        undos.performUndo.assert_not_called()
+        assert tuple(undos.stack) == AFTER
+        panel._send.assert_not_called()
+        panel._hide_turn_receipt.assert_not_called()
 
     def test_turn_start_and_end_take_snapshots(self):
         src = (Path(_ROOT) / "python/synapse/panel/synapse_panel.py").read_text(encoding="utf-8")

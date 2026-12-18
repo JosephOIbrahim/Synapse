@@ -325,7 +325,7 @@ TOOL_DEFS: list[tuple] = [
     # -- Execution --
     ("houdini_execute_python", "execute_python", _execute_python_payload,
      "Execute Python code in Houdini's runtime environment. "
-     "ONE mutation per call. Always wrapped in one undo group -- automatic rollback on failure.",
+     "ONE mutation per call. Grouped for manual Undo. Inspect partial work after a failure.",
      {"type": "object", "properties": {
          "code": {"type": "string", "description": "Python code to execute"},
          "dry_run": {"type": "boolean", "description": "Syntax-check only (default: false)"},
@@ -903,7 +903,7 @@ TOOL_DEFS: list[tuple] = [
          "layout": {"type": "string", "enum": ["vertical", "horizontal"], "description": "New graph layout. Default vertical; horizontal flows left to right."},
          "relayout": {"type": "boolean", "description": "Explicitly reorganize reused nodes named in this graph. Default false preserves their positions; existing:true references always stay fixed."},
          "dry_run": {"type": "boolean", "description": "Preview graph without creating (default: false)"},
-         "badge_check": {"type": "boolean", "description": "Cook the built nodes and roll the whole build back if a new node shows an error badge (default: true). Warnings are reported, never rolled back."},
+         "badge_check": {"type": "boolean", "description": "Check for error badges on new nodes (default true). Errors fail the build. Inspect any partial edits."},
          "frame": {"type": "boolean", "description": "Select the new nodes and frame them with their immediate upstream/downstream neighbours in the Network Editor (default: true). Done only when the artist has not changed the selection, the current node or the view since SYNAPSE last looked (a SYNAPSE panel send, or its own last framing); otherwise the build leaves all three alone and reports why in frame_skipped. Before any panel turn in this Houdini session there is no record, so nothing is framed. Cosmetic; never fails a build."},
          "splice_layout": {"type": "string", "enum": ["inline", "side"], "description": "Placement for insert:true splices. inline (default): new nodes go directly below the upstream node in its column and only the downstream chain in that column shifts down (reported in layout.shifted). side: a separate column beside it; no existing node moves."},
      }, "required": []},
@@ -1336,7 +1336,7 @@ TOOL_DEFS: list[tuple] = [
      "Insert and wire a File Cache SOP at the boundary recommended by synapse_assess_cache "
      "(Phase 2 insertion, undoable). Consumes the decision_id returned by synapse_assess_cache, "
      "re-resolves the strategy, and inserts the File Cache between the source node and its "
-     "downstream consumers inside a single Houdini undo group -- one Ctrl+Z reverses it. The "
+     "downstream consumers inside a single Houdini undo group. The "
      "File Cache's output-path parameter is SET but NOTHING is written to disk and the node is "
      "never cooked or saved (baking is a separate, out-of-scope action). The node type and "
      "parameters are derived solely from the registry-resolved strategy; a free-text "
@@ -1543,7 +1543,7 @@ TOOL_DEFS: list[tuple] = [
 
     ("houdini_hda_package", "hda_package", _identity,
      "High-level HDA orchestrator: create subnet, convert to HDA, promote parameters, "
-     "set help -- all in one call. Atomic undo group rolls back on failure.",
+     "set help in one call. On failure inspect the scene, file and installed definition.",
      {"type": "object", "properties": {
          "description": {"type": "string", "description": "What the HDA should do"},
          "name": {"type": "string", "description": "Operator name"},
@@ -1571,11 +1571,11 @@ TOOL_DEFS: list[tuple] = [
 
     # -- Undo / Redo --
     ("houdini_undo", "undo", _passthrough,
-     "Undo the last Houdini operation. Steps back one undo level.",
+     "Unavailable. Only the artist can use Houdini Undo after checking the next history step.",
      _EMPTY_SCHEMA, False, True, False),
 
     ("houdini_redo", "redo", _passthrough,
-     "Redo the last undone Houdini operation. Steps forward one undo level.",
+     "Unavailable. Only the artist can use Houdini Redo after checking the next history step.",
      _EMPTY_SCHEMA, False, True, False),
 
     # -- Batch --
@@ -1781,9 +1781,9 @@ TOOL_DEFS: list[tuple] = [
 
     ("synapse_instantiate_graph", "instantiate_graph", _identity,
      "Instantiate a VALIDATED graph proposal (parked by synapse_propose_graph) "
-     "into the live scene, atomically. Re-validates against the current scene "
-     "(TOCTOU guard), then builds NEW nodes in one undo group; a single undo "
-     "reverts it. Returns the observed build result (created paths, parms, wiring).",
+     "into the live scene. Re-validates against the current scene (TOCTOU guard), "
+     "then builds NEW nodes in one undo group. Partial changes may remain on failure. "
+     "Returns the observed build result (created paths, parms, wiring).",
      {"type": "object", "properties": {
          "proposal_id": {"type": "string", "description": "The proposal id returned by synapse_propose_graph"},
      }, "required": ["proposal_id"]},

@@ -74,11 +74,10 @@ _UNDO_LABEL_PLAIN = {
 _UNDO_LABEL_PREFIXES = ("SYNAPSE: ", "SYNAPSE:", "synapse_", "synapse:")
 
 _ON_FAILURE_ROLLS_BACK = (
-    "If it fails partway, the change is undone for you (one undo step)."
+    "If it fails partway, SYNAPSE attempts to clean up its changes. Check the scene."
 )
 _ON_FAILURE_GROUP_ONLY = (
-    "If it fails partway, the partial work stays in the scene until you "
-    "undo it."
+    "If it fails partway, partial work may remain. Check the scene before using Undo."
 )
 
 
@@ -99,12 +98,10 @@ def undo_receipt(label, *, rolls_back_on_failure=False):
     """The Undo Receipt for a handler that wrapped its mutation in ``label``.
 
     Returns ``{"undo": {...}}`` to merge into the handler's result dict:
-    ``label`` (the exact ``hou.undos.group`` label -- what one Ctrl+Z reverses),
-    ``artist`` (that label in plain words), ``rolls_back_on_failure`` (a
-    STATIC property of the code path: True only where the handler, on its
-    exception path, calls ``performUndo()`` or takes its own change back out
-    explicitly, never a runtime guess) and ``on_failure`` (the same fact in
-    artist words).
+    ``label`` (the exact ``hou.undos.group`` label), ``artist`` (a reminder to
+    check the next step), ``rolls_back_on_failure`` (whether the handler
+    attempts local recovery, never a runtime confirmation) and
+    ``on_failure`` (the same fact in artist words).
     """
     rolls_back = bool(rolls_back_on_failure)
     return {

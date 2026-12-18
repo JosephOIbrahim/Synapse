@@ -6,8 +6,8 @@ Dual-path: uses native componentbuilder if available, otherwise
 wires componentgeometry + componentmaterial + componentoutput in a subnet.
 
 Source pattern: SOLARIS_P2_COMPONENT_BUILDER
-Atomic: undo-grouped. A failure performs ONE guarded performUndo (only when
-the undo stack gained an entry) so the group is rolled back, not just closed.
+Group edits for manual Undo. On failure remove only newly created handles
+that remain local to the operation. Other changes can require inspection.
 Idempotent: an existing component is verified against its expected child
 chain before answering already_exists; a half-built one reports "incomplete".
 """
@@ -42,11 +42,8 @@ except ImportError:
     class HoudiniUnavailableError(RuntimeError):
         def __init__(self): super().__init__("Houdini unavailable")
 
-from .builder_guards import (
-    missing_child_names,
-    rollback_if_group_left_entry,
-    undo_labels_snapshot,
-)
+from synapse.core.created_nodes import CreatedNodes, warn_partial
+from .builder_guards import missing_child_names
 
 
 # -- Provenance --
@@ -246,9 +243,7 @@ def plan(params: Dict) -> List[Dict[str, Any]]:
 def execute(params: Dict) -> Dict:
     """Execute the component builder creation.
 
-    Atomic: wrapped in hou.undos.group(). A group only GROUPS entries, so a
-    failure calls the guarded performUndo explicitly (one call, and only when
-    the stack gained an entry).
+    Group changes and clean up only the newly returned component on failure.
     Idempotent: an existing component is verified against its child chain; a
     half-built one reports "incomplete" with the missing nodes.
 
@@ -300,19 +295,15 @@ def execute(params: Dict) -> Dict:
             "missing_nodes": missing,
         }
 
-    # -- Atomic execution --
-    # hou.undos.group() only GROUPS the entries; it does not reverse them when
-    # the body raises. Snapshot the stack and roll the group back explicitly.
-    labels_before = undo_labels_snapshot(hou)
     created_nodes = []
     try:
-        with hou.undos.group(f"SYNAPSE: Create component {asset_name}"):
+        with hou.undos.group(f"SYNAPSE: Create component {asset_name}"), CreatedNodes() as own:
             # Detect strategy
             use_native = _has_native_componentbuilder()
 
             if use_native:
                 # Path A: native componentbuilder node
-                comp = parent.createNode("componentbuilder", component_name)
+                comp = own(parent.createNode("componentbuilder", component_name))
                 created_nodes.append(comp)
                 # Native componentbuilder should already contain internal structure
                 # Find the internal nodes
@@ -329,7 +320,7 @@ def execute(params: Dict) -> Dict:
                         out_node = child
             else:
                 # Path B: manual subnet assembly
-                comp = parent.createNode("subnet", component_name)
+                comp = own(parent.createNode("subnet", component_name))
                 created_nodes.append(comp)
 
                 # Create internal nodes
@@ -374,7 +365,7 @@ def execute(params: Dict) -> Dict:
 
             # -- Layout --
             comp.layoutChildren()
-            parent.layoutChildren()
+            parent.layoutChildren(items=(comp,))
 
             # -- Provenance --
             _stamp_provenance(comp, {
@@ -400,7 +391,6 @@ def execute(params: Dict) -> Dict:
                 "parms_missed": parms_missed,
             }
 
-    except Exception:
-        # The group did not roll back on its own -- a group only groups.
-        rollback_if_group_left_entry(hou, labels_before)
+    except Exception as exc:
+        warn_partial(exc)
         raise

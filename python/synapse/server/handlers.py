@@ -57,7 +57,7 @@ from ..core.outcomes import info as _outcome_info, for_exception as _for_excepti
 from .handlers_node import NodeHandlerMixin
 from .handlers_network_layout import NetworkLayoutMixin
 from .handlers_usd import UsdHandlerMixin
-from .undo_scope import UndoScope, history as undo_history, note_history_may_change
+from .undo_scope import UndoScope, note_history_may_change
 # R-034 (CONDUCTOR-7): per-step receipts + the applied-step guard for
 # batch_commands. Pure Python (no hou), importable standalone.
 from .batch_receipts import (
@@ -74,9 +74,8 @@ from .batch_receipts import (
 # R-035 (CONDUCTOR-8): in-flight autonomous-render task registry. Pure Python
 # (no hou, no autonomy import), importable standalone.
 from .autonomy_tasks import AutonomyTaskStore, fingerprint as _autonomy_fingerprint
-from .handlers_render import (
-    RenderHandlerMixin, _undo_labels_snapshot, _rollback_if_group_left_entry,
-)
+from .handlers_render import RenderHandlerMixin
+from ..core.created_nodes import failure_text, warn_partial
 from .handlers_tops import TopsHandlerMixin
 from .handlers_farm import FarmHandlerMixin, FARM_CONTROL_COMMANDS, FARM_READ_COMMANDS
 from .handlers_material import MaterialHandlerMixin
@@ -129,13 +128,6 @@ try:
     from .guards import GUARD_FUNCTIONS as _GUARD_FUNCTIONS
 except ImportError:
     _GUARD_FUNCTIONS = {}  # Graceful fallback if guards not available
-
-# Coding-bug errors that trigger auto-rollback in execute_python.
-# These indicate the script itself is broken — partial mutations are unwanted.
-# Operational errors (RuntimeError, hou.OperationFailed, IOError, etc.) do NOT
-# trigger rollback because earlier mutations (node creation, wiring) may be valid.
-_ROLLBACK_ERRORS = (NameError, SyntaxError, TypeError, AttributeError, IndexError,
-                    KeyError, ValueError, UnboundLocalError)
 
 # attribwrangle "class" (Run Over) menu index, in the node's own order:
 # Detail, Primitives, Points, Vertices, Numbers. Pinned against the 22.0.400
@@ -1062,7 +1054,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=str(e),
+                error=failure_text(e),
                 sequence=command.sequence,
             )
         except ValueError as e:
@@ -1076,7 +1068,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=str(e),
+                error=failure_text(e),
                 sequence=command.sequence,
             )
         except SynapseServiceError as e:
@@ -1089,7 +1081,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=str(e),
+                error=failure_text(e),
                 sequence=command.sequence,
             )
         except Exception as e:
@@ -1121,7 +1113,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     id=command.id,
                     success=False,
                     data=_timeout_data,
-                    error=str(e),
+                    error=failure_text(e),
                     sequence=command.sequence,
                 )
             # A setter can fail with an exception that is not a ValueError
@@ -1133,7 +1125,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 success=False,
                 data=_failure_receipt_data(e),
                 error="Hit a snag processing that request: "
-                      + _snag_detail(e, cmd_type, command.payload),
+                      + failure_text(e, _snag_detail(e, cmd_type, command.payload)),
                 sequence=command.sequence,
             )
         except BaseException as exc:  # noqa: BLE001 -- PyO3's PanicException is a BaseException
@@ -1578,54 +1570,26 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
     # =========================================================================
 
     def _handle_undo(self, payload: Dict) -> Dict:
-        """Undo SYNAPSE's own last recorded step.
-
-        Reads hou.undos.undoLabels() and refuses unless the next step is a
-        SYNAPSE group recorded in this session (R-012): the global history may
-        hold the artist's own edit, and an agent must never take that back.
-        The refusal names the top label. No parameters required.
-        """
-        self._history_step("undo")
-        return {"status": "ok", "message": "Undid last operation"}
+        return self._history_step("undo")
 
     def _handle_redo(self, payload: Dict) -> Dict:
-        """Redo SYNAPSE's own last undone step.
+        return self._history_step("redo")
 
-        Reads hou.undos.redoLabels() and refuses unless the next step is a
-        SYNAPSE group recorded in this session (R-012). The refusal names the
-        top label. No parameters required.
-        """
-        self._history_step("redo")
-        return {"status": "ok", "message": "Redid last undone operation"}
-
-    def _history_step(self, direction: str) -> None:
-        """Judge and take one history step in ONE main-thread call.
-
-        The refusal and performUndo/performRedo run together on Houdini's
-        main thread, so an artist edit cannot land between the check and the
-        step, and hou.undos is never read off the main thread. A call that
-        arrives before any baseline captures one first, so every step
-        already present counts as pre-session and is refused.
-        """
+    def _history_step(self, direction: str):
+        """Preserve specific diagnostics without ever treating a label as authority."""
+        from synapse.core.manual_history import STOP
         if not HOU_AVAILABLE:
             raise HoudiniUnavailableError(_HOUDINI_UNAVAILABLE)
         from .main_thread import run_on_main
         scope = self._undo_scope
 
-        def _judge_and_step():
+        def _diagnose():
             if scope.needs_baseline:
                 scope.note_session_start(hou.undos)
-            refusal = scope.refusal(hou.undos, direction)
-            if refusal:
-                raise HistoryScopeRefused(refusal)
-            before = undo_history(hou.undos)
-            if direction == "undo":
-                hou.undos.performUndo()
-            else:
-                hou.undos.performRedo()
-            scope.note_agent_step(direction, before, undo_history(hou.undos))
+            return scope.refusal(hou.undos, direction)
 
-        run_on_main(_judge_and_step, label="history:%s" % direction)
+        refusal = run_on_main(_diagnose, label="history:%s" % direction)
+        raise HistoryScopeRefused(refusal or STOP)
 
     # =========================================================================
     # BATCH HANDLER
@@ -1674,9 +1638,9 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         if any(isinstance(item, dict) and normalize_command_type(item.get("type", ""))
                in ((FARM_CONTROL_COMMANDS | FARM_READ_COMMANDS) - {"farm_inspect"}) for item in commands):
             raise ValueError("Use render preparation, submission and status tools as separate requests, outside a scene-edit batch.")
-        if any(isinstance(item, dict) and normalize_command_type(item.get("type", ""))
-               in ("undo", "redo") for item in commands):
-            raise ValueError("Undo and Redo step through Houdini's existing history, which a batch's own undo group would change. Send them as separate requests, outside a batch.")
+        from synapse.core.manual_history import STOP, includes_history
+        if includes_history("batch_commands", payload):
+            raise ValueError("History commands are unavailable inside or outside a batch. " + STOP)
 
         stop_on_error = payload.get("stop_on_error", False)
 
@@ -2373,14 +2337,14 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         This is a standard DCC scripting pattern for automation.
 
         Scene mutations are grouped into one undo entry when atomic=True.
-        Coding errors roll that group back once; operational errors keep
+        Coding errors and operational errors keep
         partial work for the artist to undo. atomic=False runs ungrouped.
         Filesystem and network effects of executed code are never undone.
 
         Options:
             dry_run (bool): Compile-only syntax check -- no execution.
-            atomic (bool): Wrap in one undo group; roll it back on coding
-                errors only (default True). False runs ungrouped. Internal
+            atomic (bool): Group changes for manual review (default True).
+                False runs ungrouped. Internal
                 only: the MCP tool schema does not advertise it, and every
                 registered transport builds its payload through
                 _tool_registry, which never forwards it (R-012).
@@ -2444,37 +2408,19 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 ) from None
 
         def _on_main():
-            # Execute inside undo group with smart rollback:
-            # - Coding bugs (NameError, SyntaxError, TypeError, AttributeError)
-            #   -> auto-rollback, since the script is broken and partial state is bad
-            # - Operational errors (render timeout, file not found, hou.OperationFailed)
-            #   -> keep mutations, since node creation/wiring may have succeeded
-            # F1 freeze-relief: the update-mode sandwich sits INSIDE the
-            # undo group (the probed nesting — probe item (c) opens
-            # hou.undos.group across the sandwich, never the reverse).
-            # Flag-off/headless = identical behavior to today.
             from .update_mode import cook_sandwich
-            if atomic:
-                _needs_rollback = False
-                _rollback_exc = None
-                _labels_before = _undo_labels_snapshot(hou)
-                with hou.undos.group("synapse_execute"):
-                    with cook_sandwich(label="execute_python"):
-                        try:
+            try:
+                # Keep the cook suspension inside the group for artist-operated Undo.
+                if atomic:
+                    with hou.undos.group("synapse_execute"):
+                        with cook_sandwich(label="execute_python"):
                             _run_payload()
-                        except _ROLLBACK_ERRORS as e:
-                            # Don't call performUndo() inside the undo group —
-                            # that raises "Cannot undo within an undo group".
-                            # Instead, flag for rollback after the group closes.
-                            _needs_rollback = True
-                            _rollback_exc = e
-                # Undo group is now closed — safe to roll back
-                if _needs_rollback:
-                    _rollback_if_group_left_entry(hou, _labels_before)
-                    raise _rollback_exc
-            else:
-                with cook_sandwich(label="execute_python"):
-                    _run_payload()
+                else:
+                    with cook_sandwich(label="execute_python"):
+                        _run_payload()
+            except Exception as exc:
+                warn_partial(exc)
+                raise
 
             # Try to extract a result variable. A script that SET `result` gets
             # that value back even when it is falsy: a measured 0 / False / []

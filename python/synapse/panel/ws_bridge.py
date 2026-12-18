@@ -435,6 +435,9 @@ class SynapseWSBridge(QThread):
             ``False`` when it did not (queued, or dropped when
             ``queue_if_down`` is ``False``).
         """
+        from synapse.core.manual_history import includes_history
+        if includes_history(command, payload):
+            return False  # never queue a history command for a later scene
         msg = {
             "type": command,
             "payload": payload or {},

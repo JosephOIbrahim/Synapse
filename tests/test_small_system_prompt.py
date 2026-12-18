@@ -300,3 +300,12 @@ def test_an_allowlist_already_inside_the_short_roster_still_gets_the_small_promp
     assert {t["name"] for t in tools} >= names
     room = (16384 - 1024) * 3 - len(system) - len(json.dumps(tools))
     assert room >= 20_000
+
+
+def test_history_and_exposure_stay_manual_in_all_contexts():
+    for system in (small.build_small_system_prompt(),
+                   sp.build_system_prompt({"network": "/obj"}),
+                   sp.build_system_prompt({"network": "/stage"})):
+        assert "Revert, Undo and Redo are unavailable to SYNAPSE." in system
+        assert "Leave Exposure edits to the artist." in system
+        assert '"xn__inputsexposure_vya":' not in system

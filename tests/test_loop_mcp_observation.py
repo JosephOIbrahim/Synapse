@@ -186,8 +186,17 @@ def test_resilience_refusal_precedes_forecast_and_dispatch(rig):
 
 
 def test_unobserved_command_keeps_existing_dispatch_without_forecast(rig):
-    assert "error" not in rig.run("houdini_undo")
+    assert "error" not in rig.run("houdini_layout_network")
     assert rig.events == ["existing_bridge", "operation"] and not rig.values
+
+
+@pytest.mark.parametrize("tool", ["houdini_undo", "houdini_redo"])
+def test_history_is_refused_before_forecast_or_dispatch(rig, tool):
+    result = rig.run(tool)["value"]
+    assert result["isError"] is True
+    outcome = result["_meta"]["synapse/outcome"]
+    assert outcome["code"] == "policy.safety_guard" and outcome["dispatched"] == "no"
+    assert not rig.events and not rig.values
 
 
 def test_second_mcp_action_gets_its_own_observation(rig):

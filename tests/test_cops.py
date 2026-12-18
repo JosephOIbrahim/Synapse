@@ -2381,12 +2381,13 @@ class TestCopsBatchCook:
 # ---------------------------------------------------------------------------
 
 class TestCopsTransactionalBuilders:
-    def test_builder_rolls_back_on_partial_failure(self, handler):
-        """create_solver: block_begin succeeds, block_end raises -- the
-        stranded block_begin must be rolled back via performUndo (once)."""
+    def test_failed_solver_removes_only_its_new_block(self, handler):
+        """The failure must not consume a native history entry."""
         net = _make_network_node("/obj/cop2net1")
         block_begin = _make_cop_node("/obj/cop2net1/solver_begin", "block_begin")
         net.createNode = MagicMock(side_effect=[block_begin, RuntimeError("boom")])
+        block_begin.parent.return_value = net
+        net.node.return_value = None
         fresh_undos = MagicMock()
         with patch.object(_handlers_hou, "node", return_value=net):
             with patch.object(_handlers_hou, "undos", fresh_undos):
@@ -2396,11 +2397,14 @@ class TestCopsTransactionalBuilders:
                     payload={"parent": "/obj/cop2net1"},
                 ))
         assert not result.success
-        assert fresh_undos.performUndo.call_count == 1
+        assert "boom" in result.error and "Changes may remain" in result.error
+        fresh_undos.performUndo.assert_not_called()
+        block_begin.destroy.assert_called_once_with()
+        net.destroy.assert_not_called()
 
     def test_builder_no_rollback_when_nothing_created(self, handler):
         """create_solver: the FIRST createNode raises -- nothing was
-        created, so performUndo must NOT fire (pins the created_any guard)."""
+        created, so the parent's history must stay untouched."""
         net = _make_network_node("/obj/cop2net1")
         net.createNode = MagicMock(side_effect=RuntimeError("boom"))
         fresh_undos = MagicMock()

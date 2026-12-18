@@ -722,7 +722,7 @@ def test_the_trail_is_one_build_graph_splice_above_the_display_node(world):
     assert build["sections"] is False                                 # earlier builds' boxes are left alone
     assert world.undo_labels == ["SYNAPSE: Draw camera path"]            # one group around the build
     assert r["undo"]["label"] == "SYNAPSE: Draw camera path"
-    assert r["undo"]["artist"] == "One Ctrl+Z reverses: Draw camera path"
+    assert r["undo"]["artist"] == "Check the next step before Ctrl+Z. This group was for Draw camera path"
     assert r["undo"]["rolls_back_on_failure"] is True                 # a failed write is taken back out
     assert r["status"] == "SUCCESS" and r["move"]["class"] == "arc"
     assert r["outcome"].endswith("Drew the path as /guides/demo_cam_path (proxy purpose, 144 points); "

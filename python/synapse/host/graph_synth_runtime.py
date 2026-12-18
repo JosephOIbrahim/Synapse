@@ -150,14 +150,24 @@ def _get_builder() -> GraphBuilder:
 def result_to_dict(r: InstantiationResult) -> Dict[str, Any]:
     """Serialize an InstantiationResult for the WS response (JSON-safe — the
     status enum is flattened to its string value)."""
+    # The builder's local cleanup is best effort. Its legacy failure
+    # message and undo hint do not verify the scene or the top history step.
+    message = r.message
+    if r.status.value == "failed":
+        detail = message.removeprefix("build failed and was rolled back (zero net mutation): ")
+        message = ("Build failed. Partial changes may remain. Check the scene. " + detail).strip()
+    hint = ""
+    if r.revert:
+        label = r.revert.removeprefix("single undo reverts: ")
+        hint = "Check the next step in Houdini before using Undo. Build group " + label
     return {
         "status": r.status.value,
         "proposal_id": r.proposal_id,
-        "message": r.message,
+        "message": message,
         "created_paths": r.created_paths,
         "parameters_set": r.parameters_set,
         "connections": r.connections,
-        "revert": r.revert,
+        "revert": hint,
         "errors": r.errors,
         "ok": r.ok(),
     }

@@ -6,8 +6,8 @@ Material: duplicate Component Material nodes with different KMBs.
 Geometry: duplicate Component Geometry + Component Geometry Variants node.
 
 Source pattern: SOLARIS_P5_VARIANTS
-Atomic: undo-grouped. A failure performs ONE guarded performUndo (only when
-the undo stack gained an entry) so the group is rolled back, not just closed.
+Group edits for manual Undo. On failure remove only newly created handles
+that remain local to the operation. Other changes can require inspection.
 Idempotent: existing variant names are verified against the full expected
 chain before answering already_exists; a half-built set reports "incomplete".
 """
@@ -36,10 +36,7 @@ except ImportError:  # standalone/test mode
     def note_missing(missed, node, *names):
         missed.append("|".join(names))
 
-from .builder_guards import (
-    rollback_if_group_left_entry,
-    undo_labels_snapshot,
-)
+from synapse.core.created_nodes import CreatedNodes, warn_partial
 
 
 _SOURCE_PATTERN = "SOLARIS_P5_VARIANTS"
@@ -199,6 +196,24 @@ def execute(params: Dict) -> Dict:
     explore_present = parent is not None and parent.node(explore_name) is not None
     if add_explore and not explore_present:
         missing.append(explore_name)
+    if not missing and variant_type == "geometry":
+        # A failed rewire can leave every requested name in place. Do not
+        # give that graph credit on retry without seeing its live connections.
+        try:
+            merge = comp.node("geo_variants")
+            inputs = [node for node in merge.inputs() if node is not None]
+            sources = {node.name() for node in inputs}
+            verified = (merge.type().name() == "componentgeometryvariants"
+                        and all(f"geo_{name}" in sources for name in variant_names)
+                        and bool(merge.outputs())
+                        and all(out.path() == merge.path()
+                                for node in inputs for out in node.outputs()))
+        except Exception:
+            verified = False
+        if not verified:
+            return {"status": "incomplete", "missing_nodes": [],
+                    "variant_set_name": f"{variant_type}_variants",
+                    "warning": "Inspect existing geometry variants. Their wiring is unconfirmed."}
     if not missing:
         return {
             "status": "already_exists",
@@ -212,12 +227,8 @@ def execute(params: Dict) -> Dict:
             "missing_nodes": missing,
         }
 
-    # -- Atomic execution --
-    # hou.undos.group() only GROUPS the entries; it does not reverse them when
-    # the body raises. Snapshot the stack and roll the group back explicitly.
-    labels_before = undo_labels_snapshot(hou)
     try:
-        with hou.undos.group(f"SYNAPSE: Create {variant_type} variants"):
+        with hou.undos.group(f"SYNAPSE: Create {variant_type} variants"), CreatedNodes() as own:
             created = []
             parms_missed: List[str] = []  # B1
 
@@ -245,10 +256,10 @@ def execute(params: Dict) -> Dict:
                     vname = v["name"]
                     # Duplicate componentmaterial
                     if base_mat:
-                        new_mat = hou.copyNodesTo([base_mat], comp)[0]
+                        new_mat = own(hou.copyNodesTo([base_mat], comp)[0])
                         new_mat.setName(f"mat_{vname}", unique_name=True)
                     else:
-                        new_mat = comp.createNode("componentmaterial", f"mat_{vname}")
+                        new_mat = own(comp.createNode("componentmaterial", f"mat_{vname}"))
 
                     # Apply material params if provided
                     mat_params = v.get("material", {})
@@ -271,17 +282,17 @@ def execute(params: Dict) -> Dict:
                 for v in variants:
                     vname = v["name"]
                     if base_geo:
-                        new_geo = hou.copyNodesTo([base_geo], comp)[0]
+                        new_geo = own(hou.copyNodesTo([base_geo], comp)[0])
                         new_geo.setName(f"geo_{vname}", unique_name=True)
                     else:
-                        new_geo = comp.createNode("componentgeometry", f"geo_{vname}")
+                        new_geo = own(comp.createNode("componentgeometry", f"geo_{vname}"))
                     created.append(new_geo)
 
                 # Create Component Geometry Variants node to merge.
                 # F6: no bare `except: pass` here. If this cannot be built the
                 # call raises — a status of "created" must never describe a
                 # component whose variant merge silently never happened.
-                geo_variants = comp.createNode("componentgeometryvariants", "geo_variants")
+                geo_variants = own(comp.createNode("componentgeometryvariants", "geo_variants"))
 
                 # Wire the base geometry plus every variant copy into it.
                 merge_sources = ([base_geo] if base_geo is not None else []) + created
@@ -299,6 +310,9 @@ def execute(params: Dict) -> Dict:
                             continue
                         for idx, src in enumerate(consumer.inputs()):
                             if src is not None and src.path() == base_geo.path():
+                                # Existing consumers will rely on the new graph.
+                                # Leave it in place for inspection if rewiring fails.
+                                own.release()
                                 consumer.setInput(idx, geo_variants)
 
                 created.append(geo_variants)
@@ -308,13 +322,14 @@ def execute(params: Dict) -> Dict:
             # "created" status with an unbuilt node.
             explore_path = None
             if add_explore:
-                explore = parent.createNode("explorevariants", f"explore_{comp.name()}")
+                explore = own(parent.createNode("explorevariants", f"explore_{comp.name()}"))
                 explore.setInput(0, comp)
                 explore_path = explore.path()
 
-            comp.layoutChildren()
-            if parent:
-                parent.layoutChildren()
+            if created:
+                comp.layoutChildren(items=tuple(created))
+            if add_explore:
+                parent.layoutChildren(items=(explore,))
 
             # Provenance
             for node in created:
@@ -332,7 +347,6 @@ def execute(params: Dict) -> Dict:
                 "parms_missed": parms_missed,
             }
 
-    except Exception:
-        # The group did not roll back on its own -- a group only groups.
-        rollback_if_group_left_entry(hou, labels_before)
+    except Exception as exc:
+        warn_partial(exc)
         raise

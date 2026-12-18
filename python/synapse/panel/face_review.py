@@ -6,7 +6,7 @@ states a taut benefit **verdict**, credits the **authorship/provenance** like a
 named partner (apex_trace / routing_log), surfaces **quality flags** — including
 the BL-007 (silent no-output) and BL-008 (silent material-binding loss)
 detections — embeds the graduated **GateWidget** for consent, and offers
-**accept / revert / commit** as the close.
+**accept / commit** with a manual Undo note.
 
 Panel-layer only: ``Commit to /stage`` never writes the USD substrate itself.
 No commit path exists yet, so it raises no gate either: the panel says so in
@@ -321,7 +321,7 @@ class FaceReview(QtWidgets.QWidget):
         else:
             self.gate = None
 
-        # — the close: accept / revert / commit (comp .acts: HAIR top rule,
+        # — the close: accept / manual history note / commit (comp .acts: HAIR top rule,
         # 440px measure, LABEL_SM mono verbs; Commit reads as a question) —
         col.addSpacing(t.SPACE_LG)
         acts_wrap = QtWidgets.QWidget()
@@ -332,12 +332,11 @@ class FaceReview(QtWidgets.QWidget):
         acts_wrap.setProperty("rhythm_role", "group")  # QSS padding can't move children
 
         _acts_font = fontload.tracked_font("LABEL_SM", t.SIZE_SMALL, mono=True)  # PNL-L4
-        for verb in (
-            _verb("ACCEPT", lambda _=False: self.accepted.emit(), tone="ok"),
-            _verb("↶ REVERT", lambda _=False: self.reverted.emit()),
-        ):
-            verb.setFont(_acts_font)
-            acts.addWidget(verb)
+        from synapse.panel.turn_revert import history_note
+        accept = _verb("ACCEPT", lambda _=False: self.accepted.emit(), tone="ok")
+        accept.setFont(_acts_font)
+        acts.addWidget(accept)
+        acts.addWidget(history_note())
         acts.addStretch(1)
         commit = _verb("COMMIT TO /STAGE?", lambda _=False: self.committed.emit(),
                        tone="hot")

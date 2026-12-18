@@ -1034,3 +1034,29 @@ def test_exposure_implicit_followup_is_not_redispatched(text):
     panel = types.SimpleNamespace()
     assert hold.refuse_request(panel, "Raise the key Exposure.")
     assert hold.refuse_request(panel, text)
+
+
+@pytest.mark.parametrize("name,args", [
+    ("houdini_undo", {}), ("houdini_redo", {}),
+    ("synapse_batch", {"commands": [{"type": "batch_commands", "payload": {
+        "commands": [{"type": "redo"}]}}]}),
+])
+@pytest.mark.parametrize("enforce", [False, True])
+def test_history_and_substitute_edits_stay_off_the_wire_in_unrestricted_mode(
+        h, monkeypatch, name, args, enforce):
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", "unrestricted")
+    for gateway in (False, True):
+        worker = h.worker()
+        worker._enforce_worker_policy = enforce
+        block = {"id": "one", "name": name, "input": args}
+        if gateway:
+            block = {"id": "one", "name": gw.CALL_TOOL, "input": {"name": name, "args": args}}
+        refusal = worker._execute_tool_block(block)
+        assert refusal["is_error"] and not h.dispatched
+        assert json.loads(refusal["content"])["dispatched"] == "no"
+        substitute = worker._execute_tool_block({
+            "id": "two", "name": "houdini_create_node", "input": {"type": "null"}})
+        assert substitute["is_error"] and not h.dispatched
+        assert "Houdini" in substitute["content"]
+    ordinary, calls = h.direct("houdini_create_node", {"type": "null"})
+    assert not ordinary.get("is_error") and len(calls) == 1

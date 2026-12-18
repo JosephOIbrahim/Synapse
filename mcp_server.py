@@ -1417,6 +1417,9 @@ async def call_tool(name: str, arguments: dict):
         return _failure(_outcome_dict("request.unknown_tool", f"I don't recognize the tool '{name}'"))
 
     cmd_type, build_payload = TOOL_DISPATCH[name]
+    from synapse.core.manual_history import STOP, includes_history
+    if includes_history(cmd_type, arguments):
+        return _failure(_outcome_dict("policy.safety_guard", STOP))
 
     payload = _UNBUILT
     try:

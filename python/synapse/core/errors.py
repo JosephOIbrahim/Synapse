@@ -100,13 +100,7 @@ class ValidationError(SynapseUserError):
 
 
 class HistoryScopeRefused(SynapseUserError):
-    """An agent history call would step over work SYNAPSE did not record.
-
-    R-012: the undo/redo tools read ``hou.undos`` labels and refuse unless the
-    next step is a SYNAPSE group recorded in this session. The rule stops the
-    call BEFORE dispatch, so the outcome is ``policy.safety_guard`` (refused,
-    nothing ran) and it never trips the circuit breaker.
-    """
+    """History labels can explain a refusal but never authorize a global step."""
 
     outcome_code = "policy.safety_guard"
 

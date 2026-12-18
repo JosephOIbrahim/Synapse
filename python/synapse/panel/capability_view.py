@@ -350,8 +350,11 @@ def turn_row(record, readback=None, credit=None, warned=0):
         parts.append("SYNAPSE's changes did not land as asked")
         tone = "warn"
     elif state == "unchanged" and not unknown and not record.get("retry_blocked"):
-        words = _net_zero_words(credit)
-        text, tone = words or ("SYNAPSE made no changes this turn", "muted")
+        if failed or warned:
+            text, tone = "No changes confirmed. Check the scene.", "warn"
+        else:
+            words = _net_zero_words(credit)
+            text, tone = words or ("SYNAPSE made no changes this turn", "muted")
         parts.append(text)
     if state in ("changed", "stopped", "failed") and (made or changed):
         counts = []
@@ -447,7 +450,7 @@ def no_change_line(failed=0, warned=0):
 
     * nothing attempted -> "SYNAPSE made no changes this turn" (tone muted)
     * scene-changing calls that failed
-      -> "SYNAPSE made no changes · 2 attempts failed" (tone warn): the case
+      -> "No changes confirmed · 2 attempts failed" (tone warn): the case
       most likely to sit under a reply that claims success
     * calls that ran but reported misses may have written part of the work,
       so they are never called "no changes"
@@ -462,7 +465,7 @@ def no_change_line(failed=0, warned=0):
             text += " · %d failed" % failed
         return (text, "warn")
     if failed:
-        return ("SYNAPSE made no changes · %d attempt%s failed"
+        return ("No changes confirmed · %d attempt%s failed. Check the scene."
                 % (failed, "" if failed == 1 else "s"), "warn")
     return ("SYNAPSE made no changes this turn", "muted")
 

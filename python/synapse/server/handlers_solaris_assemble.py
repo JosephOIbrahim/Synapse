@@ -648,27 +648,11 @@ class SolarisAssembleMixin:
                 _layout_vertical_chain(chain_hou_nodes, start_x, start_y, orientation=orientation)
                 layout_applied = True
 
-            # B2: assemble_chain rewires nodes the artist already owns, and did
-            # it with NO undo group at all (grep -c undos -> 0). A failure
-            # part-way through the loop left a half-rewired network with no
-            # single Ctrl+Z and no record of which links had changed — strictly
-            # worse than build_graph, which at least only creates.
-            #
-            # M14: performUndo() must not fire unless there is evidence a group
-            # actually opened, or it pops the artist's OWN last action. Both
-            # hou.undos.areEnabled and hou.undos.undoLabels verified present on
-            # 22.0.368 by live probe (the symbol table omits the hou.undos
-            # submodule entirely, so its silence is not evidence of absence).
+            # Group the artist's existing nodes for inspection after a partial rewire.
             if dry_run:
                 _wire_and_layout()
             else:
-                undo_enabled = False
-                labels_before: Tuple = ()
-                try:
-                    undo_enabled = bool(hou.undos.areEnabled())
-                    labels_before = tuple(hou.undos.undoLabels())
-                except Exception:  # noqa: BLE001 — evidence is best-effort
-                    undo_enabled = False
+                from ..core.created_nodes import warn_partial
                 try:
                     with hou.undos.group("SYNAPSE: assemble_chain"):
                         _wire_and_layout()
@@ -683,19 +667,8 @@ class SolarisAssembleMixin:
                                     (link["to"], link["input"]),
                                     suggestion="Inspect the partial chain before retrying. "
                                                "The final connections were not verified.")
-                except Exception:
-                    # The C++ undo layer for LOP nodes carrying USD stage data
-                    # can itself throw on __exit__, so roll back explicitly —
-                    # but only with evidence that something was recorded.
-                    if undo_enabled:
-                        try:
-                            if tuple(hou.undos.undoLabels()) != labels_before:
-                                hou.undos.performUndo()
-                        except Exception as undo_exc:  # noqa: BLE001
-                            import logging
-                            logging.getLogger(__name__).warning(
-                                "assemble_chain: undo rollback failed: %s",
-                                undo_exc)
+                except Exception as exc:
+                    warn_partial(exc, "Check the partial chain and layout.")
                     raise
 
             result = {

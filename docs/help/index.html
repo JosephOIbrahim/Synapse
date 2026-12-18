@@ -256,18 +256,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="row" id="receipt">
     <div><h4>The receipt</h4><p class="where">At the end of a reply</p></div>
     <div>
-      <p>A confirmed scene edit can end with a receipt showing a
-      count, such as <span class="says">2 CHANGES</span>, and a
-      <span class="says">&larr; REVERT</span> control.</p>
-      <p>If an edit reply is lost, the panel hides the change-count badge and REVERT
-      for that turn. The summary can still count confirmed changes. A later read shows
-      the current value but cannot prove which operation wrote it. Inspect the scene
-      and Undo history before continuing.</p>
-      <p><b>Clicking REVERT on a receipt can start undoing immediately without confirmation.</b>
-      Check the scene and Houdini's next Undo step first, before making another edit
-      or changing the selection. Use REVERT
-      only if the steps belong to that turn. REVERT compares recorded Undo labels.
-      Different edits can share a label, and some changes leave no entry.</p>
+      <p>A confirmed scene edit can end with a receipt showing a count such as
+      <span class="says">2 CHANGES</span>. The words
+      <span class="says">Houdini Undo only</span> are a reminder.</p>
+      <p><b>SYNAPSE Revert is unavailable.</b> Different edits can share a label.
+      Check the scene and Houdini's next Undo step first. Ctrl+Z can undo a later
+      edit of yours. If you cannot identify the step, leave history alone.</p>
+      <p>If an edit reply is lost, the panel hides the change-count badge and
+      history note for that turn. The summary can still count confirmed changes.
+      A later read shows the current value but cannot prove which operation
+      wrote it. Inspect the scene and Undo history before continuing.</p>
     </div>
   </div>
 
@@ -522,7 +520,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div>
           <p>Your requests and the replies appear here. A new panel shows a short welcome instead.</p>
           <p>For Exposure edits, use the native Houdini control. The panel can still inspect a light.</p>
-          <p>See <a href="#receipt">how the receipt and REVERT work</a> after a scene edit.</p>
+          <p>See <a href="#receipt">how to read the receipt</a> after a scene edit.</p>
         </div>
       </div>
 
@@ -709,11 +707,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <b>Emergency halt&hellip;</b> in the lightning menu.</p><p>Then inspect the scene.</p></div>
   </div>
   <div class="row">
-    <div><h4>REVERT refuses or stops</h4></div>
-    <div><p>A refusal means REVERT took no steps. If it stopped partway through,
-    some steps may already be undone. Check the scene and Houdini's next Undo
-    step before continuing. Ctrl+Z can undo a later edit of yours. If you cannot
-    identify the target, leave the history alone.</p></div>
+    <div><h4>Where is Revert?</h4></div>
+    <div><p>Only you can use Houdini's Undo and Redo in this workflow. SYNAPSE
+    cannot verify who owns the next history step. Its Undo and Redo tools
+    refuse requests. If a build fails, check for partial changes before
+    retrying. A file or an installed asset may already have changed.</p></div>
   </div>
   <div class="row">
     <div><h4>Identify says &ldquo;Not in the local SideFX library&rdquo;</h4></div>

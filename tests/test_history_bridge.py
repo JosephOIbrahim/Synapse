@@ -103,35 +103,28 @@ def dispatch(handler, direction):
         SynapseCommand(id='history-test', type=direction, payload={}))
 
 
-def test_real_adapter_handler_undo_redo_keeps_artist_entry(env):
+def test_real_adapter_refuses_both_directions_before_handler(env, monkeypatch):
     history, bridge, handler = env
     _session_started_before_the_build(handler)
-    undo = dispatch(handler, 'undo')
-    assert undo.success, undo.error
-    assert history.undo == ['Artist edit'] and history.redo == ['SYNAPSE: build']
-    assert history.groups == 0
-    assert undo.data['_integrity']['undo_applicable'] is False
-    assert undo.data['_integrity']['undo'] is False
-    assert undo.data['_integrity']['thread'] is True
-    assert undo.data['_integrity']['consent'] is True
-    assert undo.data['_integrity']['composition_applicable'] is False
-    assert undo.data['_integrity']['delta_hash'] != 'no_change'
-    assert undo.data['_integrity']['hash_target'] == '/obj,/stage'
-    redo = dispatch(handler, 'redo')
-    assert redo.success, redo.error
-    assert history.undo == ['SYNAPSE: build', 'Artist edit'] and not history.redo
-    assert [c[0] for c in history.calls] == ['undo', 'redo']
-    assert bridge.operation_stats()['operations_verified'] == 2
+    monkeypatch.setattr(handler, "handle", lambda *_: pytest.fail("history reached the handler"))
+    for direction in ("undo", "redo", "undo"):
+        reply = dispatch(handler, direction)
+        assert not reply.success and "Houdini" in reply.error
+        assert reply.data["outcome"]["dispatched"] == "no"
+        assert reply.data["outcome"]["code"] == "policy.safety_guard"
+    assert history.undo == ["SYNAPSE: build", "Artist edit"] and not history.redo
+    assert history.calls == [] and history.groups == 0
+    assert bridge.operation_stats()["operations_verified"] == 0
 
 
 def test_real_adapter_handler_undo_refuses_an_artist_edit_on_top(env):
-    """R-012: the agent's undo must refuse the artist's own step and name it."""
+    """An adapter request must not even need a history read."""
     history, bridge, handler = env
     history.undo = ['Artist edit', 'SYNAPSE: build']
     response = dispatch(handler, 'undo')
     assert not response.success
-    assert 'Artist edit' in response.error
-    assert 'did not record' in response.error
+    assert "cannot verify" in response.error
+    assert history.undo == ["Artist edit", "SYNAPSE: build"]
     assert history.calls == [] and history.groups == 0
 
 
@@ -149,13 +142,15 @@ def test_history_failure_never_undoes_an_extra_artist_entry(env, failure):
         _session_started_before_the_build(handler)
         response = dispatch(handler, 'undo')
     assert not response.success
-    expected = 'History unavailable' if history.fail else 'nothing to undo'
-    assert expected in response.error
+    assert "cannot verify" in response.error
     assert history.undo == before and not history.redo
-    # An empty stack is refused before the native call; a failing history is
-    # attempted exactly once. Neither may touch a second entry.
-    expected_calls = 0 if failure == 'empty' else 1
-    assert len(history.calls) == expected_calls and history.groups == 0
+    assert history.calls == [] and history.groups == 0
+    if failure == "exception":
+        assert response.integrity.main_thread_executed
+        assert not response.integrity.undo_applicable
+        assert not response.integrity.undo_group_active
+        assert not response.integrity.composition_applicable
+        assert response.integrity.hash_target == "/obj,/stage"
     assert bridge.operation_stats()['operations_verified'] == 0
 
 
@@ -187,7 +182,8 @@ def test_history_stays_mutating_and_respects_worker_mode(monkeypatch):
 def test_history_without_main_thread_refuses_before_native_call(env):
     history, bridge, handler = env
     result = []
-    thread = threading.Thread(target=lambda: result.append(dispatch(handler, 'undo')))
+    thread = threading.Thread(target=lambda: result.append(bridge.execute(
+        b.Operation(AgentID.BRAINSTEM, "history_undo", "undo", history.performUndo))))
     thread.start()
     thread.join(3)
     assert not thread.is_alive()
@@ -219,19 +215,20 @@ def pump_main_thread(run_worker):
     return result[0]
 
 
-def test_async_bridge_history_runs_on_real_main_thread(env, monkeypatch):
+def test_async_bridge_refuses_on_real_main_thread_before_history(env, monkeypatch):
     history, bridge, _ = env
     def worker(marshal):
         monkeypatch.setattr(b, '_resolve_marshal', lambda: marshal)
         return asyncio.run(bridge.execute_async(b.Operation(
             AgentID.BRAINSTEM, 'history_undo', 'undo', history.performUndo)))
     response = pump_main_thread(worker)
-    assert response.success, response.error
-    assert history.calls == [('undo', threading.main_thread().ident)]
-    assert history.undo == ['Artist edit'] and history.groups == 0
+    assert not response.success and "cannot verify" in response.error
+    assert response.integrity.main_thread_executed and not response.integrity.undo_applicable
+    assert history.calls == [] and history.groups == 0
+    assert history.undo == ["SYNAPSE: build", "Artist edit"] and not history.redo
 
 
-def test_tool_executor_off_main_keeps_native_history_on_main(env, monkeypatch):
+def test_tool_executor_off_main_refuses_history_without_dispatch(env, monkeypatch):
     QtWidgets = pytest.importorskip('PySide6.QtWidgets')
     if not capture_real_qt({'PySide6.QtWidgets': QtWidgets}):
         pytest.skip('Native PySide6.QtWidgets unavailable: resident module is a file-less test stub')
@@ -243,14 +240,17 @@ def test_tool_executor_off_main_keeps_native_history_on_main(env, monkeypatch):
     executor = ToolExecutor()
     monkeypatch.setattr(executor, '_get_handler', lambda: handler)
     request = ToolRequest('history-test', 'houdini_undo', {})
-    def worker(marshal):
-        monkeypatch.setattr(main_thread, 'run_on_main', marshal)
-        executor.execute_tool_off_main(request)
-        return request
-    response = pump_main_thread(worker)
-    assert response.done.is_set() and not response.error, response.error
-    assert history.calls == [('undo', threading.main_thread().ident)]
-    assert history.undo == ['Artist edit'] and history.groups == 0
+    def forbidden(*args, **kwargs):
+        pytest.fail("A history request must not be marshalled to Houdini")
+    monkeypatch.setattr(main_thread, 'run_on_main', forbidden)
+    thread = threading.Thread(target=executor.execute_tool_off_main, args=(request,))
+    thread.start()
+    thread.join(3)
+    assert not thread.is_alive()
+    response = request
+    assert response.done.is_set() and "cannot verify" in response.error
+    assert history.calls == [] and history.groups == 0
+    assert history.undo == ["SYNAPSE: build", "Artist edit"] and not history.redo
     executor.deleteLater()
     app.processEvents()
 

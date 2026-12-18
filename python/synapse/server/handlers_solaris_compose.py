@@ -7,7 +7,7 @@ Exposes the compose tier (PRD 7.1 / 7.2 / 7.3) as commands:
 Thin wrappers -- the logic lives in solaris_compose_tools, built on the
 solaris_compose primitive. Live truth: each handler marshals its hou work to
 Houdini's main thread itself (run_on_main) and each MUTATING handler owns its
-undo group (hou.undos.group + performUndo rollback -- the build_graph idiom).
+undo group for the artist. Partial changes may remain on failure.
 The panel bridge adds audit (integrity) on top; it is not the safety mechanism.
 """
 
@@ -67,21 +67,7 @@ class SolarisComposeMixin:
                     ),
                 }
             stage = _sc.resolve_stage(stage_path)
-            # R-006: snapshot the undo stack before the group opens. A failure
-            # that precedes the first scene write (the unsaved-scene /
-            # unsanctioned layer_dir refusal in _resolve_layer_base) records
-            # nothing, so an unconditional performUndo would pop the artist's
-            # previous edit. Undo only with evidence the label tuple changed
-            # (build_graph idiom, handlers_solaris_graph.py).
-            undo_enabled, labels_before = False, ()
-            try:
-                undo_enabled = bool(hou.undos.areEnabled())
-                labels_before = tuple(hou.undos.undoLabels())
-            except Exception as snap_exc:
-                _log.debug(
-                    "solaris_shotsetup_karma_xpu: undo snapshot unavailable: %s",
-                    snap_exc,
-                )
+            from ..core.created_nodes import warn_partial
             try:
                 with hou.undos.group("SYNAPSE: solaris_shotsetup_karma_xpu"):
                     result = _tools.build_karma_xpu_shot(
@@ -96,19 +82,8 @@ class SolarisComposeMixin:
                     if advisory is not None:
                         result.setdefault("show_config", advisory)
                     return result
-            except Exception:
-                # Safe undo fallback -- the C++ undo layer for LOP nodes can
-                # throw during __exit__; explicitly undo to prevent undo
-                # stack corruption (build_graph idiom) -- but only when the
-                # group actually recorded something.
-                try:
-                    if undo_enabled and tuple(hou.undos.undoLabels()) != labels_before:
-                        hou.undos.performUndo()
-                except Exception as undo_exc:
-                    _log.warning(
-                        "solaris_shotsetup_karma_xpu: undo rollback also failed: %s",
-                        undo_exc,
-                    )
+            except Exception as exc:
+                warn_partial(exc, "Check the shot setup and any layer files.")
                 raise
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="solaris_compose:_handle_solaris_shotsetup_karma_xpu")
@@ -133,29 +108,15 @@ class SolarisComposeMixin:
         def _on_main():
             stage = _sc.resolve_stage(stage_path)
             input_node = hou.node(input_path) if input_path else None
-            # R-006: same evidence rule as shotsetup. bind_material reads the
-            # input node's stage BEFORE creating the assignmaterial LOP; an
-            # uncooked input raises there and the group records nothing.
-            undo_enabled, labels_before = False, ()
-            try:
-                undo_enabled = bool(hou.undos.areEnabled())
-                labels_before = tuple(hou.undos.undoLabels())
-            except Exception as snap_exc:
-                _log.debug("matlib_bind: undo snapshot unavailable: %s", snap_exc)
+            from ..core.created_nodes import warn_partial
             try:
                 with hou.undos.group("SYNAPSE: matlib_bind"):
                     return _tools.bind_material(
                         stage, material, targets,
                         input_node=input_node, strength=strength,
                     )
-            except Exception:
-                try:
-                    if undo_enabled and tuple(hou.undos.undoLabels()) != labels_before:
-                        hou.undos.performUndo()
-                except Exception as undo_exc:
-                    _log.warning(
-                        "matlib_bind: undo rollback also failed: %s", undo_exc,
-                    )
+            except Exception as exc:
+                warn_partial(exc, "Check the material binding.")
                 raise
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="solaris_compose:_handle_matlib_bind")

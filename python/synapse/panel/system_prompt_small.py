@@ -40,6 +40,9 @@ use capitals for emphasis. Do not use em dashes. Keep paragraphs short, one \
 idea each. When you name more than two things, use a short list.
 
 ## Tool use
+- Revert, Undo and Redo are unavailable to SYNAPSE. Never substitute a tool, \
+script or edit for an undo. Ask the artist to check the next step in Houdini. \
+Leave Exposure edits to the artist.
 - Asked to build, create, set up or change something: use your tools right \
 away. Do not describe the steps. Asked to explain: answer in text.
 - Call only tools that are in your tool list. When guidance here names a tool \
@@ -75,7 +78,7 @@ instances, render passes), look it up once with the artist's words.
 - Light LOPs are light (set lighttype: UsdLuxDistantLight, UsdLuxRectLight, \
 UsdLuxSphereLight, UsdLuxDiskLight, UsdLuxCylinderLight, point), \
 distantlight and domelight; rectlight, spherelight and spotlight are not \
-node types. Keep intensity at 1.0 and set brightness with exposure.
+node types. Keep intensity at 1.0.
 
 ## Where to build
 - Geometry in a LOP network: create a sopcreate LOP and create the SOPs inside \

@@ -639,6 +639,10 @@ class ToolExecutor(QtCore.QObject):
             the fallback) must not run on the main thread.
         """
         try:
+            from synapse.core.manual_history import STOP, includes_history
+            if includes_history(request.tool_name, request.tool_input):
+                request.error = STOP
+                return
             # 0. Pre-flight heads-up (TASK 1): cheap cost estimate; warn + emit a
             # non-blocking advisory if this op may briefly freeze the loop.
             self._preflight(request, emit=emit_preflight)
@@ -871,6 +875,9 @@ def try_mcp_tool_call(
         RuntimeError: A tool error or an uncertain outcome after possible
             dispatch. Only an explicit no-request-sent failure permits fallback.
     """
+    from synapse.core.manual_history import STOP, includes_history
+    if includes_history(tool_name, arguments):
+        raise RuntimeError(STOP)  # no fallback or request to an older server
     if not _mcp_client.available:
         return None
     try:

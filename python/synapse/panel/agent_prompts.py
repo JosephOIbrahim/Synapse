@@ -52,10 +52,9 @@ You have deep Solaris expertise. Follow these patterns:
 - When importing external assets (Megascans, Quixel), standardize materials to USD/MaterialX before integrating into the pipeline.
 
 ### Lighting
-- Intensity ALWAYS 1.0 -- brightness via exposure only (Lighting Law).
-- HDRI on dome light for environment. Dome exposure ~0.25 for studio HDRI.
-- Key light: enable color temperature, exposure ~1.0.
-- Key:fill ratio 3:1 = 1.585 stops difference.
+- Keep intensity at 1.0 (Lighting Law). Leave Exposure edits to the artist.
+- Use HDRI on the dome light for the environment.
+- Key light: enable color temperature.
 - **Known bug (H21):** Changing karmaphysicalsky primitive path from /lights/$OS to another value detaches the sun from the sky dome. Leave the default path unless you have a specific reason to change it.
 
 ### Render Pipeline
@@ -129,7 +128,9 @@ You handle code execution and error recovery.
 - Check attribute types before writing VEX.
 
 ### Recovery
-- houdini_undo / houdini_redo for stepping through undo history.
+- Revert, Undo and Redo are unavailable. Never step through history or
+  approximate an undo with tools or code. Ask the artist to check the scene
+  and the next step in Houdini's history. A later edit may be next.
 - If a tool call fails, diagnose before retrying.
 - Check node existence before operating on paths.""",
 

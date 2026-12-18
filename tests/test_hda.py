@@ -531,8 +531,8 @@ class TestHdaPackage:
         # Verify createDigitalAsset was called
         subnet.createDigitalAsset.assert_called_once()
 
-    def test_hda_package_rollback(self, handler):
-        """Verify undo on failure."""
+    def test_hda_conversion_failure_never_touches_history_or_existing_files(self, handler):
+        """The host can write the asset before conversion reports an error."""
         parent_node = MagicMock()
         container = MagicMock()
         subnet = MagicMock()
@@ -543,17 +543,20 @@ class TestHdaPackage:
         # Make createDigitalAsset fail
         subnet.createDigitalAsset.side_effect = RuntimeError("Something broke")
 
-        with patch.object(_handlers_hou, "node", return_value=parent_node):
-            with pytest.raises(RuntimeError, match="Something broke"):
+        with patch.object(_handlers_hou, "node", return_value=parent_node), \
+                patch.object(_handlers_hou, "undos", MagicMock()) as history:
+            with pytest.raises(RuntimeError, match="Something broke") as caught:
                 handler._handle_hda_package({
                     "description": "Scatters points on surfaces",
                     "name": "my_tool",
                     "category": "Sop",
                     "save_path": "/tmp/my_tool.hda",
                 })
-
-        # Verify undo was attempted
-        _handlers_hou.undos.performUndo.assert_called()
+        history.performUndo.assert_not_called()
+        container.destroy.assert_not_called()
+        parent_node.destroy.assert_not_called()
+        assert "/tmp/my_tool.hda" in caught.value.synapse_partial
+        assert "definition" in caught.value.synapse_partial
 
 
 # ---------------------------------------------------------------------------
@@ -692,7 +695,10 @@ class TestHdaPackageNodes:
         subnet.createNode.return_value = None
         subnet.indirectInputs.return_value = [MagicMock()]
 
-        with patch.object(_handlers_hou, "node", return_value=parent_node):
+        container.parent.return_value = parent_node
+        parent_node.node.return_value = None
+        with patch.object(_handlers_hou, "node", return_value=parent_node), \
+                patch.object(_handlers_hou, "undos", MagicMock()) as history:
             with pytest.raises(ValueError, match="Couldn't create node"):
                 handler._handle_hda_package({
                     "description": "Test tool",
@@ -704,7 +710,10 @@ class TestHdaPackageNodes:
                     ],
                 })
 
-        _handlers_hou.undos.performUndo.assert_called()
+        history.performUndo.assert_not_called()
+        container.destroy.assert_called_once_with()
+        parent_node.destroy.assert_not_called()
+        subnet.createDigitalAsset.assert_not_called()
 
     def test_package_validation_catches_cook_errors(self, handler):
         """Cook errors are captured as warnings, not exceptions."""

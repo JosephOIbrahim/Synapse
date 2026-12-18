@@ -117,7 +117,7 @@ def test_no_live_tool_produces_an_empty_or_namespaced_label():
 
 def test_curated_labels_win_over_the_derivation():
     assert tool_label("synapse_ping") == "Check the Houdini connection"
-    assert tool_label("houdini_undo") == "Undo the last change"
+    assert tool_label("houdini_undo") == "Undo unavailable"
 
 
 def test_unknown_and_empty_names_still_answer():
@@ -128,7 +128,7 @@ def test_unknown_and_empty_names_still_answer():
 
 def test_tool_status_still_composes_its_prefix():
     assert tool_status("houdini_create_usd_prim", "running") == "Running: Create USD primitive"
-    assert tool_status("houdini_undo", "done") == "Finished: Undo the last change"
+    assert tool_status("houdini_undo", "done") == "Finished: Undo unavailable"
     assert tool_status("cops_stylize", "error") == "Failed: Stylize"
 
 
@@ -169,7 +169,7 @@ def test_tool_status_appends_the_undo_receipt_when_the_detail_leads_with_one():
     }}
     detail = with_undo_receipt('{"node": "/obj/geo1", "parm": "tx"}', result)
     assert tool_status("houdini_set_parm", "done", detail) == (
-        "Finished: Set a parameter \u2014 One Ctrl+Z reverses: set parameter")
+        "Finished: Set a parameter \u2014 Check the next step before Ctrl+Z. This group was for set parameter")
 
 
 def test_tool_status_ignores_a_plain_request_summary_detail():

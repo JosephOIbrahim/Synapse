@@ -1,7 +1,7 @@
 """The turn receipt credits every builder the worker may call.
 
 THE GAP (the recorded D6 GUI test, 2026-10-02). After a turn that drew the
-camera path the panel showed no receipt and no REVERT. ``_turn_evidence``
+camera path the panel showed no receipt or history note. ``_turn_evidence``
 credits a tool as a change only when its NAME carries one of the ``_MUTATORS``
 keywords, and ``synapse_spatial_trail`` carried none. ``_on_done`` then hides
 the receipt, so the artist's only way back was Houdini's own undo.
@@ -82,7 +82,7 @@ def test_reads_stay_uncredited():
 def test_a_turn_that_ends_on_an_error_still_shows_its_receipt():
     """The worker builds last_turn_check on the error path too (stop_reason
     "error"); the panel used to show only "We hit a snag" and hide what the
-    turn made before the stop, with its REVERT."""
+    turn made before the stop, with its history note."""
     from unittest.mock import MagicMock
     receipt = MagicMock()
     fake = SimpleNamespace(
@@ -129,7 +129,7 @@ def test_lost_reply_withholds_badge_and_revert_even_after_a_confirmed_edit(monke
     monkeypatch.setattr(turn_revert, "hou_undos", lambda: undo)
     panel = SimpleNamespace(
         _turn_undo_before=before, _turn_undo_after=after, _receipt_stamp=MagicMock(),
-        _receipt_badge=MagicMock(), _receipt_revert=MagicMock(), _turn_receipt=MagicMock(),
+        _receipt_badge=MagicMock(), _receipt_history=MagicMock(), _turn_receipt=MagicMock(),
         _sync_consent_slot=MagicMock(), _show_turn_receipt=MagicMock(), _chat=MagicMock(),
         _hide_turn_receipt=MagicMock(), _set_face=MagicMock(), _send=MagicMock())
     record = dict(version=1, state="changed" if with_credit else "failed",
@@ -141,7 +141,7 @@ def test_lost_reply_withholds_badge_and_revert_even_after_a_confirmed_edit(monke
     assert "Edit unconfirmed" in panel._receipt_stamp.setText.call_args.args[0]
     assert "returned 3" in panel._receipt_stamp.setText.call_args.args[0]
     panel._receipt_badge.hide.assert_called_once()
-    panel._receipt_revert.hide.assert_called_once()
+    panel._receipt_history.hide.assert_called_once()
     panel._show_turn_receipt.assert_not_called()
     assert panel._turn_undo_after is None
     assert SynapsePanel._on_revert(panel) is False

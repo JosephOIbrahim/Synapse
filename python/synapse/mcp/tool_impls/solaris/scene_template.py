@@ -8,8 +8,8 @@ Creates the full canonical Solaris scene skeleton:
 SOP imports chain sequentially — NEVER merge (Pattern 1 constraint).
 
 Source patterns: SOLARIS_P1_CANONICAL_LOP_CHAIN, SOLARIS_P4_HIERARCHY_DISCIPLINE
-Atomic: undo-grouped. A failure performs ONE guarded performUndo (only when
-the undo stack gained an entry) so the group is rolled back, not just closed.
+Group edits for manual Undo. On failure remove only newly created handles
+that remain local to the operation. Other changes can require inspection.
 Idempotent: an existing scene root is verified against the full expected
 chain before answering already_exists; a half-built one reports "incomplete".
 """
@@ -41,11 +41,8 @@ except ImportError:
     class HoudiniUnavailableError(RuntimeError):
         def __init__(self): super().__init__("Houdini unavailable")
 
-from .builder_guards import (
-    missing_child_names,
-    rollback_if_group_left_entry,
-    undo_labels_snapshot,
-)
+from synapse.core.created_nodes import CreatedNodes, warn_partial
+from .builder_guards import missing_child_names
 
 
 _SOURCE_PATTERN = "SOLARIS_P1_CANONICAL_LOP_CHAIN"
@@ -310,17 +307,13 @@ def execute(params: Dict) -> Dict:
 
     display_before = _displayed_child(parent)
 
-    # -- Atomic execution --
-    # hou.undos.group() only GROUPS the entries; it does not reverse them when
-    # the body raises. Snapshot the stack and roll the group back explicitly.
-    labels_before = undo_labels_snapshot(hou)
     try:
-        with hou.undos.group(f"SYNAPSE: Create scene template '{scene_name}'"):
+        with hou.undos.group(f"SYNAPSE: Create scene template '{scene_name}'"), CreatedNodes() as own:
             chain = []
             parms_missed = []  # B1: guarded writes that did not land
 
             # 1. Primitive LOP — hierarchy root
-            prim = parent.createNode("primitive", f"primitive_{scene_name}")
+            prim = own(parent.createNode("primitive", f"primitive_{scene_name}"))
             primpath_parm = prim.parm("primpath")
             if primpath_parm:
                 primpath_parm.set(f"/{scene_name}")
@@ -341,7 +334,7 @@ def execute(params: Dict) -> Dict:
 
             # 2. SOP Imports — CHAINED SEQUENTIALLY, never merged
             for i, sop_path in enumerate(sop_paths):
-                imp = parent.createNode("sopimport", f"geo_{i}")
+                imp = own(parent.createNode("sopimport", f"geo_{i}"))
                 soppath_parm = imp.parm("soppath")
                 if soppath_parm:
                     soppath_parm.set(sop_path)
@@ -357,7 +350,7 @@ def execute(params: Dict) -> Dict:
                 prev = imp
 
             # 3. Camera
-            cam = parent.createNode("camera", "camera1")
+            cam = own(parent.createNode("camera", "camera1"))
             cp = cam.parm("primpath")
             if cp:
                 cp.set(f"/{scene_name}/cam/$OS")
@@ -368,7 +361,7 @@ def execute(params: Dict) -> Dict:
             prev = cam
 
             # 4. Material Library
-            matlib = parent.createNode("materiallibrary", "materials")
+            matlib = own(parent.createNode("materiallibrary", "materials"))
             mp = matlib.parm("primpath")
             if mp:
                 mp.set(f"/{scene_name}/MTL/$OS")
@@ -379,7 +372,7 @@ def execute(params: Dict) -> Dict:
             prev = matlib
 
             # 5. Karma Physical Sky
-            sky = parent.createNode("karmaphysicalsky", "physical_sky")
+            sky = own(parent.createNode("karmaphysicalsky", "physical_sky"))
             sp = sky.parm("primpath")
             if sp:
                 sp.set(f"/{scene_name}/LGT/$OS")
@@ -391,7 +384,7 @@ def execute(params: Dict) -> Dict:
 
             # 6. Karma Render Settings
             # The "karma" node creates render settings + properties
-            rs = parent.createNode("karmarendersettings", "render_settings")
+            rs = own(parent.createNode("karmarendersettings", "render_settings"))
             # Engine selection
             eng_parm = rs.parm("engine")
             if eng_parm:
@@ -420,7 +413,7 @@ def execute(params: Dict) -> Dict:
             prev = rs
 
             # 7. USD Render ROP
-            rop = parent.createNode("usdrender_rop", "render")
+            rop = own(parent.createNode("usdrender_rop", "render"))
             out_parm = rop.parm("outputimage")
             if out_parm:
                 out_parm.set(output_path)
@@ -469,7 +462,6 @@ def execute(params: Dict) -> Dict:
                 },
             }
 
-    except Exception:
-        # The group did not roll back on its own -- a group only groups.
-        rollback_if_group_left_entry(hou, labels_before)
+    except Exception as exc:
+        warn_partial(exc)
         raise

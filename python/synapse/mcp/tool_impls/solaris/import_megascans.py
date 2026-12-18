@@ -6,8 +6,8 @@ SOP pipeline: USD Import (unpack) → Transform (0.01) → Match Size → PolyRe
 Material trick: Reference LOP with /materials/* wildcard.
 
 Source pattern: SOLARIS_P6_MEGASCANS_IMPORT
-Atomic: undo-grouped. A failure performs ONE guarded performUndo (only when
-the undo stack gained an entry) so the group is rolled back, not just closed.
+Group edits for manual Undo. On failure remove only newly created handles
+that remain local to the operation. Other changes can require inspection.
 Idempotent: an existing component is verified against its expected child
 chain before answering already_exists; a half-built one reports "incomplete".
 """
@@ -36,11 +36,8 @@ except ImportError:
     class HoudiniUnavailableError(RuntimeError):
         def __init__(self): super().__init__("Houdini unavailable")
 
-from .builder_guards import (
-    missing_child_names,
-    rollback_if_group_left_entry,
-    undo_labels_snapshot,
-)
+from synapse.core.created_nodes import CreatedNodes, warn_partial
+from .builder_guards import missing_child_names
 
 
 _SOURCE_PATTERN = "SOLARIS_P6_MEGASCANS_IMPORT"
@@ -231,14 +228,10 @@ def execute(params: Dict) -> Dict:
             "missing_nodes": missing,
         }
 
-    # -- Atomic execution --
-    # hou.undos.group() only GROUPS the entries; it does not reverse them when
-    # the body raises. Snapshot the stack and roll the group back explicitly.
-    labels_before = undo_labels_snapshot(hou)
     try:
-        with hou.undos.group(f"SYNAPSE: Import Megascans {asset_name}"):
+        with hou.undos.group(f"SYNAPSE: Import Megascans {asset_name}"), CreatedNodes() as own:
             # Create Component Builder subnet
-            comp = parent.createNode("subnet", component_name)
+            comp = own(parent.createNode("subnet", component_name))
 
             # Component Geometry
             geo_node = comp.createNode("componentgeometry", f"geo_{asset_name}")
@@ -397,7 +390,7 @@ def execute(params: Dict) -> Dict:
                     note_missing(parms_missed, out_node, "filepath")
 
             comp.layoutChildren()
-            parent.layoutChildren()
+            parent.layoutChildren(items=(comp,))
 
             # Provenance
             _stamp_provenance(comp, {
@@ -417,7 +410,6 @@ def execute(params: Dict) -> Dict:
                 "parms_missed": parms_missed,
             }
 
-    except Exception:
-        # The group did not roll back on its own -- a group only groups.
-        rollback_if_group_left_entry(hou, labels_before)
+    except Exception as exc:
+        warn_partial(exc)
         raise

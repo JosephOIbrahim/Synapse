@@ -122,20 +122,23 @@ def _get_handler_instance():
 class TestUndoHandler:
     """Tests for the undo handler."""
 
-    def test_undo_handler_calls_performUndo(self, _hou_stub):
-        """_handle_undo should call hou.undos.performUndo()."""
-        handler, handlers_mod = _get_handler_instance()
-        _handlers_hou = handlers_mod.hou
-        with patch.object(_handlers_hou.undos, "performUndo") as mock_undo:
-            result = handler._handle_undo({})
-            mock_undo.assert_called_once()
+    def test_undo_never_executes_native_step(self, _hou_stub):
+        handler, mod = _get_handler_instance()
+        undos = mod.hou.undos
+        before = (list(undos.undoLabels()), list(undos.redoLabels()))
+        with patch.object(undos, "performUndo") as step:
+            for _ in range(2):
+                with pytest.raises(mod.HistoryScopeRefused):
+                    handler._handle_undo({})
+            step.assert_not_called()
+        assert before == (list(undos.undoLabels()), list(undos.redoLabels()))
 
-    def test_undo_returns_status(self, _hou_stub):
-        """_handle_undo should return a dict with status and message."""
-        handler, _ = _get_handler_instance()
-        result = handler._handle_undo({})
-        assert result["status"] == "ok"
-        assert "Undid" in result["message"]
+    def test_undo_reports_a_safety_refusal(self, _hou_stub):
+        handler, mod = _get_handler_instance()
+        with pytest.raises(mod.HistoryScopeRefused) as caught:
+            handler._handle_undo({})
+        assert caught.value.outcome_code == "policy.safety_guard"
+        assert "Nothing was changed" in str(caught.value)
 
     def test_undo_registered_in_handlers(self, _hou_stub):
         """undo should be registered in the handler registry."""
@@ -164,22 +167,23 @@ class TestUndoHandler:
 class TestRedoHandler:
     """Tests for the redo handler."""
 
-    def test_redo_handler_calls_performRedo(self, _hou_stub):
-        """_handle_redo should call hou.undos.performRedo()."""
-        handler, handlers_mod = _get_handler_instance()
-        _handlers_hou = handlers_mod.hou
-        handler._handle_undo({})          # redo is limited to what this handler undid
-        with patch.object(_handlers_hou.undos, "performRedo") as mock_redo:
-            result = handler._handle_redo({})
-            mock_redo.assert_called_once()
+    def test_redo_never_executes_native_step(self, _hou_stub):
+        handler, mod = _get_handler_instance()
+        undos = mod.hou.undos
+        before = (list(undos.undoLabels()), list(undos.redoLabels()))
+        with patch.object(undos, "performRedo") as step:
+            for _ in range(2):
+                with pytest.raises(mod.HistoryScopeRefused):
+                    handler._handle_redo({})
+            step.assert_not_called()
+        assert before == (list(undos.undoLabels()), list(undos.redoLabels()))
 
-    def test_redo_returns_status(self, _hou_stub):
-        """_handle_redo should return a dict with status and message."""
-        handler, _ = _get_handler_instance()
-        handler._handle_undo({})          # redo is limited to what this handler undid
-        result = handler._handle_redo({})
-        assert result["status"] == "ok"
-        assert "Redid" in result["message"]
+    def test_redo_reports_a_safety_refusal(self, _hou_stub):
+        handler, mod = _get_handler_instance()
+        with pytest.raises(mod.HistoryScopeRefused) as caught:
+            handler._handle_redo({})
+        assert caught.value.outcome_code == "policy.safety_guard"
+        assert "Nothing was changed" in str(caught.value)
 
     def test_redo_registered_in_handlers(self, _hou_stub):
         """redo should be registered in the handler registry."""

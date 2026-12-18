@@ -454,7 +454,7 @@ class TieredRouter:
                     f"{r.error or 'step returned failure'} — "
                     f"{i} step(s) applied, {len(commands) - i - 1} not run. "
                     "Check the scene and Houdini's next Undo step first. "
-                    "houdini_undo targets one history step, which may include other edits."
+                    "Only the artist can use Houdini Undo. A step may include other edits."
                 )
 
         result = RoutingResult(
@@ -521,7 +521,7 @@ class TieredRouter:
                 f"{r.error or 'step returned failure'} — "
                 f"{i} step(s) applied, {len(plan.steps) - i - 1} not run. "
                 "Check the scene and Houdini's next Undo step first. "
-                "houdini_undo targets one history step, which may include other edits."
+                "Only the artist can use Houdini Undo. A step may include other edits."
             )
 
         result = RoutingResult(

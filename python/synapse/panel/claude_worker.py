@@ -1225,6 +1225,11 @@ class ClaudeWorker(QThread):
                         "dispatched": "no", "reason": "exposure_unavailable"},
                         sort_keys=True)}
 
+        # A refusal must not prompt an alternate mutation in the same turn.
+        from synapse.core.manual_history import STOP as history_stop, includes_history
+        if includes_history(tool_name, tool_input):
+            self._history_held = True
+
         # --- Allowlist gate (load-bearing security check) ---
         # The autonomous worker has no human in the loop. Deny anything outside
         # the worker policy BEFORE dispatch. enforce_worker_policy=False
@@ -1237,6 +1242,14 @@ class ClaudeWorker(QThread):
                 summary = json.dumps(tool_input, default=str)[:120] if tool_input else ""
                 self.tool_status.emit(tool_name, "error", reason)
                 return denial_tool_result(tool_use_id, tool_name, reason)
+
+        if getattr(self, "_history_held", False) is True:
+            self.tool_status.emit(tool_name, "error", history_stop)
+            return {"type": "tool_result", "tool_use_id": tool_use_id,
+                    "is_error": True, "content": json.dumps({
+                        "error": history_stop, "outcome": "refused",
+                        "dispatched": "no", "reason": "history_unavailable"},
+                        sort_keys=True)}
 
         # The gateway re-enters here with the actual inner tool. Preserve the
         # existing policy, then stop a repeat before either transport can run.
@@ -1789,6 +1802,9 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
         thing `ClaudeWorker.get_messages()` hands the panel.
     """
     import threading
+    from synapse.core.manual_history import STOP, requests_history
+    if requests_history(prompt):
+        raise RuntimeError(STOP)
 
     if system_prompt is None:
         try:

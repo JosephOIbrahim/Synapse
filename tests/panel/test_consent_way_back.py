@@ -1,44 +1,4 @@
-"""F4 - a REVIEW consent card is the way back, and it must not lie to buy it.
-
-THE DIAGNOSIS (Pass 2's, and it stands).  A REVIEW card is not a decision point.
-``shared/bridge.py:_check_consent_gate`` returns ``proposal.decision != REJECTED``
-for REVIEW at propose time, with no wait, so consent is granted before the
-artist sees anything and the mutation goes ahead.  The card's lone verb,
-``<- REVERT``, is the artist's labelled route back to that mutation.
-
-THE TWO DEFECTS THIS FILE PINS.
-
-1.  The verb filed a decision that never happened.  ``_on_revert_clicked``
-    emitted ``reject_clicked`` first, which reached
-    ``GateWidget._on_reject`` -> ``HumanGate.decide(pid, REJECTED)`` ->
-    ``mark_decided('rejected')``.  Nothing was blocked - the bridge had already
-    returned True - so REJECTED was false in the gate ledger, false in the
-    footer tag, and false in the chat line ``[x] REJECTED: <op> (REVIEW)``.
-
-2.  The verb destroyed itself on the one path where it was still needed.  That
-    same ``reject_clicked`` tore the card down synchronously, and only THEN did
-    ``revert_requested`` reach ``synapse_panel._on_revert``, which refuses while
-    the worker is streaming with "Still working - Stop the current turn before
-    reverting."  A REVIEW card is raised by a tool call inside a streaming turn,
-    so the refusal is the ordinary case: the artist was told to come back to a
-    control that had just been removed.
-
-THE SHAPE.  Not permanence.  ``houdini_undo`` is ``hou.undos.performUndo()``
-(``server/handlers.py``) - one global step, no target - so the verb cannot be
-scoped, and an unscoped verb must not be permanent.  So the card settles on a
-request that actually went out (reading UNDO SENT, which is what happened), and
-survives a refusal, which is what the artist needs.
-
-Stated exactly, because an earlier draft of this docstring overclaimed it as
-"momentary" and "not unbounded": nothing here bounds a refused card's lifetime.
-``_cards`` is only ever appended to, ``_sync_consent_slot`` only HIDES disabled
-cards, and REVIEW carries no auto-decide timer - that wiring is gated to
-approve/critical at ``gate_widget.py:269``.  A refused card returns to the same
-undecided-and-live state an unclicked card is already in, and nothing evicts it.
-That is master's pre-existing state reached by a second door.  It is strictly
-better than a card made permanent on EVERY path, which is what this replaces -
-but it is not a bound, and must not be described as one.
-
+"""Legacy review signals may report a refusal. They never dispatch or decide.
 BAND: HEADLESS-PROVEN.  Every test here runs the SHIPPED method bodies, pulled
 out of the source by ``ast`` and driven against stand-ins - the same technique
 ``tests/test_first_session_panel.py`` uses for the panel.  Nothing imports
@@ -149,10 +109,7 @@ def _gate(cards):
 
 
 def test_refused_revert_leaves_the_card_live_and_records_nothing():
-    """The refusal is the ORDINARY case - a REVIEW card is raised by a tool call
-    inside a streaming turn, and ``_on_revert`` refuses while the worker runs.
-    On that path nothing happened, so the card must say nothing and stay
-    clickable."""
+    """A legacy stale button cannot change the card state."""
     note = _methods("gate_widget.py", "GateWidget", "note_revert_outcome")
     card = _fake_card()
     g = _gate({"p1": card})
@@ -165,10 +122,7 @@ def test_refused_revert_leaves_the_card_live_and_records_nothing():
     assert card._decision is None
 
 
-def test_sent_revert_settles_the_card_reading_what_happened():
-    """The request went out.  That - not APPROVED, not REJECTED - is what the
-    card reports, and it settles like any other resolved card so
-    ``_sync_consent_slot`` retires it on the existing rule."""
+def test_stale_acknowledgement_cannot_settle_a_review_card():
     methods = _methods("gate_widget.py", "GateWidget", "note_revert_outcome")
     sent = _methods("gate_widget.py", "_ProposalCard", "mark_revert_sent")
     card = _fake_card()
@@ -177,11 +131,10 @@ def test_sent_revert_settles_the_card_reading_what_happened():
 
     methods["note_revert_outcome"](g, "p1", True)
 
-    assert card.tag == "UNDO SENT"
-    assert card.tag_blocked is False, "a request in flight is not a block"
-    assert card._enabled is False
-    assert card._revert_btn.visible is False
-    assert card.timers_stopped is True
+    assert card.tag is None and card._decision is None
+    assert card._enabled and card._revert_btn.visible
+    assert not card.timers_stopped
+    assert g.header_updates == 0 and g.host_notified == 0
 
 
 def test_the_outcome_never_reads_rejected():
@@ -193,7 +146,7 @@ def test_the_outcome_never_reads_rejected():
     sent["mark_revert_sent"](card)
 
     assert card.tag != "REJECTED"
-    assert card.tag_blocked is False
+    assert card.tag_blocked is None and card.tag is None
 
 
 def test_an_unknown_proposal_id_settles_nothing():
@@ -226,53 +179,26 @@ def test_refused_revert_returns_false():
 
     assert revert(panel) is False
     panel._send.assert_not_called()
-    panel._chat.append_system_message.assert_called_once_with(
-        "Still working - Stop the current turn before reverting.")
+    message = panel._chat.append_system_message.call_args.args[0]
+    assert "REVERT refused" in message and "Houdini" in message
 
 
-def test_accepted_revert_returns_true_and_a_declined_send_returns_false():
+def test_legacy_clicks_never_submit_a_prompt_even_if_send_would_accept():
     revert = _panel_methods("_on_revert")["_on_revert"]
-
-    # Round 3 R1: a card's revert names its operation and still goes to the
-    # model; the plain (turn receipt) REVERT undoes directly -- test_round3_camera.
-    panel = _panel(running=False)
-    assert revert(panel, "delete_node") is True
-    panel._set_face.assert_called_once_with("direct")
-
-    declined = _panel(running=False)
-    declined._send.return_value = False
-    assert revert(declined, "delete_node") is False
-    declined._set_face.assert_not_called()
-
-
-def test_the_request_names_the_operation_the_card_names():
-    """B6's pin, narrowed to what is true.  ``houdini_undo`` is
-    ``hou.undos.performUndo()`` - one global step, no target - so this does NOT
-    scope the undo.  It puts the card's own operation name into the request, so
-    the request names the same change the card header does instead of asking
-    for 'the last change' and nothing else."""
-    revert = _panel_methods("_on_revert")["_on_revert"]
-    panel = _panel(running=False)
-
-    assert revert(panel, "delete_node") is True
-
-    prompt = panel._send.call_args[0][0]
-    assert "houdini_undo" in prompt
-    assert "delete_node" in prompt, prompt
-
-    # Round 3 R1: a plain revert (the turn receipt) never asks the model at all;
-    # it undoes SYNAPSE's own undo groups directly or refuses (turn_revert).
-    plain = _panel(running=False)
-    revert(plain)
-    plain._send.assert_not_called()
+    for running in (False, True):
+        for accepted in (False, True):
+            panel = _panel(running=running)
+            panel._send.return_value = accepted
+            for operation in ("delete_node", "", "delete_node"):
+                assert revert(panel, operation) is False
+                panel._send.assert_not_called()
+                panel._set_face.assert_not_called()
+            assert panel._chat.append_system_message.call_count == 3
 
 
 # ── The whole chain, on the path that actually happens ───────────────────
 
-def test_clicking_revert_mid_turn_leaves_the_control_the_artist_was_sent_back_to():
-    """End to end, on the ordinary path: the card is raised by a tool call in a
-    streaming turn, the artist clicks REVERT, the panel refuses.  Nothing is
-    filed, and the control they were just told to use is still there."""
+def test_stale_card_signal_mid_turn_leaves_the_record_unchanged():
     clicked = _methods("gate_widget.py", "_ProposalCard", "_on_revert_clicked")
     note = _methods("gate_widget.py", "GateWidget", "note_revert_outcome")
     relay = _panel_methods("_on_gate_revert")["_on_gate_revert"]
@@ -291,16 +217,14 @@ def test_clicking_revert_mid_turn_leaves_the_control_the_artist_was_sent_back_to
     assert card.emitted == [("revert_requested", "p1")]
     assert relay(panel, card.emitted[0][1]) is False
 
-    panel._chat.append_system_message.assert_called_once_with(
-        "Still working - Stop the current turn before reverting.")
+    assert "REVERT refused" in panel._chat.append_system_message.call_args.args[0]
+    panel._send.assert_not_called()
     assert card.tag is None, "a refused revert reported an outcome"
     assert card._enabled is True, "the artist was sent back to a control that was gone"
     assert card._revert_btn.visible is True
 
 
-def test_the_same_chain_after_the_turn_stops_settles_the_card_once():
-    """And the other half: with the turn stopped the request goes out, the card
-    settles reading what happened, and the operation name rides along."""
+def test_stale_card_signal_when_idle_cannot_settle_an_operation():
     note = _methods("gate_widget.py", "GateWidget", "note_revert_outcome")
     sent = _methods("gate_widget.py", "_ProposalCard", "mark_revert_sent")
     relay = _panel_methods("_on_gate_revert")["_on_gate_revert"]
@@ -315,7 +239,9 @@ def test_the_same_chain_after_the_turn_stops_settles_the_card_once():
     panel._gate = gate
     panel._on_revert = lambda operation="": revert(panel, operation)
 
-    assert relay(panel, "p1") is True
-    assert "delete_node" in panel._send.call_args[0][0]
-    assert card.tag == "UNDO SENT"
-    assert card._enabled is False
+    for pid in ("p1", "p1", "", "retired"):
+        assert relay(panel, pid) is False
+    panel._send.assert_not_called()
+    assert card.tag is None and card._decision is None
+    assert card._enabled and not card.timers_stopped
+    assert gate.header_updates == gate.host_notified == 0

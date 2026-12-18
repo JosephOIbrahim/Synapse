@@ -454,17 +454,21 @@ def execute_through_bridge(
     Raises:
         Same exceptions as handler.handle().
     """
+    from synapse.core.manual_history import STOP, includes_history
+    payload = getattr(command, "payload", {})
+    if (includes_history(tool_name, payload)
+            or includes_history(getattr(command, "type", ""), payload)):
+        from synapse.core.outcomes import info
+        from synapse.core.protocol import SynapseResponse
+        return SynapseResponse(id=command.id, success=False, error=STOP,
+                               data={"outcome": info("policy.safety_guard", STOP).to_dict()})
     bridge = get_bridge()
     if bridge is None:
         # Bridge unavailable -- direct dispatch
         return handler.handle(command)
 
-    # R-012: record the history this handler started from BEFORE the bridge
-    # opens its "SYNAPSE: ..." group. A capture made inside that open group
-    # lists the group itself (Houdini 22.0.400, live check 2026-11-21), which
-    # made the session's first step look pre-session and refused its undo.
-    if tool_name not in ("houdini_undo", "houdini_redo"):
-        _capture_history_baseline(handler)
+    # Record the session baseline outside the bridge's own group.
+    _capture_history_baseline(handler)
 
     # Determine operation type and agent
     op_type = _TOOL_TO_OPERATION.get(tool_name, "set_parameter")

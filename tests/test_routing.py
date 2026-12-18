@@ -1303,9 +1303,9 @@ class TestRecipeExecutionHonesty:
         assert result.metadata["failed_step"] == 3
         assert result.metadata["steps_skipped"] == 3
         assert "2 step(s) applied" in result.answer
-        assert "houdini_undo" in result.answer
+        assert "houdini_undo" not in result.answer
         assert "Check the scene and Houdini's next Undo step first" in result.answer
-        assert "houdini_undo targets one history step" in result.answer
+        assert "Only the artist can use Houdini Undo. A step may include other edits." in result.answer
         assert "use houdini_undo to roll back" not in result.answer
 
     def test_recipe_step_exception_fails_result(self):
@@ -1316,7 +1316,7 @@ class TestRecipeExecutionHonesty:
         assert "failed at step 1/6" in result.answer
         assert "0 step(s) applied" in result.answer
         assert "Check the scene and Houdini's next Undo step first" in result.answer
-        assert "houdini_undo targets one history step" in result.answer
+        assert "Only the artist can use Houdini Undo. A step may include other edits." in result.answer
         assert "use houdini_undo to roll back" not in result.answer
 
     def test_recipe_all_success_still_says_executed(self):
@@ -1375,7 +1375,7 @@ class TestPlanExecutionHonesty:
         assert result.metadata["failed_step"] == 2
         assert result.metadata["steps_skipped"] == 1
         assert "Check the scene and Houdini's next Undo step first" in result.answer
-        assert "houdini_undo targets one history step" in result.answer
+        assert "Only the artist can use Houdini Undo. A step may include other edits." in result.answer
         assert "use houdini_undo to roll back" not in result.answer
 
     def test_first_plan_step_failure_does_not_direct_a_rollback(self):
@@ -1389,7 +1389,7 @@ class TestPlanExecutionHonesty:
         assert result.metadata["steps_skipped"] == 2
         assert call.call_count == 1
         assert "Check the scene and Houdini's next Undo step first" in result.answer
-        assert "houdini_undo targets one history step" in result.answer
+        assert "Only the artist can use Houdini Undo. A step may include other edits." in result.answer
         assert "use houdini_undo to roll back" not in result.answer
 
     def test_plan_success_keeps_description(self):

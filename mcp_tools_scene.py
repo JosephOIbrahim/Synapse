@@ -14,7 +14,7 @@ GROUP_KNOWLEDGE = (
     "Use houdini_get_parm to read, houdini_set_parm to write. "
     "Use houdini_layout_network for orientation, focus sections or explicit asset groups; "
     "it adds readable labels without renaming or rewiring existing nodes. "
-    "execute_python wraps in undo group -- automatic rollback on failure. "
+    "execute_python uses an undo group. Partial changes may remain on failure. Leave Undo and Redo to the artist. "
     "CONTEXT AWARENESS: When creating Solaris/LOP node types (lights, cameras, "
     "materials, render settings), parent MUST be /stage."
 )

@@ -107,14 +107,8 @@ def _handler_with_undos(monkeypatch, undos):
 # Rollback integration — coding error vs operational error
 # ---------------------------------------------------------------------------
 
-def test_a_name_error_rolls_back_exactly_once(monkeypatch):
-    """NameError -> performUndo exactly once, after the undo group has closed.
-
-    If the rollback were moved inside the group, the fake raises the same
-    "Cannot undo within an undo group" Houdini raises, and this test goes red
-    on the wrong exception. If the rollback call were deleted, the count is 0
-    and it goes red on the count.
-    """
+def test_a_name_error_never_consumes_a_history_entry(monkeypatch):
+    """A coding error does not authorize global Undo after the group closes."""
     undos = _Undos(records_an_entry=True)
     handler = _handler_with_undos(monkeypatch, undos)
 
@@ -122,8 +116,9 @@ def test_a_name_error_rolls_back_exactly_once(monkeypatch):
         handler._handle_execute_python({"content": "raise NameError('typo')"})
 
     assert "typo" in str(caught.value), "the coding error propagates unchanged"
-    assert undos.perform_undo_calls == 1
-    assert undos.labels == ["artist edit"], "the rollback consumed its own entry only"
+    assert undos.perform_undo_calls == 0
+    assert undos.labels == ["synapse_execute", "artist edit"]
+    assert "Changes may remain" in caught.value.synapse_partial
 
 
 def test_an_empty_group_never_takes_the_artists_last_action(monkeypatch):

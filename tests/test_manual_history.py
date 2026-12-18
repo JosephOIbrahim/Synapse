@@ -1,0 +1,97 @@
+"""Only the artist acts on Houdini's shared Undo and Redo stacks in .8."""
+
+import ast
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from synapse.panel import turn_revert
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_no_native_history_steps_in_artist_runtime():
+    """Review each direct native call, including failure paths, before restoring one."""
+    calls = []
+    for folder in ("python/synapse", "shared"):
+        for path in sorted((ROOT / folder).rglob("*.py")):
+            source = path.read_text(encoding="utf-8-sig")
+            if "performUndo" not in source and "performRedo" not in source:
+                continue
+            for node in ast.walk(ast.parse(source)):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                    if node.func.attr in {"performUndo", "performRedo"}:
+                        calls.append((path.relative_to(ROOT).as_posix(), node.func.attr))
+    # Only the separate closed headless fixture's driver. It tracks a run id,
+    # exact state and foreign epoch. No panel, handlers or recovery helpers.
+    assert calls == [("python/synapse/recipes/transaction.py", "performUndo")]
+
+
+@pytest.mark.parametrize("added", [
+    ("SYNAPSE: build",),
+    ("SYNAPSE: build", "SYNAPSE: build"),
+    ("synapse_execute", "SYNAPSE: layout"),
+])
+def test_recognizable_labels_never_grant_revert(added):
+    before = ("Artist edit",)
+    after = added + before
+    history = Mock()
+    history.areEnabled.return_value = True
+    history.undoLabels.return_value = after
+    for _ in range(2):
+        ok, text = turn_revert.revert_turn(history, before, after)
+        assert ok is False
+        assert "Houdini" in text and "next" in text and "later" in text
+    history.performUndo.assert_not_called()
+    history.performRedo.assert_not_called()
+    assert turn_revert.turn_entries(before, after) == added
+    assert not turn_revert.turn_gone(before, after, ("Later artist edit",) + after)
+    assert turn_revert.turn_gone(before, after, before)
+
+
+@pytest.mark.parametrize("name,arguments", [
+    ("houdini_undo", {}),
+    ("houdini_redo", {}),
+    ("synapse_batch", {"commands": [
+        {"type": "get_scene", "payload": {}},
+        {"type": "batch_commands", "payload": {"commands": [{"type": "undo"}]}},
+    ]}),
+])
+def test_mcp_rejects_before_handler_even_if_server_is_older(name, arguments, monkeypatch):
+    from synapse.mcp import tools
+    from synapse.panel import bridge_adapter
+    endpoint = Mock(return_value=SimpleNamespace(success=True, data={"status": "ok"}))
+    monkeypatch.setattr(bridge_adapter, "execute_through_bridge", endpoint)
+    handler = SimpleNamespace(handle=endpoint)
+    reply = tools.dispatch_tool(handler, name, arguments)
+    endpoint.assert_not_called()
+    assert reply["isError"] is True
+    outcome = reply["structuredContent"]["outcome"]
+    assert outcome["outcome"] == "refused" and outcome["dispatched"] == "no"
+    assert outcome["code"] == "policy.safety_guard"
+    assert "Houdini" in reply["content"][0]["text"]
+
+
+@pytest.mark.parametrize("prompt", [
+    "What is my camera path? Undo the last change.",
+    "Explain the scene and undo that edit.", "Where is the camera, now /redo",
+    "Undo", "please undo that", "Revert the last edit", "redo it", "/undo",
+    "Use houdini_undo", "Can you roll that back?", "Take it back",
+    "Ctrl+Z", "put it back the way it was", "Ｕｎｄｏ that",
+])
+def test_history_requests_stop_locally(prompt):
+    from synapse.core.manual_history import requests_history
+    assert requests_history(prompt)
+
+
+@pytest.mark.parametrize("prompt", [
+    "Create a sphere", "Set the color to red", "Inspect /obj/undocked",
+    "What is next in Undo now?", "How do I undo a change?", "What is in Houdini's Undo history?",
+    "Create a reversible edit", "What does the undo button do?",
+])
+def test_unrelated_work_and_read_questions_are_distinct(prompt):
+    from synapse.core.manual_history import requests_history
+    assert not requests_history(prompt)

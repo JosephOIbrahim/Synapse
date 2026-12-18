@@ -168,11 +168,10 @@ class HdaController(QObject):
         self.result.emit(data)
 
     def cancel(self):
-        """Cancel in-progress HDA creation."""
+        """There is no targeted cancellation. Wait for the real build result."""
         if self._active:
-            if self._bridge is not None:
-                self._bridge.send_command("undo", {})
-            self._active = False
+            self.error.emit("Cannot cancel this build safely. Wait for the result and inspect the scene.")
+        return False
 
     @property
     def active(self):

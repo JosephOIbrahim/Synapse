@@ -349,3 +349,28 @@ def test_ws_passthrough_transport_exceptions_unwrapped():
     ws_passthrough.configure_transport(_boom)
     with pytest.raises(ConnectionError, match="down"):
         tool()
+
+
+@pytest.mark.parametrize("tool,arguments", [
+    ("houdini_undo", {}), ("houdini_redo", {}),
+    ("synapse_batch", {"commands": [{"type": "get_scene_info"},
+        {"type": "batch_commands", "payload": {"commands": [{"type": "redo"}]}}]}),
+])
+def test_history_never_reaches_a_websocket(monkeypatch, tool, arguments):
+    recorder = _RecordingSend(data={})
+    monkeypatch.setattr(mcp_server, "send_command", recorder)
+    reply = asyncio.run(mcp_server.call_tool(tool, arguments))
+    assert recorder.calls == []
+    assert reply.isError and "Houdini" in reply.content[0].text
+    outcome = reply.meta["synapse/outcome"]
+    assert outcome["code"] == "policy.safety_guard" and outcome["dispatched"] == "no"
+
+
+def test_live_scene_guidance_does_not_offer_automatic_undo(monkeypatch):
+    recorder = _RecordingSend(data={})
+    monkeypatch.setattr(mcp_server, "send_command", recorder)
+    reply = asyncio.run(mcp_server.call_tool("synapse_group_scene", {}))
+    assert recorder.calls == []
+    text = reply[0].text
+    assert "Leave Undo and Redo to the artist" in text
+    assert "Partial changes may remain" in text and "automatic rollback" not in text

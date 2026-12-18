@@ -1702,75 +1702,22 @@ class LosslessExecutionBridge:
 
     def _guarded_rollback(self, integrity: IntegrityBlock,
                           hash_target: str) -> str | None:
-        """H2: hash-guarded rollback shared by the sync (_execute_houdini) and
-        async (_sync_payload) exception paths — previously near-duplicate
-        unconditional performUndo() sites.
-
-        Uses ONLY hashes already in production use (undo-stack label
-        inspection is rejected: `hou.undos` member APIs are not in the
-        introspected symbol table, so not scout-verifiable):
-
-          1. Scene hash unchanged since scene_hash_before → fn raised before
-             mutating. performUndo() would pop the artist's or a foreign
-             client's most recent block (the CTO-review empty-group edge) —
-             SKIP the undo, delta_hash = "no_mutation_no_rollback".
-          2. Changed → performUndo() once, then re-hash. Still differs from
-             scene_hash_before → delta_hash = "rollback_incomplete" and an
-             attribution note is returned — honest surfacing instead of a
-             false "rolled_back" claim.
-          3. Sentinel hashes (see _is_sentinel_hash) disable the guard
-             conservatively: unconditional single performUndo(), exactly the
-             pre-H2 behavior, and never a false "rollback_incomplete" alarm.
-
-        Returns an attribution note to append to the error message, or None.
-        """
+        """Report observable residue. A topology delta cannot identify a history entry."""
         before = integrity.scene_hash_before
         try:
-            h_now = self._compute_scene_hash(hash_target)
+            current = self._compute_scene_hash(hash_target)
         except Exception:
-            h_now = "invalid_context"
-
-        if self._is_sentinel_hash(before) or self._is_sentinel_hash(h_now):
-            undo_raised = False
-            try:
-                hou.undos.performUndo()
-            except Exception:
-                undo_raised = True
-            self._park_hash(hash_target, h_now)
-            if undo_raised:
-                integrity.delta_hash = "rollback_incomplete"
-                return (
-                    f"rollback incomplete on {hash_target}: the undo raised, "
-                    f"so the scene may be partly changed; manual review of "
-                    f"{hash_target} recommended"
-                )
-            integrity.delta_hash = "rolled_back"
-            return None
-
-        if h_now == before:
+            current = "invalid_context"
+        self._park_hash(hash_target, current)
+        if not self._is_sentinel_hash(before) and current == before:
+            # The observed topology is unchanged. Parameter changes may be invisible.
             integrity.delta_hash = "no_mutation_no_rollback"
-            self._park_hash(hash_target, h_now)
             return None
-
-        try:
-            hou.undos.performUndo()
-        except Exception:
-            pass
-        try:
-            h_post = self._compute_scene_hash(hash_target)
-        except Exception:
-            h_post = "invalid_context"
-        self._park_hash(hash_target, h_post)
-        if not self._is_sentinel_hash(h_post) and h_post != before:
-            integrity.delta_hash = "rollback_incomplete"
-            return (
-                f"rollback incomplete on {hash_target}: the scene hash still "
-                "differs from the pre-op state — concurrent scene changes "
-                "(another MCP client or the artist) may have interfered; "
-                f"manual review of {hash_target} recommended"
-            )
-        integrity.delta_hash = "rolled_back"
-        return None
+        integrity.delta_hash = "rollback_incomplete"
+        return (
+            f"rollback incomplete on {hash_target}. Changes may remain. "
+            "Inspect the scene and Houdini's next Undo step before retrying."
+        )
 
     def _undo_group_evidence(self, enabled: bool | None,
                              depth_before: int | None,
@@ -1896,6 +1843,8 @@ class LosslessExecutionBridge:
     def _execute_direct(self, operation: Operation, integrity: IntegrityBlock,
                         hash_target: str) -> ExecutionResult:
         """Test path: direct execution without Houdini."""
+        if operation.operation_type in _HISTORY_OPERATIONS:
+            return self._execute_history(operation, integrity)
         integrity.main_thread_executed = True
         integrity.undo_group_active = True
         # Standalone mode never runs composition validation (no hou, no
@@ -1917,7 +1866,7 @@ class LosslessExecutionBridge:
                 integrity.delta_hash = "no_change"
 
         except Exception as e:
-            integrity.delta_hash = "rolled_back"
+            integrity.delta_hash = "rollback_incomplete"
             return self._fail_with_integrity(integrity, str(e), "execution_error")
         finally:
             self._stage_hash_end_op()
@@ -2023,13 +1972,7 @@ class LosslessExecutionBridge:
 
     def _execute_history(self, operation: Operation,
                          integrity: IntegrityBlock) -> ExecutionResult:
-        """One native undo/redo, after consent and main-thread dispatch.
-
-        Houdini rejects history traversal inside an undo group. This path
-        creates no group and never attempts a compensating undo on failure:
-        that could consume a second, unrelated artist edit. History is global,
-        not a transaction for the last SYNAPSE conversation turn.
-        """
+        """Preserve consent and thread checks. Never invoke a history callback."""
         integrity.main_thread_executed = _on_main_thread()
         integrity.undo_group_active = False
         integrity.undo_applicable = False
@@ -2043,36 +1986,11 @@ class LosslessExecutionBridge:
                 "thread_violation",
             )
 
-        def snapshot():
-            parts = [self._compute_scene_hash(path, include_stage=False)
-                     for path in ("/obj", "/stage")]
-            return hashlib.sha256("|".join(parts).encode()).hexdigest()[:HASH_LENGTH]
-
-        self._stage_hash_begin_op()
-        try:
-            integrity.scene_hash_before = snapshot()
-            self._note_external_change(integrity, integrity.hash_target)
-            result = operation.fn(*operation.args, **operation.kwargs)
-            integrity.scene_hash_after = snapshot()
-            self._park_hash(integrity.hash_target, integrity.scene_hash_after)
-            if integrity.scene_hash_before != integrity.scene_hash_after:
-                integrity.delta_hash = hashlib.sha256(
-                    f"{integrity.scene_hash_before}:{integrity.scene_hash_after}".encode()
-                ).hexdigest()[:HASH_LENGTH]
-            else:
-                integrity.delta_hash = "no_change"
-            # handler.handle catches native errors and returns failure as data.
-            # Such a response must not increment the verified-operation count.
-            if getattr(result, "success", None) is False:
-                return self._fail_with_integrity(
-                    integrity, getattr(result, "error", None) or "Native history failed",
-                    "execution_error",
-                )
-            return self._finalize(operation, integrity, result)
-        except Exception as e:
-            return self._fail_with_integrity(integrity, str(e), "execution_error")
-        finally:
-            self._stage_hash_end_op()
+        return self._fail_with_integrity(
+            integrity, "SYNAPSE cannot verify who owns the next step in Houdini. "
+            "Inspect the scene and use Houdini's own Undo or Redo if appropriate.",
+            "policy.safety_guard",
+        )
 
     # ── R2: Async Execute (FastMCP server path) ──────────────
 

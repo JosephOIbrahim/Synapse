@@ -1746,7 +1746,7 @@ class SynapsePanel(QtWidgets.QWidget):
         col.addWidget(self._build_converse(), 1)   # chat | Build-HDA inner stack
         # bc-wave BC-6a: the consent slot - a `card` collection (16/24/12,
         # whitespace between cards) between the transcript and the composer.
-        # It holds the turn receipt ('{n} CHANGES' + '<- REVERT' after a quiet
+        # It holds the turn receipt (change count and history guidance after a quiet
         # turn that changed the scene, F11) and, once the gate lends its
         # cards here (set_card_host, BC-6b), the consent cards themselves.
         # Hidden while empty (_sync_consent_slot).
@@ -1772,11 +1772,7 @@ class SynapsePanel(QtWidgets.QWidget):
         return page
 
     def _build_turn_receipt(self):
-        """The quiet turn's receipt: a `stack` row - '{n} CHANGES' as a `tag`
-        + '<- REVERT' (the panel's own verb) -> _on_revert. Shown by _on_done
-        after every finished turn (a turn with no successful mutator says so,
-        without badge or REVERT), hidden at the top of the next _send. One
-        signal, one destination (F11)."""
+        """Show the result and a manual Undo note for confirmed changes."""
         w = self._section()
         w.setProperty("rhythm_role", "stack")
         stack = QtWidgets.QVBoxLayout(w)
@@ -1794,8 +1790,9 @@ class SynapsePanel(QtWidgets.QWidget):
         self._receipt_stamp.setWordWrap(True)
         self._receipt_stamp.hide()
         row.addWidget(self._receipt_stamp, 1)
-        self._receipt_revert = self._verb("\u2190 REVERT", lambda _=False: self._on_revert())
-        row.addWidget(self._receipt_revert)
+        from synapse.panel.turn_revert import history_note
+        self._receipt_history = history_note()
+        row.addWidget(self._receipt_history)
         stack.addWidget(top)
         w.hide()
         return w
@@ -1811,16 +1808,14 @@ class SynapsePanel(QtWidgets.QWidget):
         The badge counts what the line speaks for: with a check, the nodes it
         says were made or changed (capability_view.net_changes), so a create
         and a delete of one box reads no badge, not "2 CHANGES" beside "the
-        scene is as it was". REVERT stays whenever calls changed the scene
-        during the turn (``credit``), unless a write is unconfirmed. Without
-        a check, the badge is the count of those calls, as before."""
+        scene is as it was". Show the history note only for confirmed writes.
+        Without a check, the badge is the count of those calls, as before."""
         from synapse.panel import capability_view as cv
         count = len(credit or ())
         record = cv.turn_check(check)
         badge_count = count
         if record is not None:
-            # One lost reply can leave an extra history entry, even after
-            # another write succeeded. A whole-turn REVERT could take both.
+            # An unconfirmed write invalidates credit for the whole turn.
             self._turn_revert_held = any(
                 isinstance(f, dict) and f.get("unconfirmed") is True
                 for f in (record.get("failed") or ()))
@@ -1858,9 +1853,9 @@ class SynapsePanel(QtWidgets.QWidget):
         badge = getattr(self, "_receipt_badge", None)
         if badge is not None:
             badge.hide()
-        revert = getattr(self, "_receipt_revert", None)
-        if revert is not None:
-            revert.hide()
+        note = getattr(self, "_receipt_history", None)
+        if note is not None:
+            note.hide()
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is not None:
             receipt.show()
@@ -1899,8 +1894,7 @@ class SynapsePanel(QtWidgets.QWidget):
         slot.setVisible(live)
 
     def _show_turn_receipt(self, count):
-        """The receipt with REVERT. ``count`` 0 shows no badge (a turn whose
-        calls left nothing made or changed): no number beside the line."""
+        """Show a manual history note. A zero net count gets no badge."""
         badge = getattr(self, "_receipt_badge", None)
         if badge is not None and count:
             badge.setText("%d CHANGE%s" % (count, "" if count == 1 else "S"))
@@ -1908,9 +1902,9 @@ class SynapsePanel(QtWidgets.QWidget):
             c.repolish(badge)
         elif badge is not None:
             badge.hide()
-        revert = getattr(self, "_receipt_revert", None)
-        if revert is not None:
-            revert.show()
+        note = getattr(self, "_receipt_history", None)
+        if note is not None:
+            note.show()
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is not None:
             receipt.show()
@@ -1926,18 +1920,9 @@ class SynapsePanel(QtWidgets.QWidget):
         """Hide the turn receipt once Houdini's undo history no longer holds
         the turn. Returns True when it hid one.
 
-        STALERECEIPT (the recorded GUI check, 2026-10-02): after the artist's
-        own Edit > Undo the receipt stayed, offering to revert a change that
-        was no longer in the scene. ``ctx`` is the two-second context read,
-        which carries the history's labels (``undo_labels``); the comparison is
-        turn_revert's, the one REVERT makes before it undoes anything.
-
-        It hides, and nothing else: no undo, no message, and the turn's two
-        snapshots stay, so a REVERT click that lands first still refuses in its
-        own words. Only a readable history is evidence: no labels, or a turn
-        with no record, hides nothing. An entry on top of the turn (a click in
-        the network editor) hides nothing either. A redo does not bring the
-        receipt back.
+        The context read carries undo_labels. Only readable evidence that the
+        recorded turn left the stack retires a receipt. A newer edit on top
+        does not retire it. This never moves the stack or restores a receipt.
 
         The labels were read a moment before this runs. A read from before a
         turn, delivered after that turn's receipt went up, would retire the new
@@ -1963,7 +1948,7 @@ class SynapsePanel(QtWidgets.QWidget):
         A sub-``QStackedWidget`` holds two sub-states: ``cook`` (FaceWork — cook
         preview, plan-with-progress, live tool status, the thinking pulse, the
         embedded observability infographic) and ``done`` (FaceReview — verdict,
-        credit, quality flags, the graduated gate, accept/revert/commit). The
+        credit, quality flags, the graduated gate, accept/commit). The
         panel delegates its working signals to FaceWork (set_thinking /
         set_tool_status / set_health). Cook→done is a content update *within this
         tab*, never a tab switch; the rail mark carries working→done. Review is
@@ -1996,7 +1981,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _build_done_substate(self):
         """The Work face's *done* sub-state — the payoff (v9 fold of old Review).
         FaceReview owns the render-hero, verdict, credit/provenance, quality
-        flags (incl. BL-007/008), the graduated gate, and accept/revert/commit.
+        flags (incl. BL-007/008), the graduated gate, and accept/commit.
         ``self._gate`` aliases the embedded gate so the consent wiring
         (_wire_gate / _on_gate_raised) is unchanged."""
         if FaceReview is not None:
@@ -2900,67 +2885,15 @@ class SynapsePanel(QtWidgets.QWidget):
         self._set_face("direct")            # v9.1 · hand back to the conversation
 
     def _on_revert(self, operation=""):
-        """Ask for the undo. Returns whether the request actually went out.
-
-        The return value is the contract a consent card needs: a card that asked
-        for this undo must not settle on a request the panel refused. Callers
-        that have nothing to settle (the turn receipt, the review face) ignore
-        it.
-
-        ``operation`` is the name the asking surface is showing - a consent
-        card's header paints ``_operation``, e.g. 'delete_node'. Passing it puts
-        that name in the request, so the request names the same thing the card
-        does. It does NOT scope the undo: houdini_undo is
-        ``hou.undos.performUndo()`` (server/handlers.py), one global step with no
-        target, so a turn that raised several cards still steps back its last
-        change whichever card was clicked. What the name buys is that the
-        assistant is told which change was meant and can say the last step is a
-        different one.
-        """
-        # Reversibility: route an undo through the proven agent/bridge path
-        # rather than touching the substrate from the panel.
-        # Addendum 3.6: REVERT is state-gated like Stop - not while streaming.
-        w = getattr(self, "_worker", None)
-        if w is not None and hasattr(w, "isRunning") and w.isRunning():
-            try:
-                self._chat.append_system_message(
-                    "Still working - Stop the current turn before reverting.")
-            except Exception:
-                pass
-            return False
+        """Reject stale receipt, review and operation-card signals. Never send a turn."""
+        from synapse.core.manual_history import GUIDANCE
+        message = "REVERT refused. Nothing was changed. " + GUIDANCE
         if getattr(self, "_turn_revert_held", False) is True:
-            self._chat.append_system_message(
-                "Edit unconfirmed. Inspect the scene and Houdini's Undo history before reverting.")
-            return False
-        if not operation:
-            # R1: the turn receipt / review face REVERT undoes the last turn
-            # directly -- only SYNAPSE's own undo groups from that turn, and only
-            # while nothing else sits above them (turn_revert). No model turn.
-            from synapse.panel import turn_revert
-            ok, message = turn_revert.revert_turn(
-                turn_revert.hou_undos(), getattr(self, "_turn_undo_before", None),
-                getattr(self, "_turn_undo_after", None))
-            try:
-                self._chat.append_system_message(message)
-            except Exception as exc:  # noqa: BLE001
-                logger.debug("revert message not shown: %s", exc)
-            if ok:
-                self._turn_undo_after = None      # one turn, one revert
-                self._hide_turn_receipt()
-                self._set_face("direct")
-            return ok
-        prompt = "Undo the last change using houdini_undo, then confirm what was reverted."
-        if operation:
-            prompt += (" The change I mean is the %s you just ran; if the last undo"
-                       " step is a different change, say so instead of undoing it."
-                       % operation)
-        if self._send(prompt):
-            try:
-                self._chat.append_system_message("Revert requested. Waiting for the task result…")
-            except Exception:
-                pass
-            self._set_face("direct")        # return only after an accepted task
-            return True
+            message = "Edit unconfirmed. Inspect the scene and Houdini's Undo history. " + GUIDANCE
+        try:
+            self._chat.append_system_message(message)
+        except Exception as exc:  # a stale widget must still stop here
+            logger.debug("Manual Undo guidance not shown: %s", exc)
         return False
 
     def _on_commit(self):
@@ -3042,7 +2975,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _set_face(self, face, manual=True):
         """Bring an internal face forward. Callers: compatibility navigation, the idle
         default, and the consent AUTO-SURFACE (a raised gate → Work, then
-        accept/revert → back; v9.1). Quiet agent state (busy / tool status) never
+        accept → back; v9.1). Quiet agent state (busy / tool status) never
         calls this — it drives the Work sub-state + rail mark. ``manual`` is
         accepted for call-site compatibility and otherwise unused."""
         # An old integration restoring TOKEN must land on a usable composer.
@@ -3323,10 +3256,7 @@ class SynapsePanel(QtWidgets.QWidget):
             except Exception:
                 logger.warning("consent slot host failed to wire", exc_info=True)
             try:
-                # bc-wave BC-6a: REVIEW's '<- REVERT' on a card asks for the
-                # undo. The relay is a bound method, not a lambda that drops
-                # the proposal_id: the card has to be told whether its request
-                # went out, and that answer has to reach THAT card.
+                # Legacy signals still receive a refusal. No decision is filed.
                 gate.revert_requested.connect(self._on_gate_revert)
             except Exception:
                 logger.warning("gate revert relay failed to wire", exc_info=True)
@@ -3348,36 +3278,9 @@ class SynapsePanel(QtWidgets.QWidget):
                 logger.warning("gate proposal relay failed to wire", exc_info=True)
 
     def _on_gate_revert(self, proposal_id=""):
-        """A consent card asked for the undo; run it, then tell THAT card what
-        happened.
-
-        The card files no gate decision of its own any more, so this is the only
-        thing that retires it - and it retires it only on the path where a
-        request actually went out. On the refused path the card keeps its
-        REVERT, which is the whole point: `_on_revert` refuses while the worker
-        is streaming, and a REVIEW card is raised by a tool call inside that
-        very turn, so the refusal is the ordinary case, not the edge one.
-
-        The card's operation name rides along so the request names what the card
-        names (see `_on_revert`); it does not scope the undo.
-        """
-        gate = getattr(self, "_gate", None)
-        card = None
-        if gate is not None:
-            card = getattr(gate, "_cards", {}).get(proposal_id)
-        sent = bool(self._on_revert(getattr(card, "_operation", "") if card else ""))
-        if gate is not None:
-            try:
-                gate.note_revert_outcome(proposal_id, sent)
-            except Exception:
-                # Never silent: if the answer does not reach the card, the card
-                # is still live and still clickable -- the failure leaves the
-                # artist with a control, not without one -- but it leaves a
-                # trail (Law 3). WARNING because the panel's bootstrap sets the
-                # `synapse` logger to INFO; a debug record here informs nobody.
-                logger.warning("consent card revert outcome failed to land",
-                               exc_info=True)
-        return sent
+        """A stale card cannot request an Undo or settle a review."""
+        self._on_revert()
+        return False
 
     def _on_gate_raised(self, proposal):
         """An actionable gate proposal arrived → consent surfaces INLINE on the
@@ -3900,9 +3803,8 @@ class SynapsePanel(QtWidgets.QWidget):
         its integrity record. A model turn is never involved: the answer is the
         sentence the tool composed from measured fields.
 
-        The click writes one node. It is refused while a task is running,
-        because its undo step would land inside that turn's and REVERT would
-        then refuse both. Returns True when the read was started.
+        Refuse the write during another task to keep the receipts separate.
+        Return True when the read started.
 
         Threading: the call runs on a daemon thread (the executor marshals the
         handler onto Houdini's main thread by the deferred route, with the
@@ -3918,8 +3820,7 @@ class SynapsePanel(QtWidgets.QWidget):
                                      and worker.isRunning()):
             self._spatial_say(spatial_action.BUSY)
             return False
-        # A new action, a new record: the last receipt goes, and the undo stack
-        # as it stands now is what REVERT later measures the click against.
+        # The snapshot is used only to retire stale receipts.
         self._hide_turn_receipt()
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
         self._turn_undo_after = None
@@ -3956,8 +3857,7 @@ class SynapsePanel(QtWidgets.QWidget):
         the click. An error shows the tool's reason and leaves no receipt."""
         from synapse.panel import spatial_action, turn_revert
         self._spatial_running = False
-        # The undo stack as the click left it: the exact state REVERT requires
-        # to still be on top before it undoes anything (turn_revert).
+        # Observe the click for stale receipt detection only.
         self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         if error or not isinstance(result, dict):
             self._hide_turn_receipt()
@@ -4135,6 +4035,10 @@ class SynapsePanel(QtWidgets.QWidget):
         if exposure_hold.refuse_request(self, text):
             self._chat.append_system_message(exposure_hold.STOP)
             return False
+        from synapse.core.manual_history import STOP, requests_history
+        if requests_history(text):
+            self._chat.append_system_message(STOP)
+            return False
         if move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)
             return False
@@ -4193,8 +4097,7 @@ class SynapsePanel(QtWidgets.QWidget):
             # Submitting is the artist handing off — drop input focus. The last
             # turn's receipt goes with it (bc-wave BC-6a): a new turn, a new record.
             self._hide_turn_receipt()
-            # R1: the undo stack as this turn starts. REVERT later undoes only
-            # SYNAPSE entries added on top of it (turn_revert).
+            # Only used for stale receipt detection after manual Undo.
             from synapse.panel import turn_revert
             self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
             self._turn_undo_after = None
@@ -4736,9 +4639,7 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
-        # bc-wave BC-6a (F11): a quiet turn that CHANGED the scene leaves an
-        # artist-clickable REVERT on the CHAT surface - the turn receipt,
-        # counted from the same evidence the Work face credits.
+        # Use the same edit evidence for the receipt and the Work face.
         # Best-effort like every seam in this method: a completion must never
         # fail on the receipt (duck-typed completions carry no slot).
         receipt = getattr(self, "_show_turn_end_receipt", None)
@@ -4791,13 +4692,12 @@ class SynapsePanel(QtWidgets.QWidget):
     def _show_turn_end_receipt(self):
         """The turn receipt as a turn ends, finished or stopped on an error:
         the worker builds last_turn_check on both paths, so an error turn shows
-        what it made before the stop and keeps REVERT."""
+        what it made before the stop."""
         try:
-            # R1: the undo stack as this turn ends -- the exact state REVERT
-            # requires to still be on top before it will undo anything.
+            # Final label snapshot for stale receipt detection only.
             from synapse.panel import turn_revert
             self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
-        except Exception as exc:  # noqa: BLE001 -- REVERT then refuses
+        except Exception as exc:  # noqa: BLE001
             logger.debug("turn undo snapshot failed: %s", exc)
             self._turn_undo_after = None
         try:
@@ -5126,7 +5026,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # block of its own, so a failure here never costs the ribbon above.
         try:
             self._retire_stale_receipt(ctx)
-        except Exception as exc:  # noqa: BLE001 -- the receipt stays; REVERT still refuses safely
+        except Exception as exc:  # noqa: BLE001 -- the receipt stays
             logger.debug("stale receipt check failed: %s", exc)
         self._update_health_strip(conn, proj)
 

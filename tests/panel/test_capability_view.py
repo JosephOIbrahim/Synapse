@@ -420,7 +420,7 @@ def test_receipt_carries_the_turn_check(monkeypatch):
         # No check from the worker: dispatch log only.
         p._fill_turn_receipt([], None)
         assert not p._turn_receipt.isHidden() and p._receipt_badge.isHidden()
-        assert p._receipt_revert.isHidden()
+        assert p._receipt_history.isHidden()
         assert p._receipt_stamp.text() == "SYNAPSE made no changes this turn"
         assert p._receipt_stamp.property("tone") == "muted"
         p._fill_turn_receipt([], _record(state="failed", failed=[
@@ -431,7 +431,7 @@ def test_receipt_carries_the_turn_check(monkeypatch):
 
 
 @qt
-def test_a_net_zero_turn_shows_no_badge_and_keeps_revert(monkeypatch):
+def test_a_net_zero_turn_shows_no_badge_and_keeps_the_history_note(monkeypatch):
     """The old row showed "2 CHANGES" (len(credit)) beside a line that said
     the turn changed nothing."""
     p = _panel()
@@ -448,7 +448,7 @@ def test_a_net_zero_turn_shows_no_badge_and_keeps_revert(monkeypatch):
         assert p._receipt_stamp.text().startswith(
             "SYNAPSE made and removed 1 node; the scene is as it was")
         assert p._receipt_badge.isHidden()
-        assert not p._receipt_revert.isHidden() and not p._turn_receipt.isHidden()
+        assert not p._receipt_history.isHidden() and not p._turn_receipt.isHidden()
         # A normal two-node create: the badge and the line agree on 2.
         p._turn_tools = [
             ("houdini_create_node", "ok", json.dumps({"parent": "/obj", "type": "geo", "name": "a"})),
@@ -469,8 +469,8 @@ def test_a_net_zero_turn_shows_no_badge_and_keeps_revert(monkeypatch):
 
 def test_no_change_line_speaks_only_for_synapse_calls():
     assert cv.no_change_line() == ("SYNAPSE made no changes this turn", "muted")
-    assert cv.no_change_line(2, 0) == ("SYNAPSE made no changes · 2 attempts failed", "warn")
-    assert cv.no_change_line(1, 0)[0].endswith("1 attempt failed")
+    assert cv.no_change_line(2, 0) == ("No changes confirmed · 2 attempts failed. Check the scene.", "warn")
+    assert cv.no_change_line(1, 0)[0].endswith("1 attempt failed. Check the scene.")
     # A call that ran with misses may have written part of the work.
     text, tone = cv.no_change_line(1, 1)
     assert text == "No changes confirmed · 1 call reported problems · 1 failed" and tone == "warn"
@@ -491,7 +491,7 @@ def test_failed_scene_calls_are_named_under_a_turn_with_no_changes():
         credit = p._turn_evidence()[0]
         assert not credit
         p._fill_turn_receipt(credit, None, p._turn_attempts())
-        assert p._receipt_stamp.text() == "SYNAPSE made no changes · 2 attempts failed"
+        assert p._receipt_stamp.text() == "No changes confirmed · 2 attempts failed. Check the scene."
         assert p._receipt_badge.isHidden()
     finally:
         p.close()
@@ -733,3 +733,26 @@ def test_the_chat_scrolls_to_the_newest_line_when_asked():
         assert bar.value() == bar.maximum()
     finally:
         _dispose(p)
+
+
+def test_failed_call_cannot_establish_zero_changes():
+    rec = _record(state="unchanged", failed=[{"tool": "houdini_set_parm"}])
+    text, tone, _ = cv.turn_row(rec)
+    assert "Check the scene" in text and "made no changes" not in text
+    assert tone == "warn"
+
+
+@qt
+def test_hda_failure_cannot_certify_automatic_rollback():
+    from synapse.panel.hda_views import ResultView
+
+    panel = _panel()
+    view = ResultView(panel)
+    try:
+        for rollback in (True, False):
+            view.populate({"success": False, "detail": "save failed", "rollback": rollback})
+            text = view.validation_label.text()
+            assert "save failed" in text and "Partial changes may remain" in text
+            assert "rolled back" not in text
+    finally:
+        panel.close()

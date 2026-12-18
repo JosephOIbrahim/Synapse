@@ -113,7 +113,7 @@ def test_receipt_shape():
     assert undo["artist"].startswith(UNDO_RECEIPT_PREFIX)
     assert "Ctrl+Z" in undo["artist"]                       # the string that was absent
     assert undo["rolls_back_on_failure"] is False           # the honest default
-    assert "partial work stays" in undo["on_failure"]
+    assert "partial work may remain" in undo["on_failure"]
 
 
 def test_rolls_back_flag_is_static_and_changes_only_the_failure_words():
@@ -123,7 +123,8 @@ def test_rolls_back_flag_is_static_and_changes_only_the_failure_words():
     assert group_only["label"] == rolls_back["label"]
     assert rolls_back["rolls_back_on_failure"] is True
     assert group_only["on_failure"] != rolls_back["on_failure"]
-    assert "undone for you" in rolls_back["on_failure"]
+    assert "attempts to clean up" in rolls_back["on_failure"]
+    assert "undone for you" not in rolls_back["on_failure"]
     # a truthy non-bool is coerced, never leaked
     assert undo_receipt("x", rolls_back_on_failure=1)["undo"]["rolls_back_on_failure"] is True
 
@@ -210,7 +211,7 @@ def test_tool_status_line_carries_the_receipt_only_when_present():
     r = undo_receipt("synapse_set_parm")
     detail = with_undo_receipt('{"node": "/obj/geo1"}', r)
     assert tool_status("houdini_set_parm", "done", detail) == (
-        "Finished: Set a parameter — One Ctrl+Z reverses: set parameter")
+        "Finished: Set a parameter — Check the next step before Ctrl+Z. This group was for set parameter")
     # the running phase carries the request summary, never a receipt
     assert tool_status("houdini_set_parm", "running", '{"node": "/obj/geo1"}') == (
         "Running: Set a parameter")

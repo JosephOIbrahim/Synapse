@@ -159,10 +159,10 @@ def test_a_click_answers_with_the_tools_sentence_and_leaves_a_receipt(monkeypatc
 
     text = spatial_action.answer_text(CREATED)
     assert fake._chat.synapse == [(text, spatial_action.SIGNED)]
-    assert text.startswith(OUTCOME) and "One Ctrl+Z reverses" in text
+    assert text.startswith(OUTCOME) and "Check the next step before Ctrl+Z" in text
     assert fake._chat.system == []                   # no notice beside a good answer
     assert fake._receipt["shown"] == 1               # one change, one receipt
-    # The snapshots are what REVERT measures the click against.
+    # Snapshots allow stale receipt retirement after artist-operated Undo.
     assert fake._turn_undo_before == ("Change Selection",)
     assert fake._turn_undo_after == (TRAIL_LABEL, "Change Selection")
     assert fake._spatial_running is False
@@ -174,9 +174,8 @@ def test_a_click_answers_with_the_tools_sentence_and_leaves_a_receipt(monkeypatc
     assert saved and saved[-1] == fake._messages
 
 
-def test_revert_undoes_exactly_the_clicks_step(monkeypatch):
-    """The receipt's REVERT is turn_revert on the click's two snapshots: it
-    removes the trail's step and leaves the artist's own step alone."""
+def test_spatial_receipt_preserves_the_clicks_step_for_the_artist(monkeypatch):
+    """No native action, with or without a later artist edit."""
     undos = _Undos(["Change Selection"])
     _patch_undos(monkeypatch, undos)
 
@@ -187,14 +186,12 @@ def test_revert_undoes_exactly_the_clicks_step(monkeypatch):
     fake = _inline(_panel(), call)
     SynapsePanel._run_spatial(fake)
     ok, message = turn_revert.revert_turn(undos, fake._turn_undo_before, fake._turn_undo_after)
-    assert ok is True, message
-    assert undos.labels == ["Change Selection"]
-    # ...and it refuses once the artist has done something of their own on top.
-    undos.labels.insert(0, TRAIL_LABEL)
+    assert ok is False and "later edit" in message
+    assert undos.labels == [TRAIL_LABEL, "Change Selection"]
     undos.labels.insert(0, "Move Node")
     ok, message = turn_revert.revert_turn(undos, fake._turn_undo_before, fake._turn_undo_after)
     assert ok is False and "Move Node" in message
-    assert undos.labels[0] == "Move Node"
+    assert undos.labels == ["Move Node", TRAIL_LABEL, "Change Selection"]
 
 
 def test_an_unchanged_trail_answers_but_leaves_no_receipt(monkeypatch):

@@ -311,9 +311,10 @@ class TestHandlerFlags:
         group = src.index('with hou.undos.group("SYNAPSE: build_graph")')
         sandwich = src.index("with cook_sandwich(", group)
         check = src.index("_cook_and_collect_badges(\n", sandwich)
-        rollback = src.index("hou.undos.performUndo()", check)
-        frame = src.index("_frame_if_untouched(", rollback)
-        assert group < sandwich < check < rollback < frame
+        failure = src.index("except Exception as build_exc:", check)
+        frame = src.index("_frame_if_untouched(", failure)
+        assert group < sandwich < check < failure < frame
+        assert "hou.undos.performUndo()" not in src
         # `if badge_check:` is a sibling of `with cook_sandwich(` (same indent),
         # i.e. it runs after the sandwich closed and restored the update mode,
         # but still inside the undo group.
@@ -366,10 +367,10 @@ class TestBadgeFailureSaysWhatHappened:
     def test_not_rolled_back_under_another_undo_step_says_so(self):
         text = str(graph_mod._badge_failure_error(self.DETAIL, False, True))
         assert text.startswith("build failed and was NOT rolled back -- 1 new node(s)")
-        assert "Its nodes are still in the network" in text
+        assert "Its nodes may still be in the network" in text
         assert "share an Undo group with other edits" in text
         assert "Check the scene and Houdini's next Undo step first" in text
-        assert "Ctrl+Z or REVERT could also undo other changes" in text
+        assert "Undo could also affect other changes" in text and "REVERT" not in text
         assert "one Ctrl+Z (or REVERT) removes them" not in text
         assert "Nothing was left" not in text and "rolled back --" not in text.replace("NOT rolled back --", "")
 
@@ -377,12 +378,12 @@ class TestBadgeFailureSaysWhatHappened:
         text = str(graph_mod._badge_failure_error(self.DETAIL, False, False))
         assert "undo is off, so remove them by hand" in text and "Ctrl+Z" not in text
 
-    def test_the_error_is_worded_after_the_rollback_attempt(self):
+    def test_a_badge_failure_cannot_claim_automatic_recovery(self):
         src = open(graph_mod.__file__, encoding="utf-8").read()
         raised = src.index("raise _BadgeFailure(")
-        attempt = src.index("hou.undos.performUndo()\n                        rolled_back = True", raised)
-        worded = src.index("raise _badge_failure_error(str(build_exc), rolled_back, undo_enabled)", attempt)
-        assert raised < attempt < worded
+        worded = src.index("raise _badge_failure_error(str(build_exc), False, undo_enabled)", raised)
+        assert raised < worded
+        assert "performUndo" not in src[raised:worded]
         assert src.count('"build rolled back -- "') == 1          # one place words it, and it checks first
         assert issubclass(graph_mod._BadgeFailure, graph_mod.SynapseUserError)
 

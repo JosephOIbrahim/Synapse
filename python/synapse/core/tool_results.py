@@ -171,7 +171,8 @@ def carry_structured(target, source):
 #: The opening words of every artist-facing undo receipt. Minted by
 #: ``synapse.server.handler_helpers.undo_receipt``; read back by the panel
 #: (``synapse.panel.activity``). One spelling, shared, so the two never drift.
-UNDO_RECEIPT_PREFIX = "One Ctrl+Z reverses: "
+UNDO_RECEIPT_PREFIX = "Check the next step before Ctrl+Z. This group was for "
+_LEGACY_UNDO_PREFIX = "One Ctrl+Z reverses: "
 
 
 def undo_receipt_line(result):
@@ -189,6 +190,8 @@ def undo_receipt_line(result):
     artist = undo.get("artist")
     if isinstance(artist, str) and artist.startswith(UNDO_RECEIPT_PREFIX):
         return artist
+    if isinstance(artist, str) and artist.startswith(_LEGACY_UNDO_PREFIX):
+        return UNDO_RECEIPT_PREFIX + artist[len(_LEGACY_UNDO_PREFIX):]
     return ""
 
 

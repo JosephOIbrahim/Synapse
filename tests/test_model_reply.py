@@ -37,7 +37,7 @@ def test_create_node_keeps_name_path_type_and_drops_telemetry():
     assert out["name"] == "ground"
     assert out["path"] == "/stage/geo_set/sopnet/create/ground"
     assert out["type"] == "grid"
-    assert out["undo"] == "One Ctrl+Z reverses: node create"
+    assert out["undo"] == "Check the next step before Ctrl+Z. This group was for node create"
     assert "_integrity" not in out and "memory_loop" not in out
     text = json.dumps(out)
     assert "composer" not in text and "Octavius" not in text and "sha256" not in text

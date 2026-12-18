@@ -130,15 +130,35 @@ def test_refusal_is_a_refused_outcome_on_the_wire(env):
 # SYNAPSE's own, this-session step is allowed
 # ---------------------------------------------------------------------------
 
-def test_session_synapse_step_is_allowed_and_performed(env):
-    handler, undos, _mod = env
-    _capture_baseline(handler, undos)          # empty stack at session start
-    undos.undo = ["synapse_execute"]           # created after the baseline
+def _legacy_step(handler, undos, mod, direction="undo"):
+    """Keep scope-transition tests without authorizing the product to move history.
 
-    result = handler._handle_undo({})
+    First exercise the real public refusal, then feed a synthetic historical
+    transition to the lower-level tracker exactly as a legacy session would.
+    """
+    from synapse.server.undo_scope import history
+    scope = handler._undo_scope
+    before, calls = history(undos), list(undos.calls)
+    assert scope.refusal(undos, direction) is None
+    with pytest.raises(mod.HistoryScopeRefused, match="cannot verify"):
+        getattr(handler, "_handle_" + direction)({})
+    assert undos.calls == calls and history(undos) == before
+    if direction == "undo":
+        undos.performUndo()
+    else:
+        undos.performRedo()
+    scope.note_agent_step(direction, before, history(undos))
 
-    assert result["status"] == "ok"
-    assert undos.calls == ["undo"]
+
+def test_even_this_sessions_recorded_step_is_refused(env):
+    handler, undos, mod = env
+    _capture_baseline(handler, undos)
+    undos.undo = ["synapse_execute"]
+    with pytest.raises(mod.HistoryScopeRefused) as caught:
+        handler._handle_undo({})
+    _assert_history_guidance(str(caught.value))
+    assert undos.calls == [] and undos.undo == ["synapse_execute"]
+    assert not undos.redo
 
 
 def test_synapse_step_from_before_this_session_refuses(env):
@@ -262,13 +282,13 @@ def test_an_entry_moved_between_the_stacks_is_still_pre_session(env):
     assert undos.calls == []
 
 
-def test_a_session_step_still_redoes_after_its_undo(env):
+def test_legacy_scope_a_session_step_still_redoes_after_its_undo(env):
     handler, undos, _mod = env
     _capture_baseline(handler, _Undos())
     undos.undo = ["SYNAPSE: create_node"]
 
-    assert handler._handle_undo({})["status"] == "ok"
-    assert handler._handle_redo({})["status"] == "ok"
+    _legacy_step(handler, undos, _mod)
+    _legacy_step(handler, undos, _mod, "redo")
     assert undos.calls == ["undo", "redo"]
 
 
@@ -334,11 +354,17 @@ def test_the_judge_and_the_step_run_in_one_main_thread_call(env, monkeypatch):
     assert undos.calls == [], "the check must run inside the main-thread call"
 
 
-def test_a_batch_refuses_history_commands(env):
+@pytest.mark.parametrize("direction", ("undo", "redo"))
+def test_a_batch_refuses_history_before_any_child_even_when_nested(env, direction):
     handler, undos, _mod = env
-    with pytest.raises(ValueError, match="outside a batch"):
-        handler._handle_batch_commands({"commands": [{"type": "undo", "payload": {}}]})
-    assert undos.calls == []
+    calls = []
+    handler._registry.register("safe_first", lambda payload: calls.append("called"))
+    item = {"type": direction, "payload": {}}
+    for _ in range(3):
+        with pytest.raises(ValueError, match="outside a batch"):
+            handler._handle_batch_commands({"commands": [{"type": "safe_first"}, item]})
+        assert not calls and not undos.calls
+        item = {"type": "batch_commands", "payload": {"commands": [item]}}
 
 
 # ---------------------------------------------------------------------------
@@ -351,20 +377,20 @@ def test_an_older_entry_with_the_same_label_stays_refused(env):
     _capture_baseline(handler, undos)
     undos.undo = ["synapse_node_create", "synapse_node_create"]   # this session's create on top
 
-    assert handler._handle_undo({})["status"] == "ok"   # takes back this session's create
+    _legacy_step(handler, undos, mod)
     with pytest.raises(mod.HistoryScopeRefused):        # the earlier session's is next
         handler._handle_undo({})
     assert undos.calls == ["undo"]
 
 
-def test_the_session_create_redoes_after_its_undo_with_a_repeated_label(env):
+def test_legacy_scope_the_session_create_redoes_after_its_undo_with_a_repeated_label(env):
     handler, undos, _mod = env
     undos.undo = ["synapse_node_create"]
     _capture_baseline(handler, undos)
     undos.undo = ["synapse_node_create", "synapse_node_create"]
 
-    handler._handle_undo({})
-    assert handler._handle_redo({})["status"] == "ok"
+    _legacy_step(handler, undos, _mod)
+    _legacy_step(handler, undos, _mod, "redo")
     assert undos.calls == ["undo", "redo"]
 
 
@@ -434,7 +460,7 @@ def test_redo_refuses_a_same_label_step_the_artist_undid(env):
     _capture_baseline(handler, _Undos())
     undos.undo = ["synapse_node_create", "synapse_node_create"]   # c2 on top of c1
 
-    assert handler._handle_undo({})["status"] == "ok"          # the agent undoes c2
+    _legacy_step(handler, undos, mod)
     _artist_ctrl_z(undos)                                       # the artist undoes c1
 
     with pytest.raises(mod.HistoryScopeRefused) as caught:      # c1 is next: not the agent's
@@ -443,27 +469,27 @@ def test_redo_refuses_a_same_label_step_the_artist_undid(env):
     assert undos.calls == ["undo"]
 
 
-def test_redo_still_works_when_the_artist_returns_the_history_to_where_it_was(env):
+def test_legacy_scope_redo_still_works_when_the_artist_returns_the_history_to_where_it_was(env):
     handler, undos, _mod = env
     _capture_baseline(handler, _Undos())
     undos.undo = ["synapse_node_create", "synapse_node_create"]
 
-    handler._handle_undo({})
+    _legacy_step(handler, undos, _mod)
     _artist_ctrl_z(undos)
     _artist_ctrl_y(undos)                                       # back to exactly what the agent left
 
-    assert handler._handle_redo({})["status"] == "ok"
+    _legacy_step(handler, undos, _mod, "redo")
     assert undos.calls == ["undo", "redo"]
 
 
-def test_redo_stops_at_the_entries_this_handler_undid(env):
+def test_legacy_scope_redo_stops_at_the_entries_this_handler_undid(env):
     handler, undos, mod = env
     _capture_baseline(handler, _Undos())
     undos.undo = ["synapse_node_create", "synapse_node_create"]
     _artist_ctrl_z(undos)                                       # the artist undoes c2 first
 
-    handler._handle_undo({})                                    # the agent undoes c1
-    assert handler._handle_redo({})["status"] == "ok"           # c1 comes back
+    _legacy_step(handler, undos, mod)
+    _legacy_step(handler, undos, mod, "redo")
     with pytest.raises(mod.HistoryScopeRefused):                # c2 was the artist's undo
         handler._handle_redo({})
     assert undos.calls == ["undo", "redo"]
@@ -474,7 +500,7 @@ def test_redo_refuses_a_failed_builds_rollback_after_an_agent_undo(env):
     handler, undos, mod = env
     _capture_baseline(handler, _Undos())
     undos.undo = ["SYNAPSE: build_graph"]
-    handler._handle_undo({})                       # left: undo [], redo [build_graph]
+    _legacy_step(handler, undos, mod)
 
     def failing_rebuild(payload):
         undos.undo, undos.redo = ["SYNAPSE: build_graph"], []   # the group drops redo
@@ -533,7 +559,7 @@ def test_redo_refuses_a_fresh_create_the_artist_undid(env):
     handler, undos, mod = env
     _capture_baseline(handler, _Undos())
     undos.undo = ["synapse_node_create"]
-    handler._handle_undo({})
+    _legacy_step(handler, undos, mod)
 
     def create(payload):
         undos.undo, undos.redo = ["synapse_node_create"], []
@@ -548,18 +574,18 @@ def test_redo_refuses_a_fresh_create_the_artist_undid(env):
     assert undos.calls == ["undo"]
 
 
-def test_a_read_only_dispatch_keeps_the_redo_run(env):
+def test_legacy_scope_a_read_only_dispatch_keeps_the_redo_run(env):
     handler, undos, _mod = env
     _capture_baseline(handler, _Undos())
     undos.undo = ["synapse_node_create"]
-    handler._handle_undo({})
+    _legacy_step(handler, undos, _mod)
 
     import synapse.server.handlers as handlers_mod
     read_only = sorted(handlers_mod._READ_ONLY_COMMANDS)[0]
     handler._registry.register(read_only, lambda payload: {"ok": True})
     handler._registry.invoke(read_only, {})
 
-    assert handler._handle_redo({})["status"] == "ok"
+    _legacy_step(handler, undos, _mod, "redo")
 
 
 class _StuckUndos(_Undos):
@@ -580,7 +606,7 @@ def test_an_undo_that_did_not_move_the_stacks_earns_no_redo(monkeypatch):
     handler = handlers_mod.SynapseHandler()
     _capture_baseline(handler, _Undos())
 
-    handler._handle_undo({})
+    _legacy_step(handler, undos, handlers_mod)
     with pytest.raises(handlers_mod.HistoryScopeRefused):
         handler._handle_redo({})
 

@@ -394,24 +394,16 @@ class _BadgeFailure(SynapseUserError):
 
 
 def _badge_failure_error(detail: str, rolled_back: bool, undo_enabled: bool) -> SynapseUserError:
-    """The error for a build whose new nodes showed an error badge.
-
-    It says "rolled back" only when the undo actually ran. Under another open
-    undo group this build's own group never reaches the undo stack, so nothing
-    can be undone here (``performUndo`` raises inside a group on 22.0.400) and
-    the nodes are still in the network: the panel's execution bridge wraps
-    every mutating tool that way. Before 10/1 the text claimed a rollback on
-    every path. Probed on 22.0.400: without an outer group the build is rolled
-    back; under one, the node stays and one Ctrl+Z removes it."""
+    """Describe the actual build result without suggesting an automatic Undo."""
     retry = ("fix the parameter/input named above and re-run, or pass badge_check:false "
              "to keep the nodes despite the error.")
     if rolled_back:
         return SynapseUserError("build rolled back -- " + detail,
                                 suggestion="Nothing was left in the network. F" + retry[1:])
     if undo_enabled:
-        where = ("Its nodes are still in the network. The build may share an Undo "
+        where = ("Its nodes may still be in the network. The build may share an Undo "
                  "group with other edits. Check the scene and Houdini's next Undo "
-                 "step first. Ctrl+Z or REVERT could also undo other changes")
+                 "step first. Undo could also affect other changes")
     else:
         where = "Its nodes are still in the network, and undo is off, so remove them by hand"
     return SynapseUserError("build failed and was NOT rolled back -- " + detail,
@@ -1106,9 +1098,8 @@ class SolarisGraphMixin:
                 - template: template name (optional)
                 - template_params: params for template expansion (optional)
                 - dry_run: preview without creating (default: false)
-                - badge_check: cook the built nodes and roll the whole build
-                  back if a NEW node shows an error badge (default: true);
-                  warnings are reported, never rolled back
+                - badge_check: fail on error badges on new nodes (default: true).
+                  Warnings are reported. A failed build can leave partial edits.
                 - frame: select + center the Network Editor on the new nodes
                   when a UI is present (default: true); never fails a build
                 - sections: draw the section boxes for this build (default:
@@ -1376,17 +1367,15 @@ class SolarisGraphMixin:
             splice_applied = None   # "inline" | "side" when a splice was placed
             badge_report = {"enabled": badge_check, "checked": False,
                             "warnings": [], "errors_on_reused": [], "inherited_errors": []}
-            undo_enabled, labels_before = False, ()
+            from ..core.created_nodes import warn_partial
             try:
                 undo_enabled = bool(hou.undos.areEnabled())
-                labels_before = tuple(hou.undos.undoLabels())
             except Exception:
-                pass
+                undo_enabled = False
 
             try:
                 with hou.undos.group("SYNAPSE: build_graph"):
-                    # The unlock (when planned) is the first edit in the group,
-                    # so a rolled-back build takes it back out too.
+                    # Keep the unlock in the same group for manual review.
                     parent_plan.apply()
                     # F1 freeze-relief: update-mode sandwich INSIDE the
                     # undo group (the probed nesting) — collapses the
@@ -1630,14 +1619,8 @@ class SolarisGraphMixin:
                             except AttributeError:
                                 pass  # RopNode — no display flag
 
-                    # 7. G1 badge check -- AFTER the sandwich has restored the
-                    # artist's update mode, still INSIDE the undo group, so an
-                    # error raised here takes the same performUndo rollback as
-                    # any other build failure. Errors on nodes this build
-                    # CREATED roll the whole build back; warnings (and anything
-                    # on reused nodes, whose state predates this build) are
-                    # reported, never rolled back. Existing:true nodes are the
-                    # artist's and are not inspected.
+                    # G1 badge check after the update mode is restored. Only new
+                    # errors fail the operation. Leave shared state for inspection.
                     if badge_check:
                         created_set = {entry["id"] for entry in nodes_created}
                         check_ids = [nid for nid in reversed(sorted_ids)
@@ -1697,20 +1680,9 @@ class SolarisGraphMixin:
                                                  "input": link["input"], "output": actual[1]})
 
             except Exception as build_exc:
-                # Safe undo fallback — the C++ undo layer for LOP nodes
-                # with USD stage data can throw during __exit__ if GPU
-                # resources are being deallocated. Catch and explicitly
-                # undo to prevent undo stack corruption.
-                rolled_back = False
-                try:
-                    if undo_enabled and tuple(hou.undos.undoLabels()) != labels_before:
-                        hou.undos.performUndo()
-                        rolled_back = True
-                except Exception as undo_exc:
-                    logger.warning("build_graph: undo rollback also failed: %s", undo_exc)
                 if isinstance(build_exc, _BadgeFailure):
-                    # Only now is it known whether the build was taken back out.
-                    raise _badge_failure_error(str(build_exc), rolled_back, undo_enabled) from None
+                    raise _badge_failure_error(str(build_exc), False, undo_enabled) from None
+                warn_partial(build_exc, "Inspect the partial graph, including any reused nodes.")
                 raise
 
             # B4: a rebuild that reused everything is not a "created" -- saying

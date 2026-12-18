@@ -1,22 +1,7 @@
-"""REVERT for one panel turn, by Houdini's own undo of SYNAPSE's undo groups.
+"""Read-only history snapshots age the receipt after a manual Houdini Undo.
 
-THE PROBLEM (10/1, 12:22 take). The turn receipt's REVERT sent a new turn to
-the model ("Undo the last change using houdini_undo..."). The model, correctly
-unable to see what that one global undo step would hit, declined. Nothing was
-reverted, on camera.
-
-REVERT compares the turn's recorded Undo labels with Houdini's current
-history. The added labels must all look like SYNAPSE groups, with no newer
-entries above them. A recorded selection change can therefore block REVERT.
-Labels can repeat and unrecorded changes are invisible to this comparison.
-
-A preflight refusal takes no steps. A stop during a multi-step revert can
-leave earlier steps undone. Check the scene and the next Undo step before
-taking any further action.
-
-Everything here takes the ``hou.undos`` module as a parameter (undoLabels(),
-performUndo(), areEnabled() -- verified on 22.0.400; undoLabels()[0] is the
-next entry to be undone), so it is testable against a fake stack.
+Matching labels can describe different edits. No snapshot grants the panel
+permission to move the artist's global history.
 """
 
 import logging
@@ -73,8 +58,7 @@ def turn_gone(before, after, now) -> bool:
     That is what an artist's own undo does: the turn's step comes off the top
     and ``now`` stops ending in ``after``. Newer entries on top of the turn (a
     click in the network editor, a manual edit) do not make it gone: the step
-    is still there, under them. It is the comparison ``revert_turn`` makes
-    before it undoes anything, so the receipt and REVERT agree.
+    is still there, under them. This is only a receipt freshness hint.
 
     Only a readable history is evidence. A snapshot that is None, a turn whose
     record is not a clean extension, and a turn that left no step on the stack
@@ -86,14 +70,12 @@ def turn_gone(before, after, now) -> bool:
 
 
 def _refused(reason):
-    return False, ("REVERT refused: %s Nothing was changed. "
-                   "Check the scene and Houdini's next Undo step first. "
-                   "Ctrl+Z can undo a later edit of yours." % reason)
+    from synapse.core.manual_history import GUIDANCE
+    return False, "REVERT refused. %s Nothing was changed. %s" % (reason, GUIDANCE)
 
 
 def revert_turn(undos, before, after):
-    """Undo the turn recorded as ``before`` -> ``after``. Returns
-    ``(reverted, message)``; ``message`` is for the panel, in plain words."""
+    """Label diagnostics are read-only, even when every label matches."""
     entries = turn_entries(before, after)
     if entries is None:
         return _refused("the undo history for that turn could not be read.")
@@ -111,22 +93,14 @@ def revert_turn(undos, before, after):
         return _refused("the undo history changed after that turn.")
     if newer:
         return _refused('"%s" is above that turn in Undo history.' % newer[0])
-    for expected in entries:
-        try:
-            top = tuple(undos.undoLabels())[:1]
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("turn_revert: undo labels unreadable mid-revert: %s", exc)
-            top = ()
-        if top != (expected,):
-            return False, ("REVERT stopped. The next Undo label did not match (%s). "
-                           "Some steps may already be undone. "
-                           "Check the scene and Houdini's next Undo step first. "
-                           "Ctrl+Z can undo a later edit of yours." % (top[0] if top else "none"))
-        undos.performUndo()
-    if snapshot(undos) != tuple(before):
-        return False, ("REVERT ran, but the undo history does not match the turn's start. "
-                       "Some steps may already be undone. "
-                       "Check the scene and Houdini's next Undo step first. "
-                       "Ctrl+Z can undo a later edit of yours.")
-    return True, "Reverted %d SYNAPSE change%s from the last turn." % (
-        len(entries), "" if len(entries) == 1 else "s")
+    return _refused("SYNAPSE Revert is unavailable.")
+
+
+def history_note():
+    """Use a label rather than an action or a keyboard shortcut."""
+    from synapse.core.manual_history import GUIDANCE
+    from synapse.panel.designsystem import components as c
+    note = c.label("Houdini Undo only", role="caption")
+    note.setToolTip("SYNAPSE Revert is unavailable. " + GUIDANCE)
+    note.setAccessibleDescription(note.toolTip())
+    return note

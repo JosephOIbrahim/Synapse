@@ -5,13 +5,8 @@ compares it to the next op's scene_hash_before — a difference marks the op's
 IntegrityBlock external_change_detected=True. Attribution ONLY: artists
 legitimately edit between ops, so fidelity is untouched.
 
-H2: the shared _guarded_rollback (sync _execute_houdini + async _sync_payload
-exception sites) skips performUndo() when fn raised before mutating (the
-CTO-review empty-group edge — performUndo would pop a foreign/artist block),
-verifies the rollback actually restored the pre-op hash (else surfaces
-"rollback_incomplete" honestly), and falls back to the pre-H2 unconditional
-single performUndo() on sentinel hashes (which always differ and would
-false-alarm). S1 (exactly ONE performUndo per failed op) stays pinned.
+H2. Measured topology is diagnostic. No changed, equal or unknown hash
+identifies the top of an artist's history. Partial mutations remain visible.
 
 Idiom: patch shared.bridge MODULE globals (_HOU_AVAILABLE / hou / hdefereval),
 never sys.modules — per the fake-residency trap and test_phase0c_s2_stage_hash.
@@ -210,8 +205,7 @@ class TestGuardedRollback:
         assert r.integrity.delta_hash == "no_mutation_no_rollback"
 
     def test_rollback_incomplete_surfaced(self, hou_env):
-        """performUndo did NOT restore the pre-op state (e.g. it popped a
-        foreign block): report honestly, name the target, attribute."""
+        """Failure reports residue and names the target without a history step."""
         node, undos, _ = hou_env
         undos.restores = False
         bridge = LosslessExecutionBridge()
@@ -222,14 +216,12 @@ class TestGuardedRollback:
 
         r = bridge.execute(_op(mutate_then_boom))
         assert not r.success
-        assert undos.undo_calls == 1
+        assert undos.undo_calls == 0
         assert r.integrity.delta_hash == "rollback_incomplete"
-        assert "another MCP client" in (r.error or "")
+        assert "Changes may remain" in (r.error or "")
         assert "/obj" in (r.error or "")
 
-    def test_single_rollback_preserved(self, hou_env):
-        """S1 regression: a failed mutating op performs EXACTLY ONE
-        performUndo() (never zero, never a double rollback)."""
+    def test_no_rollback_even_when_native_undo_would_have_restored_the_scene(self, hou_env):
         node, undos, _ = hou_env
         bridge = LosslessExecutionBridge()
 
@@ -239,15 +231,14 @@ class TestGuardedRollback:
 
         r = bridge.execute(_op(mutate_then_boom))
         assert not r.success
-        assert undos.undo_calls == 1
-        assert r.integrity.delta_hash == "rolled_back"
-        assert node._cook == 0  # scene restored to pre-op state
+        assert undos.undo_calls == 0
+        assert r.integrity.delta_hash == "rollback_incomplete"
+        assert node._cook == 1
+        assert "Houdini" in r.error and "cook failed" in r.error
 
-    def test_sentinel_hash_falls_back_to_unconditional_rollback(
+    def test_sentinel_hash_cannot_authorize_rollback(
             self, hou_env, monkeypatch):
-        """Sentinel hashes ('invalid_context' / timestamp fallback) always
-        differ and would false-alarm — the guard must fall back to the pre-H2
-        unconditional single performUndo() and NOT emit rollback_incomplete."""
+        """No evidence is a reason to leave history alone."""
         node, undos, fake = hou_env
         monkeypatch.setattr(fake, "node", lambda path: None)  # → invalid_context
         bridge = LosslessExecutionBridge()
@@ -257,8 +248,9 @@ class TestGuardedRollback:
 
         r = bridge.execute(_op(boom))
         assert not r.success
-        assert undos.undo_calls == 1
-        assert r.integrity.delta_hash == "rolled_back"
+        assert undos.undo_calls == 0
+        assert r.integrity.delta_hash == "rollback_incomplete"
+        assert "/obj" in r.error and "Changes may remain" in r.error
 
     def test_async_path_shares_guarded_rollback(self, hou_env, monkeypatch):
         """The async closure (_sync_payload) uses the SAME _guarded_rollback —

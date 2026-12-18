@@ -603,7 +603,7 @@ def _set_parm_defensive(node, name, value, meaning, parameter_summary, warnings)
 def _render_insert_receipt_card(strategy_id, created_path, source_path, path_value,
                                 parameter_summary, rewired, warnings) -> str:
     lines = [
-        "CACHE BOUNDARY INSERTED (undoable -- one Ctrl+Z reverses it)",
+        "CACHE BOUNDARY INSERTED (check the next step in Houdini before Undo)",
         "",
         f"Strategy: {strategy_id}",
         f"Source:   {source_path}",

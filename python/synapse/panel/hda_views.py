@@ -378,15 +378,11 @@ class ResultView(QtWidgets.QWidget):
             qss.set_sweep_b_state(self.path_label, "status", "error")
             self.param_table.setRowCount(0)
 
-            rollback = (
-                "Scene rolled back."
-                if result_data.get("rollback")
-                else ""
-            )
+            # Even a legacy rollback flag cannot establish restoration of
+            # scene contents, files on disk or installed definitions.
             self.validation_label.setText(
-                "{} {}".format(
-                    result_data.get("detail", ""), rollback
-                ).strip()
+                "{} Partial changes may remain. Check the scene, files and "
+                "installed definitions.".format(result_data.get("detail", "")).strip()
             )
 
     def reset(self):

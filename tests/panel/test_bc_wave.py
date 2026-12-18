@@ -704,8 +704,7 @@ def _tags(card):
 def test_consent_card_vocabulary():
     """F4: the consent card speaks the panel's own vocabulary - a DsCard with
     the three bands, DsVerb verbs at the 26px / SPACE_32 target floor; REVIEW
-    gets '<- REVERT' (CLAUDE.md 1.2: REVIEW continues unless rejected, so the
-    verb after the fact is a revert); a decision reads as a tag, never a hue.
+    gets a static note. Only real decisions settle a card.
 
     CRIT.md 2026-09-15 ranked change 2 (P6 + P1) moved the level half of this
     pin. It used to hold "the level as a `tag` (HOT_SOFT only via
@@ -754,8 +753,10 @@ def test_consent_card_vocabulary():
                     assert card.findChildren(QtWidgets.QWidget, band), (level, band)
                 verbs = _verbs(card)
                 if level == "review":
-                    assert list(verbs) == ["← REVERT"], list(verbs)
-                    assert verbs["← REVERT"].property("tone") in (None, ""), level
+                    assert not verbs
+                    notes = [w for w in card.findChildren(QtWidgets.QLabel)
+                             if w.isVisible() and w.text() == "Houdini Undo only"]
+                    assert len(notes) == 1 and "later edit" in notes[0].toolTip()
                 else:
                     assert set(verbs) == {"Reject", "Approve"}, list(verbs)
                     # CRIT ranked change 2: hierarchy in weight, not hue.
@@ -808,10 +809,8 @@ def test_consent_card_vocabulary():
             root.close()
 
 
-def test_turn_receipt_offers_revert_on_chat():
-    """F11: after a quiet turn that changed the scene, the CHAT surface offers
-    an artist-clickable REVERT (the turn receipt in the consent slot); it is
-    gone again once the artist sends the next message."""
+def test_turn_receipt_shows_manual_history_guidance_on_chat():
+    """A new send clears the quiet turn's change badge and manual history note."""
     from unittest import mock
     from synapse.server import session_store
     for profile in PROFILES:
@@ -828,34 +827,20 @@ def test_turn_receipt_offers_revert_on_chat():
             face = _chat_face(p)
             reverts = [b for b in face.findChildren(QtWidgets.QAbstractButton)
                        if b.isVisible() and "REVERT" in b.text()]
-            assert len(reverts) == 1, (profile, [b.text() for b in reverts])
+            assert not reverts, profile
+            assert p._receipt_history.isVisible() and p._receipt_history.text() == "Houdini Undo only"
             assert p._consent_slot.isVisible()
             assert p._consent_slot.property("rhythm_role") == "card"
             badge = [w for w in p._consent_slot.findChildren(QtWidgets.QLabel)
                      if w.isVisible() and "CHANGE" in w.text()]
             assert badge and badge[0].property("rhythm_role") == "tag", profile
-            # F11 measures whether a new send CLEARS the receipt. It does not
-            # measure consent -- but _hide_turn_receipt() (synapse_panel.py:3156)
-            # sits DOWNSTREAM of the consent gate at :3132, so _send cannot reach
-            # it without a permitted connection. The env supplies a real key, so
-            # a real cloud spec is built and the gate legitimately asks.
-            #
-            # Stub the ANSWER, keep the GATE. _prepare_connection, _route_connection
-            # and the whole post-gate _send body stay real; the only thing removed
-            # is the reply to a question this test does not ask.
-            #
-            # NOT a pre-issued session grant: writing a real approval keyed to the
-            # artist's key digest into the process-global consent anchor would
-            # silently pre-approve every later _send in the same hython process.
-            #
-            # What this stops covering: that _allow_connection's early returns
-            # actually admit a permitted connection. Owned by
-            # tests/test_model_session_access.py, tests/test_panel_reload_memory_owner.py:153
-            # and tests/test_first_session_panel.py:36 (the DECLINE half).
+            # The real send path needs a model connection before it reaches consent.
+            # No provider request can run because the worker is replaced above.
             assert p._prepare_connection is not None
             gate = mock.Mock(return_value=True)
             p._allow_connection = gate
-            p._send("x")
+            with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "offline-control"}):
+                p._send("x")
             _app().processEvents()
             # The compensation for the stub: a regression that made _send stop
             # consulting permission at all still goes red here.
@@ -892,7 +877,7 @@ def test_turn_receipt_goes_after_the_artists_own_undo():
         with mock.patch.object(session_store, "save_conversation", lambda *a, **k: True):
             p._on_done()
         _app().processEvents()
-        assert len(reverts(p)) == 1 and p._consent_slot.isVisible()
+        assert not reverts(p) and p._consent_slot.isVisible() and p._receipt_history.isVisible()
         # This file's hou is a bare module, so _on_done read no undo history.
         # Give the turn the record a real session leaves.
         p._turn_undo_before, p._turn_undo_after = before, after
@@ -900,16 +885,16 @@ def test_turn_receipt_goes_after_the_artists_own_undo():
         for labels in (None, after, ("Change Selection",) + after):
             p._apply_context(dict(scene, undo_labels=labels))
             _app().processEvents()
-            assert len(reverts(p)) == 1, labels            # still on the stack, or not readable
+            assert not reverts(p) and p._receipt_history.isVisible(), labels
         p._apply_context(scene)                            # an older caller's context: no labels
         _app().processEvents()
-        assert len(reverts(p)) == 1
+        assert not reverts(p) and p._receipt_history.isVisible()
         assert p._ctx_label.text() == "shot.hip · f7"       # the ribbon still renders
 
         p._apply_context(dict(scene, undo_labels=before))  # the artist's own Ctrl+Z
         _app().processEvents()
         assert reverts(p) == [] and not p._consent_slot.isVisible()
-        assert p._turn_undo_after == after                 # the record stays; REVERT's refusal is the net
+        assert not p._receipt_history.isVisible() and p._turn_undo_after == after
         assert p._ctx_label.text() == "shot.hip · f7"
     finally:
         p.close()

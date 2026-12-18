@@ -22,26 +22,7 @@ except ImportError:
     HOU_AVAILABLE = False
 
 
-def _undo_labels_snapshot(hou_mod):
-    """Undo-stack labels before a group opens, or None if unreadable (HOM-13)."""
-    try:
-        return tuple(hou_mod.undos.undoLabels())
-    except Exception:
-        return None
-
-
-def _rollback_if_group_left_entry(hou_mod, labels_before):
-    """performUndo() only when the stack top changed, so an empty group never
-    takes back the artist's own last action. Same guard as build_graph."""
-    if labels_before is None:
-        return False
-    try:
-        if tuple(hou_mod.undos.undoLabels()) != labels_before:
-            hou_mod.undos.performUndo()
-            return True
-    except Exception as exc:
-        logger.debug("Undo rollback best-effort failed: %s", exc)
-    return False
+from ..core.created_nodes import CreatedNodes, warn_partial
 
 try:
     from shared.constants import (
@@ -2506,26 +2487,24 @@ class RenderHandlerMixin:
             # Without the cook, Houdini defers validation to undo
             # serialization time, which can corrupt the undo stack if the
             # pythonscript code has import errors.
-            labels_before = _undo_labels_snapshot(hou)
             try:
-                with hou.undos.group("SYNAPSE: configure_render_passes"):
-                    py_lop = parent.createNode("pythonscript", "render_passes")
+                with hou.undos.group("SYNAPSE: configure_render_passes"), CreatedNodes() as own:
+                    py_lop = own(parent.createNode("pythonscript", "render_passes"))
                     py_lop.setInput(0, node)
                     py_lop.moveToGoodPosition()
                     py_lop.parm("python").set(code)
                     # Force cook validates the python code NOW, not at undo
                     # serialization time — catches pxr import errors early.
                     py_lop.cook(force=True)
-            except Exception:
-                _rollback_if_group_left_entry(hou, labels_before)
+                    return {
+                        "node": py_lop.path(),
+                        "passes": created_passes,
+                        "pass_count": len(created_passes),
+                        "clear_existing": bool(clear_existing),
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "node": py_lop.path(),
-                "passes": created_passes,
-                "pass_count": len(created_passes),
-                "clear_existing": bool(clear_existing),
-            }
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="render:_handle_configure_render_passes")
 

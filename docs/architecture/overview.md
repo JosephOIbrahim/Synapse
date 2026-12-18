@@ -74,7 +74,7 @@ In the diagrams below, a path that starts with `panel/`, `mcp/`, `server/` or `h
 ```mermaid
 flowchart TD
     accTitle: HTTP /mcp sends changes through the execution bridge and reads around it
-    accDescr: The panel worker posts a tool call that passed its worker policy to the in-Houdini HTTP /mcp endpoint, which external HTTP clients also reach; the endpoint checks a key only when one is set. When read-only mode is on, a tool that is neither read-only nor a stop control is refused with the read-only error code that mcp/protocol.py defines, -32005, and nothing is dispatched. Otherwise a tool that is read-only under both gating sets runs its handler on the calling thread; a farm control is admitted by the bridge's auto-approving consent and its handler runs on the transport thread; synapse_doctor runs its handler off the main thread; every other tool is marshalled to the main thread and, unless the bridge lists it as read-only, runs through the execution bridge, whose consent always allows, with scene hashes, an IntegrityBlock and one undo group; native undo and redo run outside any new group. If the panel's request was never sent because /mcp is unavailable, the panel dispatches the tool itself off the main thread, through the same bridge routing but without the read-only fence.
+    accDescr: The panel worker posts a tool call that passed its worker policy to the in-Houdini HTTP /mcp endpoint, which external HTTP clients also reach; the endpoint checks a key only when one is set. When read-only mode is on, a tool that is neither read-only nor a stop control is refused with the read-only error code that mcp/protocol.py defines, -32005, and nothing is dispatched. Otherwise a tool that is read-only under both gating sets runs its handler on the calling thread; a farm control is admitted by the bridge's auto-approving consent and its handler runs on the transport thread; synapse_doctor runs its handler off the main thread; every other tool is marshalled to the main thread and, unless the bridge lists it as read-only, runs through the execution bridge, whose consent always allows, with scene hashes, an IntegrityBlock and one undo group. Requests to traverse history are refused before dispatch. If the panel's request was never sent because /mcp is unavailable, the panel dispatches the tool itself off the main thread, through the same bridge routing but without the read-only fence.
     PW["Panel model worker<br/>panel/claude_worker.py"] -->|"tool passed the<br/>worker policy"| PC["Panel MCP client<br/>panel/tool_executor.py"]
     PC -->|"HTTP POST"| H["POST /mcp in Houdini<br/>key check only when a key is set<br/>mcp/server.py"]
     E["External HTTP client<br/>mcp/server.py"] --> H
@@ -87,7 +87,7 @@ flowchart TD
     RT -->|"any other tool"| MT["Marshalled to the main thread<br/>server/main_thread.py"]
     MT -->|"not in the bridge's<br/>read-only set"| B["Bridge adapter<br/>panel/bridge_adapter.py"]
     B --> CS["Execution bridge consent:<br/>always allows, no approval card<br/>shared/bridge.py"]
-    CS --> U["Scene hashes, an IntegrityBlock<br/>and one undo group, except for<br/>native undo and redo<br/>shared/bridge.py"]
+    CS --> U["Scene hashes, an IntegrityBlock<br/>and one undo group for edits<br/>shared/bridge.py"]
     PC -.->|"no request sent:<br/>/mcp unavailable"| OFF["Panel dispatches it off main<br/>no read-only fence<br/>panel/tool_executor.py"]
     OFF -.->|"not a farm control or a read:<br/>marshalled, then the bridge"| B
     classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
@@ -211,7 +211,7 @@ Source: [panel tool executor](../../python/synapse/panel/tool_executor.py).
 
 The bridge has a `HumanGate` API, but attaching its blocking approval poll to the GUI thread would deadlock the panel. Panel worker refusals are a separate control. External direct handlers can still execute Python/VEX under their own rules.
 
-If construction fails halfway, inspect the partial scene before undoing. Native Undo/Redo traverse existing history outside a new undo group. Composition checks and operation receipts do not guarantee a rollback.
+SYNAPSE Revert is unavailable. The registered Undo and Redo tools refuse calls before dispatch, including inside batches. Raw server commands can read labels for diagnostics but never treat them as proof of ownership. A changed scene hash cannot identify the next history entry. Some failure paths clean up newly returned nodes inside their group. Inspect partial changes and the next entry before using Houdini's native Undo or Redo. Trusted callers can still run arbitrary Python. The separate closed headless recipe fixture has its own recovery checks.
 
 Use the external bridge on a **single-user local machine**. [MCP setup and authentication](../mcp/SETUP.md).
 

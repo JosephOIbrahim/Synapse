@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Optional, Tuple
 
+from synapse.core.tool_results import undo_receipt_line
+
 #: The one tool a click runs. It is on the worker's builder allowlist
 #: (worker_policy) on the same argument: one undo-grouped call, no code in.
 TOOL = "synapse_spatial_trail"
@@ -63,7 +65,7 @@ def answer_text(result: Dict[str, Any]) -> str:
     left_out = [_TOOL_HINT.sub("", str(item)) for item in clearance.get("not_measured") or ()]
     if left_out:
         parts.append("Not measured: %s." % "; ".join(left_out))
-    undo = (result.get("undo") or {}).get("artist")
+    undo = undo_receipt_line(result)
     if undo:
         parts.append(str(undo).rstrip(".") + ".")
     return "\n\n".join(part for part in parts if part)

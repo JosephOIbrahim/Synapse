@@ -26,6 +26,7 @@ from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.parm_code import check_unexpanded
 from ..validation.parm_gate import gated_set
 from ..core.parm_report import note_missing
+from ..core.created_nodes import CreatedNodes, warn_partial
 from .handler_helpers import _HOUDINI_UNAVAILABLE
 
 _LOG = logging.getLogger(__name__)
@@ -368,11 +369,9 @@ class CopsHandlerMixin:
                     "check the path and try again"
                 )
 
-            created_any = False
             try:
-                with hou.undos.group("synapse_cops_create_network"):
-                    network = _create_cop_node(parent, "cop2net", name)
-                    created_any = True
+                with hou.undos.group("synapse_cops_create_network"), CreatedNodes() as own:
+                    network = own(_create_cop_node(parent, "cop2net", name))
                     if network is None:
                         raise RuntimeError(
                             "Couldn't create COP2 network -- "
@@ -384,25 +383,19 @@ class CopsHandlerMixin:
                     if initial_nodes and isinstance(initial_nodes, list):
                         for i, node_type in enumerate(initial_nodes):
                             child = network.createNode(str(node_type))
-                            created_any = True
                             if child is not None:
                                 child.moveToGoodPosition()
                                 created_nodes.append({
                                     "path": child.path(),
                                     "type": child.type().name(),
                                 })
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "network_path": network.path(),
+                        "initial_nodes": created_nodes,
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "network_path": network.path(),
-                "initial_nodes": created_nodes,
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_create_network")
 
@@ -447,11 +440,9 @@ class CopsHandlerMixin:
                     "check the path and try again"
                 )
 
-            created_any = False
             try:
-                with hou.undos.group("synapse_cops_create_copnet"):
-                    network = _create_cop_node(parent, "copnet", name)
-                    created_any = True
+                with hou.undos.group("synapse_cops_create_copnet"), CreatedNodes() as own:
+                    network = own(_create_cop_node(parent, "copnet", name))
                     if network is None:
                         raise RuntimeError(
                             "Couldn't create copnet -- "
@@ -462,23 +453,17 @@ class CopsHandlerMixin:
                     starter_path = None
                     if starter:
                         child = network.createNode(str(starter))
-                        created_any = True
                         if child is not None:
                             child.moveToGoodPosition()
                             starter_path = child.path()
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "network_path": network.path(),
+                        "type": network.type().name(),
+                        "starter_node": starter_path,
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "network_path": network.path(),
-                "type": network.type().name(),
-                "starter_node": starter_path,
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_create_copnet")
 
@@ -846,12 +831,10 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find parent node '{parent_path}'")
 
-            created_any = False
             parms_missed: List[str] = []  # B1
             try:
-                with hou.undos.group("synapse_cops_composite_aovs"):
-                    network = _create_cop_node(parent, "cop2net", name)
-                    created_any = True
+                with hou.undos.group("synapse_cops_composite_aovs"), CreatedNodes() as own:
+                    network = own(_create_cop_node(parent, "cop2net", name))
                     network.moveToGoodPosition()
 
                     layer_nodes = []
@@ -860,7 +843,6 @@ class CopsHandlerMixin:
                     for aov_name in aov_list:
                         # Create file node for each AOV
                         file_node = network.createNode("file", f"load_{aov_name}")
-                        created_any = True
                         file_parm = file_node.parm("filename1") or file_node.parm("file")
                         if file_parm is not None:
                             file_parm.set(exr_path)
@@ -885,7 +867,6 @@ class CopsHandlerMixin:
                     merge_node = None
                     if len(layer_nodes) > 1:
                         merge_node = network.createNode("composite", "merge_aovs")
-                        created_any = True
                         if merge_node is None:
                             merge_node = network.createNode("over", "merge_aovs")
                         if merge_node is not None:
@@ -902,21 +883,16 @@ class CopsHandlerMixin:
                             final.setDisplayFlag(True)
                         except Exception:
                             pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "network_path": network.path(),
+                        "layers": layer_nodes,
+                        "merge_node": merge_node.path() if merge_node else None,
+                        "exr_path": exr_path,
+                        "parms_missed": parms_missed,
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "network_path": network.path(),
-                "layers": layer_nodes,
-                "merge_node": merge_node.path() if merge_node else None,
-                "exr_path": exr_path,
-                "parms_missed": parms_missed,
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_composite_aovs")
 
@@ -1129,12 +1105,10 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find COP network '{parent_path}'")
 
-            created_any = False
             try:
-                with hou.undos.group("synapse_cops_create_solver"):
+                with hou.undos.group("synapse_cops_create_solver"), CreatedNodes() as own:
                     # Create Block Begin
-                    block_begin = parent.createNode("block_begin", f"{name}_begin")
-                    created_any = True
+                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
                     if block_begin is None:
                         raise RuntimeError(
                             "Couldn't create block_begin node -- "
@@ -1142,8 +1116,7 @@ class CopsHandlerMixin:
                         )
 
                     # Create Block End
-                    block_end = parent.createNode("block_end", f"{name}_end")
-                    created_any = True
+                    block_end = own(parent.createNode("block_end", f"{name}_end"))
                     if block_end is None:
                         raise RuntimeError("Couldn't create block_end node")
 
@@ -1175,22 +1148,17 @@ class CopsHandlerMixin:
                         block_end.setDisplayFlag(True)
                     except Exception:
                         pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "block_begin": block_begin.path(),
+                        "block_end": block_end.path(),
+                        "iterations": iterations,
+                        "method": method,
+                        "simulate": simulate,
+                        "bound": bound,
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "block_begin": block_begin.path(),
-                "block_end": block_end.path(),
-                "iterations": iterations,
-                "method": method,
-                "simulate": simulate,
-                "bound": bound,
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_create_solver")
 
@@ -1272,14 +1240,11 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find COP network '{parent_path}'")
 
-            created_any = False
             try:
-                with hou.undos.group("synapse_cops_growth_propagation"):
+                with hou.undos.group("synapse_cops_growth_propagation"), CreatedNodes() as own:
                     # Create solver block
-                    block_begin = parent.createNode("block_begin", f"{name}_begin")
-                    created_any = True
-                    block_end = parent.createNode("block_end", f"{name}_end")
-                    created_any = True
+                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
+                    block_end = own(parent.createNode("block_end", f"{name}_end"))
 
                     if block_begin is None or block_end is None:
                         raise RuntimeError("Couldn't create solver blocks")
@@ -1296,12 +1261,9 @@ class CopsHandlerMixin:
                     # Create processing chain inside solver: dilate -> blur -> threshold.
                     # 'clamp' is the canonical H22 Cop spelling ('limit' only
                     # resolves through the creation-time alias table).
-                    dilate = parent.createNode("dilateerode", f"{name}_dilate")
-                    created_any = True
-                    blur = parent.createNode("blur", f"{name}_blur")
-                    created_any = True
-                    thresh = parent.createNode("clamp", f"{name}_threshold")
-                    created_any = True
+                    dilate = own(parent.createNode("dilateerode", f"{name}_dilate"))
+                    blur = own(parent.createNode("blur", f"{name}_blur"))
+                    thresh = own(parent.createNode("clamp", f"{name}_threshold"))
 
                     # Wire: block_begin -> dilate -> blur -> threshold -> block_end
                     if dilate is not None:
@@ -1350,25 +1312,20 @@ class CopsHandlerMixin:
                         block_end.setDisplayFlag(True)
                     except Exception:
                         pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "block_begin": block_begin.path(),
+                        "block_end": block_end.path(),
+                        "dilate": dilate.path() if dilate else None,
+                        "blur": blur.path() if blur else None,
+                        "threshold": thresh.path() if thresh else None,
+                        "iterations": iterations,
+                        "growth_rate": growth_rate,
+                        "bound": bound,
+                        "inputs_missed": inputs_missed,
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "block_begin": block_begin.path(),
-                "block_end": block_end.path(),
-                "dilate": dilate.path() if dilate else None,
-                "blur": blur.path() if blur else None,
-                "threshold": thresh.path() if thresh else None,
-                "iterations": iterations,
-                "growth_rate": growth_rate,
-                "bound": bound,
-                "inputs_missed": inputs_missed,
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_growth_propagation")
 
@@ -1410,15 +1367,12 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find COP network '{parent_path}'")
 
-            created_any = False
             kernel_gate = None
             try:
-                with hou.undos.group("synapse_cops_reaction_diffusion"):
+                with hou.undos.group("synapse_cops_reaction_diffusion"), CreatedNodes() as own:
                     # Create solver
-                    block_begin = parent.createNode("block_begin", f"{name}_begin")
-                    created_any = True
-                    block_end = parent.createNode("block_end", f"{name}_end")
-                    created_any = True
+                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
+                    block_end = own(parent.createNode("block_end", f"{name}_end"))
 
                     if block_begin is None or block_end is None:
                         raise RuntimeError("Couldn't create solver blocks")
@@ -1432,11 +1386,10 @@ class CopsHandlerMixin:
                     bound = _bind_solver_block(block_begin, block_end)
 
                     # Create OpenCL node for the R-D kernel
-                    opencl_node = parent.createNode("opencl", f"{name}_kernel")
-                    created_any = True
+                    opencl_node = own(parent.createNode("opencl", f"{name}_kernel"))
                     if opencl_node is None:
                         # Fallback: try vopcop2gen
-                        opencl_node = parent.createNode("vopcop2gen", f"{name}_kernel")
+                        opencl_node = own(parent.createNode("vopcop2gen", f"{name}_kernel"))
 
                     if opencl_node is not None:
                         opencl_node.setInput(0, block_begin)
@@ -1476,40 +1429,35 @@ class CopsHandlerMixin:
                         block_end.setDisplayFlag(True)
                     except Exception:
                         pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "block_begin": block_begin.path(),
+                        "block_end": block_end.path(),
+                        "bound": bound,
+                        "kernel_node": opencl_node.path() if opencl_node else None,
+                        "feed_rate": feed_rate,
+                        "kill_rate": kill_rate,
+                        "diffusion_a": diffusion_a,
+                        "diffusion_b": diffusion_b,
+                        "iterations": iterations,
+                        "resolution": resolution,
+                        "scaffolded": True,
+                        "cooked": False,
+                        # Surface the Parm Gate's verdict so a dropped kernel write is
+                        # never a silent no-op at the handler boundary: kernel_written
+                        # is False (and kernel_skipped names it) when the created node
+                        # had no 'kernelcode' parm to author.
+                        "kernel_written": bool(kernel_gate and kernel_gate.get("set")),
+                        "kernel_skipped": list((kernel_gate or {}).get("skipped", [])),
+                        "note": (
+                            "Solver graph scaffolded with a placeholder #define-only "
+                            "kernel — no kernel body authored and the node was not "
+                            "cooked; it produces no reaction-diffusion output until "
+                            "a real kernel is written."
+                        ),
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "block_begin": block_begin.path(),
-                "block_end": block_end.path(),
-                "bound": bound,
-                "kernel_node": opencl_node.path() if opencl_node else None,
-                "feed_rate": feed_rate,
-                "kill_rate": kill_rate,
-                "diffusion_a": diffusion_a,
-                "diffusion_b": diffusion_b,
-                "iterations": iterations,
-                "resolution": resolution,
-                "scaffolded": True,
-                "cooked": False,
-                # Surface the Parm Gate's verdict so a dropped kernel write is
-                # never a silent no-op at the handler boundary: kernel_written
-                # is False (and kernel_skipped names it) when the created node
-                # had no 'kernelcode' parm to author.
-                "kernel_written": bool(kernel_gate and kernel_gate.get("set")),
-                "kernel_skipped": list((kernel_gate or {}).get("skipped", [])),
-                "note": (
-                    "Solver graph scaffolded with a placeholder #define-only "
-                    "kernel — no kernel body authored and the node was not "
-                    "cooked; it produces no reaction-diffusion output until "
-                    "a real kernel is written."
-                ),
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_reaction_diffusion")
 
@@ -1651,26 +1599,23 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find COP network '{parent_path}'")
 
-            created_any = False
             levels_applied = None  # None = levels not relevant for this style
             try:
-                with hou.undos.group("synapse_cops_stylize"):
+                with hou.undos.group("synapse_cops_stylize"), CreatedNodes() as own:
                     nodes_created = []
 
                     if style_type == "edge_detect":
-                        node = parent.createNode("edge", name)
-                        created_any = True
+                        node = own(parent.createNode("edge", name))
                         if node is None:
-                            node = parent.createNode("edgedetect", name)
+                            node = own(parent.createNode("edgedetect", name))
                         if node is not None:
                             ep = node.parm("size") or node.parm("width")
                             if ep is not None:
                                 ep.set(edge_width)
                     elif style_type in ("toon", "posterize"):
-                        node = parent.createNode("quantize", name)
-                        created_any = True
+                        node = own(parent.createNode("quantize", name))
                         if node is None:
-                            node = parent.createNode("limit", name)
+                            node = own(parent.createNode("limit", name))
                         if node is not None:
                             # H22: levels/steps are ABSENT on both quantize
                             # surfaces -- author the live replacement parms.
@@ -1680,10 +1625,8 @@ class CopsHandlerMixin:
                         # H21.0.671 has no 'halftone' COP in any category
                         # (live catalog probe) -- use a vopcop2gen stage
                         # for the halftone pattern instead.
-                        quant = parent.createNode("quantize", f"{name}_quant")
-                        created_any = True
-                        halftone = parent.createNode("vopcop2gen", f"{name}_halftone")
-                        created_any = True
+                        quant = own(parent.createNode("quantize", f"{name}_quant"))
+                        halftone = own(parent.createNode("vopcop2gen", f"{name}_halftone"))
 
                         if quant is not None:
                             # H22: levels/steps are ABSENT on both quantize
@@ -1698,8 +1641,7 @@ class CopsHandlerMixin:
 
                         node = halftone or quant
                     else:
-                        node = _create_cop_node(parent, "vopcop2gen", name)
-                        created_any = True
+                        node = own(_create_cop_node(parent, "vopcop2gen", name))
 
                     if node is None and not nodes_created:
                         raise RuntimeError(
@@ -1726,25 +1668,20 @@ class CopsHandlerMixin:
                             last.setDisplayFlag(True)
                         except Exception:
                             pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "path": last.path() if last else None,
+                        "style_type": style_type,
+                        "levels": levels,
+                        # True = authored on the live surface; False = surface had
+                        # neither replacement parm (degraded, LOUD); None = style
+                        # doesn't use levels.
+                        "levels_applied": levels_applied,
+                        "edge_width": edge_width,
+                        "nodes": [n.path() for n in all_nodes if n is not None],
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "path": last.path() if last else None,
-                "style_type": style_type,
-                "levels": levels,
-                # True = authored on the live surface; False = surface had
-                # neither replacement parm (degraded, LOUD); None = style
-                # doesn't use levels.
-                "levels_applied": levels_applied,
-                "edge_width": edge_width,
-                "nodes": [n.path() for n in all_nodes if n is not None],
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_stylize")
 
@@ -1786,14 +1723,11 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find COP network '{parent_path}'")
 
-            created_any = False
             try:
-                with hou.undos.group("synapse_cops_wetmap"):
+                with hou.undos.group("synapse_cops_wetmap"), CreatedNodes() as own:
                     # Create solver for temporal decay
-                    block_begin = parent.createNode("block_begin", f"{name}_begin")
-                    created_any = True
-                    block_end = parent.createNode("block_end", f"{name}_end")
-                    created_any = True
+                    block_begin = own(parent.createNode("block_begin", f"{name}_begin"))
+                    block_end = own(parent.createNode("block_end", f"{name}_end"))
 
                     if block_begin is None or block_end is None:
                         raise RuntimeError("Couldn't create solver blocks for wetmap")
@@ -1810,8 +1744,7 @@ class CopsHandlerMixin:
                     bound = _bind_solver_block(block_begin, block_end)
 
                     # Create blur for spreading
-                    blur_node = parent.createNode("blur", f"{name}_spread")
-                    created_any = True
+                    blur_node = own(parent.createNode("blur", f"{name}_spread"))
                     if blur_node is not None:
                         blur_node.setInput(0, block_begin)
                         bp = blur_node.parm("blursize") or blur_node.parm("size")
@@ -1819,10 +1752,9 @@ class CopsHandlerMixin:
                             bp.set(blur_amount)
 
                     # Create multiply for decay
-                    decay_node = parent.createNode("bright", f"{name}_decay")
-                    created_any = True
+                    decay_node = own(parent.createNode("bright", f"{name}_decay"))
                     if decay_node is None:
-                        decay_node = parent.createNode("colorcorrect", f"{name}_decay")
+                        decay_node = own(parent.createNode("colorcorrect", f"{name}_decay"))
                     if decay_node is not None:
                         dp = decay_node.parm("bright") or decay_node.parm("gain")
                         if dp is not None:
@@ -1841,24 +1773,19 @@ class CopsHandlerMixin:
                         block_end.setDisplayFlag(True)
                     except Exception:
                         pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+                    return {
+                        "block_begin": block_begin.path(),
+                        "block_end": block_end.path(),
+                        "bound": bound,
+                        "blur_node": blur_node.path() if blur_node else None,
+                        "decay_node": decay_node.path() if decay_node else None,
+                        "decay": decay,
+                        "blur": blur_amount,
+                        "resolution": resolution,
+                    }
+            except Exception as exc:
+                warn_partial(exc)
                 raise
-
-            return {
-                "block_begin": block_begin.path(),
-                "block_end": block_end.path(),
-                "bound": bound,
-                "blur_node": blur_node.path() if blur_node else None,
-                "decay_node": decay_node.path() if decay_node else None,
-                "decay": decay,
-                "blur": blur_amount,
-                "resolution": resolution,
-            }
 
         return run_on_main(_on_main, label="cops:_handle_cops_wetmap")
 
@@ -1898,15 +1825,13 @@ class CopsHandlerMixin:
             if parent is None:
                 raise ValueError(f"Couldn't find COP network '{parent_path}'")
 
-            created_any = False
             parms_missed: List[str] = []  # B1
             try:
-                with hou.undos.group("synapse_cops_bake_textures"):
+                with hou.undos.group("synapse_cops_bake_textures"), CreatedNodes() as own:
                     bake_nodes = []
 
                     for map_type in map_types:
-                        node = _create_cop_node(parent, "vopcop2gen", f"{name}_{map_type}")
-                        created_any = True
+                        node = own(_create_cop_node(parent, "vopcop2gen", f"{name}_{map_type}"))
                         if node is None:
                             continue
 
@@ -1933,12 +1858,8 @@ class CopsHandlerMixin:
                                 last.setDisplayFlag(True)
                             except Exception:
                                 pass
-            except Exception:
-                if created_any:
-                    try:
-                        hou.undos.performUndo()
-                    except Exception:
-                        pass
+            except Exception as exc:
+                warn_partial(exc)
                 raise
 
             return {

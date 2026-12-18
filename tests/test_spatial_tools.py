@@ -214,7 +214,7 @@ def test_the_trails_undo_step_is_named_in_words_and_named_once(monkeypatch):
                                     {"node": "/stage/out", "camera": "/cameras/a", "frames": "1-48"})
     assert with_args.summary == operation.summary
     assert with_args.kwargs["node_path"] == "/stage/out"       # the target still reaches integrity
-    assert undo_receipt(hs.TRAIL_UNDO)["undo"]["artist"] == "One Ctrl+Z reverses: Draw camera path"
+    assert undo_receipt(hs.TRAIL_UNDO)["undo"]["artist"] == "Check the next step before Ctrl+Z. This group was for Draw camera path"
 
 
 def test_other_tools_keep_the_label_they_had(monkeypatch):

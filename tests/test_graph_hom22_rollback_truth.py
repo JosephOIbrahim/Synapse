@@ -1,5 +1,4 @@
-"""HOM-22: a sentinel-hash rollback whose performUndo() raised must not be
-recorded as "rolled_back"."""
+"""A missing scene hash authorizes no history movement."""
 from __future__ import annotations
 
 import sys
@@ -23,20 +22,24 @@ def _fake_hou(raises: bool):
 
 
 def _run(monkeypatch, raises: bool):
-    monkeypatch.setattr(b, "hou", _fake_hou(raises), raising=False)
+    from unittest.mock import Mock
+    host = _fake_hou(raises)
+    host.undos.performUndo = Mock(wraps=host.undos.performUndo)
+    monkeypatch.setattr(b, "hou", host, raising=False)
     bridge = LosslessExecutionBridge()
     integrity = SimpleNamespace(scene_hash_before="", delta_hash="")
     note = bridge._guarded_rollback(integrity, "/obj")
+    host.undos.performUndo.assert_not_called()
     return integrity, note
 
 
 def test_undo_raised_is_rollback_incomplete(monkeypatch):
     integrity, note = _run(monkeypatch, raises=True)
     assert integrity.delta_hash == "rollback_incomplete"
-    assert note and "manual review" in note
+    assert note and "Inspect the scene" in note
 
 
-def test_undo_returned_is_rolled_back(monkeypatch):
+def test_even_available_undo_is_not_authority(monkeypatch):
     integrity, note = _run(monkeypatch, raises=False)
-    assert integrity.delta_hash == "rolled_back"
-    assert note is None
+    assert integrity.delta_hash == "rollback_incomplete"
+    assert note and "Changes may remain" in note

@@ -414,14 +414,15 @@ def test_later_callback_cannot_leave_a_stale_verified_wire_receipt(scene, phase,
     scene.fault, scene.undo_enabled = (phase, kind), undo_enabled
     payload = _request()
     before, history_before, request_before = scene.snapshot(), list(scene.history), deepcopy(payload)
-    with pytest.raises(SynapseUserError, match="[Ff]inal connection"):
+    with pytest.raises(SynapseUserError, match="[Ff]inal connection") as caught:
         scene.run(payload)
     assert scene.fault_observed == (phase, scene.path() + "/source", scene.path() + "/sink", 0, 1)
-    assert scene.undo_calls == int(undo_enabled)
-    assert scene.history == history_before
-    if undo_enabled:
-        assert scene.snapshot() == before  # Modeled recovery, not native undo proof.
-    else:
-        assert scene.snapshot() != before  # No rollback is invented with undo disabled.
+    assert scene.undo_calls == 0
+    assert "partial graph" in caught.value.synapse_partial
+    assert scene.snapshot() != before
+    assert scene.history == history_before + ([("SYNAPSE: build_graph", before)] if undo_enabled else [])
     assert scene.snapshot()["unrelated"] == before["unrelated"]
     assert payload == request_before
+    if undo_enabled:
+        scene.undo()  # independent artist action in the model
+        assert scene.snapshot() == before and scene.history == history_before

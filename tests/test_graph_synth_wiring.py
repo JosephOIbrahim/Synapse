@@ -384,3 +384,16 @@ def test_propose_graph_in_registry_surface():
     assert ann["readOnlyHint"] is True
     assert ann["destructiveHint"] is False
     assert ann["idempotentHint"] is True
+
+
+def test_graph_response_never_certifies_unobserved_cleanup_or_history(rt):
+    failed = rt.result_to_dict(InstantiationResult(
+        status=InstantiationStatus.FAILED, proposal_id="p",
+        message="build failed and was rolled back (zero net mutation): wiring failed"))
+    assert not failed["ok"] and failed["status"] == "failed"
+    assert "wiring failed" in failed["message"] and "Partial changes may remain" in failed["message"]
+    assert "rolled back" not in failed["message"] and "zero net mutation" not in failed["message"]
+    built = rt.result_to_dict(InstantiationResult(
+        status=InstantiationStatus.BUILT, proposal_id="p", revert="single undo reverts: 'build p'"))
+    assert built["ok"] and "build p" in built["revert"]
+    assert "Check the next step" in built["revert"] and "single undo" not in built["revert"]

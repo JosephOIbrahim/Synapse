@@ -704,6 +704,10 @@ class MCPServer:
         if role_message is not None:
             return {"content": [{"type": "text", "text": role_message}], "isError": True}
 
+        from synapse.core.manual_history import STOP, includes_history
+        if includes_history(tool_name, arguments):
+            return _tool_result(_outcome("policy.safety_guard", STOP))
+
         handler = self._get_handler()
 
         # Read-only tools bypass resilience (cheap reads can't cause cascading

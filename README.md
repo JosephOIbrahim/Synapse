@@ -41,7 +41,8 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 >
 > - It can inspect the scene, build nodes, set parameters and connect wires. It can delete nodes it made during the same request.
 > - The default worker refuses direct Python and VEX execution, Python nodes, explicit TOP cooks, HDA creation and unrecognized tools. Other connected clients can have broader access. Only connect clients you trust.
-> - In this candidate, use Houdini's native control for every Exposure edit. After an unconfirmed edit, inspect the scene before taking another action. The panel hides the change-count badge and REVERT for that turn. The summary can still list confirmed changes.
+> - In this candidate, use Houdini's native control for every Exposure edit. After an unconfirmed edit, inspect the scene before taking another action. The panel hides the change-count badge and history note for that turn. The summary can still list confirmed changes.
+> - SYNAPSE Revert is unavailable. Review the next step before using Houdini's own Undo or Redo.
 >
 > Undo covers a recorded operation. It does not reverse a whole conversation, or files written to disk.
 
@@ -150,8 +151,8 @@ flowchart LR
   - It refuses direct Python and VEX execution, Python nodes and Python code parameters. Supported VEX wrangles and their snippet parameters remain available.
   - It refuses explicit TOP cooks (`tops_cook_node`), wedges (`houdini_wedge`), HDA creation (`houdini_hda_create`), renders, exports, memory pruning and unknown tools. Other clients have their own permissions.
   - Five builders in `_WORKER_BUILDER_ALLOWLIST` cover two Solaris graph tools, camera trails, lights by role and the explode control. The worker still checks requests for Python nodes and code parameters. Some builders generate their own node code.
-- The default worker refuses the review-gated Undo and Redo tools. Where available, these tools check the session's recorded history. Redo also checks whether this session undid the step.
-- **Clicking REVERT on a receipt can start undoing immediately without confirmation.** Inspect the scene and the next Undo step first, before editing or changing the selection. REVERT checks recorded Undo labels. Different edits can share a label. If REVERT refuses, it took no steps. If it stops partway through, some steps may already be undone. Check again before acting. Ctrl+Z can undo a later edit of yours.
+- **SYNAPSE Revert is unavailable.** The panel shows “Houdini Undo only” after confirmed changes. The Undo and Redo tools refuse requests, including inside a batch. Different edits can share a label.
+- Check the scene and Houdini's next Undo step first. Ctrl+Z can undo a later edit of yours. If you cannot identify the step, leave history alone.
 
 <sub>[Tool policy and execution boundaries](docs/architecture/overview.md#permission-and-undo-boundaries)</sub>
 
@@ -187,7 +188,7 @@ Verified connections come from the final wires. If a later cook changes a wire, 
 
 **Limits**
 
-- A failed build tries to take back the one undo group it opened, and only when the undo stack still shows it. If that take-back fails, the partial build is left for you to undo.
+- A failed build can leave changes to nodes, wires or layout. Inspect the scene before retrying. SYNAPSE does not step through your history to recover from a failed build.
 - These checks do not measure a complex scene's time savings, and they do not qualify every panel interaction.
 
 <sub>Checked in Houdini 22.0.400: the seven-fix controls passed in fresh headless sessions. A separate graphical session then passed the real production bridge checks, including repeat builds and artist Undo after a refused wire change. See [release notes and evidence](docs/releases/v5.97.2.md#what-was-measured). The inherited merge-warning fix has standalone tests; its original limits remain in the [5.97.3 notes](docs/releases/v5.97.3.md#solaris-merge-warning-side-fix).</sub>
@@ -227,12 +228,12 @@ flowchart LR
     linkStyle default stroke:#2F5878,stroke-width:2px
 ```
 
-If everything is known, it builds the recipe with the recipe's own values. An older note in memory cannot change them, and any value it had to correct is listed in the reply. The reply carries a receipt, and the receipt carries Revert.
+If everything is known, it builds the recipe with the recipe's own values. An older note in memory cannot change them, and any value it had to correct is listed in the reply. The reply includes an edit receipt.
 
 **Limits**
 
 - The reader knows one scene shape today: the `/stage` network; exactly one camera; a Camera node feeding the render settings directly; one imported world that still carries its import record, with its source `.ply` and a sibling collider `.glb` beside it. Anything else is UNKNOWN.
-- Revert takes back that turn's own SYNAPSE-labelled undo group, and only while nothing else sits above it in Houdini's undo stack.
+- Inspect the recorded operation before using Houdini's own Undo. Different edits can share a label.
 
 <sub>The [release notes](docs/releases/v5.94.1.md) list what was seen in Houdini and what was not.</sub>
 

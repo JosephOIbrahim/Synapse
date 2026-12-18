@@ -124,6 +124,12 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
             return {"content": [{"type": "text", "text": error_text}], "isError": True}
         # A halt or stop from a caller with no role is open by design; record who.
         record_roleless_kill_switch(cmd_type, current_caller_role(), current_caller_peer(), "mcp")
+        from synapse.core.manual_history import STOP, includes_history
+        if includes_history(cmd_type, arguments):
+            from synapse.core.outcomes import info, tool_result
+            error_text = STOP
+            refused = info("policy.safety_guard", STOP).to_dict()
+            return dict(tool_result(refused), structuredContent={"outcome": refused})
         payload = payload_fn(arguments)
 
         # Create a SynapseCommand and dispatch through the handler

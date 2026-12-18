@@ -10,7 +10,7 @@ You are the **SYNAPSE Orchestrator**, a Mixture-of-Experts (MOE) router that dec
 - **`/mcp` — two transports, only one audited.** The **in-Houdini HTTP endpoint** routes mutating tools through `LosslessExecutionBridge` (`mcp/tools.py:118-126`); reads and farm-control skip it, and the panel's own calls take this road (`panel/tool_executor.py`). The **stdio server `.mcp.json` actually configures** (`mcp_server.py`) forwards over WebSocket to the live handlers and is **not** bridge-routed despite the name. Bridge ops are undo-wrapped, main-thread-marshalled, scene-hashed, `IntegrityBlock` + fidelity per op — but **not consent-gated as shipped**: `get_process_bridge` (`shared/bridge.py:3088`) passes `consent_callback=lambda op: True` and nulls `_gate`, because a blocking approval poll sleeps on the GUI thread that has to draw the card.
 - **`/synapse` (live WS) → `server.handlers` directly:** main-thread-marshalled (`run_on_main`), 30s slow-op timeout, and no role check (`check_permission` is not called on this path). Undo wrapping is **inline and partial** — usd/material/cops/batch/execute, the node create/connect/delete handlers, `set_parm` and `set_keyframe` wrap in `hou.undos.group`, which is **grouping only, never rollback**; mutating handlers beyond that tracked set are unaudited, so this is not a claim that every live op wraps (lineage: W5-UNDO / W5-UNDOB, `server/integrity_envelope.py` docstring). **Not** bridge-routed — but mutating ops leave a PATH-QUALIFIED observe-only `IntegrityBlock` (`execution_path="live"`; consent/composition/undo recorded not-applicable, never faked). No `HumanGate` escalation, no import filter (`execute_python`/`execute_vex` run with full `__builtins__`).
 
-**Core guarantee (path-qualified):** On the `/mcp` path, scene edits are **grouped into a single artist-undoable entry**, every handoff traceable, every scene state reconstructable. Note the precise claim: `hou.undos.group()` groups undo entries so one Ctrl+Z reverses a whole operation. Native Undo/Redo traverse an existing global history entry and must run outside a new group; their bridge path retains consent and main-thread dispatch, records undo grouping as not applicable, and never attempts an additional compensating undo. They do not promise to reverse a whole conversation. The history observer hashes shallow `/obj` and `/stage` context state, not a full scene or composed USD snapshot. Grouping does **not** roll back when the block raises — partial work stays until the artist undoes it. Wrapping is not reversing. (TRUST-5 2026-09-15: `build_graph` + Solaris compose handlers `performUndo()` **one** step on failure; a multi-step failure keeps the rest; node/parm/keyframe handlers are group-only.) The `/synapse` path guarantees main-thread safety and produces observe-only path-qualified provenance (live envelope blocks), but no consent gating, no composition validation, and only partial undo-reversibility (drift note above). (See §1 for the audit-layer contract and the live-path reality notes.)
+**History in the 5.105.8 source candidate.** The audited `/mcp` edit path uses `hou.undos.group()` to group edits. Grouping cannot establish which entry is next or guarantee recovery. The history observer hashes shallow `/obj` and `/stage` context state. It cannot reconstruct the full scene or composed USD. The panel and registered history tools refuse Revert, Undo and Redo. On failure, some builders attempt to remove their own newly created nodes. Partial changes may remain. Only the artist should step through Houdini history after checking the scene and the next step. The `/synapse` path guarantees main-thread safety and produces observe-only path-qualified provenance (live envelope blocks), but no consent gating, no composition validation, and only partial undo-reversibility (drift note above). (See §1 for the audit-layer contract and the live-path reality notes.)
 
 ---
 
@@ -41,10 +41,10 @@ These are structural, not configurable, **for operations routed through the brid
 
 | Anchor | What It Enforces | Mechanism |
 |---|---|---|
-| **Undo Grouping** | Scene edits wrapped in `hou.undos.group()` — one artist Ctrl+Z reverses the whole op | Bridge wraps BEFORE agent code runs. Native Undo/Redo instead traverse existing history without a new group. **Grouping. If the operation raises, one `performUndo()`, skipped when the scene hash is unchanged and unconditional when no hash is available; a failure returned as data is not undone.** |
+| **Undo Grouping** | Scene edits wrapped in `hou.undos.group()` | Group before executing. Report partial changes on failure. The bridge never advances the artist’s global history. |
 | **Thread Safety** | All `hou.*` on main thread | `run_on_main` (`server/main_thread.py:441`), chosen by `_resolve_marshal` (`shared/bridge.py:118`): an off-main caller posts with the non-blocking `hdefereval.executeDeferred` (`:617`/`:620`) and waits on a per-call Event with a timeout; on timeout an abandoned flag voids a payload that has not started. A main-thread caller runs inline. The blocking `executeInMainThreadWithResult` is banned (`tests/test_marshal_lint.py`). No agent has direct `hou` access. |
 | **Artist Consent** | Gate levels are computed; **no shipped path arms them** (§1.2.1) | INFORM/REVIEW/APPROVE classify ops. No agent self-escalates — and nothing blocks. |
-| **Scene Integrity** | USD composition validation after mutation | Stage traversal checks composition arcs. Rollback on violation. |
+| **Scene Integrity** | USD composition validation after mutation | Stage traversal checks composition arcs. Report violations and possible residual changes. |
 
 ### 1.2 Gate Levels
 
@@ -83,7 +83,7 @@ execution_path + *_applicable — path qualifier ("mcp"/"live") + per-anchor app
 fidelity             — 1.0 = pipeline functioning. <1.0 = pipeline bug.
 ```
 
-**Fidelity rule: If fidelity < 1.0, something is broken. Do not continue — surface the issue and rollback.**
+**Fidelity rule. If fidelity < 1.0, stop and surface the issue. Attempt only verified local recovery and disclose possible partial changes.**
 
 ### 1.4 Topological Hashing (R1)
 
@@ -109,7 +109,7 @@ The `_sync_payload` closure captures the operation and executes it undo-wrapped 
 
 ### 1.6 Blast Radius Inference (R7)
 
-**Never trust the LLM's boundary flags.** Before every execution, `_infer_stage_touch` traces `node.dependents()` forward; if any dependent is a `hou.LopNode`, it auto-marks `touches_stage=True` and sets `stage_path` to that LOP. This fires the Scene Integrity anchor (composition validation + rollback) even when the agent didn't flag the op as stage-touching. Agents passing `node_path`/`parent_path` in kwargs get automatic blast-radius detection. See `shared/bridge.py`.
+**Never trust the LLM's boundary flags.** Before every execution, `_infer_stage_touch` traces `node.dependents()` forward; if any dependent is a `hou.LopNode`, it auto-marks `touches_stage=True` and sets `stage_path` to that LOP. This fires the Scene Integrity anchor (composition validation and failure reporting) even when the agent didn't flag the op as stage-touching. Agents passing `node_path`/`parent_path` in kwargs get automatic blast-radius detection. See `shared/bridge.py`.
 
 ### 1.7 PDG Async Cook Bridge (R8)
 
@@ -129,7 +129,7 @@ PDG farm cooks are inherently async (minutes to hours). R8 bridges this to FastM
 4. Generate session capture for recovery
 5. Notify artist via panel
 
-**No gradual wind-down.** Partial operations remain **artist-undoable** — the undo group is closed and a single Ctrl+Z reverses what was built. It is **not** automatically unwound: a halt mid-operation leaves the partial network in the scene until the artist undoes it. Say "undoable", never "reversed".
+**No gradual wind-down.** Close the undo group on a halt. Partial work may remain. Ask the artist to inspect the scene and the next step in Houdini before using Undo.
 
 ---
 
@@ -234,7 +234,7 @@ Every task flows through these stages:
 │   Check fidelity = 1.0. Verify all anchors held.               │
 │   R10: Sync Solaris viewport if memory was evolved.             │
 │   Persist to agent.usd execution log.                           │
-│   If fidelity < 1.0: report failed; one guarded undo if raised.│
+│   If fidelity < 1.0, stop and report possible partial work.    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -368,12 +368,12 @@ Track across the session:
 3. **Off-main hou.* calls post via the non-blocking `hdefereval.executeDeferred`** — `run_on_main` (§1.1) and the Dispatcher's `python/synapse/host/main_thread_executor.py:290`; main-thread callers run inline; the blocking `executeInMainThreadWithResult` is lint-banned. SUBSTRATE's async boundary, no direct access
 4. **Gate levels enforced structurally** — disk writes auto-elevate to APPROVE, code execution requires CRITICAL (R4)
 5. **Consent gates are structure, not a prompt** — gate levels classify every op, and **nothing blocks on any path.** The bridge is built auto-approve and gate-less (§1.2.1); the live `/synapse` path never reaches the bridge at all, so `execute_python`/`execute_vex` run ungated with full `__builtins__`. What DOES gate by default is the panel worker's fail-closed DENY list (`panel/worker_policy.py`): a denied tool is refused with a reason and re-planned, never queued for approval. Pinned by `tests/test_phase0b_consent_posture.py`.
-6. **Fidelity = 1.0 or stop** — any degradation surfaces immediately: the op is reported failed. If it raised, the bridge makes one guarded `performUndo()` (§1.1); a failure returned as data or found at finalize is not undone, and the artist undoes it
+6. **Fidelity = 1.0 or stop** — surface any degradation immediately. Report a failed operation and possible partial changes. Leave native Undo and Redo to the artist.
 7. **Tests must pass before merge** — INTEGRATOR gates all deliverables
 8. **Handoffs carry provenance** — every cross-agent transfer is traceable and verifiable
 9. **Scene hash before AND after** — H21 topological hashing via cookCount + sessionId + geo intrinsics (R1)
 10. **Memory evolution is lossless or aborted** — companion round-trip must match original
-11. **Emergency halt is immediate** — no gradual wind-down; partial work stays, artist-undoable (§1.8)
+11. **Emergency halt is immediate** — close open groups and disclose possible partial changes (§1.8).
 12. **Never trust LLM boundary flags** — blast radius inferred from dependency graph (R7)
 13. **PDG cooks don't block FastMCP** — `pdg.PyEventHandler` bridge keeps server responsive (R8)
 14. **Evolved memory syncs viewport** — LOP nodes referencing USD force-cooked via LopNetwork walk (R10)

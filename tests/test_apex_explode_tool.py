@@ -1433,7 +1433,7 @@ def test_the_undo_step_is_named_in_words(monkeypatch):
                                       {"node": "/obj/rig/pack", "travel": 0.5})
     assert with_travel.summary == operation.summary             # one step, one name
     receipt = undo_receipt(plan.UNDO_LABEL, rolls_back_on_failure=True)["undo"]
-    assert receipt["artist"] == "One Ctrl+Z reverses: Add explode control"
+    assert receipt["artist"] == "Check the next step before Ctrl+Z. This group was for Add explode control"
 
 
 # ===========================================================================

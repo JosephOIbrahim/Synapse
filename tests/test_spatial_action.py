@@ -33,7 +33,7 @@ def test_the_answer_is_the_tools_sentence_then_the_way_back():
     text = sa.answer_text(CREATED)
     first, last = text.split("\n\n")
     assert first == OUTCOME                       # the tool's sentence, word for word
-    assert last == "One Ctrl+Z reverses: Draw camera path."
+    assert last == "Check the next step before Ctrl+Z. This group was for Draw camera path."
     # Nothing here is the panel's own claim about the scene.
     assert "Not measured" not in text
 
@@ -45,7 +45,7 @@ def test_what_the_clearance_left_out_is_said_without_the_tool_hint():
     assert "Not measured: 1 mesh prim; point-instancer instances." in text
     assert "against=" not in text                 # a hint for a model, not for an artist
     # Order: the measurement, what it left out, then the way back.
-    assert text.index(OUTCOME) < text.index("Not measured") < text.index("One Ctrl+Z")
+    assert text.index(OUTCOME) < text.index("Not measured") < text.index("Check the next step before Ctrl+Z")
 
 
 def test_an_unchanged_trail_has_no_way_back_line_and_earns_no_receipt():

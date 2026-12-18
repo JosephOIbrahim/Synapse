@@ -391,8 +391,8 @@ class HdaHandlerMixin:
     def _handle_hda_package(self, payload: Dict) -> Dict:
         """High-level orchestrator: create subnet, build HDA, promote params, set help.
 
-        Runs the entire pipeline inside a single undo group for atomic rollback
-        on failure. This is the go-to tool for creating HDAs from a description.
+        Group the work for the artist. An HDA file or definition may already
+        have changed when creation fails. History cannot safely restore it.
 
         Payload:
             description (str, required): What the HDA should do.
@@ -441,17 +441,16 @@ class HdaHandlerMixin:
                     "the scene may not have this context available"
                 )
 
-            needs_rollback = False
-            rollback_exc = None
-
-            with hou.undos.group("synapse_hda_package"):
-                try:
+            from ..core.created_nodes import CreatedNodes, warn_partial
+            converting = False
+            try:
+                with hou.undos.group("synapse_hda_package"), CreatedNodes() as own:
                     # Step 1: Create a temporary container and subnet
                     if category == "Sop":
-                        container = parent_node.createNode("geo", f"temp_{name}")
+                        container = own(parent_node.createNode("geo", f"temp_{name}"))
                         subnet = container.createNode("subnet", name)
                     else:
-                        subnet = parent_node.createNode("subnet", name)
+                        subnet = own(parent_node.createNode("subnet", name))
                         container = None
 
                     # Step 1b: Build internal network from nodes spec
@@ -517,6 +516,9 @@ class HdaHandlerMixin:
 
                     # Step 2: Create the HDA from the subnet
                     label = name.replace("_", " ").title()
+                    # The host can change a definition or write the file before it raises.
+                    converting = True
+                    own.release()
                     hda_node = subnet.createDigitalAsset(
                         name=name,
                         hda_file_name=save_path,
@@ -638,33 +640,21 @@ class HdaHandlerMixin:
                                         "doesn't exist"
                                     )
 
-                    # Clean up temp container if we created one
-                    if container is not None:
-                        # The HDA node is now inside the container;
-                        # move it out if needed, but typically it stays
-                        pass
-
-                except Exception as exc:
-                    needs_rollback = True
-                    rollback_exc = exc
-
-            if needs_rollback:
-                try:
-                    hou.undos.performUndo()
-                except Exception:
-                    pass
-                raise rollback_exc
-
-            return {
-                "status": "ok",
-                "hda_path": hda_node.path(),
-                "operator_type": f"{category}/{name}",
-                "promoted_count": promoted_count,
-                "node_count": len(created_nodes),
-                "parms_missed": parms_missed,
-                "save_path": save_path,
-                "warnings": warnings,
-            }
+                    return {
+                        "status": "ok",
+                        "hda_path": hda_node.path(),
+                        "operator_type": f"{category}/{name}",
+                        "promoted_count": promoted_count,
+                        "node_count": len(created_nodes),
+                        "parms_missed": parms_missed,
+                        "save_path": save_path,
+                        "warnings": warnings,
+                    }
+            except Exception as exc:
+                detail = (f"Inspect the HDA file {save_path} and installed definition."
+                          if converting else "")
+                warn_partial(exc, detail)
+                raise
 
         return run_on_main(_on_main, timeout=_SLOW_TIMEOUT, label="hda:_handle_hda_package")
 

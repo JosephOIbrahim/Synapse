@@ -680,12 +680,18 @@ class TestHdaController:
         assert len(errors) == 1
         assert "already in progress" in errors[0]
 
-    def test_cancel_resets_active(self):
+    def test_cancel_never_sends_global_undo_or_claims_the_build_stopped(self):
         controller, bridge = self._make_controller()
+        errors = []
+        controller.error.connect(errors.append)
         controller.execute("scatter points", "SOP", {})
         assert controller.active is True
-
-        controller.cancel()
+        for _ in range(2):
+            assert controller.cancel() is False
+            assert controller.active is True
+            assert "Cannot cancel" in errors[-1]
+        bridge.send_command.assert_not_called()
+        controller._on_bridge_result({"success": False})
         assert controller.active is False
 
 

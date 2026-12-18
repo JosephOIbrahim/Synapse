@@ -26,6 +26,8 @@ import json
 import logging
 from typing import Any, Dict, Iterable, List, Optional
 
+from synapse.core.tool_results import undo_receipt_line
+
 logger = logging.getLogger(__name__)
 
 #: Keys removed wherever they appear.
@@ -59,6 +61,9 @@ def _strip_memory_loop(value: Any) -> Any:
 def _undo_line(value: Any) -> Any:
     """The undo block as one short sentence."""
     if isinstance(value, dict):
+        line = undo_receipt_line({"undo": value})
+        if line:
+            return line
         for key in ("artist", "label"):
             text = value.get(key)
             if isinstance(text, str) and text:

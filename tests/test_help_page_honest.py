@@ -70,17 +70,17 @@ def test_page_version_matches_version_file():
     assert m.group(1) == "v" + version
 
 
-def test_revert_guidance_identifies_label_limits_and_partial_progress():
+def test_manual_history_guidance_warns_about_unrelated_edits():
     page = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", PAGE.read_text(encoding="utf-8"))).split())
     readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
     for text in (page, readme):
-        assert "Clicking REVERT on a receipt can start undoing immediately without confirmation." in text
-        assert "before making another edit" in text or "before editing" in text
+        assert "SYNAPSE Revert is unavailable." in text
+        assert "Houdini Undo only" in text
         assert "Different edits can share a label" in text
-        assert "some steps may already be undone" in text
         assert "next Undo step" in text and "Ctrl+Z can undo a later edit of yours" in text
-        assert "Use Houdini's own Undo" not in text
-        assert "If anything has changed since" not in text
+        assert "If you cannot identify the step, leave history alone." in text
+        assert "Clicking REVERT" not in text and "some steps may already be undone" not in text
+    assert not any("REVERT" in name for name in collect_names())
 
 
 def test_standard_worker_guidance_distinguishes_supported_wrangles():
