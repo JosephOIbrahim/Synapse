@@ -550,3 +550,127 @@ def test_nested_read_followed_by_prewrite_validation_remains_retryable(monkeypat
     again = handler._handle_batch_commands(batch)
     assert first["statuses"] == ["error"] and "missing field" in first["errors"][0]
     assert again["statuses"] == ["ok"] and _indices(registry) == [0, 1, 1]
+
+
+@pytest.mark.parametrize("case", [
+    "unknown", "partial", "applied", "python_deadline", "vex_deadline",
+    "interrupted", "timed_out", "reply_lost",
+])
+def test_batch_recognizes_existing_uncertain_write_receipts_and_codes(monkeypatch, case):
+    from synapse.core.errors import ExecutionAborted, ExecutionDeadlineExceeded
+    from synapse.server.parm_authored import PARM_WRITE_RECEIPT_SCHEMA
+
+    def stop(_payload):
+        if case.endswith("deadline"):
+            raise ExecutionDeadlineExceeded("budget expired")
+        if case == "interrupted":
+            raise ExecutionAborted("interrupted")
+        if case == "timed_out":
+            exc = _live_main_thread().MainThreadTimeout("lost response")
+            exc.started = True
+        elif case == "reply_lost":
+            exc = RuntimeError("lost response")
+            exc.outcome = {"outcome": "unknown_outcome", "dispatched": "maybe"}
+        else:
+            exc = RuntimeError("unverified setter")
+            exc.receipt = {"schema": PARM_WRITE_RECEIPT_SCHEMA, "write": case,
+                           "readback": {"state": "unknown"}}
+        raise exc
+
+    name = {"python_deadline": "execute_python", "vex_deadline": "execute_vex"}.get(case, "set_parm")
+    _, handler, registry = _make(monkeypatch, {name: stop, "later": lambda p: {}})
+    batch = {"batch_id": "typed", "commands": [
+        {"type": name, "payload": {"index": 0}}, {"type": "later", "payload": {"index": 1}}]}
+    first = handler._handle_batch_commands(batch)
+    again = handler._handle_batch_commands(batch)
+    assert first["statuses"] == again["statuses"] == ["unknown", "not_run"]
+    assert first["errors"] == again["errors"] and "Changes may remain" in first["errors"][0]
+    if case in ("partial", "unknown", "applied"):
+        assert first["results"] == again["results"]
+        assert first["results"][0]["receipt"]["write"] == case
+    assert _indices(registry) == [0]
+
+
+@pytest.mark.parametrize("case", ["not_attempted", "never_started"])
+def test_proven_prewrite_exceptions_still_allow_retry(monkeypatch, case):
+    from synapse.server.parm_authored import PARM_WRITE_RECEIPT_SCHEMA
+
+    def validate(_payload):
+        if len(_indices(registry)) == 1:
+            if case == "not_attempted":
+                exc = ValueError("invalid value")
+                exc.receipt = {"schema": PARM_WRITE_RECEIPT_SCHEMA, "write": "not_attempted"}
+            else:
+                exc = _live_main_thread().MainThreadTimeout("not begun")
+                exc.started = False
+            raise exc
+        return {"done": True}
+
+    _, handler, registry = _make(monkeypatch, {"set_parm": validate})
+    batch = {"batch_id": "prewrite", "commands": [{"type": "set_parm", "payload": {"index": 0}}]}
+    assert handler._handle_batch_commands(batch)["statuses"] == ["error"]
+    assert handler._handle_batch_commands(batch)["statuses"] == ["ok"]
+    assert _indices(registry) == [0, 0]
+
+
+def test_unknown_receipt_prevents_resuming_an_earlier_failed_step(monkeypatch):
+    from synapse.core.created_nodes import warn_partial
+
+    def change(payload):
+        if payload["index"] == 0:
+            raise ValueError("prewrite error")
+        exc = RuntimeError("failed after apply")
+        warn_partial(exc)
+        raise exc
+
+    _, handler, registry = _make(monkeypatch, {"change": change})
+    batch = {"batch_id": "hold-all", "commands": [
+        {"type": "change", "payload": {"index": i}} for i in range(3)]}
+    first = handler._handle_batch_commands(batch)
+    again = handler._handle_batch_commands(batch)
+    assert first["statuses"] == again["statuses"] == ["error", "unknown", "not_run"]
+    assert first["errors"] == again["errors"] and _indices(registry) == [0, 1]
+
+
+def test_top_group_close_failure_cannot_be_retried_as_a_success(monkeypatch):
+    import contextlib
+
+    groups = []
+
+    @contextlib.contextmanager
+    def group(_name):
+        groups.append(_name)
+        yield
+        if len(groups) == 1:
+            raise RuntimeError("top group close failed")
+
+    mod, handler, registry = _make(monkeypatch, {"change": lambda p: {"applied": True}})
+    monkeypatch.setattr(mod, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(mod, "hou", SimpleNamespace(undos=SimpleNamespace(group=group)), raising=False)
+    batch = {"batch_id": "direct-close", "commands": [{"type": "change", "payload": {"index": 0}}]}
+    with pytest.raises(RuntimeError, match="top group close failed") as problem:
+        handler._handle_batch_commands(batch)
+    assert "Changes may remain" in problem.value.synapse_partial
+    again = handler._handle_batch_commands(batch)
+    assert again["statuses"] == ["unknown"] and "top group close failed" in again["errors"][0]
+    assert again["batch_status"] != "complete" and _indices(registry) == [0]
+    assert groups == ["synapse_batch"]
+
+
+@pytest.mark.parametrize("observed", ["unknown", "mismatch", "match"])
+def test_returned_parameter_readback_keeps_its_evidence(monkeypatch, observed):
+    from synapse.server.parm_authored import PARM_WRITE_RECEIPT_SCHEMA
+    record = {"receipt": {"schema": PARM_WRITE_RECEIPT_SCHEMA, "write": "applied",
+                          "readback": {"state": observed}}}
+    _, handler, registry = _make(monkeypatch, {"set_parm": lambda p: record, "after": lambda p: {}})
+    batch = {"batch_id": "readback", "commands": [
+        {"type": "set_parm", "payload": {"index": 0}}, {"type": "after", "payload": {"index": 1}}]}
+    first = handler._handle_batch_commands(batch)
+    again = handler._handle_batch_commands(batch)
+    assert first["results"][0] == again["results"][0] == record
+    if observed == "unknown":
+        assert _indices(registry) == [0]
+        assert first["statuses"] == again["statuses"] == ["unknown", "not_run"]
+        assert "readback" in first["errors"][0] and first["errors"] == again["errors"]
+    else:
+        assert _indices(registry) == [0, 1] and again["statuses"] == ["ok", "ok"]

@@ -45,7 +45,7 @@ from typing import Any, Dict, List
 STATUS_OK = "ok"
 STATUS_ERROR = "error"
 STATUS_IN_PROGRESS = "in_progress"   # live, only ever seen by the executing thread
-STATUS_UNKNOWN = "unknown"           # rendered state: in flight when the caller gave up
+STATUS_UNKNOWN = "unknown"           # in flight or applied state cannot be verified
 STATUS_NOT_RUN = "not_run"           # never began (deadline, or a retry that stopped early)
 
 _TERMINAL = frozenset({STATUS_OK, STATUS_ERROR})
@@ -134,11 +134,20 @@ class BatchReceipts:
             self._status[index] = STATUS_ERROR
             self._errors[index] = message
 
-    def finish_unknown(self, index: int, detail: str) -> None:
-        """Settle a step whose outcome cannot be known (do not re-run it)."""
+    def finish_unknown(self, index: int, detail: str, *, evidence: Any = None) -> None:
+        """Keep any observed result while preventing replay of the uncertain step."""
         with self._lock:
             self._status[index] = STATUS_UNKNOWN
             self._errors[index] = detail
+            if evidence is not None:
+                self._results[index] = evidence
+
+    def held_steps(self):
+        """Once uncertain, even earlier failed steps must wait for artist review."""
+        with self._lock:
+            if STATUS_UNKNOWN not in self._status:
+                return None
+            return list(zip(self._status, self._results, self._errors))
 
     def settled(self) -> bool:
         """True when no step can still change state (eviction prefers these)."""

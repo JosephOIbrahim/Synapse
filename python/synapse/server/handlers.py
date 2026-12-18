@@ -607,6 +607,34 @@ def _batch_store(handler) -> BatchReceiptStore:
     return store
 
 
+def _uncertain_parm_write(receipt, *, raised=False):
+    """A setter may have landed even when no exception marker was attached."""
+    if not isinstance(receipt, dict):
+        return False
+    from .parm_authored import PARM_WRITE_RECEIPT_SCHEMA
+    if receipt.get("schema") != PARM_WRITE_RECEIPT_SCHEMA:
+        return False
+    write = receipt.get("write")
+    readback = receipt.get("readback")
+    return write in ("partial", "unknown") or (
+        write == "applied" and (raised or isinstance(readback, dict) and readback.get("state") == "unknown"))
+
+
+def _uncertain_batch_error(command, exc):
+    from ..core.outcomes import Outcome, attached
+    from .main_thread import MainThreadTimeout
+    if getattr(exc, "synapse_partial", None) or _uncertain_parm_write(
+            getattr(exc, "receipt", None), raised=True):
+        return True
+    if command in _READ_ONLY_COMMANDS:
+        return False
+    if isinstance(exc, MainThreadTimeout):
+        return exc.started is not False
+    typed = _for_exception(exc)
+    return ((typed is not None and typed.outcome == Outcome.UNKNOWN_OUTCOME)
+            or (attached(exc) or {}).get("outcome") == Outcome.UNKNOWN_OUTCOME)
+
+
 def _batch_timeout_exception(batch_id, budget, receipts, original):
     """The timeout a batch caller gets: named steps, honest state, resume key.
 
@@ -1638,7 +1666,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         if any(isinstance(item, dict) and normalize_command_type(item.get("type", ""))
                in ((FARM_CONTROL_COMMANDS | FARM_READ_COMMANDS) - {"farm_inspect"}) for item in commands):
             raise ValueError("Use render preparation, submission and status tools as separate requests, outside a scene-edit batch.")
-        from synapse.core.manual_history import STOP, includes_history
+        from synapse.core.manual_history import PARTIAL, STOP, includes_history
         if includes_history("batch_commands", payload):
             raise HistoryScopeRefused("History commands are unavailable inside or outside a batch. " + STOP)
 
@@ -1701,24 +1729,22 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     errors.append("Step %d: not run -- the batch stopped "
                                   "before issuing it." % index)
 
-            def _may_have_applied(steps, states):
-                # Read-only completions before a validation error do not
-                # make the validation itself unsafe to retry.
-                for index, state in enumerate(states):
-                    if state == STATUS_UNKNOWN:
-                        return True
-                    if state == STATUS_OK:
-                        if index >= len(steps) or not isinstance(steps[index], dict):
-                            return True
-                        if steps[index].get("type") not in _READ_ONLY_COMMANDS:
-                            return True
-                return False
+            def _uncertain_index(steps, states):
+                # Prefer an already uncertain child, else the last possible
+                # mutation. Reads before a validation error remain retryable.
+                if STATUS_UNKNOWN in states:
+                    return states.index(STATUS_UNKNOWN)
+                for i in reversed(range(len(states))):
+                    if states[i] == STATUS_OK and (i >= len(steps) or not isinstance(steps[i], dict)
+                                                  or steps[i].get("type") not in _READ_ONLY_COMMANDS):
+                        return i
+                return None
 
-            def _stop_uncertain(index, detail):
+            def _stop_uncertain(index, detail, evidence=None):
                 # Keep the original reason on same-id retries. Never hide
                 # cleanup residue behind a generic timeout diagnosis.
-                receipts.finish_unknown(index, detail)
-                results.append(None)
+                receipts.finish_unknown(index, detail, evidence=evidence)
+                results.append(evidence)
                 statuses.append(STATUS_UNKNOWN)
                 errors.append(detail)
                 _stop_remaining(index + 1)
@@ -1802,20 +1828,30 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                                           if state == STATUS_UNKNOWN and d), None)
                             if not inner:
                                 inner = next((d for d in details if d), "Incomplete nested batch.")
-                            if _may_have_applied(cmd_payload.get("commands") or [], states):
-                                _stop_uncertain(i, f"Step {i}: nested batch not re-run. {inner}")
+                            if _uncertain_index(cmd_payload.get("commands") or [], states) is not None:
+                                evidence = result if any(r is not None for r in result.get("results", [])) else None
+                                _stop_uncertain(i, f"Step {i}: nested batch not re-run. {inner}", evidence)
                                 break
                             # No applied or uncertain step. Keep ordinary
                             # validation errors retryable.
                             raise ValueError(inner)
+                        if isinstance(result, dict) and _uncertain_parm_write(result.get("receipt")):
+                            _stop_uncertain(i, f"Step {i}: parameter write or readback unverified. {PARTIAL}",
+                                            result)
+                            break
                         receipts.finish_ok(i, result)
                         results.append(result)
                         statuses.append(STATUS_OK)
                         errors.append(None)
                     except Exception as e:
                         detail = f"Step {i}: {failure_text(e)}"
-                        if getattr(e, "synapse_partial", None):
-                            _stop_uncertain(i, detail + " Step not re-run while this batch receipt is retained.")
+                        if _uncertain_batch_error(cmd_type, e):
+                            if PARTIAL not in detail:
+                                detail += " " + PARTIAL
+                            receipt = getattr(e, "receipt", None)
+                            evidence = {"receipt": receipt} if _uncertain_parm_write(receipt, raised=True) else None
+                            _stop_uncertain(i, detail + " Step not re-run while this batch receipt is retained.",
+                                            evidence)
                             break
                         receipts.finish_error(i, detail)
                         results.append(None)
@@ -1824,7 +1860,19 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         if stop_on_error:
                             break
 
-            if HOU_AVAILABLE:
+            held = receipts.held_steps()
+            if held is not None:
+                # Report the retained observations without even opening a group.
+                for i, (state, value, detail) in enumerate(held):
+                    if state is None:
+                        _stop_remaining(i)
+                        break
+                    statuses.append(state)
+                    results.append(value)
+                    errors.append(None if state == STATUS_OK else detail)
+                    if state == STATUS_OK:
+                        resumed.append(i)
+            elif HOU_AVAILABLE:
                 # R-012: not conditional on the payload's `atomic` -- see the
                 # handler docstring. A model-reachable batch may not skip the
                 # group that keeps the edits together for the artist.
@@ -1837,10 +1885,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     # even when the child has no explicit batch id.
                     snapshot = receipts.snapshot()
                     states = [step["status"] for step in snapshot["steps"]]
-                    if _may_have_applied(commands, states):
-                        warning = next((receipts.error(i) for i in snapshot["unknown_steps"]
-                                        if receipts.error(i)), "")
-                        warn_partial(exc, warning)
+                    index = _uncertain_index(commands, states)
+                    if index is not None:
+                        warning = receipts.error(index) if states[index] == STATUS_UNKNOWN else ""
+                        warn_partial(exc, warning or "")
+                        receipts.finish_unknown(index, failure_text(exc))
                     raise
             else:
                 _run_batch()
