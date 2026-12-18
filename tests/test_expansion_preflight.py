@@ -2,6 +2,7 @@
 import ast
 import base64
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -143,6 +144,35 @@ def test_layer_base_refuses_before_expansion(monkeypatch, shot, layer):
     with pytest.raises((ValueError, solaris_compose_tools.sc.ComposeError), match="shot|Houdini"):
         solaris_compose_tools._resolve_layer_base(shot, layer)
     native.expandString.assert_not_called()
+
+
+def test_windows_layer_path_refused_before_expansion_or_writes(tmp_path, monkeypatch):
+    from synapse.server.solaris_compose import ComposeError
+
+    # The same explicit Windows spelling on every OS. Even an unexpected
+    # expansion could only target this test's disposable directory.
+    root = tmp_path / "layers"
+    native, stage, sdf, create_lop = MagicMock(), MagicMock(), MagicMock(), MagicMock()
+    native.expandString.return_value = str(root)
+    monkeypatch.setitem(sys.modules, "pxr", SimpleNamespace(Sdf=sdf))
+    monkeypatch.setattr(solaris_compose_tools, "hou", native)
+    monkeypatch.setattr(solaris_compose_tools, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(solaris_compose_tools.sc, "create_lop", create_lop)
+    with pytest.raises(ComposeError, match="forward slashes"):
+        solaris_compose_tools.build_karma_xpu_shot(
+            stage, shot="sh010", layer_dir=r"D:\show\shot\layers", verify=False)
+    native.expandString.assert_not_called()
+    create_lop.assert_not_called()
+    sdf.Layer.CreateNew.assert_not_called()
+    assert not stage.mock_calls
+    assert not root.exists()
+
+    # The raw Houdini input uses forward slashes. The expanded filesystem
+    # result keeps the host's native spelling.
+    raw = "D:/show/shot/layers"
+    assert solaris_compose_tools._resolve_layer_base("sh010", raw) == (raw, str(root))
+    native.expandString.assert_called_once_with(raw)
+    assert not root.exists()
 
 
 def test_callback_is_a_valid_function_identifier():

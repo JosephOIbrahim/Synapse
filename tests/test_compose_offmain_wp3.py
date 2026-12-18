@@ -339,7 +339,7 @@ def test_disk_writes_reported(tmp_path, monkeypatch):
     )
 
     stage_node = MagicMock()
-    first = sct.build_karma_xpu_shot(stage_node, shot="wp3", layer_dir=str(tmp_path))
+    first = sct.build_karma_xpu_shot(stage_node, shot="wp3", layer_dir=tmp_path.as_posix())
     expected = [
         str(tmp_path) + "/" + d + ".usd"
         for d in ("layout", "animation", "lighting", "fx", "render")
@@ -349,7 +349,7 @@ def test_disk_writes_reported(tmp_path, monkeypatch):
     assert all(Path(fp).exists() for fp in expected)
 
     # Second call: files already exist -- nothing new written to disk.
-    second = sct.build_karma_xpu_shot(stage_node, shot="wp3", layer_dir=str(tmp_path))
+    second = sct.build_karma_xpu_shot(stage_node, shot="wp3", layer_dir=tmp_path.as_posix())
     assert second["disk_writes"] == []
     assert second["disk_writes_undoable"] is False
 

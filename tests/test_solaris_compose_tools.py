@@ -386,7 +386,7 @@ def _run_build(monkeypatch, tmp_path, **env):
     _compose_env(monkeypatch, tmp_path, **env)
     stage = types.SimpleNamespace(layoutChildren=lambda: None)
     return t.build_karma_xpu_shot(
-        stage, shot="r027", layer_dir=str(tmp_path), verify=False
+        stage, shot="r027", layer_dir=tmp_path.as_posix(), verify=False
     )
 
 
@@ -491,7 +491,7 @@ def test_karma_shot_writes_exr_to_picture_not_checkpoint(tmp_path, monkeypatch):
     assert _lop_parm("karmarendersettings", "productName")["label"] == "Checkpoint File"
     nodes = _compose_env(monkeypatch, tmp_path)
     stage = types.SimpleNamespace(layoutChildren=lambda: None)
-    result = t.build_karma_xpu_shot(stage, shot="s1", layer_dir=str(tmp_path), verify=False)
+    result = t.build_karma_xpu_shot(stage, shot="s1", layer_dir=tmp_path.as_posix(), verify=False)
     krs = nodes["s1_karma_xpu"]
     assert krs.parm("picture").sets == ["$HIP/render/s1.$F4.exr"]
     assert krs.parm("productName").sets == []  # checkpoint path left alone
