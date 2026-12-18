@@ -17,7 +17,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
-<p align="center"><strong>Local candidate only. There is no public 5.105.8 tag.</strong> Read the <a href="docs/releases/v5.105.8.md">qualification limits</a> and the <a href="docs/releases/v5.105.7.md">5.105.7 correction</a> before using SYNAPSE with a client.</p>
+<p align="center"><strong>Local candidate only. There is no public 5.105.8 tag.</strong> Read the <a href="docs/releases/v5.105.8.md">5.105.8 candidate release notes</a> and the <a href="docs/releases/v5.105.7.md">5.105.7 correction</a> before using SYNAPSE with a client.</p>
 
 <div align="center">
 
@@ -41,7 +41,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 >
 > - It can inspect the scene, build nodes, set parameters and connect wires. It can delete nodes it made during the same request.
 > - The default worker refuses direct Python and VEX execution, Python nodes, explicit TOP cooks, HDA creation and unrecognized tools. Other connected clients can have broader access. Only connect clients you trust.
-> - In this candidate, use Houdini's native control for every Exposure edit. After an unconfirmed edit inspect the scene before taking another action. The panel withholds the change count and REVERT for that turn.
+> - In this candidate, use Houdini's native control for every Exposure edit. After an unconfirmed edit, inspect the scene before taking another action. The panel hides the change-count badge and REVERT for that turn. The summary can still list confirmed changes.
 >
 > Undo covers a recorded operation. It does not reverse a whole conversation, or files written to disk.
 
@@ -469,7 +469,9 @@ flowchart LR
 - **Optional JEV assistance:** rank selected-network actions or measure routing. Your generation model stays selected.
 - **Local knowledge:** the [SideFX library](docs/studio/SIDEFX_LIBRARY.md), [project memory](docs/architecture/overview.md#project-and-scene-memory) and [checked lookdev suggestions](docs/development/rsi_stage0.md).
 
-[Current limits](docs/status.md) (reviewed for v5.99.0) · [Latest release notes](docs/releases/v5.105.8.md) (candidate draft) · [Changelog](CHANGELOG.md)
+[Current limits](docs/status.md) (reviewed for v5.99.0) · [Public 5.105.7 release notes](docs/releases/v5.105.7.md) · [Changelog](CHANGELOG.md)
+
+**Local candidate 5.105.8** · [Latest release notes](docs/releases/v5.105.8.md) for this unpublished draft.
 
 ## 03 Controls
 

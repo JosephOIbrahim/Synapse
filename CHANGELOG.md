@@ -6,7 +6,7 @@ The full version-by-version history and per-tool capability detail. The [README]
 
 **Unreleased.** [Candidate notes and qualification limits](docs/releases/v5.105.8.md).
 
-- The panel distinguishes a later read from a confirmed edit. An unconfirmed write withholds both the turn's count and REVERT, even when another edit succeeded.
+- The panel distinguishes a later read from a confirmed edit. When an edit is unconfirmed, the panel hides the change-count badge and REVERT. The summary can still count confirmed changes.
 - A recognized retry after a lost Solaris translation is held in the same panel. Use Houdini's own controls for Exposure edits.
 - Generated Python carries typed data separately. Raw expanding inputs, HDA callbacks and pixel sorting have tighter restrictions.
 - Setup removes its own stale native import path from managed registrations during upgrade.

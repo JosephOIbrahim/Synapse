@@ -259,9 +259,10 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>A confirmed scene edit can end with a receipt showing a
       count, such as <span class="says">2 CHANGES</span>, and a
       <span class="says">&larr; REVERT</span> control.</p>
-      <p>If an edit reply is lost, the panel withholds both controls for that turn, even
-      if another edit succeeded. A later read shows the current value, but cannot prove
-      which operation wrote it. Inspect the scene and Undo history before continuing.</p>
+      <p>If an edit reply is lost, the panel hides the change-count badge and REVERT
+      for that turn. The summary can still count confirmed changes. A later read shows
+      the current value but cannot prove which operation wrote it. Inspect the scene
+      and Undo history before continuing.</p>
       <p>If anything has changed since, even the selection, REVERT refuses and changes nothing.
       Houdini's own Undo still works.</p>
     </div>
