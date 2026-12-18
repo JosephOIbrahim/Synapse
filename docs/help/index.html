@@ -263,8 +263,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       for that turn. The summary can still count confirmed changes. A later read shows
       the current value but cannot prove which operation wrote it. Inspect the scene
       and Undo history before continuing.</p>
-      <p>If anything has changed since, even the selection, REVERT refuses and changes nothing.
-      Houdini's own Undo still works.</p>
+      <p><b>Clicking REVERT on a receipt can start undoing immediately without confirmation.</b>
+      Check the scene and Houdini's next Undo step first, before making another edit
+      or changing the selection. Use REVERT
+      only if the steps belong to that turn. REVERT compares recorded Undo labels.
+      Different edits can share a label, and some changes leave no entry.</p>
     </div>
   </div>
 
@@ -274,7 +277,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>Save first. Undo reverses the scene, not the disk. Files, caches and renders stay
       written.</p>
       <p>Undo covers one recorded operation. It does not reverse a whole conversation.</p>
-      <p>A failed build can leave partial nodes behind. Look at the network and undo them yourself.</p>
+      <p>A failed build can leave partial nodes behind. Inspect the scene and the next
+      Undo step first. One group can include other edits.</p>
     </div>
   </div>
 
@@ -705,8 +709,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <b>Emergency halt&hellip;</b> in the lightning menu.</p><p>Then inspect the scene.</p></div>
   </div>
   <div class="row">
-    <div><h4>REVERT refuses</h4></div>
-    <div><p>Something changed after that turn, so SYNAPSE will not touch it. Use Houdini's own Undo.</p></div>
+    <div><h4>REVERT refuses or stops</h4></div>
+    <div><p>A refusal means REVERT took no steps. If it stopped partway through,
+    some steps may already be undone. Check the scene and Houdini's next Undo
+    step before continuing. Ctrl+Z can undo a later edit of yours. If you cannot
+    identify the target, leave the history alone.</p></div>
   </div>
   <div class="row">
     <div><h4>Identify says &ldquo;Not in the local SideFX library&rdquo;</h4></div>

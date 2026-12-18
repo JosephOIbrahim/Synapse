@@ -227,22 +227,22 @@ class UndoScope:
         if not is_agent_label(top):
             return (
                 '%s refused: the next %s step is "%s", which a SYNAPSE agent tool '
-                "did not record. Taking it back would reverse the artist's own work. "
-                "Nothing was changed; Ctrl+Z still works." % (verb, direction, top)
+                "did not record. This step may affect the artist's own work. "
+                "Nothing was changed. Check the scene and the next Undo or Redo "
+                "step first." % (verb, direction, top)
             )
         if direction == "redo" and not self._redo_is_ours(undos):
             return (
                 'Redo refused: the next redo step is "%s", which this SYNAPSE '
-                "session did not undo, or the history changed after it did. It may "
-                "have been taken back for a reason "
-                "(a failed build, or the artist's own Ctrl+Z). Nothing was changed; "
-                "Ctrl+Y still works." % (top,)
+                "session did not undo, or the history changed after it did. "
+                "Nothing was changed. Check the scene and the next Undo or Redo "
+                "step first." % (top,)
             )
         if self._baseline is None:
             return (
                 '%s refused: SYNAPSE has no record of where this session started, '
-                'so it cannot tell whether "%s" is its own step. Nothing was '
-                "changed; Ctrl+Z still works." % (verb, top)
+                'so it cannot tell whether "%s" is its own step. Nothing was changed. '
+                "Check the scene and the next Undo or Redo step first." % (verb, top)
             )
         if direction == "undo":
             applied = labels
@@ -251,16 +251,16 @@ class UndoScope:
             if applied is None:
                 return (
                     "%s refused: Houdini's %s history is unreadable, so SYNAPSE cannot "
-                    'tell whether "%s" is from this session. Nothing was changed; '
-                    "Ctrl+Z still works." % (verb, other_name, top)
+                    'tell whether "%s" is from this session. Nothing was changed. '
+                    "Check the scene and the next Undo or Redo step first." % (verb, other_name, top)
                 )
         held = Counter(applied)[top]
         before = self._baseline.get(top, 0)
         if (held <= before) if direction == "undo" else (held < before):
             return (
                 '%s refused: the next %s step is "%s", recorded before this '
-                "SYNAPSE session started. Nothing was changed; Ctrl+Z still "
-                "works." % (verb, direction, top)
+                "SYNAPSE session started. Nothing was changed. Check the scene "
+                "and the next Undo or Redo step first." % (verb, direction, top)
             )
         return None
 

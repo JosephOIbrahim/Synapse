@@ -409,8 +409,9 @@ def _badge_failure_error(detail: str, rolled_back: bool, undo_enabled: bool) -> 
         return SynapseUserError("build rolled back -- " + detail,
                                 suggestion="Nothing was left in the network. F" + retry[1:])
     if undo_enabled:
-        where = ("Its nodes are still in the network: the build ran inside another undo "
-                 "step, so one Ctrl+Z (or REVERT) removes them")
+        where = ("Its nodes are still in the network. The build may share an Undo "
+                 "group with other edits. Check the scene and Houdini's next Undo "
+                 "step first. Ctrl+Z or REVERT could also undo other changes")
     else:
         where = "Its nodes are still in the network, and undo is off, so remove them by hand"
     return SynapseUserError("build failed and was NOT rolled back -- " + detail,

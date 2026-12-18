@@ -1304,6 +1304,9 @@ class TestRecipeExecutionHonesty:
         assert result.metadata["steps_skipped"] == 3
         assert "2 step(s) applied" in result.answer
         assert "houdini_undo" in result.answer
+        assert "Check the scene and Houdini's next Undo step first" in result.answer
+        assert "houdini_undo targets one history step" in result.answer
+        assert "use houdini_undo to roll back" not in result.answer
 
     def test_recipe_step_exception_fails_result(self):
         mock_fn = Mock(side_effect=RuntimeError("Houdini not connected"))
@@ -1311,6 +1314,10 @@ class TestRecipeExecutionHonesty:
         result = router.route("set up three-point lighting at /obj")
         assert result.success is False
         assert "failed at step 1/6" in result.answer
+        assert "0 step(s) applied" in result.answer
+        assert "Check the scene and Houdini's next Undo step first" in result.answer
+        assert "houdini_undo targets one history step" in result.answer
+        assert "use houdini_undo to roll back" not in result.answer
 
     def test_recipe_all_success_still_says_executed(self):
         mock_fn = Mock(return_value=SynapseResponse(
@@ -1367,6 +1374,23 @@ class TestPlanExecutionHonesty:
         assert mock_fn.call_count == 2  # step 3 never dispatched
         assert result.metadata["failed_step"] == 2
         assert result.metadata["steps_skipped"] == 1
+        assert "Check the scene and Houdini's next Undo step first" in result.answer
+        assert "houdini_undo targets one history step" in result.answer
+        assert "use houdini_undo to roll back" not in result.answer
+
+    def test_first_plan_step_failure_does_not_direct_a_rollback(self):
+        from types import SimpleNamespace
+        call = Mock(return_value=SynapseResponse(id="t", success=False, error="blocked"))
+        router = TieredRouter(command_fn=call, config=self.config)
+        router._planner = SimpleNamespace(plan=lambda t: self._plan(3))
+        result = router._try_plan("anything", "ctx", time.monotonic())
+        assert not result.success and "failed at step 1/3" in result.answer
+        assert "0 step(s) applied" in result.answer and "blocked" in result.answer
+        assert result.metadata["steps_skipped"] == 2
+        assert call.call_count == 1
+        assert "Check the scene and Houdini's next Undo step first" in result.answer
+        assert "houdini_undo targets one history step" in result.answer
+        assert "use houdini_undo to roll back" not in result.answer
 
     def test_plan_success_keeps_description(self):
         from types import SimpleNamespace

@@ -8,6 +8,7 @@ python/synapse/panel source. Also pinned: the version the page prints
 
 Text only: no Houdini, no Qt.
 """
+import ast
 import html
 import re
 from pathlib import Path
@@ -67,3 +68,36 @@ def test_page_version_matches_version_file():
     assert m, "help page prints no version"
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     assert m.group(1) == "v" + version
+
+
+def test_revert_guidance_identifies_label_limits_and_partial_progress():
+    page = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", PAGE.read_text(encoding="utf-8"))).split())
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    for text in (page, readme):
+        assert "Clicking REVERT on a receipt can start undoing immediately without confirmation." in text
+        assert "before making another edit" in text or "before editing" in text
+        assert "Different edits can share a label" in text
+        assert "some steps may already be undone" in text
+        assert "next Undo step" in text and "Ctrl+Z can undo a later edit of yours" in text
+        assert "Use Houdini's own Undo" not in text
+        assert "If anything has changed since" not in text
+
+
+def test_standard_worker_guidance_distinguishes_supported_wrangles():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    architecture = (ROOT / "docs/architecture/overview.md").read_text(encoding="utf-8")
+    # The reference section preserves historical limits for older releases.
+    current, heading, _history = readme.partition("## 05 Reference")
+    assert heading and "### 02.1 Build in plain words" in current
+    for text in (current, architecture):
+        assert "direct Python and VEX execution" in text
+        assert "VEX wrangles" in text and "snippet" in text
+        assert "Python nodes" in text and "Python code parameters" in text
+        assert "wrangle or Python node" not in text
+    tree = ast.parse((PANEL / "worker_policy.py").read_text(encoding="utf-8"))
+    blocked = next(n.value for n in tree.body if isinstance(n, ast.Assign)
+                   and any(getattr(t, "id", None) == "PANEL_BLOCKED_TOOLS" for t in n.targets))
+    names = {k.value for k in blocked.keys if isinstance(k, ast.Constant)}
+    refusal = next(row for row in current.splitlines() if "It refuses explicit TOP cooks" in row)
+    for tool in ("tops_cook_node", "houdini_wedge", "houdini_hda_create"):
+        assert tool in names and tool in refusal

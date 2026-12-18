@@ -145,16 +145,13 @@ flowchart LR
 **Limits**
 
 - Undo covers a recorded operation. It does not reverse a whole conversation, and it does not reverse files written to disk.
-- A failed build can leave partial nodes until you deliberately undo them.
-- The default worker permits read-only tools and the inform-level edits (create a node, set a parameter, connect a wire, create a material).
-  - It refuses node deletion, the `execute_python` and `execute_vex` tools, ROP renders, the export-gated tools (farm prepare, HDA packaging, texture bake), memory pruning and batch PDG cooks, and it refuses any tool it does not recognise.
-  - It can still create a wrangle or Python node and set its code, and `houdini_hda_create` can still write an `.hda` file.
-  - Single TOP-node cooks (`tops_cook_node`, `houdini_wedge`) count as parameter edits, so it permits them, and they may render.
-- Since 5.104.0 SYNAPSE's Undo and Redo tools are review-gated, so the default worker refuses them; use Houdini's own Undo.
-  - Those tools take back only a step an agent tool recorded since the session started, never the artist's own work.
-  - They redo only a step they undid, while no SYNAPSE command that can change the scene has been dispatched since and the history lists are as their last Undo or Redo left them.
-- Five builders, listed in `_WORKER_BUILDER_ALLOWLIST` in `python/synapse/panel/worker_policy.py`, are the exception: two Solaris graph builders, the camera trail, light by role and the explode control. Each is one undo-grouped call.
-- The camera trail, light by role and the explode control take no code: SYNAPSE writes the code their node runs. The two graph builders set the node types and parameters the model passes, a Python node's code included.
+- A failed build can leave partial nodes. Inspect the scene and Houdini's next Undo step first. One group can include several edits.
+- The default panel worker can inspect the scene, create nodes and materials, set parameters and connect wires. It can delete only nodes created by the same request.
+  - It refuses direct Python and VEX execution, Python nodes and Python code parameters. Supported VEX wrangles and their snippet parameters remain available.
+  - It refuses explicit TOP cooks (`tops_cook_node`), wedges (`houdini_wedge`), HDA creation (`houdini_hda_create`), renders, exports, memory pruning and unknown tools. Other clients have their own permissions.
+  - Five builders in `_WORKER_BUILDER_ALLOWLIST` cover two Solaris graph tools, camera trails, lights by role and the explode control. The worker still checks requests for Python nodes and code parameters. Some builders generate their own node code.
+- The default worker refuses the review-gated Undo and Redo tools. Where available, these tools check the session's recorded history. Redo also checks whether this session undid the step.
+- **Clicking REVERT on a receipt can start undoing immediately without confirmation.** Inspect the scene and the next Undo step first, before editing or changing the selection. REVERT checks recorded Undo labels. Different edits can share a label. If REVERT refuses, it took no steps. If it stops partway through, some steps may already be undone. Check again before acting. Ctrl+Z can undo a later edit of yours.
 
 <sub>[Tool policy and execution boundaries](docs/architecture/overview.md#permission-and-undo-boundaries)</sub>
 

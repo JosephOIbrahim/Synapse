@@ -366,7 +366,11 @@ class TestBadgeFailureSaysWhatHappened:
     def test_not_rolled_back_under_another_undo_step_says_so(self):
         text = str(graph_mod._badge_failure_error(self.DETAIL, False, True))
         assert text.startswith("build failed and was NOT rolled back -- 1 new node(s)")
-        assert "Its nodes are still in the network" in text and "one Ctrl+Z (or REVERT) removes them" in text
+        assert "Its nodes are still in the network" in text
+        assert "share an Undo group with other edits" in text
+        assert "Check the scene and Houdini's next Undo step first" in text
+        assert "Ctrl+Z or REVERT could also undo other changes" in text
+        assert "one Ctrl+Z (or REVERT) removes them" not in text
         assert "Nothing was left" not in text and "rolled back --" not in text.replace("NOT rolled back --", "")
 
     def test_undo_off_says_to_remove_them_by_hand(self):

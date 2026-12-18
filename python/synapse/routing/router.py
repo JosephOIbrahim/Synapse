@@ -452,8 +452,9 @@ class TieredRouter:
                 answer = (
                     f"Recipe '{recipe.name}' failed at step {i + 1}/{len(commands)}: "
                     f"{r.error or 'step returned failure'} — "
-                    f"{i} step(s) applied, {len(commands) - i - 1} not run; "
-                    "use houdini_undo to roll back the applied steps"
+                    f"{i} step(s) applied, {len(commands) - i - 1} not run. "
+                    "Check the scene and Houdini's next Undo step first. "
+                    "houdini_undo targets one history step, which may include other edits."
                 )
 
         result = RoutingResult(
@@ -518,8 +519,9 @@ class TieredRouter:
             answer = (
                 f"Workflow '{plan.name}' failed at step {i + 1}/{len(plan.steps)}: "
                 f"{r.error or 'step returned failure'} — "
-                f"{i} step(s) applied, {len(plan.steps) - i - 1} not run; "
-                "use houdini_undo to roll back the applied steps"
+                f"{i} step(s) applied, {len(plan.steps) - i - 1} not run. "
+                "Check the scene and Houdini's next Undo step first. "
+                "houdini_undo targets one history step, which may include other edits."
             )
 
         result = RoutingResult(

@@ -262,7 +262,7 @@ Known limits:
 
 - **A name that matches no tool is ignored without a warning.** A list with no usable name leaves the worker with no tools.
 
-- **The list limits tool names, not what a listed tool can do.** With `houdini_create_node` and `houdini_set_parm` listed, the worker can still make a wrangle or Python node and write its code.
+- **A listed tool still has input checks.** With `houdini_create_node` and `houdini_set_parm` listed, the standard worker can create supported VEX wrangles and write their snippets. It refuses Python nodes, Python code parameters and the direct Python and VEX execution tools.
 
 - **SYNAPSE's `.env` loader can set it.** When `python/synapse/host/auth.py` is first imported, it copies each entry of the `.env` file in SYNAPSE's root folder into the environment, unless that variable already has a non-empty value.
 

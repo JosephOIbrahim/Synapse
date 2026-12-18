@@ -74,6 +74,12 @@ def _capture_baseline(handler, undos):
 # The artist's work is untouchable
 # ---------------------------------------------------------------------------
 
+def _assert_history_guidance(message):
+    assert "Nothing was changed" in message
+    assert "Check the scene and the next Undo or Redo step first." in message
+    assert "Ctrl+Z" not in message and "Ctrl+Y" not in message
+
+
 def test_undo_with_artist_edit_on_top_refuses_and_names_it(env):
     handler, undos, mod = env
     undos.undo = ["Artist edit", "SYNAPSE: create_node"]
@@ -85,6 +91,7 @@ def test_undo_with_artist_edit_on_top_refuses_and_names_it(env):
     message = str(caught.value)
     assert 'the next undo step is "Artist edit"' in message
     assert "artist's own work" in message
+    _assert_history_guidance(message)
     assert undos.calls == []
 
 
@@ -97,6 +104,7 @@ def test_redo_with_artist_edit_on_top_refuses_and_names_it(env):
         handler._handle_redo({})
 
     assert 'the next redo step is "Artist edit"' in str(caught.value)
+    _assert_history_guidance(str(caught.value))
     assert undos.calls == []
 
 
@@ -109,6 +117,7 @@ def test_refusal_is_a_refused_outcome_on_the_wire(env):
 
     assert response.success is False
     assert "Artist edit" in response.error
+    _assert_history_guidance(response.error)
     wire = json.loads(response.to_json())
     outcome = wire["data"]["outcome"]
     assert outcome["code"] == "policy.safety_guard"
@@ -143,6 +152,7 @@ def test_synapse_step_from_before_this_session_refuses(env):
     message = str(caught.value)
     assert '"SYNAPSE: old session build"' in message
     assert "before this SYNAPSE session started" in message
+    _assert_history_guidance(message)
     assert undos.calls == []
 
 
@@ -395,6 +405,7 @@ def test_redo_refuses_a_step_this_session_did_not_undo(env):
     with pytest.raises(mod.HistoryScopeRefused) as caught:
         handler._handle_redo({})
     assert "did not undo" in str(caught.value)
+    _assert_history_guidance(str(caught.value))
     assert undos.calls == []
 
 

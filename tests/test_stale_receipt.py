@@ -93,21 +93,58 @@ def test_an_unreadable_history_is_not_evidence(before, after, now):
     assert turn_revert.turn_gone(before, after, now) is False
 
 
-def test_revert_refuses_in_the_words_it_had():
-    """REVERT's comparison and the receipt's are one function now. The two
-    refusals an artist can meet read as they did."""
+def test_revert_refusal_names_the_problem_and_warns_about_a_later_edit():
+    """The next Undo step can belong to the artist."""
     undos = SimpleNamespace(areEnabled=lambda: True, undoLabels=lambda: ("Change Selection",) + AFTER,
                             performUndo=mock.Mock())
     ok, message = turn_revert.revert_turn(undos, BEFORE, AFTER)
     assert ok is False and message == (
-        "REVERT refused: \"Change Selection\" happened after that turn, and REVERT never "
-        "undoes your own changes. Nothing was changed. Ctrl+Z still works.")
+        'REVERT refused: "Change Selection" is above that turn in Undo history. '
+        "Nothing was changed. Check the scene and Houdini's next Undo step first. "
+        "Ctrl+Z can undo a later edit of yours.")
     undos.undoLabels = lambda: BEFORE
     ok, message = turn_revert.revert_turn(undos, BEFORE, AFTER)
     assert ok is False and message == (
         "REVERT refused: the undo history changed after that turn. Nothing was changed. "
-        "Ctrl+Z still works.")
+        "Check the scene and Houdini's next Undo step first. "
+        "Ctrl+Z can undo a later edit of yours.")
     undos.performUndo.assert_not_called()
+
+
+def test_disabled_history_does_not_offer_a_shortcut():
+    undos = SimpleNamespace(areEnabled=lambda: False, undoLabels=mock.Mock(), performUndo=mock.Mock())
+    ok, message = turn_revert.revert_turn(undos, BEFORE, AFTER)
+    assert not ok and "disabled or unreadable" in message
+    assert "Nothing was changed" in message and "still works" not in message
+    assert "Check the scene" in message and "next Undo step" in message
+    undos.undoLabels.assert_not_called()
+    undos.performUndo.assert_not_called()
+
+
+@pytest.mark.parametrize("mid_turn", [True, False])
+def test_revert_warns_after_a_step_if_next_label_or_final_history_changes(mid_turn):
+    first = "SYNAPSE: camera move"
+    after = (first,) + (AFTER if mid_turn else BEFORE)
+    stack = list(after)
+
+    def undo_one():
+        assert stack.pop(0) == first
+        stack.insert(0, "Artist edit")
+
+    undos = SimpleNamespace(areEnabled=lambda: True, undoLabels=lambda: tuple(stack),
+                            performUndo=mock.Mock(side_effect=undo_one))
+    ok, message = turn_revert.revert_turn(undos, BEFORE, after)
+    assert not ok and "Nothing was changed" not in message
+    assert "Some steps may already be undone" in message
+    assert "Check the scene" in message and "next Undo step" in message
+    assert "Ctrl+Z can undo a later edit of yours" in message
+    assert "still works" not in message
+    if mid_turn:
+        assert "REVERT stopped" in message and "Artist edit" in message
+    else:
+        assert "undo history does not match" in message
+    undos.performUndo.assert_called_once_with()
+    assert tuple(stack) == ("Artist edit",) + (AFTER if mid_turn else BEFORE)
 
 
 # --------------------------------------------------------------------------- #

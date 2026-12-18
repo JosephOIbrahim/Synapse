@@ -5,17 +5,14 @@ the model ("Undo the last change using houdini_undo..."). The model, correctly
 unable to see what that one global undo step would hit, declined. Nothing was
 reverted, on camera.
 
-THE SAFETY PROPERTY. A panel button must never undo an artist's own edit. So
-REVERT undoes ONLY the undo entries that (a) appeared on Houdini's undo stack
-during that turn and (b) carry a SYNAPSE label, and only while they are STILL
-the top of the stack, exactly as the turn left it. Anything else above them --
-a manual edit, a "Change Selection" from a click in the network editor, a
-later turn, an artist Ctrl+Z -- makes it refuse with nothing changed. A
-refusal is cheap: Ctrl+Z still works.
+REVERT compares the turn's recorded Undo labels with Houdini's current
+history. The added labels must all look like SYNAPSE groups, with no newer
+entries above them. A recorded selection change can therefore block REVERT.
+Labels can repeat and unrecorded changes are invisible to this comparison.
 
-Selection entries are refused like any other foreign entry. Undoing an
-artist's selection is harmless in itself, but it is still the artist's action,
-and "only SYNAPSE's groups" is the property the button promises.
+A preflight refusal takes no steps. A stop during a multi-step revert can
+leave earlier steps undone. Check the scene and the next Undo step before
+taking any further action.
 
 Everything here takes the ``hou.undos`` module as a parameter (undoLabels(),
 performUndo(), areEnabled() -- verified on 22.0.400; undoLabels()[0] is the
@@ -89,7 +86,9 @@ def turn_gone(before, after, now) -> bool:
 
 
 def _refused(reason):
-    return False, "REVERT refused: %s Nothing was changed. Ctrl+Z still works." % reason
+    return False, ("REVERT refused: %s Nothing was changed. "
+                   "Check the scene and Houdini's next Undo step first. "
+                   "Ctrl+Z can undo a later edit of yours." % reason)
 
 
 def revert_turn(undos, before, after):
@@ -111,8 +110,7 @@ def revert_turn(undos, before, after):
     if newer is None:
         return _refused("the undo history changed after that turn.")
     if newer:
-        return _refused("\"%s\" happened after that turn, and REVERT never undoes "
-                        "your own changes." % newer[0])
+        return _refused('"%s" is above that turn in Undo history.' % newer[0])
     for expected in entries:
         try:
             top = tuple(undos.undoLabels())[:1]
@@ -120,10 +118,15 @@ def revert_turn(undos, before, after):
             logger.debug("turn_revert: undo labels unreadable mid-revert: %s", exc)
             top = ()
         if top != (expected,):
-            return False, ("REVERT stopped: the next undo step was not SYNAPSE's (%s). "
-                           "Check the scene; Ctrl+Z still works." % (top[0] if top else "none"))
+            return False, ("REVERT stopped. The next Undo label did not match (%s). "
+                           "Some steps may already be undone. "
+                           "Check the scene and Houdini's next Undo step first. "
+                           "Ctrl+Z can undo a later edit of yours." % (top[0] if top else "none"))
         undos.performUndo()
     if snapshot(undos) != tuple(before):
-        return False, "REVERT ran, but the undo history does not match the turn's start. Check the scene."
+        return False, ("REVERT ran, but the undo history does not match the turn's start. "
+                       "Some steps may already be undone. "
+                       "Check the scene and Houdini's next Undo step first. "
+                       "Ctrl+Z can undo a later edit of yours.")
     return True, "Reverted %d SYNAPSE change%s from the last turn." % (
         len(entries), "" if len(entries) == 1 else "s")
