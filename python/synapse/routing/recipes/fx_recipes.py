@@ -72,7 +72,7 @@ def register_fx_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') or hou.node('/obj')\n"
+                        "parent = hou.node({parent!r}) or hou.node('/obj')\n"
                         "# Vellum cloth constraints (H21 has no 'vellumcloth'\n"
                         "# SOP -- cloth is a vellumconstraints preset)\n"
                         "cloth = parent.createNode('vellumconstraints', 'vellum_cloth')\n"
@@ -123,7 +123,7 @@ def register_fx_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') or hou.node('/obj')\n"
+                        "parent = hou.node({parent!r}) or hou.node('/obj')\n"
                         "# Fracture\n"
                         "frac = parent.createNode('rbdmaterialfracture', 'fracture')\n"
                         "frac.parm('numpieces').set(50)\n"
@@ -182,7 +182,7 @@ def register_fx_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') or hou.node('/obj')\n"
+                        "parent = hou.node({parent!r}) or hou.node('/obj')\n"
                         "# Ocean spectrum — wave frequency data\n"
                         "spec = parent.createNode('oceanspectrum', 'ocean_spectrum')\n"
                         "spec.parm('speed').set(15)  # wind m/s\n"
@@ -229,7 +229,7 @@ def register_fx_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') or hou.node('/obj')\n"
+                        "parent = hou.node({parent!r}) or hou.node('/obj')\n"
                         "# Scatter source points\n"
                         "scatter = parent.createNode('scatter', 'pyro_source_pts')\n"
                         "scatter.parm('npts').set(5000)\n"
@@ -290,7 +290,7 @@ def register_fx_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') or hou.node('/obj')\n"
+                        "parent = hou.node({parent!r}) or hou.node('/obj')\n"
                         "# Vellum hair constraints (H21 has no 'vellumhair'\n"
                         "# SOP -- hair is a vellumconstraints preset)\n"
                         "hair = parent.createNode('vellumconstraints', 'vellum_wire')\n"

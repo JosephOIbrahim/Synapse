@@ -503,13 +503,15 @@ class TestUsdUndoGroups:
         node.stage = MagicMock(return_value=MagicMock())
         return node, py_lop
 
-    def test_set_usd_attribute_uses_undo_group(self):
+    def test_set_usd_attribute_uses_undo_group(self, monkeypatch):
         """set_usd_attribute wraps mutation in a SYNAPSE: undo group."""
         from unittest.mock import patch
 
         node, py_lop = self._mock_lop_node()
 
-        _handlers_hou.undos = MagicMock()
+        # monkeypatch, never a raw assignment: under hython this is real hou,
+        # and a leaked MagicMock undos fails hython tests long after this file.
+        monkeypatch.setattr(_handlers_hou, "undos", MagicMock(), raising=False)
         _handlers_hou.undos.group = MagicMock(return_value=MagicMock())
 
         with patch.object(_handlers_hou, "node", return_value=node, create=True), \
@@ -526,13 +528,15 @@ class TestUsdUndoGroups:
         call_args = _handlers_hou.undos.group.call_args[0][0]
         assert "SYNAPSE:" in call_args
 
-    def test_create_usd_prim_uses_undo_group(self):
+    def test_create_usd_prim_uses_undo_group(self, monkeypatch):
         """create_usd_prim wraps mutation in a SYNAPSE: undo group."""
         from unittest.mock import patch
 
         node, py_lop = self._mock_lop_node()
 
-        _handlers_hou.undos = MagicMock()
+        # monkeypatch, never a raw assignment: under hython this is real hou,
+        # and a leaked MagicMock undos fails hython tests long after this file.
+        monkeypatch.setattr(_handlers_hou, "undos", MagicMock(), raising=False)
         _handlers_hou.undos.group = MagicMock(return_value=MagicMock())
 
         with patch.object(_handlers_hou, "node", return_value=node, create=True), \
@@ -571,14 +575,16 @@ class TestUsdCookAndVerify:
         node.stage = MagicMock(return_value=MagicMock())
         return node, py_lop
 
-    def test_create_usd_prim_cook_verify_success(self):
+    def test_create_usd_prim_cook_verify_success(self, monkeypatch):
         """Successful cook produces no cook_error in the response."""
         from unittest.mock import patch
 
         node, py_lop = self._mock_lop_node()
         py_lop.cook = MagicMock()
 
-        _handlers_hou.undos = MagicMock()
+        # monkeypatch, never a raw assignment: under hython this is real hou,
+        # and a leaked MagicMock undos fails hython tests long after this file.
+        monkeypatch.setattr(_handlers_hou, "undos", MagicMock(), raising=False)
         _handlers_hou.undos.group = MagicMock(return_value=MagicMock())
 
         with patch.object(_handlers_hou, "node", return_value=node, create=True), \
@@ -595,18 +601,21 @@ class TestUsdCookAndVerify:
         assert result["prim_path"] == "/World/new_xform"
         assert result["prim_type"] == "Xform"
 
-    def test_create_usd_prim_cook_verify_failure(self):
+    def test_create_usd_prim_cook_verify_failure(self, monkeypatch):
         """Failed cook returns cook_error with coaching tone (contains 'snag')."""
         from unittest.mock import patch
 
         node, py_lop = self._mock_lop_node()
 
-        _handlers_hou.OperationFailed = type("OperationFailed", (Exception,), {})
+        monkeypatch.setattr(_handlers_hou, "OperationFailed",
+                            type("OperationFailed", (Exception,), {}), raising=False)
         py_lop.cook = MagicMock(
             side_effect=_handlers_hou.OperationFailed("invalid prim type")
         )
 
-        _handlers_hou.undos = MagicMock()
+        # monkeypatch, never a raw assignment: under hython this is real hou,
+        # and a leaked MagicMock undos fails hython tests long after this file.
+        monkeypatch.setattr(_handlers_hou, "undos", MagicMock(), raising=False)
         _handlers_hou.undos.group = MagicMock(return_value=MagicMock())
 
         with patch.object(_handlers_hou, "node", return_value=node, create=True), \

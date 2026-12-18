@@ -2,7 +2,18 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.105.8 candidate · Edit receipts, input handling and Setup upgrades
+
+**Unreleased.** [Candidate notes and qualification limits](docs/releases/v5.105.8.md).
+
+- The panel distinguishes a later read from a confirmed edit. An unconfirmed write withholds both the turn's count and REVERT, even when another edit succeeded.
+- A recognized retry after a lost Solaris translation is held in the same panel. Use Houdini's own controls for Exposure edits.
+- Generated Python carries typed data separately. Raw expanding inputs, HDA callbacks and pixel sorting have tighter restrictions.
+- Setup removes its own stale native import path from managed registrations during upgrade.
+
 ## v5.105.7 - Faster on a small local model, and the panel touches only what it made
+
+> **Correction.** The [5.105.7 note](docs/releases/v5.105.7.md) originally overstated the scope of its quoting fix and misidentified the multi-shot generator. The [5.105.8 draft](docs/releases/v5.105.8.md) distinguishes the additional protections.
 
 **Install this over 5.105.6.** The full note, with its limits, is
 [docs/releases/v5.105.7.md](docs/releases/v5.105.7.md).

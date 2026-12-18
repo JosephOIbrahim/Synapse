@@ -693,6 +693,24 @@ def _tools_icon(px=18):
     return icon
 
 
+def _changes_scene(name, keywords):
+    """True when a dispatched tool counts as a scene change for the receipt.
+
+    The name has to carry one of the panel's mutator keywords, and the tool
+    registry must not mark it read-only: synapse_assess_render_ready,
+    synapse_render_farm_status and synapse_render_processes carry "render"
+    and only read. The registry also marks cops_analyze_render read-only,
+    but it force-cooks and is refused in standard mode."""
+    low = str(name or "").lower()
+    if not any(k in low for k in keywords):
+        return False
+    try:
+        from synapse.panel.decision_log import classify_tool
+        return classify_tool(str(name)) != "read_only"
+    except ImportError:  # the keyword answer stands
+        return True
+
+
 def _location_at_rest(checked, last_task, detail):
     """The location chip between tasks: (text, tooltip detail).
 
@@ -1773,9 +1791,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # (capability_view.turn_row): never "verified". On a turn with no changes it carries the no-change line.
         self._receipt_stamp = c.label("", role="caption")
         self._receipt_stamp.setObjectName("DsReceiptStamp")
+        self._receipt_stamp.setWordWrap(True)
         self._receipt_stamp.hide()
-        row.addWidget(self._receipt_stamp)
-        row.addStretch(1)
+        row.addWidget(self._receipt_stamp, 1)
         self._receipt_revert = self._verb("\u2190 REVERT", lambda _=False: self._on_revert())
         row.addWidget(self._receipt_revert)
         stack.addWidget(top)
@@ -1794,13 +1812,21 @@ class SynapsePanel(QtWidgets.QWidget):
         says were made or changed (capability_view.net_changes), so a create
         and a delete of one box reads no badge, not "2 CHANGES" beside "the
         scene is as it was". REVERT stays whenever calls changed the scene
-        during the turn (``credit``). Without a check, the badge is the count
-        of those calls, as before."""
+        during the turn (``credit``), unless a write is unconfirmed. Without
+        a check, the badge is the count of those calls, as before."""
         from synapse.panel import capability_view as cv
         count = len(credit or ())
         record = cv.turn_check(check)
         badge_count = count
         if record is not None:
+            # One lost reply can leave an extra history entry, even after
+            # another write succeeded. A whole-turn REVERT could take both.
+            self._turn_revert_held = any(
+                isinstance(f, dict) and f.get("unconfirmed") is True
+                for f in (record.get("failed") or ()))
+            if self._turn_revert_held:
+                self._turn_undo_after = None
+                count = 0
             readback = None
             try:
                 import hou
@@ -1810,7 +1836,9 @@ class SynapsePanel(QtWidgets.QWidget):
             # turn_row's extra rows (missing nodes, values not as set, further
             # failures) had their home in the declined node list; the line
             # still counts them.
-            text, tone, _extra = cv.turn_row(record, readback, credit=credit)
+            warned = (tuple(attempts or ()) + (0, 0))[1]
+            text, tone, _extra = cv.turn_row(record, readback, credit=credit,
+                                             warned=warned)
             stamp = (text, tone)
             badge_count = cv.net_changes(record)
         elif count:
@@ -1843,7 +1871,7 @@ class SynapsePanel(QtWidgets.QWidget):
         back clean, from the same dispatch log and mutator test as credit."""
         failed = warned = 0
         for name, verb, _detail in (getattr(self, "_turn_tools", None) or []):
-            if not any(k in str(name).lower() for k in self._MUTATORS):
+            if not _changes_scene(name, self._MUTATORS):
                 continue
             if verb == "failed":
                 failed += 1
@@ -2787,7 +2815,7 @@ class SynapsePanel(QtWidgets.QWidget):
             # DECISION rows: only for tools that CHANGED something, and only
             # when they succeeded. A mutation that failed is a flag, not a credit.
             low = name.lower()
-            if status == "ok" and any(k in low for k in self._MUTATORS):
+            if status == "ok" and _changes_scene(name, self._MUTATORS):
                 credit.append(("DECISION", name, str(detail or "")[:90]))
 
             # Node paths the turn touched, in order, de-duplicated.
@@ -2899,6 +2927,10 @@ class SynapsePanel(QtWidgets.QWidget):
                     "Still working - Stop the current turn before reverting.")
             except Exception:
                 pass
+            return False
+        if getattr(self, "_turn_revert_held", False) is True:
+            self._chat.append_system_message(
+                "Edit unconfirmed. Inspect the scene and Houdini's Undo history before reverting.")
             return False
         if not operation:
             # R1: the turn receipt / review face REVERT undoes the last turn
@@ -3891,6 +3923,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._hide_turn_receipt()
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
         self._turn_undo_after = None
+        self._turn_revert_held = False
         # One read at a time. A flag, not a disabled control: the worker thread
         # can clear a flag if the Qt thread never hears back, and it could not
         # re-enable a button from there.
@@ -4098,6 +4131,13 @@ class SynapsePanel(QtWidgets.QWidget):
         if worker is not None and worker.isRunning():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return False
+        from synapse.panel import exposure_hold, move_recovery
+        if exposure_hold.refuse_request(self, text):
+            self._chat.append_system_message(exposure_hold.STOP)
+            return False
+        if move_recovery.stop_retry(self, text):
+            self._chat.append_system_message(move_recovery.STOP)
+            return False
         # W7-SESSCOPE: /restore-session brings back the conversation parked by
         # a fresh-boot scoped load. Panel-local, never reaches the model.
         if (text or "").strip().lower() in ("/restore-session", "/restore_session"):
@@ -4158,9 +4198,11 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import turn_revert
             self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
             self._turn_undo_after = None
+            self._turn_revert_held = False
             if getattr(self, "_input", None) is not None:
                 self._input.clearFocus()
             display = text
+            self._last_request_text = display
             pending = list(self._pending_context)
             if self._pending_context:
                 text = "[Context: %s]\n%s" % (", ".join(self._pending_context), text)
@@ -4180,6 +4222,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._on_error("The task could not start. Your draft is still available.")
                 self._messages.pop()
                 return False
+            exposure_hold.accepted(self, display)
             self._refresh_engine_selector()
             return True
         finally:
@@ -4535,6 +4578,9 @@ class SynapsePanel(QtWidgets.QWidget):
                                         tools=None, parent=None,
                                         enforce_worker_policy=True,
                                         provider=connection.provider)
+            from synapse.panel import exposure_hold, move_recovery
+            move_recovery.bind(self, self._worker)
+            exposure_hold.bind(self._worker, getattr(self, "_last_request_text", ""), self)
             logger.info("Worker roster at send: %d tools",
                         len(getattr(self._worker, "_tools", None) or ()))
         # The selection, current node and view as the artist left them when
@@ -4695,28 +4741,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # counted from the same evidence the Work face credits.
         # Best-effort like every seam in this method: a completion must never
         # fail on the receipt (duck-typed completions carry no slot).
-        try:
-            # R1: the undo stack as this turn ends -- the exact state REVERT
-            # requires to still be on top before it will undo anything.
-            from synapse.panel import turn_revert
-            self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
-        except Exception as exc:  # noqa: BLE001 -- REVERT then refuses
-            logger.debug("turn undo snapshot failed: %s", exc)
-            self._turn_undo_after = None
-        try:
-            credit = self._turn_evidence()[0]
-            fill = getattr(self, "_fill_turn_receipt", None)
-            if fill is not None:
-                # The worker's turn check (tool results only; the scene half
-                # runs in _fill_turn_receipt). None on a worker without it.
-                check = getattr(getattr(self, "_worker", None), "last_turn_check", None)
-                fill(credit, check, self._turn_attempts())
-            elif credit:
-                self._show_turn_receipt(len(credit))
-            else:
-                self._hide_turn_receipt()
-        except Exception:
-            pass
+        receipt = getattr(self, "_show_turn_end_receipt", None)
+        if receipt is not None:
+            receipt()
         # BP2-PANELTRUTH T2 / W5-PANEL item 3: the completed task's real token
         # receipt (usage_sink) now lands on the TOKEN face + the rail meter/pill
         # — event-driven from completion here, NEVER a QTimer (V3: a probe must
@@ -4761,6 +4788,33 @@ class SynapsePanel(QtWidgets.QWidget):
         pill = pills.get("token") if isinstance(pills, dict) else None
         token_readout.refresh_surfaces(face=face, meter=meter, pill=pill)
 
+    def _show_turn_end_receipt(self):
+        """The turn receipt as a turn ends, finished or stopped on an error:
+        the worker builds last_turn_check on both paths, so an error turn shows
+        what it made before the stop and keeps REVERT."""
+        try:
+            # R1: the undo stack as this turn ends -- the exact state REVERT
+            # requires to still be on top before it will undo anything.
+            from synapse.panel import turn_revert
+            self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
+        except Exception as exc:  # noqa: BLE001 -- REVERT then refuses
+            logger.debug("turn undo snapshot failed: %s", exc)
+            self._turn_undo_after = None
+        try:
+            credit = self._turn_evidence()[0]
+            fill = getattr(self, "_fill_turn_receipt", None)
+            if fill is not None:
+                # The worker's turn check (tool results only; the scene half
+                # runs in _fill_turn_receipt). None on a worker without it.
+                check = getattr(getattr(self, "_worker", None), "last_turn_check", None)
+                fill(credit, check, self._turn_attempts())
+            elif credit:
+                self._show_turn_receipt(len(credit))
+            else:
+                self._hide_turn_receipt()
+        except Exception:
+            pass
+
     def _on_error(self, msg):
         sender = getattr(self, "sender", lambda: None)()
         if (sender is not None and ClaudeWorker is not None and isinstance(sender, ClaudeWorker)
@@ -4795,6 +4849,10 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
+        # A start that failed before a worker existed has no new receipt.
+        receipt = getattr(self, "_show_turn_end_receipt", None)
+        if receipt is not None and worker is not None:
+            receipt()
         self._refresh_token_surfaces()
         self._task_connection = None
         self._worker = None

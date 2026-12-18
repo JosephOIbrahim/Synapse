@@ -203,14 +203,15 @@ sys.modules["PySide6.QtGui"] = pyside6_gui
 # Status written by _restore_real_qt() below. Read by the regression pins.
 #
 # Law 3: these report what HAPPENED, not that a function was entered.
-#   _QT_RESTORE_STATUS  : None (never called) | "noop-nothing-captured" | "restored"
+#   _QT_RESTORE_STATUS  : None (never called) | "restored"
+#                         | "removed-planted-stubs"  (no real Qt: our stubs taken out)
 #   _TOKENS_RESTORE_STATUS : None (branch not reached)
 #                          | "noop-nothing-captured"
 #                          | "noop-foreign-tokens-present"  (someone else owns it)
 #                          | "restored"
 _QT_RESTORE_STATUS = None
 _TOKENS_RESTORE_STATUS = None
-_QT_RESTORE_STATUSES = (None, "noop-nothing-captured", "restored")
+_QT_RESTORE_STATUSES = (None, "removed-planted-stubs", "restored")
 _TOKENS_RESTORE_STATUSES = (
     None,
     "noop-nothing-captured",
@@ -229,14 +230,20 @@ def _restore_real_qt():
 
     Scoped deliberately: the crash comes from *evicting* real Qt, so the swap
     happens only when real Qt was actually captured. On an interpreter with no
-    PySide6 installed there is nothing to evict and nothing to corrupt — the
-    stubs stay planted, which is this file's long-standing behaviour that
-    several sibling panel tests import against.
+    PySide6 installed there is nothing to put back, but the stubs are still
+    taken out: until 5.105.8 they stayed planted for the whole session, and a
+    sibling whose ``importorskip("PySide6")`` passed against them then built a
+    panel and failed on ``QApplication`` being ``MagicMock`` (the stock red in
+    tests/panel/test_organise_hook.py). A sibling that needs Qt-stubbed
+    imports plants its own (``tests/qt_stub_window.py``).
     """
     global _QT_RESTORE_STATUS, _TOKENS_RESTORE_STATUS
     if not _REAL_QT_MODULES:
-        # Nothing was evicted, so nothing is restored. Law 3: say so.
-        _QT_RESTORE_STATUS = "noop-nothing-captured"
+        # Nothing was evicted, so nothing is restored; ours are removed. Law 3.
+        for _k in _QT_STUB_KEYS:
+            if sys.modules.get(_k) in (pyside6, pyside6_core, pyside6_widgets, pyside6_gui):
+                del sys.modules[_k]
+        _QT_RESTORE_STATUS = "removed-planted-stubs"
         return
     for _k in _QT_STUB_KEYS:
         if sys.modules.get(_k) in (pyside6, pyside6_core, pyside6_widgets, pyside6_gui):
@@ -363,7 +370,7 @@ def test_restore_status_reports_what_happened_not_what_was_attempted():
         elif _TOKENS_RESTORE_STATUS == "noop-foreign-tokens-present":
             assert sys.modules.get("tokens") is not _REAL_BARE_TOKENS
     else:
-        assert _QT_RESTORE_STATUS == "noop-nothing-captured", (
+        assert _QT_RESTORE_STATUS == "removed-planted-stubs", (
             "claimed a restore on an interpreter where no real Qt was captured"
         )
         assert _TOKENS_RESTORE_STATUS is None, (
@@ -377,21 +384,11 @@ def test_qt_stubs_do_not_leak_past_module_import():
     the exact condition that crashes sibling panel tests with an access
     violation.
 
-    D3 — on an interpreter with no real PySide6 nothing is ever evicted, so
-    there is no restore to observe and this check has no way to fail. A
-    vacuous pass would be a lie (AGENT_CONSTITUTION Law 1), so it SKIPS with a
-    reason instead. The mutation-detecting halves of this file's coverage on
-    such an interpreter are the two pins above, which are interpreter-
-    independent by construction.
+    On an interpreter with no real PySide6 the stubs are taken out too
+    (since 5.105.8), so the "not installed" half runs on both interpreters;
+    the "real module put back by identity" half applies only where real Qt
+    was captured.
     """
-    if not _REAL_QT_MODULES:
-        pytest.skip(
-            "no file-backed PySide6/PySide2 on this interpreter: nothing was "
-            "evicted, so the restore assertions cannot fail here (D3 — honest "
-            "skip, not a vacuous pass). Covered instead by "
-            "test_capture_real_qt_rejects_file_less_stubs and "
-            "test_restore_status_reports_what_happened_not_what_was_attempted."
-        )
     for _k in _QT_STUB_KEYS:
         assert sys.modules.get(_k) not in (
             pyside6,

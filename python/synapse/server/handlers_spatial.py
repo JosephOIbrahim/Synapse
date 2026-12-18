@@ -68,6 +68,7 @@ except ImportError:
 
 from ..core.aliases import resolve_param
 from ..core.errors import HoudiniUnavailableError, SynapseUserError
+from ..core.parm_code import parm_code_args
 from ..spatial import path as spatial_path
 from .handler_helpers import _safe_node_name, undo_receipt
 
@@ -547,10 +548,15 @@ def _trail_above(node, camera: str, or_at: bool = False):
     ``node``. Trails for other cameras, and nodes an artist has since put
     between the trail and ``node``, are stepped over. ``or_at`` also looks at
     ``node`` itself: the read may be asked at the trail's own node."""
-    header = "%s of %s," % (TRAIL_HEADER, camera)
+    header = "%s of %s," % (TRAIL_HEADER, camera)  # a trail written before 5.105.8
     for up in ([node] if or_at else []) + list(node.inputAncestors()):
         text = _is_trail(up)
-        if text is not None and text.startswith(header):
+        if text is None:
+            continue
+        if text.startswith(header):
+            return up
+        args = parm_code_args(text)     # the camera travels as data since 5.105.8
+        if args is not None and args.get("camera") == camera:
             return up
     return None
 

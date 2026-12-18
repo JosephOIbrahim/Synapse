@@ -158,6 +158,7 @@ def _completion_self():
     s._meter_lbl = _Rec("")
     s._face_pills = {"token": _Rec("TOKEN")}
     s._refresh_token_surfaces = SynapsePanel._refresh_token_surfaces.__get__(s)
+    s._show_turn_end_receipt = SynapsePanel._show_turn_end_receipt.__get__(s)
     s._on_done = SynapsePanel._on_done.__get__(s)
     return s
 

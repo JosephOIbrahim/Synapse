@@ -712,6 +712,10 @@ class CommandHandlerRegistry:
             raise KeyError(f"No handler registered for {command_type!r}")
         if command_type in ("undo", "redo") or command_type in _READ_ONLY_COMMANDS:
             return self._floor_gate.wrap(command_type, payload, handler, ctx=ctx)
+        # Before touching history or invoking any child of a batch. Live
+        # commands, bridge calls and batch children all cross this boundary.
+        from .expansion_guard import check_command
+        check_command(command_type, payload, _READ_ONLY_COMMANDS)
         # R-012: this may add to Houdini's history, so it ends every handler's
         # redo run -- before (its entries may land at any point) and after
         # (a run recorded while it was in flight).

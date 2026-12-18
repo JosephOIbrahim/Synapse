@@ -142,3 +142,212 @@ def test_an_apostrophe_is_not_a_word_start():
     msgs, text = _turn([(_use(1, "houdini_set_parm"), _res(1, result))],
                        "It's grid'size 2.")
     assert C.reply_findings(text, msgs) == {}
+
+
+def test_done_after_a_lost_reply_distinguishes_readback_from_a_failed_edit():
+    from synapse.panel import capability_view as cv, turn_check
+    target = {"node": "/stage/key", "parm": "tx"}
+    action = (_use(1, "houdini_set_parm", **target, value=3),
+              _res(1, {"outcome": "unknown_outcome", "error": "disconnected"}, is_error=True))
+    read = (_use(2, "houdini_get_parm", **target), _res(2, dict(target, value=3.0, is_tuple=False)))
+    msgs, answer = _turn([action, read], "Done. I moved the light.")
+    record = turn_check.build_turn_check(msgs, [], {"outcome":"completed"}, answer)
+    assert record["unbacked"] == {"done_after_unknown":["houdini_set_parm"]}
+    line, tone, rows = cv.turn_row(record)
+    assert tone == "warn" and "unconfirmed" in line and "Later read of /stage/key tx returned 3.0" in line
+    assert "failed" not in line and "failed" not in C.reply_note(answer, msgs)
+    assert "no confirmation" in C.reply_note(answer, msgs)
+    assert not record["changed"] and not record["set"]
+    failure = (_use(3, "houdini_set_parm", **target), _res(3, "refused", is_error=True))
+    msgs, answer = _turn([action, read, failure], "Done.")
+    assert C.reply_findings(answer, msgs) == {"done_after_error":["houdini_set_parm"]}
+
+
+def test_later_read_requires_the_same_target_a_success_and_a_finite_scalar():
+    from synapse.panel import capability_view as cv, turn_check
+    target = {"node": "/stage/key", "parm": "tx"}
+    lost = (_use(2, "houdini_set_parm", **target, value=3),
+            _res(2, {"outcome":"unknown_outcome"}, is_error=True))
+    payload = dict(target, is_tuple=False, value=3)
+    read = (_use(1, "houdini_get_parm", **target), _res(1, payload))
+    for wrong in ({"value": True}, {"value": float("nan")}, {"value": float("inf")},
+                  {"value":"3"}, {"value":[3]}, {"is_tuple":True},
+                  {"node":"/stage/fill"}, {"parm":"ty"}):
+        msgs, text = _turn([read, lost, (_use(3,"houdini_get_parm", **target),
+                                        _res(3,dict(payload, **wrong)))], "Checking.")
+        record = turn_check.build_turn_check(msgs, [], {"outcome":"completed"}, text)
+        assert "Later read" not in cv.turn_row(record)[0]
+    for steps in ([read, lost], [lost, read, (_use(3,"houdini_set_parm", **target), _res(3, "refused", True))],
+                  [lost, (_use(3,"houdini_get_parm", node="/stage/fill", parm="tx"), _res(3, payload))],
+                  [lost, read, (_use(3,"houdini_get_parm", **target),
+                                            _res(3,"unavailable", is_error=True))],
+                  [lost, (_use(3,"houdini_set_parm", **target), _res(3, "refused", is_error=True)), read]):
+        msgs, text = _turn(steps, "Checking.")
+        record = turn_check.build_turn_check(msgs, [], {"outcome":"completed"}, text)
+        assert "Later read" not in cv.turn_row(record)[0]
+
+
+def test_lost_write_is_uncertain_and_preserves_the_transport_receipt():
+    from synapse.core.tool_results import failure_detail
+    from synapse.panel import capability_view as cv, turn_check
+
+    err = RuntimeError("lost")
+    assert failure_detail(err) == "lost"
+    err.outcome_code = "transport.reply_lost"
+    assert json.loads(failure_detail(err)) == {"error": "lost", "outcome": "unknown_outcome"}
+    err.receipt = {"request_id": "fixture"}
+    loss = failure_detail(err)
+    assert json.loads(loss)["receipt"] == err.receipt
+    del err.outcome_code
+    err.outcome = {"outcome": "unknown_outcome"}
+    assert failure_detail(err) == loss
+    target = {"node": "/stage/key", "parm": "tx"}
+    write = (_use(1, "houdini_set_parm", **target, value=3), _res(1, loss, True))
+    messages, _ = _turn([write], "")
+    original = json.dumps(messages)
+    for outcome in ("completed", "stopped"):
+        record = turn_check.build_turn_check(messages, [], {"outcome": outcome}, "")
+        for readback in (None, {}):
+            text, tone, rows = cv.turn_row(record, readback)
+            assert tone == "warn" and text.startswith("Edit unconfirmed.")
+            assert "failed" not in text and "Checked against" not in text and "no changes" not in text
+            assert rows[0][0] == "/stage/key" and "unconfirmed" in rows[0][1]
+            assert ("Stopped by you" in text) == (outcome == "stopped")
+    assert json.dumps(messages) == original
+
+
+def test_lost_read_refusal_and_confirmed_write_keep_distinct_receipts():
+    from synapse.panel import capability_view as cv, turn_check
+
+    target = {"node": "/stage/key", "parm": "tx"}
+    read = (_use(1, "houdini_get_parm", **target), _res(1, {"outcome": "unknown_outcome"}, True))
+    refused = (_use(2, "houdini_set_parm", **target), _res(2, "refused", True))
+    success = (_use(3, "houdini_set_parm", **target, value=3),
+               _res(3, dict(target, value=3, observed=3, mismatch=False)))
+    for pair, state in ((read, "unchanged"), (refused, "failed"), (success, "changed")):
+        messages, answer = _turn([pair], "Done.")
+        record = turn_check.build_turn_check(messages, [], {"outcome": "completed"}, answer)
+        text, tone, rows = cv.turn_row(record, {})
+        assert record["state"] == state and "unconfirmed" not in text
+        if state == "changed":
+            assert record["changed"] == ["/stage/key"] and not record["failed"] and tone == "ok"
+        else:
+            assert not record["changed"] and "failed" in text and tone == "warn"
+
+
+def test_uncertain_create_has_no_false_negative_or_false_confirmation():
+    from synapse.panel import capability_view as cv, turn_check
+
+    for answer in ("Done. I created the node.", "I added a node."):
+        use = _use(1, "houdini_create_node", parent="/stage", name_hint="lighting")
+        result = _res(1, {"outcome": "unknown_outcome", "error": "disconnected"}, True)
+        msgs, text = _turn([(use, result)], answer)
+        note = C.reply_note(text, msgs)
+        record = turn_check.build_turn_check(msgs, [], {"outcome": "completed"}, text)
+        line, tone, rows = cv.turn_row(record, {})
+        assert tone == "warn" and "Edit unconfirmed" in line
+        assert "did that" not in note and "no call did" not in line
+        assert "not confirmed" in note and "created" in note
+        assert "failed" not in note and "failed" not in line
+        assert not record["made"] and not record["changed"]
+
+
+def test_uncertain_create_does_not_silence_an_unrelated_delete_claim():
+    from synapse.panel import capability_view as cv, turn_check
+
+    use = _use(1, "houdini_create_node", parent="/stage")
+    msgs, text = _turn([(use, _res(1, {"outcome": "unknown_outcome"}, True))],
+                       "I created a node. I deleted the camera.")
+    findings = C.reply_findings(text, msgs)
+    assert findings["unbacked"] == ["delete"]
+    assert findings["uncertain_actions"] == ["create"]
+    note = C.reply_note(text, msgs)
+    assert "created" in note and "not confirmed" in note and "deleted" in note
+    line, tone, _ = cv.turn_row(turn_check.build_turn_check(msgs, [], {}, text), {})
+    assert tone == "warn" and "unconfirmed" in line and "no call did" in line
+
+
+def test_uncertainty_never_turns_a_lost_read_into_an_attempted_create():
+    use = _use(1, "houdini_get_parm", node="/stage/key", parm="tx")
+    msgs, text = _turn([(use, _res(1, {"outcome": "unknown_outcome"}, True))],
+                       "I created a node.")
+    assert C.reply_findings(text, msgs) == {"unbacked": ["create"]}
+
+
+def test_uncertainty_cannot_leak_across_artist_requests():
+    lost, _ = _turn([(_use(1, "houdini_create_node"), _res(1, {"outcome": "unknown_outcome"}, True))],
+                    "I created a node.")
+    msgs, text = _turn([], "I created another node.")
+    assert C.reply_findings(text, lost + msgs) == {"unbacked": ["create"]}
+    msgs, text = _turn([(_use(1, "houdini_create_node"), _res(1, {"node": "/stage/a"}))],
+                       "I created a node.")
+    assert C.reply_findings(text, lost + msgs) == {}
+
+
+def test_lost_gateway_mutations_use_the_attempted_tool_in_both_receipts():
+    from synapse.panel import capability_view as cv, turn_check
+
+    for action, verb, name in [("create", "created", "houdini_create_node"),
+                               ("connect", "connected", "houdini_connect_nodes")]:
+        for args in ({"node": "/stage/key"}, '{"node":"/stage/key"}'):
+            use = _use(1, "synapse_call_tool")
+            use["input"] = {"name": name, "args": args}
+            msgs, text = _turn([(use, _res(1, {"outcome": "unknown_outcome"}, True))],
+                               "Done. I %s the node." % verb)
+            fields = C.reply_findings(text, msgs)
+            assert fields == {"uncertain_actions": [action], "done_after_unknown": [name]}
+            assert "did that" not in C.reply_note(text, msgs)
+            record = turn_check.build_turn_check(msgs, [], {}, text)
+            line, tone, _ = cv.turn_row(record)
+            assert "unconfirmed" in line and "no call did" not in line and tone == "warn"
+
+
+def test_lost_gateway_reads_and_invalid_wrappers_do_not_count_as_edits():
+    for inner, args in [("houdini_get_parm", {}), ("synapse_call_tool", {}),
+                        ("synapse_find_tool", {}), ("houdini_create_node", "malformed"),
+                        ("", {}), (None, {})]:
+        use = _use(1, "synapse_call_tool")
+        use["input"] = {"name": inner, "args": args}
+        msgs, text = _turn([(use, _res(1, {"outcome": "unknown_outcome"}, True))], "Done.")
+        assert C.reply_findings(text, msgs) == {}
+
+
+def test_denied_gateway_is_not_promoted_to_an_uncertain_edit():
+    use = _use(1, "synapse_call_tool")
+    use["input"] = {"name": "houdini_create_node", "args": {}}
+    msgs, text = _turn([(use, _res(1, {"error": "refused"}, True))], "Done. I created it.")
+    findings = C.reply_findings(text, msgs)
+    assert findings["unbacked"] == ["create"]
+    assert not findings.get("uncertain_actions") and not findings.get("done_after_unknown")
+
+
+def test_stopped_retry_preserves_unconfirmed_write_and_genuine_refusals():
+    from synapse.panel import turn_check, capability_view as cv
+    target = {"node": "/stage/key", "parm": "tx"}
+    move = (_use(1, "houdini_set_parm", **target),
+            _res(1, {"outcome": "unknown_outcome"}, True))
+    blocked = (_use(2, "houdini_set_parm", **target),
+               _res(2, {"outcome": "retry_blocked", "dispatched": "no",
+                        "reason": "unconfirmed_solaris_translation"}, True))
+    for calls in ([move, blocked], [blocked]):
+        msgs, text = _turn(calls, "Done. I moved the key.")
+        record = turn_check.build_turn_check(msgs, [], {}, text)
+        line, tone, rows = cv.turn_row(record, {})
+        assert "Retry blocked" in line and "failed" not in line and "no changes" not in line
+        assert "Checked against" not in line
+        assert tone == "warn" and "failed" not in C.reply_note(text, msgs)
+        assert record.get("retry_blocked") is True and not record["changed"]
+        if len(calls) == 2:
+            assert "Edit unconfirmed" in line and len(record["failed"]) == 1
+            assert record["unbacked"]["done_after_unknown"] == ["houdini_set_parm"]
+    refusal = (_use(3, "houdini_set_parm", **target), _res(3, "refused", True))
+    msgs, text = _turn([move, blocked, refusal], "Done.")
+    assert "failed" in C.reply_note(text, msgs)
+    assert C.reply_findings(text, msgs)["done_after_error"] == ["houdini_set_parm"]
+
+
+def test_an_ordinary_error_cannot_be_called_a_blocked_retry():
+    for payload in ({"outcome": "retry_blocked"}, {"outcome": "retry_blocked", "dispatched": "yes"},
+                    {"outcome": "retry_blocked", "dispatched": "no", "reason": "other"}):
+        msgs, text = _turn([(_use(1, "houdini_set_parm"), _res(1, payload, True))], "Done.")
+        assert C.reply_findings(text, msgs) == {"done_after_error": ["houdini_set_parm"]}

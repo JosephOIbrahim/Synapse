@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Architecture](architecture/overview.md) · [Latest release](https://github.com/JosephOIbrahim/Synapse/releases/latest)
 
-Publication links and wording reviewed on **2026-11-08** for **v5.99.0**; not re-reviewed for later releases — the current release is [v5.105.7](releases/v5.105.7.md). The feature evidence below retains each release's original scope; this is not a new runtime qualification. [Exact tags and commits](../TAGS.md) identify the published code. A documentation update does not qualify a new installer or a live scene.
+[v5.105.7](releases/v5.105.7.md) remains public. The [v5.105.8 candidate](releases/v5.105.8.md) still needs clean-host and hosted checks. The feature evidence below retains its original scope. [Exact tags and commits](../TAGS.md) identify the published code.
 
 ## At a glance
 

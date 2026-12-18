@@ -687,6 +687,15 @@ def _readback(targets, values) -> Dict[str, Any]:
         "observed": _values(observed),
         "raw_authored": _values(raw),
         "evaluated_equal": _values(evaluated_equal),
+        # One entry per component written, in the order of ``targets``: the
+        # verdict ``state`` is made of, so a reader of a multi-parm write need
+        # not guess which element missed (a menu token read back as its index).
+        "elements": [
+            {"parm": _label(target), "asked": value, "observed": held,
+             "match": bool(ok)}
+            for (target, _), value, held, ok in zip(targets, requested,
+                                                     observed, match)
+        ],
     }
 
 

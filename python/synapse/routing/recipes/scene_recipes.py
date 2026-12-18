@@ -330,7 +330,7 @@ def register_scene_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') if '{parent}' else None\n"
+                        "parent = hou.node({parent!r}) if {parent!r} else None\n"
                         "parent = parent or hou.node('/stage') or hou.node('/obj')\n"
                         "if parent.childTypeCategory().name() == 'Lop':\n"
                         "    cam = parent.createNode('camera', 'render_cam')\n"
@@ -392,7 +392,7 @@ def register_scene_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"
-                        "parent = hou.node('{parent}') or hou.node('/obj')\n"
+                        "parent = hou.node({parent!r}) or hou.node('/obj')\n"
                         "# Heightfield base\n"
                         "hf = parent.createNode('heightfield', 'terrain_base')\n"
                         "hf.parm('sizex').set(500)\n"
@@ -447,7 +447,7 @@ def register_scene_recipes(registry):
                     "code": (
                         "import hou\n"
                         "import json\n"
-                        "node_path = '{node}'.strip()\n"
+                        "node_path = {node!r}.strip()\n"
                         "# Find wrangle node\n"
                         "node = None\n"
                         "if node_path:\n"
@@ -557,7 +557,7 @@ def register_scene_recipes(registry):
                 payload_template={
                     "code": (
                         "import hou\n"  # noqa: E501
-                        "parent_path = '{parent}'.strip()\n"
+                        "parent_path = {parent!r}.strip()\n"
                         "parent = hou.node(parent_path) if parent_path "
                         "else None\n"
                         "if parent is None:\n"

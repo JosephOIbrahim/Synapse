@@ -135,24 +135,48 @@ def test_later_layout_callback_cannot_stale_a_verified_receipt(scene, monkeypatc
         run()
 
 
-def test_crafted_aov_passes_through_assemble_chain_build_no_code(scene, monkeypatch):
-    """assemble_chain hands aov_passes to configure_render_passes in-process,
-    past the panel's blocked list. The handler refuses a crafted name before
-    it makes the Python LOP, and assemble_chain reports it as a warning."""
-    from synapse.server import handlers_render as render
-    _a, _b, _run, _ = scene
-    made = []
-    monkeypatch.setattr(render, "HOU_AVAILABLE", True)
-
+def _both(render, made):
     class Both(assembly.SolarisAssembleMixin, render.RenderHandlerMixin):
         def _resolve_lop_node(self, path=None):
             return SimpleNamespace(parent=lambda: SimpleNamespace(
                 createNode=lambda *a: made.append(a)))
+    return Both()
 
-    crafted = [{"name": "x", "source_name": "x')\nimport os\n_=('"}]
-    result = Both()._handle_solaris_assemble_chain(
+
+@pytest.mark.parametrize("crafted", [
+    [{"name": "x", "source_name": "x')\nimport os\n_=('"}],
+    [{"name": "x", "source_name": "A`1+1`B"}],
+    ["beauty", {"name": "x"}],
+    [["beauty"]],
+    {"name": "x"},
+    7,
+])
+def test_aov_passes_that_are_not_names_are_refused_by_assemble_chain(scene, monkeypatch, crafted):
+    """assemble_chain hands aov_passes to configure_render_passes in-process,
+    past the panel's blocked list. Its schema says pass names, but a dict item
+    would reach the free-text source_name there. Anything but a list of names
+    is refused up front, before the chain is touched."""
+    from synapse.server import handlers_render as render
+    _a, _b, _run, _ = scene
+    made = []
+    monkeypatch.setattr(render, "HOU_AVAILABLE", True)
+    with pytest.raises(ValueError, match="aov_passes must be a list of pass names"):
+        _both(render, made)._handle_solaris_assemble_chain(
+            {"parent": "/stage", "mode": "nodes", "sort": False,
+             "nodes": ["/stage/a", "/stage/b"], "aov_passes": crafted})
+    assert made == []
+
+
+def test_crafted_pass_name_through_assemble_chain_builds_no_code(scene, monkeypatch):
+    """A string pass name with an expanding character passes assemble_chain's
+    type check and is refused by configure_render_passes' name pattern."""
+    from synapse.server import handlers_render as render
+    _a, _b, _run, _ = scene
+    made = []
+    monkeypatch.setattr(render, "HOU_AVAILABLE", True)
+    result = _both(render, made)._handle_solaris_assemble_chain(
         {"parent": "/stage", "mode": "nodes", "sort": False,
-         "nodes": ["/stage/a", "/stage/b"], "aov_passes": crafted})
+         "nodes": ["/stage/a", "/stage/b"], "aov_passes": ["beauty", "A`1+1`B"]})
     assert made == []
     assert "aov_passes" not in result
     assert "Couldn't add the render pass" in result["aov_warning"]

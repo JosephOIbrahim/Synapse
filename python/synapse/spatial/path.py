@@ -32,6 +32,8 @@ import math
 import re
 from typing import Any, Dict, Optional, Sequence
 
+from ..core.parm_code import parm_code
+
 try:
     import numpy as np
     NUMPY_AVAILABLE = True
@@ -395,7 +397,9 @@ def trail_code(prim_path: str, frames: Sequence[float], cam: Dict[str, Any],
 
     Houdini runs this code, so its only text inputs are checked: ``prim_path``
     and ``camera`` must be absolute USD paths of plain identifiers, ``purpose``
-    one of the four USD purposes. Everything else in it is a number.
+    one of the four USD purposes. Every value travels as data (``parm_code``):
+    Houdini expands the parm before Python runs it. The camera is read back
+    from that data (``ARGS['camera']``) to find the trail again.
     """
     if purpose not in ("default", "render", "proxy", "guide"):
         raise ValueError("purpose must be default, render, proxy or guide")
@@ -423,24 +427,38 @@ def trail_code(prim_path: str, frames: Sequence[float], cam: Dict[str, Any],
             counts.append(2)
             vframes += [frames[i], frames[i]]
     parent = prim_path.rsplit("/", 1)[0] or "/"
-    lines = [
-        "# SYNAPSE: camera path%s, frames %s-%s. Written by SYNAPSE's spatial read," % (
-            (" of " + camera) if camera else "", _fmt_frame(frames[0]), _fmt_frame(frames[-1])),
+    preamble = "\n".join([
+        "# SYNAPSE: camera path, frames %s-%s. Written by SYNAPSE's spatial read," % (
+            _fmt_frame(frames[0]), _fmt_frame(frames[-1])),
         "# not by the model. A snapshot of the move: ask again after the move changes.",
+    ])
+    values = {
+        "camera": camera or "",
+        "parent": parent,
+        "prim_path": prim_path,
+        "points": points,
+        "counts": counts,
+        "frames": [round(f, 3) for f in vframes],
+        "f0": frames[0],
+        "f1": frames[-1],
+        "start_rgb": list(start_rgb),
+        "end_rgb": list(end_rgb),
+        "width": round(width_m / mpu, 6),
+        "half_width": round(width_m / mpu / 2.0, 6),
+        "purpose": purpose,
+    }
+    lines = [
         "from pxr import Sdf, UsdGeom, Vt",
         "stage = hou.pwd().editableStage()",
-    ]
-    if parent != "/":
         # Only when it is not there: an artist's own prim at that path keeps its type.
-        lines += ["if not stage.GetPrimAtPath(%r):" % parent,
-                  "    UsdGeom.Scope.Define(stage, %r)" % parent]
-    lines += [
-        "curves = UsdGeom.BasisCurves.Define(stage, %r)" % prim_path,
-        "POINTS = %r" % (points,),
-        "COUNTS = %r" % (counts,),
-        "FRAMES = %r" % ([round(f, 3) for f in vframes],),
-        "F0, F1 = %r, %r" % (frames[0], frames[-1]),
-        "A, B = %r, %r" % (tuple(start_rgb), tuple(end_rgb)),
+        "if ARGS['parent'] != '/' and not stage.GetPrimAtPath(ARGS['parent']):",
+        "    UsdGeom.Scope.Define(stage, ARGS['parent'])",
+        "curves = UsdGeom.BasisCurves.Define(stage, ARGS['prim_path'])",
+        "POINTS = [tuple(p) for p in ARGS['points']]",
+        "COUNTS = ARGS['counts']",
+        "FRAMES = ARGS['frames']",
+        "F0, F1 = ARGS['f0'], ARGS['f1']",
+        "A, B = tuple(ARGS['start_rgb']), tuple(ARGS['end_rgb'])",
         "def _mix(f):",
         "    t = (f - F0) / (F1 - F0) if F1 != F0 else 0.0",
         "    return tuple(a + (b - a) * t for a, b in zip(A, B))",
@@ -448,14 +466,14 @@ def trail_code(prim_path: str, frames: Sequence[float], cam: Dict[str, Any],
         "curves.CreateWrapAttr(UsdGeom.Tokens.nonperiodic)",
         "curves.CreatePointsAttr(Vt.Vec3fArray(POINTS))",
         "curves.CreateCurveVertexCountsAttr(Vt.IntArray(COUNTS))",
-        "curves.CreateWidthsAttr(Vt.FloatArray([%r]))" % round(width_m / mpu, 6),
+        "curves.CreateWidthsAttr(Vt.FloatArray([ARGS['width']]))",
         "curves.SetWidthsInterpolation(UsdGeom.Tokens.constant)",
-        "curves.CreatePurposeAttr(%r)" % purpose,
+        "curves.CreatePurposeAttr(ARGS['purpose'])",
         "curves.CreateDisplayColorPrimvar(UsdGeom.Tokens.vertex).Set(Vt.Vec3fArray([_mix(f) for f in FRAMES]))",
         "UsdGeom.PrimvarsAPI(curves.GetPrim()).CreatePrimvar(",
         "    'camera_frame', Sdf.ValueTypeNames.FloatArray, UsdGeom.Tokens.vertex).Set(Vt.FloatArray(FRAMES))",
-        "_lo = [min(p[i] for p in POINTS) - %r for i in range(3)]" % round(width_m / mpu / 2.0, 6),
-        "_hi = [max(p[i] for p in POINTS) + %r for i in range(3)]" % round(width_m / mpu / 2.0, 6),
+        "_lo = [min(p[i] for p in POINTS) - ARGS['half_width'] for i in range(3)]",
+        "_hi = [max(p[i] for p in POINTS) + ARGS['half_width'] for i in range(3)]",
         "curves.CreateExtentAttr(Vt.Vec3fArray([tuple(_lo), tuple(_hi)]))",
     ]
-    return "\n".join(lines) + "\n"
+    return parm_code("\n".join(lines), values, preamble=preamble)

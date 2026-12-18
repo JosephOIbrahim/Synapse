@@ -1523,7 +1523,7 @@ TOOL_DEFS: list[tuple] = [
          "parm_name": {"type": "string", "description": "Parameter name on the internal node"},
          "label": {"type": "string", "description": "Optional label override"},
          "folder": {"type": "string", "description": "Optional folder/tab name"},
-         "callback": {"type": "string", "description": "Optional Python callback script"},
+         "callback": {"type": "string", "description": "Optional function name in the HDA's Python module, e.g. on_change"},
          "conditions": {"type": "object", "description": "Optional visibility conditions"},
      }, "required": ["hda_path", "internal_node", "parm_name"]},
      False, True, True),

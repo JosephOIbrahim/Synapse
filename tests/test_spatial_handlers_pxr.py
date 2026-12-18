@@ -740,7 +740,9 @@ def test_the_trails_code_is_the_hosts_own(world):
     mats = [np.array(_build_transform({"translate": _arc_t(f), "rotate": (0.0, _arc_angle(f), 0.0),
                                        "scale": (1.0, 1.0, 1.0)}).asTuple()).reshape(4, 4) for f in frames]
     assert code == sp.trail_code("/guides/demo_cam_path", frames, sp.camera_frames(mats), camera=CAM)
-    assert code.startswith(hs.TRAIL_HEADER + " of " + CAM + ", frames 1-120.") and "import os" not in code
+    assert code.startswith(hs.TRAIL_HEADER + ", frames 1-120.") and "import os" not in code
+    from synapse.core.parm_code import parm_code_args
+    assert parm_code_args(code)["camera"] == CAM
 
 
 def test_asking_again_changes_nothing_and_a_new_move_redraws_in_one_undo(world):

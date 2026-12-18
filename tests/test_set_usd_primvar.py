@@ -41,6 +41,7 @@ if "hdefereval" not in sys.modules:
 
 from synapse.server.handlers import SynapseHandler  # noqa: E402
 from synapse.server import handlers_usd as husd  # noqa: E402
+from parm_view import inline_args  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +90,7 @@ class _CapturingParm:
         self._store = store
 
     def set(self, v):
-        self._store["code"] = v
+        self._store["code"] = inline_args(v)
 
 
 @pytest.fixture()

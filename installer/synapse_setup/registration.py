@@ -132,6 +132,12 @@ def installed_package(root: Path, manifest: dict, user_home=None, *, previous=No
             removed = []
             if old_root:
                 removed += [old_root, str(Path(old_root) / "python"), str(Path(old_root) / "dependencies/moneta/src"), str(Path(old_root) / "dependencies/moneta/schema")]
+            # Setup stamps its canonical registration with uuid4().hex. An
+            # unowned package or another path may be an artist's import site.
+            owner = previous.get("synapse_setup_owner")
+            if (name == "PYTHONPATH" and isinstance(owner, str)
+                    and re.fullmatch(r"[0-9a-f]{32}", owner)):
+                removed.append(str(Path(old_root) / "dependencies/moneta-native"))
             moneta_src = old.get("MONETA_SRC", {}).get("value")
             if isinstance(moneta_src, str) and "$" not in moneta_src:
                 removed += [moneta_src, str(Path(moneta_src).parent / "schema")]

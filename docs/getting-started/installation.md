@@ -2,14 +2,15 @@
 
 [Back to README](../../README.md) · [First session](quickstart.md)
 
-**Current validation target:** Windows, Houdini 22.0.400, bundled Python 3.13.
+**Validation targets for the local candidate** are Windows x64 with Houdini 22.0.400 and 22.0.429, using bundled Python 3.13.
 Houdini runs SYNAPSE with its own Python.
 
 ## Windows installer
 
-**[Windows Setup v5.105.7](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/SYNAPSE-5.105.7-Setup.exe)**
-packages the v5.105.7 source and the pinned Moneta 1.3.0 Python backend. It
-includes the panel as of v5.105.7 — `/spatial`, the Render footer row and the
+**Use a [published installer](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.105.7) and its matching verification record.**
+`SYNAPSE-5.105.8-Setup.exe` is the candidate filename. The candidate still
+needs qualification. Its source includes Moneta 1.3.0 packaging and the
+panel as of v5.105.8 with `/spatial`, the Render footer row and the
 scene-reading Scatter recipe.
 
 **Setup creates the local key.** When `~/.synapse/auth.key` holds no readable key
@@ -24,8 +25,10 @@ Supported custom environment entries and extra paths are retained. Edited manage
 packages, multiple registrations, conditional settings and custom Houdini paths
 stop automatic migration. Earlier tags and downloads are preserved.
 
-[Release notes and validation limits](../releases/v5.105.7.md) ·
-[SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/SHA256SUMS.txt)
+[Candidate limits](../releases/v5.105.8.md) · [Public 5.105.7 correction](../releases/v5.105.7.md)
+
+For a published version, first compare the installer with the SHA-256 in
+that same release's `SHA256SUMS.txt`. Stop if you cannot verify it.
 
 1. Save your scene and close Houdini.
 2. Open Setup. This installer is unsigned, so Windows may show an unknown publisher.
@@ -40,11 +43,11 @@ bundle; it needs no terminal, Git or system Python. Model credentials and option
 external services are separate.
 
 **Read the downloaded installer's own validation record.** The
-[5.105.7 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/installer-verification.json)
-binds its checks to the actual Setup hash and source commit. Extraction and
-isolated execution of its embedded maintenance engine are distinct from the
-interactive Windows wizard, registry/shortcut integration and clean-machine
-qualification. See the [release limits](../releases/v5.105.7.md#limits).
+[public 5.105.7 verification record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.7/installer-verification.json)
+applies only to that installer. A candidate requires separate evidence for the
+interactive wizard and clean-machine installation, upgrade, preservation and
+recovery. Setup refuses direct downgrades. Test recovery by uninstalling
+5.105.8 and reinstalling 5.105.7 in an isolated profile.
 
 The source installation steps below are an alternative route. Avoid running
 the source scripts over a registration managed by the Setup wizard.
@@ -60,7 +63,7 @@ Python does not replace Houdini's own runtime.
 
 ### 1. Keep a copy of the repository
 
-Check out the
+The candidate is untagged. To use the public version, check out the
 [v5.105.7 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.7) into a
 permanent folder. Open a terminal in
 the folder containing `install.py`.

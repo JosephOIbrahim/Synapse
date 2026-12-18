@@ -332,8 +332,8 @@ def ledger_path(tmp_path, monkeypatch):
     return path
 
 
-def _worker(cw, provider):
-    w = cw.ClaudeWorker([{"role": "user", "content": "set the exposure"}], tools=[],
+def _worker(cw, provider, request_text="set the exposure"):
+    w = cw.ClaudeWorker([{"role": "user", "content": request_text}], tools=[],
                         provider=provider)
     for sig in ("tool_status", "activity_changed", "token_received",
                 "stream_done", "stream_error"):
@@ -348,16 +348,17 @@ def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
     # the handler's repaired parm name inside: the worker unwraps it
     # (core.tool_results.unpack_tool_result) before it reaches the history.
     def _mcp(name, inp):
-        payload = {"node": inp.get("node"), "parm": "xn__inputsexposure_vya",
+        payload = {"node": inp.get("node"), "parm": "xn__inputsintensity_i0a",
                    "parm_requested": inp.get("parm"), "value": inp.get("value"),
                    "observed": inp.get("value"), "mismatch": False}
         return {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
     monkeypatch.setattr(cw, "try_mcp_tool_call", _mcp)
     blocks = [{"type": "tool_use", "id": "t1", "name": "houdini_set_parm",
-               "input": {"node": "/stage/key", "parm": "exposure", "value": 2}}]
+               "input": {"node": "/stage/key", "parm": "intensity", "value": 2}}]
     w = _worker(cw, _Provider([("tool_use", blocks),
                                ("end_turn", [{"type": "text",
-                                              "text": "I deleted the old light. Exposure is 2."}])]))
+                                              "text": "I deleted the old light. Intensity is 2."}])]),
+                request_text="set the intensity")
     w._request_scope = RS.begin("test")
     try:
         w._request_scope.record(["/stage/key_made"])
@@ -372,10 +373,67 @@ def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
     assert rec["state"] == "changed"
     assert rec["made"] == ["/stage/key_made"]
     assert rec["changed"] == ["/stage/key"]
-    assert _sets(rec) == [{"node": "/stage/key", "parm": "xn__inputsexposure_vya", "value": 2}]
+    assert _sets(rec) == [{"node": "/stage/key", "parm": "xn__inputsintensity_i0a", "value": 2}]
     # The same findings the claim check recorded on the row today.
     assert rec["unbacked"]["unbacked"] == ["delete"]
     assert rec["unbacked"] == rows[0]["reply_findings"]
+
+
+def test_worker_refuses_exposure_in_ledger_before_dispatch(
+        claude_worker_module, ledger_path, monkeypatch):
+    cw = claude_worker_module
+    mcp = MagicMock(return_value=None)
+    monkeypatch.setattr(cw, "try_mcp_tool_call", mcp)
+    blocks = [_use(1, "houdini_set_parm", node="/stage/key", parm="exposure", value=2)]
+    w = _worker(cw, _Provider([("tool_use", blocks),
+                               ("end_turn", [{"type": "text", "text": "Exposure is 2."}])]))
+    w._dispatch_off_main = MagicMock()
+    monkeypatch.setattr(cw, "_wait_budget", lambda _: 0)
+    w._conversation_loop("key")
+    mcp.assert_not_called()
+    w._dispatch_off_main.assert_not_called()
+    rows = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1 and rows[0]["turn_check"] == w.last_turn_check
+    rec = rows[0]["turn_check"]
+    assert rec["state"] == "failed"
+    assert rec["changed"] == rec["made"] == rec["set"] == []
+    assert len(rec["failed"]) == 1 and "Exposure edits are unavailable" in rec["failed"][0]["why"]
+    assert not rec["failed"][0].get("unconfirmed")
+
+
+@pytest.mark.parametrize("route", ["timeout", "unreadable", "null_content"])
+@pytest.mark.parametrize("second", ["houdini_set_parm", "houdini_get_parm"])
+def test_worker_distinguishes_lost_non_translation_edit_from_read(
+        claude_worker_module, ledger_path, monkeypatch, route, second):
+    cw = claude_worker_module
+    blocks = [_use(1, "houdini_set_parm", node="/obj/box1", parm="width", value=2),
+              _use(2, second, node="/obj/box2", parm="width",
+                   **({"value": 3} if second == "houdini_set_parm" else {}))]
+
+    def dispatch(name, args):
+        if args["node"] == "/obj/box1":
+            payload = dict(args, observed=2, mismatch=False)
+            return {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
+        if route == "unreadable":
+            raise ValueError("unreadable result")
+        if route == "null_content":
+            return {"isError": False, "content": None}
+
+    monkeypatch.setattr(cw, "try_mcp_tool_call", dispatch)
+    monkeypatch.setattr(cw, "_wait_budget", lambda _: 0)
+    w = _worker(cw, _Provider([("tool_use", blocks),
+                               ("end_turn", [{"type": "text", "text": "Check the second box."}])]),
+                request_text="Set the first width and check the second.")
+    w._dispatch_off_main = MagicMock()
+    w._conversation_loop("key")
+    assert w._dispatch_off_main.call_count == int(route == "timeout")
+    rows = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1 and rows[0]["turn_check"] == w.last_turn_check
+    rec = w.last_turn_check
+    assert rec["changed"] == ["/obj/box1"]
+    assert _sets(rec) == [{"node": "/obj/box1", "parm": "width", "value": 2}]
+    assert len(rec["failed"]) == 1
+    assert bool(rec["failed"][0].get("unconfirmed")) == (second == "houdini_set_parm")
 
 
 def test_the_worker_row_survives_a_turn_check_that_cannot_build(

@@ -369,13 +369,16 @@ def test_compose_parms_keep_tokens(tmp_path, monkeypatch):
 
     # Output image: raw $HIP + $F4 in the picture parm (S1207: productName on
     # karmarendersettings is the Checkpoint File parm and is left alone) AND
-    # in the pythonscript literal, expanded per-frame at cook time via
+    # in the pythonscript's data (parm_code ARGS, so the parm text holds no $
+    # for Houdini to expand early), expanded per-frame at cook time via
     # hou.text.expandString.
     assert ("wp8_karma_xpu", "picture", "$HIP/render/wp8.$F4.exr") in set_calls
     assert not [c for c in set_calls if c[:2] == ("wp8_karma_xpu", "productName")]
     code = pys_codes["wp8_productname"]
     assert "hou.text.expandString" in code
-    assert "'$HIP/render/wp8.$F4.exr'" in code
+    from synapse.core.parm_code import parm_code_args
+    assert parm_code_args(code) == {"exr": "$HIP/render/wp8.$F4.exr"}
+    assert "$" not in code
 
     assert result["product_path"] == "$HIP/render/wp8.$F4.exr"
     assert result["product_name_resolution"].startswith("cook-time")

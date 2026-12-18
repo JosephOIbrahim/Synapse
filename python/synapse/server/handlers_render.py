@@ -66,6 +66,7 @@ except ImportError:
         "saturation_multiplier": 10.0,
     }
 from ..core.aliases import resolve_param, resolve_param_with_default
+from ..core.parm_code import parm_code
 from ..core.determinism import round_float, kahan_sum
 from ..core.show_config import get_show_config, resolve_show_dirs, next_version_dir
 from ..core.render_presets import (
@@ -2425,6 +2426,7 @@ class RenderHandlerMixin:
                 lines.append("")
 
             created_passes = []
+            render_vars = []
 
             if isinstance(passes, list):
                 pass_list = passes
@@ -2456,10 +2458,10 @@ class RenderHandlerMixin:
                 else:
                     continue
 
-                # These values become Python source that a Python LOP cooks,
-                # so each is checked against a plain-name pattern and quoted
-                # with repr(). A name with anything else is refused, never
-                # rewritten: nothing is created for any pass.
+                # These values reach a Python LOP's code (as data, through
+                # parm_code). Each is still checked against a plain-name
+                # pattern: a name with anything else is refused, never
+                # rewritten, and nothing is created for any pass.
                 for label, value, pattern in (
                         ("pass name", pass_name, _PASS_NAME_RE),
                         ("source name", source_name, _SOURCE_NAME_RE),
@@ -2480,12 +2482,7 @@ class RenderHandlerMixin:
                 safe_name = pass_name.replace("/", "_").replace(" ", "_")
                 prim_path = f"/Render/rendersettings/{safe_name}"
 
-                lines.append("# Render var")
-                lines.append(f"rv = UsdRender.Var.Define(stage, {prim_path!r})")
-                lines.append(f"rv.GetSourceNameAttr().Set({source_name!r})")
-                lines.append(f"rv.GetDataTypeAttr().Set({data_type!r})")
-                lines.append(f"rv.GetSourceTypeAttr().Set({source_type!r})")
-                lines.append("")
+                render_vars.append([prim_path, source_name, data_type, source_type])
 
                 created_passes.append({
                     "name": pass_name,
@@ -2494,7 +2491,15 @@ class RenderHandlerMixin:
                     "data_type": data_type,
                 })
 
-            code = "\n".join(lines)
+            lines += [
+                "# Render vars",
+                "for _path, _source, _data, _kind in ARGS['render_vars']:",
+                "    rv = UsdRender.Var.Define(stage, _path)",
+                "    rv.GetSourceNameAttr().Set(_source)",
+                "    rv.GetDataTypeAttr().Set(_data)",
+                "    rv.GetSourceTypeAttr().Set(_kind)",
+            ]
+            code = parm_code("\n".join(lines), {"render_vars": render_vars})
 
             # Create Python LOP then set code and force-cook inside undo
             # group so the pxr imports are validated before the undo exits.

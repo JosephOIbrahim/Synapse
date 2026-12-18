@@ -87,6 +87,22 @@ def test_server_lifecycle():
     return True
 
 
+#: Seconds to wait for the connection, for each reply and for the close. A
+#: server that never answers (seen on 22.0.429: ws.recv() waited for 64
+#: minutes) now fails the test instead of hanging the run.
+_WS_TIMEOUT = 30.0
+
+
+async def _recv_json(ws, what):
+    """The next message as JSON, or a test failure after ``_WS_TIMEOUT`` s."""
+    try:
+        raw = await asyncio.wait_for(ws.recv(), timeout=_WS_TIMEOUT)
+    except asyncio.TimeoutError:
+        pytest.fail("no reply to %s within %.0f s from the hwebserver WebSocket"
+                    % (what, _WS_TIMEOUT))
+    return json.loads(raw)
+
+
 def test_websocket_roundtrip():
     """Test full WebSocket roundtrip: connect -> send command -> receive response."""
     import websockets
@@ -102,7 +118,8 @@ def test_websocket_roundtrip():
 
     async def _test():
         uri = f"ws://localhost:{PORT}/synapse"
-        async with websockets.connect(uri) as ws:
+        async with websockets.connect(uri, open_timeout=_WS_TIMEOUT,
+                                      close_timeout=_WS_TIMEOUT) as ws:
             # Send ping command
             command = json.dumps({
                 "type": "ping",
@@ -113,7 +130,7 @@ def test_websocket_roundtrip():
                 "protocol_version": "4.0.0",
             })
             await ws.send(command)
-            response = json.loads(await ws.recv())
+            response = await _recv_json(ws, "ping")
 
             assert response["id"] == "test_ping_001", f"ID mismatch: {response['id']}"
             assert response["success"] is True, f"Ping failed: {response}"
@@ -130,7 +147,7 @@ def test_websocket_roundtrip():
                 "protocol_version": "4.0.0",
             })
             await ws.send(command)
-            response = json.loads(await ws.recv())
+            response = await _recv_json(ws, "get_scene_info")
 
             assert response["success"] is True, f"get_scene_info failed: {response}"
             assert "hip_file" in response["data"]

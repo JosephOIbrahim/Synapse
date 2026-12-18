@@ -52,6 +52,7 @@ except ImportError:  # pragma: no cover -- the no-hou test environment
 
 from ..core.errors import (HoudiniUnavailableError, NodeNotFoundError, SynapseError,
                            SynapseUserError)
+from ..core.parm_code import parm_code
 from .handler_helpers import undo_receipt
 
 UNDO_LABEL = "SYNAPSE: light by role"
@@ -144,26 +145,27 @@ def resolve_subject(subject: str, prim_paths: List[str]) -> str:
 
 
 def links_code(subject_path: str) -> str:
-    """The light_links node's code. Prim paths only; no backslash, $ or backtick."""
+    """The light_links node's code. The subject is a prim path, carried as data
+    (parm_code): Houdini expands the parm before Python runs it."""
     if not _PRIM_PATH.fullmatch(subject_path):
         raise SynapseUserError("The subject path holds characters a prim path cannot")
     set_paths = [p for _, p in SET_LIGHTS]
     hero_paths = [p for _, p in HERO_LIGHTS]
-    return "\n".join([
-        "# Written by SYNAPSE (light by role). Set lights skip the subject;",
-        "# hero lights light only the subject; the fill dome lights everything.",
+    return parm_code("\n".join([
         "from pxr import Sdf, UsdLux",
         "stage = hou.pwd().editableStage()",
-        f"SUBJECT = Sdf.Path({subject_path!r})",
-        f"for path in {set_paths!r}:",
+        "SUBJECT = Sdf.Path(ARGS['subject'])",
+        "for path in ARGS['set_lights']:",
         "    links = UsdLux.LightAPI(stage.GetPrimAtPath(path)).GetLightLinkCollectionAPI()",
         "    links.CreateIncludeRootAttr(True)",
         "    links.GetExcludesRel().SetTargets([SUBJECT])",
-        f"for path in {hero_paths!r}:",
+        "for path in ARGS['hero_lights']:",
         "    links = UsdLux.LightAPI(stage.GetPrimAtPath(path)).GetLightLinkCollectionAPI()",
         "    links.CreateIncludeRootAttr(False)",
         "    links.GetIncludesRel().SetTargets([SUBJECT])",
-    ]) + "\n"
+    ]), {"subject": subject_path, "set_lights": set_paths, "hero_lights": hero_paths},
+        preamble="# Written by SYNAPSE (light by role). Set lights skip the subject;\n"
+                 "# hero lights light only the subject; the fill dome lights everything.")
 
 
 def check_links(stage, subject_path: str, witness: Optional[str]) -> List[str]:

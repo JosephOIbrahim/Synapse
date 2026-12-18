@@ -306,6 +306,12 @@ if HWEBSERVER_AVAILABLE:
     @hwebserver.apiFunction("synapse")
     def set_parm(request, node: str, parm: str, value=None):
         """Set a parameter value."""
+        # Legacy /api setters do not cross the main command registry.
+        from .expansion_guard import check_value
+        try:
+            check_value(value)
+        except ValueError as exc:
+            raise hwebserver.APIError(str(exc)) from exc
         _ensure_session()
         n = hou.node(node)
         if n is None:

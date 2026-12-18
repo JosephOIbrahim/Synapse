@@ -264,7 +264,17 @@ def tuple_mismatches(text: str, calls) -> List[str]:
 
 
 def _changes_scene(name) -> bool:
-    return isinstance(name, str) and not name.startswith(READ_ONLY_PREFIXES)
+    """Not a read: no read-only prefix, and the tool registry does not mark it
+    read-only (synapse_assess_render_ready, synapse_render_farm_status and
+    synapse_render_processes only read; cops_analyze_render is marked so but
+    force-cooks, and the panel's model is refused it)."""
+    if not isinstance(name, str) or name.startswith(READ_ONLY_PREFIXES):
+        return False
+    try:
+        from synapse.panel.decision_log import classify_tool
+    except ImportError:  # the prefix answer stands
+        return True
+    return classify_tool(name) != "read_only"
 
 
 def done_after_error(text: str, calls) -> bool:
@@ -399,14 +409,53 @@ def display_mismatches(text: str, calls) -> List[str]:
     return []
 
 
+def retry_blocked(call):
+    """A panel veto never reached Houdini. Keep the earlier edit's status."""
+    result = call.get("result")
+    return (call.get("is_error") is True and isinstance(result, dict)
+            and result.get("outcome") == "retry_blocked"
+            and result.get("dispatched") == "no"
+            and result.get("reason") == "unconfirmed_solaris_translation")
+
+
+def _receipt_call(call):
+    """Resolve a lost gateway reply without crediting an unconfirmed write.
+
+    Success and denial retain their original evidence. A malformed or nested
+    gateway request supplies no evidence of an attempted scene change.
+    """
+    result = call.get("result")
+    if (call.get("name") != "synapse_call_tool" or call.get("is_error") is not True
+            or not isinstance(result, dict) or result.get("outcome") != "unknown_outcome"):
+        return call
+    from synapse.panel.progress_watch import effective_call
+    name, args = effective_call(call)
+    if name in NO_BACKING_TOOLS:
+        return dict(call, name=None)
+    return dict(call, name=name, input=args)
+
+
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
-    "done_after_error": [..]}``."""
-    calls = request_calls(messages)
+    "done_after_error": [..], "done_after_unknown": [..], "uncertain_actions": [..]}``."""
+    history = request_calls(messages)
+    calls = [_receipt_call(call) for call in history if not retry_blocked(call)]
     succeeded = [c.get("name") for c in calls if c.get("is_error") is False]
     findings: Dict[str, list] = {}
+    if len(calls) != len(history) and _DONE_RE.search(text or ""):
+        findings["retry_blocked"] = ["unconfirmed_solaris_translation"]
     unbacked = unbacked_claims(text, succeeded)
+    # A missing acknowledgement is not evidence of an absent edit. Match the
+    # uncertainty to its own action without excusing unrelated claims.
+    unknown = [c.get("name") for c in calls
+               if c.get("is_error") is True and isinstance(c.get("result"), dict)
+               and c["result"].get("outcome") == "unknown_outcome"
+               and _changes_scene(c.get("name"))]
+    uncertain = [a for a in unbacked if any(_could_back(a, op) for op in unknown)]
+    if uncertain:
+        findings["uncertain_actions"] = uncertain
+        unbacked = [a for a in unbacked if a not in uncertain]
     if unbacked:
         findings["unbacked"] = unbacked
     tuples = tuple_mismatches(text, calls)
@@ -417,7 +466,9 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
         findings["display"] = display
     if done_after_error(text, calls):
         last = [c for c in calls if _changes_scene(c.get("name"))][-1]
-        findings["done_after_error"] = [last.get("name")]
+        result = last.get("result")
+        unknown = isinstance(result, dict) and result.get("outcome") == "unknown_outcome"
+        findings["done_after_unknown" if unknown else "done_after_error"] = [last.get("name")]
     return findings
 
 
@@ -427,10 +478,19 @@ def reply_note(text: str, messages) -> Optional[str]:
     lines = []
     if findings.get("unbacked"):
         lines.append(claim_note(findings["unbacked"]).strip())
+    if findings.get("uncertain_actions"):
+        words = " or ".join(_WORDS[a] for a in findings["uncertain_actions"])
+        lines.append("The reply says nodes were %s. This was not confirmed. "
+                     "Check the network before trying again." % words)
     for sentence in findings.get("tuples", ()):
         lines.append("Check: %s." % sentence)
     for sentence in findings.get("display", ()):
         lines.append("Check: %s. Look at the network before relying on it." % sentence)
+    if findings.get("done_after_unknown") and not findings.get("uncertain_actions"):
+        lines.append("The reply says the work is done. The last edit returned no confirmation. "
+                     "Check the current value before trying again.")
+    if findings.get("retry_blocked") and not findings.get("done_after_unknown"):
+        lines.append("The retry was blocked before dispatch. Check the original move in Houdini.")
     if findings.get("done_after_error"):
         lines.append("Check: the reply says it is done, but the last change in this "
                      "request (%s) failed. Look at the node before relying on it."

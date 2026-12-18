@@ -70,6 +70,81 @@ def test_a_failed_builder_is_a_flag_and_never_a_credit():
 
 def test_reads_stay_uncredited():
     """The trail's read-only twin measures and writes nothing: no receipt."""
-    for tool in ("synapse_spatial_path", "houdini_stage_info", "houdini_query_prims"):
+    for tool in ("synapse_spatial_path", "houdini_stage_info", "houdini_query_prims",
+                 # carry "render" and are registry read_only (the panel's
+                 # model is refused cops_analyze_render, which force-cooks):
+                 "synapse_assess_render_ready", "synapse_render_farm_status",
+                 "synapse_render_processes", "cops_analyze_render"):
         credit, _flags, _paths = _evidence([(tool, "ok", "")])
         assert credit == [], tool
+
+
+def test_a_turn_that_ends_on_an_error_still_shows_its_receipt():
+    """The worker builds last_turn_check on the error path too (stop_reason
+    "error"); the panel used to show only "We hit a snag" and hide what the
+    turn made before the stop, with its REVERT."""
+    from unittest.mock import MagicMock
+    receipt = MagicMock()
+    fake = SimpleNamespace(
+        sender=lambda: None, _task_connection=None,
+        _worker=SimpleNamespace(get_terminal_messages=lambda: None),
+        _set_thinking=lambda on: None, _streaming_started=False,
+        _chat=SimpleNamespace(append_system_message=lambda text: None),
+        _set_busy=lambda busy: None, _show_turn_end_receipt=receipt,
+        _refresh_token_surfaces=lambda: None, _refresh_engine_selector=lambda: None,
+        _conversation_rebind_pending=False)
+    SynapsePanel._on_error(fake, "boom")
+    receipt.assert_called_once_with()
+
+
+def test_a_turn_that_never_started_shows_no_receipt():
+    """_start_worker can fail before a worker exists: no receipt then, or it
+    would show the previous turn's credit again."""
+    from unittest.mock import MagicMock
+    receipt = MagicMock()
+    fake = SimpleNamespace(
+        sender=lambda: None, _task_connection=None, _worker=None,
+        _set_thinking=lambda on: None, _streaming_started=False,
+        _chat=SimpleNamespace(append_system_message=lambda text: None),
+        _set_busy=lambda busy: None, _show_turn_end_receipt=receipt,
+        _refresh_token_surfaces=lambda: None, _refresh_engine_selector=lambda: None,
+        _conversation_rebind_pending=False)
+    SynapsePanel._on_error(fake, "boom")
+    receipt.assert_not_called()
+
+
+@pytest.mark.parametrize("with_credit", [True, False])
+def test_lost_reply_withholds_badge_and_revert_even_after_a_confirmed_edit(monkeypatch, with_credit):
+    from unittest.mock import MagicMock
+    from synapse.panel import capability_view as cv, turn_revert
+    from synapse.panel import synapse_panel as panel_module
+
+    monkeypatch.setattr(cv, "scene_readback", lambda *_: None)
+    monkeypatch.setattr(panel_module.c, "repolish", lambda widget: None)
+    before = ("Artist: setup",)
+    after = ("SYNAPSE: second", "SYNAPSE: first") + before
+    undo = MagicMock()
+    undo.areEnabled.return_value = True
+    undo.undoLabels.return_value = after
+    monkeypatch.setattr(turn_revert, "hou_undos", lambda: undo)
+    panel = SimpleNamespace(
+        _turn_undo_before=before, _turn_undo_after=after, _receipt_stamp=MagicMock(),
+        _receipt_badge=MagicMock(), _receipt_revert=MagicMock(), _turn_receipt=MagicMock(),
+        _sync_consent_slot=MagicMock(), _show_turn_receipt=MagicMock(), _chat=MagicMock(),
+        _hide_turn_receipt=MagicMock(), _set_face=MagicMock(), _send=MagicMock())
+    record = dict(version=1, state="changed" if with_credit else "failed",
+                  changed=["/stage/fill"] if with_credit else [],
+                  failed=[{"tool": "houdini_set_parm", "node": "/stage/key",
+                           "unconfirmed": True, "later_read": {"parm": "tx", "value": 3}}])
+    credit = [("DECISION", "houdini_set_parm", "")] if with_credit else []
+    SynapsePanel._fill_turn_receipt(panel, credit, record)
+    assert "Edit unconfirmed" in panel._receipt_stamp.setText.call_args.args[0]
+    assert "returned 3" in panel._receipt_stamp.setText.call_args.args[0]
+    panel._receipt_badge.hide.assert_called_once()
+    panel._receipt_revert.hide.assert_called_once()
+    panel._show_turn_receipt.assert_not_called()
+    assert panel._turn_undo_after is None
+    assert SynapsePanel._on_revert(panel) is False
+    assert SynapsePanel._on_revert(panel, "set_parm") is False
+    panel._send.assert_not_called()
+    undo.performUndo.assert_not_called()

@@ -48,9 +48,14 @@ class RecipeStep:
         payload = {}
         for key, value in sorted(self.payload_template.items()):
             if isinstance(value, str):
-                # Replace $var.field references first
+                # Replace $var.field references first. Only the "$" keys a
+                # step's output_var made: a plain parameter (``parent``) is
+                # filled by format() below, through its placeholder and its
+                # !r conversion, never by text search over the template.
                 resolved = value
                 for var_key in sorted(variables.keys(), key=len, reverse=True):
+                    if not var_key.startswith("$"):
+                        continue
                     resolved = resolved.replace(var_key, str(variables[var_key]))
                 # Then standard {param} placeholders
                 if "{" in resolved:

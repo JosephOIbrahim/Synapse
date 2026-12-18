@@ -90,7 +90,11 @@ def ws_bridge_module():
             mod = importlib.import_module(modname)
         except Exception:
             return False
-        return isinstance(getattr(mod, "QThread", None), type)
+        # File-backed only (qt_stub_window.capture_real_qt's rule): a stub
+        # another file planted can carry a class QThread and still lack
+        # QMetaObject, so a class alone is not evidence of real Qt.
+        return (isinstance(getattr(mod, "QThread", None), type)
+                and getattr(mod, "__file__", None) is not None)
 
     real_qt = _is_genuine_qt("PySide6.QtCore") or _is_genuine_qt("PySide2.QtCore")
 

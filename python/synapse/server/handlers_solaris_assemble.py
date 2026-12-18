@@ -353,6 +353,15 @@ class SolarisAssembleMixin:
             raise ValueError("nodes must be a list of node paths")
         if len(node_paths) != len(set(node_paths)):
             raise ValueError("Each assembly node path must be unique")
+        # aov_passes is forwarded to configure_render_passes, which also takes
+        # dicts with a free source_name. The schema here says pass names, so
+        # anything but a name (or a comma-separated string of them) is refused.
+        if aov_passes is not None and not isinstance(aov_passes, str) and (
+                not isinstance(aov_passes, list)
+                or any(not isinstance(item, str) for item in aov_passes)):
+            raise ValueError(
+                "aov_passes must be a list of pass names (strings), such as "
+                "['beauty', 'diffuse']; nothing was assembled")
 
         from .main_thread import run_on_main
 

@@ -204,7 +204,8 @@ def test_tool_call_cut_off_after_text_is_said(claude_worker_module, ledger_path,
     w._conversation_loop("key")
     said = " ".join(str(c.args[0]) for c in w.token_received.emit.call_args_list)
     assert "synapse_solaris_build_graph" in said
-    assert "nothing changed in Houdini" in said
+    # Only the cut call is named: earlier rounds of the turn may have acted.
+    assert "that call changed nothing in Houdini" in said
     assert _last_row(ledger_path)["outcome"] == "truncated"
     # The unexecuted call is not replayed; the text the artist saw is kept.
     last = w._messages[-1]

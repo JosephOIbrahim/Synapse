@@ -28,6 +28,7 @@ _base = Path(__file__).resolve().parent.parent / "python" / "synapse"
 # R307: plants each namespace package AND binds it on its parent, so
 # sys.modules['synapse.x'] and the attribute synapse.x stay the same object.
 import pkgbootstrap  # noqa: E402  (tests/ is on sys.path under pytest)
+from parm_view import inline_args  # noqa: E402
 
 for mod_name, mod_path in [
     ("synapse", _base),
@@ -216,7 +217,7 @@ class TestManageVariantSet:
         assert result["default_selection"] == "red"
         assert result["node"] == "/stage/vset_color"
 
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "AddVariantSet" in code
         assert "'red'" in code
         assert "'blue'" in code
@@ -237,7 +238,7 @@ class TestManageVariantSet:
 
         assert result["variant"] == "blue"
         assert result["variant_set"] == "color"
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "SetVariantSelection" in code
         assert "'blue'" in code
 
@@ -334,7 +335,7 @@ class TestManageCollection:
         assert result["includes"] == ["/World/lights/key", "/World/lights/fill"]
         assert result["expansion_rule"] == "expandPrims"
 
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "CollectionAPI.Apply" in code
         assert "'/World/lights/key'" in code
         assert "'/World/lights/fill'" in code
@@ -352,7 +353,7 @@ class TestManageCollection:
         })
 
         assert result["excludes"] == ["/World/geo/hidden"]
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "GetExcludesRel" in code
         assert "'/World/geo/hidden'" in code
 
@@ -369,7 +370,7 @@ class TestManageCollection:
         })
 
         assert result["action"] == "add"
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "AddTarget" in code
         assert "'/World/lights/rim'" in code
 
@@ -386,7 +387,7 @@ class TestManageCollection:
         })
 
         assert result["action"] == "remove"
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "RemoveTarget" in code
 
     def test_invalid_action_raises(self, handler):
@@ -483,7 +484,7 @@ class TestConfigureLightLinking:
         assert result["action"] == "include"
         assert result["geo_paths"] == ["/World/geo/hero", "/World/geo/ground"]
 
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "GetLightLinkCollectionAPI" in code
         assert "ClearTargets" in code
         assert "'/World/geo/hero'" in code
@@ -499,7 +500,7 @@ class TestConfigureLightLinking:
             "geo_paths": ["/World/geo/bg"],
         })
 
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "GetExcludesRel" in code
         assert "'/World/geo/bg'" in code
 
@@ -513,7 +514,7 @@ class TestConfigureLightLinking:
             "geo_paths": ["/World/geo/hero"],
         })
 
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "GetShadowLinkCollectionAPI" in code
         assert "ClearTargets" in code
 
@@ -527,7 +528,7 @@ class TestConfigureLightLinking:
             "geo_paths": ["/World/geo/glass"],
         })
 
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "GetShadowLinkCollectionAPI" in code
         assert "GetExcludesRel" in code
 
@@ -542,7 +543,7 @@ class TestConfigureLightLinking:
 
         assert result["action"] == "reset"
         assert "geo_paths" not in result
-        code = py_lop.parm.return_value.set.call_args[0][0]
+        code = inline_args(py_lop.parm.return_value.set.call_args[0][0])
         assert "ClearTargets" in code
         assert "AddTarget(Sdf.Path('/'))" in code
 

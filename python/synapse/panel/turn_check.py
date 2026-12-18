@@ -18,7 +18,8 @@ Shape (``version`` 1)::
      "set": [{"node", "parm", "value", "asked", "landed"}],
                                          # first SET_CAP, in call order
      "landed_differently": [{"node", "parm", "asked", "landed"}],
-     "failed": [{"tool", "node", "why"}],
+                                         # or one call-level entry, see below
+     "failed": [{"tool", "node", "why"}],  # unconfirmed marks lost edit replies
      "unbacked": claim_check.reply_findings(reply_text, messages) or {},
      "source": "calls"}
 
@@ -64,6 +65,12 @@ State rule, first match wins:
    landed as asked (or was not read back); a call whose every entry landed
    differently is in ``landed_differently`` instead.
 4. ``unchanged``.
+
+A ``parms`` call the handler says missed, whose result cannot say which parm
+(a receipt without per-element verdicts, two or more token/index pairs left
+open), adds ONE call-level entry to ``landed_differently``:
+``{"node", "parm": "a or b", "asked": [..], "landed": [..], "one_of": True}``,
+so the turn still warns without blaming a parm that may have landed.
 
 ``build_turn_check`` never raises: on input it cannot read it returns the
 record with empty lists.
@@ -188,7 +195,10 @@ def _set_entries(tool_input, result) -> List[Dict]:
     ``landed`` is None when the result has no read-back. ``as_asked`` is the
     handler's own verdict where the result has it (``mismatch``, decided by
     parm_authored._readback), else _readback's comparison applied here
-    (see _landed_as_asked). 2026-12-12, run 26481e: resolutionMenu asked
+    (see _landed_as_asked). In the ``parms`` form the receipt read-back's
+    per-element ``match`` list (_element_verdicts) decides each row when the
+    result has it; a receipt without it keeps the guess below.
+    2026-12-12, run 26481e: resolutionMenu asked
     "1600 900 1" and read back "8192 8192 1"; the row said it was set.
     """
     result = result if isinstance(result, dict) else {}
@@ -201,11 +211,14 @@ def _set_entries(tool_input, result) -> List[Dict]:
     parms = result.get("parms")
     if isinstance(parms, dict) and parms:
         landed = _split_observed(parms, result)
+        per_parm = _element_verdicts(parms, result)
         out = []
         for k, v in parms.items():
             got = landed.get(k) if landed is not None else None
             if verdict is False:
                 same = True
+            elif per_parm is not None and per_parm.get(k) is not None:
+                same = per_parm[k]  # the handler's own per-element answer
             elif got is None:
                 same = None if verdict is None else False
             elif _menu_pair(v, got):
@@ -239,6 +252,28 @@ def _set_entries(tool_input, result) -> List[Dict]:
     return []
 
 
+def _call_level_miss(entries, result):
+    """One ``landed_differently`` entry for a missed ``parms`` call no row
+    accounts for, or None.
+
+    The handler said the call missed (``mismatch`` True), no row says which
+    parm, and two or more rows are token/index pairs only the menu can judge
+    (a receipt written before the read-back named its elements). A lone pair
+    is already the miss (_set_entries). Review S3 addendum, 2026-12-13."""
+    if not (isinstance(result, dict) and result.get("mismatch") is True
+            and len(entries) > 1):
+        return None
+    open_pairs = [e for e in entries
+                  if "as_asked" not in e and e.get("landed") is not None]
+    if len(open_pairs) < 2:
+        return None
+    return {"node": open_pairs[0]["node"],
+            "parm": " or ".join(str(e["parm"]) for e in open_pairs),
+            "asked": [e["asked"] for e in open_pairs],
+            "landed": [e["landed"] for e in open_pairs],
+            "one_of": True}
+
+
 def _entry(node, parm, asked, landed, same):
     entry = {"node": node, "parm": parm, "value": asked, "asked": asked, "landed": landed}
     if same is not None:
@@ -262,7 +297,38 @@ def _split_observed(parms, result):
     of names equal to it, or starting with it (``res_override`` ->
     ``res_overridex``, ``res_overridey``). One component reads back as a
     value, several as a list."""
-    observed = result.get("observed")
+    return _split_along_wrote(parms, result.get("observed"), result)
+
+
+def _element_verdicts(parms, result):
+    """``{parm: True | False | None}`` from the receipt read-back's per-element
+    ``match`` list (parm_authored._readback ``elements``), or None when the
+    result has no such list (a receipt written before it existed).
+
+    A parm with several components missed when any component did, landed
+    when all did, and has no verdict otherwise."""
+    receipt = result.get("receipt")
+    readback = receipt.get("readback") if isinstance(receipt, dict) else None
+    elements = readback.get("elements") if isinstance(readback, dict) else None
+    if not isinstance(elements, list) or not elements:
+        return None
+    flags = [e.get("match") if isinstance(e, dict) else None for e in elements]
+    flags = [f if isinstance(f, bool) else None for f in flags]
+    split = _split_along_wrote(parms, flags, result)
+    if split is None:
+        return None
+    out = {}
+    for key, got in split.items():
+        got = got if isinstance(got, list) else [got]
+        out[key] = (False if any(f is False for f in got)
+                    else True if all(f is True for f in got) else None)
+    return out
+
+
+def _split_along_wrote(parms, flat, result):
+    """A flat per-component list split into ``{parm: value or list}`` along
+    ``authored.wrote`` (see _split_observed), or None when it does not fit."""
+    observed = flat
     authored = result.get("authored")
     wrote = authored.get("wrote") if isinstance(authored, dict) else None
     if not (isinstance(observed, list) and isinstance(wrote, list)
@@ -376,27 +442,58 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
         except TypeError:
             record["made"] = []
 
-        from synapse.panel.claim_check import request_calls
+        from synapse.panel.claim_check import request_calls, retry_blocked
         last_changing = None
+        pending = None
         for call in request_calls(messages):
+            if retry_blocked(call):
+                record["retry_blocked"] = True
+                continue
             name, tool_input = _effective(call)
             if not isinstance(name, str):
                 continue
             result = call.get("result")
             if _changes_scene(name):
                 last_changing = call
+                if pending is not None:
+                    pending[0].pop("later_read", None)
+                    pending = None
+            elif pending is not None and name == "houdini_get_parm":
+                # A later scalar observation can describe the value, never who
+                # changed it. Require both the request and reply to identify it.
+                entry, parm = pending
+                if tool_input.get("node") == entry["node"] and tool_input.get("parm") == parm:
+                    entry.pop("later_read", None)
+                    if (call.get("is_error") is False and isinstance(result, dict)
+                            and result.get("node") == entry["node"] and result.get("parm") == parm
+                            and result.get("is_tuple") is False
+                            and type(result.get("value")) in (int, float)
+                            and float("-inf") < result["value"] < float("inf")):
+                        entry["later_read"] = {"parm": parm, "value": result["value"]}
             if call.get("is_error") is True:
                 node = ""
                 for key in _FAILED_NODE_KEYS:
                     node = _path(tool_input.get(key))
                     if node:
                         break
-                record["failed"].append({"tool": name, "node": node, "why": _why(result)})
+                entry = {"tool": name, "node": node, "why": _why(result)}
+                if (isinstance(result, dict) and result.get("outcome") == "unknown_outcome"
+                        and _changes_scene(name)):
+                    entry["unconfirmed"] = True
+                    parm = tool_input.get("parm")
+                    if (name == "houdini_set_parm" and node.startswith("/")
+                            and isinstance(parm, str) and parm and isinstance(tool_input.get("node"), str)
+                            and tool_input["node"] == node):
+                        pending = entry, parm
+                record["failed"].append(entry)
                 continue
             if call.get("is_error") is not False:
                 continue        # no result came back: neither failed nor landed
             entries = _set_entries(tool_input, result) if name in SET_TOOLS else []
             off = [e for e in entries if e.get("as_asked") is False]
+            one_of = _call_level_miss(entries, result) if not off else None
+            if one_of is not None and len(record["landed_differently"]) < SET_CAP:
+                record["landed_differently"].append(one_of)
             for e in off:
                 if len(record["landed_differently"]) < SET_CAP:
                     record["landed_differently"].append(

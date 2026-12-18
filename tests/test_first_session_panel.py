@@ -26,7 +26,8 @@ def fixture_panel():
     connection = SimpleNamespace(spec=spec, facts=ConnectionFacts(spec),
                                  provider=SimpleNamespace(resolve_key=lambda: "test-key"),
                                  release=Mock(), revoke=Mock())
-    methods = panel_methods("_send", "_on_submit", "_sync_attachment_button")
+    methods = panel_methods("_send", "_on_submit", "_sync_attachment_button",
+                            "_show_turn_end_receipt")
     panel = SimpleNamespace(
         _worker=None, _input=Mock(), _attach_btn=Mock(), _pending_context=["/stage/light"],
         _messages=[{"role": "user", "content": "earlier"}], _chat=Mock(),
@@ -41,6 +42,8 @@ def fixture_panel():
     panel._input.toPlainText.return_value = "My unfinished prompt"
     panel._send = lambda text: methods["_send"](panel, text)
     panel._sync_attachment_button = methods["_sync_attachment_button"].__get__(panel)
+    # The real receipt step _on_done runs (inline in _on_done before 5.105.8).
+    panel._show_turn_end_receipt = methods["_show_turn_end_receipt"].__get__(panel)
     return panel, connection, methods
 
 
@@ -356,3 +359,51 @@ def test_connect_starts_the_bridge_on_the_port_clients_look_for(monkeypatch, env
     panel_methods("_on_connect")["_on_connect"](panel)
     assert started == [expected]
     assert (":%d" % expected) in panel._announce_bridge.call_args[0][0]
+
+
+@pytest.mark.parametrize("request_text", [
+    "Raise only the key’s Exposure by half a stop, once. Verify the result. Keep everything else unchanged.",
+    "Set /stage/key light_exposure to 1.0.",
+    "Could you brighten the key by 0.5 stops?",
+    "Can you check and then raise exposure?",
+])
+def test_exposure_refused_at_submit_before_connection_or_history(request_text):
+    panel, _, methods = fixture_panel()
+    before = list(panel._messages)
+    panel._allow_connection.return_value = True
+    for text in (request_text, "Try that again.", "Repeat my last edit.", "Do it again"):
+        panel._input.toPlainText.return_value = text
+        methods["_on_submit"](panel)
+        panel._prepare_connection.assert_not_called()
+        panel._start_worker.assert_not_called()
+        panel._chat.append_user_message.assert_not_called()
+        panel._hide_turn_receipt.assert_not_called()
+        panel._input.clear.assert_not_called()
+        assert panel._pending_context == ["/stage/light"]
+        assert panel._messages == before
+        assert "Exposure" in panel._chat.append_system_message.call_args.args[0]
+    # A separate, supported action may still start.
+    assert panel._send("Move /stage/key by two units along X.")
+    panel._start_worker.assert_called_once()
+    assert panel._last_request_text == "Move /stage/key by two units along X."
+
+
+def test_exposure_question_preserves_connection_permission():
+    panel, connection, _ = fixture_panel()
+    assert not panel._send("What is /stage/key Exposure now?")
+    panel._allow_connection.assert_called_once_with(connection)
+    panel._start_worker.assert_not_called()
+
+
+def test_unrelated_accepted_send_releases_only_the_generic_retry_hold():
+    panel, _, _ = fixture_panel()
+    assert not panel._send("Set key Exposure to 2.")
+    # A declined connection for another task never consumes the hold.
+    assert not panel._send("Make the box wider.")
+    assert not panel._send("Try again")
+    panel._prepare_connection.assert_called_once()
+    panel._allow_connection.return_value = True
+    assert panel._send("Model two stops on a bus line.")
+    assert panel._send("Do it again")
+    assert not panel._send("Raise Exposure by one stop.")
+    assert panel._start_worker.call_count == 2

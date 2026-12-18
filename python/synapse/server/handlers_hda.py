@@ -5,9 +5,11 @@ Handlers for Houdini Digital Asset (HDA) creation, parameter promotion,
 help documentation, and high-level packaging from AI prompts.
 """
 
+import keyword
 import os
+import re
 import time
-from typing import Dict
+from typing import Dict, Optional
 
 try:
     import hou
@@ -23,6 +25,46 @@ _VALID_CATEGORIES = frozenset({
     "Sop", "Object", "Driver", "Lop", "Top",
     "Dop", "Cop2", "Chop", "Vop", "Shop",
 })
+
+# A Houdini parameter name: ASCII letters, digits and underscores, not
+# starting with a digit. Checked with fullmatch, so no trailing newline.
+_PARM_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
+
+# The callback forms hda_promote_parm accepts: a function name in the HDA's
+# PythonModule, bare or as Houdini's own idiom ``hou.phm().name(kwargs)``.
+# Anything else is refused, so no caller text is ever written as Python.
+_CALLBACK_RE = re.compile(
+    r"(?:hou\.phm\(\)\.)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?:\((?P<args>kwargs)?\))?",
+    re.ASCII)
+
+
+def _promote_callback_script(callback) -> Optional[str]:
+    """The Python callback script for a promoted parm, built by SYNAPSE.
+
+    ``callback`` names a function in the HDA's PythonModule (``on_change``,
+    ``hou.phm().on_change(kwargs)`` or ``hou.phm().on_change()``). The script
+    written to the parm is generated here from that name alone; free Python
+    is refused. Returns None when no callback was asked for.
+    """
+    if callback is None or callback == "":
+        return None
+    match = _CALLBACK_RE.fullmatch(callback.strip()) if isinstance(callback, str) else None
+    # A dunder name (__import__, __class__, __builtins__) is a module or object
+    # internal, never a callback an artist wrote in the PythonModule.
+    if match is not None and (match.group("name").startswith("__")
+                              or keyword.iskeyword(match.group("name"))):
+        match = None
+    if match is None:
+        raise ValueError(
+            "The callback has to name a function in the HDA's Python module, "
+            "like 'on_change' or 'hou.phm().on_change(kwargs)'. Put the code "
+            "in that function (the HDA's PythonModule section) and pass its name."
+        )
+    name = match.group("name")
+    # A bare name gets Houdini's usual kwargs; an explicit call keeps its form.
+    has_call = callback.strip().endswith(")")
+    args = (match.group("args") or "") if has_call else "kwargs"
+    return "hou.phm().%s(%s)" % (name, args)
 
 
 class HdaHandlerMixin:
@@ -134,7 +176,9 @@ class HdaHandlerMixin:
             parm_name (str, required): Parameter name on the internal node.
             label (str): Optional label override for the promoted parameter.
             folder (str): Optional folder/tab name to place the parameter in.
-            callback (str): Optional Python callback script.
+            callback (str): Optional name of a function in the HDA's Python
+                module ('on_change' or 'hou.phm().on_change(kwargs)'). SYNAPSE
+                writes the callback script from the name; free Python is refused.
             conditions (dict): Optional visibility conditions.
         """
         if not HOU_AVAILABLE:
@@ -147,6 +191,17 @@ class HdaHandlerMixin:
         folder = resolve_param_with_default(payload, "folder", None)
         callback = resolve_param_with_default(payload, "callback", None)
         conditions = resolve_param_with_default(payload, "conditions", None)
+
+        # Checked before Houdini is touched: the promoted parm's name, and the
+        # callback script, which SYNAPSE builds from a function name.
+        promoted_name = f"{internal_node_name}_{parm_name}"
+        if not (isinstance(parm_name, str) and _PARM_NAME_RE.fullmatch(parm_name)
+                and _PARM_NAME_RE.fullmatch(promoted_name)):
+            raise ValueError(
+                f"'{promoted_name}' can't be a parameter name -- the internal node "
+                "and parameter names may use only letters, digits and underscores"
+            )
+        callback_script = _promote_callback_script(callback)
 
         from .main_thread import run_on_main
 
@@ -184,8 +239,7 @@ class HdaHandlerMixin:
             # Get the parameter template from the source
             source_template = source_parm.parmTemplate()
 
-            # Build the promoted parameter template
-            promoted_name = f"{internal_node_name}_{parm_name}"
+            # Build the promoted parameter template (name checked above)
             promoted_label = label or source_template.label()
 
             # Clone the template with the new name
@@ -193,8 +247,8 @@ class HdaHandlerMixin:
             promoted_template.setName(promoted_name)
             promoted_template.setLabel(promoted_label)
 
-            if callback:
-                promoted_template.setScriptCallback(callback)
+            if callback_script:
+                promoted_template.setScriptCallback(callback_script)
                 promoted_template.setScriptCallbackLanguage(
                     hou.scriptLanguage.Python
                 )

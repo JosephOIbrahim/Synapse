@@ -58,6 +58,7 @@ _usd_path = _root / "server" / "handlers_usd.py"
 # R307: plants each namespace package AND binds it on its parent, so
 # sys.modules['synapse.x'] and the attribute synapse.x stay the same object.
 import pkgbootstrap  # noqa: E402  (tests/ is on sys.path under pytest)
+from parm_view import inline_args  # noqa: E402
 
 for mod_name, mod_path in [
     ("synapse", _root),
@@ -119,9 +120,14 @@ def _setup_lop_mock(handler):
     return lop_node, parent, py_lop
 
 
+def _karma_code(*args, **kwargs):
+    """The karma visibility code, with its values read back in as literals."""
+    return inline_args(usd_mod._karma_visibility_pythonscript(*args, **kwargs))
+
+
 def _last_python_code(py_lop):
     """Extract the code string passed to py_lop.parm('python').set(code)."""
-    return py_lop.parm.return_value.set.call_args[0][0]
+    return inline_args(py_lop.parm.return_value.set.call_args[0][0])
 
 
 # ===========================================================================
@@ -131,37 +137,37 @@ def _last_python_code(py_lop):
 class TestKarmaVisibilityPythonscript:
     def test_returns_string_without_hou(self):
         # Must not raise / not import hou at call time.
-        code = usd_mod._karma_visibility_pythonscript("/World/asset")
+        code = _karma_code("/World/asset")
         assert isinstance(code, str)
         assert code  # non-empty
 
     def test_non_clobbering_guards_present(self):
-        code = usd_mod._karma_visibility_pythonscript("/World/asset")
+        code = _karma_code("/World/asset")
         # Purpose guarded by HasAuthoredValue, kind guarded by GetKind() truthiness.
         assert "HasAuthoredValue" in code
         assert "GetKind()" in code
         assert "if not" in code
 
     def test_purpose_default_value_and_api(self):
-        code = usd_mod._karma_visibility_pythonscript("/World/asset")
+        code = _karma_code("/World/asset")
         assert "GetPurposeAttr" in code
         assert "'default'" in code
         assert ".Set(" in code
 
     def test_kind_default_value_and_api(self):
-        code = usd_mod._karma_visibility_pythonscript("/World/asset")
+        code = _karma_code("/World/asset")
         assert "SetKind" in code
         assert "'component'" in code
         assert "ModelAPI" in code
 
     def test_default_prim_fallback_guarded(self):
-        code = usd_mod._karma_visibility_pythonscript("/World/asset")
+        code = _karma_code("/World/asset")
         assert "GetDefaultPrim" in code
         # Fallback is guarded on prim_path == '/'.
         assert "== '/'" in code
 
     def test_custom_values_reflected(self):
-        code = usd_mod._karma_visibility_pythonscript(
+        code = _karma_code(
             "/World/asset", purpose="render", kind="assembly"
         )
         assert "'render'" in code
@@ -169,7 +175,7 @@ class TestKarmaVisibilityPythonscript:
         assert "/World/asset" in code
 
     def test_editable_stage_used(self):
-        code = usd_mod._karma_visibility_pythonscript("/World/asset")
+        code = _karma_code("/World/asset")
         assert "editableStage" in code
         # pxr import lives INSIDE the emitted script, not at call time.
         assert "from pxr import" in code
@@ -384,6 +390,32 @@ class TestSetPayloadLoadstate:
         code = _last_python_code(py_lop)
         assert "stage.Load" in code
         assert "SetActive(True)" in code
+
+    @pytest.mark.parametrize("value,expected", [
+        (False, False), ("false", False), ("False", False), ("0", False),
+        ("no", False), ("off", False), (0, False),
+        (True, True), ("true", True), ("1", True), ("yes", True), (1, True)])
+    def test_active_reads_as_a_bool(self, handler, value, expected):
+        """``active`` is coerced the way modify_usd_prim coerces it: the
+        string "false" means False, in the code and in the result."""
+        _, _, py_lop = _setup_lop_mock(handler)
+        result = handler._handle_set_payload_loadstate({
+            "prim_path": "/World/heavy", "active": value})
+        assert "prim.SetActive(%s)" % expected in _last_python_code(py_lop)
+        assert result["active"] is expected
+
+    def test_crafted_active_string_is_inert(self, handler):
+        import ast
+        _, _, py_lop = _setup_lop_mock(handler)
+        handler._handle_set_payload_loadstate({
+            "prim_path": "/World/heavy",
+            "active": "True)\n__import__('os').system('echo x')\n_=(1",
+        })
+        code = _last_python_code(py_lop)
+        assert "__import__" not in code and "system" not in code
+        calls = [n.func.id for n in ast.walk(ast.parse(code))
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+        assert "__import__" not in calls
 
     def test_requires_some_change(self, handler):
         _setup_lop_mock(handler)

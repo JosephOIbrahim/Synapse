@@ -301,7 +301,7 @@ def _net_zero_words(credit):
             % _n("scene-changing call", len(calls)), "muted")
 
 
-def turn_row(record, readback=None, credit=None):
+def turn_row(record, readback=None, credit=None, warned=0):
     """The receipt line for a checked turn, as ``(text, tone, extra_rows)``.
 
     ``extra_rows`` are ``(path, words)`` rows for the receipt list (missing
@@ -310,12 +310,20 @@ def turn_row(record, readback=None, credit=None):
 
     ``credit`` (optional) is the turn's successful scene-changing calls, as
     ("DECISION", tool, detail) rows. On an "unchanged" record it keeps the
-    line from saying "no changes" when calls did run (_net_zero_words)."""
+    line from saying "no changes" when calls did run (_net_zero_words).
+
+    ``warned`` is the count of scene-changing calls that ran but reported
+    problems (missed parms, cook errors): the record has no field for them,
+    so the panel passes its dispatch-log count."""
     state = record.get("state")
     source = CHECKED_SCENE if readback is not None else CHECKED_CALLS
     parts, tone, rows = [], "ok", []
     made, changed = _paths(record.get("made")), _paths(record.get("changed"))
     failed = [f for f in (record.get("failed") or ()) if isinstance(f, dict)]
+    # A transport failure after dispatch is not evidence of a failed edit.
+    # Keep other call failures and observations, but never certify the turn.
+    unknown = [f for f in failed if f.get("unconfirmed") is True]
+    failed = [f for f in failed if f.get("unconfirmed") is not True]
     landed = [e for e in (record.get("landed_differently") or ()) if isinstance(e, dict)]
     # One row per (node, parm), and one count: the scene read-back speaks for
     # a parm when it has it (what the scene holds now); the calls' own
@@ -334,13 +342,14 @@ def turn_row(record, readback=None, credit=None):
         parts.append(_STOP_WORDS.get(record.get("stop_reason"), "Stopped"))
         tone = "warn"
     elif state == "failed":
-        parts.append(_failure_words(failed[0]) if failed else "SYNAPSE's calls failed")
+        if failed or not unknown:
+            parts.append(_failure_words(failed[0]) if failed else "SYNAPSE's calls failed")
         tone = "warn"
     elif state == "unchanged" and landed:
         # A write ran but read back something else: not "no changes".
         parts.append("SYNAPSE's changes did not land as asked")
         tone = "warn"
-    elif state == "unchanged":
+    elif state == "unchanged" and not unknown and not record.get("retry_blocked"):
         words = _net_zero_words(credit)
         text, tone = words or ("SYNAPSE made no changes this turn", "muted")
         parts.append(text)
@@ -378,10 +387,41 @@ def turn_row(record, readback=None, credit=None):
     if failed and state != "failed":
         parts.append("%s failed" % _n("call", len(failed)))
         tone = "warn"
-    if record.get("unbacked"):
-        parts.append("the reply claims work no call did")
+    claims = record.get("unbacked")
+    if claims:
+        # reply_findings keys: each says a different thing about the reply.
+        if not isinstance(claims, dict) or claims.get("unbacked"):
+            if isinstance(claims, dict) and claims.get("uncertain_actions"):
+                parts.append("the reply also claims work no call did (%s)" %
+                             ", ".join(claims["unbacked"]))
+            else:
+                parts.append("the reply claims work no call did")
+        if isinstance(claims, dict) and (claims.get("tuples") or claims.get("display")):
+            parts.append("the reply's values differ from what the calls read back")
+        if isinstance(claims, dict) and claims.get("done_after_error"):
+            parts.append("the reply says done; the last change failed")
         tone = "warn"
-    parts.append(source)
+    if isinstance(warned, int) and warned > 0:
+        parts.append("%s reported problems" % _n("call", warned))
+        tone = "warn"
+    if record.get("retry_blocked"):
+        parts.append("Retry blocked before dispatch. Check the original move in Houdini.")
+        tone = "warn"
+    if unknown:
+        parts.insert(0, "Edit unconfirmed." if record.get("retry_blocked") else
+                     "Edit unconfirmed. Check the scene before retrying.")
+        for entry in unknown:
+            reading = entry.get("later_read")
+            if (isinstance(reading, dict) and isinstance(reading.get("parm"), str)
+                    and type(reading.get("value")) in (int, float)
+                    and float("-inf") < reading["value"] < float("inf")):
+                parts.append("Later read of %s %s returned %s" % (
+                    entry.get("node"), reading["parm"], reading["value"]))
+        rows.extend((f.get("node") or "", (tool_words(f.get("tool")) or "edit") + " unconfirmed")
+                    for f in unknown)
+        tone = "warn"
+    elif not record.get("retry_blocked"):
+        parts.append(source)
     return (" · ".join(parts), tone, rows)
 
 

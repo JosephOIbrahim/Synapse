@@ -158,7 +158,12 @@ def test_fallback_timeout_branch_emits_reason(claude_worker_module, monkeypatch)
     errs = _error_emits(w)
     assert len(errs) == 1
     assert errs[0][2] != INPUT_ECHO
-    assert errs[0][2] == translate_tool_error(TOOL, result["content"])[:120]
+    # The model and ledger get typed uncertainty. The panel shows only the
+    # same human-readable reason, never a serialized object or the input echo.
+    detail = json.loads(result["content"])
+    assert detail["outcome"] == "unknown_outcome"
+    assert "STILL be running inside Houdini" in detail["error"]
+    assert errs[0][2] == translate_tool_error(TOOL, detail["error"])[:120]
 
 
 # ---------------------------------------------------------------------------

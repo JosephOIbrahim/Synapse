@@ -14,7 +14,7 @@ Features:
 Storage: $HIP/.synapse/
 
 Author: Joseph Ibrahim
-Version: 5.105.7
+Version: 5.105.8
 """
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ if _VENDOR_ABI_RISK:
 
 
 __title__ = "Synapse"
-__version__ = "5.105.7"
+__version__ = "5.105.8"
 __author__ = "Joseph Ibrahim"
 __license__ = "MIT"
 __product__ = "Synapse - AI-Houdini Bridge"

@@ -648,7 +648,7 @@ class TestConfigureRenderPasses:
         code_set_call.assert_called_once()
         code = code_set_call.call_args[0][0]
         assert "UsdRender.Var.Define" in code
-        assert "'/Render/rendersettings/beauty'" in code
+        assert [r[0] for r in _render_vars(code)] == ["/Render/rendersettings/beauty"]
 
     def test_clear_existing_flag(self, handler):
         """clear_existing=True adds stage cleanup code."""
@@ -716,10 +716,16 @@ class TestConfigureRenderPasses:
         assert by_name["crypto_asset"]["source_name"] == "crypto_asset"
 
 
+def _render_vars(code):
+    """The [prim, source, data type, source type] rows the pass code carries."""
+    from synapse.core.parm_code import parm_code_args
+    return [tuple(row) for row in parm_code_args(code)["render_vars"]]
+
+
 class TestRenderPassNamesNeverBecomeCode:
     """Pass values are written into a Python LOP's code. A value outside the
-    plain-name pattern is refused before any node is made; an accepted one is
-    written with repr()."""
+    plain-name pattern is refused before any node is made; an accepted one
+    travels as data (parm_code), never as code text."""
 
     CRAFTED = "x')\nimport os\n_=('"
 
@@ -740,7 +746,7 @@ class TestRenderPassNamesNeverBecomeCode:
             handler._handle_configure_render_passes({"passes": [self.CRAFTED]})
         parent.createNode.assert_not_called()
 
-    def test_accepted_values_are_repr_quoted(self, handler):
+    def test_accepted_values_travel_as_data(self, handler):
         import ast
         _, _, py_lop = self._mock(handler)
         handler._handle_configure_render_passes({"passes": [
@@ -748,11 +754,14 @@ class TestRenderPassNamesNeverBecomeCode:
             {"name": "diff_lpe", "source_name": "C<RD>.*L'\"", "data_type": "color3f",
              "source_type": "lpe"}]})
         code = py_lop.parm.return_value.set.call_args[0][0]
-        assert "rv.GetSourceNameAttr().Set('C')" in code
-        assert "UsdRender.Var.Define(stage, '/Render/rendersettings/my_pass_a')" in code
-        assert "Set('C<RD>.*L\\'\"')" in code
+        rows = _render_vars(code)
+        assert rows[0][1] == "C"
+        assert ("/Render/rendersettings/my_pass_a", "albedo", "color3f", "raw") in rows
+        assert rows[2][1] == "C<RD>.*L'\""
+        assert "C<RD>" not in code
         tree = ast.parse(code)
-        assert [n.names[0].name for n in tree.body if isinstance(n, ast.Import)] == ["hou"]
+        assert sorted(n.names[0].name for n in tree.body if isinstance(n, ast.Import)) == [
+            "base64", "hou"]
 
 
 def result_check(result, key, expected):
@@ -1107,8 +1116,8 @@ class TestRenderPassOrdinaryValuesUnchanged:
              "source_type": source_type}]})
         assert result["passes"][0]["source_name"] == source
         code = py_lop.parm.return_value.set.call_args[0][0]
-        assert f"rv.GetSourceNameAttr().Set('{source}')" in code
-        assert f"rv.GetSourceTypeAttr().Set('{source_type}')" in code
+        assert _render_vars(code) == [
+            ("/Render/rendersettings/aov_1", source, "color3f", source_type)]
 
     @pytest.mark.parametrize("data_type", ["color3f", "color4f", "float", "float2",
                                            "float3", "normal3f", "point3f", "vector3f", "int"])
@@ -1116,7 +1125,7 @@ class TestRenderPassOrdinaryValuesUnchanged:
         _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
         handler._handle_configure_render_passes({"passes": [
             {"name": "aov_1", "source_name": "N", "data_type": data_type}]})
-        assert f"rv.GetDataTypeAttr().Set('{data_type}')" in py_lop.parm.return_value.set.call_args[0][0]
+        assert _render_vars(py_lop.parm.return_value.set.call_args[0][0])[0][2] == data_type
 
     def test_every_preset_still_builds(self, handler):
         _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
@@ -1127,15 +1136,17 @@ class TestRenderPassOrdinaryValuesUnchanged:
         result = handler._handle_configure_render_passes({"passes": presets})
         assert result["pass_count"] == len(presets)
         code = py_lop.parm.return_value.set.call_args[0][0]
+        prims = [r[0] for r in _render_vars(code)]
         for name in presets:
-            assert f"UsdRender.Var.Define(stage, '/Render/rendersettings/{name}')" in code
+            assert f"/Render/rendersettings/{name}" in prims
 
     @pytest.mark.parametrize("name,prim", [("My Pass", "My_Pass"), ("fx/smoke", "fx_smoke"),
                                            ("aov2", "aov2")])
     def test_spaces_and_slashes_in_a_pass_name_still_become_underscores(self, handler, name, prim):
         _, _, py_lop = TestConfigureRenderPasses()._setup_lop_mock(handler)
         handler._handle_configure_render_passes({"passes": [{"name": name, "source_name": "C"}]})
-        assert f"'/Render/rendersettings/{prim}'" in py_lop.parm.return_value.set.call_args[0][0]
+        rows = _render_vars(py_lop.parm.return_value.set.call_args[0][0])
+        assert rows[0][0] == f"/Render/rendersettings/{prim}"
 
     @pytest.mark.parametrize("name", ["my-pass", "crypto.obj", "a:b"])
     def test_a_name_that_is_no_prim_name_is_refused_up_front(self, handler, name):

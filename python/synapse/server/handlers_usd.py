@@ -16,6 +16,7 @@ except ImportError:
     HOU_AVAILABLE = False
 
 from ..core.aliases import resolve_param, resolve_param_with_default, USD_PARM_ALIASES
+from ..core.parm_code import parm_code
 from .handler_helpers import (
     _HOUDINI_UNAVAILABLE, _safe_node_name, _wire_display, _is_resolver_uri,
     _path_warnings,
@@ -168,10 +169,10 @@ def _karma_visibility_pythonscript(
     Returns:
         Python source string suitable for a pythonscript LOP "python" parm.
     """
-    return "\n".join([
+    return parm_code("\n".join([
         "from pxr import Usd, UsdGeom",
         "stage = hou.pwd().editableStage()",
-        f"_prim_path = {repr(prim_path)}",
+        "_prim_path = ARGS['prim_path']",
         "if _prim_path == '/':",
         "    prim = stage.GetDefaultPrim()",
         "else:",
@@ -180,11 +181,11 @@ def _karma_visibility_pythonscript(
         "    imageable = UsdGeom.Imageable(prim)",
         "    purpose_attr = imageable.GetPurposeAttr()",
         "    if not purpose_attr.HasAuthoredValue():",
-        f"        purpose_attr.Set({repr(purpose)})",
+        "        purpose_attr.Set(ARGS['purpose'])",
         "    model_api = Usd.ModelAPI(prim)",
         "    if not model_api.GetKind():",
-        f"        model_api.SetKind({repr(kind)})",
-    ])
+        "        model_api.SetKind(ARGS['kind'])",
+    ]), {"prim_path": prim_path, "purpose": purpose, "kind": kind})
 
 
 # UsdGeomPrimvarsAPI authoring tables (set_usd_primvar).
@@ -530,15 +531,15 @@ class UsdHandlerMixin:
                 py_lop.setInput(0, node)
                 py_lop.moveToGoodPosition()
 
-                code = (
+                code = parm_code(
                     "from pxr import Sdf\n"
                     "stage = hou.pwd().editableStage()\n"
-                    f"prim = stage.GetPrimAtPath({repr(prim_path)})\n"
-                    f"if not prim: raise ValueError('No prim at ' + {repr(prim_path)})\n"
+                    "prim = stage.GetPrimAtPath(ARGS['prim_path'])\n"
+                    "if not prim: raise ValueError('No prim at ' + ARGS['prim_path'])\n"
                     "if prim:\n"
-                    f"    attr = prim.GetAttribute({repr(attr_name)})\n"
+                    "    attr = prim.GetAttribute(ARGS['attr_name'])\n"
                     "    if attr:\n"
-                    f"        attr.Set({repr(value)})\n"
+                    "        attr.Set(ARGS['value'])\n"
                     # Relationship fallback (N-3 / W.5-H22-karmarels): karma/husk
                     # migrated several string properties to USD relationships,
                     # which GetAttribute cannot see, so `if attr:` above silently
@@ -548,15 +549,16 @@ class UsdHandlerMixin:
                     # prim paths, so a scalar set on an unknown name stays the
                     # same no-op it was before this change.
                     "    else:\n"
-                    f"        rel = prim.GetRelationship({repr(attr_name)})\n"
-                    f"        _v = {repr(value)}\n"
+                    "        rel = prim.GetRelationship(ARGS['attr_name'])\n"
+                    "        _v = ARGS['value']\n"
                     "        if rel:\n"
                     "            _t = _v if isinstance(_v, (list, tuple)) else [_v]\n"
                     "            rel.SetTargets([Sdf.Path(str(x)) for x in _t])\n"
                     "        elif isinstance(_v, (list, tuple)) and _v and all(\n"
                     "                isinstance(x, str) and x.startswith('/') for x in _v):\n"
-                    f"            rel = prim.CreateRelationship({repr(attr_name)})\n"
-                    "            rel.SetTargets([Sdf.Path(str(x)) for x in _v])\n"
+                    "            rel = prim.CreateRelationship(ARGS['attr_name'])\n"
+                    "            rel.SetTargets([Sdf.Path(str(x)) for x in _v])\n",
+                    {"prim_path": prim_path, "attr_name": attr_name, "value": value},
                 )
                 py_lop.parm("python").set(code)
 
@@ -645,27 +647,31 @@ class UsdHandlerMixin:
                 py_lop.setInput(0, node)
                 py_lop.moveToGoodPosition()
 
+                # type_name is a value of _PRIMVAR_TYPE_MAP (a fixed table),
+                # so it may name the Sdf attribute in the template itself.
                 lines = [
                     "from pxr import Sdf, UsdGeom, Vt",
                     "stage = hou.pwd().editableStage()",
-                    f"prim = stage.GetPrimAtPath({repr(prim_path)})",
-                    f"if not prim: raise ValueError('No prim at ' + {repr(prim_path)})",
+                    "prim = stage.GetPrimAtPath(ARGS['prim_path'])",
+                    "if not prim: raise ValueError('No prim at ' + ARGS['prim_path'])",
                     "if prim:",
                     (
                         "    pv = UsdGeom.PrimvarsAPI(prim).CreatePrimvar("
-                        f"{repr(primvar_name)}, Sdf.ValueTypeNames.{type_name}, "
-                        f"{repr(interpolation)})"
+                        f"ARGS['name'], Sdf.ValueTypeNames.{type_name}, "
+                        "ARGS['interpolation'])"
                     ),
-                    f"    pv.Set({repr(value)})",
+                    "    pv.Set(ARGS['value'])",
                 ]
                 if element_size is not None:
-                    lines.append(f"    pv.SetElementSize({repr(int(element_size))})")
+                    lines.append("    pv.SetElementSize(ARGS['element_size'])")
                 if indices is not None:
-                    lines.append(
-                        "    pv.SetIndices(Vt.IntArray("
-                        f"{repr([int(i) for i in indices])}))"
-                    )
-                py_lop.parm("python").set("\n".join(lines) + "\n")
+                    lines.append("    pv.SetIndices(Vt.IntArray(ARGS['indices']))")
+                py_lop.parm("python").set(parm_code("\n".join(lines), {
+                    "prim_path": prim_path, "name": primvar_name,
+                    "interpolation": interpolation, "value": value,
+                    "element_size": None if element_size is None else int(element_size),
+                    "indices": None if indices is None else [int(i) for i in indices],
+                }))
 
                 # Cook and verify -- catch errors now instead of silent cook-time failure
                 try:
@@ -727,9 +733,10 @@ class UsdHandlerMixin:
                 py_lop.setInput(0, node)
                 py_lop.moveToGoodPosition()
 
-                code = (
+                code = parm_code(
                     "stage = hou.pwd().editableStage()\n"
-                    f"stage.DefinePrim({repr(prim_path)}, {repr(prim_type)})\n"
+                    "stage.DefinePrim(ARGS['prim_path'], ARGS['prim_type'])\n",
+                    {"prim_path": prim_path, "prim_type": prim_type},
                 )
                 py_lop.parm("python").set(code)
 
@@ -806,20 +813,24 @@ class UsdHandlerMixin:
                 lines = [
                     "from pxr import Usd, UsdGeom, Sdf, Kind",
                     "stage = hou.pwd().editableStage()",
-                    f"prim = stage.GetPrimAtPath({repr(prim_path)})",
-                    f"if not prim: raise ValueError('No prim at ' + {repr(prim_path)})",
+                    "prim = stage.GetPrimAtPath(ARGS['prim_path'])",
+                    "if not prim: raise ValueError('No prim at ' + ARGS['prim_path'])",
                     "if prim:",
+                    "    if ARGS['kind'] is not None:",
+                    "        Usd.ModelAPI(prim).SetKind(ARGS['kind'])",
+                    "    if ARGS['purpose'] is not None:",
+                    "        UsdGeom.Imageable(prim).GetPurposeAttr().Set(ARGS['purpose'])",
+                    "    if ARGS['active'] is not None:",
+                    "        prim.SetActive(ARGS['active'])",
+                    "    if ARGS['instanceable'] is not None:",
+                    "        prim.SetInstanceable(ARGS['instanceable'])",
                 ]
-                if kind is not None:
-                    lines.append(f"    Usd.ModelAPI(prim).SetKind({repr(kind)})")
-                if purpose is not None:
-                    lines.append(f"    UsdGeom.Imageable(prim).GetPurposeAttr().Set({repr(purpose)})")
-                if active is not None:
-                    lines.append(f"    prim.SetActive({bool(active)})")
-                if instanceable is not None:
-                    lines.append(f"    prim.SetInstanceable({bool(instanceable)})")
 
-                code = "\n".join(lines)
+                code = parm_code("\n".join(lines), {
+                    "prim_path": prim_path, "kind": kind, "purpose": purpose,
+                    "active": None if active is None else bool(active),
+                    "instanceable": None if instanceable is None else bool(instanceable),
+                })
                 py_lop.parm("python").set(code)
 
                 # Cook and verify -- catch errors now instead of silent cook-time failure
@@ -1286,18 +1297,20 @@ class UsdHandlerMixin:
                     lines = [
                         "from pxr import Usd, Sdf",
                         "stage = hou.pwd().editableStage()",
-                        f"prim = stage.GetPrimAtPath({repr(prim_path)})",
-                        f"if not prim: raise ValueError('No prim at ' + {repr(prim_path)})",
+                        "prim = stage.GetPrimAtPath(ARGS['prim_path'])",
+                        "if not prim: raise ValueError('No prim at ' + ARGS['prim_path'])",
                         "if prim:",
-                        f"    vset = prim.GetVariantSets().AddVariantSet({repr(variant_set_name)})",
+                        "    vset = prim.GetVariantSets().AddVariantSet(ARGS['variant_set'])",
+                        "    for _name in ARGS['variants']:",
+                        "        vset.AddVariant(_name)",
+                        # Select the first variant by default
+                        "    if ARGS['variants']:",
+                        "        vset.SetVariantSelection(ARGS['variants'][0])",
                     ]
-                    for v in variants:
-                        lines.append(f"    vset.AddVariant({repr(v)})")
-                    # Select the first variant by default
-                    if variants:
-                        lines.append(f"    vset.SetVariantSelection({repr(variants[0])})")
 
-                    code = "\n".join(lines)
+                    code = parm_code("\n".join(lines), {
+                        "prim_path": prim_path, "variant_set": variant_set_name,
+                        "variants": list(variants)})
                     py_lop.parm("python").set(code)
 
                     # Cook and verify -- catch errors now instead of silent cook-time failure
@@ -1344,17 +1357,18 @@ class UsdHandlerMixin:
                     # silently -- an unguarded GetVariantSet on a missing set is
                     # a cook-time exception, not a verified outcome. The
                     # readback below supplies the truth (R-008 truth contract).
-                    code = "\n".join([
+                    code = parm_code("\n".join([
                         "from pxr import Usd",
                         "stage = hou.pwd().editableStage()",
-                        f"prim = stage.GetPrimAtPath({repr(prim_path)})",
+                        "prim = stage.GetPrimAtPath(ARGS['prim_path'])",
                         "if prim:",
                         "    vsets = prim.GetVariantSets()",
-                        f"    if {repr(variant_set_name)} in vsets.GetNames():",
-                        f"        vset = vsets.GetVariantSet({repr(variant_set_name)})",
-                        f"        if {repr(variant)} in vset.GetVariantNames():",
-                        f"            vset.SetVariantSelection({repr(variant)})",
-                    ])
+                        "    if ARGS['variant_set'] in vsets.GetNames():",
+                        "        vset = vsets.GetVariantSet(ARGS['variant_set'])",
+                        "        if ARGS['variant'] in vset.GetVariantNames():",
+                        "            vset.SetVariantSelection(ARGS['variant'])",
+                    ]), {"prim_path": prim_path, "variant_set": variant_set_name,
+                         "variant": variant})
                     py_lop.parm("python").set(code)
 
                     try:
@@ -1696,26 +1710,29 @@ class UsdHandlerMixin:
                     py_lop.setInput(0, node)
                     py_lop.moveToGoodPosition()
 
-                    path_reprs = ", ".join(repr(p) for p in paths)
+                    excludes = (list(exclude_paths)
+                                if exclude_paths and isinstance(exclude_paths, list)
+                                else [])
                     lines = [
                         "from pxr import Usd, Sdf",
                         "stage = hou.pwd().editableStage()",
-                        f"prim = stage.GetPrimAtPath({repr(prim_path)})",
+                        "prim = stage.GetPrimAtPath(ARGS['prim_path'])",
                         "if prim:",
-                        f"    coll = Usd.CollectionAPI.Apply(prim, {repr(collection_name)})",
-                        f"    coll.GetExpansionRuleAttr().Set({repr(expansion_rule)})",
-                        f"    includes = coll.GetIncludesRel()",
-                        f"    for p in [{path_reprs}]:",
-                        f"        includes.AddTarget(Sdf.Path(p))",
+                        "    coll = Usd.CollectionAPI.Apply(prim, ARGS['collection'])",
+                        "    coll.GetExpansionRuleAttr().Set(ARGS['expansion_rule'])",
+                        "    includes = coll.GetIncludesRel()",
+                        "    for p in ARGS['paths']:",
+                        "        includes.AddTarget(Sdf.Path(p))",
+                        "    if ARGS['excludes']:",
+                        "        excludes = coll.GetExcludesRel()",
+                        "        for p in ARGS['excludes']:",
+                        "            excludes.AddTarget(Sdf.Path(p))",
                     ]
 
-                    if exclude_paths and isinstance(exclude_paths, list):
-                        excl_reprs = ", ".join(repr(p) for p in exclude_paths)
-                        lines.append(f"    excludes = coll.GetExcludesRel()")
-                        lines.append(f"    for p in [{excl_reprs}]:")
-                        lines.append(f"        excludes.AddTarget(Sdf.Path(p))")
-
-                    code = "\n".join(lines)
+                    code = parm_code("\n".join(lines), {
+                        "prim_path": prim_path, "collection": collection_name,
+                        "expansion_rule": expansion_rule, "paths": list(paths),
+                        "excludes": excludes})
                     py_lop.parm("python").set(code)
 
                     # Cook and verify -- catch errors now instead of silent
@@ -1773,20 +1790,22 @@ class UsdHandlerMixin:
                     py_lop.setInput(0, node)
                     py_lop.moveToGoodPosition()
 
-                    path_reprs = ", ".join(repr(p) for p in paths)
+                    # op is one of two fixed method names, chosen here.
                     op = "AddTarget" if action == "add" else "RemoveTarget"
                     lines = [
                         "from pxr import Usd, Sdf",
                         "stage = hou.pwd().editableStage()",
-                        f"prim = stage.GetPrimAtPath({repr(prim_path)})",
+                        "prim = stage.GetPrimAtPath(ARGS['prim_path'])",
                         "if prim:",
-                        f"    coll = Usd.CollectionAPI.Get(prim, {repr(collection_name)})",
-                        f"    includes = coll.GetIncludesRel()",
-                        f"    for p in [{path_reprs}]:",
+                        "    coll = Usd.CollectionAPI.Get(prim, ARGS['collection'])",
+                        "    includes = coll.GetIncludesRel()",
+                        "    for p in ARGS['paths']:",
                         f"        includes.{op}(Sdf.Path(p))",
                     ]
 
-                    code = "\n".join(lines)
+                    code = parm_code("\n".join(lines), {
+                        "prim_path": prim_path, "collection": collection_name,
+                        "paths": list(paths)})
                     py_lop.parm("python").set(code)
 
                     # Cook and verify (truth contract -- see create branch)
@@ -1884,7 +1903,7 @@ class UsdHandlerMixin:
                 lines = [
                     "from pxr import Usd, UsdLux, Sdf",
                     "stage = hou.pwd().editableStage()",
-                    f"light = stage.GetPrimAtPath({repr(light_path)})",
+                    "light = stage.GetPrimAtPath(ARGS['light_path'])",
                     "if light:",
                 ]
 
@@ -1900,47 +1919,45 @@ class UsdHandlerMixin:
                 elif action in ("include", "exclude"):
                     coll_method = "GetLightLinkCollectionAPI"
                     if action == "include":
-                        path_reprs = ", ".join(repr(p) for p in geo_paths)
                         lines.extend([
                             "    ll = UsdLux.LightAPI(light)",
                             f"    coll = ll.{coll_method}()",
                             "    includes = coll.GetIncludesRel()",
                             "    includes.ClearTargets(True)",
-                            f"    for p in [{path_reprs}]:",
+                            "    for p in ARGS['geo_paths']:",
                             "        includes.AddTarget(Sdf.Path(p))",
                         ])
                     else:  # exclude
-                        path_reprs = ", ".join(repr(p) for p in geo_paths)
                         lines.extend([
                             "    ll = UsdLux.LightAPI(light)",
                             f"    coll = ll.{coll_method}()",
                             "    excludes = coll.GetExcludesRel()",
-                            f"    for p in [{path_reprs}]:",
+                            "    for p in ARGS['geo_paths']:",
                             "        excludes.AddTarget(Sdf.Path(p))",
                         ])
                 else:  # shadow_include or shadow_exclude
                     coll_method = "GetShadowLinkCollectionAPI"
                     if action == "shadow_include":
-                        path_reprs = ", ".join(repr(p) for p in geo_paths)
                         lines.extend([
                             "    ll = UsdLux.LightAPI(light)",
                             f"    coll = ll.{coll_method}()",
                             "    includes = coll.GetIncludesRel()",
                             "    includes.ClearTargets(True)",
-                            f"    for p in [{path_reprs}]:",
+                            "    for p in ARGS['geo_paths']:",
                             "        includes.AddTarget(Sdf.Path(p))",
                         ])
                     else:  # shadow_exclude
-                        path_reprs = ", ".join(repr(p) for p in geo_paths)
                         lines.extend([
                             "    ll = UsdLux.LightAPI(light)",
                             f"    coll = ll.{coll_method}()",
                             "    excludes = coll.GetExcludesRel()",
-                            f"    for p in [{path_reprs}]:",
+                            "    for p in ARGS['geo_paths']:",
                             "        excludes.AddTarget(Sdf.Path(p))",
                         ])
 
-                code = "\n".join(lines)
+                code = parm_code("\n".join(lines), {
+                    "light_path": light_path,
+                    "geo_paths": list(geo_paths or [])})
                 py_lop.parm("python").set(code)
 
                 # Cook and verify (truth contract -- see manage_collection)
@@ -2171,6 +2188,10 @@ class UsdHandlerMixin:
         prim_path = resolve_param(payload, "prim_path")
         action = resolve_param(payload, "action", required=False)
         active = resolve_param(payload, "active", required=False)
+        if active is not None:
+            # A real bool before it reaches the generated Python and the
+            # result; the string "false" reads as False, as in modify_usd_prim.
+            active = _coerce_bool(active)
 
         if action is not None and action not in ("load", "unload"):
             raise ValueError(
@@ -2199,19 +2220,21 @@ class UsdHandlerMixin:
                 lines = [
                     "from pxr import Sdf",
                     "stage = hou.pwd().editableStage()",
-                    f"_prim_path = Sdf.Path({repr(prim_path)})",
+                    "_prim_path = Sdf.Path(ARGS['prim_path'])",
+                    "if ARGS['action'] == 'load':",
+                    "    stage.Load(_prim_path)",
+                    "elif ARGS['action'] == 'unload':",
+                    "    stage.Unload(_prim_path)",
+                    "if ARGS['active'] is not None:",
+                    "    prim = stage.GetPrimAtPath(_prim_path)",
+                    "    if not prim: raise ValueError('No prim at ' + ARGS['prim_path'])",
+                    "    if prim:",
+                    "        prim.SetActive(ARGS['active'])",
                 ]
-                if action == "load":
-                    lines.append("stage.Load(_prim_path)")
-                elif action == "unload":
-                    lines.append("stage.Unload(_prim_path)")
-                if active is not None:
-                    lines.append("prim = stage.GetPrimAtPath(_prim_path)")
-                    lines.append(f"if not prim: raise ValueError('No prim at ' + {repr(prim_path)})")
-                    lines.append("if prim:")
-                    lines.append(f"    prim.SetActive({bool(active)})")
 
-                code = "\n".join(lines)
+                code = parm_code("\n".join(lines), {
+                    "prim_path": prim_path, "action": action,
+                    "active": None if active is None else bool(active)})
                 py_lop.parm("python").set(code)
 
                 try:
@@ -2296,9 +2319,9 @@ class UsdHandlerMixin:
                 lines = [
                     "from pxr import UsdGeom, Sdf, Vt, Gf",
                     "stage = hou.pwd().editableStage()",
-                    f"instancer = UsdGeom.PointInstancer.Define(stage, {repr(prim_path)})",
-                    f"_protos = {repr(proto_list)}",
-                    f"_positions = {repr(pos_list)}",
+                    "instancer = UsdGeom.PointInstancer.Define(stage, ARGS['prim_path'])",
+                    "_protos = ARGS['protos']",
+                    "_positions = ARGS['positions']",
                     # positions/protoIndices are only valid alongside prototypes;
                     # with none, author an empty-but-valid instancer (no dangling
                     # protoIndices pointing at a non-existent prototype 0).
@@ -2307,10 +2330,12 @@ class UsdHandlerMixin:
                     "[Sdf.Path(p) for p in _protos])",
                     "    instancer.CreatePositionsAttr().Set("
                     "Vt.Vec3fArray([Gf.Vec3f(*p) for p in _positions]))",
-                    f"    instancer.CreateProtoIndicesAttr().Set(Vt.IntArray({repr(proto_indices)}))",
+                    "    instancer.CreateProtoIndicesAttr().Set(Vt.IntArray(ARGS['proto_indices']))",
                 ]
 
-                code = "\n".join(lines)
+                code = parm_code("\n".join(lines), {
+                    "prim_path": prim_path, "protos": proto_list,
+                    "positions": pos_list, "proto_indices": proto_indices})
                 py_lop.parm("python").set(code)
 
                 try:

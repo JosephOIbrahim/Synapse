@@ -56,6 +56,11 @@ def _counts_as_abandon(exc, tool_name):
     outcome = getattr(exc, "outcome", None)
     if not isinstance(outcome, dict) or outcome.get("outcome") != "unknown_outcome":
         return False
+    return _may_mutate(tool_name)
+
+
+def _may_mutate(tool_name):
+    """Until we can identify a read, a lost reply may hide a scene change."""
     try:
         from .bridge_adapter import is_read_only
         return not is_read_only(tool_name)
@@ -1109,7 +1114,7 @@ class ClaudeWorker(QThread):
                             "Model hit its response token limit (stop_reason=%s) "
                             "before answering or completing a tool call", stop_reason)
                         _emit_token(getattr(self, "_window_warning", None)
-                                    or "I ran out of response budget before acting -- "
+                                    or "I ran out of response budget before answering -- "
                                        "please send that again.")
                         return "truncated"
                     # PUX-05: text was shown ("Building the network now...") but the
@@ -1121,8 +1126,8 @@ class ClaudeWorker(QThread):
                         logger.warning(
                             "Model hit its response token limit (stop_reason=%s) "
                             "mid tool call; dropped unexecuted: %s", stop_reason, ", ".join(cut))
-                        _emit_token("\n\nThe response limit cut off my %s call before it ran -- "
-                                    "nothing changed in Houdini. Please send that again, or ask "
+                        _emit_token("\n\nThe response limit cut off my %s call before it ran, so "
+                                    "that call changed nothing in Houdini. Please send that again, or ask "
                                     "for a smaller step." % ", ".join(cut))
                         return "truncated"
                     # Claimed-action check: a final answer that says it deleted,
@@ -1209,6 +1214,17 @@ class ClaudeWorker(QThread):
         tool_name = block["name"]
         tool_input = block.get("input", {})
 
+        # Exposure is unavailable across profiles, including interactive calls.
+        # The gateway re-enters here with its parsed inner arguments.
+        from synapse.panel import exposure_hold
+        if exposure_hold.blocks(self, tool_name, tool_input):
+            self.tool_status.emit(tool_name, "error", exposure_hold.STOP)
+            return {"type": "tool_result", "tool_use_id": tool_use_id,
+                    "is_error": True, "content": json.dumps({
+                        "error": exposure_hold.STOP, "outcome": "refused",
+                        "dispatched": "no", "reason": "exposure_unavailable"},
+                        sort_keys=True)}
+
         # --- Allowlist gate (load-bearing security check) ---
         # The autonomous worker has no human in the loop. Deny anything outside
         # the worker policy BEFORE dispatch. enforce_worker_policy=False
@@ -1221,6 +1237,19 @@ class ClaudeWorker(QThread):
                 summary = json.dumps(tool_input, default=str)[:120] if tool_input else ""
                 self.tool_status.emit(tool_name, "error", reason)
                 return denial_tool_result(tool_use_id, tool_name, reason)
+
+        # The gateway re-enters here with the actual inner tool. Preserve the
+        # existing policy, then stop a repeat before either transport can run.
+        from synapse.panel import move_recovery
+        guard = getattr(self, "_move_guard", None)
+        move_path = move_recovery.address(tool_name, tool_input) if guard else None
+        if guard and guard.stop(tool_name, tool_input, move_path):
+            self.tool_status.emit(tool_name, "error", move_recovery.STOP)
+            return {"type": "tool_result", "tool_use_id": tool_use_id,
+                    "is_error": True, "content": json.dumps({
+                        "error": move_recovery.STOP, "outcome": "retry_blocked",
+                        "dispatched": "no", "reason": "unconfirmed_solaris_translation"},
+                        sort_keys=True)}
 
         # Small window: ask for the compact inspect (defaults left out) and
         # the compact knowledge lookup (matching parms only).
@@ -1263,8 +1292,16 @@ class ClaudeWorker(QThread):
         try:
             mcp_result = try_mcp_tool_call(tool_name, dispatch_args)
             if mcp_result is not None:
-                mcp_result, is_error = unpack_tool_result(mcp_result)
+                try:
+                    mcp_result, is_error = unpack_tool_result(mcp_result)
+                except RuntimeError as exc:
+                    # A malformed response is a decoding failure after dispatch.
+                    # Keep it on the unreadable-result path below. A RuntimeError
+                    # from try_mcp_tool_call itself still carries the tool error.
+                    raise ValueError("Unreadable MCP response") from exc
                 if is_error:
+                    if guard:
+                        guard.observe_error(move_path, mcp_result)
                     # BP9-WORKER: the artist sees WHY, not the input echo.
                     err_text = (mcp_result if isinstance(mcp_result, str)
                                 else json.dumps(mcp_result, sort_keys=True, default=str))
@@ -1343,6 +1380,8 @@ class ClaudeWorker(QThread):
                     pass
                 return result
         except RuntimeError as exc:
+            if guard:
+                guard.observe_error(move_path, exc)
             # MCP returned a JSON-RPC error — tool-level failure. A call that
             # may STILL be running inside Houdini is an ABANDON: it may have
             # started, so it counts toward the F2 retry circuit-breaker. Two
@@ -1371,9 +1410,15 @@ class ClaudeWorker(QThread):
                            "check the scene/cook state first.")
             self.tool_status.emit(
                 tool_name, "error", translate_tool_error(tool_name, _unreadable)[:120])
+            content = _unreadable
+            if _may_mutate(tool_name):
+                unknown = {"outcome": "unknown_outcome"}
+                if guard:
+                    guard.observe_error(move_path, unknown)
+                content = failure_detail(unknown, _unreadable)
             return {
                 "type": "tool_result", "tool_use_id": tool_use_id,
-                "content": "The tool outcome could not be read. Do not retry; check the scene/cook state first.",
+                "content": content,
                 "is_error": True,
             }
 
@@ -1418,13 +1463,21 @@ class ClaudeWorker(QThread):
 
         # Determine status
         if request.error:
+            failure = request.failure
+            # The worker's budget may expire before a late write finishes.
+            # Keep uncertainty for every possible edit. Only the translation
+            # guard decides whether a particular path also needs a retry veto.
+            if not completed and _may_mutate(tool_name):
+                failure = {"outcome": "unknown_outcome"}
+            if guard:
+                guard.observe_error(move_path, failure)
             self.tool_status.emit(
                 tool_name, "error",
                 translate_tool_error(tool_name, str(request.error))[:120])
             # ``request.failure`` is the handler payload (or exception) the
             # executor kept beside the message; a parm-write refusal's receipt
             # lives there. Without it the fallback returned a sentence only.
-            content_str = failure_detail(request.failure, request.error)
+            content_str = failure_detail(failure, request.error)
             is_error = True
         else:
             misses = result_misses(request.result)

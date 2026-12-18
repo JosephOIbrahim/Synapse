@@ -33,6 +33,7 @@ import textwrap
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..core.errors import SynapseUserError
+from ..core.parm_code import EXPANDED_BY_HOUDINI, parm_code
 from . import apex_explode_edit as _edit
 from . import apex_graph
 
@@ -383,9 +384,11 @@ def sizes(facts: Dict[str, Any], travel: Any = None) -> Tuple[float, Tuple[float
 
 #: Houdini expands a Python SOP's code as a string parameter before Python
 #: sees it. A doubled backslash arrives single (probe, 22.0.466), a dollar
-#: sign starts a variable and a backtick starts an expression. Generated code
-#: holds none of the three, so what is written is what runs.
-EXPANDED_BY_HOUDINI = ("\\", "$", "`")
+#: sign starts a variable and a backtick starts an expression. The values
+#: travel as data through parm_code, which also refuses any of the three in
+#: the finished code, so what is written is what runs. Names are still held
+#: to short printable text without them (_text), as a plain-name rule.
+#: EXPANDED_BY_HOUDINI is imported from synapse.core.parm_code.
 
 
 def _text(value: Any, what: str) -> str:
@@ -403,8 +406,9 @@ def node_code(*, rig_folder: str, shape_port: str, parent: Optional[str],
     """Python SOP code that hands on the character with the explode control added.
 
     The host generates this and writes it into the node. Houdini runs it, so
-    its inputs are checked: every name is a short printable string written as
-    a Python literal, and every number is finite. The two functions in it are
+    its inputs are checked: every name is a short printable string and every
+    number is finite. They reach the code as data (``parm_code``), never as
+    code text. The two functions in it are
     the source of ``apex_explode_edit``, copied whole; the node needs no
     SYNAPSE to cook.
     """
@@ -425,21 +429,23 @@ def node_code(*, rig_folder: str, shape_port: str, parent: Optional[str],
                      for fn in (_edit.add_explode_control, _edit.carry_explode_control)]
     except (OSError, TypeError) as exc:
         raise RuntimeError("the explode control's source could not be read: %s" % exc)
-    lines = [
+    preamble = "\n".join([
         "# SYNAPSE: explode control. Written by SYNAPSE's add_explode_control tool,",
         "# not by the model. It hands on a copy of the rig with one control added;",
         "# nothing upstream is changed. The slider on this node sets where the",
         "# control rests: 0 is closed, 1 is open.",
+    ])
+    lines = [
         "import apex",
         "import hou",
         "",
-        "RIG_FOLDER = %r" % rig_folder,
-        "SHAPE_PORT = %r" % shape_port,
-        "PARENT = %r" % (parent,),
-        "TRAVEL = %r" % travel,
-        "HANDLE = %r" % (handle,),
-        "ATTRIBUTE = %r" % attribute,
-        "SLIDER = %r" % slider,
+        "RIG_FOLDER = ARGS['rig_folder']",
+        "SHAPE_PORT = ARGS['shape_port']",
+        "PARENT = ARGS['parent']",
+        "TRAVEL = ARGS['travel']",
+        "HANDLE = tuple(ARGS['handle'])",
+        "ATTRIBUTE = ARGS['attribute']",
+        "SLIDER = ARGS['slider']",
         "",
         "",
         functions[0],
@@ -456,15 +462,14 @@ def node_code(*, rig_folder: str, shape_port: str, parent: Optional[str],
         "        rest_value=node.evalParm(SLIDER))",
         "except ValueError as problem:",
         "    raise hou.NodeError('SYNAPSE explode control: %s' % problem)",
-        "",
     ]
-    code = "\n".join(lines)
-    for mark in EXPANDED_BY_HOUDINI:
-        if mark in code:
-            raise RuntimeError(
-                "the explode control's code holds %r, which Houdini would expand "
-                "before Python runs it" % mark)
-    return code
+    try:
+        return parm_code("\n".join(lines), {
+            "rig_folder": rig_folder, "shape_port": shape_port, "parent": parent,
+            "travel": travel, "handle": list(handle), "attribute": attribute,
+            "slider": slider}, preamble=preamble)
+    except ValueError as exc:     # SYNAPSE's own text, never a caller's value
+        raise RuntimeError("the explode control's code: %s" % exc)
 
 
 def outcome_line(*, control: str, node_path: str, packer_path: str, rig_folder: str,

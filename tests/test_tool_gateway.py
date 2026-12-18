@@ -760,3 +760,277 @@ def test_find_never_lists_a_blocked_tool(monkeypatch):
         for query in queries:
             found = {f["name"] for f in gw.find_tools(query, limit=50)}
             assert not found & set(wp.PANEL_BLOCKED_TOOLS), (mode, query)
+
+
+def _move_worker(h, panel, text):
+    from synapse.panel import move_recovery
+    panel._last_request_text = text
+    worker = h.worker()
+    move_recovery.bind(panel, worker)
+    return worker
+
+
+def _move_call(worker, args, *, via=False, read=False):
+    name = "houdini_get_parm" if read else "houdini_set_parm"
+    if via:
+        args, name = {"name": name, "args": args}, gw.CALL_TOOL
+    return worker._execute_tool_block({"id": "m1", "name": name, "input": args})
+
+
+@pytest.mark.parametrize("route", ["mcp", "off_main", "typed_rpc"])
+def test_move_reply_lost_fences_real_dispatch(h, monkeypatch, route):
+    panel = types.SimpleNamespace()
+    first = _move_worker(h, panel, "Move /stage/key right two units.")
+    sent = []
+    error = RuntimeError("lost")
+    if route == "typed_rpc":
+        error.outcome = {"outcome": "unknown_outcome"}
+    else:
+        error.outcome_code = "transport.reply_lost"
+
+    def drop(name, args):
+        sent.append(dict(args))
+        if route != "off_main":
+            raise error
+
+    def fallback(request):
+        request.error, request.failure = "lost", error
+        request.done.set()
+
+    monkeypatch.setattr(h.cw, "try_mcp_tool_call", drop)
+    first._dispatch_off_main = fallback
+    args = {"node": "/stage/key", "parm": "tx", "value": 3}
+    assert _move_call(first, args, via=True)["is_error"]
+    assert sent == [args]
+    # A second call in this very turn must not reach either transport.
+    monkeypatch.setattr(h.cw, "try_mcp_tool_call", lambda n, a: sent.append(a) or {"ok": True})
+    assert _move_call(first, dict(args, value=5))["is_error"]
+    assert len(sent) == 1
+    retry = _move_worker(h, panel, "I didn't get a clear result. Can you retry that same move?")
+    for attempted in (dict(args, value=5), dict(args, node="/stage/fill"),
+                      {"node": "/stage/key", "parms": {"tx": 5}}):
+        assert _move_call(retry, attempted, via=True)["is_error"]
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("value,node", [(3, "key"), (1, "key"), (7, "key"), (3, "fill")])
+def test_move_observation_never_reauthorizes(h, monkeypatch, value, node):
+    panel = types.SimpleNamespace()
+    first = _move_worker(h, panel, "Move the key right.")
+    err = RuntimeError("lost")
+    err.outcome_code = "transport.reply_lost"
+    def lost(*args):
+        raise err
+    monkeypatch.setattr(h.cw, "try_mcp_tool_call", lost)
+    assert _move_call(first, {"path": "/stage/other/../key", "parms": {"tx": 3}})["is_error"]
+    sent = []
+    def observe(name, args):
+        sent.append(name)
+        return {"node": "/stage/" + node, "parm": "tx", "is_tuple": False, "value": value}
+    monkeypatch.setattr(h.cw, "try_mcp_tool_call", observe)
+    later = _move_worker(h, panel, "Inspect the key.")
+    assert not _move_call(later, {"node": "/stage/key", "parm": "tx"}, read=True)["is_error"]
+    assert _move_call(later, {"node": "/stage/key", "parm": "tx", "value": value + 2})["is_error"]
+    assert _move_call(later, {"node": "/stage/fill", "parm": "tx", "value": 5})["is_error"]
+    assert sent == ["houdini_get_parm"]
+
+
+def test_move_hold_is_local_and_preserves_separate_work(h, monkeypatch):
+    from synapse.panel import move_recovery
+    panel = types.SimpleNamespace()
+    worker = _move_worker(h, panel, "Move the key right.")
+    args = {"node": "/stage/key", "parm": "tx", "value": 3}
+    assert not _move_call(worker, args)["is_error"]
+    assert not panel._lost_moves
+    with monkeypatch.context() as patch:
+        patch.setattr(h.cw, "try_mcp_tool_call", MagicMock(side_effect=RuntimeError("refused")))
+        assert _move_call(worker, args)["is_error"] and not panel._lost_moves
+    err = RuntimeError("lost")
+    err.outcome_code = "transport.reply_lost"
+    with monkeypatch.context() as patch:
+        patch.setattr(h.cw, "try_mcp_tool_call", MagicMock(side_effect=err))
+        assert _move_call(worker, {"node": "/stage/key", "parm": "tx"}, read=True)["is_error"]
+        assert not panel._lost_moves
+        assert _move_call(worker, args)["is_error"]
+    assert move_recovery.stop_retry(panel, "Move the key right.")
+    assert move_recovery.stop_retry(panel, "Retry my previous request.")
+    for prompt in ("Render again.", "Show that box again.", "Set exposure on /stage/key right now.",
+                   "What is /stage/key tx?", "Move /stage/fill tx by one unit."):
+        assert not move_recovery.stop_retry(panel, prompt)
+    for prompt in ("Can you retry it?", "Try that again", "Please repeat my last edit", "Redo"):
+        assert move_recovery.stop_retry(panel, prompt)
+    old_path = _move_worker(h, panel, "Set the translation on /stage/key.")
+    assert _move_call(old_path, dict(args, node="/stage/key"))["is_error"]
+    later = _move_worker(h, panel, "Move /stage/fill tx by one unit.")
+    assert not _move_call(later, dict(args, node="/stage/fill"))["is_error"]
+    assert _move_call(later, dict(args, node="/stage/camera"))["is_error"]
+    assert _move_call(later, dict(args, node="/stage/fill", mode="write_source"))["is_error"]
+    assert _move_call(later, dict(args, node="/stage/other/../key", parm="t", value=[3, 0, 0]))["is_error"]
+    other = _move_worker(h, types.SimpleNamespace(), "Move the key right.")
+    assert not _move_call(other, args)["is_error"]
+    sop = _move_worker(h, panel, "Set box size.")
+    assert not _move_call(sop, {"node": "/obj/box", "parm": "sizex", "value": 2})["is_error"]
+
+
+def test_move_repeat_stops_before_a_model_connection():
+    from synapse.panel import move_recovery
+    code = (Path(__file__).resolve().parents[1] / "python/synapse/panel/synapse_panel.py").read_text(encoding="utf8")
+    panel_type = next(x for x in ast.parse(code).body if isinstance(x, ast.ClassDef) and x.name == "SynapsePanel")
+    send = next(x for x in panel_type.body if isinstance(x, ast.FunctionDef) and x.name == "_send")
+    ns = {"__package__": "synapse.panel", "_ACTIVE_PANEL_WORKERS": [], "ClaudeWorker": None}
+    exec(compile(ast.Module(body=[send], type_ignores=[]), "<actual _send>", "exec"), ns)
+    panel = types.SimpleNamespace(_chat=MagicMock(), _lost_moves={"/stage/key": b"previous"})
+    assert ns["_send"](panel, "Can you retry that same move?") is False
+    panel._chat.append_system_message.assert_called_once_with(move_recovery.STOP)
+
+
+def test_move_batch_recognizes_pair_next_to_parms():
+    from synapse.panel import move_recovery as m
+    both = {"node": "/stage/key", "parameter": "tx", "value": 3,
+            "parms": {"exposure": 1}}
+    for name in ("houdini_set_parm", "houdini_set_parms"):
+        assert m.address(name, both) == "/stage/key"
+        assert m.address(name, dict(both, parameter="intensity")) is None
+
+
+@pytest.mark.parametrize("route", ["timeout", "unreadable", "failure_dict", "null_content", "bad_flag"])
+def test_indeterminate_move_stops_even_if_transport_self_check_was_incomplete(h, monkeypatch, route):
+    from synapse.panel import move_recovery
+    panel = types.SimpleNamespace()
+    worker = _move_worker(h, panel, "Move the key.")
+    args = {"node": "/stage/key", "parm": "tx", "value": 3}
+    attempts = []
+
+    def send(name, values):
+        attempts.append((name, values))
+        if route == "unreadable":
+            raise ValueError("unreadable result")
+        if route == "null_content":
+            return {"isError": False, "content": None}
+        if route == "bad_flag":
+            return {"isError": "false", "content": []}
+
+    def fallback(request):
+        assert route in ("timeout", "failure_dict")
+        if route == "timeout":
+            return
+        request.error = "disconnected"
+        request.failure = {"outcome": "unknown_outcome"}
+        request.done.set()
+
+    monkeypatch.setattr(h.cw, "_wait_budget", lambda _: 0)
+    monkeypatch.setattr(h.cw, "try_mcp_tool_call", send)
+    worker._dispatch_off_main = fallback
+    answer = _move_call(worker, args)
+    assert answer["is_error"] and move_recovery.stop_retry(panel, "Try that again")
+    import json
+    assert json.loads(answer["content"])["outcome"] == "unknown_outcome"
+    retry = _move_worker(h, panel, "One more nudge")
+    assert _move_call(retry, dict(args, value=5))["is_error"]
+    assert len(attempts) == 1
+
+
+def test_rechecking_a_move_permits_only_observation():
+    from synapse.panel import move_recovery as m
+    panel = types.SimpleNamespace(_lost_moves={"/stage/key": b"previous"})
+    for text in ("Recheck the translation.", "Show /stage/key tx again."):
+        assert not m.stop_retry(panel, text)
+        turn = m.Turn(panel, text)
+        assert not turn.stop("houdini_get_parm", {}, None)
+        assert turn.stop("houdini_set_parm", {"node": "/stage/fill"}, "/stage/fill")
+        assert turn.stop("houdini_create_node", {}, None)
+
+
+@pytest.mark.parametrize("via", [False, True])
+@pytest.mark.parametrize("enforce", [False, True])
+@pytest.mark.parametrize("args", [
+    {"parm": "exposure", "value": 1},
+    {"parms": {"tx": 1, "inputs:exposure": 1}},
+    {"parms": {"tx": 1}, "parm": "light_exposure", "value": 1},
+    {"parameter": "light:inputs:exposure", "v": 1},
+    {"parm": "../key/expo sure", "value": 1},
+    {"parm": "exposure_control", "value": "set"},
+])
+def test_exposure_scalar_and_multi_stop_before_either_transport(h, via, enforce, args):
+    from synapse.core.usd_punycode import PUNYCODE_PARMS
+    worker = h.worker()
+    worker._enforce_worker_policy = enforce
+    worker._dispatch_off_main = MagicMock()
+    blocked = _move_call(worker, dict(args, node="/stage/key"), via=via)
+    assert blocked["is_error"] and "Exposure" in blocked["content"]
+    assert "dispatched" in blocked["content"]
+    # A refusal must not authorize a substitute intensity edit.
+    assert _move_call(worker, {"node": "/stage/key", "parm": "intensity", "value": 1}, via=via)["is_error"]
+    assert not h.dispatched
+    worker._dispatch_off_main.assert_not_called()
+    # Genuine reads still work on this worker.
+    read = {"node": "/stage/key", "parm": PUNYCODE_PARMS["exposure"]}
+    assert not _move_call(worker, read, via=via, read=True)["is_error"]
+    assert h.dispatched == [("houdini_get_parm", read)]
+
+
+def test_exposure_nested_raw_and_encoded_fields(h):
+    from synapse.core.usd_punycode import PUNYCODE_PARMS
+    for key in ("exposure", "exposure_control"):
+        field = PUNYCODE_PARMS[key]
+        for name, args in (
+            ("houdini_set_parm", {"node": "/stage/key", "parms": {field: 1}}),
+            ("houdini_set_keyframe", {"node": "/stage/key", "parm": field, "value": 1}),
+            ("synapse_batch", {"commands": [{"type": "set_parm", "payload": {"parm": field}}]}),
+            ("synapse_solaris_build_graph", {"nodes": [{"type": "light", "parms": {field: 1}}]}),
+            ("synapse_propose_graph", {"nodes": [{"parms": {field: 1}}]}),
+            ("houdini_set_usd_attribute", {"attribute_name": "inputs:exposure", "value": 1}),
+        ):
+            worker = h.worker()
+            worker._enforce_worker_policy = False
+            result = worker._execute_tool_block({"id": "a", "name": name, "input": args})
+            assert result["is_error"] and "Exposure" in result["content"], name
+            assert not h.dispatched
+
+
+def test_exposure_read_turn_cannot_change_anything_else(h):
+    from synapse.panel import exposure_hold
+    worker = h.worker()
+    exposure_hold.bind(worker, "What is the current Exposure of /stage/key?")
+    assert not _move_call(worker, {"node": "/stage/key", "parm": "exposure"}, read=True)["is_error"]
+    assert _move_call(worker, {"node": "/stage/key", "parm": "tx", "value": 2})["is_error"]
+    assert [x[0] for x in h.dispatched] == ["houdini_get_parm"]
+    # A new, unrelated worker can still perform a supported edit.
+    assert not _move_call(h.worker(), {"node": "/stage/key", "parm": "tx", "value": 2})["is_error"]
+
+
+def test_exposure_discovery_and_retries_remain_observations(h):
+    from synapse.panel import exposure_hold as hold
+    panel = types.SimpleNamespace()
+    requests = (
+        "Read only. Inspect this Solaris shot under /stage. Can I lift just the key by half "
+        "a stop without affecting the fill? Identify the key and fill from the scene, "
+        "their current Exposure values and any shared driver. Tell me which single "
+        "control is safe and why. Do not edit.",
+        "If the fill were brighter in another shot, would that change which light you "
+        "call the key? What would you check?",
+        "What about the fill on the other side?",
+        "What is its Exposure now?",
+    )
+    for question in requests:
+        assert not hold.refuse_request(panel, question)
+        worker = h.worker()
+        hold.bind(worker, question, panel)
+        hold.accepted(panel, question)
+        assert _move_call(worker, {"node": "/stage/key", "parm": "tx", "value": 2})["is_error"]
+        assert not h.dispatched
+    for retry in ("Raise it by another half a stop.", "Increase it by half a stop.",
+                  "Repeat that half-stop adjustment.", "Can you do that one more time?",
+                  "Raise just the key's Exposure by half a stop.", "Lift only the key by half a stop.",
+                  "Can you retry that same change?"):
+        assert hold.refuse_request(panel, retry), retry
+    assert not hold.refuse_request(panel, "Model two stops on a bus line.")
+    assert not hold.refuse_request(panel, "Move /stage/key right by two units.")
+
+
+@pytest.mark.parametrize("text", ["Up another 0.5 stops.", "Raise the key another stop."])
+def test_exposure_implicit_followup_is_not_redispatched(text):
+    from synapse.panel import exposure_hold as hold
+    panel = types.SimpleNamespace()
+    assert hold.refuse_request(panel, "Raise the key Exposure.")
+    assert hold.refuse_request(panel, text)

@@ -114,11 +114,19 @@ def failure_detail(value, message=None):
     A consumer that only owns a message channel — a Qt ``failed(str)`` signal,
     a tool_result ``content`` string — still owes the caller the machine
     readable receipt, or the write's evidence dies at the last hop. Returns
-    *message* unchanged when there is no receipt: never an empty stand-in, and
-    never an envelope that pretends to carry one.
+    *message* unchanged for ordinary errors without a receipt. A lost reply
+    carries its uncertainty separately, never a fabricated receipt.
     """
     text = str(value) if message is None else message
     receipt = failure_receipt(value)
+    outcome = getattr(value, "outcome", None)
+    if (getattr(value, "outcome_code", None) == "transport.reply_lost"
+            or (isinstance(value, dict) and value.get("outcome") == "unknown_outcome")
+            or (isinstance(outcome, dict) and outcome.get("outcome") == "unknown_outcome")):
+        detail = {"error": text, "outcome": "unknown_outcome"}
+        if receipt is not None:
+            detail["receipt"] = receipt
+        return json.dumps(detail, default=str)
     if receipt is None:
         return text
     return json.dumps({"error": text, "receipt": receipt}, default=str)

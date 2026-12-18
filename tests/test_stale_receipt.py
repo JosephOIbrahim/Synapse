@@ -223,13 +223,35 @@ def test_what_is_not_evidence_hides_nothing(panel, ctx, why):
     panel._hide_turn_receipt.assert_not_called()
 
 
-def test_a_spoken_turn_and_a_click_are_retired_the_same_way():
+def test_a_spoken_turn_and_a_click_are_retired_the_same_way(monkeypatch):
     """``_on_done`` and ``_spatial_done`` both leave the same two snapshots, so
-    one check covers the receipt after a turn the model ran and after a click."""
+    one check covers the receipt after a turn the model ran and after a click.
+
+    Since 5.105.8 ``_on_done`` takes the after-snapshot through
+    ``_show_turn_end_receipt`` (shared with ``_on_error``)."""
     source = _PANEL_SOURCE.read_text(encoding="utf-8")
-    for method in ("    def _on_done(self):", "    def _spatial_done(self, result, error):"):
+    snap = "self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())"
+    for method in ("    def _show_turn_end_receipt(self):",
+                   "    def _spatial_done(self, result, error):"):
         body = source[source.index(method):]
-        assert "self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())" in body[:6000]
+        assert snap in body[:6000]
+    # The real _on_done, driven: it leaves the stack as the turn left it.
+    from synapse.server import session_store
+    monkeypatch.setattr(session_store, "save_conversation_pinned", lambda *a, **k: None)
+    undos = SimpleNamespace(areEnabled=lambda: True, undoLabels=lambda: AFTER)
+    monkeypatch.setattr(turn_revert, "hou_undos", lambda: undos)
+    panel = SimpleNamespace(
+        _stream_buf=[], _streaming_started=False, _worker=None, _messages=[],
+        _task_connection=None, _author_token=lambda: "", _set_thinking=mock.Mock(),
+        _set_busy=mock.Mock(), _chat=mock.Mock(), _refresh_token_surfaces=mock.Mock(),
+        _refresh_engine_selector=mock.Mock(), _turn_evidence=lambda: ([], [], []),
+        _turn_attempts=lambda: (0, 0), _fill_turn_receipt=mock.Mock(),
+        _turn_undo_before=BEFORE, _turn_undo_after=None)
+    panel._show_turn_end_receipt = _panel_method("_show_turn_end_receipt").__get__(panel)
+    _panel_method("_on_done")(panel)
+    assert panel._turn_undo_before == BEFORE
+    assert panel._turn_undo_after == AFTER
+    panel._fill_turn_receipt.assert_called_once()
     build = ("SYNAPSE: synapse_solaris_build_graph: {'parent': '/stage'}",) + BEFORE
     panel = _panel(after=build)
     assert _panel_method("_retire_stale_receipt")(panel, _ctx(BEFORE)) is True

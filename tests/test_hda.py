@@ -337,6 +337,87 @@ class TestHdaPromoteParm:
         # Then append the new one
         ptg.append.assert_called_once_with(cloned_template)
 
+    @staticmethod
+    def _promote_with(handler, **extra):
+        hda_node, definition, ptg = _make_hda_node()
+        internal = MagicMock()
+        source_parm = MagicMock()
+        source_template = MagicMock()
+        source_template.label.return_value = "Count"
+        cloned_template = MagicMock()
+        source_template.clone.return_value = cloned_template
+        source_parm.parmTemplate.return_value = source_template
+        internal.parm.return_value = source_parm
+        hda_node.node.return_value = internal
+        hda_node.parm.return_value = MagicMock()
+        payload = {"hda_path": "/obj/geo1/my_hda", "internal_node": "scatter1",
+                   "parm_name": "npts"}
+        payload.update(extra)
+        with patch.object(_handlers_hou, "node", return_value=hda_node) as node_fn:
+            result = handler._handle_hda_promote_parm(payload)
+        return result, cloned_template, definition, node_fn
+
+    @pytest.mark.parametrize("given,written", [
+        ("on_change", "hou.phm().on_change(kwargs)"),
+        ("hou.phm().on_change(kwargs)", "hou.phm().on_change(kwargs)"),
+        ("hou.phm().on_change()", "hou.phm().on_change()"),
+        ("  on_change  ", "hou.phm().on_change(kwargs)"),
+        ("on_change(kwargs)", "hou.phm().on_change(kwargs)"),
+    ])
+    def test_callback_is_written_by_synapse_from_a_name(self, handler, given, written):
+        import ast
+        _, cloned, _, _ = self._promote_with(handler, callback=given)
+        cloned.setScriptCallback.assert_called_once_with(written)
+        cloned.setScriptCallbackLanguage.assert_called_once_with(
+            _handlers_hou.scriptLanguage.Python)
+        tree = ast.parse(written)
+        assert len(tree.body) == 1 and isinstance(tree.body[0].value, ast.Call)
+
+    @pytest.mark.parametrize("crafted", [
+        "__import__('os').system('echo x')",
+        "on_change\n__import__('os').system('echo x')",
+        "on_change(kwargs); __import__('os')",
+        "hou.phm().on_change(__import__('os'))",
+        "hou.session.x()",
+        "on`pythonexprs(\"1\")`",
+        "on$HIP",
+        "1abc",
+        "hou.phm().on_change(kwargs, x)",
+        ["on_change"],
+        "__import__",
+        "__class__",
+        "hou.phm().__builtins__(kwargs)",
+        "__init__()",
+    ])
+    def test_crafted_callback_is_refused_before_houdini(self, handler, crafted):
+        hda_node, _, _ = _make_hda_node()
+        with patch.object(_handlers_hou, "node", return_value=hda_node) as node_fn:
+            with pytest.raises(ValueError, match="Python module"):
+                handler._handle_hda_promote_parm({
+                    "hda_path": "/obj/geo1/my_hda", "internal_node": "scatter1",
+                    "parm_name": "npts", "callback": crafted})
+        node_fn.assert_not_called()
+
+    @pytest.mark.parametrize("internal,parm", [
+        ("scatter1", "npts')\nimport os"),
+        ("scatter1\n", "npts"),
+        ("scatter`x`", "npts"),
+        ("scatter1", "n pts"),
+        ("scatter1", "npts\n"),
+    ])
+    def test_promoted_name_must_be_a_parm_name(self, handler, internal, parm):
+        hda_node, _, _ = _make_hda_node()
+        with patch.object(_handlers_hou, "node", return_value=hda_node) as node_fn:
+            with pytest.raises(ValueError, match="parameter name"):
+                handler._handle_hda_promote_parm({
+                    "hda_path": "/obj/geo1/my_hda", "internal_node": internal,
+                    "parm_name": parm})
+        node_fn.assert_not_called()
+
+    def test_no_callback_sets_none(self, handler):
+        _, cloned, _, _ = self._promote_with(handler)
+        cloned.setScriptCallback.assert_not_called()
+
     def test_hda_promote_fails_missing_node(self, handler):
         """Internal node doesn't exist -- coaching tone error."""
         hda_node, definition, ptg = _make_hda_node()

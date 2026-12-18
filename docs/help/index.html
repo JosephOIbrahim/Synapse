@@ -184,7 +184,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="id">
     <span class="ring" aria-hidden="true"></span>
     <span class="word">SYNAPSE</span>
-    <span class="ver"><span>Help</span><span>v5.105.7</span><span>Houdini 22.0.400</span></span>
+    <span class="ver"><span>Help</span><span>v5.105.8</span><span>Houdini 22.0.400</span></span>
   </div>
   <nav class="doors" id="doors" aria-label="Help sections">
     <a href="#start" aria-current="true">Start</a>
@@ -256,10 +256,12 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="row" id="receipt">
     <div><h4>The receipt</h4><p class="where">At the end of a reply</p></div>
     <div>
-      <p>When a turn changes your scene, its reply ends with a receipt. The receipt shows a
+      <p>A confirmed scene edit can end with a receipt showing a
       count, such as <span class="says">2 CHANGES</span>, and a
       <span class="says">&larr; REVERT</span> control.</p>
-      <p>REVERT takes back only what SYNAPSE did in that turn. It never undoes an edit of yours.</p>
+      <p>If an edit reply is lost, the panel withholds both controls for that turn, even
+      if another edit succeeded. A later read shows the current value, but cannot prove
+      which operation wrote it. Inspect the scene and Undo history before continuing.</p>
       <p>If anything has changed since, even the selection, REVERT refuses and changes nothing.
       Houdini's own Undo still works.</p>
     </div>
@@ -514,7 +516,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div><h4>Conversation</h4><p class="where">The middle of the panel</p></div>
         <div>
           <p>Your requests and the replies appear here. A new panel shows a short welcome instead.</p>
-          <p>A reply that changed your scene ends with <a href="#receipt">a receipt and a REVERT control</a>.</p>
+          <p>For Exposure edits, use the native Houdini control. The panel can still inspect a light.</p>
+          <p>See <a href="#receipt">how the receipt and REVERT work</a> after a scene edit.</p>
         </div>
       </div>
 

@@ -147,8 +147,16 @@ def test_turn_row_by_state_and_never_verified():
     text, tone, rows = cv.turn_row(_record(made=["/a"], unbacked={"display": "x"}),
                                    {"missing": ["/a"], "differs": [("/a", "x", 1, 2)], "not_compared": 2})
     assert "1 node not in the scene" in text and "1 value not as set" in text
-    assert "2 not compared" in text and "the reply claims work no call did" in text
+    assert "2 not compared" in text
+    # A display/tuple finding is a value the calls read back differently, not
+    # work no call did (that phrase is for the "unbacked" key only).
+    assert "the reply's values differ from what the calls read back" in text
+    assert "no call did" not in text
     assert rows == [("/a", "not in the scene"), ("/a", "x set to 1, reads 2")]
+    text = cv.turn_row(_record(made=["/a"], unbacked={"unbacked": ["deleted"]}))[0]
+    assert "the reply claims work no call did" in text and "values differ" not in text
+    text = cv.turn_row(_record(made=["/a"], unbacked={"done_after_error": ["houdini_set_parm"]}))[0]
+    assert "the reply says done; the last change failed" in text and "no call did" not in text
     for state in cv.TURN_STATES:
         assert "verif" not in cv.turn_row(_record(state=state))[0].lower()
 
@@ -664,6 +672,15 @@ def _convo(turns):
             {"type": "tool_result", "tool_use_id": "t%d" % i, "content": "{}"}]})
         msgs.append({"role": "assistant", "content": [{"type": "text", "text": "answer %d" % i}]})
     return msgs
+
+
+def test_calls_that_ran_with_problems_are_on_the_checked_row():
+    """A call that ran but reported misses (warn) has no field in the turn
+    check; the panel passes its dispatch-log count and the row says so."""
+    text, tone, _ = cv.turn_row(_record(made=["/stage/key"]), warned=2)
+    assert text == ("1 made · 2 calls reported problems · "
+                    "Checked against this turn's calls") and tone == "warn"
+    assert "reported problems" not in cv.turn_row(_record(made=["/a"]))[0]
 
 
 def test_history_view_shows_what_the_artist_and_synapse_said():

@@ -79,7 +79,9 @@ def _generate_parent_line(params: Dict[str, str]) -> str:
     """
     parent = _infer_parent(params)
     fallback = "/stage" if parent.startswith("/stage") else "/obj"
-    return f"parent = hou.node('{parent}') or hou.node('{fallback}')"
+    # repr(): the parent can come from the artist's text, and this line is
+    # Python that execute_python runs.
+    return f"parent = hou.node({parent!r}) or hou.node({fallback!r})"
 
 
 # ------------------------------------------------------------------

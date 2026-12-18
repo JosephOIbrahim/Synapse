@@ -1666,6 +1666,44 @@ class TestCopsPixelSort:
         assert result.success
         assert result.data["sort_by"] == "hue"
 
+    def _kernel_for(self, handler, **extra):
+        net = _make_network_node("/obj/cop2net1")
+        seen = {}
+
+        def _capture(node, parms, *a, **k):
+            seen.update(parms)
+            return {"set": list(parms), "skipped": []}
+
+        with patch.object(_handlers_hou, "node", return_value=net), \
+                patch.object(_cops_mod, "gated_set", side_effect=_capture):
+            result = handler.handle(handlers_mod.SynapseCommand(
+                type="cops_pixel_sort", id="test-ps-k",
+                payload={"parent": "/obj/cop2net1", **extra}))
+        return result, seen.get("kernelcode"), net
+
+    def test_pixel_sort_words_are_normalised(self, handler):
+        result, kernel, _ = self._kernel_for(handler, sort_by=" Hue ",
+                                             direction="HORIZONTAL")
+        assert result.success
+        assert result.data["sort_by"] == "hue"
+        assert "#define SORT_BY_HUE 1\n" in kernel
+        assert "#define DIRECTION_HORIZONTAL 1\n" in kernel
+
+    @pytest.mark.parametrize("key", ["sort_by", "direction"])
+    @pytest.mark.parametrize("crafted", [
+        "hue\n#define X 1\n__kernel void k() {}",
+        "hue`pythonexprs(\"__import__('os').system('echo x')\")`",
+        "lumi nance",
+        "hue; x",
+        "",
+        7,
+    ])
+    def test_pixel_sort_refuses_other_words_before_any_node(self, handler, key, crafted):
+        result, kernel, net = self._kernel_for(handler, **{key: crafted})
+        assert not result.success
+        assert kernel is None
+        net.createNode.assert_not_called()
+
     def test_pixel_sort_reports_scaffolded(self, handler):
         """Honest scaffold: placeholder kernel only, no cook -- the result
         must say so and no created node may have been cooked."""

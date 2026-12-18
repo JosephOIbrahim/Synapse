@@ -700,7 +700,7 @@ No parameters.
 | `parm_name` | string | **yes** | Parameter name on the internal node |
 | `label` | string | no | Optional label override |
 | `folder` | string | no | Optional folder/tab name |
-| `callback` | string | no | Optional Python callback script |
+| `callback` | string | no | Optional function name in the HDA's Python module, e.g. on_change |
 | `conditions` | object | no | Optional visibility conditions |
 
 ### houdini_hda_set_help

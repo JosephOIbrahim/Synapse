@@ -5,7 +5,7 @@ inspect the real nodes, and build confidence in the workflow.
 
 ## Start here
 
-📦 **Published release: [5.105.7](releases/v5.105.7.md)**.
+📦 **Published release: [5.105.7](releases/v5.105.7.md)**. The [5.105.8 candidate](releases/v5.105.8.md) is under review.
 [User instructions](../INSTRUCTIONS.md) · [Exact versions and tags](../TAGS.md).
 Public Setup remains unsigned. Its pinned native artifact activates only after
 checks on an exact supported host; explicit OFF and existing default-OFF choices

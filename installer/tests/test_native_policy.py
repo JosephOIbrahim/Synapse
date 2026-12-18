@@ -261,6 +261,72 @@ class NativeSelectionTests(unittest.TestCase):
         self.target = {"houdini": "22.0.400", "python_full": "3.13.10", "platform": "win32", "bits": 64}
         self.runtime = Path("synthetic-unexecuted-runtime")
 
+    def test_upgrade_drops_only_owned_native_python_path(self):
+        # Synthetic registrations only. A policy refusal still wins over a path change.
+        old, new = (Path.cwd() / "old-runtime", Path.cwd() / "new-runtime")
+        site = "dependencies/moneta-native"
+        old_site = (old / site).as_posix()
+        extra = [old_site + "-custom", (Path.cwd() / "artist" / site).as_posix()]
+
+        def row(package, name):
+            return next(r for r in package["env"] if r["var"] == name)
+
+        def paths(package, name):
+            value = row(package, name)["value"]
+            return value.split(";") if isinstance(value, str) else value
+
+        for start, end in ((True, True), (True, False), (False, True), (False, False)):
+            for method in ("prepend", "replace"):
+                with self.subTest(start=start, end=end, method=method):
+                    prior = registration.installed_package(
+                        old, self.manifest, native_value=str(int(start)),
+                        native_site=old / site if start else None)
+                    prior["synapse_setup_owner"] = "f" * 32
+                    old_path = old_site.swapcase().replace("/", "\\") + "\\"
+                    original = [old_path if p == old_site else p for p in paths(prior, "PYTHONPATH")]
+                    row(prior, "PYTHONPATH").update(method=method, value=original + extra)
+                    # An artist PXR path belongs to a different list, even at the same location.
+                    row(prior, "PXR_PLUGINPATH_NAME")["value"] = paths(prior, "PXR_PLUGINPATH_NAME") + [old_site]
+                    for target in (new, new, old):  # upgrade, repeat, return to the original root
+                        prior = registration.installed_package(
+                            target, self.manifest, previous=prior, native_value=str(int(end)),
+                            native_site=target / site if end else None)
+                        prior["synapse_setup_owner"] = "f" * 32
+                        expected = [(target / site).as_posix()] if end else []
+                        expected += [(target / "dependencies/moneta/src").as_posix(),
+                                     (target / "python").as_posix(), target.as_posix()]
+                        self.assertEqual(paths(prior, "PYTHONPATH"), expected + extra)
+                        self.assertEqual(row(prior, "PYTHONPATH")["method"], method)
+                        self.assertEqual(row(prior, "MONETA_NATIVE")["value"], str(int(end)))
+                        self.assertIn(old_site, paths(prior, "PXR_PLUGINPATH_NAME"))
+
+    def test_path_change_never_authorizes_unqualified_native_on_429(self):
+        old = Path.cwd() / "old-runtime"
+        previous = registration.installed_package(
+            old, self.manifest, native_value="1", native_site=old / "dependencies/moneta-native")
+        previous["synapse_setup_owner"] = "a" * 32
+        target = dict(self.target, houdini="22.0.429")
+        with self.assertRaisesRegex(safety.SetupError, "unavailable"):
+            native_policy.resolve(self.manifest, target, self.runtime, previous, environ={})
+        # An explicit OFF registration can still have a stale previous import path.
+        next(r for r in previous["env"] if r["var"] == "MONETA_NATIVE")["value"] = "off"
+        choice = native_policy.resolve(self.manifest, target, self.runtime, previous, environ={})
+        self.assertEqual(choice["status"], "OFF")
+        new = registration.installed_package(
+            Path.cwd() / "next", self.manifest, previous=previous, native_value=choice["value"])
+        self.assertNotIn("moneta-native", str(next(r for r in new["env"] if r["var"] == "PYTHONPATH")))
+
+    def test_unowned_native_import_path_is_custom(self):
+        old = Path.cwd() / "old-runtime"
+        custom = old / "dependencies/moneta-native"
+        previous = registration.installed_package(old, self.manifest, native_value="1", native_site=custom)
+        for owner in (None, "", "custom"):
+            if owner is not None:
+                previous["synapse_setup_owner"] = owner
+            new = registration.installed_package(Path.cwd() / "next", self.manifest, previous=previous)
+            row = next(r for r in new["env"] if r["var"] == "PYTHONPATH")
+            self.assertIn(custom.as_posix(), row["value"])
+
     def test_supported_fresh_artifact_is_pending_never_a_pass(self):
         result = native_policy.resolve(self.manifest, self.target, self.runtime, environ={})
         self.assertEqual(result["status"], "PENDING_EXECUTION")

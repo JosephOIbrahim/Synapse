@@ -31,6 +31,7 @@ except ImportError:
 from synapse.server import solaris_compose as sc
 from synapse.core.mtlx_types import MTLX_STANDARD_SURFACE
 from synapse.core.parm_report import note_missing
+from synapse.core.parm_code import parm_code
 from synapse.server.handler_helpers import _is_resolver_uri, _path_warnings
 
 _log = logging.getLogger(__name__)
@@ -44,14 +45,16 @@ DEPARTMENT_LAYERS_STRONGEST_FIRST = ["render", "fx", "lighting", "animation", "l
 # names). DefinePrim/CreateAttribute via editableStage() composes downstream (the
 # established handlers_usd.py pattern); a subLayerPaths edit does NOT, so the
 # department stack uses a `sublayer` LOP + real files (see build_karma_xpu_shot).
+# Values arrive as ARGS through parm_code: Houdini expands the parm before
+# Python runs it, so they are never written into the code text.
 _PROVENANCE_CODE = '''
 from pxr import Sdf
 _node = hou.pwd()
 _stage = _node.editableStage()
 _p = _stage.DefinePrim("/SYNAPSE/shotsetup", "Scope")
-_p.CreateAttribute("synapse:delegate", Sdf.ValueTypeNames.String).Set(%(delegate)r)
-_p.CreateAttribute("synapse:reason", Sdf.ValueTypeNames.String).Set(%(reason)r)
-_p.CreateAttribute("synapse:layer_order", Sdf.ValueTypeNames.StringArray).Set(list(%(order)r))
+_p.CreateAttribute("synapse:delegate", Sdf.ValueTypeNames.String).Set(ARGS["delegate"])
+_p.CreateAttribute("synapse:reason", Sdf.ValueTypeNames.String).Set(ARGS["reason"])
+_p.CreateAttribute("synapse:layer_order", Sdf.ValueTypeNames.StringArray).Set(list(ARGS["order"]))
 '''
 
 # karmarendersettings creates a RenderProduct, but its productName PARM is the
@@ -62,6 +65,9 @@ _p.CreateAttribute("synapse:layer_order", Sdf.ValueTypeNames.StringArray).Set(li
 # hou.text.expandString -- the ROP sets the frame before each LOP cook, so every
 # rendered frame's stage carries that frame's filename (a pre-expanded literal
 # sent every farm frame to ONE file). FLAT statements only (split-globals).
+# The literal travels as ARGS["exr"] (parm_code), so the parm text holds no $.
+# hython 22.0.400: expandString of $F4 in the cook alone keeps the node time
+# dependent; hou.frame() is read as well so that does not rest on it.
 _PRODUCT_NAME_CODE = '''
 from pxr import UsdRender
 _node = hou.pwd()
@@ -70,7 +76,8 @@ _rps = [p for p in _stage.Traverse() if p.GetTypeName() == "RenderProduct"]
 if not _rps:
     _rps = [_stage.DefinePrim("/Render/Products/renderproduct", "RenderProduct")]
 # Author on the FIRST RenderProduct only -- do not clobber other products.
-_pn = hou.text.expandString(%(exr)r)
+_frame = hou.frame()
+_pn = hou.text.expandString(ARGS["exr"])
 UsdRender.Product(_rps[0]).CreateProductNameAttr().Set(_pn)
 '''
 
@@ -139,6 +146,11 @@ def _resolve_layer_base(shot: str, layer_dir: Optional[str]) -> Tuple[str, str]:
     CWD -- the litter signature itself.
     """
     import os
+    from .expansion_guard import check_shot
+    try:
+        check_shot(shot, layer_dir)
+    except ValueError as exc:
+        raise sc.ComposeError(str(exc)) from exc
     if layer_dir and _is_resolver_uri(layer_dir):
         raise sc.ComposeError(
             "layer_dir can't be a resolver URI -- the compose tier creates "
@@ -313,17 +325,17 @@ def build_karma_xpu_shot(
     # Author productName onto the RenderProduct prim too (BL-007), so the
     # product path holds even where the picture parm cannot be written.
     prodname = sc.make_pythonscript_lop(stage_node, shot + "_productname",
-                                        _PRODUCT_NAME_CODE % {"exr": exr_raw})
+                                        parm_code(_PRODUCT_NAME_CODE, {"exr": exr_raw}))
     created.append(prodname)
     sc.wire(prodname, krs)
     product_via = "pythonscript:RenderProduct.productName"
 
     # 4. Provenance (synapse:* on a persistent node).
-    prov_code = _PROVENANCE_CODE % {
+    prov_code = parm_code(_PROVENANCE_CODE, {
         "delegate": engine,
         "reason": reason or ("Karma %s default scaffold; CPU fallback for OSL/nested-dielectric/SSS/deep-volume" % engine),
-        "order": depts,
-    }
+        "order": list(depts),
+    })
     prov = sc.make_pythonscript_lop(stage_node, shot + "_provenance", prov_code)
     created.append(prov)
     sc.wire(prov, prodname)

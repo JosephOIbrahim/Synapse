@@ -222,7 +222,8 @@ def test_trail_code_compiles_and_names_no_vendor():
     compile(code, "<trail>", "exec")
     assert "editableStage()" in code and "customData" not in code
     assert "world labs" not in code.lower() and "worldlabs" not in code.lower()
-    assert "'proxy'" in code
+    from synapse.core.parm_code import parm_code_args
+    assert parm_code_args(code)["purpose"] == "proxy"
 
 
 @pytest.mark.parametrize("bad", [dict(purpose="invisible"), dict(frames=[1])])
@@ -263,13 +264,18 @@ def test_trail_code_refuses_a_transform_that_is_not_finite():
 
 
 def test_every_line_of_the_trail_code_is_ours():
-    """The code is a fixed program over numbers: two comment lines, one import,
+    """The code is a fixed program over data: two comment lines, the data line,
     and no call that reaches outside the stage it is handed."""
     cam = _cam(_demo_arc())
     code = sp.trail_code("/guides/demo_cam_path", FRAMES, cam, camera="/cameras/demo_cam")
+    from synapse.core.parm_code import parm_code_args
     lines = code.splitlines()
-    assert lines[0].startswith("# SYNAPSE: camera path of /cameras/demo_cam, frames 1-120.")
-    assert [ln for ln in lines if ln.startswith(("import ", "from "))] == ["from pxr import Sdf, UsdGeom, Vt"]
+    assert lines[0].startswith("# SYNAPSE: camera path, frames 1-120.")
+    assert parm_code_args(code)["camera"] == "/cameras/demo_cam"
+    assert "/cameras/demo_cam" not in code          # the camera travels as data
+    assert [ln for ln in lines if ln.startswith(("import ", "from "))] == [
+        "import base64 as _synapse_b64, json as _synapse_json",
+        "from pxr import Sdf, UsdGeom, Vt"]
     for banned in ("open(", "exec(", "eval(", "__import__", "os.", "subprocess", "hou.node", "setFrame"):
         assert banned not in code
 
@@ -316,3 +322,25 @@ def test_a_z_up_stage_gives_the_same_arc():
     assert m["centre_m"] == [pytest.approx(0.0, abs=0.01), pytest.approx(6.0, abs=0.01),
                              pytest.approx(1.29, abs=0.01)]
     assert m["yaw_sweep_deg"] == pytest.approx(20.0, abs=0.5)
+
+
+def _fake_lop(code):
+    from types import SimpleNamespace
+    return SimpleNamespace(
+        type=lambda: SimpleNamespace(nameComponents=lambda: ("", "", "pythonscript", "")),
+        parm=lambda name: SimpleNamespace(unexpandedString=lambda: code),
+        inputAncestors=lambda: ())
+
+
+@pytest.mark.parametrize("old_style", [True, False])
+def test_a_trail_is_found_again_by_its_camera(old_style):
+    """Since 5.105.8 the camera travels as data; a trail written before then
+    carries it in its header comment. Both are found, and only for their camera."""
+    from synapse.server import handlers_spatial as hs
+    cam = _cam(_demo_arc())
+    code = sp.trail_code("/guides/demo_cam_path", FRAMES, cam, camera="/cameras/demo_cam")
+    if old_style:
+        code = "# SYNAPSE: camera path of /cameras/demo_cam, frames 1-120.\nx = 1\n"
+    node = _fake_lop(code)
+    assert hs._trail_above(node, "/cameras/demo_cam", or_at=True) is node
+    assert hs._trail_above(node, "/cameras/other_cam", or_at=True) is None

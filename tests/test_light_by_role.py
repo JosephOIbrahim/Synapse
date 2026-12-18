@@ -60,7 +60,9 @@ def test_the_links_code_is_plain_and_compiles():
     compile(code, "light_links", "exec")
     # Houdini expands a code parameter before Python runs it.
     assert not any(c in code for c in "\\$`")
-    assert "'/TEAPOT'" in code and "CreateIncludeRootAttr(False)" in code
+    assert "CreateIncludeRootAttr(False)" in code
+    from synapse.core.parm_code import parm_code_args
+    assert parm_code_args(code)["subject"] == "/TEAPOT"
     with pytest.raises(SynapseUserError):
         lr.links_code("/TEAPOT'); import os; ('")
 

@@ -315,6 +315,24 @@ if (
     HOU_REIMPORT_GUARD = _HouReimportGuard(_HOU_AT_IMPORT)
     sys.meta_path.insert(0, HOU_REIMPORT_GUARD)
 
+# Real hou only (same condition as the re-import guard): every attribute of
+# Houdini's `hou`, snapshotted before the first test module is imported. A
+# module that leaves one rebound or mocked fails where it did it (collection or
+# its last teardown) instead of in a victim later; see tests/hou_attr_guard.py.
+# Loaded by path, beside this file: tests/test_residency_guard_fires.py copies
+# this conftest ALONE into a temp dir, where the helper does not exist. In the
+# tree it always does; tests/test_hou_attr_guard.py fails a hython run whose
+# snapshot is not armed, so a missing helper cannot switch the guard off quietly.
+HOU_ATTR_SNAPSHOT = None
+_HOU_ATTR_GUARD_MOD = None
+_HOU_ATTR_GUARD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hou_attr_guard.py")
+if HOU_REIMPORT_GUARD is not None and os.path.isfile(_HOU_ATTR_GUARD_PATH):
+    _spec = importlib.util.spec_from_file_location("hou_attr_guard", _HOU_ATTR_GUARD_PATH)
+    _HOU_ATTR_GUARD_MOD = importlib.util.module_from_spec(_spec)
+    sys.modules.setdefault("hou_attr_guard", _HOU_ATTR_GUARD_MOD)
+    _spec.loader.exec_module(_HOU_ATTR_GUARD_MOD)
+    HOU_ATTR_SNAPSHOT = _HOU_ATTR_GUARD_MOD.HouAttrSnapshot(_HOU_AT_IMPORT)
+
 
 # The ONE file permitted to evict `hou` and re-import it: the pin that proves
 # the guard works has to trip the guard to prove anything. Every other offender
@@ -1176,3 +1194,41 @@ def _r_d_tracked_files_unchanged():
         pytest.fail("ruling R-D: this test session changed tracked file(s) and left them "
                     "changed: " + ", ".join(changed) + ". Write to a temp copy, or restore "
                     "the exact bytes in finally.", pytrace=False)
+
+
+# ---------------------------------------------------------------------------
+# REAL_HOU_ATTR_GUARD: a test module leaves real Houdini's `hou` as it found it.
+# Checked after each module is collected (module-level planters) and after the
+# teardown of each module's last test (fixtures, test bodies). A failure names
+# the module and what it changed; the snapshot is put back so the leak does not
+# fail a victim later. Inert on stock Python (HOU_ATTR_SNAPSHOT is None there).
+# ---------------------------------------------------------------------------
+
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(collector):
+    report = yield
+    if HOU_ATTR_SNAPSHOT is None or not isinstance(collector, pytest.Module):
+        return report
+    found = HOU_ATTR_SNAPSHOT.offences()
+    if found:
+        message = _HOU_ATTR_GUARD_MOD.message
+        HOU_ATTR_SNAPSHOT.restore()
+        report.outcome = "failed"
+        report.longrepr = message("importing %s" % collector.nodeid, found)
+    return report
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    result = yield
+    if HOU_ATTR_SNAPSHOT is None:
+        return result
+    if nextitem is not None and getattr(nextitem, "module", None) is getattr(item, "module", None):
+        return result
+    found = HOU_ATTR_SNAPSHOT.offences()
+    if found:
+        message = _HOU_ATTR_GUARD_MOD.message
+        HOU_ATTR_SNAPSHOT.restore()
+        pytest.fail(message("module %s (at the teardown of its last test)"
+                            % item.nodeid.split("::", 1)[0], found), pytrace=False)
+    return result

@@ -482,10 +482,12 @@ class TestBatchCommands:
         result = handler._handle_batch_commands(payload)
         assert result["statuses"] == ["ok", "error", "ok"]
 
-    def test_batch_atomic_calls_undo(self):
+    def test_batch_atomic_calls_undo(self, monkeypatch):
         """atomic=True wraps in undo group context manager."""
         handler = self._make_handler()
-        _handlers_hou.undos.group = MagicMock()
+        # monkeypatch, never a raw assignment: under hython _handlers_hou.undos
+        # is real hou.undos, and a leaked mock group fails later hython tests.
+        monkeypatch.setattr(_handlers_hou.undos, "group", MagicMock())
 
         payload = {
             "commands": [

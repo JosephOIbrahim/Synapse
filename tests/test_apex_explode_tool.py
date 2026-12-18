@@ -636,7 +636,7 @@ def test_every_line_of_the_node_code_is_ours():
     lines = code.splitlines()
     assert lines[0].startswith("# SYNAPSE: explode control. Written by SYNAPSE")
     assert [ln for ln in lines if ln.startswith(("import ", "from "))] == [
-        "import apex", "import hou"]
+        "import base64 as _synapse_b64, json as _synapse_json", "import apex", "import hou"]
     for banned in ("open(", "exec(", "eval(", "__import__", "os.", "subprocess",
                    "hou.node(", "setFrame", "hou.hipFile", "hou.session"):
         assert banned not in code
@@ -1172,7 +1172,8 @@ def test_a_given_travel_reaches_the_node():
     net, nodes = _scene()
     result, _ = _run(nodes["packer"], travel=0.6)
     assert result["travel"] == 0.6
-    assert "TRAVEL = 0.6" in net.created[0].parm("python").value
+    from synapse.core.parm_code import parm_code_args
+    assert parm_code_args(net.created[0].parm("python").value)["travel"] == 0.6
 
 
 @pytest.mark.parametrize("asked_at", ["packer", "pose", "invoke", "carrier"])

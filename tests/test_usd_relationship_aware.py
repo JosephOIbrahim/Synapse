@@ -52,6 +52,7 @@ if "hdefereval" not in sys.modules:
 
 from synapse.server.handlers import SynapseHandler  # noqa: E402
 from synapse.server import handlers_usd as husd  # noqa: E402
+from parm_view import inline_args  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -316,7 +317,7 @@ def _emit(handler, store, *, attr_name, value):
 
 def test_set_emits_relationship_fallback_but_keeps_attribute_branch(writing):
     handler, store = writing
-    code = _emit(handler, store, attr_name="light:filters", value=["/blocker"])
+    code = inline_args(_emit(handler, store, attr_name="light:filters", value=["/blocker"]))
     # Attribute branch preserved byte-for-byte.
     assert "attr = prim.GetAttribute('light:filters')" in code
     assert "    if attr:\n        attr.Set(['/blocker'])" in code

@@ -23,11 +23,28 @@ except ImportError:
     HOU_AVAILABLE = False
 
 from ..core.aliases import resolve_param, resolve_param_with_default
+from ..core.parm_code import check_unexpanded
 from ..validation.parm_gate import gated_set
 from ..core.parm_report import note_missing
 from .handler_helpers import _HOUDINI_UNAVAILABLE
 
 _LOG = logging.getLogger(__name__)
+
+# pixel_sort writes these words into its OpenCL kernel text; nothing else
+# may reach it (a newline would add kernel lines, and Houdini evaluates a
+# backtick in a string parm as an expression).
+_PIXEL_SORT_BY = ("luminance", "hue", "saturation", "value")
+_PIXEL_SORT_DIRECTIONS = ("horizontal", "vertical", "diagonal")
+
+
+def _pick_word(value, allowed, what: str) -> str:
+    """``value`` as one of ``allowed`` (case and outer spaces ignored), or a
+    ValueError that names the choices."""
+    word = value.strip().lower() if isinstance(value, str) else None
+    if word not in allowed:
+        raise ValueError(
+            f"{what} {value!r} isn't one of the choices -- use {', '.join(allowed)}")
+    return word
 
 # Copernicus image-read API-drift tracking. The H22 migration handed us a
 # replacement surface (cable() -> CopCable -> ImageLayer) for the removed
@@ -1444,6 +1461,7 @@ class CopsHandlerMixin:
                             f"#define DB {diffusion_b}f\n"
                             f"// PLACEHOLDER — no kernel body; parameters only, node will not simulate\n"
                         )
+                        kernel_code = check_unexpanded(kernel_code, "the reaction-diffusion kernel")
                         kernel_gate = gated_set(opencl_node, {"kernelcode": kernel_code})
 
                     # Wire: opencl -> block_end
@@ -1520,6 +1538,10 @@ class CopsHandlerMixin:
         input_node_path = resolve_param_with_default(payload, "input_node", None)
         sort_by = resolve_param_with_default(payload, "sort_by", "luminance")
         direction = resolve_param_with_default(payload, "direction", "vertical")
+        # Both are written into the kernel's text (a comment and a #define),
+        # so only the documented words are accepted, before any node is made.
+        sort_by = _pick_word(sort_by, _PIXEL_SORT_BY, "sort_by")
+        direction = _pick_word(direction, _PIXEL_SORT_DIRECTIONS, "direction")
         threshold_low = float(resolve_param_with_default(payload, "threshold_low", 0.2))
         threshold_high = float(resolve_param_with_default(payload, "threshold_high", 0.8))
         name = resolve_param_with_default(payload, "name", "pixel_sort")
@@ -1562,6 +1584,7 @@ class CopsHandlerMixin:
                     f"#define THRESHOLD_HIGH {threshold_high}f\n"
                     f"// PLACEHOLDER — no kernel body; parameters only, node will not sort\n"
                 )
+                kernel_code = check_unexpanded(kernel_code, "the pixel-sort kernel")
                 kernel_gate = gated_set(sort_node, {"kernelcode": kernel_code})
 
                 sort_node.moveToGoodPosition()
