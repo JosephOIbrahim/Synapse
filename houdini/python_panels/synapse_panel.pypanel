@@ -80,10 +80,12 @@ suggestions. Pick your AI engine in the panel (Claude, Gemini, NVIDIA
 Nemotron, Ollama for local models, or a Custom OpenAI-compatible endpoint)
 and a model to match.
 
-Every action is undo-safe and recorded: nothing happens to your scene that
-you can't undo, and there's a receipt for what was done and why. Press the
-Connect button if the panel says it can't reach Houdini, and use the
-"/" command palette to browse the 115 built-in tools.
+SYNAPSE Revert is unavailable. Check the scene and Houdini's next Undo
+step before you undo: one step can include other edits. Undo reverses the
+scene, not the disk, so files, caches and renders stay written. A failed
+build can leave partial nodes behind. Press the Connect button if the
+panel says it can't reach Houdini, and use the "/" command palette to
+browse the built-in tools.
 
 The panel code lives in synapse.panel; this file just loads it.]]></help>
   </interface>

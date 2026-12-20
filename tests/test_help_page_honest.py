@@ -11,6 +11,7 @@ Text only: no Houdini, no Qt.
 import ast
 import html
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,6 +69,15 @@ def test_page_version_matches_version_file():
     assert m, "help page prints no version"
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     assert m.group(1) == "v" + version
+
+
+def test_pypanel_help_describes_undo_limits_and_unversioned_tool_count():
+    panel = ROOT / "houdini" / "python_panels" / "synapse_panel.pypanel"
+    help_text = " ".join(ET.parse(panel).findtext(".//help").split())
+    assert "SYNAPSE Revert is unavailable" in help_text
+    assert "undo-safe" not in help_text and "can't undo" not in help_text
+    assert '"/" command palette' in help_text
+    assert "built-in tools" in help_text and not re.search(r"\d+\s+built-in tools", help_text)
 
 
 def test_manual_history_guidance_warns_about_unrelated_edits():
