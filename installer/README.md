@@ -12,7 +12,12 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.105.4 publishes a Setup and changes one installer text: the getting-started
+v5.105.8 publishes a Setup and changes installer code: when Setup upgrades a
+registration it stamped itself, it now removes the previous install's
+`dependencies/moneta-native` entry from `PYTHONPATH` (`synapse_setup/registration.py`,
+with new checks in `tests/test_native_policy.py`;
+[5.105.8 notes](../docs/releases/v5.105.8.md)).
+v5.105.4 also published a Setup and changed one installer text: the getting-started
 page says the Connect button starts or re-checks the bridge
 ([5.105.4 notes](../docs/releases/v5.105.4.md)).
 v5.105.3 also published a Setup and changed installer code: discovery accepts Houdini

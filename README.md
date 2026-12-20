@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.105.8 · Houdini 22.0.400 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.8 is RC · v5.105.7 is Latest</sub></p>
+<p align="center"><sub>v5.105.8 · Houdini 22.0.400 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.8 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -17,7 +17,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
-<p align="center"><strong>Local candidate only. There is no public 5.105.8 tag.</strong> Read the <a href="docs/releases/v5.105.8.md">5.105.8 candidate release notes</a> and the <a href="docs/releases/v5.105.7.md">5.105.7 correction</a> before using SYNAPSE with a client.</p>
+<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SYNAPSE-5.105.8-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.8 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.8-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the checksum check</a>.</sub></p>
 
 <div align="center">
 
@@ -41,14 +41,14 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 >
 > - It can inspect the scene, build nodes, set parameters and connect wires. It can delete nodes it made during the same request.
 > - The default worker refuses direct Python and VEX execution, Python nodes, explicit TOP cooks, HDA creation and unrecognized tools. Other connected clients can have broader access. Only connect clients you trust.
-> - In this candidate, use Houdini's native control for every Exposure edit. After an unconfirmed edit, inspect the scene before taking another action. The panel hides the change-count badge and history note for that turn. The summary can still list confirmed changes.
+> - The panel lets the model set a light's Exposure when your message states the value. It holds a step, or a change with no value, and asks you for the value. After an unconfirmed edit, inspect the scene before taking another action. The panel hides the change-count badge and history note for that turn. The summary can still list confirmed changes.
 > - SYNAPSE Revert is unavailable. Review the next step before using Houdini's own Undo or Redo.
 >
 > Undo covers a recorded operation. It does not reverse a whole conversation, or files written to disk.
 
 ## 01 Install
 
-1. Use a [published release](https://github.com/JosephOIbrahim/Synapse/releases/latest). The v5.105.8 candidate is awaiting qualification. Follow the [Windows Setup](docs/getting-started/installation.md#windows-installer) or [source installation](docs/getting-started/installation.md#source-installation) guide for your release after saving your scene and closing Houdini.
+1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.8.
 
    Setup is unsigned. Verify its SHA-256 against the same release's checksum before running it. Stop if you cannot verify the file.
 2. Open Houdini. The first time, the Synapse panel opens by itself beside the Network Editor. After that, use the Synapse shelf tab, or New Pane Tab, then Synapse.
@@ -84,17 +84,15 @@ flowchart LR
 
 ### Which build to get
 
-Only [v5.105.7](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.105.7) is current on the public channel. The candidate paths below are reserved for publication after qualification.
-
 | You want | Get | Know this |
 |---|---|---|
-| Windows Setup | `https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SYNAPSE-5.105.8-Setup.exe` | Unpublished. |
-| Checksums | `https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SHA256SUMS.txt` | Verify the exact installer after publication. |
-| The public source | [Versions and tags](TAGS.md) | The candidate has no public tag. |
+| An installer | [Windows Setup v5.105.8](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SYNAPSE-5.105.8-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SHA256SUMS.txt). |
+| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.8` | The annotated tag is the release's source. |
+| To check the tag | `git rev-parse 'v5.105.8^{commit}'` | Resolves the annotated tag to its source commit. |
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>The source for the panel as of v5.105.8 includes `/spatial`, the Render footer row and the scene-reading Scatter recipe. The [candidate note](docs/releases/v5.105.8.md) identifies what still requires testing.</sub>
+<sub>What was checked: the [5.105.8 note](docs/releases/v5.105.8.md) carries the checks from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.8, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -469,7 +467,7 @@ flowchart LR
 
 [Current limits](docs/status.md) (reviewed for v5.99.0) · [Public 5.105.7 release notes](docs/releases/v5.105.7.md) · [Changelog](CHANGELOG.md)
 
-**Local candidate 5.105.8** · [Latest release notes](docs/releases/v5.105.8.md) for this unpublished draft.
+**5.105.8** · [Latest release notes](docs/releases/v5.105.8.md).
 
 ## 03 Controls
 
@@ -523,9 +521,9 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 Detail you can come back to. Each block opens in place.
 
 <details>
-<summary><strong>What's new in the 5.105.8 candidate</strong></summary>
+<summary><strong>What's new in 5.105.8</strong></summary>
 
-Lost edit replies stay unconfirmed, even if a later read finds the requested value. The panel stops recognized repeats of an unconfirmed Solaris translation. The panel declines recognized Exposure edits. Setup removes the previous managed native import path during migration. Read the [input restrictions and limits](docs/releases/v5.105.8.md#limits) before using tools.
+Lost edit replies stay unconfirmed, even if a later read finds the requested value. The panel stops recognized repeats of an unconfirmed Solaris translation. The panel lets the model set a light's Exposure when your message states the value, and holds a step or a change with no value. Setup removes the previous managed native import path during migration. Read the [input restrictions and limits](docs/releases/v5.105.8.md#limits) before using tools.
 
 </details>
 

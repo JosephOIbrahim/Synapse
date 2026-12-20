@@ -2,19 +2,19 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## v5.105.8 candidate · Edit receipts, input handling and Setup upgrades
+## v5.105.8 · Edit receipts, input handling and Setup upgrades
 
-**Unreleased.** [Candidate notes and qualification limits](docs/releases/v5.105.8.md).
+**Install this over 5.105.7.** The full note, with its limits, is [docs/releases/v5.105.8.md](docs/releases/v5.105.8.md).
 
 - SYNAPSE Revert is unavailable. Inspect Houdini's next Undo or Redo entry before acting. The registered history tools refuse requests and failed artist operations never trigger a global Undo. Partial work may remain.
 - The panel distinguishes a later read from a confirmed edit. When an edit is unconfirmed, the panel hides the change-count badge and history note. The summary can still count confirmed changes.
-- A recognized retry after a lost Solaris translation is held in the same panel. Use Houdini's own controls for Exposure edits.
+- A recognized retry after a lost Solaris translation is held in the same panel. The panel lets the model set a light's Exposure when your message states the value, and holds a step or a change with no value.
 - Generated Python carries typed data separately. Raw expanding inputs, HDA callbacks and pixel sorting have tighter restrictions.
 - Setup removes its own stale native import path from managed registrations during upgrade.
 
 ## v5.105.7 - Faster on a small local model, and the panel touches only what it made
 
-> **Correction.** The [5.105.7 note](docs/releases/v5.105.7.md) originally overstated the scope of its quoting fix and misidentified the multi-shot generator. The [5.105.8 draft](docs/releases/v5.105.8.md) distinguishes the additional protections.
+> **Correction.** The [5.105.7 note](docs/releases/v5.105.7.md) originally overstated the scope of its quoting fix and misidentified the multi-shot generator. The [5.105.8 note](docs/releases/v5.105.8.md) distinguishes the additional protections.
 
 **Install this over 5.105.6.** The full note, with its limits, is
 [docs/releases/v5.105.7.md](docs/releases/v5.105.7.md).

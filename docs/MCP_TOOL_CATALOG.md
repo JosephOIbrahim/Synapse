@@ -1,5 +1,4 @@
-> **ARCHIVED SNAPSHOT — v5.6.0-era (80 tools).** Kept for history; the numbers below are stale.
-> Current truth: **115 registry tools**, v5.22.0 — see [README.md](../README.md) + [CHANGELOG.md](../CHANGELOG.md).
+> **ARCHIVED SNAPSHOT — v5.6.0-era (80 tools).** Kept for history. The rows below describe 5.6.0 behaviour, including automatic rollback and Undo, and are not a description of this release. The current tool list is in [README.md](../README.md).
 
 # MCP Tool Catalog
 
