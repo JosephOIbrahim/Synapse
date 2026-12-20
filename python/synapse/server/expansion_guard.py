@@ -28,21 +28,43 @@ _LOCATION_TOKEN = re.compile(
 _MAX_DEPTH = 32
 
 
-def check_value(value, depth=0):
+_MARK_NAMES = {"`": "Backtick", "$(": "Dollar sign then (", "\\": "Backslash", "\0": "Null character"}
+_MARK = re.compile("|".join(re.escape(mark) for mark in _MARK_NAMES))
+
+
+def _refusal(mark, field, is_key):
+    # The longest tool prefix leaves 40 characters on the panel status line.
+    prefix = _MARK_NAMES[mark] + (" in a key of " if is_key else " in ")
+    field = " ".join(field.split())
+    room = 40 - len(prefix) - 1  # Include the period when shortening a path.
+    if len(field) > room:
+        field = "…" + field[-(room - 1):]
+    if not field:
+        field = "the value"
+    return (f"{prefix}{field}. Houdini could expand it. Use plain values and "
+            "forward slashes in paths. No command was sent.")
+
+
+def check_value(value, depth=0, *, field="", is_key=False):
     """Reject expression delimiters and escapes, including in nested maps."""
     if depth > _MAX_DEPTH:
         raise ValueError("The request is too deeply nested to check for Houdini expansion.")
     if isinstance(value, str):
-        if any(mark in value for mark in ("`", "$(", "\\", "\0")):
-            raise ValueError("Houdini could expand this text. Use plain values and "
-                             "forward slashes in paths. No command was sent to the tool.")
+        hit = _MARK.search(value)
+        if hit:
+            raise ValueError(_refusal(hit.group(), field, is_key))
     elif isinstance(value, dict):
         for key, item in value.items():
-            check_value(key, depth + 1)
-            check_value(item, depth + 1)
+            # Validate a key before including it in a child field path.
+            check_value(key, depth + 1, field=field, is_key=True)
+            child = field
+            if isinstance(key, str) and key:
+                child = f"{field}.{key}" if field else key
+            check_value(item, depth + 1, field=child)
     elif isinstance(value, (tuple, list)):
-        for item in value:
-            check_value(item, depth + 1)
+        for index, item in enumerate(value):
+            child = f"{field}[{index}]" if field and not is_key else field
+            check_value(item, depth + 1, field=child, is_key=is_key)
 
 
 def _location(value):

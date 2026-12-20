@@ -54,6 +54,34 @@ def test_unexpanded_inputs_rejected_before_dispatch(registry, command, arguments
     registry._floor_gate.wrap.assert_not_called()
 
 
+@pytest.mark.parametrize("payload, kind, field", [
+    pytest.param({"parms": {"private" + chr(96): "value"}}, "Backtick", "a key of parms", id="backtick"),
+    pytest.param({"parms": {"file": "private$("}}, "Dollar sign then (", "parms.file", id="dollar"),
+    pytest.param({"nodes": [{"parms": {"file": "private\\"}}]}, "Backslash", "nodes[0].parms.file",
+                 id="backslash"),
+    pytest.param("private\0", "Null character", "the value", id="null"),
+])
+def test_expansion_refusal_identifies_class_and_field(payload, kind, field):
+    from synapse.server.expansion_guard import check_value
+
+    with pytest.raises(ValueError) as error:
+        check_value(payload)
+    text = str(error.value)
+    assert text.startswith(f"{kind} in {field}.")
+    assert "Houdini" in text and "private" not in text
+
+
+def test_karma_shot_expansion_refusal_fits_status_line(registry):
+    # synapse_solaris_shotsetup_karma_xpu leaves 40 characters after the prefix.
+    payload = {"shot": "sh010", "long_field_" * 5: {"file": "private\\"}}
+    with pytest.raises(ValueError) as error:
+        issue(registry, "solaris_shotsetup_karma_xpu", payload)
+    registry._floor_gate.wrap.assert_not_called()
+    text = str(error.value)
+    assert text.startswith("Backslash in ") and ".file." in text[:40]
+    assert "Houdini" in text and "private" not in text
+
+
 @pytest.mark.parametrize("command, payload", [
     ("tops_multi_shot", {"shots": [{"name": "sh010", "camera": "/camera/$HIP"}]}),
     ("tops_multi_shot", {"shots": [{"name": "sh010"}], "camera_pattern": "/camera/{shot!r}"}),
