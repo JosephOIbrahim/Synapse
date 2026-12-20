@@ -1668,10 +1668,10 @@ class LosslessExecutionBridge:
 
     # ── H1/H2: Multi-Client Hardening ──────────────────────────
     # Foreign clients (fxhoudinimcp) marshal via hdefereval too, so foreign
-    # work cannot interleave INSIDE a SYNAPSE op — the real exposures are
-    # between-op attribution (H1) and the empty-group rollback edge where
-    # performUndo() pops a foreign/artist block when fn raised before
-    # mutating (H2). See docs/MCP_COEXISTENCE.md.
+    # work cannot interleave inside a SYNAPSE op. The exposures are between-op
+    # attribution (H1) and the failure path (H2). _guarded_rollback re-hashes
+    # and reports. It never calls Undo, which could reverse an artist's step
+    # or another client's work.
 
     @staticmethod
     def _is_sentinel_hash(scene_hash: str) -> bool:
@@ -1718,7 +1718,7 @@ class LosslessExecutionBridge:
             )
         integrity.delta_hash = "rollback_incomplete"
         return (
-            f"rollback incomplete on {hash_target}. Changes may remain. "
+            f"SYNAPSE did not undo this operation on {hash_target}. Changes may remain. "
             "Inspect the scene and Houdini's next Undo step before retrying."
         )
 
@@ -1926,12 +1926,10 @@ class LosslessExecutionBridge:
                     integrity.composition_checks_reduced = getattr(
                         self._stage_hash_tl, "comp_reduced", False)
                     if not comp_ok:
-                        # S1 fix (verified live H21.0.671): do NOT performUndo()
-                        # inside the still-open undo group — H21 raises "Cannot
-                        # undo within an undo group", which masks this error and
-                        # leaves the real reason invisible to the caller. Let the
-                        # raise close the group; the outer `except` performs the
-                        # single rollback.
+                        # No performUndo here or in the outer except. H21.0.671
+                        # raised "Cannot undo within an undo group" inside an open
+                        # group. H22 is unprobed. The outer except reports through
+                        # _guarded_rollback without moving history.
                         raise RuntimeError(
                             f"USD Composition violation on {operation.stage_path}"
                         )
@@ -2089,10 +2087,10 @@ class LosslessExecutionBridge:
                         integrity.composition_checks_reduced = getattr(
                             self._stage_hash_tl, "comp_reduced", False)
                         if not comp_ok:
-                            # S1 fix (parity with _execute_houdini, verified live
-                            # H21.0.671): no inner performUndo — it raises "Cannot
-                            # undo within an undo group" and masks this error. The
-                            # outer `except` performs the single rollback.
+                            # No performUndo here or in the outer except. H21.0.671
+                            # raised "Cannot undo within an undo group" inside an open
+                            # group. H22 is unprobed. The outer except reports through
+                            # _guarded_rollback without moving history.
                             raise RuntimeError("USD Composition violation detected.")
                     else:
                         # No composition validation ran on this op — anchor

@@ -37,6 +37,7 @@ def test_undo_raised_is_rollback_incomplete(monkeypatch):
     integrity, note = _run(monkeypatch, raises=True)
     assert integrity.delta_hash == "rollback_incomplete"
     assert note and "Inspect the scene" in note
+    assert note.startswith("SYNAPSE did not undo this operation on /obj") and "rollback incomplete" not in note
 
 
 def test_even_available_undo_is_not_authority(monkeypatch):
