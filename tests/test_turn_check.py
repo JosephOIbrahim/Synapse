@@ -397,7 +397,7 @@ def test_worker_refuses_exposure_in_ledger_before_dispatch(
     rec = rows[0]["turn_check"]
     assert rec["state"] == "failed"
     assert rec["changed"] == rec["made"] == rec["set"] == []
-    assert len(rec["failed"]) == 1 and "Exposure edits are unavailable" in rec["failed"][0]["why"]
+    assert len(rec["failed"]) == 1 and "Exposure to a value you state" in rec["failed"][0]["why"]
     assert not rec["failed"][0].get("unconfirmed")
 
 

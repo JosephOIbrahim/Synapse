@@ -989,7 +989,6 @@ def test_exposure_nested_raw_and_encoded_fields(h):
             ("houdini_set_parm", {"node": "/stage/key", "parms": {field: 1}}),
             ("houdini_set_keyframe", {"node": "/stage/key", "parm": field, "value": 1}),
             ("synapse_batch", {"commands": [{"type": "set_parm", "payload": {"parm": field}}]}),
-            ("synapse_solaris_build_graph", {"nodes": [{"type": "light", "parms": {field: 1}}]}),
             ("synapse_propose_graph", {"nodes": [{"parms": {field: 1}}]}),
             ("houdini_set_usd_attribute", {"attribute_name": "inputs:exposure", "value": 1}),
         ):

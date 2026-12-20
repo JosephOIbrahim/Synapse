@@ -1222,7 +1222,7 @@ class ClaudeWorker(QThread):
             return {"type": "tool_result", "tool_use_id": tool_use_id,
                     "is_error": True, "content": json.dumps({
                         "error": exposure_hold.STOP, "outcome": "refused",
-                        "dispatched": "no", "reason": "exposure_unavailable"},
+                        "dispatched": "no", "reason": "exposure_value_not_stated"},
                         sort_keys=True)}
 
         # A refusal must not prompt an alternate mutation in the same turn.

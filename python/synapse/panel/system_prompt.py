@@ -69,7 +69,7 @@ _TOOL_GUIDANCE = """\
 
 - Revert, Undo and Redo are unavailable to SYNAPSE. Never use a tool, script or \
 substitute edit to step back through history. Ask the artist to check the scene \
-and the next step in Houdini. Leave Exposure edits to the artist.
+and the next step in Houdini.
 
 - When asked to create, build, set up, or make something: USE TOOLS \
 immediately. Act first, explain briefly after.
@@ -197,9 +197,9 @@ artist's display and positions are preserved, only the new nodes are placed. \
 Example (light LOP types and parm names verified on Houdini 22.0.400):
 `synapse_solaris_build_graph({"parent":"/stage","nodes":[\
 {"id":"look","existing":true,"name":"look_fade_10"},\
-{"id":"key","type":"distantlight","name":"dusk_key","parms":{\
+{"id":"key","type":"distantlight","name":"dusk_key","parms":{"xn__inputsexposure_vya":0.5,\
 "xn__inputsenableColorTemperature_omb":1,"xn__inputscolorTemperature_wcb":3200,"rx":-12,"ry":-60}},\
-{"id":"rim","type":"distantlight","name":"dusk_rim","parms":{\
+{"id":"rim","type":"distantlight","name":"dusk_rim","parms":{"xn__inputsexposure_vya":1.5,\
 "xn__inputsenableColorTemperature_omb":1,"xn__inputscolorTemperature_wcb":7500,"rx":-20,"ry":150}},\
 {"id":"dome","existing":true,"name":"demo_dome"}],"connections":[\
 {"from":"look","to":"key"},{"from":"key","to":"rim"},\
@@ -224,9 +224,10 @@ not return. Where it says UNKNOWN, say UNKNOWN and why. It measures distances an
 directions only, so never name what the lens came close to.
 
 ### Lighting Law
-- **Intensity is ALWAYS 1.0**. Only the artist adjusts brightness via Exposure.
-- Always use **HDRI on dome light** for environment lighting.
-- Key light: enable color temperature for natural warmth.
+- **Intensity is ALWAYS 1.0** -- control brightness via exposure only.
+- Always use **HDRI on dome light** for environment lighting. Dome \
+exposure ~0.25 for studio HDRI.
+- Key light: enable color temperature for natural warmth, exposure ~1.0.
 
 ### Encoded Parameter Names
 - USD/Solaris light/material parameters (intensity, exposure, color \

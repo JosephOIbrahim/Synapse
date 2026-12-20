@@ -1,15 +1,15 @@
-"""Panel-only hold on conversational Exposure writes in the maintenance release.
+"""Hold relative or unspecified Exposure changes before Send.
 
-Send can explain an unsupported request before contacting a model. Wording is
-not authority. Every tool call, including a gateway's inner call, must also
-pass the field check before either transport. Never send an alternative edit
-after a refused write in the same turn.
+Questions are observation-only. A stated value applies to the whole turn.
+On unrelated turns the graph builder can still set Exposure. A refused
+write locks subsequent non-read calls on that worker.
 """
 import re
 import unicodedata
 
-STOP = ("Exposure edits are unavailable in this panel. Use Houdini's native "
-        "Exposure control. I did not send this edit.")
+STOP = ("I only set a light's Exposure to a value you state. Tell me the value, "
+        "for example: set the key Exposure to 2. Or ask me what it is now. "
+        "I did not send this edit.")
 _READ = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
     r"(?:read|show|check|verify|inspect|describe|report|tell|which|what|where|how|is|does)\b")
@@ -17,7 +17,15 @@ _LIGHT = re.compile(r"\b(?:light|lights|lighting|key|fill|rim|backlight|lamp|bri
 _CHANGE = re.compile(
     r"\b(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|"
     r"reduce|apply|repeat|retry|bump|boost|turn|push|pull|reset|write|keyframe)\b")
-_STOPS = re.compile(r"\b(?:half|quarter|one|two|three|\d+(?:\.\d+)?)[ -]+(?:a )?stops?\b")
+_COMPARATIVE = re.compile(r"\b(?:brighter|darker|brighten|darken)\b")
+_STOPS = re.compile(r"\bstops?\b")
+_DIRECTION = re.compile(r"\b(?:up|down)\b")
+_RELATIVE = re.compile(r"\b(?:by|double|triple|twice|half|times)\b|\d[x%]|(?<!\w)[x%]-?\d")
+# Keep a decimal together so neither half of a stop count can become a value.
+_NUMBER = r"(?<![\w.+-])-?\d+(?:\.\d+)?(?!\w|\.\d|[ -]+stops?\b)"
+_TO_VALUE = re.compile(r"\b(?:to|at) " + _NUMBER)
+_BARE_NUMBER = re.compile(_NUMBER)
+_SET = re.compile(r"\bset\b")
 _REPEAT = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
     r"(?:retry|repeat|resend|reapply|again|once more|redo|do it|do that|try (?:that |it )?again)"
@@ -37,26 +45,37 @@ def _text(value):
 
 
 def _related(panel, text):
-    if "exposure" in text or (_STOPS.search(text) and _LIGHT.search(text)):
+    if "exposure" in text or _COMPARATIVE.search(text):
+        return True
+    stops = _STOPS.search(text)
+    if stops and (_LIGHT.search(text) or _CHANGE.search(text) or _DIRECTION.search(text)):
         return True
     if getattr(panel, "_exposure_deferred", False) is not True:
         return False
-    if _REPEAT.fullmatch(text) or (re.search(r"\bstops?\b", text) and
-                                   (_CHANGE.search(text) or _LIGHT.search(text)
-                                    or _FOLLOW.search(text))):
+    if _REPEAT.fullmatch(text) or (stops and _FOLLOW.search(text)):
         return True
     question = _READ.match(text) or text.startswith("if ")
     return bool(question and (_LIGHT.search(text) or _FOLLOW.search(text)))
 
 
+def _question(text):
+    return bool(re.match(r"^read[ -]only\b", text) or
+                (text.startswith("if ") and text.endswith("?")) or
+                (_READ.match(text) and not _CHANGE.search(text)))
+
+
+def _stated_value(text):
+    # The value and the relevant word may occur anywhere in the same message.
+    if _RELATIVE.search(text) or _COMPARATIVE.search(text) or _DIRECTION.search(text):
+        return False
+    return bool(("exposure" in text and _TO_VALUE.search(text)) or
+                (_SET.search(text) and _BARE_NUMBER.search(text)))
+
+
 def refuse_request(panel, request):
     text = _text(request)
-    if not _related(panel, text):
+    if not _related(panel, text) or _question(text) or _stated_value(text):
         return False
-    if (re.match(r"^read[ -]only\b", text) or
-            (text.startswith("if ") and text.endswith("?")) or
-            (_READ.match(text) and not _CHANGE.search(text))):
-        return False  # bind() restricts this worker to observation
     panel._exposure_deferred = True
     return True
 
@@ -68,7 +87,10 @@ def accepted(panel, request):
 
 
 def bind(worker, request, panel=None):
-    worker._exposure_read_only = _related(panel, _text(request))
+    text = _text(request)
+    related = _related(panel, text)
+    worker._exposure_value_turn = related and not _question(text) and _stated_value(text)
+    worker._exposure_read_only = related and not worker._exposure_value_turn
 
 
 def _has_field(value, depth=0):
@@ -89,7 +111,13 @@ def _has_field(value, depth=0):
 def blocks(worker, name, arguments):
     if name in _OBSERVE:
         return False  # normal worker policy still applies
-    if getattr(worker, "_exposure_read_only", False) is True or _has_field(arguments):
+    if getattr(worker, "_exposure_read_only", False) is True:
+        return True
+    if getattr(worker, "_exposure_value_turn", False) is True:
+        return False
+    if name == "synapse_solaris_build_graph":
+        return False
+    if _has_field(arguments):
         worker._exposure_read_only = True
         return True
     return False

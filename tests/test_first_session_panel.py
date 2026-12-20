@@ -361,7 +361,6 @@ def test_connect_starts_the_bridge_on_the_port_clients_look_for(monkeypatch, env
 
 @pytest.mark.parametrize("request_text", [
     "Raise only the key’s Exposure by half a stop, once. Verify the result. Keep everything else unchanged.",
-    "Set /stage/key light_exposure to 1.0.",
     "Could you brighten the key by 0.5 stops?",
     "Can you check and then raise exposure?",
 ])
@@ -395,7 +394,7 @@ def test_exposure_question_preserves_connection_permission():
 
 def test_unrelated_accepted_send_releases_only_the_generic_retry_hold():
     panel, _, _ = fixture_panel()
-    assert not panel._send("Set key Exposure to 2.")
+    assert not panel._send("Raise the key Exposure.")
     # A declined connection for another task never consumes the hold.
     assert not panel._send("Make the box wider.")
     assert not panel._send("Try again")

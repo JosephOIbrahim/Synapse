@@ -302,10 +302,14 @@ def test_an_allowlist_already_inside_the_short_roster_still_gets_the_small_promp
     assert room >= 20_000
 
 
-def test_history_and_exposure_stay_manual_in_all_contexts():
-    for system in (small.build_small_system_prompt(),
-                   sp.build_system_prompt({"network": "/obj"}),
-                   sp.build_system_prompt({"network": "/stage"})):
+def test_history_stays_manual_and_lighting_guidance_is_restored():
+    short = small.build_small_system_prompt()
+    stage = sp.build_system_prompt({"network": "/stage"})
+    for system in (short, sp.build_system_prompt({"network": "/obj"}), stage):
         assert "Revert, Undo and Redo are unavailable to SYNAPSE." in system
-        assert "Leave Exposure edits to the artist." in system
-        assert '"xn__inputsexposure_vya":' not in system
+        assert "Leave Exposure edits to the artist." not in system
+    assert "Keep intensity at 1.0 and set brightness with exposure." in short
+    assert "Lighting Law" not in short
+    assert "control brightness via exposure only" in stage
+    assert '"xn__inputsexposure_vya":0.5' in stage
+    assert '"xn__inputsexposure_vya":1.5' in stage

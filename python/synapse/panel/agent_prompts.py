@@ -52,9 +52,10 @@ You have deep Solaris expertise. Follow these patterns:
 - When importing external assets (Megascans, Quixel), standardize materials to USD/MaterialX before integrating into the pipeline.
 
 ### Lighting
-- Keep intensity at 1.0 (Lighting Law). Leave Exposure edits to the artist.
-- Use HDRI on the dome light for the environment.
-- Key light: enable color temperature.
+- Intensity ALWAYS 1.0 -- brightness via exposure only (Lighting Law).
+- HDRI on dome light for environment. Dome exposure ~0.25 for studio HDRI.
+- Key light: enable color temperature, exposure ~1.0.
+- Key:fill ratio 3:1 = 1.585 stops difference.
 - **Known bug (H21):** Changing karmaphysicalsky primitive path from /lights/$OS to another value detaches the sun from the sky dome. Leave the default path unless you have a specific reason to change it.
 
 ### Render Pipeline
