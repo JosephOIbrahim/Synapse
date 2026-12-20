@@ -326,6 +326,19 @@ class TestToolRegistry:
 # ===========================================================================
 
 class TestToolRegistryParity:
+    @pytest.mark.parametrize("name", ["houdini_undo", "houdini_redo"])
+    def test_history_tool_describes_its_own_refusal(self, name):
+        descriptions = {t["name"]: t["description"] for t in tools_mod.get_tools()}
+        assert "always refuses" in descriptions[name]
+        assert "Only the artist can" not in descriptions[name]
+
+    def test_karma_shot_description_warns_about_files(self):
+        descriptions = {t["name"]: t["description"] for t in tools_mod.get_tools()}
+        text = descriptions["synapse_solaris_shotsetup_karma_xpu"]
+        assert "Undo does not remove files on disk" in text
+        assert "undoable operation" not in text
+        assert len(text) <= 125
+
     def test_tool_registry_parity(self):
         """Both transports must serve the same tools from the shared registry."""
         from synapse.mcp._tool_registry import TOOL_DEFS, TOOL_DISPATCH, TOOL_JSON

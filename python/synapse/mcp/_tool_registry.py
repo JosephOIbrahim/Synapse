@@ -1050,7 +1050,7 @@ TOOL_DEFS: list[tuple] = [
     # handlers forward-staged in panel/bridge_adapter.py; now registry-live) --
     ("synapse_solaris_shotsetup_karma_xpu", "solaris_shotsetup_karma_xpu", _identity,
      "Scaffold a render-ready Karma shot (camera, lights, render settings, "
-     "department .usd layer files) in one undoable operation. ",
+     ".usd layer files). Undo does not remove files on disk. ",
      {"type": "object", "properties": {
          "stage": {"type": "string", "description": "LOP network path (default: /stage)"},
          "shot": {"type": "string", "description": "Shot name (default: 'shot')"},
@@ -1571,11 +1571,11 @@ TOOL_DEFS: list[tuple] = [
 
     # -- Undo / Redo --
     ("houdini_undo", "undo", _passthrough,
-     "Unavailable. Only the artist can use Houdini Undo after checking the next history step.",
+     "Unavailable. This tool always refuses. Use Houdini's own Undo after checking the next history step.",
      _EMPTY_SCHEMA, False, True, False),
 
     ("houdini_redo", "redo", _passthrough,
-     "Unavailable. Only the artist can use Houdini Redo after checking the next history step.",
+     "Unavailable. This tool always refuses. Use Houdini's own Redo after checking the next history step.",
      _EMPTY_SCHEMA, False, True, False),
 
     # -- Batch --

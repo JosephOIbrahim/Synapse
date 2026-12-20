@@ -47,7 +47,7 @@ SYNAPSE registers **115 tools**, live-counted from the tool registry (`python/sy
 | `houdini_network_explain` | Walk a Houdini node network and produce a structured explanation: data flow order, detected workflow patter… |
 | `houdini_query_prims` | Query USD stage prims with filtering by type, purpose, and name pattern. Returns matching prims with their… |
 | `houdini_read_material` | Read what material is assigned to a prim and its shader settings. |
-| `houdini_redo` | Redo the last undone Houdini operation. Steps forward one undo level. |
+| `houdini_redo` | Unavailable. This tool always refuses. Use Houdini's own Redo after checking the next history step. |
 | `houdini_reference_usd` | Import a USD file into the stage via reference, payload, or sublayer. Payload mode uses deferred loading fo… |
 | `houdini_render` | Render a frame using Karma XPU, Karma CPU, Mantra, or any ROP node. An explicit frame renders AND polls at… |
 | `houdini_render_settings` | Read and optionally modify render settings on a ROP or Karma node. |
@@ -59,7 +59,7 @@ SYNAPSE registers **115 tools**, live-counted from the tool registry (`python/sy
 | `houdini_set_usd_primvar` | Author a UsdGeom primvar on a prim via UsdGeomPrimvarsAPI -- carries an interpolation token (constant/unifo… |
 | `houdini_shot_render_ready` | Composite orchestrator: get a shot render-ready in one call. Runs create_textured_material -> solaris_assem… |
 | `houdini_stage_info` | Get USD stage information: prim list and types. |
-| `houdini_undo` | Undo the last Houdini operation. Steps back one undo level. |
+| `houdini_undo` | Unavailable. This tool always refuses. Use Houdini's own Undo after checking the next history step. |
 | `houdini_wedge` | Run a TOPs/PDG wedge to explore parameter variations. |
 
 ## SYNAPSE — memory, introspection, propose/validate/build, orchestration
