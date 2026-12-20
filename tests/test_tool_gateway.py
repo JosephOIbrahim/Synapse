@@ -875,6 +875,15 @@ def test_move_hold_is_local_and_preserves_separate_work(h, monkeypatch):
     assert not _move_call(sop, {"node": "/obj/box", "parm": "sizex", "value": 2})["is_error"]
 
 
+def test_move_hold_message_explains_the_separate_path_requirement():
+    from synapse.panel import move_recovery
+
+    text = move_recovery.STOP
+    assert "before making a new move" not in text
+    assert "resend" not in text
+    assert "full /stage path" in text and "In a new request" in text
+
+
 def test_move_repeat_stops_before_a_model_connection():
     from synapse.panel import move_recovery
     code = (Path(__file__).resolve().parents[1] / "python/synapse/panel/synapse_panel.py").read_text(encoding="utf8")

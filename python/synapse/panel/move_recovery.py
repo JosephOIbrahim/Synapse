@@ -5,8 +5,12 @@ import re
 
 from synapse.core.aliases import resolve_param
 
-STOP = ("A Solaris move is still unconfirmed. I did not resend it. "
-        "Check the translation and Undo history in Houdini before making a new move.")
+STOP = (
+    "A Solaris move from this panel is still unconfirmed, so I did not send this edit. "
+    "Check the translation and the Undo history in Houdini, and make that move there. "
+    "This panel keeps refusing recognized moves of that node. In a new request, "
+    "I can move another node if you name only its full /stage path."
+)
 _MOVE = re.compile(r"\b(?:mov(?:e|ing)|shift|translat(?:e|ion)|offset|t[xyz]|nudge)\b", re.I)
 _AGAIN = re.compile(r"\b(?:retry|recheck|repeat|redo|resend|reapply|replay|again|once more)\b", re.I)
 _PATH = re.compile(r"(?<![\w./])(/stage/[a-zA-Z0-9_]+(?:/[a-zA-Z0-9_]+)*)(?![\w/])")
