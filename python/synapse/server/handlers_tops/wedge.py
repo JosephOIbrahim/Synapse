@@ -41,6 +41,7 @@ try:
 except ImportError:
     HOU_AVAILABLE = False
 
+from ..node_placement import place_node
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
@@ -302,9 +303,7 @@ def _resolve_or_create_wedge_node(node, requested_path: str):
             if "wedge" in child.type().name().lower():
                 return child
         created = node.createNode("wedge", "wedge1")
-        mover = getattr(created, "moveToGoodPosition", None)
-        if callable(mover):
-            mover()
+        place_node(created)
         return created
     raise ValueError(
         f"The node at {requested_path} is a {category} node, not a TOP network -- "
@@ -500,9 +499,7 @@ class TopsWedgeMixin:
                 )
 
             wedge_node = node.createNode("wedge", wedge_name)
-            mover = getattr(wedge_node, "moveToGoodPosition", None)
-            if callable(mover):
-                mover()
+            place_node(wedge_node)
 
             _set_wedge_parm(wedge_node, "wedgeattributes", len(attrs))
             if range_mode:
