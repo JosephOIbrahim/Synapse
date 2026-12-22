@@ -14,7 +14,8 @@ payload; ``strict=True`` raises on any problem (a wire-time posture) while
 ``strict=False`` returns ``None`` so an additive validator phase simply skips.
 
 Resolution is keyed on the RUNNING Houdini major (C-U5, the twin of the
-U.1-H22 wiring fold): ``hou`` importable -> ``lop_solaris_knowledge_<major>.json``;
+U.1-H22 wiring fold): ``hou`` importable -> ``lop_solaris_knowledge_<build>.json``
+for the exact build when packaged, else ``lop_solaris_knowledge_<major>.json``;
 standalone (stock python / CI) -> the H21 default, preserving the test-world
 truth. A missing per-major catalog FAILS LOUD in strict mode — never a silent
 cross-major fallback, because wrong-major CONTEXT truth is exactly the stale-
@@ -39,6 +40,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -61,14 +63,19 @@ class LopKnowledgeError(RuntimeError):
 
 
 def _pkg_catalog_path() -> Path:
-    """Per-major committed authority: ``lop_solaris_knowledge_<major>.json`` for
-    the RUNNING major; no major known (standalone/tests) -> the H21 default,
+    """The exact build's file when packaged, else the per-major committed
+    authority ``lop_solaris_knowledge_<major>.json``; no major known (standalone/tests) -> the H21 default,
     preserving the test-world truth. NO existence check and NO cross-major
     fallback here — wrong-major CONTEXT truth is the stale-advice class itself,
     so a missing per-major file must fail in the loader, loudly."""
     major = _running_houdini_major()
     if major is None:
         return _PKG
+    build = _running_houdini_version()
+    if build and re.fullmatch(r"\d+\.\d+\.\d+", build):
+        exact = _PKG.with_name(f"lop_solaris_knowledge_{build}.json")
+        if exact.is_file():
+            return exact
     return _PKG.with_name(f"lop_solaris_knowledge_{major}.json")
 
 
