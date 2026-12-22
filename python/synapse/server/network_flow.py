@@ -73,6 +73,20 @@ def _edges_within(members, order, connections):
     return [{"from": a, "to": b, "input": index} for (a, b), index in edges.items()]
 
 
+def clear_shift(positions, occupied, horizontal):
+    """(dx, dy) that takes *positions* clear of *occupied*: a column steps right,
+    a row steps down, past whatever it hit."""
+    positions, occupied, shift = list(positions), list(occupied), 0.0
+    while True:
+        dx, dy = (0.0, -shift) if horizontal else (shift, 0.0)
+        past = [(y + dy - oy + _CLEAR_Y) if horizontal else (ox + _CLEAR_X - x - dx)
+                for ox, oy in occupied for x, y in positions
+                if abs(x + dx - ox) < _CLEAR_X and abs(y + dy - oy) < _CLEAR_Y]
+        if not past:
+            return dx, dy
+        shift += max(past) + 1e-6
+
+
 def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin=(0.0, 0.0),
               occupied=()) -> dict:
     """{path: (x, y)}, wired nodes in *direction* from the *origin* (top left).
@@ -100,16 +114,7 @@ def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin
             positions[path] = (origin[0] + x - min(xs) + (cursor if horizontal else 0.0),
                                origin[1] + y - max(ys) - (0.0 if horizontal else cursor))
         cursor += (max(xs) - min(xs) + hspace if horizontal else max(ys) - min(ys) + vspace) + vspace
-    # Step aside: a column moves right, a row moves down, past whatever it hit.
-    shift = 0.0
-    while True:
-        dx, dy = (0.0, -shift) if horizontal else (shift, 0.0)
-        past = [(y + dy - oy + _CLEAR_Y) if horizontal else (ox + _CLEAR_X - x - dx)
-                for ox, oy in occupied for x, y in positions.values()
-                if abs(x + dx - ox) < _CLEAR_X and abs(y + dy - oy) < _CLEAR_Y]
-        if not past:
-            break
-        shift += max(past) + 1e-6
+    dx, dy = clear_shift(positions.values(), occupied, horizontal)
     return {path: (round(x + dx, 4), round(y + dy, 4)) for path, (x, y) in positions.items()}
 
 

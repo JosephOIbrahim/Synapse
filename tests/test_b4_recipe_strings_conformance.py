@@ -29,7 +29,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from test_harden_catalog_conformance import _parm_known, load_catalog  # noqa: E402
+from test_harden_catalog_conformance import CATALOG, scan  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ROOT / "python" / "synapse" / "routing"
@@ -66,10 +66,10 @@ def scan_strings():
 
 
 def current_misses():
-    types, parms, _ = load_catalog()
+    types, parms, _ = scan.load_catalog(CATALOG)
     misses = set()
     for kind, rel, literal in scan_strings():
-        known = literal in types if kind == "str_type" else _parm_known(literal, parms)
+        known = literal in types if kind == "str_type" else scan.parm_known(literal, parms)
         if not known:
             misses.add(f"{kind}|{rel}|{literal}")
     return misses

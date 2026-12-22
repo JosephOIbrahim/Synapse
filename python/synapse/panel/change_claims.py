@@ -19,6 +19,8 @@ backs what is found here. When a sentence can be read two ways the answer is
   After a question that is an answer, so it counts after an edit request only.
 * ``"reading"``: "The radius is set to 1.75", with no "now". After a read call
   it can be the plain truth, so ``claim_check`` leaves it alone then.
+* ``"set"``: a reply that opens with "Set the radius to 2". After an edit
+  request it is a report; after "how do I ...?" it is the instruction asked for.
 * ``"done"``: a bare "Done." It names no change, so it too counts only
   after an edit request.
 """
@@ -55,7 +57,7 @@ _NEGATED = re.compile(r"\b(?:don't|do not|without|never|no need to)\b", re.I)
 # "Make a list", "write a snippet": the work is words, and "Done." is true.
 _WORDS_WORK = re.compile(
     r"\b(?:list|summary|plan|table\s+of|snippet|code|vex|script|expression|explanation|report|"
-    r"notes?|draft|outline|description|breakdown|guess|suggestions?|sense)\b", re.I)
+    r"notes?|repl(?:y|ies)|answers?|draft|outline|description|breakdown|guess|suggestions?|sense)\b", re.I)
 _YES = re.compile(r"^\W*(?:yes|yep|yeah|sure|ok(?:ay)?|please|do (?:it|that|so)|go ahead|go for it|"
                   r"please do|again|try again|do it again|sounds good)"
                   r"(?:[\s,]+(?:please|thanks|do it|do that|go ahead|again))*\W*$", re.I)
@@ -128,6 +130,7 @@ _NOW_NOT = re.compile(r"\bnow\s+(?:possible|able|unclear|ready|time|safe|your|up
 _IS_SET = re.compile(r"\b(?:is|are|was|were)\s+" + _DID + r"\b", re.I)
 # Says how it came to be, or how it is by nature: a description, not a claim.
 _DESCRIBES = re.compile(r"\b(?:by|when|default|currently|loaded|in\s+houdini)\b", re.I)
+_EXPLAINS = re.compile(r"\bbecause\b|\b(?:which|that)(?: is|'s) why\b", re.I)
 _BARE_DONE = re.compile(
     r"^\W*(?:(?:ok(?:ay)?|sure|great)\W+)?(?:(?:it's|that's|this is|it is|that is|all)\s+)?"
     r"(?:done|finished|completed?|all set|(?:the\s+|your\s+)?(?:task|changes?|edits?|updates?)\s+"
@@ -149,7 +152,8 @@ _FAILED = re.compile(
     r"(?:could|did|has|have|'ve)\s+not)\b|\b(?:could|did|has|have|ca)n't\b", re.I)
 _NO_FAILURE = re.compile(r"\b(?:no|without(?: any)?|zero)\s+(?:errors?|failures?)\b", re.I)
 # "Want me to set it?" means nothing was done; "want anything else?" does not.
-_OFFER = re.compile(r"\b(?:do you want me|want me to|would you like me|should I|shall I)\b"
+_OFFER = re.compile(r"\b(?:do you want me|want me to|would you like me|should I|shall I|"
+                    r"I need to know|tell me which|which one)\b"
                     r"|^\W*(?:what|which|who|where)\b.*\?$", re.I)
 _MORE = re.compile(r"\b(?:else|also|another|further|more|too|as well|next)\b", re.I)
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
@@ -188,16 +192,16 @@ def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
         first_line, opening = opening, opening and bool(_BARE_DONE.match(sentence))
         if sentence.endswith("?"):
             continue
-        said = _FIRST.search(sentence)
+        said, strength = _FIRST.search(sentence), "said"
         if said is None:
             said = _BARE_VERB.match(sentence)
         if said is None and first_line and not advice:
-            said = _BARE_SET.match(sentence)
+            said, strength = _BARE_SET.match(sentence), "set"
         if said is not None:
             if (not _HYPOTHETICAL.search(sentence[:said.start("rest")])
                     and not _NOT_THE_SCENE.match(said.group("rest"))
                     and not re.search(r"\b(?:no|not|nothing)\b", sentence, re.I)):
-                found.append(("said", earlier, numbers))
+                found.append((strength, earlier, numbers))
             continue
         if same or offers:
             continue
@@ -215,6 +219,8 @@ def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
         opens_done = re.match(r"\W*(?:done|all set)\b", sentence, re.I)
         # "is set to" without "now" may be a plain reading of the scene.
         plain = weak and not opens_done and not re.search(r"\bnow\b", sentence, re.I)
+        # "It is dark because the exposure is now -5" explains what a read found.
+        plain = plain or (not opens_done and _EXPLAINS.search(sentence))
         if plain and _DESCRIBES.search(sentence):
             continue
         found.append(("reading" if plain else "said" if opens_done else "state",

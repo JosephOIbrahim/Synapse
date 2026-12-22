@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 SPEC = importlib.util.spec_from_file_location(
     "check_5_105_9", Path(__file__).resolve().parents[1] / "check.py")
 c = importlib.util.module_from_spec(SPEC)
@@ -19,10 +21,11 @@ def junit(path, **tests):
 def test_suite_reports_new_failures_lost_tests_and_an_empty_run(tmp_path):
     base = junit(tmp_path / "a.xml", ok="passed", known="failure", gone="passed", quiet="passed")
     now = junit(tmp_path / "b.xml", ok="error", known="failure", quiet="skipped", new="passed")
-    faults = c.suite(base, now)
+    faults = c.compare(base, now)
     assert len(faults) == 3 and not any("known" in f for f in faults)
-    assert c.suite(base, base) == []
-    assert c.suite(base, junit(tmp_path / "c.xml", ok="skipped"))
+    assert c.compare(base, base) == []
+    assert c.compare(base, junit(tmp_path / "c.xml", ok="skipped"))
+    assert "not named after this commit" in c.suite(base, base)[0]
 
 
 def test_data_needs_every_file_stamped_with_that_build_only(tmp_path, monkeypatch):
@@ -59,3 +62,14 @@ def test_a_capture_with_open_steps_needs_a_written_review(tmp_path):
     (tmp_path / "review.md").write_text("both are known", encoding="utf-8")
     assert c.captured(tmp_path, "22.0.508") == []
     assert c.captured(tmp_path, "22.0.429")
+
+
+def test_live_never_falls_back_to_another_houdini(tmp_path):
+    """The pinned one has no pytest. That is a failure, not a reason to look elsewhere."""
+    fake = tmp_path / "hython"
+    fake.write_text('#!/bin/sh\n[ "$1" = -c ] && echo "BUILD 22.0.508" && exit 0\nexit 1\n', encoding="utf-8")
+    fake.chmod(0o755)
+    if c.os.name == "nt":
+        pytest.skip("uses a shell script as a stand-in")
+    assert c.live(str(fake), "22.0.508", tmp_path / "r.xml") == ["the test run wrote no report (exit 1)"]
+    assert c.live(str(fake), "22.0.429", tmp_path / "r.xml") == ["that hython is not 22.0.429"]

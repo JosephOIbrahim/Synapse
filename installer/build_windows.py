@@ -53,6 +53,7 @@ def main():
     payload = build(stage / "payload.zip", args.downloads, args.moneta_bundle, args.moneta_sha256,
                     native_bundle=args.native_bundle, native_sha256=args.native_sha256)
     license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    tested = " and ".join(payload["tested_houdini_builds"])
     if payload["moneta"]:
         license_text += "\n\n" + payload["moneta"]["license_notice"]
     if payload["native"]:
@@ -60,7 +61,7 @@ def main():
             license_text += "\n\n" + bundle.read("dependencies/moneta-native/THIRD_PARTY_NOTICES.txt").decode("utf-8")
     (stage / "license.txt").write_text(license_text, encoding="utf-8-sig")
     (stage / "before.txt").write_text(
-        f"SYNAPSE {payload['version']}\n\nValidation targets: Windows, Houdini 22.0.400 and 22.0.429, Python 3.13.\n\n"
+        f"SYNAPSE {payload['version']}\n\nValidation targets: Windows, Houdini {tested}, Python 3.13.\n\n"
         "This setup installs SYNAPSE for your Windows account. It includes the model SDK, WebSocket support and file locking. Houdini provides Qt and OpenUSD.\n\n"
         + (f"Moneta {payload['moneta']['version']} memory and its USD schema are bundled under the {payload['moneta']['license']} License by the copyright holder's written grant ({payload['moneta']['grant_date']}). Upstream metadata still declares {payload['moneta']['source_license']}; see the included Moneta license notice.\n\n" if payload["moneta"] else "JSONL project memory is included. Optional Moneta is not bundled in this build.\n\n")
         + ("A verified optional native artifact is included. Fresh supported installations enable it only after actual disposable headless Houdini checks. Existing OFF choices are preserved; unsupported hosts remain OFF. Failed native qualification does not activate an ON package.\n\n" if payload["native"] else "No native artifact is bundled. Fresh installations keep native mode OFF; an existing ON setting requires a verified compatible local artifact and execution checks.\n\n")

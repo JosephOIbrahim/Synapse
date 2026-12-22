@@ -427,8 +427,10 @@ def _reply(answer: str, found: bool, cap: int = COMPACT_CAP) -> Dict[str, Any]:
 
 def node_answer(root: Path, category: str, ntype: str, others: List[str],
                 words: str, corpus_entry: Optional[dict], build: str,
-                running: Optional[str] = None) -> Dict[str, Any]:
-    """The compact answer for one resolved node type."""
+                running: Optional[str] = None,
+                notes_build: Optional[str] = None) -> Dict[str, Any]:
+    """The compact answer for one resolved node type. ``build`` is where the names
+    come from, ``notes_build`` where the explanations do."""
     parms = _signature(root, category, ntype) or []
     ctx = _CATEGORY_TO_CTX.get(category, category.lower())
     visible, companions = _visible_parms(parms)
@@ -485,6 +487,8 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
         text = curated.get(pname) or p.get("help") or docs.get(pname)
         if text:
             notes[pname] = curated.get(pname) or _note(text)
+    if notes and notes_build and notes_build != build:
+        footer.append("Explanations come from Houdini %s." % notes_build)
     total = len(scored)
     matched = [p for _, _, p in scored[:MAX_MATCHES]]
     header.append("Parms matching '%s', best first, label -> name [type]:" % words)
@@ -518,6 +522,7 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     rag_root = getattr(index_obj, "_rag_root", None)
     build = str(getattr(index_obj, "_corpus_build", None) or "22.0.400")
     root = catalog_root(rag_root, build)
+    notes_build = build
     build, running = _builds(root, build)
 
     ctx = None
@@ -565,7 +570,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         entry = None
         nodes = getattr(index_obj, "_h22_nodes", None) or {}
         entry = nodes.get((ctx_id, ntype))
-        return node_answer(root, category, ntype, others, words, entry, build, running)
+        return node_answer(root, category, ntype, others, words, entry, build,
+                               running, notes_build)
 
     # Not a node type in the catalogue: the ordinary lookup, cut to the cap.
     if index_obj is None:

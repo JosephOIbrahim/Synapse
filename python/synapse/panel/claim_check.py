@@ -485,6 +485,22 @@ def _lost(call) -> bool:
             and result.get("outcome") == "unknown_outcome")
 
 
+def _shows(call, numbers) -> bool:
+    """A read result holds every number of the claim (at least one)."""
+    seen, pending = [], [call.get("result")]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, (list, tuple)):
+            pending.extend(value)
+        elif value is not None:
+            seen.append(value)
+            if isinstance(value, str):
+                seen.extend(re.findall(r"-?\d+(?:\.\d+)?", value))
+    return bool(numbers) and all(any(_close(n, v) for v in seen) for n in numbers)
+
+
 def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
     """``"unbacked"`` when the reply says something was changed and no call
     could have changed it, ``"uncertain"`` when an edit's acknowledgement was
@@ -498,7 +514,10 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
         return None
     before = next((_message_text(m) for m in reversed(messages[:start])
                    if m.get("role") == "assistant"), "")
-    kind = request_kind(_message_text(messages[start]), before)
+    asked = _message_text(messages[start])
+    if "```" in text and re.search(r"```|@\w|\w\s*=\s*\S", asked):
+        return None     # "I changed the assignment" is about the code they pasted
+    kind = request_kind(asked, before)
     raw = _calls_in(messages[start:])
     if any(retry_blocked(c) for c in raw):
         return None     # has its own line, and the first edit may have landed
@@ -513,10 +532,8 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
         reads = [c for c in now if c.get("is_error") is False]
         if strength == "reading" and reads:
             continue
-        if strength == "state" and any(
-                c.get("name") == "houdini_get_parm" and isinstance(c.get("result"), dict)
-                and any(_close(n, c["result"].get("value")) for n in numbers) for c in reads):
-            continue    # it reads that value: true, whoever set it
+        if strength == "state" and any(_shows(c, numbers) for c in reads):
+            continue    # it read that: true, whoever set it
         calls = now
         if earlier or kind != "edit":
             # About an earlier turn, or an answer to "what did you do?"

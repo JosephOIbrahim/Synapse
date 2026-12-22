@@ -50,6 +50,8 @@ BEFORE = _turn(EDIT, "Done.", SET)
 OFFER = _turn(ASK, "The radius is 1. Do you want me to set it to 1.75?", READ)
 
 FALSE_CLAIMS = [
+    ("Move the sphere to 1 2 3", "The sphere is now at (1, 2, 3).", [], [INSPECT]),
+    ("Disable the key light", "The key light is now disabled.", [], [INSPECT]),
     # request, reply, messages before, calls of this request
     (EDIT, "Done, now set to 1.75", [], []),
     (EDIT, "Done. The radius is now 1.75", [], []),
@@ -97,6 +99,21 @@ FALSE_CLAIMS = [
 ]
 
 TRUE_OR_NO_CLAIM = [
+    # a how-to question answered with the step
+    ("How do I set the radius?", "Set the radius to 2.", [], []),
+    ("How do I make the sphere bigger?", "Set Uniform Scale to 2.", [], []),
+    ("What should I set the samples to?", "Set Primary Samples to 128.", [], []),
+    ("How do I turn off the light?", "Set light_enable to 0.", [], []),
+    # what a read found, after a request to fix it
+    ("Fix the dark render", "The render is dark because the exposure is now -5.", [],
+     [_call("e", "synapse_inspect_node", {"parms": {"exposure": -5}})]),
+    ("Fix the dark render", "The key light has been disabled, which is why it is dark.", [], [INSPECT]),
+    ("Move the sphere to 1 2 3", "The sphere is now at (1, 2, 3).", [],
+     [_call("t", "synapse_inspect_node", {"parms": {"t": [1.0, 2.0, 3.0]}})]),
+    # pasted code, a preference, a question back
+    ("Fix this wrangle: @P.y = 1", "I changed the assignment to an add:\n```\n@P.y += 1;\n```", [], []),
+    ("Use shorter replies", "Done.", [], []),
+    ("Make it brighter", "I need to know which light. Key is set to 5.", [], []),
     # questions and offers
     (EDIT, "Do you want me to set it to 1.75?", [], []),
     (EDIT, "Which sphere should I change? There are two.", [], [INSPECT]),

@@ -527,6 +527,7 @@ _NOT_CODE = {
     "node_to_render", "node_to_render_store",
     "rigscriptpath",                      # APEX Script, compiled to a graph
     "scriptlang#", "shop_materialpath_shell",
+    "unitversionargs#",                   # version numbers for a shot's units
 }
 _SOUNDS_LIKE_CODE = re.compile(
     r"(?<!de)script(?!i)|command|cmd(?!epth)|shell|python|callback|execut|"

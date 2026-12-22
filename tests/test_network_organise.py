@@ -348,6 +348,7 @@ class FakeHou:
         self.stage = FakeNode("/stage", "stage", "Lop", network=True)
         self.by_path = {"/stage": self.stage}
         self.stage.undos_ref = self.undos
+        self.stage.children = lambda: [n for p, n in self.by_path.items() if p != "/stage"]
 
     def add(self, name, kind, ctx="Lop"):
         node = FakeNode("/stage/" + name, kind, ctx, parent=self.stage)
@@ -415,6 +416,20 @@ def test_only_the_given_nodes_are_touched_and_artist_items_survive():
     assert artist_note.text() == "keep me"
     assert hou.by_path["/stage/cam"]._pos == (0.0, 0.0)               # not in node_paths
     assert hou.by_path["/stage/cam"].parentNetworkBox() is None
+
+
+@pytest.mark.parametrize("direction", ["vertical", "horizontal"])
+def test_the_arrangement_steps_aside_from_the_artists_nodes(direction):
+    free, paths = scene()
+    org.apply_organise(free, "/stage", paths, direction, STUDIO, RECEIPT)
+    spots = [free.by_path[p]._pos for p in paths]
+    hou, paths = scene()
+    for i, spot in enumerate(spots[1:]):          # an artist's node on every later spot
+        hou.add("artist%d" % i, "null")._pos = spot
+    org.apply_organise(hou, "/stage", paths, direction, STUDIO, RECEIPT)
+    placed = [hou.by_path[p]._pos for p in paths]
+    assert not set(placed) & set(spots[1:])
+    assert [hou.by_path["/stage/artist%d" % i]._pos for i in range(len(spots) - 1)] == spots[1:]
 
 
 def test_a_node_in_an_artist_box_keeps_its_box():

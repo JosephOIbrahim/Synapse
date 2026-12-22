@@ -29,6 +29,7 @@ from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .handler_helpers import _compute_dag_positions
 from .handlers_network_layout import _same_color
+from .network_flow import clear_shift
 from .network_layout import _ordered
 
 METADATA_KEY = "synapse.network_organise.v1"
@@ -220,8 +221,10 @@ def _department_color(name, studio_map):
     return _GREY
 
 
-def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0)) -> dict:
-    """Positions and sections. Departments follow one another in *direction*."""
+def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0),
+                  occupied=()) -> dict:
+    """Positions and sections. Departments follow one another in *direction*.
+    The whole arrangement steps aside from *occupied*, the nodes that stay put."""
     if direction not in DIRECTIONS:
         raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
     by_path = {n["path"]: n for n in nodes}
@@ -253,6 +256,8 @@ def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0)) 
         sections.append({"label": label, "nodes": list(members),
                          "box_name": _BOX_PREFIX + _slug(label),
                          "color": _department_color(label, studio_map)})
+    dx, dy = clear_shift(positions.values(), occupied, horizontal)
+    positions = {p: (round(x + dx, 4), round(y + dy, 4)) for p, (x, y) in positions.items()}
     return {"positions": positions, "sections": sections, "direction": direction}
 
 
@@ -356,7 +361,9 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
     origin = (min(n.position()[0] for n in nodes.values()),
               max(n.position()[1] for n in nodes.values()))
     try:
-        plan = plan_organise(descriptors, connections, direction, studio_map, origin)
+        plan = plan_organise(descriptors, connections, direction, studio_map, origin,
+                             [tuple(c.position()) for c in parent.children()
+                              if c.path() not in nodes])
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
     notes = notes_from_receipt(receipt, plan["sections"])

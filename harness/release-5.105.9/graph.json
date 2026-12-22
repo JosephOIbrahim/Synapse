@@ -136,7 +136,7 @@
    "needs": [
     "support-flip"
    ],
-   "why": "The whole suite, compared by test name with the published release.",
+   "why": "The whole suite, compared by test name with the published release. Commits of a dropped add-on are taken out first.",
    "check": "python harness/release-5.105.9/check.py suite ${SUITE_BASE} ${SUITE_NOW}"
   },
   {
@@ -170,7 +170,7 @@
    "group": "optional",
    "place": "cloud",
    "needs": [
-    "layout"
+    "flow"
    ],
    "why": "Off by default, chosen by the owner for this release.",
    "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_network_organise.py tests/panel/test_organise_hook.py"

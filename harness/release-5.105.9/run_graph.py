@@ -7,10 +7,13 @@
 Each job names an expert role, where it runs, and a check: a command that exits 0
 only when the job is really done. A job is ready when every job it needs passed on
 this same commit. A failed core job stops the release. A failed optional job drops
-out together with the jobs that need it, and the core carries on. A job at place
+out together with the jobs that need it, and the core carries on. Take a dropped
+job's commits out of the branch before the whole suite runs. A job at place
 "owner" is never run here: it waits for the owner's own words.
 
-Results name the commit they belong to. A different commit starts from nothing.
+Results name the commit they belong to. A different commit starts from nothing,
+so run the cloud jobs again on the PC's commit before the PC jobs. Exit 0: every
+core job for that place passed. 1: a core job failed. 3: core jobs still wait.
 """
 from __future__ import annotations
 
@@ -173,7 +176,13 @@ def main(argv=None):
     stopped = core_failed(jobs, results)
     if stopped:
         print("STOPPED: core job failed: " + ", ".join(stopped))
-    return 1 if stopped else 0
+        return 1
+    now = states(jobs, results)
+    left = [j["id"] for j in jobs if j["group"] == "core" and j["place"] == args.where
+            and now[j["id"]] != PASSED]
+    if left:
+        print("NOT DONE, still waiting: " + ", ".join(left))
+    return 3 if left else 0
 
 
 if __name__ == "__main__":

@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import weakref
 
-import shiboken6
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PySide6.QtWidgets import QAbstractButton, QApplication, QToolTip
 
@@ -60,6 +59,15 @@ def set_bubble(widget, text_or_callable):
     if hasattr(value, "__self__") and hasattr(value, "__func__"):
         value = weakref.WeakMethod(value)
     _EXPLICIT[widget] = value
+
+
+def _alive(widget):
+    """False once Qt has deleted the widget behind this Python object."""
+    try:
+        widget.objectName()
+    except RuntimeError:
+        return False
+    return True
 
 
 def _unwrap(value):
@@ -136,7 +144,7 @@ class _Filter(QObject):
         QTimer.singleShot(0, self._maybe_uninstall)
 
     def _maybe_uninstall(self):
-        if self._installed and not any(shiboken6.isValid(r) for r in list(self._roots)):
+        if self._installed and not any(_alive(r) for r in list(self._roots)):
             app = QApplication.instance()
             if app is not None:
                 app.removeEventFilter(self)

@@ -4804,8 +4804,11 @@ class SynapsePanel(QtWidgets.QWidget):
         the worker builds last_turn_check on both paths, so an error turn shows
         what it made before the stop."""
         # With nothing selected, Flow moves only the nodes recorded here.
-        from synapse.panel.flow_button import remember_made
-        remember_made(getattr(getattr(self, "_worker", None), "last_turn_check", None))
+        try:
+            from synapse.panel.flow_button import remember_made
+            remember_made(getattr(getattr(self, "_worker", None), "last_turn_check", None))
+        except Exception as exc:  # noqa: BLE001 -- the receipt below must still show
+            logger.debug("Flow did not record this turn's nodes: %s", exc)
         try:
             # Final label snapshot for stale receipt detection only.
             from synapse.panel import turn_revert

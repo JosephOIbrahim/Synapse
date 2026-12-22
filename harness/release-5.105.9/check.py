@@ -2,9 +2,11 @@
 
     python check.py captured FOLDER 22.0.508  the capture finished; steps needing a look were reviewed
     python check.py data 22.0.508             shipped data exists and is stamped with that build
-    python check.py support 22.0.508 22.0.429 Setup names exactly these builds, in this order
+    python check.py support 22.0.508 22.0.429 Setup names exactly these builds, in this order,
+                                              and farm and lookdev are qualified on one of them
     python check.py live HYTHON BUILD OUT.xml [BASE.xml]   Houdini-only tests, in that build
-    python check.py suite BASE.xml NOW.xml    no test fails that did not fail before
+    python check.py suite BASE.xml NOW.xml    no test fails that did not fail before; the name of
+                                              NOW.xml holds the first 12 characters of the commit
     python check.py files FOLDER NAME...      every named file is there and not empty
 """
 from __future__ import annotations
@@ -22,6 +24,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "python/synapse/cognitive/tools/data"
+
+
+def _git(*args):
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
 
 
 def _stamps(text):
@@ -59,16 +65,25 @@ def data(build):
         faults.append("rag/catalog/h%s has no manifest" % build)
     elif _stamps(manifest.read_text(encoding="utf-8")) != {build}:
         faults.append("the node catalogue is not stamped only " + build)
+    if not faults and _git("status", "--porcelain", "--", str(DATA), "rag/catalog").stdout.strip():
+        faults.append("the data is not committed")
     return faults
 
 
+def _constant(path, name):
+    for node in ast.parse((REPO / path).read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == name:
+            return ast.literal_eval(node.value)
+
+
 def support(*builds):
-    tree = ast.parse((REPO / "installer/synapse_setup/discovery.py").read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "TESTED_BUILDS":
-            named = ast.literal_eval(node.value)
-            return [] if named == builds else ["Setup names %s" % (named,)]
-    return ["TESTED_BUILDS was not found"]
+    named = _constant("installer/synapse_setup/discovery.py", "TESTED_BUILDS")
+    faults = [] if named == builds else ["Setup names %s" % (named,)]
+    for path in ("python/synapse/farm/package.py", "python/synapse/server/solaris_lookdev.py"):
+        build = _constant(path, "QUALIFIED_BUILD")
+        if build not in builds:
+            faults.append("%s works only on %s" % (path, build))
+    return faults
 
 
 def outcomes(path):
@@ -83,6 +98,13 @@ def outcomes(path):
 
 
 def suite(base, now):
+    head = _git("rev-parse", "HEAD").stdout.strip()[:12]
+    if not head or head not in Path(now).name:
+        return ["%s is not named after this commit (%s)" % (now, head)]
+    return compare(base, now)
+
+
+def compare(base, now):
     """New failures, plus tests that passed before and are now skipped or gone."""
     before, after = outcomes(base), outcomes(now)
     if "passed" not in after.values():
@@ -98,7 +120,7 @@ def suite(base, now):
 def live(hython, build, report, base=None):
     """Run the Houdini-only tests with every profile folder pointed at an empty one."""
     with tempfile.TemporaryDirectory() as home:
-        env = dict(os.environ, SYNAPSE_HYTHON=hython, HOME=home, USERPROFILE=home, APPDATA=home,
+        env = dict(os.environ, HOME=home, USERPROFILE=home, APPDATA=home,
                    LOCALAPPDATA=home, HOUDINI_USER_PREF_DIR=str(Path(home) / "houdini22.0"))
         env["PYTHONPATH"] = os.pathsep.join(
             p for p in (site.getusersitepackages(), env.get("PYTHONPATH")) if p)
@@ -107,12 +129,13 @@ def live(hython, build, report, base=None):
         if "BUILD " + build not in asked.stdout.splitlines():
             return ["that hython is not " + build]
         Path(report).unlink(missing_ok=True)
-        done = subprocess.run([sys.executable, ".synapse/hytest.py", "tests", "-q", "-m", "needs_houdini",
+        # Straight to that hython: .synapse/hytest.py would fall back to another build.
+        done = subprocess.run([hython, "-m", "pytest", "tests", "-q", "-m", "needs_houdini",
                                "-p", "no:cacheprovider", "--junitxml", str(report)], cwd=REPO, env=env)
     if not Path(report).is_file():
         return ["the test run wrote no report (exit %d)" % done.returncode]
     if base:
-        return suite(base, report)
+        return compare(base, report)
     states = outcomes(report)
     faults = ["failed: " + t for t, s in sorted(states.items()) if s == "failed"]
     return faults if "passed" in states.values() else faults + ["nothing passed"]

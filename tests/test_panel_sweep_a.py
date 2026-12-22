@@ -488,12 +488,21 @@ NEUTRAL_OUTLINE_20260924_QSS_AMENDMENTS = (
      'QTextEdit#DsInput[softEditorial="true"]:focus {{ border-color: {t.CONTROL_OUTLINE}; }}'),
 )
 
+PANEL_UPDATES_20261222_QSS_AMENDMENTS = (
+    ("QWidget#DsHeader {{\n    background: {t.PANEL};\n    border-bottom: 1px solid {t.HAIR};\n",
+     "QWidget#DsHeader {{\n    background: {t.PANEL};\n    border-bottom: 1px solid {t.BORDER_STRONG};\n"
+     "    margin: 0 {t.GUTTER}px;\n"),
+    ("QWidget#DsHeader {{ margin-bottom: {t.SPACE_SM}px; }}",
+     "/* Standard pays no margin here: 8px put the hairline behind the header rows. */"),
+)
+
 _DECLARED_QSS_AMENDMENTS = (
     ("CRIT.md 2026-09-15", CRIT_20260915_QSS_AMENDMENTS),
     ("READABILITY.md 2026-09-15 D3b", D3B_20260915_QSS_AMENDMENTS),
     ("User-approved Soft Editorial 2026-09-23", SOFT_EDITORIAL_20260923_QSS_AMENDMENTS),
     ("Neutral composer outline 2026-09-24", COMPOSER_20260924_QSS_AMENDMENTS),
     ("Shared neutral control outlines 2026-09-24", NEUTRAL_OUTLINE_20260924_QSS_AMENDMENTS),
+    ("User-approved panel updates 2026-12-22", PANEL_UPDATES_20261222_QSS_AMENDMENTS),
 )
 
 def _amend(original, amendments=None, label="CRIT.md 2026-09-15"):
