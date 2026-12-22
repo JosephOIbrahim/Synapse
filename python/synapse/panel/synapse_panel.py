@@ -3337,6 +3337,17 @@ class SynapsePanel(QtWidgets.QWidget):
         local_only.setToolTip(tip)
         local_only.toggled.connect(self._set_local_only)
         menu.addAction("Revoke session model permissions", self._revoke_session_approvals)
+        from synapse.panel import settings as _pset
+        organise = menu.addAction(
+            "Organise after each build (colours, boxes, notes with your request)")
+        organise.setCheckable(True)
+        organise.setChecked(_pset.organise_builds())
+        organise.setToolTip(
+            "When a task made nodes, arrange them in Flow's direction, colour them by "
+            "department, box each department and add a note of what the task did, with the "
+            "start of your request. One undo step. The notes stay in your scene, and the "
+            "model can read them when it looks at the scene.")
+        organise.toggled.connect(self._set_organise_builds)
         # Build HDA: the form is unchanged; only the way in moved (BC-1).
         menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
         menu.addAction("Saved lookdev suggestion…", self._open_lookdev_suggestion)
@@ -4639,6 +4650,11 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
+        # Organise before the receipt's undo snapshot, so the tidy step is part
+        # of what this turn left on the stack. Stub hosts carry no such method.
+        organise = getattr(self, "_organise_after_turn", None)
+        if organise is not None:
+            organise()
         # Use the same edit evidence for the receipt and the Work face.
         # Best-effort like every seam in this method: a completion must never
         # fail on the receipt (duck-typed completions carry no slot).
@@ -4667,6 +4683,32 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._rebind_conversation()
             except Exception as exc:  # noqa: BLE001 -- completion must not fail
                 logger.warning("Conversation did not follow the scene change: %s", exc)
+
+    def _organise_after_turn(self):
+        """Colour, box and note the nodes this turn made, when the artist turned
+        that on (no model call). Never raises into the completion path."""
+        try:
+            from synapse.panel import settings as _pset
+            if not _pset.organise_builds():
+                return
+            import hou
+            from synapse.panel import organise_hook
+            results = organise_hook.organise_after_turn(
+                getattr(getattr(self, "_worker", None), "last_turn_check", None),
+                getattr(self, "_last_request_text", ""), hou, enabled=True)
+            for result in results:
+                if result.get("status") == "failed":
+                    self._chat.append_system_message(
+                        "Organise after build stopped partway: %s. It is one step in "
+                        "Houdini's Undo history." % result["reason"])
+        except Exception as exc:  # noqa: BLE001 -- a tidy pass must never cost the receipt
+            logger.warning("organise after build skipped: %s", exc)
+
+    def _set_organise_builds(self, enabled):
+        from synapse.panel import settings as _pset
+        st = _pset.load_settings()
+        st["organise_builds"] = bool(enabled)
+        _pset.save_settings(st)
 
     def _refresh_token_surfaces(self):
         """Push the last task's per-task token receipt (usage_sink) onto the

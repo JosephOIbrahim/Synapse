@@ -59,6 +59,12 @@ semantically, ``expert``/``ml`` pick exact model ids."""
 
 SEMANTIC_VALUES = ("free_local", "balanced", "best")
 
+ORGANISE_BUILDS_DEFAULT = False
+"""The organiser after a build (colours, boxes, notes) when the artist has not
+chosen. The one constant to flip. Off: its notes are scene content the model
+reads back, and that effect has not been measured. The setting is kept in the
+file only once the artist sets it, so flipping this reaches everyone else."""
+
 _DEFAULTS = {
     "version": SETTINGS_VERSION,
     "profile": "expert",
@@ -97,6 +103,12 @@ def settings_path() -> Path:
 
 def default_settings() -> dict:
     return copy.deepcopy(_DEFAULTS)
+
+
+def organise_builds(settings: dict | None = None) -> bool:
+    """Should a finished build be organised? The artist's choice, else the default."""
+    chosen = (load_settings() if settings is None else settings).get("organise_builds")
+    return chosen if isinstance(chosen, bool) else ORGANISE_BUILDS_DEFAULT
 
 
 def _sanitized_choice(mc: object) -> dict | None:
@@ -187,6 +199,8 @@ def load_settings(path: Path | None = None) -> dict:
         out["unlock_locked_assets"] = data["unlock_locked_assets"]
     if type(data.get("jev_suggestions_enabled")) is bool:
         out["jev_suggestions_enabled"] = data["jev_suggestions_enabled"]
+    if type(data.get("organise_builds")) is bool:
+        out["organise_builds"] = data["organise_builds"]
     if data.get("task_need") in ("conversation", "tools", "vision"):
         out["task_need"] = data["task_need"]
     notifications = data.get("notifications")
