@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import time
 import uuid
@@ -38,6 +39,34 @@ def atomic_json(path, value):
 def read_json(path):
     with Path(path).open("r", encoding="utf-8") as stream:
         return json.load(stream)
+
+
+_SAVE_VERSION = re.compile(rb"_HIP_SAVEVERSION\s*=\s*['\"]?(\d+\.\d+\.\d+)")
+
+
+def scene_build(path):
+    """The Houdini build a scene file says it was saved with, or None.
+
+    Houdini writes ``_HIP_SAVEVERSION`` among the variables near the file's start.
+    """
+    try:
+        with Path(path).open("rb") as stream:
+            found = _SAVE_VERSION.search(stream.read(4 * 1024 * 1024))
+    except OSError:
+        return None
+    return found.group(1).decode("ascii") if found else None
+
+
+def scene_refusal(path, session_build=None):
+    """Why this scene may not go to the render worker, or None.
+
+    ``session_build`` stands in when the file does not say and is the open scene.
+    """
+    build = scene_build(path) or session_build
+    if not build or build == QUALIFIED_BUILD:
+        return None
+    return ("This scene was saved in Houdini {}; the render worker runs {}. "
+            "Nothing was started.".format(build, QUALIFIED_BUILD))
 
 
 def owned_path(root, relative):

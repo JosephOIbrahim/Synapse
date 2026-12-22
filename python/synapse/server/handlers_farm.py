@@ -75,7 +75,8 @@ def _inspect_saved_source():
         note = ("Save the scene before preparing this render." if unsaved or not saved
                 else "Choose a Solaris output to prepare." if not candidates
                 else "Ready to prepare a separate copy of the saved scene.")
-        return {"status": "ready" if saved and not unsaved and candidates else "needs_attention",
+        return {"houdini_build": hou.applicationVersionString(),
+                "status": "ready" if saved and not unsaved and candidates else "needs_attention",
                 "source_hip": path if saved else "", "unsaved": unsaved,
                 "source_node": candidates[0].path() if candidates else "",
                 "source_nodes": [{"path": n.path(), "label": n.path()} for n in candidates],
@@ -110,6 +111,10 @@ class FarmHandlerMixin:
         if same_source:
             if inspection.get("unsaved"):
                 raise ValueError("Save the scene first so the prepared render includes your changes.")
+            from synapse.farm.package import scene_refusal
+            refusal = scene_refusal(source, inspection.get("houdini_build"))
+            if refusal:
+                raise ValueError(refusal)
         return _service().prepare(dict(payload))
 
     def _handle_farm_submit(self, payload):

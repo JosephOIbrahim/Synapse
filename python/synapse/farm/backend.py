@@ -3,12 +3,44 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 import uuid
 
 from .package import (QUALIFIED_BUILD, atomic_json, isolated_environment,
-                      owned_path, process_identity, profile_settings, read_json, validate_local_plan)
+                      owned_path, process_identity, profile_settings, read_json, scene_refusal,
+                      validate_local_plan)
+
+
+_WINDOWS = os.name == "nt"
+
+
+def _file_version(path):
+    """An executable's own version ("22.0.400"), Windows only."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    api = ctypes.windll.version
+    size = api.GetFileVersionInfoSizeW(str(path), None)
+    data = ctypes.create_string_buffer(size) if size else None
+    pointer, count = ctypes.c_void_p(), ctypes.c_uint()
+    if (not size or not api.GetFileVersionInfoW(str(path), 0, size, data) or
+            not api.VerQueryValueW(data, "\\", ctypes.byref(pointer), ctypes.byref(count))):
+        return None
+    fixed = ctypes.cast(pointer, ctypes.POINTER(ctypes.c_uint32))
+    # SideFX encodes 22.0.400 as Windows file version 22.0.0.400.
+    return "{}.{}.{}".format(fixed[2] >> 16, fixed[2] & 65535, fixed[3] & 65535)
+
+
+def install_build(hfs):
+    """The build of an installation: its executable, else its folder name, else None."""
+    hfs = Path(hfs)
+    found = _file_version(hfs / "bin/houdini.exe")
+    if found:
+        return found
+    named = re.search(r"(\d+\.\d+\.\d+)$", hfs.name)
+    return named.group(1) if named else None
 
 
 class NativeTopsBackend:
@@ -16,7 +48,7 @@ class NativeTopsBackend:
 
     def __init__(self, hfs=None):
         self.hfs = Path(hfs or os.environ.get("SYNAPSE_FARM_HFS") or
-                        "C:/Program Files/Side Effects Software/Houdini 22.0.400")
+                        "C:/Program Files/Side Effects Software/Houdini " + QUALIFIED_BUILD)
         self.driver = Path(__file__).with_name("native_driver.py")
         self._children = {}
 
@@ -39,7 +71,8 @@ class NativeTopsBackend:
                     self.hfs / "python313/python.exe",
                     self.hfs / "houdini/python3.13libs/pdgjob/topcook.py"]
         missing = [str(path) for path in required if not path.is_file()]
-        available = os.name == "nt" and not missing
+        installed = install_build(self.hfs) if not missing else None
+        available = _WINDOWS and not missing and installed == QUALIFIED_BUILD
         local_reason = ("Houdini {} files found. Preparation checks the runtime, license, "
                         "and portable scene. Karma CPU; per job: 2 threads, 1 task at a time; "
                         "120 frames, 2048 pixels, 128 samples maximum; 60 seconds per frame.").format(QUALIFIED_BUILD)
@@ -49,7 +82,11 @@ class NativeTopsBackend:
         if not available:
             local_reason = "This local profile needs the qualified Windows Houdini {} installation.".format(QUALIFIED_BUILD)
             workstation_reason = "The workstation profile needs the qualified Windows Houdini {} installation.".format(QUALIFIED_BUILD)
-        return {"build": QUALIFIED_BUILD, "profiles": [
+            if _WINDOWS and not missing:
+                found = ("The installation found is Houdini {}.".format(installed) if installed
+                         else "The version of the installation found could not be read.")
+                local_reason, workstation_reason = local_reason + " " + found, workstation_reason + " " + found
+        return {"build": QUALIFIED_BUILD, "installed_build": installed, "profiles": [
             {"id": "local", "label": "This computer", "available": available,
              "reason": local_reason, "missing": missing, "qualification": "bounded_preview",
              "limits": {"max_frames": 120, "max_width": 2048, "max_height": 2048,
@@ -73,6 +110,9 @@ class NativeTopsBackend:
                            if p.get("id", "local") == plan["profile_id"]), {})
             if not chosen.get("available"):
                 raise ValueError(chosen.get("reason") or "This render profile is unavailable.")
+            refusal = scene_refusal(plan.get("source_hip", "")) if phase == "prepare" else None
+            if refusal:
+                raise ValueError(refusal)
         except ValueError as exc:
             return {"state": "failed", "note": str(exc), "verified_frames": [], "outputs": []}
         root = Path(job_dir).resolve()
