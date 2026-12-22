@@ -27,13 +27,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, FrozenSet, List, Optional
 
 
-# Build the catalog was dumped for. The gate reads whatever build dir it finds;
-# this is only the preferred pick when several are present.
+# The pick when the running build is unknown or has no catalog of its own. Such a
+# catalog can still answer "what was this called"; the gate never rejects on it.
 DEFAULT_BUILD = "h22.0.400"
 
 # Env overrides (both optional):
@@ -58,10 +59,17 @@ def _repo_rag_catalog() -> Optional[Path]:
     return root if root.is_dir() else None
 
 
+def running_build() -> Optional[str]:
+    """The running Houdini point release, or ``None`` (stock Python)."""
+    from ..core.wiring import running_build as probe  # one shared probe
+    return probe()
+
+
 def _resolve_build_dir(rag_catalog: Path) -> Optional[Path]:
     """Choose the build subdir under a ``rag/catalog`` directory.
 
-    Preference order: ``$SYNAPSE_PARM_CATALOG_BUILD`` -> ``DEFAULT_BUILD`` ->
+    Preference order: ``$SYNAPSE_PARM_CATALOG_BUILD`` -> the running build ->
+    ``DEFAULT_BUILD`` ->
     the lexically-greatest ``h*`` subdir present. Returns ``None`` if nothing
     usable is there.
     """
@@ -69,9 +77,10 @@ def _resolve_build_dir(rag_catalog: Path) -> Optional[Path]:
     if env_build:
         cand = rag_catalog / env_build
         return cand if cand.is_dir() else None
-    default = rag_catalog / DEFAULT_BUILD
-    if default.is_dir():
-        return default
+    running = running_build()
+    for name in ("h%s" % running if running else None, DEFAULT_BUILD):
+        if name and (rag_catalog / name).is_dir():
+            return rag_catalog / name
     subs = sorted((p for p in rag_catalog.iterdir()
                    if p.is_dir() and p.name.startswith("h")),
                   key=lambda p: p.name)
@@ -105,6 +114,20 @@ def _default_root() -> Optional[Path]:
     if rag_catalog is None:
         return None
     return _resolve_build_dir(rag_catalog)
+
+
+@lru_cache(maxsize=64)
+def _load_build(root_str: str) -> Optional[str]:
+    """The build a catalog dir was dumped on: its manifest, else its name."""
+    root = Path(root_str)
+    try:
+        build = json.loads((root / "_manifest.json").read_text(encoding="utf-8")).get("build")
+        if isinstance(build, str) and build:
+            return build
+    except (OSError, ValueError, AttributeError):
+        pass
+    match = re.fullmatch(r"h(\d+\.\d+\.\d+)", root.name)
+    return match.group(1) if match else None
 
 
 @lru_cache(maxsize=64)
@@ -144,6 +167,16 @@ class Catalog:
     @property
     def available(self) -> bool:
         return self._root is not None and self._root.is_dir()
+
+    @property
+    def build(self) -> Optional[str]:
+        """The Houdini build this catalog was dumped on, if it says."""
+        return _load_build(str(self._root)) if self.available else None
+
+    def other_build(self) -> Optional[str]:
+        """This catalog's build when it is known to differ from the running one."""
+        running = running_build()
+        return self.build if running and self.build and self.build != running else None
 
     def _types(self, category: str) -> Optional[Dict[str, dict]]:
         if not self.available or not category:
@@ -190,13 +223,14 @@ _DEFAULT: Optional[Catalog] = None
 
 
 def default_catalog() -> Catalog:
-    """Process-wide default catalog, discovered once from the repo/env.
+    """Process-wide default catalog for the running build (repo/env).
 
-    Cached; call ``reset_default()`` after changing the env in a test.
+    The directory is re-resolved each call (a few stats), the files are cached.
     """
     global _DEFAULT
-    if _DEFAULT is None:
-        _DEFAULT = Catalog(_default_root())
+    root = _default_root()
+    if _DEFAULT is None or _DEFAULT.root != root:
+        _DEFAULT = Catalog(root)
     return _DEFAULT
 
 
@@ -205,6 +239,7 @@ def reset_default() -> None:
     global _DEFAULT
     _DEFAULT = None
     _load_types.cache_clear()
+    _load_build.cache_clear()
 
 
 def parms(category: str, node_type: str) -> Optional[FrozenSet[str]]:

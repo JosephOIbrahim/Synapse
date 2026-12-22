@@ -249,6 +249,13 @@ class KnowledgeIndex:
         return (str(EXPECTED_HOUDINI_VERSION or "").strip()
                 or str(os.environ.get("HOUDINI_VERSION") or "").strip())
 
+    @staticmethod
+    def _build_caveat(build) -> str:
+        """Hint suffix when the session runs another build than ``build``."""
+        from ..core.wiring import running_build
+        live = running_build() or KnowledgeIndex._live_build()
+        return "; this is %s, check on the node" % live if live and live != build else ""
+
     def _node_type_tokens(self, query_words) -> List[str]:
         """The query words that name a live node type in the corpus."""
         return [w for w in query_words if w in self._h22_by_type]
@@ -394,7 +401,8 @@ class KnowledgeIndex:
             confidence=0.95,
             topic=entry.get("label") or entry.get("type") or "",
             sources=[entry.get("source") or entry.get("help_key") or ""],
-            agent_hint="VERIFIED-DOC, Houdini %s, %s context" % (build, ctx or "?"),
+            agent_hint="VERIFIED-DOC, Houdini %s, %s context%s" % (
+                build, ctx or "?", self._build_caveat(build)),
             summary=summary,
             reference_file=entry.get("help_key") or "",
             parameters=params,
@@ -415,7 +423,7 @@ class KnowledgeIndex:
             topic=key,
             sources=["solaris_recipes:%s" % key],
             agent_hint="VERIFIED-RECIPE, Houdini 22.0.400, lop context - build it in one "
-                       "synapse_solaris_build_graph call",
+                       "synapse_solaris_build_graph call" + self._build_caveat("22.0.400"),
             summary=recipe["title"],
             context="lop",
         )

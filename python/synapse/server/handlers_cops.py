@@ -1459,6 +1459,7 @@ class CopsHandlerMixin:
                         # had no 'kernelcode' parm to author.
                         "kernel_written": bool(kernel_gate and kernel_gate.get("set")),
                         "kernel_skipped": list((kernel_gate or {}).get("skipped", [])),
+                        **({"kernel_check": kernel_gate["note"]} if (kernel_gate or {}).get("note") else {}),
                         "note": (
                             "Solver graph scaffolded with a placeholder #define-only "
                             "kernel — no kernel body authored and the node was not "
@@ -1564,6 +1565,7 @@ class CopsHandlerMixin:
                 # dropped kernel write is observable, never a silent no-op.
                 "kernel_written": bool(kernel_gate and kernel_gate.get("set")),
                 "kernel_skipped": list((kernel_gate or {}).get("skipped", [])),
+                **({"kernel_check": kernel_gate["note"]} if (kernel_gate or {}).get("note") else {}),
                 "inputs_missed": inputs_missed,
                 "note": (
                     "Sort node scaffolded with a placeholder #define-only "

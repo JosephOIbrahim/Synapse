@@ -21,7 +21,8 @@ Two hard invariants, both load-bearing for the wave:
    catalog data is not in the tree yet), the gate degrades to a permissive
    safe-set: it writes the names whose live parm exists and records the rest in
    ``skipped`` -- observable, never a silent success on a bad name, but never a
-   false rejection either. (This is what lets weak-domain handlers route every
+   false rejection either. A catalog dumped on another Houdini build is not an
+   authority: the live node decides, and the result's ``note`` says so. (This is what lets weak-domain handlers route every
    write through the gate without regressing flows for not-yet-cataloged types.)
 
 The rejection is **catchable and self-correcting** (crucible criterion 3):
@@ -184,6 +185,7 @@ def gated_set(node: Any,
         ``{"gated": bool, "authority": "catalog"|"none",
            "set": [names written], "skipped": [names whose parm was absent],
            "category": ..., "node_type": ...}``
+        plus ``"note"`` when no catalog of the running build checked the names.
 
     Raises:
         ParmGateError: when a catalog signature exists AND one or more names are
@@ -199,7 +201,22 @@ def gated_set(node: Any,
     result["category"], result["node_type"] = category, node_type
 
     cat = catalog if catalog is not None else _catalog.default_catalog()
-    valid = cat.parms(category, node_type) if (category and node_type) else None
+    running = _catalog.running_build()
+    # An explicitly passed catalog is the caller's choice; the process default
+    # is an authority only for the build it was dumped on.
+    other = cat.other_build() if catalog is None else None
+    if other:
+        result["note"] = ("Names checked on the live node only: the parameter list is from Houdini "
+                          "%s, this session is %s." % (other, running))
+    elif catalog is None and not cat.available:
+        result["note"] = ("Names checked on the live node only: no parameter list for Houdini %s."
+                          % (running or "(unknown build)"))
+    valid = (cat.parms(category, node_type)
+             if (category and node_type and not other) else None)
+
+    if valid is None and catalog is None and "note" not in result:
+        result["note"] = ("Names checked on the live node only: %s/%s is not in the parameter list."
+                          % (category, node_type))
 
     if valid is not None:
         # AUTHORITATIVE: the catalog knows this type. Reject unknown names up

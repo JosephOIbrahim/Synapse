@@ -39,6 +39,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Optional
@@ -100,6 +101,15 @@ def _running_houdini_version() -> Optional[str]:
         logger.debug("running Houdini version unavailable", exc_info=True)
         return None
     return version if isinstance(version, str) and version.strip() else None
+
+
+def running_build() -> Optional[str]:
+    """The running point release (``"22.0.400"``): from ``hou``, else the
+    ``HOUDINI_VERSION`` variable Houdini exports; ``None`` when neither says."""
+    for value in (_running_houdini_version(), os.environ.get("HOUDINI_VERSION")):
+        if value and re.fullmatch(r"\d+\.\d+\.\d+", value.strip()):
+            return value.strip()
+    return None
 
 
 def _pkg_catalog_path() -> Path:

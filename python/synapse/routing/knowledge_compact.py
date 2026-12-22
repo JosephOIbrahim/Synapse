@@ -108,18 +108,35 @@ def _words(text: str) -> List[str]:
 
 
 def catalog_root(rag_root: Optional[Path], build: Optional[str]) -> Optional[Path]:
-    """``<rag>/catalog/h<build>``, else the default validation catalogue root."""
-    if rag_root is not None:
-        base = Path(rag_root) / "catalog"
-        for name in (("h%s" % build) if build else None, "h22.0.400"):
-            if name and (base / name).is_dir():
-                return base / name
+    """The running build's catalogue, else ``<rag>/catalog/h<build>`` (the
+    corpus build), else the default validation catalogue root."""
     try:
-        from ..validation.catalog import default_catalog
+        from ..validation.catalog import _resolve_build_dir, default_catalog, running_build
+        if rag_root is not None:
+            base = Path(rag_root) / "catalog"
+            for name in (running_build(), build):
+                if name and (base / ("h%s" % name)).is_dir():
+                    return base / ("h%s" % name)
+            if base.is_dir():
+                found = _resolve_build_dir(base)
+                if found is not None:
+                    return found
         return default_catalog().root
     except Exception as exc:  # noqa: BLE001 - no catalogue is an honest "not found"
         logger.debug("compact lookup: no default catalogue: %s", exc)
         return None
+
+
+def _builds(root: Optional[Path], corpus_build: str) -> Tuple[str, Optional[str]]:
+    """(the build the names come from, the running build when it differs)."""
+    try:
+        from ..validation.catalog import Catalog, running_build
+        source = Catalog(root).build or corpus_build
+        running = running_build()
+    except Exception as exc:  # noqa: BLE001 - the label is best-effort
+        logger.debug("compact lookup: build unknown: %s", exc)
+        return corpus_build, None
+    return source, running if running and running != source else None
 
 
 def _type_index(root: Path) -> Dict[str, List[str]]:
@@ -409,14 +426,16 @@ def _reply(answer: str, found: bool, cap: int = COMPACT_CAP) -> Dict[str, Any]:
 
 
 def node_answer(root: Path, category: str, ntype: str, others: List[str],
-                words: str, corpus_entry: Optional[dict], build: str) -> Dict[str, Any]:
+                words: str, corpus_entry: Optional[dict], build: str,
+                running: Optional[str] = None) -> Dict[str, Any]:
     """The compact answer for one resolved node type."""
     parms = _signature(root, category, ntype) or []
     ctx = _CATEGORY_TO_CTX.get(category, category.lower())
     visible, companions = _visible_parms(parms)
     label = _type_label(root, category, ntype)
-    head = "%s/%s%s, Houdini %s, verified names (catalogue)." % (
-        ctx, ntype, (" (%s)" % label) if label else "", build)
+    basis = ("%s names; this is %s, check on the node" % (build, running)
+             if running else "%s, verified names (catalogue)" % build)
+    head = "%s/%s%s, Houdini %s." % (ctx, ntype, (" (%s)" % label) if label else "", basis)
     header = [head]
     if others:
         header.append("Also: %s. A new node gets %s." % (", ".join(others), ntype))
@@ -499,6 +518,7 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     rag_root = getattr(index_obj, "_rag_root", None)
     build = str(getattr(index_obj, "_corpus_build", None) or "22.0.400")
     root = catalog_root(rag_root, build)
+    build, running = _builds(root, build)
 
     ctx = None
     if context:
@@ -545,7 +565,7 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         entry = None
         nodes = getattr(index_obj, "_h22_nodes", None) or {}
         entry = nodes.get((ctx_id, ntype))
-        return node_answer(root, category, ntype, others, words, entry, build)
+        return node_answer(root, category, ntype, others, words, entry, build, running)
 
     # Not a node type in the catalogue: the ordinary lookup, cut to the cap.
     if index_obj is None:
@@ -558,9 +578,10 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         logger.debug("compact lookup: fallback lookup failed for %r: %s", full_query, exc)
         result = None
     if result is None or not getattr(result, "found", False):
-        return _reply("Not found: '%s' is not a node type here and no guide "
+        where = ("in Houdini %s's list (this is %s)" % (build, running)) if running else "here"
+        return _reply("Not found: '%s' is not a node type %s and no guide "
                       "matched. Say any parm names are from memory and "
-                      "unverified." % query, False)
+                      "unverified." % (query, where), False)
     text = result.answer or result.summary or ""
     hint = getattr(result, "agent_hint", "") or ""
     if hint:
