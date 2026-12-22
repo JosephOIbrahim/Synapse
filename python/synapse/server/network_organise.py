@@ -1,0 +1,472 @@
+"""Deterministic network organiser: department colours, boxes and receipt notes.
+
+Runs after a SYNAPSE build, with no model call, when the artist turned it on
+(panel setting ``organise_builds``, off by default). Pure planning
+(``plan_organise``, ``notes_from_receipt``) is separate from the one native
+apply (``apply_organise``). It is given exactly the nodes the turn made and
+touches only those, plus boxes and sticky notes SYNAPSE itself created
+(recorded in parent.userData under METADATA_KEY). An artist's box, note or
+comment is never edited.
+
+The layout direction is the caller's: ``synapse.core.layout_direction``.
+
+The sticky notes are scene content: ``introspection.inspect_scene`` returns
+their text to the model. The effect on the model has not been measured, which
+is why the pass is off by default.
+
+Placement, topological order and the float-tolerant colour compare are shared
+with network_layout / handlers_network_layout. The hou calls here have only run
+against fakes.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+from ..core.errors import NodeNotFoundError, SynapseUserError
+from ..core.layout_direction import DIRECTIONS
+from .handler_helpers import _compute_dag_positions
+from .handlers_network_layout import _same_color
+from .network_layout import _ordered
+
+METADATA_KEY = "synapse.network_organise.v1"
+STUDIO_ENV = "SYNAPSE_STUDIO_COLORS"
+STUDIO_FILE = "studio_colors.json"
+MAX_STUDIO_BYTES = 65536
+REQUEST_CHARS = 80
+_BOX_PREFIX = "synapse_dept_"
+_NOTE_PREFIX = "synapse_note_"
+_GREY = (0.40, 0.40, 0.40)
+
+
+class OrganiseWriteError(SynapseUserError):
+    """A write failed inside the undo group; part of the pass may have landed."""
+
+
+# Muted department colours that read on Houdini's dark network editor.
+_DEFAULT_DEPARTMENTS = (
+    {"name": "Layout", "color": [0.36, 0.45, 0.55],
+     "match": ["layout", "xform", "reference", "instance", "scatter"], "contexts": []},
+    {"name": "Modeling", "color": [0.45, 0.40, 0.55],
+     "match": ["sphere", "box", "grid", "tube", "torus", "extrude", "bevel", "subdivide",
+               "polyreduce", "sopimport", "componentgeometry", "boolean", "mirror", "blast"],
+     "contexts": []},
+    {"name": "Lookdev", "color": [0.55, 0.42, 0.35],
+     "match": ["material", "shader", "mtlx", "texture", "uvlayout", "uvproject"], "contexts": []},
+    {"name": "Lighting", "color": [0.55, 0.50, 0.30],
+     "match": ["light", "dome", "sky", "hdri"], "contexts": []},
+    {"name": "Camera", "color": [0.32, 0.50, 0.48],
+     "match": ["camera"], "contexts": []},
+    {"name": "FX", "color": [0.55, 0.35, 0.38],
+     "match": ["pyro", "flip", "vellum", "rbd", "smoke", "fire", "particle", "pop", "vdb",
+               "volume", "wind", "dop", "dopnet", "popnet"], "contexts": []},
+    {"name": "Render", "color": [0.40, 0.52, 0.34],
+     "match": ["render", "karma", "usd_rop", "ropnet", "rop"], "contexts": []},
+    {"name": "Shared", "color": [0.42, 0.42, 0.44],
+     "match": ["merge", "null", "sublayer", "output", "switch", "configure"], "contexts": []},
+)
+
+
+def default_studio_map() -> dict:
+    return {"version": 1,
+            "departments": [{"name": d["name"], "color": list(d["color"]),
+                             "match": list(d["match"]), "contexts": list(d["contexts"])}
+                            for d in _DEFAULT_DEPARTMENTS],
+            "fallback": "Shared"}
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "dept"
+
+
+def _strings(value, limit=64):
+    return (isinstance(value, list) and len(value) <= 128
+            and all(isinstance(v, str) and 0 < len(v) <= limit for v in value))
+
+
+def _invalid_reason(data) -> str:
+    """Why a studio map is unusable, or '' when it is fine."""
+    if not isinstance(data, dict):
+        return "the file is not a JSON object"
+    departments = data.get("departments")
+    if not isinstance(departments, list) or not 1 <= len(departments) <= 32:
+        return "departments must be a list of 1 to 32 entries"
+    names, slugs = set(), set()
+    for entry in departments:
+        if not isinstance(entry, dict):
+            return "each department must be an object"
+        name = entry.get("name")
+        if (not isinstance(name, str) or not name.strip() or len(name) > 40
+                or any(ord(c) < 32 for c in name)):
+            return "each department needs a readable name of 1 to 40 characters"
+        if name in names or _slug(name) in slugs:
+            return "department names must be unique: %s" % name
+        names.add(name)
+        slugs.add(_slug(name))
+        color = entry.get("color")
+        if (not isinstance(color, list) or len(color) != 3
+                or any(isinstance(c, bool) or not isinstance(c, (int, float))
+                       or not 0 <= c <= 1 for c in color)):
+            return "%s: color must be three numbers from 0 to 1" % name
+        if not _strings(entry.get("match", [])) or not _strings(entry.get("contexts", [])):
+            return "%s: match and contexts must be lists of short text" % name
+    fallback = data.get("fallback", departments[-1]["name"])
+    if fallback not in names:
+        return "fallback must name one of the departments"
+    return ""
+
+
+def _normalised(data) -> dict:
+    departments = [{"name": d["name"].strip(), "color": [float(c) for c in d["color"]],
+                    "match": [m.lower() for m in d.get("match", [])],
+                    "contexts": [c.lower() for c in d.get("contexts", [])]}
+                   for d in data["departments"]]
+    fallback = data.get("fallback", departments[-1]["name"])
+    return {"version": 1, "departments": departments, "fallback": fallback.strip()}
+
+
+def studio_map_path() -> Path:
+    """User override: env SYNAPSE_STUDIO_COLORS, else <settings dir>/studio_colors.json."""
+    override = os.environ.get(STUDIO_ENV, "").strip()
+    if override:
+        return Path(override)
+    from ..panel.settings import settings_path
+    return settings_path().parent / STUDIO_FILE
+
+
+def load_studio_map(path: str | None = None) -> dict:
+    """The studio map in force. A missing file is the default; an unreadable or
+    invalid one is the default plus ``reason``. Never raises."""
+    result = default_studio_map()
+    result["reason"] = ""
+    result["source"] = "default"
+    try:
+        target = Path(path) if path else studio_map_path()
+        if not target.is_file():
+            return result
+        with target.open("rb") as stream:
+            raw = stream.read(MAX_STUDIO_BYTES + 1)
+        if len(raw) > MAX_STUDIO_BYTES:
+            result["reason"] = "studio colours file is larger than 64 KB; using the defaults"
+            return result
+        data = json.loads(raw)
+    except (OSError, ValueError, ImportError, RecursionError) as exc:
+        result["reason"] = "studio colours file could not be read (%s); using the defaults" % exc
+        return result
+    why = _invalid_reason(data)
+    if why:
+        result["reason"] = "studio colours file ignored: %s; using the defaults" % why
+        return result
+    loaded = _normalised(data)
+    loaded["reason"] = ""
+    loaded["source"] = str(target)
+    return loaded
+
+
+def write_default_studio_map(path) -> Path:
+    """Write the default map as an editable starting point for a studio."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(json.dumps(default_studio_map(), indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, target)
+    return target
+
+
+_VERSION_RE = re.compile(r"^v?\d+(\.\d+)*$")
+
+
+def _type_core(node_type) -> str:
+    """'studio::geo::1.0' -> 'geo'; 'Sop/box' -> 'box'. Namespace and version dropped."""
+    name = str(node_type or "").rsplit("/", 1)[-1].lower()
+    parts = [p for p in name.split("::") if p and not _VERSION_RE.match(p)]
+    return parts[-1] if parts else name
+
+
+def _matches(core: str, needle: str) -> bool:
+    """Token-boundary match: 'rop' hits 'usd_rop' but never 'proparty'. Short
+    needles (3 characters or fewer) must be a whole token; longer ones may also
+    start or end a token ('domelight', 'lightlinker')."""
+    needle = needle.lower()
+    for token in re.split(r"[^a-z0-9]+", core):
+        if not token:
+            continue
+        if token == needle:
+            return True
+        if len(needle) > 3 and (token.startswith(needle) or token.endswith(needle)):
+            return True
+    return False
+
+
+def department_for(node_type: str, context: str, studio_map) -> str:
+    kind = _type_core(node_type)
+    ctx = str(context or "").lower()
+    departments = studio_map.get("departments") or []
+    for entry in departments:
+        contexts = entry.get("contexts") or []
+        if contexts and ctx and ctx not in [c.lower() for c in contexts]:
+            continue
+        if any(_matches(kind, m) for m in entry.get("match") or ()):
+            return entry["name"]
+    return studio_map.get("fallback") or (departments[-1]["name"] if departments else "Shared")
+
+
+def _department_color(name, studio_map):
+    for entry in studio_map.get("departments") or ():
+        if entry["name"] == name:
+            return tuple(float(c) for c in entry["color"])
+    return _GREY
+
+
+def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0)) -> dict:
+    """Positions and sections. Departments follow one another in *direction*."""
+    if direction not in DIRECTIONS:
+        raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
+    by_path = {n["path"]: n for n in nodes}
+    order = _ordered(sorted(by_path), connections)
+    rank = {e["name"]: i for i, e in enumerate(studio_map.get("departments") or ())}
+    grouped = {}
+    for path in order:
+        node = by_path[path]
+        grouped.setdefault(department_for(node["type"], node.get("context", ""), studio_map),
+                           []).append(path)
+    labels = sorted(grouped, key=lambda n: (rank.get(n, len(rank)), n))
+    horizontal = direction == "horizontal"
+    vspace, hspace, gap = 3.0, 6.0, 3.0
+    positions, sections, cursor = {}, [], 0.0
+    for label in labels:
+        members = grouped[label]
+        member_set = set(members)
+        edges = [e for e in connections if e["from"] in member_set and e["to"] in member_set]
+        local = _compute_dag_positions(members, edges, v_spacing=vspace, h_spacing=hspace,
+                                       orientation=direction)
+        left = min(x for x, _ in local.values())
+        top = max(y for _, y in local.values())
+        for path, (x, y) in local.items():
+            positions[path] = (round(origin[0] + x - left + (cursor if horizontal else 0.0), 4),
+                               round(origin[1] + y - top - (0.0 if horizontal else cursor), 4))
+        width = max(x for x, _ in local.values()) - left
+        height = top - min(y for _, y in local.values())
+        cursor += (width + hspace if horizontal else height + vspace) + gap
+        sections.append({"label": label, "nodes": list(members),
+                         "box_name": _BOX_PREFIX + _slug(label),
+                         "color": _department_color(label, studio_map)})
+    return {"positions": positions, "sections": sections, "direction": direction}
+
+
+def _count(word, n):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def notes_from_receipt(receipt, sections) -> dict:
+    """{box_name: text}, built only from fields the receipt carries."""
+    if not isinstance(receipt, dict):
+        return {}
+    def paths(key):
+        return [p for p in (receipt.get(key) or ()) if isinstance(p, str)]
+    made, changed = paths("made"), paths("changed")
+    parms = {(e.get("node"), e.get("parm")) for e in (receipt.get("set") or ())
+             if isinstance(e, dict) and isinstance(e.get("node"), str)
+             and isinstance(e.get("parm"), str)}
+    request = " ".join(str(receipt.get("request") or "").split())[:REQUEST_CHARS].strip()
+    notes = {}
+    for section in sections:
+        members = set(section["nodes"])
+        n_made = sum(1 for p in made if p in members)
+        n_changed = sum(1 for p in dict.fromkeys(changed) if p in members and p not in made)
+        n_set = sum(1 for node, _ in parms if node in members)
+        parts = []
+        if n_made:
+            parts.append("made " + _count("node", n_made))
+        if n_changed:
+            parts.append("changed " + _count("node", n_changed))
+        if n_set:
+            parts.append("set " + _count("parm", n_set))
+        fields = ["SYNAPSE", section["label"]]
+        if parts:
+            fields.append(", ".join(parts))
+        if request:
+            fields.append("request: " + request)
+        if len(fields) > 2:
+            notes[section["box_name"]] = " · ".join(fields)
+    return notes
+
+
+def _read_metadata(parent):
+    raw = parent.userData(METADATA_KEY)
+    if not raw:
+        return {"boxes": {}, "notes": {}, "deleted_notes": []}
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError("invalid metadata shape")
+        boxes, notes = data.get("boxes", {}), data.get("notes", {})
+        deleted = data.get("deleted_notes", [])
+        if (any(not isinstance(d, dict) or any(not isinstance(v, str) for v in d.values())
+                for d in (boxes, notes))
+                or not isinstance(deleted, list) or any(not isinstance(n, str) for n in deleted)):
+            raise ValueError("invalid metadata shape")
+    except (TypeError, ValueError, RecursionError) as error:
+        raise SynapseUserError(
+            "Network organiser ownership metadata is invalid; no nodes were changed") from error
+    return {"boxes": dict(boxes), "notes": dict(notes),
+            "deleted_notes": list(dict.fromkeys(deleted))}
+
+
+def apply_organise(native, parent_path, node_paths, direction, studio_map, receipt) -> dict:
+    """Arrange, colour, box and annotate *node_paths*, the nodes one turn made."""
+    if direction not in DIRECTIONS:
+        raise SynapseUserError("Unknown layout direction: %s" % direction)
+    parent = native.node(parent_path)
+    if parent is None:
+        raise NodeNotFoundError(parent_path)
+    if not parent.isNetwork() or not parent.isEditable():
+        raise SynapseUserError("The target network is locked or not editable")
+    nodes = {}
+    for path in dict.fromkeys(node_paths or ()):
+        node = native.node(path)
+        if node is not None and node.parent() == parent:
+            nodes[path] = node
+    if not nodes:
+        return {"status": "unchanged", "direction": direction, "departments": [],
+                "changed_nodes": []}
+    if not native.undos.areEnabled():
+        raise SynapseUserError("Undo is disabled; reversible network organising is unavailable")
+    # ---- everything below up to the undo group is read-only validation/planning ----
+    metadata = _read_metadata(parent)
+    boxes = {b.name(): b for b in parent.networkBoxes()}
+    notes_by_name = {s.name(): s for s in parent.stickyNotes()}
+    owned_boxes = {n for n, c in metadata["boxes"].items() if n in boxes and boxes[n].comment() == c}
+    deleted = set(metadata["deleted_notes"])
+    for note_name in list(metadata["notes"]):
+        if note_name not in notes_by_name:   # the artist deleted it: never bring it back
+            deleted.add(note_name)
+            del metadata["notes"][note_name]
+    metadata["deleted_notes"] = sorted(deleted)
+    descriptors = [{"path": p, "type": n.type().name(), "context": n.type().category().name()}
+                   for p, n in nodes.items()]
+    connections = []
+    for path, node in nodes.items():
+        for conn in node.inputConnections():
+            source = conn.inputNode()
+            if source is not None and source.path() in nodes:
+                connections.append({"from": source.path(), "to": path, "input": conn.inputIndex()})
+    origin = (min(n.position()[0] for n in nodes.values()),
+              max(n.position()[1] for n in nodes.values()))
+    try:
+        plan = plan_organise(descriptors, connections, direction, studio_map, origin)
+    except ValueError as error:
+        raise SynapseUserError(str(error)) from error
+    notes = notes_from_receipt(receipt, plan["sections"])
+    changed = set()
+    try:
+        with native.undos.group("SYNAPSE: Organise network"):
+            _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
+                   notes_by_name, deleted, metadata, changed)
+            encoded = json.dumps(metadata, sort_keys=True)
+            changed_meta = parent.userData(METADATA_KEY) != encoded
+            if changed_meta:
+                parent.setUserData(METADATA_KEY, encoded)
+    except Exception as exc:  # noqa: BLE001 -- group already closed; re-raised typed, never swallowed
+        raise OrganiseWriteError(
+            "the network may be partly tidied (%s: %s)" % (type(exc).__name__, exc)) from exc
+    return {"status": "updated" if changed or changed_meta else "unchanged",
+            "direction": direction, "departments": [s["label"] for s in plan["sections"]],
+            "changed_nodes": sorted(changed)}
+
+
+def _seat_note(native, note, box):
+    """Keep a SYNAPSE note sitting above its box. Never touches its text."""
+    bx, by = box.position()
+    bw, bh = box.size()
+    if tuple(note.position()) != (bx, by + bh + 0.3):
+        note.setPosition(native.Vector2((bx, by + bh + 0.3)))
+        note.setSize(native.Vector2((bw, 1.0)))
+
+
+def seat_notes(native, parent):
+    """Put every SYNAPSE note back above its SYNAPSE box, for a caller that moved
+    the boxes. The caller owns the undo group. Unreadable metadata: no change."""
+    try:
+        metadata = _read_metadata(parent)
+    except SynapseUserError:
+        return
+    boxes = {b.name(): b for b in parent.networkBoxes()}
+    for note in parent.stickyNotes():
+        box_name = _BOX_PREFIX + note.name()[len(_NOTE_PREFIX):]
+        box = boxes.get(box_name)
+        if (note.name() in metadata["notes"] and box is not None
+                and metadata["boxes"].get(box_name) == box.comment()):
+            _seat_note(native, note, box)
+
+
+def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
+           notes_by_name, deleted, metadata, changed):
+    """The writes, all inside the undo group. Decisions were made before it opened."""
+    for path, position in plan["positions"].items():
+        if tuple(nodes[path].position()) != tuple(position):
+            nodes[path].setPosition(native.Vector2(position))
+            changed.add(path)
+    affected = {}
+    for section in plan["sections"]:
+        name, color = section["box_name"], tuple(section["color"])
+        if name in boxes and name not in owned_boxes:
+            box, joining = None, []         # an artist's box with our name: never edited
+        else:
+            box = boxes.get(name)
+            # A node in anyone else's box (the artist's, a build's section box) stays there.
+            joining = [p for p in section["nodes"]
+                       if (current := nodes[p].parentNetworkBox()) is None
+                       or (current != box and current.name() in owned_boxes)]
+        if box is not None or joining:
+            if box is None:
+                box = parent.createNetworkBox(name)
+                boxes[name] = box
+            if box.comment() != section["label"]:
+                box.setComment(section["label"])
+            if not _same_color(box.color().rgb(), color):
+                box.setColor(native.Color(color))
+            metadata["boxes"][name] = section["label"]
+            affected[name] = box
+        for path in section["nodes"]:
+            node = nodes[path]
+            if path in joining:
+                box.addItem(node)
+                changed.add(path)
+            if not _same_color(node.color().rgb(), color):
+                node.setColor(native.Color(color))
+                changed.add(path)
+    for name, box in list(boxes.items()):
+        if name in owned_boxes and name not in affected and not box.items():
+            box.destroy(destroy_contents=False)
+            metadata["boxes"].pop(name, None)
+            note_name = _NOTE_PREFIX + name[len(_BOX_PREFIX):]
+            note = notes_by_name.get(note_name)
+            if note is not None and metadata["notes"].get(note_name) == note.text():
+                note.destroy()
+                metadata["notes"].pop(note_name, None)
+        elif name in affected and box.items():
+            box.fitAroundContents()
+    for box_name, box in affected.items():
+        note_name = _NOTE_PREFIX + box_name[len(_BOX_PREFIX):]
+        if note_name in deleted:
+            continue
+        text = notes.get(box_name)
+        note = notes_by_name.get(note_name)
+        if note is None:
+            if text is None:
+                continue
+            note = parent.createStickyNote(note_name)
+            notes_by_name[note_name] = note
+            note.setText(text)
+            metadata["notes"][note_name] = text
+        elif note_name not in metadata["notes"]:
+            continue                        # an artist's note with our name: leave it
+        elif text is not None and metadata["notes"][note_name] == note.text():
+            if note.text() != text:
+                note.setText(text)
+            metadata["notes"][note_name] = text
+        # Owned note (text edited or not): keep it sitting above its box.
+        _seat_note(native, note, box)
