@@ -41,7 +41,8 @@ def save_scene(folder):
     for kind, name, values in (
             ("sphere", "ball", {}),
             ("camera", "camera", {"primpath": "/cameras/probe", "tz": 7.0}),
-            ("light", "key", {"primpath": "/lights/key", "tx": 1.0, "ty": 1.0, "tz": 3.0, "exposure": 4.0}),
+            ("light", "key", {"primpath": "/lights/key", "tx": 1.0, "ty": 1.0, "tz": 3.0,
+                              "xn__inputsexposure_control_wcb": "set", "xn__inputsexposure_vya": 4.0}),
             ("karmarendersettings", "settings", {"camera": "/cameras/probe"})):
         node = stage.createNode(kind, name)
         for parm, value in values.items():
