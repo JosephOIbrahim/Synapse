@@ -14,6 +14,9 @@ The full version-by-version history and per-tool capability detail. The [README]
 - **Turn receipt.** Two plain lines: what changed, then what it was checked against.
 - **Type and alignment.** No letter-spacing on sentence-case captions, the header ring centred on
   the name, one unbroken header hairline, tighter lists, a shorter welcome line.
+- **Built-in node list.** The lists for Houdini 22.0.508 and 22.0.429 hold the nodes Houdini ships
+  and no longer include SideFX Labs. Looking up a name that is not listed now says it may still
+  exist and to check the open scene, instead of saying it is not a node type.
 
 ## v5.105.8 · Edit receipts, input handling and Setup upgrades
 

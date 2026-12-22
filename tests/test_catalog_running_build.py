@@ -113,6 +113,22 @@ def test_compact_reply_names_the_other_build_and_stays_short(monkeypatch, rag):
         _rag_root=rag, _corpus_build="22.0.400", _h22_nodes={}, lookup=lambda q: None), "brandnewnode")["answer"]
 
 
+@pytest.mark.parametrize("name", ["labs::align_and_distribute::1.0", "studio::fx_cache"])
+@pytest.mark.parametrize("listed", ["22.0.400", "22.0.508"])
+def test_an_add_on_node_is_never_said_not_to_exist(monkeypatch, rag, name, listed):
+    if listed != "22.0.400":
+        _catalog(rag, listed, "newcode")
+    _hou(monkeypatch, "22.0.508")
+    index = types.SimpleNamespace(_rag_root=rag, _corpus_build="22.0.400", _h22_nodes={}, lookup=lambda q: None)
+    reply = kc.compact_lookup(index, name)
+    answer = reply["answer"]
+    assert reply["found"] is False and len(json.dumps(reply)) <= kc.COMPACT_CAP
+    assert name in answer and "It may still exist: check it in the open scene" in answer
+    assert "SideFX Labs" in answer and "from memory and unverified" in answer
+    assert "is not a node type" not in answer and "Not found" not in answer
+    assert ("from Houdini 22.0.400; this is 22.0.508" in answer) == (listed == "22.0.400")
+
+
 def test_compact_uses_the_running_catalogue_although_the_corpus_is_older(monkeypatch, rag):
     _catalog(rag, "22.0.508", "newcode")
     _hou(monkeypatch, "22.0.508")

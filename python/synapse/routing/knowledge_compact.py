@@ -584,10 +584,13 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         logger.debug("compact lookup: fallback lookup failed for %r: %s", full_query, exc)
         result = None
     if result is None or not getattr(result, "found", False):
-        where = ("in Houdini %s's list (this is %s)" % (build, running)) if running else "here"
-        return _reply("Not found: '%s' is not a node type %s and no guide "
-                      "matched. Say any parm names are from memory and "
-                      "unverified." % (query, where), False)
+        # The list holds what Houdini ships, so a miss says nothing about add-ons.
+        source = (" (from Houdini %s; this is %s)" % (build, running)) if running else ""
+        return _reply("'%s' is not in SYNAPSE's built-in node list%s, which "
+                      "leaves out SideFX Labs and other add-ons. It may still "
+                      "exist: check it in the open scene before saying it does "
+                      "not. Say any parm names are from memory and unverified."
+                      % (query, source), False)
     text = result.answer or result.summary or ""
     hint = getattr(result, "agent_hint", "") or ""
     if hint:
