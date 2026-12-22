@@ -45,16 +45,17 @@ def test_save_then_load_roundtrip(tmp_path):
     assert restored == _CONVO
 
 
-def test_survives_simulated_module_flush_and_new_instance(tmp_path):
+def test_survives_simulated_module_flush_and_new_instance(tmp_path, monkeypatch):
     """The reopen path: the pypanel loader deletes synapse.* from sys.modules and
     a brand-new panel is built. A DISK store survives that; a module global would
     not. Save, flush the module, re-import fresh, load -> same conversation."""
     path = str(tmp_path / "conversation.json")
     assert ss.save_conversation(_CONVO, path=path) is True
 
-    # Simulate the loader's flush of the store module.
-    for name in [m for m in list(sys.modules) if m.startswith("synapse.server.session_store")]:
-        del sys.modules[name]
+    # Simulate the loader's flush of the store module. The original goes back after
+    # the test: later files hold it and patch it.
+    monkeypatch.setattr(sys.modules["synapse.server"], "session_store", ss)
+    monkeypatch.delitem(sys.modules, "synapse.server.session_store")
     fresh = importlib.import_module("synapse.server.session_store")
     assert fresh is not ss or "synapse.server.session_store" in sys.modules  # re-imported
 

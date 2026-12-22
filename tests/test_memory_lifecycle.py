@@ -164,6 +164,11 @@ print(json.dumps({m.id: m.to_json() for m in store.all()}, sort_keys=True))
 getattr(store, 'close', lambda: store._shutdown_flush())()
 """
     env = dict(os.environ, PYTHONPATH=str(Path(module.__file__).parents[2]))
+    crypto = module._get_crypto()
+    if crypto:
+        # This process keeps the key of its first use, which can come from another
+        # test's home folder. The new process has to read with the same one.
+        env["SYNAPSE_ENCRYPTION_KEY"] = crypto._key.decode("ascii")
     from synapse.host.memory_lifecycle import _release
     _release(owner)
     for directory, expected in (
