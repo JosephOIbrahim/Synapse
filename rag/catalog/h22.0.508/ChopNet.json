@@ -1,0 +1,24 @@
+{
+ "blake2b": "14c7764cc781d5220de6edce25c680e7",
+ "build": "22.0.508",
+ "category": "ChopNet",
+ "count": 1,
+ "generated": {
+  "by": "scripts/build_node_catalog.py (phase A)",
+  "note": "deterministic: sorted keys, no wall-clock stamp"
+ },
+ "probe_errors": [],
+ "schema": "node_catalog_live/v1",
+ "types": {
+  "ch": {
+   "deprecated": false,
+   "is_generator": true,
+   "is_manager": false,
+   "label": "CHOP Network",
+   "max_inputs": 0,
+   "max_outputs": 1,
+   "min_inputs": 0,
+   "parms": []
+  }
+ }
+}

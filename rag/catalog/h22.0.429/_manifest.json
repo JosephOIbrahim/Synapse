@@ -1,0 +1,127 @@
+{
+ "build": "22.0.429",
+ "category_count": 18,
+ "files": {
+  "Chop.json": {
+   "blake2b": "0edcda99f962a43bc0ce0f6b6fd66bdc",
+   "category": "Chop",
+   "count": 149,
+   "probe_errors": 0
+  },
+  "ChopNet.json": {
+   "blake2b": "14c7764cc781d5220de6edce25c680e7",
+   "category": "ChopNet",
+   "count": 1,
+   "probe_errors": 0
+  },
+  "Cop.json": {
+   "blake2b": "fb7db1e2bacb5c6328c9e5086140bb5c",
+   "category": "Cop",
+   "count": 383,
+   "probe_errors": 0
+  },
+  "Cop2.json": {
+   "blake2b": "2b62bfecc8e01fe8b9c28e0ab0901707",
+   "category": "Cop2",
+   "count": 156,
+   "probe_errors": 0
+  },
+  "CopNet.json": {
+   "blake2b": "36c4b682cfd1bd84fe2d3c6156126641",
+   "category": "CopNet",
+   "count": 3,
+   "probe_errors": 0
+  },
+  "Data.json": {
+   "blake2b": "171681e81314d5741813170a01c517f4",
+   "category": "Data",
+   "count": 372,
+   "probe_errors": 0
+  },
+  "Director.json": {
+   "blake2b": "2afb9b83f9314e5d029766197f539792",
+   "category": "Director",
+   "count": 0,
+   "probe_errors": 0
+  },
+  "Dop.json": {
+   "blake2b": "c24a95d3dd8f9ae8f84280383d0cb8c4",
+   "category": "Dop",
+   "count": 503,
+   "probe_errors": 0
+  },
+  "Driver.json": {
+   "blake2b": "4d3e84f5939c7f1eba8b6be70b838d18",
+   "category": "Driver",
+   "count": 67,
+   "probe_errors": 0
+  },
+  "Lop.json": {
+   "blake2b": "83c3f8363ed9db28bbd77709fd54a5d0",
+   "category": "Lop",
+   "count": 212,
+   "probe_errors": 0
+  },
+  "Manager.json": {
+   "blake2b": "2afb9b83f9314e5d029766197f539792",
+   "category": "Manager",
+   "count": 0,
+   "probe_errors": 0
+  },
+  "Object.json": {
+   "blake2b": "a50a44379212a177416c4ee95d9d7d88",
+   "category": "Object",
+   "count": 182,
+   "probe_errors": 0
+  },
+  "Shop.json": {
+   "blake2b": "f3c33504fd8257fbc885d89c8e1d1766",
+   "category": "Shop",
+   "count": 215,
+   "probe_errors": 0
+  },
+  "Sop.json": {
+   "blake2b": "c3fa1ad355260d419b52f84548530113",
+   "category": "Sop",
+   "count": 1275,
+   "probe_errors": 0
+  },
+  "Top.json": {
+   "blake2b": "d50de78d6230c0eb6101dcabf543c4d0",
+   "category": "Top",
+   "count": 165,
+   "probe_errors": 0
+  },
+  "TopNet.json": {
+   "blake2b": "9866ad92d10c602de36d7a01302709c5",
+   "category": "TopNet",
+   "count": 2,
+   "probe_errors": 0
+  },
+  "Vop.json": {
+   "blake2b": "59e171063d27f1d668b81639ca33959f",
+   "category": "Vop",
+   "count": 1295,
+   "probe_errors": 0,
+   "vop_instantiated": 1287
+  },
+  "VopNet.json": {
+   "blake2b": "5448ddf9bca52d3f6a13a3f5333d38d7",
+   "category": "VopNet",
+   "count": 17,
+   "probe_errors": 0
+  },
+  "apex_callbacks.json": {
+   "blake2b": "59d575cbe53c511bcc5ba16931f083e0",
+   "count": 2290,
+   "probe_errors": 0,
+   "subgraph_count": 175
+  }
+ },
+ "generated": {
+  "by": "scripts/build_node_catalog.py",
+  "note": "deterministic: sorted, no wall-clock stamp"
+ },
+ "schema": "node_catalog_manifest/v1",
+ "total_probe_errors": 0
+}

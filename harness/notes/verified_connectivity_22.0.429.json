@@ -1,0 +1,9156 @@
+{
+ "blake2b": "b61b09db6ba8df573f03c7a1fc187de6",
+ "entries": {
+  "Chop/cop2net": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Chop/dopnet": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Chop/file": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:file"
+   ],
+   "type_name": "file"
+  },
+  "Chop/limit": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:limit"
+   ],
+   "type_name": "limit"
+  },
+  "Chop/lopnet": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Chop/merge": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:merge"
+   ],
+   "type_name": "merge"
+  },
+  "Chop/null": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Chop/output": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:output"
+   ],
+   "type_name": "output"
+  },
+  "Chop/subnet": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Chop/topnet": {
+   "category": "Chop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Cop/block_begin": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:block_begin"
+   ],
+   "type_name": "block_begin"
+  },
+  "Cop/block_end": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:block_end"
+   ],
+   "type_name": "block_end"
+  },
+  "Cop/blur": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "size"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 2,
+   "output_count": 1,
+   "output_labels": [
+    "blur"
+   ],
+   "sources": [
+    "emitted:blur"
+   ],
+   "type_name": "blur"
+  },
+  "Cop/bright": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "bright",
+    "shift",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 4,
+   "output_count": 1,
+   "output_labels": [
+    "bright"
+   ],
+   "sources": [
+    "emitted:bright"
+   ],
+   "type_name": "bright"
+  },
+  "Cop/camera": {
+   "category": "Cop",
+   "input_labels": [
+    "camera_ref"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "camera"
+   ],
+   "sources": [
+    "emitted:camera"
+   ],
+   "type_name": "camera"
+  },
+  "Cop/clamp": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "lower",
+    "upper",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 4,
+   "output_count": 1,
+   "output_labels": [
+    "clamp"
+   ],
+   "sources": [
+    "emitted:clamp"
+   ],
+   "type_name": "clamp"
+  },
+  "Cop/colorcorrect": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 2,
+   "output_count": 1,
+   "output_labels": [
+    "correct"
+   ],
+   "sources": [
+    "emitted:colorcorrect"
+   ],
+   "type_name": "colorcorrect"
+  },
+  "Cop/dilateerode": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "radius",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 3,
+   "output_count": 1,
+   "output_labels": [
+    "dilate"
+   ],
+   "sources": [
+    "emitted:dilateerode"
+   ],
+   "type_name": "dilateerode"
+  },
+  "Cop/dopnet": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Cop/edgedetect": {
+   "category": "Cop",
+   "input_labels": [
+    "source"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "edge"
+   ],
+   "sources": [
+    "emitted:edgedetect"
+   ],
+   "type_name": "edgedetect"
+  },
+  "Cop/file": {
+   "category": "Cop",
+   "input_labels": [
+    "size_ref"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:file"
+   ],
+   "type_name": "file"
+  },
+  "Cop/heightfield_erode": {
+   "category": "Cop",
+   "input_labels": [
+    "height",
+    "debris",
+    "sediment",
+    "flow",
+    "erodability",
+    "rainfall"
+   ],
+   "instantiated": true,
+   "max_inputs": 6,
+   "min_inputs": 1,
+   "num_ordered_inputs": 6,
+   "output_count": 4,
+   "output_labels": [
+    "height",
+    "debris",
+    "sediment",
+    "flow"
+   ],
+   "sources": [
+    "emitted:heightfield_erode"
+   ],
+   "type_name": "heightfield_erode"
+  },
+  "Cop/hsv": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "hueshift",
+    "saturation",
+    "value",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 0,
+   "num_ordered_inputs": 5,
+   "output_count": 1,
+   "output_labels": [
+    "hsv_adjust"
+   ],
+   "sources": [
+    "emitted:hsv"
+   ],
+   "type_name": "hsv"
+  },
+  "Cop/light": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "normal",
+    "pos",
+    "metallic",
+    "vieworigin",
+    "points",
+    "envmap",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 8,
+   "min_inputs": 2,
+   "num_ordered_inputs": 8,
+   "output_count": 1,
+   "output_labels": [
+    "lit"
+   ],
+   "sources": [
+    "emitted:light"
+   ],
+   "type_name": "light"
+  },
+  "Cop/lopnet": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Cop/null": {
+   "category": "Cop",
+   "input_labels": [
+    "input1"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [
+    "output1"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Cop/oceanevaluate": {
+   "category": "Cop",
+   "input_labels": [
+    "amplitude",
+    "frequency",
+    "phase"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 3,
+   "output_count": 3,
+   "output_labels": [
+    "height",
+    "cusp",
+    "dir"
+   ],
+   "sources": [
+    "emitted:oceanevaluate"
+   ],
+   "type_name": "oceanevaluate"
+  },
+  "Cop/oceanspectrum": {
+   "category": "Cop",
+   "input_labels": [
+    "size_ref"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 3,
+   "output_labels": [
+    "amplitude",
+    "frequency",
+    "phase"
+   ],
+   "sources": [
+    "emitted:oceanspectrum"
+   ],
+   "type_name": "oceanspectrum"
+  },
+  "Cop/opencl": {
+   "category": "Cop",
+   "input_labels": [
+    "src"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [
+    "dst"
+   ],
+   "sources": [
+    "emitted:opencl"
+   ],
+   "type_name": "opencl"
+  },
+  "Cop/output": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:output"
+   ],
+   "type_name": "output"
+  },
+  "Cop/quantize": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 2,
+   "output_count": 1,
+   "output_labels": [
+    "quantize"
+   ],
+   "sources": [
+    "emitted:quantize"
+   ],
+   "type_name": "quantize"
+  },
+  "Cop/sopimport": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "geometry"
+   ],
+   "sources": [
+    "emitted:sopimport"
+   ],
+   "type_name": "sopimport"
+  },
+  "Cop/subnet": {
+   "category": "Cop",
+   "input_labels": [
+    "src"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [
+    "dst"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Cop/tonemap": {
+   "category": "Cop",
+   "input_labels": [
+    "source",
+    "mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 2,
+   "output_count": 1,
+   "output_labels": [
+    "tonemap"
+   ],
+   "sources": [
+    "emitted:tonemap"
+   ],
+   "type_name": "tonemap"
+  },
+  "Cop/topnet": {
+   "category": "Cop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Cop/xform": {
+   "category": "Cop",
+   "input_labels": [
+    "source"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "transform"
+   ],
+   "sources": [
+    "emitted:xform"
+   ],
+   "type_name": "xform"
+  },
+  "Cop2/blur": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Blur",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:blur"
+   ],
+   "type_name": "blur"
+  },
+  "Cop2/bright": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Brighten",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:bright"
+   ],
+   "type_name": "bright"
+  },
+  "Cop2/colorcorrect": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Correct",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:colorcorrect"
+   ],
+   "type_name": "colorcorrect"
+  },
+  "Cop2/composite": {
+   "category": "Cop2",
+   "input_labels": [
+    "Foreground",
+    "Background",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:composite"
+   ],
+   "type_name": "composite"
+  },
+  "Cop2/cop2net": {
+   "category": "Cop2",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Cop2/dilateerode": {
+   "category": "Cop2",
+   "input_labels": [
+    "Matte to Expand",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:dilateerode"
+   ],
+   "type_name": "dilateerode"
+  },
+  "Cop2/dopnet": {
+   "category": "Cop2",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Cop2/edge": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Edge Detect",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:edge"
+   ],
+   "type_name": "edge"
+  },
+  "Cop2/file": {
+   "category": "Cop2",
+   "input_labels": [
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:file"
+   ],
+   "type_name": "file"
+  },
+  "Cop2/hsv": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Convert",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:hsv"
+   ],
+   "type_name": "hsv"
+  },
+  "Cop2/light": {
+   "category": "Cop2",
+   "input_labels": [
+    "Input 1",
+    "Input 2",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:light"
+   ],
+   "type_name": "light"
+  },
+  "Cop2/limit": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Limit",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:limit"
+   ],
+   "type_name": "limit"
+  },
+  "Cop2/lopnet": {
+   "category": "Cop2",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Cop2/merge": {
+   "category": "Cop2",
+   "input_labels": [
+    "Images to Merge"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:merge"
+   ],
+   "type_name": "merge"
+  },
+  "Cop2/null": {
+   "category": "Cop2",
+   "input_labels": [
+    "Source Image"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Cop2/over": {
+   "category": "Cop2",
+   "input_labels": [
+    "Foreground",
+    "Background",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:over"
+   ],
+   "type_name": "over"
+  },
+  "Cop2/quantize": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Quantize",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:quantize"
+   ],
+   "type_name": "quantize"
+  },
+  "Cop2/reference": {
+   "category": "Cop2",
+   "input_labels": [
+    "Source Image"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:reference"
+   ],
+   "type_name": "reference"
+  },
+  "Cop2/rop_comp": {
+   "category": "Cop2",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:rop_comp"
+   ],
+   "type_name": "rop_comp"
+  },
+  "Cop2/sopimport": {
+   "category": "Cop2",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:sopimport"
+   ],
+   "type_name": "sopimport"
+  },
+  "Cop2/subnet": {
+   "category": "Cop2",
+   "input_labels": [
+    "Sub-Network Input #1",
+    "Sub-Network Input #2",
+    "Sub-Network Input #3",
+    "Sub-Network Input #4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Cop2/topnet": {
+   "category": "Cop2",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Cop2/vopcop2gen": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Add Planes To",
+    "Mask Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:vopcop2gen"
+   ],
+   "type_name": "vopcop2gen"
+  },
+  "Cop2/xform": {
+   "category": "Cop2",
+   "input_labels": [
+    "Image to Transform",
+    "Input 2"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:xform"
+   ],
+   "type_name": "xform"
+  },
+  "Data/sidefx::recipe::cop/convolve3::blur": {
+   "category": "Data",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:blur"
+   ],
+   "type_name": "sidefx::recipe::cop/convolve3::blur"
+  },
+  "Dop/cop2net": {
+   "category": "Dop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Dop/dopnet": {
+   "category": "Dop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Dop/file": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects to use when not reading from file"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:file"
+   ],
+   "type_name": "file"
+  },
+  "Dop/flipsolver": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects to Solve",
+    "Particle Velocity",
+    "Volume Velocity",
+    "Post Solve"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:flipsolver"
+   ],
+   "type_name": "flipsolver"
+  },
+  "Dop/flipsolver::2.0": {
+   "category": "Dop",
+   "input_labels": [
+    "Fluid to Solve",
+    "Particle Velocity",
+    "Volume Velocity",
+    "Sourcing (post-solve)"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Sub-Network Output #1"
+   ],
+   "sources": [
+    "emitted:flipsolver"
+   ],
+   "type_name": "flipsolver::2.0"
+  },
+  "Dop/gravity": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects to be processed",
+    "Data to attach\n\nAccepts any number of:\n    Mask Field\n    Noise Field"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:gravity"
+   ],
+   "type_name": "gravity"
+  },
+  "Dop/lopnet": {
+   "category": "Dop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Dop/merge": {
+   "category": "Dop",
+   "input_labels": [
+    "Any node type"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:merge"
+   ],
+   "type_name": "merge"
+  },
+  "Dop/null": {
+   "category": "Dop",
+   "input_labels": [
+    "Input 0"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Dop/output": {
+   "category": "Dop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:output"
+   ],
+   "type_name": "output"
+  },
+  "Dop/pyrosolver": {
+   "category": "Dop",
+   "input_labels": [
+    "Smoke Object",
+    "Unused",
+    "Velocity Adjustment",
+    "Advection Stage",
+    "Input 5"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:pyrosolver"
+   ],
+   "type_name": "pyrosolver"
+  },
+  "Dop/pyrosolver::2.0": {
+   "category": "Dop",
+   "input_labels": [
+    "Object",
+    "Pre-solve",
+    "Velocity Update",
+    "Advection",
+    "Sourcing (post-solve)"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:pyrosolver"
+   ],
+   "type_name": "pyrosolver::2.0"
+  },
+  "Dop/rbdpackedobject": {
+   "category": "Dop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:rbdpackedobject"
+   ],
+   "type_name": "rbdpackedobject"
+  },
+  "Dop/rigidbodysolver": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects",
+    "Pre-Solve",
+    "Post-Solve"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:rigidbodysolver"
+   ],
+   "type_name": "rigidbodysolver"
+  },
+  "Dop/subnet": {
+   "category": "Dop",
+   "input_labels": [
+    "Input 1",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Dop/topnet": {
+   "category": "Dop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Dop/vellumconstraintproperty": {
+   "category": "Dop",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:vellumconstraintproperty"
+   ],
+   "type_name": "vellumconstraintproperty"
+  },
+  "Dop/vellumconstraints": {
+   "category": "Dop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:vellumconstraints"
+   ],
+   "type_name": "vellumconstraints"
+  },
+  "Dop/vellumsolver": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects to Solve",
+    "Particle Forces",
+    "Post-Solve"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:vellumsolver"
+   ],
+   "type_name": "vellumsolver"
+  },
+  "Dop/whitewatersolver": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects to Solve",
+    "Particle Forces",
+    "Sources",
+    "Post-Solve"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:whitewatersolver"
+   ],
+   "type_name": "whitewatersolver"
+  },
+  "Dop/whitewatersolver::2.0": {
+   "category": "Dop",
+   "input_labels": [
+    "Objects to Solve",
+    "Extra Sources",
+    "Particle Forces",
+    "Post-Solve"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:whitewatersolver"
+   ],
+   "type_name": "whitewatersolver::2.0"
+  },
+  "Driver/cop2net": {
+   "category": "Driver",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Driver/dopnet": {
+   "category": "Driver",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Driver/gltf": {
+   "category": "Driver",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:gltf"
+   ],
+   "type_name": "gltf"
+  },
+  "Driver/gltf::2.0": {
+   "category": "Driver",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:gltf"
+   ],
+   "type_name": "gltf::2.0"
+  },
+  "Driver/lopnet": {
+   "category": "Driver",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Driver/merge": {
+   "category": "Driver",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:merge"
+   ],
+   "type_name": "merge"
+  },
+  "Driver/null": {
+   "category": "Driver",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Driver/subnet": {
+   "category": "Driver",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 31,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Driver/topnet": {
+   "category": "Driver",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Driver/usd": {
+   "category": "Driver",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:usd"
+   ],
+   "type_name": "usd"
+  },
+  "Driver/wedge": {
+   "category": "Driver",
+   "input_labels": [
+    "ROP to Wedge"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:wedge"
+   ],
+   "type_name": "wedge"
+  },
+  "Lop/additionalrendervars": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "additionalrendervars"
+  },
+  "Lop/addvariant": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Copy Into Variant"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "addvariant"
+  },
+  "Lop/apexanimate": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "apexanimate"
+  },
+  "Lop/apexsoprigbuilder": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Input Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "apexsoprigbuilder"
+  },
+  "Lop/assetreference": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Reference from LOP Node"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "assetreference"
+  },
+  "Lop/assignmaterial": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:assignmaterial",
+    "lop_sweep"
+   ],
+   "type_name": "assignmaterial"
+  },
+  "Lop/assignprototypes": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Prototype (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "assignprototypes"
+  },
+  "Lop/attribvop": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Possible Reference Data",
+    "Possible Reference Data",
+    "Possible Reference Data"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "attribvop"
+  },
+  "Lop/attribwrangle": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:attribwrangle",
+    "lop_sweep"
+   ],
+   "type_name": "attribwrangle"
+  },
+  "Lop/autoselectlod": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "autoselectlod"
+  },
+  "Lop/backgroundplate": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Output Stage",
+    "Output Render Vars (AOVs)"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "backgroundplate"
+  },
+  "Lop/backgroundplate::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "backgroundplate::2.0"
+  },
+  "Lop/bakeapexscene": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "bakeapexscene"
+  },
+  "Lop/bakeskinning": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "bakeskinning"
+  },
+  "Lop/basiscurves": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "basiscurves"
+  },
+  "Lop/begincontextoptionsblock": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "begincontextoptionsblock"
+  },
+  "Lop/blend": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Blend Towards This Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "blend"
+  },
+  "Lop/blendconstraint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input Targets"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "blendconstraint"
+  },
+  "Lop/cache": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "cache"
+  },
+  "Lop/cache::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "cache::2.0"
+  },
+  "Lop/camera": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:camera",
+    "lop_sweep"
+   ],
+   "type_name": "camera"
+  },
+  "Lop/capsule": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "capsule"
+  },
+  "Lop/capsule::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "capsule::2.0"
+  },
+  "Lop/chopnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "chopnet"
+  },
+  "Lop/collection": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "collection"
+  },
+  "Lop/collection::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "collection::2.0"
+  },
+  "Lop/componentgeometry": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:componentgeometry",
+    "lop_sweep"
+   ],
+   "type_name": "componentgeometry"
+  },
+  "Lop/componentgeometryvariants": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input 2",
+    "Input 3",
+    "Input 4",
+    "Input #5",
+    "Input #6",
+    "Input #7",
+    "Input #8",
+    "Input #9",
+    "Input #10",
+    "Input #11",
+    "Input #12",
+    "Input #13",
+    "Input #14",
+    "Input #15",
+    "Input #16",
+    "Input #17",
+    "Input #18",
+    "Input #19",
+    "Input #20",
+    "Input #21",
+    "Input #22",
+    "Input #23",
+    "Input #24",
+    "Input #25",
+    "Input #26",
+    "Input #27",
+    "Input #28",
+    "Input #29",
+    "Input #30",
+    "Input #31",
+    "Input #32",
+    "Input #33",
+    "Input #34",
+    "Input #35",
+    "Input #36",
+    "Input #37",
+    "Input #38",
+    "Input #39",
+    "Input #40",
+    "Input #41",
+    "Input #42",
+    "Input #43",
+    "Input #44",
+    "Input #45",
+    "Input #46",
+    "Input #47",
+    "Input #48",
+    "Input #49",
+    "Input #50",
+    "Input #51",
+    "Input #52",
+    "Input #53",
+    "Input #54",
+    "Input #55",
+    "Input #56",
+    "Input #57",
+    "Input #58",
+    "Input #59",
+    "Input #60",
+    "Input #61",
+    "Input #62",
+    "Input #63",
+    "Input #64",
+    "Input #65",
+    "Input #66",
+    "Input #67",
+    "Input #68",
+    "Input #69",
+    "Input #70",
+    "Input #71",
+    "Input #72",
+    "Input #73",
+    "Input #74",
+    "Input #75",
+    "Input #76",
+    "Input #77",
+    "Input #78",
+    "Input #79",
+    "Input #80",
+    "Input #81",
+    "Input #82",
+    "Input #83",
+    "Input #84",
+    "Input #85",
+    "Input #86",
+    "Input #87",
+    "Input #88",
+    "Input #89",
+    "Input #90",
+    "Input #91",
+    "Input #92",
+    "Input #93",
+    "Input #94",
+    "Input #95",
+    "Input #96",
+    "Input #97",
+    "Input #98",
+    "Input #99"
+   ],
+   "instantiated": true,
+   "max_inputs": 99,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:componentgeometryvariants",
+    "lop_sweep"
+   ],
+   "type_name": "componentgeometryvariants"
+  },
+  "Lop/componentmaterial": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Materials"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:componentmaterial",
+    "lop_sweep"
+   ],
+   "type_name": "componentmaterial"
+  },
+  "Lop/componentoutput": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Thumbnail Scene"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:componentoutput",
+    "lop_sweep"
+   ],
+   "type_name": "componentoutput"
+  },
+  "Lop/cone": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "cone"
+  },
+  "Lop/configureapexrig": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "configureapexrig"
+  },
+  "Lop/configureguidedeform": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "configureguidedeform"
+  },
+  "Lop/configurelayer": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "configurelayer"
+  },
+  "Lop/configureprimitive": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:configureprimitive",
+    "lop_sweep"
+   ],
+   "type_name": "configureprimitive"
+  },
+  "Lop/configureproperty": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "configureproperty"
+  },
+  "Lop/configurestage": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "configurestage"
+  },
+  "Lop/coordsys": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "coordsys"
+  },
+  "Lop/cop2net": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:cop2net",
+    "lop_sweep"
+   ],
+   "type_name": "cop2net"
+  },
+  "Lop/copnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "copnet"
+  },
+  "Lop/copnet_filterlist": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "copnet_filterlist"
+  },
+  "Lop/copyproperty": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "copyproperty"
+  },
+  "Lop/copytopoints": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Possible Prototype Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:copytopoints",
+    "lop_sweep"
+   ],
+   "type_name": "copytopoints"
+  },
+  "Lop/createlod": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "createlod"
+  },
+  "Lop/createxform": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "createxform"
+  },
+  "Lop/cube": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "cube"
+  },
+  "Lop/cylinder": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "cylinder"
+  },
+  "Lop/cylinder::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "cylinder::2.0"
+  },
+  "Lop/distantlight": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "distantlight"
+  },
+  "Lop/distantlight::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "distantlight::2.0"
+  },
+  "Lop/domelight": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:domelight",
+    "lop_sweep"
+   ],
+   "type_name": "domelight"
+  },
+  "Lop/domelight::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:domelight",
+    "emitted:domelight::2.0",
+    "lop_sweep"
+   ],
+   "type_name": "domelight::2.0"
+  },
+  "Lop/domelight::3.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:domelight",
+    "emitted:domelight::3.0",
+    "lop_sweep"
+   ],
+   "type_name": "domelight::3.0"
+  },
+  "Lop/dopnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:dopnet",
+    "lop_sweep"
+   ],
+   "type_name": "dopnet"
+  },
+  "Lop/drawmode": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Additional Inputs for Render"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "drawmode"
+  },
+  "Lop/drop": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "drop"
+  },
+  "Lop/duplicate": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:duplicate",
+    "lop_sweep"
+   ],
+   "type_name": "duplicate"
+  },
+  "Lop/edit": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:edit",
+    "lop_sweep"
+   ],
+   "type_name": "edit"
+  },
+  "Lop/editcontextoptions": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editcontextoptions"
+  },
+  "Lop/editlayer_begin": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editlayer_begin"
+  },
+  "Lop/editlayer_end": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editlayer_end"
+  },
+  "Lop/editmaterial": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editmaterial"
+  },
+  "Lop/editmaterialproperties": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editmaterialproperties"
+  },
+  "Lop/editproperties": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editproperties"
+  },
+  "Lop/editpropertiesfromnode": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editpropertiesfromnode"
+  },
+  "Lop/editprototypes": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "editprototypes"
+  },
+  "Lop/edittargetlayer": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "edittargetlayer"
+  },
+  "Lop/error": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "error"
+  },
+  "Lop/explorevariants": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:explorevariants",
+    "lop_sweep"
+   ],
+   "type_name": "explorevariants"
+  },
+  "Lop/explorevariants::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:explorevariants",
+    "lop_sweep"
+   ],
+   "type_name": "explorevariants::2.0"
+  },
+  "Lop/extractinstances": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:extractinstances",
+    "lop_sweep"
+   ],
+   "type_name": "extractinstances"
+  },
+  "Lop/fetch": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "fetch"
+  },
+  "Lop/filecache": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:filecache",
+    "lop_sweep"
+   ],
+   "type_name": "filecache"
+  },
+  "Lop/followpathconstraint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Target Primitives (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "followpathconstraint"
+  },
+  "Lop/foreach": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Possible Iteration Data",
+    "Iterate On This Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "foreach"
+  },
+  "Lop/geoclipsequence": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input 2"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "geoclipsequence"
+  },
+  "Lop/geometrycolor": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "geometrycolor"
+  },
+  "Lop/geometrylight": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "geometrylight"
+  },
+  "Lop/geometrysequence": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "geometrysequence"
+  },
+  "Lop/geometrysubsetvop": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "geometrysubsetvop"
+  },
+  "Lop/graftbranches": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Source for Grafting"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "graftbranches"
+  },
+  "Lop/graftstages": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Copy Into Scene Graph"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "graftstages"
+  },
+  "Lop/hdadynamicpayload": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "hdadynamicpayload"
+  },
+  "Lop/hermitecurves": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "hermitecurves"
+  },
+  "Lop/houdinicrowdprocedural": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "houdinicrowdprocedural"
+  },
+  "Lop/houdinifeatherprocedural": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "houdinifeatherprocedural"
+  },
+  "Lop/houdinihairprocedural": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "houdinihairprocedural"
+  },
+  "Lop/houdinioceanprocedural": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "houdinioceanprocedural"
+  },
+  "Lop/houdinipreviewprocedurals": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "houdinipreviewprocedurals"
+  },
+  "Lop/houdinirbdprocedural": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "houdinirbdprocedural"
+  },
+  "Lop/huskimagemetadata": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "huskimagemetadata"
+  },
+  "Lop/imagefilter": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "imagefilter"
+  },
+  "Lop/inlineusd": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "inlineusd"
+  },
+  "Lop/insertionpoint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "insertionpoint"
+  },
+  "Lop/isolatescene": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "isolatescene"
+  },
+  "Lop/karma": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Additional Render Products"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karma"
+  },
+  "Lop/karmablockerlightfilter": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:karmablockerlightfilter",
+    "lop_sweep"
+   ],
+   "type_name": "karmablockerlightfilter"
+  },
+  "Lop/karmacryptomatte": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmacryptomatte"
+  },
+  "Lop/karmafogbox": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmafogbox"
+  },
+  "Lop/karmaocean": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmaocean"
+  },
+  "Lop/karmaphysicalsky": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:karmaphysicalsky",
+    "lop_sweep"
+   ],
+   "type_name": "karmaphysicalsky"
+  },
+  "Lop/karmaprocedural": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmaprocedural"
+  },
+  "Lop/karmarenderproducts": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmarenderproducts"
+  },
+  "Lop/karmarenderproducts::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmarenderproducts::2.0"
+  },
+  "Lop/karmarenderproperties": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Additional Render Vars"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmarenderproperties"
+  },
+  "Lop/karmarendersettings": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Additional Render Vars"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:karmarendersettings",
+    "lop_sweep"
+   ],
+   "type_name": "karmarendersettings"
+  },
+  "Lop/karmaskyatmosphere": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmaskyatmosphere"
+  },
+  "Lop/karmaskydomelight": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmaskydomelight"
+  },
+  "Lop/karmastandardrendervars": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmastandardrendervars"
+  },
+  "Lop/karmastandardrendervars::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmastandardrendervars::2.0"
+  },
+  "Lop/karmatexturebaker": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmatexturebaker"
+  },
+  "Lop/karmatoonshading": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "karmatoonshading"
+  },
+  "Lop/kinefx::sopcharacterimport": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "kinefx::sopcharacterimport"
+  },
+  "Lop/labs::zibravdb_import::1.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "labs::zibravdb_import::1.0"
+  },
+  "Lop/layerbreak": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "layerbreak"
+  },
+  "Lop/layerreplace": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Replace Layer With Flattened Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "layerreplace"
+  },
+  "Lop/light": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:light",
+    "lop_sweep"
+   ],
+   "type_name": "light"
+  },
+  "Lop/light::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:light",
+    "emitted:light::2.0",
+    "lop_sweep"
+   ],
+   "type_name": "light::2.0"
+  },
+  "Lop/lightfilterlibrary": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "lightfilterlibrary"
+  },
+  "Lop/lightlinker": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "lightlinker"
+  },
+  "Lop/lightmixer": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "lightmixer"
+  },
+  "Lop/liverender": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "liverender"
+  },
+  "Lop/loadlayer": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "loadlayer"
+  },
+  "Lop/loftpayloadinfo": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "loftpayloadinfo"
+  },
+  "Lop/lookatconstraint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Target Primitives (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "lookatconstraint"
+  },
+  "Lop/lopnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet",
+    "lop_sweep"
+   ],
+   "type_name": "lopnet"
+  },
+  "Lop/lpetag": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "lpetag"
+  },
+  "Lop/maskfrombounds": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Bounding Primitives (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "maskfrombounds"
+  },
+  "Lop/matchsize": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input Target"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:matchsize",
+    "lop_sweep"
+   ],
+   "type_name": "matchsize"
+  },
+  "Lop/materiallibrary": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:materiallibrary",
+    "lop_sweep"
+   ],
+   "type_name": "materiallibrary"
+  },
+  "Lop/materiallinker": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "materiallinker"
+  },
+  "Lop/materialvariation": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "materialvariation"
+  },
+  "Lop/matnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "matnet"
+  },
+  "Lop/merge": {
+   "category": "Lop",
+   "input_labels": [
+    "Merge Stage Layers"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:merge",
+    "lop_sweep"
+   ],
+   "type_name": "merge"
+  },
+  "Lop/mergepointinstancers": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:mergepointinstancers",
+    "lop_sweep"
+   ],
+   "type_name": "mergepointinstancers"
+  },
+  "Lop/mergepointinstancers::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:mergepointinstancers",
+    "lop_sweep"
+   ],
+   "type_name": "mergepointinstancers::2.0"
+  },
+  "Lop/mesh": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "mesh"
+  },
+  "Lop/modifypaths": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "modifypaths"
+  },
+  "Lop/modifypointinstances": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:modifypointinstances",
+    "lop_sweep"
+   ],
+   "type_name": "modifypointinstances"
+  },
+  "Lop/motionblur": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "motionblur"
+  },
+  "Lop/null": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:null",
+    "lop_sweep"
+   ],
+   "type_name": "null"
+  },
+  "Lop/objnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "objnet"
+  },
+  "Lop/output": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:output",
+    "lop_sweep"
+   ],
+   "type_name": "output"
+  },
+  "Lop/paintinstances": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:paintinstances",
+    "lop_sweep"
+   ],
+   "type_name": "paintinstances"
+  },
+  "Lop/parentconstraint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Target Primitives (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "parentconstraint"
+  },
+  "Lop/plane": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "plane"
+  },
+  "Lop/pointinstancer": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Possible Prototype Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:pointinstancer",
+    "lop_sweep"
+   ],
+   "type_name": "pointinstancer"
+  },
+  "Lop/points": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "points"
+  },
+  "Lop/pointsconstraint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Target Primitives (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "pointsconstraint"
+  },
+  "Lop/pointxform": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "pointxform"
+  },
+  "Lop/portallight": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "portallight"
+  },
+  "Lop/primitive": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:primitive",
+    "lop_sweep"
+   ],
+   "type_name": "primitive"
+  },
+  "Lop/prune": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "prune"
+  },
+  "Lop/pythonscript": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:pythonscript",
+    "lop_sweep"
+   ],
+   "type_name": "pythonscript"
+  },
+  "Lop/rbddestruction": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "rbddestruction"
+  },
+  "Lop/reference": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Add As Reference"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:reference",
+    "lop_sweep"
+   ],
+   "type_name": "reference"
+  },
+  "Lop/reference::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Add As Reference"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:reference",
+    "lop_sweep"
+   ],
+   "type_name": "reference::2.0"
+  },
+  "Lop/relocate": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "relocate"
+  },
+  "Lop/rendergeometrysettings": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "rendergeometrysettings"
+  },
+  "Lop/renderpass": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:renderpass",
+    "lop_sweep"
+   ],
+   "type_name": "renderpass"
+  },
+  "Lop/renderproduct": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "renderproduct"
+  },
+  "Lop/rendersettings": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "rendersettings"
+  },
+  "Lop/rendervar": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "rendervar"
+  },
+  "Lop/rendervar::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "rendervar::2.0"
+  },
+  "Lop/resampletransforms": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "resampletransforms"
+  },
+  "Lop/restructurescenegraph": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "restructurescenegraph"
+  },
+  "Lop/retimeinstances": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "retimeinstances"
+  },
+  "Lop/ropnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "ropnet"
+  },
+  "Lop/scatterinstances": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Prototypes (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:scatterinstances",
+    "lop_sweep"
+   ],
+   "type_name": "scatterinstances"
+  },
+  "Lop/scenedoctor": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "scenedoctor"
+  },
+  "Lop/sceneimport": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sceneimport"
+  },
+  "Lop/sceneimport::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sceneimport::2.0"
+  },
+  "Lop/scope": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "scope"
+  },
+  "Lop/setextents": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "setextents"
+  },
+  "Lop/setvariant": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "setvariant"
+  },
+  "Lop/shadowcatcher": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shadowcatcher"
+  },
+  "Lop/shopnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shopnet"
+  },
+  "Lop/shotlayeredit": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shotlayeredit"
+  },
+  "Lop/shotload": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shotload"
+  },
+  "Lop/shotoutput": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shotoutput"
+  },
+  "Lop/shotsplit": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 30,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shotsplit"
+  },
+  "Lop/shotswitch": {
+   "category": "Lop",
+   "input_labels": [
+    "Possible Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "shotswitch"
+  },
+  "Lop/simulationproxy": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "simulationproxy"
+  },
+  "Lop/sopcreate": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sopcreate"
+  },
+  "Lop/sopcrowdimport": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sopcrowdimport"
+  },
+  "Lop/sopimport": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:sopimport",
+    "lop_sweep"
+   ],
+   "type_name": "sopimport"
+  },
+  "Lop/sopimportapexscene": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sopimportapexscene"
+  },
+  "Lop/sopmodify": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sopmodify"
+  },
+  "Lop/sopnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "sopnet"
+  },
+  "Lop/sphere": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:sphere",
+    "lop_sweep"
+   ],
+   "type_name": "sphere"
+  },
+  "Lop/splitpointinstancers": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:splitpointinstancers",
+    "lop_sweep"
+   ],
+   "type_name": "splitpointinstancers"
+  },
+  "Lop/splitpointinstancers::2.0": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:splitpointinstancers",
+    "lop_sweep"
+   ],
+   "type_name": "splitpointinstancers::2.0"
+  },
+  "Lop/splitprimitive": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "splitprimitive"
+  },
+  "Lop/splitscene": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Output Stage",
+    "Output 2"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "splitscene"
+  },
+  "Lop/stagemanager": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "stagemanager"
+  },
+  "Lop/storeparametervalues": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "storeparametervalues"
+  },
+  "Lop/sublayer": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Add As Sublayer"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:sublayer",
+    "lop_sweep"
+   ],
+   "type_name": "sublayer"
+  },
+  "Lop/subnet": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 10,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:subnet",
+    "lop_sweep"
+   ],
+   "type_name": "subnet"
+  },
+  "Lop/surfaceconstraint": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage",
+    "Stage Containing Target Primitives (optional)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "surfaceconstraint"
+  },
+  "Lop/switch": {
+   "category": "Lop",
+   "input_labels": [
+    "Possible Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "switch"
+  },
+  "Lop/texturemateriallibrary": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "texturemateriallibrary"
+  },
+  "Lop/timeshift": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "timeshift"
+  },
+  "Lop/topnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet",
+    "lop_sweep"
+   ],
+   "type_name": "topnet"
+  },
+  "Lop/transformuv": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "transformuv"
+  },
+  "Lop/unassignmaterial": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "unassignmaterial"
+  },
+  "Lop/usd_rop": {
+   "category": "Lop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "usd_rop"
+  },
+  "Lop/usdrender_rop": {
+   "category": "Lop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:usdrender_rop",
+    "lop_sweep"
+   ],
+   "type_name": "usdrender_rop"
+  },
+  "Lop/valueclip": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "valueclip"
+  },
+  "Lop/varymaterialassignment": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "varymaterialassignment"
+  },
+  "Lop/volume": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "volume"
+  },
+  "Lop/vopnet": {
+   "category": "Lop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "lop_sweep"
+   ],
+   "type_name": "vopnet"
+  },
+  "Lop/xform": {
+   "category": "Lop",
+   "input_labels": [
+    "Input Stage"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output Stage"
+   ],
+   "sources": [
+    "emitted:xform",
+    "lop_sweep"
+   ],
+   "type_name": "xform"
+  },
+  "Object/cam": {
+   "category": "Object",
+   "input_labels": [
+    "parent"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:cam"
+   ],
+   "type_name": "cam"
+  },
+  "Object/cop2net": {
+   "category": "Object",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Object/dopnet": {
+   "category": "Object",
+   "input_labels": [
+    "parent"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Object/geo": {
+   "category": "Object",
+   "input_labels": [
+    "parent"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:geo"
+   ],
+   "type_name": "geo"
+  },
+  "Object/hlight": {
+   "category": "Object",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:hlight"
+   ],
+   "type_name": "hlight"
+  },
+  "Object/hlight::2.0": {
+   "category": "Object",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:hlight"
+   ],
+   "type_name": "hlight::2.0"
+  },
+  "Object/light": {
+   "category": "Object",
+   "input_labels": [
+    "parent"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:light"
+   ],
+   "type_name": "light"
+  },
+  "Object/lopnet": {
+   "category": "Object",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Object/null": {
+   "category": "Object",
+   "input_labels": [
+    "parent"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Object/pythonscript": {
+   "category": "Object",
+   "input_labels": [
+    "parent"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:pythonscript"
+   ],
+   "type_name": "pythonscript"
+  },
+  "Object/subnet": {
+   "category": "Object",
+   "input_labels": [
+    "Sub-Network Input #1",
+    "Sub-Network Input #2",
+    "Sub-Network Input #3",
+    "Sub-Network Input #4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Object/topnet": {
+   "category": "Object",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Shop/cop2net": {
+   "category": "Shop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Shop/dopnet": {
+   "category": "Shop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Shop/lopnet": {
+   "category": "Shop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Shop/topnet": {
+   "category": "Shop",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Sop/apex::autorigbuilder": {
+   "category": "Sop",
+   "input_labels": [
+    "CharacterStream",
+    "Rig Template"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "CharacterStream",
+    "Rig Template"
+   ],
+   "sources": [
+    "emitted:apex::autorigbuilder"
+   ],
+   "type_name": "apex::autorigbuilder"
+  },
+  "Sop/apex::autorigcomponent": {
+   "category": "Sop",
+   "input_labels": [
+    "CharacterStream",
+    "ComponentScript"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "CharacterStream",
+    "ComponentScript"
+   ],
+   "sources": [
+    "emitted:apex::autorigcomponent"
+   ],
+   "type_name": "apex::autorigcomponent"
+  },
+  "Sop/apex::autorigcomponent::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "CharacterStream",
+    "ComponentScript"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "CharacterStream",
+    "ComponentScript"
+   ],
+   "sources": [
+    "emitted:apex::autorigcomponent"
+   ],
+   "type_name": "apex::autorigcomponent::2.0"
+  },
+  "Sop/apex::autorigcomponent::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "CharacterStream",
+    "Component Script"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "CharacterStream",
+    "Component Script"
+   ],
+   "sources": [
+    "emitted:apex::autorigcomponent"
+   ],
+   "type_name": "apex::autorigcomponent::3.0"
+  },
+  "Sop/apex::buildfkgraph": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1",
+    "Sub-Network Input #2"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:apex::buildfkgraph"
+   ],
+   "type_name": "apex::buildfkgraph"
+  },
+  "Sop/apex::configurecontrols": {
+   "category": "Sop",
+   "input_labels": [
+    "CharacterStream",
+    "Shape Library"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "CharacterStream"
+   ],
+   "sources": [
+    "emitted:apex::configurecontrols"
+   ],
+   "type_name": "apex::configurecontrols"
+  },
+  "Sop/apex::configuregraph": {
+   "category": "Sop",
+   "input_labels": [
+    "Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output"
+   ],
+   "sources": [
+    "emitted:apex::configuregraph"
+   ],
+   "type_name": "apex::configuregraph"
+  },
+  "Sop/apex::controlextract": {
+   "category": "Sop",
+   "input_labels": [
+    "Scene/Character/Rig"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Control Constraint Graph",
+    "Control Skeleton"
+   ],
+   "sources": [
+    "emitted:apex::controlextract"
+   ],
+   "type_name": "apex::controlextract"
+  },
+  "Sop/apex::controlextract::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Scene/Character/Rig"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Scene/Character/Rig",
+    "Control Skeleton"
+   ],
+   "sources": [
+    "emitted:apex::controlextract",
+    "emitted:apex::controlextract::2.0"
+   ],
+   "type_name": "apex::controlextract::2.0"
+  },
+  "Sop/apex::graph": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:apex::graph"
+   ],
+   "type_name": "apex::graph"
+  },
+  "Sop/apex::invokegraph": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:apex::invokegraph"
+   ],
+   "type_name": "apex::invokegraph"
+  },
+  "Sop/apex::layoutgraph": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:apex::layoutgraph"
+   ],
+   "type_name": "apex::layoutgraph"
+  },
+  "Sop/apex::mapcharacter": {
+   "category": "Sop",
+   "input_labels": [
+    "Scene/Character"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Scene/Character"
+   ],
+   "sources": [
+    "emitted:apex::mapcharacter"
+   ],
+   "type_name": "apex::mapcharacter"
+  },
+  "Sop/apex::mergegraph": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1",
+    "Sub-Network Input #2"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:apex::mergegraph",
+    "sop_pattern"
+   ],
+   "type_name": "apex::mergegraph"
+  },
+  "Sop/apex::packcharacter": {
+   "category": "Sop",
+   "input_labels": [
+    "Character/Scene",
+    "Rest Geometry",
+    "Capture Pose",
+    "Animated Pose"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Character/Scene"
+   ],
+   "sources": [
+    "emitted:apex::packcharacter"
+   ],
+   "type_name": "apex::packcharacter"
+  },
+  "Sop/apex::rigpose": {
+   "category": "Sop",
+   "input_labels": [
+    "CharacterStream/Skeleton"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Character/Skeleton/Motionclip"
+   ],
+   "sources": [
+    "emitted:apex::rigpose"
+   ],
+   "type_name": "apex::rigpose"
+  },
+  "Sop/apex::sceneanimate": {
+   "category": "Sop",
+   "input_labels": [
+    "Scene"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Scene",
+    "Evaluated"
+   ],
+   "sources": [
+    "emitted:apex::sceneanimate"
+   ],
+   "type_name": "apex::sceneanimate"
+  },
+  "Sop/apex::sceneinvoke": {
+   "category": "Sop",
+   "input_labels": [
+    "Scene",
+    "Animation Parms",
+    "Channel Primitives"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Output",
+    "Scene Passthrough"
+   ],
+   "sources": [
+    "emitted:apex::sceneinvoke"
+   ],
+   "type_name": "apex::sceneinvoke"
+  },
+  "Sop/apex::sceneinvoke::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Scene"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Scene Outputs"
+   ],
+   "sources": [
+    "emitted:apex::sceneinvoke",
+    "emitted:apex::sceneinvoke::2.0"
+   ],
+   "type_name": "apex::sceneinvoke::2.0"
+  },
+  "Sop/apex::scenemerge": {
+   "category": "Sop",
+   "input_labels": [
+    "APEX Scene",
+    "APEX Scene to Merge"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Merged APEX Scene"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "apex::scenemerge"
+  },
+  "Sop/assemble": {
+   "category": "Sop",
+   "input_labels": [
+    "Polygons to Assemble into Pieces"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:assemble"
+   ],
+   "type_name": "assemble"
+  },
+  "Sop/attribwrangle": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Process with Wrangle",
+    "Ancillary Input, point(1, ...) to Access",
+    "Ancillary Input, point(2, ...) to Access",
+    "Ancillary Input, point(3, ...) to Access"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:attribwrangle"
+   ],
+   "type_name": "attribwrangle"
+  },
+  "Sop/bakegsplat": {
+   "category": "Sop",
+   "input_labels": [
+    "Raw GSPlats"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Baked GSplats"
+   ],
+   "sources": [
+    "emitted:bakegsplat"
+   ],
+   "type_name": "bakegsplat"
+  },
+  "Sop/beta::tissuesolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Tissue",
+    "Fascia",
+    "Target Constraint Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Tissue Output"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "beta::tissuesolver"
+  },
+  "Sop/blendshapes": {
+   "category": "Sop",
+   "input_labels": [
+    "Blend Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "blendshapes"
+  },
+  "Sop/blendshapes::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Blend Source",
+    "Blend Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "blendshapes::2.0"
+  },
+  "Sop/block_begin": {
+   "category": "Sop",
+   "input_labels": [
+    "Initial Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:block_begin"
+   ],
+   "type_name": "block_begin"
+  },
+  "Sop/block_end": {
+   "category": "Sop",
+   "input_labels": [
+    "Nodes to Iterate Over",
+    "Geometry Pieces to Loop Over"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:block_end"
+   ],
+   "type_name": "block_end"
+  },
+  "Sop/camera": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Camera Primitive"
+   ],
+   "sources": [
+    "emitted:camera"
+   ],
+   "type_name": "camera"
+  },
+  "Sop/cop2net": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Sop/copytopoints": {
+   "category": "Sop",
+   "input_labels": [
+    "Primitives to Copy",
+    "Target Points to Copy to"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:copytopoints"
+   ],
+   "type_name": "copytopoints"
+  },
+  "Sop/copytopoints::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Copy",
+    "Target Points to Copy to"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:copytopoints"
+   ],
+   "type_name": "copytopoints::2.0"
+  },
+  "Sop/debrissource": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Source Debris from"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:debrissource"
+   ],
+   "type_name": "debrissource"
+  },
+  "Sop/debrissource::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Simulated or Rest Geometry",
+    "Simulation Points when using Rest Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Source Points"
+   ],
+   "sources": [
+    "emitted:debrissource"
+   ],
+   "type_name": "debrissource::2.0"
+  },
+  "Sop/dopnet": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Sop/duplicate": {
+   "category": "Sop",
+   "input_labels": [
+    "Source geometry to duplicate"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:duplicate"
+   ],
+   "type_name": "duplicate"
+  },
+  "Sop/edit": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Edit",
+    "Reference Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:edit"
+   ],
+   "type_name": "edit"
+  },
+  "Sop/fasciasolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Fascia",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Solved Fascia"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "fasciasolver"
+  },
+  "Sop/feathersurfaceblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Feathers",
+    "Skin",
+    "VDB",
+    "Target Surface"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Feathers",
+    "Skin",
+    "VDB"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "feathersurfaceblend"
+  },
+  "Sop/file": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:file"
+   ],
+   "type_name": "file"
+  },
+  "Sop/filecache": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Cache to Disk"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:filecache"
+   ],
+   "type_name": "filecache"
+  },
+  "Sop/filecache::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Cache to Disk"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Cached Geometry"
+   ],
+   "sources": [
+    "emitted:filecache"
+   ],
+   "type_name": "filecache::2.0"
+  },
+  "Sop/filemerge": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "filemerge"
+  },
+  "Sop/filemerge::2.0": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "filemerge::2.0"
+  },
+  "Sop/flipsolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Sources",
+    "Container",
+    "Collisions",
+    "Boundary Flow"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Fluid Particles",
+    "Container",
+    "Collisions"
+   ],
+   "sources": [
+    "emitted:flipsolver",
+    "sop_pattern"
+   ],
+   "type_name": "flipsolver"
+  },
+  "Sop/gltf": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:gltf"
+   ],
+   "type_name": "gltf"
+  },
+  "Sop/gltf::2.0": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:gltf"
+   ],
+   "type_name": "gltf::2.0"
+  },
+  "Sop/groomblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Guides A",
+    "Skin A",
+    "Skin VDB",
+    "Guides B",
+    "Skin B"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Guides B",
+    "Skin",
+    "Skin VDB"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "groomblend"
+  },
+  "Sop/groomswitch": {
+   "category": "Sop",
+   "input_labels": [
+    "Guides A",
+    "Skin A",
+    "Skin VDB A",
+    "Guides B",
+    "Skin B",
+    "Skin VDB B"
+   ],
+   "instantiated": true,
+   "max_inputs": 6,
+   "min_inputs": 6,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Guides",
+    "Skin",
+    "Skin VDB"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "groomswitch"
+  },
+  "Sop/heightfield": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Sub-Network Output #1"
+   ],
+   "sources": [
+    "emitted:heightfield"
+   ],
+   "type_name": "heightfield"
+  },
+  "Sop/heightfield_erode": {
+   "category": "Sop",
+   "input_labels": [
+    "Terrain to Erode",
+    "Masks"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Sub-Network Output #1"
+   ],
+   "sources": [
+    "emitted:heightfield_erode"
+   ],
+   "type_name": "heightfield_erode"
+  },
+  "Sop/heightfield_erode::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Terrain to Erode",
+    "Masks"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Sub-Network Output #1"
+   ],
+   "sources": [
+    "emitted:heightfield_erode"
+   ],
+   "type_name": "heightfield_erode::2.0"
+  },
+  "Sop/heightfield_erode::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Terrain to Erode",
+    "Masks"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Eroded Terrain"
+   ],
+   "sources": [
+    "emitted:heightfield_erode"
+   ],
+   "type_name": "heightfield_erode::3.0"
+  },
+  "Sop/heightfield_noise": {
+   "category": "Sop",
+   "input_labels": [
+    "Terrain",
+    "Mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:heightfield_noise"
+   ],
+   "type_name": "heightfield_noise"
+  },
+  "Sop/kinefx::characterblendshapechannels": {
+   "category": "Sop",
+   "input_labels": [
+    "Skeleton",
+    "Mesh"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Skeleton"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::characterblendshapechannels"
+  },
+  "Sop/kinefx::characterblendshapes": {
+   "category": "Sop",
+   "input_labels": [
+    "Rest Geometry",
+    "Capture Pose",
+    "Animated Pose"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Rest Geometry",
+    "Capture Pose",
+    "Animated Pose"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::characterblendshapes"
+  },
+  "Sop/kinefx::characterblendshapesadd": {
+   "category": "Sop",
+   "input_labels": [
+    "Mesh",
+    "Packed Blendshapes"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::characterblendshapesadd"
+  },
+  "Sop/kinefx::characterblendshapescore": {
+   "category": "Sop",
+   "input_labels": [
+    "Input Geometry",
+    "Animated Pose"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::characterblendshapescore"
+  },
+  "Sop/kinefx::characterblendshapesextract": {
+   "category": "Sop",
+   "input_labels": [
+    "Mesh"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Blend Shape"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::characterblendshapesextract"
+  },
+  "Sop/kinefx::motionclipblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Base",
+    "Layer"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "MotionClip"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::motionclipblend"
+  },
+  "Sop/kinefx::motionclipblend::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Base",
+    "Layer"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "MotionClip"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::motionclipblend::2.0"
+  },
+  "Sop/kinefx::motionclipmerge": {
+   "category": "Sop",
+   "input_labels": [
+    "Motion Clips",
+    "Motion Clip to Merge"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::motionclipmerge"
+  },
+  "Sop/kinefx::ragdollsolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Skeleton",
+    "Constraint Geometry",
+    "Collision Shapes",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Skeleton",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::ragdollsolver"
+  },
+  "Sop/kinefx::ragdollsolver::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Skeleton",
+    "Collision Shapes",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Skeleton"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::ragdollsolver::2.0"
+  },
+  "Sop/kinefx::rigdoctor": {
+   "category": "Sop",
+   "input_labels": [
+    "Poly Lines"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Skeleton"
+   ],
+   "sources": [
+    "emitted:kinefx::rigdoctor"
+   ],
+   "type_name": "kinefx::rigdoctor"
+  },
+  "Sop/kinefx::skeletonblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Pose A",
+    "Pose B"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Blend Pose"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::skeletonblend"
+  },
+  "Sop/kinefx::skeletonblend::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::skeletonblend::2.0"
+  },
+  "Sop/kinefx::skeletonblend::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 1,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "kinefx::skeletonblend::3.0"
+  },
+  "Sop/kinefx::usdanimimport": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Pose"
+   ],
+   "sources": [
+    "emitted:kinefx::usdanimimport"
+   ],
+   "type_name": "kinefx::usdanimimport"
+  },
+  "Sop/kinefx::usdcharacterimport": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Rest Geometry",
+    "Capture Pose",
+    "Animated Pose"
+   ],
+   "sources": [
+    "emitted:kinefx::usdcharacterimport"
+   ],
+   "type_name": "kinefx::usdcharacterimport"
+  },
+  "Sop/kinefx::usdskinimport": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Rest Mesh"
+   ],
+   "sources": [
+    "emitted:kinefx::usdskinimport"
+   ],
+   "type_name": "kinefx::usdskinimport"
+  },
+  "Sop/linearsolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Matrix/Decomposition (&Vectors)",
+    "Known Vector",
+    "Unknown Vector"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "linearsolver"
+  },
+  "Sop/lopnet": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Sop/matchsize": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to move and resize",
+    "Geometry whose Bounding Box is to be matched"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:matchsize"
+   ],
+   "type_name": "matchsize"
+  },
+  "Sop/merge": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:merge",
+    "sop_pattern"
+   ],
+   "type_name": "merge"
+  },
+  "Sop/mergepacked": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mergepacked"
+  },
+  "Sop/mountain": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:mountain"
+   ],
+   "type_name": "mountain"
+  },
+  "Sop/mountain::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:mountain"
+   ],
+   "type_name": "mountain::2.0"
+  },
+  "Sop/mpmsolver": {
+   "category": "Sop",
+   "input_labels": [
+    "MPM Sources",
+    "MPM Colliders",
+    "MPM Container"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "MPM Output Particles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmsolver"
+  },
+  "Sop/musclemerge": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1",
+    "Sub-Network Input #2",
+    "Sub-Network Input #3",
+    "Sub-Network Input #4",
+    "Input #5",
+    "Input #6"
+   ],
+   "instantiated": true,
+   "max_inputs": 6,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "musclemerge"
+  },
+  "Sop/musclesolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Muscles",
+    "Bones",
+    "Muscle Tension Ref"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Solved Muscles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "musclesolver"
+  },
+  "Sop/musclesolverfem": {
+   "category": "Sop",
+   "input_labels": [
+    "Muscles",
+    "Bones",
+    "Muscle Tension Ref"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Solved Muscles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "musclesolverfem"
+  },
+  "Sop/musclesolvervellum": {
+   "category": "Sop",
+   "input_labels": [
+    "Muscles",
+    "Bones",
+    "Activation Attribute Reference"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Solved Muscles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "musclesolvervellum"
+  },
+  "Sop/null": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Sop/object_merge": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "object_merge"
+  },
+  "Sop/oceanevaluate": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Deform",
+    "Ocean Spectrum"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:oceanevaluate"
+   ],
+   "type_name": "oceanevaluate"
+  },
+  "Sop/oceanevaluate::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Deform",
+    "Ocean Spectrum"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Sub-Network Output #1"
+   ],
+   "sources": [
+    "emitted:oceanevaluate"
+   ],
+   "type_name": "oceanevaluate::2.0"
+  },
+  "Sop/oceansource": {
+   "category": "Sop",
+   "input_labels": [
+    "Ocean Spectrum",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:oceansource"
+   ],
+   "type_name": "oceansource"
+  },
+  "Sop/oceansource::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Ocean Spectrum",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Initial",
+    "Maintain"
+   ],
+   "sources": [
+    "emitted:oceansource"
+   ],
+   "type_name": "oceansource::2.0"
+  },
+  "Sop/oceanspectrum": {
+   "category": "Sop",
+   "input_labels": [
+    "Wave Instancing Points",
+    "Mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Spectrum Layer"
+   ],
+   "sources": [
+    "emitted:oceanspectrum"
+   ],
+   "type_name": "oceanspectrum"
+  },
+  "Sop/opencl": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:opencl"
+   ],
+   "type_name": "opencl"
+  },
+  "Sop/otissolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "otissolver"
+  },
+  "Sop/output": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:output"
+   ],
+   "type_name": "output"
+  },
+  "Sop/polyreduce": {
+   "category": "Sop",
+   "input_labels": [
+    "Triangular Mesh",
+    "Feature Polygons",
+    "Reference Mesh"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:polyreduce"
+   ],
+   "type_name": "polyreduce"
+  },
+  "Sop/polyreduce::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Reduce",
+    "Rest Geometry",
+    "View Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:polyreduce"
+   ],
+   "type_name": "polyreduce::2.0"
+  },
+  "Sop/primitive": {
+   "category": "Sop",
+   "input_labels": [
+    "Primitive(s)",
+    "Template"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:primitive"
+   ],
+   "type_name": "primitive"
+  },
+  "Sop/pyrosolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Sources",
+    "Collision Geometry/Volumes"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Simulated Fields"
+   ],
+   "sources": [
+    "emitted:pyrosolver",
+    "sop_pattern"
+   ],
+   "type_name": "pyrosolver"
+  },
+  "Sop/python": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:python"
+   ],
+   "type_name": "python"
+  },
+  "Sop/rbdbulletsolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Collision Geometry",
+    "Guide Sim"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Simulation Points"
+   ],
+   "sources": [
+    "emitted:rbdbulletsolver",
+    "sop_pattern"
+   ],
+   "type_name": "rbdbulletsolver"
+  },
+  "Sop/rbdconstraintproperties": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "emitted:rbdconstraintproperties"
+   ],
+   "type_name": "rbdconstraintproperties"
+  },
+  "Sop/rbdconstraintproperties::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "emitted:rbdconstraintproperties"
+   ],
+   "type_name": "rbdconstraintproperties::2.0"
+  },
+  "Sop/rbdconstraintsfromrules": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Bounding Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "emitted:rbdconstraintsfromrules"
+   ],
+   "type_name": "rbdconstraintsfromrules"
+  },
+  "Sop/rbdmaterialfracture": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Voronoi Points (Concrete) / Impact Points (Glass)"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "emitted:rbdmaterialfracture"
+   ],
+   "type_name": "rbdmaterialfracture"
+  },
+  "Sop/rbdmaterialfracture::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Voronoi Points (Concrete) / Impact Points (Glass)"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "emitted:rbdmaterialfracture"
+   ],
+   "type_name": "rbdmaterialfracture::2.0"
+  },
+  "Sop/rbdmaterialfracture::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Voronoi Points (Concrete) / Impact Points (Glass) / Cutter Geometry (Custom)"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "emitted:rbdmaterialfracture"
+   ],
+   "type_name": "rbdmaterialfracture::3.0"
+  },
+  "Sop/rbdmaterialfracture::4.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Voronoi Points (Concrete) / Impact Points (Glass) / Cutter Geometry (Custom)"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "emitted:rbdmaterialfracture"
+   ],
+   "type_name": "rbdmaterialfracture::4.0"
+  },
+  "Sop/ripplesolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Rest Geometry",
+    "Displaced Geometry",
+    "Collide Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Geometry with Simulated Ripples"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "ripplesolver"
+  },
+  "Sop/sblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Blend Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "sblend"
+  },
+  "Sop/sblend::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Blend Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "sblend::2.0"
+  },
+  "Sop/scatter": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:scatter"
+   ],
+   "type_name": "scatter"
+  },
+  "Sop/scatter::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to scatter points onto"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:scatter"
+   ],
+   "type_name": "scatter::2.0"
+  },
+  "Sop/shallowwatersolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Height Fields"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Height Fields with Simulated Water"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "shallowwatersolver"
+  },
+  "Sop/skinsolvervellum": {
+   "category": "Sop",
+   "input_labels": [
+    "Tissue",
+    "Internal Attach Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Tissue Output"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "skinsolvervellum"
+  },
+  "Sop/solver": {
+   "category": "Sop",
+   "input_labels": [
+    "Initial Geometry",
+    "Auxillary #1",
+    "Auxillary #2",
+    "Auxillary #3"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "solver"
+  },
+  "Sop/sphere": {
+   "category": "Sop",
+   "input_labels": [
+    "Bounding Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:sphere"
+   ],
+   "type_name": "sphere"
+  },
+  "Sop/subnet": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1",
+    "Sub-Network Input #2",
+    "Sub-Network Input #3",
+    "Sub-Network Input #4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 11,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Sop/switch": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "switch"
+  },
+  "Sop/switchif": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1",
+    "Input 2"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "switchif"
+  },
+  "Sop/timeblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Evaluate at Another Time"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "timeblend"
+  },
+  "Sop/timeblend::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Evaluate at Another Time"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "timeblend::2.0"
+  },
+  "Sop/tissuesolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Skin",
+    "Animated Muscles",
+    "Static Muscles",
+    "Animated Bones",
+    "Static Bones"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Solver Output"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "tissuesolver"
+  },
+  "Sop/tissuesolvervellum": {
+   "category": "Sop",
+   "input_labels": [
+    "Tissue",
+    "Internal Attach Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Tissue Output"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "tissuesolvervellum"
+  },
+  "Sop/topnet": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Sop/unpack": {
+   "category": "Sop",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:unpack"
+   ],
+   "type_name": "unpack"
+  },
+  "Sop/usdimport": {
+   "category": "Sop",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:usdimport"
+   ],
+   "type_name": "usdimport"
+  },
+  "Sop/vdbmerge": {
+   "category": "Sop",
+   "input_labels": [
+    "VDBs To Merge"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vdbmerge"
+  },
+  "Sop/vdbvectormerge": {
+   "category": "Sop",
+   "input_labels": [
+    "Scalar VDBs to merge into vector"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vdbvectormerge"
+  },
+  "Sop/vellumconstraintproperty": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "emitted:vellumconstraintproperty"
+   ],
+   "type_name": "vellumconstraintproperty"
+  },
+  "Sop/vellumconstraints": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "emitted:vellumconstraints"
+   ],
+   "type_name": "vellumconstraints"
+  },
+  "Sop/vellumdrape": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "emitted:vellumdrape"
+   ],
+   "type_name": "vellumdrape"
+  },
+  "Sop/vellumrestblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions",
+    "Rest Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumrestblend"
+  },
+  "Sop/vellumsolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "emitted:vellumsolver",
+    "sop_pattern"
+   ],
+   "type_name": "vellumsolver"
+  },
+  "Sop/volumemerge": {
+   "category": "Sop",
+   "input_labels": [
+    "Base Volume",
+    "Volumes to Merge in"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "volumemerge"
+  },
+  "Sop/volumerasterizeattributes": {
+   "category": "Sop",
+   "input_labels": [
+    "Points to Rasterize"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "VDBs"
+   ],
+   "sources": [
+    "emitted:volumerasterizeattributes"
+   ],
+   "type_name": "volumerasterizeattributes"
+  },
+  "Sop/whitewatersolver": {
+   "category": "Sop",
+   "input_labels": [
+    "Emission and Fluid Fields",
+    "Container",
+    "Collisions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Whitewater Particles",
+    "Container",
+    "Collisions"
+   ],
+   "sources": [
+    "emitted:whitewatersolver",
+    "sop_pattern"
+   ],
+   "type_name": "whitewatersolver"
+  },
+  "Sop/whitewatersource": {
+   "category": "Sop",
+   "input_labels": [
+    "Liquid Simulation",
+    "Volumes Only"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:whitewatersource"
+   ],
+   "type_name": "whitewatersource"
+  },
+  "Sop/whitewatersource::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Liquid Simulation",
+    "Extra Source Points",
+    "Emission Mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Volumes"
+   ],
+   "sources": [
+    "emitted:whitewatersource"
+   ],
+   "type_name": "whitewatersource::2.0"
+  },
+  "Sop/whitewatersource::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Liquid Simulation",
+    "Container",
+    "Collisions",
+    "Extra Sources"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Volumes",
+    "Container",
+    "Collisions",
+    "Visualization Particles"
+   ],
+   "sources": [
+    "emitted:whitewatersource"
+   ],
+   "type_name": "whitewatersource::3.0"
+  },
+  "Sop/wireblend": {
+   "category": "Sop",
+   "input_labels": [
+    "Blend Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "wireblend"
+  },
+  "Sop/xform": {
+   "category": "Sop",
+   "input_labels": [
+    "Transform geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:xform"
+   ],
+   "type_name": "xform"
+  },
+  "Top/cop2net": {
+   "category": "Top",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:cop2net"
+   ],
+   "type_name": "cop2net"
+  },
+  "Top/dopnet": {
+   "category": "Top",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:dopnet"
+   ],
+   "type_name": "dopnet"
+  },
+  "Top/ffmpegencodevideo": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:ffmpegencodevideo"
+   ],
+   "type_name": "ffmpegencodevideo"
+  },
+  "Top/genericgenerator": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:genericgenerator"
+   ],
+   "type_name": "genericgenerator"
+  },
+  "Top/localscheduler": {
+   "category": "Top",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:localscheduler"
+   ],
+   "type_name": "localscheduler"
+  },
+  "Top/lopnet": {
+   "category": "Top",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:lopnet"
+   ],
+   "type_name": "lopnet"
+  },
+  "Top/merge": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:merge"
+   ],
+   "type_name": "merge"
+  },
+  "Top/null": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Top/output": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:output"
+   ],
+   "type_name": "output"
+  },
+  "Top/partitionbyattribute": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:partitionbyattribute"
+   ],
+   "type_name": "partitionbyattribute"
+  },
+  "Top/pythonscript": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:pythonscript"
+   ],
+   "type_name": "pythonscript"
+  },
+  "Top/ropfetch": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:ropfetch"
+   ],
+   "type_name": "ropfetch"
+  },
+  "Top/subnet": {
+   "category": "Top",
+   "input_labels": [
+    "Input 1",
+    "Input 2",
+    "Input 3",
+    "Input 4"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Top/topnet": {
+   "category": "Top",
+   "input_labels": [],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 0,
+   "output_labels": [],
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Top/usdimport": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:usdimport"
+   ],
+   "type_name": "usdimport"
+  },
+  "Top/usdrenderscene": {
+   "category": "Top",
+   "input_labels": [
+    "Input 1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:usdrenderscene"
+   ],
+   "type_name": "usdrenderscene"
+  },
+  "Top/waitforall": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 9999,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:waitforall"
+   ],
+   "type_name": "waitforall"
+  },
+  "Top/wedge": {
+   "category": "Top",
+   "input_labels": [
+    "input"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "output"
+   ],
+   "sources": [
+    "emitted:wedge"
+   ],
+   "type_name": "wedge"
+  },
+  "TopNet/topnet": {
+   "category": "TopNet",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 0,
+   "output_labels": null,
+   "sources": [
+    "emitted:topnet"
+   ],
+   "type_name": "topnet"
+  },
+  "Vop/block_begin": {
+   "category": "Vop",
+   "input_labels": [
+    "Next (Any Type)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:block_begin"
+   ],
+   "type_name": "block_begin"
+  },
+  "Vop/block_end": {
+   "category": "Vop",
+   "input_labels": [
+    "Next (Any Type)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 1,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:block_end"
+   ],
+   "type_name": "block_end"
+  },
+  "Vop/clamp": {
+   "category": "Vop",
+   "input_labels": [
+    "Input Value",
+    "Minimum Value",
+    "Maximum Value"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Clamped Value"
+   ],
+   "sources": [
+    "emitted:clamp"
+   ],
+   "type_name": "clamp"
+  },
+  "Vop/composite": {
+   "category": "Vop",
+   "input_labels": [
+    "Operation",
+    "A",
+    "A Alpha",
+    "B",
+    "B Alpha"
+   ],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Resulting Color",
+    "Resulting Alpha"
+   ],
+   "sources": [
+    "emitted:composite"
+   ],
+   "type_name": "composite"
+  },
+  "Vop/file": {
+   "category": "Vop",
+   "input_labels": [
+    "File",
+    "Frame Offset",
+    "Motion Blur Style",
+    "Use Velocity Motion Blur",
+    "Blur File",
+    "Shutter",
+    "Material Archive",
+    "Share Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "emitted:file"
+   ],
+   "type_name": "file"
+  },
+  "Vop/kinefx::blendtransforms": {
+   "category": "Vop",
+   "input_labels": [
+    "Transform 1",
+    "Transform 2",
+    "Components",
+    "Bias"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Transform"
+   ],
+   "sources": [
+    "emitted:kinefx::blendtransforms"
+   ],
+   "type_name": "kinefx::blendtransforms"
+  },
+  "Vop/kinefx::twoboneik": {
+   "category": "Vop",
+   "input_labels": [
+    "Root",
+    "Mid",
+    "Tip",
+    "Root Driver",
+    "Twist",
+    "Goal",
+    "Stretch",
+    "Twist Offset",
+    "Blend",
+    "Orient Tip to Goal"
+   ],
+   "instantiated": true,
+   "max_inputs": 10,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Root",
+    "Mid",
+    "Tip"
+   ],
+   "sources": [
+    "emitted:kinefx::twoboneik"
+   ],
+   "type_name": "kinefx::twoboneik"
+  },
+  "Vop/null": {
+   "category": "Vop",
+   "input_labels": [
+    "Next Input (all types allowed)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:null"
+   ],
+   "type_name": "null"
+  },
+  "Vop/output": {
+   "category": "Vop",
+   "input_labels": [
+    "Surface Color",
+    "Surface Opacity",
+    "Surface Alpha",
+    "Surface Normal",
+    "BSDF"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "emitted:output"
+   ],
+   "type_name": "output"
+  },
+  "Vop/subnet": {
+   "category": "Vop",
+   "input_labels": [
+    "Next Input (all types allowed)"
+   ],
+   "instantiated": true,
+   "max_inputs": 2048,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2048,
+   "output_labels": [],
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  },
+  "Vop/xform": {
+   "category": "Vop",
+   "input_labels": [
+    "Position",
+    "Transform Order",
+    "Rotation Order",
+    "Translate",
+    "Rotate",
+    "Scale",
+    "Pivot"
+   ],
+   "instantiated": true,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Transformed Position"
+   ],
+   "sources": [
+    "emitted:xform"
+   ],
+   "type_name": "xform"
+  },
+  "VopNet/light": {
+   "category": "VopNet",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:light"
+   ],
+   "type_name": "light"
+  },
+  "VopNet/subnet": {
+   "category": "VopNet",
+   "input_labels": null,
+   "instantiated": false,
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "note": "no container for this category",
+   "num_ordered_inputs": null,
+   "output_count": 1,
+   "output_labels": null,
+   "sources": [
+    "emitted:subnet"
+   ],
+   "type_name": "subnet"
+  }
+ },
+ "generated": {
+  "by": "host/introspect_connectivity.py",
+  "from": "emitted_node_types.json",
+  "note": "deterministic: no wall-clock stamp — a second run on the same build must be byte-identical (the U.1 determinism pin)"
+ },
+ "houdini_version": "22.0.429",
+ "probe_errors": [],
+ "schema": "verified_connectivity/v2",
+ "v1_preserved": null
+}

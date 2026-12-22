@@ -1,0 +1,13 @@
+{
+ "blake2b": "2afb9b83f9314e5d029766197f539792",
+ "build": "22.0.508",
+ "category": "Manager",
+ "count": 0,
+ "generated": {
+  "by": "scripts/build_node_catalog.py (phase A)",
+  "note": "deterministic: sorted keys, no wall-clock stamp"
+ },
+ "probe_errors": [],
+ "schema": "node_catalog_live/v1",
+ "types": {}
+}

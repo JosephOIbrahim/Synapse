@@ -1,0 +1,1456 @@
+{
+ "build": "22.0.508",
+ "domains": {
+  "apex": {
+   "audited": 20,
+   "domain": "apex",
+   "matched": 20,
+   "mismatched": 0,
+   "receipts": [
+    {
+     "anchor": "apex/Abs<Float>",
+     "input_ports": [
+      "Float"
+     ],
+     "match": true,
+     "output_ports": [
+      "Float"
+     ]
+    },
+    {
+     "anchor": "apex/ForEachBegin<Vector3>",
+     "input_ports": [
+      "Vector3Array",
+      "undefined"
+     ],
+     "match": true,
+     "output_ports": [
+      "undefined",
+      "Vector3Array",
+      "Vector3",
+      "Int",
+      "undefined"
+     ]
+    },
+    {
+     "anchor": "apex/Null<DataItem>",
+     "input_ports": [
+      "DataItem"
+     ],
+     "match": true,
+     "output_ports": [
+      "DataItem"
+     ]
+    },
+    {
+     "anchor": "apex/SwitchByName<ApexPortID>",
+     "input_ports": [
+      "VariadicArg<ApexPortID>",
+      "String"
+     ],
+     "match": true,
+     "output_ports": [
+      "ApexPortID"
+     ]
+    },
+    {
+     "anchor": "apex/Value<SimRootDataIdArray>",
+     "input_ports": [
+      "SimRootDataIdArray"
+     ],
+     "match": true,
+     "output_ports": [
+      "SimRootDataIdArray"
+     ]
+    },
+    {
+     "anchor": "apex/array::Get<Bool>",
+     "input_ports": [
+      "BoolArray",
+      "Int",
+      "Bool"
+     ],
+     "match": true,
+     "output_ports": [
+      "Bool",
+      "Bool"
+     ]
+    },
+    {
+     "anchor": "apex/array::Scale<Int>",
+     "input_ports": [
+      "IntArray",
+      "Int"
+     ],
+     "match": true,
+     "output_ports": [
+      "IntArray"
+     ]
+    },
+    {
+     "anchor": "apex/cop::TimeShift",
+     "input_ports": [
+      "VerbContext",
+      "Dict"
+     ],
+     "match": true,
+     "output_ports": [
+      "VerbContext"
+     ]
+    },
+    {
+     "anchor": "apex/cop::mono<1>",
+     "input_ports": [
+      "NanoVDB",
+      "StringArray",
+      "String",
+      "IntArray",
+      "Dict",
+      "VerbContext"
+     ],
+     "match": true,
+     "output_ports": [
+      "NanoVDB"
+     ]
+    },
+    {
+     "anchor": "apex/dict::Get<ColorRampArray>",
+     "input_ports": [
+      "Dict",
+      "String",
+      "ColorRampArray"
+     ],
+     "match": true,
+     "output_ports": [
+      "ColorRampArray",
+      "Bool"
+     ]
+    },
+    {
+     "anchor": "apex/dict::SetNested<ApexPortID>",
+     "input_ports": [
+      "Dict",
+      "StringArray",
+      "ApexPortID"
+     ],
+     "match": true,
+     "output_ports": [
+      "Dict"
+     ]
+    },
+    {
+     "anchor": "apex/geo::MergePacked",
+     "input_ports": [
+      "VariadicArg<Geometry>"
+     ],
+     "match": true,
+     "output_ports": [
+      "Geometry"
+     ]
+    },
+    {
+     "anchor": "apex/geo::PrimUV<Vector4>",
+     "input_ports": [
+      "Geometry",
+      "Int",
+      "Vector3",
+      "String"
+     ],
+     "match": true,
+     "output_ports": [
+      "Vector4",
+      "Bool"
+     ]
+    },
+    {
+     "anchor": "apex/geo::SetPrimAttribValues<Matrix4>",
+     "input_ports": [
+      "Geometry",
+      "String",
+      "String",
+      "Matrix4"
+     ],
+     "match": true,
+     "output_ports": [
+      "Geometry",
+      "Bool"
+     ]
+    },
+    {
+     "anchor": "apex/geo::VertexAttribValue<Matrix3Array>",
+     "input_ports": [
+      "Geometry",
+      "Int",
+      "String"
+     ],
+     "match": true,
+     "output_ports": [
+      "Matrix3Array",
+      "Bool"
+     ]
+    },
+    {
+     "anchor": "apex/graph::Layout",
+     "input_ports": [
+      "ApexGraphHandle",
+      "ApexNodeIDArray",
+      "Vector2",
+      "Vector2",
+      "Bool"
+     ],
+     "match": true,
+     "output_ports": [
+      "ApexGraphHandle"
+     ]
+    },
+    {
+     "anchor": "apex/skel::AddJoint",
+     "input_ports": [
+      "Geometry",
+      "String",
+      "Matrix4",
+      "Int",
+      "Vector3"
+     ],
+     "match": true,
+     "output_ports": [
+      "Geometry",
+      "Int"
+     ]
+    },
+    {
+     "anchor": "apex/sop::extractcentroid",
+     "input_ports": [
+      "Geometry",
+      "Int",
+      "String",
+      "Int",
+      "Int",
+      "Int",
+      "String",
+      "String",
+      "String"
+     ],
+     "match": true,
+     "output_ports": [
+      "Geometry"
+     ]
+    },
+    {
+     "anchor": "apex/sop::pointcloudsurface",
+     "input_ports": [
+      "Geometry",
+      "Int",
+      "Float",
+      "Int",
+      "Int"
+     ],
+     "match": true,
+     "output_ports": [
+      "Geometry"
+     ]
+    },
+    {
+     "anchor": "apex/sop::vdbsmoothsdf",
+     "input_ports": [
+      "Geometry",
+      "Geometry",
+      "String",
+      "Int",
+      "String",
+      "String",
+      "Int",
+      "Int",
+      "Int",
+      "Float",
+      "Int",
+      "Int",
+      "Float",
+      "Float",
+      "String",
+      "Int",
+      "Float",
+      "Float",
+      "String"
+     ],
+     "match": true,
+     "output_ports": [
+      "Geometry"
+     ]
+    }
+   ]
+  },
+  "chop": {
+   "audited": 20,
+   "category": "Chop",
+   "domain": "chop",
+   "matched": 20,
+   "mismatched": 0,
+   "receipts": [
+    {
+     "anchor": "Chop/acoustic",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 23
+    },
+    {
+     "anchor": "Chop/blend",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 15
+    },
+    {
+     "anchor": "Chop/constraintbegin",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher4",
+      "type": "Folder"
+     },
+     "parm_count": 26
+    },
+    {
+     "anchor": "Chop/constraintobjectoffset",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher4",
+      "type": "Folder"
+     },
+     "parm_count": 29
+    },
+    {
+     "anchor": "Chop/constraintpoints",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher4",
+      "type": "Folder"
+     },
+     "parm_count": 38
+    },
+    {
+     "anchor": "Chop/count",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 24
+    },
+    {
+     "anchor": "Chop/dynamicwarp",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "dynamicwarpfolder",
+      "type": "Folder"
+     },
+     "parm_count": 36
+    },
+    {
+     "anchor": "Chop/extractlocomotion",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 25
+    },
+    {
+     "anchor": "Chop/file",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 19
+    },
+    {
+     "anchor": "Chop/gesture",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 17
+    },
+    {
+     "anchor": "Chop/inversekin",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 32
+    },
+    {
+     "anchor": "Chop/logic",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 23
+    },
+    {
+     "anchor": "Chop/mouse",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 24
+    },
+    {
+     "anchor": "Chop/objectchain",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 28
+    },
+    {
+     "anchor": "Chop/pipeout",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 17
+    },
+    {
+     "anchor": "Chop/rename",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 12
+    },
+    {
+     "anchor": "Chop/shuffle",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 12
+    },
+    {
+     "anchor": "Chop/stash",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 12
+    },
+    {
+     "anchor": "Chop/transform",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 24
+    },
+    {
+     "anchor": "Chop/voicesplit",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "stdswitcher",
+      "type": "Folder"
+     },
+     "parm_count": 14
+    }
+   ]
+  },
+  "cop": {
+   "audited": 20,
+   "category": "Cop",
+   "domain": "cop",
+   "matched": 20,
+   "mismatched": 0,
+   "receipts": [
+    {
+     "anchor": "Cop/adjacency_attribsample",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "auto"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 4
+    },
+    {
+     "anchor": "Cop/blocktogeo",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       ""
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "blockpath",
+      "type": "String"
+     },
+     "parm_count": 2
+    },
+    {
+     "anchor": "Cop/cameraproperties",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": true,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "setprojection",
+      "type": "Toggle"
+     },
+     "parm_count": 21
+    },
+    {
+     "anchor": "Cop/configurestamps",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "seed",
+      "type": "Int"
+     },
+     "parm_count": 60
+    },
+    {
+     "anchor": "Cop/curlnoise",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       0.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "Float"
+     },
+     "parm_count": 24
+    },
+    {
+     "anchor": "Cop/edgedetectnormal",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "thickscale",
+      "type": "Float"
+     },
+     "parm_count": 7
+    },
+    {
+     "anchor": "Cop/fractalsample",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "auto"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 35
+    },
+    {
+     "anchor": "Cop/grunge_sheets",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "folder1",
+      "type": "Folder"
+     },
+     "parm_count": 31
+    },
+    {
+     "anchor": "Cop/hextile",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0,
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "size",
+      "type": "Float"
+     },
+     "parm_count": 9
+    },
+    {
+     "anchor": "Cop/layer",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "f1"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 25
+    },
+    {
+     "anchor": "Cop/matchcamera",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": false,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "identityxform",
+      "type": "Toggle"
+     },
+     "parm_count": 1
+    },
+    {
+     "anchor": "Cop/oceanevaluate",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "scale",
+      "type": "Float"
+     },
+     "parm_count": 4
+    },
+    {
+     "anchor": "Cop/prefixsum",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "auto"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 4
+    },
+    {
+     "anchor": "Cop/pyro_collisionfromshape",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "note": "no value parm to anchor"
+     },
+     "parm_count": 0
+    },
+    {
+     "anchor": "Cop/pyro_velocityscale",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "auto"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 30
+    },
+    {
+     "anchor": "Cop/resample",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "auto"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 17
+    },
+    {
+     "anchor": "Cop/shapescatter",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 86
+    },
+    {
+     "anchor": "Cop/streakblur",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "mask",
+      "type": "Float"
+     },
+     "parm_count": 13
+    },
+    {
+     "anchor": "Cop/tonemap",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "auto"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 20
+    },
+    {
+     "anchor": "Cop/vdbleafpoints",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": true,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "setpos",
+      "type": "Toggle"
+     },
+     "parm_count": 6
+    }
+   ]
+  },
+  "dop": {
+   "audited": 20,
+   "category": "Dop",
+   "domain": "dop",
+   "matched": 20,
+   "mismatched": 0,
+   "receipts": [
+    {
+     "anchor": "Dop/activevalue",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_active",
+      "type": "Menu"
+     },
+     "parm_count": 9
+    },
+    {
+     "anchor": "Dop/anchorobjsurfacepos",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_object",
+      "type": "Menu"
+     },
+     "parm_count": 61
+    },
+    {
+     "anchor": "Dop/constraintnetwork",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "folder0",
+      "type": "Folder"
+     },
+     "parm_count": 15
+    },
+    {
+     "anchor": "Dop/delete",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "activation",
+      "type": "Int"
+     },
+     "parm_count": 6
+    },
+    {
+     "anchor": "Dop/filamentsolver",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "activate",
+      "type": "Int"
+     },
+     "parm_count": 16
+    },
+    {
+     "anchor": "Dop/gasbuildcollisionmask",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_collision",
+      "type": "Menu"
+     },
+     "parm_count": 36
+    },
+    {
+     "anchor": "Dop/gasdsdsolver",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       0.3
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "sourcedivergence",
+      "type": "Float"
+     },
+     "parm_count": 12
+    },
+    {
+     "anchor": "Dop/gaslimit",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_dstfield",
+      "type": "Menu"
+     },
+     "parm_count": 30
+    },
+    {
+     "anchor": "Dop/gasprojectnondivergent",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_velocity",
+      "type": "Menu"
+     },
+     "parm_count": 28
+    },
+    {
+     "anchor": "Dop/gasstrainforces",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_velocity",
+      "type": "Menu"
+     },
+     "parm_count": 18
+    },
+    {
+     "anchor": "Dop/geometryvop",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       ""
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "bindgroup",
+      "type": "String"
+     },
+     "parm_count": 55
+    },
+    {
+     "anchor": "Dop/mpmobject",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "folder1",
+      "type": "Folder"
+     },
+     "parm_count": 11
+    },
+    {
+     "anchor": "Dop/popadvectbyvolumes",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "activate",
+      "type": "Int"
+     },
+     "parm_count": 31
+    },
+    {
+     "anchor": "Dop/popkill",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "activate",
+      "type": "Float"
+     },
+     "parm_count": 26
+    },
+    {
+     "anchor": "Dop/popsteerobstacle::2.0",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "activate",
+      "type": "Float"
+     },
+     "parm_count": 33
+    },
+    {
+     "anchor": "Dop/rbdconetwistconstraint",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "folder0",
+      "type": "Folder"
+     },
+     "parm_count": 55
+    },
+    {
+     "anchor": "Dop/rop_dop",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "trange",
+      "type": "Menu"
+     },
+     "parm_count": 25
+    },
+    {
+     "anchor": "Dop/softbodycollisionproperties",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 3,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "parmop_collideexternal",
+      "type": "Menu"
+     },
+     "parm_count": 23
+    },
+    {
+     "anchor": "Dop/staticvisualization",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": false,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "thicknessenable",
+      "type": "Toggle"
+     },
+     "parm_count": 11
+    },
+    {
+     "anchor": "Dop/volumeinstancesource",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": true,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "createmissing",
+      "type": "Toggle"
+     },
+     "parm_count": 17
+    }
+   ]
+  },
+  "vop": {
+   "audited": 20,
+   "category": "Vop",
+   "domain": "vop",
+   "matched": 20,
+   "mismatched": 0,
+   "receipts": [
+    {
+     "anchor": "Vop/CVEX_shader",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "note": "no value parm to anchor"
+     },
+     "parm_count": 0,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/boxes::2.0",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1.0,
+       1.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "freq",
+      "type": "Float"
+     },
+     "parm_count": 8,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/crackle",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       0.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "s",
+      "type": "Float"
+     },
+     "parm_count": 6,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/findsingle",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 14,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/grandomuv",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       0.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "u",
+      "type": "Float"
+     },
+     "parm_count": 3,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/integrate3d",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 9,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/kma_distance",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       16
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "samples",
+      "type": "Int"
+     },
+     "parm_count": 8,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/luminance",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "rgb",
+      "type": "Float"
+     },
+     "parm_count": 1,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/mtlxacos",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 5,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/mtlxfractal2d",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 11,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/mtlxopen_pbr_surface",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "folder0",
+      "type": "Folder"
+     },
+     "parm_count": 51,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/mtlxthin_surface",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       ""
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "front_bsdf",
+      "type": "String"
+     },
+     "parm_count": 5,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/osl_dxdydz",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 2,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/promotelayerexport",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "surface"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "exportcontext",
+      "type": "String"
+     },
+     "parm_count": 1,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/pxrgrid",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": 0,
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "style",
+      "type": "Menu"
+     },
+     "parm_count": 8,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/pxrtilemanifold",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       1
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "numTextures",
+      "type": "Int"
+     },
+     "parm_count": 25,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/regex_replace",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       ""
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "find_regex",
+      "type": "String"
+     },
+     "parm_count": 4,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/setattrib",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "default"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "signature",
+      "type": "String"
+     },
+     "parm_count": 7,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/subtract",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "note": "no value parm to anchor"
+     },
+     "parm_count": 0,
+     "wire_signature_match": true
+    },
+    {
+     "anchor": "Vop/uvcoords::2.0",
+     "base_match": true,
+     "match": true,
+     "parm_anchor": {
+      "default": [
+       "uv"
+      ],
+      "diverged": [],
+      "live_matches_catalog": true,
+      "name": "mode",
+      "type": "String"
+     },
+     "parm_count": 2,
+     "wire_signature_match": true
+    }
+   ]
+  }
+ },
+ "generated": {
+  "by": "scripts/audit_node_catalog.py",
+  "note": "deterministic sample; live re-read vs committed catalog"
+ },
+ "sample_n": 20,
+ "schema": "node_catalog_audit/v1",
+ "total_mismatches": 0,
+ "verdict": "pass"
+}
