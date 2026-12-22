@@ -2,6 +2,19 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## Unreleased - Panel: one column, a readable logo
+
+- **One column.** The header, chat, turn receipt, prompt and navigation share the same left and
+  right edges at every dock width. A wide dock centres that column instead of stretching the prompt
+  past the chat; lines stay under the 85-character ceiling (84.2 measured at normal text size).
+- **Welcome logo.** Solid sans-serif SYNAPSE, in the README's letterforms, replaces the ASCII
+  artwork. Its full stop is the panel's loading ring. The whole word rises from
+  behind its baseline as one piece while the ring turns to rest: 1.1 seconds, once per empty
+  conversation. Typing dismisses it at any point; reduced motion shows the finished logo.
+- **Turn receipt.** Two plain lines: what changed, then what it was checked against.
+- **Type and alignment.** No letter-spacing on sentence-case captions, the header ring centred on
+  the name, one unbroken header hairline, tighter lists, a shorter welcome line.
+
 ## v5.105.8 · Edit receipts, input handling and Setup upgrades
 
 **Install this over 5.105.7.** The full note, with its limits, is [docs/releases/v5.105.8.md](docs/releases/v5.105.8.md).

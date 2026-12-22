@@ -408,20 +408,23 @@ def test_receipt_carries_the_turn_check(monkeypatch):
                             raising=False)
         p._fill_turn_receipt(credit, rec)
         _app().processEvents()
-        # Two calls, one node made: the badge counts the check's net change,
-        # so it agrees with "1 made" (it read "2 CHANGES" before).
-        assert p._receipt_badge.text() == "1 CHANGE"
-        assert p._receipt_stamp.text() == \
-            "1 made · Checked against this turn's calls and the scene"
+        # Two calls, one node made: the net change is said once, in words, and
+        # what it was checked against sits on its own line.
+        assert p._receipt_badge.text() == "1 CHANGE" and p._receipt_badge.isHidden()
+        assert p._receipt_stamp.text() == "1 made"
+        assert p._receipt_source.text() == "Checked against this turn's calls and the scene"
+        assert not p._receipt_source.isHidden()
         # The scene half failing falls back to the calls-only line.
         monkeypatch.setattr(hou, "node", lambda _p: 1 / 0, raising=False)
         p._fill_turn_receipt(credit, rec)
-        assert p._receipt_stamp.text() == "1 made · Checked against this turn's calls"
+        assert p._receipt_stamp.text() == "1 made"
+        assert p._receipt_source.text() == "Checked against this turn's calls"
         # No check from the worker: dispatch log only.
         p._fill_turn_receipt([], None)
         assert not p._turn_receipt.isHidden() and p._receipt_badge.isHidden()
         assert p._receipt_history.isHidden()
         assert p._receipt_stamp.text() == "SYNAPSE made no changes this turn"
+        assert p._receipt_source.isHidden()      # an old source line never lingers
         assert p._receipt_stamp.property("tone") == "muted"
         p._fill_turn_receipt([], _record(state="failed", failed=[
             {"tool": "a", "node": "/x", "why": "w"}, {"tool": "b", "node": "", "why": "v"}]))
@@ -449,7 +452,7 @@ def test_a_net_zero_turn_shows_no_badge_and_keeps_the_history_note(monkeypatch):
             "SYNAPSE made and removed 1 node; the scene is as it was")
         assert p._receipt_badge.isHidden()
         assert not p._receipt_history.isHidden() and not p._turn_receipt.isHidden()
-        # A normal two-node create: the badge and the line agree on 2.
+        # A normal two-node create: one line, one count.
         p._turn_tools = [
             ("houdini_create_node", "ok", json.dumps({"parent": "/obj", "type": "geo", "name": "a"})),
             ("houdini_create_node", "ok", json.dumps({"parent": "/obj", "type": "geo", "name": "b"})),
@@ -458,11 +461,13 @@ def test_a_net_zero_turn_shows_no_badge_and_keeps_the_history_note(monkeypatch):
         monkeypatch.setattr(sys.modules["hou"], "node",
                             _Hou({"/obj/a": _Node({}), "/obj/b": _Node({})}).node, raising=False)
         p._fill_turn_receipt(credit, _record(made=["/obj/a", "/obj/b"]))
-        assert p._receipt_badge.text() == "2 CHANGES" and not p._receipt_badge.isHidden()
-        assert p._receipt_stamp.text() == "2 made · Checked against this turn's calls and the scene"
-        # No check from the worker: the badge is the call count, as before.
+        assert p._receipt_badge.isHidden()
+        assert p._receipt_stamp.text() == "2 made"
+        assert p._receipt_source.text() == "Checked against this turn's calls and the scene"
+        # No check from the worker: the call count, with no claim of a check.
         p._fill_turn_receipt(credit, None)
-        assert p._receipt_badge.text() == "2 CHANGES" and not p._receipt_badge.isHidden()
+        assert p._receipt_badge.isHidden()
+        assert p._receipt_stamp.text() == "2 changes" and p._receipt_source.isHidden()
     finally:
         p.close()
 

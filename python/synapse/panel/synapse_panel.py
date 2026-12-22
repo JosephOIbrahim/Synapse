@@ -1272,7 +1272,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._author_lbl.clicked.connect(self._open_author_menu)
         self._author_lbl.clicked.connect(self._dismiss_welcome)
         self._refresh_engine_selector()      # text + never-elide floor
-        top.addWidget(self._mark, 0, 0)
+        top.addWidget(self._mark, 0, 0, Qt.AlignmentFlag.AlignVCenter)
         top.setColumnMinimumWidth(1, t.WORDMARK_GAP)
         top.addWidget(word, 0, 2)
         top.setColumnStretch(3, 1)
@@ -1777,26 +1777,30 @@ class SynapsePanel(QtWidgets.QWidget):
     def _build_turn_receipt(self):
         """Show the result and a manual Undo note for confirmed changes."""
         w = self._section()
-        w.setProperty("rhythm_role", "stack")
-        stack = QtWidgets.QVBoxLayout(w)
-        top = QtWidgets.QWidget(w)
-        top.setProperty("rhythm_role", "stack")
-        row = QtWidgets.QHBoxLayout(top)
-        self._receipt_badge = c.Badge("")
-        self._receipt_badge.setProperty("rhythm_role", "tag")
-        self._receipt_badge.setFont(fontload.apply_family(self._receipt_badge.font(), mono=True))
-        row.addWidget(self._receipt_badge)
-        # What the turn did and what it was checked against
-        # (capability_view.turn_row): never "verified". On a turn with no changes it carries the no-change line.
-        self._receipt_stamp = c.label("", role="caption")
+        w.setObjectName("DsTurnReceipt")
+        w.setProperty("rhythm_role", "receipt")
+        # Words left on two lines, the manual Undo note at the right: the row is
+        # no taller than its type, so the transcript keeps the height.
+        row = QtWidgets.QGridLayout(w)
+        row.setColumnStretch(0, 1)
+        self._receipt_badge = c.Badge("", parent=w)   # kept for its readers; never shown
+        self._receipt_badge.hide()
+        # What the turn did, then what that was checked against
+        # (capability_view.turn_row): never "verified".
+        self._receipt_stamp = c.label("", role="body")
         self._receipt_stamp.setObjectName("DsReceiptStamp")
         self._receipt_stamp.setWordWrap(True)
         self._receipt_stamp.hide()
-        row.addWidget(self._receipt_stamp, 1)
+        self._receipt_source = c.label("", role="body")
+        self._receipt_source.setObjectName("DsReceiptSource")
+        self._receipt_source.setWordWrap(True)
+        self._receipt_source.hide()
+        row.addWidget(self._receipt_stamp, 0, 0)
+        row.addWidget(self._receipt_source, 1, 0, 1, 2)
         from synapse.panel.turn_revert import history_note
         self._receipt_history = history_note()
-        row.addWidget(self._receipt_history)
-        stack.addWidget(top)
+        self._receipt_history.setWordWrap(False)
+        row.addWidget(self._receipt_history, 0, 1, Qt.AlignmentFlag.AlignTop)
         w.hide()
         return w
 
@@ -1846,9 +1850,18 @@ class SynapsePanel(QtWidgets.QWidget):
             stamp = cv.no_change_line(failed, warned)
         label = getattr(self, "_receipt_stamp", None)
         if label is not None:
-            label.setText(stamp[0] if stamp else "")
+            words = stamp[0] if stamp else (
+                "%d change%s" % (badge_count, "" if badge_count == 1 else "s") if count else "")
+            head, sep, tail = words.rpartition(" \u00b7 ")
+            source = tail if sep and tail.startswith("Checked") else ""
+            words = head if source else words
+            label.setText(words[:1].upper() + words[1:])
+            source_label = getattr(self, "_receipt_source", None)
+            if source_label is not None:
+                source_label.setText(source)
+                source_label.setVisible(bool(source))
             label.setProperty("tone", stamp[1] if stamp else "")
-            label.setVisible(bool(stamp))
+            label.setVisible(bool(words))
             c.repolish(label)
         if count:
             self._show_turn_receipt(badge_count)
@@ -1901,7 +1914,6 @@ class SynapsePanel(QtWidgets.QWidget):
         badge = getattr(self, "_receipt_badge", None)
         if badge is not None and count:
             badge.setText("%d CHANGE%s" % (count, "" if count == 1 else "S"))
-            badge.show()
             c.repolish(badge)
         elif badge is not None:
             badge.hide()
@@ -2296,6 +2308,21 @@ class SynapsePanel(QtWidgets.QWidget):
         else:
             self._fit_rounds = 0
 
+    def _fit_shared_column(self):
+        """Give every region one pair of edges, at any dock width.
+
+        The transcript holds a reading measure, so in a wide dock it used to sit
+        in a narrow centred column while the header, prompt and footer ran the
+        full pane. The measure now sets the column for all of them: a narrow
+        dock is unchanged, and spare width becomes equal margin on both sides.
+        """
+        chat, root = getattr(self, "_chat", None), self.layout()
+        if chat is None or root is None:
+            return
+        column = (round(chat._reading_measure()) + chat.verticalScrollBar().sizeHint().width()
+                  + 2 * t.GUTTER)
+        rhythm.center_column(root, self.width(), column)
+
     def _fit_panel_chrome(self):
         """Reflow enlarged host chrome inside a narrow dock, without scaling it.
 
@@ -2304,7 +2331,9 @@ class SynapsePanel(QtWidgets.QWidget):
         """
         if not hasattr(self, "_overflow_btn"):
             return
-        available = max(t.SPACE_48, self.width() - 2 * t.GUTTER)
+        self._fit_shared_column()
+        edges = self.layout().contentsMargins()
+        available = max(t.SPACE_48, self.width() - edges.left() - edges.right() - 2 * t.GUTTER)
         label = self._author_lbl
         full = self._author_display_label()
         task = getattr(self, "_task_connection", None)
@@ -3578,6 +3607,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 chat.font_scale = sc
             except Exception:
                 pass
+            self._fit_panel_chrome()     # the shared column follows text size
         inp = getattr(self, "_input", None)
         if inp is not None:
             try:
@@ -3589,6 +3619,8 @@ class SynapsePanel(QtWidgets.QWidget):
     def _set_prompt_font(inp, scale):
         font = QtGui.QFont(inp.font())
         font.setPixelSize(max(t.FONT_FLOOR_PX, t.scaled(t.SIZE_UI, scale)))
+        fontload.apply_family(font)
+        inp.setFont(font)   # the placeholder paints in the widget font
         inp.document().setDefaultFont(font)
         selection = inp.textCursor()
         content = QtGui.QTextCursor(inp.document())

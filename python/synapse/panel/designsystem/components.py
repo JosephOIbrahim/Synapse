@@ -22,7 +22,7 @@ from . import fontload
 # with a Windows access violation in importlib._bootstrap.acquire (2026-09-21).
 # qss imports only tokens, so there is no cycle to avoid here.
 from . import qss
-from .ascii_wordmark import AsciiWordmark
+from .wordmark import Wordmark
 
 __all__ = [
     "Button", "Pill", "Card", "Badge", "StatusDot", "MarkDot", "ProgressBar",
@@ -149,7 +149,7 @@ class ModelMenu(QtWidgets.QMenu):
 class ConversationInvitation(QtWidgets.QWidget):
     """A centered welcome, separate from conversation history and actions."""
 
-    _BODY_TEXT = "Describe a network, inspect your scene, or work through a problem."
+    _BODY_TEXT = "Describe a network or ask about your scene."
 
     def __init__(self, parent=None, scale=t.FONT_SCALE_DEFAULT):
         super().__init__(parent)
@@ -159,7 +159,7 @@ class ConversationInvitation(QtWidgets.QWidget):
         self._scale = scale
         self.title = label("WELCOME TO", role="title", scale=scale, parent=self)
         self.title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.wordmark = AsciiWordmark(self)
+        self.wordmark = Wordmark(self)
         self.body = label(self._BODY_TEXT, role="body", scale=scale, parent=self)
         self.body.setAccessibleName(self._BODY_TEXT)
         for item in (self.title, self.body):
@@ -173,7 +173,7 @@ class ConversationInvitation(QtWidgets.QWidget):
         self._scale = scale
         apply_font_role(self.title, "title", scale)
         apply_font_role(self.body, "body", scale)
-        # The ASCII name carries the display voice. Keep its introduction at
+        # The logo carries the display voice. Keep its introduction at
         # the panel's title size, with a quieter weight and natural spacing.
         title_font = self.title.font()
         try:
@@ -207,12 +207,8 @@ class ConversationInvitation(QtWidgets.QWidget):
         content_width = max(1, min(width, t.scaled(560, self._scale)))
         # A centered column with a generous, proportional side margin. The
         # text scale sets a ceiling; the actual dock sets the artwork's size.
-        art_width = max(1, min(content_width, round(width * 0.72)))
+        art_width = max(1, min(content_width, round(width * 0.8)))
         body_width = max(1, content_width - 2 * t.scaled(t.SPACE_SM, self._scale))
-        # Grow the artwork's space with its font; preserve the helper's text
-        # measure and allow the welcome group to widen when the dock has room.
-        art_width = max(1, min(width, round(art_width * self.wordmark.size_multiplier)))
-        content_width = max(content_width, art_width)
         self._fit_body(body_width)
         title_gap = t.scaled(t.SPACE_12, self._scale)
         body_gap = t.scaled(t.SPACE_LG, self._scale)
@@ -226,7 +222,7 @@ class ConversationInvitation(QtWidgets.QWidget):
             padding = t.SPACE_XS
             art_h = min(art_h, max(0, height - 2 * padding - title_h - title_gap))
             needed = 2 * padding + title_h + title_gap + art_h
-        show_art = art_h >= t.scaled(t.SIZE_BODY, self._scale)
+        show_art = art_h >= t.SIZE_BODY
         if not show_art:
             # A very short viewport can fit readable copy but no useful art.
             # Restore the complete greeting on the next roomy resize.
@@ -327,8 +323,9 @@ class ComposerHints(EdgeRow):
             font.setLetterSpacing(QtGui.QFont.AbsoluteSpacing, t.TYPE_ROLES["caption"][3])
             item.setFont(font)
             item.setTextFormat(Qt.TextFormat.PlainText)
-            item.setWordWrap(True)
+            item.setWordWrap(False)
             item.setMargin(0)
+            item.setIndent(0)            # flush with the field and navigation edges
             item.setAlignment(alignment | Qt.AlignmentFlag.AlignTop)
         super().__init__(left, right, parent, scale)
         self.setObjectName("DsComposerHints")

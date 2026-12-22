@@ -47,6 +47,7 @@ ROLE_GAPS = {
     "shell": tokens.SPACE_GRID[3],
     "stack": tokens.SPACE_GRID[0],
     "band": 0,
+    "receipt": tokens.SPACE_GRID[0],
 }
 _MARGINS = {
     "row": (tokens.SPACE_MD, tokens.SPACE_12,
@@ -54,6 +55,8 @@ _MARGINS = {
     "tag": (tokens.SPACE_SM + tokens.SPACE_XS // 2, tokens.SPACE_12 // 2,
             tokens.SPACE_SM + tokens.SPACE_XS // 2, tokens.SPACE_12 // 2),
     "shell": (tokens.GUTTER, tokens.SPACE_SM, tokens.GUTTER, tokens.SPACE_SM),
+    # Left edge = the transcript's text column (2 rule + 14 gap).
+    "receipt": (tokens.SPACE_MD, tokens.SPACE_SM, 0, 0),
 }
 # The top-edge inset also owns the matching air below the panel's footer.
 # User spacing refinement (2026-09-24): 16 -> 32, density-scaled through
@@ -99,6 +102,14 @@ def apply_layout_margins(layout, role, density="standard", edge=None):
         margins = (margins[0], margins[1], margins[2],
                    tokens.gap(_EDGE_TOP[role], density))
     layout.setContentsMargins(*margins)
+
+
+def center_column(layout, available, column):
+    """Hold a band stack to one centred column; spare width is equal margin."""
+    side = max(0, (int(available) - int(column)) // 2)
+    margins = layout.contentsMargins()
+    if margins.left() != side or margins.right() != side:
+        layout.setContentsMargins(side, margins.top(), side, margins.bottom())
 
 
 def model_picker_layout(outer, footer, scale, title, current):

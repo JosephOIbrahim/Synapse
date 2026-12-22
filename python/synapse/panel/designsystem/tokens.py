@@ -616,8 +616,10 @@ TYPE_ROLES: Dict[str, Tuple[str, int, int, float]] = {
     # FAMILY_WEIGHTS). The two hand-picked 0.0 / 0.5 px values are gone: both
     # roles now derive their tracking from TRACKING_EM at their own size, so a
     # tracking change has ONE owner instead of two.
+    # Sentence-case words carry no tracking. LABEL_SM's 0.12em was chosen for
+    # ALL CAPS, and ROLE_CAPS ships empty, so caption never became caps.
     "caption": (FONT_SANS_CSS, SIZE_SMALL, WEIGHT_MEDIUM,
-                tracking_px("LABEL_SM", SIZE_SMALL)),
+                tracking_px("BODY", SIZE_SMALL)),
     "status":  (FONT_MONO_CSS, SIZE_SMALL, WEIGHT_REGULAR,
                 tracking_px("DATA", SIZE_SMALL)),
 }
@@ -825,6 +827,7 @@ def atmosphere(base_hex, delta=None, angle="x1:0, y1:0, x2:0, y2:1"):
 DUR_FAST = 120   # ms — hover/press
 DUR_BASE = 200   # ms — page fades
 DUR_SLOW = 320   # ms — drawer open, gate flash
+DUR_ENTRANCE = 1100   # ms — the welcome logo, once per empty conversation
 EASE = "OutCubic"  # resolved to QEasingCurve.Type.OutCubic by motion.py
 
 # Reduced-motion (v9 Spike 7). When on, continuous animations (the mark spin,

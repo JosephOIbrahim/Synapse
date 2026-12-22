@@ -831,9 +831,11 @@ def test_turn_receipt_shows_manual_history_guidance_on_chat():
             assert p._receipt_history.isVisible() and p._receipt_history.text() == "Houdini Undo only"
             assert p._consent_slot.isVisible()
             assert p._consent_slot.property("rhythm_role") == "card"
+            # The count is words on the panel (Dec 2026), not a filled badge.
             badge = [w for w in p._consent_slot.findChildren(QtWidgets.QLabel)
                      if w.isVisible() and "CHANGE" in w.text()]
-            assert badge and badge[0].property("rhythm_role") == "tag", profile
+            assert not badge and p._receipt_badge.isHidden(), profile
+            assert p._receipt_stamp.isVisible() and p._receipt_stamp.text(), profile
             # The real send path needs a model connection before it reaches consent.
             # No provider request can run because the worker is replaced above.
             assert p._prepare_connection is not None

@@ -40,7 +40,8 @@ QTextBrowser#DsChatTranscript {{ background: {t.PANEL}; }}
    cool→warm gradient wash). */
 QWidget#DsHeader {{
     background: {t.PANEL};
-    border-bottom: 1px solid {t.HAIR};
+    border-bottom: 1px solid {t.BORDER_STRONG};
+    margin: 0 {t.GUTTER}px;
 }}
 QToolTip {{
     background: {t.SURFACE}; color: {t.TEXT_PRIMARY};
@@ -393,7 +394,7 @@ QPushButton#DsVerb {{ margin-top: {t.SPACE_SM}px; margin-bottom: {t.SPACE_SM}px;
    changes either way: expert is the only composable profile, so the airy and
    tight branches cannot fire for an artist today. Needs a by-declaration
    exemption, not a by-selector one. */
-QWidget#DsHeader {{ margin-bottom: {t.SPACE_SM}px; }}
+/* Standard pays no margin here: 8px put the hairline behind the header rows. */
 #DsRoot[density="airy"] QWidget#DsHeader {{ margin-bottom: {t.gap(t.SPACE_SM, "airy")}px; }}
 #DsRoot[density="tight"] QWidget#DsHeader {{ margin-bottom: {t.gap(t.SPACE_SM, "tight")}px; }}
 
@@ -1249,6 +1250,10 @@ QPushButton#DsComposerAttach:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_P
 QPushButton#DsComposerAttach:pressed {{ background: {t.PRESS_BG}; }}
 QPushButton#DsComposerAttach:focus {{ border: 1px solid {t.CONTROL_OUTLINE}; }}
 QPushButton#DsComposerAttach:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; }}
+/* The turn receipt is type on the panel, under one hairline. */
+QWidget#DsTurnReceipt {{ background: {t.PANEL}; border-top: 1px solid {t.BORDER_STRONG}; }}
+QLabel#DsReceiptStamp {{ color: {t.TEXT_PRIMARY}; }}
+QLabel#DsReceiptSource {{ color: {t.TEXT_TERTIARY}; }}
 QLabel#DsComposerHint {{
     color: {t.TEXT_SECONDARY};
     padding: {t.scaled(t.SPACE_12 // 2, scale)}px 0;

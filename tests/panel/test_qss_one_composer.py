@@ -28,13 +28,14 @@ for _p in (_ROOT, os.path.join(_ROOT, "python")):
         sys.path.insert(0, _p)
 
 _QSS = os.path.join(_ROOT, "python", "synapse", "panel", "designsystem", "qss.py")
+# Re-taken Dec 2026 for the header hairline, caption tracking and turn receipt.
 GOLDEN = {
-    1.0: "db6564a64232ba86f4ed2b63953dfdc81d90ce1ccbd04357d42cd07a71ba6d3b",
-    1.15: "9b293ba872a7a0767b21a3a9fd33a52e897c6c1db03e5d8316336963a6323c75",
-    1.25: "5fd2ccca8e8a8ca6a6af9a4c9ce6a406934dfc09745ceed942397d21e4ce1d7e",
-    1.4: "29f82763390ae7cdd685f2b8ac9ff6f8fc89ba28ec14e592a99896b94b9383ef",
-    1.6: "98cc871515c9e3a9dcc856ea997ced5984cd81c54a5873358ff6585472c3bf5d",
-    2.25: "dc014c5cb813a8e06790a94a86edef90d1c427851ed02d2ed773dafe8b275dae",
+    1.0: "a0ccd46e066e99b33b65caf907cbae62a7a7e4eeef2106460bef5274cba51360",
+    1.15: "600f1853b905d0d05d7281ecdbe68718e98dc826e0e35ec4e679d87770f004dc",
+    1.25: "4833e75a0b084d91c377fdce42cf44e762e8acfe700a23e766e25a4f6e5f73e3",
+    1.4: "fc785183664e4eb80bbe4f03b09652c5d48165458029b18ced3532c2b45481ac",
+    1.6: "8f4034c71b62c2be792a008fcba8117a267cde4095e07450f721ac4b45966fe2",
+    2.25: "d57e4437c079c33be0f5966397a0120f82e7c1a30ffa79679bc7ae3e555eaed9",
 }
 
 

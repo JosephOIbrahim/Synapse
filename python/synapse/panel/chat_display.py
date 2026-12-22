@@ -146,6 +146,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         # depend on that figure; the exact horizontal edge does. Cite the 46
         # only after an offscreen re-measure confirms it.
         self.document().setDocumentMargin(0)
+        self.document().setIndentWidth(t.SPACE_MD)   # lists hang near the text column
         self._document_density = None
         self._set_document_font(self._font_scale)
         self._empty_state = components.ConversationInvitation(
@@ -577,7 +578,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
     # READABILITY (Joe, 2026-09-21): the centre column widened 10%, 66 -> 73
     # characters. Still inside the 45-75 band the probe checks, with 2 to spare.
     _MEASURE_CHARS = 73          # 66 + 10%, still mid-band
-    _MEASURE_MIN_PX = 460        # never narrower than the old rule
+    _MEASURE_MIN_PX = 500        # the whole panel shares this column; stays under 85 cpl
     _MEASURE_MAX_PX = 1100       # never a full-bleed wall of text
 
     def _reading_measure(self):
@@ -645,8 +646,10 @@ class ChatDisplay(QtWidgets.QTextBrowser):
             measure = self._reading_measure()
             margins = self.viewportMargins()
             # Use the space BEFORE our own margins. Measuring the already
-            # narrowed viewport toggled pad / no-pad recursively on wide docks.
-            avail = self.viewport().width() + margins.left() + margins.right()
+            # narrowed viewport toggled pad / no-pad recursively on wide docks,
+            # and a viewport squeezed to nothing by old margins reads as 0.
+            bar = self.verticalScrollBar()
+            avail = self.contentsRect().width() - (bar.width() if bar.isVisible() else 0)
             # Symmetric margin only when there is real slack; a narrow dock
             # keeps every pixel for the text.
             slack = avail - measure

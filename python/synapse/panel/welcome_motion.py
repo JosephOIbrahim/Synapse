@@ -12,7 +12,9 @@ class WelcomeMotion(QtCore.QObject):
     """One entrance and one dismissal per empty conversation.
 
     The widget's fitted rectangle is the resting position. Only a vertical
-    offset and opacity change, so refitting a dock never restarts the clock.
+    offset, opacity and the logo's own progress change, so refitting a dock
+    never restarts the clock. The group settles first; the logo then finishes
+    on the same clock. Typing dismisses the welcome at any point in it.
     Hidden/undersized docks settle active motion and retain its outcome.
     """
 
@@ -29,6 +31,7 @@ class WelcomeMotion(QtCore.QObject):
         self._effect.setOpacity(1.0)
         self._effect.setEnabled(False)
         widget.setGraphicsEffect(self._effect)
+        self._settle = QtCore.QEasingCurve(QtCore.QEasingCurve.OutCubic)
         self._animation = QtCore.QVariantAnimation(self)
         self._animation.setStartValue(0.0)
         self._animation.setEndValue(1.0)
@@ -46,7 +49,7 @@ class WelcomeMotion(QtCore.QObject):
             return
         if self._phase == "pending":
             self._start("entering", -distance, 0.0, 0.0, 1.0,
-                        t.DUR_SLOW, QtCore.QEasingCurve.OutCubic)
+                        t.DUR_ENTRANCE, QtCore.QEasingCurve.Linear)
         elif t.reduced_motion() and self._phase in ("entering", "exiting"):
             self._finish()
         else:
@@ -87,6 +90,8 @@ class WelcomeMotion(QtCore.QObject):
         self._offset_from, self._offset_to = offset_from, offset_to
         self._opacity_from, self._opacity_to = opacity_from, opacity_to
         self._offset, self._opacity = offset_from, opacity_from
+        if phase == "entering":
+            self._set_logo(0.0)
         if t.reduced_motion():
             self._finish()
             return
@@ -96,12 +101,21 @@ class WelcomeMotion(QtCore.QObject):
         self._paint_frame()
         self._animation.start()
 
+    def _set_logo(self, progress):
+        logo = getattr(self._widget, "wordmark", None)
+        if logo is not None:
+            logo.set_progress(progress)
+
     def _frame(self, value):
         # The preference may change during an animation. There is no polling
         # timer once the bounded animation has finished.
         if t.reduced_motion():
             self._finish()
             return
+        if self._phase == "entering":
+            self._set_logo(value)
+            settle = min(1.0, value * t.DUR_ENTRANCE / t.DUR_SLOW)
+            value = self._settle.valueForProgress(settle)
         self._offset = self._offset_from + (self._offset_to - self._offset_from) * value
         self._opacity = self._opacity_from + (self._opacity_to - self._opacity_from) * value
         self._paint_frame()
@@ -111,6 +125,7 @@ class WelcomeMotion(QtCore.QObject):
         if self._phase == "entering":
             self._phase = "shown"
             self._offset, self._opacity = 0.0, 1.0
+            self._set_logo(1.0)
         elif self._phase == "exiting":
             self._phase = "dismissed"
         self._effect.setEnabled(False)
