@@ -11,12 +11,18 @@ The catalog is the packaged copy of the U.1 probe output
 (``python/synapse/cognitive/tools/data/connectivity_<major>.json`` — the scout
 symbol-table pattern: per-major committed authority, blake2b-stamped,
 byte-identical to ``harness/notes/verified_connectivity_<build>.json``).
-Resolution is keyed on the RUNNING Houdini major (U.1-H22 fold, the validator
-half of W.3): ``hou`` importable -> ``connectivity_<major>.json``; standalone
+Resolution is keyed on the RUNNING Houdini (U.1-H22 fold, the validator half of
+W.3): ``connectivity_<build>.json`` for the exact build when it is packaged,
+else ``connectivity_<major>.json``; standalone
 (stock python / CI) -> the H21 default, preserving the test-world truth. A
 missing per-major catalog FAILS LOUD — never a silent cross-major fallback,
 because a wrong-major catalog is exactly the miswire class this module exists
 to kill (H22 renamed the set-dressing LOPs and moved Cop/light's inputs).
+
+The packaged file's build stamp must equal the running build: another point
+release's index is never used. ``wire_by_label`` therefore asks the live node
+for its own input labels first (the runtime is the truth on every build) and
+reads the file only when the node cannot answer.
 
 Fail-loud by design (``ScoutError``-style): an unknown type or label raises
 ``WiringError`` — never a silent index guess. Index fallback exists ONLY via
@@ -97,14 +103,19 @@ def _running_houdini_version() -> Optional[str]:
 
 
 def _pkg_catalog_path() -> Path:
-    """Per-major committed authority: ``connectivity_<major>.json`` for the
-    RUNNING major; no major known (standalone/tests) -> the H21 default,
+    """The exact build's file (``connectivity_<build>.json``) when packaged, else
+    the per-major committed authority ``connectivity_<major>.json``; no major known (standalone/tests) -> the H21 default,
     preserving the test-world truth. NO existence check and NO cross-major
     fallback here — a wrong-major catalog is the miswire class itself, so a
     missing per-major file must fail in the loader, loudly."""
     major = _running_houdini_major()
     if major is None:
         return _PKG_CATALOG
+    build = _running_houdini_version()
+    if build and re.fullmatch(r"\d+\.\d+\.\d+", build):
+        exact = _PKG_CATALOG.with_name(f"connectivity_{build}.json")
+        if exact.is_file():
+            return exact
     return _PKG_CATALOG.with_name(f"connectivity_{major}.json")
 
 
@@ -121,11 +132,26 @@ def load_connectivity_catalog(path: Optional[Path] = None, *,
     untouched by major resolution."""
     fp = Path(path) if path is not None else _pkg_catalog_path()
     key = str(fp)
+
+    def _stamp_gate(data: Optional[dict]):
+        """Refuse a packaged file measured on another build. Not cached: the
+        verdict belongs to the (file, running build) pair."""
+        running = _running_houdini_version() if path is None else None
+        if data is None or running is None or data.get("houdini_version") == running:
+            return data
+        if strict:
+            raise WiringError(
+                f"connectivity catalog was measured on Houdini "
+                f"{data.get('houdini_version')} but this session runs {running}; "
+                f"its input numbers are not used here. Run "
+                f"host/introspect_connectivity.py on {running} ({fp})")
+        return None
+
     if key in _CATALOG_CACHE:
         cached = _CATALOG_CACHE[key]
         if cached is None and strict:
             raise WiringError(f"connectivity catalog unusable at {fp}")
-        return cached
+        return _stamp_gate(cached)
 
     def _fail(reason: str):
         _CATALOG_CACHE[key] = None
@@ -158,7 +184,7 @@ def load_connectivity_catalog(path: Optional[Path] = None, *,
     if digest != data.get("blake2b"):
         return _fail("checksum mismatch (corrupt or hand-edited)")
     _CATALOG_CACHE[key] = data
-    return data
+    return _stamp_gate(data)
 
 
 def resolve_catalog_entry(catalog: dict, category: str,
@@ -208,24 +234,52 @@ def resolve_input_index(catalog: dict, category: str, type_name: str,
         f"verified labels are {labels}")
 
 
+def _live_input_labels(node) -> Optional[list]:
+    """The node's own input labels (``hou.Node.inputLabels()``), or ``None``
+    when it cannot say. Only a non-empty sequence of strings counts."""
+    try:
+        labels = node.inputLabels()
+    except Exception:  # noqa: BLE001 -- unreadable means "ask the measured file"
+        logger.debug("live input labels unavailable", exc_info=True)
+        return None
+    if isinstance(labels, (list, tuple)) and labels and all(isinstance(x, str) for x in labels):
+        return list(labels)
+    return None
+
+
+def _resolve_live(labels: list, category: str, type_name: str, label: str) -> int:
+    wanted = label.strip().lower()
+    hits = [i for i, have in enumerate(labels) if have.strip().lower() == wanted]
+    if len(hits) == 1:
+        return hits[0]
+    problem = "more than one input" if hits else "no input"
+    raise WiringError(f"'{category}/{type_name}' has {problem} labeled '{label}' "
+                      f"in this Houdini build; its inputs are {labels}")
+
+
 def wire_by_label(node, label: str, source, catalog: Optional[dict] = None, *,
                   source_output: int = 0, index: Optional[int] = None,
                   allow_index: bool = False) -> int:
     """Wire ``source`` into ``node``'s input named ``label``; returns the index.
 
-    The index comes from the connectivity catalog (probe truth), never from
-    memory. Unknown type/label FAILS LOUD with :class:`WiringError`; the ONLY
+    The index comes from the live node's own labels, or, when it cannot report
+    them, from the connectivity catalog measured on this exact build; never from
+    memory or another build. An explicitly passed ``catalog`` is used as given. Unknown type/label FAILS LOUD with :class:`WiringError`; the ONLY
     escape hatch is ``allow_index=True`` + an explicit ``index``, for types the
     probe cannot label — and that fallback is a recorded decision at the call
     site, not a silent default.
     """
-    if catalog is None:
-        catalog = load_connectivity_catalog(strict=True)
     nt = node.type()
     type_name = nt.name()
     category = nt.category().name()
     try:
-        resolved = resolve_input_index(catalog, category, type_name, label)
+        live = _live_input_labels(node) if catalog is None else None
+        if live is not None:
+            resolved = _resolve_live(live, category, type_name, label)
+        else:
+            if catalog is None:
+                catalog = load_connectivity_catalog(strict=True)
+            resolved = resolve_input_index(catalog, category, type_name, label)
     except WiringError:
         if allow_index and index is not None:
             node.setInput(index, source, source_output)

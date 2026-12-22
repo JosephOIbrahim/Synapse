@@ -238,6 +238,15 @@ class GraphValidator:
             # --- 3e catalog slot semantics (U.1) — ADDITIVE, catalog-known types only ---
             if tt is not None:
                 issues += self._catalog_slot_check(p, e, tgt, tt)
+                label = getattr(e, "target_input_label", "") or ""
+                if self._catalog is None and label:
+                    # No connectivity measured on this build: say the name was
+                    # not checked instead of passing it in silence.
+                    advisories.append(ValidationIssue(
+                        where=tgt.node_id,
+                        message=self._stamp(
+                            p, f"input label '{label}' on '{tgt.node_id}' was not checked: "
+                               f"no input list was measured on this Houdini build")))
         return issues
 
     # ---- P3e — probe-verified slot semantics (U.1) ----

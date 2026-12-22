@@ -10,11 +10,16 @@ from pathlib import Path
 from ..core.errors import SynapseUserError
 
 
+_CONNECTIVITY_DIR = Path(__file__).resolve().parents[1] / "cognitive/tools/data"
+
+
 @lru_cache(maxsize=2)
 def _ordered_inputs_catalog(version):
-    """Measured boundaries, only when the bundled catalog matches this build."""
+    """Measured boundaries, only from a catalog stamped for this exact build."""
     try:
-        path = Path(__file__).resolve().parents[1] / "cognitive/tools/data" / ("connectivity_" + version.split(".")[0] + ".json")
+        path = _CONNECTIVITY_DIR / ("connectivity_" + version + ".json")
+        if not path.is_file():
+            path = _CONNECTIVITY_DIR / ("connectivity_" + version.split(".")[0] + ".json")
         catalog = json.loads(path.read_text(encoding="utf-8"))
         return catalog["entries"] if catalog.get("houdini_version") == version else {}
     except (OSError, ValueError, KeyError):
