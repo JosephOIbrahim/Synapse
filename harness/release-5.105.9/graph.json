@@ -129,6 +129,44 @@
    "timeout": 7200
   },
   {
+   "id": "farm-508",
+   "title": "Render Farm renders and stops on 22.0.508",
+   "role": "assayer",
+   "group": "optional",
+   "place": "pc",
+   "needs": [
+    "live-508"
+   ],
+   "why": "It works only on 22.0.400 today, so dropping that build turns it off.",
+   "check": "python harness/release-5.105.9/check.py qualify ${HYTHON_508} 22.0.508 farm",
+   "timeout": 5400
+  },
+  {
+   "id": "lookdev-508",
+   "title": "Copernicus lookdev builds and verifies on 22.0.508",
+   "role": "assayer",
+   "group": "optional",
+   "place": "pc",
+   "needs": [
+    "live-508"
+   ],
+   "why": "It works only on 22.0.400 today, so dropping that build turns it off.",
+   "check": "python harness/release-5.105.9/check.py qualify ${HYTHON_508} 22.0.508 lookdev",
+   "timeout": 1800
+  },
+  {
+   "id": "native-508",
+   "title": "Native Moneta runs on 22.0.508",
+   "role": "assayer",
+   "group": "optional",
+   "place": "pc",
+   "needs": [
+    "live-508"
+   ],
+   "why": "Its reviewed package lists only 22.0.400. Needs a package rebuilt with the new host row.",
+   "check": "python harness/release-5.105.9/check.py native ${NATIVE_REPORT_508} 22.0.508"
+  },
+  {
    "id": "support-flip",
    "title": "Setup names 22.0.508 and 22.0.429, and 22.0.400 is gone",
    "role": "h22-docsurgeon",
