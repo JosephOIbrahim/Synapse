@@ -1,5 +1,5 @@
 {
-  "bundle_sha256": "f0c67e0642305ce9db5f71d355712b6af9eb7d5db05e0d72c65d44403e47bb1e",
+  "bundle_sha256": "8db590f01d570abf61c9da7f30ff9c12e0ca96c737d46f300c98078dda6e55c0",
   "execution_required": true,
   "external_artifacts": [
     {
@@ -91,6 +91,12 @@
     "supported_hosts": [
       {
         "bits": 64,
+        "houdini": "22.0.508",
+        "platform": "win32",
+        "python_full": "3.13.17"
+      },
+      {
+        "bits": 64,
         "houdini": "22.0.400",
         "platform": "win32",
         "python_full": "3.13.10"
@@ -99,6 +105,6 @@
     "version": "0.1.0",
     "wheel_tag": "cp311-abi3-win_amd64"
   },
-  "manifest_sha256": "589e4c98049b21576b8604ff94c85ad291c0578282d8dbf168e6197732581090",
+  "manifest_sha256": "5b29fe09bfbf983a9a5de5b63fb4dccec19c6b335a2dde056d7e372000885273",
   "schema": "synapse-native-policy-1"
 }

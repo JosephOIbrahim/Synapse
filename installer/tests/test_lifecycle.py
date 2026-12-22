@@ -129,5 +129,5 @@ if __name__ == "__main__":
 
 class TestedBuildsTests(unittest.TestCase):
     def test_both_houdini_22_builds_with_release_evidence_are_tested(self):
-        self.assertEqual(discovery.TESTED_BUILDS, ("22.0.400", "22.0.429"))
-        self.assertEqual(discovery.TESTED_BUILD, "22.0.400")
+        self.assertEqual(discovery.TESTED_BUILDS, ("22.0.508", "22.0.429"))
+        self.assertEqual(discovery.TESTED_BUILD, "22.0.508")

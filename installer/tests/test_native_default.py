@@ -33,10 +33,11 @@ def ordered(entries):
     return sorted(entries, key=lambda x: (x["tested"], tuple(map(int, x["version"].split(".")))), reverse=True)
 
 
-# This seat on 2026-12-09: 21.0.773 (Python 3.11) and nine 22.0 builds.
+# A machine with 21.0.773 (Python 3.11) and nine 22.0 builds; 22.0.508 runs Python 3.13.17.
 SEAT = ordered([build("21.0.773", "3.11.7")] + [
-    build("22.0." + n, tested=("22.0." + n) in discovery.TESTED_BUILDS)
-    for n in ("368", "397", "400", "417", "429", "466", "492", "504")])
+    build("22.0." + n, "3.13.17" if n == "508" else "3.13.10", tested=("22.0." + n) in discovery.TESTED_BUILDS)
+    for n in ("368", "397", "400", "417", "429", "466", "492", "504", "508")])
+WITHOUT_508 = [entry for entry in SEAT if entry["version"] != "22.0.508"]
 
 
 def policy_for(*hosts):
@@ -48,10 +49,15 @@ def policy_for(*hosts):
 
 class DefaultInstallationTests(unittest.TestCase):
     def test_seat_defaults_to_pinned_artifact_build(self):
-        # The reported bug: .429 was preselected; the shipped artifact supports .400 only.
-        self.assertEqual(SEAT[0]["version"], "22.0.429")
         index, warning = native_policy.default_installation(SEAT, native_policy.policy(), True)
-        self.assertEqual(SEAT[index]["version"], "22.0.400")
+        self.assertEqual(SEAT[index]["version"], "22.0.508")
+        self.assertIsNone(warning)
+
+    def test_seat_without_508_still_defaults_to_a_supported_build(self):
+        # The bug reported for 5.105.6: .429 was preselected, which the artifact does not support.
+        self.assertEqual(WITHOUT_508[0]["version"], "22.0.429")
+        index, warning = native_policy.default_installation(WITHOUT_508, native_policy.policy(), True)
+        self.assertEqual(WITHOUT_508[index]["version"], "22.0.400")
         self.assertIsNone(warning)
 
     def test_newest_supported_beats_newer_unsupported(self):
@@ -116,7 +122,7 @@ class DiscoverIniTests(unittest.TestCase):
         return config
 
     def test_flag_on_writes_supported_default(self):
-        config = self.run_discover({"MONETA_NATIVE": "1"})
+        config = self.run_discover({"MONETA_NATIVE": "1"}, WITHOUT_508)
         index = config["discovery"]["default"]
         self.assertEqual(config[index]["version"], "22.0.400")
         self.assertNotIn("warning", config["discovery"])
@@ -134,7 +140,7 @@ class DiscoverIniTests(unittest.TestCase):
         package = {"name": "synapse", "env": [{"var": "SYNAPSE_ROOT", "value": "C:/old"},
                                               {"var": "MONETA_NATIVE", "value": value, "method": "replace"}]}
         (pref / "packages/synapse.json").write_text(json.dumps(package), encoding="utf-8")
-        entries = copy.deepcopy(SEAT)
+        entries = copy.deepcopy(WITHOUT_508)
         for entry in entries:
             if entry["version"].startswith("22.0."):
                 entry["preferences"] = [{"path": str(pref), "source": "test"}]
@@ -153,7 +159,7 @@ class DiscoverIniTests(unittest.TestCase):
         for environ in ({}, {"MONETA_NATIVE": "0"}):
             config = self.run_discover(environ)
             self.assertEqual(set(config["discovery"]), {"count"})
-            self.assertEqual(config["0"]["version"], "22.0.429")
+            self.assertEqual(config["0"]["version"], "22.0.508")
 
 
 if __name__ == "__main__":

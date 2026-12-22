@@ -8,8 +8,8 @@ import re
 import subprocess
 
 # Builds the release evidence covers: Setup, the panel and the seat suite run on each.
-# 22.0.400 is the primary seat; 22.0.429 was added for 5.105.3.
-TESTED_BUILDS = ("22.0.400", "22.0.429")
+# 22.0.508 is the primary build since 5.105.9, which also retired 22.0.400.
+TESTED_BUILDS = ("22.0.508", "22.0.429")
 TESTED_BUILD = TESTED_BUILDS[0]  # the primary build, kept for older readers
 
 

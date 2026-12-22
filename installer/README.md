@@ -55,7 +55,8 @@ publishing a Setup remains a separate release action with its own qualification.
 Start in a reviewed Git checkout containing this directory. Use Windows x64,
 Git, Python 3.11 or newer, and Inno Setup **7.1.0**. The local build was made
 with stock Python 3.14; the embedded maintenance runtime is **3.13.15** and
-Houdini's tested runtime is **3.13.10**, supplied by Houdini 22.0.400.
+Houdini's tested runtimes are **3.13.17**, supplied by Houdini 22.0.508, and
+**3.13.10**, supplied by Houdini 22.0.429.
 
 All fetched inputs have SHA-256 pins in [toolchain.lock.json](toolchain.lock.json).
 For a new build workspace, fetch the compiler and maintenance runtime:
@@ -154,8 +155,10 @@ Different native Houdini/Python builds need their own qualification.
 
 ## Optional native artifact
 
-The public 5.99.0 build first included the reviewed `moneta-native-0.1.0-win64-clean.zip`; [native_artifact.json](native_artifact.json) still pins it.
-Its SHA-256 is `f0c67e0642305ce9db5f71d355712b6af9eb7d5db05e0d72c65d44403e47bb1e`,
+The public 5.99.0 build first included the reviewed `moneta-native-0.1.0-win64-clean.zip`.
+5.105.9 repacks the same files as `moneta-native-0.1.0-win64-clean-h508.zip`; only the list of
+supported hosts in `native-bundle.json` changed, to add 22.0.508.
+Its SHA-256 is `8db590f01d570abf61c9da7f30ff9c12e0ca96c737d46f300c98078dda6e55c0`,
 independently bound in [native_artifact.json](native_artifact.json). Pass both
 `--native-bundle <archive>` and `--native-sha256 <digest>` to the build command.
 The builder refuses a different artifact, inventory, compatible Moneta identity
@@ -167,7 +170,8 @@ Git HEAD is UNKNOWN; source-file hashes and tested binary identity are recorded
 instead of inventing a commit. Known private paths were removed by a remapped
 offline build; this is not a complete reproducible-build or universal secret scan.
 
-Activation is restricted to Windows x64 / H22.0.400 / Python 3.13.10 and actual
+Activation is restricted to Windows x64 with H22.0.508 / Python 3.13.17 or
+H22.0.400 / Python 3.13.10, and actual
 disposable primary-Moneta/native write/reopen checks. Explicit OFF and existing
 default-OFF remain OFF. Failed/unsupported explicit ON, including inherited ON, refuses activation. The
 installer snapshots registrations and package namespace and checks them again
