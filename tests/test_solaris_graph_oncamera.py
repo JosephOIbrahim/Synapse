@@ -406,29 +406,33 @@ def _placed(cls, path, pos):
 
 
 class TestSceneTemplateLayout:
-    def test_lays_out_only_the_chain_and_moves_it_to_free_space(self, monkeypatch):
-        monkeypatch.setattr(scene_template, "hou", _fake_hou(), raising=False)
-        import synapse.server.handler_helpers as helpers
-        monkeypatch.setattr(helpers, "_free_origin", lambda parent, new_ids: (10.0, -20.0))
-        parent = mock.create_autospec(_Node, instance=True)
-        chain = [_placed(_LopNode, "/stage/prim", (0.0, 2.0)),
-                 _placed(_LopNode, "/stage/cam", (0.0, 1.0)),
+    def _chain(self, artist=()):
+        parent = mock.MagicMock()
+        chain = [_placed(_LopNode, "/stage/prim", (0.0, 0.0)),
+                 _placed(_LopNode, "/stage/cam", (0.0, 0.0)),
                  _placed(_RopNode, "/stage/render", (0.0, 0.0))]
-        scene_template._layout_chain(parent, chain)
-        parent.layoutChildren.assert_called_once_with(items=tuple(chain))
-        # root lands at the free origin; the chain keeps its shape
-        assert [n.position() for n in chain] == [(10.0, -20.0), (10.0, -21.0), (10.0, -22.0)]
+        for node in chain:
+            node.parent = lambda: parent
+        for i, node in enumerate(chain):
+            node.inputConnections = lambda src=chain[i - 1] if i else None: (
+                [mock.Mock(inputNode=lambda: src, inputIndex=lambda: 0)] if src else [])
+        parent.children.return_value = (*artist, *chain)
+        return parent, chain
 
-    def test_never_lays_out_the_whole_network(self, monkeypatch):
-        code = [line for line in open(scene_template.__file__, encoding="utf-8")
-                if not line.lstrip().startswith("#")]
-        assert not any("layoutChildren()" in line for line in code)
+    def test_lays_out_only_the_chain_in_free_space(self):
+        artist = _placed(_LopNode, "/stage/artist", (4.0, -3.0))
+        parent, chain = self._chain([artist])
+        scene_template._layout_chain(chain)
+        artist.setPosition.assert_not_called()
+        parent.layoutChildren.assert_not_called()
+        assert {n.position()[0] for n in chain} == {4.0}
+        ys = [artist.position()[1], *(n.position()[1] for n in chain)]
+        assert ys == sorted(ys, reverse=True) and len(set(ys)) == 4
 
-    def test_layout_failure_never_fails_the_template(self, monkeypatch):
-        monkeypatch.setattr(scene_template, "hou", _fake_hou(), raising=False)
-        parent = mock.create_autospec(_Node, instance=True)
-        parent.layoutChildren.side_effect = RuntimeError("no")
-        scene_template._layout_chain(parent, [_placed(_LopNode, "/stage/a", (0, 0))])
+    def test_layout_failure_never_fails_the_template(self):
+        _parent, chain = self._chain()
+        chain[0].setPosition.side_effect = RuntimeError("no")
+        scene_template._layout_chain(chain)
 
     def test_display_lands_on_last_node_that_has_a_flag(self):
         settings = _placed(_LopNode, "/stage/render_settings", (0, 0))

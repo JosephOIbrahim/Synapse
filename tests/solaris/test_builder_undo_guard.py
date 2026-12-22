@@ -502,18 +502,14 @@ def test_variant_layout_excludes_artist_owned_siblings(monkeypatch):
     host = FakeHou()
     stage = host.make_stage()
     comp = host.add_child(stage, "component", "subnet")
-    original = host.add_child(comp, "source", "componentmaterial")
-    sibling = host.add_child(stage, "artist", "null")
+    host.add_child(comp, "source", "componentmaterial")
+    host.add_child(stage, "artist", "null")
     _bind(monkeypatch, create_variants, host)
-    layouts = []
-    def layout(*, items):
-        layouts.append(items)
-    monkeypatch.setattr(comp, "layoutChildren", layout)
-    monkeypatch.setattr(stage, "layoutChildren", layout)
+    moved = []
+    monkeypatch.setattr(FakeNode, "setPosition", lambda node, pos: moved.append(node.name()))
     result = create_variants.execute({
         "component_path": comp.path(), "variant_type": "material",
         "variants": [{"name": "a"}, {"name": "b"}],
     })
     assert result["status"] == "created"
-    assert layouts == [(comp.node("mat_a"), comp.node("mat_b")), (stage.node("explore_component"),)]
-    assert all(original not in items and sibling not in items and items for items in layouts)
+    assert moved == ["mat_a", "mat_b", "explore_component"]

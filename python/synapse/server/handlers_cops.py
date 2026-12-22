@@ -28,6 +28,9 @@ from ..validation.parm_gate import gated_set
 from ..core.parm_report import note_missing
 from ..core.created_nodes import CreatedNodes, warn_partial
 from .handler_helpers import _HOUDINI_UNAVAILABLE
+from .node_placement import (
+    arrange_children, place_node, place_nodes, replace_after_connect,
+)
 
 _LOG = logging.getLogger(__name__)
 
@@ -377,14 +380,14 @@ class CopsHandlerMixin:
                             "Couldn't create COP2 network -- "
                             "make sure Copernicus is available in your Houdini build"
                         )
-                    network.moveToGoodPosition()
+                    place_node(network)
 
                     created_nodes = []
                     if initial_nodes and isinstance(initial_nodes, list):
                         for i, node_type in enumerate(initial_nodes):
                             child = network.createNode(str(node_type))
                             if child is not None:
-                                child.moveToGoodPosition()
+                                place_node(child)
                                 created_nodes.append({
                                     "path": child.path(),
                                     "type": child.type().name(),
@@ -448,13 +451,13 @@ class CopsHandlerMixin:
                             "Couldn't create copnet -- "
                             "make sure Copernicus is available in your Houdini build"
                         )
-                    network.moveToGoodPosition()
+                    place_node(network)
 
                     starter_path = None
                     if starter:
                         child = network.createNode(str(starter))
                         if child is not None:
-                            child.moveToGoodPosition()
+                            place_node(child)
                             starter_path = child.path()
                     return {
                         "network_path": network.path(),
@@ -506,7 +509,7 @@ class CopsHandlerMixin:
                         f"Couldn't create COP node of type '{node_type}' -- "
                         "check that this node type exists in Copernicus"
                     )
-                node.moveToGoodPosition()
+                place_node(node)
 
             return {
                 "path": node.path(),
@@ -548,6 +551,7 @@ class CopsHandlerMixin:
 
             with hou.undos.group("synapse_cops_connect"):
                 target.setInput(target_input, source, source_output)
+                replace_after_connect(source, target)
 
             return {
                 "source": source.path(),
@@ -835,7 +839,7 @@ class CopsHandlerMixin:
             try:
                 with hou.undos.group("synapse_cops_composite_aovs"), CreatedNodes() as own:
                     network = own(_create_cop_node(parent, "cop2net", name))
-                    network.moveToGoodPosition()
+                    place_node(network)
 
                     layer_nodes = []
                     prev_node = None
@@ -856,7 +860,6 @@ class CopsHandlerMixin:
                         else:
                             note_missing(parms_missed, file_node, "channel", "plane")
 
-                        file_node.moveToGoodPosition()
                         layer_nodes.append({
                             "path": file_node.path(),
                             "aov": aov_name,
@@ -874,7 +877,8 @@ class CopsHandlerMixin:
                                 src = hou.node(ln["path"])
                                 if src is not None and i < merge_node.type().maxNumInputs():
                                     merge_node.setInput(i, src)
-                            merge_node.moveToGoodPosition()
+
+                    arrange_children(network)
 
                     # Set display flag on final node
                     final = merge_node if merge_node else prev_node
@@ -1142,8 +1146,7 @@ class CopsHandlerMixin:
                     # (blockpath MOVED off block_end; implicit binding REFUTED-LIVE).
                     bound = _bind_solver_block(block_begin, block_end)
 
-                    block_begin.moveToGoodPosition()
-                    block_end.moveToGoodPosition()
+                    place_nodes([block_begin, block_end])
 
                     # Set display on block_end
                     try:
@@ -1311,9 +1314,7 @@ class CopsHandlerMixin:
                         else:
                             inputs_missed.append(seed_mask)
 
-                    for n in [block_begin, dilate, blur, thresh, block_end]:
-                        if n is not None:
-                            n.moveToGoodPosition()
+                    place_nodes([block_begin, dilate, blur, thresh, block_end])
 
                     try:
                         block_end.setDisplayFlag(True)
@@ -1432,9 +1433,7 @@ class CopsHandlerMixin:
                     last_node = opencl_node if opencl_node else block_begin
                     block_end.setInput(0, last_node)
 
-                    for n in [block_begin, opencl_node, block_end]:
-                        if n is not None:
-                            n.moveToGoodPosition()
+                    place_nodes([block_begin, opencl_node, block_end])
 
                     try:
                         block_end.setDisplayFlag(True)
@@ -1547,7 +1546,7 @@ class CopsHandlerMixin:
                 kernel_code = check_unexpanded(kernel_code, "the pixel-sort kernel")
                 kernel_gate = gated_set(sort_node, {"kernelcode": kernel_code})
 
-                sort_node.moveToGoodPosition()
+                place_node(sort_node)
                 try:
                     sort_node.setDisplayFlag(True)
                 except Exception:
@@ -1677,9 +1676,7 @@ class CopsHandlerMixin:
 
                     # Position and display
                     all_nodes = nodes_created if nodes_created else [node]
-                    for n in all_nodes:
-                        if n is not None:
-                            n.moveToGoodPosition()
+                    place_nodes(all_nodes)
 
                     last = all_nodes[-1] if all_nodes else node
                     if last is not None:
@@ -1789,9 +1786,7 @@ class CopsHandlerMixin:
                     last = decay_node or blur_node or block_begin
                     block_end.setInput(0, last)
 
-                    for n in [block_begin, blur_node, decay_node, block_end]:
-                        if n is not None:
-                            n.moveToGoodPosition()
+                    place_nodes([block_begin, blur_node, decay_node, block_end])
 
                     try:
                         block_end.setDisplayFlag(True)
@@ -1868,7 +1863,7 @@ class CopsHandlerMixin:
                                 else:
                                     note_missing(parms_missed, node, pname)
 
-                        node.moveToGoodPosition()
+                        place_node(node)
                         bake_nodes.append({
                             "path": node.path(),
                             "map_type": map_type,
@@ -2056,7 +2051,7 @@ class CopsHandlerMixin:
                 if not count_set:
                     note_missing(parms_missed, scatter_node, "copies", "count")
 
-                scatter_node.moveToGoodPosition()
+                place_node(scatter_node)
                 try:
                     scatter_node.setDisplayFlag(True)
                 except Exception:

@@ -37,6 +37,14 @@ except ImportError:
         def __init__(self): super().__init__("Houdini unavailable")
 
 from synapse.core.created_nodes import CreatedNodes, warn_partial
+
+try:
+    from synapse.server.node_placement import arrange_children, place_node
+except ImportError:  # standalone/test mode: nodes stay where Houdini put them
+    def _stay_put(*_args, **_kwargs):
+        return False
+    arrange_children = place_node = _stay_put
+
 from .builder_guards import missing_child_names
 
 
@@ -341,7 +349,7 @@ def execute(params: Dict) -> Dict:
                 if out_sop is not None:
                     out_sop.setInput(0, src)
 
-            sop_geo.layoutChildren()
+            arrange_children(sop_geo)
 
             parms_missed = []  # B1: guarded writes that did not land
 
@@ -390,8 +398,8 @@ def execute(params: Dict) -> Dict:
                 else:
                     note_missing(parms_missed, out_node, "filepath")
 
-            comp.layoutChildren()
-            parent.layoutChildren(items=(comp,))
+            arrange_children(comp)
+            place_node(comp)
 
             # Provenance
             _stamp_provenance(comp, {

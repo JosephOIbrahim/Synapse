@@ -56,6 +56,7 @@ from ..core.render_presets import (
     XPU_FLUSH_DELAY_NOTE,
 )
 from ..cv.exposure_stats import luminance_from_channel_means
+from .node_placement import place_node
 from .handler_helpers import (
     _suggest_parms, _HOUDINI_UNAVAILABLE, _expand_frame_tokens, _path_warnings,
     _convert_preview, undo_receipt,
@@ -2492,7 +2493,7 @@ class RenderHandlerMixin:
                     py_lop = parent.createNode("pythonscript", "render_passes")
                     own(py_lop)
                     py_lop.setInput(0, node)
-                    py_lop.moveToGoodPosition()
+                    place_node(py_lop)
                     py_lop.parm("python").set(code)
                     # Force cook validates the python code NOW, not at undo
                     # serialization time — catches pxr import errors early.

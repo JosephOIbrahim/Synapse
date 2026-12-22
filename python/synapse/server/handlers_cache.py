@@ -65,6 +65,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.errors import HoudiniUnavailableError, NodeNotFoundError, SynapseUserError
+from .node_placement import place_node
 
 try:
     import hou  # type: ignore
@@ -744,10 +745,7 @@ def insert_cache_core(
                 warnings.append(f"rewire of {_node_path(dnode)} input {in_idx} failed: "
                                 f"{type(e).__name__}: {e}")
 
-        try:
-            cache_node.moveToGoodPosition()
-        except Exception:
-            pass
+        place_node(cache_node)
 
         # Path parameter: SET (never write). filemethod=explicit makes `file` authoritative.
         _set_parm_defensive(cache_node, "filemethod", "explicit",

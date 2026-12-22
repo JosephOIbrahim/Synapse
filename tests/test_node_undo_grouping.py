@@ -76,6 +76,7 @@ class _MockNode:
         self._path = path
         self._name = name
         self._ntype = ntype
+        self._parent, self._kids = None, []
 
     def path(self):
         return self._path
@@ -92,13 +93,19 @@ class _MockNode:
     def createNode(self, node_type, name=None):
         self._rec.mutations.append(("createNode", self._rec.depth))
         child_name = name or node_type
-        return _MockNode(self._rec, f"{self._path}/{child_name}", child_name, node_type)
+        child = _MockNode(self._rec, f"{self._path}/{child_name}", child_name, node_type)
+        child._parent = self
+        self._kids.append(child)
+        return child
 
-    def moveToGoodPosition(self):
-        self._rec.mutations.append(("moveToGoodPosition", self._rec.depth))
+    def parent(self):
+        return self._parent
 
-    def layoutChildren(self):
-        self._rec.mutations.append(("layoutChildren", self._rec.depth))
+    def children(self):
+        return tuple(self._kids)
+
+    def setPosition(self, _pos):
+        self._rec.mutations.append(("setPosition", self._rec.depth))
 
     def cook(self, force=False):
         self._rec.mutations.append(("cook", self._rec.depth))
@@ -162,7 +169,7 @@ def test_create_node_enters_exactly_one_group(env):
     # Every mutation happened inside the group.
     assert rec.mutations, "expected at least the createNode mutation"
     assert all(depth == 1 for _op, depth in rec.mutations)
-    assert {op for op, _ in rec.mutations} == {"createNode", "moveToGoodPosition"}
+    assert {op for op, _ in rec.mutations} == {"createNode", "setPosition"}
     # Return shape: the W5-UNDO keys plus the TRUST-2 undo receipt, whose
     # label is the group the recorder actually saw entered.
     assert set(result) == {"path", "type", "name", "undo"}
@@ -184,7 +191,7 @@ def test_create_materiallibrary_scaffold_shares_one_group(env):
     assert rec.depth == 0
     ops = [op for op, _ in rec.mutations]
     assert ops.count("createNode") >= 3  # matlib + shader + uv_reader
-    assert "layoutChildren" in ops
+    assert ops.count("setPosition") == 3  # the library, then both scaffold nodes
     assert all(depth == 1 for _op, depth in rec.mutations)
     assert result["materialx_ready"] is True
 

@@ -24,6 +24,7 @@ from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUse
 from ..core import request_scope
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
 from . import locked_hda
+from .node_placement import arrange_children, place_node, replace_after_connect
 
 _log = logging.getLogger(__name__)
 
@@ -177,7 +178,7 @@ class NodeHandlerMixin:
                         new_node = parent_node.createNode(created_type)
 
                 relock.touched()   # a node now exists inside: never re-lock
-                new_node.moveToGoodPosition()
+                place_node(new_node)
 
                 result = {
                     "path": new_node.path(),
@@ -214,7 +215,7 @@ class NodeHandlerMixin:
                                 prop_parm = uv_node.parm("geomprop")
                                 if prop_parm:
                                     prop_parm.set("st")
-                            new_node.layoutChildren()
+                            arrange_children(new_node)
                             result["shader_path"] = shader.path()
                             result["shader_type"] = MTLX_STANDARD_SURFACE
                             if uv_node:
@@ -327,6 +328,7 @@ class NodeHandlerMixin:
                     if locked_hda.is_locked_asset_error(exc):
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     raise
+                replace_after_connect(source_node, target_node)
 
             result = {
                 "source": source_path,

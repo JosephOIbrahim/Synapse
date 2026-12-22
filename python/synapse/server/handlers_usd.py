@@ -17,6 +17,7 @@ except ImportError:
 
 from ..core.aliases import resolve_param, resolve_param_with_default, USD_PARM_ALIASES
 from ..core.parm_code import parm_code
+from .node_placement import place_node
 from .handler_helpers import (
     _HOUDINI_UNAVAILABLE, _safe_node_name, _wire_display, _is_resolver_uri,
     _path_warnings,
@@ -529,7 +530,7 @@ class UsdHandlerMixin:
                 safe_name = f"set_{_safe_node_name(attr_name, fallback='attr')}"
                 py_lop = parent.createNode("pythonscript", safe_name)
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 code = parm_code(
                     "from pxr import Sdf\n"
@@ -645,7 +646,7 @@ class UsdHandlerMixin:
                 safe_name = f"primvar_{_safe_node_name(primvar_name, fallback='pv')}"
                 py_lop = parent.createNode("pythonscript", safe_name)
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 # type_name is a value of _PRIMVAR_TYPE_MAP (a fixed table),
                 # so it may name the Sdf attribute in the template itself.
@@ -731,7 +732,7 @@ class UsdHandlerMixin:
                 safe_name = _safe_node_name(prim_path.rstrip("/").rsplit("/", 1)[-1], fallback="prim")
                 py_lop = parent.createNode("pythonscript", f"create_{safe_name}")
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 code = parm_code(
                     "stage = hou.pwd().editableStage()\n"
@@ -808,7 +809,7 @@ class UsdHandlerMixin:
                 safe_name = _safe_node_name(prim_path.rstrip("/").rsplit("/", 1)[-1], fallback="prim")
                 py_lop = parent.createNode("pythonscript", f"modify_{safe_name}")
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 lines = [
                     "from pxr import Usd, UsdGeom, Sdf, Kind",
@@ -952,7 +953,7 @@ class UsdHandlerMixin:
                 # the viewport/Karma/export never see (M2-A).
                 if chain_anchor is not None:
                     node.setInput(0, chain_anchor)
-                    node.moveToGoodPosition()
+                    place_node(node)
                 _tip = node
 
                 # R-008 truth contract: an import that composes nothing at the
@@ -1025,7 +1026,7 @@ class UsdHandlerMixin:
                             "pythonscript", "karma_visibility"
                         )
                         kv_lop.setInput(0, node)
-                        kv_lop.moveToGoodPosition()
+                        place_node(kv_lop)
                         kv_lop.parm("python").set(
                             _karma_visibility_pythonscript(prim_path, purpose, kind)
                         )
@@ -1292,7 +1293,7 @@ class UsdHandlerMixin:
                     safe_name = _safe_node_name(variant_set_name, fallback="vset")
                     py_lop = parent.createNode("pythonscript", f"vset_{safe_name}")
                     py_lop.setInput(0, node)
-                    py_lop.moveToGoodPosition()
+                    place_node(py_lop)
 
                     lines = [
                         "from pxr import Usd, Sdf",
@@ -1351,7 +1352,7 @@ class UsdHandlerMixin:
                     safe_name = _safe_node_name(variant_set_name, fallback="vset")
                     py_lop = parent.createNode("pythonscript", f"vsel_{safe_name}")
                     py_lop.setInput(0, node)
-                    py_lop.moveToGoodPosition()
+                    place_node(py_lop)
 
                     # The embedded script skips a missing prim/set/variant
                     # silently -- an unguarded GetVariantSet on a missing set is
@@ -1708,7 +1709,7 @@ class UsdHandlerMixin:
                     safe_name = _safe_node_name(collection_name, fallback="coll")
                     py_lop = parent.createNode("pythonscript", f"coll_{safe_name}")
                     py_lop.setInput(0, node)
-                    py_lop.moveToGoodPosition()
+                    place_node(py_lop)
 
                     excludes = (list(exclude_paths)
                                 if exclude_paths and isinstance(exclude_paths, list)
@@ -1788,7 +1789,7 @@ class UsdHandlerMixin:
                     verb = "add" if action == "add" else "rm"
                     py_lop = parent.createNode("pythonscript", f"coll_{verb}_{safe_name}")
                     py_lop.setInput(0, node)
-                    py_lop.moveToGoodPosition()
+                    place_node(py_lop)
 
                     # op is one of two fixed method names, chosen here.
                     op = "AddTarget" if action == "add" else "RemoveTarget"
@@ -1898,7 +1899,7 @@ class UsdHandlerMixin:
                 safe_light = _safe_node_name(light_path.rstrip("/").rsplit("/", 1)[-1], fallback="light")
                 py_lop = parent.createNode("pythonscript", f"lightlink_{safe_light}")
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 lines = [
                     "from pxr import Usd, UsdLux, Sdf",
@@ -2215,7 +2216,7 @@ class UsdHandlerMixin:
                 safe_name = _safe_node_name(prim_path.rstrip("/").rsplit("/", 1)[-1], fallback="prim")
                 py_lop = parent.createNode("pythonscript", f"loadstate_{safe_name}")
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 lines = [
                     "from pxr import Sdf",
@@ -2309,7 +2310,7 @@ class UsdHandlerMixin:
                 safe_name = _safe_node_name(prim_path.rstrip("/").rsplit("/", 1)[-1], fallback="instancer")
                 py_lop = parent.createNode("pythonscript", f"instancer_{safe_name}")
                 py_lop.setInput(0, node)
-                py_lop.moveToGoodPosition()
+                place_node(py_lop)
 
                 proto_list = [str(p) for p in prototypes]
                 pos_list = [[float(c) for c in pos] for pos in positions]

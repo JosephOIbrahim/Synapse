@@ -39,6 +39,13 @@ except ImportError:  # standalone/test mode
 
 from synapse.core.created_nodes import CreatedNodes, warn_partial
 
+try:
+    from synapse.server.node_placement import place_node, place_nodes
+except ImportError:  # standalone/test mode: nodes stay where Houdini put them
+    def _stay_put(*_args, **_kwargs):
+        return False
+    place_node = place_nodes = _stay_put
+
 
 _SOURCE_PATTERN = "SOLARIS_P5_VARIANTS"
 _TOOL_NAME = "synapse_solaris_create_variants"
@@ -332,10 +339,10 @@ def execute(params: Dict) -> Dict:
                 explore.setInput(0, comp)
                 explore_path = explore.path()
 
-            if created:
-                comp.layoutChildren(items=tuple(created))
-            if add_explore:
-                parent.layoutChildren(items=(explore,))
+            # The component may be the artist's: place only what was added.
+            place_nodes(created)
+            if explore_path is not None:
+                place_node(explore)
 
             # Provenance
             for node in created:

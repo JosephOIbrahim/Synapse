@@ -355,6 +355,8 @@ def _native_prim_paths(lop):
 def _import_native(info, metadata):
     import hou
 
+    from synapse.server.node_placement import arrange_children, place_node, place_nodes
+
     if hou.applicationVersion() < (22, 0, 400):
         raise ImportValidationError('Native World Labs import requires Houdini 22.0.400 or later.')
     obj, stage_root = hou.node('/obj'), hou.node('/stage')
@@ -443,13 +445,12 @@ def _import_native(info, metadata):
             record = json.dumps(provenance, allow_nan=False, sort_keys=True)
             for node in (geo, lop, ground):
                 node.setUserData('synapse.worldlabs', record)
-            geo.layoutChildren()
-            file_node.moveToGoodPosition()
+            arrange_children(geo)
+            place_node(geo)
             bake.setDisplayFlag(True)
             bake.setRenderFlag(True)
             # Make the requested import visible only after all validation succeeds.
-            lop.moveToGoodPosition()
-            ground.moveToGoodPosition()
+            place_nodes([lop, ground])
             ground.setDisplayFlag(True)
             if scale_source:
                 landed = ('Landed at metric scale x%.4g (%s); ground offset from the %s; measured ground height %+.3f m.'

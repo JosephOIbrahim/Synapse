@@ -940,7 +940,10 @@ class _Node:
     def setComment(self, text):
         self.comment = text
 
-    def moveToGoodPosition(self):
+    def position(self):
+        return (0.0, 0.0)
+
+    def setPosition(self, _pos):
         self.moved += 1
 
     def destroy(self):

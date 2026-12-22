@@ -54,6 +54,7 @@ except ImportError:
 from ..core.protocol import PROTOCOL_VERSION
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..session.tracker import get_bridge
+from .node_placement import place_node
 
 
 # =============================================================================
@@ -224,7 +225,7 @@ if HWEBSERVER_AVAILABLE:
                 new_node = parent_node.createNode(type, name)
             else:
                 new_node = parent_node.createNode(type)
-            new_node.moveToGoodPosition()
+            place_node(new_node)
             return {
                 "path": new_node.path(),
                 "type": type,

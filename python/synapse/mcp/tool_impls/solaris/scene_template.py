@@ -42,6 +42,14 @@ except ImportError:
         def __init__(self): super().__init__("Houdini unavailable")
 
 from synapse.core.created_nodes import CreatedNodes, warn_partial
+
+try:
+    from synapse.server.node_placement import arrange_new
+except ImportError:  # standalone/test mode: nodes stay where Houdini put them
+    def _stay_put(*_args, **_kwargs):
+        return False
+    arrange_new = _stay_put
+
 from .builder_guards import missing_child_names
 
 
@@ -67,38 +75,13 @@ def _stamp_provenance(node, info: Dict[str, Any]) -> None:
         pass
 
 
-def _layout_chain(parent, chain) -> None:
-    """Position only ``chain`` -- never the rest of ``parent``.
+def _layout_chain(chain) -> None:
+    """Lay out only ``chain``, in free space, in the artist's chosen direction.
 
-    ``layoutChildren(items=...)`` arranges just these nodes (it does NOT honor
-    a pre-seeded root position -- measured on 22.0.400 it drops the chain at
-    the origin, interleaved with existing nodes), so the laid-out chain is then
-    translated as a block until its root sits at a free origin below existing
-    content (the same best-effort helper build_graph uses). Best-effort: layout
-    is cosmetic and never fails the template.
+    The rest of the network never moves. Best-effort: layout is cosmetic and
+    never fails the template.
     """
-    if not chain:
-        return
-    try:
-        parent.layoutChildren(items=tuple(chain))
-    except Exception as exc:  # noqa: BLE001
-        _log.debug("scene_template: layoutChildren(items=) failed: %s", exc)
-        return
-    try:
-        from synapse.server.handler_helpers import _free_origin
-        ox, oy = _free_origin(parent, {node.path() for node in chain})
-    except Exception as exc:  # noqa: BLE001 -- standalone import path: stay where laid out
-        _log.debug("scene_template: free origin unavailable: %s", exc)
-        return
-    try:
-        root = chain[0].position()
-        top = max(node.position()[1] for node in chain)
-        dx, dy = ox - root[0], oy - top
-        for node in chain:
-            pos = node.position()
-            node.setPosition(hou.Vector2(pos[0] + dx, pos[1] + dy))
-    except Exception as exc:  # noqa: BLE001
-        _log.debug("scene_template: chain translate failed: %s", exc)
+    arrange_new(chain)
 
 
 def _displayed_child(parent) -> Optional[str]:
@@ -433,7 +416,7 @@ def execute(params: Dict) -> Dict:
             # rearranged every node in the network -- the artist's existing
             # chain included -- on camera. Lay out just the chain, then move
             # the block into free space below existing content.
-            _layout_chain(parent, chain)
+            _layout_chain(chain)
 
             # Display flag on the last created node that can carry one -- but
             # only when nothing was displayed before: on a populated stage the

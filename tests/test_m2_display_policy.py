@@ -369,7 +369,7 @@ def test_sublayer_joins_chain_and_displays(ref_wired):
         "mode": "sublayer",
     })
     sub.setInput.assert_called_once_with(0, anchor)  # island closed
-    sub.moveToGoodPosition.assert_called_once()
+    sub.setPosition.assert_called_once()
     assert result["display"] == "set"
     assert result["display_node"] == "/stage/sublayer_import"
 

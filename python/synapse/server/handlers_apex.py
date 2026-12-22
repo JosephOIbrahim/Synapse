@@ -57,6 +57,7 @@ from ..core.errors import HoudiniUnavailableError, NodeNotFoundError, SynapseUse
 from . import apex_explode as _plan
 from . import apex_graph
 from .handler_helpers import undo_receipt
+from .node_placement import place_node
 
 logger = logging.getLogger(__name__)
 
@@ -218,7 +219,7 @@ def add_explode_control_core(
             carrier.setInput(0, packer, 0)
             for consumer, index in consumers:
                 consumer.setInput(index, carrier, 0)
-            carrier.moveToGoodPosition()
+            place_node(carrier)
 
             # Read it back. The packer is cooked, so this cooks the new node alone.
             try:

@@ -19,6 +19,7 @@ except ImportError:
 
 from ..core.aliases import resolve_param, resolve_param_with_default
 from .handler_helpers import _HOUDINI_UNAVAILABLE
+from .node_placement import arrange_children
 
 # Valid HDA categories — Houdini's node context names
 _VALID_CATEGORIES = frozenset({
@@ -510,7 +511,7 @@ class HdaHandlerMixin:
                         except AttributeError:
                             pass  # Not all contexts support render flag
 
-                    subnet.layoutChildren()
+                    arrange_children(subnet)
 
                     # Configure inputs
                     num_inputs = len(inputs) if inputs else 1

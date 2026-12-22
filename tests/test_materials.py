@@ -113,7 +113,7 @@ class TestCreateMaterial:
         # Verify matlib was created, wired, and cooked
         parent.createNode.assert_called_once_with("materiallibrary", "material")
         matlib.setInput.assert_called_once_with(0, lop_node)
-        matlib.moveToGoodPosition.assert_called_once()
+        matlib.setPosition.assert_called_once()
         assert matlib.cook.call_count >= 1
         matlib.cook.assert_any_call(force=True)
 
@@ -366,7 +366,7 @@ class TestAssignMaterial:
 
         parent.createNode.assert_called_once_with("assignmaterial", "assign_chrome")
         assign_node.setInput.assert_called_once_with(0, lop_node)
-        assign_node.moveToGoodPosition.assert_called_once()
+        assign_node.setPosition.assert_called_once()
 
     def test_prim_pattern_and_matspec_set(self, handler):
         """Verify primpattern1 and matspecpath1 are set correctly."""

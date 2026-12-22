@@ -640,7 +640,7 @@ class TestConfigureRenderPasses:
 
         parent.createNode.assert_called_once_with("pythonscript", "render_passes")
         py_lop.setInput.assert_called_once_with(0, lop_node)
-        py_lop.moveToGoodPosition.assert_called_once()
+        py_lop.setPosition.assert_called_once()
 
         # Verify python code was set
         py_lop.parm.assert_called_with("python")

@@ -33,6 +33,7 @@ from synapse.core.mtlx_types import MTLX_STANDARD_SURFACE
 from synapse.core.parm_report import note_missing
 from synapse.core.parm_code import parm_code
 from synapse.server.handler_helpers import _is_resolver_uri, _path_warnings
+from synapse.server.node_placement import arrange_children, place_node, place_nodes
 
 _log = logging.getLogger(__name__)
 
@@ -349,7 +350,7 @@ def build_karma_xpu_shot(
     except Exception:
         pass
 
-    stage_node.layoutChildren()
+    place_nodes(created)
 
     # Read back the composed stage (the [REAL] verifier reads through this) --
     # but read_stage(out) COOKS the LOP chain, and a cold-XPU first cook is heavy
@@ -419,7 +420,8 @@ def ensure_mtlx_material(stage_node, name, prefix="/materials/", color=None,
                     break
                 except Exception:
                     pass
-    matlib.layoutChildren()
+    arrange_children(matlib)
+    place_node(matlib)
     return prefix + name, matlib
 
 
@@ -501,6 +503,7 @@ def bind_material(stage_node, material_path: str, targets, input_node=None,
     assign = sc.create_lop(stage_node, "assignmaterial", "synapse_bind")
     if input_node is not None:
         sc.wire(assign, input_node)
+    place_node(assign)
     _set(assign, "nummaterials", len(assign_pats), parms_missed)
     for i, pp in enumerate(assign_pats, start=1):
         _set(assign, "primpattern%d" % i, pp, parms_missed)

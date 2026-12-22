@@ -24,6 +24,7 @@ from ..core.mtlx_types import (
 )
 from .handlers_usd import _usd_to_json, _coerce_bool
 from .solaris_graph_plan import observed_inputs
+from .node_placement import arrange_children, place_node
 from .handler_helpers import (
     _HOUDINI_UNAVAILABLE,
     _safe_node_name,
@@ -356,7 +357,7 @@ class MaterialHandlerMixin:
                 # Create materiallibrary node and wire it after the resolved LOP node
                 matlib = parent.createNode("materiallibrary", name)
                 matlib.setInput(0, node)
-                matlib.moveToGoodPosition()
+                place_node(matlib)
 
                 # Set material path prefix for category-based organization
                 # e.g. category="metal" -> /materials/metal/{name}
@@ -438,7 +439,7 @@ class MaterialHandlerMixin:
                 safe_name = _safe_node_name(material_path.rstrip("/").rsplit("/", 1)[-1], fallback="mat")
                 assign_node = parent.createNode("assignmaterial", f"assign_{safe_name}")
                 assign_node.setInput(0, node)
-                assign_node.moveToGoodPosition()
+                place_node(assign_node)
 
                 # Set the prim pattern and material spec path
                 assign_node.parm("primpattern1").set(prim_pattern)
@@ -633,7 +634,7 @@ class MaterialHandlerMixin:
                 # Create materiallibrary and cook before adding children
                 matlib = parent.createNode("materiallibrary", name)
                 matlib.setInput(0, node)
-                matlib.moveToGoodPosition()
+                place_node(matlib)
                 matlib.cook(force=True)
 
                 # Create the main shader
@@ -721,7 +722,7 @@ class MaterialHandlerMixin:
                     _create_texture(opacity_map, "opacity_tex", "opacity", "color3")
 
                 # Layout nodes cleanly
-                matlib.layoutChildren()
+                arrange_children(matlib)
                 _tip = matlib
 
                 material = _query_material_usd_path(matlib, name)
@@ -743,7 +744,7 @@ class MaterialHandlerMixin:
                         "assignmaterial", f"assign_{name}"
                     )
                     assign_node.setInput(0, matlib)
-                    assign_node.moveToGoodPosition()
+                    place_node(assign_node)
                     assign_node.parm("primpattern1").set(geo_pattern)
                     assign_node.parm("matspecpath1").set(material_usd_path)
                     result["assign_node"] = assign_node.path()

@@ -545,11 +545,11 @@ def test_a_dirty_lop_write_gets_no_stage_note_and_no_after_read(monkeypatch):
 # ── finding 7: a failed call re-locks only what it unlocked and left untouched ──
 
 class _Relockable(_Locked):
-    def __init__(self, path, create_error=None, move_error=None):
+    def __init__(self, path, create_error=None, name_error=None):
         super().__init__(path)
         self.relocks = 0
         self._create_error = create_error
-        self._move_error = move_error
+        self._name_error = name_error
         self.children = []
 
     def matchCurrentDefinition(self):
@@ -562,8 +562,8 @@ class _Relockable(_Locked):
         child = MagicMock()
         child.path.return_value = self._path + "/" + (name or t)
         child.name.return_value = name or t
-        if self._move_error:
-            child.moveToGoodPosition.side_effect = self._move_error
+        if self._name_error:
+            child.name.side_effect = self._name_error
         self.children.append(child)
         return child
 
@@ -585,7 +585,7 @@ def test_a_create_that_fails_before_making_anything_relocks(node_handler):
 
 
 def test_a_create_that_made_a_node_keeps_it_and_stays_unlocked(node_handler):
-    asset = _Relockable("/stage/tool1", move_error=RuntimeError("layout"))
+    asset = _Relockable("/stage/tool1", name_error=RuntimeError("late failure"))
     with pytest.raises(RuntimeError):
         _run_create(node_handler, asset)
     assert asset.children and asset.relocks == 0 and not asset.isLockedHDA()
