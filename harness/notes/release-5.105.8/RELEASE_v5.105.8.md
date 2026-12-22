@@ -14,6 +14,14 @@ and the owner authorizes publication.
   `python/synapse/server/handlers_tops/render_sequence.py`. The TOPs quarantine
   must be adjudicated against the actual public baseline. A green comparison
   against the local parent alone cannot close it.
+- The owner ruled on 2026-12-20 that `157acb15` is the one `handlers_tops`
+  exception for 5.105.8. Until this release is on public master,
+  `tests/test_d_track.py::test_tops_path_untouched_green_at_head` is expected
+  to fail against that baseline. The failure is accepted only when it names
+  `render_sequence.py` alone and the blob change is exactly
+  `4ae3213311eb3f1f16aa55b1453223b1a3f41d9c` to
+  `92c3f9f5261d6d6e5a99cd654ce166f394d5134e`. Any other failure stops the
+  release. The guard and its test are unchanged.
 - The 5.105.7 panel is the starting point. This is a selection of defensive
   and receipt fixes with separate input checks, an Exposure value check and an
   installer path correction. The experimental lighting edit and UI expansion
