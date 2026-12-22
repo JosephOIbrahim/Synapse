@@ -115,7 +115,7 @@ def scene(monkeypatch, tmp_path, record):
                           removeEventCallback=callbacks.remove)
     import hou
     monkeypatch.setattr(hou, "hipFile", hip, raising=False)
-    monkeypatch.setattr(hou, "applicationVersionString", lambda: "22.0.400", raising=False)
+    monkeypatch.setattr(hou, "applicationVersionString", lambda: ex.SESSION_BUILD, raising=False)
     dependency = tmp_path / "observed-dependency.usd"
     dependency.write_text("synthetic installed dependency", encoding="utf-8")
     monkeypatch.setattr(hou, "expandString", lambda _: str(dependency), raising=False)
@@ -155,7 +155,7 @@ def test_host_uses_observed_environment_existing_owner_and_no_embeddings(scene, 
         result = session.lookup(token, requested=True)
         assert result["status"] == "HIT" and result["experience"] == record
         assert session.is_current(result["request_token"])
-        assert scene.observed == [("22.0.400", str(scene.dependency), threading.main_thread().ident)]
+        assert scene.observed == [(ex.SESSION_BUILD, str(scene.dependency), threading.main_thread().ident)]
         assert len(scene.callbacks) == 1
     finally:
         session.close()

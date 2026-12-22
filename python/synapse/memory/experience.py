@@ -20,10 +20,10 @@ NAMESPACE = "synapse:rsi_stage0:v1"
 PRODUCER = "synapse.server.solaris_lookdev.build_lookdev"
 CHECKER = "synapse.server.solaris_lookdev._verify_stage"
 # The build new evidence is accepted from and suggestions are offered on.
-SESSION_BUILD = "22.0.400"
+SESSION_BUILD = "22.0.508"
 # Builds whose stored records stay readable. Append only: a record is a fact about
 # its own build, and moving SESSION_BUILD must not turn it into invalid data.
-RECORD_BUILDS = frozenset({"22.0.400"})
+RECORD_BUILDS = frozenset({"22.0.400", "22.0.508"})
 MAX_BYTES = 16 * 1024
 MAX_CANDIDATES = 20
 _AGENT = "rsi_stage0_native_import"
@@ -115,7 +115,9 @@ def _evidence(result):
     sources = verification["texture_sources"]
     _require(type(sources) is dict and set(sources) == {"base_color_file", "specular_roughness_file"},
              "Missing verified texture sources")
-    _require(all(isinstance(v, str) and v.startswith("op:/") and "{" in v and v.endswith("}")
+    # 22.0.508 writes a live texture path with one "[1]" at its end.
+    _require(all(isinstance(v, str) and v.startswith("op:/") and "{" in v
+                 and v.removesuffix("[1]").endswith("}")
                  for v in sources.values()), "Unsupported texture source evidence")
     _require(verification["texture_pixels"] == "not measured"
              and verification["rendered_appearance"] == "not checked",

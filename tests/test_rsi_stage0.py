@@ -30,7 +30,7 @@ def report():
         "origin": "native_hython_rehearsal", "main_thread": True, "ui_available": False,
         "source_id": "synthetic-unit-001", "checked_at": "2026-09-08T17:00:00Z",
         "environment": {
-            "houdini_build": "22.0.400", "synapse_version": "5.67.1",
+            "houdini_build": ex.SESSION_BUILD, "synapse_version": "5.67.1",
             "implementation_sha256": hashlib.sha256(b"SYNTHETIC implementation").hexdigest(),
             "dependency_sha256": hashlib.sha256(b"SYNTHETIC dependency").hexdigest(),
             "producer": ex.PRODUCER, "checker": ex.CHECKER,
@@ -102,8 +102,11 @@ def test_newest_then_stable_identity_order(adapter, report):
 
 
 def test_old_records_stay_readable_when_the_session_build_moves(report, monkeypatch):
+    monkeypatch.setattr(ex, "SESSION_BUILD", "22.0.400")
+    report["environment"]["houdini_build"] = "22.0.400"
     record = ex.make_experience(report, "Made on the earlier build")
-    monkeypatch.setattr(ex, "SESSION_BUILD", "22.0.508")
+    monkeypatch.undo()
+    assert ex.SESSION_BUILD != "22.0.400"
     assert ex.validate_experience(record) == record
     with pytest.raises(ValueError, match="Unsupported Houdini build"):
         ex.make_experience(report, "New evidence must come from the session build")
@@ -112,7 +115,7 @@ def test_old_records_stay_readable_when_the_session_build_moves(report, monkeypa
                              agent_id=ex._AGENT, content=ex._json(record))
     adapter = ex.ExperienceMemory(enabled=True)
     monkeypatch.setattr(adapter, "_store", lambda: SimpleNamespace(get_by_tag_strict=lambda *a, **k: [memory]))
-    session = dict(report["environment"], houdini_build="22.0.508")
+    session = dict(report["environment"], houdini_build=ex.SESSION_BUILD)
     assert adapter.recall(ex.TASK, session, requested=True)["status"] == "NO_MATCH"
 
 
@@ -139,6 +142,27 @@ def test_incomplete_or_untrusted_reports_are_rejected(report, change):
     change(report)
     with pytest.raises((ValueError, TypeError)):
         ex.make_experience(report, "Synthetic")
+
+
+def test_suggestions_follow_the_build_the_lookdev_template_is_qualified_on():
+    from synapse.server.solaris_lookdev import QUALIFIED_BUILD
+    assert ex.SESSION_BUILD == QUALIFIED_BUILD
+    assert ex.SESSION_BUILD in ex.RECORD_BUILDS
+
+
+@pytest.mark.parametrize("path, ok", [
+    ("op:/stage/old/color{C}", True), ("op:/stage/old/color{C}[1]", True),
+    ("op:/stage/old/color{C}[1][1]", False), ("op:/stage/old/color{C}[2]", False),
+    ("op:/stage/old/color[1]", False), ("/tmp/color{C}[1]", False),
+])
+def test_live_texture_path_forms(report, path, ok):
+    """22.0.508 ends a live texture path with one "[1]"."""
+    report["result"]["verification"]["texture_sources"]["base_color_file"] = path
+    if ok:
+        ex.make_experience(report, "Synthetic")
+    else:
+        with pytest.raises(ValueError, match="texture source"):
+            ex.make_experience(report, "Synthetic")
 
 
 def test_tampering_and_size_limit_rejected_without_storage(record):
