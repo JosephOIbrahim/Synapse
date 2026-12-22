@@ -36,6 +36,7 @@ this module also imports cleanly on stock Python for those tests.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -340,6 +341,15 @@ def _probe_camera(hou, errors: list) -> dict:
 # Catalog assembly + Mode-A checks
 # ---------------------------------------------------------------------------
 
+def _source_name(path) -> str:
+    """Repo-relative when inside the repo; a file elsewhere keeps only its name."""
+    path = Path(path)
+    try:
+        return path.resolve().relative_to(_REPO).as_posix()
+    except ValueError:
+        return path.name
+
+
 def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
     """The full catalog payload, in memory (``main()`` writes it; the delta
     probe ``scripts/h22_api_delta.py`` consumes it directly)."""
@@ -375,7 +385,7 @@ def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
     return {
         "schema": SCHEMA,
         "houdini_version": hou.applicationVersionString(),
-        "generated_from": str(Path(emitted_path).relative_to(_REPO)).replace("\\", "/"),
+        "generated_from": _source_name(emitted_path),
         "blake2b": stamp,
         "entries": entries,
         "punycode": punycode,
@@ -412,10 +422,14 @@ def check_against_verified(catalog: dict, verified_path: Path) -> list:
     ]
 
 
-def main() -> int:
-    catalog = build_catalog()
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Probe the running Houdini build.")
+    ap.add_argument("--emitted", type=Path, default=EMITTED_JSON, help="emitted_node_types.json to read")
+    ap.add_argument("--out", type=Path, help="write this file instead of harness/notes")
+    args = ap.parse_args(argv)
+    catalog = build_catalog(args.emitted)
     build = catalog["houdini_version"]
-    out_fp = NOTES_DIR / f"verified_nodetype_catalog_{build}.json"
+    out_fp = args.out or NOTES_DIR / f"verified_nodetype_catalog_{build}.json"
     out_fp.parent.mkdir(parents=True, exist_ok=True)
     out_fp.write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
 

@@ -69,10 +69,10 @@ class _DetachedOutput:
         return ()
 
 
-def _run_on_main():
+def _run_on_main(build="22.0.400"):
     assert threading.get_ident() == threading.main_thread().ident
     assert not hou.isUIAvailable(), "This destructive probe is headless-only"
-    assert hou.applicationVersionString() == "22.0.400", "Probe is qualified only on Houdini 22.0.400"
+    assert hou.applicationVersionString() == build, "This probe was asked to run on Houdini " + build
     stage = hou.node("/stage")
     if stage is None:
         raise RuntimeError("No Solaris stage network")
@@ -195,9 +195,17 @@ def _run_on_main():
         assert stage.node(name) is None, "Owned test scope was not removed"
 
 
-def run():
+def run(build="22.0.400"):
     before = main_thread.main_thread_direct_stats()["count"]
-    report = main_thread.run_on_main(_run_on_main, label="probe:copernicus_lookdev")
+    # Evidence for a new build has to come before the product accepts it, so the
+    # builder's own build check is moved for this disposable process only.
+    product_build = solaris_lookdev.QUALIFIED_BUILD
+    solaris_lookdev.QUALIFIED_BUILD = build
+    try:
+        report = main_thread.run_on_main(lambda: _run_on_main(build), label="probe:copernicus_lookdev")
+    finally:
+        solaris_lookdev.QUALIFIED_BUILD = product_build
+    report["product_qualified_build"] = product_build
     after = main_thread.main_thread_direct_stats()["count"]
     assert after > before, "Real main-thread direct dispatch did not execute"
     report["real_run_on_main_calls"] = after - before
@@ -211,6 +219,9 @@ def run():
 
 
 if __name__ == "__main__":
-    result = run()
+    import argparse
+    parser = argparse.ArgumentParser(description="Headless Copernicus lookdev probe")
+    parser.add_argument("--build", default="22.0.400", help="the Houdini build this must run on")
+    result = run(parser.parse_args().build)
     print(json.dumps(result, indent=2, sort_keys=True))
     print("PASS: fixed Copernicus lookdev build, preservation, cleanup and USD negative controls")

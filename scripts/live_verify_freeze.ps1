@@ -14,10 +14,12 @@
 # Exit code: 0 if the F5a probe completed (its own PASS/FAIL/UNKNOWN lines
 # are the verdicts to read). F1 verdicts appear in the GUI shell output.
 
+param([string]$Build = '22.0.400')
+
 $ErrorActionPreference = 'Stop'
 
 $repo   = 'C:\Users\User\SYNAPSE'
-$hy22   = 'C:\Program Files\Side Effects Software\Houdini 22.0.400\bin\hython.exe'
+$hy22   = "C:\Program Files\Side Effects Software\Houdini $Build\bin\hython.exe"
 $logDir = Join-Path $repo 'harness\notes\preflight_logs'
 $stamp  = Get-Date -Format 'yyyy-MM-dd_HHmmss'
 $log    = Join-Path $logDir "freeze_verify_$stamp.log"
@@ -31,7 +33,7 @@ if (-not (Test-Path $hy22)) {
     exit 1
 }
 
-"`n==[ F5a — render offload probe (hython 22.0.400) ]==" |
+"`n==[ F5a — render offload probe (hython $Build) ]==" |
     Tee-Object -FilePath $log -Append
 & $hy22 (Join-Path $repo 'harness\notes\probe_render_offload.py') 2>&1 |
     Tee-Object -FilePath $log -Append
@@ -39,7 +41,7 @@ if (-not (Test-Path $hy22)) {
 "`n==[ F1 — update-mode sandwich probe (GUI-only) ]==" |
     Tee-Object -FilePath $log -Append
 @"
-F1 needs a Houdini 22.0.400 GUI session. In its Python shell (Windows >
+F1 needs a Houdini $Build GUI session. In its Python shell (Windows >
 Python Shell), with any scene open, run ONE line:
 
     exec(open(r"$repo\harness\notes\probe_update_mode_sandwich.py", encoding="utf-8").read())

@@ -30,6 +30,7 @@ visited. Doc coverage is recorded in a ``docs_join`` block per file and in
 RUN (after scripts/build_node_catalog.py):
 
     python scripts/catalog_docs_join.py
+    python scripts/catalog_docs_join.py --build 22.0.400
     python scripts/catalog_docs_join.py --dir rag/catalog/h22.0.400 --cache "<help cache>"
 
 DETERMINISM: sorted iteration, verbatim copy, no wall-clock stamp.
@@ -42,7 +43,8 @@ import sys
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[1]
-DEFAULT_CATALOG = _REPO / "rag" / "catalog" / "h22.0.400"
+CATALOG_ROOT = _REPO / "rag" / "catalog"
+DEFAULT_CATALOG = CATALOG_ROOT / "h22.0.400"
 DEFAULT_CACHE = Path(
     "C:/Users/User/OneDrive/Documents/houdini22.0/config/Help/cache"
 )
@@ -205,6 +207,8 @@ def main() -> int:
     while i < len(argv):
         if argv[i] == "--dir" and i + 1 < len(argv):
             catalog_dir = Path(argv[i + 1]); i += 1
+        elif argv[i] == "--build" and i + 1 < len(argv):
+            catalog_dir = CATALOG_ROOT / ("h" + argv[i + 1]); i += 1
         elif argv[i] == "--cache" and i + 1 < len(argv):
             cache_root = Path(argv[i + 1]); i += 1
         i += 1

@@ -369,16 +369,38 @@ def _clean_outputs() -> None:
         f.unlink()
 
 
-def build(vendor: Path = VENDOR, write: bool = True) -> dict:
+def sources_for(houdini_build: str) -> tuple[Path, Path, Path]:
+    """(symbol table, node catalogue, node corpus) for one Houdini build. Fails
+    naming the source when one is absent or was made on another build."""
+    data, major = SYMBOL_TABLE.parent, houdini_build.split(".")[0]
+    exact = data / f"h{houdini_build}_symbol_table.json"
+    table = exact if exact.is_file() else data / f"h{major}_symbol_table.json"
+    catalog = NODE_CATALOG.with_name("h" + houdini_build)
+    corpus = NODE_CORPUS.with_name(f"h{major}_nodes.json")
+    for path, key in ((table, "houdini_version"), (catalog / "_manifest.json", "build"), (corpus, "build")):
+        try:
+            stamp = json.loads(path.read_text(encoding="utf-8")).get(key)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"guides: {path} is not readable for Houdini {houdini_build}: {exc}") from exc
+        if stamp != houdini_build:
+            raise SystemExit(f"guides: {path} was made on Houdini {stamp}, not {houdini_build}")
+    return table, catalog, corpus
+
+
+def build(vendor: Path = VENDOR, write: bool = True, houdini_build: str = BUILD) -> dict:
     tool_map = json.loads(TOOL_MAP.read_text(encoding="utf-8"))
     tools = tool_entries(tool_map)
-    resolver = Resolver(load_symbols(), load_catalog(), load_datasheet())
+    if houdini_build == BUILD:
+        table, catalog, corpus = SYMBOL_TABLE, NODE_CATALOG, NODE_CORPUS
+    else:
+        table, catalog, corpus = sources_for(houdini_build)
+    resolver = Resolver(load_symbols(table), load_catalog(catalog), load_datasheet(corpus))
     if write:
         CORPUS_OUT.mkdir(parents=True, exist_ok=True)
         QUARANTINE_OUT.mkdir(parents=True, exist_ok=True)
         _clean_outputs()
     guides = sorted(vendor.glob("*.md"))
-    report = {"build": BUILD, "corpus": {}, "quarantine": {}, "tool_refs": [], "drops": [],
+    report = {"build": houdini_build, "corpus": {}, "quarantine": {}, "tool_refs": [], "drops": [],
               "counts": {}}
     n_corpus = n_quar = n_chunks = 0
     for path in guides:
@@ -392,6 +414,8 @@ def build(vendor: Path = VENDOR, write: bool = True) -> dict:
                 write_quarantine(r["name"], r["unresolved"])
         else:
             n_corpus += 1
+            for chunk in r["chunks"]:
+                chunk["build"] = houdini_build
             n_chunks += len(r["chunks"])
             report["corpus"][r["name"]] = len(r["chunks"])
             if write:
@@ -410,8 +434,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Ingest the 31 fxhoudinimcp workflow guides (Target 2)")
     ap.add_argument("--build", action="store_true", help="write corpus + quarantine + report")
     ap.add_argument("--dry-run", action="store_true", help="report only, write nothing")
+    ap.add_argument("--houdini-build", default=BUILD, help="Houdini build to ground against (default %(default)s)")
     a = ap.parse_args(argv)
-    rep = build(write=not a.dry_run)
+    rep = build(write=not a.dry_run, houdini_build=a.houdini_build)
     c = rep["counts"]
     print(f"guides: {c['total']} | corpus {c['corpus']} ({c['chunks']} chunks) | "
           f"quarantine {c['quarantine']} | tool rewrites {c['tool_rewrites']} | drops {c['tool_drops']}")

@@ -46,6 +46,7 @@ also imports cleanly on stock Python for the pure test suite.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -265,6 +266,15 @@ def _collect_targets(hou, emitted_path: Path, errors: list) -> dict:
 # Catalog assembly
 # ---------------------------------------------------------------------------
 
+def _source_name(path) -> str:
+    """Repo-relative when inside the repo; a file elsewhere keeps only its name."""
+    path = Path(path)
+    try:
+        return path.resolve().relative_to(_REPO).as_posix()
+    except ValueError:
+        return path.name
+
+
 def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
     import hou
 
@@ -329,7 +339,7 @@ def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
         "blake2b": stamp,
         "generated": {
             "by": "host/introspect_connectivity.py",
-            "from": str(Path(emitted_path).relative_to(_REPO)).replace("\\", "/"),
+            "from": _source_name(emitted_path),
             "note": ("deterministic: no wall-clock stamp — a second run on the "
                      "same build must be byte-identical (the U.1 determinism pin)"),
         },
@@ -339,10 +349,14 @@ def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
     }
 
 
-def main() -> int:
-    catalog = build_catalog()
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Probe the running Houdini build.")
+    ap.add_argument("--emitted", type=Path, default=EMITTED_JSON, help="emitted_node_types.json to read")
+    ap.add_argument("--out", type=Path, help="write this file instead of harness/notes")
+    args = ap.parse_args(argv)
+    catalog = build_catalog(args.emitted)
     build = catalog["houdini_version"]
-    out_fp = NOTES_DIR / f"verified_connectivity_{build}.json"
+    out_fp = args.out or NOTES_DIR / f"verified_connectivity_{build}.json"
     out_fp.parent.mkdir(parents=True, exist_ok=True)
     out_fp.write_text(
         json.dumps(catalog, sort_keys=True, ensure_ascii=False, indent=1) + "\n",

@@ -18,7 +18,8 @@ Recipe payload dicts (``payload_template={"type": "colorcorrect", ...}`` under
 AST walk) — they name node types as data, which the createNode scan never
 sees (CTO B6: the phantom ``grade`` hid there).
 
-Every harvested type is then audited against ``rag/catalog/h22.0.400/``:
+Every harvested type is then audited against ``rag/catalog/h<build>/``
+(``--build``, default 22.0.400):
 ``phantom`` = resolves in no category; ``deprecated`` = deprecated in every
 category it resolves in, or emitted via ``stage.createNode`` while Lop.json
 marks it deprecated (the ``karma`` LOP). ``--check`` and regeneration both
@@ -42,6 +43,7 @@ USAGE
 
 from __future__ import annotations
 
+import argparse
 import ast
 import json
 import re
@@ -80,7 +82,9 @@ _LOP_CREATE_NODE = re.compile(r"\bstage\.createNode\(\s*([\"'])([A-Za-z0-9_:.]+)
 _RECIPE_ROOT = _PKG / "synapse" / "routing"
 _NODE_TYPE_CHARS = re.compile(r"^[A-Za-z0-9_:.]+$")
 
-CATALOG_DIR = _PROJECT_ROOT / "rag" / "catalog" / "h22.0.400"
+DEFAULT_BUILD = "22.0.400"
+CATALOG_ROOT = _PROJECT_ROOT / "rag" / "catalog"
+CATALOG_DIR = CATALOG_ROOT / f"h{DEFAULT_BUILD}"
 # Catalog files that are not ``{types: {...}}`` category dumps.
 _NON_CATEGORY_FILES = frozenset({"_audit.json", "_docs_report.json", "_manifest.json",
                                  "apex_callbacks.json"})
@@ -317,22 +321,32 @@ def _print_audit(violations: list) -> None:
 
 
 def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description="Extract and audit the node types SYNAPSE emits.")
+    ap.add_argument("--check", action="store_true", help="verify only, write nothing")
+    ap.add_argument("--build", default=DEFAULT_BUILD, help="audit against rag/catalog/h<BUILD>")
+    ap.add_argument("--catalog", type=Path, help="audit against this catalogue folder instead")
+    ap.add_argument("--out", type=Path, default=OUTPUT)
+    args = ap.parse_args(argv)
+    catalog_dir, output = args.catalog or CATALOG_ROOT / f"h{args.build}", args.out
+    if not load_catalog_index(catalog_dir):
+        print(f"NO CATALOGUE: {catalog_dir} (run scripts/build_node_catalog.py on {args.build})")
+        return 2
     payload = build_payload()
     text = render(payload)
-    violations = audit_tree()
-    if "--check" in argv:
-        if not OUTPUT.exists():
-            print(f"MISSING: {OUTPUT}")
+    violations = audit_tree(catalog_dir=catalog_dir)
+    if args.check:
+        if not output.exists():
+            print(f"MISSING: {output}")
             return 1
-        committed = json.loads(OUTPUT.read_text(encoding="utf-8"))
+        committed = json.loads(output.read_text(encoding="utf-8"))
         same = committed.get("entries") == payload["entries"]
         print(f"CHECK: entries {'match' if same else 'DRIFTED'} "
               f"({len(payload['entries'])} scanned vs {len(committed.get('entries', []))} committed)")
         _print_audit(violations)
         return 0 if same and not violations else 1
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(text, encoding="utf-8")
-    print(f"WROTE: {len(payload['entries'])} node types -> {OUTPUT}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(text, encoding="utf-8")
+    print(f"WROTE: {len(payload['entries'])} node types -> {output}")
     _print_audit(violations)
     return 0 if not violations else 1
 

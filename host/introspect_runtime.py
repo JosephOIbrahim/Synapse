@@ -17,9 +17,10 @@ class-level callables + SWIG namespace instances owned by the root
 (``hou.undos``, ``hou.hipFile``, ``hou.hda`` ...; CTO B2 2026-09-05), no
 deeper — cycle-guarded (visited set), dunder/_private skipped, hard node cap
 (USD's binding graph is large and cyclic). Writes a version-stamped,
-BLAKE2b-checksummed JSON table to the committed package data dir (so the
+BLAKE2b-checksummed JSON table (``--out FILE``, else the committed package data
+dir; another build's per-major table is never overwritten) so the
 authority travels to CI / headless / stock python where ``hou`` and the
-gitignored ``.synapse`` store are both absent).
+gitignored ``.synapse`` store are both absent.
 
 HEADLESS CAVEAT: a hython run omits the GUI submodules (``hou.ui``, ``hou.qt``,
 ``hou.audio``, ``hou.desktop``, ``hou.viewportVisualizers``). The phantom lint
@@ -33,6 +34,7 @@ transport fails; a file run inside Houdini sidesteps it.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -115,6 +117,19 @@ def _data_path(major: int = 21) -> Path:
             / f"h{major}_symbol_table.json")
 
 
+def _default_out(build: str) -> Path:
+    """The per-major file, unless it already holds ANOTHER build's table: then
+    ``h<build>_symbol_table.json``, which scout prefers for that exact build."""
+    major_fp = _data_path(int(build.split(".")[0]))
+    try:
+        stamped = json.loads(major_fp.read_text(encoding="utf-8")).get("houdini_version")
+    except FileNotFoundError:
+        return major_fp
+    except (OSError, ValueError, AttributeError):
+        stamped = None      # unreadable: not provably ours, so not ours to replace
+    return major_fp if stamped == build else major_fp.with_name(f"h{build}_symbol_table.json")
+
+
 def build_table() -> dict:
     out: set[str] = set()
     visited: set[int] = set()
@@ -167,9 +182,12 @@ def build_table() -> dict:
     }
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Dump the live hou/pdg/pxr symbol table.")
+    ap.add_argument("--out", type=Path, help="write this file instead of the package data file")
+    args = ap.parse_args(argv)
     table = build_table()
-    out_fp = _data_path(int(table["houdini_version"].split(".")[0]))
+    out_fp = args.out or _default_out(table["houdini_version"])
     out_fp.parent.mkdir(parents=True, exist_ok=True)
     out_fp.write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
     sys.stdout.write(

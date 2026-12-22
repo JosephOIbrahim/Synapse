@@ -99,6 +99,8 @@ def main(argv: list) -> int:
     ap.add_argument("--baseline-encodings",
                     default=str(_NOTES / "verified_usdlux_encodings_21.0.671.json"))
     ap.add_argument("--out", default=str(_PROJECT_ROOT / ".claude" / "probe_delta.json"))
+    ap.add_argument("--emitted", type=Path, help="emitted_node_types.json to read (default: the package copy)")
+    ap.add_argument("--encodings-out", type=Path, help="write the light encodings here instead of harness/notes")
     args = ap.parse_args(argv)
 
     baseline_table = json.loads(Path(args.baseline_table).read_text(encoding="utf-8"))
@@ -118,7 +120,8 @@ def main(argv: list) -> int:
     # -- Probe 2: node types -------------------------------------------------
     print("probe 2/3: emitted node-type catalog")
     introspect_nodetypes = _load_host_module("introspect_nodetypes")
-    live_catalog = introspect_nodetypes.build_catalog()
+    live_catalog = introspect_nodetypes.build_catalog(
+        args.emitted or introspect_nodetypes.EMITTED_JSON)
     node_types = api_delta.diff_node_catalogs(baseline_catalog, live_catalog)
 
     # -- Probe 3: punycode ---------------------------------------------------
@@ -148,7 +151,7 @@ def main(argv: list) -> int:
     # Probe-generated encodings for the live build. NEVER overwrite an
     # existing curated file — on an identity run the committed ground truth
     # (verified_usdlux_encodings_21.0.671.json) stays byte-for-byte intact.
-    enc_fp = _NOTES / f"verified_usdlux_encodings_{report['live_build']}.json"
+    enc_fp = args.encodings_out or _NOTES / f"verified_usdlux_encodings_{report['live_build']}.json"
     if enc_fp.exists():
         print(f"  encodings file exists, left untouched: {enc_fp.name}")
     else:
