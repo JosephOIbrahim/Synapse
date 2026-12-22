@@ -1,0 +1,269 @@
+{
+ "objective": "5.105.9: SYNAPSE on Houdini 22.0.508, with add-ons that can drop out without holding it.",
+ "nodes": [
+  {
+   "id": "base",
+   "title": "The release starts from the published 5.105.8",
+   "role": "h22-gatewarden",
+   "group": "core",
+   "place": "cloud",
+   "needs": [],
+   "why": "Everything after this is measured against what artists already have.",
+   "check": "git merge-base --is-ancestor ${SYNAPSE_RELEASE_BASE} HEAD"
+  },
+  {
+   "id": "scene-read",
+   "title": "A scene with nodes is never reported empty",
+   "role": "h22-forge",
+   "group": "core",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "A filter that matched nothing was read as an empty scene.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_scene_filter_miss.py"
+  },
+  {
+   "id": "claims",
+   "title": "A change that did not happen is not reported as done",
+   "role": "h22-forge",
+   "group": "core",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "The model said an edit was made without calling a tool.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_claim_check_changes.py"
+  },
+  {
+   "id": "exact-build",
+   "title": "Data from one Houdini build is never used silently in another",
+   "role": "h22-forge",
+   "group": "core",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "Every later 22.0.508 answer depends on this rule.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_wiring_exact_build.py tests/test_catalog_running_build.py tests/test_lop_knowledge_exact_build.py tests/test_farm_build_match.py tests/test_saved_network_builds.py"
+  },
+  {
+   "id": "capture-tool",
+   "title": "The 22.0.508 capture tool works end to end on a stand-in",
+   "role": "cartographer",
+   "group": "core",
+   "place": "cloud",
+   "needs": [
+    "exact-build"
+   ],
+   "why": "A broken capture tool would waste the first slot on the PC.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_capture_houdini_build.py tests/test_generators_take_a_build.py"
+  },
+  {
+   "id": "capture-508",
+   "title": "Capture 22.0.508 itself",
+   "role": "cartographer",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "capture-tool"
+   ],
+   "why": "First contact with the real build: Python version, symbols, nodes, inputs.",
+   "check": "python harness/release-5.105.9/check.py captured ${CAPTURE_508} 22.0.508",
+   "timeout": 7200
+  },
+  {
+   "id": "data-508",
+   "title": "The 22.0.508 data is in the repository and stamped 22.0.508",
+   "role": "h22-docsurgeon",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "capture-508"
+   ],
+   "why": "Restores lookups, wiring checks and node facts on the new build.",
+   "check": "python harness/release-5.105.9/check.py data 22.0.508"
+  },
+  {
+   "id": "live-508",
+   "title": "The live tests pass in 22.0.508",
+   "role": "assayer",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "data-508",
+    "scene-read",
+    "claims"
+   ],
+   "why": "The main test build.",
+   "check": "python harness/release-5.105.9/check.py live ${HYTHON_508} 22.0.508 ${LIVE_508_XML} ${LIVE_BASE_XML}",
+   "timeout": 7200
+  },
+  {
+   "id": "live-429",
+   "title": "The live tests pass in 22.0.429",
+   "role": "assayer",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "data-508",
+    "scene-read",
+    "claims"
+   ],
+   "why": "The second build.",
+   "check": "python harness/release-5.105.9/check.py live ${HYTHON_429} 22.0.429 ${LIVE_429_XML} ${LIVE_BASE_XML}",
+   "timeout": 7200
+  },
+  {
+   "id": "support-flip",
+   "title": "Setup names 22.0.508 and 22.0.429, and 22.0.400 is gone",
+   "role": "h22-docsurgeon",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "live-508",
+    "live-429"
+   ],
+   "why": "A build is called tested only after it was tested.",
+   "check": "python harness/release-5.105.9/check.py support 22.0.508 22.0.429"
+  },
+  {
+   "id": "suite",
+   "title": "No test fails that did not fail before",
+   "role": "crucible",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "support-flip"
+   ],
+   "why": "The whole suite, compared by test name with the published release.",
+   "check": "python harness/release-5.105.9/check.py suite ${SUITE_BASE} ${SUITE_NOW}"
+  },
+  {
+   "id": "layout",
+   "title": "New networks build vertically, or horizontally when chosen",
+   "role": "flow-conductor",
+   "group": "optional",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "Every network type follows one remembered setting, and the artist's nodes stay put.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_layout_direction.py tests/test_layout_default.py tests/test_node_placement.py tests/test_generators_take_a_build.py"
+  },
+  {
+   "id": "flow",
+   "title": "Flow lays out a selection in the chosen direction",
+   "role": "flow-conductor",
+   "group": "optional",
+   "place": "cloud",
+   "needs": [
+    "layout"
+   ],
+   "why": "The button and the builds must read the same setting.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_network_flow.py tests/panel/test_flow_button.py"
+  },
+  {
+   "id": "organiser",
+   "title": "The organiser touches only nodes SYNAPSE made",
+   "role": "flow-conductor",
+   "group": "optional",
+   "place": "cloud",
+   "needs": [
+    "layout"
+   ],
+   "why": "Off by default, chosen by the owner for this release.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_network_organise.py tests/panel/test_organise_hook.py"
+  },
+  {
+   "id": "panel",
+   "title": "Approved panel updates, logo and button bubbles",
+   "role": "panel-design-warden",
+   "group": "optional",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "One shared width, the new wordmark, and bubbles that stay until dismissed.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/panel/test_shared_column.py tests/panel/test_wordmark.py tests/panel/test_bubble_pins.py"
+  },
+  {
+   "id": "small-fixes",
+   "title": "Redo wording and the script parm list",
+   "role": "seam-hunter",
+   "group": "optional",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "Small items that must not hold the move.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_manual_history.py tests/test_panel_python_node_gate.py"
+  },
+  {
+   "id": "layout-508",
+   "title": "Placement in real networks of every type, both directions",
+   "role": "assayer",
+   "group": "optional",
+   "place": "pc",
+   "needs": [
+    "layout",
+    "capture-508"
+   ],
+   "why": "Stand-ins cannot show how Houdini itself moves a node.",
+   "check": "${HYTHON_508} scripts/live_probes/probe_node_placement.py --out ${LAYOUT_REPORT_508}",
+   "timeout": 3600
+  },
+  {
+   "id": "panel-508",
+   "title": "The panel, Flow and organiser were looked at in 22.0.508",
+   "role": "panel-design-warden",
+   "group": "optional",
+   "place": "pc",
+   "needs": [
+    "panel",
+    "flow",
+    "organiser",
+    "layout-508",
+    "small-fixes"
+   ],
+   "why": "Includes one picture each of a TOP, a Copernicus and a material network built vertically.",
+   "check": "python harness/release-5.105.9/check.py files ${PANEL_PICTURES} top.png cop.png material.png panel.png flow.png"
+  },
+  {
+   "id": "render-check",
+   "title": "A finished render is checked on the GPU, or the CPU without one",
+   "role": "prospector",
+   "group": "optional",
+   "place": "pc",
+   "needs": [
+    "live-508"
+   ],
+   "why": "The worker exists and nothing calls it. The timing prototype is on the PC.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_render_check_after_render.py"
+  },
+  {
+   "id": "push",
+   "title": "Push to public master",
+   "role": "owner",
+   "group": "core",
+   "place": "owner",
+   "needs": [
+    "suite"
+   ],
+   "why": "Needs the owner's own yes.",
+   "check": ""
+  },
+  {
+   "id": "seat",
+   "title": "Install into the owner's Houdini",
+   "role": "owner",
+   "group": "core",
+   "place": "owner",
+   "needs": [
+    "push"
+   ],
+   "why": "Needs a separate yes.",
+   "check": ""
+  }
+ ]
+}
