@@ -44,9 +44,6 @@ class _Node:
     def parent(self):
         return None
 
-    def layoutChildren(self, *, items):
-        self.laid_out = tuple(items)
-
     def setUserData(self, *a):
         pass
 
@@ -61,6 +58,8 @@ def test_missing_material_parm_is_reported(monkeypatch):
     )
     monkeypatch.setattr(cv, "hou", fake_hou)
     monkeypatch.setattr(cv, "HOU_AVAILABLE", True)
+    placed = []
+    monkeypatch.setattr(cv, "place_nodes", placed.extend)
 
     result = cv.execute({
         "component_path": "/stage/comp",
@@ -71,5 +70,5 @@ def test_missing_material_parm_is_reported(monkeypatch):
 
     assert result["status"] == "created"
     assert result["parms_missed"] == ["componentmaterial.nope"]
-    assert [item.name() for item in comp.laid_out] == ["mat_a", "mat_b"]
-    assert mat.name() == "componentmaterial1" and mat not in comp.laid_out
+    assert [item.name() for item in placed] == ["mat_a", "mat_b"]
+    assert mat.name() == "componentmaterial1" and mat not in placed
