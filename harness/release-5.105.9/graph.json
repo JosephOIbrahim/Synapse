@@ -294,13 +294,26 @@
    "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_render_check_after_render.py"
   },
   {
+   "id": "ci",
+   "title": "GitHub's own test commands pass on the exact commit to push",
+   "role": "crucible",
+   "group": "core",
+   "place": "pc",
+   "needs": [
+    "suite"
+   ],
+   "why": "5.105.8 failed 86 tests on GitHub that no local run had shown: newer packages, one process, fixed order.",
+   "check": "python harness/release-5.105.9/ci_run.py ${CI_LOGS} ${CI_PYTHON_311} ${CI_PYTHON_314}",
+   "timeout": 7200
+  },
+  {
    "id": "push",
    "title": "Push to public master",
    "role": "owner",
    "group": "core",
    "place": "owner",
    "needs": [
-    "suite"
+    "ci"
    ],
    "why": "Needs the owner's own yes.",
    "check": ""
