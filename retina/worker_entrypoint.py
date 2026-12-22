@@ -241,6 +241,10 @@ def _run_fireflies(product: str, subimage: int, mask: str) -> Tuple[Dict[str, An
 
     The mask path is checked (:func:`_check_mask_path`) before the frame is read or
     any module that writes is imported, so an unsafe one is refused with no write.
+
+    ``backend="auto"``: the noise step runs on the card when this interpreter's cv2 is a
+    CUDA build and the card is free enough, else on the CPU. The check's ``backend``
+    extra says which. With the stock CPU wheel nothing of CUDA is loaded.
     """
     mask_path = mask_path_for(product, subimage) if mask == "beside_frame" else None
     if mask_path is not None:
@@ -250,7 +254,8 @@ def _run_fireflies(product: str, subimage: int, mask: str) -> Tuple[Dict[str, An
     from retina.frame_reader import read_frame
 
     rgb, info = read_frame(product, subimage=subimage)
-    result = fireflies(rgb, origin=info["origin"], reader=info["reader"], mask_path=mask_path)
+    result = fireflies(rgb, origin=info["origin"], reader=info["reader"], mask_path=mask_path,
+                       backend="auto")
     return firefly_check(result), result.get("mask_path")
 
 

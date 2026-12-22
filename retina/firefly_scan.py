@@ -127,6 +127,7 @@ from __future__ import annotations
 import math
 import numbers
 import os
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
 from .events import make_check
@@ -137,6 +138,11 @@ REC709_WEIGHTS = (0.2126, 0.7152, 0.0722)
 #: input's R, G, B with :data:`REC709_WEIGHTS`. The weights are applied to
 #: whatever the caller passed; nothing here checks that the input is Rec.709.
 LUMINANCE_BASIS = "rec709_weights"
+
+#: Where the noise step (module docstring, steps 2 and 3) may run. ``cpu`` is the
+#: reference. ``auto`` tries ``retina.fireflies_cuda`` and runs the CPU path when that
+#: declines or fails; the result's ``backend`` says which one ran and why.
+BACKENDS = ("cpu", "auto")
 
 
 class FirefliesUnavailable(T1Unavailable):
@@ -207,10 +213,24 @@ _LOCAL_CLIP = 4.0
 _MEAN_ABS_TO_SIGMA = 1.2533141
 # Isolation: a background trend counts only beyond this many sigmas (step 5).
 _TREND_NOISE = 3.0
+# Per-pixel numpy work on a frame at least this big is split into rows over threads.
+_THREAD_PIXELS = 1_000_000
 
 
 def _r(x):
     return round(float(x), 6)
+
+
+def _by_rows(shape, fn):
+    """``fn(rows)`` over slices that cover ``shape[0]``, on threads for a large frame;
+    the list of what it returned. For work where no pixel depends on another."""
+    height, width = shape[:2]
+    workers = min(16, os.cpu_count() or 1, height)
+    if height * width < _THREAD_PIXELS or workers < 2:
+        return [fn(slice(0, height))]
+    edges = [height * i // workers for i in range(workers + 1)]
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(fn, [slice(a, b) for a, b in zip(edges, edges[1:])]))
 
 
 def _mad_sigma(np, values):
@@ -229,6 +249,7 @@ def fireflies(
     mask_path=None,
     origin=None,
     reader=None,
+    backend="cpu",
 ):
     """Firefly report for ``img`` (float HxWx3 linear RGB).
 
@@ -259,6 +280,9 @@ def fireflies(
     (``retina.frame_reader.READER_ID`` for its ``read_frame``), or ``None``
     when the caller passed an array and named no reader.
 
+    ``backend`` is one of :data:`BACKENDS`. The result's ``backend`` is
+    ``{"noise": "cuda"|"cpu", "reason": <why auto used the CPU, or None>}``.
+
     When the noise cannot be estimated (lit pixels exist but are too few, see
     the module docstring) ``inconclusive`` is True, ``note`` says why, and
     ``count``, ``pixel_count``, ``sigma``, ``threshold`` and ``worst`` are
@@ -276,24 +300,32 @@ def fireflies(
         raise ValueError(f"threshold_sigma must be above 0, got {threshold_sigma}")
     if max_blob_area < 1:
         raise ValueError(f"max_blob_area must be at least 1, got {max_blob_area}")
+    if backend not in BACKENDS:
+        raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
     if origin is not None:
         try:
             ox, oy = (int(v) for v in origin)
         except (TypeError, ValueError):
             raise ValueError(f"origin must be two integers (x, y), got {origin!r}") from None
     arr = _check_rgb(np, img)
-    finite = np.isfinite(arr).all(axis=2)
-    nonfinite = int(finite.size - int(finite.sum()))
-    if nonfinite:
+    nonfinite = 0
+    if not all(_by_rows(arr.shape, lambda rows: bool(np.isfinite(arr[rows]).all()))):
+        finite = np.isfinite(arr).all(axis=2)
+        nonfinite = int(finite.size - int(finite.sum()))
         arr = np.where(finite[:, :, None], arr, np.float32(0.0)).astype(np.float32)
     height, width = arr.shape[:2]
 
-    lum = np.ascontiguousarray(_luminance(np, arr), dtype=np.float32)
+    lum = np.empty((height, width), dtype=np.float32)
+
+    def luminance_rows(rows):
+        lum[rows] = _luminance(np, arr[rows])
+
+    _by_rows(lum.shape, luminance_rows)
     local = cv2.medianBlur(lum, 5)
-    residual = lum - local
-    lit = local > 0
-    n_lit = int(lit.sum())
-    n_black = int(lit.size - n_lit)
+    residual = np.empty_like(lum)
+    _by_rows(lum.shape, lambda rows: np.subtract(lum[rows], local[rows], out=residual[rows]))
+    noise, ran = _noise_step(np, cv2, lum, local, residual, threshold_sigma, backend)
+    n_lit, n_black, levels = noise["n_lit"], noise["n_black"], noise["levels"]
     base = {
         "width": int(width),
         "height": int(height),
@@ -303,20 +335,9 @@ def fireflies(
         "origin": None if origin is None else [ox, oy],
         "luminance_basis": LUMINANCE_BASIS,
         "reader": None if reader is None else str(reader),
+        "backend": ran,
     }
-    # Live pixels carry noise. Flat: the pixel and its 8 neighbours are one
-    # exact value (3x3, not 5x5: see the module docstring, step 2). Smooth:
-    # every residual in the 3x3 is within _SMOOTH_REL of the local median (a
-    # noise-free gradient). Neither may feed a noise estimate, so a constant
-    # or graded backdrop cannot zero the sigma of the object it surrounds.
-    k3 = np.ones((3, 3), dtype=np.uint8)
-    flat = cv2.dilate(lum, k3) == cv2.erode(lum, k3)
-    smooth = cv2.dilate(np.abs(residual), k3) <= np.float32(_SMOOTH_REL) * local
-    est = lit & ~flat & ~smooth
-    levels, lit_px_sigma = _stop_sigmas(
-        np, residual[lit], local[lit], residual[est], local[est]
-    )
-    if n_lit and lit_px_sigma is None:
+    if noise["sigma_px"] is None:
         return _inconclusive(
             base,
             {
@@ -333,21 +354,11 @@ def fireflies(
             f"{n_lit} lit pixels (5x5 median above 0) and no stop holds "
             f"{_MIN_NOISE_PIXELS} of them: their noise cannot be estimated",
         )
-    ref = est if int(est.sum()) >= _MIN_NOISE_PIXELS else lit
-    lit_sigma = max(_mad_sigma(np, residual[ref]), _SIGMA_FLOOR)
-    black_sigma = max(_mad_sigma(np, residual[~lit]), _SIGMA_FLOOR)
-    sigma_px = np.full(lum.shape, np.float32(black_sigma), dtype=np.float32)
-    n_local = 0
-    if n_lit:
-        sigma_px[lit] = lit_px_sigma
-        n_local = _local_sigmas(np, cv2, residual, local, lit, est, sigma_px)
-        # Detection never trusts a sigma under one half-float step of the
-        # level (_SMOOTH_REL): a residual that small is not noise, so
-        # it is no evidence of a firefly either.
-        sigma_px[lit] = np.maximum(sigma_px[lit], np.float32(_SMOOTH_REL) * local[lit])
+    lit_sigma, black_sigma = noise["lit_sigma"], noise["black_sigma"]
+    sigma_px, n_local = noise["sigma_px"], noise["n_local"]
     sigma = lit_sigma if n_lit else black_sigma
     thresh_px = np.float32(threshold_sigma) * sigma_px
-    candidates = (residual > thresh_px).astype(np.uint8)
+    candidates = noise["candidates"]
 
     n_labels, labels, stats, _ = cv2.connectedComponentsWithStats(
         candidates, connectivity=8, ltype=cv2.CV_32S
@@ -461,6 +472,92 @@ def fireflies(
     return result
 
 
+def _noise_step(np, cv2, lum, local, residual, threshold_sigma, backend):
+    """The noise step on the backend asked for: ``(step, ran)``.
+
+    ``step`` is :func:`_noise_cpu`'s dict and ``ran`` the result's ``backend``. The card
+    is an optimisation and the CPU path the reference, so under ``auto`` anything that
+    goes wrong on the card, an unexpected exception included, ends in the CPU path with
+    the reason recorded."""
+    reason = None
+    if backend == "auto":
+        try:
+            from .fireflies_cuda import noise_step
+
+            step = noise_step(np, cv2, lum, local, threshold_sigma)
+            return step, {"noise": "cuda", "reason": None}
+        except T1Unavailable as exc:
+            reason = str(exc)
+        except Exception as exc:  # noqa: BLE001 - recorded, and the CPU path answers
+            reason = f"{type(exc).__name__}: {exc}"
+    step = _noise_cpu(np, cv2, lum, local, residual, threshold_sigma)
+    return step, {"noise": "cpu", "reason": reason}
+
+
+def _noise_cpu(np, cv2, lum, local, residual, threshold_sigma):
+    """Module docstring steps 2 and 3, the reference: ``n_lit``, ``n_black``, ``levels``,
+    ``lit_sigma``, ``black_sigma``, ``sigma_px`` (a sigma for every pixel), ``n_local``
+    and ``candidates`` (non-zero where the residual clears the threshold). When the noise
+    cannot be estimated the sigmas and ``candidates`` are None."""
+    lit = local > 0
+    n_lit = int(lit.sum())
+    n_black = int(lit.size - n_lit)
+    step = {"n_lit": n_lit, "n_black": n_black, "levels": [], "lit_sigma": None,
+            "black_sigma": None, "sigma_px": None, "n_local": 0, "candidates": None}
+    # Live pixels carry noise. Flat: the pixel and its 8 neighbours are one
+    # exact value (3x3, not 5x5: see the module docstring, step 2). Smooth:
+    # every residual in the 3x3 is within _SMOOTH_REL of the local median (a
+    # noise-free gradient). Neither may feed a noise estimate, so a constant
+    # or graded backdrop cannot zero the sigma of the object it surrounds.
+    k3 = np.ones((3, 3), dtype=np.uint8)
+    flat = cv2.dilate(lum, k3) == cv2.erode(lum, k3)
+    smooth = cv2.dilate(np.abs(residual), k3) <= np.float32(_SMOOTH_REL) * local
+    est = lit & ~flat & ~smooth
+    levels, lit_px_sigma = _stop_sigmas(
+        np, residual[lit], local[lit], residual[est], local[est]
+    )
+    step["levels"] = levels
+    if n_lit and lit_px_sigma is None:
+        return step
+    ref = est if int(est.sum()) >= _MIN_NOISE_PIXELS else lit
+    lit_sigma = max(_mad_sigma(np, residual[ref]), _SIGMA_FLOOR)
+    black_sigma = max(_mad_sigma(np, residual[~lit]), _SIGMA_FLOOR)
+    sigma_px = np.full(lum.shape, np.float32(black_sigma), dtype=np.float32)
+    n_local = 0
+    if n_lit:
+        sigma_px[lit] = lit_px_sigma
+        n_local = _local_sigmas(np, cv2, residual, local, lit, est, sigma_px)
+        # Detection never trusts a sigma under one half-float step of the
+        # level (_SMOOTH_REL): a residual that small is not noise, so
+        # it is no evidence of a firefly either.
+        sigma_px[lit] = np.maximum(sigma_px[lit], np.float32(_SMOOTH_REL) * local[lit])
+    thresh_px = np.float32(threshold_sigma) * sigma_px
+    candidates = (residual > thresh_px).astype(np.uint8)
+    step.update(lit_sigma=lit_sigma, black_sigma=black_sigma, sigma_px=sigma_px,
+                n_local=n_local, candidates=candidates)
+    return step
+
+
+def _levels(stops, own):
+    """``(levels, source)`` for ``stops`` (``(stop, pixels)``, ascending) and the sigmas
+    ``own`` of the stops that have enough pixels. ``source`` maps each stop to the one
+    whose sigma it uses: itself, else the nearest in ``own``, None when that is empty."""
+    levels, source = [], {}
+    for stop, n in stops:
+        # Nearest estimated stop; on a tie the brighter one (larger key).
+        src = stop if stop in own else min(own, key=lambda s: (abs(s - stop), -s), default=None)
+        source[stop] = src
+        levels.append(
+            {
+                "stop": int(stop),
+                "pixels": int(n),
+                "sigma": None if src is None else _r(own[src]),
+                "borrowed_from": None if src is None or src == stop else int(src),
+            }
+        )
+    return levels, source
+
+
 def _stop_sigmas(np, res, loc, eres, eloc):
     """Per-stop MAD sigmas for the lit pixels (``res`` and ``loc`` 1-D, loc > 0).
 
@@ -489,27 +586,10 @@ def _stop_sigmas(np, res, loc, eres, eloc):
             if g.size < _MIN_NOISE_PIXELS:
                 g = groups[i]  # too few live pixels: the whole stop
             own[stop] = max(_mad_sigma(np, g), _SIGMA_FLOOR)
-    levels = []
-    sig = np.zeros(len(uniq), dtype=np.float32)
-    for i, (stop, n) in enumerate(zip(uniq.tolist(), counts.tolist())):
-        if stop in own:
-            src = stop
-        elif own:
-            # Nearest estimated stop; on a tie the brighter one (larger key).
-            src = min(own, key=lambda s: (abs(s - stop), -s))
-        else:
-            src = None
-        sig[i] = own[src] if src is not None else 0.0
-        levels.append(
-            {
-                "stop": int(stop),
-                "pixels": int(n),
-                "sigma": _r(own[src]) if src is not None else None,
-                "borrowed_from": None if src == stop else (None if src is None else int(src)),
-            }
-        )
+    levels, source = _levels(list(zip(uniq.tolist(), counts.tolist())), own)
     if not own:
         return levels, None
+    sig = np.array([own[source[stop]] for stop in uniq.tolist()], dtype=np.float32)
     return levels, sig[inverse.reshape(-1)]
 
 
@@ -667,7 +747,8 @@ def firefly_check(result: Dict[str, Any], *, name: str = "firefly_scan") -> Dict
     ``array_position`` (``[x, y]`` of ``worst`` in the array, or None),
     ``origin``, ``threshold_sigma``, ``sigma``, ``mask_path``,
     ``luminance_basis`` and ``reader`` (the owner's ruling QC-Q1: the basis
-    and the reader ride as check extras), and ``nonfinite_pixels`` (None
+    and the reader ride as check extras), ``backend`` (which backend ran the
+    noise step, and why ``auto`` used the CPU), and ``nonfinite_pixels`` (None
     when the result does not say, or says something that is not a whole
     number >= 0: a string, NaN/Inf, a negative, a bool or a non-integer
     float reads None, makes the verdict None, and never reaches the detail
@@ -777,5 +858,6 @@ def firefly_check(result: Dict[str, Any], *, name: str = "firefly_scan") -> Dict
         mask_path=result.get("mask_path"),
         luminance_basis=result.get("luminance_basis"),
         reader=result.get("reader"),
+        backend=result.get("backend"),
         nonfinite_pixels=nonfinite,
     )
