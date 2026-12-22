@@ -59,3 +59,10 @@ def test_checks_fail_on_exit_code_missing_value_and_missing_program():
     assert g.run_check(job("a", check="python ${NOT_SET_509}"), {})["exit"] == 2
     assert g.run_check(job("a", check="no-such-program-509"))["exit"] == 127
     assert g.run_check(job("a"))["exit"] == 0
+
+
+def test_a_run_where_every_test_was_skipped_is_not_a_pass(tmp_path):
+    (tmp_path / "test_a.py").write_text("import pytest\n\ndef test_a():\n    pytest.skip('no Qt')\n",
+                                        encoding="utf-8")
+    check = "python -m pytest -q -p no:cacheprovider -o addopts= '%s'" % tmp_path.as_posix()
+    assert g.run_check(job("a", check=check))["exit"] == 5

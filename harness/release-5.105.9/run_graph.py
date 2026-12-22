@@ -112,7 +112,9 @@ def run_check(job, env=None):
     try:
         done = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=job.get("timeout", 1800))
-        code, text = done.returncode, done.stdout + done.stderr
+        code, text = done.returncode, done.stderr + done.stdout
+        if code == 0 and "pytest" in argv and " passed" not in done.stdout:
+            code = 5                         # every test was skipped: nothing was checked
     except subprocess.TimeoutExpired:
         code, text = 124, "timed out"
     except OSError as exc:
