@@ -165,6 +165,22 @@ What this does not settle: nothing calls the detector and no tool is registered 
 
 ---
 
+## Owner answer (2026-12-22): the firefly scan's noise step
+
+**Source:** Joe's answer in the project thread, 2026-12-22. The question, verbatim: "should the GPU render check go into .9? I recommend yes, with step 1 starting once the .8 tests finish." Step 1, from the same message, verbatim: "Turn my test version into real code that falls back to CPU. The GPU build of OpenCV exists only on your PC." Joe, verbatim: "yes, with step 1 starting once the .8 tests finish."
+
+| Item | Settled as | Basis |
+|---|---|---|
+| A second CUDA operation | The noise step of `retina/firefly_scan.py` may run on CUDA, in `retina/fireflies_cuda.py` | Joe's answer |
+| Fallback | The firefly scan falls back to the CPU path when the card cannot run it | Joe's answer |
+| Mode | The worker calls the scan with `auto`. The result and the check carry `backend`: which backend ran the noise step and, when it was the CPU, why. Every other caller keeps the default, `cpu` | The implementer's reading of "falls back to CPU" against "Backend modes" below, which had not proposed `auto` for the first slice |
+
+Unchanged: the CPU path is the reference, the backend is worker-only, and the change-mask chain still never falls back. Nothing of CUDA loads with the stock CPU wheel.
+
+Not settled here: whether any of this joins the host installer payload. "Placement constraint" (Context) and Refused Site 9 still say no. The question put to Joe on 2026-12-22 is open.
+
+---
+
 ## Decision
 
 **RETINA T1 may gain an optional OpenCV 5.1 CUDA execution backend for a small, named set of classical measurement operations. It runs only inside the out-of-process worker, behind RETINA's existing tri-state contract. The CPU path stays the reference. Copernicus keeps its production image-processing role and its place in the independent COP-vs-OpenCV oracle. The backend grants no verdict any mutation authority.**
