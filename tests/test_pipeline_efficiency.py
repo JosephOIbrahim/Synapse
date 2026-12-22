@@ -482,12 +482,13 @@ class TestBatchCommands:
         result = handler._handle_batch_commands(payload)
         assert result["statuses"] == ["ok", "error", "ok"]
 
-    def test_batch_atomic_calls_undo(self, monkeypatch):
+    def test_batch_atomic_calls_undo(self):
         """atomic=True wraps in undo group context manager."""
         handler = self._make_handler()
-        # monkeypatch, never a raw assignment: under hython _handlers_hou.undos
+        # patch.object, never a raw assignment: under hython _handlers_hou.undos
         # is real hou.undos, and a leaked mock group fails later hython tests.
-        monkeypatch.setattr(_handlers_hou.undos, "group", MagicMock())
+        # Not monkeypatch: pytest 9.2 undoes it on a mock by deleting the
+        # attribute, and the shared stand-in then has no group for later tests.
 
         payload = {
             "commands": [
@@ -495,10 +496,11 @@ class TestBatchCommands:
             ],
             "atomic": True,
         }
-        with patch.object(handlers_mod, "HOU_AVAILABLE", True):
+        with patch.object(handlers_mod, "HOU_AVAILABLE", True), \
+                patch.object(_handlers_hou.undos, "group", MagicMock()) as group:
             handler._handle_batch_commands(payload)
 
-        _handlers_hou.undos.group.assert_called_once_with("synapse_batch")
+        group.assert_called_once_with("synapse_batch")
 
     def test_batch_default_payload(self):
         """Commands without payload key get empty dict."""
