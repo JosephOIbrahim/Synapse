@@ -45,7 +45,7 @@ library**.
 From the SYNAPSE checkout, using Python with SQLite FTS5:
 
 ```powershell
-python scripts/update_sidefx_library.py --root 'G:/HOUDINI22/_CORPUS' --hfs 'C:/Program Files/Side Effects Software/Houdini 22.0.400' --workers 8 --connect
+python scripts/update_sidefx_library.py --root 'G:/HOUDINI22/_CORPUS' --hfs 'C:/Program Files/Side Effects Software/Houdini <your build>' --workers 8 --connect
 ```
 
 This inventories every installed ZIP and loose `.txt` help page, preserves the

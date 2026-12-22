@@ -2,7 +2,17 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## Unreleased - Panel: one column, a readable logo
+## Unreleased - Houdini 22.0.508, honest replies and steady layouts
+
+Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, with its limits, is
+[docs/releases/v5.105.9.md](docs/releases/v5.105.9.md).
+
+- **Render Farm.** Earlier versions could drop KineFX or APEX nodes and still report a frame as
+  complete. The worker now loads them, and refuses a scene it cannot load in full.
+- **Replies.** A search with no match no longer reads as an empty scene, a "Done" with no call behind
+  it gets a warning, and one refused Exposure edit no longer stops the rest of a build.
+- **Layout.** Adding a node no longer moves existing ones. One remembered direction, vertical by
+  default. Flow lays out selected nodes; the organiser is off by default.
 
 - **One column.** The header, chat, turn receipt, prompt and navigation share the same left and
   right edges at every dock width. A wide dock centres that column instead of stretching the prompt

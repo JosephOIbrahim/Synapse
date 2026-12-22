@@ -1,7 +1,7 @@
 # RSI Stage 0: checked experience on request
 
 Stage 0 is a development scaffold for one fixed `copernicus_lookdev` workflow
-on Houdini 22.0.400, built on the v5.67.1 runtime. It preserves a checked
+on Houdini 22.0.508. It was first built on 22.0.400 with the v5.67.1 runtime. It preserves a checked
 procedure and returns it when explicitly requested in a matching environment.
 This is the first piece of the artist-controlled assistance described in
 [INTENT.md](../../INTENT.md).
@@ -70,7 +70,7 @@ existing project memory.
 
 First retain a real report from
 [`probe_rsi_stage0.py`](../../scripts/live_probes/probe_rsi_stage0.py). Run that
-probe in a fresh headless Houdini 22.0.400 subprocess with isolated preferences,
+probe with `--build 22.0.508` in a fresh headless Houdini 22.0.508 subprocess with isolated preferences,
 temporary files, SYNAPSE logs/ledger, and an enforced timeout. The qualification
 run used a 120-second subprocess timeout. The probe rejects GUI use, a nonempty
 Solaris network, an unsupported build, or execution outside the main thread.
@@ -148,7 +148,11 @@ material binding, UVs, texture sources, camera, and render settings. **Texture
 pixels were not measured, and rendered appearance was not checked.** A matched
 procedure retains those limits in its explanation.
 
-Qualification used a real Houdini 22.0.400 producer, followed by record and exact
+The producer was run again on headless Houdini 22.0.508 for 5.105.9 and its report
+passed the record check. Records made on 22.0.400 stay readable but are not offered
+on 22.0.508. The rest of this section describes the first qualification.
+
+That qualification used a real Houdini 22.0.400 producer, followed by record and exact
 recall in separate Python 3.14 development processes, including an abrupt exit
 without cleanup. The private host consumer also recalled that retained native
 record inside Houdini 22.0.400 / Python 3.13.10 and after a fresh native-process

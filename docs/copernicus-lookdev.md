@@ -2,7 +2,7 @@
 
 Use the existing `synapse_solaris_build_graph` tool with the
 `copernicus_lookdev` template to create an editable Solaris fixture on
-Houdini **22.0.400**:
+Houdini **22.0.508**. It refuses other builds, 22.0.429 included:
 
 ```json
 {
@@ -59,7 +59,7 @@ are unchanged.
 
 The native regression entry is
 `scripts/live_probes/probe_copernicus_lookdev.py`. Run it only through a bounded,
-isolated 22.0.400 hython harness. It refuses GUI execution and other builds,
+isolated 22.0.508 hython harness, with `--build 22.0.508`. It refuses GUI execution and other builds,
 creates and removes its own parent, and exercises the real graph handler and
 main-thread dispatcher. Its checks cover first build, same-name refusal,
 independent horizontal construction, preservation of existing authored state,

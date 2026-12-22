@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.105.8 · Houdini 22.0.400 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.8 is Latest</sub></p>
+<p align="center"><sub>v5.105.8 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.8 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -480,6 +480,9 @@ flowchart LR
 | Make more room for my prompt | Drag Resize above the input box. |
 | Find an action | Commands below the input box. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
+| Lay out my nodes | Select them, then Flow at the bottom of the panel. The arrow on the button sets top to bottom or left to right. Positions only, one undo step. |
+| Tidy each build | Organise after each build, in More. Off until you turn it on. It adds notes to your scene, and the model can read them. |
+| Read what a button does | Press and hold it. Holding does not click, except on Stop. |
 | Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
 | Ask what SYNAPSE remembers about this scene | Ask in plain words. It reads this scene's saved notes first, and it says the answer is recalled, not measured again. |
 | Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs beside Cloud relay. [Import flow and limits](docs/architecture/overview.md#world-labs-import). |
@@ -519,6 +522,25 @@ The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TUR
 ## 05 Reference
 
 Detail you can come back to. Each block opens in place.
+
+<details>
+<summary><strong>What's new in 5.105.9</strong></summary>
+
+**5.105.9 is tested on Houdini 22.0.508 and 22.0.429. Houdini 22.0.400 is retired.** If you work in 22.0.400, stay on 5.105.8.
+
+- **Replies:** a search that matches nothing no longer reads as an empty scene. A "Done" with no call behind it gets a warning line.
+- **Builds:** one refused Exposure edit no longer stops the rest.
+- **Your layout:** adding a node no longer moves yours. New nodes run top to bottom, or left to right if you choose it. Flow lays out the nodes you select.
+- **Panel:** press and hold a button to read what it does. One column, a shorter receipt, a new welcome logo.
+- **Render Farm:** it now refuses a scene it cannot load in full.
+
+**Check older Render Farm frames.** In earlier versions a local job could drop KineFX or APEX nodes and still report the frame as complete. If your scene uses either, look at those frames again.
+
+**Limits.** The Render Farm, the Copernicus lookdev template and native Moneta work on 22.0.508 only. Inserting nodes into a Solaris chain still moves the nodes below them. The "Done" check does not compare the node or the value.
+
+<sub>Producers: `TESTED_BUILDS` in `installer/synapse_setup/discovery.py`; `QUALIFIED_BUILD` in `python/synapse/farm/package.py` and `python/synapse/server/solaris_lookdev.py`; `supported_hosts` in `installer/native_artifact.json`; `python/synapse/panel/claim_check.py`; `python/synapse/server/node_placement.py`.</sub>
+
+</details>
 
 <details>
 <summary><strong>What's new in 5.105.8</strong></summary>
@@ -769,7 +791,7 @@ A returned record ID alone does not prove that it will survive a restart; [stora
 
 Moneta's USD mirror is an inspection view, not the storage owner. Missing services and unknown outcomes remain visible. A memory store that cannot be read is reported as a failure, not as an empty answer.
 
-Native policy depends on the installation route. The [source package](packages/synapse.json) retains OFF. Windows Setup can enable a fresh Windows x64 / H22.0.400 / Python 3.13.10 setup only after pinned-artifact and actual execution checks.
+Native policy depends on the installation route. The [source package](packages/synapse.json) retains OFF. Windows Setup can enable a fresh Windows x64 / H22.0.508 / Python 3.13.17 setup only after pinned-artifact and actual execution checks. On 22.0.429 it stays off.
 
 5.104.0 changes `installer/` so Setup creates the local auth key when none exists. It changes no file under `packages/` (`git diff --stat v5.103.0 v5.104.0 -- packages/` is empty).
 

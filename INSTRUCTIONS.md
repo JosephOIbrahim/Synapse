@@ -6,7 +6,7 @@ These instructions describe what to check for each published version.
 
 ## 1. 📦 Choose one install path
 
-Save your scene and close Houdini before installing. 5.105.8 targets Windows x64, Houdini 22.0.400 and 22.0.429 with Python 3.13.10. The optional Moneta native module requires separate checks on 22.0.400. Setup never closes Houdini for you.
+Save your scene and close Houdini before installing. 5.105.9 targets Windows x64 with Houdini 22.0.508 (Python 3.13.17) and 22.0.429 (Python 3.13.10). Houdini 22.0.400 is retired; its last tested version is 5.105.8. The optional Moneta native module requires separate checks on 22.0.508. Setup never closes Houdini for you.
 
 | I want… | Use… |
 |---|---|

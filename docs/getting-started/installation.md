@@ -2,7 +2,7 @@
 
 [Back to README](../../README.md) · [First session](quickstart.md)
 
-**Validation targets for 5.105.8** are Windows x64 with Houdini 22.0.400 and 22.0.429, using bundled Python 3.13.
+**Validation targets for 5.105.9** are Windows x64 with Houdini 22.0.508 and 22.0.429, using bundled Python 3.13. Houdini 22.0.400 is retired; its last tested version is 5.105.8.
 Houdini runs SYNAPSE with its own Python.
 
 ## Windows installer
@@ -16,7 +16,7 @@ the scene-reading Scatter recipe.
 line, Setup writes one before the configuration changes; a file that holds a
 readable key line is left alone, and any other `auth.key` is replaced. In the default local mode SYNAPSE listens on this machine only (127.0.0.1). Restart
 Claude Code and any other MCP client after installing so they read the key.
-Setup includes a pinned native Rust artifact. Fresh supported Windows x64 / H22.0.400 / Python 3.13.10 setups receive ON only after actual isolated native execution and encrypted-mirror reopen checks. Explicit OFF and existing default-OFF registrations remain OFF. An existing ON setup must pass qualification; unsupported ON or failed checks refuse activation.
+Setup includes a pinned native Rust artifact. Fresh supported Windows x64 / H22.0.508 / Python 3.13.17 setups receive ON only after actual isolated native execution and encrypted-mirror reopen checks. Explicit OFF and existing default-OFF registrations remain OFF. An existing ON setup must pass qualification; unsupported ON or failed checks refuse activation.
 
 **Already using native Rust or custom package settings?** Read the
 [existing-setup instructions](../../INSTRUCTIONS.md#existing-native-on-or-off-setups).

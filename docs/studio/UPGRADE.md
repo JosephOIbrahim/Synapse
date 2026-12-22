@@ -74,7 +74,7 @@ Either way, verify: `python -m pytest tests/test_vendored_deps.py -v`.
 
 The native SDK dependencies `pydantic_core` and `jiter` have CPython-specific
 Windows binaries for 3.11 and 3.13. This is separate from the optional Moneta Rust
-artifact: 5.99.0 Setup bundles one pinned artifact, qualifies only exact H22.0.400 / Python 3.13.10 / Windows x64, and preserves explicit OFF. Other native hosts need independent qualification; an ABI match alone is insufficient.
+artifact: Setup bundles one pinned artifact, qualifies only the exact Windows x64 hosts listed in `installer/native_artifact.json` (H22.0.508 / Python 3.13.17 and H22.0.400 / Python 3.13.10), and preserves explicit OFF. Other native hosts need independent qualification; an ABI match alone is insufficient.
 
 For an approved new ABI, pin exact dependency versions and artifact hashes,
 include required notices, update the activation logic/tests together, and verify

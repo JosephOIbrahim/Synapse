@@ -27,6 +27,6 @@ remain OFF. [Native policy, as first published in 5.99.0](releases/v5.99.0.md) Â
 - [Upgrade guide](studio/UPGRADE.md)
 - [Changelog](../CHANGELOG.md) and [published releases](https://github.com/JosephOIbrahim/Synapse/releases)
 
-The current Houdini validation target is **22.0.400 on Windows, Python 3.13**.
+The current Houdini validation targets are **22.0.508 and 22.0.429 on Windows, Python 3.13**.
 Stock-Python CI on Linux/macOS is separate from native application qualification.
 Older reports and blueprints retain their original dates, builds and scope.
