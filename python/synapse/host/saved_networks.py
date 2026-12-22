@@ -319,8 +319,11 @@ class SavedNetworkService:
         hou = _hou()
         snapshot = record["snapshot"]
         validate_placement(snapshot)
-        if snapshot["houdini"] != hou.applicationVersionString():
-            raise LibraryError("This version was captured in a different Houdini build. It needs qualification before insertion.")
+        # Another point release of the same version may try: restore() reads every
+        # type, parameter, wire, box and dot back and removes the copy on any difference.
+        saved, running = snapshot["houdini"], hou.applicationVersionString()
+        if saved != running and str(saved).split(".")[:2] != running.split(".")[:2]:
+            raise LibraryError(f"This version was saved in Houdini {saved}; this is {running}. It needs qualification before insertion.")
         for node in snapshot["nodes"]:
             category = hou.nodeTypeCategories().get(node["category"])
             if category is None or node["type"] not in category.nodeTypes():
@@ -388,9 +391,13 @@ class SavedNetworkService:
                             raise LibraryError("An existing node moved during insertion.")
                         if bool(node.isDisplayFlagSet()) != display:
                             node.setDisplayFlag(display)
-                    return {"status": "inserted", "path": container.path(), "nodes": len(expected["nodes"]),
+                    message = f"Inserted {record['name']} in a new subnet. External references remain as listed."
+                    if expected["houdini"] != hou.applicationVersionString():
+                        message += (f" Saved in Houdini {expected['houdini']}; settings and wires read back the same "
+                                    f"on {hou.applicationVersionString()}. The result was not cooked or compared.")
+                    return {"status": "inserted", "source_houdini": expected["houdini"], "path": container.path(), "nodes": len(expected["nodes"]),
                             "dependencies": expected["dependencies"], "dependency_closure": "unverified",
-                            "message": f"Inserted {record['name']} in a new subnet. External references remain as listed."}
+                            "message": message}
             except Exception as exc:
                 residue = None
                 if container is not None:
@@ -412,7 +419,9 @@ class SavedNetworkService:
                     except Exception:
                         residue = residue or "existing layout or display state could not be restored"
                 suffix = f" Cleanup is incomplete: {residue}" if residue else " The new subnet was removed."
-                raise LibraryError(f"Could not insert the saved network: {exc}.{suffix}") from exc
+                origin = ("" if expected["houdini"] == hou.applicationVersionString()
+                          else f" (saved in Houdini {expected['houdini']}, this is {hou.applicationVersionString()})")
+                raise LibraryError(f"Could not insert the saved network{origin}: {exc}.{suffix}") from exc
         return _main(insert)
 
     def subscribe(self, callback):
