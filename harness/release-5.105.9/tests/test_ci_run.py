@@ -43,6 +43,13 @@ def test_other_pythons_are_refused(monkeypatch, tmp_path, capsys):
     assert "3.14" in capsys.readouterr().out
 
 
+def test_a_copy_with_cut_off_history_is_refused(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(ci, "_version", lambda python: python)
+    monkeypatch.setattr(ci, "_git", lambda *args: "true")
+    assert ci.main([str(tmp_path / "logs"), "3.11", "3.14"]) == 1
+    assert "unshallow" in capsys.readouterr().out and not (tmp_path / "logs").exists()
+
+
 def test_push_waits_for_it():
     import json
     jobs = {j["id"]: j for j in json.loads((HERE.parents[1] / "graph.json").read_text(encoding="utf-8"))["nodes"]}

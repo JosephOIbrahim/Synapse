@@ -81,9 +81,12 @@ def run_steps(python, steps, log):
     return faults
 
 
+def _git(*args):
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip()
+
+
 def _head():
-    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True,
-                          check=True).stdout.strip()
+    return _git("rev-parse", "HEAD")
 
 
 def _version(python):
@@ -100,6 +103,9 @@ def main(argv):
     given = [_version(p) for p in pythons]
     if sorted(given) != sorted(wanted):
         print("the workflow uses Python %s, not %s" % (", ".join(wanted), ", ".join(given)))
+        return 1
+    if _git("rev-parse", "--is-shallow-repository") != "false":
+        print("this copy has only part of the history; run git fetch --unshallow first")
         return 1
     folder.mkdir(parents=True, exist_ok=True)
     logs = [folder / ("ci-%s-%s.txt" % (_head()[:12], v)) for v in given]
