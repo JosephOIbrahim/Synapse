@@ -53,6 +53,7 @@ except ImportError:  # pragma: no cover -- the no-hou test environment
 from ..core.errors import (HoudiniUnavailableError, NodeNotFoundError, SynapseError,
                            SynapseUserError)
 from ..core.parm_code import parm_code
+from ..core.layout_direction import current_direction
 from .handler_helpers import undo_receipt
 
 UNDO_LABEL = "SYNAPSE: light by role"
@@ -90,6 +91,7 @@ _PRIM_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _NOT_A_SUBJECT = ("/lights", "/Render", "/HoudiniLayerInfo")
 _ROW = 1.0       # vertical step between nodes in one box
 _GAP = 1.4       # extra step between boxes
+_COLUMN, _COLUMN_GAP = 3.5, 5.0   # the same two steps when the rig runs left to right
 
 
 def validate(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -286,11 +288,19 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
     sticky = None
     x, y = start.position()[0], start.position()[1]
 
+    horizontal = current_direction() == "horizontal"
+
+    def step(row, column):
+        nonlocal x, y
+        if horizontal:
+            x += column
+        else:
+            y -= row
+
     def make(node, prev, parms=None):
-        nonlocal y
         created.append(node)
         node.setInput(0, prev)
-        y -= _ROW
+        step(_ROW, _COLUMN)
         node.setPosition(native.Vector2(x, y))
         for key, value in (parms or {}).items():
             node.parm(key).set(value)
@@ -302,19 +312,19 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
             tail = start
             roles = {"SCENE": scene_nodes, "SET_LIGHTS": [], "HERO_LIGHTS": [],
                      "FILL_AND_LINKS": [], "RENDER": []}
-            y -= _GAP - _ROW
+            step(_GAP - _ROW, _COLUMN_GAP - _COLUMN)
             for name, path in SET_LIGHTS:
                 tail = make(parent.createNode("light::2.0", name), tail, {
                     "primpath": path, "lighttype": "UsdLuxRectLight",
                     "parentprimtype": "UsdGeomScope"})
                 roles["SET_LIGHTS"].append(tail)
-            y -= _GAP - _ROW
+            step(_GAP - _ROW, _COLUMN_GAP - _COLUMN)
             for name, path in HERO_LIGHTS:
                 tail = make(parent.createNode("light::2.0", name), tail, {
                     "primpath": path, "lighttype": "UsdLuxRectLight",
                     "parentprimtype": "UsdGeomScope"})
                 roles["HERO_LIGHTS"].append(tail)
-            y -= _GAP - _ROW
+            step(_GAP - _ROW, _COLUMN_GAP - _COLUMN)
             tail = make(parent.createNode("domelight::3.0", FILL[0]), tail, {
                 "primpath": FILL[1], "parentprimtype": "UsdGeomScope"})
             roles["FILL_AND_LINKS"].append(tail)
@@ -323,7 +333,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
             tail.setComment(f"Set lights skip {subject_name}; hero lights light only {subject_name}")
             links_node = tail
             roles["FILL_AND_LINKS"].append(tail)
-            y -= _GAP - _ROW
+            step(_GAP - _ROW, _COLUMN_GAP - _COLUMN)
             tail = make(parent.createNode("karmarendersettings", "karma_settings"), tail)
             roles["RENDER"].append(tail)
             tail = make(parent.createNode("null", "OUTPUT"), tail)
@@ -342,7 +352,9 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
             sticky.setText(settings["rule"])
             sticky.setSize(native.Vector2(5.0, 1.4))
             lx, ly = links_node.position()
-            sticky.setPosition(native.Vector2(lx + 2.5, ly - 0.4))
+            # Beside the links node; under its box's row when that runs sideways.
+            sticky.setPosition(native.Vector2(*((lx - _COLUMN, ly - 2.2) if horizontal
+                                                else (lx + 2.5, ly - 0.4))))
             for box_name, label, colour in BOXES:
                 members = roles[box_name]
                 if not members or any(n.parentNetworkBox() is not None for n in members):

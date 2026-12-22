@@ -13,6 +13,7 @@ except ImportError:
     hou = None
 
 from ..core.errors import HoudiniUnavailableError, NodeNotFoundError, SynapseUserError
+from ..core.layout_direction import current_direction
 from .main_thread import run_on_main, _SLOW_TIMEOUT
 from .network_layout import METADATA_KEY, layout_summary, plan_layout, validate_request
 
@@ -178,6 +179,8 @@ class NetworkLayoutMixin:
         if hou is None:
             raise HoudiniUnavailableError()
         try:
+            if isinstance(payload, dict):
+                payload = {"orientation": current_direction(), **payload}
             settings = validate_request(payload)
         except ValueError as error:
             raise SynapseUserError(str(error)) from error

@@ -15,6 +15,7 @@ except ImportError:
 
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
+from ..core.layout_direction import current_direction
 from .solaris_graph_plan import observed_inputs
 from .handler_helpers import (
     _HOUDINI_UNAVAILABLE, _layout_vertical_chain, VERTICAL_SPACING,
@@ -346,7 +347,7 @@ class SolarisAssembleMixin:
         sort_nodes = payload.get("sort", True)
         dry_run = payload.get("dry_run", False)
         aov_passes = payload.get("aov_passes", None)
-        orientation = payload.get("layout", "vertical")
+        orientation = payload.get("layout", current_direction())
         if orientation not in ("vertical", "horizontal"):
             raise ValueError("layout must be 'vertical' or 'horizontal'")
         if not isinstance(node_paths, list) or any(not isinstance(path, str) for path in node_paths):

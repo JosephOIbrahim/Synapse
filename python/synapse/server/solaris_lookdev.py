@@ -311,6 +311,8 @@ def build_lookdev(hou, settings):
                     root.setComment("SYNAPSE lookdev trial: modern Copernicus color + roughness. Render/export are separate actions.")
                     # H22 SOP Create's editable children disappear on native
                     # Redo. An explicit owned SOP network/import survives Undo/Redo.
+                    def at(x, y):   # a spot in a vertical graph, turned on its side for horizontal
+                        return (-y * 2, -x) if settings["layout"] == "horizontal" else (x, y)
                     home = _create(root, "sopnet", "geometry", "Lop")
                     if home.childTypeCategory().name() != "Sop":
                         raise RuntimeError("The owned geometry network is not a SOP network")
@@ -323,7 +325,7 @@ def build_lookdev(hou, settings):
                     for p, v in {"type": "texture", "axis": "z", "coord": "vertex"}.items():
                         _set(uv, p, v)
                     _wire(uv, grid)
-                    grid.setPosition((0, 2)); uv.setPosition((0, 0))
+                    grid.setPosition(at(0, 2)); uv.setPosition(at(0, 0))
                     uv.setDisplayFlag(True); uv.setRenderFlag(True)
                     fixture_path = "/World/" + settings["name"]
                     mesh_path = fixture_path + "/mesh_0"
@@ -360,8 +362,8 @@ def build_lookdev(hou, settings):
                         _set(material, p, v)
                     ports = [_material_wire(material, "base_color", "RGB", color),
                              _material_wire(material, "specular_roughness", "Mono", roughness)]
-                    color.setPosition((-3, 2)); textures.node(noise["resolution_node"]).setPosition((3, 4))
-                    roughness.setPosition((3, 2)); material.setPosition((0, -1))
+                    color.setPosition(at(-3, 2)); textures.node(noise["resolution_node"]).setPosition(at(3, 4))
+                    roughness.setPosition(at(3, 2)); material.setPosition(at(0, -1))
                     for p, v in {"matpath1": material_path, "assign1": 1, "geoprims1": mesh_path}.items():
                         _set(textures, p, v)
                     _wire(textures, asset)

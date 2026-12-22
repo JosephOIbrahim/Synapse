@@ -19,6 +19,7 @@ except ImportError:
 
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
+from ..core.layout_direction import current_direction
 from .solaris_graph_templates import expand_template, TEMPLATES
 from .handler_helpers import (
     _compute_dag_positions, _free_origin,
@@ -1170,7 +1171,7 @@ class SolarisGraphMixin:
             from .solaris_lookdev import validate_request, build_lookdev
             from .main_thread import run_on_main, _SLOW_TIMEOUT
             try:
-                settings = validate_request(payload)
+                settings = validate_request({"layout": current_direction(), **payload})
             except ValueError as error:
                 raise SynapseUserError(str(error)) from error
             return run_on_main(lambda: build_lookdev(hou, settings), timeout=_SLOW_TIMEOUT,
@@ -1185,7 +1186,7 @@ class SolarisGraphMixin:
         dry_run = payload.get("dry_run", False)
         if not isinstance(dry_run, bool):
             raise SynapseUserError("dry_run must be a boolean")
-        orientation = payload.get("layout", "vertical")
+        orientation = payload.get("layout", current_direction())
         relayout = payload.get("relayout", False)
         if orientation not in ("vertical", "horizontal"):
             raise SynapseUserError("layout must be 'vertical' or 'horizontal'")

@@ -7,6 +7,8 @@ verifies configuration; cooking or writing texture files is a separate action.
 import math
 import re
 
+from ..core.layout_direction import current_direction
+
 
 _NOISE = {
     "perlin": ("fractalnoise", "perlin"),
@@ -142,9 +144,10 @@ def build_procedural_texture(parent, noise_type, frequency, octaves, resolution,
                 if (len(wires) != 1 or wires[0].inputNode() != size or wires[0].outputIndex() != 0):
                     raise RuntimeError("Copernicus size_ref connection did not match the requested wiring")
                 # moveToGoodPosition() can move existing input/neighbor nodes on H22.
-                # Place only the newly owned pair in a vertical column below the graph.
+                # Place only the newly owned pair, in the artist's direction, below the graph.
                 size.setPosition((x, y))
-                noise.setPosition((x, y - 2.5))
+                noise.setPosition((x + 3.5, y) if current_direction() == "horizontal"
+                                  else (x, y - 2.5))
                 return {
                     "path": noise.path(), "node_type": noise.type().name(),
                     "resolution_node": size.path(), "output_name": "noise",
