@@ -300,8 +300,12 @@ class _ProposalCard(c.Card):
             # Store as instance vars to prevent GC before layout takes ownership
             self._reject_btn = _verb("Reject",
                                      partial(self._emit_reject, self._proposal_id))
+            self._reject_btn.setToolTip(
+                "Do not run this operation. It is also rejected if the countdown runs out.")
             frow.addWidget(self._reject_btn)
             self._approve_btn = _verb("Approve", self._on_approve_clicked, bold=True)
+            self._approve_btn.setToolTip("Let this operation run." + (
+                " You are asked to confirm first." if self._level == "critical" else ""))
             frow.addWidget(self._approve_btn)
         bands.addWidget(footer)
 
@@ -446,6 +450,7 @@ class GateWidget(QtWidgets.QWidget):
         qss.sweep_a_style(self._header, "gate_header")
         self._update_header_text()
         self._header.clicked.connect(self._toggle)
+        self._header.setToolTip("Show or hide operation cards and the integrity line.")
         layout.addWidget(self._header)
 
         # -- Collapsible body --

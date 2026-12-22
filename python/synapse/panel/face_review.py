@@ -100,10 +100,21 @@ def detect_render_flags(render_node="", output_path=""):
     return flags
 
 
+# One plain line per verb: what it does, and where it does nothing yet.
+_VERB_TIPS = {
+    "⤢ open in render view":
+        "Does nothing yet: opening Houdini's Render View from the panel is not built.",
+    "▸ detail": "Show or hide where this result came from and the paths it touched.",
+    "ACCEPT": "Go back to the conversation. Changes nothing in the scene.",
+    "COMMIT TO /STAGE?": "Not available from the panel yet: nothing is written to /stage.",
+}
+
+
 def _verb(text, on_click, tone=None):
     """Type-set action — mono, no pill chrome (matches Direct's act bar). Styled
     by the canonical QPushButton#DsVerb QSS rule; ``tone`` selects the color."""
     btn = QtWidgets.QPushButton(text)
+    btn.setToolTip(_VERB_TIPS[text])
     btn.setObjectName("DsVerb")
     btn.setCursor(Qt.CursorShape.PointingHandCursor)
     btn.setFlat(True)

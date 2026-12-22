@@ -974,6 +974,9 @@ class SynapsePanel(QtWidgets.QWidget):
             ensure_beat_started()
         except Exception:
             pass
+        # Press and hold on any button shows what it does (hover does too).
+        from synapse.panel import bubbles
+        bubbles.install(self)
 
     # ---------------------------------------------------------------- UI
     def _section(self):
@@ -1324,8 +1327,8 @@ class SynapsePanel(QtWidgets.QWidget):
         # beside Doctor; disable it while work is in flight (_set_busy).
         self._connect_btn = c.Button("Connect", variant="ghost")
         self._connect_btn.setToolTip(
-            "Start the Synapse bridge server (port 9999) so external / MCP tools "
-            "can reach Houdini. Safe to click anytime - idempotent."
+            "Start the Synapse bridge server (port 9999, or SYNAPSE_PORT when it is set) "
+            "so external / MCP tools can reach Houdini. Safe to click again."
         )
         self._connect_btn.clicked.connect(self._on_connect)
         self._connect_btn.clicked.connect(self._dismiss_welcome)
@@ -1384,9 +1387,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # of phantom APIs. Reached as the overflow's 'Ground the corpus'.
         self._corpus_btn = c.Button("Corpus", variant="primary", parent=w)
         self._corpus_btn.setToolTip(
-            "Connect the %s documentation corpus so Solaris assembly grounds "
-            "in real docs (not phantom parms). Safe to click anytime - "
-            "idempotent." % _houdini_build_label()
+            "Load the documentation corpus that synapse_scout searches, for MCP "
+            "clients outside the panel. Under the standard panel rules the panel's "
+            "own model is not given that search. Safe to click again."
         )
         self._corpus_btn.clicked.connect(self._on_corpus)
         for owner in (self._meter_lbl, self._palette_hint, self._foot_dot,
@@ -2948,12 +2951,15 @@ class SynapsePanel(QtWidgets.QWidget):
         row.addWidget(self._hda_ctx)
         self._hda_help = QtWidgets.QCheckBox("Include help text")
         self._hda_help.setObjectName("DsHdaOption")   # the SWEEP_B option rule (target floor)
+        self._hda_help.setToolTip("Also asks the model for help text.")
         self._hda_help.setChecked(True)
         row.addWidget(self._hda_help)
         row.addStretch(1)
         lay.addLayout(row)
         gen = c.Button("Generate HDA", variant="primary")
         gen.clicked.connect(self._on_build_hda)
+        from synapse.panel import bubbles as _bubbles
+        _bubbles.set_bubble(gen, self._hda_bubble_text)
         lay.addWidget(gen)
         # Back to the conversation — Build HDA is an inner view of Direct, and
         # without an explicit way out it reads as a dead-end (artist feedback).
@@ -3080,6 +3086,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._send_btn.setFont(fontload.tracked_font(
             "BODY", t.SIZE_UI, scale=self._chrome_scale, weight=500))
         self._send_btn.clicked.connect(self._on_submit)
+        from synapse.panel import bubbles as _bubbles
+        _bubbles.set_bubble(self._send_btn, self._send_bubble_text)
         self._input.attach_send(self._send_btn, attach, self._stop_btn)
         col.addWidget(self._input)
         # The field owns the two visual anchors: send at its left edge,
@@ -4001,6 +4009,25 @@ class SynapsePanel(QtWidgets.QWidget):
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
+
+    def _send_bubble_text(self):
+        """What Send does, with the tool counts read from the rules a request uses."""
+        from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
+        from synapse.panel.worker_policy import SMALL_WINDOW_TOKENS, fit_roster_to_window
+        roster = get_anthropic_tools_for_worker()
+        short = fit_roster_to_window(roster, SMALL_WINDOW_TOKENS)
+        return ("Send your message to the model. One task runs at a time. A model with a %dk-token "
+                "window is offered %d tools. A model with a larger window is offered up to %d tools."
+                % (SMALL_WINDOW_TOKENS // 1024, len(short), len(roster)))
+
+    def _hda_bubble_text(self):
+        """Generate HDA, and whether the model may build an asset right now."""
+        from synapse.panel.worker_policy import is_tool_advertised_for_worker
+        line = "Sends this request to the model. Does nothing while the description is empty."
+        if is_tool_advertised_for_worker("houdini_hda_package"):
+            return line + " The model builds the asset file."
+        return line + (" With the current panel rules the model may not create an asset file, "
+                       "so it cannot build the HDA for you.")
 
     def _on_submit(self):
         text = self._input.toPlainText().strip()
