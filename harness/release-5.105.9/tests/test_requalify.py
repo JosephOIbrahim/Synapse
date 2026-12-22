@@ -60,6 +60,14 @@ def test_the_tops_alarm_is_accepted_only_for_the_allowed_files(monkeypatch):
     assert c._tops_exception() == set()
 
 
+def test_a_replaced_test_counts_only_while_its_successor_passes(monkeypatch):
+    old, new = next(iter(c.REPLACED.items()))
+    runs = {"base": {old: "passed"}, "good": {new: "passed"}, "bad": {new: "skipped", "x": "passed"}}
+    monkeypatch.setattr(c, "outcomes", runs.get)
+    assert c.compare("base", "good") == []
+    assert c.compare("base", "bad") == ["passed before, now gone: " + old]
+
+
 class Service:
     """Plays the states a real job goes through."""
 

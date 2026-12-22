@@ -44,7 +44,7 @@
    "needs": [
     "base"
    ],
-   "why": "One refusal used to refuse every later edit of the same message. Already met if 5.105.8 ships it.",
+   "why": "One refusal used to refuse every later edit of the same message. 5.105.8 shipped with it as a known issue.",
    "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_exposure_hold.py"
   },
   {

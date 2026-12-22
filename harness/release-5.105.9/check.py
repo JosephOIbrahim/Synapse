@@ -36,6 +36,16 @@ TOPS = "python/synapse/server/handlers_tops/"
 TOPS_ALLOWED = {TOPS + name for name in ("_common.py", "render_sequence.py", "wedge.py")}
 TOPS_ALARM = "tests.test_d_track::test_tops_path_untouched_green_at_head"
 
+# Tests of 5.105.8 that described the old behaviour, and what checks the new one.
+REPLACED = {
+    "tests.test_area4_observability::test_history_path_respects_synapse_root":
+        "tests.test_area4_observability::test_history_path_is_the_users_and_not_the_installed_version_folder",
+    "tests.test_solaris_graph_oncamera.TestSceneTemplateLayout::test_lays_out_only_the_chain_and_moves_it_to_free_space":
+        "tests.test_solaris_graph_oncamera.TestSceneTemplateLayout::test_lays_out_only_the_chain_in_free_space",
+    "tests.test_solaris_graph_oncamera.TestSceneTemplateLayout::test_never_lays_out_the_whole_network":
+        "tests.test_solaris_graph_oncamera.TestSceneTemplateLayout::test_lays_out_only_the_chain_in_free_space",
+}
+
 
 def _git(*args):
     return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
@@ -177,7 +187,8 @@ def compare(base, now, accepted=()):
               if s == "failed" and before.get(t) != "failed" and t not in accepted]
     faults += ["passed before, now %s: %s" % (after.get(t, "gone"), t)
                for t, s in sorted(before.items())
-               if s == "passed" and after.get(t) not in ("passed", "failed")]
+               if s == "passed" and after.get(t) not in ("passed", "failed")
+               and after.get(REPLACED.get(t)) != "passed"]
     return faults
 
 
