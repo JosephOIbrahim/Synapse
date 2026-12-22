@@ -202,6 +202,9 @@ class ClaudeWorker(QThread):
         render_receipt(object): RETINA T0 perception event for a render tool
             (or None — an honest 'no receipt'). Computed here on the worker
             thread, where the manifest + EXR-header file I/O belongs.
+        render_check_due(object): a finished render the firefly check should look
+            at (panel/render_check.py). Emitted only when a worker is set up; the
+            panel runs the check, because this thread ends with the turn.
         integrity_updated(object): The session IntegrityBlock roll-up
             (``SessionIntegrityTracker.summary()`` dict) after each tracked
             result — the panel's "what changed" / fidelity readout (Mile 4).
@@ -213,6 +216,7 @@ class ClaudeWorker(QThread):
     tool_requested = Signal(object)
     tool_status = Signal(str, str, str)
     render_receipt = Signal(object)
+    render_check_due = Signal(object)
     integrity_updated = Signal(object)
     activity_changed = Signal(str)
 
@@ -1752,6 +1756,13 @@ class ClaudeWorker(QThread):
             self.render_receipt.emit(event)
         except Exception:
             pass
+        try:
+            from synapse.panel.render_check import check_for
+            check = check_for(result, event)
+            if check is not None:
+                self.render_check_due.emit(check)
+        except Exception as exc:  # noqa: BLE001 -- never breaks the tool result
+            logger.warning("render check not started: %s", exc)
 
 
 # ----------------------------------------------------------------------

@@ -47,7 +47,7 @@ class Worker:
         self.deleted = 0
         self.mode = type(self).mode
         for name in ("token_received", "stream_done", "stream_error", "tool_requested",
-                     "tool_status", "render_receipt", "integrity_updated",
+                     "tool_status", "render_receipt", "render_check_due", "integrity_updated",
                      "activity_changed", "finished"):
             setattr(self, name, Signal())
         self.created.add(self)
@@ -134,7 +134,7 @@ def make_panel(module):
     panel._start_worker = module._start_worker.__get__(panel)
     panel._sync_attachment_button = module._sync_attachment_button.__get__(panel)
     for name in ("_hide_turn_receipt", "_refresh_engine_selector", "_set_thinking", "_set_busy",
-                 "_on_token", "_on_done", "_on_error", "_on_tool_status", "_on_render_receipt",
+                 "_on_token", "_on_done", "_on_error", "_on_tool_status", "_on_render_receipt", "_on_render_check_due",
                  "_on_integrity", "_on_activity", "_on_worker_thread_finished"):
         setattr(panel, name, Mock())
     return panel

@@ -746,6 +746,7 @@ class SynapsePanel(QtWidgets.QWidget):
     # dict to _apply_context on the Qt/main thread (queued, AutoConnection), so
     # no hou read and no Qt widget touch ever happens off its owning thread.
     _context_ready = Signal(dict)
+    _render_check_done = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2897,6 +2898,8 @@ class SynapsePanel(QtWidgets.QWidget):
         perception-event envelope, or ``None`` for a render with no perception
         wired. Surface it in the Review face — this is the real render receipt
         that replaces the retired hardwired BL-007 flag."""
+        # An answer still on its way belongs to the render before this one.
+        self._render_check_latest, self._render_receipt_event = None, event
         rf = getattr(self, "_review_face", None)
         if rf is None:
             return
@@ -2904,6 +2907,27 @@ class SynapsePanel(QtWidgets.QWidget):
             rf.set_receipt(event)
         except Exception:
             pass
+
+    def _on_render_check_due(self, check):
+        """A render finished and the firefly check is set up: run it off the Qt
+        thread. The answer comes back through ``_render_check_done``."""
+        from synapse.panel.render_check import RenderChecker
+        checker = getattr(self, "_render_checker", None)
+        if checker is None:
+            self._render_check_done.connect(self._on_render_check_done)
+            checker = self._render_checker = RenderChecker(self._render_check_done.emit)
+        self._render_check_latest = check
+        checker.submit(check)
+
+    def _on_render_check_done(self, record):
+        """Add the answer to the receipt as one more check row, unless a newer
+        render's receipt is up by now. The badge stays the receipt's own verdict."""
+        from synapse.panel.render_check import with_answer
+        latest = getattr(self, "_render_check_latest", None) or {}
+        rf = getattr(self, "_review_face", None)
+        if rf is None or any(record.get(k) != latest.get(k) for k in ("product", "render")):
+            return
+        rf.set_receipt(with_answer(self._render_receipt_event, record))
 
     def _on_integrity(self, summary):
         """The session IntegrityBlock roll-up (fidelity/verified/violations),
@@ -4591,6 +4615,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._worker.tool_requested.connect(self._tool_executor.execute_tool)
         self._worker.tool_status.connect(self._on_tool_status)
         self._worker.render_receipt.connect(self._on_render_receipt)
+        self._worker.render_check_due.connect(self._on_render_check_due)
         self._worker.integrity_updated.connect(self._on_integrity)
         self._worker.activity_changed.connect(self._on_activity)
         # Capture THIS binding, never a later selection. Release only when the

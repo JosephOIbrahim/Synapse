@@ -1,0 +1,142 @@
+"""The firefly check on a finished render: when to run it, and what to say about it.
+
+Pure python: no Qt, no hou, no cv2. The pixels are read and scanned in the RETINA
+worker, a separate process (``synapse.host.retina_worker``); this module only decides
+whether a render gets a check, runs one check at a time off the main thread, and turns
+the answer into one line for the Review face.
+
+**Off unless set up.** Without ``SYNAPSE_RETINA_WORKER_PYTHON`` there is no worker, so
+:func:`check_for` returns None: no thread, no row, no message.
+
+**What is covered.** A render SYNAPSE ran and whose result came back to the panel's
+chat with a product on disk (``houdini_render``). Renders started in Houdini's own UI,
+by husk outside SYNAPSE, or as a sequence carry no such result and get no check.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import logging
+import os
+import threading
+from typing import Any, Callable, Dict, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+_REASON_LIMIT = 160
+
+
+def _body(result: Any) -> Dict[str, Any]:
+    """The render handler's own dict: ``result`` itself (Qt fallback path), or the JSON
+    inside an MCP ``content`` text block. Empty when there is none."""
+    if not isinstance(result, dict):
+        return {}
+    if isinstance(result.get("retina"), dict):
+        return result
+    content = result.get("content")
+    for item in content if isinstance(content, list) else ():
+        try:
+            parsed = json.loads(item["text"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if isinstance(parsed, dict) and isinstance(parsed.get("retina"), dict):
+            return parsed
+    return {}
+
+
+def check_for(result: Any, receipt: Any) -> Optional[Dict[str, Any]]:
+    """The check a render's ``result`` calls for, or None for no check.
+
+    ``receipt`` is the T0 event for the same render. A failed one means the file on disk
+    is missing, empty or from an earlier render, so there is nothing to scan; so does a
+    viewport flipbook standing in for the render."""
+    from synapse.host.retina_worker import ENV_VAR
+
+    if not os.environ.get(ENV_VAR) or not isinstance(receipt, dict):
+        return None
+    body = _body(result)
+    product = body.get("output_file")
+    if (receipt.get("verdict") == "fail" or body.get("flipbook_fallback")
+            or not isinstance(product, str) or not product.lower().endswith(".exr")):
+        return None
+    return {"product": product, "render": body["retina"].get("render_nonce")}
+
+
+def _scan(product: str) -> Dict[str, Any]:
+    from synapse.host.retina_worker import run_fireflies
+
+    return run_fireflies(product, roots=[os.path.dirname(os.path.abspath(product))])
+
+
+class RenderChecker:
+    """Runs checks one at a time on a background thread.
+
+    ``publish`` gets ``{"product", "render", "passed", "text"}`` on that thread; the
+    panel passes a Qt signal's ``emit``. While one runs, only the newest request waits:
+    an artist iterating wants the last frame's answer, not a queue."""
+
+    def __init__(self, publish: Callable[[Dict[str, Any]], None],
+                 scan: Callable[[str], Dict[str, Any]] = _scan) -> None:
+        self._publish, self._scan = publish, scan
+        self._lock = threading.Lock()
+        self._running = False
+        self._waiting: Optional[Dict[str, Any]] = None
+
+    def submit(self, check: Dict[str, Any]) -> None:
+        with self._lock:
+            if self._running:
+                self._waiting = check
+                return
+            self._running = True
+        threading.Thread(target=self._work, args=(check,),
+                         name="synapse-render-check", daemon=True).start()
+
+    def _work(self, check: Optional[Dict[str, Any]]) -> None:
+        while check is not None:
+            try:
+                passed, text = describe(self._scan(check["product"]))
+            except Exception as exc:  # noqa: BLE001 - said in the row, never raised into Qt
+                logger.warning("render check failed on %s: %s", check["product"], exc)
+                passed, text = None, _no_answer(f"{type(exc).__name__}: {exc}")
+            try:
+                self._publish({**check, "passed": passed, "text": text})
+            except RuntimeError:
+                pass  # the panel closed while the scan ran; nobody is left to tell
+            with self._lock:
+                check, self._waiting = self._waiting, None
+                self._running = check is not None
+
+
+def _no_answer(reason: Any) -> str:
+    reason = str(reason or "no reason given")
+    if reason.startswith("inconclusive: "):
+        reason = reason[len("inconclusive: "):]
+    if len(reason) > _REASON_LIMIT:
+        reason = reason[:_REASON_LIMIT].rstrip() + "..."
+    return f"Fireflies: no answer ({reason})"
+
+
+def describe(result: Dict[str, Any]) -> Tuple[Optional[bool], str]:
+    """``(passed, line)`` for a worker result. ``passed`` is the check's own verdict:
+    possible fireflies are for the artist to judge and do not fail a frame (owner ruling
+    QC-FIREFLY-RULES); None means the check could not answer."""
+    check = result.get("check") or {}
+    passed, count = check.get("pass"), check.get("count")
+    if passed is None or count is None:
+        return None, _no_answer(result.get("reason") or check.get("detail"))
+    text = "Fireflies: none found" if count == 0 else f"Fireflies: {count:,} possible"
+    if count and result.get("mask_path"):
+        text += f", marked in {os.path.basename(result['mask_path'])}"
+    broken = check.get("nonfinite_pixels")
+    if broken:
+        text += f"; {broken:,} broken pixel{'' if broken == 1 else 's'} (NaN or Inf)"
+    ran = (check.get("backend") or {}).get("noise")
+    return passed, text + {"cuda": " (on the GPU)", "cpu": " (on the CPU)"}.get(ran, "")
+
+
+def with_answer(receipt: Dict[str, Any], record: Dict[str, Any]) -> Dict[str, Any]:
+    """The T0 ``receipt`` with the answer as its last check row. The face draws a check's
+    name as rich text, so the line is escaped: it can carry a file name."""
+    row = {"name": html.escape(record["text"]), "pass": record["passed"]}
+    return {**receipt, "checks": [*(receipt.get("checks") or []), row]}
