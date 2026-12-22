@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -357,3 +358,44 @@ def test_terminal_poll_reaps_only_owned_completed_children(tmp_path, plan):
     result = backend.poll(plan, root, {"state": "preparing", "metadata": {}})
     assert result["state"] == "prepared"
     assert list(backend._children) == [11]
+
+
+class _LoadHou:
+    """The part of hou the scene loader uses; the messages are Houdini 22.0.508's own."""
+
+    class LoadWarning(Exception):
+        def instanceMessage(self):
+            return self.args[0]
+
+    def __init__(self, message=None):
+        def load(path, suppress_save_prompt, ignore_load_warnings):
+            assert ignore_load_warnings is False
+            if message:
+                raise self.LoadWarning(message)
+        kind = SimpleNamespace(name=lambda: "studio::thing::1.0")
+        self.hipFile = SimpleNamespace(load=load)
+        self.node = lambda path: SimpleNamespace(type=lambda: kind)
+
+
+UNKNOWN_TYPE = "Error loading: C:/a.hip\nWarning:     Bad node type found: lqne in /obj/rig.\n             \n"
+INCOMPLETE = '             "/obj/rig/gadget" using incomplete asset definition (full definition not found).'
+
+
+@pytest.mark.parametrize("message, named", [
+    (UNKNOWN_TYPE, "lqne in /obj/rig"),
+    ("Warning:\n" + INCOMPLETE, "/obj/rig/gadget (studio::thing::1.0)"),
+    ("\n".join([INCOMPLETE] * 8), "and 3 more"),
+])
+def test_a_scene_with_missing_node_types_is_refused_by_name(message, named):
+    from synapse.farm import native_driver as driver
+    with pytest.raises(ValueError, match="cannot load") as refused:
+        driver._load_scene(_LoadHou(message), "a.hip")
+    assert named in str(refused.value)
+
+
+def test_an_ordinary_load_warning_is_reported_and_not_refused():
+    from synapse.farm import native_driver as driver
+    assert driver._load_scene(_LoadHou(), "a.hip") == []
+    text = '/obj/rig/line1:\n\n             Skipping unrecognized parameter "dist".'
+    assert driver._load_scene(_LoadHou(text), "a.hip") == [
+        "/obj/rig/line1:", 'Skipping unrecognized parameter "dist".']

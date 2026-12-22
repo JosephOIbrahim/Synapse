@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -428,6 +429,32 @@ def _localize_usd(usd_path, package_root, output_path, plan):
             "product": str(products[0])}
 
 
+# Houdini's own load messages, captured on 22.0.508. A type it does not know is
+# replaced with a merge; an asset it cannot find stays in the scene but may be empty.
+_UNKNOWN_TYPE = re.compile(r"Bad node type found: (.+?) in (/.*?)\.?\s*$", re.M)
+_INCOMPLETE_ASSET = re.compile(r'"(/[^"]+)" using incomplete asset definition')
+
+
+def _load_scene(hou, path):
+    """Load a scene, refuse it if nodes were lost, and return ordinary load warnings."""
+    try:
+        hou.hipFile.load(str(path), suppress_save_prompt=True, ignore_load_warnings=False)
+        return []
+    except hou.LoadWarning as warning:
+        text = warning.instanceMessage()
+    missing = ["{} in {}".format(name, parent) for name, parent in _UNKNOWN_TYPE.findall(text)]
+    for node_path in _INCOMPLETE_ASSET.findall(text):
+        node = hou.node(node_path)
+        missing.append("{} ({})".format(node_path, node.type().name() if node else "unknown type"))
+    if missing:
+        more = " and {} more".format(len(missing) - 5) if len(missing) > 5 else ""
+        raise ValueError(
+            "This scene uses node types the render worker cannot load, so its frames would be wrong: "
+            + "; ".join(missing[:5]) + more + ". The worker loads Houdini without add-ons. "
+            "Replace or bake these nodes, save the scene and submit it again.")
+    return [line.strip() for line in text.splitlines() if line.strip()][:20]
+
+
 def _admit_graph(output_node, render_nodes, expected):
     output_node.cookWorkItems(block=True, tops_only=True)
     output_node.generateStaticWorkItems(block=True)
@@ -458,7 +485,7 @@ def prepare_native(config):
     source = Path(plan["source_hip"])
     frozen = package_root / ("source" + source.suffix.lower())
     pkg.frozen_copy(source, frozen, plan["source_sha256"])
-    hou.hipFile.load(str(frozen), suppress_save_prompt=True, ignore_load_warnings=True)
+    load_warnings = _load_scene(hou, frozen)
     # Preserve relative input-path semantics while preparing the frozen copy.
     hou.putenv("HIP", str(source.parent).replace("\\", "/"))
     source_node = hou.node(plan["source_node"])
@@ -545,7 +572,8 @@ def prepare_native(config):
                 "metadata": {"package_digest": manifest["manifest_digest"], "graph_hip": str(graph),
                          "output_top": manifest["output_top"], "package_manifest": str(root / "package.json"),
                          "output_directory": str(root / "outputs"),
-                         "camera": manifest["camera"], "license_observed": manifest["license_observed"]}}
+                         "camera": manifest["camera"], "license_observed": manifest["license_observed"],
+                         "load_warnings": load_warnings}}
 
 
 def _verify_image(path, frame, plan):
@@ -586,8 +614,7 @@ def render_native(config):
     for output in manifest["outputs"]:
         if pkg.owned_path(root, output["path"]).exists():
             raise ValueError("An output exists before rendering. This attempt cannot accept stale files.")
-    hou.hipFile.load(str(pkg.owned_path(root, manifest["graph"])),
-                     suppress_save_prompt=True, ignore_load_warnings=True)
+    _load_scene(hou, pkg.owned_path(root, manifest["graph"]))
     output_node = hou.node(manifest["output_top"])
     render_nodes = [hou.node(path) for path in manifest["render_nodes"]]
     if output_node is None or any(node is None for node in render_nodes):
