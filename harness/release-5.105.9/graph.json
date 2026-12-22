@@ -36,6 +36,18 @@
    "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_claim_check_changes.py"
   },
   {
+   "id": "stopped-build",
+   "title": "A refused Exposure edit leaves the rest of the build running",
+   "role": "h22-forge",
+   "group": "core",
+   "place": "cloud",
+   "needs": [
+    "base"
+   ],
+   "why": "One refusal used to refuse every later edit of the same message. Already met if 5.105.8 ships it.",
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_exposure_hold.py"
+  },
+  {
    "id": "exact-build",
    "title": "Data from one Houdini build is never used silently in another",
    "role": "h22-forge",
@@ -93,7 +105,8 @@
    "needs": [
     "data-508",
     "scene-read",
-    "claims"
+    "claims",
+    "stopped-build"
    ],
    "why": "The main test build.",
    "check": "python harness/release-5.105.9/check.py live ${HYTHON_508} 22.0.508 ${LIVE_508_XML} ${LIVE_BASE_XML}",
@@ -108,7 +121,8 @@
    "needs": [
     "data-508",
     "scene-read",
-    "claims"
+    "claims",
+    "stopped-build"
    ],
    "why": "The second build.",
    "check": "python harness/release-5.105.9/check.py live ${HYTHON_429} 22.0.429 ${LIVE_429_XML} ${LIVE_BASE_XML}",
@@ -197,7 +211,7 @@
     "base"
    ],
    "why": "Small items that must not hold the move.",
-   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_manual_history.py tests/test_panel_python_node_gate.py"
+   "check": "python -m pytest -q -p no:cacheprovider -o addopts= tests/test_manual_history.py tests/test_panel_python_node_gate.py tests/test_area4_observability.py tests/test_session_scratch.py"
   },
   {
    "id": "layout-508",
