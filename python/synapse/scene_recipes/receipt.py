@@ -21,8 +21,10 @@ NOTE_CHARS = 2000
 UNDO_BUILD = "One Ctrl+Z takes the build back."
 #: The engine gives no label when the build sits inside a wider undo step, as in the panel.
 UNDO_SHARED = "One Ctrl+Z takes the build back, with anything else done in the same step."
+UNDO_OFF = ("Undo is turned off in Houdini, so Ctrl+Z will not take the build back. "
+            "Delete the new nodes to remove it.")
 UNDO_REFUSED = "Nothing was written, so there is nothing to undo."
-UNDO_CLEANED = "The network is as it was, so there is nothing to undo."
+UNDO_CLEANED = "The network is as it was. Ctrl+Z may step through one empty entry."
 UNDO_LEFT = "Part of the build is still in the scene. Delete those nodes before trying again."
 UNDO_UNSURE = ("Whether the clean-up finished could not be confirmed. Check the network for leftover "
                "nodes before trying again.")
@@ -50,7 +52,8 @@ def for_build(plan: BuildPlan, build_result, results, display=None) -> Receipt:
         outcome="built" if results and all(r.status == MET for r in results) else "partial",
         title=plan.title, made=tuple(p for p in _made(build_result) if p not in missing),
         display=display, results=results, still_open=still_open, chosen=tuple(plan.chosen),
-        undo=UNDO_BUILD if build_result.get("undo_label") else UNDO_SHARED)
+        undo=UNDO_OFF if build_result.get("undo_off") else
+        UNDO_BUILD if build_result.get("undo_label") else UNDO_SHARED)
 
 
 def for_refusal(plan_or_title, refusal) -> Receipt:
@@ -65,7 +68,14 @@ def for_failure(plan: BuildPlan, build_result) -> Receipt:
     undo = UNDO_CLEANED if cleaned is True else UNDO_LEFT if cleaned is False else UNDO_UNSURE
     return Receipt(outcome="failed", title=plan.title,
                    made=() if cleaned is True else _made(build_result),
-                   why=str(build_result.get("error") or "none was given"), undo=undo)
+                   why=str(build_result.get("error") or "none was given"), undo=undo,
+                   may_remain=cleaned is not True)
+
+
+def for_lost(title: str, parent: str) -> Receipt:
+    """SYNAPSE stopped waiting. The build may have finished, or may still."""
+    return Receipt(outcome="failed", title=title, may_remain=True, undo=UNDO_UNSURE,
+                   why="SYNAPSE lost track of the build in %s" % parent)
 
 
 def for_turn(changes, complete, roots=("/stage", "/obj")) -> Receipt:

@@ -10,6 +10,7 @@ cannot be read is unknown, and unknown is never reported as met or as "none".
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 import time
@@ -19,6 +20,8 @@ from typing import Any, Mapping
 
 from .contract import (MET, NOT_MET, UNKNOWN, BuildPlan, Change, CheckResult, NodeFact,
                        PrimFact, SceneFacts)
+
+logger = logging.getLogger(__name__)
 
 #: Prims walked before a read gives up. A partial walk is never returned.
 MAX_PRIMS = 10_000
@@ -90,6 +93,7 @@ def _time(hou):
     try:
         return Usd.TimeCode(float(hou.frame()))
     except Exception:  # noqa: BLE001 -- no playbar: the first authored sample
+        logger.debug("time", exc_info=True)
         return Usd.TimeCode.EarliestTime()
 
 
@@ -115,6 +119,7 @@ def scene_facts(hou, parent: str, prim_paths=(), sources=()) -> SceneFacts:
         network = hou.node(parent)
         exists = network is not None
     except Exception:  # noqa: BLE001
+        logger.debug("scene facts", exc_info=True)
         network, exists = None, False
     if network is None:
         return SceneFacts(parent=parent, parent_exists=exists, category=None, editable=None,
@@ -135,6 +140,7 @@ def _category(network):
     try:
         return network.childTypeCategory().name()
     except Exception:  # noqa: BLE001
+        logger.debug("category", exc_info=True)
         return None
 
 
@@ -144,6 +150,7 @@ def _editable(network):
             return False
         return bool(network.isEditableInsideLockedHDA()) if network.isInsideLockedHDA() else True
     except Exception:  # noqa: BLE001
+        logger.debug("editable", exc_info=True)
         return None
 
 
@@ -151,16 +158,19 @@ def _node_facts(network):
     try:
         children = network.children()
     except Exception:  # noqa: BLE001
+        logger.debug("node facts", exc_info=True)
         return (), False
     facts = []
     for node in children:
         try:
             inputs = tuple((i, path, out) for i, (path, out) in sorted(_inputs(node).items()))
         except Exception:  # noqa: BLE001 -- the contract has no "unknown" here; (-1, "", 0) marks it
+            logger.debug("node facts", exc_info=True)
             inputs = ((-1, "", 0),)
         try:
             flag = bool(node.isDisplayFlagSet())
         except Exception:  # noqa: BLE001 -- no such flag; ``display_known`` covers the network
+            logger.debug("node facts", exc_info=True)
             flag = False
         facts.append(NodeFact(node.path(), _type_name(node), inputs, flag))
     return tuple(facts), True
@@ -176,6 +186,7 @@ def _stage_facts(hou, display, prim_paths) -> dict:
                              for p in _walk(stage.Traverse()) if p.GetTypeName() != "HoudiniLayerInfo")
         out["bounds"] = _bounds(hou, stage.GetPseudoRoot())
     except Exception:  # noqa: BLE001 -- whatever was not reached stays None
+        logger.debug("stage facts", exc_info=True)
         return out
     out["prim_bounds"] = asked = {}
     for path in prim_paths:
@@ -183,6 +194,7 @@ def _stage_facts(hou, display, prim_paths) -> dict:
             prim = stage.GetPrimAtPath(path)
             asked[path] = _bounds(hou, prim) if prim else None
         except Exception:  # noqa: BLE001
+            logger.debug("stage facts", exc_info=True)
             asked[path] = None
     return out
 
@@ -230,7 +242,7 @@ def _source(hou, path) -> dict:
                 row["has_geometry"] = any(geometry.intrinsicValue(n) > 0
                                           for n in ("pointcount", "primitivecount"))
     except Exception:  # noqa: BLE001 -- an uncookable SOP: what was read stands
-        pass
+        logger.debug("source", exc_info=True)
     return row
 
 
@@ -253,6 +265,7 @@ def judge(hou, plan: BuildPlan, paths: Mapping[str, str] | None = None) -> tuple
         except ImportError:
             status, found = UNKNOWN, "USD could not be loaded to read the stage"
         except Exception as exc:  # noqa: BLE001 -- no evidence is not a verdict
+            logger.debug("judge", exc_info=True)
             status, found = UNKNOWN, "could not be read: %s" % _quote(str(exc) or type(exc).__name__)
         results.append(CheckResult(check, status, found or ""))
     return tuple(results)
@@ -278,6 +291,7 @@ class _Look:
             except (_Unreadable, ImportError) as exc:
                 self.stages[path] = exc
             except Exception as exc:  # noqa: BLE001
+                logger.debug("at", exc_info=True)
                 self.stages[path] = _Unreadable("the stage at %s could not be read: %s" % (
                     path, _quote(str(exc) or type(exc).__name__)))
         if isinstance(self.stages[path], Exception):
@@ -365,6 +379,7 @@ class _Look:
                 try:
                     node.cook(force=False)
                 except Exception as exc:  # noqa: BLE001 -- errors() below says why
+                    logger.debug("no errors", exc_info=True)
                     raised = exc
             errors = node.errors()
             if errors:
@@ -556,6 +571,7 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
         try:
             enter(hou.node(root))
         except Exception:  # noqa: BLE001 -- a root that is not there was not read
+            logger.debug("snapshot", exc_info=True)
             complete = False
     while queue:
         if len(rows) >= max_nodes or time.monotonic() > stop:
@@ -569,6 +585,7 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
             complete = complete and row.wires is not None and row.parms is not None
             enter(node)
         except Exception:  # noqa: BLE001 -- a node that went away or cannot be read
+            logger.debug("snapshot", exc_info=True)
             complete = False
     return NetSnapshot(rows, complete)
 
@@ -577,10 +594,12 @@ def _row(node) -> NodeRow:
     try:
         wires = tuple((i, path, out) for i, (path, out) in sorted(_inputs(node).items()))
     except Exception:  # noqa: BLE001
+        logger.debug("row", exc_info=True)
         wires = None
     try:
         display = bool(node.isDisplayFlagSet())
     except Exception:  # noqa: BLE001 -- VOPs and most ROPs have no such flag
+        logger.debug("row", exc_info=True)
         display = None
     try:
         parms = {}
@@ -589,10 +608,12 @@ def _row(node) -> NodeRow:
             if raw is not None:
                 parms[parm.name()] = raw
     except Exception:  # noqa: BLE001
+        logger.debug("row", exc_info=True)
         parms = None
     try:
         ident = node.sessionId()
     except Exception:  # noqa: BLE001
+        logger.debug("row", exc_info=True)
         ident = None
     return NodeRow(_type_name(node), node.type().category().name(), ident, wires, display, parms)
 
@@ -604,10 +625,11 @@ def _authored(parm) -> str | None:
         if parm.isAtDefault(compare_expressions=True) is True:
             return None
     except Exception:  # noqa: BLE001 -- unknown: keep the value, the diff compares it anyway
-        pass
+        logger.debug("authored", exc_info=True)
     try:
         kind = str(parm.parmTemplate().type()).rsplit(".", 1)[-1]
     except Exception:  # noqa: BLE001
+        logger.debug("authored", exc_info=True)
         kind = ""
     if kind in _UI_PARMS:       # an artist clicking a tab is not a change to the scene
         return None

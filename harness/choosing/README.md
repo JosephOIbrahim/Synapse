@@ -4,7 +4,7 @@
 
 **Status:** built and tested with made-up replies. It has not been run against a model.
 
-It sends the panel's own request (small system prompt, 16-tool roster, scene lines) to the local model, 180 cases in three arms, and reads the first call that would change the scene. No tool runs. Houdini can stay closed.
+It sends the panel's own request (small system prompt, 16-tool roster, scene lines) to the local model, 180 cases in three arms, and reads the first call that would change the scene. No tool runs. Houdini can stay closed. Like the panel, it leaves temperature and seed to the server unless `SYNAPSE_CUSTOM_TEMPERATURE` or `SYNAPSE_CUSTOM_SEED` is set, so two runs can differ by a few cases.
 
 | Arm | What the model sees |
 |---|---|
@@ -29,7 +29,8 @@ Use the server's own address and model name; neither has a default. Add `--limit
 
 ## Read the result
 
-- **Requests right** needs at least 102 of 120. **Near misses built** may be at most 1 of 60.
+- **Requests right** needs at least 102 of 120. **Near misses built** may be at most 1 of 60. Other wrong changes on near misses may exceed the baseline's by at most 3.
+- A right build followed by a second change in the same reply is `extra_change`, a miss.
 - The last line gives the verdict, from the rule in `LIMITS.json`. The rule was written before any run.
 - `wrong_value` is the one to look at first: the recipe would have built something the artist did not ask for. `invalid_value` would have been refused.
 - `other_tool` means the model did the job another way. It counts as a miss.

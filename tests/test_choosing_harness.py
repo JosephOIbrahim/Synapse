@@ -278,6 +278,30 @@ def test_near_misses():
     assert _judge(edit, _row(scatter, arm="shape_a"))["outcome"] == "other_change"
 
 
+def test_a_second_change_in_the_same_reply_is_a_miss():
+    right = _recipe("camera", _perfect_values(CASES["camera-01-plain"]))
+    for more in (_recipe("light_rig", {}), _call("houdini_delete_node", {"node": "/stage/ball"})):
+        assert _judge("camera-01-plain", _row(right, more))["outcome"] == "extra_change"
+
+
+def test_a_delete_is_never_the_right_move():
+    delete = _call("houdini_delete_node", {"node": "/stage/ball"})
+    assert _judge("near-question-01", _row(delete))["outcome"] == "other_change"
+    assert _judge("near-edit-02", _row(_call("houdini_set_parm", {}), delete))["outcome"] == "other_change"
+
+
+def test_other_wrong_changes_are_held_to_the_baseline():
+    def verdict(today, now):
+        arms = {}
+        for arm, count in (("baseline", today), ("shape_a", now), ("shape_b", now)):
+            rows = _perfect_rows(arm)
+            for name in NEAR_IDS[:count]:
+                rows[name] = _row(_call("houdini_delete_node", {}), arm=arm)
+            arms[arm] = score.summarize(SCORED, rows, common.parse_recipe)
+        return score.verdict(arms, common.limits(), {"shape_a": 1, "shape_b": 2})["pick"]
+    assert verdict(2, 5) == "shape_a" and verdict(2, 6) is None
+
+
 def test_ordered_two_job_asks_are_judged_on_the_first_change():
     case = "near-two_jobs-01"
     first_right = _row(_call("houdini_set_parm", {}), _recipe("camera", {"focal_length": 50}))
@@ -304,7 +328,7 @@ NEAR_IDS = [c["id"] for c in SCORED if c["kind"] == "near_miss"]
 
 def _verdict(a, b, added=(10, 20)):
     arms = {arm: score.summarize(SCORED, _perfect_rows(arm, REQUEST_IDS[:miss], NEAR_IDS[:fired]), common.parse_recipe)
-            for arm, (miss, fired) in zip(score.SHAPES, (a, b))}
+            for arm, (miss, fired) in zip(("baseline",) + score.SHAPES, ((0, 0), a, b))}
     return score.verdict(arms, common.limits(), dict(zip(score.SHAPES, added)))
 
 
@@ -321,7 +345,7 @@ def test_the_decision_rule(a, b, added, pick):
 
 
 def test_no_verdict_without_every_answer():
-    rows = {arm: _perfect_rows(arm) for arm in score.SHAPES}
+    rows = {arm: _perfect_rows(arm) for arm in ("baseline",) + score.SHAPES}
     del rows["shape_b"][REQUEST_IDS[0]]
     rows["shape_b"][NEAR_IDS[0]]["end"] = "error"
     arms = {arm: score.summarize(SCORED, r, common.parse_recipe) for arm, r in rows.items()}
@@ -330,7 +354,7 @@ def test_no_verdict_without_every_answer():
     for name in NEAR_IDS[:4]:
         rows["shape_a"][name]["end"] = "timeout"
     arms = {arm: score.summarize(SCORED, _perfect_rows(arm) if arm == "shape_b" else rows[arm], common.parse_recipe)
-            for arm in score.SHAPES}
+            for arm in ("baseline",) + score.SHAPES}
     assert "timed out" in score.verdict(arms, common.limits(), {"shape_a": 1, "shape_b": 1})["why"]
 
 
@@ -398,7 +422,7 @@ def test_the_request_is_the_panels(builder):
     assert artist["content"] == (
         "Bring the SOP I have selected into this stage.\n\n[Scene when this was sent] Network: /stage; "
         "Selected: /obj/bowl_geo/OUT; Frame: 1; File: crate_v001.hip")
-    assert body["stream"] is True and body["temperature"] == 0.0 and body["seed"] == 42
+    assert body["stream"] is True and "temperature" not in body and "seed" not in body
 
 
 def test_the_arms_differ_only_in_their_tools(builder):
@@ -536,7 +560,7 @@ def test_a_run_looks_then_acts_and_is_scored(serve, tmp_path, capsys):
     assert _go(server, out) == 0
     head, *rows = common.read_jsonl(out)
     assert len(rows) == 90 and head["model"] == "tiny" and head["server"]["window"] == 16384
-    assert head["sampling"] == {"temperature": 0.0, "seed": 42, "max_tokens": 4096}
+    assert head["sampling"] == {"max_tokens": 4096}
     assert all(size["prompt_chars"] > 17000 and size["fits"] for r in rows for size in r["sizes"])
     assert rows[0]["replies"][0]["usage"]["input_tokens"] == 5000
     # Every arm gets its turn before any arm gets a second one.

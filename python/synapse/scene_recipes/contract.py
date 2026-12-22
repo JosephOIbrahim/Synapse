@@ -173,6 +173,7 @@ class Receipt:
     why: str = ""                            # refused and failed only
     next_step: str = ""
     undo: str = ""                           # the true undo sentence for this outcome
+    may_remain: bool = False                 # failed, and new nodes may still be in the scene
 
     @property
     def met(self) -> int:

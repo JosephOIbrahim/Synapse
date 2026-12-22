@@ -73,7 +73,7 @@ def arm_tools(tools: list, arm: str) -> list:
 class Builder:
     """One per process. ``conversation`` starts a case in an arm."""
 
-    def __init__(self, base_url="http://127.0.0.1:9/v1", model="dry-run", temperature=0.0, seed=42):
+    def __init__(self, base_url="http://127.0.0.1:9/v1", model="dry-run"):
         common.use_repo()
         self.cleared = {k: os.environ.pop(k) for k in CLEARED_ENV if k in os.environ}
         from synapse.panel.providers.custom_provider import CustomProvider
@@ -82,7 +82,8 @@ class Builder:
         self.roster = get_anthropic_tools_for_worker()
         self.provider = CustomProvider(base_url=base_url, model=model, max_tokens=MAX_TOKENS)
         self.model = model
-        self.sampling = {"temperature": temperature, "seed": seed}
+        #: empty unless the artist set a temperature or seed: the panel leaves both to the server
+        self.sampling = self.provider._sampling_params()
         self.scenes = common.load_scenes()
 
     def conversation(self, case, arm):

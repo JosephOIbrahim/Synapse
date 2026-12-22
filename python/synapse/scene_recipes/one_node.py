@@ -15,6 +15,8 @@ SURFACE = "mtlxstandard_surface"
 _GEOMETRY = frozenset({
     "Mesh", "Sphere", "Cube", "Cylinder", "Cylinder_1", "Cone", "Capsule", "Capsule_1", "Plane", "Points",
     "BasisCurves", "NurbsCurves", "HermiteCurves", "NurbsPatch", "TetMesh", "Volume", "PointInstancer"})
+#: Renderers skip whatever sits under a mesh, a light or a material.
+_HOLDS_GEOMETRY = frozenset({"", "Xform", "Scope", "SkelRoot"})
 #: SOP names that say nothing about what they hold; the parent's name does.
 _PLAIN_ENDS = re.compile(r"(out|output|null)\d*", re.IGNORECASE)
 
@@ -62,7 +64,7 @@ def prepare_karma(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | 
     rop = chain.free("render")
     rop_path = chain.add("usdrender_rop", rop, {"rendersettings": SETTINGS}, terminal=True)
     chain.check("parm", "%s uses %s" % (rop, SETTINGS), path=rop_path, parm="rendersettings", value=SETTINGS)
-    chain.check("parm", "The engine is Karma %s" % engine.upper(), path=at, parm="engine", value=engine)
+    chain.check("parm", "%s is set to Karma %s" % (name, engine.upper()), path=at, parm="engine", value=engine)
     chain.check("prim", "Render settings are on the stage", at=at, prim=SETTINGS, type="RenderSettings")
     chain.check("prim_attr", "Resolution is %d x %d" % resolution, at=at, prim=SETTINGS,
                 attr="resolution", value=(width, height))
@@ -72,7 +74,9 @@ def prepare_karma(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | 
     return chain.finish(
         "karma_settings", KARMA.title, dict(values, engine=engine, resolution=resolution, camera=camera),
         ("Nothing has been rendered.",
-         "The picture file, samples and the render node's renderer menu are Houdini's defaults."), chosen)
+         "The picture file and samples are Houdini's defaults.",
+         "The renderer menu on %s was not set. Check that it says Karma %s before rendering."
+         % (rop, engine.upper())), chosen)
 
 
 def prepare_material(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | Refusal":
@@ -166,6 +170,11 @@ def prepare_sop_import(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPl
         chosen.append("Prim path %s" % root)
     elif root in prims:
         return Refusal("sop_import.prim_taken", "%s is already on the stage." % root, "Give another prim path.")
+    above = next((p for p in facts.prims or () if root.startswith(p.path + "/")
+                  and p.type not in _HOLDS_GEOMETRY), None)
+    if above:
+        return Refusal("sop_import.bad_parent", "Geometry under %s would not draw: it is a %s."
+                       % (above.path, above.type), "Give a path under a group, or a new one.")
     name = chain.free(name)
     # pathprefix, not primpath: primpath only applies when loading as a reference.
     sop = found.get("sop") or source

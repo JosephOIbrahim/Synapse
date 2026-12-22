@@ -1,11 +1,11 @@
 {
- "reason": "First freeze, before any run",
+ "reason": "before any run: panel sampling, extra changes counted, baseline limit on other changes",
  "files": {
   "cases_scored.jsonl": "aab14a52b5b5d76396520c26977d4efae264fcee3d44ecf41ed849cde6506b95",
   "cases_dev.jsonl": "d03c499c98cd1b5ff00afa71a4ecc8adb32d3671807860df98ee3c3d04b9e2df",
   "scenes.json": "33927dc977a78a2d025d05cd95911b21d104ada16dc4a4c5322a83d58daa1d95",
-  "LIMITS.json": "907dfbb848cd7fbf28a800e1d7a2a11c31fac37900e3a7fce681c624d5744d40",
-  "score.py": "ea99798714abd8a748b79e88d4b452a9cba08a057e9c25fe969c9966ab6602e3",
+  "LIMITS.json": "3bd55c2f38f85d1a32f3c0d8e12b7bed299112ba2bcf613352b0745045b49f31",
+  "score.py": "7e47c1676c8073d73de5a0fa5358f79278988a23d6bbd7fa057fa6cf5d85b720",
   "choosing_common.py": "c753170b06ef8e805ccb6d997a21e8f89cd16af411e924072bc7cb258f448ed9"
  }
 }

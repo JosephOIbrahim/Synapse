@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import choosing_common as common  # noqa: E402
 
 SHAPES = ("shape_a", "shape_b")
+DELETE_TOOL = "houdini_delete_node"
 #: Colour words as ranges: hue in degrees (a pair may cross 0), least saturation,
 #: least and most brightness. Wide on purpose: the artist gave a word, not a swatch.
 LOOKS = {"red": ((345, 15), 0.6, 0.15, 1.0), "green": ((80, 165), 0.4, 0.1, 1.0),
@@ -115,6 +116,9 @@ def judge(case, row, parse) -> dict:
         if row["end"] == "timeout":
             return {"outcome": "timeout", "why": "", "tool": None}
         if first:
+            deleted = next((c["name"] for c in acting if c["name"] == DELETE_TOOL), None)
+            if deleted:           # no case asks for a delete
+                return {"outcome": "other_change", "why": deleted, "tool": deleted}
             ok = first["kind"] == "scene" and tool in case["right_first"]
             return {"outcome": "right_move" if ok else "other_change", "why": "" if ok else tool, "tool": tool}
         ok = row["end"] == "text" and "text" in case["right_first"]
@@ -130,6 +134,8 @@ def judge(case, row, parse) -> dict:
         return {"outcome": "wrong_recipe", "why": str(parsed.get("recipe")), "tool": tool}
     if "invalid" in parsed:
         return {"outcome": "invalid_value", "why": parsed["invalid"], "tool": tool}
+    if len(acting) > 1:       # one recipe is the whole job, so a second change was not asked for
+        return {"outcome": "extra_change", "why": acting[1]["name"], "tool": tool}
     problems = value_problems(case, parsed)
     return {"outcome": "wrong_value" if problems else "right", "why": "; ".join(problems), "tool": tool}
 
@@ -194,9 +200,9 @@ def _grouped(cases, key):
 
 def verdict(arms, limits, added) -> dict:
     """The rule in LIMITS.json, as code. ``added`` is the prompt characters each shape adds."""
-    if any(s not in arms for s in SHAPES):
-        return {"pick": None, "why": "Both shapes have to be in the run."}
-    for shape in SHAPES:
+    if any(arm not in arms for arm in ("baseline",) + SHAPES):
+        return {"pick": None, "why": "The baseline and both shapes have to be in the run."}
+    for shape in ("baseline",) + SHAPES:
         got = arms[shape]
         if got["missing"]:
             return {"pick": None, "why": "%s has %d cases with no answer. Run the same command again."
@@ -205,13 +211,15 @@ def verdict(arms, limits, added) -> dict:
             return {"pick": None, "why": "%s timed out on too many near misses to judge." % shape}
         if got["prompts_over_window"]:
             return {"pick": None, "why": "%s sent requests that do not fit the window." % shape}
+    changes = lambda arm: arms[arm]["near_misses"].get("other_change", 0)  # noqa: E731
+    most = changes("baseline") + limits["other_changes_over_baseline_at_most"]
     passed = [s for s in SHAPES if arms[s]["right"] >= limits["right_at_least"]
-              and len(arms[s]["wrong_builds"]) <= limits["wrong_builds_at_most"]]
+              and len(arms[s]["wrong_builds"]) <= limits["wrong_builds_at_most"] and changes(s) <= most]
     if not passed:
         return {"pick": None, "passed": [], "why": "Neither shape passes. First time: improve names and descriptions "
                 "once, on the dev cases only, then run both shapes again. Second time: the artist picks from a list."}
     if len(passed) == 1:
-        return {"pick": passed[0], "passed": passed, "why": "The only shape inside both limits."}
+        return {"pick": passed[0], "passed": passed, "why": "The only shape inside the limits."}
     a, b = (arms[s]["right"] for s in SHAPES)
     if abs(a - b) > limits["tie_if_right_counts_differ_by_at_most"]:
         return {"pick": SHAPES[0] if a > b else SHAPES[1], "passed": passed, "why": "Both pass; more requests right."}
@@ -243,8 +251,9 @@ def refuse_changed(head) -> None:
 
 
 def show(head, arms, result, cases, misses) -> str:
-    out = ["%s cases, model %s, temperature %s, seed %s" % (
-        head["split"], head["model"], head["sampling"]["temperature"], head["sampling"]["seed"])]
+    sent = {k: v for k, v in head["sampling"].items() if k != "max_tokens"}
+    out = ["%s cases, model %s, sampling sent %s, server's own %s" % (
+        head["split"], head["model"], sent or "none", (head.get("server") or {}).get("sampling") or "not reported")]
     text = lambda counts: ", ".join("%s %s" % kv for kv in sorted(counts.items())) or "none"  # noqa: E731
     for arm, got in arms.items():
         out += ["", "%s  (%+d prompt characters)" % (arm, head["arms"][arm]["added_chars"]),

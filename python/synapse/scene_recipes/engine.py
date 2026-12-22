@@ -8,6 +8,7 @@
 - ``cleaned``     after a failure: True, the network was read again and matches;
                   False, it does not; None, it could not be read. None when ok
 - ``undo_label``  this build's own undo step, or None when it is part of another
+- ``undo_off``    True when undo is turned off in Houdini, so nothing can be undone
 
 Clean-up never calls performUndo: the panel runs tools inside an undo group,
 where it raises.
@@ -15,10 +16,12 @@ where it raises.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import logging
 from typing import Any
 
-from .contract import BuildPlan
+from . import reader
+from .contract import NOT_MET, BuildPlan
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +32,9 @@ class _Failed(Exception):
     """A build that ran but is not what was planned. The text is shown to the artist."""
 
 
-def _result(ok=False, made=(), error=None, cleaned=None, undo_label=None) -> dict:
-    return {"ok": ok, "made": list(made), "error": error, "cleaned": cleaned, "undo_label": undo_label}
+def _result(ok=False, made=(), error=None, cleaned=None, undo_label=None, undo_off=False) -> dict:
+    return {"ok": ok, "made": list(made), "error": error, "cleaned": cleaned,
+            "undo_label": undo_label, "undo_off": undo_off}
 
 
 def build(hou: Any, handler: Any, plan: BuildPlan, scope: Any = None) -> dict:
@@ -52,6 +56,7 @@ def _build(hou, handler, plan: BuildPlan, scope) -> dict:
         before = _read(hou, plan.parent)
         stale = _stale(plan, before)
     except Exception as exc:  # noqa: BLE001
+        logger.debug("build", exc_info=True)
         return _result(error="%s could not be read, so nothing was built: %s" % (plan.parent, _plain(exc)),
                        cleaned=True)
     if stale:
@@ -65,15 +70,18 @@ def _build(hou, handler, plan: BuildPlan, scope) -> dict:
             try:
                 made = _make(hou, handler, plan, scope)
             except Exception as exc:  # noqa: BLE001
+                logger.debug("build", exc_info=True)
                 error = _plain(exc)
                 cleaned = _clean(hou, plan, before)
     except Exception as exc:  # noqa: BLE001 -- closing the undo group can raise
+        logger.debug("build", exc_info=True)
         error = error or _plain(exc)
         cleaned = _clean(hou, plan, before)
     if error is None:
         after = _undo_labels(hou)
         own_step = len(after) > len(steps) and after[0] == label
-        return _result(ok=True, made=made, undo_label=label if own_step else None)
+        return _result(ok=True, made=made, undo_label=label if own_step else None,
+                       undo_off=_undo_off(hou))
     left = _leftovers(hou, plan, before)
     return _result(made=left, cleaned=cleaned, error=error.rstrip(". ") + ". " + {
         True: "The new nodes were removed and the network is as it was.",
@@ -87,7 +95,7 @@ def _make(hou, handler, plan: BuildPlan, scope) -> list[str]:
     payload = {
         "parent": plan.parent, "nodes": copy.deepcopy([dict(n) for n in plan.nodes]),
         "connections": [dict(c) for c in plan.connections], "display_node": plan.display,
-        # The receipt reads errors. Section boxes would outlive the clean-up.
+        # Errors are read below, once the inner nodes exist. Section boxes would outlive the clean-up.
         "badge_check": False, "frame": False, "sections": False}
     if scope is not None:
         payload[SCOPE_ARG] = scope
@@ -104,7 +112,16 @@ def _make(hou, handler, plan: BuildPlan, scope) -> list[str]:
     names = {node["id"]: node.get("name") for node in plan.nodes}
     for inner in plan.inner:
         made.append(_make_inner(hou, "%s/%s" % (plan.parent.rstrip("/"), names[inner.inside]), inner))
+    _refuse_errors(hou, plan)
     return made
+
+
+def _refuse_errors(hou, plan: BuildPlan) -> None:
+    """A new node that reports an error must not stay displayed over the artist's scene."""
+    checks = tuple(c for c in plan.checks if c.kind == "no_errors")
+    for result in reader.judge(hou, dataclasses.replace(plan, checks=checks), {}):
+        if result.status == NOT_MET:
+            raise _Failed(result.found)
 
 
 def _make_inner(hou, holder_path: str, inner) -> str:
@@ -173,6 +190,7 @@ def _leftovers(hou, plan: BuildPlan, before: dict) -> list[str]:
     try:
         return [n.path() for n in hou.node(plan.parent).children() if n.path() not in before["nodes"]]
     except Exception:  # noqa: BLE001 -- ``cleaned`` already says it could not be read
+        logger.debug("leftovers", exc_info=True)
         return []
 
 
@@ -180,7 +198,16 @@ def _undo_labels(hou) -> tuple:
     try:
         return tuple(hou.undos.undoLabels())
     except Exception:  # noqa: BLE001
+        logger.debug("undo labels", exc_info=True)
         return ()
+
+
+def _undo_off(hou) -> bool:
+    try:
+        return hou.undos.areEnabled() is False
+    except Exception as exc:  # noqa: BLE001 -- not known to be off
+        logger.debug("scene recipe undo state: %s", exc)
+        return False
 
 
 def _plain(exc: Exception) -> str:

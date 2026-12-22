@@ -60,3 +60,47 @@ def test_off_by_default(hou, monkeypatch):
     with pytest.raises(Exception, match="overrides"):
         hou.call(recipe="camera", recipe_values={})
     assert hou.state() == before
+
+
+def test_a_new_node_with_an_error_is_taken_back_out(hou, monkeypatch):
+    create = stand_in.Node.createNode
+
+    def broken(self, kind, *args, **kwargs):
+        node = create(self, kind, *args, **kwargs)
+        if kind.startswith("camera"):
+            node._errors = ("the lens is missing",)
+        return node
+
+    monkeypatch.setattr(stand_in.Node, "createNode", broken)
+    before = hou.state()
+    answer = hou.call(recipe="camera", recipe_values={})
+    assert answer["status"] == "failed" and "the lens is missing" in answer["error"]
+    assert not answer["ends_turn"] and hou.state() == before
+
+
+@pytest.mark.parametrize("started, status, ends", [(False, "refused", False), (True, "failed", True)])
+def test_a_timeout_says_whether_the_scene_may_have_changed(hou, monkeypatch, started, status, ends):
+    from synapse.server import main_thread
+
+    def late(*_args, **_kwargs):
+        error = TimeoutError("late")
+        error.started = started
+        raise error
+
+    monkeypatch.setattr(main_thread, "run_on_main", late)
+    answer = hou.call(recipe="camera", recipe_values={})
+    assert (answer["status"], answer["ends_turn"]) == (status, ends)
+    assert "Traceback" not in answer["receipt_text"]
+
+
+def test_undo_is_not_promised_when_it_is_off(hou, monkeypatch):
+    monkeypatch.setattr(hou.undos, "areEnabled", lambda: False)
+    text = hou.call(recipe="camera", recipe_values={})["receipt_text"]
+    assert "Undo is turned off" in text and "One Ctrl+Z" not in text
+
+
+def test_geometry_is_not_put_where_it_would_not_draw(hou):
+    before = hou.state()
+    answer = hou.call(recipe="sop_import", recipe_values={"source": "/obj/geo1", "prim_path": "/ball/inside"})
+    assert answer["status"] == "refused" and "would not draw" in answer["error"]
+    assert hou.state() == before
