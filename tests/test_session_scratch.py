@@ -14,9 +14,6 @@ holds between tests as well as inside them.
 
 What this does not cover, and says so:
 
-* the audit log (``~/.synapse/audit``) and the gate store (``~/.synapse/gates``)
-  have no override and are still written, about 47 KB of audit lines for one
-  full run; so is an encryption key on a machine that has none;
 * the conversation store: under hython, ``session_store`` saves beside the
   scene (``$HIP/claude/``), which for an untitled scene is the working folder;
 * Houdini's own ``pdgservices.json``, which hython touches when it starts.
@@ -53,6 +50,13 @@ def test_the_sessions_bridge_sidecar_is_not_the_users():
     Houdini session's own clients read to find it."""
     assert os.environ.get("SYNAPSE_BRIDGE_FILE", "").strip()
     assert not _under(bridge_endpoint.bridge_file(), _USER_STORE), bridge_endpoint.bridge_file()
+
+
+def test_the_sessions_home_is_not_the_users():
+    """Audit lines, approvals, memory and the encryption key all follow it."""
+    real = os.environ["SYNAPSE_TESTS_REAL_HOME"]
+    assert _real(os.path.expanduser("~")) != _real(real)
+    assert not _under(os.path.expanduser("~"), os.path.join(real, ".synapse"))
 
 
 def test_every_writer_of_freeze_evidence_resolves_the_same_folder(tmp_path, monkeypatch):

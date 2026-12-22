@@ -1840,9 +1840,8 @@ def _bundle_candidates(base: Path, home: Path) -> List[Dict[str, Any]]:
         add("audit/", None)
 
     # Agent-health history (panel/agent_health.py path), tail-capped.
-    health_root = os.environ.get("SYNAPSE_ROOT") or str(home)
     add("agent_health_history.jsonl",
-        Path(health_root) / ".synapse" / "agent_health_history.jsonl",
+        Path(home) / ".synapse" / "agent_health_history.jsonl",
         tail=HEALTH_TAIL_CAP)
 
     # Repo-scoped Floor provenance + ledger, newest 3 each, when resolvable.

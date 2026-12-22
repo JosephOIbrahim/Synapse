@@ -188,11 +188,10 @@ _LAST_RECORD_MONO = [0.0]  # monotonic clock of the last throttled record
 
 
 def history_path() -> Path:
-    """Resolve the JSONL backing file. Prefers $SYNAPSE_ROOT/.synapse/ (repo
-    convention, gitignored), else ~/.synapse/. One file per machine, shared
-    across scenes — recommendation history is a behavior-tier signal."""
-    root = os.environ.get("SYNAPSE_ROOT") or os.path.expanduser("~")
-    return Path(root) / ".synapse" / "agent_health_history.jsonl"
+    """~/.synapse/agent_health_history.jsonl: one file per user, shared across
+    scenes. Not under $SYNAPSE_ROOT: on an installed seat that is the package's
+    version folder, so every update left a file behind and lost the history."""
+    return Path(os.path.expanduser("~")) / ".synapse" / "agent_health_history.jsonl"
 
 
 def get_history():

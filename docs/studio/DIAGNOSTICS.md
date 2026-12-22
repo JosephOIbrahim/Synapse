@@ -125,7 +125,7 @@ Where the evidence is after a crash — every durable writer in the tree:
 | `$HIP/.synapse/render_reports/` (+`~/` fallback) | `server/handlers_render.py`, `render_farm.py`, `render_notify.py` | render outcomes |
 | `<repo>/.synapse/provenance/` | `core/floor_gate.py` | Tier-0 per-mutation provenance records |
 | `<repo>/.synapse/ledger/` | `memory/ledger.py` | agent.usd ledger records |
-| `$SYNAPSE_ROOT/.synapse/agent_health_history.jsonl` | `panel/agent_health.py` | advisor recommendation history |
+| `~/.synapse/agent_health_history.jsonl` | `panel/agent_health.py` | advisor recommendation history |
 | `<claude_dir>/agent.usd` | `memory/agent_state.py` | orchestrator execution state |
 | show.json (`$HIP`/`$JOB`) | `core/show_config.py` | show-scoped configuration |
 | `<repo>/.synapse/scout_corpus/` | `cognitive/tools/scout_ingest.py` | materialized scout retrieval corpus |

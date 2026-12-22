@@ -1237,7 +1237,7 @@ class SolarisGraphMixin:
                                               display_node_id, live)
             raise SynapseUserError(
                 f"Invalid graph: {'; '.join(errors)}",
-                suggestion="Check node IDs and connection references for typos or cycles",
+                suggestion="Nothing was built. Fix each problem named above, then send the whole graph again",
             )
 
         if not raw_nodes and not dry_run:

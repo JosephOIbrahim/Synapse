@@ -1484,10 +1484,20 @@ class SynapsePanel(QtWidgets.QWidget):
         btn = getattr(self, "_connect_btn", None)
         if btn is not None:
             btn.setText("Connect")
+            try:
+                if running:
+                    from synapse.server.hwebserver_adapter import get_health
+                    port = get_health()["port"]
+                else:
+                    from synapse.server.bridge_endpoint import _default_port
+                    port = _default_port()
+            except Exception:  # noqa: BLE001 -- a tooltip; name no port rather than a wrong one
+                port = None
+            where = " on port %s" % port if port else ""
             btn.setToolTip(
-                "Synapse bridge is running on :9999. Click to re-confirm."
+                "Synapse bridge is running%s. Click to re-confirm." % where
                 if running else
-                "Start the Synapse bridge server (port 9999) so external / MCP "
+                "Start the Synapse bridge server" + where + " so external / MCP "
                 "tools can reach Houdini. Safe to click anytime — idempotent."
             )
 
@@ -4110,13 +4120,14 @@ class SynapsePanel(QtWidgets.QWidget):
         if worker is not None and worker.isRunning():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return False
-        from synapse.panel import exposure_hold, move_recovery
-        if exposure_hold.refuse_request(self, text):
-            self._chat.append_system_message(exposure_hold.STOP)
-            return False
+        # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message
         if requests_history(text):
             self._chat.append_system_message(stop_message(text))
+            return False
+        from synapse.panel import exposure_hold, move_recovery
+        if exposure_hold.refuse_request(self, text):
+            self._chat.append_system_message(exposure_hold.STOP)
             return False
         if move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)

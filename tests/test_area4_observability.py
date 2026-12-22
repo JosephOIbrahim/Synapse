@@ -51,10 +51,11 @@ def test_shared_is_available():
     assert ah._SHARED_AVAILABLE is True
 
 
-def test_history_path_respects_synapse_root(monkeypatch, tmp_path):
-    monkeypatch.setenv("SYNAPSE_ROOT", str(tmp_path))
-    p = ah.history_path()
-    assert p == tmp_path / ".synapse" / "agent_health_history.jsonl"
+def test_history_path_is_the_users_and_not_the_installed_version_folder(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNAPSE_ROOT", str(tmp_path / "versions" / "1"))
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path))
+    assert ah.history_path() == tmp_path / ".synapse" / "agent_health_history.jsonl"
 
 
 def test_enrich_records_persists_and_roundtrips(tmp_path):

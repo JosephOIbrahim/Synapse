@@ -57,6 +57,20 @@ def _give_the_session_its_own_folder():
         shutil.rmtree(scratch, ignore_errors=True)
 
     atexit.register(_remove)
+
+    # The audit log, the approval store, memory and the encryption key have no
+    # variable of their own: they follow the home folder. So the session gets an
+    # empty one. Child processes keep the real Python packages and git identity.
+    import site
+    real = os.path.expanduser("~")
+    os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())
+    git_config = os.path.join(real, ".gitconfig")
+    if os.path.isfile(git_config):
+        os.environ.setdefault("GIT_CONFIG_GLOBAL", git_config)
+    os.environ["SYNAPSE_TESTS_REAL_HOME"] = real
+    home = os.path.join(scratch, "home")
+    os.mkdir(home)
+    os.environ["HOME"] = os.environ["USERPROFILE"] = home
     return scratch
 
 

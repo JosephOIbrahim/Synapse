@@ -94,6 +94,7 @@ def _panel_stub(check):
 
 
 def test_on_done_calls_organise_before_the_receipt_snapshot():
+    pytest.importorskip("synapse.panel.synapse_panel", exc_type=ImportError)
     import inspect
     from synapse.panel.synapse_panel import SynapsePanel
     src = inspect.getsource(SynapsePanel._on_done)
@@ -136,6 +137,7 @@ def test_the_one_constant_reaches_an_artist_who_never_chose(tmp_path, monkeypatc
 
 
 def test_the_panel_runs_nothing_while_the_setting_is_off():
+    pytest.importorskip("synapse.panel.synapse_panel", exc_type=ImportError)
     method, stub = _panel_stub(CHECK)
     with mock.patch.object(hook, "organise_after_turn") as call:
         with mock.patch.object(pset, "organise_builds", return_value=False):
@@ -149,6 +151,7 @@ def test_the_panel_runs_nothing_while_the_setting_is_off():
 
 
 def test_the_panel_says_a_partial_pass_and_survives_any_error():
+    pytest.importorskip("synapse.panel.synapse_panel", exc_type=ImportError)
     method, stub = _panel_stub(CHECK)
     posted = []
     stub._chat = SimpleNamespace(append_system_message=posted.append)
@@ -165,7 +168,7 @@ def test_the_panel_says_a_partial_pass_and_survives_any_error():
 
 
 def test_overflow_switch_is_unchecked_says_what_it_does_and_persists(tmp_path, monkeypatch):
-    pytest.importorskip("PySide6")
+    pytest.importorskip("PySide6.QtWidgets")
     from PySide6 import QtWidgets
     monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "panel_settings.json"))
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
