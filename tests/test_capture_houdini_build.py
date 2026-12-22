@@ -190,8 +190,8 @@ def test_stops_before_any_step_on_the_wrong_version(tmp_path, hython, config, wo
 
 
 def test_a_hung_step_is_ended_and_later_steps_still_run(tmp_path, hython):
-    # 60 min limit for connectivity becomes 6 s; the others finish inside theirs.
-    done, _, receipt = _run(tmp_path, hython(hang=True, probe_errors=3), "--timeout-scale", "0.01")
+    # Only the hung step gets a short limit, so a busy machine cannot time out the others.
+    done, _, receipt = _run(tmp_path, hython(hang=True, probe_errors=3), "--limit", "connectivity=0.1")
     steps = {s["name"]: s for s in receipt["steps"]}
     assert done.returncode == 1 and receipt["status"] == "needs_review"
     assert steps["connectivity"]["timed_out"] and steps["connectivity"]["seconds"] < 60
@@ -199,6 +199,13 @@ def test_a_hung_step_is_ended_and_later_steps_still_run(tmp_path, hython):
     assert steps["code_parms"]["ok"]
     assert steps["node_catalog"]["probe_errors"] == 3 and not steps["node_catalog"]["ok"]
     assert receipt["total_probe_errors"] == 3
+
+
+@pytest.mark.parametrize("limit", ["conectivity=5", "connectivity", "connectivity=0", "connectivity=nan"])
+def test_a_limit_that_names_no_step_or_no_time_is_refused(tmp_path, limit):
+    done = subprocess.run([sys.executable, str(SCRIPT), "--hython", "unused", "--out", str(tmp_path / "out"),
+                           "--limit", limit], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 2 and "use STEP=MINUTES" in done.stderr and not (tmp_path / "out").exists()
 
 
 def test_refuses_a_folder_in_the_repository_or_one_in_use(tmp_path, hython):

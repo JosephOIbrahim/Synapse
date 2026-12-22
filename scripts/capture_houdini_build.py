@@ -220,7 +220,7 @@ def plan(build: str, out: Path) -> list:
     ]
 
 
-def capture(args) -> int:
+def capture(args, limits) -> int:
     hython, out = args.hython.expanduser().resolve(), args.out.expanduser().resolve()
     if not hython.is_file():
         return _refuse(f"hython not found: {hython}")
@@ -252,7 +252,7 @@ def capture(args) -> int:
         env = isolated_environment(hython, scratch)
         print("Checking the Houdini and Python versions...")
         (scratch / "identity.py").write_text(_IDENTITY, encoding="utf-8")
-        first = run_step([hython, scratch / "identity.py"], out / "logs" / "00_identity.log", env, scratch, 600 * args.timeout_scale)
+        first = run_step([hython, scratch / "identity.py"], out / "logs" / "00_identity.log", env, scratch, 600)
         receipt["steps"].append(dict(name="identity", **first))
         lines = (out / "logs" / "00_identity.log").read_text(encoding="utf-8", errors="replace").splitlines()
         found = next((json.loads(x[len(MARK):]) for x in lines if x.startswith(MARK)), None)
@@ -267,6 +267,7 @@ def capture(args) -> int:
             return stop("Houdini did not use the temporary preference folder")
         save()
         for number, step in enumerate(plan(args.expect, out), 1):
+            minutes = limits.get(step["name"], step["minutes"])
             row = {"name": step["name"], "runs_in": step["by"]}
             receipt["steps"].append(row)
             missing = [p.name for p in step.get("needs", ()) if not p.exists()]
@@ -275,11 +276,11 @@ def capture(args) -> int:
                 print(f"[{number:2}] {step['name']}: skipped, needs {', '.join(missing)}")
                 save()
                 continue
-            print(f"[{number:2}] {step['name']} (limit {step['minutes'] * args.timeout_scale:g} min)...", flush=True)
+            print(f"[{number:2}] {step['name']} (limit {minutes:g} min)...", flush=True)
             script, *rest = step["args"]
             program = [hython] if step["by"] == "hython" else [sys.executable, "-B"]
             row.update(run_step(program + [REPO / script] + rest, out / "logs" / f"{number:02}_{step['name']}.log",
-                                env, scratch, 60 * step["minutes"] * args.timeout_scale))
+                                env, scratch, 60 * minutes))
             problems = [] if row["exit_code"] == 0 else ["timed out" if row["timed_out"] else f"exit code {row['exit_code']}"]
             problems += [p.name + " was not written" for p in step["makes"] if not p.exists()]
             report = step.get("report")
@@ -578,14 +579,24 @@ def main(argv=None) -> int:
     parser.add_argument("--hython", type=Path, help="that build's bin/hython.exe")
     parser.add_argument("--expect", default="22.0.508", help="the build it must be (default %(default)s)")
     parser.add_argument("--out", type=Path, required=True, help="a new or empty folder outside this repository")
-    parser.add_argument("--timeout-scale", type=float, default=1.0, help="multiply every time limit")
+    parser.add_argument("--limit", action="append", default=[], metavar="STEP=MINUTES",
+                        help="change one step's time limit; can be repeated")
     parser.add_argument("--compare", metavar="BUILD", help=argparse.SUPPRESS)   # the last step runs itself
     args = parser.parse_args(argv)
     if args.compare:
         return compare(args.compare, args.out)
     if args.hython is None:
         parser.error("--hython is required")
-    return capture(args)
+    known, limits = {step["name"] for step in plan(args.expect, args.out)}, {}
+    for text in args.limit:
+        name, _, minutes = text.partition("=")
+        try:
+            limits[name] = float(minutes)
+        except ValueError:
+            limits[name] = 0
+        if name not in known or not 0 < limits[name] < float("inf"):
+            parser.error(f"--limit {text}: use STEP=MINUTES with a step from: {', '.join(sorted(known))}")
+    return capture(args, limits)
 
 
 if __name__ == "__main__":
