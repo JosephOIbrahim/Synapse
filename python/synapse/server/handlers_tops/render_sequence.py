@@ -21,6 +21,7 @@ except ImportError:
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
+from ..node_placement import place_node, place_nodes
 from ._common import _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS
 
 
@@ -189,7 +190,7 @@ class TopsRenderSequenceMixin:
                             "this shouldn't happen in a normal Houdini scene"
                         )
                     target_topnet = obj.createNode("topnet", network_name)
-                    target_topnet.moveToGoodPosition()
+                    place_node(target_topnet)
                     created_network = True
 
                 # Ensure warm standby (scheduler)
@@ -208,7 +209,7 @@ class TopsRenderSequenceMixin:
 
                 if rop_fetch is None:
                     rop_fetch = target_topnet.createNode("ropfetch", "render_frames")
-                    rop_fetch.moveToGoodPosition()
+                    place_node(rop_fetch)
 
                 # Configure ROP fetch
                 rop_path = rop_node or stage_node.path()
@@ -489,7 +490,7 @@ class TopsRenderSequenceMixin:
                 encode_node.setInput(0, partition)
 
             # Layout the network
-            target_topnet.layoutChildren()
+            place_nodes([gen_node, rop_fetch, partition, encode_node])
 
             # 5. Generate work items
             gen_node.generateStaticItems()

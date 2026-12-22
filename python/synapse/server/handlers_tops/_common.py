@@ -21,6 +21,7 @@ import logging
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
+from ..node_placement import place_node
 
 logger = logging.getLogger("synapse.handlers.tops")
 
@@ -164,7 +165,7 @@ def _ensure_tops_warm_standby(topnet_path: str) -> Optional[Dict]:
             max_procs = max(1, cpu_count - 2)
 
         scheduler = node.createNode("localscheduler", "localscheduler")
-        scheduler.moveToGoodPosition()
+        place_node(scheduler)
 
         # Configure max concurrent processes
         menu_parm = scheduler.parm("maxprocsmenu")
