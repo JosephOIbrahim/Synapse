@@ -676,6 +676,19 @@ def _compute_dag_positions(
     if not sorted_ids:
         return {}
 
+    # Nodes with no wire at all are not parallel streams: as roots they would
+    # all share the top row, so a loose set came out horizontal. They continue
+    # down their own column, beside the wired graph when there is one.
+    linked = {c["from"] for c in connections} | {c["to"] for c in connections}
+    loose = [nid for nid in sorted_ids if nid not in linked]
+    if len(loose) > 1:
+        placed = _compute_dag_positions([nid for nid in sorted_ids if nid in linked],
+                                        connections, start_x, start_y, v_spacing, h_spacing)
+        column = max(x for x, _ in placed.values()) + h_spacing if placed else start_x
+        placed.update((nid, (column, start_y - i * v_spacing)) for i, nid in enumerate(loose))
+        shift = start_x - (min(x for x, _ in placed.values()) + column) / 2.0
+        return {nid: (x + shift, y) for nid, (x, y) in placed.items()}
+
     children_of: Dict[str, List[str]] = defaultdict(list)
     parents_of: Dict[str, List[str]] = defaultdict(list)
     # input index each edge occupies on its target, for wire-order ordering.

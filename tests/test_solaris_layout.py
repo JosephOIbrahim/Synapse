@@ -16,6 +16,8 @@ so both the crossing and the barycenter tests below would have failed on it.
 import sys
 from pathlib import Path
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "python"))
 
@@ -364,3 +366,11 @@ class TestSectionBoxNamespacing:
         hh._apply_section_boxes(p, shared, ranks, namespace="cam")  # again
         assert len(self._sec(p)) == 3, (
             "display-node change stacked boxes: %s" % self._sec(p))
+
+
+@pytest.mark.parametrize("way,axis", [("vertical", 0), ("horizontal", 1)])
+def test_loose_nodes_follow_the_direction_instead_of_sharing_one_layer(way, axis):
+    spots = _compute_dag_positions(list("abcd"), [], orientation=way)
+    assert len({p[axis] for p in spots.values()}) == 1 and len(set(spots.values())) == 4
+    mixed = _compute_dag_positions(list("abcd"), [{"from": "a", "to": "b"}], orientation=way)
+    assert len(set(mixed.values())) == 4 and mixed["c"][axis] == mixed["d"][axis]
