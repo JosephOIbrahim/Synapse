@@ -101,6 +101,11 @@ def claim_note(actions: List[str]) -> Optional[str]:
     """The line shown under the answer for unbacked claims, or None."""
     if not actions:
         return None
+    if "change" in actions:
+        words = " or ".join(["something was changed"] + [
+            "nodes were %s" % _WORDS[a] for a in actions if a != "change"])
+        return ("\n\nCheck: the reply above says %s, but no successful tool call "
+                "did that. Look at the node before relying on it." % words)
     words = " or ".join(_WORDS[a] for a in actions)
     return ("\n\nCheck: the reply above says nodes were %s, but no tool call "
             "in this request did that. Look at the network before relying on "
@@ -133,6 +138,14 @@ _ADMITS_RE = re.compile(
 _CLOSE = 1e-3
 
 
+def _message_text(message) -> str:
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content
+    return "\n".join(str(b.get("text") or "") for b in content or ()
+                     if isinstance(b, dict) and b.get("type") == "text")
+
+
 def _is_typed_message(message) -> bool:
     if not isinstance(message, dict) or message.get("role") != "user":
         return False
@@ -160,14 +173,20 @@ def request_calls(messages) -> List[dict]:
     "is_error", "result"}``. The request starts at the last message the
     artist typed; ``result`` is the decoded tool_result content."""
     messages = [m for m in messages or () if isinstance(m, dict)]
-    start = 0
+    return _calls_in(messages[_request_start(messages):])
+
+
+def _request_start(messages) -> int:
     for index in range(len(messages) - 1, -1, -1):
         if _is_typed_message(messages[index]):
-            start = index
-            break
+            return index
+    return 0
+
+
+def _calls_in(messages) -> List[dict]:
     calls: List[dict] = []
     by_id: Dict[str, dict] = {}
-    for message in messages[start:]:
+    for message in messages:
         content = message.get("content")
         if not isinstance(content, list):
             continue
@@ -439,6 +458,80 @@ def _receipt_call(call):
     return dict(call, name=name, input=args)
 
 
+# ---------------------------------------------------------------------------
+# "Done, now set to 1.75" with no edit behind it (5.105.9)
+# ---------------------------------------------------------------------------
+#
+# In 1 to 2 of 80 replays the small local model answered an edit request
+# without calling a tool and said it was done. change_claims reads the words;
+# this decides whether a call could stand behind them.
+#
+# Limits: any successful scene-changing call backs any change claim, so a value
+# set on one node and claimed for another is not caught. Calls are never
+# matched to the claimed node, parameter or value.
+
+def _may_have_changed(call) -> bool:
+    """The call changed the scene, or nothing shows that it did not."""
+    name = call.get("name")
+    if name == "synapse_propose_graph" and call.get("is_error") is False:
+        return True     # "I set it in the proposal" is true
+    return (_changes_scene(name) and name not in NO_BACKING_TOOLS
+            and call.get("is_error") is not True)
+
+
+def _lost(call) -> bool:
+    result = call.get("result")
+    return (call.get("is_error") is True and isinstance(result, dict)
+            and result.get("outcome") == "unknown_outcome")
+
+
+def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
+    """``"unbacked"`` when the reply says something was changed and no call
+    could have changed it, ``"uncertain"`` when an edit's acknowledgement was
+    lost, else None. ``bare_done`` False leaves a plain "Done." out: another
+    finding already covers it."""
+    from synapse.panel.change_claims import change_claims, request_kind
+    claims = change_claims(text)
+    messages = [m for m in messages or () if isinstance(m, dict)]
+    start = _request_start(messages)
+    if not claims or not messages or not _is_typed_message(messages[start]):
+        return None
+    before = next((_message_text(m) for m in reversed(messages[:start])
+                   if m.get("role") == "assistant"), "")
+    kind = request_kind(_message_text(messages[start]), before)
+    raw = _calls_in(messages[start:])
+    if any(retry_blocked(c) for c in raw):
+        return None     # has its own line, and the first edit may have landed
+    now = [_receipt_call(c) for c in raw]
+    ever = None
+    uncertain = False
+    for strength, earlier, numbers in claims:
+        if strength != "said" and kind != "edit":
+            continue    # an answer to a question, or small talk
+        if strength == "done" and (not bare_done or any(_lost(c) for c in now)):
+            continue
+        reads = [c for c in now if c.get("is_error") is False]
+        if strength == "reading" and reads:
+            continue
+        if strength == "state" and any(
+                c.get("name") == "houdini_get_parm" and isinstance(c.get("result"), dict)
+                and any(_close(n, c["result"].get("value")) for n in numbers) for c in reads):
+            continue    # it reads that value: true, whoever set it
+        calls = now
+        if earlier or kind != "edit":
+            # About an earlier turn, or an answer to "what did you do?"
+            if ever is None:
+                ever = [_receipt_call(c) for c in _calls_in(messages)]
+            calls = ever
+        if any(_may_have_changed(c) for c in calls):
+            continue
+        if any(_lost(c) and _changes_scene(c.get("name")) for c in calls):
+            uncertain = True
+            continue
+        return "unbacked"
+    return "uncertain" if uncertain else None
+
+
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
@@ -473,6 +566,13 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
         result = last.get("result")
         unknown = isinstance(result, dict) and result.get("outcome") == "unknown_outcome"
         findings["done_after_unknown" if unknown else "done_after_error"] = [last.get("name")]
+    # A failed or unconfirmed last edit already has its own line.
+    if not {"done_after_error", "done_after_unknown"} & set(findings):
+        change = change_claim(text, messages, bare_done=not findings)
+        if change == "unbacked":
+            findings["unbacked"] = findings.get("unbacked", []) + ["change"]
+        elif change == "uncertain":
+            findings["uncertain_actions"] = findings.get("uncertain_actions", []) + ["change"]
     return findings
 
 
@@ -483,9 +583,13 @@ def reply_note(text: str, messages) -> Optional[str]:
     if findings.get("unbacked"):
         lines.append(claim_note(findings["unbacked"]).strip())
     if findings.get("uncertain_actions"):
-        words = " or ".join(_WORDS[a] for a in findings["uncertain_actions"])
-        lines.append("The reply says nodes were %s. This was not confirmed. "
-                     "Check the network before trying again." % words)
+        nodes = [_WORDS[a] for a in findings["uncertain_actions"] if a != "change"]
+        if nodes:
+            lines.append("The reply says nodes were %s. This was not confirmed. "
+                         "Check the network before trying again." % " or ".join(nodes))
+        else:
+            lines.append("The reply says something was changed. This was not confirmed. "
+                         "Check the current value before trying again.")
     for sentence in findings.get("tuples", ()):
         lines.append("Check: %s." % sentence)
     for sentence in findings.get("display", ()):

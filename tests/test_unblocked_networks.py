@@ -587,6 +587,20 @@ def test_worker_claim_hook_records_the_gap(cw):
     assert note and ledger["unbacked_claims"] == ["delete"]
 
 
+def test_a_change_claim_note_is_shown_and_never_enters_the_conversation(cw):
+    """Shown the way every claim note is: beside the reply, not in the history
+    a model is sent, so its cached prompt does not change."""
+    messages = [{"role": "user", "content": "Set the sphere's radius to 1.75"},
+                {"role": "assistant",
+                 "content": [{"type": "text", "text": "Done, now set to 1.75"}]}]
+    before = json.dumps(messages)
+    worker, ledger = MagicMock(), {}
+    worker._messages = messages
+    note = cw.ClaudeWorker._check_claimed_actions(worker, messages[-1]["content"], ledger)
+    assert "changed" in note and ledger["unbacked_claims"] == ["change"]
+    assert json.dumps(messages) == before
+
+
 # ── create_node handler: unlock inside the undo group, or refuse ─────
 
 class _Undo:

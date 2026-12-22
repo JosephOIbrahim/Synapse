@@ -1,0 +1,222 @@
+"""Does a reply say it changed a setting, and was the request an edit?
+
+Text only: no tools, no Qt, no hou. ``claim_check`` decides whether a call
+backs what is found here. When a sentence can be read two ways the answer is
+"no claim": a false note costs the artist's trust in the true ones.
+
+``request_kind`` reads what the artist typed:
+
+* ``"edit"``: asks for a scene change ("Set the radius to 1.75", "can you make
+  it blue", "yes" after an offer to change something)
+* ``"read"``: asks a question ("What is the radius?", "Tell me ...")
+* ``"other"``: neither ("thanks", "radius 1.75 please")
+
+``change_claims`` returns the claims as ``(strength, earlier, numbers)``:
+
+* ``"said"``: the reply says SYNAPSE did it ("I set", "Updated the intensity
+  to 3", "Done, now set to 1.75")
+* ``"state"``: the reply says how things are now ("The radius is now 1.75").
+  After a question that is an answer, so it counts after an edit request only.
+* ``"reading"``: "The radius is set to 1.75", with no "now". After a read call
+  it can be the plain truth, so ``claim_check`` leaves it alone then.
+* ``"done"``: a bare "Done." It names no change, so it too counts only
+  after an edit request.
+"""
+from __future__ import annotations
+
+import re
+from typing import List, Tuple
+
+# --- the request -----------------------------------------------------------
+
+_EDIT_VERB = (
+    r"(?:set|change|make|turn|increase|decrease|reduce|raise|lower|move|rotate|scale|resize|"
+    r"rename|recolou?r|colou?r|tint|brighten|darken|dim|enable|disable|toggle|switch|adjust|"
+    r"update|modify|double|halve|triple|bump|nudge|shift|offset|hide|unhide|bypass|swap|replace|"
+    r"reset|apply|assign|position|align|cent(?:er|re)|aim|tweak|flip|add|create|insert|place|"
+    r"delete|remove|connect|disconnect|wire|build|put|drop|lock|unlock|fix|give|try|use|undo|redo|revert)")
+_POLITE = (r"(?:(?:ok(?:ay)?|please|now|then|and|also|just|so|next|instead|great|thanks|hey|"
+           r"can you|could you|would you|will you|go ahead and|i want you to|i need you to|"
+           r"i'd like you to|let's)[\s,]+)*")
+_STARTS_EDIT = re.compile(r"^\W*" + _POLITE + _EDIT_VERB + r"\b", re.I)
+_COMPARED = re.compile(r"^\W*" + _POLITE + r"(?:(?:a|much|even)\s+(?:bit\s+|little\s+|lot\s+)?)?"
+                       r"(?:brighter|darker|bigger|smaller|larger|higher|lower|wider|narrower|"
+                       r"closer|further|faster|slower|more|less)\b", re.I)
+# "On the light change the colour". Not "the light set to blue looks nice".
+_PLACED_EDIT = re.compile(r"^\W*" + _POLITE + r"(?:in|on|for|at|under|with|inside|/\S+)\s.*\b"
+                          + _EDIT_VERB + r"\b", re.I)
+_HAS_EDIT = re.compile(r"\b" + _EDIT_VERB + r"\b", re.I)
+_WANTS = re.compile(r"\b(?:should be|to be|needs? to be|i want|i need|i'd like)\b", re.I)
+_READS = re.compile(
+    r"^\W*" + _POLITE + r"(?:what|which|where|when|who|why|how|is|are|was|were|does|do|did|has|"
+    r"have|am|tell|explain|describe|show|list|check|verify|confirm|see|look|inspect|read|find|"
+    r"summari[sz]e|compare|count|report)\b", re.I)
+_NEGATED = re.compile(r"\b(?:don't|do not|without|never|no need to)\b", re.I)
+# "Make a list", "write a snippet": the work is words, and "Done." is true.
+_WORDS_WORK = re.compile(
+    r"\b(?:list|summary|plan|table\s+of|snippet|code|vex|script|expression|explanation|report|"
+    r"notes?|draft|outline|description|breakdown|guess|suggestions?|sense)\b", re.I)
+_YES = re.compile(r"^\W*(?:yes|yep|yeah|sure|ok(?:ay)?|please|do (?:it|that|so)|go ahead|go for it|"
+                  r"please do|again|try again|do it again|sounds good)"
+                  r"(?:[\s,]+(?:please|thanks|do it|do that|go ahead|again))*\W*$", re.I)
+_CONTEXT = re.compile(r"^\[Context: [^\n]*\]\n")
+
+
+def request_kind(text: str, last_reply: str = "") -> str:
+    """``"edit"``, ``"read"`` or ``"other"`` for what the artist typed.
+    ``last_reply`` is SYNAPSE's reply before it, read only for a plain "yes"."""
+    text = _CONTEXT.sub("", (text or "").replace("’", "'")).strip()
+    if not text or text.startswith("[SYNAPSE "):
+        return "other"
+    if _YES.match(text):
+        return "edit" if _HAS_EDIT.search(last_reply or "") else "other"
+    if _WORDS_WORK.search(text) or _NEGATED.search(text):
+        return "read"
+    reads = False
+    for sentence in re.findall(r"[^.!?;\n]+(?:\.(?=\S)[^.!?;\n]+)*[.!?;]*", text):
+        asks = bool(_READS.match(sentence))
+        parts = re.split(r",|\b(?:and|then)\b", sentence)
+        if any(_STARTS_EDIT.match(part) or _COMPARED.match(part) for part in parts):
+            return "edit"
+        if not asks and not sentence.rstrip().endswith("?") and (
+                _PLACED_EDIT.search(sentence) or _WANTS.search(sentence)):
+            return "edit"
+        reads = reads or asks or sentence.rstrip().endswith("?")
+    return "read" if reads else "other"
+
+
+# --- the reply -------------------------------------------------------------
+
+_DID = (r"(?:set|changed|updated|adjusted|modified|moved|renamed|increased|decreased|reduced|"
+        r"raised|lowered|scaled|rotated|resized|enabled|disabled|turned(?!\s+to\b)|switched|toggled|applied|"
+        r"assigned|doubled|halved|tripled|brightened|darkened|dimmed|hid(?:den)?|unhid|bypassed|"
+        r"tinted|recolou?red|colou?red|swapped|replaced|reset|positioned|repositioned|aligned|"
+        r"cent(?:er|r)ed|nudged|shifted|bumped|tweaked|flipped|locked|unlocked)")
+_ADVERB = r"(?:(?:also|now|then|just|successfully|already|since|previously|gone ahead and)\s+)*"
+# "I set", "I've changed", "I made it blue", "I found the sphere and set ..."
+_FIRST = re.compile(
+    r"\b(?:I|we)(?:'ve| have)?\s+(?:[^,;:]{1,80}?,?\s+and\s+)?" + _ADVERB
+    + r"(?:" + _DID + r"|made\s+(?:the|it|its|your|that|this|a|an|both|all)(?=\s))\b(?P<rest>.*)",
+    re.I)
+# What follows the verb when nothing in the scene was meant.
+_NOT_THE_SCENE = re.compile(
+    r"^\s*(?:up|out|aside|about|on(?:\s+to)?|together)\b(?!\s+the\s+(?:display|render|bypass|"
+    r"template|visib))"
+    r"|^(?:\s+[\w']+){0,4}\s+(?:mind|answer|plan|list|summary|approach|logic|reasoning|mistake|"
+    r"typo|assumption|guess|note|notes|copy|reply|response|point|choice|decision|reminder|goal|"
+    r"wording)\b", re.I)
+_OPEN = (r"^\W*(?:(?:done|ok(?:ay)?|sure|great|all set|all done|got it|yes|alright|"
+         r"perfect|absolutely|certainly|of course)\b\W*)?" + _ADVERB)
+# "Updated the intensity to 3", "- Changed the radius"; "Changed parameters:" is a heading.
+_BARE_VERB = re.compile(
+    _OPEN + r"(?!set\b)" + _DID + r"\s+(?:(?:the|it|its|your|both|all|on|off)\b|.*\b(?:to|by|from)\b)"
+    r"(?P<rest>.*)", re.I)
+# "Set intensity to 3." is a report only as the reply's opening; later on, or
+# with advice around it, it is an instruction.
+_BARE_SET = re.compile(_OPEN + r"set\s+[^,;:]{1,60}?\s+to\s+(?P<rest>.*)", re.I)
+_ADVICE = re.compile(r"\b(?:you|your|yourself|manually|then|steps?|panel|pane|editor|field|"
+                     r"slider|tab)\b|^\s*\d+[.)]\s", re.I | re.M)
+# "Done, now set to 1.75", "Radius set to 1.75", "The radius has been changed to 2"
+_PASSIVE = re.compile(
+    r"\b(?:has|have)\s+(?:now\s+|also\s+)?been\s+(?:successfully\s+)?" + _DID + r"\b"
+    r"|^\W*(?:done|all set|ok(?:ay)?)\b\W+(?:it(?:'s| is)\s+)?(?:now\s+)?" + _DID + r"\s+to\b"
+    r"|^\W*(?:now\s+|the\s+)?(?:[\w'-]+\s+){0,4}?(?:is\s+|are\s+|was\s+|were\s+)?(?:now\s+)?"
+    + _DID + r"(?:\s+(?:to|from)\b|\W*$)", re.I)
+_NOW = re.compile(r"\b(?:is|are|it's|has|reads)\s+now\b|\bnow\s+(?:is|are|has|reads|sits)\b"
+                  r"|\b(?:is|are|it's)\s+[^,;:]{1,30}?\s+now\W*$", re.I)
+_NOW_NOT = re.compile(r"\bnow\s+(?:possible|able|unclear|ready|time|safe|your|up\s+to)\b", re.I)
+_IS_SET = re.compile(r"\b(?:is|are|was|were)\s+" + _DID + r"\b", re.I)
+# Says how it came to be, or how it is by nature: a description, not a claim.
+_DESCRIBES = re.compile(r"\b(?:by|when|default|currently|loaded|in\s+houdini)\b", re.I)
+_BARE_DONE = re.compile(
+    r"^\W*(?:(?:ok(?:ay)?|sure|great)\W+)?(?:(?:it's|that's|this is|it is|that is|all)\s+)?"
+    r"(?:done|finished|completed?|all set|(?:the\s+|your\s+)?(?:task|changes?|edits?|updates?)\s+"
+    r"(?:(?:is|are|has been|have been)\s+)?(?:now\s+)?(?:done|completed?|finished|made|applied)|"
+    + _DID + r")\W*$"
+    r"|^\W*(?:done|all set)\s*[,:;\u2013\u2014-]", re.I)
+
+_HYPOTHETICAL = re.compile(
+    r"\b(?:if|when|whenever|once|until|unless|whether|would|could|should|can|may|might|will|"
+    r"must|shall|to\s+(?:have|be))\b|\b(?:I|we|it|you)'(?:ll|d)\b|\b(?:let me know|say)\b|\b(?:before|after|that|which|"
+    r"what|how|where|do|did|does)\s+(?:I|we|it)\b", re.I)
+_EARLIER = re.compile(
+    r"\b(?:earlier|previous(?:ly)?|before|already|a moment ago|(?:last|first|prior)\s+"
+    r"(?:step|turn|time|request|message|edit|change)|above)\b", re.I)
+_SAME = re.compile(r"\b(?:already|unchanged|nothing|no\s+changes?|not|no\s+need|still|"
+                   r"remains?|stays?|same)\b|n't\b", re.I)
+_FAILED = re.compile(
+    r"\b(?:fail\w*|cannot|unable|errors?|not found|refused|denied|not applied|no such|"
+    r"(?:could|did|has|have|'ve)\s+not)\b|\b(?:could|did|has|have|ca)n't\b", re.I)
+_NO_FAILURE = re.compile(r"\b(?:no|without(?: any)?|zero)\s+(?:errors?|failures?)\b", re.I)
+# "Want me to set it?" means nothing was done; "want anything else?" does not.
+_OFFER = re.compile(r"\b(?:do you want me|want me to|would you like me|should I|shall I)\b"
+                    r"|^\W*(?:what|which|who|where)\b.*\?$", re.I)
+_MORE = re.compile(r"\b(?:else|also|another|further|more|too|as well|next)\b", re.I)
+_NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
+
+
+def _plain(text: str) -> str:
+    """The reply's own words: no code blocks, block quotes or quoted lines."""
+    text = text.replace("’", "'")
+    text = re.sub(r"```.*?(?:```|\Z)", "\n", text, flags=re.S)
+    text = re.sub(r"^\s*>.*$", "", text, flags=re.M)
+    # One quoted word is a name or value ("`rad`"); a quoted sentence is not ours.
+    text = re.sub(r"([`\"“])([^`\"“”\n]*)[`\"”]",
+                  lambda m: m.group(2) if len(m.group(2).split()) <= 2 else "that text", text)
+    return re.sub(r"\*+|(?<!\w)_+|_+(?!\w)", "", text)
+
+
+def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
+    """The changes ``reply`` claims: ``(strength, earlier, numbers)`` each,
+    where ``earlier`` marks a claim about an earlier turn ("in the last step")."""
+    text = _plain(reply or "")
+    if _FAILED.search(_NO_FAILURE.sub("", text)):
+        return []       # it says something did not work: the artist is told
+    found: List[Tuple[str, bool, tuple]] = []
+    has_code = "```" in (reply or "")
+    advice = bool(_ADVICE.search(text))
+    offers = any(_OFFER.search(s) and not _MORE.search(s)
+                 for s in re.split(r"(?<=[.!?])\s+|\n", text))
+    same = bool(_SAME.search(text))
+    opening = True
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        numbers = tuple(float(n) for n in _NUMBER.findall(sentence))
+        earlier = bool(_EARLIER.search(sentence))
+        first_line, opening = opening, opening and bool(_BARE_DONE.match(sentence))
+        if sentence.endswith("?"):
+            continue
+        said = _FIRST.search(sentence)
+        if said is None:
+            said = _BARE_VERB.match(sentence)
+        if said is None and first_line and not advice:
+            said = _BARE_SET.match(sentence)
+        if said is not None:
+            if (not _HYPOTHETICAL.search(sentence[:said.start("rest")])
+                    and not _NOT_THE_SCENE.match(said.group("rest"))
+                    and not re.search(r"\b(?:no|not|nothing)\b", sentence, re.I)):
+                found.append(("said", earlier, numbers))
+            continue
+        if same or offers:
+            continue
+        state = _PASSIVE.search(sentence)
+        if state is None and not _NOW_NOT.search(sentence):
+            state = _NOW.search(sentence)
+        weak = _IS_SET.search(sentence)
+        state = state or weak
+        if _BARE_DONE.match(sentence) and not (state and numbers):
+            if not has_code:
+                found.append(("done", False, ()))
+            continue
+        if state is None or _HYPOTHETICAL.search(sentence[:state.end()]):
+            continue
+        opens_done = re.match(r"\W*(?:done|all set)\b", sentence, re.I)
+        # "is set to" without "now" may be a plain reading of the scene.
+        plain = weak and not opens_done and not re.search(r"\bnow\b", sentence, re.I)
+        if plain and _DESCRIBES.search(sentence):
+            continue
+        found.append(("reading" if plain else "said" if opens_done else "state",
+                      earlier, numbers))
+    return found
