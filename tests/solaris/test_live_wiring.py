@@ -29,6 +29,10 @@ turn this file green — M4 repairs the source, this mile only makes the
 defects visible.
 """
 
+import ast
+import re
+from pathlib import Path
+
 import pytest
 
 try:
@@ -56,7 +60,11 @@ from synapse.mcp.tool_impls.solaris import import_megascans as ms_mod  # noqa: E
 from synapse.mcp.tool_impls.solaris import scene_template as st_mod  # noqa: E402
 from synapse.mcp.tool_impls.solaris import set_purpose as sp_mod  # noqa: E402
 
-PINNED_BUILD = "22.0.368"
+# The builds Setup names as tested, read from Setup itself so the two cannot differ.
+TESTED_BUILDS = ast.literal_eval(re.search(
+    r"^TESTED_BUILDS = (\(.*?\))",
+    (Path(__file__).resolve().parents[2] / "installer/synapse_setup/discovery.py").read_text(encoding="utf-8"),
+    re.M | re.S).group(1))
 
 _counter = {"n": 0}
 
@@ -81,9 +89,9 @@ def lopnet():
 # Host identity — the gate's own negative control.
 # ---------------------------------------------------------------------------
 
-def test_host_is_the_pinned_build():
-    """Fails if this suite is run against a Houdini other than the pinned one."""
-    assert hou.applicationVersionString() == PINNED_BUILD
+def test_host_is_a_tested_build():
+    """Fails if this suite is run against a Houdini that Setup does not name."""
+    assert hou.applicationVersionString() in TESTED_BUILDS
 
 
 def test_lop_category_resolves_live():
