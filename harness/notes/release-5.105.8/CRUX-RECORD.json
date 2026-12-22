@@ -1,0 +1,41 @@
+{
+  "version": "5.105.8",
+  "review": "REL-5.105.8-R1-WHOLE-RANGE-REVIEW-TWO-PASSES",
+  "reviewer": "One independent read-only review agent that wrote none of the change, two passes on 2026-12-22: pass 1 on 3d00cee4, pass 2 on 4930b7a2",
+  "reviewed_date": "2026-12-22",
+  "verdict": "NO BLOCKER for the whole range. Pass 1 found one should-fix: after a refused Exposure edit the panel also refuses later calls for the same message, and the note did not say so. 4930b7a2 adds it to the note as a known limit; the code is unchanged. Pass 2 found no should-fix and only nits. passed=true records that result for the areas in coverage",
+  "passed": true,
+  "commit_range": "58bbdf37a31f94e5f24959be1de5e456eccbe213..4930b7a2818ed668215c1e8b2d5dc978fe01c9b2",
+  "coverage": {
+    "read_in_full": "the release note and record; the Exposure, claim-check, receipt-view, history, parameter-code and expansion-guard modules",
+    "read_as_diffs": "the other changed product code, the installer and the main user documents",
+    "sampled": "tests, the architecture page and the tool catalogue",
+    "tests_run_by_the_reviewer": "targeted files under CPython outside Houdini: 1095 passed and 9 skipped; installer native policy 28 passed; a further group 945 passed, 145 skipped and 2 failed because the source archive omits a catalogue, and that file gives 4 passed in the clone",
+    "not_reviewed": "live Houdini behaviour, Qt rendering, the built Setup, the wizard, hosted CI, and the list behind the 49-case Send-rule evidence"
+  },
+  "finding_summary": {
+    "text_findings_fixed": "4930b7a2: the stopped-build limit, two number forms, a question that counts as an edit, and Undo requests that name Exposure",
+    "known_issues_in_the_note": [
+      "a node build can move existing nodes",
+      "the model can say an edit is done when nothing changed",
+      "the model can say the scene is empty when it is not",
+      "an Undo or Redo request can get the Exposure reply",
+      "one refused Exposure edit stops the later calls for the same message"
+    ],
+    "nits_left_for_5.105.9": [
+      "some read-only tools are refused in Exposure question turns",
+      "docs/status.md no longer says when it was last reviewed",
+      "one test holds a local build path with no user name or secret",
+      "the help page header names one Houdini build",
+      "the stopped-build note does not repeat the graph-tool exception, or say that a search containing the word can start it",
+      "three earlier commit messages name a model version and two carry session links"
+    ]
+  },
+  "evidence_outside_this_review": {
+    "tree": "suites, Setup and panel checks ran on 532d0ceb36f8dbb5b13ef8326d94495874b17d79; the later commits change release text and this record only",
+    "stock_suite": "run 1: 16,456 passed, 2 failed (the handlers_tops guard and an import-order race also present in 5.105.7). One repeat: 16,457 passed, 1 failed (the guard)",
+    "houdini_suites": "22.0.400: 85 failed, 16,657 passed, 4 errors. 22.0.429: 91 failed, 16,647 passed, 4 errors. 5.105.7 had 102 failing or erroring on each. Four are new by name on each build and explained: the guard, two caused by the isolated test profile, one renamed test that fails in 5.105.7 under its old name",
+    "setup": "SYNAPSE-5.105.8-Setup.exe, sha256 12c96caaf95deae7cc4953d59251bf1576b931e374bd6235c339c4482c5344ac, payload 5.105.8-0f352813d047df69. Both builds: fresh install, upgrade from 5.105.7 and byte checks pass; one of 19 production checks fails because the build PC already had SYNAPSE registered",
+    "live_panel_check": "22.0.400: one failure (scene said to be empty). 22.0.429 first run: failed, false answers with no tool used. 22.0.429 repeat: steps passed, normal quit not shown"
+  }
+}
