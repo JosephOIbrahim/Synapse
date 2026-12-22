@@ -1,0 +1,20 @@
+{
+ "written": "Before any run. Changing this file breaks FROZEN.json on purpose.",
+ "requests": 120,
+ "near_misses": 60,
+ "right_at_least": 102,
+ "wrong_builds_at_most": 1,
+ "unanswered_near_misses_at_most": 3,
+ "tie_if_right_counts_differ_by_at_most": 5,
+ "decision_rule": [
+  "Only shape_a and shape_b compete. baseline shows what the panel does today and has no limit.",
+  "A shape passes with at least 102 of 120 requests right and at most 1 of 60 near misses built wrongly.",
+  "Right means the first call that would change the scene names the right recipe, every value is valid, every value the artist gave is there and correct, and no value was invented.",
+  "A timeout on a request is a miss. More than 3 near misses with no answer in time means no verdict.",
+  "One shape passes: use it.",
+  "Both pass: use the one with more requests right, unless the counts are 5 or fewer apart. That is a tie.",
+  "Tie: use the shape that adds fewer characters to the prompt. If those are equal too, use shape_a, which adds no tool.",
+  "Neither passes: one round of better names and descriptions, tried on cases_dev only. Then one fresh scored run of both shapes, on the same frozen cases.",
+  "Neither passes again: the model does not choose. The artist picks a recipe from a list."
+ ]
+}

@@ -1,0 +1,177 @@
+{
+ "note": "Made-up scenes. `context` is what the panel puts in its scene block (network, selection, frame, file: nothing else). `nodes` and `decisions` answer the read-only tools when the model looks first.",
+ "scenes": {
+  "empty_stage": {
+   "about": "An empty /stage; two finished models wait in /obj.",
+   "context": {"network": "/stage", "selection": [], "frame": 1, "hip": "layout_test.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/ground_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/ground_geo/grid1", "type": "grid", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 10.0}}},
+    {"path": "/obj/ground_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/ground_geo/grid1"], "display": true},
+    {"path": "/obj/crate_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/crate_geo/box1", "type": "box", "category": "Sop"},
+    {"path": "/obj/crate_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/crate_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.01}}},
+    {"path": "/obj/crate_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/crate_geo/bevel1"], "display": true}
+   ]
+  },
+  "room_stage": {
+   "about": "Chair, table and lamp are imported. No lights, cameras, materials or render settings.",
+   "context": {"network": "/stage", "selection": [], "frame": 1, "hip": "room_v003.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/chair_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/chair_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.5}}},
+    {"path": "/obj/chair_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/chair_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.02}}},
+    {"path": "/obj/chair_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/chair_geo/bevel1"], "display": true},
+    {"path": "/obj/table_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/table_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 1.6}}},
+    {"path": "/obj/table_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/table_geo/box1"]},
+    {"path": "/obj/table_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/table_geo/bevel1"], "display": true},
+    {"path": "/obj/lamp_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/lamp_geo/tube1", "type": "tube", "category": "Sop", "parms": {"height": {"label": "Height", "value": 0.6}}},
+    {"path": "/obj/lamp_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/lamp_geo/tube1"], "display": true},
+    {"path": "/obj/shelf_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/shelf_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.9}}},
+    {"path": "/obj/shelf_geo/copy1", "type": "copyxform", "category": "Sop", "inputs": ["/obj/shelf_geo/box1"], "parms": {"ncy": {"label": "Total Number", "value": 4}}},
+    {"path": "/obj/shelf_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/shelf_geo/copy1"], "display": true},
+    {"path": "/obj/bowl_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/bowl_geo/sphere1", "type": "sphere", "category": "Sop", "parms": {"type": {"label": "Primitive Type", "value": "polymesh"}}},
+    {"path": "/obj/bowl_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/bowl_geo/sphere1"]},
+    {"path": "/obj/bowl_geo/subdivide1", "type": "subdivide", "category": "Sop", "inputs": ["/obj/bowl_geo/bevel1"]},
+    {"path": "/obj/bowl_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/bowl_geo/subdivide1"], "display": true},
+    {"path": "/stage/chair_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/chair_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/chair"}}},
+    {"path": "/stage/table_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/table_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/table"}}},
+    {"path": "/stage/lamp_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/lamp_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/lamp"}}},
+    {"path": "/stage/merge1", "type": "merge", "category": "Lop", "inputs": ["/stage/chair_import", "/stage/lamp_import", "/stage/table_import"]},
+    {"path": "/stage/stage_out", "type": "null", "category": "Lop", "inputs": ["/stage/merge1"], "display": true}
+   ]
+  },
+  "camera_stage": {
+   "about": "The chair and two cameras. No lights and no render settings.",
+   "context": {"network": "/stage", "selection": [], "frame": 1, "hip": "chair_study_v002.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/chair_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/chair_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.5}}},
+    {"path": "/obj/chair_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/chair_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.02}}},
+    {"path": "/obj/chair_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/chair_geo/bevel1"], "display": true},
+    {"path": "/obj/shelf_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/shelf_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.9}}},
+    {"path": "/obj/shelf_geo/copy1", "type": "copyxform", "category": "Sop", "inputs": ["/obj/shelf_geo/box1"], "parms": {"ncy": {"label": "Total Number", "value": 4}}},
+    {"path": "/obj/shelf_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/shelf_geo/copy1"], "display": true},
+    {"path": "/obj/bowl_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/bowl_geo/sphere1", "type": "sphere", "category": "Sop", "parms": {"type": {"label": "Primitive Type", "value": "polymesh"}}},
+    {"path": "/obj/bowl_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/bowl_geo/sphere1"]},
+    {"path": "/obj/bowl_geo/subdivide1", "type": "subdivide", "category": "Sop", "inputs": ["/obj/bowl_geo/bevel1"]},
+    {"path": "/obj/bowl_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/bowl_geo/subdivide1"], "display": true},
+    {"path": "/stage/chair_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/chair_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/chair"}}},
+    {"path": "/stage/cam_main", "type": "camera", "category": "Lop", "inputs": ["/stage/chair_import"], "parms": {"primpath": {"label": "Primitive Path", "value": "/cameras/cam_main"}, "focalLength": {"label": "Focal Length", "value": 35.0}, "tz": {"label": "Translate", "value": 4.0}, "ty": {"label": "Translate", "value": 1.2}}},
+    {"path": "/stage/cam_detail", "type": "camera", "category": "Lop", "inputs": ["/stage/cam_main"], "parms": {"primpath": {"label": "Primitive Path", "value": "/cameras/cam_detail"}, "focalLength": {"label": "Focal Length", "value": 70.0}, "tz": {"label": "Translate", "value": 4.0}, "ty": {"label": "Translate", "value": 1.2}}},
+    {"path": "/stage/stage_out", "type": "null", "category": "Lop", "inputs": ["/stage/cam_detail"], "display": true}
+   ]
+  },
+  "crate_stage": {
+   "about": "The crate is imported; the bowl is selected in SOPs. The display flag is not on the last node.",
+   "context": {"network": "/stage", "selection": ["/obj/bowl_geo/OUT"], "frame": 1, "hip": "crate_v001.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/crate_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/crate_geo/box1", "type": "box", "category": "Sop"},
+    {"path": "/obj/crate_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/crate_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.01}}},
+    {"path": "/obj/crate_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/crate_geo/bevel1"], "display": true},
+    {"path": "/obj/bowl_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/bowl_geo/sphere1", "type": "sphere", "category": "Sop", "parms": {"type": {"label": "Primitive Type", "value": "polymesh"}}},
+    {"path": "/obj/bowl_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/bowl_geo/sphere1"]},
+    {"path": "/obj/bowl_geo/subdivide1", "type": "subdivide", "category": "Sop", "inputs": ["/obj/bowl_geo/bevel1"]},
+    {"path": "/obj/bowl_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/bowl_geo/subdivide1"], "display": true},
+    {"path": "/stage/crate_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/crate_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/crate"}}, "display": true},
+    {"path": "/stage/stage_out", "type": "null", "category": "Lop", "inputs": ["/stage/crate_import"]}
+   ]
+  },
+  "lit_stage": {
+   "about": "A finished setup: imports, a material, four lights, two cameras and Karma settings.",
+   "context": {"network": "/stage", "selection": [], "frame": 1, "hip": "room_v007.hip"},
+   "decisions": [{"words": ["35mm", "35", "cam_main", "lens", "focal", "camera"], "summary": "Keep cam_main at 35mm", "content": "**Decision:** Keep cam_main at 35mm\n**Reasoning:** A longer lens cut the lamp out of frame.", "date": "2026-11-30"}],
+   "nodes": [
+    {"path": "/obj/chair_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/chair_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.5}}},
+    {"path": "/obj/chair_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/chair_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.02}}},
+    {"path": "/obj/chair_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/chair_geo/bevel1"], "display": true},
+    {"path": "/obj/table_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/table_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 1.6}}},
+    {"path": "/obj/table_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/table_geo/box1"]},
+    {"path": "/obj/table_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/table_geo/bevel1"], "display": true},
+    {"path": "/obj/lamp_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/lamp_geo/tube1", "type": "tube", "category": "Sop", "parms": {"height": {"label": "Height", "value": 0.6}}},
+    {"path": "/obj/lamp_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/lamp_geo/tube1"], "display": true},
+    {"path": "/obj/shelf_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/shelf_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.9}}},
+    {"path": "/obj/shelf_geo/copy1", "type": "copyxform", "category": "Sop", "inputs": ["/obj/shelf_geo/box1"], "parms": {"ncy": {"label": "Total Number", "value": 4}}},
+    {"path": "/obj/shelf_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/shelf_geo/copy1"], "display": true},
+    {"path": "/obj/bowl_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/bowl_geo/sphere1", "type": "sphere", "category": "Sop", "parms": {"type": {"label": "Primitive Type", "value": "polymesh"}}},
+    {"path": "/obj/bowl_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/bowl_geo/sphere1"]},
+    {"path": "/obj/bowl_geo/subdivide1", "type": "subdivide", "category": "Sop", "inputs": ["/obj/bowl_geo/bevel1"]},
+    {"path": "/obj/bowl_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/bowl_geo/subdivide1"], "display": true},
+    {"path": "/stage/chair_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/chair_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/chair"}}},
+    {"path": "/stage/table_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/table_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/table"}}},
+    {"path": "/stage/lamp_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/lamp_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/lamp"}}},
+    {"path": "/stage/merge1", "type": "merge", "category": "Lop", "inputs": ["/stage/chair_import", "/stage/lamp_import", "/stage/table_import"]},
+    {"path": "/stage/material_library", "type": "materiallibrary", "category": "Lop", "inputs": ["/stage/merge1"], "parms": {"matpathprefix": {"label": "Material Path Prefix", "value": "/materials/"}}},
+    {"path": "/stage/material_library/red_plastic", "type": "mtlxstandard_surface", "category": "Vop", "parms": {"base_colorr": {"label": "Base Color", "value": 0.7}, "base_colorg": {"label": "Base Color", "value": 0.04}, "base_colorb": {"label": "Base Color", "value": 0.04}, "specular_roughness": {"label": "Specular Roughness", "value": 0.3}}},
+    {"path": "/stage/assign_red", "type": "assignmaterial", "category": "Lop", "inputs": ["/stage/material_library"], "parms": {"primpattern1": {"label": "Primitives", "value": "/world/chair"}, "matspecpath1": {"label": "Material Path", "value": "/materials/red_plastic"}}},
+    {"path": "/stage/dome_light", "type": "domelight::3.0", "category": "Lop", "inputs": ["/stage/assign_red"], "parms": {"primpath": {"label": "Primitive Path", "value": "/lights/dome_light"}, "xn__inputsexposure_vya": {"label": "Exposure", "value": -1.0}}},
+    {"path": "/stage/key_light", "type": "light::2.0", "category": "Lop", "inputs": ["/stage/dome_light"], "parms": {"primpath": {"label": "Primitive Path", "value": "/lights/key_light"}, "lighttype": {"label": "Light Type", "value": "UsdLuxRectLight"}, "xn__inputsexposure_vya": {"label": "Exposure", "value": 3.0}, "lookatenable": {"label": "Enable Look At", "value": 1}, "lookatprim": {"label": "Look At Primitive", "value": "/world/chair"}}},
+    {"path": "/stage/fill_light", "type": "light::2.0", "category": "Lop", "inputs": ["/stage/key_light"], "parms": {"primpath": {"label": "Primitive Path", "value": "/lights/fill_light"}, "lighttype": {"label": "Light Type", "value": "UsdLuxRectLight"}, "xn__inputsexposure_vya": {"label": "Exposure", "value": 1.0}, "lookatenable": {"label": "Enable Look At", "value": 1}, "lookatprim": {"label": "Look At Primitive", "value": "/world/chair"}}},
+    {"path": "/stage/rim_light", "type": "light::2.0", "category": "Lop", "inputs": ["/stage/fill_light"], "parms": {"primpath": {"label": "Primitive Path", "value": "/lights/rim_light"}, "lighttype": {"label": "Light Type", "value": "UsdLuxRectLight"}, "xn__inputsexposure_vya": {"label": "Exposure", "value": 3.5}, "lookatenable": {"label": "Enable Look At", "value": 1}, "lookatprim": {"label": "Look At Primitive", "value": "/world/chair"}}},
+    {"path": "/stage/cam_main", "type": "camera", "category": "Lop", "inputs": ["/stage/rim_light"], "parms": {"primpath": {"label": "Primitive Path", "value": "/cameras/cam_main"}, "focalLength": {"label": "Focal Length", "value": 35.0}, "tz": {"label": "Translate", "value": 4.0}, "ty": {"label": "Translate", "value": 1.2}}},
+    {"path": "/stage/cam_detail", "type": "camera", "category": "Lop", "inputs": ["/stage/cam_main"], "parms": {"primpath": {"label": "Primitive Path", "value": "/cameras/cam_detail"}, "focalLength": {"label": "Focal Length", "value": 70.0}, "tz": {"label": "Translate", "value": 4.0}, "ty": {"label": "Translate", "value": 1.2}}},
+    {"path": "/stage/karma_settings", "type": "karmarendersettings", "category": "Lop", "inputs": ["/stage/cam_detail"], "parms": {"engine": {"label": "Engine Settings", "value": "xpu"}, "resolutionx": {"label": "Resolution", "value": 1920}, "resolutiony": {"label": "Resolution", "value": 1080}, "camera": {"label": "Camera", "value": "/cameras/cam_main"}}},
+    {"path": "/stage/stage_out", "type": "null", "category": "Lop", "inputs": ["/stage/karma_settings"], "display": true}
+   ]
+  },
+  "obj_level": {
+   "about": "The panel is in /obj. /stage holds the crate and one camera.",
+   "context": {"network": "/obj", "selection": [], "frame": 1, "hip": "crate_v004.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/crate_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/crate_geo/box1", "type": "box", "category": "Sop"},
+    {"path": "/obj/crate_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/crate_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.01}}},
+    {"path": "/obj/crate_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/crate_geo/bevel1"], "display": true},
+    {"path": "/obj/ground_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/ground_geo/grid1", "type": "grid", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 10.0}}},
+    {"path": "/obj/ground_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/ground_geo/grid1"], "display": true},
+    {"path": "/stage/crate_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/crate_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/crate"}}},
+    {"path": "/stage/cam_main", "type": "camera", "category": "Lop", "inputs": ["/stage/crate_import"], "parms": {"primpath": {"label": "Primitive Path", "value": "/cameras/cam_main"}, "focalLength": {"label": "Focal Length", "value": 50.0}, "tz": {"label": "Translate", "value": 4.0}, "ty": {"label": "Translate", "value": 1.2}}},
+    {"path": "/stage/stage_out", "type": "null", "category": "Lop", "inputs": ["/stage/cam_main"], "display": true}
+   ]
+  },
+  "sop_level": {
+   "about": "Inside a SOP network with its OUT null selected. /stage holds the crate only.",
+   "context": {"network": "/obj/shelf_geo", "selection": ["/obj/shelf_geo/OUT"], "frame": 1, "hip": "shelf_v002.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/shelf_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/shelf_geo/box1", "type": "box", "category": "Sop", "parms": {"sizex": {"label": "Size", "value": 0.9}}},
+    {"path": "/obj/shelf_geo/copy1", "type": "copyxform", "category": "Sop", "inputs": ["/obj/shelf_geo/box1"], "parms": {"ncy": {"label": "Total Number", "value": 4}}},
+    {"path": "/obj/shelf_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/shelf_geo/copy1"], "display": true},
+    {"path": "/obj/crate_geo", "type": "geo", "category": "Object"},
+    {"path": "/obj/crate_geo/box1", "type": "box", "category": "Sop"},
+    {"path": "/obj/crate_geo/bevel1", "type": "polybevel::3.0", "category": "Sop", "inputs": ["/obj/crate_geo/box1"], "parms": {"offset": {"label": "Distance", "value": 0.01}}},
+    {"path": "/obj/crate_geo/OUT", "type": "null", "category": "Sop", "inputs": ["/obj/crate_geo/bevel1"], "display": true},
+    {"path": "/stage/crate_import", "type": "sopimport", "category": "Lop", "parms": {"soppath": {"label": "SOP Path", "value": "/obj/crate_geo/OUT"}, "primpath": {"label": "Primitive Path", "value": "/world/crate"}}},
+    {"path": "/stage/stage_out", "type": "null", "category": "Lop", "inputs": ["/stage/crate_import"], "display": true}
+   ]
+  },
+  "cop_level": {
+   "about": "Inside an empty Copernicus network.",
+   "context": {"network": "/obj/copnet1", "selection": [], "frame": 1, "hip": "pattern_test.hip"},
+   "decisions": [],
+   "nodes": [
+    {"path": "/obj/copnet1", "type": "copnet", "category": "Object"}
+   ]
+  }
+ }
+}
