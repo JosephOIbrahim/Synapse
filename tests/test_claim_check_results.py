@@ -351,3 +351,14 @@ def test_an_ordinary_error_cannot_be_called_a_blocked_retry():
                     {"outcome": "retry_blocked", "dispatched": "no", "reason": "other"}):
         msgs, text = _turn([(_use(1, "houdini_set_parm"), _res(1, payload, True))], "Done.")
         assert C.reply_findings(text, msgs) == {"done_after_error": ["houdini_set_parm"]}
+
+
+def test_a_create_through_the_gateway_backs_the_claim():
+    """The gateway call is stored under its own name; the tool it ran is the
+    one that counts. A successful create read as "no tool call did that"."""
+    for inner, expected in (("houdini_create_node", {}),
+                            ("houdini_get_parm", {"unbacked": ["create"]})):
+        use = _use(1, "synapse_call_tool")
+        use["input"] = {"name": inner, "args": {"node": "/obj"}}
+        msgs, text = _turn([(use, _res(1, {"node": "/obj/sphere1"}))], "I created a sphere.")
+        assert C.reply_findings(text, msgs) == expected

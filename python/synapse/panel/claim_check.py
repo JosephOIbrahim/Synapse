@@ -419,14 +419,18 @@ def retry_blocked(call):
 
 
 def _receipt_call(call):
-    """Resolve a lost gateway reply without crediting an unconfirmed write.
+    """Read a gateway call as the tool it ran, for a success or a lost reply,
+    without crediting an unconfirmed write.
 
-    Success and denial retain their original evidence. A malformed or nested
+    The conversation keeps the gateway's own name, which backs no claim, so a
+    node made through it read as "no tool call did that". A denial retains its
+    original evidence. A malformed or nested
     gateway request supplies no evidence of an attempted scene change.
     """
     result = call.get("result")
-    if (call.get("name") != "synapse_call_tool" or call.get("is_error") is not True
-            or not isinstance(result, dict) or result.get("outcome") != "unknown_outcome"):
+    lost = (call.get("is_error") is True and isinstance(result, dict)
+            and result.get("outcome") == "unknown_outcome")
+    if call.get("name") != "synapse_call_tool" or not (lost or call.get("is_error") is False):
         return call
     from synapse.panel.progress_watch import effective_call
     name, args = effective_call(call)
