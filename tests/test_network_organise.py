@@ -133,7 +133,7 @@ def test_env_variable_selects_the_user_file(tmp_path, monkeypatch):
     json.dumps({"departments": [{"name": "A", "color": [.1, .1, .1], "match": []}], "fallback": "Missing"}),
     json.dumps({"departments": [{"name": "A", "color": [.1, .1, .1]}, {"name": "a", "color": [.1, .1, .1]}]}),
     json.dumps({"departments": [{"name": "A", "color": [.1, .1, .1], "match": [3]}]}),
-    "x" * 70000,
+    pytest.param("x" * 70000, id="too-long"),
 ])
 def test_invalid_user_file_gives_default_and_a_reason(tmp_path, content):
     path = tmp_path / "bad.json"
