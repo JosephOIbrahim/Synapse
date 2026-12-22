@@ -1218,10 +1218,10 @@ class ClaudeWorker(QThread):
         # The gateway re-enters here with its parsed inner arguments.
         from synapse.panel import exposure_hold
         if exposure_hold.blocks(self, tool_name, tool_input):
-            self.tool_status.emit(tool_name, "error", exposure_hold.STOP)
+            self.tool_status.emit(tool_name, "error", exposure_hold.refusal(self))
             return {"type": "tool_result", "tool_use_id": tool_use_id,
                     "is_error": True, "content": json.dumps({
-                        "error": exposure_hold.STOP, "outcome": "refused",
+                        "error": exposure_hold.refusal(self), "outcome": "refused",
                         "dispatched": "no", "reason": "exposure_value_not_stated"},
                         sort_keys=True)}
 

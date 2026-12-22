@@ -67,7 +67,32 @@ def test_unrelated_number_does_not_allow_an_exposure_write(h):
     result = _move_call(worker, {"node": "/stage/key", "parm": "exposure", "value": 2})
     assert result["is_error"] and not h.dispatched
     assert json.loads(result["content"])["reason"] == "exposure_value_not_stated"
-    assert worker._exposure_read_only is True
+
+    # The rest of the build goes on; the same value may not arrive another way.
+    def run(name, args):
+        return worker._execute_tool_block({"id": "x", "name": name, "input": args})
+    worker._enforce_worker_policy = False
+    wire = ("houdini_connect_nodes", {"source": "/stage/key", "target": "/stage/merge"})
+    graph = ("synapse_solaris_build_graph", {"nodes": [{"type": "light", "parms": {"exposure": 2}}]})
+    plain = ("synapse_solaris_build_graph", {"nodes": [{"type": "light", "parms": {}}]})
+    assert not run(*wire)["is_error"] and run(*graph)["is_error"] and not run(*plain)["is_error"]
+    other = ("houdini_set_parm", {"node": "/stage/rim", "parm": "intensity", "value": 2})
+    assert not run(*other)["is_error"]
+    assert run("houdini_set_parm", {"node": "/stage/key", "parm": "intensity", "value": 2})["is_error"]
+    assert h.dispatched == [wire, plain, other]
+    hold.bind(worker, "Add a rim light.")
+    assert not run(*graph)["is_error"]
+
+
+@pytest.mark.parametrize("text", ["Undo the exposure change", "redo the exposure", "Redo that"])
+def test_undo_and_redo_get_their_own_message_after_an_exposure_hold(text):
+    from synapse.core.manual_history import stop_message
+
+    panel, _, _ = fixture_panel()
+    assert not panel._send("Raise the key Exposure.")
+    panel._chat.append_system_message.reset_mock()
+    assert not panel._send(text)
+    panel._chat.append_system_message.assert_called_once_with(stop_message(text))
 
 
 @pytest.mark.parametrize("text, allowed", [

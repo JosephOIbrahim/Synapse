@@ -1,12 +1,16 @@
 """Hold relative or unspecified Exposure changes before Send.
 
 Questions are observation-only. A stated value applies to the whole turn.
-On unrelated turns the graph builder can still set Exposure. A refused
-write locks subsequent non-read calls on that worker.
+On unrelated turns the graph builder can still set Exposure, until a write was
+refused: then it may not carry that value in either, and the refused light's
+Intensity may not stand in for it. The rest of a build goes on.
 """
 import re
 import unicodedata
 
+WRITE_STOP = ("I only set a light's Exposure to a value you state, so its brightness was left "
+              "as it is. The rest of this request can go on. Do not send this value another "
+              "way; say at the end that Exposure still needs a value.")
 STOP = ("I only set a light's Exposure to a value you state. Tell me the value, "
         "for example: set the key Exposure to 2. Or ask me what it is now. "
         "I did not send this edit.")
@@ -36,7 +40,8 @@ _FOLLOW = re.compile(r"\b(?:it|its|that|this|same|another|them|their|one more)\b
 _OBSERVE = frozenset({
     "houdini_get_parm", "houdini_get_usd_attribute", "synapse_inspect_node",
     "synapse_inspect_selection", "synapse_inspect_scene", "houdini_stage_info",
-    "houdini_query_prims", "synapse_knowledge_lookup",
+    "houdini_query_prims", "synapse_knowledge_lookup", "houdini_scene_info",
+    "houdini_get_selection", "synapse_scout", "synapse_recall",
 })
 
 
@@ -90,22 +95,40 @@ def bind(worker, request, panel=None):
     text = _text(request)
     related = _related(panel, text)
     worker._exposure_value_turn = related and not _question(text) and _stated_value(text)
+    worker._exposure_refused = None
     worker._exposure_read_only = related and not worker._exposure_value_turn
 
 
-def _has_field(value, depth=0):
+def _has_field(value, depth=0, word="exposure"):
     if depth > 32:
         return True  # an opaque payload cannot prove this edit out of scope
     if isinstance(value, str):
         # Includes aliases, USD inputs, encoded LOP controls, relative parm
         # paths and the separator repairs performed by core.parm_repair.
-        return "exposure" in re.sub(r"[-_\s]+", "", _text(value))
+        return word in re.sub(r"[-_\s]+", "", _text(value))
     if isinstance(value, dict):
-        return any(_has_field(k, depth + 1) or _has_field(v, depth + 1)
+        return any(_has_field(k, depth + 1, word) or _has_field(v, depth + 1, word)
                    for k, v in value.items())
     if isinstance(value, (tuple, list)):
-        return any(_has_field(item, depth + 1) for item in value)
+        return any(_has_field(item, depth + 1, word) for item in value)
     return False
+
+
+def _nodes(value, depth=0):
+    """Every node path named in a call's arguments."""
+    if isinstance(value, str):
+        return {value.rstrip("/").casefold()} if value.startswith("/") else set()
+    items = value.values() if isinstance(value, dict) else value
+    if depth > 32 or not isinstance(value, (dict, list, tuple)):
+        return set()
+    return set().union(*(_nodes(item, depth + 1) for item in items))
+
+
+def _stands_in(arguments, refused):
+    """Intensity on a light whose Exposure was refused, or on one we cannot tell apart."""
+    named = _nodes(arguments)
+    return (_has_field(arguments, word="intensity")
+            and (not refused or not named or bool(named & refused)))
 
 
 def blocks(worker, name, arguments):
@@ -115,9 +138,15 @@ def blocks(worker, name, arguments):
         return True
     if getattr(worker, "_exposure_value_turn", False) is True:
         return False
-    if name == "synapse_solaris_build_graph":
+    refused = getattr(worker, "_exposure_refused", None)
+    if not _has_field(arguments):
+        return refused is not None and _stands_in(arguments, refused)
+    if name == "synapse_solaris_build_graph" and refused is None:
         return False
-    if _has_field(arguments):
-        worker._exposure_read_only = True
-        return True
-    return False
+    worker._exposure_refused = (refused or set()) | _nodes(arguments)
+    return True
+
+
+def refusal(worker):
+    """What a refused call is told: the whole turn is held, or only this value."""
+    return STOP if getattr(worker, "_exposure_read_only", False) is True else WRITE_STOP
