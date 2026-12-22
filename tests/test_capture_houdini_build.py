@@ -39,7 +39,8 @@ def restamp(source, target, key):
 if script == "identity.py":
     print("a banner line")
     prefs = os.environ["HOUDINI_USER_PREF_DIR"].replace("__HVER__", "22.0")
-    print("SYNAPSE_CAPTURE " + json.dumps({"houdini": CFG["houdini"], "python": CFG["python"], "preferences": prefs}))
+    print("SYNAPSE_CAPTURE " + json.dumps({"houdini": CFG["houdini"], "python": CFG["python"], "preferences": prefs,
+                                         "apex_sops": CFG["apex_sops"]}))
 elif script == "introspect_runtime.py":
     restamp(DATA / "h22_symbol_table.json", opt("--out"), "houdini_version")
 elif script == "build_node_catalog.py":
@@ -95,7 +96,12 @@ def hython(tmp_path):
     def make(**config):
         folder = tmp_path / "fake install" / "bin"
         folder.mkdir(parents=True)
-        cfg = {"build": BUILD, "houdini": BUILD, "python": "3.13.10", "seen": str(tmp_path / "seen.jsonl"),
+        packages = folder.parent / "packages"
+        for name in ("apex", "kinefx", "demo_without_json"):
+            (packages / name).mkdir(parents=True)
+        for name in ("apex", "kinefx", "package_dirs"):         # the last names add-on folders, such as Labs
+            (packages / (name + ".json")).write_text("{}", encoding="utf-8")
+        cfg = {"build": BUILD, "houdini": BUILD, "python": "3.13.10", "apex_sops": 19, "seen": str(tmp_path / "seen.jsonl"),
                "swap": swap, **config}
         (folder / "cfg.json").write_text(json.dumps(cfg), encoding="utf-8")
         body = FAKE.replace("@REPO@", repr(str(REPO))).replace("@CFG@", repr(str(folder / "cfg.json")))
@@ -138,6 +144,7 @@ def test_one_command_captures_the_build(tmp_path, hython):
                            "lop_knowledge", "lop_knowledge_check", "node_types", "api_delta", "code_parms", "compare"]
     assert receipt["houdini"] == BUILD and receipt["python"] == "3.13.10"
     assert receipt["repository_files_changed"] == [] and receipt["temporary_folder_removed"]
+    assert receipt["packages"] == ["kinefx", "apex"]
     # The planted loss of scatter::2.0 makes the emitted-type audit fail; the run still finishes and says so.
     bad = {n: s["problems"] for n, s in steps.items() if s.get("ok") is False}
     assert set(bad) <= {"emitted_types"}, (bad, {n: steps[n]["tail"] for n in bad})
@@ -156,6 +163,9 @@ def test_one_command_captures_the_build(tmp_path, hython):
         env = call["env"]
         assert "SECRET_API_KEY" not in env and "SYNAPSE_DATA_DIR" not in env
         assert env["HOUDINI_PACKAGE_SKIP"] == "1" and env["HOUDINI_NO_ENV_FILE"] == "1"
+        *shipped, rest = env["HOUDINI_PATH"].split(os.pathsep)
+        assert [Path(p).name for p in shipped] == receipt["packages"] and rest == "&"
+        assert all(Path(p).is_dir() for p in shipped)
         assert "real_home" not in json.dumps({k: v for k, v in env.items() if k != "PATH"})
         assert not Path(env["HOME"]).exists(), "the temporary folder was left behind"
 
@@ -181,7 +191,8 @@ def test_delta_names_what_synapse_relies_on(tmp_path, hython):
 
 
 @pytest.mark.parametrize("config, words", [
-    ({"houdini": "22.0.400"}, "22.0.400, not 22.0.999"), ({"python": "3.11.7"}, "3.11.7")])
+    ({"houdini": "22.0.400"}, "22.0.400, not 22.0.999"), ({"python": "3.11.7"}, "3.11.7"),
+    ({"apex_sops": 0}, "no apex:: SOP types")])
 def test_stops_before_any_step_on_the_wrong_version(tmp_path, hython, config, words):
     done, out, receipt = _run(tmp_path, hython(**config))
     assert done.returncode == 2 and receipt["status"] == "stopped" and words in receipt["reason"]

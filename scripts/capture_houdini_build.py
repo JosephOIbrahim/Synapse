@@ -17,8 +17,8 @@ this repository:
     drop_in/        files laid out as in the repository, ready to review and copy
     work/, logs/    intermediate files and each step's output
 
-Houdini runs with an empty temporary preference folder, no packages (so no
-SideFX Labs), and none of this user's environment. The real preference folder
+Houdini runs with an empty temporary preference folder, only the packages that
+ship inside it (APEX, KineFX and so on; no SideFX Labs), and none of this user's environment. The real preference folder
 and .synapse are never read or written. Nothing here says a build is supported.
 
 Exit code: 0 every step clean, 1 finished but a step needs a look, 2 stopped.
@@ -51,15 +51,22 @@ _IDENTITY = (
     "import hou, json, sys\n"
     "home = hou.homeHoudiniDirectory() if hasattr(hou, 'homeHoudiniDirectory') else None\n"
     "print('" + MARK + "' + json.dumps({'houdini': hou.applicationVersionString(),"
-    " 'python': '%d.%d.%d' % sys.version_info[:3], 'preferences': home}))\n")
+    " 'python': '%d.%d.%d' % sys.version_info[:3], 'preferences': home,"
+    " 'apex_sops': sum(n.startswith('apex::') for n in hou.nodeTypeCategories()['Sop'].nodeTypes())}))\n")
 
 
 # ---------------------------------------------------------------------------
 # Running a step
 # ---------------------------------------------------------------------------
 
+def factory_packages(hython: Path) -> list:
+    """The package folders that ship inside this Houdini, in the order it lists them."""
+    root = hython.parent.parent / "packages"
+    return sorted((p.with_suffix("") for p in root.glob("*.json") if p.with_suffix("").is_dir()), reverse=True)
+
+
 def isolated_environment(hython: Path, scratch: Path) -> dict:
-    """An allowlist, modelled on the farm worker's: no user preferences, packages,
+    """An allowlist, modelled on the farm worker's: no user preferences, add-on packages,
     credentials or SYNAPSE settings reach the child process."""
     for name in ("prefs", "temp", "appdata", "localappdata"):
         (scratch / name).mkdir(parents=True, exist_ok=True)
@@ -74,7 +81,9 @@ def isolated_environment(hython: Path, scratch: Path) -> dict:
     env.update({
         "PATH": os.pathsep.join(path),
         "HOUDINI_USER_PREF_DIR": str(scratch / "prefs" / "houdini__HVER__"),
-        "HOUDINI_PATH": "&", "HOUDINI_PACKAGE_SKIP": "1", "HOUDINI_NO_ENV_FILE": "1",
+        # The skip keeps add-ons out but also drops Houdini's own packages, so those are named here.
+        "HOUDINI_PATH": os.pathsep.join([p.as_posix() for p in factory_packages(hython)] + ["&"]),
+        "HOUDINI_PACKAGE_SKIP": "1", "HOUDINI_NO_ENV_FILE": "1",
         "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1",
         "TEMP": str(scratch / "temp"), "TMP": str(scratch / "temp"), "TMPDIR": str(scratch / "temp"),
         "HOME": str(scratch), "USERPROFILE": str(scratch),
@@ -233,7 +242,7 @@ def capture(args, limits) -> int:
     out.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="synapse_capture_")).resolve()
     receipt = {"schema": "houdini_build_capture/v1", "expected": args.expect, "hython": str(hython),
-               "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "packages": "none loaded (no SideFX Labs)",
+               "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "packages": [p.name for p in factory_packages(hython)],
                "baseline": BASELINE_BUILD, "status": "running", "steps": [],
                "means": "Names and signatures read from this build. Not a statement that the build is tested."}
 
@@ -265,6 +274,9 @@ def capture(args, limits) -> int:
             return stop(f"its Python is {found['python']}; SYNAPSE's bundled libraries need {REQUIRED_PYTHON}")
         if found["preferences"] and scratch not in Path(found["preferences"]).resolve().parents:
             return stop("Houdini did not use the temporary preference folder")
+        if not found.get("apex_sops"):
+            return stop("this Houdini shows no apex:: SOP types, so its own packages did not load; "
+                        "the capture would leave out APEX and KineFX")
         save()
         for number, step in enumerate(plan(args.expect, out), 1):
             minutes = limits.get(step["name"], step["minutes"])
