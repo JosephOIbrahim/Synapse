@@ -214,6 +214,12 @@ def machine_xpu_caches(environ):
     return caches
 
 
+def factory_packages(hfs):
+    """The package folders that ship inside this Houdini, in the order it lists them (KineFX, APEX and others)."""
+    root = Path(hfs) / "packages"
+    return sorted((p.with_suffix("") for p in root.glob("*.json") if p.with_suffix("").is_dir()), reverse=True)
+
+
 def isolated_environment(hfs, runtime_dir, threads=2, shared_xpu_cache=False, environ=None):
     """Allowlist the worker environment; never forward model/application credentials.
 
@@ -231,7 +237,10 @@ def isolated_environment(hfs, runtime_dir, threads=2, shared_xpu_cache=False, en
     search = [str(hfs / "bin"), str(hfs / "python313")]
     search.append(str(Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"))
     env.update({"PATH": os.pathsep.join(search), "HFS": str(hfs),
-                "HOUDINI_PATH": "&", "HOUDINI_PACKAGE_SKIP": "1",
+                # The skip keeps add-ons out but also drops Houdini's own packages. A scene using
+                # KineFX or APEX then loads without those nodes and renders wrong, with no error.
+                "HOUDINI_PATH": os.pathsep.join([p.as_posix() for p in factory_packages(hfs)] + ["&"]),
+                "HOUDINI_PACKAGE_SKIP": "1",
                 "HOUDINI_NO_ENV_FILE": "1",
                 "HOUDINI_USER_PREF_DIR": str(runtime_dir / "prefs/houdini__HVER__"),
                 "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1",

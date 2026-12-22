@@ -80,6 +80,22 @@ def test_worker_environment_excludes_model_and_custom_packages(tmp_path, monkeyp
     assert env["HOUDINI_PACKAGE_SKIP"] == "1"
 
 
+def test_the_worker_keeps_houdinis_own_packages_and_no_add_ons(tmp_path):
+    """Without them a KineFX or APEX scene loads with nodes missing and still renders "complete"."""
+    from scripts import capture_houdini_build as capture
+    hfs = tmp_path / "hfs"
+    for name in ("apex", "kinefx"):
+        (hfs / "packages" / name).mkdir(parents=True)
+        (hfs / "packages" / (name + ".json")).write_text("{}")
+    (hfs / "packages" / "no_folder.json").write_text("{}")
+    (hfs / "packages" / "stray").mkdir()
+    env = package.isolated_environment(hfs, tmp_path / "runtime")
+    *shipped, rest = env["HOUDINI_PATH"].split(os.pathsep)
+    assert [Path(p).name for p in shipped] == ["kinefx", "apex"]
+    assert rest == "&" and env["HOUDINI_PACKAGE_SKIP"] == "1"
+    assert package.factory_packages(hfs) == capture.factory_packages(hfs / "bin" / "hython.exe")
+
+
 def test_capabilities_never_claim_hqueue_and_limit_local(tmp_path):
     result = NativeTopsBackend(tmp_path).capabilities()
     assert result["profiles"][0]["available"] is False
