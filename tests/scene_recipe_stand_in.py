@@ -416,11 +416,12 @@ def compose(node):
         if kind in ("sphere", "cube"):
             getattr(UsdGeom, kind.capitalize()).Define(stage, "/" + n.name())
         elif kind in ("light", "domelight"):
-            schema = UsdLux.DomeLight if kind == "domelight" else getattr(UsdLux, val("lighttype")[6:])
+            token = "" if kind == "domelight" else val("lighttype")
+            schema = getattr(UsdLux, token[6:]) if token else UsdLux.DomeLight_1     # as 22.0.400 does
             light = schema.Define(stage, own("/lights/"))
             light.CreateIntensityAttr(float(n._values.get("xn__inputsintensity_i0a", 1.0)))
             light.CreateExposureAttr(float(val("xn__inputsexposure_vya")))
-            if val("lighttype") == "UsdLuxRectLight" and kind == "light":
+            if token == "UsdLuxRectLight":
                 light.CreateWidthAttr(float(n._values.get("xn__inputswidth_zta", 1.0)))
                 light.CreateHeightAttr(float(n._values.get("xn__inputsheight_mva", 1.0)))
             place(light, n)

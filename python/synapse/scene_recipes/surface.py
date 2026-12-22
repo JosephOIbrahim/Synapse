@@ -1,0 +1,115 @@
+"""The tool text the model sees, in the two shapes the choosing test compares.
+
+Both are written from ``library.RECIPES``. Keep it short: the seat model has a
+16k-token window, and every character here is sent with every request.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+from typing import Any, Mapping
+
+from ..core.request_scope import SCOPE_ARG
+from .contract import Refusal
+from .library import RECIPES
+from .values import is_node_path, shown
+
+BUILD_TOOL = "synapse_solaris_build_graph"
+RECIPE_TOOL = "synapse_build_recipe"
+ENV_VAR = "SYNAPSE_SCENE_RECIPES"
+_VALUES = {BUILD_TOOL: "recipe_values", RECIPE_TOOL: "values"}
+_EMPTY = (None, "", [], {}, False)
+
+
+def enabled() -> bool:
+    return os.environ.get(ENV_VAR, "").strip().lower() in ("1", "true", "on")
+
+
+def _slot_text(slot) -> str:
+    says = "|".join(slot.choices) + ", " + slot.says if slot.choices else slot.says
+    return "%s%s (%s)" % (slot.name, "*" if slot.required else "", says)
+
+
+def _catalog() -> str:
+    lines = ["%s: %s Values: %s." % (r.id, r.summary, ", ".join(map(_slot_text, r.slots)))
+             for r in RECIPES.values()]
+    return "* = required. Leave out what the artist did not say.\n" + "\n".join(lines)
+
+
+def extend_build_tool(tool_def: Mapping[str, Any]) -> dict:
+    """The build_graph tool with the recipes added. Returns a copy; scatter_instances stays.
+
+    Apply it after the roster is fitted to the model's window: that step
+    replaces this tool's text for a small model.
+    """
+    tool = copy.deepcopy(dict(tool_def))
+    properties = tool["input_schema"]["properties"]
+    recipe = properties["recipe"]
+    if set(RECIPES) <= set(recipe["enum"]):
+        return tool
+    recipe["enum"] = [*recipe["enum"], *RECIPES]
+    if "description" in recipe:     # the short roster for a small window drops it
+        recipe["description"] = "scatter_instances: " + recipe["description"] + " Others: see recipe_values."
+    properties["recipe_values"] = {"type": "object", "description": _catalog()}
+    tool["description"] += (" For one of the jobs in recipe_values, send only recipe, recipe_values and parent: "
+                            "SYNAPSE builds after the displayed node and checks the result.")
+    return tool
+
+
+def recipe_tool_def() -> dict:
+    return {
+        "name": RECIPE_TOOL,
+        "description": ("Build one standard Solaris setup after the displayed node and check it. Use this first "
+                        "when the ask matches a recipe. It only adds nodes. For anything else use "
+                        + BUILD_TOOL + "."),
+        "input_schema": {"type": "object", "properties": {
+            "recipe": {"type": "string", "enum": list(RECIPES)},
+            "values": {"type": "object", "description": _catalog()},
+            "parent": {"type": "string", "description": "LOP network (default /stage)"},
+        }, "required": ["recipe"]},
+    }
+
+
+def parse_call(tool_name: str, tool_input: Any) -> "tuple[str, dict, str] | Refusal | None":
+    """(recipe id, unchecked values, parent), a Refusal, or None when this is not a recipe call."""
+    if tool_name not in _VALUES:
+        return None
+    own_tool, values_key = tool_name == RECIPE_TOOL, _VALUES[tool_name]
+    if not isinstance(tool_input, Mapping):
+        return Refusal("call.shape", "The recipe call was not readable.") if own_tool else None
+    recipe = tool_input.get("recipe")
+    if not own_tool:
+        if recipe == "scatter_instances":
+            return None
+        if _is_empty(recipe) and _is_empty(tool_input.get(values_key)):
+            return None
+    if not isinstance(recipe, str) or recipe not in RECIPES:
+        return Refusal("call.recipe", "There is no recipe called %s." % shown(recipe) if recipe else
+                       "The call did not name a recipe.", "Recipes: %s." % ", ".join(RECIPES))
+    # An empty extra asks for nothing. Any other one would change the recipe.
+    extra = sorted(str(k) for k, v in tool_input.items()
+                   if k not in ("recipe", values_key, "parent", SCOPE_ARG) and not _is_empty(v))
+    if extra:
+        return Refusal("call.extras", "A recipe cannot be combined with %s." % ", ".join(extra),
+                       "Send only recipe, %s and parent." % values_key)
+    values = tool_input.get(values_key)
+    if isinstance(values, str) and values.strip():
+        try:
+            values = json.loads(values)
+        except ValueError:
+            pass
+    if _is_empty(values):
+        values = {}
+    if not isinstance(values, Mapping):
+        return Refusal("call.values", "%s must be a set of named values." % values_key)
+    parent = tool_input.get("parent")
+    if _is_empty(parent):
+        parent = "/stage"
+    if not is_node_path(parent):
+        return Refusal("call.parent", "parent needs one full network path, such as /stage.")
+    return recipe, dict(values), parent
+
+
+def _is_empty(value: Any) -> bool:
+    return any(type(value) is type(empty) and value == empty for empty in _EMPTY)
