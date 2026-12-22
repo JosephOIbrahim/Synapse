@@ -420,7 +420,8 @@ def test_a_dropped_pre_session_redo_entry_refuses_conservatively(env):
 # Refinement round 3: artist-started panel groups, redo of what the agent undid
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("label", ["SYNAPSE insert saved network", "SYNAPSE Identify cleanup"])
+@pytest.mark.parametrize("label", ["SYNAPSE insert saved network", "SYNAPSE Identify cleanup",
+                                   "SYNAPSE: Flow · Vertical"])
 def test_a_panel_action_the_artist_started_is_never_undone_by_an_agent(env, label):
     handler, undos, mod = env
     _capture_baseline(handler, _Undos())

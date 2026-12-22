@@ -85,8 +85,10 @@ ARTIST_STARTED_LABELS = frozenset({"SYNAPSE: Draw camera path"})
 #: Bridge groups for panel buttons that run a tool with no model turn: Cancel
 #: cook and Emergency halt (``synapse_panel._run_direct_tool``). Their handlers
 #: author no undo step, so any entry with this label is the artist's click.
+#: The Flow button (network_flow.UNDO_PREFIX) is always the artist's click too.
 ARTIST_STARTED_PREFIXES = ("SYNAPSE: tops_cancel_cook:",
-                           "SYNAPSE: synapse_emergency_halt:")
+                           "SYNAPSE: synapse_emergency_halt:",
+                           "SYNAPSE: Flow · ")
 
 
 def is_agent_label(label) -> bool:
