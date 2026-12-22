@@ -101,6 +101,21 @@ def test_newest_then_stable_identity_order(adapter, report):
     assert adapter.recall(ex.TASK, report["environment"], requested=True)["record_id"] == expected["record_id"]
 
 
+def test_old_records_stay_readable_when_the_session_build_moves(report, monkeypatch):
+    record = ex.make_experience(report, "Made on the earlier build")
+    monkeypatch.setattr(ex, "SESSION_BUILD", "22.0.508")
+    assert ex.validate_experience(record) == record
+    with pytest.raises(ValueError, match="Unsupported Houdini build"):
+        ex.make_experience(report, "New evidence must come from the session build")
+    # Kept, but never offered as proof for the new build.
+    memory = SimpleNamespace(id=record["record_id"], memory_type=ex.MemoryType.FEEDBACK, source="auto",
+                             agent_id=ex._AGENT, content=ex._json(record))
+    adapter = ex.ExperienceMemory(enabled=True)
+    monkeypatch.setattr(adapter, "_store", lambda: SimpleNamespace(get_by_tag_strict=lambda *a, **k: [memory]))
+    session = dict(report["environment"], houdini_build="22.0.508")
+    assert adapter.recall(ex.TASK, session, requested=True)["status"] == "NO_MATCH"
+
+
 def test_record_digest_protects_procedure(record):
     record["procedure"]["summary"] = "A different, still syntactically valid summary"
     assert ex.ExperienceMemory(enabled=True).record(record)["status"] == "INELIGIBLE"

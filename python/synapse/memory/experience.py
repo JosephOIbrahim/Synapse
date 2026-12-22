@@ -19,6 +19,11 @@ TASK = "copernicus_lookdev"
 NAMESPACE = "synapse:rsi_stage0:v1"
 PRODUCER = "synapse.server.solaris_lookdev.build_lookdev"
 CHECKER = "synapse.server.solaris_lookdev._verify_stage"
+# The build new evidence is accepted from and suggestions are offered on.
+SESSION_BUILD = "22.0.400"
+# Builds whose stored records stay readable. Append only: a record is a fact about
+# its own build, and moving SESSION_BUILD must not turn it into invalid data.
+RECORD_BUILDS = frozenset({"22.0.400"})
 MAX_BYTES = 16 * 1024
 MAX_CANDIDATES = 20
 _AGENT = "rsi_stage0_native_import"
@@ -54,10 +59,11 @@ def _timestamp(value):
     return value
 
 
-def validate_environment(environment):
+def validate_environment(environment, *, builds=None):
+    """``builds`` defaults to the session build; stored records pass RECORD_BUILDS."""
     _require(type(environment) is dict and set(environment) == _ENV_FIELDS,
              "Missing or unsupported environment facts")
-    _require(environment["houdini_build"] == "22.0.400", "Unsupported Houdini build")
+    _require(environment["houdini_build"] in (builds or (SESSION_BUILD,)), "Unsupported Houdini build")
     version = environment["synapse_version"]
     _require(isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version),
              "Missing SYNAPSE version")
@@ -171,7 +177,7 @@ def validate_experience(record):
     _require(type(record["schema_version"]) is int and record["schema_version"] == 1
              and record["task_key"] == TASK and record["role"] == "working_procedure",
              "Unsupported schema, task, or learning role")
-    validate_environment(record["environment"])
+    validate_environment(record["environment"], builds=RECORD_BUILDS | {SESSION_BUILD})
     source_id = record["source_id"]
     _require(isinstance(source_id, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", source_id),
              "Invalid source identity")
