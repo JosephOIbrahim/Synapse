@@ -95,3 +95,15 @@ def test_history_requests_stop_locally(prompt):
 def test_unrelated_work_and_read_questions_are_distinct(prompt):
     from synapse.core.manual_history import requests_history
     assert not requests_history(prompt)
+
+
+@pytest.mark.parametrize("prompt, offers_repeat", [
+    ("Redo that", True), ("please redo it.", True), ("can you redo the last step?", True),
+    ("undo that", False), ("redo it with a bigger radius", False), ("/redo", False),
+])
+def test_redo_that_still_stops_and_says_how_to_ask_for_a_repeat(prompt, offers_repeat):
+    from synapse.core import manual_history as history
+    assert history.requests_history(prompt)
+    message = history.stop_message(prompt)
+    assert message.startswith(history.STOP)
+    assert (history.REDO_MEANT_REPEAT in message) is offers_repeat

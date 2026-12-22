@@ -518,6 +518,35 @@ def test_every_shell_parm_is_a_catalogue_parm(catalogue):
         assert parm in names, parm
 
 
+# String parms whose name or label sounds like code and that run nothing.
+_NOT_CODE = {
+    "custombutton",                       # which button a ROP Fetch presses
+    "cvexscript", "vexscript",            # VEX, like 'snippet'
+    "deadline_cmdenvname#", "deadline_cmdenvvalue#", "deadline_cmdenvunset",
+    "executablecache",                    # a cache folder
+    "node_to_render", "node_to_render_store",
+    "rigscriptpath",                      # APEX Script, compiled to a graph
+    "scriptlang#", "shop_materialpath_shell",
+}
+_SOUNDS_LIKE_CODE = re.compile(
+    r"(?<!de)script(?!i)|command|cmd(?!epth)|shell|python|callback|execut|"
+    r"arguments|args$|(?:pre|post)[-_ ]?(?:render|frame|write)", re.I)
+
+
+def test_every_code_sounding_string_parm_is_refused_or_reviewed(catalogue):
+    """A build that adds a script parm fails here until someone has looked at it."""
+    open_parms = {}
+    for category, types_ in catalogue.items():
+        for full, entry in types_.items():
+            for parm in entry.get("parms", []):
+                name, label = parm["name"], parm.get("label") or ""
+                if (parm.get("type") == "String" and name not in _NOT_CODE
+                        and (_SOUNDS_LIKE_CODE.search(name) or _SOUNDS_LIKE_CODE.search(label))
+                        and not wp.is_code_parm_name(name) and not wp.is_shell_parm_name(name)):
+                    open_parms.setdefault(name, category + "/" + full)
+    assert not open_parms, open_parms
+
+
 @pytest.mark.parametrize("mode", _GATED_MODES)
 def test_unix_sop_and_shell_rop_are_refused(monkeypatch, mode):
     _mode(monkeypatch, mode)

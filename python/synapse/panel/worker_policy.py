@@ -609,6 +609,23 @@ PYTHON_CODE_PARMS = frozenset({
     # ROP scripts and their language menus
     "prerender", "preframe", "postframe", "postrender", "postwrite",
     "lprerender", "lpreframe", "lpostframe", "lpostrender", "lpostwrite",
+    "dopio_prerender", "dopio_preframe", "dopio_postframe", "dopio_postrender",
+    "dopio_lprerender", "dopio_lpreframe", "dopio_lpostframe", "dopio_lpostrender",
+    # Husk hook scripts, and the husk arguments that can name one
+    "husk_prerender", "husk_preframe", "husk_postframe", "husk_postrender",
+    "extraarguments",
+    # Parm callbacks, menu and select scripts, script SOP and CHOP hooks
+    "callback", "callback2", "fld_callback", "menuscript", "hscript#",
+    "pickscript", "i_pickscript", "l_pickscript",
+    "scriptoff", "scripton", "scriptoffon", "scriptonoff",
+    # Deadline job scripts (files or folders of files its workers run)
+    "deadline_prejobscript", "deadline_postjobscript", "deadline_pretaskscript",
+    "deadline_posttaskscript", "deadline_prebatchscript", "deadline_postbatchscript",
+    "deadline_pre_job_script", "deadline_post_job_script",
+    "deadline_pre_task_script", "deadline_post_task_script",
+    # Which interpreter, environment, packages or script file a TOP runs
+    "pythonexe", "pythonbincustomuniversal", "hythonbincustomuniversal",
+    "serverbinary", "pythonvenv", "pipargs", "installargs", "extraargs", "scriptpath",
 })
 
 _SEPARATORS_RE = re.compile(r"[_\-\s:]+")
@@ -638,6 +655,11 @@ SHELL_COMMAND_PARMS = frozenset({
     "pdg_command", "customcommand", "ffmpegcommand", "commandprefix",
     "startupcmdline", "hqueue_preshell", "tractor_preshell", "command_control",
     "customargs", "lua", "luascript",
+    "command", "hqueue_postshell", "tractor_postshell", "RunProgram",
+    # Top genericgenerator, one per platform
+    "basecommand", "windowscommand", "linuxcommand", "maccommand",
+    # Arguments and executables handed to an outside program
+    "additionalargs", "customarguments", "installdir",
 })
 _SHELL_PARM_KEYS = frozenset(
     _SEPARATORS_RE.sub("", name.lower()) for name in SHELL_COMMAND_PARMS)

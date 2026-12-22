@@ -58,9 +58,27 @@ _REQUEST = re.compile(r"\b(?:can you|could you|please|then|do it|for me)\b")
 _CLAUSE = re.compile(r"(?:[?!.;,]|\b(?:and|also|now|but)\b)\s*(?:/|to )?")
 
 
+_REPEAT = re.compile(
+    r"^(?:(?:can|could|would) you )?(?:please )?redo (?:it|that|this|the last (?:edit|step|change))"
+    r"(?: again| please)?[.!?]*$")
+REDO_MEANT_REPEAT = (
+    " If you wanted that work done again, say what to do, for example "
+    "\"make another sphere\"."
+)
+
+
+def _fold(prompt):
+    return " ".join(unicodedata.normalize("NFKC", prompt or "").casefold().split())
+
+
+def stop_message(prompt):
+    """The refusal. "Redo that" can also mean "do it again", so say how to ask for that."""
+    return STOP + (REDO_MEANT_REPEAT if _REPEAT.match(_fold(prompt)) else "")
+
+
 def requests_history(prompt):
     """Stop recognizable conversational requests locally. Tool refusal is unconditional."""
-    text = " ".join(unicodedata.normalize("NFKC", prompt or "").casefold().split())
+    text = _fold(prompt)
     if _READ.match(text) and not _REQUEST.search(text):
         # A question can be followed by a separate instruction.
         return any(_ACTION.match(text, clause.end()) for clause in _CLAUSE.finditer(text))

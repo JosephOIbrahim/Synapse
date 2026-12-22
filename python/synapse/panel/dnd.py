@@ -89,7 +89,8 @@ def place_in_network(node_path):
                 if editor.pwd() == node.parent():
                     node.setPosition(editor.cursorPosition())
                 else:
-                    node.moveToGoodPosition()
+                    from synapse.server.node_placement import place_node
+                    place_node(node)
             except Exception:
                 pass
         node.setSelected(True, clear_all_selected=True)

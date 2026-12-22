@@ -397,8 +397,6 @@ ALLOWED = {
     "server/handlers_tops/_common.py": 1,           # guarded by the harness TOPs check
     "server/handlers_tops/render_sequence.py": 3,   # the same guard
     "farm/native_driver.py": 1,                     # its own empty scene in a farm process
-    "panel/dnd.py": 1,                              # panel code
-    "panel/scene_doctor.py": 1,                     # panel code
 }
 
 

@@ -4114,9 +4114,9 @@ class SynapsePanel(QtWidgets.QWidget):
         if exposure_hold.refuse_request(self, text):
             self._chat.append_system_message(exposure_hold.STOP)
             return False
-        from synapse.core.manual_history import STOP, requests_history
+        from synapse.core.manual_history import requests_history, stop_message
         if requests_history(text):
-            self._chat.append_system_message(STOP)
+            self._chat.append_system_message(stop_message(text))
             return False
         if move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)

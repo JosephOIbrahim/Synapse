@@ -1802,9 +1802,9 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
         thing `ClaudeWorker.get_messages()` hands the panel.
     """
     import threading
-    from synapse.core.manual_history import STOP, requests_history
+    from synapse.core.manual_history import requests_history, stop_message
     if requests_history(prompt):
-        raise RuntimeError(STOP)
+        raise RuntimeError(stop_message(prompt))
 
     if system_prompt is None:
         try:

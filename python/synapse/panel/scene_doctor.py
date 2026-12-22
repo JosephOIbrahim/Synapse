@@ -339,7 +339,8 @@ def check_render_readiness() -> List[DiagnosticIssue]:
                 obj_net = hou.node("/obj")
                 if obj_net is not None:
                     cam = obj_net.createNode("cam", "camera1")
-                    cam.moveToGoodPosition()
+                    from synapse.server.node_placement import place_node
+                    place_node(cam)
 
             issues.append(DiagnosticIssue(
                 severity="error",
