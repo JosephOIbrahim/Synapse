@@ -3,7 +3,7 @@ import pytest
 from itertools import permutations
 from unittest.mock import MagicMock
 
-from synapse.server.solaris_lookdev import validate_request, _set, _material_wire, _verify_stage, build_lookdev, _restore_flags
+from synapse.server.solaris_lookdev import QUALIFIED_BUILD, validate_request, _set, _material_wire, _verify_stage, build_lookdev, _restore_flags
 
 
 def request(**kwargs):
@@ -95,7 +95,7 @@ def test_semantic_label_is_resolved_to_actual_index_and_read_back():
 
 def test_dry_run_leaves_scene_and_display_untouched():
     hou, parent, sibling = MagicMock(), MagicMock(), MagicMock()
-    hou.applicationVersionString.return_value = "22.0.400"
+    hou.applicationVersionString.return_value = QUALIFIED_BUILD
     hou.node.return_value = parent
     parent.path.return_value = "/stage"
     parent.isEditable.return_value = True
@@ -206,6 +206,30 @@ def test_usd_verification_does_not_claim_pixels_or_appearance(composed_fixture):
     assert result["usd"] == "verified"
     assert result["texture_pixels"] == "not measured"
     assert result["rendered_appearance"] == "not checked"
+
+
+@pytest.mark.parametrize("path, resolved", [
+    ("op:/color{layer}", "op:/color{layer}"),    # up to 22.0.429
+    ("op:/color{layer}[1]", ""),                 # 22.0.508: not resolved by USD, shown by the renderer
+])
+def test_both_forms_of_a_live_texture_path_are_accepted(composed_fixture, path, resolved):
+    args, prims = composed_fixture
+    source = prims["/materials/look"].values["inputs:base_color_file"].value
+    source.path, source.resolvedPath = path, resolved
+    assert _verify_stage(*args)["texture_sources"]["base_color_file"] == path
+
+
+@pytest.mark.parametrize("path, resolved", [
+    ("op:/other{layer}[1]", ""), ("op:/color{alpha}[1]", ""), ("op:/color{layer}[2]", ""),
+    ("op:/color{layer}[1][1]", ""), ("op:/color{layer}[1]", "C:/other.exr"),
+    ("op:/color{layer}", ""), ("", ""),
+])
+def test_any_other_texture_path_is_refused(composed_fixture, path, resolved):
+    args, prims = composed_fixture
+    source = prims["/materials/look"].values["inputs:base_color_file"].value
+    source.path, source.resolvedPath = path, resolved
+    with pytest.raises(RuntimeError, match="Material source mismatch"):
+        _verify_stage(*args)
 
 
 @pytest.mark.parametrize("defect", ["collapsed_uv", "nan_uv", "bad_uv_indices", "bad_faces", "wrong_binding", "wrong_source", "wrong_camera", "wrong_resolution", "wrong_multiplier", "broken_surface"])

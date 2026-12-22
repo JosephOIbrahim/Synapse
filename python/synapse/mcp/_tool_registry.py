@@ -871,7 +871,7 @@ TOOL_DEFS: list[tuple] = [
      "no build. Pass no nodes/connections or parameter overrides with recipe. A scatterinstances "
      "node that authors /World/scatter_rocks is held to the recipe's fixed parameters (including "
      "maxangle=20) and corrections are reported; any other scatterinstances node is built as sent. "
-     "copernicus_lookdev creates a fixed modern Copernicus lookdev fixture on Houdini 22.0.400 "
+     "copernicus_lookdev creates a fixed modern Copernicus lookdev fixture on Houdini 22.0.508 "
      "in a new owned subnet, preserving existing display. An empty network displays the new fixture. "
      "It verifies configuration/USD, not rendered appearance. Use assemble_chain for simple linear wiring. "
      "To insert nodes between existing A->B in ONE call: reference A and B with existing:true, wire "

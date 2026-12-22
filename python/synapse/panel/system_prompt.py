@@ -268,7 +268,7 @@ later inputs.") Choose order from the intended opinion strength and verify \
 the composed stage; do not infer order solely from department or node labels.
 - Templates: multi_asset_merge, sublayer_stack, render_pass_split, \
 lighting_rig, hdri_lighting, instanceable_assets, variant_selector, copernicus_lookdev.
-- For the fixed Houdini 22.0.400 Solaris + modern Copernicus lookdev trial, \
+- For the fixed Houdini 22.0.508 Solaris + modern Copernicus lookdev trial, \
 use `copernicus_lookdev` with a fresh name and no topology overrides. It creates \
 a small UV surface, material, camera and light. Existing display is preserved; \
 an empty network displays the new fixture. Construction verifies configuration \

@@ -1,4 +1,4 @@
-"""Fixed Solaris + modern Copernicus lookdev trial, qualified on 22.0.400.
+"""Fixed Solaris + modern Copernicus lookdev trial, qualified on 22.0.508.
 
 This is a private implementation of the existing graph command, not a general
 cross-context graph executor. All host access is owned by the caller's main
@@ -14,7 +14,7 @@ from .copernicus_texture import build_procedural_texture, validate_texture_setti
 
 
 TEMPLATE = "copernicus_lookdev"
-QUALIFIED_BUILD = "22.0.400"
+QUALIFIED_BUILD = "22.0.508"
 RESOLUTION = [256, 256]
 
 
@@ -224,9 +224,13 @@ def _verify_stage(output, mesh_path, material_path, color, roughness, camera_pat
     for attribute, source in (("base_color_file", color), ("specular_roughness_file", roughness)):
         asset = material.GetAttribute("inputs:" + attribute).Get()
         expected = f"op:{source.path()}{{{source.outputNames()[0]}}}"
-        if asset is None or asset.path != expected or asset.resolvedPath != expected:
+        # 22.0.508 writes "[1]" after the output name and USD does not resolve that form; a
+        # render showed the texture. Older builds write the plain form, which does resolve.
+        indexed = expected + "[1]"
+        found = (asset.path, asset.resolvedPath) if asset is not None else None
+        if found not in ((expected, expected), (indexed, ""), (indexed, indexed)):
             raise RuntimeError(f"Material source mismatch for {attribute}: {asset!r}; expected {expected}")
-        sources[attribute] = expected
+        sources[attribute] = asset.path
     for attr, expected in (("base_color", (1, 1, 1)), ("base_color_primvar", ""),
                            ("specular_roughness", 1), ("roughness_primvar", ""), ("uv_primvar", "st")):
         actual = material.GetAttribute("inputs:" + attr).Get()
