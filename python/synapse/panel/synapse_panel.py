@@ -3122,6 +3122,15 @@ class SynapsePanel(QtWidgets.QWidget):
         self._identify_btn = c.Button("Identify", variant="ghost")
         self._identify_btn.setAccessibleName("Identify selected nodes")
         self._identify_btn.clicked.connect(self._on_identify)
+        # Flow lays out the selection, or SYNAPSE's own nodes, in the remembered
+        # direction; its menu switches the direction (panel/flow_button.py).
+        from synapse.panel.flow_button import FlowButton, FlowController
+        self._flow_btn = FlowButton()
+        self._flow_btn.setAccessibleName("Flow: lay out nodes")
+        self._flow_btn.setAccessibleDescription("Press Down for the direction menu.")
+        self._flow = FlowController(
+            self._flow_btn, lambda text: self._chat.append_system_message(text),
+            scale=self._chrome_scale)
         # Render (Joe, 9/30) opens the same render workspace as Commands ->
         # Open the render workspace.
         self._render_btn = c.Button("Render", variant="ghost")
@@ -4735,6 +4744,9 @@ class SynapsePanel(QtWidgets.QWidget):
         """The turn receipt as a turn ends, finished or stopped on an error:
         the worker builds last_turn_check on both paths, so an error turn shows
         what it made before the stop."""
+        # With nothing selected, Flow moves only the nodes recorded here.
+        from synapse.panel.flow_button import remember_made
+        remember_made(getattr(getattr(self, "_worker", None), "last_turn_check", None))
         try:
             # Final label snapshot for stale receipt detection only.
             from synapse.panel import turn_revert

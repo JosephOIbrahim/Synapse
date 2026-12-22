@@ -431,7 +431,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <div class="cells">
         <a href="#c-commands">Commands</a><a href="#c-saved">Saved networks</a><a href="#c-updates">Updates</a>
         <a href="#c-where">Cloud relay</a><a href="#c-world">World Labs</a><a href="#c-models">Connect models</a>
-        <a href="#c-identify">Identify</a><a href="#c-spatial">Spatial</a><a href="#c-render">Render</a>
+        <a href="#c-identify">Identify</a><a href="#c-flow">Flow &#9662;</a><a href="#c-render">Render</a>
       </div>
       <figcaption>The panel, drawn as a map. &ldquo;Cloud relay&rdquo; is one of five words that cell can show.</figcaption>
     </figure>
@@ -637,6 +637,18 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           so nothing is written to your scene.</p>
           <p>Click <b>Identify</b> again to clear them. Each click shows up to 60 bubbles.</p>
           <p>You can also send <code>/identify</code> and <code>/identify off</code>.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-flow">
+        <div><h4>Flow</h4><p class="where">Third row &middot; no model</p></div>
+        <div>
+          <p>It lays out the nodes you have selected, top to bottom. With nothing selected, it moves
+          only nodes SYNAPSE made since Houdini started, never yours.</p>
+          <p>Click the <b>&#9662;</b> on the button to choose <b>Vertical</b> or <b>Horizontal</b>. SYNAPSE
+          remembers your choice and uses it in every network until you change it.</p>
+          <p><b>Compact, this time only</b> leaves less space between nodes. It is not remembered.</p>
+          <p>Flow changes positions only, and each use is one undo step.</p>
         </div>
       </div>
 
