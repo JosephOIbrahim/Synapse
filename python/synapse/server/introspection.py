@@ -626,6 +626,57 @@ def inspect_selection(depth: int = 0, *, include_parameters: bool = False,
         parameter_reader=_modified_parms, geometry_reader=_geometry_summary)
 
 
+def _wanted_category(context_filter: Any) -> str:
+    """The casefolded category name *context_filter* asks for; "" means no filter.
+
+    Artist words for a context ("lops", "solaris", "obj") go through the
+    knowledge lookup's own table, so one word means one context in both tools.
+    Any other text is compared with the categories as it is.
+    """
+    text = "" if context_filter is None else str(context_filter).strip().casefold()
+    if not text:
+        return ""
+    try:
+        # Absolute import: the introspection tests load this module standalone.
+        from synapse.routing.knowledge_compact import (
+            _CONTEXT_WORDS, _CTX_TO_CATEGORY)
+    except ImportError:
+        return text
+    return _CTX_TO_CATEGORY.get(_CONTEXT_WORDS.get(text, ""), text).casefold()
+
+
+def _filter_miss(context_filter: Any, seen: Dict[str, int], depth_limited: bool,
+                 counts_complete: bool, max_depth: int) -> Dict[str, Any]:
+    """What an unmatched filter passed over, so it cannot read as an empty scene.
+
+    The key it is returned under contains "miss", which panel/model_reply.py
+    never drops when it trims a reply for a small window.
+    """
+    shown = str(context_filter).strip()
+    if len(shown) > 40:
+        shown = shown[:40] + "..."
+    note = ("No node matched context_filter %r. That does not mean the scene is empty"
+            % shown)
+    total = sum(seen.values())
+    if total:
+        note += ": use one of these categories, or no filter."
+    elif depth_limited:
+        note += ": nothing under root was read."
+    elif counts_complete:
+        note += ": this root has no children, so try another root."
+    else:
+        note += "."
+    if depth_limited:
+        note += " max_depth %s hid deeper nodes; raise it to read them." % max_depth
+    if not counts_complete:
+        note += " The walk stopped early, so these counts are partial."
+    miss: Dict[str, Any] = {"note": note, "nodes_under_root": total}
+    if seen:
+        miss["categories"] = dict(
+            sorted(seen.items(), key=lambda item: (-item[1], item[0])))
+    return miss
+
+
 def inspect_scene(
     root: str = "/",
     max_depth: int = 3,
@@ -638,7 +689,8 @@ def inspect_scene(
     Args:
         root: Starting node path (default ``"/"``).
         max_depth: Maximum recursion depth.
-        context_filter: If set, only include nodes of this category (e.g. ``"Sop"``).
+        context_filter: If set, only include nodes of this category (e.g. ``"Sop"``),
+            in any case. Blank means no filter.
         max_nodes: Hard ceiling on returned tree records (default
             ``SCENE_NODE_CAP``). Matching nodes past it are COUNTED but not
             materialised.
@@ -657,6 +709,11 @@ def inspect_scene(
     reused from ``selection_snapshot`` (``truncated``, ``complete``,
     ``omitted_count``) name the omission. A degraded read is still useful; it
     is never presented as the whole scene.
+
+    A filter that matches no node adds ``filter_miss`` (a sentence, the number
+    of nodes under the root and their categories). ``complete`` is then False
+    whenever nodes were passed over or hidden by the depth limit: the reply
+    shows none of them. It stays True only when the root has no children.
     """
     node_ceiling = SCENE_NODE_CAP if max_nodes is None else max(0, int(max_nodes))
     budget = SCENE_TOKEN_BUDGET if token_budget is None else max(0, int(token_budget))
@@ -681,6 +738,8 @@ def inspect_scene(
     issues_omitted = 0
     notes_omitted = 0
     contexts: Dict[str, int] = {}
+    wanted = _wanted_category(context_filter)
+    passed_over: Dict[str, int] = {}    # filtered-out nodes below the root
     issues: List[Dict[str, Any]] = []
     notes: List[Dict[str, Any]] = []
 
@@ -739,7 +798,9 @@ def inspect_scene(
             return None
 
         cat = node.type().category().name()
-        if context_filter and cat != context_filter:
+        if wanted and cat.casefold() != wanted:
+            if current_depth:
+                passed_over[cat] = passed_over.get(cat, 0) + 1
             # Still recurse children — filter only excludes leaf reporting.
             # The wrapper is a returned record, so reserve its slot BEFORE the
             # children are walked; that keeps the returned tree within the
@@ -864,6 +925,11 @@ def inspect_scene(
         "issues_omitted_count": issues_omitted,
         "notes_omitted_count": notes_omitted,
     }
+    if wanted and not node_count:
+        result["filter_miss"] = _filter_miss(
+            context_filter, passed_over, depth_limited, counts_complete, max_depth)
+        if passed_over or depth_limited:
+            result["complete"] = False
     result["token_estimate"] = (
         len(json.dumps(result, separators=(",", ":"))) // 4
     )
