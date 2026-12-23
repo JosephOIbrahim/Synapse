@@ -6,6 +6,22 @@ The full version-by-version history and per-tool capability detail. The [README]
 
 Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 
+- **Ask for it.** A typed line now does what a button, form or menu does: the six setups, Stop, Local only,
+  scene report, simulation caches, shader repair, renders, saved networks, layout, alerts, models and the
+  panel's windows. Code reads the line against the scene. A clear request runs at once; anything unsure gets
+  one question, answered with yes, no or a change ("make it 35mm"). A model never answers it. Turning a
+  privacy setting off, overwriting and deleting always ask, and a render asks twice. `SYNAPSE_PROMPTS=0`
+  sends every line to the model instead.
+- **Before it undoes a decision.** When a model's change goes against something you saved, it is held. SYNAPSE
+  shows what was decided and why, and a typed yes makes that one change. Decisions saved before this version
+  name no node, so they are not checked.
+- **Right tools for the request.** A small local model gets the few tools a request names (caches, HDAs,
+  lights) in place of ones it does not need. That turn's first words come slower. `SYNAPSE_TURN_TOOLS=0`
+  turns it off.
+- **Nothing else changed.** A setup's receipt says whether anything outside it changed in `/stage` or `/obj`,
+  and names it when it did.
+- **Benchmark.** `harness/bench` counts a crash or a timeout as a failure. It used to leave them out, so
+  scores from before this version can't be compared.
 - **Any depth.** A scene read stopped three levels down, so a broken shader inside a material was missed and
   the reply still called itself complete. It now reads every level, locked assets included, and says what
   it did not reach.
@@ -27,7 +43,8 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 - **Why did we do that.** Memory finds more decisions from an ordinary question: by day ("on October 14"), by
   order ("the first", "before we changed it"), by shot ("shot 10" is sh010), and two subjects at once. A
   changed decision comes before the one it replaced, and the older one is named with its date. When no
-  decision matches but a note does, the note is given as a note.
+  decision matches but a note does, the note is given as a note. When nothing matches, SYNAPSE says it
+  found no matching decision, not that none was recorded.
 - **"It's already set."** A reply that says a value was already right, when nothing read it, gets a note.
 - **Setup.** Setup returns a failure code when its install step fails, so a script can tell. Not yet built
   or run on Windows.

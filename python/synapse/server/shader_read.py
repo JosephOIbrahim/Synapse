@@ -256,7 +256,7 @@ def not_raw(node: Any, ends_in: Iterable[str]) -> Tuple[List[str], str]:
         return wrong, "read as %s, but %s, %s" % (spaces[wrong[0]], data, _SHOULD_BE_RAW)
     loose = [name for name, space in spaces.items() if not space]
     if loose and _reads_as_colour(node) and any(_EIGHT_BIT.search(t) for t in texture_paths(node)):
-        return loose, ("colour space is automatic, which usually reads an 8-bit colour file "
+        return loose, ("color space is automatic, which usually reads an 8-bit color file "
                        "as sRGB, but %s, %s" % (data, _SHOULD_BE_RAW))
     return [], ""
 
