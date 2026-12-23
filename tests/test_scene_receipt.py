@@ -124,3 +124,9 @@ def test_our_own_words_hold_no_dash_or_claim_about_looks():
     plan = _plan(chosen=("Key intensity 5",))
     text = _text(plan, _results(plan))
     assert "—" not in text and "`" not in text and not re.search(r"looks (good|lit|great)", text)
+
+
+def test_a_refusal_is_headed_by_the_recipes_name():
+    from synapse.scene_recipes.contract import Refusal
+    refused = receipt.for_refusal("Camera", Refusal("x", "There is no /nope.", ""))
+    assert refused.title == "Camera" and receipt.render_text(refused).startswith("### Camera")

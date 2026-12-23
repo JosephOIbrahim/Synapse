@@ -20,9 +20,7 @@ def stylesheet(scale: float = t.FONT_SCALE_DEFAULT) -> str:
 }}
 {root} QComboBox::drop-down {{ border: none; width: {s(t.SPACE_LG)}px; }}
 {root} QComboBox::down-arrow {{ image: url("{arrow}"); width: {s(t.SPACE_12)}px; height: {s(t.SPACE_12)}px; }}
-{root} QComboBox QLineEdit {{ border: none; padding: 0; min-height: 0; }}
 {root} QComboBox:focus, {root} QLineEdit:focus {{ border-color: {t.CONTROL_OUTLINE}; }}
-{root} QComboBox QLineEdit:focus {{ border: none; }}
 {root} QComboBox QAbstractItemView {{
     background: {t.FIELD_INSET}; color: {t.TEXT_PRIMARY};
     border: 1px solid {t.BORDER}; selection-background-color: {t.HOVER_BG};

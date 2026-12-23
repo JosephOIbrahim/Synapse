@@ -43,7 +43,8 @@ def test_the_camera_field_offers_cameras_and_the_others_geometry():
     prims = [PrimFact("/cameras/a", "Camera"), PrimFact("/world/chair", "Mesh"),
              PrimFact("/lights/key", "RectLight"), PrimFact("/Render", "Scope")]
     assert recipe_action.prims_for("camera", prims) == ["/cameras/a"]
-    assert recipe_action.prims_for("target", prims) == ["/world/chair"]
+    prims += [PrimFact("/world", "Xform"), PrimFact("/lights", "Scope")]
+    assert recipe_action.prims_for("target", prims) == ["/world/chair", "/world"]
     assert recipe_action.prims_for("target", None) == []
 
 
@@ -77,16 +78,16 @@ def opened(make_panel, scene, recipe, **fields):  # noqa: F811
     picker = panel._recipe_picker
     picker.choice.setCurrentIndex(picker.choice.findData(recipe))
     for name, value in fields.items():
-        field = picker._fields[name]
-        getattr(field, "setEditText", getattr(field, "setText", None))(value)
+        picker._fields[name].setText(value)
     settle()
     return panel, picker
 
 
 def test_a_pick_builds_and_shows_the_receipt_in_the_chat(make_panel, scene):  # noqa: F811
     panel, picker = opened(make_panel, scene, "camera", focal_length="35")
-    offered = [picker._fields["look_at"].itemText(i) for i in range(picker._fields["look_at"].count())]
-    assert "/ball" in offered
+    choices = {a.text(): a for a in picker.prim_menu("look_at", picker._fields["look_at"]).actions()}
+    choices["/ball"].trigger()
+    assert picker._fields["look_at"].text() == "/ball"
     picker.build.click()
     settle()
     assert panel._converse_stack.currentIndex() == 0 and panel._input.isVisible()
@@ -104,7 +105,7 @@ def test_a_refusal_keeps_the_form_and_writes_nothing(make_panel, scene):  # noqa
     picker.build.click()
     settle()
     assert panel._converse_stack.currentWidget() is picker and picker.build.isEnabled()
-    assert "There is no /nope" in picker.message.text() and picker._fields["look_at"].currentText() == "/nope"
+    assert "There is no /nope" in picker.message.text() and picker._fields["look_at"].text() == "/nope"
     assert scene.state() == before and panel._messages == []
 
 
@@ -174,3 +175,12 @@ def test_changing_the_setup_drops_the_last_setups_fields(make_panel, scene):  # 
     settle()
     assert list(picker._fields) == ["source", "prim_path"]
     assert picker._rows.count() == 2
+
+
+def test_typed_fields_are_plain_ones(make_panel, scene):  # noqa: F811
+    """Seen in Houdini 22.0.508: an editable combo box loses the text typed after its first click."""
+    from PySide6 import QtWidgets
+    _panel, picker = opened(make_panel, scene, "camera")
+    for recipe in library.RECIPES:
+        picker.choice.setCurrentIndex(picker.choice.findData(recipe))
+        assert not [c for c in picker.findChildren(QtWidgets.QComboBox) if c.isEditable()]

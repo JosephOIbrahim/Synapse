@@ -690,19 +690,21 @@ def _authored(parm) -> str | None:
     if _CURVE.match(raw):
         keys = parm.keyframes()
         if len(keys) > 1:
-            return "%d keys: %s" % (len(keys), "; ".join(map(_key, keys)))
+            heads, codes = zip(*map(_key, keys))
+            # Frames and values first: editing one key also moves the slopes next to it.
+            return "%d keys: %s. %s" % (len(keys), "; ".join(heads), "; ".join(codes))
     return raw
 
 
-def _key(key) -> str:
-    """One key as "frame 24 = 1.5", then whatever else its code sets, comments left out."""
+def _key(key) -> tuple[str, str]:
+    """One key as "frame 24 = 1.5", and the code that sets it, comments left out."""
     lines = [line.strip() for line in key.asCode().splitlines()]
     code = " ".join(line for line in lines if line and not line.startswith("#"))
     try:
-        return "frame %g = %g (%s)" % (key.frame(), key.value(), code)
+        return "frame %g = %g" % (key.frame(), key.value()), code
     except Exception:  # noqa: BLE001 -- an expression key has no value
         logger.debug("key", exc_info=True)
-        return code
+        return "a key with no plain value", code
 
 
 def diff(before: NetSnapshot, after: NetSnapshot) -> tuple[Change, ...]:

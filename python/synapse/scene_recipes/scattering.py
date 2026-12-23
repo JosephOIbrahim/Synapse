@@ -11,7 +11,7 @@ from typing import Any, Mapping
 
 from .appending import Chain, SceneRecipe, cannot_append, leaf, missing_prim
 from .contract import BuildPlan, Refusal, SceneFacts, Slot
-from .one_node import _GEOMETRY
+from .one_node import GEOMETRY
 
 ROOT = "/scatter"
 _COUNT = 200
@@ -34,7 +34,7 @@ def prepare_scatter(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan 
     if _inside(source, surface) or _inside(surface, source):
         return Refusal("scatter.same", "%s and %s are the same prim, or one is inside the other."
                        % (source, surface), "Pick an object that is not part of the surface.")
-    if not any(p.type in _GEOMETRY for p in facts.prims if _inside(p.path, source)):
+    if not any(p.type in GEOMETRY for p in facts.prims if _inside(p.path, source)):
         return Refusal("scatter.no_object", "%s holds no geometry to copy." % source,
                        "Name a mesh, or a prim above one.")
     if not any(p.type == "Mesh" for p in facts.prims if _inside(p.path, surface)):
