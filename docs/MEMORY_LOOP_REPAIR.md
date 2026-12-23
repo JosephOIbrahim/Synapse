@@ -110,6 +110,18 @@ load USD without it.
 **When you move to a new Houdini build, change this path yourself.** Setup keeps the value it
 finds. An older path works only while that build is installed.
 
+**Put these settings in `houdini.env`,** in your Houdini preference folder, then restart
+Houdini:
+
+```text
+SYNAPSE_LOOP_PYTHON = "C:/Program Files/Side Effects Software/Houdini 22.0.508/python313/python.exe"
+```
+
+A line there wins over the same setting in `packages/synapse.json`.
+
+**Do not edit `packages/synapse.json` by hand if Setup made it.** Setup then refuses the next
+upgrade, because the file is not the one it recorded.
+
 Missing or incompatible sources report unavailable. The worker uses isolated
 Python so Octavius's generic `src` package cannot collide inside Houdini. Set the
 enable flag to `0` to disengage. This flag does not grant scene-operation consent.
