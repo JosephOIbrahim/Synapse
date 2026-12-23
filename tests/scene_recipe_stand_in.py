@@ -2,7 +2,7 @@
 
 It holds a node network, parameters, wires, one display flag and an undo stack,
 and composes a real USD stage from them when ``pxr`` is installed. Parameter
-names come from Houdini 22.0.400 (fixtures/scene_recipes_h22_parms.json); any
+names, defaults and menus come from Houdini 22.0.508 (fixtures/scene_recipes_h22_parms.json); any
 other name does not exist here, so an invented one fails a test.
 
 What it cannot show, and only a Houdini run can: default values, menu tokens,
@@ -22,13 +22,10 @@ _PARMS = json.loads((Path(__file__).parent / "fixtures" / "scene_recipes_h22_par
                     .read_text(encoding="utf-8"))["types"]
 _VERSIONS = {"light": "light::2.0", "domelight": "domelight::3.0"}
 _LOPS = dict.fromkeys(_PARMS)
+_NOTHING = {"names": (), "defaults": {}, "menus": {}}
 _SURFACE = {p + c for p in ("base_color", "specular_color", "opacity", "emission_color")
             for c in "rgb"} | {"base", "metalness", "specular", "specular_roughness", "specular_IOR",
                                "coat", "coat_roughness", "transmission", "emission", "subsurface"}
-_DEFAULTS = {"soppath": "", "primpath": "", "matpathprefix": "/materials/", "lighttype": "UsdLuxSphereLight",
-             "camera": "", "engine": "cpu", "resolutionx": 1280, "resolutiony": 720, "loppath": "",
-             "focalLength": 50.0, "horizontalAperture": 20.955, "primpattern#": "", "matspecpath#": "",
-             "pathprefix": "", "picture": "", "res_mode": "manual", "rendersettings": ""}
 
 
 class OperationFailed(Exception):
@@ -79,17 +76,35 @@ class _Parm:
     def node(self):
         return self._node
 
+    def _held(self):
+        known = _PARMS.get(self._node.type().name(), _NOTHING)["defaults"]
+        generic = re.sub(r"\d+$", "#", self._name)
+        return self._node._values.get(self._name, known.get(self._name, known.get(generic, 0)))
+
+    def _menu(self):
+        return _PARMS.get(self._node.type().name(), _NOTHING)["menus"].get(self._name)
+
     def eval(self):
-        return self._node._values.get(self._name, _default(self._name))
+        held, menu = self._held(), self._menu()
+        if menu and menu["reads_index"] and isinstance(held, str):
+            return menu["tokens"].index(held)
+        return held.replace("$OS", self._node.name()) if isinstance(held, str) else held
 
     def rawValue(self):
-        return str(self.eval())
+        return str(self._held())
 
-    unexpandedString = evalAsString = rawValue
+    def evalAsString(self):
+        held, menu = self.eval(), self._menu()
+        return menu["tokens"][held] if menu and isinstance(held, int) else str(held)
+
+    unexpandedString = rawValue
 
     def set(self, value):
         if self._name in self._node._stuck:      # a parm that ignores writes, for broken-build tests
             return
+        menu = self._menu()
+        if menu and isinstance(value, str) and value not in menu["tokens"]:
+            raise OperationFailed("Invalid menu item: " + value)
         self._node._hou._edit("Parameter Change")
         self._node._values[self._name] = value
 
@@ -103,11 +118,6 @@ class _Parm:
 
     def keyframes(self):
         return ()
-
-
-def _default(name):
-    generic = re.sub(r"\d+$", "#", name)
-    return _DEFAULTS.get(name, _DEFAULTS.get(generic, 0))
 
 
 class Node:
@@ -180,7 +190,7 @@ class Node:
         base = self._type.name()
         if base == "mtlxstandard_surface":
             return name in _SURFACE
-        names = _PARMS.get(base, ())
+        names = _PARMS.get(base, _NOTHING)["names"]
         return name in names or re.sub(r"\d+$", "#", name) in names
 
     def parm(self, name): return _Parm(self, name) if self._known(name) else None
@@ -323,8 +333,8 @@ class StandIn:
     def preferredNodeType(self, full_name, _parent=None): return self.nodeType(full_name)
     def nodeTypeCategories(self): return self.categories
     def isUIAvailable(self): return False
-    def applicationVersionString(self): return "22.0.400"
-    def applicationVersion(self): return (22, 0, 400)
+    def applicationVersionString(self): return "22.0.508"
+    def applicationVersion(self): return (22, 0, 508)
     def frame(self): return 1.0
     @staticmethod
     def Vector2(*xy): return tuple(xy[0]) if len(xy) == 1 else tuple(xy)
@@ -416,8 +426,8 @@ def compose(node):
         if kind in ("sphere", "cube"):
             getattr(UsdGeom, kind.capitalize()).Define(stage, "/" + n.name())
         elif kind in ("light", "domelight"):
-            token = "" if kind == "domelight" else val("lighttype")
-            schema = getattr(UsdLux, token[6:]) if token else UsdLux.DomeLight_1     # as 22.0.400 does
+            token = "" if kind == "domelight" else n.parm("lighttype").evalAsString()
+            schema = getattr(UsdLux, token[6:]) if token else UsdLux.DomeLight_1     # read in 22.0.400
             light = schema.Define(stage, own("/lights/"))
             light.CreateIntensityAttr(float(n._values.get("xn__inputsintensity_i0a", 1.0)))
             light.CreateExposureAttr(float(val("xn__inputsexposure_vya")))
@@ -449,8 +459,8 @@ def compose(node):
                 prim = stage.GetPrimAtPath(target)
                 UsdShade.MaterialBindingAPI.Apply(prim).Bind(UsdShade.Material(stage.GetPrimAtPath(mat)))
         elif kind == "sopimport" and n._hou.node(val("soppath") or "/none"):
-            root = val("primpath") or (val("pathprefix") if n._values.get("enable_pathprefix") else "") \
-                or "/" + n.name()
+            prefix = val("pathprefix") if val("enable_pathprefix") else "/" + n.name()
+            root = val("primpath") if val("asreference") else prefix
             mesh = UsdGeom.Mesh.Define(stage, root + "/mesh_0")
             mesh.CreatePointsAttr([(0, 0, 0), (1, 0, 0), (0, 1, 0)])
             mesh.CreateFaceVertexCountsAttr([3])

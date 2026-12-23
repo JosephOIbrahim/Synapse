@@ -1,4 +1,7 @@
 """A recipe call through the real build tool handler, from the model's words to the receipt."""
+import json
+from pathlib import Path
+
 import pytest
 
 import scene_recipe_stand_in as stand_in
@@ -104,3 +107,20 @@ def test_geometry_is_not_put_where_it_would_not_draw(hou):
     answer = hou.call(recipe="sop_import", recipe_values={"source": "/obj/geo1", "prim_path": "/ball/inside"})
     assert answer["status"] == "refused" and "would not draw" in answer["error"]
     assert hou.state() == before
+
+
+def test_the_stand_in_holds_what_the_shipped_catalogue_says():
+    """Moving to another Houdini build has to fail here first: the recipes need a look."""
+    root = Path(__file__).parent
+    newest = max((root.parent / "rag" / "catalog").glob("h22.*"), key=lambda p: [int(n) for n in p.name[1:].split(".")])
+    held = json.loads((root / "fixtures" / "scene_recipes_h22_parms.json").read_text(encoding="utf-8"))
+    assert newest.name == "h" + held["build"]
+    listed = json.loads((newest / "Lop.json").read_text(encoding="utf-8"))["types"]
+    for kind, node in held["types"].items():
+        parms = {p["name"]: p for p in listed[kind]["parms"]}
+        for name, value in node["defaults"].items():
+            whole = parms.get(name) or next(parms[name[:-n]] for n in (1, 2) if name[:-n] in parms)
+            default = whole["default"]
+            assert value in (default if isinstance(default, list) else [default]), (kind, name)
+        for name, menu in node["menus"].items():
+            assert menu["tokens"] == parms[name]["menu_tokens"], (kind, name)

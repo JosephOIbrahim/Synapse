@@ -14,9 +14,6 @@ SURFACE = "mtlxstandard_surface"
 
 @pytest.fixture()
 def hou(monkeypatch):
-    dome = stand_in._PARMS["domelight::3.0"]
-    if "lighttype" not in dome:         # its compose() reads this on both light nodes
-        monkeypatch.setitem(stand_in._PARMS, "domelight::3.0", [*dome, "lighttype"])
     hou = stand_in.scene()
     stand_in.install(monkeypatch, hou)
     return hou
@@ -214,7 +211,7 @@ def test_a_parameter_houdini_does_not_have_fails_the_build(hou, handler, monkeyp
     plan = planned(hou, "material", **CALLS["material"])
     before = hou.state()
     if where == "graph":
-        monkeypatch.setitem(stand_in._PARMS, "assignmaterial", ["primpattern#"])
+        monkeypatch.setitem(stand_in._PARMS["assignmaterial"], "names", ["primpattern#"])
     else:
         monkeypatch.setattr(stand_in, "_SURFACE", stand_in._SURFACE - {"metalness"})
     result = engine.build(hou, handler, plan)

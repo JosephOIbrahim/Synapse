@@ -51,7 +51,7 @@ def _build(before_wiring=lambda new: None):
     before_wiring(new)
     new["clay"].createNode("mtlxstandard_surface", "clay")
     for name, parms in {
-        "chair": {"soppath": "/obj/geo1/OUT", "primpath": CHAIR},
+        "chair": {"soppath": "/obj/geo1/OUT", "pathprefix": CHAIR},
         "key": {"primpath": KEY, "lighttype": "UsdLuxRectLight", "xn__inputsexposure_vya": 2.5,
                 "tx": 1.0, "ty": 2.0, "tz": 3.0},
         "clay": {"matpathprefix": "/materials/"},
