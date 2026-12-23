@@ -16,6 +16,7 @@ from ..core.errors import HoudiniUnavailableError, NodeNotFoundError, SynapseUse
 from ..core.layout_direction import current_direction
 from .main_thread import run_on_main, _SLOW_TIMEOUT
 from .network_layout import METADATA_KEY, layout_summary, plan_layout, validate_request
+from .node_placement import drawn_rect, position_at
 
 
 def _read_metadata(parent):
@@ -73,8 +74,9 @@ def apply_layout(native, settings):
             raise SynapseUserError(f"Network box '{name}' was not found")
         if any(item not in nodes.values() for item in boxes[name].items()):
             raise SynapseUserError(f"Box '{name}' includes items outside the selected nodes; it cannot be replaced")
-    descriptors = [{"path": p, "type": n.type().name(), "description": n.type().description()}
-                   for p, n in nodes.items()]
+    rects = {p: drawn_rect(n) for p, n in nodes.items()}
+    descriptors = [{"path": p, "type": n.type().name(), "description": n.type().description(),
+                    "size": rects[p][2:]} for p, n in nodes.items()]
     connections = []
     for path, node in nodes.items():
         for connection in node.inputConnections():
@@ -82,8 +84,9 @@ def apply_layout(native, settings):
             if source is not None and source.path() in nodes:
                 connections.append({"from": source.path(), "to": path,
                                     "input": connection.inputIndex()})
-    origin = (min(n.position()[0] for n in nodes.values()), max(n.position()[1] for n in nodes.values()))
+    origin = (min(r[0] for r in rects.values()), max(r[1] + r[3] for r in rects.values()))
     plan = plan_layout(settings, descriptors, connections, origin)
+    plan["positions"] = {p: position_at(nodes[p], corner) for p, corner in plan["positions"].items()}
     for section in plan["sections"]:
         name = section["box_name"]
         if name in boxes and name not in owned and name not in replace:

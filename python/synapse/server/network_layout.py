@@ -7,7 +7,7 @@ import math
 import re
 import textwrap
 
-from .handler_helpers import _compute_dag_positions
+from .node_placement import TILE, arranged_positions
 
 METADATA_KEY = "synapse.network_layout.v1"
 MAX_NODES = 256
@@ -132,8 +132,11 @@ def layout_summary(payload):
 
 
 def plan_layout(settings, nodes, connections, origin=(0.0, 0.0)):
-    """Return bounded positions, comments, colors and explicit box membership."""
+    """Return bounded positions, comments, colors and explicit box membership.
+
+    Positions are the lower-left of what each node is drawn in, its "size"."""
     by_path = {node["path"]: node for node in nodes}
+    sizes = {path: tuple(node.get("size") or TILE) for path, node in by_path.items()}
     order = _ordered(settings["nodes"], connections)
     styled = settings["style"] != "plain"
     sections = [dict(group, nodes=list(group["nodes"])) for group in settings["groups"]]
@@ -154,15 +157,17 @@ def plan_layout(settings, nodes, connections, origin=(0.0, 0.0)):
     for index, section in enumerate(units):
         members = set(section["nodes"])
         edges = [edge for edge in connections if edge["from"] in members and edge["to"] in members]
-        local = _compute_dag_positions([p for p in order if p in members], edges,
-                                      v_spacing=vspace * spacing, h_spacing=hspace * spacing,
-                                      orientation=settings["orientation"])
-        left, top = min(x for x, y in local.values()), max(y for x, y in local.values())
+        local = arranged_positions([p for p in order if p in members], edges, sizes,
+                                   settings["orientation"],
+                                   spacing=(vspace * spacing, hspace * spacing),
+                                   margin=(0.4, 1.4 if styled else 0.6))
+        left = min(x for x, y in local.values())
+        top = max(y + sizes[p][1] for p, (x, y) in local.items())
         horizontal = settings["orientation"] == "horizontal"
         for path, (x, y) in local.items():
             positions[path] = (origin[0] + x - left + (cursor if horizontal else 0),
                                origin[1] + y - top - (0 if horizontal else cursor))
-        extent = (max(x for x, y in local.values()) - left if horizontal
+        extent = (max(x + sizes[p][0] for p, (x, y) in local.items()) - left if horizontal
                   else top - min(y for x, y in local.values()))
         cursor += extent + (hspace if horizontal else vspace) * spacing + 3.0
         if styled:

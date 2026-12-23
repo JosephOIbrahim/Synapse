@@ -8,6 +8,11 @@ runs the real create and connect handlers (plus the material, USD, Copernicus
 and graph tools where they apply), once vertical and once horizontal, and
 reports every artist item that moved, every overlap and the direction measured.
 
+Overlap is judged by what the network editor draws, a node's name included: from
+the editor itself when Houdini has a window, else from the rects measured there
+on 22.0.508. In material networks the chain runs through a Standard Surface, a
+tile nine units tall. The panel's Flow is then run on the same nodes.
+
 Negative control: the native calls SYNAPSE used before (moveToGoodPosition,
 layoutChildren) are run on scratch copies, to reproduce the shift and to record
 which way Houdini itself lays out unwired nodes. They are evidence, not a gate.
@@ -38,6 +43,7 @@ from synapse.server.handlers_material import MaterialHandlerMixin  # noqa: E402
 from synapse.server.handlers_node import NodeHandlerMixin  # noqa: E402
 from synapse.server.handlers_solaris_graph import SolarisGraphMixin  # noqa: E402
 from synapse.server.handlers_usd import UsdHandlerMixin  # noqa: E402
+from synapse.server.network_flow import apply_flow  # noqa: E402
 
 
 class Handlers(NodeHandlerMixin, MaterialHandlerMixin, UsdHandlerMixin,
@@ -55,7 +61,7 @@ CONTEXTS = {
     "DOP": ("/obj", ("dopnet",), ("null", "merge")),
     "TOP": ("/obj", ("topnet",), ("null", "genericgenerator")),
     "COP": ("/obj", ("copnet",), ("null", "blur")),
-    "VOP": ("/mat", ("subnet",), ("null", "mtlxadd")),
+    "VOP": ("/mat", ("subnet",), ("mtlxadd", "null")),
     "LOP": ("/stage", ("subnet",), ("null",)),
 }
 
@@ -108,6 +114,26 @@ def rects(network):
     return {i.name(): (*i.position(), *i.size()) for i in items}
 
 
+def drawn(item):
+    """(x0, y0, x1, y1) on screen. Kept apart from the product's own measure."""
+    (x, y), (w, h) = item.position(), item.size()
+    if not isinstance(item, hou.Node):
+        return x, y, x + w, y + h
+    hanging = item.type().category().name() in ("Vop", "Cop")
+    letters = 0.1 * max(len(item.name()), len(item.type().description()))
+    if hou.isUIAvailable():
+        editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
+        editor.setPwd(item.parent())
+        tile = editor.itemRect(item)
+        x0, y0, x1, y1 = *tile.min(), *tile.max()
+    elif hanging:       # itemRect: Standard Surface at (0, -11.9) is -20.42 to -11.6
+        x0, y0, x1, y1 = x - 0.3, y + 0.3 - h, x + 1.3, y + 0.3
+    else:
+        x0, y0, x1, y1 = x, y, x + w, y + h
+    return ((x0, y0, max(x1, x0 + letters), y1 + 0.45) if hanging     # two lines on top
+            else (x0, y0, x1 + 0.12 + letters, y1))                   # two lines at the side
+
+
 def changes(before, after):
     return [{"item": n, "before": before[n], "after": after.get(n)}
             for n in before if after.get(n) is None
@@ -115,13 +141,14 @@ def changes(before, after):
 
 
 def overlaps(network, made):
-    now = rects(network)
+    items = [*network.children(), *network.networkBoxes(), *network.stickyNotes()]
+    now = {i.name(): drawn(i) for i in items}
     found = []
     for name in made:
         a = now.get(name)
         for other, b in now.items():
-            if (a and other != name and a[0] < b[0] + b[2] and b[0] < a[0] + a[2]
-                    and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]):
+            if (a and other != name and a[0] < b[2] and b[0] < a[2]
+                    and a[1] < b[3] and b[1] < a[3]):
                 found.append([name, other])
     return found
 
@@ -155,8 +182,9 @@ def run_context(context, way):
 
     made = []
     for i in range(6):
+        kind = "mtlxstandard_surface" if context == "VOP" and i == 2 else node_type
         receipt = step("create_node %d" % i, lambda i=i: handlers._handle_create_node(
-            {"parent": path, "type": node_type, "name": "made_%d" % i}))
+            {"parent": path, "type": kind, "name": "made_%d" % i}))
         if receipt:
             made.append(hou.node(receipt["path"]))
     loose = direction_of(made) if made else None
@@ -174,6 +202,13 @@ def run_context(context, way):
             wire(source, target)
         wire(artist[0], made[5])
     chain = direction_of(made[:5]) if len(made) == 6 else None
+    flowed = {}
+    for compact in (False, True) if len(made) == 6 else ():
+        names = [n.name() for n in made]
+        step("flow", lambda: apply_flow(hou, path, [n.path() for n in made], way, compact=compact))
+        steps[-1]["moved"] = [c for c in steps[-1]["moved"] if c["item"] not in names]
+        steps[-1]["overlaps"] = overlaps(network, names)
+        flowed["compact" if compact else way] = direction_of(made[:5])
 
     if context == "LOP":
         anchor = artist[1].path()
@@ -196,7 +231,7 @@ def run_context(context, way):
             {"parent": path, "type": node_type, "name": "cop_made"}))
         step("cops_create_solver", lambda: handlers._handle_cops_create_solver(
             {"parent": path, "name": "probe_solver"}))
-    return {"node_type": node_type, "unwired": loose, "chain": chain, "steps": steps}
+    return {"node_type": node_type, "unwired": loose, "chain": chain, "flow": flowed, "steps": steps}
 
 
 def native_control(context):

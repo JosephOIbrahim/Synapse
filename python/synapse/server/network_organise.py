@@ -27,9 +27,9 @@ from pathlib import Path
 
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
-from .handler_helpers import _compute_dag_positions
 from .handlers_network_layout import _same_color
-from .network_flow import clear_shift
+from .network_flow import stack_sections, step_aside, top_left
+from .node_placement import TILE, drawn_rect, position_at, staying_rects
 from .network_layout import _ordered
 
 METADATA_KEY = "synapse.network_organise.v1"
@@ -223,8 +223,9 @@ def _department_color(name, studio_map):
 
 def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0),
                   occupied=()) -> dict:
-    """Positions and sections. Departments follow one another in *direction*.
-    The whole arrangement steps aside from *occupied*, the nodes that stay put."""
+    """Lower-left positions and sections. Departments follow one another in
+    *direction*. A node's "size" is what it is drawn in. The whole arrangement
+    steps aside from *occupied*, the drawn rects of the nodes that stay put."""
     if direction not in DIRECTIONS:
         raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
     by_path = {n["path"]: n for n in nodes}
@@ -236,28 +237,13 @@ def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0),
         grouped.setdefault(department_for(node["type"], node.get("context", ""), studio_map),
                            []).append(path)
     labels = sorted(grouped, key=lambda n: (rank.get(n, len(rank)), n))
-    horizontal = direction == "horizontal"
-    vspace, hspace, gap = 3.0, 6.0, 3.0
-    positions, sections, cursor = {}, [], 0.0
-    for label in labels:
-        members = grouped[label]
-        member_set = set(members)
-        edges = [e for e in connections if e["from"] in member_set and e["to"] in member_set]
-        local = _compute_dag_positions(members, edges, v_spacing=vspace, h_spacing=hspace,
-                                       orientation=direction)
-        left = min(x for x, _ in local.values())
-        top = max(y for _, y in local.values())
-        for path, (x, y) in local.items():
-            positions[path] = (round(origin[0] + x - left + (cursor if horizontal else 0.0), 4),
-                               round(origin[1] + y - top - (0.0 if horizontal else cursor), 4))
-        width = max(x for x, _ in local.values()) - left
-        height = top - min(y for _, y in local.values())
-        cursor += (width + hspace if horizontal else height + vspace) + gap
-        sections.append({"label": label, "nodes": list(members),
-                         "box_name": _BOX_PREFIX + _slug(label),
-                         "color": _department_color(label, studio_map)})
-    dx, dy = clear_shift(positions.values(), occupied, horizontal)
-    positions = {p: (round(x + dx, 4), round(y + dy, 4)) for p, (x, y) in positions.items()}
+    sizes = {path: tuple(node.get("size") or TILE) for path, node in by_path.items()}
+    corners = stack_sections([grouped[label] for label in labels], order, connections, sizes,
+                             direction, origin)
+    positions = step_aside(corners, sizes, occupied, direction)
+    sections = [{"label": label, "nodes": list(grouped[label]),
+                 "box_name": _BOX_PREFIX + _slug(label),
+                 "color": _department_color(label, studio_map)} for label in labels]
     return {"positions": positions, "sections": sections, "direction": direction}
 
 
@@ -350,22 +336,22 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
             deleted.add(note_name)
             del metadata["notes"][note_name]
     metadata["deleted_notes"] = sorted(deleted)
-    descriptors = [{"path": p, "type": n.type().name(), "context": n.type().category().name()}
-                   for p, n in nodes.items()]
+    rects = {p: drawn_rect(n) for p, n in nodes.items()}
+    descriptors = [{"path": p, "type": n.type().name(), "context": n.type().category().name(),
+                    "size": rects[p][2:]} for p, n in nodes.items()]
     connections = []
     for path, node in nodes.items():
         for conn in node.inputConnections():
             source = conn.inputNode()
             if source is not None and source.path() in nodes:
                 connections.append({"from": source.path(), "to": path, "input": conn.inputIndex()})
-    origin = (min(n.position()[0] for n in nodes.values()),
-              max(n.position()[1] for n in nodes.values()))
     try:
-        plan = plan_organise(descriptors, connections, direction, studio_map, origin,
-                             [tuple(c.position()) for c in parent.children()
-                              if c.path() not in nodes])
+        plan = plan_organise(descriptors, connections, direction, studio_map,
+                             top_left(rects.values()),
+                             staying_rects(parent, nodes.values()))
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
+    plan["positions"] = {p: position_at(nodes[p], c) for p, c in plan["positions"].items()}
     notes = notes_from_receipt(receipt, plan["sections"])
     changed = set()
     try:

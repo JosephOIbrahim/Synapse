@@ -16,15 +16,21 @@ from __future__ import annotations
 
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
-from .handler_helpers import _compute_dag_positions
+from .handler_helpers import HORIZONTAL_SPACING, VERTICAL_SPACING
 from .network_layout import _ordered
+from .node_placement import TILE, arranged_positions, drawn_rect, position_at, staying_rects
 
 #: Every Flow click is one undo group named with this. It is the artist's own
 #: click, so undo_scope.ARTIST_STARTED_PREFIXES keeps agents from undoing it.
 UNDO_PREFIX = "SYNAPSE: Flow · "
 
-_SPACING = {False: (3.0, 6.0), True: (1.6, 4.0)}    # compact -> (vertical, horizontal)
-_CLEAR_X, _CLEAR_Y = 3.0, 1.0                       # closer than this, two node tiles overlap
+# compact -> the (vertical, horizontal) step, and the least clear space (x, y).
+# Not compact is the spacing new nodes get.
+_SPACING = {False: ((VERTICAL_SPACING, HORIZONTAL_SPACING), (0.4, 0.6)),
+            True: ((0.8, 2.6), (0.3, 0.3))}
+_CLEAR_X, _CLEAR_Y = 3.0, 1.0                       # least step past a node that stays put
+_CLEAR_GAP = 0.4                                    # and past one larger than that step
+SECTION_GAP = 3.5       # between boxes: their borders, a title and an organiser note
 
 _made = {}      # path -> (session id, type name)
 
@@ -73,49 +79,80 @@ def _edges_within(members, order, connections):
     return [{"from": a, "to": b, "input": index} for (a, b), index in edges.items()]
 
 
-def clear_shift(positions, occupied, horizontal):
-    """(dx, dy) that takes *positions* clear of *occupied*: a column steps right,
-    a row steps down, past whatever it hit."""
-    positions, occupied, shift = list(positions), list(occupied), 0.0
+def clear_shift(rects, occupied, horizontal):
+    """(dx, dy) that takes *rects* clear of the *occupied* rects: a column steps
+    right, a row steps down, past whatever it hit."""
+    def reach(rect):        # as (x0, y0, x1, y1), where the next node may start
+        x, y, w, h = rect
+        return x, y, x + max(w + _CLEAR_GAP, _CLEAR_X), y + max(h + _CLEAR_GAP, _CLEAR_Y)
+
+    mine, others, shift = [reach(r) for r in rects], [reach(r) for r in occupied], 0.0
     while True:
         dx, dy = (0.0, -shift) if horizontal else (shift, 0.0)
-        past = [(y + dy - oy + _CLEAR_Y) if horizontal else (ox + _CLEAR_X - x - dx)
-                for ox, oy in occupied for x, y in positions
-                if abs(x + dx - ox) < _CLEAR_X and abs(y + dy - oy) < _CLEAR_Y]
+        past = [(a[3] + dy - b[1]) if horizontal else (b[2] - a[0] - dx)
+                for b in others for a in mine
+                if a[0] + dx < b[2] and b[0] < a[2] + dx
+                and a[1] + dy < b[3] and b[1] < a[3] + dy]
         if not past:
             return dx, dy
         shift += max(past) + 1e-6
 
 
-def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin=(0.0, 0.0),
-              occupied=()) -> dict:
-    """{path: (x, y)}, wired nodes in *direction* from the *origin* (top left).
+def stack_sections(sections, order, connections, sizes, direction, origin, *,
+                   spacing=_SPACING[False], gap=SECTION_GAP):
+    """{path: lower-left (x, y)}: each section (a list of paths) laid out on its
+    own, one after another in *direction* from the *origin* (top left)."""
+    horizontal = direction == "horizontal"
+    steps, margin = spacing
+    corners, cursor = {}, 0.0
+    for members in sections:
+        edges = _edges_within(set(members), order, connections)
+        local = arranged_positions(members, edges, sizes, direction, spacing=steps, margin=margin)
+        left = min(x for x, _ in local.values())
+        right = max(x + sizes[p][0] for p, (x, _) in local.items())
+        low = min(y for _, y in local.values())
+        top = max(y + sizes[p][1] for p, (_, y) in local.items())
+        for path, (x, y) in local.items():
+            corners[path] = (origin[0] + x - left + (cursor if horizontal else 0.0),
+                             origin[1] + y - top - (0.0 if horizontal else cursor))
+        cursor += (right - left if horizontal else top - low) + gap
+    return corners
 
-    *groups* are sets of paths that share a network box; each keeps a stretch of
-    its own so boxes do not overlap. *occupied* holds the positions of nodes that
-    stay put; the whole arrangement steps aside when it would land on one.
+
+def step_aside(corners, sizes, occupied, direction) -> dict:
+    """*corners* moved as one clear of the *occupied* rects."""
+    dx, dy = clear_shift([(*c, *sizes[p]) for p, c in corners.items()], occupied,
+                         direction == "horizontal")
+    return {path: (round(x + dx, 4), round(y + dy, 4)) for path, (x, y) in corners.items()}
+
+
+def top_left(rects):
+    """Where an arrangement of nodes now drawn in *rects* starts."""
+    rects = list(rects)
+    return min(r[0] for r in rects), max(r[1] + r[3] for r in rects)
+
+
+def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin=(0.0, 0.0),
+              occupied=(), sizes=None) -> dict:
+    """{path: lower-left (x, y)}, wired nodes in *direction* from the *origin*
+    (top left).
+
+    *sizes* are the drawn (width, height) of the nodes. *groups* are sets of paths
+    that share a network box; each keeps a stretch of its own so boxes do not
+    overlap. *occupied* holds the drawn rects of nodes that stay put; the whole
+    arrangement steps aside when it would land on one.
     """
     if direction not in DIRECTIONS:
         raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
     order = _ordered(sorted(paths), connections)
-    horizontal = direction == "horizontal"
-    vspace, hspace = _SPACING[bool(compact)]
+    sizes = {path: (sizes or {}).get(path, TILE) for path in order}
     group_of = {path: index for index, members in enumerate(groups) for path in members}
     stretches = {}
     for path in order:
         stretches.setdefault(group_of.get(path), []).append(path)
-    positions, cursor = {}, 0.0
-    for members in stretches.values():
-        edges = _edges_within(set(members), order, connections)
-        local = _compute_dag_positions(members, edges, v_spacing=vspace, h_spacing=hspace,
-                                       orientation=direction)
-        xs, ys = [x for x, _ in local.values()], [y for _, y in local.values()]
-        for path, (x, y) in local.items():
-            positions[path] = (origin[0] + x - min(xs) + (cursor if horizontal else 0.0),
-                               origin[1] + y - max(ys) - (0.0 if horizontal else cursor))
-        cursor += (max(xs) - min(xs) + hspace if horizontal else max(ys) - min(ys) + vspace) + vspace
-    dx, dy = clear_shift(positions.values(), occupied, horizontal)
-    return {path: (round(x + dx, 4), round(y + dy, 4)) for path, (x, y) in positions.items()}
+    corners = stack_sections(stretches.values(), order, connections, sizes, direction, origin,
+                             spacing=_SPACING[bool(compact)])
+    return step_aside(corners, sizes, occupied, direction)
 
 
 def apply_flow(native, parent_path, node_paths, direction, *, compact=False) -> dict:
@@ -148,13 +185,15 @@ def apply_flow(native, parent_path, node_paths, direction, *, compact=False) -> 
             boxes.append(box)
             groups.append({item.path() for item in items})
     before = {path: tuple(node.position()) for path, node in nodes.items()}
-    origin = (min(x for x, _ in before.values()), max(y for _, y in before.values()))
-    occupied = [tuple(child.position()) for child in parent.children() if child.path() not in nodes]
+    rects = {path: drawn_rect(node) for path, node in nodes.items()}
+    occupied = staying_rects(parent, nodes.values())
     try:
         plan = plan_flow(nodes, connections, direction, compact=compact, groups=groups,
-                         origin=origin, occupied=occupied)
+                         origin=top_left(rects.values()), occupied=occupied,
+                         sizes={path: rect[2:] for path, rect in rects.items()})
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
+    plan = {path: position_at(nodes[path], corner) for path, corner in plan.items()}
     moved = sorted(path for path, (x, y) in plan.items()
                    if abs(before[path][0] - x) > 1e-3 or abs(before[path][1] - y) > 1e-3)
     if not moved:

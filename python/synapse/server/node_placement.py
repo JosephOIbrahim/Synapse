@@ -21,9 +21,19 @@ from .handler_helpers import HORIZONTAL_SPACING, VERTICAL_SPACING, _compute_dag_
 logger = logging.getLogger(__name__)
 
 TILE = (1.1296, 0.2824)      # LOP tile measured on 22.0.368; used when size() is unreadable
-_MARGIN = (1.0, 0.6)         # least clear space (x, y) between tiles SYNAPSE spaces out
+_MARGIN = (0.4, 0.6)         # least clear space (x, y) between drawn nodes SYNAPSE spaces out
 _CLEARANCE = 0.2             # closer than this to an existing item counts as overlapping
 _EPS = 1e-6
+
+# How the network editor draws a node, measured in its window on 22.0.508
+# (NetworkEditor.itemRect and the pictures). Most tiles stand on their position,
+# with the type label and the name to the right. Material and Copernicus tiles
+# hang down from a little above it, as tall as their inputs, with the type label,
+# the name and one descriptive line on top.
+_HANGING = frozenset({"Vop", "Cop"})
+_HANG = 0.3                  # a hanging tile starts this far left of and above its position
+_TEXT_ABOVE = 0.75
+_TEXT_GAP, _LETTER = 0.12, 0.11     # beside a tile; mean letter width of names and labels
 
 
 # -- Pure placement ---------------------------------------------------------
@@ -110,15 +120,21 @@ def free_position(size, obstacles, direction="vertical", *, inputs=(), outputs=(
     return (f, -(c + cross_size)) if horizontal else (c, -(f + flow_size))
 
 
-def arranged_positions(ids, connections, sizes, direction="vertical"):
-    """{id: (x, y)} for a small graph, spaced so no two tiles overlap."""
+def arranged_positions(ids, connections, sizes, direction="vertical", *,
+                       spacing=(VERTICAL_SPACING, HORIZONTAL_SPACING), margin=_MARGIN):
+    """{id: lower-left (x, y)} for a graph of drawn *sizes*, no two overlapping.
+
+    ``spacing`` is the (vertical, horizontal) step between ordinary nodes; a
+    larger node gets its own size plus ``margin`` (x, y) instead.
+    """
+    v_space, h_space = spacing
     horizontal = direction == "horizontal"
     tile_w = max((sizes[i][0] for i in ids), default=TILE[0])
     tile_h = max((sizes[i][1] for i in ids), default=TILE[1])
     grid = _compute_dag_positions(
         ids, connections, orientation=direction,
-        h_spacing=max(HORIZONTAL_SPACING, tile_w + _MARGIN[0]),
-        v_spacing=max(VERTICAL_SPACING, tile_h + _MARGIN[1]))
+        h_spacing=max(h_space, tile_w + margin[0]),
+        v_spacing=max(v_space, tile_h + margin[1]))
     # One tall shader tile must not spread every row: close each layer up to
     # what its own tiles need.
     axis = 0 if horizontal else 1
@@ -131,9 +147,9 @@ def arranged_positions(ids, connections, sizes, direction="vertical"):
         extent = max(sizes[i][axis] for i in members)
         for nid in members:
             x, y = grid[nid]
-            result[nid] = (edge, y) if horizontal else (x, edge - sizes[nid][1])
-        pitch = max(HORIZONTAL_SPACING if horizontal else VERTICAL_SPACING,
-                    extent + _MARGIN[axis])
+            result[nid] = (edge if horizontal else x,
+                           (y if horizontal else edge) - sizes[nid][1])
+        pitch = max(h_space if horizontal else v_space, extent + margin[axis])
         edge += pitch if horizontal else -pitch
     return result
 
@@ -154,12 +170,49 @@ def _pair(vector):
 
 
 def _rect(item):
-    """The item's rect, or None when its position cannot be read."""
+    """The rect the item is drawn in, a node's name included, or None when its
+    position cannot be read."""
     spot = _read(lambda: _pair(item.position()), None)
     size = _read(lambda: _pair(item.size()), TILE)   # a dot has no tile size
     if spot is None or not all(map(math.isfinite, (*spot, *size))):
         return None
-    return *spot, max(size[0], 0.0), max(size[1], 0.0)
+    (x, y), w, h = spot, max(size[0], 0.0), max(size[1], 0.0)
+    context = _read(lambda: item.type().category().name(), None)
+    if context is None:      # a box, a note or a dot: no name beside it
+        return x, y, w, h
+    letters = max(len(str(_read(lambda: item.name(), ""))),
+                  len(str(_read(lambda: item.type().description(), ""))))
+    if context in _HANGING:
+        return x - _HANG, y + _HANG - h, max(w, letters * _LETTER), h + _TEXT_ABOVE
+    return x, y, w + _TEXT_GAP + letters * _LETTER, h
+
+
+def drawn_rect(node):
+    """(x, y, width, height) the node is drawn in, its name included."""
+    return _rect(node) or (0.0, 0.0, *TILE)
+
+
+def staying_rects(parent, moving):
+    """Drawn rects of what an arrangement of the *moving* nodes must step around:
+    the other nodes, and boxes and notes that hold or annotate none of them."""
+    moving = list(moving)
+    paths = {_key(n) for n in moving}
+    around = [n for n in _items(parent, "children") if _key(n) not in paths]
+    around += [b for b in _items(parent, "networkBoxes")
+               if not any(i in moving for i in _items(b, "items"))]
+    around += [s for s in _items(parent, "stickyNotes")       # ours follow their box
+               if not str(_read(lambda s=s: s.name(), "")).startswith("synapse_")
+               and _read(lambda s=s: s.parentNetworkBox(), None) is None]
+    return [r for item in around for r in [_rect(item)] if r is not None]
+
+
+def position_at(node, corner):
+    """The position that puts the lower-left of the node's drawn rect at *corner*."""
+    rect = _rect(node)
+    if rect is None:
+        return corner
+    x, y = _pair(node.position())
+    return corner[0] + (x - rect[0]), corner[1] + (y - rect[1])
 
 
 def _items(owner, getter):
@@ -204,7 +257,8 @@ def _remember(node, position):
         _placed.popitem(last=False)
 
 
-def _move(node, spot):
+def _move(node, corner):
+    spot = position_at(node, corner)
     node.setPosition(spot)
     try:
         _remember(node, spot)
