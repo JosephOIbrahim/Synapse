@@ -157,7 +157,11 @@ def copies(count, up):
             if prim.IsA(UsdGeom.PointInstancer):
                 xforms = UsdGeom.PointInstancer(prim).ComputeInstanceTransformsAtTime(0, 0)
                 placed += list(xforms)
-                points = UsdGeom.PointInstancer(prim).GetPositionsAttr().Get()
+                # The points the Scatter node chose. The wrangle after it moves the copies on
+                # purpose, so its own positions are not where a copy should stand.
+                scatter = next(n for n in STAGE.children() if n.type().name() == "scatterinstances")
+                points = UsdGeom.PointInstancer(
+                    scatter.stage().GetPrimAtPath(prim.GetPath())).GetPositionsAttr().Get()
                 for i, point in enumerate(points):
                     box = cache.ComputePointInstanceWorldBound(UsdGeom.PointInstancer(prim), i).ComputeAlignedRange()
                     middle = box.GetMidpoint()

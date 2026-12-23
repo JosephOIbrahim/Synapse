@@ -32,8 +32,18 @@ vector up = set(u == 0, u == 1, u == 2);
 // base when the origin is outside it or high up in it.
 matrix place = usd_worldtransform(0, source);
 vector origin = cracktransform(0, 0, 0, {0, 0, 0}, place);
-vector low, high;
-usd_getbbox(0, source, "default", low, high);
+// usd_getbbox answers in the object's own space, so its corners are taken to the world.
+vector own_low, own_high;
+usd_getbbox(0, source, "default", own_low, own_high);
+vector low = {1e30, 1e30, 1e30}, high = {-1e30, -1e30, -1e30};
+if (min(own_high - own_low) >= 0) {
+    for (int i = 0; i < 8; i++) {
+        vector corner = set(i & 1 ? own_high[0] : own_low[0], i & 2 ? own_high[1] : own_low[1],
+                            i & 4 ? own_high[2] : own_low[2]) * place;
+        low = min(low, corner);
+        high = max(high, corner);
+    }
+}
 vector hold = origin;
 if (high[u] > low[u]) {
     vector rel = (origin - low) / max(high - low, 1e-6);
