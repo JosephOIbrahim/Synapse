@@ -257,3 +257,29 @@ def test_a_setups_receipt_row_never_shows_the_last_turns_words(make_panel, scene
     settle()
     for label in (panel._receipt_stamp, panel._receipt_source):
         assert label.text() == "" and label.isHidden()
+
+
+def test_a_receipt_is_not_saved_into_another_scenes_conversation(make_panel, scene, tmp_path):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera")
+    held = []
+    panel._recipe_launch = held.append
+    panel._conversation_path = str(tmp_path / "a" / "conversation.json")
+    picker.build.click()
+    other = [{"role": "user", "content": "hello"}, {"role": "assistant", "content": "Hi."}]
+    panel._messages = list(other)                       # what File > Open does
+    panel._conversation_path = str(tmp_path / "b" / "conversation.json")
+    held[0]()
+    settle()
+    shown = panel._chat.toPlainText()
+    assert "Built," in shown and "the scene that was open before" in shown
+    assert panel._messages == other
+
+
+def test_save_as_during_a_build_keeps_the_receipt(make_panel, scene, tmp_path):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera")
+    held = []
+    panel._recipe_launch = held.append
+    picker.build.click()
+    panel._conversation_path = str(tmp_path / "saved" / "conversation.json")
+    held[0]()
+    assert len(panel._messages) == 2

@@ -4120,6 +4120,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._turn_revert_held = False
         self._recipe_running, self._recipe_prompted = True, prompted
         self._recipe_admission = admission
+        self._recipe_chat = (getattr(self, "_conversation_path", None), getattr(self, "_messages", None))
         if prompted:
             self._chat.append_system_message("Building.")
         else:
@@ -4161,6 +4162,12 @@ class SynapsePanel(QtWidgets.QWidget):
             return
         self._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
         self._set_direct_view("chat")
+        # File > Open swaps both the conversation and its file. Save As moves only the file.
+        path, messages = getattr(self, "_recipe_chat", (None, None))
+        if (getattr(self, "_messages", None) is not messages
+                and getattr(self, "_conversation_path", None) != path):
+            self._chat.append_system_message(recipe_action.OTHER_SCENE)
+            return
         if changed:
             self._show_turn_receipt(1)
         self._spatial_remember([receipt_block(text, outcome)], ask=recipe_action.asked(recipe_id, given))

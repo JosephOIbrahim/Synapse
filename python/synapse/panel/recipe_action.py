@@ -21,6 +21,8 @@ SIGNED = "Read from the scene by SYNAPSE · no model request"
 BUSY = "A task is still running. Wait for it to finish, or stop it, then build."
 RUNNING = "Still building the last setup."
 WAIT = "A setup is still being built. Wait for it to finish, then try again."
+OTHER_SCENE = ("The build was in the scene that was open before, not this one, "
+               "so it is not saved to this conversation.")
 
 #: recipe -> value -> (label, what an empty field means).
 FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {
