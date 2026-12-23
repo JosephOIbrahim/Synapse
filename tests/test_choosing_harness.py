@@ -552,6 +552,17 @@ class _Handler(BaseHTTPRequestHandler):
         what, *rest = self.server.reply(body)
         if what == "status":
             return self._send(b'{"error": "busy"}', rest[0])
+        if what == "drip":                 # an error body that arrives a byte at a time
+            self.send_response(503)
+            self.send_header("Content-Length", str(rest[0]))
+            self.end_headers()
+            try:
+                for _ in range(rest[0]):
+                    self.wfile.write(b"x")
+                    time.sleep(0.1)
+            except OSError:
+                pass
+            return None
         if what == "sleep":
             time.sleep(rest[0])
             return None
@@ -643,6 +654,14 @@ def test_a_timeout_is_recorded_and_the_run_goes_on(serve, tmp_path):
     assert _go(server, out, "--limit", "2", "--arms", "shape_b", "--timeout", "0.5") == 0
     assert time.monotonic() - started < 8
     assert [r["end"] for r in common.read_jsonl(out)[1:]] == ["timeout", "text"]
+
+
+def test_the_deadline_cuts_a_reply_that_keeps_arriving(serve, tmp_path):
+    server, out = serve(lambda _body: ("drip", 60)), tmp_path / "r.jsonl"      # six seconds of body
+    started = time.monotonic()
+    assert _go(server, out, "--limit", "1", "--arms", "shape_b", "--timeout", "0.5") == 0
+    assert time.monotonic() - started < 4
+    assert common.read_jsonl(out)[1]["end"] == "timeout"
 
 
 def test_a_stopped_run_carries_on(serve, tmp_path, capsys):
