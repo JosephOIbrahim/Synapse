@@ -2034,7 +2034,9 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     worker._request_scope = _request_scope.begin("headless")
     timer.start()
     try:
-        worker._tools = worker._offer_recipes(worker._tools)
+        # As run() does: a small model gets the tools and prompt that fit its window.
+        worker._tools = worker._offer_recipes(worker._turn_tools(
+            worker._tools, worker._fit_roster_to_window(worker._tools)))
         worker._conversation_loop(api_key)
     finally:
         timer.cancel()

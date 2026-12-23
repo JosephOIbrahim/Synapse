@@ -310,6 +310,28 @@ def test_a_headless_turn_opens_and_closes_a_request_record(claude_worker_module,
     assert not any(s.label == "headless" for s in request_scope.active_scopes())
 
 
+def test_a_headless_turn_fits_the_models_window_as_the_panel_does(claude_worker_module, ledger_path,
+                                                                  monkeypatch):
+    from synapse.panel.system_prompt import build_system_prompt
+    sent = {}
+
+    def turn(window):
+        class _Sized(_Provider):
+            def context_window(self):
+                return window
+
+            def stream(self, **kw):
+                sent[window] = len(kw["tools"]), len(str(kw["system"]))
+                return super().stream(**kw)
+        claude_worker_module.run_turn_blocking(
+            "Hi.", timeout=30, provider=_Sized([_ANSWER]),
+            system_prompt=build_system_prompt({"network": "/stage", "selection": [], "frame": 1, "hip": "a.hip"}))
+    turn(16384)
+    turn(200000)
+    assert sent[16384][0] < 20 < sent[200000][0]
+    assert sent[16384][1] < sent[200000][1]
+
+
 def test_a_build_that_opens_with_reads_gets_its_first_write(claude_worker_module, ledger_path,
                                                             monkeypatch):
     cw = claude_worker_module
