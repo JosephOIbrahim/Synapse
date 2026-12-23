@@ -28,6 +28,10 @@ COLORS: Mapping[str, tuple[float, float, float]] = {
 }
 
 
+class Word(tuple):
+    """A color that was given as a word: the numbers are SYNAPSE's, not the artist's."""
+
+
 class _Bad(ValueError):
     """The message completes "<slot> needs ..."."""
 
@@ -89,7 +93,7 @@ def _matching(pattern, what):
 
 def _color(value: Any, _slot: Slot) -> tuple[float, ...]:
     if isinstance(value, str) and value.strip().lower() in COLORS:
-        return COLORS[value.strip().lower()]
+        return Word(COLORS[value.strip().lower()])
     channel = Slot("", "number", "", minimum=0.0, maximum=1.0)
     if isinstance(value, (list, tuple)) and len(value) == 3:
         try:

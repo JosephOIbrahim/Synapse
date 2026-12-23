@@ -186,3 +186,10 @@ def test_a_scene_too_big_to_compare_says_so(hou, monkeypatch):
     monkeypatch.setattr(reader, "snapshot", lambda hou_: reader.NetSnapshot({}, False))
     answer = hou.call(recipe="camera", recipe_values=CALLS["camera"])
     assert answer["status"] == "created" and "was not read in full" in answer["receipt_text"]
+
+
+@pytest.mark.parametrize("color, said", [([0.6, 0.03, 0.03], False), ("red", True), (None, True)])
+def test_a_color_typed_as_numbers_is_not_called_synapses_choice(hou, color, said):
+    values = {"target": "/ball", **({"base_color": color} if color else {})}
+    chosen = hou.call(recipe="material", recipe_values=values)["receipt"]["chosen"]
+    assert any(line.startswith("Base color") for line in chosen) is said

@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 from .appending import Chain, SceneRecipe, base_type, cannot_append, leaf, missing_prim
 from .contract import BuildPlan, InnerNode, Refusal, SceneFacts, Slot, Unlock
-from .values import COLORS
+from .values import COLORS, Word
 
 SETTINGS = "/Render/rendersettings"
 MATERIALS = "/materials"
@@ -106,9 +106,10 @@ def prepare_material(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan
             return refusal
     color, roughness, metalness = values["base_color"], values["roughness"], values["metalness"]
     word = next((w for w, rgb in COLORS.items() if rgb == color), None)
+    typed = color is not None and not isinstance(color, Word)
     if color is None:
         color, word = COLORS["gray"], "gray"
-    if word:
+    if word and not typed:
         chosen.append("Base color %g, %g, %g for %s" % (*color, word))
     if roughness is None:
         roughness = 0.3
