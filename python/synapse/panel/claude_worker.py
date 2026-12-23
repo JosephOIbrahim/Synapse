@@ -403,6 +403,26 @@ class ClaudeWorker(QThread):
             self._stable_history = False
         return fitted
 
+    # -- scene recipes and receipts (scene_recipes/panel_turn.py) -----------
+
+    def _offer_recipes(self, tools):
+        """Runs after the roster is fitted: that step rewrites the build tool's text."""
+        import os   # here: test_task_history execs this class without the module's names
+        if not os.environ.get("SYNAPSE_SCENE_RECIPES"):
+            return tools
+        from synapse.scene_recipes.panel_turn import offer
+        return offer(tools)
+
+    def _turn_watch(self):
+        """This turn's recipe and receipt watch; None unless the switch is on."""
+        import os
+        if not os.environ.get("SYNAPSE_SCENE_RECIPES"):
+            return None
+        if getattr(self, "_recipe_watch", None) is None:
+            from synapse.scene_recipes.panel_turn import TurnWatch
+            self._recipe_watch = TurnWatch()
+        return self._recipe_watch
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -577,7 +597,7 @@ class ClaudeWorker(QThread):
             if not api_key:
                 error_message = self._provider.key_error_message()
             else:
-                self._tools = self._fit_roster_to_window(self._tools)
+                self._tools = self._offer_recipes(self._fit_roster_to_window(self._tools))
                 self._conversation_loop(api_key)
                 outcome = "completed"
 
@@ -742,6 +762,10 @@ class ClaudeWorker(QThread):
                     self.token_received.emit("\n\n")
                 _narration["any"] = _narration["this_turn"] = True
             self.token_received.emit(text)
+
+        # 5.106: recipes and receipts. None unless SYNAPSE_SCENE_RECIPES is on.
+        _open_watch = getattr(self, "_turn_watch", None)
+        recipe_watch = _open_watch() if callable(_open_watch) else None
 
         def _run_turns() -> str:
             """The conversation loop proper. Returns the outcome label; raises
@@ -986,6 +1010,7 @@ class ClaudeWorker(QThread):
 
                     # Process every tool_use block, collect results
                     tool_results: list[dict] = []
+                    recipe_end = None   # the receipt of a recipe that ends the turn
                     try:
                         for index, block in enumerate(calls):
                             if self._abort:
@@ -1081,6 +1106,16 @@ class ClaudeWorker(QThread):
                                              getattr(self, "_last_tool_changed", None),
                                              result=(result_msg.get("content")
                                                      if isinstance(result_msg, dict) else None))
+                            if recipe_watch is not None:
+                                recipe_end = recipe_watch.recipe_ending(
+                                    block, result_msg, calls[index + 1:])
+                            if recipe_end is not None:
+                                from synapse.scene_recipes.panel_turn import NOT_RUN as _not_run
+                                tool_results.extend({
+                                    "type": "tool_result", "tool_use_id": pending.get("id", ""),
+                                    "content": _not_run, "is_error": True,
+                                } for pending in calls[index + 1:])
+                                break
                     finally:
                         # Also commit earlier results when a later dispatch raises.
                         if tool_results:
@@ -1092,6 +1127,17 @@ class ClaudeWorker(QThread):
                                 "role": "user",
                                 "content": cap_tool_results(shape_tool_results(tool_results, calls=calls)),
                             })
+                    if recipe_end is not None:
+                        # 5.106: SYNAPSE built it and read it back. The receipt is
+                        # the closing message; the model adds nothing after it.
+                        _emit_token(("\n\n" if _narration["this_turn"] else "") + recipe_end["text"])
+                        from synapse.panel.history_view import receipt_block as _receipt_block
+                        self._messages.append({
+                            "role": "assistant",
+                            "content": [_receipt_block(recipe_end["text"], recipe_end["outcome"])],
+                        })
+                        ledger["recipe_outcome"] = recipe_end["outcome"]
+                        return "completed"
                     if watch is not None:
                         watch.end_round(len(whole))   # cut calls did not run
 
@@ -1165,6 +1211,14 @@ class ClaudeWorker(QThread):
 
         try:
             ledger["outcome"] = _run_turns()
+            # Not after a stop: the artist ended the task, and a call may still
+            # be finishing.
+            if (recipe_watch is not None and not self._abort
+                    and "recipe_outcome" not in ledger):
+                _receipt = recipe_watch.closing()
+                if _receipt:
+                    _emit_token("\n\n" + _receipt)
+                    ledger["scene_receipt"] = True
         finally:
             try:
                 row = dict(ledger)
@@ -1304,6 +1358,10 @@ class ClaudeWorker(QThread):
         from synapse.core.request_scope import dispatch_input
         dispatch_args = dispatch_input(tool_name, tool_input,
                                        getattr(self, "_request_scope", None))
+
+        turn_watch = self._turn_watch() if _may_mutate(tool_name) else None
+        if turn_watch is not None:
+            turn_watch.before(tool_name, tool_input)
 
         # --- Try MCP dispatch first (worker-thread safe) ---
         try:
@@ -1887,6 +1945,7 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     worker._request_scope = _request_scope.begin("headless")
     timer.start()
     try:
+        worker._tools = worker._offer_recipes(worker._tools)
         worker._conversation_loop(api_key)
     finally:
         timer.cancel()

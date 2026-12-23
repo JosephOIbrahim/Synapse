@@ -59,6 +59,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import threading
 import uuid
 
@@ -103,7 +104,15 @@ CAP_PREFIX = "I stopped here: this request "
 ENDING_KEY = "_synapse_ending"
 #: What the model is sent in an ending's place.
 ENDED_TEXT = "[SYNAPSE ended this turn here. The request above is unfinished.]"
+#: What the model is sent in the place of a recipe's receipt, which closed the
+#: turn (scene_recipes/panel_turn.py). The tool result before it has the detail.
+RECEIPT_TEXT = "[SYNAPSE ended this turn here with its receipt. The build is in the scene.]"
+RECEIPT_FAILED_TEXT = ("[SYNAPSE ended this turn here with its receipt. The build did not finish, "
+                       "and part of it may be in the scene.]")
+#: A receipt whose mark is gone (a reloaded session, or the model's own copy).
+_RECEIPT = re.compile(r"\s*### [^\n]+\n(Built, |Not confirmed as built\. Reason: )")
 SCENE_PREFIX = "[Scene when this was sent]"
+_ENDINGS = (ENDED_TEXT, RECEIPT_TEXT, RECEIPT_FAILED_TEXT)
 _SCENE_HEADING = "## Current Scene Context"
 
 _lock = threading.Lock()
@@ -127,10 +136,20 @@ def ending_block(text, nodes=()):
     return {"type": "text", "text": text, ENDING_KEY: {"nodes": list(nodes)}}
 
 
+def receipt_block(text, outcome):
+    """The text block to store for a recipe's receipt."""
+    return {"type": "text", "text": text, ENDING_KEY: {"nodes": [], "receipt": outcome}}
+
+
 def _neutral_text(text, mark=None):
     """What to send in place of ``text``, or None when it is not an ending.
     Without a mark (an older save, or the model's own copy) the nodes
     are not known, so none are named."""
+    if isinstance(mark, dict) and "receipt" in mark:
+        return RECEIPT_FAILED_TEXT if mark["receipt"] == "failed" else RECEIPT_TEXT
+    receipt = _RECEIPT.match(text) if not isinstance(mark, dict) and isinstance(text, str) else None
+    if receipt:
+        return RECEIPT_TEXT if receipt.group(1).startswith("Built") else RECEIPT_FAILED_TEXT
     if not isinstance(mark, dict) and not (
             isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX))):
         return None
@@ -327,10 +346,10 @@ def _note_lines(messages, start, stop):
         if role == "assistant":
             texts = [str(b.get("text") or "") for b in content
                      if isinstance(b, dict) and b.get("type") == "text"]
-            said = " ".join(t for t in texts if not t.startswith(ENDED_TEXT)).strip()
+            said = " ".join(t for t in texts if not t.startswith(_ENDINGS)).strip()
             if said:
                 lines.append(("said", 'You said: "%s"' % _clip(said, 160)))
-            lines.extend(("note", "Note: %s" % _clip(t, 400)) for t in texts if t.startswith(ENDED_TEXT))
+            lines.extend(("note", "Note: %s" % _clip(t, 400)) for t in texts if t.startswith(_ENDINGS))
             results = {}
             following = messages[index + 1] if index + 1 < len(messages) else None
             if isinstance(following, dict) and isinstance(following.get("content"), list):

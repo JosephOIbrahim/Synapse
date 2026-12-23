@@ -138,7 +138,7 @@ def _headline(r: Receipt) -> str:
     if r.outcome == "refused":
         return "Not built. " + _safe(r.why)
     if r.outcome == "failed":
-        return "Not built. Reason: " + _safe(r.why, quote=True)
+        return ("Not confirmed as built" if r.may_remain else "Not built") + ". Reason: " + _safe(r.why, quote=True)
     if r.outcome in ("changed", "unchanged"):
         part = " in the part that was read" if r.still_open else ""
         count = len(r.changes)

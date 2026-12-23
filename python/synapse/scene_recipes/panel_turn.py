@@ -1,0 +1,119 @@
+"""What the panel's worker does with recipes and receipts. No Qt.
+
+Everything here does nothing while ``SYNAPSE_SCENE_RECIPES`` is off. ``offer``
+puts the recipes into the build tool the model is sent. ``TurnWatch`` closes a
+recipe turn with its receipt, and reads the networks before and after any other
+turn that can change them.
+
+Text reaches the artist while the model writes it, so on a turn without a
+recipe the receipt comes after the reply and says the reply was not checked.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from . import library, reader, receipt, surface
+from .contract import Refusal
+
+logger = logging.getLogger(__name__)
+
+NOT_CHECKED = "Only this receipt was read from the scene. The reply above it is the model's own and was not checked."
+UNREAD = ("### Not checked\nSYNAPSE could not read the scene after this turn, so the reply above is the "
+          "model's own and was not checked. Look at the network before relying on it.")
+NOT_RUN = "Not run: SYNAPSE ended the turn at the receipt of the call before this one."
+EARLIER = "This receipt covers the build only. Earlier steps in this turn were not checked."
+
+
+def offer(tools):
+    """``tools`` with the recipes in the build tool, or ``tools`` itself."""
+    if not surface.enabled() or not tools:
+        return tools
+    try:
+        return [surface.extend_build_tool(t) if t.get("name") == surface.BUILD_TOOL else t for t in tools]
+    except Exception:  # noqa: BLE001 -- the panel still works without recipes
+        logger.warning("scene recipes were not offered to the model", exc_info=True)
+        return tools
+
+
+class TurnWatch:
+    """One turn of the panel: how a recipe closes it, and what else changed.
+    ``read`` is swapped in tests."""
+
+    def __init__(self, read=None):
+        self._read = read or _read_scene
+        self._before = None
+        self.changing = False       # something other than a recipe may have changed the scene
+
+    def before(self, name: str, tool_input: Any) -> None:
+        """Call before each call that can change the scene. Reads once. A recipe
+        is left out: it writes its own receipt, or it changed nothing."""
+        if self.changing or not surface.enabled() or surface.parse_call(name, tool_input) is not None:
+            return
+        self.changing = True
+        self._before = self._try()
+
+    def recipe_ending(self, block: Any, result: Any, not_run=()) -> dict | None:
+        """``{"text", "outcome"}`` when this call was a recipe that ends the turn, else None.
+
+        A lost reply ends it too: the build may be in the scene, and a second
+        try could build it twice.
+        """
+        if not surface.enabled():
+            return None
+        from ..panel.progress_watch import effective_call, result_text
+        name, tool_input = effective_call(block)
+        call = surface.parse_call(name, tool_input)
+        if call is None or isinstance(call, Refusal):
+            return None
+        try:
+            answer = json.loads(result_text(result.get("content")))
+        except ValueError:
+            answer = None
+        answer = answer if isinstance(answer, dict) else {}
+        if answer.get("ends_turn") is True and isinstance(answer.get("receipt_text"), str):
+            text, outcome = answer["receipt_text"], (answer.get("receipt") or {}).get("outcome")
+        elif answer.get("outcome") == "unknown_outcome":
+            done = receipt.for_lost(library.RECIPES[call[0]].title, call[2])
+            text, outcome = receipt.render_text(done), done.outcome
+        else:
+            if "receipt" not in answer:
+                self.changing = True    # it never reached the recipe, or came back damaged
+            return None
+        if self.changing:
+            text += "\n\n" + EARLIER
+        if not_run:
+            names = ", ".join(str(b.get("name")) for b in not_run)
+            text += ("\n\nThe model also asked for %d more step%s that did not run: `%s`. "
+                     "Send that part as its own request." % (len(not_run), "s"[:len(not_run) != 1], names))
+        return {"text": text, "outcome": outcome}
+
+    def closing(self) -> str | None:
+        """The turn's receipt and its label, or None when nothing could have changed."""
+        if not self.changing or not surface.enabled():
+            return None
+        after = self._try() if self._before is not None else None
+        if after is None:
+            return UNREAD
+        try:
+            done = receipt.for_turn(reader.diff(self._before, after),
+                                    self._before.complete and after.complete)
+            return receipt.render_text(done) + "\n\n" + NOT_CHECKED
+        except Exception:  # noqa: BLE001 -- say it was not checked rather than nothing
+            logger.warning("the turn receipt could not be written", exc_info=True)
+            return UNREAD
+
+    def _try(self):
+        try:
+            return self._read()
+        except Exception as exc:  # noqa: BLE001 -- Houdini busy or gone: reported as not checked
+            logger.warning("the scene could not be read for the turn receipt: %s", exc)
+            return None
+
+
+def _read_scene():
+    import hou
+
+    from ..server.main_thread import run_on_main
+    return run_on_main(lambda: reader.snapshot(hou), record_stall=False, label="scene_receipt_read")

@@ -2,7 +2,7 @@
 
 The model picks a recipe and fills in typed values. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
 
-**Status: scaffold.** Off unless `SYNAPSE_SCENE_RECIPES=1`. Nothing here has run in Houdini yet.
+**Status: built and wired into the panel, not yet run in Houdini.** Off unless `SYNAPSE_SCENE_RECIPES=1`.
 
 ## Who owns what
 
@@ -15,6 +15,7 @@ The model picks a recipe and fills in typed values. SYNAPSE checks the scene, bu
 | `reader.py` | Reads the scene: facts before, evidence after |
 | `receipt.py` | Writes the closing text from what the reader judged |
 | `surface.py` | The switch and the tool text, in both shapes the choosing test compares |
+| `panel_turn.py` | What the panel's worker calls: offers the recipes, closes a recipe turn, reads other turns back |
 | `turn.py` | One call from start to finish. Called at the top of `_handle_solaris_build_graph` when the switch is on |
 
 ## Rules
@@ -24,21 +25,21 @@ The model picks a recipe and fills in typed values. SYNAPSE checks the scene, bu
 3. **Unknown is not success.** A check that cannot be read is reported as not confirmed.
 4. **Failure clean-up does not rely on undo.** The panel already wraps each tool call in an undo group, and `performUndo` raises inside an open group. The engine destroys the nodes it made, restores the display flag, then reads the network again to prove it.
 5. **No free-form extras.** Unknown value names, extra nodes, connections, display overrides and raw parameters are refused.
-6. **Parameter names come from evidence.** `tests/fixtures/scene_recipes_h22_parms.json` holds the names read from Houdini 22.0.400. The stand-in used in tests rejects any other name. It cannot vouch for defaults, menus or cook behaviour: those need the Houdini run.
+6. **Parameter names come from evidence.** `tests/fixtures/scene_recipes_h22_parms.json` holds the names, defaults and menus the shipped catalogue has for Houdini 22.0.508. The stand-in used in tests rejects any other name or menu item. It cannot vouch for cook behaviour: that needs the Houdini run.
 7. **Neutral examples only** in code, tests and commit notes.
-
 8. **A new node that reports an error fails the build.** It is taken back out, so it never stays displayed over the artist's scene.
 9. **The turn ends when the scene changed or may have.** After a refusal or a proven clean-up the model may try again.
 
-## Not wired yet
+## In the panel
 
-The switch covers the build tool only. The panel files are changing in 5.105.8, so these wait until it is out, all in `panel/`:
+All of it is behind the switch, in `panel/claude_worker.py`.
 
-- Show the recipes to the model: apply `surface.extend_build_tool` or `recipe_tool_def` **after** `_fit_roster_to_window`. The choosing test decides which.
-- When a tool result has `ends_turn`, show `receipt_text` as the closing message and stop the loop.
-- In other turns that change the scene, show the receipt first (`reader.snapshot`, `diff`, `receipt.for_turn`) and the model's text through `render_note`.
-
-With the switch on today, the model is not told about the recipes and still writes the closing message.
+- **The model sees the recipes** inside `synapse_solaris_build_graph` (shape A). They are added after the roster is fitted to the model's window. The choosing test can still move them to their own tool, which would also need a dispatch entry.
+- **A recipe turn ends at its receipt.** Calls after it in the same reply do not run, and the receipt names them. A lost reply ends the turn too, so nothing is built twice.
+- **Any other turn that may change the scene** is read before its first change and after its reply. The receipt follows the reply, with a line saying the reply is the model's own and was not checked. It comes after, not before, because the reply is on screen while the model writes it.
+- If the scene cannot be read, the panel says "Not checked". A stopped turn, or one that ends in an error, gets no receipt.
+- The receipt lists every change between the two readings, the artist's own included. Each reading stops after 1 second or 2,000 nodes and then says it is partial.
+- The model is never sent a receipt as its own words (`history_view.receipt_block`).
 
 ## What only a Houdini 22 run can settle
 
@@ -46,7 +47,7 @@ Check these first; the stand-in cannot.
 
 1. **`performUndo` inside an open undo group.** `build_graph`'s own rollback calls it inside the engine's group. If it does not raise there, it would take back the artist's last edit.
 2. One Ctrl+Z removes a build made inside the panel's group. Destroying nodes puts the display flag back cleanly.
-3. The renderer menu on the render node, for Karma XPU. The recipe leaves it alone and says so.
+3. The render node offers Karma XPU. Its renderer menu is filled at run time, so the catalogue lacks it. The recipe leaves it alone and says so.
 4. A Material Library turns the bare surface shader into `/materials/<name>`.
 5. SOP Import honours `pathprefix`. Geometry under a mesh or material does not draw.
 6. `res_mode` set to manual, and `karma:global:engine` as the composed attribute.
