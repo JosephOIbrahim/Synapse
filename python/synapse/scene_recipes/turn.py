@@ -51,12 +51,25 @@ def _run(hou, handler, call, tool_input: Mapping[str, Any]) -> dict:
     plan = recipe.prepare(facts, checked)
     if isinstance(plan, Refusal):
         return _answer(receipt.for_refusal(recipe.title, plan))
+    before = _look(hou)
     built = engine.build(hou, handler, plan, scope=tool_input.get(SCOPE_ARG))
     if built["ok"] is not True:
         return _answer(receipt.for_failure(plan, built))
     results = reader.judge(hou, plan, {})
     display = reader.scene_facts(hou, parent).display
-    return _answer(receipt.for_build(plan, built, results, display))
+    after = _look(hou) if before is not None and before.complete else None
+    whole = after is not None and after.complete
+    return _answer(receipt.for_build(plan, built, results, display,
+                                     reader.diff(before, after) if whole else None))
+
+
+def _look(hou):
+    """The networks as they are, or None: a receipt can go without it, a build must not fail on it."""
+    try:
+        return reader.snapshot(hou)
+    except Exception:  # noqa: BLE001 -- the receipt says it was not read
+        logger.warning("networks not read around a recipe", exc_info=True)
+        return None
 
 
 def _answer(done: Receipt) -> dict:

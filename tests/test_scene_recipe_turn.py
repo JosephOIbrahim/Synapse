@@ -160,3 +160,29 @@ def test_the_stand_in_holds_what_the_shipped_catalogue_says():
             assert value in (default if isinstance(default, list) else [default]), (kind, name)
         for name, menu in node["menus"].items():
             assert menu["tokens"] == parms[name]["menu_tokens"], (kind, name)
+
+
+def test_the_receipt_says_nothing_else_changed(hou):
+    for recipe in ("sop_import", "camera", "light_rig", "material"):
+        assert "Nothing else changed in /stage or /obj." in hou.call(recipe=recipe, recipe_values=CALLS[recipe])["receipt_text"]
+
+
+def test_a_change_outside_the_build_is_named(hou, monkeypatch):
+    from synapse.scene_recipes import engine
+    whole = engine.build
+
+    def careless(hou_, *args, **kwargs):
+        done = whole(hou_, *args, **kwargs)
+        hou_.node("/stage").createNode("null", "stray")
+        return done
+
+    monkeypatch.setattr(engine, "build", careless)
+    text = hou.call(recipe="camera", recipe_values=CALLS["camera"])["receipt_text"]
+    assert "Also changed, and not part of this build\n- Added /stage/stray: null" in text and "Nothing else" not in text
+
+
+def test_a_scene_too_big_to_compare_says_so(hou, monkeypatch):
+    from synapse.scene_recipes import reader
+    monkeypatch.setattr(reader, "snapshot", lambda hou_: reader.NetSnapshot({}, False))
+    answer = hou.call(recipe="camera", recipe_values=CALLS["camera"])
+    assert answer["status"] == "created" and "was not read in full" in answer["receipt_text"]

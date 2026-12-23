@@ -183,6 +183,7 @@ class Receipt:
     changes: tuple[Change, ...] = ()
     still_open: tuple[str, ...] = ()
     chosen: tuple[str, ...] = ()
+    elsewhere: tuple[Change, ...] | None = None   # changes outside what was asked for; None: not read
     why: str = ""                            # refused and failed only
     next_step: str = ""
     undo: str = ""                           # the true undo sentence for this outcome

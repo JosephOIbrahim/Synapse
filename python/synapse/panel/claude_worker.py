@@ -1879,7 +1879,8 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
 
     Raises rather than returning empty. A missing key or a dead bridge is an
     INFRASTRUCTURE failure, and the bench must record it as `inconclusive`, not
-    as a competence failure. Returning [] would let the scorer read a broken
+    as a competence failure. It tells them apart by type and by the "headless turn:"
+    prefix; any other error out of here is a crash, and counts against the score. Returning [] would let the scorer read a broken
     install as a model that cannot build a sphere -- the exact confusion this
     whole codebase's UNKNOWN rule exists to prevent.
 

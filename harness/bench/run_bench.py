@@ -21,11 +21,18 @@ Scoring, per task:
     structure passes, no perturb -> PASS  (structure was the whole test)
     structure + perturb pass   -> PASS
     structure passes, perturb no-op -> FAIL, reason 'not procedural'
-    anything raises            -> INCONCLUSIVE, excluded from the denominator
+    the turn crashes or runs out of time -> FAIL, reason starts with 'crash'
+    a check raises because the thing it reads was not built -> FAIL, same
+    no model, no key, no Houdini, or a broken task -> INCONCLUSIVE, excluded
+        from the denominator
 
 UNMEASURABLE IS NOT ZERO. An inconclusive leaves the denominator entirely. A
 zero would let an infrastructure failure look like incompetence and send the
 loop optimising the wrong thing (face_token.py rule, applied to evaluation).
+
+A CRASH IS NOT UNMEASURABLE. Until 5.107 every exception was inconclusive, so a
+change that made a task crash took the task out of the sum and raised the score.
+Scores from before and after that are not comparable: record a new baseline.
 """
 import argparse
 import json
@@ -38,6 +45,19 @@ BENCH = os.path.join(ROOT, "harness", "bench")
 MANIFEST = os.path.join(BENCH, "manifest.json")
 
 PASS, FAIL, INC = "pass", "fail", "inconclusive"
+
+
+class BrokenTask(Exception):
+    """The task itself can't be checked. Says nothing about what was built."""
+
+
+def _no_measurement(exc):
+    """True when a turn never got to run: no model, no key, no connection."""
+    if isinstance(exc, TimeoutError):
+        return False                        # run_turn_blocking: over budget is a failed turn
+    return (isinstance(exc, (ImportError, OSError))
+            or type(exc).__name__ in ("APIConnectionError", "AuthenticationError", "RateLimitError")
+            or isinstance(exc, RuntimeError) and str(exc).startswith("headless turn:"))
 
 
 def _reset():
@@ -103,7 +123,7 @@ def _observe(spec):
             b = g.boundingBox()
             return tuple(round(v, 4) for v in
                          (b.minvec() + b.maxvec()))
-        raise RuntimeError("unknown metric %s" % m)
+        raise BrokenTask("unknown metric %s" % m)
     n = _find(spec["observe_type"])
     if n is None:
         raise RuntimeError("no %s to observe" % spec["observe_type"])
@@ -146,14 +166,19 @@ def _perturb(spec):
 
 def score_task(t, budget):
     t0 = time.time()
+    running = False
     try:
         _reset()
+        running = True
         _run_prompt(t["prompt"], budget)
+        running = None
         verdict, note = _check_structure(t.get("structure", []))
         if verdict == PASS and t.get("perturb"):
             verdict, note = _perturb(t["perturb"])
     except Exception as e:
-        verdict, note = INC, "%s: %s" % (type(e).__name__, str(e)[:90])
+        note = "%s: %s" % (type(e).__name__, str(e)[:90])
+        unmeasured = running is False or isinstance(e, BrokenTask) or running and _no_measurement(e)
+        verdict, note = (INC, note) if unmeasured else (FAIL, "crash: " + note)
     return {"id": t["id"], "category": t["category"], "weight": t["weight"],
             "verdict": verdict, "note": note,
             "seconds": round(time.time() - t0, 1)}

@@ -30,13 +30,16 @@ UNDO_UNSURE = ("Whether the clean-up finished could not be confirmed. Check the 
                "nodes before trying again.")
 UNDO_TURN = "Ctrl+Z steps back through these changes. It may take more than one."
 ROP_NOTE = "The render node was not run, so problems that only show at render time are not known"
+ELSEWHERE_NONE = "Nothing else changed in /stage or /obj."
+ELSEWHERE_UNREAD = "The rest of /stage and /obj was not read in full, so other changes there are not known."
 PART_ONLY = "Only part of the scene could be read, so there may be other changes"
 
 
 # -- builders ----------------------------------------------------------------
 
-def for_build(plan: BuildPlan, build_result, results, display=None) -> Receipt:
-    """A finished build. A check with no result counts as not confirmed."""
+def for_build(plan: BuildPlan, build_result, results, display=None, changes=None) -> Receipt:
+    """A finished build. A check with no result counts as not confirmed. ``changes`` is
+    everything ``reader.diff`` saw change around the build, None when that was not read."""
     if build_result.get("ok") is not True:
         return for_failure(plan, build_result)
     results = tuple(results)
@@ -48,7 +51,11 @@ def for_build(plan: BuildPlan, build_result, results, display=None) -> Receipt:
     if any(re.search(r"_rop(::[\d.]+)?$", str(n.get("type", ""))) and not n.get("existing")
            for n in plan.nodes):
         still_open += (ROP_NOTE,)
+    if changes is not None:
+        own = _made(build_result)
+        changes = tuple(c for c in changes if not any(c.path == p or c.path.startswith(p + "/") for p in own))
     return Receipt(
+        elsewhere=changes,
         outcome="built" if results and all(r.status == MET for r in results) else "partial",
         title=plan.title, made=tuple(p for p in _made(build_result) if p not in missing),
         display=display, results=results, still_open=still_open, chosen=tuple(plan.chosen),
@@ -113,6 +120,8 @@ def render_text(receipt: Receipt) -> str:
         # What reached the stage says more than "this node exists", so it is listed first.
         ranked = sorted(r.results, key=lambda x: x.check.kind in ("node", "wire", "parm"))
         blocks.append(_list("Checked", (_safe(x.check.says) for x in ranked), CHECKED_LINES))
+        blocks.append(ELSEWHERE_NONE if r.elsewhere == () else "" if r.elsewhere else ELSEWHERE_UNREAD)
+    blocks.append(_list("Also changed, and not part of this build", map(_change, r.elsewhere or ())))
     blocks.append(_list("Changed", map(_change, r.changes), LINES * 2))
     blocks.append(r.undo)
     if r.next_step:
