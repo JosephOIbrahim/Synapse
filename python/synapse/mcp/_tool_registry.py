@@ -236,7 +236,7 @@ TOOL_DEFS: list[tuple] = [
 
     ("houdini_set_parm", "set_parm",
      _filter_keys(("node", "parm", "value", "parms", "mode", "frame", "queued",
-                   "expect", "request_id", "flags")),
+                   "expect", "request_id", "flags", "repair")),
      "Set a parameter value on a Houdini node. "
      "To set several parameters on one node in one call, pass `parms` as "
      "{name: value, ...} instead of `parm` and `value`; nothing is written "
@@ -259,6 +259,13 @@ TOOL_DEFS: list[tuple] = [
              "description": "Node flags, not parameters: display, render, "
                             "bypass, template, each true or false. Use "
                             "without parm/parms.",
+         },
+         "repair": {
+             "type": "boolean",
+             "description": "true, with node alone: apply the one safe fix "
+                            "for the shader fault a scene read reported on "
+                            "this node, then check it again. Only when the "
+                            "artist asks for the fix.",
          },
          "parms": {
              "type": "object",

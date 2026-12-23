@@ -22,6 +22,8 @@ from synapse.server.locked_hda import core_type_name
 _log = logging.getLogger(__name__)
 
 CHECK = "SYNAPSE check: "
+BYPASSED = "bypassed, and it is in the chain that reaches the output"
+_SHOULD_BE_RAW = "which should be Raw"
 
 #: Node types whose file parameter is a texture they READ. A bake node's
 #: "filename" is an output, and the VEX geometry nodes take .bgeo paths.
@@ -248,18 +250,29 @@ def not_raw(node: Any, ends_in: Iterable[str]) -> Tuple[List[str], str]:
     data = "it only feeds data (%s)" % ", ".join(ends_in)
     wrong = [name for name, space in spaces.items() if _DISPLAY_ENCODED.match(space)]
     if wrong:
-        return wrong, "read as %s, but %s, which should be Raw" % (spaces[wrong[0]], data)
+        return wrong, "read as %s, but %s, %s" % (spaces[wrong[0]], data, _SHOULD_BE_RAW)
     loose = [name for name, space in spaces.items() if not space]
     if loose and _reads_as_colour(node) and any(_EIGHT_BIT.search(t) for t in texture_paths(node)):
         return loose, ("colour space is automatic, which usually reads an 8-bit colour file "
-                       "as sRGB, but %s, which should be Raw" % data)
+                       "as sRGB, but %s, %s" % (data, _SHOULD_BE_RAW))
     return [], ""
 
 
-def checks(children: Iterable[Any], disk: Disk) -> List[Tuple[Any, str]]:
+def repairable(fact: str) -> bool:
+    """A fault with one safe fix (shader_repair)."""
+    return fact == BYPASSED or fact.endswith(_SHOULD_BE_RAW)
+
+
+def feeds_into(node: Any) -> Set[str]:
+    """The shader inputs ``node``'s value ends in."""
+    return _final_inputs(node.path(), _feeds(node.parent().children()))
+
+
+def checks(children: Iterable[Any], disk: Optional[Disk]) -> List[Tuple[Any, str]]:
     """``(node, what was observed)`` for one material network. Empty when no
     material output is recognised: without one, nothing can be called unused,
-    and the network may not be a material at all."""
+    and the network may not be a material at all. With no ``disk``, texture
+    files are not looked for."""
     children = list(children)
     ends = outputs_of(children)
     if not ends:
@@ -272,22 +285,17 @@ def checks(children: Iterable[Any], disk: Disk) -> List[Tuple[Any, str]]:
         if _type(end) == _CONNECTOR and "surface" in name and not inputs(end):
             found.append((end, "nothing is connected to the surface output"))
 
-    # Every (input name, node it is on) each live node's value ends up in.
-    feeds: Dict[str, List[Tuple[str, Any]]] = {}
-    for node in children:
-        for name, source, _out in inputs(node):
-            feeds.setdefault(source.path(), []).append((name, node))
-
+    feeds = _feeds(children)
     for node in children:
         path = node.path()
         if path not in live:
             continue
-        for texture in texture_paths(node):
+        for texture in texture_paths(node) if disk is not None else ():
             if disk.missing(texture):
                 found.append((node, "no file on disk at %s" % texture))
         try:
             if node.isBypassed() is True:
-                found.append((node, "bypassed, and it is in the chain that reaches the output"))
+                found.append((node, BYPASSED))
         except Exception as exc:  # noqa: BLE001
             _log.debug("shader_read: bypass: %s", exc)
         if not _TEXTURE_TYPE.match(_type(node)):
@@ -309,6 +317,15 @@ def checks(children: Iterable[Any], disk: Disk) -> List[Tuple[Any, str]]:
         more = " and %d more" % (len(unused) - 6) if len(unused) > 6 else ""
         found.append((unused[0].parent(), "not connected to the output: %s%s" % (names, more)))
     return found
+
+
+def _feeds(children: Iterable[Any]) -> Dict[str, List[Tuple[str, Any]]]:
+    """``{node path: (input name, the node it is on)}`` for each wire out of it."""
+    feeds: Dict[str, List[Tuple[str, Any]]] = {}
+    for node in children:
+        for name, source, _out in inputs(node):
+            feeds.setdefault(source.path(), []).append((name, node))
+    return feeds
 
 
 def _final_inputs(path: str, feeds: Dict[str, List[Tuple[str, Any]]]) -> Set[str]:

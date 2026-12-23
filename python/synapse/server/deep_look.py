@@ -57,6 +57,7 @@ class Look:
         self.deeper = 0                  # of those, below the printed tree
         self.houdini = 0                 # nodes Houdini reports an error or warning on
         self.checked = 0                 # faults the shader checks found
+        self.repairable: List[str] = []  # nodes with a fault that has one safe fix
         self.quiet_inside = 0            # inner errors their locked asset does not report
         self.stopped: Optional[str] = None
         self.unread: List[str] = []
@@ -113,6 +114,8 @@ class Look:
         if kids and shader_read.is_vop(kids[0]):
             for at, fact in shader_read.checks(kids, self._disk):
                 self.checked += 1
+                if shader_read.repairable(fact) and at.path() not in self.repairable:
+                    self.repairable.append(at.path())
                 self._report(at, {"warnings": [shader_read.CHECK + fact], "errors": []})
         return [(kid, depth + 1) for kid in kids]
 
@@ -204,6 +207,13 @@ class Look:
             lines.append("context_filter hid %d problems; read again without it."
                          % self.outside_filter)
         out: Dict[str, Any] = {"search_note": " ".join(lines)}
+        if self.repairable:
+            out["repair_note"] = (
+                "One safe fix exists for %s%s. Offer it. Only if the artist asks, call houdini_set_parm "
+                "with that node and repair: true." % (
+                    ", ".join(self.repairable[:NAMED_CAP]),
+                    " and %d more" % (len(self.repairable) - NAMED_CAP)
+                    if len(self.repairable) > NAMED_CAP else ""))
         if self.library:
             out["library"] = self.library
         if self.find:

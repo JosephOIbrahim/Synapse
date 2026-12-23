@@ -311,7 +311,8 @@ SMALL_WINDOW_TEXT.update({
         "{\"display\": true}, without parm.",
         None,
         {"mode": "refuse (default), replace, key_at_frame, write_source",
-         "frame": "Frame for key_at_frame"},
+         "frame": "For key_at_frame",
+         "repair": "true: fix the shader fault found on node, if asked"},
     ),
     "synapse_solaris_build_graph": (
         "Build a LOP graph in one call. A `template` alone is a complete call "

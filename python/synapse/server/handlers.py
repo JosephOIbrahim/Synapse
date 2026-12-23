@@ -782,12 +782,14 @@ def _with_noop_check(handler):
     """STAGE-NOOP: a set_parm write can land and change nothing (a parm the
     node's current mode ignores). Observe around the write and add
     ``noop_warning`` to the reply; never fail the call. A flags write is not
-    a parm write, so it passes straight through."""
+    a parm write, so it passes straight through, as does a repair: it writes
+    through this handler again and is checked there."""
     import functools
 
     @functools.wraps(handler)
     def _wrapped(self, payload):
-        if not isinstance(payload, dict) or payload.get("flags") is not None:
+        if (not isinstance(payload, dict) or payload.get("flags") is not None
+                or payload.get("repair") is not None):
             return handler(self, payload)
         before, target = _noop_before(payload)
         result = handler(self, payload)
@@ -1999,6 +2001,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         """Handle set_parm command."""
         if not HOU_AVAILABLE:
             raise HoudiniUnavailableError()
+        if payload.get("repair") is not None:
+            return self._handle_repair(payload)
         if payload.get("flags") is not None:
             # Node flags (display/render/bypass/template) ride on set_parm so a
             # short tool roster can set them without another tool.
@@ -2213,6 +2217,36 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         return _with_parm_repair_note(run_on_main(_on_main, label="handlers:_handle_set_parm"),
                                       repaired, parm_name)
+
+    def _handle_repair(self, payload: Dict) -> Dict:
+        """Fix the one fault the shader checks find on ``node``, then check
+        again (shader_repair). The write is an ordinary set_parm: one undo
+        step, the same refusals and the same read-back."""
+        from . import shader_repair
+        from .main_thread import run_on_main
+
+        extra = sorted(k for k in ("parm", "value", "parms", "flags", "mode")
+                       if payload.get(k) is not None)
+        if payload["repair"] is not True or extra:
+            raise ValueError("Pass repair: true with node and nothing else. Nothing was written.")
+        node_path = resolve_param(payload, "node")
+
+        def _node():
+            node = hou.node(node_path)
+            if node is None:
+                raise NodeNotFoundError(node_path)
+            return node
+
+        planned = run_on_main(lambda: shader_repair.plan(_node()), label="handlers:repair_plan")
+        result = self._handle_set_parm({"node": node_path, **planned["args"]})
+        try:
+            result.update(run_on_main(lambda: shader_repair.outcome(_node(), planned),
+                                      label="handlers:repair_check"))
+        except Exception as exc:  # noqa: BLE001 -- the write landed: never report it as failed
+            _log.warning("repair: the check after the change failed: %s", exc)
+            result["repair_note"] = ("The change was made, but checking the network again failed, "
+                                     "so whether the fault is gone is not known.")
+        return result
 
     def _handle_set_parms(self, payload: Dict) -> Dict:
         """set_parm's `parms` form: several parameters on one node, one call.

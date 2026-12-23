@@ -64,6 +64,8 @@ def _set_words(inp: dict) -> str:
     if isinstance(parms, dict) and parms:
         return "Set %s: %s" % (node, ", ".join(
             "%s = %s" % (k, v) for k, v in parms.items()))
+    if inp.get("repair"):
+        return "Applied the shader fix on %s" % node
     flags = inp.get("flags")
     if isinstance(flags, dict) and flags:
         return "Set flags on %s: %s" % (node, ", ".join(

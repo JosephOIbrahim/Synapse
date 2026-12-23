@@ -197,6 +197,26 @@ def main():
                 "rows": rows, "one_undo_restores": undone}
     ask("collapsing keeps every wire, in geometry and in a material, and undoes in one step", subnet)
 
+    def repair():
+        from synapse.server.handlers import SynapseHandler
+        handler = SynapseHandler.__new__(SynapseHandler)      # no server: the write path only
+        shader = material(library, "repair", folder)
+        tex, remap = shader.node("rough_tex"), shader.node("remap1")
+        space, rows = tex.parm("filecolorspace"), {}
+        rows["menu"] = list(space.menuItems())
+        rows["raw"] = handler._handle_set_parm({"node": tex.path(), "repair": True})
+        landed = space.evalAsString()
+        hou.undos.performUndo()      # this scratch session only
+        rows["raw_undone"] = space.evalAsString() == "srgb_texture"
+        remap.bypass(True)
+        rows["bypass"] = handler._handle_set_parm({"node": remap.path(), "repair": True})
+        on = not remap.isBypassed()
+        hou.undos.performUndo()
+        rows["bypass_undone"] = remap.isBypassed()
+        return {"pass": landed == "Raw" and on and rows["raw"]["repaired"] and rows["bypass"]["repaired"]
+                and rows["raw_undone"] and rows["bypass_undone"], "rows": rows}
+    ask("a shader repair lands, is read back, and one undo takes it back", repair)
+
     def speed():
         for n in range(200):
             material(library, "mat%03d" % n, folder)
