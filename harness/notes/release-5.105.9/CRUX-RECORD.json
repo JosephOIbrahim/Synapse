@@ -1,0 +1,20 @@
+{
+  "version": "5.105.9",
+  "review": "Gate C packet review. The review read the packet and the build PC's reports, not the code. Packet sha256 (of the reviewer's copy) bb2dcc14e9a4f7f78eab3fbf5a348be87cc9adc8c7355c9223281b782221ee8a. The packet and the later note text were reviewed separately. Setup is built from 039ebc75606fd5c153ddd6be6409f6dbc1eb9388. Only README.md, CHANGELOG.md and docs/releases/v5.105.9.md changed after it, in three text commits: fe398867c78155fcbc13e39680b0b63049f21ef0, 820378ef3fa3dff49b67d334316d4438f6587688 and 3b33c76513f6f1024d2efcabec23c7f9825beec8",
+  "reviewer": "Claude, project coordinator",
+  "reviewed_date": "2026-12-22",
+  "verdict": "no blocker",
+  "passed": true,
+  "commit_range": "5a51d831b09e42a2a5834c0a5c24183f48ebb263..3b33c76513f6f1024d2efcabec23c7f9825beec8",
+  "coverage": {
+    "read": "the release packet for 039ebc75, the build PC's reports and the changes in the three later text commits",
+    "not_reviewed": "the code itself",
+    "independence": "Claude did the work and Claude reviewed it, in separate sessions"
+  },
+  "evidence_outside_this_review": {
+    "suites": "full suite on 5c7ac3b5: 17,146 passed, 3 failed (the handlers_tops guard, and two that need a local master branch, which the clone did not have; both passed on a rerun with one). GitHub's commands on 039ebc75, run on the build PC: 16,725 passed and 890 skipped on Python 3.11, 16,724 passed and 891 skipped on 3.14, 0 failed",
+    "setup": "SYNAPSE-5.105.9-Setup.exe, sha256 4cfbc2e3287e05bc51b11810174d09e01fa8ac946dc61db39289ffc5f313fdc2, payload 5.105.9-5e2dbc4cb23355c8. Tested on 22.0.508 and 22.0.429. One of 19 production checks fails because the build PC already had SYNAPSE registered",
+    "not_checked": "a real local model on the final code",
+    "text_tests": "73 test files that read the documents, on 3b33c765: 1,648 passed, 128 skipped, 0 failed"
+  }
+}
