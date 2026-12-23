@@ -2,57 +2,126 @@
 
 [Back to README](../../README.md) · [First session](quickstart.md)
 
-**Validation targets for 5.105.9** are Windows x64 with Houdini 22.0.508 and 22.0.429, using bundled Python 3.13. Houdini 22.0.400 is retired; its last tested version is 5.105.8.
-Houdini runs SYNAPSE with its own Python.
+**You need Windows x64 with Houdini 22.0.508 or 22.0.429.** These are the validation targets for 5.105.9, using Houdini's bundled Python 3.13.
+
+Houdini 22.0.400 is retired. Its last tested version is 5.105.8.
+
+| You want | Go to |
+|:---|:---|
+| The installer | [Windows installer](#windows-installer) |
+| To run from the repository | [Source installation](#source-installation) |
+| To move to a newer version | [Updating](#updating) |
 
 ## Windows installer
 
-**[Windows Setup v5.105.9](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe)**
-packages the v5.105.9 source and the pinned Moneta 1.3.0 Python backend. It
-includes the panel as of v5.105.9 with `/spatial`, the Render footer row and
-the scene-reading Scatter recipe.
+**1. Download**
 
-**Setup creates the local key.** When `~/.synapse/auth.key` holds no readable key
-line, Setup writes one before the configuration changes; a file that holds a
-readable key line is left alone, and any other `auth.key` is replaced. In the default local mode SYNAPSE listens on this machine only (127.0.0.1). Restart
-Claude Code and any other MCP client after installing so they read the key.
-Setup includes a pinned native Rust artifact. Fresh supported Windows x64 / H22.0.508 / Python 3.13.17 setups receive ON only after actual isolated native execution and encrypted-mirror reopen checks. Explicit OFF and existing default-OFF registrations remain OFF. An existing ON setup must pass qualification; unsupported ON or failed checks refuse activation.
+Get **[Windows Setup v5.105.9](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe)**.
 
-**Already using native Rust or custom package settings?** Read the
-[existing-setup instructions](../../INSTRUCTIONS.md#existing-native-on-or-off-setups).
-Supported custom environment entries and extra paths are retained. Edited managed
-packages, multiple registrations, conditional settings and custom Houdini paths
-stop automatic migration. Earlier tags and downloads are preserved.
+**2. Check the file**
 
-[Release notes and validation limits](../releases/v5.105.9.md) · [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt)
+Setup is unsigned, so Windows may show an unknown publisher. Compare the installer's SHA-256 with the one in that same release's [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt).
 
-For a published version, first compare the installer with the SHA-256 in
-that same release's `SHA256SUMS.txt`. Stop if you cannot verify it.
+In the folder you saved Setup to, open PowerShell and run:
 
-1. Save your scene and close Houdini.
-2. Open Setup. This installer is unsigned, so Windows may show an unknown publisher.
-3. Select the Houdini application and the preference folder used by your launcher.
-4. Install into the suggested application folder, or another dedicated folder.
-5. Start Houdini. The first time, the Synapse panel opens by itself; after that, use the
-   **Synapse** shelf tab or **New Pane Tab → Synapse**. Then run **Doctor**.
-   Continue with [Connect a model](#3-connect-a-model).
+```powershell
+Get-FileHash -LiteralPath ".\SYNAPSE-5.105.9-Setup.exe"
+```
 
-Setup includes required Python dependencies and the separately licensed Moneta
-bundle; it needs no terminal, Git or system Python. Model credentials and optional
-external services are separate.
+If your browser saved it under another name, such as `SYNAPSE-5.105.9-Setup (1).exe`, use that name.
 
-**Read the downloaded installer's own validation record.** The
-[5.105.9 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/installer-verification.json)
-covers that installer only. Extraction and isolated execution of its embedded
-maintenance engine are distinct from the interactive Windows wizard,
-registry/shortcut integration and clean-machine qualification. Setup refuses
-direct downgrades. To go back to 5.105.8, uninstall 5.105.9, then install the
-verified 5.105.8 package. See the [release limits](../releases/v5.105.9.md#limits).
+**Stop if you cannot verify it.**
 
-The source installation steps below are an alternative route. Avoid running
-the source scripts over a registration managed by the Setup wizard.
+**3. Run Setup**
+
+Save your scene and close Houdini first.
+
+Select the Houdini application and the preference folder used by your launcher. Install into the suggested application folder, or another dedicated folder.
+
+**4. Start Houdini**
+
+The first time, the Synapse panel opens by itself. After that, use the **Synapse** shelf tab or **New Pane Tab → Synapse**.
+
+Run **Doctor**, then continue with [Connect a model](#3-connect-a-model).
+
+```mermaid
+flowchart LR
+    accTitle: From download to a first build
+    accDescr: You download Setup and run it with Houdini closed. The first time Houdini opens, SYNAPSE opens its panel beside the Network Editor and adds a Synapse shelf tab. You pick a model and choose Use this model, which also starts the Houdini bridge. Then you describe a task.
+    D["Download and<br/>run Setup"] --> O["Panel opens itself<br/>on first launch"]
+    O --> S["Synapse shelf tab<br/>for later launches"]
+    O --> M["Use this model"]
+    M --> B["Bridge starts<br/>with the model"]
+    B --> T["Describe a task"]
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
+    class D,M,T artist
+    class O,B synapse
+    linkStyle default stroke:#808080,stroke-width:2px
+```
+
+<sub>An orange box is a step SYNAPSE takes. A gray box is your step, or something to use later. The panel opens by itself only on the first launch.</sub>
+
+<details>
+<summary><strong>What Setup installs</strong></summary>
+
+<br>
+
+Setup packages the v5.105.9 source and the pinned Moneta 1.3.0 Python backend. It includes the panel as of v5.105.9 with `/spatial`, the Render footer row and the scene-reading Scatter recipe.
+
+It includes the required Python dependencies and the separately licensed Moneta bundle. It needs no terminal, Git or system Python. Model credentials and optional external services are separate.
+
+</details>
+
+<details>
+<summary><strong>The local key</strong></summary>
+
+<br>
+
+In the default local mode SYNAPSE listens on this machine only (127.0.0.1).
+
+- When `~/.synapse/auth.key` holds no readable key line, Setup writes one before the configuration changes.
+- A file that holds a readable key line is left alone. Any other `auth.key` is replaced.
+- Restart Claude Code and any other MCP client after installing so they read the key.
+
+</details>
+
+<details>
+<summary><strong>Already using native Rust or custom package settings?</strong></summary>
+
+<br>
+
+Read the [existing-setup instructions](../../INSTRUCTIONS.md#existing-native-on-or-off-setups) first.
+
+- Supported custom environment entries and extra paths are retained.
+- Edited managed packages, multiple registrations, conditional settings and custom Houdini paths stop automatic migration.
+- Earlier tags and downloads are preserved.
+
+Setup includes a pinned native Rust artifact. Fresh supported Windows x64 / H22.0.508 / Python 3.13.17 setups receive ON only after actual isolated native execution and encrypted-mirror reopen checks.
+
+Explicit OFF and existing default-OFF registrations remain OFF. An existing ON setup must pass qualification; unsupported ON or failed checks refuse activation.
+
+</details>
+
+<details>
+<summary><strong>Going back a version, and what was validated</strong></summary>
+
+<br>
+
+Setup refuses direct downgrades. To go back to 5.105.8, uninstall 5.105.9, then install the verified 5.105.8 package. See the [release limits](../releases/v5.105.9.md#limits).
+
+**Read the downloaded installer's own validation record.** The [5.105.9 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/installer-verification.json) covers that installer only.
+
+Extraction and isolated execution of its embedded maintenance engine are distinct from the interactive Windows wizard, registry/shortcut integration and clean-machine qualification.
+
+[Release notes and validation limits](../releases/v5.105.9.md)
+
+</details>
 
 ## Source installation
+
+This is an alternative to the installer. Avoid running the source scripts over a registration managed by the Setup wizard.
 
 Source scripts do not install or automatically enable the optional native Rust artifact.
 They create no auth key either: put one line of random text in `~/.synapse/auth.key`

@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 _NAME = "_readme_check_under_test"
 
@@ -120,3 +122,14 @@ def test_a_stale_checksum_link_is_caught():
     fails = _failures(_mutated(f"releases/download/v{VERSION}/SHA256SUMS.txt",
                                "releases/download/v5.0.0/SHA256SUMS.txt"))
     assert any("download link names v5.0.0/SHA256SUMS.txt" in f for f in fails)
+
+
+@pytest.mark.parametrize("page", ["docs/workflows.md", "docs/getting-started/installation.md"])
+def test_diagrams_moved_off_the_readme_keep_the_palette(page):
+    """FAILS IF: a diagram on a page the README hands off to leaves the orange and gray palette."""
+    blocks = re.findall(r"```mermaid\n(.*?)```", (ROOT / page).read_text(encoding="utf-8"), re.S)
+    assert blocks, f"{page} carries no diagrams"
+    verdict = rc.Verdict()
+    for index, block in enumerate(blocks, 1):
+        rc.check_block(verdict, index, block)
+    assert verdict.failures == []

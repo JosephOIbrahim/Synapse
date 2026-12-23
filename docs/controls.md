@@ -1,0 +1,51 @@
+# Controls and fixes
+
+[Back to the README](../README.md) · [Workflows](workflows.md) · [First session](getting-started/quickstart.md)
+
+## Controls
+
+| I want to… | Open or use… |
+|---|---|
+| Change the generation model | The model name at the top, or Connect models. |
+| Be asked once, not before every task | Connect models, then Use this model. A cloud or remote model asks once: Allow for this session, or Ask each task. Revoke it in More. |
+| Keep every request on this computer | Local only, in More. Only a model checked as running on this computer gets project content. It is a SYNAPSE request rule, not a firewall. |
+| Add my JEV / TypeSafe key | Connect models, then JEV / TypeSafe key setup, then Save session key. [Setup guide](getting-started/jev-setup.md). |
+| Make more room for my prompt | Drag Resize above the input box. |
+| Find an action | Commands below the input box. |
+| See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
+| Lay out my nodes | Select them, then Flow at the bottom of the panel. The arrow on the button sets top to bottom or left to right. Positions only, one undo step. |
+| Tidy each build | Organise after each build, in More. Off until you turn it on. It adds notes to your scene, and the model can read them. |
+| Read what a button does | Press and hold it. Holding does not click, except on Stop. |
+| Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
+| Ask what SYNAPSE remembers about this scene | Ask in plain words. It reads this scene's saved notes first, and it says the answer is recalled, not measured again. |
+| Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs beside Cloud relay. [Import flow and limits](architecture/overview.md#world-labs-import). |
+| Connect the SideFX help library | Follow [Build and connect](studio/SIDEFX_LIBRARY.md#build-and-connect); Scout searches the published local index. |
+| Check a connection | Connect, then Doctor. |
+
+Saving a JEV key keeps it in memory until Houdini closes.
+
+**Saving the key does not enable JEV, verify it or grant data permission.** The setup guide walks through those separate controls.
+
+## When a turn stops
+
+To stop one yourself, see [Three ways to stop](../README.md#three-ways-to-stop).
+
+**A turn also stops itself.** It ends after 25 tool rounds, 10 minutes or 3,000,000 input tokens, whichever comes first. The last line of the reply says which limit it reached, and no tool runs after that line.
+
+The numbers are `_MAX_TOOL_ITERATIONS`, `SYNAPSE_TURN_BUDGET_S` and `SYNAPSE_TURN_BUDGET_TOKENS` in `python/synapse/panel/claude_worker.py`.
+
+## When you get stuck
+
+| What you see | Try this first |
+|---|---|
+| No Synapse pane | Open the Synapse shelf tab, or New Pane Tab, then Synapse. Still none: restart Houdini, then [verify installation](getting-started/installation.md#verify-the-installation). |
+| "SynapseHandler could not be loaded (…)" | The message names the failing import and says it is a panel import/setup error, not a Houdini connection problem. Check the named module and the seat's Python environment. Producer: `python/synapse/panel/tool_executor.py`. |
+| Missing Ollama models | Start Ollama, then reopen Connect models and Check connection. |
+| Unsure where the TypeSafe key goes | [JEV key setup](getting-started/jev-setup.md#add-your-key). |
+| No saved suggestion | Read its reason. A checked record, matching version and project memory owner are required. |
+| Build running away | Use [Cancel cook or Emergency halt](../README.md#three-ways-to-stop), then inspect the scene. |
+| Identify bubbles say "Not in the local SideFX library" | [Build and connect the SideFX library](studio/SIDEFX_LIBRARY.md#build-and-connect), then restart Houdini. |
+
+---
+
+[Back to the README](../README.md)
