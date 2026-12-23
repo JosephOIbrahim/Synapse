@@ -28,7 +28,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 3. **Unknown is not success.** A check that cannot be read is reported as not confirmed.
 4. **Failure clean-up does not rely on undo.** The panel already wraps each tool call in an undo group, and `performUndo` raises inside an open group. The engine destroys the nodes it made, restores the display flag, then reads the network again to prove it.
 5. **No free-form extras.** Unknown value names, extra nodes, connections, display overrides and raw parameters are refused.
-6. **Parameter names come from evidence.** `tests/fixtures/scene_recipes_h22_parms.json` holds the names, defaults and menus the shipped catalogue has for Houdini 22.0.508. The stand-in used in tests rejects any other name or menu item. It cannot vouch for cook behaviour: that needs the Houdini run.
+6. **Parameter names come from evidence.** `tests/fixtures/scene_recipes_h22_parms.json` holds the names, defaults and menus the shipped catalog has for Houdini 22.0.508. The stand-in used in tests rejects any other name or menu item. It cannot vouch for cook behavior: that needs the Houdini run.
 7. **Neutral examples only** in code, tests and commit notes.
 8. **A new node that reports an error fails the build.** It is taken back out, so it never stays displayed over the artist's scene.
 9. **The turn ends when the scene changed or may have.** After a refusal or a proven clean-up the artist, or the model where it is allowed to, may try again.
@@ -38,7 +38,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 
 **The list.** Build in the footer, "Build a Solaris setup…" in the lightning menu, or `/build`. It takes the chat's place, and the prompt's, until a build is done or you go back.
 
-- Prim fields list what is on the stage and can be typed. An empty field uses what its grey text says.
+- Prim fields list what is on the stage and can be typed. An empty field uses what its gray text says.
 - The build runs through the panel's own executor: one undo step, with its integrity record. No model request is made.
 - A refusal stays on the form with its reason, and nothing was written. A build closes the form and puts the receipt in the chat.
 - It waits while a model turn or another build runs.

@@ -33,7 +33,7 @@ FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {
                        "camera": ("Camera", "The only camera on the stage")},
     "material": {"target": ("Assign to", "Pick or type a prim, such as /world/chair"),
                  "name": ("Name", "SYNAPSE picks one"),
-                 "base_color": ("Colour", "red, or 0.6, 0.03, 0.03"),
+                 "base_color": ("Color", "red, or 0.6, 0.03, 0.03"),
                  "roughness": ("Roughness, 0 to 1", "The shader's default"),
                  "metalness": ("Metalness, 0 to 1", "The shader's default")},
     "sop_import": {"source": ("Geometry", "/obj/geo1, or pick the node and press Use selected"),

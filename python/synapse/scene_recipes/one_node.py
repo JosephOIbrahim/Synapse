@@ -107,9 +107,9 @@ def prepare_material(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan
     color, roughness, metalness = values["base_color"], values["roughness"], values["metalness"]
     word = next((w for w, rgb in COLORS.items() if rgb == color), None)
     if color is None:
-        color, word = COLORS["grey"], "grey"
+        color, word = COLORS["gray"], "gray"
     if word:
-        chosen.append("Base colour %g, %g, %g for %s" % (*color, word))
+        chosen.append("Base color %g, %g, %g for %s" % (*color, word))
     if roughness is None:
         roughness = 0.3
         chosen.append("Roughness 0.3")
@@ -119,15 +119,15 @@ def prepare_material(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan
 
     prim = MATERIALS + "/" + name
     library = chain.add("materiallibrary", name, {"matpathprefix": MATERIALS + "/"})
-    # base is the colour's weight; its default may be below 1 and darken the colour.
+    # base is the color's weight; its default may be below 1 and darken the color.
     parms = {"base": 1.0, "base_colorr": color[0], "base_colorg": color[1], "base_colorb": color[2],
              "specular_roughness": roughness, "metalness": metalness}
     chain.inner.append(InnerNode(inside=name, type=SURFACE, name=name, parms=parms))
     shader = library + "/" + name
     at = chain.add("assignmaterial", chain.free("assign_" + name), {"primpattern1": target, "matspecpath1": prim})
     chain.check("node", "The %s shader is in its library" % name, path=shader, type=SURFACE)
-    for parm, label in (("base", "Base weight"), ("base_colorr", "Base colour red"),
-                        ("base_colorg", "Base colour green"), ("base_colorb", "Base colour blue"),
+    for parm, label in (("base", "Base weight"), ("base_colorr", "Base color red"),
+                        ("base_colorg", "Base color green"), ("base_colorb", "Base color blue"),
                         ("specular_roughness", "Roughness"), ("metalness", "Metalness")):
         chain.check("parm", "%s is %g" % (label, parms[parm]), path=shader, parm=parm, value=parms[parm])
     chain.check("prim", "%s is on the stage" % prim, at=at, prim=prim, type="Material")

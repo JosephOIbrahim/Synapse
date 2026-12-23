@@ -121,7 +121,7 @@ def prepare_light_rig(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPla
     up = _up(facts, still_open)
     centre, radius = subject or ((0.0, 0.0, 0.0), 1.0)
     target_name = values["subject"] or "the whole stage"
-    chosen = ["Lights aim at the centre of %s" % target_name if subject else
+    chosen = ["Lights aim at the center of %s" % target_name if subject else
               "Lights aim at the origin, sized for a subject 2 units across"]
     if subject is None:
         still_open.append("Nothing on the stage could be measured, so the lights are not fitted to a subject.")
@@ -196,7 +196,7 @@ def prepare_camera(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan |
         # Houdini's near clip would cut into a small subject.
         parms["clippingRange1"] = number((distance - radius) / 100.0)
         parms["clippingRange2"] = number((distance + radius) * 1000.0)
-        chosen.append("Placed in front of %s, %g units from its centre" % (
+        chosen.append("Placed in front of %s, %g units from its center" % (
             values["look_at"] or "the whole stage", number(distance)))
         still_open.append("Framed for a 16:9 picture. A narrower one may crop the subject.")
     else:
