@@ -71,7 +71,7 @@ from synapse.server import main_thread
 from synapse.server.solaris_graph_plan import _ordered_inputs_catalog, resolve_plan
 
 CATALOG_BUILD = "22.0.400"   # connectivity_22.json "houdini_version"
-OTHER_BUILD = "22.0.429"     # the docs crawl's local target build, not in the catalog
+OTHER_BUILD = "22.0.0"       # never released, so no catalog will ever hold it
 
 
 class _Category:
