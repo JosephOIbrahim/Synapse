@@ -3,10 +3,10 @@
 Pure python: no Qt, no hou, no cv2. The pixels are read and scanned in the RETINA
 worker, a separate process (``synapse.host.retina_worker``); this module only decides
 whether a render gets a check, runs one check at a time off the main thread, and turns
-the answer into one line for the Review face.
+the answer into one line for the chat (and a row on the Review face).
 
 **Off unless set up.** Without ``SYNAPSE_RETINA_WORKER_PYTHON`` there is no worker, so
-:func:`check_for` returns None: no thread, no row, no message.
+:func:`check_for` and :func:`why_not` return None: no thread, no row, no message.
 
 **What is covered.** A render SYNAPSE ran and whose result came back to the panel's
 chat with a product on disk (``houdini_render``). Renders started in Houdini's own UI,
@@ -61,6 +61,29 @@ def check_for(result: Any, receipt: Any) -> Optional[Dict[str, Any]]:
             or not isinstance(product, str) or not product.lower().endswith(".exr")):
         return None
     return {"product": product, "render": body["retina"].get("render_nonce")}
+
+
+def why_not(result: Any, receipt: Any) -> Optional[str]:
+    """The chat line for a render that gets no check though the check is set up, or
+    None when there is nothing to say (no worker, not a render, or it gets one)."""
+    from synapse.host.retina_worker import ENV_VAR
+
+    if not os.environ.get(ENV_VAR) or not isinstance(receipt, dict):
+        return None
+    body = _body(result)
+    product = body.get("output_file")
+    if body.get("flipbook_fallback"):
+        reason = "this is a viewport picture, not a render"
+    elif receipt.get("verdict") == "fail":
+        failed = [str(c.get("name")).replace("_", " ") for c in receipt.get("checks") or ()
+                  if isinstance(c, dict) and c.get("pass") is False]
+        reason = "the render did not pass its file check" + (
+            f" ({', '.join(failed)})" if failed else "")
+    elif not isinstance(product, str) or not product.lower().endswith(".exr"):
+        reason = "it reads EXR files only"
+    else:
+        return None
+    return f"Firefly check did not run: {reason}."
 
 
 def _scan(product: str) -> Dict[str, Any]:

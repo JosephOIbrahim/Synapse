@@ -23,7 +23,8 @@ for _p in (str(ROOT), str(ROOT / "python"), str(ROOT / "tests")):
 
 from retina.tests.fixtures import exr_synth  # noqa: E402
 from synapse.host.retina_worker import ENV_VAR  # noqa: E402
-from synapse.panel.render_check import RenderChecker, check_for, describe, with_answer  # noqa: E402
+from synapse.panel.render_check import (  # noqa: E402
+    RenderChecker, check_for, describe, why_not, with_answer)
 from synapse.panel.render_receipt import compute_receipt  # noqa: E402
 
 
@@ -85,6 +86,28 @@ def test_renders_with_nothing_to_scan(worker_set, tmp_path, case):
     else:
         result, tool = _render(tmp_path), "houdini_create_node"
     assert _due(result, tool) is None
+
+
+@pytest.mark.parametrize("case, reason", [
+    ("earlier frame", "the render did not pass its file check"),
+    ("flipbook", "this is a viewport picture, not a render"),
+    ("not an exr", "it reads EXR files only"),
+])
+def test_a_render_it_cannot_read_says_why(worker_set, tmp_path, case, reason):
+    result = _render(tmp_path, **{"earlier frame": {"done": "r0"},
+                                  "flipbook": {"flipbook_fallback": True},
+                                  "not an exr": {"name": "beauty.0001.png"}}[case])
+    line = why_not(result, compute_receipt("houdini_render", result))
+    assert line.startswith("Firefly check did not run: " + reason)
+
+
+def test_no_line_without_a_worker_or_when_the_check_runs(worker_set, monkeypatch, tmp_path):
+    result = _render(tmp_path)
+    receipt = compute_receipt("houdini_render", result)
+    assert why_not(result, receipt) is None and why_not(result, None) is None
+    monkeypatch.delenv(ENV_VAR)
+    late = _render(tmp_path, done="r0")
+    assert why_not(late, compute_receipt("houdini_render", late)) is None
 
 
 # ------------------------------------------------------------- running it
@@ -246,3 +269,29 @@ def test_the_panel_runs_it_and_shows_the_answer():
     assert "self._render_check_latest, self._render_receipt_event = (None, event)" in \
         _function(panel, "_on_render_receipt")
     assert "rf.set_receipt(with_answer(" in _function(panel, "_on_render_check_done")
+
+
+def _panel_method(name):
+    """The panel's own method, run without Qt."""
+    import textwrap
+    space = {}
+    exec(textwrap.dedent(_function("python/synapse/panel/synapse_panel.py", name)), space)  # noqa: S102
+    return space[name]
+
+
+def test_the_answer_is_said_in_the_chat():
+    from types import SimpleNamespace
+    said = []
+    chat = SimpleNamespace(append_system_message=said.append)
+    latest = {"product": "a.exr", "render": "r2"}
+    panel = SimpleNamespace(_chat=chat, _review_face=None, _render_check_latest=latest,
+                            _render_receipt_event={})
+    done = _panel_method("_on_render_check_done")
+    text = "Fireflies: 181 possible, marked in a.fireflies.png (on the GPU)"
+    done(panel, {**latest, "passed": True, "text": text})
+    assert said == [text + "."]
+    done(panel, {**latest, "render": "r1", "passed": True, "text": text})     # an older render's
+    assert len(said) == 1
+    line = "Firefly check did not run: it reads EXR files only."
+    _panel_method("_on_render_check_due")(panel, {"line": line})
+    assert said[1:] == [line]

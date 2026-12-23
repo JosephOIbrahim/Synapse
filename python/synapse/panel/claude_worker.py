@@ -1757,10 +1757,14 @@ class ClaudeWorker(QThread):
         except Exception:
             pass
         try:
-            from synapse.panel.render_check import check_for
+            from synapse.panel.render_check import check_for, why_not
             check = check_for(result, event)
             if check is not None:
                 self.render_check_due.emit(check)
+            else:
+                line = why_not(result, event)
+                if line:
+                    self.render_check_due.emit({"line": line})
         except Exception as exc:  # noqa: BLE001 -- never breaks the tool result
             logger.warning("render check not started: %s", exc)
 

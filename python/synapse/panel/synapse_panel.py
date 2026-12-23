@@ -2910,7 +2910,11 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _on_render_check_due(self, check):
         """A render finished and the firefly check is set up: run it off the Qt
-        thread. The answer comes back through ``_render_check_done``."""
+        thread. The answer comes back through ``_render_check_done``. A render it
+        cannot read says why in the chat."""
+        if check.get("line"):
+            self._chat.append_system_message(check["line"])
+            return
         from synapse.panel.render_check import RenderChecker
         checker = getattr(self, "_render_checker", None)
         if checker is None:
@@ -2920,14 +2924,17 @@ class SynapsePanel(QtWidgets.QWidget):
         checker.submit(check)
 
     def _on_render_check_done(self, record):
-        """Add the answer to the receipt as one more check row, unless a newer
-        render's receipt is up by now. The badge stays the receipt's own verdict."""
+        """Say the answer in the chat and add it to the receipt as one more check
+        row, unless a newer render's receipt is up by now. The badge stays the
+        receipt's own verdict."""
         from synapse.panel.render_check import with_answer
         latest = getattr(self, "_render_check_latest", None) or {}
-        rf = getattr(self, "_review_face", None)
-        if rf is None or any(record.get(k) != latest.get(k) for k in ("product", "render")):
+        if any(record.get(k) != latest.get(k) for k in ("product", "render")):
             return
-        rf.set_receipt(with_answer(self._render_receipt_event, record))
+        self._chat.append_system_message(record["text"] + ".")
+        rf = getattr(self, "_review_face", None)
+        if rf is not None:
+            rf.set_receipt(with_answer(self._render_receipt_event, record))
 
     def _on_integrity(self, summary):
         """The session IntegrityBlock roll-up (fidelity/verified/violations),
