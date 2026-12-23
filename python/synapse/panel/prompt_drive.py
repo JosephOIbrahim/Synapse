@@ -115,7 +115,9 @@ def _model_asked(panel) -> bool:
     last = (getattr(panel, "_messages", None) or [{}])[-1]
     content = last.get("content")
     if isinstance(content, list):
-        content = " ".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+        from synapse.panel.history_view import ENDING_KEY  # a receipt is not the model's words
+        content = " ".join(str(b.get("text", "")) for b in content
+                           if isinstance(b, dict) and ENDING_KEY not in b)
     return last.get("role") == "assistant" and str(content or "").rstrip(" *_)\"'").endswith("?")
 
 

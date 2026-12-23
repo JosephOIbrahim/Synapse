@@ -1260,6 +1260,8 @@ class ClaudeWorker(QThread):
                 if _receipt and not self._abort:    # stopped during the read
                     _emit_token("\n\n" + _receipt)
                     ledger["scene_receipt"] = True
+                    from synapse.panel.history_view import keep_turn_receipt
+                    keep_turn_receipt(self._messages, _receipt)
             _look_after = getattr(self, "_look_after", None)
             _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None
             if _seen:

@@ -109,10 +109,14 @@ ENDED_TEXT = "[SYNAPSE ended this turn here. The request above is unfinished.]"
 RECEIPT_TEXT = "[SYNAPSE ended this turn here with its receipt. The build is in the scene.]"
 RECEIPT_FAILED_TEXT = ("[SYNAPSE ended this turn here with its receipt. The build did not finish, "
                        "and part of it may be in the scene.]")
+#: What the model is sent for the change list that followed its reply, when
+#: the list was all the message held. Beside a reply, nothing is sent for it.
+TURN_TEXT = "[SYNAPSE listed this turn's changes for the artist here.]"
+_TURN_RECEIPT = re.compile(r"\s*### (Changes this turn in |Not checked\nSYNAPSE could not read )")
 #: A receipt whose mark is gone (a reloaded session, or the model's own copy).
 _RECEIPT = re.compile(r"\s*### [^\n]+\n(Built, |Not confirmed as built\. Reason: )")
 SCENE_PREFIX = "[Scene when this was sent]"
-_ENDINGS = (ENDED_TEXT, RECEIPT_TEXT, RECEIPT_FAILED_TEXT)
+_ENDINGS = (ENDED_TEXT, RECEIPT_TEXT, RECEIPT_FAILED_TEXT, TURN_TEXT)
 _SCENE_HEADING = "## Current Scene Context"
 
 _lock = threading.Lock()
@@ -141,12 +145,27 @@ def receipt_block(text, outcome):
     return {"type": "text", "text": text, ENDING_KEY: {"nodes": [], "receipt": outcome}}
 
 
+def keep_turn_receipt(messages, text):
+    """Store a turn's change list at the end of the reply it followed."""
+    block = receipt_block(text, "turn")
+    last = messages[-1] if messages else {}
+    if last.get("role") != "assistant":
+        messages.append({"role": "assistant", "content": [block]})
+        return
+    said = last.get("content")
+    said = [{"type": "text", "text": said}] if isinstance(said, str) else list(said or ())
+    messages[-1] = dict(last, content=said + [block])
+
+
 def _neutral_text(text, mark=None):
     """What to send in place of ``text``, or None when it is not an ending.
     Without a mark (an older save, or the model's own copy) the nodes
     are not known, so none are named."""
     if isinstance(mark, dict) and mark.get("receipt") == "held":
         return text         # it says what was not done, which a later request needs
+    if (mark.get("receipt") == "turn" if isinstance(mark, dict)
+            else isinstance(text, str) and _TURN_RECEIPT.match(text)):
+        return TURN_TEXT
     if isinstance(mark, dict) and "receipt" in mark:
         return RECEIPT_FAILED_TEXT if mark["receipt"] == "failed" else RECEIPT_TEXT
     receipt = _RECEIPT.match(text) if not isinstance(mark, dict) and isinstance(text, str) else None
@@ -179,7 +198,8 @@ def _neutral_message(message):
         blocks.append(block if text is None else {"type": "text", "text": text})
     if all(new is old for new, old in zip(blocks, content)):
         return message
-    return dict(message, content=blocks)
+    listed = {"type": "text", "text": TURN_TEXT}
+    return dict(message, content=[b for b in blocks if b != listed] or [listed])
 
 
 def neutral_endings(messages):

@@ -219,3 +219,25 @@ def test_a_stop_during_the_closing_read_gets_no_receipt(panel, monkeypatch):
     monkeypatch.setattr(panel_turn, "_read_scene", read_then_stop)
     panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})), ANSWER)
     assert len(reads) == 2 and "### " not in panel.shown and "scene_receipt" not in panel.row
+
+
+def test_the_closing_receipt_is_kept_but_never_sent_as_the_models_words(panel):
+    from synapse.server.session_store import _stored_form
+    made = panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})), ANSWER)
+    history = made.messages
+    assert "/stage/extra" in history[-1]["content"][-1]["text"] and paired(history)
+    bare = hv.neutral_endings(history)
+    assert bare[-1]["content"] == [{"type": "text", "text": "I made it blue."}]
+    for kept in (history, json.loads(json.dumps(_stored_form(history)))):    # and after a reload
+        panel.turn(ANSWER, messages=kept + [{"role": "user", "content": "Thanks."}])
+        sent = json.dumps(panel.model.sent[0])
+        assert "Changes this turn" not in sent and panel_turn.NOT_CHECKED not in sent
+
+
+def test_a_receipt_behind_a_question_still_reads_as_a_question(panel):
+    from synapse.panel import prompt_drive
+    asked = ("end_turn", [{"type": "text", "text": "Which color?"}])
+    made = panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})), asked)
+    host = MagicMock()
+    host._messages = made.messages
+    assert prompt_drive._model_asked(host)
