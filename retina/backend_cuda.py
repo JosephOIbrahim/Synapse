@@ -8,14 +8,15 @@ first GPU chain: the body of :func:`retina.t1.change_mask`, and nothing else::
 **Placement.** This module runs only inside the out-of-process RETINA worker
 (CPython 3.12.10 with a CUDA build of cv2, owner ruling R4). It must never be
 reachable from the modules that load inside Houdini (``retina/__init__.py``,
-``retina/t0.py``, ``retina/events.py``, ``retina/exr_header.py``), and it must never
-be listed in ``RUNTIME_FILES`` in ``installer/build_payload.py``. It imports no
-``hou``.
+``retina/t0.py``, ``retina/events.py``, ``retina/exr_header.py``). Setup carries this
+file since the owner answer of 2026-12-22 (ADR-0002), but not cv2 or anything of
+NVIDIA's. It imports no ``hou``.
 
-**Off by default.** Nothing in the product imports this module. T1 has no production
-caller and no worker launches it yet (ADR-0002, Context section 2), so until a worker
-exists its only consumer is an offline parity harness. :func:`retina.t1.change_mask`
-is untouched and stays the CPU reference.
+**Off by default.** Nothing in the product calls the change-mask chain below: T1 has no
+production caller (ADR-0002, Context section 2), so its only consumer is an offline
+parity harness. The render check's worker uses this module for :func:`cuda_status` and
+:class:`CudaUnavailable`. :func:`retina.t1.change_mask` is untouched and stays the CPU
+reference.
 
 **Honest failure.** When the chain cannot run on CUDA, :func:`change_mask_cuda`
 raises :class:`CudaUnavailable` (a :class:`retina.t1.T1Unavailable`) carrying a
@@ -197,8 +198,9 @@ def change_mask_cuda(
     ok, reason = cuda_status()
     if not ok:
         raise CudaUnavailable(reason)
-
-    import cv2  # type: ignore[import-untyped]
+    cv2, why = _import_cv2()
+    if cv2 is None:
+        raise CudaUnavailable(why)
 
     cuda = cv2.cuda
     gpu_mat = getattr(cuda, "GpuMat", None) or getattr(cv2, "cuda_GpuMat", None)

@@ -125,11 +125,16 @@ def _t1_require_imports_hou(tree: ast.Module) -> bool:
                for n in _function(tree, "_require").body)
 
 
+# A backend module that is not on the payload list. It was backend_cuda.py until the owner
+# answer of 2026-12-22 (ADR-0002) put that file on the list; this one does not exist.
+UNSHIPPED_BACKEND = "retina/backend_opencl.py"
+
+
 def _payload_lists_backend(tree: ast.Module) -> bool:
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id == "RUNTIME_FILES" for t in stmt.targets):
-            return any(isinstance(e, ast.Constant) and e.value == "retina/backend_cuda.py"
+            return any(isinstance(e, ast.Constant) and e.value == UNSHIPPED_BACKEND
                        for e in getattr(stmt.value, "elts", ()))
     return False
 
@@ -149,14 +154,14 @@ MUTATIONS = (
      "inserted": ["import hou  # mutation t1_imports_hou"],
      "expected_red_test": GUARD_TESTS[1], "landed": _t1_require_imports_hou},
     {"id": "payload_adds_backend", "file": "installer/build_payload.py",
-     "change": "append \"retina/backend_cuda.py\" to the RUNTIME_FILES literal, after \"retina/qc_profiles.toml\"",
-     "inserted": ["\"retina/backend_cuda.py\","],
+     "change": "append \"retina/backend_opencl.py\" to the RUNTIME_FILES literal, after \"retina/qc_profiles.toml\"",
+     "inserted": [f'"{UNSHIPPED_BACKEND}",'],
      "expected_red_test": GUARD_TESTS[2], "landed": _payload_lists_backend},
 )
 MUTATIONS[0]["apply"] = _append(*MUTATIONS[0]["inserted"])
 MUTATIONS[1]["apply"] = _append(*MUTATIONS[1]["inserted"])
 MUTATIONS[2]["apply"] = _insert_in_function("_require", MUTATIONS[2]["inserted"][0])
-MUTATIONS[3]["apply"] = _replace_once(PAYLOAD_ANCHOR, PAYLOAD_ANCHOR + ' "retina/backend_cuda.py",')
+MUTATIONS[3]["apply"] = _replace_once(PAYLOAD_ANCHOR, PAYLOAD_ANCHOR + f' "{UNSHIPPED_BACKEND}",')
 
 
 def _child_env(extra: dict[str, str] | None = None) -> dict[str, str]:

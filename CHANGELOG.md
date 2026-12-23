@@ -11,12 +11,15 @@ Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, wit
   complete. The worker now loads them, and refuses a scene it cannot load in full.
 - **Replies.** A search with no match no longer reads as an empty scene, a "Done" with no call behind
   it gets a warning, and one refused Exposure edit no longer stops the rest of a build. A reply that
-  says a render was made, with no render call behind it, gets the warning too.
+  says a render was made, with no render call behind it, gets the warning too, also when the call
+  was refused, failed or still running.
 - **Layout.** Adding a node no longer moves existing ones. One remembered direction, vertical by
   default. Flow lays out selected nodes; the organiser is off by default. Nodes are measured as
   Houdini draws them, so material and Copernicus nodes no longer land on each other.
 - **Renders.** The render receipt no longer fails a correct frame on a size the render node was set
-  not to use. The optional firefly check (source checkouts only) answers in the chat.
+  not to use. The optional firefly check answers in the chat. Setup now carries its Python files,
+  but it still needs a Python of its own with OpenCV, `SYNAPSE_RETINA_WORKER_PYTHON`, and the
+  unrestricted tool mode.
 
 - **One column.** The header, chat, turn receipt, prompt and navigation share the same left and
   right edges at every dock width. A wide dock centres that column instead of stretching the prompt
@@ -24,7 +27,8 @@ Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, wit
 - **Welcome logo.** Solid sans-serif SYNAPSE, in the README's letterforms, replaces the ASCII
   artwork. Its full stop is the panel's loading ring. The whole word rises from
   behind its baseline as one piece while the ring turns to rest: 1.1 seconds, once per empty
-  conversation. Typing dismisses it at any point; reduced motion shows the finished logo.
+  conversation. Typing dismisses it at any point; reduced motion shows the finished logo. It also
+  plays when Houdini opens the panel, where a brief hide used to end it.
 - **Turn receipt.** Two plain lines: what changed, then what it was checked against.
 - **Type and alignment.** No letter-spacing on sentence-case captions, the header ring centred on
   the name, one unbroken header hairline, tighter lists, a shorter welcome line.

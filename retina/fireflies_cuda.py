@@ -22,8 +22,8 @@ memory on the card (a render or a model may be using it), pixel values at the en
 the float32 range, any ``cv2.error``, or an answer that fails :func:`_verify`.
 
 **Placement.** As ``retina/backend_cuda.py``: the out-of-process RETINA worker only,
-never reachable from the modules Houdini loads, never in the installer payload, no
-``hou``. cv2 is imported by the caller and passed in.
+never reachable from the modules Houdini loads, no ``hou``. Setup carries this file,
+but not cv2, which is imported by the caller and passed in.
 """
 
 from __future__ import annotations

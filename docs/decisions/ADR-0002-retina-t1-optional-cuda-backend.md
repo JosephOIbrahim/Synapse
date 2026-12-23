@@ -61,7 +61,7 @@ The input blueprint calls RETINA an "existing out-of-process perception subsyste
 
 - There is **no hot path** to insert a dispatcher into. The input blueprint's instruction to choose a chain "after profiling actual call sites" (its §4) cannot be followed, because there are no production call sites [02-ops B2].
 - The narrowest existing seam is **beneath the four cv2-using primitives** in `retina/t1.py`: `ssim` (`:218`), `change_mask` (`:253`), and the two scoped-delta primitives (`:277`, `:321`). Their callers (`:433`, `:480`) stay the call boundary. `events.py`, `build_t1_event` (`:416`) and the tri-state roll-up stay untouched. The backend is chosen by explicit argument or policy, never by an import-time global. Under R2 only `change_mask` is in the first chain.
-- **Placement constraint:** no backend module may be reachable from `retina/__init__.py`, `retina/t0.py`, `retina/events.py` or `retina/exr_header.py`, because those load inside Houdini. No backend module may join the host payload list.
+- **Placement constraint:** no backend module may be reachable from `retina/__init__.py`, `retina/t0.py`, `retina/events.py` or `retina/exr_header.py`, because those load inside Houdini. No backend module may join the host payload list. (Joe changed this on 2026-12-22 for two backend modules: see "Owner answer (2026-12-22): the render check in Setup".)
 - **Until a worker exists, the only honest consumer of a backend is an offline shadow-parity harness.** A backend with no production invoker would repeat the pattern this repo retired in R20 (CLAUDE.md §2.3: a mechanism with no producer and no consumer).
 - **Production use needs work this ADR does not do:** a worker entry and host launcher (owned by `NR-WORKER-SUPERVISED`), and a sidecar path, schema and reader (closest owner: `NR-RECOVERY-RECEIPTS`, which owns `retina/publication.py`; that fit is INFERENCE).
 
@@ -177,7 +177,20 @@ What this does not settle: nothing calls the detector and no tool is registered 
 
 Unchanged: the CPU path is the reference, the backend is worker-only, and the change-mask chain still never falls back. Nothing of CUDA loads with the stock CPU wheel.
 
-Not settled here: whether any of this joins the host installer payload. "Placement constraint" (Context) and Refused Site 9 still say no. The question put to Joe on 2026-12-22 is open.
+Whether any of this joins the host installer payload was a separate question. The next section has the answer.
+
+---
+
+## Owner answer (2026-12-22): the render check in Setup
+
+**Source:** Joe's answer in the project thread, 2026-12-22 (2026-12-23T00:28:54Z). The question, verbatim: "can the render check's own Python files go into .9's Setup? It would change your November rule." Joe, verbatim: "Yes".
+
+| Item | Settled as | Basis |
+|---|---|---|
+| Files that join the host installer payload | Five, by name: `retina/worker_entrypoint.py`, `retina/firefly_scan.py`, `retina/frame_reader.py`, `retina/fireflies_cuda.py`, `retina/backend_cuda.py` | Joe's answer. The list is every file the worker loads that Setup did not have |
+| The November rule | "Placement constraint" (Context) and Refused Site 9 no longer cover these five files. They still refuse every other backend module | Joe's answer |
+
+Unchanged: OpenCV, NVIDIA files, models, the worker's own Python, `retina/requirements.txt` and `retina/setup_venv.*` stay out of Setup (`tests/test_payload_render_check.py`). The check runs outside Houdini, and `retina/__init__.py`, `retina/t0.py`, `retina/events.py` and `retina/exr_header.py` still cannot reach a backend (`tests/test_retina_worker_boundary.py`). `backend_cuda.py` ships because `fireflies_cuda.py` imports it. Nothing in the product calls its change-mask chain.
 
 ---
 
@@ -262,7 +275,7 @@ The names `probe_capabilities`, `analyze`, `cancel` and `close` are **PROPOSED**
 6. **The independent oracle.** A CPU-vs-CUDA OpenCV comparison never substitutes for the COP-vs-OpenCV cross-check (M4).
 7. **Thresholds and profiles.** Values are never loosened to absorb backend error (input blueprint §4; `harness/next-release/README.md:97`).
 8. **Capture, viewport, Qt viewers, shared memory, pixel sockets and HAPI.** Out of scope (input blueprint §3).
-9. **The host installer payload list** (`installer/build_payload.py:22-23`).
+9. **The host installer payload list** (`installer/build_payload.py:22-23`). Exception, by Joe's answer of 2026-12-22: the five render-check files named in that section.
 
 ## Invariants Inherited
 

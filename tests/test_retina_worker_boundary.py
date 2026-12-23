@@ -15,7 +15,7 @@ needs no cv2, numpy, OpenImageIO or hou, so it runs in stock CI.
 * ``test_retina_worker_tree_imports_no_hou``: no module under ``retina/`` imports ``hou``
   at any indentation; aliased, conditional and string-named dynamic forms included.
 * ``test_host_payload_ships_no_new_retina_module``: the ``retina/`` entries of
-  ``RUNTIME_FILES`` in ``installer/build_payload.py`` equal today's exact eight, no other
+  ``RUNTIME_FILES`` in ``installer/build_payload.py`` equal today's exact thirteen, no other
   path literal in that file names ``retina``, and no runtime tree covers ``retina/``. A
   node that changes the host payload on purpose updates ``_HOST_PAYLOAD_RETINA_FILES`` in
   the same commit.
@@ -47,6 +47,9 @@ _IN_HOST = {
 _HOST_PAYLOAD_RETINA_FILES = frozenset({
     "retina/__init__.py", "retina/events.py", "retina/exr_header.py", "retina/t0.py",
     "retina/t1.py", "retina/ingest.py", "retina/qc_profiles.py", "retina/qc_profiles.toml",
+    # The render check, run by its own Python outside Houdini (ADR-0002, 2026-12-22).
+    "retina/worker_entrypoint.py", "retina/firefly_scan.py", "retina/frame_reader.py",
+    "retina/fireflies_cuda.py", "retina/backend_cuda.py",
 })
 
 _STDLIB = frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names)
@@ -62,7 +65,7 @@ _DYNAMIC_STRINGS = frozenset({"__import__", "import_module"})  # getattr(module,
 
 # A path literal naming the retina tree: "retina", "retina/x", "a/retina/b", "retina\\x".
 _RETINA_PATH = re.compile(r"(?:^|[/\\])retina(?:$|[/\\])")
-_BACKEND_PROBE = "retina/backend_cuda.py"  # the worker module ADR-0002 proposes
+_BACKEND_PROBE = "retina/backend_cuda.py"  # listed by name only, never through a tree
 
 
 def _parse(rel: str) -> ast.Module:

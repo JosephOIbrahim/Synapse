@@ -533,12 +533,13 @@ Detail you can come back to. Each block opens in place.
 - **Your layout:** adding a node no longer moves yours. New nodes run top to bottom, or left to right if you choose it. Flow lays out the nodes you select. Material and Copernicus nodes no longer land on each other.
 - **Panel:** press and hold a button to read what it does. One column, a shorter receipt, a new welcome logo.
 - **Render Farm:** it now refuses a scene it cannot load in full.
+- **Firefly check, optional:** after a render from the chat, a line gives the number of possible fireflies. It does not run straight after an install. It needs a Python of its own with OpenCV, a setting that points to it, and the panel's unrestricted tool mode, because the default mode refuses renders.
 
 **Check older Render Farm frames.** In earlier versions a local job could drop KineFX or APEX nodes and still report the frame as complete. If your scene uses either, look at those frames again.
 
 **Limits.** The Render Farm, the Copernicus lookdev template and native Moneta work on 22.0.508 only. Inserting nodes into a Solaris chain still moves the nodes below them. The "Done" check does not compare the node or the value. Houdini can freeze for a few seconds while a render from the chat runs.
 
-<sub>Producers: `TESTED_BUILDS` in `installer/synapse_setup/discovery.py`; `QUALIFIED_BUILD` in `python/synapse/farm/package.py` and `python/synapse/server/solaris_lookdev.py`; `supported_hosts` in `installer/native_artifact.json`; `python/synapse/panel/claim_check.py`; `python/synapse/server/node_placement.py`. The freeze: 5 to 7 seconds in an open 22.0.508 window, in the 5.105.9 note under `docs/releases/`.</sub>
+<sub>Producers: `TESTED_BUILDS` in `installer/synapse_setup/discovery.py`; `QUALIFIED_BUILD` in `python/synapse/farm/package.py` and `python/synapse/server/solaris_lookdev.py`; `supported_hosts` in `installer/native_artifact.json`; `python/synapse/panel/claim_check.py`; `python/synapse/server/node_placement.py`; `python/synapse/host/retina_worker.py` and `retina/`. The freeze: 5 to 7 seconds in an open 22.0.508 window, in the 5.105.9 note under `docs/releases/`.</sub>
 
 </details>
 

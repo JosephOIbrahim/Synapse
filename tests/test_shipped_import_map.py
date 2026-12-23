@@ -59,7 +59,7 @@ UNSHIPPED = {
     "faiss": "optional",                 # Scout dense index
     "onnxruntime": "optional",           # local embedding model
     "tokenizers": "optional",            # local embedding model
-    "cv2": "optional",                   # RETINA t1
+    "cv2": "optional",                   # RETINA t1; the render check, outside Houdini
     "pyexr": "optional",                 # frame evaluator
     "oiio": "optional",                  # alternate OpenImageIO module name
     "qtpy": "optional",                  # panel Qt shim fallback

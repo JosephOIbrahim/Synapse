@@ -22,6 +22,10 @@ RUNTIME_FILES = {"VERSION", "LICENSE", "TONE.md", "pyproject.toml", "host/cache_
                  "rulebook/manifest.json", "rulebook/phantoms.json", "rulebook/VERSION",
                  "retina/__init__.py", "retina/events.py", "retina/exr_header.py",
                  "retina/t0.py", "retina/t1.py", "retina/ingest.py", "retina/qc_profiles.py", "retina/qc_profiles.toml",
+                 # The render check's own code (ADR-0002, owner answer 2026-12-22). Its Python, OpenCV and
+                 # anything of NVIDIA's stay out: tests/test_payload_render_check.py.
+                 "retina/worker_entrypoint.py", "retina/firefly_scan.py", "retina/frame_reader.py",
+                 "retina/fireflies_cuda.py", "retina/backend_cuda.py",
                  *(f"mcp_tools_{group}.py" for group in ("scene", "render", "usd", "tops", "memory", "cops"))}
 WHEELS = {
     "filelock-3.20.0-py3-none-any.whl": "339b4732ffda5cd79b13f4e2711a31b0365ce445d95d243bb996273d072546a2",
