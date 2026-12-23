@@ -155,6 +155,35 @@ def main():
                 "note": result.get("search_note"), "issues": result["issues"][:8]}
     ask("healthy locked assets: how much is inside, and does it stay quiet", locked)
 
+    def subnet():
+        from synapse.server.handlers_node import NodeHandlerMixin
+        geo = hou.node("/obj").createNode("geo", "collapse_check")
+        grid = geo.createNode("grid")
+        noise, mask, merge = (geo.createNode(kind) for kind in ("mountain", "attribblur", "merge"))
+        noise.setInput(0, grid)
+        mask.setInput(0, noise)
+        merge.setInput(0, mask)
+        merge.setInput(1, noise)
+        merge.setInput(2, grid)
+        merge.setDisplayFlag(True)
+        points = len(merge.geometry().points())
+        shader = material(library, "collapse", folder)
+        inner = [shader.node("remap1"), shader.node("metal_tex")]     # wires in and out
+        create = NodeHandlerMixin()._handle_create_node
+        rows, undone = {}, {}
+        for label, parent, nodes in (("sop", geo, [noise, mask]), ("material", shader, inner)):
+            before = sorted(n.path() for n in parent.children())
+            rows[label] = create({"parent": parent.path(), "type": "subnet", "name": "packed",
+                                  "contents": [n.path() for n in nodes]})
+            if label == "sop":
+                rows["same_points"] = len(merge.geometry().points()) == points
+            hou.undos.performUndo()      # this scratch session only
+            undone[label] = sorted(n.path() for n in parent.children()) == before
+        clean = all("wire_errors" not in rows[k] and "note" not in rows[k] for k in ("sop", "material"))
+        return {"pass": clean and rows["same_points"] and all(undone.values()),
+                "rows": rows, "one_undo_restores": undone}
+    ask("collapsing keeps every wire, in geometry and in a material, and undoes in one step", subnet)
+
     def speed():
         for n in range(200):
             material(library, "mat%03d" % n, folder)

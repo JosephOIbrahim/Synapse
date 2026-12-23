@@ -194,11 +194,14 @@ TOOL_DEFS: list[tuple] = [
     ("houdini_create_node", "create_node", _identity,
      "Create a new node in Houdini. Returns the path of the created node. "
      "A SOP Create (or other compound LOP) as parent builds in its editable "
-     "network; the reply's parent_resolution says where.",
+     "network; the reply's parent_resolution says where. To put existing nodes in a "
+     "subnet, use type 'subnet' with contents: the wires are read back afterwards, and "
+     "it is one undo step.",
      {"type": "object", "properties": {
          "parent": {"type": "string", "description": "Parent node path (e.g. '/stage', '/obj')"},
          "type": {"type": "string", "description": "Node type for the parent's context (e.g. 'camera' in /stage, 'geo' in /obj)"},
          "name": {"type": "string", "description": "Optional node name"},
+         "contents": {"type": "array", "items": {"type": "string"}, "description": "With type 'subnet': paths of existing nodes in one network to move into it, or ['selection'] for all selected nodes"},
      }, "required": ["parent", "type"]},
      False, True, False),
 

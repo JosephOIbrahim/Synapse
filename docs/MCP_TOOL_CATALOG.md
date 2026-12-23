@@ -63,6 +63,7 @@ No parameters.
 | `parent` | string | **yes** | Parent node path (e.g. `/obj`) |
 | `type` | string | **yes** | Node type (e.g. `geo`, `null`) |
 | `name` | string | no | Optional node name |
+| `contents` | array | no | With type `subnet`: paths of existing nodes in one network to move into it, or `selection` for all selected nodes |
 
 ### houdini_delete_node
 | Parameter | Type | Required | Description |

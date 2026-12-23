@@ -13,6 +13,8 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
   faults Houdini does not flag: a missing texture file, a data map read as sRGB, a normal map with no normal
   map node, a bypassed node in the chain, and nodes that never reach the output.
 - **Find.** A node can be found by name or type at any depth.
+- **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step. Every
+  wire is read before and after, and one that no longer arrives, or cannot be confirmed, is named.
 - **Two network editors.** The network on screen that holds your selection is used, not the first one Houdini lists.
 
 ## Unreleased - Solaris setups from a list, and the panel fills its pane

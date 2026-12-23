@@ -285,7 +285,8 @@ SMALL_WINDOW_TEXT.update({
         "Create a node. A SOP Create (or other locked compound LOP) as parent "
         "builds in its editable network; parent_resolution says where.",
         None,
-        {"parent": "Parent network path", "type": "Node type in that context"},
+        {"parent": "Parent network path", "type": "Node type in that context",
+         "contents": "With type subnet: existing nodes to move into it, or ['selection']"},
     ),
     "houdini_delete_node": (
         "Delete a node. Only a node created in this same request can be deleted; "

@@ -122,6 +122,7 @@ class NodeHandlerMixin:
         parent = resolve_param(payload, "parent")
         node_type = resolve_param(payload, "type")
         name = resolve_param(payload, "name", required=False)
+        contents = resolve_param(payload, "contents", required=False)
 
         from .main_thread import run_on_main
 
@@ -130,6 +131,8 @@ class NodeHandlerMixin:
             if parent_node is None:
                 hint = _suggest_children(os.path.dirname(parent))
                 raise NodeNotFoundError(parent, suggestion=hint.strip() if hint else "")
+            if contents:
+                return self._collapse(payload, parent_node, node_type, name, contents)
 
             # A locked asset as the parent: build in its editable network, or
             # unlock it (inside the undo group below), or refuse with the
@@ -240,6 +243,31 @@ class NodeHandlerMixin:
             return result
 
         return run_on_main(_on_main, label="node:_handle_create_node")
+
+    def _collapse(self, payload: Dict, parent_node, node_type, name, contents) -> Dict:
+        """create_node with ``contents``: put existing nodes in a new subnet."""
+        from . import collapse
+        if str(node_type).split("::")[0] != "subnet":
+            raise ValueError("Nothing was changed. contents only works with type 'subnet', not %r."
+                             % node_type)
+        nodes = collapse.resolve(hou.node, parent_node, contents, hou.selectedNodes)
+        home = nodes[0].parent()
+        scope = request_scope.from_payload(payload)
+        if name:
+            # A taken name would be changed by Houdini. A name this request used
+            # before is refused too: the delete rule goes by path, and this
+            # subnet holds the artist's nodes.
+            path = "%s/%s" % (home.path().rstrip("/"), name)
+            if home.node(name) is not None or (scope is not None and scope.covers(path)):
+                raise ValueError("Nothing was changed. The name %r is taken in %s; pick another."
+                                 % (name, home.path()))
+        plan = locked_hda.plan_parent(home, allow_redirect=False, scope=scope)
+        with hou.undos.group("synapse_collapse_to_subnet"), plan.relock_on_failure() as relock:
+            plan.apply()
+            relock.touched()
+            result = collapse.collapse(nodes, name, hou.node)
+        result.update(undo_receipt("synapse_collapse_to_subnet"))
+        return result
 
     def _handle_delete_node(self, payload: Dict) -> Dict:
         """Handle delete_node command."""
