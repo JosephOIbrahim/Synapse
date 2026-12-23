@@ -3999,6 +3999,51 @@ class SynapsePanel(QtWidgets.QWidget):
         self._spatial_remember(text)
         return True
 
+    def _run_report(self):
+        """Read the scene and write the report (panel/report_action). The
+        ``_run_spatial`` pattern without an undo receipt: nothing is changed.
+        Returns True when the read started; a refused send keeps its draft."""
+        from synapse.panel import report_action
+        if getattr(self, "_report_running", False):
+            self._chat.append_system_message(report_action.RUNNING)
+            return False
+        worker = getattr(self, "_worker", None)
+        if (_ACTIVE_PANEL_WORKERS or (worker is not None and worker.isRunning())
+                or getattr(self, "_spatial_running", False) or getattr(self, "_recipe_running", False)):
+            self._chat.append_system_message(report_action.BUSY)
+            return False
+        self._report_running = True
+        self._chat.append_system_message(report_action.READING)
+        launch = getattr(self, "_report_launch", None) or _spatial_launch_default
+        launch(self._report_worker)
+        return True
+
+    def _report_worker(self):
+        """Off the Qt thread: read on Houdini's main thread, write the file here,
+        then show the answer on the Qt thread."""
+        from synapse.panel import report_action
+        from synapse.server.main_thread import run_on_main
+        text = error = None
+        try:
+            text = report_action.make(run_on_main)
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat, never swallowed
+            logger.warning("Scene report: %s", exc)
+            error = report_action.error_text(exc)
+        try:
+            run_on_main(lambda: self._report_done(text, error))
+        except Exception:  # noqa: BLE001 -- the Qt thread never got the result
+            logger.exception("Scene report: the result could not be shown")
+            self._report_running = False
+
+    def _report_done(self, text, error):
+        from synapse.panel import report_action
+        self._report_running = False
+        if error:
+            self._chat.append_system_message(error)
+            return
+        self._chat.append_synapse_message(text, signed=report_action.SIGNED)
+        self._spatial_remember(text + report_action.HISTORY_NOTE, ask=report_action.HISTORY_ASK)
+
     def _spatial_remember(self, text, ask=None):
         """Give the model's history the click as one ask-and-answer pair, so a
         follow-up question can refer to it, and save it as _on_done saves
@@ -4244,6 +4289,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # itself refuses while a task is running; a refused send keeps its draft.
         if _low == "/spatial":
             return bool(self._run_spatial())
+        # A read of the whole scene, with no model turn (panel/report_action).
+        if _low == "/report":
+            return bool(self._run_report())
         if _low == "/build":
             from synapse.scene_recipes.surface import enabled as _recipes_on
             if _recipes_on():

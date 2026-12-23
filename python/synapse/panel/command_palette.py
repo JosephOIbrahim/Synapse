@@ -101,6 +101,7 @@ PANEL_ANSWERED_COMMANDS: frozenset[str] = frozenset({
     "/restore-session",
     "/identify",
     "/spatial",
+    "/report",
     "/build",
 })
 
@@ -143,6 +144,7 @@ _SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/search", "Search nodes, parameters, or assets"),
     ("/identify", "Explain every selected node with an on-canvas bubble (local, zero-token)"),
     ("/spatial", "Measure the camera's move and how close it comes, and draw its path (local, zero-token)"),
+    ("/report", "Scene report: what is in it, what is broken and where, what was not read (local, zero-token)"),
     ("/build", "Pick a light rig, camera, Karma settings, material or SOP import; no model request"),
 ]
 
@@ -157,6 +159,7 @@ PANEL_ROW_ORDER: tuple[str, ...] = (
     "/lookdev-suggestion",
     "/restore-session",
     "/identify",
+    "/report",
     "/spatial",
     "/build",
 )
@@ -169,6 +172,7 @@ PANEL_ROW_TITLES: dict[str, str] = {
     "/identify": "Identify selected nodes",
     # Jev 0.89 over "Draw the camera path" and "Spatial" (10/2).
     "/spatial": "Read the shot and draw the camera path",
+    "/report": "Write a scene report",
     "/build": "Build a Solaris setup",
 }
 

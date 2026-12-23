@@ -217,6 +217,16 @@ def main():
                 and rows["raw_undone"] and rows["bypass_undone"], "rows": rows}
     ask("a shader repair lands, is read back, and one undo takes it back", repair)
 
+    def report():
+        from synapse.panel import report_action
+        text = report_action.make(lambda fn, **_kw: fn())
+        saved = text.rsplit("Full report: `", 1)[-1].rstrip("`")
+        page = open(saved, encoding="utf-8").read()
+        os.remove(saved)
+        return {"pass": "every level" in text and mat.path() + "/rough_tex" in page
+                and page.rstrip().endswith("</html>"), "chat": text}
+    ask("the scene report names the planted faults and says what it did not read", report)
+
     def speed():
         for n in range(200):
             material(library, "mat%03d" % n, folder)

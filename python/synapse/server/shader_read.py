@@ -152,6 +152,7 @@ class Disk:
         self._slow: Set[str] = set()
         self._answers: Dict[str, bool] = {}
         self.unchecked = 0
+        self.unchecked_paths: List[str] = []
 
     def missing(self, path: str) -> bool:
         """True only when the disk answered and nothing is there."""
@@ -164,6 +165,8 @@ class Disk:
         if (root in self._slow or self._spent >= DISK_SECONDS
                 or len(self._answers) >= FILE_CHECK_CAP):
             self.unchecked += 1
+            if len(self.unchecked_paths) < FILE_CHECK_CAP:
+                self.unchecked_paths.append(path)
             return False
         began = self._clock()
         if _TILE_TOKEN.search(path):

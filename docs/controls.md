@@ -17,6 +17,7 @@
 | Tidy each build | Organise after each build, in More. Off until you turn it on. It adds notes to your scene, and the model can read them. |
 | Read what a button does | Press and hold it. Holding does not click, except on Stop. |
 | Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
+| Get a written report on the scene | Send `/report`. It lists what is broken and where, and what was not read, and saves a page you can open or print. No model call; nothing in the scene changes. |
 | Ask what SYNAPSE remembers about this scene | Ask in plain words. It reads this scene's saved notes first, and it says the answer is recalled, not measured again. |
 | Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs beside Cloud relay. [Import flow and limits](architecture/overview.md#world-labs-import). |
 | Connect the SideFX help library | Follow [Build and connect](studio/SIDEFX_LIBRARY.md#build-and-connect); Scout searches the published local index. |

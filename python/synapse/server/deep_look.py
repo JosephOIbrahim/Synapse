@@ -39,15 +39,20 @@ class Look:
     """One inspect_scene call's reading of every level.
 
     ``node_issues`` is introspection's per-node read; ``report_issue`` receives
-    ``(node, issues)`` for each node that has a problem."""
+    ``(node, issues)`` for each node that has a problem. ``seen`` receives
+    ``(node, is it inside a locked asset, has it yet to cook)`` for every node
+    read; ``name_cap`` is how many unread places are named."""
 
     def __init__(self, root: Any, node_issues: Callable[[Any], Issues],
                  report_issue: Callable[[Any, Issues], None], find: Any = None,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic,
+                 seen: Optional[Callable[[Any, bool, bool], None]] = None, name_cap: int = NAMED_CAP):
         self._root = root
         self._node_issues = node_issues
         self._report = report_issue
         self._clock = clock
+        self._seen = seen
+        self._name_cap = name_cap
         self.find = "" if find is None else str(find).strip()
         self._needle = self.find.casefold()
         self._disk = shader_read.Disk(clock)
@@ -73,12 +78,16 @@ class Look:
         """Read ``node``; True when it has a problem."""
         self.nodes += 1
         issues = self._node_issues(node)
+        waiting = False
         try:
             # A shader node is read when its library cooks; the library counts for it.
             if node.needsToCook() is True and not shader_read.is_vop(node):
                 self.uncooked += 1
+                waiting = True
         except Exception as exc:  # noqa: BLE001 -- not every node type has it
             _log.debug("deep_look: cook state: %s", exc)
+        if self._seen is not None:
+            self._seen(node, False, waiting)
         self._match(node)
         if issues["warnings"] or issues["errors"]:
             self.houdini += 1
@@ -136,7 +145,7 @@ class Look:
             elif self._clock() > deadline:
                 self.stopped = "time limit"
             if self.stopped:
-                self.unread = [entry[0].path() for entry in list(queue)[:NAMED_CAP]]
+                self.unread = [entry[0].path() for entry in list(queue)[:self._name_cap]]
             return bool(self.stopped)
 
         while self._pending:
@@ -162,6 +171,8 @@ class Look:
             tick()
             self.deeper += 1
             self.nodes += 1
+            if self._seen is not None:
+                self._seen(node, True, False)
             self._match(node)
             issues = self._node_issues(node)
             if issues["errors"]:

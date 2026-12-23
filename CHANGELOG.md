@@ -16,6 +16,9 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 - **Fix it.** Ask for the fix and SYNAPSE sets a data map to that node's raw setting, or switches a bypassed
   node back on, then runs the checks again and says whether the fault is gone. One undo step. A missing
   normal map node is reported, not fixed: the network does not say if the texture is a normal map or a height.
+- **Scene report.** Send `/report` for a written report: what is in the scene, what is broken and where, and
+  what was not read. Houdini's own errors and SYNAPSE's checks are listed apart. No model writes it. The full
+  page is saved in `~/.synapse/reports`, outside the show's folders.
 - **Find.** A node can be found by name or type at any depth.
 - **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step. Every
   wire is read before and after, and one that no longer arrives, or cannot be confirmed, is named.
