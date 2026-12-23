@@ -312,6 +312,9 @@ class _FakeParm:
             raise RuntimeError("parm rejected: %s" % self.name)
         self.sets.append(value)
 
+    def pressButton(self):
+        self.sets.append("pressed")
+
 
 class _FakeNode:
     def __init__(self, type_name, name):
@@ -439,6 +442,33 @@ def test_all_parms_landing_claims_created_with_empty_misses(tmp_path, monkeypatc
     assert result["status"] == "created"
     assert result["parms_missed"] == []
     assert result["critical_parms_missed"] == []
+
+
+def test_the_resolution_menu_is_pressed_before_the_height_is_set(tmp_path, monkeypatch):
+    """Houdini keeps the height locked to the camera until the menu's callback runs."""
+    nodes = _compose_env(monkeypatch, tmp_path)
+    order = []
+
+    class Parm(_FakeParm):
+        def set(self, value):
+            order.append((self.name, value))
+
+        def pressButton(self):
+            order.append((self.name, "pressed"))
+
+    make = t.sc.create_lop
+    monkeypatch.setattr(t.sc, "create_lop", lambda stage, kind, name: _with_parms(make(stage, kind, name), Parm))
+    t.build_karma_xpu_shot(types.SimpleNamespace(layoutChildren=lambda: None), shot="r027",
+                           layer_dir=tmp_path.as_posix(), resolution=(1080, 1920), verify=False)
+    assert nodes
+    steps = [step for step in order if step[0].startswith(("res_", "resolution"))]
+    assert steps == [("res_mode", "manual"), ("res_mode", "pressed"),
+                     ("resolutionx", 1080), ("resolutiony", 1920)]
+
+
+def _with_parms(node, kind):
+    node.parm = lambda name: node._parms.setdefault(name, kind(name))
+    return node
 
 
 # ---------------------------------------------------------------------------

@@ -313,7 +313,7 @@ def test_a_value_that_stays_locked_fails_the_build_and_names_it(hou, handler, mo
 
 
 @pytest.mark.parametrize("raw, asked, text", [
-    ("hou.frame() * 2", 0, "hou.frame() * 2"), ("bezier", 0, "bezier"), ("bezier()", 1, "2 keys: a b")])
+    ("hou.frame() * 2", 0, "hou.frame() * 2"), ("bezier", 0, "bezier"), ("bezier()", 1, "2 keys: a; b")])
 def test_only_an_animated_parm_is_asked_for_its_keys(raw, asked, text):
     from types import SimpleNamespace
 
@@ -324,3 +324,19 @@ def test_only_an_animated_parm_is_asked_for_its_keys(raw, asked, text):
                            keyframes=lambda: calls.append(1) or keys,
                            parmTemplate=lambda: SimpleNamespace(type=lambda: "parmTemplateType.Float"))
     assert reader._authored(parm) == text and len(calls) == asked
+
+
+def test_a_key_is_named_by_its_frame_and_value():
+    from types import SimpleNamespace
+
+    from synapse.scene_recipes import reader
+    code = "# Code for a keyframe.\nhou_keyframe = hou.Keyframe()\nhou_keyframe.setTime(0.95)\n"
+    key = SimpleNamespace(asCode=lambda: code, frame=lambda: 24.0, value=lambda: 1.5)
+    assert reader._key(key).startswith("frame 24 = 1.5 (hou_keyframe") and "#" not in reader._key(key)
+
+
+def test_two_long_values_that_differ_at_the_end_are_not_shown_as_the_same_text():
+    from synapse.scene_recipes import reader
+    now, was = reader._two("a" * 400 + " new", "a" * 400 + " old")
+    assert now != was and "new" in now and "old" in was
+    assert reader._two(None, "x") == ("at its default", '"x"')

@@ -254,6 +254,7 @@ def install_footer(panel, column=None):
     # of them keeps the rest; Render alone is the 9/30 full-width row.
     tail = tuple(control for control in (getattr(panel, "_identify_btn", None),
                                          getattr(panel, "_flow_btn", None),
+                                         getattr(panel, "_build_btn", None),
                                          getattr(panel, "_render_btn", None))
                  if control is not None)
     footer = FooterViewport(controls, scale=panel._chrome_scale, tail=tail or None)

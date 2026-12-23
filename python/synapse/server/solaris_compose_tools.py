@@ -314,6 +314,10 @@ def build_karma_xpu_shot(
     if not engine_set:
         critical_missed.append("engine")
     _set(krs, "camera", cam_prim, parms_missed)
+    # A new node computes the height from the camera and keeps it locked until
+    # the resolution menu's own callback has run (22.0.508).
+    if _set(krs, "res_mode", "manual", parms_missed):
+        krs.parm("res_mode").pressButton()
     _set(krs, "resolutionx", int(resolution[0]), parms_missed)
     _set(krs, "resolutiony", int(resolution[1]), parms_missed)
     # M2-D: keep $HIP unexpanded + add $F4 -- a pre-expanded token-free

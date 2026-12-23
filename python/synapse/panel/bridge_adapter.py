@@ -550,6 +550,11 @@ def execute_through_bridge(
     elif tool_name == "synapse_light_by_role":
         from synapse.server.handlers_light_role import UNDO_LABEL as _LIGHT_UNDO
         summary = _LIGHT_UNDO.split(": ", 1)[-1]
+    elif tool_name == "synapse_solaris_build_graph" and "recipe_ticket" in payload:
+        # The artist's pick from the panel's list: the step is named after it.
+        from synapse.scene_recipes.library import get as _recipe
+        found = _recipe(payload.get("recipe"))
+        summary = found.title if found else "Solaris setup"
     op = Operation(
         agent_id=agent_id,
         operation_type=op_type,

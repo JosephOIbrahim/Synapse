@@ -120,7 +120,7 @@ def saved(monkeypatch):
 
 def test_spatial_is_panel_answered_and_appears_exactly_once():
     assert "/spatial" in PANEL_ANSWERED_COMMANDS
-    assert PANEL_ROW_ORDER[-1] == "/spatial"
+    assert PANEL_ROW_ORDER[-2] == "/spatial"
     assert PANEL_ROW_TITLES["/spatial"] == "Read the shot and draw the camera path"
     rows = [r for r in _load_entries() if r.get("send") == "/spatial"]
     assert len(rows) == 1, rows

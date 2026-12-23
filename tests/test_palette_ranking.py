@@ -96,13 +96,14 @@ def test_empty_query_returns_every_row_untouched():
     assert rank_rows("", rows) is not rows      # a copy, never the caller's list
 
 
-def test_the_five_panel_answered_commands_are_marked_at_the_one_build_path():
+def test_the_panel_answered_commands_are_marked_at_the_one_build_path(monkeypatch):
     """One registry: the literals the panel intercepts are declared once."""
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
     from synapse.panel.command_palette import build_palette_entries
 
     assert PANEL_ANSWERED_COMMANDS == frozenset({
         "/render", "/events", "/saved-recipes", "/lookdev-suggestion",
-        "/restore-session", "/identify", "/spatial"})
+        "/restore-session", "/identify", "/spatial", "/build"})
     marked = {e.command for e in build_palette_entries(force_rebuild=True)
               if getattr(e, "panel_answered", False)}
     # AMENDED BY DECLARATION (PNL-L3B). L3a asserted
@@ -160,9 +161,10 @@ def test_refilter_ranks_through_the_shared_scorer():
     assert seen["rows"] == rows
 
 
-def test_exactly_five_palette_sends_are_still_literals():
+def test_only_panel_answered_palette_sends_are_still_literals(monkeypatch):
     """PNL-L3B (2): every other listed command became a prompt or was
     dropped, and each decision is declared in ONE of the three tables."""
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
     from synapse.panel.command_palette import (
         COMMAND_PROMPTS, DROPPED_COMMANDS, PANEL_ROW_ORDER, PANEL_ROW_TITLES,
         _SLASH_COMMANDS, build_palette_entries,

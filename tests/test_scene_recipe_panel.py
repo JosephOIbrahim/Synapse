@@ -52,6 +52,7 @@ def panel(claude_worker_module, monkeypatch, tmp_path):  # noqa: F811
     graph = stand_in.install(monkeypatch, hou)
     handler = type("H", (graph.SolarisGraphMixin,), {})()
     monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
+    monkeypatch.setenv("SYNAPSE_RECIPES_BY_MODEL", "1")
     monkeypatch.setenv("SYNAPSE_USAGE_LEDGER", str(tmp_path / "turns.jsonl"))
 
     class Panel:

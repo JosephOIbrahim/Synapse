@@ -1682,6 +1682,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._converse_stack = QtWidgets.QStackedWidget()
         self._converse_stack.addWidget(self._chat)              # page 0: chat
         self._converse_stack.addWidget(self._build_hda_form())  # page 1: Build HDA
+        self._recipe_picker = None                              # page 2, on first use
         # Vertical IGNORED: the stack lives off its stretch factor, not its
         # pages' size hints — otherwise the chat/HDA-form hints manufacture a
         # layout deficit that compresses the 132px composer even in tall panes.
@@ -2251,7 +2252,7 @@ class SynapsePanel(QtWidgets.QWidget):
         overflow caps the composer, headroom relaxes the cap. The artist's
         height is preserved for the next tall dock (L6)."""
         inp = getattr(self, "_input", None)
-        if inp is None or not inp._height_settled:
+        if inp is None or not inp._height_settled or inp.parentWidget().isHidden():
             return
         lay = self.layout()
         # Live-found 2026-09-05: the old "relax by the room below the
@@ -3054,10 +3055,11 @@ class SynapsePanel(QtWidgets.QWidget):
         return page
 
     def _set_direct_view(self, view):
-        """Toggle Direct's inner surface: the chat (0) or the Build-HDA form (1).
+        """Toggle Direct's inner surface: the chat (0), the Build-HDA form (1) or
+        the setup list (2, made by _open_recipes).
         Build HDA is no longer a top-level face — it lives inside Direct (⌘K too)."""
         if hasattr(self, "_converse_stack"):
-            self._converse_stack.setCurrentIndex(1 if view == "hda" else 0)
+            self._converse_stack.setCurrentIndex({"hda": 1, "recipes": 2}.get(view, 0))
         self._set_face("direct")   # the HDA form lives on the Direct surface
 
     # ------------------------------------------------------- tab controller
@@ -3227,6 +3229,15 @@ class SynapsePanel(QtWidgets.QWidget):
         self._render_btn = c.Button("Render", variant="ghost")
         self._render_btn.setToolTip("Prepare a saved scene, render with TOPs and return to recent jobs")
         self._render_btn.clicked.connect(self._open_render_workspace)
+        # Build opens the list of Solaris setups SYNAPSE builds itself.
+        from synapse.scene_recipes.surface import enabled as _recipes_on
+        self._build_btn = None
+        if _recipes_on():
+            self._build_btn = c.Button("Build", variant="ghost")
+            self._build_btn.setAccessibleName("Build a Solaris setup")
+            self._build_btn.setToolTip("Pick a light rig, camera, Karma settings, material or SOP "
+                                       "import. SYNAPSE builds it and checks it. No model request.")
+            self._build_btn.clicked.connect(self._open_recipes)
         from synapse.panel.inset_footer import install_footer
         install_footer(self, col)
         self._refresh_identify_enabled()
@@ -3450,6 +3461,9 @@ class SynapsePanel(QtWidgets.QWidget):
         organise.toggled.connect(self._set_organise_builds)
         # Build HDA: the form is unchanged; only the way in moved (BC-1).
         menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
+        from synapse.scene_recipes.surface import enabled as _recipes_on
+        if _recipes_on():
+            menu.addAction("Build a Solaris setup…", self._open_recipes)
         menu.addAction("Saved lookdev suggestion…", self._open_lookdev_suggestion)
         menu.addAction("Selected network…", self._open_selection_inspector)
         # BC-2: the rail's chrome reads here. Commands names the ACTUAL bound
@@ -3985,26 +3999,100 @@ class SynapsePanel(QtWidgets.QWidget):
         self._spatial_remember(text)
         return True
 
-    def _spatial_remember(self, text):
+    def _spatial_remember(self, text, ask=None):
         """Give the model's history the click as one ask-and-answer pair, so a
-        follow-up question can refer to the path, and save it as _on_done saves
-        a turn. Skipped when the history does not end on an answer: two user
+        follow-up question can refer to it, and save it as _on_done saves
+        a turn. ``ask`` and ``text`` are kept as given for another panel action.
+        Skipped when the history does not end on an answer: two user
         messages in a row are not a conversation a provider accepts."""
-        from synapse.panel import spatial_action
+        if ask is None:
+            from synapse.panel import spatial_action
+            ask, text = spatial_action.HISTORY_ASK, text + spatial_action.HISTORY_NOTE
         messages = getattr(self, "_messages", None)
         if messages is None:
             return
         if messages and messages[-1].get("role") != "assistant":
-            logger.debug("Spatial: history does not end on an answer; click not recorded")
+            logger.debug("the history does not end on an answer; the panel's action was not recorded")
             return
-        messages.append({"role": "user", "content": spatial_action.HISTORY_ASK})
-        messages.append({"role": "assistant", "content": text + spatial_action.HISTORY_NOTE})
+        messages.append({"role": "user", "content": ask})
+        messages.append({"role": "assistant", "content": text})
         try:
             from synapse.server import session_store as _session_store
             _session_store.save_conversation_pinned(
                 messages, getattr(self, "_conversation_path", None))
         except Exception as exc:  # noqa: BLE001 -- persistence is best-effort, as in _on_done
-            logger.debug("Spatial: conversation not saved: %s", exc)
+            logger.debug("conversation not saved: %s", exc)
+
+    # -- the setup list (panel/recipe_picker.py) --------------------------
+    def _open_recipes(self):
+        """Show the list of setups in the chat's place."""
+        if self._recipe_picker is None:
+            from synapse.panel.recipe_picker import RecipePicker
+            self._recipe_picker = RecipePicker(self._chrome_scale, self.property("density") or "standard")
+            self._recipe_picker.build_requested.connect(self._run_recipe)
+            self._recipe_picker.closed.connect(lambda: self._set_direct_view("chat"))
+            self._converse_stack.addWidget(self._recipe_picker)
+            self._converse_stack.currentChanged.connect(self._give_the_list_room)
+        self._recipe_picker.refresh()
+        self._set_direct_view("recipes")
+
+    def _give_the_list_room(self, _index=None):
+        """The list has its own fields and Build button, so it takes the prompt's room."""
+        listed = self._converse_stack.currentWidget() is self._recipe_picker
+        self._input.parentWidget().setVisible(not listed)
+        self._fit_composer_to_pane()
+
+    def _run_recipe(self, recipe_id, given, parent):
+        """Build the artist's pick. Same threading and refusals as the Spatial click."""
+        from synapse.panel import recipe_action, turn_revert
+        worker = getattr(self, "_worker", None)
+        why = (recipe_action.RUNNING if getattr(self, "_recipe_running", False) else
+               recipe_action.BUSY if _ACTIVE_PANEL_WORKERS or getattr(self, "_spatial_running", False)
+               or (worker is not None and worker.isRunning()) else None)
+        if why:
+            self._recipe_picker.say(why)
+            return False
+        self._hide_turn_receipt()
+        self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
+        self._turn_undo_after = None
+        self._turn_revert_held = False
+        self._recipe_running = True
+        self._recipe_picker.set_building(True)
+        launch = getattr(self, "_recipe_launch", None) or _spatial_launch_default
+        launch(lambda: self._recipe_worker(recipe_id, given, parent))
+        return True
+
+    def _recipe_worker(self, recipe_id, given, parent):
+        """Off the Qt thread: run the build, then hand its receipt to the Qt thread."""
+        from synapse.panel import recipe_action
+        call = getattr(self, "_recipe_call", None) or recipe_action.call_recipe
+        run_on_main = getattr(self, "_recipe_run_on_main", None) or _identify_run_on_main_default
+        try:
+            result, error = call(recipe_id, given, parent)
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("Recipe: the build call raised")
+            result, error = None, "%s: %s" % (type(exc).__name__, exc)
+        try:
+            run_on_main(lambda: self._recipe_done(recipe_id, given, parent, result, error))
+        except Exception:  # noqa: BLE001 -- the Qt thread never got the result
+            logger.exception("Recipe: the receipt could not be shown")
+            self._recipe_running = False
+
+    def _recipe_done(self, recipe_id, given, parent, result, error):
+        from synapse.panel import recipe_action, turn_revert
+        from synapse.panel.history_view import receipt_block
+        self._recipe_running = False
+        self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
+        self._recipe_picker.set_building(False)
+        text, outcome, changed = recipe_action.outcome(recipe_id, parent, result, error)
+        if outcome == "refused":        # nothing was written: the fields stay, with the reason
+            self._recipe_picker.say_refusal(result["receipt"])
+            return
+        self._chat.append_synapse_message(text, signed=recipe_action.SIGNED)
+        self._set_direct_view("chat")
+        if changed:
+            self._show_turn_receipt(1)
+        self._spatial_remember([receipt_block(text, outcome)], ask=recipe_action.asked(recipe_id, given))
 
     def _open_selection_inspector(self):
         from .selection_inspector import SelectionInspectorDialog
@@ -4156,6 +4244,11 @@ class SynapsePanel(QtWidgets.QWidget):
         # itself refuses while a task is running; a refused send keeps its draft.
         if _low == "/spatial":
             return bool(self._run_spatial())
+        if _low == "/build":
+            from synapse.scene_recipes.surface import enabled as _recipes_on
+            if _recipes_on():
+                self._open_recipes()
+                return True
         if _ACTIVE_PANEL_WORKERS:
             self._chat.append_system_message(self._busy_message())
             return False

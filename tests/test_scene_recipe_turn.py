@@ -22,6 +22,7 @@ def hou(monkeypatch):
     hou = stand_in.scene()
     graph = stand_in.install(monkeypatch, hou)
     monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
+    monkeypatch.setenv("SYNAPSE_RECIPES_BY_MODEL", "1")
     hou.call = lambda **payload: type("H", (graph.SolarisGraphMixin,), {})()._handle_solaris_build_graph(payload)
     return hou
 

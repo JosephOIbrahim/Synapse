@@ -2,7 +2,15 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## Unreleased - The panel fills its pane
+## Unreleased - Solaris setups from a list, and the panel fills its pane
+
+- **Solaris setups, off by default** (`SYNAPSE_SCENE_RECIPES=1`). Pick a light rig, camera, Karma
+  settings, material or SOP import from a list in the panel. SYNAPSE builds it without a model request,
+  as one undo step, then reads the scene and says what it made, what it checked and what is still open.
+  With the switch on, other turns that change the scene end with a list of what changed.
+  See [docs/SCENE_RECIPES.md](docs/SCENE_RECIPES.md).
+- **Karma shots keep the height you ask for.** The shot builder set the height while Houdini still kept
+  it locked to the camera, so a portrait shot came out landscape. Found and fixed on 22.0.508.
 
 - **Full width.** The header, chat, turn receipt, prompt and navigation span the whole pane at any
   width and still share both edges. 5.105.9 held them in one centred column, so a wide pane showed

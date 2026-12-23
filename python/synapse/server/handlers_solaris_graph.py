@@ -1135,11 +1135,11 @@ class SolarisGraphMixin:
         if not HOU_AVAILABLE:
             raise HoudiniUnavailableError()
 
-        # 5.106: SYNAPSE builds these recipes and writes the receipt itself.
-        # Off unless SYNAPSE_SCENE_RECIPES is set.
+        # 5.106: SYNAPSE builds these recipes and writes the receipt itself. Off
+        # unless SYNAPSE_SCENE_RECIPES is set, and then only for the artist's own pick.
         if os.environ.get("SYNAPSE_SCENE_RECIPES"):
             from ..scene_recipes import surface as scene_recipes
-            if scene_recipes.enabled():
+            if scene_recipes.admitted(payload):
                 from ..scene_recipes.turn import run_call
                 answered = run_call(hou, self, scene_recipes.BUILD_TOOL, payload)
                 if answered is not None:

@@ -47,6 +47,21 @@ def _quote(text: Any) -> str:
     return '"%s"' % (flat if len(flat) <= _FOUND_CHARS else flat[:_FOUND_CHARS - 1] + "…")
 
 
+def _two(now, was) -> tuple[str, str]:
+    """Two different values, each short, and never clipped to the same words."""
+    if now is None or was is None:
+        return tuple("at its default" if v is None else _quote(v) for v in (now, was))
+    if _quote(now) == _quote(was):
+        same = 0
+        for a, b in zip(now, was):
+            if a != b:
+                break
+            same += 1
+        start = max(0, same - 20)
+        now, was = ("…" + v[start:] for v in (now, was))
+    return _quote(now), _quote(was)
+
+
 def _names(items) -> str:
     items = [str(i) for i in items]
     more = len(items) - NAMED
@@ -137,6 +152,21 @@ def scene_facts(hou, parent: str, prim_paths=(), sources=()) -> SceneFacts:
     if display is not None:
         facts.update(_stage_facts(hou, display, prim_paths))
     return SceneFacts(**facts)
+
+
+def stage_prims(hou, parent: str) -> tuple[PrimFact, ...] | None:
+    """What the display node composes, for a list to pick from. None: not readable."""
+    try:
+        display, known = _display(hou.node(parent))
+        if not known:
+            return None
+        if display is None:
+            return ()
+        return tuple(PrimFact(str(p.GetPath()), str(p.GetTypeName()))
+                     for p in _walk(_stage(hou.node(display)).Traverse()))
+    except Exception:  # noqa: BLE001 -- the field can still be typed
+        logger.debug("stage prims", exc_info=True)
+        return None
 
 
 def _category(network):
@@ -642,8 +672,19 @@ def _authored(parm) -> str | None:
     if _CURVE.match(raw):
         keys = parm.keyframes()
         if len(keys) > 1:
-            return "%d keys: %s" % (len(keys), " ".join(k.asCode() for k in keys))
+            return "%d keys: %s" % (len(keys), "; ".join(map(_key, keys)))
     return raw
+
+
+def _key(key) -> str:
+    """One key as "frame 24 = 1.5", then whatever else its code sets, comments left out."""
+    lines = [line.strip() for line in key.asCode().splitlines()]
+    code = " ".join(line for line in lines if line and not line.startswith("#"))
+    try:
+        return "frame %g = %g (%s)" % (key.frame(), key.value(), code)
+    except Exception:  # noqa: BLE001 -- an expression key has no value
+        logger.debug("key", exc_info=True)
+        return code
 
 
 def diff(before: NetSnapshot, after: NetSnapshot) -> tuple[Change, ...]:
@@ -732,7 +773,7 @@ def _node_changes(path, old, new, moved):
             was, now = old.parms.get(name), new.parms.get(name)
             if was != now:
                 yield Change("parm", path, "%s is %s, was %s" % (
-                    name, *("at its default" if v is None else _quote(v) for v in (now, was))))
+                    name, *_two(now, was)))
 
 
 def _end(wire) -> str:

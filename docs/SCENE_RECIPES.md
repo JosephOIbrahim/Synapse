@@ -1,21 +1,24 @@
 # Scene recipes and receipts (5.106)
 
-The model picks a recipe and fills in typed values. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
+The artist picks a recipe from a list in the panel and fills in its fields. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
 
-**Status: built and wired into the panel, not yet run in Houdini.** Off unless `SYNAPSE_SCENE_RECIPES=1`.
+**Status:** all five recipes build and undo in Houdini 22.0.508, run without its window. The list in the panel is tested with a stand-in scene only. Off unless `SYNAPSE_SCENE_RECIPES=1`.
+
+**Why a list.** The local model was to pick the recipe. It failed the [choosing test](../harness/choosing/README.md), and fell short again on practice cases after clearer wording: too few right, and it built setups nobody asked for. Letting a model start recipes needs `SYNAPSE_RECIPES_BY_MODEL=1` as well.
 
 ## Who owns what
 
 | Module (`python/synapse/scene_recipes/`) | Job |
 |---|---|
 | `contract.py` | Shared shapes. Start here |
-| `values.py` | Checks the model's values against each recipe's slots |
+| `values.py` | Checks the given values against each recipe's slots |
 | `library.py`, `rigging.py`, `one_node.py`, `appending.py` | The five recipes. Pure: scene facts in, build plan out |
 | `engine.py` | Builds a plan as one undo step, cleans up after a failure |
 | `reader.py` | Reads the scene: facts before, evidence after |
 | `receipt.py` | Writes the closing text from what the reader judged |
-| `surface.py` | The switch and the tool text, in both shapes the choosing test compares |
-| `panel_turn.py` | What the panel's worker calls: offers the recipes, closes a recipe turn, reads other turns back |
+| `surface.py` | The switches, the artist's ticket, and the tool text in both shapes the choosing test compares |
+| `panel_turn.py` | What the panel's worker calls: reads turns back, and serves a model that may start recipes |
+| `panel/recipe_picker.py`, `panel/recipe_action.py` | The list, its fields, and the call it makes |
 | `turn.py` | One call from start to finish. Called at the top of `_handle_solaris_build_graph` when the switch is on |
 
 ## Rules
@@ -28,29 +31,41 @@ The model picks a recipe and fills in typed values. SYNAPSE checks the scene, bu
 6. **Parameter names come from evidence.** `tests/fixtures/scene_recipes_h22_parms.json` holds the names, defaults and menus the shipped catalogue has for Houdini 22.0.508. The stand-in used in tests rejects any other name or menu item. It cannot vouch for cook behaviour: that needs the Houdini run.
 7. **Neutral examples only** in code, tests and commit notes.
 8. **A new node that reports an error fails the build.** It is taken back out, so it never stays displayed over the artist's scene.
-9. **The turn ends when the scene changed or may have.** After a refusal or a proven clean-up the model may try again.
+9. **The turn ends when the scene changed or may have.** After a refusal or a proven clean-up the artist, or the model where it is allowed to, may try again.
+10. **Only the artist's click starts a recipe.** The list puts a random one-use ticket in the call. The build tool ignores a recipe name without one, so a model cannot start one by naming it.
 
 ## In the panel
 
-All of it is behind the switch, in `panel/claude_worker.py`.
+**The list.** Build in the footer, "Build a Solaris setup…" in the lightning menu, or `/build`. It takes the chat's place, and the prompt's, until a build is done or you go back.
 
-- **The model sees the recipes** inside `synapse_solaris_build_graph` (shape A). They are added after the roster is fitted to the model's window. The choosing test can still move them to their own tool, which would also need a dispatch entry.
-- **A recipe turn ends at its receipt.** Calls after it in the same reply do not run, and the receipt names them. A lost reply ends the turn too, so nothing is built twice.
-- **Any other turn that may change the scene** is read before its first change and after its reply. The receipt follows the reply, with a line saying the reply is the model's own and was not checked. It comes after, not before, because the reply is on screen while the model writes it.
+- Prim fields list what is on the stage and can be typed. An empty field uses what its grey text says.
+- The build runs through the panel's own executor: one undo step, with its integrity record. No model request is made.
+- A refusal stays on the form with its reason, and nothing was written. A build closes the form and puts the receipt in the chat.
+- It waits while a model turn or another build runs.
+- If no receipt comes back, the chat says the build is not confirmed. It never says it worked.
+
+**Other turns.** In `panel/claude_worker.py`, behind the same switch.
+
+- **Any turn that may change the scene** is read before its first change and after its reply. The receipt follows the reply, with a line saying the reply is the model's own and was not checked. It comes after, not before, because the reply is on screen while the model writes it.
 - If the scene cannot be read, the panel says "Not checked". A stopped turn, or one that ends in an error, gets no receipt.
 - The receipt lists every change between the two readings, the artist's own included. Each reading stops after 1 second or 2,000 nodes and then says it is partial.
 - The model is never sent a receipt as its own words (`history_view.receipt_block`).
 
-## What only a Houdini 22 run can settle
+**With `SYNAPSE_RECIPES_BY_MODEL=1` too.**
 
-Check these first; the stand-in cannot.
+- **The model sees the recipes** inside `synapse_solaris_build_graph` (shape A). They are added after the roster is fitted to the model's window. The choosing test can still move them to their own tool, which would also need a dispatch entry.
+- **A recipe turn ends at its receipt.** Calls after it in the same reply do not run, and the receipt names them. A lost reply ends the turn too, so nothing is built twice.
 
-1. **`performUndo` inside an open undo group.** It raises there (settled, 22.0.508), so nothing in a build may count on it. The engine's clean-up does not.
-2. One Ctrl+Z removes a build made inside the panel's group. Destroying nodes puts the display flag back cleanly.
-3. The render node offers Karma XPU. Its renderer menu is filled at run time, so the catalogue lacks it. The recipe leaves it alone and says so.
-4. A Material Library turns the bare surface shader into `/materials/<name>`.
-5. SOP Import honours `pathprefix`. Geometry under a mesh or material does not draw.
-6. Karma settings (read in 22.0.508): the height stays locked until the resolution menu's callback runs, and the engine lands on the stage as `husk:default_delegate`. Confirm the recipe builds with both.
-7. Dome light orientation on a Z-up stage. New nodes do not land on top of the displayed one.
-8. Light size and normalize, camera aperture, clipping and 16:9 aspect, rotate order.
-9. Snapshot speed. `isAtDefault` and `rawValue` do not evaluate (22.0.508); `keyframes()` does, so the reader asks it only about animated values. Confirm that an animated value's raw text is its curve function, such as `bezier()`.
+## Settled in Houdini 22.0.508, without its window
+
+- All five recipes build, meet their checks and undo in one step.
+- `performUndo` raises inside an open undo group. The engine's clean-up does not use it.
+- Karma settings: the height stays locked until the resolution menu's callback runs, and the engine lands on the stage as `husk:default_delegate`. Both engines build at landscape, portrait and square sizes.
+- `isAtDefault` and `rawValue` do not evaluate; `keyframes()` does. An animated value's raw text is its curve function, such as `bezier()`, so only those are asked for keys.
+
+## Still open
+
+1. The list on screen: a build, the Ctrl+Z key, a refusal, a short pane.
+2. Whether the render node renders with Karma XPU. The recipe leaves its renderer alone and says so.
+3. Dome light orientation on a Z-up stage.
+4. How long a reading takes in a heavy scene.

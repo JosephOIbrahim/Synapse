@@ -1,13 +1,17 @@
-"""The tool text the model sees, in the two shapes the choosing test compares.
+"""The switches, the artist's ticket, and the tool text a model would see.
 
-Both are written from ``library.RECIPES``. Keep it short: the seat model has a
-16k-token window, and every character here is sent with every request.
+The artist picks a recipe from the panel's list. The local model failed the
+choosing test (harness/choosing/README.md), so it is offered recipes only when
+``SYNAPSE_RECIPES_BY_MODEL`` is set as well. The text for that, in the two
+shapes the test compares, is written from ``library.RECIPES``. Keep it short:
+the seat model has a 16k-token window.
 """
 from __future__ import annotations
 
 import copy
 import json
 import os
+import secrets
 from typing import Any, Mapping
 
 from ..core.request_scope import SCOPE_ARG
@@ -18,6 +22,10 @@ from .values import is_node_path, shown
 BUILD_TOOL = "synapse_solaris_build_graph"
 RECIPE_TOOL = "synapse_build_recipe"
 ENV_VAR = "SYNAPSE_SCENE_RECIPES"
+MODEL_ENV_VAR = "SYNAPSE_RECIPES_BY_MODEL"
+#: The build tool's argument that carries the artist's ticket.
+TICKET = "recipe_ticket"
+_tickets: set = set()       # issued by the panel's list, each good for one build
 _VALUES = {BUILD_TOOL: "recipe_values", RECIPE_TOOL: "values"}
 #: When a recipe is the wrong tool: the rules in harness/choosing/README.md, in short.
 _ONLY_NEW = ("Only for something new: to change what is already there, set its parameters. "
@@ -28,8 +36,37 @@ _INSTEAD = {"houdini_create_material": ("material", "This does not assign it. Fo
 _EMPTY = (None, "", [], {}, False)
 
 
+def _on(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "on")
+
+
 def enabled() -> bool:
-    return os.environ.get(ENV_VAR, "").strip().lower() in ("1", "true", "on")
+    return _on(ENV_VAR)
+
+
+def by_model() -> bool:
+    """Whether a model may start a recipe itself."""
+    return enabled() and _on(MODEL_ENV_VAR)
+
+
+def issue_ticket() -> str:
+    """One artist's click. A model cannot guess it, so only the list starts a recipe."""
+    ticket = secrets.token_hex(16)
+    _tickets.add(ticket)
+    return ticket
+
+
+def withdraw(ticket: str) -> None:
+    _tickets.discard(ticket)
+
+
+def admitted(payload: Mapping[str, Any]) -> bool:
+    """Whether this call to the build tool may start a recipe. Uses up its ticket."""
+    ticket = payload.get(TICKET)
+    if isinstance(ticket, str) and ticket in _tickets:
+        _tickets.discard(ticket)
+        return enabled()
+    return by_model()
 
 
 def _slot_text(slot) -> str:
@@ -120,7 +157,7 @@ def parse_call(tool_name: str, tool_input: Any) -> "tuple[str, dict, str] | Refu
                        "The call did not name a recipe.", "Recipes: %s." % ", ".join(RECIPES))
     # An empty extra asks for nothing. Any other one would change the recipe.
     extra = sorted(str(k) for k, v in tool_input.items()
-                   if k not in ("recipe", values_key, "parent", SCOPE_ARG) and not _is_empty(v))
+                   if k not in ("recipe", values_key, "parent", SCOPE_ARG, TICKET) and not _is_empty(v))
     if extra:
         return Refusal("call.extras", "A recipe cannot be combined with %s." % ", ".join(extra),
                        "Send only recipe, %s and parent." % values_key)

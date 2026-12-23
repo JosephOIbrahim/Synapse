@@ -310,6 +310,9 @@ class _RecParm:
     def set(self, v):
         self._log.append(self._key + (v,))
 
+    def pressButton(self):
+        """The menu's own callback."""
+
 
 def _fake_pxr(monkeypatch):
     class _FakeSdfLayer:

@@ -1,9 +1,9 @@
 """What the panel's worker does with recipes and receipts. No Qt.
 
-Everything here does nothing while ``SYNAPSE_SCENE_RECIPES`` is off. ``offer``
-puts the recipes into the build tool the model is sent. ``TurnWatch`` closes a
-recipe turn with its receipt, and reads the networks before and after any other
-turn that can change them.
+Everything here does nothing while ``SYNAPSE_SCENE_RECIPES`` is off. ``TurnWatch``
+reads the networks before and after a turn that can change them. ``offer`` and
+the recipe ending serve a model that may start recipes itself, which also needs
+``SYNAPSE_RECIPES_BY_MODEL``. The artist's list is panel/recipe_picker.py.
 
 Text reaches the artist while the model writes it, so on a turn without a
 recipe the receipt comes after the reply and says the reply was not checked.
@@ -27,8 +27,9 @@ EARLIER = "This receipt covers the build only. Earlier steps in this turn were n
 
 
 def offer(tools):
-    """``tools`` with the recipes in the build tool, or ``tools`` itself."""
-    if not surface.enabled() or not tools:
+    """``tools`` with the recipes in the build tool when the model may start them,
+    else ``tools`` itself."""
+    if not surface.by_model() or not tools:
         return tools
     try:
         return surface.offer(tools)
@@ -49,7 +50,8 @@ class TurnWatch:
     def before(self, name: str, tool_input: Any) -> None:
         """Call before each call that can change the scene. Reads once. A recipe
         is left out: it writes its own receipt, or it changed nothing."""
-        if self.changing or not surface.enabled() or surface.parse_call(name, tool_input) is not None:
+        if self.changing or not surface.enabled() or (
+                surface.by_model() and surface.parse_call(name, tool_input) is not None):
             return
         self.changing = True
         self._before = self._try()
@@ -60,7 +62,7 @@ class TurnWatch:
         A lost reply ends it too: the build may be in the scene, and a second
         try could build it twice.
         """
-        if not surface.enabled():
+        if not surface.by_model():
             return None
         from ..panel.progress_watch import effective_call, result_text
         name, tool_input = effective_call(block)
