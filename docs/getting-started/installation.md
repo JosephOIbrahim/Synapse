@@ -20,11 +20,15 @@ Get **[Windows Setup v5.105.9](https://github.com/JosephOIbrahim/Synapse/release
 
 **2. Check the file**
 
-Setup is unsigned, so Windows may show an unknown publisher. Compare the installer's SHA-256 with the one in that same release's [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt). In PowerShell:
+Setup is unsigned, so Windows may show an unknown publisher. Compare the installer's SHA-256 with the one in that same release's [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt).
+
+In the folder you saved Setup to, open PowerShell and run:
 
 ```powershell
-Get-FileHash .\SYNAPSE-*-Setup.exe
+Get-FileHash -LiteralPath ".\SYNAPSE-5.105.9-Setup.exe"
 ```
+
+If your browser saved it under another name, such as `SYNAPSE-5.105.9-Setup (1).exe`, use that name.
 
 **Stop if you cannot verify it.**
 

@@ -47,8 +47,10 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe). In the folder you saved it to, open PowerShell and run:
 
 ```powershell
-Get-FileHash .\SYNAPSE-*-Setup.exe
+Get-FileHash -LiteralPath ".\SYNAPSE-5.105.9-Setup.exe"
 ```
+
+If your browser saved it under another name, such as `SYNAPSE-5.105.9-Setup (1).exe`, use that name.
 
 Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt). Stop if they don't match.
 
@@ -57,6 +59,8 @@ Compare the result with the release's [SHA-256 checksum](https://github.com/Jose
 **2. Install**
 
 Save your scene, close Houdini, then run Setup.
+
+The [Windows guide](docs/getting-started/installation.md#windows-installer) covers what Setup installs, existing setups and going back a version.
 
 <br>
 
@@ -290,7 +294,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ### For developers
 
-**141 tools, two paths.** Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
+**141 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
 
 CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.105.9.md) before relying on it.
 
