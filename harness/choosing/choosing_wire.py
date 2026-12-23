@@ -59,15 +59,7 @@ def arm_tools(tools: list, arm: str) -> list:
     if arm == "baseline":
         return tools
     from synapse.scene_recipes import surface
-    out = []
-    for tool in tools:
-        if tool["name"] != BUILD_TOOL:
-            out.append(tool)
-        elif arm == "shape_a":
-            out.append(surface.extend_build_tool(tool))
-        else:
-            out += [tool, surface.recipe_tool_def()]
-    return out
+    return surface.offer(tools, own_tool=arm == "shape_b")
 
 
 class Builder:

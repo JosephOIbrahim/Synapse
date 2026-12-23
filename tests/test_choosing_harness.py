@@ -428,9 +428,12 @@ def test_the_request_is_the_panels(builder):
 def test_the_arms_differ_only_in_their_tools(builder):
     base, a, b = (builder.conversation(SCORED[0], arm).body() for arm in common.ARMS)
     assert base["messages"] == a["messages"] == b["messages"]
-    assert [t for t in b["tools"] if t["function"]["name"] != common.RECIPE_TOOL] == base["tools"]
-    changed = [x["function"]["name"] for x, y in zip(a["tools"], base["tools"]) if x != y]
-    assert len(a["tools"]) == 16 and changed == [wire.BUILD_TOOL]
+    # The two older tools that do part of a recipe's job point to the recipe.
+    older = ["houdini_create_material", "synapse_light_by_role"]
+    changed = lambda arm: [x["function"]["name"] for x, y in zip(arm, base["tools"]) if x != y]  # noqa: E731
+    own = [t for t in b["tools"] if t["function"]["name"] != common.RECIPE_TOOL]
+    assert len(own) == len(a["tools"]) == 16 and len(b["tools"]) == 17
+    assert changed(own) == older and changed(a["tools"]) == [wire.BUILD_TOOL, *older]
 
 
 def test_three_large_looks_still_fit(builder):

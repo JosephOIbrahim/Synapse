@@ -2,7 +2,15 @@
 
 **Question:** will the artist's small local model pick the right scene recipe, with the right values, from what an artist types? And does it leave recipes alone when none is wanted?
 
-**Status:** built and tested with made-up replies. It has not been run against a model.
+**Status:** run once, Dec 23 2026, on qwen4-houdini22-rd-v001 with the wording at 7c50a391. Neither shape passed.
+
+| | Limit | `baseline` | `shape_a` | `shape_b` |
+|---|---|---|---|---|
+| Requests right, of 120 | 102 or more | 0 | 75 | 84 |
+| Near misses built, of 60 | 1 or fewer | 0 | 8 | 7 |
+| Other wrong changes on near misses | 3 over baseline | 3 | 1 | 1 |
+
+The one round of better names and descriptions came after it. Its text follows the rules below, and the older material and role-lighting tools now point to the recipe. The scored misses had been read by then, in summary; it is tuned on the dev cases only.
 
 It sends the panel's own request (small system prompt, 16-tool roster, scene lines) to the local model, 180 cases in three arms, and reads the first call that would change the scene. No tool runs. Houdini can stay closed. Like the panel, it leaves temperature and seed to the server unless `SYNAPSE_CUSTOM_TEMPERATURE` or `SYNAPSE_CUSTOM_SEED` is set, so two runs can differ by a few cases.
 

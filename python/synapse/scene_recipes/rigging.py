@@ -219,7 +219,7 @@ def prepare_camera(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan |
 
 LIGHT_RIG = SceneRecipe(
     "light_rig", "Solaris light rig",
-    "Dome, key and fill lights aimed at a subject. Not for changing existing lights.",
+    "A whole new rig: dome, key and fill. Not for one light, or for lights already there.",
     (Slot("subject", "prim_path", "prim to light; default whole stage"),
      Slot("rim", "flag", "add a rim light", default=False),
      Slot("output", "flag", "end on an OUTPUT null; default true", default=True)),
@@ -227,7 +227,7 @@ LIGHT_RIG = SceneRecipe(
 
 CAMERA = SceneRecipe(
     "camera", "Camera",
-    "One new camera, placed to fit its subject. Not for moving an existing camera.",
+    "One new camera, placed to fit its subject.",
     (Slot("focal_length", "number", "mm; default 50", minimum=4.0, maximum=1200.0),
      Slot("name", "name", "node name"),
      Slot("look_at", "prim_path", "prim to frame; default whole stage")),

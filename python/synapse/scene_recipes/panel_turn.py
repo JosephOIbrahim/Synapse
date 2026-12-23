@@ -31,7 +31,7 @@ def offer(tools):
     if not surface.enabled() or not tools:
         return tools
     try:
-        return [surface.extend_build_tool(t) if t.get("name") == surface.BUILD_TOOL else t for t in tools]
+        return surface.offer(tools)
     except Exception:  # noqa: BLE001 -- the panel still works without recipes
         logger.warning("scene recipes were not offered to the model", exc_info=True)
         return tools

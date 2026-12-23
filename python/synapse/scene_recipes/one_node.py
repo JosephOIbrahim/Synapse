@@ -194,7 +194,7 @@ def prepare_sop_import(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPl
 
 KARMA = SceneRecipe(
     "karma_settings", "Karma render settings",
-    "Karma settings and a render node. Does not render.",
+    "New Karma render settings, CPU or XPU.",
     (Slot("engine", "choice", "default cpu", choices=("cpu", "xpu")),
      Slot("resolution", "resolution", "default 1920x1080", minimum=16, maximum=16384),
      Slot("camera", "prim_path", "needed if the stage has several cameras")),
@@ -202,7 +202,7 @@ KARMA = SceneRecipe(
 
 MATERIAL = SceneRecipe(
     "material", "Material",
-    "One new MaterialX surface, assigned to a prim. No textures.",
+    "New MaterialX material, made and assigned to a prim in one step. No textures.",
     (Slot("target", "prim_path", "prim to assign to", required=True),
      Slot("name", "name", "material name"),
      Slot("base_color", "color", "[r,g,b] 0-1 or a plain colour word"),
@@ -212,7 +212,7 @@ MATERIAL = SceneRecipe(
 
 SOP_IMPORT = SceneRecipe(
     "sop_import", "SOP import",
-    "Bring one SOP or geo object onto the stage. Not for USD files.",
-    (Slot("source", "node_path", "node path, such as /obj/geo1", required=True),
+    "Bring geometry that already exists in SOPs or /obj onto the stage. Makes no geometry.",
+    (Slot("source", "node_path", "exact node named or picked, /obj/geo1/OUT", required=True),
      Slot("prim_path", "prim_path", "where it goes")),
     prepare_sop_import)

@@ -286,6 +286,19 @@ def test_both_tool_shapes_offer_every_recipe_and_slot(build_tool):
     assert len(json.dumps(wide)) - len(before) < 1500 and len(json.dumps(own)) < 1700
 
 
+@pytest.mark.parametrize("own_tool", [False, True])
+def test_older_tools_point_to_the_recipe_once(build_tool, own_tool):
+    older = [{"name": n, "description": "Old text."} for n in ("houdini_create_material", "synapse_light_by_role")]
+    tools = [*older, build_tool]
+    before = json.dumps(tools)
+    once = surface.offer(tools, own_tool)
+    assert json.dumps(tools) == before and surface.offer(once, own_tool) == once
+    where = surface.RECIPE_TOOL if own_tool else surface.BUILD_TOOL
+    for tool, recipe in zip(once, ("material", "light_rig")):
+        assert tool["description"].startswith("Old text. ") and recipe in RECIPES
+        assert tool["description"].endswith("use %s (recipe %s)." % (where, recipe))
+
+
 @pytest.mark.parametrize("tool, call, expected", [
     (surface.BUILD_TOOL, {"nodes": [], "connections": []}, None),
     (surface.BUILD_TOOL, {"recipe": "scatter_instances", "dry_run": True}, None),

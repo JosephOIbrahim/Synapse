@@ -19,6 +19,12 @@ BUILD_TOOL = "synapse_solaris_build_graph"
 RECIPE_TOOL = "synapse_build_recipe"
 ENV_VAR = "SYNAPSE_SCENE_RECIPES"
 _VALUES = {BUILD_TOOL: "recipe_values", RECIPE_TOOL: "values"}
+#: When a recipe is the wrong tool: the rules in harness/choosing/README.md, in short.
+_ONLY_NEW = ("Only for something new: to change what is already there, set its parameters. "
+             "Not for questions, rendering, other renderers, or before a job the artist put first.")
+#: Older tools that do part of a recipe's job: the recipe, and how the tool points to it.
+_INSTEAD = {"houdini_create_material": ("material", "This does not assign it. For a new material on a prim, use"),
+            "synapse_light_by_role": ("light_rig", "For a plain dome, key and fill rig, use")}
 _EMPTY = (None, "", [], {}, False)
 
 
@@ -52,17 +58,42 @@ def extend_build_tool(tool_def: Mapping[str, Any]) -> dict:
     if "description" in recipe:     # the short roster for a small window drops it
         recipe["description"] = "scatter_instances: " + recipe["description"] + " Others: see recipe_values."
     properties["recipe_values"] = {"type": "object", "description": _catalog()}
-    tool["description"] += (" For one of the jobs in recipe_values, send only recipe, recipe_values and parent: "
-                            "SYNAPSE builds after the displayed node and checks the result.")
+    tool["description"] += (" For a setup in recipe_values, send only recipe, recipe_values and parent: SYNAPSE "
+                            "builds after the displayed node and checks it. "
+                            + _ONLY_NEW)
     return tool
+
+
+def offer(tools, own_tool: bool = False) -> list:
+    """``tools`` with the recipes in them: in the build tool, or as a tool of their own.
+
+    The older tools that do part of a recipe's job say so. Without that line a
+    small model keeps using the tool it already knows.
+    """
+    where = "%s (recipe %%s)" % (RECIPE_TOOL if own_tool else BUILD_TOOL)
+    out = []
+    for tool in tools:
+        name = tool.get("name")
+        if name in _INSTEAD:
+            recipe, says = _INSTEAD[name]
+            line, text = " %s %s." % (says, where % recipe), tool.get("description", "")
+            if not text.endswith(line):         # the panel offers again each turn
+                tool = dict(tool, description=text + line)
+        if name != BUILD_TOOL:
+            if name != RECIPE_TOOL:
+                out.append(tool)
+        elif own_tool:
+            out += [tool, recipe_tool_def()]
+        else:
+            out.append(extend_build_tool(tool))
+    return out
 
 
 def recipe_tool_def() -> dict:
     return {
         "name": RECIPE_TOOL,
-        "description": ("Build one standard Solaris setup after the displayed node and check it. Use this first "
-                        "when the ask matches a recipe. It only adds nodes. For anything else use "
-                        + BUILD_TOOL + "."),
+        "description": ("Add one new standard Solaris setup after the displayed node and check it. When the "
+                        "artist asks for one of these, use this before any other tool. " + _ONLY_NEW),
         "input_schema": {"type": "object", "properties": {
             "recipe": {"type": "string", "enum": list(RECIPES)},
             "values": {"type": "object", "description": _catalog()},
