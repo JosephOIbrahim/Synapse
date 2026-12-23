@@ -3,19 +3,19 @@
   "node": "NR-VG-RETINA-GUARDS",
   "spec": "docs/reviews/opencv51-gpu-g0-receipt-2026-11-07.md, section 11, Slice 1",
   "guard_file": "tests/test_retina_worker_boundary.py",
-  "guard_sha256": "da1781c7d59bfea9eca000f3af87d58d2e869e7a5a9d6bea6e584001a2e00515",
+  "guard_sha256": "fa935eea7dd5aa1934eb8fff6a814f5bf0380efbc8c79a172d2929bc7a194558",
   "guard_tests": [
     "test_in_host_retina_modules_cannot_reach_a_backend",
     "test_retina_worker_tree_imports_no_hou",
     "test_host_payload_ships_no_new_retina_module"
   ],
-  "exported_commit": "7494404bbf60ff21f507cb5ad122e2e137e46552",
+  "exported_commit": "641c24d8c1a1f71ee061c754f71140f898a14d93",
   "interpreter": {
     "implementation": "CPython",
-    "version": "3.14.2",
-    "sys_version": "3.14.2 (tags/v3.14.2:df79316, Dec  5 2025, 17:18:21) [MSC v.1944 64 bit (AMD64)]"
+    "version": "3.12.10",
+    "sys_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
   },
-  "pytest_version": "8.4.2",
+  "pytest_version": "9.0.2",
   "platform": "Windows-11",
   "commands": {
     "runner": "<python> harness/vision/retina_guards/run_mutations.py --scratch <scratch>  (cwd <repo>)",
@@ -125,9 +125,9 @@
     {
       "id": "payload_adds_backend",
       "file": "installer/build_payload.py",
-      "change": "append \"retina/backend_cuda.py\" to the RUNTIME_FILES literal, after \"retina/qc_profiles.toml\"",
+      "change": "append \"retina/backend_opencl.py\" to the RUNTIME_FILES literal, after \"retina/qc_profiles.toml\"",
       "inserted": [
-        "\"retina/backend_cuda.py\","
+        "\"retina/backend_opencl.py\","
       ],
       "mutated_file_parses": true,
       "mutation_landed": true,
@@ -144,7 +144,7 @@
         "test_host_payload_ships_no_new_retina_module": "failed"
       },
       "summary": "1 failed, 2 passed, 1 warning",
-      "failure": "AssertionError: host payload retina/ allowlist breached: RUNTIME_FILES retina/ entries changed: added ['retina/backend_cuda.py'], removed []",
+      "failure": "AssertionError: host payload retina/ allowlist breached: RUNTIME_FILES retina/ entries changed: added ['retina/backend_opencl.py'], removed []",
       "restored_byte_identical": true
     }
   ],
