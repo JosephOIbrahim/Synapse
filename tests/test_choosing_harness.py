@@ -491,6 +491,16 @@ def test_canned_looks():
     assert wire.look(scene, "synapse_recall", {"query": "dome"})[0]["found"] is False
 
 
+@pytest.mark.parametrize("asked", ["Lop", "lop", "LOPS", " solaris ", "obj", "", None, "nothing"])
+def test_a_context_filter_reads_as_it_does_live(asked):
+    from synapse.server.introspection import _wanted_category
+    scene, wanted = common.load_scenes()["lit_stage"], _wanted_category(asked)
+    tree, _ = wire.look(scene, "synapse_inspect_scene", {"context_filter": asked})
+    everything, _ = wire.look(scene, "synapse_inspect_scene", {})
+    counted = everything["overview"]["contexts"]
+    assert tree["overview"]["contexts"] == {c: n for c, n in counted.items() if not wanted or c.casefold() == wanted}
+
+
 def test_scene_nodes_are_wired_to_nodes_that_exist():
     for name, scene in common.load_scenes().items():
         paths = [n["path"] for n in scene["nodes"]]
