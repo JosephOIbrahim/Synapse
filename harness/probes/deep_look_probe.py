@@ -145,7 +145,7 @@ def main():
         parm.setExpression("setattr(hou.session, 'deep_look_ran', hou.session.deep_look_ran + 1) or 0.4",
                            hou.exprLanguage.Python)
         # Houdini runs a changed shader expression itself, once, when any node around
-        # it is asked for its errors, as its own error badges do (22.0.508). So the
+        # it is asked for its errors (measured on 22.0.508). So the
         # first look may run it once. SYNAPSE's own reading may add none.
         hou.session.deep_look_ran = 0
         introspection.inspect_scene(root="/stage")
