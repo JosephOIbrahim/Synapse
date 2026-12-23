@@ -2,7 +2,7 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## v5.105.9 - Houdini 22.0.508, honest replies and steady layouts
+## v5.105.9 - Houdini 22.0.508, fewer false replies and steady layouts
 
 Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, with its limits, is
 [docs/releases/v5.105.9.md](docs/releases/v5.105.9.md).
@@ -10,7 +10,8 @@ Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, wit
 - **Render Farm.** Earlier versions could drop KineFX or APEX nodes and still report a frame as
   complete. The worker now loads them, and refuses a scene it cannot load in full.
 - **Replies.** A search with no match no longer reads as an empty scene, a "Done" with no call behind
-  it gets a warning, and one refused Exposure edit no longer stops the rest of a build. A reply that
+  it gets a warning, with gaps that the release note names, and one refused Exposure edit no longer
+  stops the rest of a build. A reply that
   says a render was made, with no render call behind it, gets the warning too, also when the call
   was refused, failed or still running.
 - **Layout.** Adding a node no longer moves existing ones. One remembered direction, vertical by
