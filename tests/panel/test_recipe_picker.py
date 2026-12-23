@@ -43,7 +43,8 @@ def test_the_camera_field_offers_cameras_and_the_others_geometry():
     prims = [PrimFact("/cameras/a", "Camera"), PrimFact("/world/chair", "Mesh"),
              PrimFact("/lights/key", "RectLight"), PrimFact("/Render", "Scope")]
     assert recipe_action.prims_for("camera", prims) == ["/cameras/a"]
-    assert recipe_action.prims_for("target", prims) == ["/world/chair"]
+    prims += [PrimFact("/world", "Xform"), PrimFact("/lights", "Scope")]
+    assert recipe_action.prims_for("target", prims) == ["/world/chair", "/world"]
     assert recipe_action.prims_for("target", None) == []
 
 

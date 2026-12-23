@@ -313,7 +313,7 @@ def test_a_value_that_stays_locked_fails_the_build_and_names_it(hou, handler, mo
 
 
 @pytest.mark.parametrize("raw, asked, text", [
-    ("hou.frame() * 2", 0, "hou.frame() * 2"), ("bezier", 0, "bezier"), ("bezier()", 1, "2 keys: a; b")])
+    ("hou.frame() * 2", 0, "hou.frame() * 2"), ("bezier", 0, "bezier"), ("bezier()", 1, "2 keys: a key with no plain value; a key with no plain value. a; b")])
 def test_only_an_animated_parm_is_asked_for_its_keys(raw, asked, text):
     from types import SimpleNamespace
 
@@ -332,11 +332,16 @@ def test_a_key_is_named_by_its_frame_and_value():
     from synapse.scene_recipes import reader
     code = "# Code for a keyframe.\nhou_keyframe = hou.Keyframe()\nhou_keyframe.setTime(0.95)\n"
     key = SimpleNamespace(asCode=lambda: code, frame=lambda: 24.0, value=lambda: 1.5)
-    assert reader._key(key).startswith("frame 24 = 1.5 (hou_keyframe") and "#" not in reader._key(key)
+    head, code = reader._key(key)
+    assert head == "frame 24 = 1.5" and code.startswith("hou_keyframe") and "#" not in code
 
 
 def test_two_long_values_that_differ_at_the_end_are_not_shown_as_the_same_text():
     from synapse.scene_recipes import reader
     now, was = reader._two("a" * 400 + " new", "a" * 400 + " old")
     assert now != was and "new" in now and "old" in was
+    # One edited key moves the slope before it too: the frame and value still show.
+    keys = "2 keys: frame 1 = 0; frame 24 = %s. " + "x" * 80 + " setSlope(%s)"
+    now, was = reader._two(keys % (3.75, 3.9), keys % (1.5, 1.6))
+    assert "frame 24 = 3.75" in now and "frame 24 = 1.5" in was
     assert reader._two(None, "x") == ("at its default", '"x"')

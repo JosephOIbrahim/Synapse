@@ -57,7 +57,7 @@ def for_build(plan: BuildPlan, build_result, results, display=None) -> Receipt:
 
 
 def for_refusal(plan_or_title, refusal) -> Receipt:
-    title = getattr(plan_or_title, "title", plan_or_title)
+    title = plan_or_title if isinstance(plan_or_title, str) else getattr(plan_or_title, "title", None)
     return Receipt(outcome="refused", title=str(title or "Recipe"), why=refusal.why,
                    next_step=refusal.next_step, undo=UNDO_REFUSED)
 

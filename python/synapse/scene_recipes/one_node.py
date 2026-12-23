@@ -12,7 +12,7 @@ SETTINGS = "/Render/rendersettings"
 MATERIALS = "/materials"
 SURFACE = "mtlxstandard_surface"
 
-_GEOMETRY = frozenset({
+GEOMETRY = frozenset({
     "Mesh", "Sphere", "Cube", "Cylinder", "Cylinder_1", "Cone", "Capsule", "Capsule_1", "Plane", "Points",
     "BasisCurves", "NurbsCurves", "HermiteCurves", "NurbsPatch", "TetMesh", "Volume", "PointInstancer"})
 #: Renderers skip whatever sits under a mesh, a light or a material.
@@ -93,7 +93,7 @@ def prepare_material(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan
     if refusal:
         return refusal
     under = [p for p in facts.prims if p.path == target or p.path.startswith(target + "/")]
-    if not any(p.type in _GEOMETRY for p in under):
+    if not any(p.type in GEOMETRY for p in under):
         return Refusal("material.no_geometry", "%s holds no geometry to put a material on." % target,
                        "Name a mesh, or a prim above one.")
 

@@ -2,7 +2,7 @@
 
 The artist picks a recipe from a list in the panel and fills in its fields. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
 
-**Status:** all five recipes build and undo in Houdini 22.0.508, run without its window. The list in the panel is tested with a stand-in scene only. Off unless `SYNAPSE_SCENE_RECIPES=1`.
+**Status:** all five recipes build and undo in Houdini 22.0.508, run without its window. The list's own path, from its Build button's call to the receipt, passes there too. It has not been clicked on screen yet. Off unless `SYNAPSE_SCENE_RECIPES=1`.
 
 **Why a list.** The local model was to pick the recipe. It failed the [choosing test](../harness/choosing/README.md), and fell short again on practice cases after clearer wording: too few right, and it built setups nobody asked for. Letting a model start recipes needs `SYNAPSE_RECIPES_BY_MODEL=1` as well.
 

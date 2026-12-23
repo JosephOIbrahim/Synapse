@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from synapse.scene_recipes import library, receipt, surface, values
 from synapse.scene_recipes.contract import Refusal
+from synapse.scene_recipes.one_node import GEOMETRY
 
 logger = logging.getLogger(__name__)
 
@@ -47,8 +48,7 @@ SUMMARIES: Mapping[str, str] = {
     "sop_import": "Geometry that already exists in SOPs, brought onto the stage.",
 }
 _CAMERAS = ("Camera",)
-_SHAPES = ("Xform", "Mesh", "Sphere", "Cube", "Cylinder", "Cone", "Capsule", "Plane", "Points",
-           "BasisCurves", "PointInstancer", "Scope")
+_GROUPS = ("Xform", "Scope", "SkelRoot")
 
 
 def typed(recipe_id: str, raw: Mapping[str, Any]) -> "dict | Refusal":
@@ -75,9 +75,16 @@ def typed(recipe_id: str, raw: Mapping[str, Any]) -> "dict | Refusal":
 
 
 def prims_for(slot_name: str, prims) -> list[str]:
-    """The stage's prims worth offering for one field."""
-    kinds = _CAMERAS if slot_name == "camera" else _SHAPES
-    return [p.path for p in prims or () if p.type in kinds and not p.path.startswith("/Render")][:200]
+    """The stage's prims worth offering for one field: cameras, or geometry and its groups."""
+    prims = prims or ()
+    if slot_name == "camera":
+        return [p.path for p in prims if p.type in _CAMERAS][:200]
+    holds = set()
+    for shape in (p.path for p in prims if p.type in GEOMETRY):
+        while shape and shape not in holds:
+            holds.add(shape)
+            shape = shape.rpartition("/")[0]
+    return [p.path for p in prims if p.path in holds and (p.type in _GROUPS or p.type in GEOMETRY)][:200]
 
 
 def call_recipe(recipe_id: str, given: Mapping[str, Any], parent: str):
