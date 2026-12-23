@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands, loose, saved, seen, words
+from . import commands, evidence, loose, saved, seen, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -84,7 +84,7 @@ _EDITS = re.compile(
 _RENDERERS = re.compile(r"\b(?:v-?ray|arnold|redshift|render ?man|prman|octane|mantra|cycles|eevee|corona|unreal|storm|"
                         r"maya|blender|nuke|c4d|cinema ?4d|katana)\b")
 _OPINION = re.compile(r"\b(?:always|usually|often|never|generally|normally|typically|i (?:think|like|love|hate|prefer|wish|feel|hope)|"
-                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|"
+                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|tacky|honestly|overused|"
                       r"would have|maybe|not sure|worth|the client|director)\b")
 _QUOTE = re.compile(r"(?<!\w)(['\"])(?=\S)((?:(?!\1(?!\w)).)*\s(?:(?!\1(?!\w)).)*)\1(?!\w)")
 _NOT = re.compile(r"\b(?:no|not|don't|dont|do not|never|without|nothing|none|isn't|aren't|won't|can't|cannot|"
@@ -547,6 +547,9 @@ def _material(text, world):
             values["metalness"] = 0.0
         elif text.take(r"\b(?:fully |full |all )?metal(?:lic)?\b(?! ?(?:library|x))"):
             values["metalness"] = 1.0
+        elif re.search(r"\b(?:gold|silver|copper|steel|chrome|brass|bronze|iron|titanium|alumini?um)\b", text.low) and not re.search(
+                r"\b(?:plastic|rubber|paint\w*|clay|ceramic|matte|wood\w*|colou?r(?:ed)?)\b", text.low):
+            values["metalness"] = 1.0           # a metal by name
     triple = words.rgb(text)
     name = words.new_name(text) or words.loose_name(text, [k.path.rsplit("/", 1)[-1] for k in world.things])
     if name:
@@ -599,7 +602,8 @@ def _sop_import(text, world):
                 if len(word) > 2:
                     text.take_all(r"\b%s\b" % word)
         if len(paths) == 1:
-            return dict(values, source=paths[0]), None, ()
+            out = paths[0] + "/OUT"                     # the network by name means what it puts out
+            return dict(values, source=out if any(n.path == out for n in nodes) else paths[0]), None, ()
         return values, "source", paths
     picked = tuple(p for p in world.selection if p.startswith("/obj"))
     if picked and re.search(r"\b(?:this|these|it|that|selected|selection|picked|current)\b", text.low):
@@ -607,7 +611,8 @@ def _sop_import(text, world):
             for word in re.split(r"[/_\d]+", picked[0].lower()):
                 if len(word) > 2:
                     text.take(r"\b%s\b" % word)
-            return dict(values, source=picked[0]), None, ()
+            pointed = re.search(r"\b(?:this|these|selected|selection|picked|current)\b", text.low)
+            return dict(values, source=picked[0]), None if pointed else "", ()      # "it" may be something else
         return values, "source", picked
     # "the crate" for /obj/crate_geo: offered, never assumed.
     near = []
@@ -628,7 +633,7 @@ def _sop_import(text, world):
 
 def _scatter(text, world):
     values = {}
-    lean = text.take(r"\b(?:lean\w*|tilt\w*|align\w*|follow\w*|conform\w*|hug\w*|match\w*)\b(?: (?:with|to|along))?(?: the)?(?: (?:surface|slopes?|ground|normals?|terrain|mesh))?")
+    lean = text.take(r"\b(?:lean\w*|tilt\w*|align\w*|follow\w*|conform\w*|hug\w*|match(?:es|ing|ed)?)\b(?: (?:with|to|along))?(?: the)?(?: (?:surface|slopes?|ground|normals?|terrain|mesh))?")
     stand = text.take(r"\b(?:upright|(?:standing |stand |straight )+up(?:right)?|vertical(?:ly)?|standing(?: straight)?|stand straight)\b")
     denied = lean and re.search(r"\b(?:not|don't|no|without)\s*$", text.low[:lean.start()])
     if stand or denied:
@@ -765,7 +770,7 @@ _WRONG_FOR = {
     "material": r"\b(?:textures?|maps?|uvs?|glass|hdri?|displace\w*|bump|normal|transparent|emissi\w*|glow\w*|subsurface|sss|skin|velvet|"
                 r"fabric|wood|marble|kicker|behind|next to|beside|in front|above|below|clear ?coat|variants?|lights?|every|all|each|both|per)\b",
     "sop_import": r"\b(?:sdf|vdb|fbx|abc|alembic|file|download|asset|library|reference|sublayer|megascans?|copies|each|every|all)\b",
-    "scatter_copies": r"\b(?:to points|in here|points?|density|grow\w*|hair|grass blades|animated?|per)\b",
+    "scatter_copies": r"\b(?:physics|simulat\w*|to points|in here|points?|density|grow\w*|hair|grass blades|animated?|per)\b",
 }
 
 
@@ -877,23 +882,57 @@ def _filled(first: Reading, line: str, world: World) -> Reading:
     return Reading(ASK, again.action, again.values, again.asks, again.options, again.left, first.why or "it was put another way")
 
 
+#: The scene, not the wording, is why these were left alone.
+_STAYS = ("it quotes someone", "the setups are switched off", "not one short request", "it has a material", "the stage has render settings",
+          "it names a ", "another renderer", "code:")
+
+
+def _by_evidence(first: Reading, line: str, world: World) -> Reading:
+    """What the line holds, when its wording was not understood or left something out."""
+    if first.route == PASS and first.why.startswith(_STAYS):
+        return first
+    plain = evidence.order(line, world)
+    again = _read(plain, world) if plain else first
+    if again.action not in _SETUPS or again.asks and (first.action or not again.values):
+        return first
+    if first.action and (first.action != again.action or len(again.values) < len(first.values) or again.asks):
+        return first
+    return Reading(ASK, again.action, again.values, again.asks, again.options, again.left, "it was put another way")
+
+
+#: "no camera yet please" wants nothing at all.
+_NONE_YET = re.compile(r"\W*(?:please )?(?:no|not a|not any) [\w ]{3,30}?(?: (?:yet|now|today|here|for now|please|pls|thanks))+\W*", re.I)
+
+
 def read(line: str, world: World) -> Reading:
     """What one typed line asks for. It never raises on odd text, and never runs anything.
 
-    A line that says nothing plainly is read once more in plainer words (``loose``). What
-    that finds is always a question, never something to act on."""
+    A line that says nothing plainly is read again in plainer words (``loose``), then by what
+    it holds (``evidence``). What those find is always a question, never something to act on."""
+    if _NONE_YET.fullmatch(line or ""):
+        return _pass("a no: nothing is wanted yet")
     first = _read(line, world)
     if first.route == ASK and first.action in _SETUPS:
-        return _filled(first, line, world)
-    if first.route != PASS or first.why in _FINAL:
+        first = _filled(first, line, world)
+        return _by_evidence(first, line, world) if first.asks or first.left else first
+    if first.route != PASS or first.why in _FINAL[:3]:
         return first
-    plain = loose.plainer(line, world)
+    plain = loose.plainer(line, world) if first.why not in _FINAL else None
     again = _read(plain, world) if plain else first
-    if again.route == PASS or risk(again) == CONSENT:
-        return first
-    if risk(again) == LOOK:
+    if again.route != PASS and risk(again) == LOOK:
         return again
-    return Reading(ASK, again.action, again.values, again.asks, again.options, again.left, "it was put another way")
+    if again.route == PASS or risk(again) == CONSENT:
+        again = _by_evidence(first, line, world)
+    else:
+        again = Reading(ASK, again.action, again.values, again.asks, again.options, again.left, "it was put another way")
+        again = _by_evidence(again, line, world)
+    if again.route != PASS or first.why.startswith(_STAYS):
+        return again
+    plain = evidence.job(line, world)
+    single = _read(plain, world) if plain else first
+    if single.route == PASS or risk(single) == LOOK:
+        return single
+    return Reading(ASK, single.action, single.values, single.asks, single.options, (), "it was put another way")
 
 
 _MIGHT = re.compile(

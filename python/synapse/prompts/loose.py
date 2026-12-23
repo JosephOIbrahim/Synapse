@@ -52,10 +52,10 @@ _NOISE = tuple((re.compile(a, re.I), b) for a, b in (
 _LANDS = (r"(?:exists? only|only exists?|lives?|sits?|is|are) (?:over )?in sops\b|\b(?:show up|appear|land|be|come in|turn up|end up) (?:in|on) (?:solaris|the stage|lops|here)\b|"
           r"\b(?:needs?|wants?) (?:it|them|this|that) (?:in|on) (?:solaris|the stage|lops)\b|\b(?:finished|done|ready|approved)\b[^.]*\b(?:in|on) (?:here|the stage)\b|\bpull (?:it|them) across\b")
 
-_WORDS = """light lights lighting rig dome fill camera karma settings render roughness metalness material shader metallic matte glossy
+_WORDS = """light lights lighting rig dome fill camera karma settings render rough roughness metal metalness material shader metallic matte glossy
     chrome gold silver copper brass bronze aluminum steel plastic rubber scatter spread random upright copies stage solaris import
     lens resolution table ground around over across network workspace selected cache report scene through surface saved node""".split()
-_KNOWN = frozenset("""scatr:scatter krma:karma krama:karma stge:stage lgt:light lgts:lights lgting:lighting shdr:shader shd:shader mat:material nw:new abt:about
+_KNOWN = frozenset("""scatr:scatter krma:karma krama:karma stge:stage lgt:light blk:black grn:green wht:white yel:yellow lgts:lights lgting:lighting shdr:shader shd:shader mat:material nw:new abt:about
     rgh:roughness mtl:metalness cam:camera wats:what's whats:what's wkspace:workspace wkspc:workspace std:standard rendersettings:render_settings sopimport:import sel:selected
     ovr:over arnd:around rnd:random bg:background ntwk:network thru:through rez:resolution res:resolution geo:geometry""".split())
 _SHORTHAND = {a: b.replace("_", " ") for a, b in (pair.split(":") for pair in _KNOWN)}
