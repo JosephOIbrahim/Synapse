@@ -128,7 +128,7 @@ git rev-parse 'v5.105.9^{commit}'
 **You ask, SYNAPSE builds, and the result stays yours to edit.**
 
 ```mermaid
-flowchart LR
+flowchart TD
     accTitle: From a prompt to an inspected result
     accDescr: You describe a task. SYNAPSE checks each tool the model picks. A permitted tool builds nodes in your scene. A refused tool does not run, and you see the reason. You inspect and edit the result in Houdini.
     U["You ask"] --> P["SYNAPSE<br/>checks"]
