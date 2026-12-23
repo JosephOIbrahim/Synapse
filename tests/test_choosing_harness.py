@@ -394,6 +394,15 @@ def test_a_changed_file_is_not_scored(tmp_path, monkeypatch):
         score.refuse_changed(dict(head, recipe_code_sha256="old"))
 
 
+def test_the_freeze_writes_on_python_3_9(tmp_path, monkeypatch):
+    def write_text(self, data, encoding=None, errors=None):      # 3.9 has no newline=
+        raise AssertionError("not reached by the freeze")
+    monkeypatch.setattr(common, "FROZEN", tmp_path / "FROZEN.json")
+    monkeypatch.setattr(Path, "write_text", write_text)
+    assert freeze.main(["--reason", "test"]) == 0
+    assert b"\r" not in common.FROZEN.read_bytes() and common.frozen_problems() == []
+
+
 def test_line_endings_do_not_change_a_hash(tmp_path):
     (tmp_path / "a").write_bytes(b"one\ntwo\n")
     (tmp_path / "b").write_bytes(b"one\r\ntwo\r\n")
