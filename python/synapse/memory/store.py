@@ -557,6 +557,7 @@ _RECALL_CHANGE_WORDS = frozenset((
 
 # Where a decision record's reasoning starts (see SynapseMemory.decision).
 _RECALL_REASONING = re.compile(r"\*\*Reasoning:\*\*", re.IGNORECASE)
+_RECALL_DECISION_LABEL = re.compile(r"\A\s*\*\*Decision:\*\*", re.IGNORECASE)
 
 
 def _recall_subject(decision_line: str, names: dict) -> list:
@@ -2544,6 +2545,27 @@ class SynapseMemory:
         found = self.recall(query, kinds=[MemoryType.NOTE, MemoryType.FEEDBACK, MemoryType.CONTEXT],
                             limit=0, tier=tier)
         return [m for m in found if m.source != "auto"][:limit]
+
+    @_on_memory_main
+    def decision_list(self, tier: Optional[MemoryTier] = None,
+                      max_chars: int = 1200) -> Dict[str, Any]:
+        """One dated line per decision, newest first, without its reason, for a
+        question whose words match none of them. ``showing`` says how many of
+        them fit in ``max_chars``. {} when there are no decisions."""
+        lines, used = [], 0
+        pool = self.recall("", limit=0, tier=tier)
+        for m in pool:
+            text = _RECALL_REASONING.split(m.content or "", 1)[0]
+            text = " ".join(_RECALL_DECISION_LABEL.sub("", text).split())
+            if len(text) > 100:
+                text = text[:99].rstrip() + "…"
+            line = "%s: %s" % ((recall_question.local_day(m.created_at or "") or "undated"), text)
+            used += len(line) + 4  # the quotes, comma and space around it as JSON
+            if used > max_chars:
+                break
+            lines.append(line)
+        return {"showing": "%d of %d, newest first" % (len(lines), len(pool)),
+                "decisions": lines} if lines else {}
 
     @_on_memory_main
     def get_decisions(self) -> List[Memory]:

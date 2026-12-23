@@ -781,6 +781,18 @@ class SynapseBridge:
                     "No stored decision matches this question, but a note does. Tell the "
                     "artist what the note says and its date, and that it is a note, not a "
                     "recorded decision. Do not offer a reason of your own.")
+            elif _recall_list_on() and not raw_types and not elsewhere:
+                # Its own key again: a list of what exists is not a match.
+                listed = self._synapse.decision_list(tier=tier)
+                if listed:
+                    out["possible_decisions"] = listed
+                    out["answer_rule"] = (
+                        "No stored decision matches the words of this question. "
+                        "possible_decisions lists other saved decisions without their "
+                        "reasons. If one is clearly about this question, call "
+                        "synapse_recall again with that line's own words and answer from "
+                        "what it returns. If none is, tell the artist that you found no "
+                        "matching decision. Do not offer a reason of your own.")
         else:
             # After a hit a small local model went on to redo the decision it had
             # just read (it called the build tool again) and never answered
@@ -812,6 +824,13 @@ class SynapseBridge:
                     "match is the newest one: give that as the current one."
                     % _recall_date(others[0]))
         return out
+
+
+def _recall_list_on() -> bool:
+    """Whether a missed recall lists other decisions for the model to look
+    through. Off unless ``SYNAPSE_RECALL_LIST`` is set: a list can also tempt a
+    small model to pick a wrong one, which has not been tested on the seat."""
+    return os.environ.get("SYNAPSE_RECALL_LIST", "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _recall_date(memory) -> str:
