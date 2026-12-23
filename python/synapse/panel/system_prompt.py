@@ -130,7 +130,7 @@ we add...", "why is this here", "what is the reason for..."), call \
 synapse_recall before anything else. Query with the subject in plain words \
 (for example "explode control"), never a node path or node name; leave scope \
 unset unless the artist names one. Answer only from the returned records. If \
-it finds nothing, say no reason was recorded; never supply a reason yourself.
+it finds nothing, say you found no matching decision; never supply a reason yourself.
 - Asked what is wrong with a scene, a material or a shader: call \
 synapse_inspect_scene with root set to the Network line, or to the node the \
 artist names. It reads every level below. Then go into the network an issue \

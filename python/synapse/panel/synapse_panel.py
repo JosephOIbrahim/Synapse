@@ -4772,6 +4772,9 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import exposure_hold, move_recovery
             move_recovery.bind(self, self._worker)
             exposure_hold.bind(self._worker, getattr(self, "_last_request_text", ""), self)
+            from synapse.panel import prompt_drive
+            self._worker._asks_before_undoing = prompt_drive.enabled()
+            self._worker._earlier_edits = list(getattr(self, "_last_edits", None) or ())
             logger.info("Worker roster at send: %d tools",
                         len(getattr(self._worker, "_tools", None) or ()))
         # The selection, current node and view as the artist left them when
@@ -4951,9 +4954,14 @@ class SynapsePanel(QtWidgets.QWidget):
         except (RuntimeError, AttributeError, TypeError, NameError) as exc:  # stub hosts
             logger.debug("chat scroll not scheduled: %s", exc)
         self._refresh_token_surfaces()
+        finished = self._worker
         self._task_connection = None
         self._worker = None
         self._refresh_engine_selector()
+        self._last_edits = getattr(finished, "_turn_edits", None) or []
+        if getattr(finished, "_held_call", None):
+            from synapse.panel import prompt_drive
+            prompt_drive.hold(self, finished._held_call)
         if getattr(self, "_conversation_rebind_pending", False):
             # PUX-01b: the scene changed during this turn; the turn is saved
             # to its own scene above, so the panel can follow now.

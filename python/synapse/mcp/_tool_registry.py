@@ -104,7 +104,7 @@ def _stage_info_payload(args: dict) -> dict:
 
 def _decide_payload(args: dict) -> dict:
     p = {"decision": args["decision"]}
-    for key in ("scope", "tags"):
+    for key in ("scope", "tags", "targets"):     # targets: added by the panel, not in the schema
         if key in args:
             p[key] = args[key]
     if "reasoning" in args:

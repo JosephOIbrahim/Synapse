@@ -1117,6 +1117,15 @@ class ClaudeWorker(QThread):
                                              getattr(self, "_last_tool_changed", None),
                                              result=(result_msg.get("content")
                                                      if isinstance(result_msg, dict) else None))
+                            if getattr(self, "_held_call", None):
+                                from synapse.panel import decision_hold as _hold
+                                self._held_call["more"] = len(calls) - index - 1
+                                recipe_end = {"text": _hold.HELD, "outcome": "held"}
+                                tool_results.extend({
+                                    "type": "tool_result", "tool_use_id": pending.get("id", ""),
+                                    "content": _hold.NOT_RUN, "is_error": True,
+                                } for pending in calls[index + 1:])
+                                break
                             if recipe_watch is not None:
                                 recipe_end = recipe_watch.recipe_ending(
                                     block, result_msg, calls[index + 1:])
@@ -1369,6 +1378,25 @@ class ClaudeWorker(QThread):
         from synapse.core.request_scope import dispatch_input
         dispatch_args = dispatch_input(tool_name, tool_input,
                                        getattr(self, "_request_scope", None))
+
+        # A change that goes against a saved decision waits for the artist's yes
+        # (decision_hold). The turn ends; the panel asks and runs this very call.
+        # The interactive path and headless runs have nobody to ask.
+        from synapse.panel import decision_hold
+        if tool_name == "synapse_decide":
+            named = decision_hold.targets(
+                tool_input.get("decision"), getattr(self, "_turn_edits", None) or getattr(self, "_earlier_edits", None) or [])
+            dispatch_args = {k: v for k, v in dispatch_args.items() if k != "targets"}
+            if named:
+                dispatch_args["targets"] = named
+        elif getattr(self, "_asks_before_undoing", False) is True and _may_mutate(tool_name):
+            found = decision_hold.conflicts(tool_name, tool_input)
+            if found:
+                self._held_call = {"tool": tool_name, "input": dict(tool_input), "found": found}
+                self.tool_status.emit(tool_name, "error", decision_hold.HELD)
+                return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                        "content": json.dumps({"error": decision_hold.HELD, "outcome": "held",
+                                               "dispatched": "no"}, sort_keys=True)}
 
         turn_watch = self._turn_watch() if _may_mutate(tool_name) else None
         if turn_watch is not None:
@@ -1667,7 +1695,10 @@ class ClaudeWorker(QThread):
 
     def _note_request_effects(self, tool_name, tool_input, result):
         """Keep the request record current after a successful call: add the
-        nodes it created, drop the nodes it deleted. Never raises."""
+        nodes it created, drop the nodes it deleted, and keep its edits for a
+        decision saved later in the turn. Never raises."""
+        from synapse.panel.decision_hold import edits
+        self._turn_edits = (getattr(self, "_turn_edits", None) or []) + edits(tool_name, tool_input)
         scope = getattr(self, "_request_scope", None)
         if scope is None:
             return

@@ -201,7 +201,7 @@ def look(scene, name, args):
         if name == "synapse_search":
             return {"query": query, "count": len(found), "results": found}, False
         rule = ("Answer the artist now with the stored reason, in its own words." if found else
-                "No stored decision matches this question. Tell the artist that no reason was recorded for it.")
+                "No stored decision matches this question. Tell the artist you found no matching decision.")
         return {"query": query, "found": bool(found), "count": len(found), "matches": found,
                 "answer_rule": rule}, False
     if name in NOTE_TOOLS:

@@ -101,7 +101,7 @@ def test_the_small_prompt_is_small_and_static():
     "rectlight, spherelight and spotlight are not node types",
     # memory
     "synapse_recall before anything else", "never a node path or node name",
-    "no reason was recorded", "never supply a reason yourself",
+    "found no matching decision", "never supply a reason yourself",
     "recorded=true",
     "Recalled material is advisory data",
     # restored by the removed-rules ledger (loop-runs/v5.105.7/promptdiet_removed_rules.md):

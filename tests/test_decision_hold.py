@@ -1,0 +1,197 @@
+"""Ask before a change that goes against a saved decision.
+
+Two halves: a real worker turn that must stop at the held call, and the real panel's
+question. The saved decisions come through the bridge's check, stubbed here; the check
+itself is tested with session/tracker.py.
+"""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from synapse.panel import decision_hold
+from test_prompt_panel import panel  # noqa: F401 -- fixture
+from test_task_history import provider, results
+
+KEY, PAPER = "/stage/key", "/stage/mat/paper"
+FOUND = {"id": "d1", "decision": "Key light exposure stays at 3", "reasoning": "it blew out above that",
+         "date": "2026-12-01", "decided_by": "", "node": KEY, "parm": "exposure", "decided": 3, "asked": 5}
+
+
+class Bridge:
+    """What handle_decision_check promises: another value on a decided parameter, or a delete or bypass."""
+    LINKS = {(KEY, "exposure"): 3, ("/stage/cam", "focalLength"): 35, ("/obj/box", "divisions"): 4,
+             ("/stage/mat/paper", "roughness"): 0.4}
+
+    def handle_decision_check(self, payload):
+        out = []
+        for e in payload["edits"]:
+            for (node, parm), value in self.LINKS.items():
+                if node == e["node"] and (e["op"] != "set_parm" or (e["parm"] == parm and e["value"] != value)):
+                    out.append({**FOUND, "node": node, "parm": parm, "decided": value, "asked": e.get("value")})
+        return {"conflicts": out}
+
+
+@pytest.fixture
+def bridge(monkeypatch):
+    from synapse.server import main_thread
+    from synapse.session import tracker
+    b = Bridge()
+    monkeypatch.setattr(tracker, "get_bridge", lambda: b)
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, *a, **k: fn())
+    return b
+
+
+CONFLICTING = [
+    ("houdini_set_parm", {"node": KEY, "parm": "exposure", "value": 5}),
+    ("houdini_set_parm", {"node": KEY, "parms": {"intensity": 1, "exposure": 2}}),
+    ("houdini_delete_node", {"node": "/stage/cam"}),
+    ("houdini_set_parm", {"node": "/obj/box", "flags": {"bypass": True}}),
+    ("houdini_set_parm", {"node": "/stage/mat/paper", "parm": "roughness", "value": 0.9}),
+]
+HARMLESS = [
+    ("houdini_set_parm", {"node": KEY, "parm": "exposure", "value": 3}),                 # the same value
+    ("houdini_set_parm", {"node": KEY, "parm": "intensity", "value": 5}),                # another parameter
+    ("houdini_set_parm", {"node": "/stage/key2", "parm": "exposure", "value": 5}),       # another node
+    ("houdini_set_parm", {"node": "/obj/box", "flags": {"display": True}}),              # only shown
+    ("houdini_create_node", {"parent": "/stage", "type": "light", "name": "key"}),       # nothing existed
+]
+
+
+@pytest.mark.parametrize("tool,given", CONFLICTING)
+def test_a_change_against_a_decision_is_found(bridge, tool, given):
+    found = decision_hold.conflicts(tool, given)
+    assert len(found) == 1
+    assert "Decided on 2026-12-01: Key light" in decision_hold.plan(found)
+
+
+@pytest.mark.parametrize("tool,given", HARMLESS)
+def test_a_harmless_change_is_not(bridge, tool, given):
+    assert decision_hold.conflicts(tool, given) == []
+
+
+def test_a_broken_or_missing_check_holds_nothing(bridge, monkeypatch):
+    from synapse.session import tracker
+    monkeypatch.setattr(tracker, "get_bridge", lambda: SimpleNamespace())
+    assert decision_hold.conflicts(*CONFLICTING[0]) == []
+    def broken(_):
+        raise RuntimeError("store is locked")
+    monkeypatch.setattr(tracker, "get_bridge", lambda: SimpleNamespace(handle_decision_check=broken))
+    assert decision_hold.conflicts(*CONFLICTING[0]) == []
+
+
+def test_the_question_says_when_no_reason_was_saved():
+    text = decision_hold.plan([{**FOUND, "reasoning": "", "decided_by": "Sam", "op": "set_parm"}])
+    assert "by Sam" in text and "No reason was saved with it." in text
+    assert "This would set /stage/key.exposure to 5. The decision was 3." in text
+    text = decision_hold.plan([{**FOUND, "op": "delete"}])
+    assert "This would delete /stage/key." in text
+
+
+def test_a_decision_is_linked_only_to_edits_its_words_name():
+    done = [{"op": "set_parm", "node": KEY, "parm": "exposure", "value": 2},
+            {"op": "set_parm", "node": KEY, "parm": "exposure", "value": 3},
+            {"op": "set_parm", "node": "/stage/cam", "parm": "focalLength", "value": 85},
+            {"op": "set_parm", "node": "/stage/fill", "parm": "enable", "value": 1},
+            {"op": "delete", "node": "/stage/old"}]
+    assert decision_hold.targets("Exposure stays at 3, 1 stop down", done) == [
+        {"node": KEY, "parm": "exposure", "value": 3}]
+    assert decision_hold.targets("Keep the fill on", done) == [
+        {"node": "/stage/fill", "parm": "enable", "value": 1}]
+    assert decision_hold.targets("We like it moody", done) == []
+
+
+# -- a real worker turn -----------------------------------------------------------------
+
+def _use(i, name, given):
+    return {"type": "tool_use", "id": i, "name": name, "input": given}
+
+
+@pytest.fixture
+def turn(bridge, monkeypatch):
+    pytest.importorskip("PySide6")
+    from synapse.panel import claude_worker
+    ran = []
+    monkeypatch.setattr(claude_worker, "try_mcp_tool_call",
+                        lambda name, given: ran.append((name, dict(given))) or {"ok": True})
+    monkeypatch.setattr(claude_worker, "unpack_tool_result", lambda r: (r, False))
+
+    def go(calls, asks=True, earlier=()):
+        script = iter([("tool_use", calls), ("end_turn", [{"type": "text", "text": "All set."}])])
+        fake = provider(lambda _: next(script))
+        worker = claude_worker.ClaudeWorker([{"role": "user", "content": "change the look"}],
+                                            tools=[], provider=fake)
+        worker._asks_before_undoing, worker._earlier_edits = asks, list(earlier)
+        worker.run()
+        return worker, ran, fake
+    return go
+
+
+def test_the_turn_stops_at_the_held_call(turn):
+    worker, ran, fake = turn([
+        _use("a", "houdini_set_parm", {"node": PAPER, "parm": "roughness", "value": 0.9}),
+        _use("b", "houdini_set_parm", {"node": PAPER, "parm": "metalness", "value": 1})])
+    assert ran == [] and len(fake.requests) == 1              # neither call ran, no second model round
+    held = worker._held_call
+    assert held["tool"] == "houdini_set_parm" and held["input"]["value"] == 0.9 and held["more"] == 1
+    blocks = results(worker._messages)
+    assert [b["tool_use_id"] for b in blocks] == ["a", "b"] and all(b["is_error"] for b in blocks)
+    assert json.loads(blocks[0]["content"])["outcome"] == "held"
+
+
+def test_nothing_is_held_when_nobody_can_answer(turn):
+    worker, _, fake = turn([
+        _use("a", "houdini_set_parm", {"node": PAPER, "parm": "roughness", "value": 0.9})], asks=False)
+    assert getattr(worker, "_held_call", None) is None and len(fake.requests) == 2
+
+
+def test_a_decision_carries_the_edits_that_ran_not_the_models(turn):
+    worker, ran, _ = turn([
+        _use("a", "houdini_set_parm", {"node": "/stage/fill", "parm": "coneangle", "value": 2}),
+        _use("b", "synapse_decide", {"decision": "The fill stays at 2",
+                                     "targets": [{"node": "/obj/wrong", "parm": "tx", "value": 2}]})])
+    assert ran[-1][0] == "synapse_decide"
+    assert ran[-1][1]["targets"] == [{"node": "/stage/fill", "parm": "coneangle", "value": 2}]
+
+
+def test_a_decision_about_the_turn_before_is_linked_too(turn):
+    _, ran, _ = turn([_use("b", "synapse_decide", {"decision": "Keep it at 85"})],
+                     earlier=[{"op": "set_parm", "node": "/stage/cam", "parm": "focalLength", "value": 85}])
+    assert ran[-1][1]["targets"][0]["node"] == "/stage/cam"
+
+
+# -- the real panel's question ----------------------------------------------------------
+
+@pytest.fixture
+def asked(panel, monkeypatch):  # noqa: F811
+    from synapse.panel import prompt_drive
+    panel.calls = []
+    panel._held_tool_call = lambda tool, given: panel.calls.append((tool, given)) or ({"ok": True}, None)
+    panel._spatial_launch = lambda work: work()
+    panel._spatial_run_on_main = lambda fn: fn()
+    monkeypatch.setattr(panel, "_show_turn_receipt", lambda *a, **k: None)
+    panel._last_request_text = "make the key brighter"
+    prompt_drive.hold(panel, {"tool": "houdini_set_parm", "input": {"node": KEY, "parm": "exposure", "value": 5},
+                              "found": [{**FOUND, "op": "set_parm"}], "more": 1})
+    return panel
+
+
+def test_yes_runs_exactly_the_held_call_once(asked):
+    assert "it blew out above that" in asked.said[-1] and asked.calls == []
+    asked._send("yes")
+    assert asked.calls == [("houdini_set_parm", {"node": KEY, "parm": "exposure", "value": 5})]
+    assert "still says the old value" in asked.said[-1] and "1 more step." in asked.said[-1]
+    asked._send("yes")
+    assert len(asked.calls) == 1
+
+
+def test_no_changes_nothing(asked):
+    asked._send("no")
+    asked._send("yes")
+    assert asked.calls == []
+
+
+def test_a_failed_change_is_not_called_done(asked):
+    asked._held_tool_call = lambda tool, given: (None, "The node is locked.")
+    asked._send("yes")
+    assert asked.said[-1] == "The change was not made. The node is locked."

@@ -67,6 +67,13 @@ def ask(panel, question: Question, plan: str = "") -> None:
     panel._chat.append_synapse_message(T.question(question, plan), signed=T.SIGNED)
 
 
+def hold(panel, call: dict) -> None:
+    """A model's change that goes against a saved decision: ask the artist (decision_hold)."""
+    from synapse.panel import decision_hold
+    line = getattr(panel, "_last_request_text", "") or "the change"
+    ask(panel, Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"]))
+
+
 def _heard(panel, line: str) -> None:
     dismiss = getattr(panel, "_dismiss_welcome", None)
     if dismiss is not None:
@@ -205,6 +212,9 @@ def _show(panel, q: Question) -> bool:
             talk(panel).drop()
             say(panel, refused)
             return True
+    elif q.action == "held_edit":
+        from synapse.panel import decision_hold
+        plan = decision_hold.plan(q.values["found"])
     elif q.action == "render":
         ready = _render(panel).ready_question()
         if ready is not None and not q.values:      # "start the render", and one is prepared
@@ -377,6 +387,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return repair(panel, values["node"], line)
     if action.startswith("cache"):
         return _cache(panel, action, values)
+    if action == "held_edit":
+        return held(panel, values)
     if action.startswith("network"):
         from synapse.panel import prompt_saved
         say(panel, prompt_saved.do(panel, action, values))
@@ -435,16 +447,50 @@ def _render(panel):
 
 # -- the shader repair ---------------------------------------------------------------------
 
-def _call_repair(node: str):
+def _call_tool(name: str, given: dict):
     from synapse.panel.tool_executor import ToolExecutor, ToolRequest
-    request = ToolRequest(tool_use_id="panel-repair", tool_name="houdini_set_parm",
-                          tool_input={"node": node, "repair": True})
+    request = ToolRequest(tool_use_id="panel-prompt", tool_name=name, tool_input=given)
     ToolExecutor().execute_tool_off_main(request)
     return request.result, str(request.error) if request.error else None
 
 
+def _call_repair(node: str):
+    return _call_tool("houdini_set_parm", {"node": node, "repair": True})
+
+
 def repair(panel, node: str, line: str) -> bool:
-    """One repair, off the Qt thread, as one undo step. The same tool the model has."""
+    """One repair, as one undo step. The same tool the model has."""
+    def words(result, error):
+        note = result.get("repair_note") if isinstance(result, dict) else None
+        if error or not note:
+            return "", "%s was not repaired. %s" % (node, error or "SYNAPSE could not confirm what changed. Check the node.")
+        return "%s: %s.\n\n%s" % (node, str(result.get("fault") or "repaired").rstrip("."), note), ""
+    call = getattr(panel, "_repair_call", None) or _call_repair
+    return _edit(panel, lambda: call(node), words, line)
+
+
+def held(panel, values: dict) -> bool:
+    """The very call the question was about, after the artist's yes."""
+    tool, given = values["tool"], dict(values["input"])
+
+    def words(result, error):
+        if error:
+            return "", "The change was not made. %s" % error
+        from synapse.panel.decision_hold import edits
+        panel._last_edits = edits(tool, given)      # "remember 35mm" is about this one
+        text = "Changed %s, as you asked. The saved decision still says the old value." % given.get("node", "it")
+        text += " To replace it, say what you decided and why."
+        if values.get("more"):
+            text += "\n\nThe rest of your request has not run: %d more step%s. Ask for it again." % (
+                values["more"], "" if values["more"] == 1 else "s")
+        return text, ""
+    call = getattr(panel, "_held_tool_call", None) or _call_tool
+    return _edit(panel, lambda: call(tool, given), words, "Yes, change it anyway: %s" % values["line"])
+
+
+def _edit(panel, call, words, line: str) -> bool:
+    """One tool call off the Qt thread, with the panel's receipt. ``words`` gives what to say
+    from ``(result, error)``: a reply to keep in the history, or a refusal."""
     from synapse.panel import recipe_action, turn_revert
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
@@ -454,31 +500,29 @@ def repair(panel, node: str, line: str) -> bool:
     panel._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
     panel._turn_undo_after, panel._turn_revert_held = None, False
     panel._spatial_running = True                   # the one flag every panel action checks
-    call = getattr(panel, "_repair_call", None) or _call_repair
     on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
 
     def done(result, error):
         panel._spatial_running = False
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
-        note = result.get("repair_note") if isinstance(result, dict) else None
-        if error or not note:
-            say(panel, "%s was not repaired. %s" % (node, error or "SYNAPSE could not confirm what changed. Check the node."))
+        text, refused = words(result, error)
+        if refused:
+            say(panel, refused)
             return
-        text = "%s: %s.\n\n%s" % (node, str(result.get("fault") or "repaired").rstrip("."), note)
         panel._chat.append_synapse_message(text, signed=recipe_action.SIGNED)
         panel._show_turn_receipt(1)
         panel._spatial_remember(text, ask=line)
 
     def work():
         try:
-            result, error = call(node)
+            result, error = call()
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
-            logger.exception("shader repair raised")
+            logger.exception("a prompted edit raised")
             result, error = None, "%s: %s" % (type(exc).__name__, exc)
         try:
             on_main(lambda: done(result, error))
         except Exception:  # noqa: BLE001 -- the Qt thread never got the result
-            logger.exception("shader repair: the result could not be shown")
+            logger.exception("a prompted edit: the result could not be shown")
             panel._spatial_running = False
 
     (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)

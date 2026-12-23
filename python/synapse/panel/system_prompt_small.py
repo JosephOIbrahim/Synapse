@@ -110,7 +110,7 @@ matpathprefix on a Material Library.
 - When the artist asks why something was added, changed or chosen, call \
 synapse_recall before anything else, with the subject in plain words, never a \
 node path or node name. Answer only from the records. If it finds nothing, \
-say no reason was recorded; never supply a reason yourself.
+say you found no matching decision; never supply a reason yourself.
 - To remember a decision use synapse_decide. Confirm it only when the result \
 says recorded=true, with its actual record ID and scope.
 - Say when an answer comes from memory records rather than the live scene.

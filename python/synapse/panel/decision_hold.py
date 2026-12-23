@@ -1,0 +1,117 @@
+"""Ask before a change that goes against a saved decision.
+
+The model asks for a change. Before it runs, the edit is compared in code with what was
+decided about that node (``handle_decision_check``, session/tracker.py). When it differs,
+the call is held, the turn ends, and the artist is asked. Only a typed yes runs it, and
+it runs exactly the held call. A decision that names no node never holds anything.
+
+Also the other half: which edits a new decision is about. That comes from the calls that
+ran, never from the model.
+"""
+from __future__ import annotations
+
+import logging
+import re
+
+logger = logging.getLogger(__name__)
+
+HELD = "Held one change, because it goes against a saved decision. It was not made."
+NOT_RUN = "Not run: SYNAPSE is waiting for the artist's answer about the call before this one."
+_FLAGS = {"bypass"}
+_SHOWN = 3
+
+
+def edits(tool: str, given) -> list[dict]:
+    """What a call would do to nodes that exist, in the shape the check reads."""
+    if not isinstance(given, dict):
+        return []
+    node = given.get("node")
+    if not isinstance(node, str) or not node.startswith("/"):
+        return []
+    if tool == "houdini_delete_node":
+        return [{"op": "delete", "node": node}]
+    if tool != "houdini_set_parm":
+        return []
+    flags = given.get("flags")
+    if isinstance(flags, dict):
+        return [{"op": "bypass", "node": node} for name in _FLAGS if flags.get(name) is True]
+    parms = given.get("parms") if isinstance(given.get("parms"), dict) else {}
+    if isinstance(given.get("parm"), str) and "value" in given:
+        parms = {**parms, given["parm"]: given["value"]}
+    return [{"op": "set_parm", "node": node, "parm": name, "value": value} for name, value in parms.items()]
+
+
+def _check(wanted: list[dict]) -> list[dict]:
+    from synapse.server.main_thread import run_on_main
+    from synapse.session.tracker import get_bridge
+
+    def look():
+        bridge = get_bridge()
+        check = getattr(bridge, "handle_decision_check", None)
+        return check({"edits": wanted}) if callable(check) else {}
+    return (run_on_main(look, label="memory:decision_check") or {}).get("conflicts") or []
+
+
+def conflicts(tool: str, given) -> list[dict]:
+    """Saved decisions this call would go against. A check that fails holds nothing back."""
+    wanted = edits(tool, given)
+    if not wanted:
+        return []
+    try:
+        found = [dict(c) for c in _check(wanted) if isinstance(c, dict) and c.get("decision")]
+    except Exception:  # noqa: BLE001 -- memory must not stop an edit the artist asked for
+        logger.warning("saved decisions were not checked before %s", tool, exc_info=True)
+        return []
+    for c in found:
+        c["op"] = next((e["op"] for e in wanted if e["node"] == c.get("node")), "set_parm")
+    return found
+
+
+def _line(text) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= 240 else text[:239] + "\u2026"
+
+
+def _change(c: dict) -> str:
+    where = "%s.%s" % (c.get("node"), c["parm"]) if c.get("parm") else str(c.get("node"))
+    if c["op"] != "set_parm":
+        return "This would %s %s." % (c["op"], c.get("node"))
+    if c.get("decided") is None:
+        return "This would set %s to %s." % (where, _line(c.get("asked")))
+    return "This would set %s to %s. The decision was %s." % (where, _line(c.get("asked")), _line(c["decided"]))
+
+
+def plan(found: list[dict]) -> str:
+    """What was decided and why, and what would change, in the record's own words."""
+    parts = []
+    for c in found[:_SHOWN]:
+        by = " by %s" % _line(c["decided_by"]) if c.get("decided_by") else ""
+        parts.append("Decided%s%s: %s" % (" on %s" % c["date"] if c.get("date") else "", by, _line(c["decision"])))
+        parts.append("Why: %s" % _line(c["reasoning"]) if c.get("reasoning") else "No reason was saved with it.")
+        parts.append(_change(c))
+    if len(found) > _SHOWN:
+        parts.append("%d more saved decisions are affected." % (len(found) - _SHOWN))
+    return "\n".join(parts + ["Change it anyway?"])
+
+
+# -- what a new decision is about -------------------------------------------------------
+
+def _says(text: str, edit: dict) -> bool:
+    """The decision names this edit: its value, or its node. 0, 1 and on/off are too common to count."""
+    if re.search(r"(?<!\w)%s(?!\w)" % re.escape(edit["node"].rsplit("/", 1)[-1].lower()), text):
+        return True
+    value = edit.get("value")
+    if isinstance(value, bool) or value in (0, 1, "0", "1", "", None):
+        return False
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return isinstance(value, str) and len(value) > 2 and value.lower() in text
+    return any(abs(float(n) - number) <= 1e-6 * max(1.0, abs(number)) for n in re.findall(r"-?\d+(?:\.\d+)?", text))
+
+
+def targets(decision, done: list[dict]) -> list[dict]:
+    """The edits a decision is about, newest value of each parameter. Only ones its words name."""
+    text = str(decision or "").lower()
+    newest = {(e["node"], e.get("parm")): e for e in done if e.get("op") == "set_parm"}
+    return [{k: e[k] for k in ("node", "parm", "value")} for e in newest.values() if _says(text, e)]

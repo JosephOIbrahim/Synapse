@@ -44,7 +44,8 @@ def question(q: Question, plan: str = "") -> str:
     """``plan`` is what the thing itself says it would do, when it can say."""
     title = ACTIONS[q.action].title
     lines = ["**%s**" % title]
-    told = ["%s: %s" % (label(q.action, slot), shown(q.values[slot]))
+    told = [] if plan and not q.asks else [
+            "%s: %s" % (label(q.action, slot), shown(q.values[slot]))
             for slot in ACTIONS[q.action].slots if slot in q.values and slot not in ("request_id", "digest", "on", "nodes")]
     if q.asks:
         lines += [*told, _choose(q)]

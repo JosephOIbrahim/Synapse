@@ -55,6 +55,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("render_start", "Start the render", CONSENT, ("request_id", "digest")),
     Action("render_cancel", "Cancel the render", TIGHTEN, ("job",)),
     Action("pick_model", "Model", CHANGE, ("model",), ("model",)),
+    Action("held_edit", "This goes against a saved decision", CONSENT, ("tool", "input", "found", "more", "line")),
     Action("render_status", "Render progress", LOOK),
     Action("local_only", "Local only", CONSENT, ("on",), ("on",)),
     *(Action(c.id, c.title, c.risk) for c in COMMANDS),

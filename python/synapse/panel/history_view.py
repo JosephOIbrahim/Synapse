@@ -145,6 +145,8 @@ def _neutral_text(text, mark=None):
     """What to send in place of ``text``, or None when it is not an ending.
     Without a mark (an older save, or the model's own copy) the nodes
     are not known, so none are named."""
+    if isinstance(mark, dict) and mark.get("receipt") == "held":
+        return text         # it says what was not done, which a later request needs
     if isinstance(mark, dict) and "receipt" in mark:
         return RECEIPT_FAILED_TEXT if mark["receipt"] == "failed" else RECEIPT_TEXT
     receipt = _RECEIPT.match(text) if not isinstance(mark, dict) and isinstance(text, str) else None
