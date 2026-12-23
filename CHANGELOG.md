@@ -19,6 +19,8 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 - **Scene report.** Send `/report` for a written report: what is in the scene, what is broken and where, and
   what was not read. Houdini's own errors and SYNAPSE's checks are listed apart. No model writes it. The full
   page is saved in `~/.synapse/reports`, outside the show's folders.
+- **Scatter copies.** A sixth setup in the list (`SYNAPSE_SCENE_RECIPES=1`): many copies of one object over a
+  mesh. The original stays, and the receipt says how many copies really arrived.
 - **Find.** A node can be found by name or type at any depth.
 - **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step. Every
   wire is read before and after, and one that no longer arrives, or cannot be confirmed, is named.

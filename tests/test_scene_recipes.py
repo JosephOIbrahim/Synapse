@@ -9,7 +9,7 @@ import pytest
 from synapse.scene_recipes import surface
 from synapse.scene_recipes.appending import cannot_append
 from synapse.scene_recipes.contract import NodeFact, PrimFact, Recipe, Refusal, SceneFacts
-from synapse.scene_recipes.library import RECIPES, get
+from synapse.scene_recipes.library import FOR_MODEL, RECIPES, get
 from synapse.scene_recipes.values import validate
 
 
@@ -23,8 +23,9 @@ def facts(**changes):
 
 
 NEEDED = {"material": {"target": "/world/chair"}, "sop_import": {"source": "/obj/geo1"},
-          "karma_settings": {"camera": "/cameras/a"}}
-WITH_CAMERA = facts().prims + (PrimFact("/cameras/a", "Camera"),)
+          "karma_settings": {"camera": "/cameras/a"},
+          "scatter_copies": {"object": "/world/chair", "surface": "/floor"}}
+WITH_CAMERA = facts().prims + (PrimFact("/cameras/a", "Camera"), PrimFact("/floor", "Mesh"))
 
 
 def prepare(recipe_id, scene=None, **raw):
@@ -254,6 +255,34 @@ def test_a_geometry_object_is_imported_by_the_sop_it_displays():
     assert any("/obj/geo1/OUT" in line for line in plan.chosen)
 
 
+FLOOR = facts().prims + (PrimFact("/set", "Xform"), PrimFact("/set/floor", "Mesh"), PrimFact("/ball", "Sphere"),
+                         PrimFact("/empty", "Xform"))
+
+
+@pytest.mark.parametrize("raw, code", [
+    ({"object": "/nope", "surface": "/set"}, "scene.no_prim"), ({"object": "/ball", "surface": "/nope"}, "scene.no_prim"),
+    ({"object": "/set/floor", "surface": "/set"}, "scatter.same"), ({"object": "/set", "surface": "/set/floor"}, "scatter.same"),
+    ({"object": "/ball", "surface": "/ball"}, "scatter.same"), ({"object": "/empty", "surface": "/set"}, "scatter.no_object"),
+    ({"object": "/world/chair", "surface": "/ball"}, "scatter.no_mesh"),      # a USD sphere has no faces to land on
+])
+def test_scatter_refuses_what_it_cannot_copy_or_land_on(raw, code):
+    assert prepare("scatter_copies", facts(prims=FLOOR), **raw).code == code
+
+
+@pytest.mark.parametrize("up, menu", [("Y", 1), ("Z", 2)])
+def test_scatter_leaves_the_original_alone_and_follows_the_stage_axis(up, menu):
+    plan = prepare("scatter_copies", facts(prims=FLOOR, up_axis=up), object="/ball", surface="/set", count=12)
+    node = spec(plan, plan.display)
+    assert node["parms"]["hideprotosourceprims"] == 0 and node["parms"]["upaxis"] == menu
+    assert node["parms"]["scattertargetgeometry"] == "/set/**" and node["parms"]["orient"] == 1.0
+    assert plan.chosen == () and "/ball stays" in plan.still_open[0]
+    mesh = prepare("scatter_copies", facts(prims=FLOOR), object="/ball", surface="/set/floor", upright=True)
+    node = spec(mesh, mesh.display)
+    assert node["parms"]["scattertargetgeometry"] == "/set/floor" and node["parms"]["orient"] == 0.0
+    assert mesh.chosen == ("200 copies",)
+    assert prepare("scatter_copies", facts(prims=FLOOR, up_axis=None), object="/ball", surface="/set").code == "scene.unread"
+
+
 def test_render_nodes_that_will_not_see_the_new_nodes_are_named():
     nodes = (NodeFact("/stage/up", "null"), NodeFact("/stage/ball", "sphere", ((0, "/stage/up", 0),), True),
              NodeFact("/stage/side", "null", ((0, "/stage/up", 0),)),
@@ -278,11 +307,12 @@ def test_both_tool_shapes_offer_every_recipe_and_slot(build_tool):
     wide, own = surface.extend_build_tool(build_tool), surface.recipe_tool_def()
     assert json.dumps(build_tool) == before
     assert surface.extend_build_tool(wide) == wide
-    assert wide["input_schema"]["properties"]["recipe"]["enum"] == ["scatter_instances", *RECIPES]
-    assert own["input_schema"]["properties"]["recipe"]["enum"] == list(RECIPES)
+    assert wide["input_schema"]["properties"]["recipe"]["enum"] == ["scatter_instances", *FOR_MODEL]
+    assert own["input_schema"]["properties"]["recipe"]["enum"] == list(FOR_MODEL)
     for text in (wide["input_schema"]["properties"]["recipe_values"]["description"],
                  own["input_schema"]["properties"]["values"]["description"]):
-        assert all(r.id in text and all(s.name in text for s in r.slots) for r in RECIPES.values())
+        assert all(r.id in text and all(s.name in text for s in r.slots) for r in FOR_MODEL.values())
+        assert "scatter_copies" not in text
     assert len(json.dumps(wide)) - len(before) < 1500 and len(json.dumps(own)) < 1700
 
 

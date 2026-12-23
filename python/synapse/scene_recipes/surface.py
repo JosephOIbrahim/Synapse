@@ -3,7 +3,7 @@
 The artist picks a recipe from the panel's list. The local model failed the
 choosing test (harness/choosing/README.md), so it is offered recipes only when
 ``SYNAPSE_RECIPES_BY_MODEL`` is set as well. The text for that, in the two
-shapes the test compares, is written from ``library.RECIPES``. Keep it short:
+shapes the test compares, is written from ``library.FOR_MODEL``. Keep it short:
 the seat model has a 16k-token window.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any, Mapping
 
 from ..core.request_scope import SCOPE_ARG
 from .contract import Refusal
-from .library import RECIPES
+from .library import FOR_MODEL, RECIPES
 from .values import is_node_path, shown
 
 BUILD_TOOL = "synapse_solaris_build_graph"
@@ -66,7 +66,8 @@ def admitted(payload: Mapping[str, Any]) -> bool:
     if isinstance(ticket, str) and ticket in _tickets:
         _tickets.discard(ticket)
         return enabled()
-    return by_model()
+    # A recipe no model has been tested on starts from the artist's list only.
+    return by_model() and payload.get("recipe") not in set(RECIPES) - set(FOR_MODEL)
 
 
 def _slot_text(slot) -> str:
@@ -76,7 +77,7 @@ def _slot_text(slot) -> str:
 
 def _catalog() -> str:
     lines = ["%s: %s Values: %s." % (r.id, r.summary, ", ".join(map(_slot_text, r.slots)))
-             for r in RECIPES.values()]
+             for r in FOR_MODEL.values()]
     return "* = required. Leave out what the artist did not say.\n" + "\n".join(lines)
 
 
@@ -89,9 +90,9 @@ def extend_build_tool(tool_def: Mapping[str, Any]) -> dict:
     tool = copy.deepcopy(dict(tool_def))
     properties = tool["input_schema"]["properties"]
     recipe = properties["recipe"]
-    if set(RECIPES) <= set(recipe["enum"]):
+    if set(FOR_MODEL) <= set(recipe["enum"]):
         return tool
-    recipe["enum"] = [*recipe["enum"], *RECIPES]
+    recipe["enum"] = [*recipe["enum"], *FOR_MODEL]
     if "description" in recipe:     # the short roster for a small window drops it
         recipe["description"] = "scatter_instances: " + recipe["description"] + " Others: see recipe_values."
     properties["recipe_values"] = {"type": "object", "description": _catalog()}
@@ -132,7 +133,7 @@ def recipe_tool_def() -> dict:
         "description": ("Add one new standard Solaris setup after the displayed node and check it. When the "
                         "artist asks for one of these, use this before any other tool. " + _ONLY_NEW),
         "input_schema": {"type": "object", "properties": {
-            "recipe": {"type": "string", "enum": list(RECIPES)},
+            "recipe": {"type": "string", "enum": list(FOR_MODEL)},
             "values": {"type": "object", "description": _catalog()},
             "parent": {"type": "string", "description": "LOP network (default /stage)"},
         }, "required": ["recipe"]},

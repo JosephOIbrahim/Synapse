@@ -464,6 +464,8 @@ def compose(node):
             if target and stage.GetPrimAtPath(target) and stage.GetPrimAtPath(mat):
                 prim = stage.GetPrimAtPath(target)
                 UsdShade.MaterialBindingAPI.Apply(prim).Bind(UsdShade.Material(stage.GetPrimAtPath(mat)))
+        elif kind == "scatterinstances":
+            scatter(n)
         elif kind == "sopimport" and n._hou.node(val("soppath") or "/none"):
             prefix = val("pathprefix") if val("enable_pathprefix") else "/" + n.name()
             root = val("primpath") if val("asreference") else prefix
@@ -471,6 +473,19 @@ def compose(node):
             mesh.CreatePointsAttr([(0, 0, 0), (1, 0, 0), (0, 1, 0)])
             mesh.CreateFaceVertexCountsAttr([3])
             mesh.CreateFaceVertexIndicesAttr([0, 1, 2])
+
+    def scatter(n):
+        root = val_of(n, "primpath") + "/pointinstancer"
+        source = val_of(n, "protogroupprims0")
+        inst = UsdGeom.PointInstancer.Define(stage, root)
+        UsdGeom.Xform.Define(stage, root + "/Prototypes/a").GetPrim().GetReferences().AddInternalReference(source)
+        inst.CreatePrototypesRel().SetTargets([root + "/Prototypes/a"])
+        count = int(val_of(n, "scattercount"))
+        inst.CreatePositionsAttr([(i, 0, 0) for i in range(count)])
+        inst.CreateProtoIndicesAttr([0] * count)
+
+    def val_of(n, name):
+        return n.parm(name).eval()
 
     seen = set()
 

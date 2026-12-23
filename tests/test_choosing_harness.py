@@ -56,8 +56,8 @@ def builder():
 
 def _slots():
     common.use_repo()
-    from synapse.scene_recipes.library import RECIPES
-    return {r.id: {s.name: s for s in r.slots} for r in RECIPES.values()}
+    from synapse.scene_recipes.library import FOR_MODEL
+    return {r.id: {s.name: s for s in r.slots} for r in FOR_MODEL.values()}
 
 
 def test_the_library_has_the_recipes_the_cases_are_for():

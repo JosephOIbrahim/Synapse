@@ -31,6 +31,7 @@ CHECK_KINDS: Mapping[str, tuple[str, ...]] = {
     "rel": ("at", "prim", "rel", "target"),       # relationship targets exactly this path
     "bound": ("at", "prim", "material"),          # computed binding, and the material has a surface
     "geometry": ("at", "root"),                   # at least one drawable prim with points under root
+    "copies": ("at", "root", "count"),            # instancers under root draw exactly this many copies
     "kept": ("at", "prims"),                      # prims from before the build still compose here
 }
 

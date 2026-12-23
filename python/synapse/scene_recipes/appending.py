@@ -1,4 +1,4 @@
-"""What the five recipes share: when it is safe to add nodes, and how a plan grows.
+"""What the recipes share: when it is safe to add nodes, and how a plan grows.
 
 Pure. New nodes go in one chain after the displayed node. Existing nodes are
 only ever a wire's source.

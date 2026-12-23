@@ -494,6 +494,24 @@ class _Look:
                 return ""
         return "nothing that draws under %s" % root
 
+    def copies(self, at, root, count):
+        from pxr import Usd, UsdGeom
+        found, wrong = self._prim(at, root)
+        if wrong:
+            return wrong
+        held, when = 0, _time(self.hou)
+        for prim in _walk(Usd.PrimRange(found)):
+            if not prim.IsA(UsdGeom.PointInstancer):
+                continue
+            instancer = UsdGeom.PointInstancer(prim)
+            targets = instancer.GetPrototypesRel().GetTargets()
+            if not targets or not all(prim.GetStage().GetPrimAtPath(t) for t in targets):
+                return "%s has nothing to copy" % prim.GetPath()
+            places = len(instancer.GetPositionsAttr().Get(when) or ())
+            shown = instancer.ComputeMaskAtTime(when)      # empty: none are switched off
+            held += sum(shown) if shown else places
+        return "" if held == count else "%d copies are under %s, not %d" % (held, root, count)
+
     def kept(self, at, prims):
         if prims is None:
             raise _Unreadable("the prims from before the build were not read")

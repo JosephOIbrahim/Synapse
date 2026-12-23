@@ -38,6 +38,10 @@ FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {
                  "metalness": ("Metalness, 0 to 1", "The shader's default")},
     "sop_import": {"source": ("Geometry", "/obj/geo1, or pick the node and press Use selected"),
                    "prim_path": ("Place it at", "Named after the geometry")},
+    "scatter_copies": {"object": ("Copy this", "Pick or type a prim, such as /world/rock"),
+                       "surface": ("Onto this mesh", "Pick or type a prim, such as /world/ground"),
+                       "count": ("How many", "200"),
+                       "upright": ("Stand straight up on slopes", "")},
 }
 SUMMARIES: Mapping[str, str] = {
     "light_rig": "A dome, key and fill, sized to what they light.",
@@ -45,6 +49,7 @@ SUMMARIES: Mapping[str, str] = {
     "karma_settings": "Karma render settings and a render node. Nothing is rendered.",
     "material": "One MaterialX material, assigned to a prim. No textures.",
     "sop_import": "Geometry that already exists in SOPs, brought onto the stage.",
+    "scatter_copies": "Many copies of one object, spread over a mesh. The original stays.",
 }
 _CAMERAS = ("Camera",)
 _SHAPES = ("Xform", "Mesh", "Sphere", "Cube", "Cylinder", "Cone", "Capsule", "Plane", "Points",

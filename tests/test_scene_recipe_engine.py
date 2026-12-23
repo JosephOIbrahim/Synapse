@@ -102,6 +102,10 @@ def wrong(hou, plan):
         if kind == "geometry":
             return any(UsdGeom.PointBased(x) and UsdGeom.PointBased(x).GetPointsAttr().Get()
                        for x in node.stage().Traverse() if str(x.GetPath()).startswith(p["root"] + "/"))
+        if kind == "copies":
+            return p["count"] == sum(len(UsdGeom.PointInstancer(x).GetPositionsAttr().Get())
+                                     for x in node.stage().Traverse() if x.IsA(UsdGeom.PointInstancer)
+                                     and str(x.GetPath()).startswith(p["root"] + "/"))
         if kind == "kept":
             return all(node.stage().GetPrimAtPath(x) for x in p["prims"])
         raise AssertionError(kind)
@@ -111,12 +115,16 @@ def wrong(hou, plan):
 
 CALLS = {"light_rig": {"subject": "/ball", "rim": True}, "camera": {"look_at": "/ball", "focal_length": 35},
          "karma_settings": {"engine": "xpu"}, "material": {"target": "/ball", "base_color": "red"},
-         "sop_import": {"source": "/obj/geo1/OUT", "prim_path": "/world/chair"}}
+         "sop_import": {"source": "/obj/geo1/OUT", "prim_path": "/world/chair"},
+         "scatter_copies": {"object": "/ball", "surface": "/geo1", "count": 25}}
 
 
 def ready(hou, handler, recipe_id):
     if recipe_id == "karma_settings":
         build(hou, handler, "camera")
+        hou._undo.clear()
+    if recipe_id == "scatter_copies":
+        build(hou, handler, "sop_import", source="/obj/geo1")
         hou._undo.clear()
 
 

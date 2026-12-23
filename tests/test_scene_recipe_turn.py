@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 import scene_recipe_stand_in as stand_in
+from synapse.scene_recipes import surface
+from synapse.scene_recipes.library import FOR_MODEL
 
 pytest.importorskip("pxr")
 
@@ -14,6 +16,7 @@ CALLS = {
     "karma_settings": {"engine": "xpu"},
     "material": {"base_color": "red", "target": "/ball"},
     "sop_import": {"source": "/obj/geo1"},
+    "scatter_copies": {"object": "/ball", "surface": "/geo1", "count": 30},
 }
 
 
@@ -23,7 +26,13 @@ def hou(monkeypatch):
     graph = stand_in.install(monkeypatch, hou)
     monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
     monkeypatch.setenv("SYNAPSE_RECIPES_BY_MODEL", "1")
-    hou.call = lambda **payload: type("H", (graph.SolarisGraphMixin,), {})()._handle_solaris_build_graph(payload)
+
+    def call(**payload):
+        if payload.get("recipe") not in FOR_MODEL:      # the artist's list only
+            payload[surface.TICKET] = surface.issue_ticket()
+        return type("H", (graph.SolarisGraphMixin,), {})()._handle_solaris_build_graph(payload)
+
+    hou.call = call
     return hou
 
 
@@ -31,6 +40,8 @@ def hou(monkeypatch):
 def test_each_recipe_builds_meets_its_checklist_and_undoes_in_one_step(hou, recipe):
     if recipe == "karma_settings":
         hou.call(recipe="camera", recipe_values={})
+    if recipe == "scatter_copies":          # something to land on
+        hou.call(recipe="sop_import", recipe_values=CALLS["sop_import"])
     before, steps = hou.state(), len(hou.undos.undoLabels())
     answer = hou.call(recipe=recipe, recipe_values=CALLS[recipe])
     checks = answer["receipt"]["results"]
@@ -40,12 +51,36 @@ def test_each_recipe_builds_meets_its_checklist_and_undoes_in_one_step(hou, reci
     assert hou.state() == before
 
 
-def test_the_five_recipes_chain_into_one_shot(hou):
-    for recipe in ("sop_import", "camera", "light_rig", "material", "karma_settings"):
+def test_the_recipes_chain_into_one_shot(hou):
+    for recipe in ("sop_import", "scatter_copies", "camera", "light_rig", "material", "karma_settings"):
         values = {k: v for k, v in CALLS[recipe].items() if k != "subject"}
         answer = hou.call(recipe=recipe, recipe_values=values)
         assert answer["status"] == "created", answer["receipt_text"]
         assert all(c["status"] == "met" for c in answer["receipt"]["results"]), answer["receipt_text"]
+
+
+def test_a_model_cannot_start_a_recipe_it_was_never_tested_on(hou):
+    before = hou.state()
+    assert not surface.admitted({"recipe": "scatter_copies"}) and surface.admitted({"recipe": "camera"})
+    assert "scatter_copies" not in json.dumps(surface.recipe_tool_def()) and hou.state() == before
+
+
+def test_scatter_says_how_many_copies_really_arrived(hou, monkeypatch):
+    hou.call(recipe="sop_import", recipe_values=CALLS["sop_import"])
+    whole = stand_in.compose
+
+    def short(node):
+        from pxr import UsdGeom
+        stage = whole(node)
+        for prim in stage.Traverse():
+            if prim.IsA(UsdGeom.PointInstancer):
+                UsdGeom.PointInstancer(prim).DeactivateIds([0, 1])
+        return stage
+
+    monkeypatch.setattr(stand_in, "compose", short)
+    answer = hou.call(recipe="scatter_copies", recipe_values=CALLS["scatter_copies"])
+    missed = [c for c in answer["receipt"]["results"] if c["status"] != "met"]
+    assert [c["check"]["kind"] for c in missed] == ["copies"] and "28 copies" in missed[0]["found"]
 
 
 def test_a_refusal_writes_nothing_and_leaves_the_turn_open(hou):

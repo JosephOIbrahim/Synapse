@@ -2,7 +2,7 @@
 
 The artist picks a recipe from a list in the panel and fills in its fields. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
 
-**Status:** all five recipes build and undo in Houdini 22.0.508, run without its window. The list in the panel is tested with a stand-in scene only. Off unless `SYNAPSE_SCENE_RECIPES=1`.
+**Status:** five of the six recipes build and undo in Houdini 22.0.508, run without its window. The sixth, scatter copies, has only been built on a stand-in. The list in the panel is tested with a stand-in scene only. Off unless `SYNAPSE_SCENE_RECIPES=1`.
 
 **Why a list.** The local model was to pick the recipe. It failed the [choosing test](../harness/choosing/README.md), and fell short again on practice cases after clearer wording: too few right, and it built setups nobody asked for. Letting a model start recipes needs `SYNAPSE_RECIPES_BY_MODEL=1` as well.
 
@@ -12,7 +12,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 |---|---|
 | `contract.py` | Shared shapes. Start here |
 | `values.py` | Checks the given values against each recipe's slots |
-| `library.py`, `rigging.py`, `one_node.py`, `appending.py` | The five recipes. Pure: scene facts in, build plan out |
+| `library.py`, `rigging.py`, `one_node.py`, `scattering.py`, `appending.py` | The six recipes. Pure: scene facts in, build plan out |
 | `engine.py` | Builds a plan as one undo step, cleans up after a failure |
 | `reader.py` | Reads the scene: facts before, evidence after |
 | `receipt.py` | Writes the closing text from what the reader judged |
@@ -58,7 +58,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 
 ## Settled in Houdini 22.0.508, without its window
 
-- All five recipes build, meet their checks and undo in one step.
+- The first five recipes build, meet their checks and undo in one step.
 - `performUndo` raises inside an open undo group. The engine's clean-up does not use it.
 - Karma settings: the height stays locked until the resolution menu's callback runs, and the engine lands on the stage as `husk:default_delegate`. Both engines build at landscape, portrait and square sizes.
 - `isAtDefault` and `rawValue` do not evaluate; `keyframes()` does. An animated value's raw text is its curve function, such as `bezier()`, so only those are asked for keys.
@@ -69,3 +69,4 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 2. Whether the render node renders with Karma XPU. The recipe leaves its renderer alone and says so.
 3. Dome light orientation on a Z-up stage.
 4. How long a reading takes in a heavy scene.
+5. Scatter copies: whether Houdini places exactly the number asked for, whether the original stays visible, and which way up copies stand on a Z-up stage. It is on the artist's list only: a model is not offered it, because the choosing test has no cases for it.
