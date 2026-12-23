@@ -244,6 +244,7 @@ def _minimized(viewer) -> bool:
     try:
         return bool(viewer.qtParentWindow().isMinimized())
     except Exception:
+        logger.debug("the viewer's window state was not readable", exc_info=True)
         return False    # an empty file is still caught after the picture
 
 
@@ -360,6 +361,7 @@ def _display(hou, viewer, viewport, solaris) -> tuple:
         try:
             found.append((label, _plain(getattr(owner(), method)())))
         except Exception:
+            logger.debug("view setting %s was not readable", label, exc_info=True)
             found.append((label, UNREADABLE))
 
     for label, method in _VIEWER_READS + (_SOLARIS_READS if solaris else ()):
@@ -503,6 +505,7 @@ def _names_at(view, points) -> list[str]:
                 node = viewport.queryNodeAtPixel(x, y)
                 name = node.path() if node is not None else ""
         except Exception:
+            logger.debug("the viewer did not name a point", exc_info=True)
             name = ""
         names.append(str(name or ""))
     return names
