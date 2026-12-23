@@ -23,6 +23,8 @@ Moneta is not importable in this environment.
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 import sys
 import textwrap
@@ -89,13 +91,17 @@ def test_interrupted_replace_leaves_prior_durable_state_readable(tmp_path, monke
 
 
 # ---------------------------------------------------------------------------
-# true hard kill: os._exit() at the exact os.replace instant of the 2nd deposit.
+# true hard kill at the exact os.replace instant of the 2nd deposit. Not os._exit():
+# inside hython that runs Houdini's exit callbacks first, and the store's close()
+# then waits for the save it interrupted. The operating system's kill runs nothing.
 # ---------------------------------------------------------------------------
 
 def test_hard_kill_at_replace_instant_preserves_last_durable(tmp_path):
     child = textwrap.dedent('''
-        import os, sys
+        import os, signal, sys
         sys.path.insert(0, "python")
+        from synapse.memory import moneta_runtime
+        assert moneta_runtime.moneta_available()  # finds MONETA_SRC, as the parent did
         from synapse.memory.moneta_store import MonetaBackedStore
         from synapse.memory.models import Memory, MemoryType
         import moneta.durability as _dur
@@ -107,7 +113,8 @@ def test_hard_kill_at_replace_instant_preserves_last_durable(tmp_path):
         _real = _dur.os.replace
         def killing_replace(src, dst, *a, **k):
             if _armed["go"]:
-                os._exit(137)                  # hard death mid-write, before replace
+                # hard death mid-write, before replace (on Windows: TerminateProcess)
+                os.kill(os.getpid(), 137 if os.name == "nt" else signal.SIGKILL)
             return _real(src, dst, *a, **k)
         _dur.os.replace = killing_replace
         _armed["go"] = True
@@ -117,10 +124,11 @@ def test_hard_kill_at_replace_instant_preserves_last_durable(tmp_path):
     cf = tmp_path / "killchild.py"
     cf.write_text(child)
     proc = subprocess.run([sys.executable, str(cf), str(tmp_path)],
-                          cwd=str(Path.cwd()),
+                          cwd=str(Path.cwd()), timeout=120,
                           capture_output=True, text=True)
     assert "CHILD-SURVIVED-UNEXPECTEDLY" not in proc.stdout, proc.stdout
-    assert proc.returncode == 137, (proc.returncode, proc.stdout, proc.stderr)
+    killed = 137 if os.name == "nt" else -signal.SIGKILL
+    assert proc.returncode == killed, (proc.returncode, proc.stdout, proc.stderr)
 
     snap = tmp_path / ".moneta" / "snapshot.json"
     assert snap.exists()
