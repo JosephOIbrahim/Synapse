@@ -5,8 +5,13 @@ worker, a separate process (``synapse.host.retina_worker``); this module only de
 whether a render gets a check, runs one check at a time off the main thread, and turns
 the answer into one line for the chat (and a row on the Review face).
 
-**Off unless set up.** Without ``SYNAPSE_RETINA_WORKER_PYTHON`` there is no worker, so
-:func:`check_for` and :func:`why_not` return None: no thread, no row, no message.
+**Off unless set up.** Without a worker Python (``SYNAPSE_RETINA_WORKER_PYTHON``, or the
+one saved with sight) there is no worker, so :func:`check_for` and :func:`why_not` return
+None: no thread, no row, no message.
+
+**With sight on**, the same background run then compares the render with the last one like
+it (``synapse.sight.renders``). Its lines are the record's ``sight``, apart from the
+firefly ``text``: a failure in one never hides the other.
 
 **What is covered.** A render SYNAPSE ran and whose result came back to the panel's
 chat with a product on disk (``houdini_render``). Renders started in Houdini's own UI,
@@ -51,24 +56,38 @@ def check_for(result: Any, receipt: Any) -> Optional[Dict[str, Any]]:
     ``receipt`` is the T0 event for the same render. A failed one means the file on disk
     is missing, empty or from an earlier render, so there is nothing to scan; so does a
     viewport flipbook standing in for the render."""
-    from synapse.host.retina_worker import ENV_VAR
+    from synapse.host.retina_worker import configured_python
 
-    if not os.environ.get(ENV_VAR) or not isinstance(receipt, dict):
+    if not configured_python() or not isinstance(receipt, dict):
         return None
     body = _body(result)
     product = body.get("output_file")
     if (receipt.get("verdict") == "fail" or body.get("flipbook_fallback")
             or not isinstance(product, str) or not product.lower().endswith(".exr")):
         return None
-    return {"product": product, "render": body["retina"].get("render_nonce")}
+    check = {"product": product, "render": body["retina"].get("render_nonce")}
+    known = _render_facts(body)
+    return {**check, "facts": known} if known else check
+
+
+def _render_facts(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What sight needs to pair this render with an earlier one, or None. Read here,
+    straight after the render, because the next call may change the scene."""
+    try:
+        from synapse.sight import renders, settings
+
+        return renders.facts(body) if settings.is_on() else None
+    except Exception as exc:  # noqa: BLE001 - the firefly check goes ahead without it
+        logger.warning("sight could not note this render: %s", exc)
+        return None
 
 
 def why_not(result: Any, receipt: Any) -> Optional[str]:
     """The chat line for a render that gets no check though the check is set up, or
     None when there is nothing to say (no worker, not a render, or it gets one)."""
-    from synapse.host.retina_worker import ENV_VAR
+    from synapse.host.retina_worker import configured_python
 
-    if not os.environ.get(ENV_VAR) or not isinstance(receipt, dict):
+    if not configured_python() or not isinstance(receipt, dict):
         return None
     body = _body(result)
     product = body.get("output_file")
@@ -92,16 +111,24 @@ def _scan(product: str) -> Dict[str, Any]:
     return run_fireflies(product, roots=[os.path.dirname(os.path.abspath(product))])
 
 
+def _look(known: Dict[str, Any]) -> Tuple[str, ...]:
+    from synapse.sight import renders
+
+    return renders.look(known)
+
+
 class RenderChecker:
     """Runs checks one at a time on a background thread.
 
-    ``publish`` gets ``{"product", "render", "passed", "text"}`` on that thread; the
-    panel passes a Qt signal's ``emit``. While one runs, only the newest request waits:
+    ``publish`` gets ``{"product", "render", "passed", "text"}`` on that thread, and
+    ``sight`` when there was an earlier render to compare with; the panel passes a Qt
+    signal's ``emit``. While one runs, only the newest request waits:
     an artist iterating wants the last frame's answer, not a queue."""
 
     def __init__(self, publish: Callable[[Dict[str, Any]], None],
-                 scan: Callable[[str], Dict[str, Any]] = _scan) -> None:
-        self._publish, self._scan = publish, scan
+                 scan: Callable[[str], Dict[str, Any]] = _scan,
+                 look: Callable[[Dict[str, Any]], Tuple[str, ...]] = _look) -> None:
+        self._publish, self._scan, self._look = publish, scan, look
         self._lock = threading.Lock()
         self._running = False
         self._waiting: Optional[Dict[str, Any]] = None
@@ -122,8 +149,17 @@ class RenderChecker:
             except Exception as exc:  # noqa: BLE001 - said in the row, never raised into Qt
                 logger.warning("render check failed on %s: %s", check["product"], exc)
                 passed, text = None, _no_answer(f"{type(exc).__name__}: {exc}")
+            record = {k: v for k, v in check.items() if k != "facts"}
+            record.update(passed=passed, text=text)
             try:
-                self._publish({**check, "passed": passed, "text": text})
+                lines = self._look(check["facts"]) if check.get("facts") else ()
+            except Exception as exc:  # noqa: BLE001 - said in the chat, like a failed scan
+                logger.warning("render comparison failed on %s: %s", check["product"], exc)
+                lines = ("Could not compare this render with an earlier one.",)
+            if lines:
+                record["sight"] = tuple(lines)
+            try:
+                self._publish(record)
             except RuntimeError:
                 pass  # the panel closed while the scan ran; nobody is left to tell
             with self._lock:
