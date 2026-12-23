@@ -78,7 +78,7 @@ SYNAPSE registers **115 tools**, live-counted from the tool registry (`python/sy
 | `synapse_evolve_memory` | Manually trigger memory evolution. |
 | `synapse_health` | Get bridge health: liveness, hou availability, protocol version, plus write_plane (ok / degraded / unknown) — whether the memory/report write targets a… |
 | `synapse_inspect_node` | Deep-dive into a single node: all parameters, expressions, code, geometry, HDA info. |
-| `synapse_inspect_scene` | Bird's-eye scene overview: node tree, context breakdown, warnings, sticky notes. |
+| `synapse_inspect_scene` | Scene overview: node tree, context breakdown, sticky notes, a material's wiring, and errors, warnings and missing textures at every depth. `find` locates nodes by name or type. |
 | `synapse_inspect_selection` | Inspect selected nodes: parameters, connections, geometry stats, input graph. |
 | `synapse_instantiate_graph` | Instantiate a VALIDATED graph proposal (parked by synapse_propose_graph) into the live scene, atomically. R… |
 | `synapse_knowledge_lookup` | Look up Houdini knowledge: parameter names, node types, workflow guides. |

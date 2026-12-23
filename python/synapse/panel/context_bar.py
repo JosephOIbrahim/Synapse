@@ -230,9 +230,10 @@ def update_context(
     # -- Network path + breadcrumbs ------------------------------------
     if _HOU_AVAILABLE and hou is not None:
         try:
-            editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-            if editor is not None:
-                state.network_path = editor.pwd().path()
+            from synapse.panel.open_network import open_networks
+            network, _others = open_networks(hou, [n.path() for n in hou.selectedNodes()])
+            if network:
+                state.network_path = network
         except Exception:
             state.network_path = "/"
     else:

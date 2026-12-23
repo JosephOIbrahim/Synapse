@@ -198,7 +198,7 @@ SMALL_PATH_MAX_TOKENS = 32_768
 _PRIORITY_KEYS = (
     "synapse_reported_misses", "error", "success", "status", "outcome", "name",
     "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
-    "noop_warning", "orphaned_upstream", "mismatch", "issues", "connections",
+    "noop_warning", "orphaned_upstream", "mismatch", "issues", "found", "shader_nodes", "connections",
     "bypass", "display_node", "display_kept",
 )
 _PRIORITY_WORDS = ("miss", "error", "warn", "hint", "similar", "suggest", "closest",
@@ -222,7 +222,7 @@ _REST_HINTS = {
                              "or call synapse_inspect_node again with include_code=false, "
                              "include_geometry=false and include_expressions=false"),
     "synapse_inspect_scene": ("call synapse_inspect_scene again with a deeper root, "
-                              "a smaller max_depth or a context_filter"),
+                              "a smaller max_depth or a context_filter, or find=<node name or type>"),
     "synapse_knowledge_lookup": "call synapse_knowledge_lookup again with a narrower query or a smaller k",
     "synapse_solaris_build_graph": "read one node's result with synapse_inspect_node (node)",
 }
@@ -271,10 +271,39 @@ def rest_line(name: Optional[str], kept: int, total: int) -> str:
     return "Cut to fit this model's window (%d of %d chars). For the rest, %s." % (kept, total, how)
 
 
+#: inspect_scene's own accounting. A small window needs the room for the
+#: problems and the wiring, and ``search_note`` already says what was read.
+_SCENE_ACCOUNTING = frozenset({
+    "truncated_reason", "node_ceiling", "record_count", "token_budget",
+    "token_estimate", "budget_exceeded", "depth_limited"})
+
+
+def _slim_scene(data: Any) -> Any:
+    """An inspect_scene reply that has a ``search_note``, without the counters
+    that say nothing (zero, false, empty). Any other reply comes back as it is."""
+    if not (isinstance(data, dict) and "search_note" in data):
+        return data
+    out = {}
+    for key, value in data.items():
+        if key in _SCENE_ACCOUNTING or (
+                key in ("artist_notes", "network_tree", "truncated", "omitted_count",
+                        "issues_omitted_count", "notes_omitted_count") and not value):
+            continue
+        if key == "overview" and isinstance(value, dict):
+            value = {k: value[k] for k in ("node_count", "contexts") if k in value}
+        if key == "issues":
+            value = [{k: v for k, v in issue.items() if v not in ([], False)}
+                     for issue in value]
+        out[key] = value
+    return out
+
+
 def budget_value(data: Any, name: Optional[str] = None,
                  limit: int = REPLY_BUDGET_CHARS) -> Any:
     """``data`` (a decoded reply) within ``limit`` characters as JSON, or
     ``data`` itself when it fits."""
+    if name == "synapse_inspect_scene":
+        data = _slim_scene(data)
     total = len(json.dumps(data, default=str))
     if total <= limit:
         return data

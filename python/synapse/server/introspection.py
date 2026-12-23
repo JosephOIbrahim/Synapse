@@ -35,6 +35,11 @@ try:
 except ImportError:  # loaded by file path, outside the package (tests do)
     from synapse.server import locked_hda as _locked_hda
 
+try:
+    from . import deep_look as _deep_look, shader_read as _shader_read
+except ImportError:  # loaded by file path, outside the package (tests do)
+    from synapse.server import deep_look as _deep_look, shader_read as _shader_read
+
 
 # C1-F10: a hard ceiling on input-graph traversal depth. The depth argument is
 # agent-supplied and was clamped nowhere, over what was 2^depth growth. The
@@ -683,8 +688,14 @@ def inspect_scene(
     context_filter: Optional[str] = None,
     max_nodes: Optional[int] = None,
     token_budget: Optional[int] = None,
+    find: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Hierarchical scene overview from *root* down to *max_depth*.
+
+    ``max_depth`` limits the printed tree only. Every level below it is still
+    read for problems (deep_look), and a record at the last printed level says
+    how many nodes and problems are ``inside``. When *root* holds shader nodes,
+    ``shader_nodes`` gives its wiring in place of the tree (shader_read).
 
     Args:
         root: Starting node path (default ``"/"``).
@@ -697,6 +708,8 @@ def inspect_scene(
         token_budget: Approximate ceiling on the returned tree's record
             payload, in ``len(json.dumps(payload)) // 4`` tokens (default
             ``SCENE_TOKEN_BUDGET``).
+        find: Text to look for in node names and types, at any depth. The
+            matches come back in ``found`` in place of the tree.
 
     Returns:
         ``{"overview": {...}, "network_tree": [...], "issues": [...],
@@ -714,6 +727,9 @@ def inspect_scene(
     of nodes under the root and their categories). ``complete`` is then False
     whenever nodes were passed over or hidden by the depth limit: the reply
     shows none of them. It stays True only when the root has no children.
+
+    When anything lies below ``max_depth`` or the reading ended early,
+    ``search_note`` says what was read, and ``complete`` is False.
     """
     node_ceiling = SCENE_NODE_CAP if max_nodes is None else max(0, int(max_nodes))
     budget = SCENE_TOKEN_BUDGET if token_budget is None else max(0, int(token_budget))
@@ -742,6 +758,23 @@ def inspect_scene(
     passed_over: Dict[str, int] = {}    # filtered-out nodes below the root
     issues: List[Dict[str, Any]] = []
     notes: List[Dict[str, Any]] = []
+
+    def _report_issue(node, node_issues):
+        nonlocal issues_omitted
+        if wanted and node.type().category().name().casefold() != wanted:
+            look.outside_filter += 1
+            return
+        if len(issues) >= SCENE_ISSUE_CAP:
+            issues_omitted += 1
+            # An error takes the place of the last warning-only record.
+            spare = next((at for at in range(len(issues) - 1, -1, -1)
+                          if not issues[at]["errors"]), None)
+            if not node_issues["errors"] or spare is None:
+                return
+            del issues[spare]
+        issues.append({"path": node.path(), **node_issues})
+
+    look = _deep_look.Look(root_node, _node_issues, _report_issue, find)
 
     # PROGRESS AND CANCEL for the walk C1 measured at 25,850 nodes.
     #
@@ -781,10 +814,10 @@ def inspect_scene(
         if _progress["n"] % 200 == 0:
             op.step(None, "%d nodes" % _progress["n"])
 
-    def _walk(node, current_depth, materialise=True):
+    def _walk(node, current_depth, materialise=True, holder=None):
         nonlocal node_count, record_count, node_records, truncated, truncated_reason
         nonlocal depth_limited, visits, counts_complete, estimated_chars
-        nonlocal issues_omitted, notes_omitted
+        nonlocal notes_omitted
 
         visits += 1
         _tick(_op)
@@ -795,8 +828,10 @@ def inspect_scene(
             return None
         if current_depth > max_depth:
             depth_limited = True
+            look.later(node, holder)
             return None
 
+        troubled = look.read(node)
         cat = node.type().category().name()
         if wanted and cat.casefold() != wanted:
             if current_depth:
@@ -820,8 +855,8 @@ def inspect_scene(
                                             if record_count >= node_ceiling
                                             else "token_budget")
             children = []
-            for child in node.children():
-                c = _walk(child, current_depth + 1, materialise and reserved)
+            for child, depth in look.children(node, current_depth, troubled):
+                c = _walk(child, depth, materialise and reserved)
                 if c is not None:
                     children.append(c)
             if not children:
@@ -836,14 +871,6 @@ def inspect_scene(
 
         node_count += 1
         contexts[cat] = contexts.get(cat, 0) + 1
-
-        # Collect issues (bounded; the omission is counted, not hidden)
-        node_issues = _node_issues(node)
-        if node_issues["warnings"] or node_issues["errors"]:
-            if len(issues) < SCENE_ISSUE_CAP:
-                issues.append({"path": node.path(), **node_issues})
-            else:
-                issues_omitted += 1
 
         # Collect sticky notes (bounded the same way)
         try:
@@ -883,8 +910,12 @@ def inspect_scene(
                 materialise = False
 
         children = []
-        for child in node.children():
-            c = _walk(child, current_depth + 1, materialise)
+        before = look.checked
+        kids = look.children(node, current_depth, troubled)
+        if current_depth == max_depth and look.checked > before:
+            entry["inside"] = {"nodes": 0, "problems": look.checked - before}
+        for child, depth in kids:
+            c = _walk(child, depth, materialise, entry)
             if c is not None:
                 children.append(c)
         if not materialise:
@@ -900,6 +931,15 @@ def inspect_scene(
     # sees a cancel, not a failure, and nothing partial is returned.
     with long_operation("SYNAPSE: reading %s" % root) as _op:
         tree = _walk(root_node, 0)
+        # After the printed levels, so a deep scene never costs them their count.
+        look.below(lambda: _tick(_op), max(SCENE_VISIT_CAP - visits, 0))
+
+    shader_nodes = []
+    kids = root_node.children()
+    if any(_shader_read.is_vop(kid) and not kid.children() for kid in kids):
+        shader_nodes = _shader_read.node_lines(kids)
+        look.library = _shader_read.library_state(root_node)
+    issues = _deep_look.rank_issues(issues)
 
     omitted_count = node_count - node_records
     result: Dict[str, Any] = {
@@ -925,6 +965,14 @@ def inspect_scene(
         "issues_omitted_count": issues_omitted,
         "notes_omitted_count": notes_omitted,
     }
+    if shader_nodes or look.find:
+        result["network_tree"] = []
+    if shader_nodes:
+        result["shader_nodes"] = shader_nodes
+    report = look.report(counts_complete)
+    result.update(report)
+    if depth_limited or look.stopped or look.find:
+        result["complete"] = False
     if wanted and not node_count:
         result["filter_miss"] = _filter_miss(
             context_filter, passed_over, depth_limited, counts_complete, max_depth)

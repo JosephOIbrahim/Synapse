@@ -79,10 +79,10 @@ def _get_all_nodes(scope: str) -> list:
 
     try:
         if scope == "current_network":
-            pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-            if pane is not None:
-                return list(pane.pwd().children())
-            return []
+            from synapse.panel.open_network import open_networks
+            network, _others = open_networks(hou, [n.path() for n in hou.selectedNodes()])
+            node = hou.node(network) if network else None
+            return list(node.children()) if node is not None else []
 
         if scope == "render":
             nodes: list = []

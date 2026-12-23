@@ -30,7 +30,7 @@ Core scene manipulation. Always inspect before mutating. One mutation per tool c
 | 11 | `houdini_execute_python` | MUT | Execute Python code in Houdini's runtime. ONE mutation per call. Wrapped in undo group -- automatic rollback on failure. |
 | 12 | `houdini_execute_vex` | MUT | Execute VEX code by creating an Attribute Wrangle node. |
 | 13 | `synapse_inspect_selection` | RO IDEM | Inspect selected nodes: parameters, connections, geometry stats, input graph. |
-| 14 | `synapse_inspect_scene` | RO IDEM | Bird's-eye scene overview: node tree, context breakdown, warnings, sticky notes. |
+| 14 | `synapse_inspect_scene` | RO IDEM | Scene overview: node tree, context breakdown, sticky notes, a material's wiring, and errors, warnings and missing textures at every depth. `find` locates nodes by name or type. |
 | 15 | `synapse_inspect_node` | RO IDEM | Deep-dive into a single node: all parameters, expressions, code, geometry, HDA info. |
 | 16 | `houdini_network_explain` | RO IDEM | Walk a Houdini node network and produce a structured explanation: data flow order, detected workflow patterns, non-default parameter values. |
 | 17 | `houdini_undo` | MUT | Undo the last Houdini operation. |
@@ -113,8 +113,9 @@ No parameters.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `root` | string | no | Starting node path (default: `/`) |
-| `max_depth` | integer | no | Traversal depth (default: 3) |
+| `max_depth` | integer | no | Levels of node tree to list (default: 3); problems are read below it too |
 | `context_filter` | string | no | Filter by category (e.g. `Sop`) |
+| `find` | string | no | Find nodes by name or type at any depth; returns paths instead of the tree |
 
 ### synapse_inspect_node
 | Parameter | Type | Required | Description |

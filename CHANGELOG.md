@@ -2,6 +2,19 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## Unreleased - Reads every level
+
+Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
+
+- **Any depth.** A scene read stopped three levels down, so a broken shader inside a material was missed and
+  the reply still called itself complete. It now reads every level, locked assets included, and says what
+  it did not reach.
+- **Materials.** With a material open, SYNAPSE gets its wiring: which node feeds which input. It also reports
+  faults Houdini does not flag: a missing texture file, a data map read as sRGB, a normal map with no normal
+  map node, a bypassed node in the chain, and nodes that never reach the output.
+- **Find.** A node can be found by name or type at any depth.
+- **Two network editors.** The network on screen that holds your selection is used, not the first one Houdini lists.
+
 ## Unreleased - Solaris setups from a list, and the panel fills its pane
 
 - **Solaris setups, off by default** (`SYNAPSE_SCENE_RECIPES=1`). Pick a light rig, camera, Karma

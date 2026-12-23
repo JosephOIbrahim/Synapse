@@ -62,6 +62,13 @@ does not authorize another tool's effects.
 - A delete is allowed only for a node this request created. Anything else is \
 refused: name it for the artist to delete.
 
+## Find what is wrong
+- Call synapse_inspect_scene with root = the Network line, or the node named; \
+it reads every level below. Then read the network an issue names, until you \
+can name the cause. Nothing there? Read one level up.
+- A clean read is not proof: check shader_nodes (the wiring) too. Say what \
+search_note lists as not read.
+
 ## Look up before guessing
 - Never guess a node type or parameter name. USD/Solaris parameter names are \
 encoded (exposure is xn__inputsexposure_vya) and cannot be guessed.

@@ -1247,11 +1247,14 @@ TOOL_DEFS: list[tuple] = [
      True, False, True),
 
     ("synapse_inspect_scene", "inspect_scene", _identity,
-     "Bird's-eye scene overview: node tree, context breakdown, warnings, sticky notes.",
+     "Bird's-eye scene overview: node tree, context breakdown, warnings, sticky notes. "
+     "Errors, warnings and missing texture files are read at every depth, inside "
+     "subnets and materials too; search_note says what was not read.",
      {"type": "object", "properties": {
          "root": {"type": "string", "description": "Starting node path (default: '/')"},
-         "max_depth": {"type": "integer", "description": "Traversal depth (default: 3)"},
+         "max_depth": {"type": "integer", "description": "Levels of node tree to list (default: 3). Problems are read below it too."},
          "context_filter": {"type": "string", "description": "Filter by category (e.g. 'Sop')"},
+         "find": {"type": "string", "description": "Find nodes by name or type at any depth (e.g. 'mtlximage'); returns their paths instead of the tree"},
      }, "required": []},
      True, False, True),
 

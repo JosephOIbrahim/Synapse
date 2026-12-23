@@ -4579,16 +4579,13 @@ class SynapsePanel(QtWidgets.QWidget):
         ctx = {}
         try:
             import hou
-            net = "/obj"
-            try:
-                pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-                if pane is not None and pane.pwd() is not None:
-                    net = pane.pwd().path()
-            except Exception:
-                pass
+            from synapse.panel.open_network import open_networks
+            selection = [n.path() for n in hou.selectedNodes()]
+            net, others = open_networks(hou, selection)
             ctx = {
-                "network": net,
-                "selection": [n.path() for n in hou.selectedNodes()],
+                "network": net or "/obj",
+                "also_open": others,
+                "selection": selection,
                 "frame": int(hou.frame()),
                 "hip": hou.hipFile.basename(),
             }

@@ -131,6 +131,13 @@ synapse_recall before anything else. Query with the subject in plain words \
 (for example "explode control"), never a node path or node name; leave scope \
 unset unless the artist names one. Answer only from the returned records. If \
 it finds nothing, say no reason was recorded; never supply a reason yourself.
+- Asked what is wrong with a scene, a material or a shader: call \
+synapse_inspect_scene with root set to the Network line, or to the node the \
+artist names. It reads every level below. Then go into the network an issue \
+names and read again, until you can name the cause. If nothing is wrong \
+there, read one level up. A clean read is not proof: check shader_nodes, the \
+material's wiring, against what the artist sees. Repeat anything search_note \
+says was not read.
 - Use synapse_inspect_node to discover parameter names before setting \
 them -- especially for USD/Solaris nodes whose parameters (intensity, \
 exposure, color temperature, ...) surface under punycode-encoded names you \
@@ -354,6 +361,9 @@ def _format_scene_context(context: dict) -> str:
 
     lines = ["## Current Scene Context", ""]
     lines.append(f"- Network: {network}")
+    also_open = context.get("also_open") or []
+    if also_open:
+        lines.append(f"- Also open: {', '.join(also_open[:3])}")
 
     if selection:
         if len(selection) <= 5:
@@ -412,6 +422,7 @@ def build_system_prompt(context: dict) -> str:
     Args:
         context: Dict with keys:
             network  (str)  -- current network path, e.g. "/stage"
+            also_open (list) -- networks open in other editors on screen
             selection (list) -- selected node paths
             frame    (int)  -- current frame number
             hip      (str)  -- hip file path or name

@@ -2781,6 +2781,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         root = resolve_param_with_default(payload, "root", "/")
         max_depth = resolve_param_with_default(payload, "max_depth", 3)
         context_filter = resolve_param_with_default(payload, "context_filter", None)
+        find = resolve_param_with_default(payload, "find", None)
         from ..core.timeouts import timeout_for
         # F6 (2026-08-14): raise this marshal from the 10s default to match the
         # /mcp 30s budget. OWNERSHIP: core/timeouts.py SLOW_COMMANDS
@@ -2792,6 +2793,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             root=root,
             max_depth=int(max_depth),
             context_filter=context_filter,
+            find=find,
         ), timeout=timeout_for("inspect_scene"), label="handlers:_handle_inspect_scene")
 
     def _handle_inspect_node(self, payload: Dict) -> Dict:
