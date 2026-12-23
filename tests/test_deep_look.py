@@ -60,7 +60,7 @@ class Node:
 
     def wire(self, name, source, output="out"):
         self._inputs.append(SimpleNamespace(
-            inputNode=lambda: source, inputName=lambda: name, outputName=lambda: output))
+            inputNode=lambda: source, inputName=lambda: output, outputName=lambda: name))
         return self
 
     def path(self):

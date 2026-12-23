@@ -17,12 +17,14 @@ from synapse.server import collapse, handlers_node
 class Net:
     def __init__(self, path, parent=None, display=False):
         self._path, self._parent, self.display = path, parent, display
-        self.kids, self.ins = {}, {}
+        self.kids, self.ins, self.kind = {}, {}, "null"
         if parent is not None:
             parent.kids[self.name()] = self
 
     def path(self): return self._path
     def name(self): return self._path.rsplit("/", 1)[-1]
+    def children(self): return tuple(self.kids.values())
+    def type(self): return SimpleNamespace(name=lambda: self.kind, category=lambda: SimpleNamespace(name=lambda: "Sop"))
     def parent(self): return self._parent
     def node(self, name): return self.kids.get(name)
     def isDisplayFlagSet(self): return self.display
@@ -150,8 +152,10 @@ def _shader_style(geo, monkeypatch, helper):
                 if isinstance(source, int):
                     node.ins[index] = (entry, source)
         ends = [subnet.kids.pop(name) for name in sorted(subnet.kids) if name.startswith("output")]
-        one = Net(subnet.path() + "/output", subnet)
+        one = Net(subnet.path() + "/suboutput1", subnet)
+        one.kind = "suboutput"
         one.ins = {i: end.ins[0] for i, end in enumerate(ends)}
+        subnet.subnetOutputs = lambda: tuple(source for source, _output in one.ins.values())      # as 22.0.508 answers
         return subnet
     monkeypatch.setattr(Net, "collapseIntoSubnet", through_helpers)
 

@@ -228,6 +228,7 @@ def main():
     ask("the scene report names the planted faults and says what it did not read", report)
 
     def speed():
+        hou.setUpdateMode(hou.updateMode.Manual)      # else every new node recooks the library: 12 minutes
         for n in range(200):
             material(library, "mat%03d" % n, folder)
         count = len(stage.allSubChildren())

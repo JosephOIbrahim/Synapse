@@ -72,13 +72,17 @@ def is_vop(node: Any) -> bool:
 
 
 def inputs(node: Any) -> List[Tuple[str, Any, str]]:
-    """``(input name, the node feeding it, that node's output name)``."""
+    """``(input name, the node feeding it, that node's output name)``.
+
+    Houdini names a connection's ends by the node there: ``inputName`` belongs
+    to ``inputNode``, the source, so it is the source's output. Measured on
+    22.0.508, where reading them the other way round gave "out: col_tex.base_color"."""
     out = []
     try:
         for conn in node.inputConnections():
             source = conn.inputNode()
             if source is not None:
-                out.append((str(conn.inputName()), source, str(conn.outputName())))
+                out.append((str(conn.outputName()), source, str(conn.inputName())))
     except Exception as exc:  # noqa: BLE001 -- unreadable wiring: none claimed
         _log.debug("shader_read: inputs: %s", exc)
     return out

@@ -95,12 +95,16 @@ def _source_of(target: Any, index: int, subnet: Any, moved: Any) -> Optional[Tup
         return _source_of(subnet, indirect.number(), subnet, moved)
     if source.path() == subnet.path() and target.parent().path() != subnet.path():
         # Outside, fed by the subnet: the node wired to that output inside it.
+        # A shader subnet has one output node with an input per output, and its
+        # subnetOutputs() names the nodes feeding that one (22.0.508).
+        shader = [n for n in subnet.children() if n.type().name().split("::")[0] == "suboutput"]
+        if len(shader) == 1:
+            return _source_of(shader[0], output, subnet, moved)
+        if shader or subnet.type().category().name() == "Vop":
+            raise LookupError("unknown shader subnet output")
         ends = list(subnet.subnetOutputs())
         if output < len(ends):
             return _source_of(ends[output], 0, subnet, moved)
-        if len(ends) == 1:
-            # A shader subnet has one output node with an input per output.
-            return _source_of(ends[0], output, subnet, moved)
         shown = subnet.displayNode() if not ends and output == 0 else None
         if shown is None:
             raise LookupError("unknown subnet output")
