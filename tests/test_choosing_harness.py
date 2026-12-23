@@ -470,6 +470,14 @@ def test_what_counts_as_a_change(builder):
     assert kind(wire.BUILD_TOOL, {}, bad="bad_json") == "malformed"
 
 
+def test_dry_run_is_a_preview_only_where_the_tool_has_it(builder):
+    talk = builder.conversation(SCORED[0], "baseline")
+    takes = {t["name"] for t in talk.tools if "dry_run" in t["input_schema"].get("properties", {})}
+    assert wire.BUILD_TOOL in takes and "houdini_create_node" not in takes
+    call = dict(name="houdini_create_node", input={"parent": "/obj", "type": "geo", "dry_run": True})
+    assert talk.kind(call) == "scene"          # the live handler ignores the key and creates the node
+
+
 def test_canned_looks():
     scene = common.load_scenes()["lit_stage"]
     tree, failed = wire.look(scene, "synapse_inspect_scene", {"root": "/stage"})

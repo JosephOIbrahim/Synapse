@@ -141,7 +141,10 @@ class Conversation:
         if name in NOTE_TOOLS or is_read_only_tool(name):
             return "look"
         # A preview changes nothing, unless it names a recipe: that is a choice.
-        if args.get("dry_run") is True and not args.get("recipe"):
+        # A tool with no dry_run ignores the key and runs.
+        previews = any(t["name"] == name and "dry_run" in t["input_schema"].get("properties", {})
+                       for t in self.tools)
+        if previews and args.get("dry_run") is True and not args.get("recipe"):
             return "look"
         return "scene"
 
