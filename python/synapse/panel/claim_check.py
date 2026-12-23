@@ -549,6 +549,48 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
     return "uncertain" if uncertain else None
 
 
+# ---------------------------------------------------------------------------
+# "I rendered it" with no render behind it (5.105.9)
+# ---------------------------------------------------------------------------
+
+# Named after rendering, yet they render nothing. Any other tool with one of
+# _RENDER_PARTS in its name can render, or report on a render.
+_NO_RENDER = frozenset({"houdini_render_settings", "houdini_shot_render_ready",
+                        "synapse_assess_render_ready", "synapse_configure_render_passes",
+                        "synapse_solaris_shotsetup_karma_xpu", "synapse_render_stop",
+                        "synapse_render_farm_cancel", "synapse_farm_cancel", "tops_cancel_cook"})
+_RENDER_PARTS = ("render", "farm", "cook", "wedge", "tops_", "capture", "bake")
+
+
+def _could_render(name) -> bool:
+    if not isinstance(name, str) or name in _NO_RENDER or name in NO_BACKING_TOOLS:
+        return False
+    if any(part in name for part in _RENDER_PARTS):
+        return True
+    known = NARROW_TOOLS.union(*BACKING_TOOLS.values())
+    return not (name in known or name.startswith(READ_ONLY_PREFIXES))   # unknown: stay quiet
+
+
+def render_claim(text: str, messages) -> bool:
+    """The reply says SYNAPSE rendered, or that a render finished or was saved,
+    and no call could have done it. A lost render call keeps it quiet."""
+    from synapse.panel.render_claims import asks_for_render, claims_render
+    claim = claims_render(text)
+    messages = [m for m in messages or () if isinstance(m, dict)]
+    start = _request_start(messages)
+    if not claim or not messages or not _is_typed_message(messages[start]):
+        return False
+    before = next((_message_text(m) for m in reversed(messages[:start])
+                   if m.get("role") == "assistant"), "")
+    asked = asks_for_render(_message_text(messages[start]), before)
+    if claim == "state" and not asked:
+        return False
+    # Not asked to render now: "I rendered it" may be about an earlier request.
+    calls = [_receipt_call(c) for c in _calls_in(messages[start:] if asked else messages)]
+    return not any(_could_render(c.get("name")) and (c.get("is_error") is not True or _lost(c))
+                   for c in calls)
+
+
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
@@ -590,6 +632,8 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
             findings["unbacked"] = findings.get("unbacked", []) + ["change"]
         elif change == "uncertain":
             findings["uncertain_actions"] = findings.get("uncertain_actions", []) + ["change"]
+    if render_claim(text, messages):
+        findings["unbacked"] = findings.get("unbacked", []) + ["render"]
     return findings
 
 
@@ -597,8 +641,12 @@ def reply_note(text: str, messages) -> Optional[str]:
     """The line shown under the answer for any finding, or None."""
     findings = reply_findings(text, messages)
     lines = []
-    if findings.get("unbacked"):
-        lines.append(claim_note(findings["unbacked"]).strip())
+    unbacked = findings.get("unbacked") or []
+    if [a for a in unbacked if a != "render"]:
+        lines.append(claim_note([a for a in unbacked if a != "render"]).strip())
+    if "render" in unbacked:
+        lines.append("Check: the reply above says a render was made, but no render call "
+                     "in this request did that. Look for the file before relying on it.")
     if findings.get("uncertain_actions"):
         nodes = [_WORDS[a] for a in findings["uncertain_actions"] if a != "change"]
         if nodes:
