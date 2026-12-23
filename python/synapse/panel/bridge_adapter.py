@@ -192,6 +192,10 @@ _TOOL_TO_OPERATION: dict[str, str] = {
     # Script LOP whose code the handler generates, boxes and a sticky.
     # The REVIEW-gated build op, like the other generated builds.
     "synapse_light_by_role": "build_from_manifest",
+    # Sim caches: run may start a background File Cache write (on a node the
+    # artist set to automatic), so it is the disk-write op. The panel worker
+    # may still call it: worker_policy._WORKER_ARTIST_GATED_TOOLS.
+    "synapse_sim_cache": "export_file",
     "tops_pause_cook": "set_parameter",
     "tops_resume_cook": "set_parameter",
 }
@@ -202,6 +206,7 @@ _TOOL_TO_OPERATION: dict[str, str] = {
 _DISK_WRITING_TOOLS = frozenset({
     "synapse_farm_prepare", "synapse_farm_submit", "synapse_farm_cancel",
     "synapse_solaris_shotsetup_karma_xpu",  # department .usd layer files
+    "synapse_sim_cache",  # an automatic run writes cache frames
 })
 
 # ── Tools that always build inside a named LOP stage ─────────────

@@ -1408,6 +1408,19 @@ TOOL_DEFS: list[tuple] = [
      }, "required": ["subject", "rule"]},
      False, False, True),
 
+    # -- Sim caches (sims/cache_control.py) --
+    # Not read-only: run may start a background write, and only on a node the
+    # artist set to automatic. There is no argument for a yes or for the mode.
+    ("synapse_sim_cache", "sim_cache", _filter_keys(("node", "action")),
+     "Cache one File Cache SOP. estimate: frames, size if known, folder; writes "
+     "nothing. run: starts only if the artist set this node to automatic, else "
+     "returns the question to ask. status, stop: its job.",
+     {"type": "object", "properties": {
+         "node": {"type": "string", "description": "File Cache SOP path"},
+         "action": {"type": "string", "enum": ["estimate", "run", "status", "stop"]},
+     }, "required": ["node", "action"]},
+     False, False, False),
+
     # -- Network Explain --
     ("houdini_network_explain", "network_explain", _network_explain_payload,
      "Walk a Houdini node network and produce a structured explanation: data flow order, "

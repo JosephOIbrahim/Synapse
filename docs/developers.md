@@ -6,7 +6,7 @@ This page covers how requests reach Houdini, what CI does and does not prove, an
 
 ## How requests reach Houdini
 
-**141 tools, two paths.** The registry count comes from [`TOOL_DEFS`](../python/synapse/mcp/_tool_registry.py), checked by [tool-count tests](../tests/test_phase0c_doc1_toolcount.py).
+**142 tools, two paths.** The registry count comes from [`TOOL_DEFS`](../python/synapse/mcp/_tool_registry.py), checked by [tool-count tests](../tests/test_phase0c_doc1_toolcount.py).
 
 Panel requests prefer HTTP `/mcp`; its ordinary mutations use the execution bridge. Reads, farm controls and Doctor route separately.
 

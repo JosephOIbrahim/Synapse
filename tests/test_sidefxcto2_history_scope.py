@@ -231,14 +231,14 @@ def test_execute_python_builder_drops_atomic():
 
 
 # ---------------------------------------------------------------------------
-# Still registered (141), now review-gated
+# Still registered (142 since synapse_sim_cache), now review-gated
 # ---------------------------------------------------------------------------
 
 def test_history_tools_stay_registered_but_are_review_gated(monkeypatch):
     from synapse.mcp._tool_registry import TOOL_DEFS, TOOL_DISPATCH
     from shared.constants import OPERATION_GATES
 
-    assert len(TOOL_DEFS) == 141, "R-012 must not change the registered tool count"
+    assert len(TOOL_DEFS) == 142, "R-012 must not change the registered tool count (141, +1 synapse_sim_cache)"
     assert "houdini_undo" in TOOL_DISPATCH and "houdini_redo" in TOOL_DISPATCH
     assert OPERATION_GATES["history_undo"] == "review"
     assert OPERATION_GATES["history_redo"] == "review"

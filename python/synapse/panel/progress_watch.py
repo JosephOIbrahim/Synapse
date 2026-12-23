@@ -110,6 +110,9 @@ NOT_SCENE_CHANGES = frozenset({
     "synapse_project_setup", "synapse_group_memory", "synapse_propose_graph",
     "synapse_render_processes", "synapse_validate_frame", "cops_temporal_analysis",
     "synapse_find_tool", "synapse_call_tool",
+    # A sim cache job writes frames out of process, off the node graph; a
+    # status poll or an estimate is not progress on the artist's request.
+    "synapse_sim_cache",
 })
 #: Tools that run any code. A success is a scene change only when the result
 #: reports one (``scene_changed``).
@@ -130,6 +133,7 @@ MOVING_READS = frozenset({
     "synapse_validate_frame", "cops_analyze_render", "cops_read_layer_info",
     "cops_temporal_analysis", "houdini_capture_viewport", "houdini_get_selection",
     "synapse_inspect_selection",
+    "synapse_sim_cache",            # status: the job moves on its own
 })
 #: Round 3 (12-12): rounds in a row in which every tool call arrived cut (its
 #: reply hit the length limit, or its arguments were not JSON) that end the

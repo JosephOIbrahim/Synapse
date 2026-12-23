@@ -72,6 +72,9 @@ SLOW_COMMANDS = {
     # Lights by role builds eleven nodes and cooks the links node to read
     # them back. It carries the build budget.
     "light_by_role": 30.0,
+    # Sim caches: starting one saves a backup copy of the scene on the main
+    # thread. The write itself runs out of process and is not waited on.
+    "sim_cache": 30.0,
     # Copernicus (COPs) -- solvers and batch need longer timeouts
     "cops_reaction_diffusion": 60.0,
     "cops_growth_propagation": 60.0,

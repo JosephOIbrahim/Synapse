@@ -126,6 +126,9 @@ _ARTIST_TOOL_COMMANDS: FrozenSet[str] = frozenset({
     # pattern can pin the main thread. That form is artist tier; query_prims
     # without a pattern stays viewer tier (see effective_command).
     "query_prims_pattern",
+    # synapse_sim_cache can start a background write (on a node set to
+    # automatic) and stop one, so a viewer may not call it.
+    "sim_cache",
 })
 QUERY_PRIMS_PATTERN = "query_prims_pattern"
 

@@ -490,6 +490,14 @@ _FARM = ("I can't send work to the render farm from the panel. Submit it "
          "yourself, or ask me to check the scene first.")
 _FILES = ("I can't write files to disk from the panel. Save or export it "
           "yourself, or ask me what it should contain.")
+# synapse_sim_cache derives the 'approve' gate (it can write cache files), but
+# the write is gated by the artist: run starts one only on a node the artist
+# set to automatic, never over existing files, and otherwise returns the
+# question to ask. The tool takes no yes and no mode (sims/cache_control.py),
+# and CACHE_MODE_PARM below keeps a model from setting the mode as a parm.
+_WORKER_ARTIST_GATED_TOOLS = frozenset({"synapse_sim_cache"})
+
+
 PANEL_BLOCKED_TOOLS = {
     "tops_cook_node": _COOK,              # cooks a TOP node
     "tops_generate_items": _COOK,         # runs a TOP node's generate step
@@ -771,7 +779,17 @@ def _type_reason(type_name):
     return None
 
 
+# The artist's automatic/manual choice for one cache node. Automatic lets a
+# cache start without asking, so a model may not write it.
+CACHE_MODE_PARM = "synapse_cache_mode"
+CACHE_MODE_REFUSAL = ("Only you can set a cache to automatic or manual. Ask me "
+                      "for it in your own words, or use the node's SYNAPSE tab.")
+_CACHE_MODE_KEY = _SEPARATORS_RE.sub("", CACHE_MODE_PARM)
+
+
 def _parm_reason(parm_name):
+    if _CACHE_MODE_KEY in _parm_folds(parm_name):
+        return CACHE_MODE_REFUSAL
     if is_code_parm_name(parm_name):
         return PYTHON_NODE_REFUSAL
     if is_shell_parm_name(parm_name):
@@ -985,7 +1003,8 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
         tools whose derived gate is 'inform'. DENY anything gated
         review/approve/critical (execute_python, execute_vex, delete_node,
         renders, exports, prunes, pdg cooks) and any UNKNOWN tool
-        (fail-closed). Exception: REQUEST_SCOPED_TOOLS (delete_node) are
+        (fail-closed). _WORKER_ARTIST_GATED_TOOLS are allowed.
+        Exception: REQUEST_SCOPED_TOOLS (delete_node) are
         allowed when ``request_scope`` covers every node ``tool_input``
         names -- nodes this same request created -- and refused otherwise.
     """
@@ -1068,6 +1087,9 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
     if tool_name in _WORKER_BUILDER_ALLOWLIST:
         return True, ("composite Solaris builder (inform-level primitives, "
                       "undo-wrapped): permitted")
+
+    if tool_name in _WORKER_ARTIST_GATED_TOOLS:
+        return True, "writes only on a node the artist set to automatic: permitted"
 
     # standard mode: gate-based.
     gate = info["gate"]
