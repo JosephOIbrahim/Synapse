@@ -17,6 +17,9 @@ NOT collected by pytest (the filename does not match ``test_*.py``).
 
 Run (real hython; scripts/run_sims_assays.ps1 sets the environment):
     hython tests/assay_h22_sims_probe.py [--out <path>] [--run-root <runner temp root>]
+        [--run-id <id>]
+
+A not_run receipt carrying the run id is written first and replaced at the end.
 
 Residue-free: every node lives under one disposable container per category, destroyed and
 verified absent before exit, on success and on failure.
@@ -35,6 +38,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import uuid
 
 try:
     import hou  # hython only -- the live build is the authority
@@ -97,13 +101,14 @@ def _make_containers():
 def _destroy(nodes):
     survivors = []
     for n in nodes:
+        path = "<unknown node>"
         try:
             path = n.path()
             n.destroy()
             if hou.node(path) is not None:
                 survivors.append(path)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001 -- not destroyed for sure is a failure
+            survivors.append(f"{path} (destroy failed: {type(e).__name__}: {e})")
     return survivors
 
 
@@ -340,12 +345,13 @@ def main():
     args = sys.argv[1:]
     out = args[args.index("--out") + 1] if "--out" in args else None
     run_root = args[args.index("--run-root") + 1] if "--run-root" in args else None
+    run_id = args[args.index("--run-id") + 1] if "--run-id" in args else uuid.uuid4().hex
     command = RC.sanitize_command([sys.executable or "hython"] + sys.argv)
     deferred = {k: v["question"] for k, v in R.PROBE_TARGETS.items() if v["kind"] == "cook"}
 
     if not HOU_AVAILABLE:
         doc = {"schema": SCHEMA, "houdini_version": "unknown", "platform": platform.platform(),
-               "command": command, "exit_status": "not_run", "items": [],
+               "run_id": run_id, "command": command, "exit_status": "not_run", "items": [],
                "deferred_to_cook": deferred, "certifies": _certification()}
         doc = RC.finalize(doc, _roots(run_root))
         print("SIMS_H22_PROBE: hou unavailable -- reporting NOT RUN (never passed)")
@@ -355,9 +361,13 @@ def main():
 
     build = hou.applicationVersionString()
     out = out or os.path.join(_REPO_ROOT, "harness", "notes", f"sims_h22_probe_assay_{build}.json")
+    stub = {"schema": SCHEMA, "houdini_version": build, "platform": platform.platform(),
+            "run_id": run_id, "command": command, "exit_status": "not_run", "items": [],
+            "deferred_to_cook": deferred, "certifies": _certification()}
+    RC.write_receipt(RC.finalize(stub, _roots(run_root)), out)   # a run that dies leaves not_run
     items = [i.to_dict() for i in _run_all()]
     doc = {"schema": SCHEMA, "houdini_version": build, "platform": platform.platform(),
-           "command": command, "exit_status": "fail", "items": items,
+           "run_id": run_id, "command": command, "exit_status": "fail", "items": items,
            "environment": {k: os.environ.get(k) for k in OCL_ENV + ("HOUDINI_USER_PREF_DIR",)},
            "deferred_to_cook": deferred, "certifies": _certification()}
     hygiene = RC.AssayItem(len(items) + 1, "receipt hygiene: no absolute local path")

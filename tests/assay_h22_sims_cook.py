@@ -28,7 +28,11 @@ Runs in a real hython (never plain python). In order:
    Checks: one wedge item per value (Value List count), ROP Fetch range holds the asked
    frames (its $FSTART/$FEND keys were cleared).
 7. Residue: the container is destroyed and verified absent; the temp work folder is
-   removed unless ``--keep-temp``.
+   removed unless ``--keep-temp``. Only a work folder this run made is removed: an
+   existing ``<tmp>/work`` is refused and left alone.
+
+A not_run receipt carrying the run id is written first and replaced at the end. A failed
+isolation or Houdini build check stops the run before anything is built.
 
 Houdini 22.0.508 only: on any other build the build item fails.
 
@@ -38,11 +42,12 @@ Run:
     hython tests/assay_h22_sims_cook.py --tmp <empty temp folder> [--out <path>]
         [--frames 24] [--wedge-frames 8] [--wedge-values 20,45] [--budget 900]
         [--cache-timeout 900]
-        [--allow-non-cpu] [--keep-temp] [--run-root <runner temp root>]
+        [--allow-non-cpu] [--keep-temp] [--run-root <runner temp root>] [--run-id <id>]
 
 Receipt: {schema: "sims_h22_cook_assay/v1", houdini_version, platform, command,
 exit_status, items, environment, blake2b, certifies}; per-item status pass/fail/not_run,
-"not_run" for the whole receipt only if hou could not be imported. Absolute paths are
+run_id; "not_run" for the whole receipt only if hou could not be imported or the run
+did not finish. Absolute paths are
 redacted (<WORK>, <HFS>, <HOME>, <TMP>); a hygiene item fails if any survived.
 """
 from __future__ import annotations
@@ -56,6 +61,7 @@ import sys
 import tempfile
 import time
 import traceback
+import uuid
 
 try:
     import hou  # hython only
@@ -95,6 +101,7 @@ def _args(argv):
                     help="seconds to wait for one background cache job")
     ap.add_argument("--allow-non-cpu", action="store_true")
     ap.add_argument("--keep-temp", action="store_true")
+    ap.add_argument("--run-id", help="id written into the receipt (the runner's)")
     a = ap.parse_args(argv)
     a.frames = max(1, min(int(a.frames), MAX_FRAMES))
     a.wedge_frames = max(1, min(int(a.wedge_frames), MAX_FRAMES))
@@ -233,10 +240,14 @@ def _run_all(a, work, env_report, run_root):
         env_ok = (os.environ.get("HOUDINI_OCL_DEVICETYPE", "").upper() == "CPU"
                   and bool(pref) and RC.is_under(pref.replace("__HVER__", ""), run_root))
         (it.passed if env_ok else it.failed)(env_report)
+        if not env_ok:
+            return items           # never build or cook outside the isolated environment
 
         it = new(f"Houdini build is {SUPPORTED_BUILD} (the only supported build)")
         build = hou.applicationVersionString()
         (it.passed if build == SUPPORTED_BUILD else it.failed)({"build": build})
+        if build != SUPPORTED_BUILD:
+            return items
 
         # --- 3: OpenCL device observed ---
         it = new("OpenCL device the session reports before the cooks (UNVERIFIED that the "
@@ -268,13 +279,15 @@ def _run_all(a, work, env_report, run_root):
                 res = builder(container)
                 types_ok = all(hou.node(p) is not None and hou.node(p).type().name()
                                == res["types"][role] for role, p in res["nodes"].items())
-                built[recipe_name] = res
                 (it.passed if types_ok else it.failed)(
                     {"types": res["types"], "parm_sets": len(res["parms"]),
                      "notes": res["notes"]})
             except Exception:
                 it.failed(traceback.format_exc())
                 continue
+            if not types_ok:
+                continue               # a wrong build is never cooked or cached
+            built[recipe_name] = res
 
             it = new(f"{recipe_name}: cook frames {frames[0]}-{frames[-1]} one by one with "
                      f"per-frame QC and a stuck-sim check; within the time budget")
@@ -468,12 +481,13 @@ def _certification():
 def main():
     a = _args(sys.argv[1:])
     command = RC.sanitize_command([sys.executable or "hython"] + sys.argv)
+    run_id = a.run_id or uuid.uuid4().hex
     roots = {"<TMP>": tempfile.gettempdir(), "<REPO>": _REPO_ROOT,
              "<HOME>": os.path.expanduser("~"), "<HFS>": os.environ.get("HFS")}
 
     if not HOU_AVAILABLE:
         doc = {"schema": SCHEMA, "houdini_version": "unknown", "platform": platform.platform(),
-               "command": command, "exit_status": "not_run", "items": [],
+               "run_id": run_id, "command": command, "exit_status": "not_run", "items": [],
                "certifies": _certification()}
         doc = RC.finalize(doc, roots)
         print("SIMS_H22_COOK: hou unavailable -- reporting NOT RUN (never passed)")
@@ -481,16 +495,29 @@ def main():
             RC.write_receipt(doc, a.out)
         return 1
 
+    build = hou.applicationVersionString()
+    out = a.out or os.path.join(_REPO_ROOT, "harness", "notes", f"sims_h22_cook_assay_{build}.json")
+    stub = {"schema": SCHEMA, "houdini_version": build, "platform": platform.platform(),
+            "run_id": run_id, "command": command, "exit_status": "not_run", "items": [],
+            "certifies": _certification()}
+    RC.write_receipt(RC.finalize(stub, roots), out)    # a run that dies leaves not_run
+
     created_tmp = a.tmp is None
     root = a.tmp or tempfile.mkdtemp(prefix="synapse_sims_")
     work = os.path.join(root, "work")
-    os.makedirs(work, exist_ok=True)
+    if os.path.lexists(work):
+        refused = RC.AssayItem(1, "temp work folder is new (an existing one is never reused "
+                                  "or removed)")
+        refused.failed("<tmp>/work already exists; nothing was built, cooked or removed")
+        doc = dict(stub, exit_status="fail", items=[refused.to_dict()])
+        RC.write_receipt(RC.finalize(doc, roots), out)
+        print("SIMS_H22_COOK: <tmp>/work already exists; refusing to use it")
+        return 1
+    os.makedirs(work)
     roots = dict(roots, **{"<WORK>": work, "<HFS>": roots["<HFS>"] or
                            hou.text.expandString("$HFS")})
     env_report = {k: os.environ.get(k) for k in ENV_KEYS}
 
-    build = hou.applicationVersionString()
-    out = a.out or os.path.join(_REPO_ROOT, "harness", "notes", f"sims_h22_cook_assay_{build}.json")
     run_root = a.run_root or tempfile.gettempdir()
     roots["<RUN>"] = a.run_root
     items = _run_all(a, work, env_report, run_root)
@@ -511,7 +538,8 @@ def main():
     items.append(cleanup)
 
     doc = {"schema": SCHEMA, "houdini_version": build, "platform": platform.platform(),
-           "command": command, "exit_status": "fail", "items": [i.to_dict() for i in items],
+           "run_id": run_id, "command": command, "exit_status": "fail",
+           "items": [i.to_dict() for i in items],
            "environment": env_report,
            "opencl_device": _DEVICE_LOG,
            "options": {"frames": a.frames, "wedge_frames": a.wedge_frames,
