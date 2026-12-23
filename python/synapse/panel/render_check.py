@@ -6,8 +6,8 @@ whether a render gets a check, runs one check at a time off the main thread, and
 the answer into one line for the chat (and a row on the Review face).
 
 **Off unless set up.** Without a worker Python (``SYNAPSE_RETINA_WORKER_PYTHON``, or the
-one saved with sight) there is no worker, so :func:`check_for` and :func:`why_not` return
-None: no thread, no row, no message.
+one saved with sight) there is no worker, so :func:`check_for` returns None: no thread and
+no row. :func:`why_not` says so once per session, after the first render it could have read.
 
 **With sight on**, the same background run then compares the render with the last one like
 it (``synapse.sight.renders``). Its lines are the record's ``sight``, apart from the
@@ -30,6 +30,11 @@ from typing import Any, Callable, Dict, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 _REASON_LIMIT = 160
+
+#: Said once per session. Turning it on is a prompt, handled by synapse.sight.settings.
+OFF = ("The firefly check is off, so this render was not checked. To turn it on, type \"turn on sight\" "
+       "with the full path to a python.exe that has OpenCV.")
+_said_off = False
 
 
 def _body(result: Any) -> Dict[str, Any]:
@@ -84,13 +89,21 @@ def _render_facts(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 def why_not(result: Any, receipt: Any) -> Optional[str]:
     """The chat line for a render that gets no check though the check is set up, or
-    None when there is nothing to say (no worker, not a render, or it gets one)."""
+    None when there is nothing to say (not a render, or it gets one). With no worker
+    the line is :data:`OFF`, once per session."""
     from synapse.host.retina_worker import configured_python
 
-    if not configured_python() or not isinstance(receipt, dict):
+    if not isinstance(receipt, dict):
         return None
     body = _body(result)
     product = body.get("output_file")
+    if not configured_python():
+        global _said_off
+        if (_said_off or receipt.get("verdict") == "fail" or body.get("flipbook_fallback")
+                or not isinstance(product, str) or not product.lower().endswith(".exr")):
+            return None
+        _said_off = True
+        return OFF
     if body.get("flipbook_fallback"):
         reason = "this is a viewport picture, not a render"
     elif receipt.get("verdict") == "fail":

@@ -20,8 +20,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-from . import words
-from .contract import UNCLEAR, Finding
+from . import last, words
+from .contract import UNCLEAR, Finding, SightNote
 
 logger = logging.getLogger(__name__)
 
@@ -196,7 +196,10 @@ class RenderStore:
             try:
                 if earlier is None:
                     return ()
-                return words.render_lines(self._compare(compare, earlier, kept), earlier.label)
+                finding = self._compare(compare, earlier, kept)
+                lines = words.render_lines(finding, earlier.label)
+                last.remember(SightNote(finding.status, lines, finding.picture))
+                return lines
             finally:
                 self._trim(spare=(kept,))
 

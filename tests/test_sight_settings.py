@@ -32,19 +32,19 @@ def hello(monkeypatch):
 
 def test_off_until_turned_on(file):
     assert (settings.is_on(), settings.saved_python(), settings.python_path()) == (False, "", "")
-    assert settings.status()["text"] == "Sight is off. It needs a Python with OpenCV first."
+    assert settings.status()["says"] == "Sight is off. It needs a Python with OpenCV first."
 
 
 def test_without_a_python_it_says_what_to_paste(file, hello):
     said = settings.turn_on()
-    assert said["ok"] is False and "Paste the full path to a python.exe" in said["text"]
+    assert said["ok"] is False and "Paste the full path to a python.exe" in said["says"]
     assert not file.exists() and hello[0] == []
 
 
 def test_a_checked_python_is_saved_and_turns_it_on(file, hello):
     said = settings.turn_on('  "C:/tools/python.exe" ')
     assert said["ok"] and settings.is_on() and settings.saved_python() == "C:/tools/python.exe"
-    assert said["text"] == ("Sight is on. When last checked, it could use the graphics card "
+    assert said["says"] == ("Sight is on. When last checked, it could use the graphics card "
                             "(Card 16 GB) for large renders.")
     assert [p.name for p in file.parent.iterdir()] == ["sight.json"]    # no temp file left
     assert settings.turn_off()["ok"] and not settings.is_on()
@@ -64,7 +64,7 @@ def test_a_bad_path_leaves_the_old_setting(file, hello, monkeypatch, fails):
 
     monkeypatch.setattr(retina_worker, "run_hello", bad, raising=False)
     said = settings.turn_on("C:/other/python.exe")
-    assert said["ok"] is False and said["text"].startswith("Sight was not changed.") and ".." not in said["text"]
+    assert said["ok"] is False and said["says"].startswith("Sight was not changed.") and ".." not in said["says"]
     assert file.read_bytes() == before
 
 
@@ -73,7 +73,7 @@ def test_the_environment_variable_wins_for_the_path(file, hello, monkeypatch):
     monkeypatch.setenv(retina_worker.ENV_VAR, "C:/env/python.exe")
     assert settings.python_path() == "C:/env/python.exe" and settings.saved_python() == "C:/tools/python.exe"
     assert settings.status()["gpu"] is None         # the saved check was another Python's
-    assert "is saved but not in use" in settings.turn_on("C:/new/python.exe")["text"]
+    assert "is saved but not in use" in settings.turn_on("C:/new/python.exe")["says"]
 
 
 def test_on_and_off_can_be_forced(file, hello, monkeypatch):
@@ -83,7 +83,7 @@ def test_on_and_off_can_be_forced(file, hello, monkeypatch):
     assert settings.turn_off()["ok"] is False
     monkeypatch.setenv(settings.ON_ENV, "0")
     said = settings.turn_on()
-    assert not settings.is_on() and said["ok"] is False and "keeps sight off" in said["text"]
+    assert not settings.is_on() and said["ok"] is False and "keeps sight off" in said["says"]
 
 
 @pytest.mark.parametrize("raw", [b"", b"[1]", b"{\"on\": \"yes\", \"python\": 3, \"checked\": []}", b"\xff\x00"])
@@ -96,11 +96,11 @@ def test_a_damaged_file_reads_as_off(file, raw):
 def test_a_setting_that_cannot_be_saved_says_so(file, hello):
     file.parent.write_text("a file where the folder should be")
     said = settings.turn_on("C:/tools/python.exe")
-    assert said["ok"] is False and "could not be saved" in said["text"] and not settings.is_on()
+    assert said["ok"] is False and "could not be saved" in said["says"] and not settings.is_on()
 
 
 def test_turning_it_on_again_ends_a_pause(file, hello):
     settings.turn_on("C:/tools/python.exe")
     settings.pause_for_session()
-    assert "stopped looking" in settings.status()["text"] and json.loads(file.read_text())["on"] is True
+    assert "stopped looking" in settings.status()["says"] and json.loads(file.read_text())["on"] is True
     assert settings.turn_on()["paused"] is False

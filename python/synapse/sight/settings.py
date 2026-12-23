@@ -59,7 +59,7 @@ def pause_for_session() -> None:
 
 def status() -> dict:
     """``on``, ``python``, ``paused``, ``opencv``, ``gpu`` (None: not known),
-    ``gpu_name``, and ``text``, one plain sentence."""
+    ``gpu_name``, and ``says``, one plain sentence."""
     python, on = python_path(), is_on()
     checked = _read()["checked"]
     known = bool(python) and checked.get("python") == python
@@ -79,11 +79,11 @@ def status() -> dict:
     else:
         text = "Sight is on. When last checked, it could not use the graphics card, so it uses the processor."
     return {"on": on and bool(python), "python": python, "paused": _paused,
-            "opencv": checked.get("opencv", "") if known else "", "gpu": gpu, "gpu_name": name, "text": text}
+            "opencv": checked.get("opencv", "") if known else "", "gpu": gpu, "gpu_name": name, "says": text}
 
 
 def turn_on(python: str = "") -> dict:
-    """Turn sight on. Returns ``status()`` plus ``ok`` and a ``text`` for the artist.
+    """Turn sight on. Returns ``status()`` plus ``ok`` and a ``says`` for the artist.
 
     A Python that has not been checked yet is started once first, which can take
     some seconds: call this off the main thread. A bad one changes nothing."""
@@ -92,14 +92,14 @@ def turn_on(python: str = "") -> dict:
     named = str(python or "").strip().strip("\"'").strip()
     use = named or python_path()
     if not use:
-        return {**status(), "ok": False, "text": HOW}
+        return {**status(), "ok": False, "says": HOW}
     data = _read()
     if named or data["checked"].get("python") != use:
         hello = _hello(use)
         if hello.get("ok") is not True:
             why = str(hello.get("why") or "it gave no reason").strip().rstrip(".")
             return {**status(), "ok": False,
-                    "text": "Sight was not changed. That Python could not be used: %s." % why}
+                    "says": "Sight was not changed. That Python could not be used: %s." % why}
         checked = {"python": use, "opencv": str(hello.get("opencv") or ""),
                    "gpu": hello.get("gpu") is True, "gpu_name": str(hello.get("gpu_name") or "")}
     else:
@@ -108,26 +108,26 @@ def turn_on(python: str = "") -> dict:
     if named:
         change["python"] = named
     if not _update(**change):
-        return {**status(), "ok": False, "text": "Sight was not changed. The setting could not be saved in %s."
+        return {**status(), "ok": False, "says": "Sight was not changed. The setting could not be saved in %s."
                 % settings_path()}
     _paused = False
     now = status()
     wins = os.environ.get(ENV_VAR, "").strip()
     if named and wins and wins != named:
-        now["text"] += " %s is set and wins, so the Python you named is saved but not in use." % ENV_VAR
+        now["says"] += " %s is set and wins, so the Python you named is saved but not in use." % ENV_VAR
     if not now["on"]:
-        now["text"] = "Saved, but %s=0 keeps sight off." % ON_ENV
+        now["says"] = "Saved, but %s=0 keeps sight off." % ON_ENV
     return {**now, "ok": now["on"]}
 
 
 def turn_off() -> dict:
     """Turn sight off. The Python stays saved, and the firefly check still uses it."""
     if not _update(on=False):
-        return {**status(), "ok": False, "text": "Sight was not changed. The setting could not be saved in %s."
+        return {**status(), "ok": False, "says": "Sight was not changed. The setting could not be saved in %s."
                 % settings_path()}
     now = status()
     if now["on"]:
-        now["text"] = "Saved, but %s=1 keeps sight on." % ON_ENV
+        now["says"] = "Saved, but %s=1 keeps sight on." % ON_ENV
     return {**now, "ok": not now["on"]}
 
 

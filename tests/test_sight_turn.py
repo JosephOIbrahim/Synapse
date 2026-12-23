@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 from synapse.host import retina_worker  # noqa: E402
-from synapse.sight import settings, turn  # noqa: E402
+from synapse.sight import last, settings, turn  # noqa: E402
 from synapse.sight.contract import (  # noqa: E402
     CHANGED, NOT_LOOKED, RECEIPT_LINES, UNCHANGED, UNCLEAR, Finding, Region, Shot, View)
 
@@ -54,8 +54,9 @@ def on(tmp_path, monkeypatch):
     monkeypatch.setenv(settings.ON_ENV, "1")
     monkeypatch.setenv(retina_worker.ENV_VAR, "C:/tools/python.exe")
     monkeypatch.setattr(settings, "_paused", False)
-    for name, value in (("_last", None), ("_root", ""), ("_slow_turns", 0)):
+    for name, value in (("_root", ""), ("_slow_turns", 0)):
         monkeypatch.setattr(turn, name, value)
+    monkeypatch.setattr(last, "_note", None)
 
 
 def off_main(work):
@@ -100,7 +101,7 @@ def test_a_change_is_seen_named_and_said():
     before, after, how = seen[0]
     assert len(before) == len(after) == 2 and how["mode"] == "viewport"
     assert how["roots"] == [os.path.dirname(before[0])]
-    assert turn.last_note() is note and note.timing["before_ms"] == 20.0
+    assert last.last_note()["lines"] == list(note.lines) and note.timing["before_ms"] == 20.0
 
 
 def test_only_the_last_comparison_is_left_on_disk():
@@ -119,7 +120,7 @@ def test_nothing_happens_when_sight_is_off(monkeypatch, case):
     else:
         settings.pause_for_session()
     viewer = Viewer()
-    assert play(viewer) == (None, []) and viewer.log == [] and turn.last_note() is None
+    assert play(viewer) == (None, []) and viewer.log == [] and last.last_note()["says"] == last.NOTHING
 
 
 def test_no_note_without_a_change_or_after_a_stop():
@@ -224,3 +225,33 @@ def test_slow_twice_turns_it_off_and_says_so_once():
     assert note.lines[-1] == turn.SLOW and len(note.lines) == RECEIPT_LINES
     assert "smaller areas" in note.lines[-2]
     assert settings.paused() and play(slow, areas) == (None, [])
+
+
+def test_the_next_prompt_is_told_what_was_measured():
+    note, _ = play(Viewer())
+    line = last.context_line()
+    assert "after its last change" in line and note.lines[0] in line and len(line) <= last.LIMIT
+
+
+@pytest.mark.parametrize("over", [{"why": "the viewer is closed"}, {"differs": "the view moved"}])
+def test_a_later_turn_that_could_not_tell_drops_the_older_line(over):
+    play(Viewer())
+    play(Viewer(**over))
+    assert last.context_line() == "" and last.last_note()["says"]
+
+
+def test_a_later_turn_with_sight_off_or_stopped_drops_the_older_line(monkeypatch):
+    play(Viewer())
+    play(Viewer(), closing={"cancelled": True})
+    assert last.context_line() == ""
+    play(Viewer())
+    monkeypatch.setenv(settings.ON_ENV, "0")
+    play(Viewer())
+    assert last.context_line() == ""
+
+
+def test_the_line_keeps_whole_lines_and_its_limit():
+    last.remember(turn.SightNote(CHANGED, ("a" * 100 + ".", "b" * 100 + ".")))
+    assert "a" * 100 in last.context_line() and "b" not in last.context_line().split(": ", 1)[1]
+    last.remember(turn.SightNote(CHANGED, ("c" * 400,)))
+    assert len(last.context_line()) == last.LIMIT

@@ -17,7 +17,7 @@ import weakref
 from collections import Counter
 from dataclasses import replace
 
-from . import settings, words
+from . import last, settings, words
 from .contract import CHANGED, NOT_LOOKED, RECEIPT_LINES, UNCHANGED, UNCLEAR, Finding, SightNote
 
 logger = logging.getLogger(__name__)
@@ -33,14 +33,8 @@ SLOW = "Taking pictures of the viewport was slow twice, so SYNAPSE stops looking
 _LOADING = re.compile(r"\bstill\b|\bsettl", re.I)
 
 _lock = threading.Lock()
-_last: SightNote | None = None
 _root = ""
 _slow_turns = 0
-
-
-def last_note() -> SightNote | None:
-    """The newest note, for "what changed in the picture?"."""
-    return _last
 
 
 class TurnSight:
@@ -64,6 +58,7 @@ class TurnSight:
         self._asked = True
         try:
             if settings.paused() or not settings.is_on() or not settings.python_path():
+                last.remember(None)
                 return
             self._active = True
             if _on_main_thread():
@@ -87,6 +82,7 @@ class TurnSight:
         self._active = False
         try:
             if cancelled:
+                last.remember(None)
                 return None
             started, finding, extra, timing = self._clock(), None, {}, {}
             try:
@@ -97,6 +93,7 @@ class TurnSight:
             return self._note(finding, extra, {**timing, "closing_ms": self._ms(started)})
         except Exception:  # noqa: BLE001
             logger.warning("sight could not write its note", exc_info=True)
+            last.remember(None)
             return SightNote(UNCLEAR, words.viewport_lines(Finding(UNCLEAR, STOPPED)))
         finally:
             if self._clean is not None:
@@ -199,8 +196,7 @@ class TurnSight:
         slow = _count_slow(sum(self._shots_ms.values()))
         lines = words.viewport_lines(finding, limit=RECEIPT_LINES - slow, **extra) + (SLOW,) * slow
         note = SightNote(finding.status, lines, _keep_picture(finding), timing)
-        global _last
-        _last = note
+        last.remember(note)
         return note
 
     def _ms(self, started) -> float:
