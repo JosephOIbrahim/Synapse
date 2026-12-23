@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands, saved, words
+from . import commands, saved, seen, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -834,6 +834,10 @@ def read(line: str, world: World) -> Reading:
     if kept:
         action, values, asks, options = kept
         return Reading(ACT if ACTIONS[action].risk == LOOK else ASK, action, values, asks, options)
+    sight = seen.read(line)
+    if sight:
+        action, values = sight
+        return Reading(ASK if ACTIONS[action].risk_of(values) == CONSENT else ACT, action, values)
     text = Text(line)
     if _QUOTE.search(text.said):
         return _pass("it quotes someone")
@@ -862,7 +866,7 @@ def might(line: str) -> bool:
     """Whether reading the scene for this line could matter. Cheap, and errs to yes."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _MIGHT.search(low) or saved.MIGHT.search(low) or seen.MIGHT.search(low) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

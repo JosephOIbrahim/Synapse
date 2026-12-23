@@ -285,7 +285,7 @@ def test_every_action_is_wired(panel):
     elsewhere = {"scene_report", "spatial_read", "local_only", "pick_model", "repair_shader", "build_hda",
                  "cache_start", "cache_stop", "cache_mode", "cache_status",
                  "render", "render_start", "render_cancel", "render_status",
-                 "network_find", "network_save", "network_insert", "held_edit"}
+                 "network_find", "network_save", "network_insert", "held_edit", "sight_on"}
     recipes = {a.id for a in ACTIONS.values() if a.recipe}
     assert set(ACTIONS) == elsewhere | recipes | set(prompt_drive._DO)
 

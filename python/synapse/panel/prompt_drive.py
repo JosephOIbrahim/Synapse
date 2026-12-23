@@ -299,6 +299,18 @@ def _worldlabs(panel):
     open_worldlabs(panel)
 
 
+def _seen_last(panel):
+    from synapse.panel import look
+    return look.last()
+
+
+def _sight(change: str):
+    def ask_sight(panel):
+        from synapse.sight import settings
+        return getattr(settings, change)()["says"]
+    return ask_sight
+
+
 def _setups(panel):
     from synapse.scene_recipes import surface
     if not surface.enabled():
@@ -323,6 +335,9 @@ _WINDOWS = {
     "copy_conversation": lambda p: p._copy_conversation(),
     "clear_bubbles": _overlay_clear,
     "mark_updates_read": _journal("mark_read", "Every update is marked as read."),
+    "sight_off": _sight("turn_off"),
+    "sight_status": _sight("status"),
+    "sight_last": _seen_last,
     "alerts_quiet": _policy(quiet=True),
     "alerts_normal": _policy(quiet=False),
 }
@@ -389,6 +404,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return _cache(panel, action, values)
     if action == "held_edit":
         return held(panel, values)
+    if action == "sight_on":
+        return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
         from synapse.panel import prompt_saved
         say(panel, prompt_saved.do(panel, action, values))
@@ -404,6 +421,25 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     render = _render(panel)
     return {"render": render.prepare, "render_start": render.start,
             "render_cancel": render.cancel, "render_status": render.status}[action](values)
+
+
+def _sight_on(panel, python: str) -> bool:
+    """Off the Qt thread: a Python that was not checked before is started once first."""
+    from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
+    from synapse.sight import settings
+    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+
+    def work():
+        try:
+            says = settings.turn_on(python)["says"]
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("the picture check could not be turned on")
+            says = "The picture check was not turned on. %s: %s" % (type(exc).__name__, exc)
+        on_main(lambda: say(panel, says))
+    if python:
+        say(panel, "Checking that Python.")
+    (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+    return True
 
 
 def _build(panel, recipe_id: str, values: dict) -> bool:
@@ -466,7 +502,7 @@ def repair(panel, node: str, line: str) -> bool:
             return "", "%s was not repaired. %s" % (node, error or "SYNAPSE could not confirm what changed. Check the node.")
         return "%s: %s.\n\n%s" % (node, str(result.get("fault") or "repaired").rstrip("."), note), ""
     call = getattr(panel, "_repair_call", None) or _call_repair
-    return _edit(panel, lambda: call(node), words, line)
+    return _edit(panel, lambda: call(node), words, line, {"changed": [node]})
 
 
 def held(panel, values: dict) -> bool:
@@ -485,13 +521,15 @@ def held(panel, values: dict) -> bool:
                 values["more"], "" if values["more"] == 1 else "s")
         return text, ""
     call = getattr(panel, "_held_tool_call", None) or _call_tool
-    return _edit(panel, lambda: call(tool, given), words, "Yes, change it anyway: %s" % values["line"])
+    where = "removed" if tool == "houdini_delete_node" else "changed"
+    return _edit(panel, lambda: call(tool, given), words, "Yes, change it anyway: %s" % values["line"],
+                 {where: [given.get("node", "")]})
 
 
-def _edit(panel, call, words, line: str) -> bool:
+def _edit(panel, call, words, line: str, touched: dict) -> bool:
     """One tool call off the Qt thread, with the panel's receipt. ``words`` gives what to say
     from ``(result, error)``: a reply to keep in the history, or a refusal."""
-    from synapse.panel import recipe_action, turn_revert
+    from synapse.panel import look, recipe_action, turn_revert
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
         say(panel, recipe_action.BUSY)
@@ -502,25 +540,25 @@ def _edit(panel, call, words, line: str) -> bool:
     panel._spatial_running = True                   # the one flag every panel action checks
     on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
 
-    def done(result, error):
+    def done(result, error, picture=""):
         panel._spatial_running = False
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         text, refused = words(result, error)
         if refused:
             say(panel, refused)
             return
-        panel._chat.append_synapse_message(text, signed=recipe_action.SIGNED)
+        panel._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
         panel._show_turn_receipt(1)
         panel._spatial_remember(text, ask=line)
 
     def work():
         try:
-            result, error = call()
+            result, error, picture = look.around(call, lambda result: touched)
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("a prompted edit raised")
-            result, error = None, "%s: %s" % (type(exc).__name__, exc)
+            result, error, picture = None, "%s: %s" % (type(exc).__name__, exc), ""
         try:
-            on_main(lambda: done(result, error))
+            on_main(lambda: done(result, error, picture))
         except Exception:  # noqa: BLE001 -- the Qt thread never got the result
             logger.exception("a prompted edit: the result could not be shown")
             panel._spatial_running = False

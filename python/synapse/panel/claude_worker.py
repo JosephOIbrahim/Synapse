@@ -448,15 +448,8 @@ class ClaudeWorker(QThread):
         sight = getattr(self, "_sight", None)
         if sight is None:
             return None
-        paths = {"added": [], "removed": [], "changed": []}
-        for change in changes:
-            kind = {"added": "added", "retyped": "added", "removed": "removed"}.get(change.kind, "changed")
-            paths[kind].append(change.path)
-        note = sight.closing(cancelled=self._abort, **paths)
-        if note is None or not note.lines:
-            return None
-        from synapse.scene_recipes.receipt import _safe
-        return "### In the picture\n" + "\n".join("- " + _safe(line) for line in note.lines)
+        from synapse.panel import look
+        return look.block(sight.closing(cancelled=self._abort, **look.paths(changes))) or None
 
     # ------------------------------------------------------------------
     # Public API

@@ -12,6 +12,7 @@ _EXAMPLE = {"camera": "35mm", "karma_settings": "1280x720", "material": "roughne
             "scatter_copies": "50 copies", "sop_import": "put it at /world/rock", "render": "frames 1-10"}
 _SENTENCES = {
     "clear_updates": "Clear every finished update from the list? They can't be brought back.",
+    "sight_on": "Turn the picture check on with this Python? SYNAPSE starts it once now to test it.\n%(python)s",
     "cache_stop": "Stop caching %(node)s? Frames already written stay on disk.",
 }
 

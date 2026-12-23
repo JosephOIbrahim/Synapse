@@ -18,6 +18,10 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 - **Right tools for the request.** A small local model gets the few tools a request names (caches, HDAs,
   lights) in place of ones it does not need. That turn's first words come slower. `SYNAPSE_TURN_TOOLS=0`
   turns it off.
+- **In the picture.** Off until you turn it on ("turn on the picture check with C:\\path\\python.exe"; it needs a
+  Python with OpenCV). SYNAPSE compares the viewport before and after a change and says what looks different and
+  where, or that nothing visible changed, or that it can't tell. "What changed in the picture?" repeats it.
+  Pictures stay on your computer and no model gets one. See [docs/SIGHT.md](docs/SIGHT.md).
 - **Nothing else changed.** A setup's receipt says whether anything outside it changed in `/stage` or `/obj`,
   and names it when it did.
 - **Benchmark.** `harness/bench` counts a crash or a timeout as a failure. It used to leave them out, so

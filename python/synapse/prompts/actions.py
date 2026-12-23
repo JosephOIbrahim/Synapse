@@ -21,6 +21,8 @@ class Action:
         """Turning Local only on sends less, so it does not wait for a yes."""
         if self.id == "local_only" and values.get("on") is True:
             return TIGHTEN
+        if self.id == "sight_on" and values.get("python"):      # it starts the program that was named
+            return CONSENT
         return self.risk
 
 
@@ -55,6 +57,10 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("render_start", "Start the render", CONSENT, ("request_id", "digest")),
     Action("render_cancel", "Cancel the render", TIGHTEN, ("job",)),
     Action("pick_model", "Model", CHANGE, ("model",), ("model",)),
+    Action("sight_on", "Picture check", CHANGE, ("python",)),
+    Action("sight_off", "Picture check", TIGHTEN),
+    Action("sight_status", "Picture check", LOOK),
+    Action("sight_last", "In the picture", LOOK),
     Action("held_edit", "This goes against a saved decision", CONSENT, ("tool", "input", "found", "more", "line")),
     Action("render_status", "Render progress", LOOK),
     Action("local_only", "Local only", CONSENT, ("on",), ("on",)),

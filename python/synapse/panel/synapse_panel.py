@@ -4115,21 +4115,21 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _recipe_worker(self, recipe_id, given, parent):
         """Off the Qt thread: run the build, then hand its receipt to the Qt thread."""
-        from synapse.panel import recipe_action
+        from synapse.panel import look, recipe_action
         call = getattr(self, "_recipe_call", None) or recipe_action.call_recipe
         run_on_main = getattr(self, "_recipe_run_on_main", None) or _identify_run_on_main_default
         try:
-            result, error = call(recipe_id, given, parent)
+            result, error, picture = look.around(lambda: call(recipe_id, given, parent), look.built)
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("Recipe: the build call raised")
-            result, error = None, "%s: %s" % (type(exc).__name__, exc)
+            result, error, picture = None, "%s: %s" % (type(exc).__name__, exc), ""
         try:
-            run_on_main(lambda: self._recipe_done(recipe_id, given, parent, result, error))
+            run_on_main(lambda: self._recipe_done(recipe_id, given, parent, result, error, picture))
         except Exception:  # noqa: BLE001 -- the Qt thread never got the result
             logger.exception("Recipe: the receipt could not be shown")
             self._recipe_running = False
 
-    def _recipe_done(self, recipe_id, given, parent, result, error):
+    def _recipe_done(self, recipe_id, given, parent, result, error, picture=""):
         from synapse.panel import recipe_action, turn_revert
         from synapse.panel.history_view import receipt_block
         self._recipe_running = False
@@ -4141,7 +4141,7 @@ class SynapsePanel(QtWidgets.QWidget):
         if outcome == "refused" and not prompted:        # nothing was written: the fields stay, with the reason
             self._recipe_picker.say_refusal(result["receipt"])
             return
-        self._chat.append_synapse_message(text, signed=recipe_action.SIGNED)
+        self._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
         self._set_direct_view("chat")
         if changed:
             self._show_turn_receipt(1)
