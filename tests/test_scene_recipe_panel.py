@@ -243,10 +243,17 @@ def test_a_receipt_behind_a_question_still_reads_as_a_question(panel):
     assert prompt_drive._model_asked(host)
 
 
-@pytest.mark.parametrize("head", ["Not built. Reason: `boom`", "Not confirmed as built. Reason: `boom`"])
-def test_a_failed_builds_receipt_is_still_known_after_a_reload(head):
+@pytest.mark.parametrize("head, sent", [
+    ("Not built. Reason: `boom`", hv.NOT_BUILT_TEXT), ("Not built. No camera is on the stage.", hv.NOT_BUILT_TEXT),
+    ("Not confirmed as built. Reason: `boom`", hv.RECEIPT_FAILED_TEXT)])
+def test_a_failed_builds_receipt_is_still_known_after_a_reload(head, sent):
     bare = [{"role": "assistant", "content": "### Camera\n%s" % head}]
-    assert hv.neutral_endings(bare)[0]["content"] == hv.RECEIPT_FAILED_TEXT
+    assert hv.neutral_endings(bare)[0]["content"] == sent
+
+
+def test_a_refused_setup_is_not_sent_to_the_model_as_built():
+    kept = [{"role": "assistant", "content": [hv.receipt_block("### Camera\nNot built. No camera.", "refused")]}]
+    assert hv.neutral_endings(kept)[0]["content"] == [{"type": "text", "text": hv.NOT_BUILT_TEXT}]
 
 
 def test_a_build_the_bridge_rejects_after_writing_ends_the_turn(panel, monkeypatch):

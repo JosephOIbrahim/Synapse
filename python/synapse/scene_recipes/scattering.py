@@ -45,10 +45,13 @@ if (high[u] > low[u]) {
     if (rel[u] < 0 || rel[u] > 0.25) hold[u] = low[u];
 }
 translate(place, -hold);
-if (len(copied) == 1) {
-    usd_cleartransformorder(0, copied[0]);
-    usd_addtransform(0, copied[0], "stand", place);
-}
+// The node may copy the artist's own object, so the object is never edited: what its own
+// transform lacks goes into the copies.
+matrix rest = place;
+if (len(copied) == 1) rest = invert(usd_localtransform(0, copied[0])) * place;
+vector shift = cracktransform(0, 0, 0, {0, 0, 0}, rest);
+vector4 lean = eulertoquaternion(radians(cracktransform(0, 0, 1, {0, 0, 0}, rest)), 0);
+vector size = cracktransform(0, 0, 2, {0, 0, 0}, rest);
 
 // The node aims each copy's +Y. Turn that to the scene's up, and turn everything over when
 // most of the ground faces down.
@@ -57,8 +60,21 @@ vector4 turn = u == 2 ? quaternion(radians(-90), {1, 0, 0}) : {0, 0, 0, 1};
 int down = 0;
 foreach (vector4 q; aim) down += dot(qrotate(qmultiply(q, turn), up), up) < 0;
 if (down * 2 > len(aim)) turn = qmultiply(turn, quaternion(PI, {1, 0, 0}));
-for (int i = 0; i < len(aim); i++) aim[i] = qmultiply(aim[i], turn);
+vector at[] = usd_attrib(0, @primpath, "positions");
+vector sizes[] = usd_attrib(0, @primpath, "scales");
+if (len(sizes) != len(aim)) {
+    resize(sizes, len(aim));
+    for (int i = 0; i < len(aim); i++) sizes[i] = {1, 1, 1};
+}
+for (int i = 0; i < len(aim); i++) {
+    vector4 stood = qmultiply(aim[i], turn);
+    at[i] += qrotate(stood, shift * sizes[i]);
+    aim[i] = qmultiply(stood, lean);
+    sizes[i] *= size;
+}
+usd_setattrib(0, @primpath, "positions", at);
 usd_setattrib(0, @primpath, "orientations", aim);
+usd_setattrib(0, @primpath, "scales", sizes);
 """
 
 

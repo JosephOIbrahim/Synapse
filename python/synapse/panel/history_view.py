@@ -109,14 +109,15 @@ ENDED_TEXT = "[SYNAPSE ended this turn here. The request above is unfinished.]"
 RECEIPT_TEXT = "[SYNAPSE ended this turn here with its receipt. The build is in the scene.]"
 RECEIPT_FAILED_TEXT = ("[SYNAPSE ended this turn here with its receipt. The build did not finish, "
                        "and part of it may be in the scene.]")
+NOT_BUILT_TEXT = "[SYNAPSE ended this turn here with its receipt. Nothing was built.]"
 #: What the model is sent for the change list that followed its reply, when
 #: the list was all the message held. Beside a reply, nothing is sent for it.
 TURN_TEXT = "[SYNAPSE listed this turn's changes for the artist here.]"
 _TURN_RECEIPT = re.compile(r"\s*### (Changes this turn in |Not checked\nSYNAPSE could not read )")
 #: A receipt whose mark is gone (a reloaded session, or the model's own copy).
-_RECEIPT = re.compile(r"\s*### [^\n]+\n(Built, |Not confirmed as built\. Reason: |Not built\. Reason: )")
+_RECEIPT = re.compile(r"\s*### [^\n]+\n(Built, |Not confirmed as built\. Reason: |Not built\. )")
 SCENE_PREFIX = "[Scene when this was sent]"
-_ENDINGS = (ENDED_TEXT, RECEIPT_TEXT, RECEIPT_FAILED_TEXT, TURN_TEXT)
+_ENDINGS = (ENDED_TEXT, RECEIPT_TEXT, RECEIPT_FAILED_TEXT, NOT_BUILT_TEXT, TURN_TEXT)
 _SCENE_HEADING = "## Current Scene Context"
 
 _lock = threading.Lock()
@@ -167,10 +168,13 @@ def _neutral_text(text, mark=None):
             else isinstance(text, str) and _TURN_RECEIPT.match(text)):
         return TURN_TEXT
     if isinstance(mark, dict) and "receipt" in mark:
+        if mark["receipt"] == "refused":
+            return NOT_BUILT_TEXT
         return RECEIPT_FAILED_TEXT if mark["receipt"] == "failed" else RECEIPT_TEXT
     receipt = _RECEIPT.match(text) if not isinstance(mark, dict) and isinstance(text, str) else None
     if receipt:
-        return RECEIPT_TEXT if receipt.group(1).startswith("Built") else RECEIPT_FAILED_TEXT
+        return (RECEIPT_TEXT if receipt.group(1).startswith("Built") else
+                NOT_BUILT_TEXT if receipt.group(1).startswith("Not built") else RECEIPT_FAILED_TEXT)
     if not isinstance(mark, dict) and not (
             isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX))):
         return None
