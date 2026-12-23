@@ -95,6 +95,12 @@ def said(messages):
     return reply, calls
 
 
+def tool_errors(messages):
+    """What failed tool calls said. An answer from a model that could not look is no score."""
+    return [str(b.get("content"))[:300] for m in messages if isinstance(m.get("content"), list)
+            for b in m["content"] if b.get("type") == "tool_result" and b.get("is_error")]
+
+
 def grade(fault, reply):
     """Named the right node, gave the right cause, and blamed no healthy node for another planted cause."""
     node, cause = FAULTS[fault]
@@ -124,6 +130,7 @@ def main():
     from PySide6 import QtCore
     app = QtCore.QCoreApplication.instance() or QtCore.QCoreApplication([])
     from synapse.panel import claude_worker, tool_executor
+    from synapse.panel.connections import check_connection, provider_spec
     from synapse.panel.providers.custom_provider import CustomProvider
     from synapse.panel.system_prompt import build_system_prompt
 
@@ -131,7 +138,18 @@ def main():
         return None
     claude_worker.try_mcp_tool_call = tool_executor.try_mcp_tool_call = no_live_houdini
 
+    def engine():
+        """The model as the panel holds it: checked first, so that a server on this machine
+        counts as local. Anything else still needs the artist's saved permission."""
+        provider = CustomProvider(base_url=args.base_url, model=args.model)
+        checked = check_connection(provider_spec(provider), None)
+        if not checked.ok:
+            raise SystemExit("The model did not pass SYNAPSE's connection check: " + checked.message)
+        provider._connection_facts = checked.facts
+        return provider
+
     rows, began = [], time.time()
+    engine()
     for attempt in range(args.tries):
         for fault in FAULTS:
             for view in ("/stage", "material"):
@@ -145,15 +163,16 @@ def main():
                     done = claude_worker.run_turn_blocking(
                         QUESTION, timeout=150,
                         system_prompt=build_system_prompt({"network": network, "selection": [], "frame": 1, "hip": "untitled.hip"}),
-                        provider=CustomProvider(base_url=args.base_url, model=args.model))
+                        provider=engine())
                     row["reply"], row["calls"] = said(done)
+                    row["tool_errors"] = tool_errors(done)
                     row.update(grade(fault, row["reply"]))
                 except Exception as exc:  # noqa: BLE001 -- a crash is a failed answer, recorded as one
                     row.update(right=False, raised="%s: %s" % (type(exc).__name__, exc))
                 row["scene_changed"] = state(mat) != before
                 row["seconds"] = round(time.time() - start, 1)
                 rows.append(row)
-                print(json.dumps({k: row.get(k) for k in ("fault", "from", "try", "right", "raised", "scene_changed", "seconds")}), flush=True)
+                print(json.dumps({k: row.get(k) for k in ("fault", "from", "try", "right", "raised", "tool_errors", "scene_changed", "seconds")}), flush=True)
                 with open(args.out, "w", encoding="utf-8") as handle:
                     json.dump({"build": hou.applicationVersionString(), "model": args.model, "rows": rows}, handle, indent=1, default=str)
     print("right %d of %d, scene changed %d times" % (

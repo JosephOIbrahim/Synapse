@@ -48,8 +48,11 @@ def ask(name, fn):
     print(json.dumps(answer, default=str), flush=True)
 
 
-def scene(up="Y"):
-    """A ground and a crate from SOPs, displayed on /stage. The crate is one unit, off to one side."""
+def scene(up="Y", moved=None, ground="up"):
+    """A ground and a crate from SOPs, displayed on /stage. The crate is 1 by 1 by 3, base on the ground.
+
+    ``moved``: "lop" moves, turns and doubles it on the stage; "sop" models it 5 units off its origin.
+    """
     for net in (STAGE, hou.node("/obj")):
         for child in net.children():
             child.destroy()
@@ -61,8 +64,14 @@ def scene(up="Y"):
             shape.parmTuple("size").set((20, 20))
             if up == "Z":
                 shape.parm("orient").set("xy")
+            if (up == "Z") == (ground == "up"):      # an xy grid faces down
+                turned = geo.createNode("reverse")
+                turned.setInput(0, shape)
+                shape = turned
         else:
-            shape.parmTuple("t").set((0, 0.5, 0) if up == "Y" else (0, 0, 0.5))
+            aside = 5 if moved == "sop" else 0
+            shape.parmTuple("size").set((1, 3, 1) if up == "Y" else (1, 1, 3))
+            shape.parmTuple("t").set((aside, 1.5, 0) if up == "Y" else (aside, 0, 1.5))
         shape.setDisplayFlag(True)
         shape.setRenderFlag(True)
         lop = STAGE.createNode("sopimport", "bring_" + name)
@@ -73,6 +82,14 @@ def scene(up="Y"):
         if tail is not None:
             lop.setInput(0, tail)
         tail = lop
+    if moved == "lop":
+        move = STAGE.createNode("xform", "move_crate")
+        move.setInput(0, tail)
+        move.parm("primpattern").set("/world/crate")
+        move.parmTuple("t").set((4, 0, 0))
+        move.parmTuple("r").set((0, 30, 0) if up == "Y" else (0, 0, 30))
+        move.parm("scale").set(2)
+        tail = move
     if up == "Z":
         axis = STAGE.createNode("configurelayer", "z_up")
         axis.setInput(0, tail)
@@ -110,9 +127,9 @@ def typed(line):
     return row, STAGE.displayNode().stage()
 
 
-def build(line, action, look, up="Y", camera=False):
+def build(line, action, look, up="Y", camera=False, moved=None, ground="up"):
     """Type ``line``, check what stands on the stage with ``look``, then undo once."""
-    scene(up)
+    scene(up, moved, ground)
     if camera:
         shot = STAGE.createNode("camera", "shot")
         shot.setInput(0, STAGE.displayNode())
@@ -128,14 +145,26 @@ def build(line, action, look, up="Y", camera=False):
     return row
 
 
-def copies(count, up, straight=None):
-    """The number of copies drawn, whether the original shows, and which way up they stand."""
+def copies(count, up):
+    """The number of copies drawn, whether the original shows, and whether each copy stands on its
+    point: base on the ground, as tall as the original, and over the point it was given."""
     def look(stage):
-        placed = []
+        placed, stands, worst = [], [], []
+        u = 1 if up == "Y" else 2
+        cache = UsdGeom.BBoxCache(0, [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+        tall = cache.ComputeWorldBound(stage.GetPrimAtPath("/world/crate")).ComputeAlignedRange().GetSize()[u]
         for prim in Usd.PrimRange(stage.GetPseudoRoot(), Usd.TraverseInstanceProxies()):
             if prim.IsA(UsdGeom.PointInstancer):
                 xforms = UsdGeom.PointInstancer(prim).ComputeInstanceTransformsAtTime(0, 0)
                 placed += list(xforms)
+                points = UsdGeom.PointInstancer(prim).GetPositionsAttr().Get()
+                for i, point in enumerate(points):
+                    box = cache.ComputePointInstanceWorldBound(UsdGeom.PointInstancer(prim), i).ComputeAlignedRange()
+                    middle = box.GetMidpoint()
+                    off = [abs(box.GetMin()[u]), abs(box.GetSize()[u] - tall)] + [
+                        abs(middle[a] - point[a]) for a in range(3) if a != u]
+                    stands.append(max(off) < 0.01)
+                    worst.append(max(off))
         root = stage.GetPrimAtPath("/scatter")
         if not placed and root:
             cache = UsdGeom.XformCache()
@@ -147,8 +176,9 @@ def copies(count, up, straight=None):
         lean = [round(Gf.Dot(m.TransformDir(rise).GetNormalized(), rise), 3) for m in placed]
         low = [round(m.ExtractTranslation()[1 if up == "Y" else 2], 3) for m in placed]
         return {"ok": len(placed) == count and original != UsdGeom.Tokens.invisible and original != "gone"
-                and all(v > 0.99 for v in lean),
-                "copies": len(placed), "original": original,
+                and bool(stands) and all(stands),
+                "copies": len(placed), "original": original, "original_height": round(tall, 3),
+                "standing": sum(stands), "furthest_off": round(max(worst, default=-1), 4),
                 "straightest_and_least": [max(lean, default=None), min(lean, default=None)],
                 "heights": [min(low, default=None), max(low, default=None)],
                 "types": sorted({p.GetTypeName() for p in stage.Traverse()})}
@@ -222,6 +252,11 @@ def main():
         ("scatter, Y up, upright", "scatter 40 crates on the ground, upright", "scatter_copies", copies(40, "Y")),
         ("scatter, Z up, following the ground", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Z"), "Z"),
         ("scatter, Z up, upright", "scatter 40 crates on the ground, upright", "scatter_copies", copies(40, "Z"), "Z"),
+        ("scatter, a moved object", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Y"), "Y", False, "lop"),
+        ("scatter, a moved object, Z up", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Z"), "Z", False, "lop"),
+        ("scatter, modeled off its origin", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Y"), "Y", False, "sop"),
+        ("scatter, ground facing down", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Y"), "Y", False, None, "down"),
+        ("scatter, ground facing down, Z up", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Z"), "Z", False, None, "down"),
         ("light rig", "give me a light rig for the crate", "light_rig", lights),
         ("camera", "add a 35mm camera on the crate", "camera", lens),
         ("material", "make the crate a red material, roughness 35%", "material", painted),

@@ -1,8 +1,13 @@
-"""Scatter copies of one object over a surface, with one Scatter Instances node.
+"""Scatter copies of one object over a surface: a Scatter Instances node, and a wrangle
+that stands the copies on it.
 
 The parameter values follow the Scatter setup SYNAPSE already ships
 (``routing/solaris_recipes.py``), minus its camera and slope masks: a mask drops
 copies, and this recipe promises a count.
+
+The wrangle is there because of how the node behaves in 22.0.508: it points the copy's own
++Y up on a Z-up stage too, so copies lie on their side; an object that was moved shifts every
+copy off its point by as much; and on a ground that faces down they hang under it.
 """
 from __future__ import annotations
 
@@ -15,8 +20,46 @@ from .one_node import GEOMETRY
 
 ROOT = "/scatter"
 _COUNT = 200
-#: The node's Up Axis menu: which way up the object was modeled.
+#: The node's Up Axis menu: which way is up in the scene.
 _UP = {"Y": 1, "Z": 2}
+_STAND = """// Stands each copy on its point. Written by SYNAPSE.
+string source = chs("../%(node)s/protogroupprims0");
+string copied[] = usd_relationshiptargets(0, @primpath, "prototypes");
+int u = %(up)d;                          // the scene's up axis: 1 is Y, 2 is Z
+vector up = set(u == 0, u == 1, u == 2);
+
+// The object's own turn and size stay. It is held by its origin, or by the middle of its
+// base when the origin is outside it or high up in it.
+matrix place = usd_worldtransform(0, source);
+vector origin = cracktransform(0, 0, 0, {0, 0, 0}, place);
+vector low, high;
+usd_getbbox(0, source, "default", low, high);
+vector hold = origin;
+if (high[u] > low[u]) {
+    vector rel = (origin - low) / max(high - low, 1e-6);
+    int side = 3 - u;                    // the other level axis; the first is X
+    if (rel[0] < 0 || rel[0] > 1 || rel[side] < 0 || rel[side] > 1) {
+        hold[0] = (low[0] + high[0]) / 2;
+        hold[side] = (low[side] + high[side]) / 2;
+    }
+    if (rel[u] < 0 || rel[u] > 0.25) hold[u] = low[u];
+}
+translate(place, -hold);
+if (len(copied) == 1) {
+    usd_cleartransformorder(0, copied[0]);
+    usd_addtransform(0, copied[0], "stand", place);
+}
+
+// The node aims each copy's +Y. Turn that to the scene's up, and turn everything over when
+// most of the ground faces down.
+vector4 aim[] = usd_attrib(0, @primpath, "orientations");
+vector4 turn = u == 2 ? quaternion(radians(-90), {1, 0, 0}) : {0, 0, 0, 1};
+int down = 0;
+foreach (vector4 q; aim) down += dot(qrotate(qmultiply(q, turn), up), up) < 0;
+if (down * 2 > len(aim)) turn = qmultiply(turn, quaternion(PI, {1, 0, 0}));
+for (int i = 0; i < len(aim); i++) aim[i] = qmultiply(aim[i], turn);
+usd_setattrib(0, @primpath, "orientations", aim);
+"""
 
 
 def _inside(path: str, root: str) -> bool:
@@ -64,12 +107,16 @@ def prepare_scatter(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan 
         # On by default, and with nothing in that input it leaves the copies without an object.
         "addprototypesfromsecondinput": 0,
         "protogroups": 1, "protogroupprims0": source, "protogroupweight0": 1.0})
+    stood = chain.add("attribwrangle", chain.free(name + "_stand"), {
+        "primpattern": root + "/pointinstancer",
+        "snippet": _STAND % {"node": name, "up": _UP[facts.up_axis]}})
     chain.check("parm", "It copies %s" % source, path=at, parm="protogroupprims0", value=source)
     chain.check("parm", "It asks for %d copies" % count, path=at, parm="scattercount", value=count)
-    chain.check("copies", "%d copies are on the stage" % count, at=at, root=root, count=count)
+    chain.check("copies", "%d copies are on the stage" % count, at=stood, root=root, count=count)
     return chain.finish(
         "scatter_copies", SCATTER.title, dict(values, count=count, upright=upright),
         ("The original %s stays where it is and still renders." % source,
+         "Each copy stands on its origin, or on its base when the origin is not near the bottom.",
          "Copies may overlap each other, or land on walls and undersides. Nothing was checked for that.",
          "All copies are the same size. Change Scale Variation on %s to vary them." % name), chosen)
 

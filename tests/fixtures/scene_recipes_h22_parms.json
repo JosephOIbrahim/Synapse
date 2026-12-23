@@ -3104,6 +3104,7 @@
 "reads_index":true
 }
 }
-}
+},
+"attribwrangle":{"names": ["sample_behavior", "sample_f1", "sample_f2", "sample_f3", "sample_subframeenable", "sample_shuttermode", "sample_shutterrange1", "sample_shutterrange2", "sample_cameraprim", "sample_count", "sample_includeframe", "primpattern", "allowinstanceproxies", "runonarrays", "lengthhint", "lengthattrib", "snippet", "exportlist", "strict", "autobind", "bindings", "bindattrib#", "bindattribtype#", "bindparm#", "vex_cwdpath", "vex_outputmask"], "defaults": {"sample_behavior": "single", "sample_f1": 0.0, "sample_f2": 0.0, "sample_f3": 0.0, "sample_subframeenable": 0, "sample_shuttermode": "manual", "sample_shutterrange1": -0.25, "sample_shutterrange2": 0.25, "sample_cameraprim": "/cameras/camera1", "sample_count": 2, "sample_includeframe": 1, "primpattern": "`lopinputprim('.', 0)`", "allowinstanceproxies": 0, "runonarrays": 0, "lengthhint": 0, "lengthattrib": "", "snippet": "", "exportlist": "* ^primpath ^numelem", "strict": 0, "autobind": 1, "bindings": 0, "vex_cwdpath": ".", "vex_outputmask": "*"}, "menus": {"sample_behavior": {"tokens": ["single", "timedep", "multi"], "reads_index": false}, "sample_shuttermode": {"tokens": ["cameraprim", "manual"], "reads_index": false}, "lengthhint": {"tokens": ["auto", "ptinst", "vert", "other"], "reads_index": true}}}
 }
 }
