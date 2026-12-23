@@ -138,7 +138,8 @@ def rgb(text: Text):
 
 def color(text: Text):
     """A color word on its own. "dark red" is left for a question, since the shade is a guess."""
-    found = text.search(r"\b(%s)\b" % "|".join(COLORS))
+    names_ = "|".join(COLORS)
+    found = text.search(r"(?<!\bdefault )(?<!\bstill )(?<!\bboring )(?<!\bplain default )\b(%s)\b" % names_) or text.search(r"\b(%s)\b" % names_)
     if not found:
         return None
     text.mark(*found.span())

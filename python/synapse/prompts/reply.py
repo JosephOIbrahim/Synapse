@@ -29,7 +29,7 @@ class Reply:
 
 
 #: Sayings that hold a no-word and mean yes, or hold no answer at all.
-_SAYINGS = ((r"\bno (?:worries|problem|probs|prob|issues?|objections?)\b", " ok "), (r"\bwhy not\b", " yes "),
+_SAYINGS = ((r"\bdon't let me (?:hold|keep|stop) you(?: up)?\b", " ok "), (r"\bbring (?:it|them|that) in\b", " do it "), (r"\bno (?:worries|problem|probs|prob|issues?|objections?)\b", " ok "), (r"\bwhy not\b", " yes "),
             (r"\b(?:stop|quit) asking(?: me)?(?: and)?\b", " ok "), (r"\bdon't (?:ask|worry|wait)(?: again)?\b", " ok "),
             (r"\bnot bad\b", " good "), (r"\bcan't wait\b", " ok "), (r"\bwithout (?:a )?doubt\b", " yes "),
             (r"\bno doubt\b", " yes "), (r"\b(?:oui|ja|jep|jawohl|da|vale)\b", " yes "),
@@ -50,7 +50,7 @@ _YES_FILL = frozenset("""please pls plz thanks thank thx ty cheers you it that t
     synapse""".split())
 _NO = re.compile(
     r"^(?:\W|\b(?:um+|uh+|hm+|oh|ah|wait|actually|sorry|on second thoughts?|hang on|hold on|ok|okay|yeah|well|so|please)\b)*"
-    r"(?:no|nope|nah|naw|negative|cancel|nvm|never ?mind|nevermind|forget (?:it|that|about it)|skip(?: it| that| this)?|"
+    r"(?:no|nope|nah|naw|negative|cancel|nvm|never ?mind|nevermind|forget (?:it|that|about it|(?:about )?(?:the|this) (?:whole )?(?:thing|lot))|skip(?: it| that| this)?|"
     r"don't(?: do (?:it|that|this)| bother| run it| build it)?|dont(?: do (?:it|that|this)| bother)?|do not(?: do (?:it|that|this))?|"
     r"better not|rather not|i'd rather not|please don't|stop(?: it| that)?|leave (?:it|that)(?: (?:alone|as is|be|there|for now))?|"
     r"not (?:now|yet|this|that|today|really|going to|ok|okay|sure|happy|quite)|drop (?:it|that)|scrap (?:it|that)|abort|hold off|pass|"
@@ -61,7 +61,7 @@ _NO_FILL = frozenset("""no nope nah naw not don't dont do now yet it that this t
     never mind nevermind nvm forget about skip cancel stop drop scrap abort bother changed my mind better rather would i'd really today
     all right alright fine good so well and to then after one again way absolutely definitely certainly pass scratch negative kill
     maybe later tomorrow tonight another time some other day soon moment minute sec sure happy quite yes very funny lol haha ha
-    kidding joking want need we we'll will keep how was were""".split())
+    kidding joking want need we we'll will keep how was were whole thing lot by hand myself""".split())
 _PUT_OFF = re.compile(r"\b(?:tomorrow|later|tonight|not yet|not now|another (?:time|day)|some other time|next week|"
                       r"in a (?:bit|minute|moment|sec|while)|maybe|perhaps|hold off|hang on|hold on|wait|let me think|i'll think)\b")
 _ASKS = re.compile(
@@ -80,7 +80,7 @@ _AROUND = frozenset("""but wider tighter closer instead rather than was meant me
     warmer rougher smoother darker brighter shinier first second third last same everything else keep rest stays unchanged
     tho though name named call called it's prefer want would like better for them there lens size color material lights light
     camera cam render settings engine rim object surface node target source prim path focal length roughness metalness resolution
-    count subject frame put onto over of about around like maybe-not say way out as well too sorry guess think let be could would really probably top by should s""".split())
+    count subject frame put onto over of about around like maybe-not say way out as well too sorry guess think let be could would really probably under except top by should s""".split())
 
 
 def _slots(action: str) -> dict:
@@ -232,6 +232,7 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
         if shade:
             out["base_color"] = shade
     if "mode" in have:
+        text.take(r"\b(?:not|instead of|rather than) (?:auto(?:matic)?|manual|by hand|default)\b")
         said = text.take_all(r"\b(auto(?:matic(?:ally)?)?|manual(?:ly)?|by hand|use default|default)\b")
         if said:
             word = said[-1].group(1)
@@ -298,6 +299,7 @@ def read(line: str, waiting, world: World) -> Reply:
         return Reply(OTHER, why="it quotes someone")
     if waiting.asks is None and _all_yes(low):
         return Reply(CONFIRM)
+    low = re.sub(r"^(\W*(?:yes|yeah|yep|sure|ok|okay|good|fine|perfect)\b[ ,]*)(?:except|but only)\b", r"\1", low)
     if _IF.search(low):
         return Reply(OTHER, why="it has a condition")
     no = _NO.search(low) or re.search(r"[.!,;] ?(?:no|nope|nah|don't|cancel|forget it|better not|not yet|not now)[ .!]*$", low)

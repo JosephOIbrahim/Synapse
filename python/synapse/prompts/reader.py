@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands, saved, seen, words
+from . import commands, loose, saved, seen, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -39,6 +39,10 @@ class Reading:
     options: tuple[str, ...] = ()
     left: tuple[str, ...] = ()             # words that were not understood
     why: str = ""
+
+
+#: A second reading can't change these.
+_FINAL = ("not one short request", "it quotes someone", "the setups are switched off", "it is about later, or about another program")
 
 
 def _pass(why: str) -> Reading:
@@ -74,7 +78,7 @@ _EDITS = re.compile(
     r"reduc|bump|dim|brighten|darken|chang|edit|modif|scal|animat|doll(?:y|ies|ied)|orbit|pan|keyfram|unassign|"
     r"disconnect|flip|mirror|align|resiz|reset|clean|convert|match|copy the|undo|redo|revert|debug|compar|updat|"
     r"optimi[sz]|export|sav|hid|unhid|bypass|disabl|parent|snap|crop|blur|extrud|bevel|subdivid)(?:e|es|ed|ing|s|d|y|ies)?\b|"
-    r"\bturn (?:up|down)\b|\b(?:up|down) to\b|\b(?:up|down) (?:a|by|half)\b|\btoo (?:\w+ )?\w+|"
+    r"\bturn (?:up|down)\b|\b(?:up|down) to\b|(?<!\bset )(?<!\bput )\b(?:up|down) (?:a|by|half)\b|\btoo (?:\w+ )?\w+|"
     r"\b(?:more|less|higher|softer|harder|brighter|darker|warmer|cooler|wider|tighter|closer|bigger|smaller|rougher|"
     r"shinier|stronger|weaker|longer|shorter|faster|slower)\b(?! (?:cameras?|cams?|light rig|shots?|copies|lamps|lights|chairs)\b)")
 _RENDERERS = re.compile(r"\b(?:v-?ray|arnold|redshift|render ?man|prman|octane|mantra|cycles|eevee|corona|unreal|storm|"
@@ -134,10 +138,10 @@ def is_question(low: str) -> bool:
 
 _THING = r"(?:node|thing|one|object|prim|bit|part)s?"
 _LOOKS: tuple[tuple[str, str, str], ...] = (
-    ("open_render_workspace", r"\brender[- ]?(?:workspace|window|dialog)\b",
+    ("open_render_workspace", r"\brender[- ]?(?:workspace|wks?pa?ce?|window|dialog)\b",
      r"\b(?:open|show|bring|pull|get|see|go to|take me|launch|where|up|pls|please)\b|^\W*(?:the )?render[- ]?(?:workspace|window)\W*$"),
     ("open_saved_networks", r"\b(?:saved|stored) (?:networks?|recipes?|setups?|graphs?)\b|\bnetwork (?:library|recipes)\b|"
-     r"\b(?:networks?|recipes?|setups?) (?:i|we|i've|we've|that i|that we) (?:have )?(?:saved|stored|kept)\b", r""),
+     r"\b(?:networks?|recipes?|setups?) (?:i|we|i've|we've|that i|that we) (?:have )?(?:saved|stored|kept)\b|\b(?:saved|stored|kept) (?:a|some|my|the) (?:networks?|setups?)\b.*\b(?:browse|look through|see|show|find|open)\b", r""),
     ("open_updates", r"\b(?:updates|notifications|alerts|events)\b(?: (?:list|panel|window|log))?|\bnotification (?:list|panel|center)\b",
      r"\b(?:open|show|check|see|view|any|anything|list|bring|pull|go to|page|new|what|read|unread|look|got|my)\b|^\W*\w+\W*$"),
     ("restore_session", r"\b(?:session|chat|conversation|talk|messages|thread|history)\b",
@@ -146,7 +150,7 @@ _LOOKS: tuple[tuple[str, str, str], ...] = (
     ("spatial_read", r"\bspatial(?:ly)?(?: (?:read|check|view|report))?\b|\bcamera'?s? ?(?:path|move(?:ment)?|motion|trail|travel|track)\b|"
      r"\b(?:path|move|motion) of (?:the |my )?cam(?:era)?\b|\bhow (?:near|close|far)\b.*\bcam(?:era)?\b|"
      r"\bcam(?:era)?\b.*\bhow (?:near|close|far)\b|\bcam (?:path|move|trail)\b|\bwhere (?:does|is) (?:the |my )?cam(?:era)? (?:go|going|travel)|"
-     r"\bhow (?:near|close|far)\b.*\bcam_\w+|\b(?:gap|distances?|clearance|space) (?:between|from|of) (?:the |my )?cam\w*|"
+     r"\bhow (?:near|close|far)\b.*\bcam_\w+|\b(?:gap|distances?|clearance|space) (?:between|from|of) (?:the |my )?cam\w*|\bcam(?:era)? clearance\b|"
      r"\bcam\w*\b.*\b(?:near|close|hit|clip|bump|intersect|touch)\w*\b.*\b(?:along|during|move|path|frame|over the shot)\b",
      r"\b(?:check|show|read|see|look|how|draw|trace|analy[sz]e|measure|where|what|review|spatial|give|get|plot|display|run)\b"),
     ("scene_report", r"\b(?:scene|file|hip|setup|stage|project|shot)\b(?: \w+)? (?:report|summary|overview|breakdown|write[- ]?up|audit|rundown)\b|"
@@ -154,7 +158,7 @@ _LOOKS: tuple[tuple[str, str, str], ...] = (
      r"\b(?:scene|file|hip|project)\b.*\b(?:report|summary|overview|breakdown|write[- ]?up|audit|rundown)\b|"
      r"\b(?:what(?:'s| is| do we have| have we got| all is| else is)|anything)\b(?: \w+)? (?:in|inside|broken in|wrong with|wrong in) (?:this|the|my|our) (?:scene|file|hip|project)\b|"
      r"\b(?:summari[sz]e|audit|report on|document|sum up) (?:this |the |my )?(?:whole |entire )?(?:scene|file|hip|project|setup)\b|"
-     r"\b(?:summari[sz]e|list(?: out)?|go (?:through|over)|walk me through) (?:everything|what's|all|what is)\b.*\b(?:here|inside|scene|file|hip)\b|"
+     r"\bwalk me through (?:it|this|everything)\b|\b(?:summari[sz]e|list(?: out)?|go (?:through|over)|walk me through) (?:everything|what's|all|what is)\b.*\b(?:here|inside|scene|file|hip)\b|"
      r"^\W*(?:full |quick )?report\W*(?:please|pls)?\W*$", r""),
     ("identify_selected", r"\b(?:selected|highlighted|picked|selection)\b|\bthis %s\b|\b(?:have|got) selected\b|\bidentify\b|\b(?:i|i've|i just) (?:clicked|picked|selected)\b" % _THING,
      r"\bwhat(?:'s| is| are| does| do|s)?\b.*\b(?:do|does|for|is|are|this|selected|selection|picked|highlighted|called)\b|"
@@ -176,11 +180,15 @@ def _look(text: Text, world: World) -> Reading | None:
         return None
     if re.search(r"\b(?:send|push|import|bring|scatter|assign)\b.*\b(?:stage|lops?|solaris|to|on)\b", low) and not re.search(r"\b(?:chat|session|conversation)\b", low):
         return None
+    if re.search(r"\b(?:show up|appear|turn up|land|come in|end up)\b.*\b(?:stage|lops?|solaris)\b", low):
+        return None
     for action, about, wants in _LOOKS:
         hit = re.search(about, low)
         if not hit or (wants and not re.search(wants, low)):
             continue
         rest = re.sub(r"\bwrite[- ]?up\b|\b(?:anything|what's|something) new\b", " ", low[:hit.start()] + " " + low[hit.end():])
+        if action == "scene_report":
+            rest = re.sub(r"\bwrite (?:me |us |up )?(?:a |the )?", " ", rest)
         if _MAKES_ONE.search(rest) or re.search(r"\b(?:how (?:do|does|can|would)|why)\b", low):
             continue
         if action == "restore_session" and re.search(r"\bsave\b", low):
@@ -215,11 +223,12 @@ def _consent(text: Text, world: World) -> Reading | None:
     blocked = bool(_LATER.search(low) or _DONE.search(low) or re.match(r"\W*(?:maybe |probably )?(?:i|we|they)(?:'ll| will)\b", low))
     local = re.search(r"\blocal[- ]?(?:only|mode)\b", low)
     private = re.search(r"\b(?:keep|make|force) (?:everything|it all|all of it|this|it) (?:on (?:this|my) (?:machine|computer|pc|workstation)|local|offline)\b|"
-                        r"\bnothing (?:should |can |may |must )?(?:leaves?|leaving) (?:this|my|the) (?:machine|computer|pc|workstation)\b", low)
+                        r"\bnothing (?:should |can |may |must )?(?:leaves?|leaving) (?:this|my|the) (?:machine|computer|pc|workstation)\b|"
+                        r"\bnothing\b[^.;]*\b(?:may|can|should|must|gets? to)? ?(?:leaves?) (?:this|my|the) (?:machine|computer|pc|workstation|building)\b", low)
     if local or private:
         if question or blocked:
             return None
-        off = re.search(r"\b(?:off|disable|leave|exit|out of|stop|end|quit|deactivate|drop|lift|allow|remove|unset|kill)\b", low)
+        off = re.search(r"\b(?:off|disable|leave|exit|out of|stop|end|quit|deactivate|drop|lift|allow|remove|unset|kill)\b", low.replace(private.group(), " ") if private else low)
         no = re.search(r"\b(?:don't|dont|do not|not|never|no)\b", re.sub(r"\bno (?:longer|more)\b", "off", low))
         if no and not private:
             return None
@@ -250,6 +259,7 @@ def _consent(text: Text, world: World) -> Reading | None:
             values["description"] = told.group(1).strip(" .,") if told else text.said
         return Reading(ASK, "build_hda", values)
 
+    low = re.sub(r"\b(?:please )?(?:don't|dont|do not) let (?:it|that|this|them) (?:finish|continue|carry on|go on|keep going|complete|run)\b", "stop it", low)
     cache = re.search(r"\b%s\b" % _CACHE, low) or next(iter(words.mentions(
         text, tuple(k for k in world.things if k.path in world.caches))), None)
     if not cache:
@@ -316,7 +326,7 @@ def _pick_model(text: Text, world: World) -> Reading | None:
 
 
 _RENDER = re.compile(
-    r"\brender\b(?!er|ing)(?![- ]?(?:settings?|setup|workspace|window|node|rop|region|view|stats|farm settings|delegate|engine|pass|passes))")
+    r"\brender\b(?!er|ing)(?![- ]?(?:settings?|setup|workspace|wks?pa?ce?|window|node|rop|region|view|stats|farm settings|delegate|engine|pass|passes))")
 _FRAMES = re.compile(r"\bframes? (\d+)(?:\s*(?:-|to|through|thru|until)\s*(\d+))?\b|\b(\d+)\s*(?:-|to)\s*(\d+)\b(?!\s*mm)")
 
 
@@ -826,8 +836,7 @@ def _change(text: Text, world: World) -> Reading:
     return Reading(ACT, action, values)
 
 
-def read(line: str, world: World) -> Reading:
-    """What one typed line asks for. It never raises on odd text, and never runs anything."""
+def _read(line: str, world: World) -> Reading:
     if len(line or "") > _LONGEST or "\n" in (line or "").strip() or not (line or "").strip():
         return _pass("not one short request")
     kept = saved.read(line, world)
@@ -852,6 +861,39 @@ def read(line: str, world: World) -> Reading:
     if reading.action and not world.recipes:
         return _pass("the setups are switched off")
     return reading
+
+
+_SETUPS = ("light_rig", "camera", "material", "sop_import", "scatter_copies", "karma_settings")
+
+
+def _filled(first: Reading, line: str, world: World) -> Reading:
+    """A question about a setup, with what the plainer wording adds. It never drops or changes a value."""
+    plain = loose.plainer(line, world)
+    again = _read(plain, world) if plain else first
+    if again.action != first.action or len(again.values) <= len(first.values):
+        return first
+    if any(again.values.get(k) != v for k, v in first.values.items()):
+        return first
+    return Reading(ASK, again.action, again.values, again.asks, again.options, again.left, first.why or "it was put another way")
+
+
+def read(line: str, world: World) -> Reading:
+    """What one typed line asks for. It never raises on odd text, and never runs anything.
+
+    A line that says nothing plainly is read once more in plainer words (``loose``). What
+    that finds is always a question, never something to act on."""
+    first = _read(line, world)
+    if first.route == ASK and first.action in _SETUPS:
+        return _filled(first, line, world)
+    if first.route != PASS or first.why in _FINAL:
+        return first
+    plain = loose.plainer(line, world)
+    again = _read(plain, world) if plain else first
+    if again.route == PASS or risk(again) == CONSENT:
+        return first
+    if risk(again) == LOOK:
+        return again
+    return Reading(ASK, again.action, again.values, again.asks, again.options, again.left, "it was put another way")
 
 
 _MIGHT = re.compile(
