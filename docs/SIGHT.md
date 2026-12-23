@@ -6,7 +6,7 @@ The scene receipt says which nodes and parameters changed. Sight adds what that 
 
 and, just as useful, "No visible change in this view", when a prompt edited something that does not show.
 
-**Status:** in progress. Nothing has run in Houdini or on a graphics card. Off unless turned on.
+**Status:** built, and tested on generated pictures and stand-ins only. Nothing has run in Houdini, on a real render or on a graphics card. `harness/probes/sight_capture_probe.py` and `harness/vision/sight_bench/bench.py` are the two checks for the workstation. Off unless turned on.
 
 ## One turn
 
@@ -16,7 +16,8 @@ and, just as useful, "No visible change in this view", when a prompt edited some
 | 2 After | Houdini, main thread | When the turn closes: the same again |
 | 3 Compare | OpenCV worker, its own process | Picture files in, one small JSON out: areas that differ, how, how much |
 | 4 Name | Houdini, main thread | For each area, ask the viewer which prim is at up to 3 points (`hou.SceneViewer.locateSceneGraphPrim`), before anything else runs |
-| 5 Tell | plain Python | Up to 4 lines on the receipt. The model is not given them |
+| 5 Tell | plain Python | Up to 4 lines under "In the picture", after the reply. They are not added to the conversation |
+| 6 Next prompt | plain Python | One line of at most 240 characters goes with the artist's next message, among the scene facts |
 
 One comparison per prompt. The turn runs off Houdini's main thread, so waits between pictures do not freeze Houdini.
 
@@ -35,7 +36,7 @@ Each gives a status and a reason in plain words.
 - The viewport picture leaves out handles, guides and selection highlight (`beautyPassOnly`), has the viewport's own shape, and is saved without loss.
 - **Two pictures at each end**, a quarter of a second apart. If a pair differs, a third and fourth are taken; if they still differ the answer is `unclear`. Each pair also measures the noise.
 - Something that differs but is too small to be sure of is `unclear`, never "no change".
-- Renders are noisy: pixels are averaged in blocks, and noise is measured from the pair itself.
+- Renders are noisy: pixels are averaged in blocks, and noise is measured from the pair itself. Too much of it to rule out a light change of about 10% is `unclear`, never "no change".
 
 ## What it may say
 
@@ -46,7 +47,15 @@ Each gives a status and a reason in plain words.
 
 ## Renders
 
-When a render finishes through SYNAPSE's chat, a copy is kept for this Houdini session (newest 6, at most 2 GB, deleted on exit). The next one is compared with it only if the scene file, render node, camera, frame, size and render settings are the same. The line says which render it was compared with. No render is ever started for this.
+When a render finishes through SYNAPSE's chat, a copy is kept for this Houdini session (newest 6, at most 2 GB, deleted on exit). The next one is compared with it only if the scene file, render node, camera, camera position and lens, frame, size and render settings are the same. The line says which render it was compared with. No render is ever started for this.
+
+## The next prompt
+
+"That's too bright, bring it back halfway" needs to know what the last change did. `last.context_line()` gives the newest look, viewport or render, as one line with its time. It says where and which way, and by how many stops for renders. The parameter values to go halfway between come from the conversation and the receipt.
+
+The line is dropped when a later turn changed the scene and nobody could look, when a turn was stopped, and when another scene opens. An answer that measured nothing is never passed on.
+
+Whether it helps a small model or makes it repeat the line as its own claim has not been tested.
 
 ## CPU and GPU
 
@@ -63,11 +72,11 @@ When a render finishes through SYNAPSE's chat, a copy is kept for this Houdini s
 
 ## Privacy
 
-Pictures stay on this computer, in a private temp folder. Only the last comparison is kept. No model gets a picture or the text.
+Pictures stay on this computer, in a private temp folder. Only the last comparison is kept. No model gets a picture. The one line above goes wherever the artist's next message goes, like the selected node's name.
 
 ## Turning it on
 
-`sight.settings`: `status()`, `turn_on(python="")`, `turn_off()`. SYNAPSE never searches for a Python: the artist names it, sight starts it once to check that OpenCV, NumPy and OpenImageIO load and whether it can use the card, then remembers it. The firefly check uses the same Python. `SYNAPSE_RETINA_WORKER_PYTHON` still works and wins.
+`sight.settings`: `status()`, `turn_on(python="")`, `turn_off()`. SYNAPSE never searches for a Python: the artist names it, sight starts it once to check that OpenCV, NumPy and OpenImageIO load and whether it can use the card, then remembers it. The firefly check uses the same Python, and says once per session, after a render, when it is off. `SYNAPSE_RETINA_WORKER_PYTHON` still works and wins.
 
 ## Who owns what
 
@@ -77,6 +86,7 @@ Pictures stay on this computer, in a private temp folder. Only the last comparis
 | `sight/viewport.py` | Takes the pictures, says whether two views match, names what is at a point |
 | `sight/turn.py` | One turn from start to finish. `TurnSight` is what the panel calls |
 | `sight/words.py` | Writes the lines |
+| `sight/last.py` | The newest look as text, for the next prompt and for "what changed in the picture?" |
 | `sight/renders.py` | Keeps the last renders and pairs them |
 | `sight/settings.py` | On, off, and which Python |
 | `retina/change_scan.py`, `retina/change_cuda.py` | The comparison, CPU and GPU. Worker only |
@@ -98,11 +108,14 @@ def names_at(view: View, points: list[tuple[float, float]]) -> list[str]   # "" 
 # sight/turn.py
 class TurnSight:
     def before(self) -> None                         # ahead of each changing call; works once
-    def closing(self, changed=(), removed=(), cancelled=False) -> SightNote | None
-def last_note() -> SightNote | None                  # answers "what changed in the picture?"
+    def closing(self, changed=(), removed=(), cancelled=False, added=()) -> SightNote | None
+# sight/last.py
+def last_note() -> dict                              # "says", "status", "lines", "picture"
+def context_line() -> str                            # "" when nothing was measured
 # sight/settings.py: one JSON file, <repo>/.synapse/sight.json {"on": bool, "python": str}
+# status(), turn_on(python="") and turn_off() return a dict with a plain-words "says"
 ```
 
 ## Later
 
-Following changes live: the same `View` check and comparison, started by the viewer's own change counter (`hou.SceneViewer.stageSerial`) and a worker that stays open. Needs the measured cost first. Giving the model the text, or a local model the picture, needs its own test: a small model repeats it as its own claim and adds a cause.
+Following changes live: the same `View` check and comparison, started by the viewer's own change counter (`hou.SceneViewer.stageSerial`) and a worker that stays open. Needs the measured cost first. Giving the model the lines within the same turn, or a local model the picture, needs its own test: a small model repeats it as its own claim and adds a cause.
