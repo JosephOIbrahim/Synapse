@@ -125,7 +125,6 @@ class RecipePicker(QtWidgets.QWidget):
         for slot in library.RECIPES[self.recipe_id].slots:
             self._rows.addWidget(self._row(slot))
         rhythm.apply(self, self._density)
-        self._offer_prims()
 
     def _row(self, slot):
         label, hint = recipe_action.FIELDS[self.recipe_id][slot.name]
@@ -144,11 +143,6 @@ class RecipePicker(QtWidgets.QWidget):
             field = QtWidgets.QComboBox()
             for choice in slot.choices:
                 field.addItem("Karma " + choice.upper(), choice)
-        elif slot.kind == "prim_path" and slot.name != "prim_path":
-            field = QtWidgets.QComboBox()
-            field.setEditable(True)
-            field.setInsertPolicy(QtWidgets.QComboBox.InsertPolicy.NoInsert)
-            field.lineEdit().setPlaceholderText(hint)
         else:
             field = QtWidgets.QLineEdit()
             field.setPlaceholderText(hint)
@@ -158,20 +152,31 @@ class RecipePicker(QtWidgets.QWidget):
         self._shrinks(field)
         name.setBuddy(field)
         self._fields[slot.name] = field
-        if slot.kind != "node_path":
+        on_stage = slot.kind == "prim_path" and slot.name != "prim_path"
+        if slot.kind != "node_path" and not on_stage:
             lay.addWidget(field)
             return row
         line = QtWidgets.QHBoxLayout()
         line.addWidget(field, 1)
-        pick = c.Button("Use selected", variant="secondary")
-        pick.clicked.connect(lambda: self._use_selected(field))
+        if on_stage:
+            # Not an editable combo box: in Houdini its first click does not take the keyboard.
+            pick = c.Button("Pick", variant="secondary")
+            pick.setAccessibleName("Pick from the stage: " + label)
+            pick.clicked.connect(lambda: self._pick_prim(slot.name, field, pick))
+        else:
+            pick = c.Button("Use selected", variant="secondary")
+            pick.clicked.connect(lambda: self._use_selected(field))
         line.addWidget(pick)
         lay.addLayout(line)
         return row
 
     # -- the scene, read only ----------------------------------------------
     def refresh(self):
-        """Read the stage again. Called each time the list opens."""
+        """Start clean. Called each time the list opens."""
+        self._read_stage()
+        self.say("")
+
+    def _read_stage(self):
         self._prims = None
         try:
             import hou
@@ -180,17 +185,23 @@ class RecipePicker(QtWidgets.QWidget):
             self._prims = reader.stage_prims(hou, PARENT)
         except Exception:  # noqa: BLE001 -- the fields can still be typed
             logger.debug("the stage was not read for the list", exc_info=True)
-        self.say("")
-        self._offer_prims()
 
-    def _offer_prims(self):
-        for name, field in self._fields.items():
-            if isinstance(field, QtWidgets.QComboBox) and field.isEditable():
-                typed = field.currentText()
-                field.clear()
-                field.addItems(recipe_action.prims_for(name, self._prims))
-                field.setCurrentIndex(-1)
-                field.setEditText(typed)
+    def prim_menu(self, name, field):
+        """The stage's prims for one field; choosing one fills it in."""
+        menu = c.ModelMenu(self, title="On the stage", scale=self._scale)
+        paths = recipe_action.prims_for(name, self._prims)
+        for path in paths:
+            menu.addAction(path, lambda path=path: field.setText(path))
+        if not paths:
+            menu.addAction("The stage could not be read" if self._prims is None else
+                           "Nothing on the stage to pick").setEnabled(False)
+        return menu
+
+    def _pick_prim(self, name, field, button):
+        self._read_stage()
+        menu = self.prim_menu(name, field)
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(button.mapToGlobal(QtCore.QPoint(0, button.height())))
 
     def _use_selected(self, field):
         try:
@@ -212,7 +223,7 @@ class RecipePicker(QtWidgets.QWidget):
             if isinstance(field, QtWidgets.QCheckBox):
                 out[name] = field.isChecked()
             elif isinstance(field, QtWidgets.QComboBox):
-                out[name] = field.currentText() if field.isEditable() else field.currentData()
+                out[name] = field.currentData()
             else:
                 out[name] = field.text()
         return out

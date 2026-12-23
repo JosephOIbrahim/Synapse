@@ -32,7 +32,7 @@ FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {
     "karma_settings": {"engine": ("Engine", ""),
                        "resolution": ("Resolution", "1920x1080"),
                        "camera": ("Camera", "The only camera on the stage")},
-    "material": {"target": ("Assign to", "Pick or type a prim, such as /world/chair"),
+    "material": {"target": ("Assign to", "Press Pick, or type a prim such as /world/chair"),
                  "name": ("Name", "SYNAPSE picks one"),
                  "base_color": ("Color", "red, or 0.6, 0.03, 0.03"),
                  "roughness": ("Roughness, 0 to 1", "The shader's default"),
