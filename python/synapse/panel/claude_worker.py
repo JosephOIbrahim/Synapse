@@ -1605,12 +1605,18 @@ class ClaudeWorker(QThread):
             pass
         return result
 
+    # Here, not in unread_facts: that import can be what failed.
+    _CLAIM_CHECK_FAILED = (
+        "\n\nNot checked: the check that compares this reply with what SYNAPSE did "
+        "could not run. Look at the network before relying on it.")
+
     def _check_claimed_actions(self, completed, ledger):
         """The note to show when the final text claims a delete, create or
-        connect that no successful tool call in this request backs, else None.
-        Never raises."""
+        connect that no successful tool call in this request backs, or says how
+        the scene is when no tool was called, else None. A check that fails
+        says so: silence would read as "checked". Never raises."""
         try:
-            from .claim_check import reply_findings, reply_note
+            from .claim_check import reply_findings, reply_note, request_calls
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
             findings = reply_findings(text, self._messages)
@@ -1619,8 +1625,15 @@ class ClaudeWorker(QThread):
                     ledger["unbacked_claims"] = findings["unbacked"]
                 ledger["reply_findings"] = findings
                 return reply_note(text, self._messages)
-        except Exception as exc:  # noqa: BLE001 -- advisory only
-            logger.debug("claim check skipped: %s", exc)
+            from .unread_facts import UNREAD_NOTE, states_unread_facts
+            seen = "%s\n%s" % (getattr(self, "_system", ""), getattr(self, "_scene_note", ""))
+            if not request_calls(self._messages) and states_unread_facts(text, seen):
+                ledger["unread_facts"] = True
+                return UNREAD_NOTE
+        except Exception:  # noqa: BLE001 -- the reply stands, labelled
+            logger.warning("claim check failed; the reply is labelled not checked", exc_info=True)
+            ledger["claim_check_failed"] = True
+            return self._CLAIM_CHECK_FAILED
         return None
 
     def _record_turn_check(self, ledger):
