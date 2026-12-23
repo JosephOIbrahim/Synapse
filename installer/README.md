@@ -12,7 +12,12 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.105.8 publishes a Setup and changes installer code: when Setup upgrades a
+v5.105.9 publishes a Setup and changes installer code: discovery accepts Houdini 22.0.508
+as the main tested build next to 22.0.429 and drops 22.0.400 (`TESTED_BUILDS` in
+`synapse_setup/discovery.py`), the native bundle's host list gains 22.0.508, and the
+payload carries the render check's own Python files without OpenCV
+([5.105.9 notes](../docs/releases/v5.105.9.md)).
+v5.105.8 also published a Setup and changed installer code: when Setup upgrades a
 registration it stamped itself, it now removes the previous install's
 `dependencies/moneta-native` entry from `PYTHONPATH` (`synapse_setup/registration.py`,
 with new checks in `tests/test_native_policy.py`;
@@ -249,7 +254,7 @@ payload bytes to exercise upgrade and retirement of old files.
 Run the compiled sequence using a new, empty test root:
 
 ```powershell
-python -B installer/test_executable.py --expected-version $version --setup "$buildRoot\output\SYNAPSE-$version-TestSetup.exe" --previous-setup "$buildRoot\output\SYNAPSE-fixture-previous.exe" --broken-setup "$buildRoot\output\SYNAPSE-fixture-missing-dependency.exe" --root "$buildRoot\test-seat-01" --hfs 'C:\Program Files\Side Effects Software\Houdini 22.0.400'
+python -B installer/test_executable.py --expected-version $version --setup "$buildRoot\output\SYNAPSE-$version-TestSetup.exe" --previous-setup "$buildRoot\output\SYNAPSE-fixture-previous.exe" --broken-setup "$buildRoot\output\SYNAPSE-fixture-missing-dependency.exe" --root "$buildRoot\test-seat-01" --hfs 'C:\Program Files\Side Effects Software\Houdini 22.0.508'
 ```
 
 This runs compiled fresh/repeat/upgrade/uninstall/reinstall, failures, Windows
@@ -264,7 +269,7 @@ install --sandbox ... --home ... --pref ... --app ... --hfs ... --payload ...`.
 Use the payload path in the build report. Then:
 
 ```powershell
-python -B installer/run_houdini_probe.py --app "$buildRoot\native-seat\application" --sandbox "$buildRoot\native-seat" --hfs 'C:\Program Files\Side Effects Software\Houdini 22.0.400' --report "$buildRoot\houdini-native.json"
+python -B installer/run_houdini_probe.py --app "$buildRoot\native-seat\application" --sandbox "$buildRoot\native-seat" --hfs 'C:\Program Files\Side Effects Software\Houdini 22.0.508' --report "$buildRoot\houdini-native.json"
 ```
 
 The runner launches a separate bounded `hython` process with isolated preferences,

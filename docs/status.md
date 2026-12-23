@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Architecture](architecture/overview.md) · [Latest release](https://github.com/JosephOIbrahim/Synapse/releases/latest)
 
-The current release is [v5.105.8](releases/v5.105.8.md). The feature evidence below retains its original scope. [Exact tags and commits](../TAGS.md) identify the published code.
+The current release is [v5.105.9](releases/v5.105.9.md). The feature evidence below retains its original scope. [Exact tags and commits](../TAGS.md) identify the published code.
 
 ## At a glance
 

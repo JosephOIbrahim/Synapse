@@ -9,7 +9,7 @@
 
 <p align="center">Connect a local or cloud model, describe the task in plain words, and SYNAPSE builds real nodes you can inspect and edit.</p>
 
-<p align="center"><sub>v5.105.8 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.8 is Latest</sub></p>
+<p align="center"><sub>v5.105.9 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.9 is Latest</sub></p>
 
 <p align="center">
   <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
@@ -17,13 +17,13 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
-<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SYNAPSE-5.105.8-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.8 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.8-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the checksum check</a>.</sub></p>
+<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.9 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.9-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the checksum check</a>.</sub></p>
 
 <div align="center">
 
 **[01 Install](#01-install)** · **[02 What it does](#02-what-it-does)** · **[03 Controls](#03-controls)** · **[04 When you get stuck](#04-when-you-get-stuck)** · **[05 Reference](#05-reference)**
 
-[What's new](docs/releases/v5.105.8.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
+[What's new](docs/releases/v5.105.9.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
 
 </div>
 
@@ -48,7 +48,7 @@ SYNAPSE does the work inside your Houdini scene through tools you can inspect, a
 
 ## 01 Install
 
-1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.8.
+1. Save your scene and close Houdini. Run the [Windows Setup](docs/getting-started/installation.md#windows-installer), or follow [source installation](docs/getting-started/installation.md#source-installation) for v5.105.9.
 
    Setup is unsigned. Verify its SHA-256 against the same release's checksum before running it. Stop if you cannot verify the file.
 2. Open Houdini. The first time, the Synapse panel opens by itself beside the Network Editor. After that, use the Synapse shelf tab, or New Pane Tab, then Synapse.
@@ -86,13 +86,13 @@ flowchart LR
 
 | You want | Get | Know this |
 |---|---|---|
-| An installer | [Windows Setup v5.105.8](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SYNAPSE-5.105.8-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SHA256SUMS.txt). |
-| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.8` | The annotated tag is the release's source. |
-| To check the tag | `git rev-parse 'v5.105.8^{commit}'` | Resolves the annotated tag to its source commit. |
+| An installer | [Windows Setup v5.105.9](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe) | Setup remains unsigned. Check the file against the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt). |
+| The source | `git clone https://github.com/JosephOIbrahim/Synapse && git checkout v5.105.9` | The annotated tag is the release's source. |
+| To check the tag | `git rev-parse 'v5.105.9^{commit}'` | Resolves the annotated tag to its source commit. |
 
 **Published, installed and running can differ.** This page does not update your seat or an open Houdini session. Install separately, then restart Houdini to load the update.
 
-<sub>What was checked: the [5.105.8 note](docs/releases/v5.105.8.md) carries the checks from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.8, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
+<sub>What was checked: the [5.105.9 note](docs/releases/v5.105.9.md) carries the checks from before the release commit, what they do not cover, and every limit. Setup includes the panel as of v5.105.9, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.</sub>
 
 ## 02 What it does
 
@@ -467,7 +467,7 @@ flowchart LR
 
 [Current limits](docs/status.md) (reviewed for v5.99.0) · [Public 5.105.7 release notes](docs/releases/v5.105.7.md) · [Changelog](CHANGELOG.md)
 
-**5.105.8** · [Latest release notes](docs/releases/v5.105.8.md).
+**5.105.9** · [Latest release notes](docs/releases/v5.105.9.md).
 
 ## 03 Controls
 
@@ -539,7 +539,7 @@ Detail you can come back to. Each block opens in place.
 
 **Limits.** The Render Farm, the Copernicus lookdev template and native Moneta work on 22.0.508 only. Inserting nodes into a Solaris chain still moves the nodes below them. The "Done" check does not compare the node or the value. Houdini can freeze for a few seconds while a render from the chat runs.
 
-<sub>Producers: `TESTED_BUILDS` in `installer/synapse_setup/discovery.py`; `QUALIFIED_BUILD` in `python/synapse/farm/package.py` and `python/synapse/server/solaris_lookdev.py`; `supported_hosts` in `installer/native_artifact.json`; `python/synapse/panel/claim_check.py`; `python/synapse/server/node_placement.py`; `python/synapse/host/retina_worker.py` and `retina/`. The freeze: 5 to 7 seconds in an open 22.0.508 window, in the 5.105.9 note under `docs/releases/`.</sub>
+<sub>Producers: `TESTED_BUILDS` in `installer/synapse_setup/discovery.py`; `QUALIFIED_BUILD` in `python/synapse/farm/package.py` and `python/synapse/server/solaris_lookdev.py`; `supported_hosts` in `installer/native_artifact.json`; `python/synapse/panel/claim_check.py`; `python/synapse/server/node_placement.py`; `python/synapse/host/retina_worker.py` and `retina/`. The freeze: 5 to 7 seconds in an open 22.0.508 window, in the [5.105.9 note](docs/releases/v5.105.9.md).</sub>
 
 </details>
 
@@ -778,7 +778,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.8.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](docs/releases/v5.105.9.md) before relying on it.
 
 ### How SYNAPSE remembers
 

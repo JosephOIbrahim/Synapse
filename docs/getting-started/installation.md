@@ -7,9 +7,9 @@ Houdini runs SYNAPSE with its own Python.
 
 ## Windows installer
 
-**[Windows Setup v5.105.8](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SYNAPSE-5.105.8-Setup.exe)**
-packages the v5.105.8 source and the pinned Moneta 1.3.0 Python backend. It
-includes the panel as of v5.105.8 with `/spatial`, the Render footer row and
+**[Windows Setup v5.105.9](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe)**
+packages the v5.105.9 source and the pinned Moneta 1.3.0 Python backend. It
+includes the panel as of v5.105.9 with `/spatial`, the Render footer row and
 the scene-reading Scatter recipe.
 
 **Setup creates the local key.** When `~/.synapse/auth.key` holds no readable key
@@ -24,7 +24,7 @@ Supported custom environment entries and extra paths are retained. Edited manage
 packages, multiple registrations, conditional settings and custom Houdini paths
 stop automatic migration. Earlier tags and downloads are preserved.
 
-[Release notes and validation limits](../releases/v5.105.8.md) · [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/SHA256SUMS.txt)
+[Release notes and validation limits](../releases/v5.105.9.md) · [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SHA256SUMS.txt)
 
 For a published version, first compare the installer with the SHA-256 in
 that same release's `SHA256SUMS.txt`. Stop if you cannot verify it.
@@ -42,12 +42,12 @@ bundle; it needs no terminal, Git or system Python. Model credentials and option
 external services are separate.
 
 **Read the downloaded installer's own validation record.** The
-[5.105.8 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.8/installer-verification.json)
+[5.105.9 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/installer-verification.json)
 covers that installer only. Extraction and isolated execution of its embedded
 maintenance engine are distinct from the interactive Windows wizard,
 registry/shortcut integration and clean-machine qualification. Setup refuses
-direct downgrades. To go back to 5.105.7, uninstall 5.105.8, then install the
-verified 5.105.7 package. See the [release limits](../releases/v5.105.8.md#limits).
+direct downgrades. To go back to 5.105.8, uninstall 5.105.9, then install the
+verified 5.105.8 package. See the [release limits](../releases/v5.105.9.md#limits).
 
 The source installation steps below are an alternative route. Avoid running
 the source scripts over a registration managed by the Setup wizard.
@@ -64,14 +64,14 @@ Python does not replace Houdini's own runtime.
 ### 1. Keep a copy of the repository
 
 Check out the
-[v5.105.8 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.8) into a
+[v5.105.9 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.105.9) into a
 permanent folder. Open a terminal in
 the folder containing `install.py`.
 
 If you use Git instead:
 
 ```shell
-git clone --branch v5.105.8 https://github.com/JosephOIbrahim/Synapse.git
+git clone --branch v5.105.9 https://github.com/JosephOIbrahim/Synapse.git
 cd Synapse
 ```
 

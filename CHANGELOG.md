@@ -2,7 +2,7 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## Unreleased - Houdini 22.0.508, honest replies and steady layouts
+## v5.105.9 - Houdini 22.0.508, honest replies and steady layouts
 
 Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, with its limits, is
 [docs/releases/v5.105.9.md](docs/releases/v5.105.9.md).
