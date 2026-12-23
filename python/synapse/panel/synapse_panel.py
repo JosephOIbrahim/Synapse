@@ -1798,11 +1798,11 @@ class SynapsePanel(QtWidgets.QWidget):
         self._receipt_badge.hide()
         # What the turn did, then what that was checked against
         # (capability_view.turn_row): never "verified".
-        self._receipt_stamp = c.label("", role="body")
+        self._receipt_stamp = c.label("", role="body", scale=self._chrome_scale)
         self._receipt_stamp.setObjectName("DsReceiptStamp")
         self._receipt_stamp.setWordWrap(True)
         self._receipt_stamp.hide()
-        self._receipt_source = c.label("", role="body")
+        self._receipt_source = c.label("", role="body", scale=self._chrome_scale)
         self._receipt_source.setObjectName("DsReceiptSource")
         self._receipt_source.setWordWrap(True)
         self._receipt_source.hide()
@@ -1810,6 +1810,7 @@ class SynapsePanel(QtWidgets.QWidget):
         row.addWidget(self._receipt_source, 1, 0, 1, 2)
         from synapse.panel.turn_revert import history_note
         self._receipt_history = history_note()
+        c.apply_font_role(self._receipt_history, "caption", self._chrome_scale)
         self._receipt_history.setWordWrap(False)
         row.addWidget(self._receipt_history, 0, 1, Qt.AlignmentFlag.AlignTop)
         w.hide()
@@ -2319,20 +2320,16 @@ class SynapsePanel(QtWidgets.QWidget):
         else:
             self._fit_rounds = 0
 
-    def _fit_shared_column(self):
-        """Give every region one pair of edges, at any dock width.
-
-        The transcript holds a reading measure, so in a wide dock it used to sit
-        in a narrow centred column while the header, prompt and footer ran the
-        full pane. The measure now sets the column for all of them: a narrow
-        dock is unchanged, and spare width becomes equal margin on both sides.
-        """
-        chat, root = getattr(self, "_chat", None), self.layout()
-        if chat is None or root is None:
+    def _fit_receipt(self, available):
+        """Move the Undo note under the result when large text leaves no room beside it."""
+        note = getattr(self, "_receipt_history", None)
+        if note is None:
             return
-        column = (round(chat._reading_measure()) + chat.verticalScrollBar().sizeHint().width()
-                  + 2 * t.GUTTER)
-        rhythm.center_column(root, self.width(), column)
+        row = 2 if 2 * note.sizeHint().width() > available else 0
+        grid = self._turn_receipt.layout()
+        if grid.getItemPosition(grid.indexOf(note))[0] != row:
+            grid.removeWidget(note)
+            grid.addWidget(note, row, 0 if row else 1, 1, 2 if row else 1, Qt.AlignmentFlag.AlignTop)
 
     def _fit_panel_chrome(self):
         """Reflow enlarged host chrome inside a narrow dock, without scaling it.
@@ -2342,9 +2339,8 @@ class SynapsePanel(QtWidgets.QWidget):
         """
         if not hasattr(self, "_overflow_btn"):
             return
-        self._fit_shared_column()
-        edges = self.layout().contentsMargins()
-        available = max(t.SPACE_48, self.width() - edges.left() - edges.right() - 2 * t.GUTTER)
+        available = max(t.SPACE_48, self.width() - 2 * t.GUTTER)
+        self._fit_receipt(available)
         label = self._author_lbl
         full = self._author_display_label()
         task = getattr(self, "_task_connection", None)
@@ -2392,6 +2388,15 @@ class SynapsePanel(QtWidgets.QWidget):
         self._fit_panel_chrome()
         self._settle_composer_height()
         self._fit_composer_to_pane()
+
+    def paintEvent(self, e):
+        """Paint the pane one flat shade, edge to edge.
+
+        The sheet's #DsRoot rule says the same, but inside Houdini the root has
+        shown the host's slightly lighter grey instead, so every inset (the
+        header's, for one) read as a band. The root owns its own ground.
+        """
+        QtGui.QPainter(self).fillRect(e.rect(), QtGui.QColor(t.PANEL))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -3648,7 +3653,6 @@ class SynapsePanel(QtWidgets.QWidget):
                 chat.font_scale = sc
             except Exception:
                 pass
-            self._fit_panel_chrome()     # the shared column follows text size
         inp = getattr(self, "_input", None)
         if inp is not None:
             try:

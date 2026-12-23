@@ -104,14 +104,6 @@ def apply_layout_margins(layout, role, density="standard", edge=None):
     layout.setContentsMargins(*margins)
 
 
-def center_column(layout, available, column):
-    """Hold a band stack to one centred column; spare width is equal margin."""
-    side = max(0, (int(available) - int(column)) // 2)
-    margins = layout.contentsMargins()
-    if margins.left() != side or margins.right() != side:
-        layout.setContentsMargins(side, margins.top(), side, margins.bottom())
-
-
 def model_picker_layout(outer, footer, scale, title, current):
     """One owner for the provider picker's shell, headings and actions."""
     inset = tokens.scaled(tokens.SPACE_MD, min(scale, 1.5))

@@ -196,6 +196,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         self.document().setDefaultFont(font)
         self.setCurrentFont(font)
         self._register_identity_ring(scale)
+        self._fit_measure()          # the measure is in characters, so it follows the size
         invitation = getattr(self, "_empty_state", None)
         if invitation is not None:
             invitation.set_scale(scale)
@@ -582,7 +583,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
     # READABILITY (Joe, 2026-09-21): the centre column widened 10%, 66 -> 73
     # characters. Still inside the 45-75 band the probe checks, with 2 to spare.
     _MEASURE_CHARS = 73          # 66 + 10%, still mid-band
-    _MEASURE_MIN_PX = 500        # the whole panel shares this column; stays under 85 cpl
+    _MEASURE_MIN_PX = 500        # stays under 85 cpl at the smallest text
     _MEASURE_MAX_PX = 1100       # never a full-bleed wall of text
 
     def _reading_measure(self):
@@ -628,44 +629,34 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         return max(self._MEASURE_MIN_PX, min(target, self._MEASURE_MAX_PX))
 
     def resizeEvent(self, event):
-        """Hold a readable measure inside wide panes, and CENTRE it.
-
-        A measure alone is not enough. At 630px in an 1830px dock the text hugs
-        the left edge and two thirds of the pane reads as broken rather than as
-        margin — which is exactly how it looked when Joe flagged it.
-
-        The fix is the one every reading surface uses: keep the measure, centre
-        the column, and let the leftover become symmetric margin. Widening the
-        column instead would trade legibility for coverage: ~66 characters sits
-        mid-band, and 75 is where tracking a line starts to cost the reader.
-
-        Best-effort: if the cap ever fights QTextBrowser's relayout, the
-        fallback is dropping it (long lines, no breakage)."""
+        """Fill the pane; hold only the length of a line of text."""
         if getattr(self, "_measuring_resize", False):
             super().resizeEvent(event)
             return
         self._measuring_resize = True
         try:
             super().resizeEvent(event)
-            measure = self._reading_measure()
-            margins = self.viewportMargins()
-            # Use the space BEFORE our own margins. Measuring the already
-            # narrowed viewport toggled pad / no-pad recursively on wide docks,
-            # and a viewport squeezed to nothing by old margins reads as 0.
-            bar = self.verticalScrollBar()
-            avail = self.contentsRect().width() - (bar.width() if bar.isVisible() else 0)
-            # Symmetric margin only when there is real slack; a narrow dock
-            # keeps every pixel for the text.
-            slack = avail - measure
-            pad = int(slack / 2) if slack > 40 else 0
-            if margins.left() != pad or margins.right() != pad:
-                self.setViewportMargins(pad, 0, pad, 0)
-            self.document().setTextWidth(min(self.viewport().width(), measure))
-        except Exception:
-            pass
+            self._fit_measure()
         finally:
             self._measuring_resize = False
             self._sync_empty_state()
+
+    def _fit_measure(self):
+        """Wrap at the reading measure when the pane is wider than it.
+
+        The transcript itself always spans the pane, so it shares both edges
+        with the header, prompt and navigation and its scrollbar sits on the
+        right one. Text starts at the left edge. The limit is Qt's own fixed
+        wrap width, not viewport margins: margins squeeze the widget into a
+        column and leave strips that ignore the wheel.
+        """
+        measure = round(self._reading_measure())
+        edit = QtWidgets.QTextEdit
+        if self.viewport().width() > measure:
+            self.setLineWrapColumnOrWidth(measure)
+            self.setLineWrapMode(edit.LineWrapMode.FixedPixelWidth)
+        else:
+            self.setLineWrapMode(edit.LineWrapMode.WidgetWidth)
 
     # -- Message append methods ----------------------------------------------
 

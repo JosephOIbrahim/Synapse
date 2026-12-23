@@ -2,6 +2,14 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## Unreleased - The panel fills its pane
+
+- **Full width.** The header, chat, turn receipt, prompt and navigation span the whole pane at any
+  width and still share both edges. 5.105.9 held them in one centred column, so a wide pane showed
+  empty bands. A line of reply text still wraps at a readable length and starts at the left edge.
+- **One background.** The panel paints its own ground, so no lighter grey shows around the header.
+- **Turn receipt.** Its text follows Houdini's interface size; it stayed small on large-text setups.
+
 ## v5.105.9 - Houdini 22.0.508, fewer false replies and steady layouts
 
 Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, with its limits, is

@@ -1,4 +1,4 @@
-"""The header, chat, prompt and navigation share one pair of edges (Dec 2026)."""
+"""The header, chat, prompt and navigation fill the pane and share both edges."""
 import os
 from pathlib import Path
 import sys
@@ -13,7 +13,7 @@ for path in (ROOT, ROOT / "python"):
         sys.path.insert(0, str(path))
 
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-from PySide6 import QtCore
+from PySide6 import QtCore, QtGui
 
 if not isinstance(QtWidgets.QApplication, type):
     pytest.skip("Real Qt required, not a mock QApplication", allow_module_level=True)
@@ -46,7 +46,7 @@ def edges(widget, panel):
 
 
 @pytest.mark.parametrize("scale", [1.0, 1.6])
-@pytest.mark.parametrize("width", [340, 420, 640, 900, 1300])
+@pytest.mark.parametrize("width", [340, 420, 640, 900, 1497, 2560])
 def test_chat_prompt_hints_and_navigation_share_both_edges(panel, width, scale):
     panel._set_scale(scale)
     settle(panel, width)
@@ -54,24 +54,74 @@ def test_chat_prompt_hints_and_navigation_share_both_edges(panel, width, scale):
     for part in (panel._chat, panel._input, panel._composer_hints):
         assert edges(part, panel) == navigation, part.objectName()
     assert edges(panel._author_lbl, panel)[1] == navigation[1]
-    # Centred: the space either side is equal, to the odd pixel.
-    assert abs(navigation[0] - (width - navigation[1])) <= 1
-    assert navigation[0] >= t.GUTTER
+    # They fill the pane: only the panel's own gutter is left on either side.
+    assert navigation == (t.GUTTER, width - t.GUTTER)
 
 
-def test_a_narrow_dock_keeps_every_pixel_and_a_wide_one_keeps_the_measure(panel):
+LONG = "The key light sits above and to the left of the subject, and the fill is half as bright. " * 12
+
+
+def test_only_the_line_of_text_is_limited_and_it_starts_at_the_left_edge(panel):
+    chat = panel._chat
+    chat.append_synapse_message(LONG)
+    chat._flush_pending_formats()
+    settle(panel, 1497)
+    assert chat.document().textWidth() == round(chat._reading_measure())
+    assert chat.viewportMargins().left() == chat.viewportMargins().right() == 0
+    assert chat.viewport().mapTo(panel, QtCore.QPoint(0, 0)).x() == t.GUTTER
     settle(panel, 420)
-    assert edges(panel._chat, panel) == (t.GUTTER, 420 - t.GUTTER)
-    settle(panel, 1300)
-    # No second, narrower column inside the shared one.
-    assert panel._chat.viewportMargins().left() == 0
-    assert panel._chat.document().textWidth() <= panel._chat._reading_measure() + 1
+    assert chat.document().textWidth() == chat.viewport().width()
 
 
-def test_larger_text_widens_the_column_without_a_resize(panel):
+def test_dragging_the_pane_wider_and_back_never_leaves_a_stale_width(panel):
+    chat = panel._chat
+    chat.append_synapse_message(LONG)
+    chat._flush_pending_formats()
+    measure = round(chat._reading_measure())
+    widths = list(range(340, 1500, 37))
+    for width in widths + widths[::-1]:
+        panel.resize(width, 900)
+        QtWidgets.QApplication.processEvents()
+        view = chat.viewport().width()
+        assert chat.document().textWidth() == min(view, measure), width
+        assert chat.horizontalScrollBar().maximum() == 0, width
+        for part in (chat, panel._input, panel._inset_footer):
+            assert edges(part, panel) == (t.GUTTER, width - t.GUTTER), width
+
+
+def test_larger_text_lengthens_the_line_without_a_resize(panel):
     settle(panel, 1300)
-    before = panel._input.width()
+    before = panel._chat.document().textWidth()
     panel._set_scale(1.6)
-    QtWidgets.QApplication.processEvents()
-    assert panel._input.width() > before
-    assert edges(panel._input, panel) == edges(panel._inset_footer, panel)
+    assert panel._chat.document().textWidth() == round(panel._chat._reading_measure()) > before
+
+
+def test_the_pane_is_one_shade_even_when_the_host_styles_the_root(panel):
+    panel.setStyleSheet(panel.styleSheet() + "\nQWidget#DsRoot { background: #2d2d2d; }")
+    settle(panel, 1497)
+    image = panel.grab().toImage()
+    ground = QtGui.QColor(t.PANEL).name()
+    for x, y in ((3, 40), (3, 500), (1493, 40), (1493, 500), (3, 996), (700, 170)):
+        assert image.pixelColor(x, y).name() == ground, (x, y)
+
+
+@pytest.mark.parametrize("width", [340, 1497])
+def test_the_receipt_follows_the_host_text_size(width, monkeypatch):
+    monkeypatch.setattr(SynapsePanel, "_host_font_scale", lambda self: 2.0)
+    widget = SynapsePanel()
+    try:
+        widget.show()
+        widget._show_turn_receipt(1)
+        widget._receipt_stamp.setText("1 changed")
+        widget._receipt_stamp.show()
+        settle(widget, width)
+        body = widget._composer_hints.left.font().pixelSize()
+        assert widget._receipt_stamp.font().pixelSize() == body
+        assert widget._receipt_source.font().pixelSize() == body
+        note = edges(widget._receipt_history, widget)
+        assert note[1] <= width - t.GUTTER
+        assert widget.width() == width
+        assert not widget._receipt_history.geometry().intersects(widget._receipt_stamp.geometry())
+    finally:
+        widget.close()
+        widget.deleteLater()
