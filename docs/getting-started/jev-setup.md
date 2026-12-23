@@ -36,12 +36,12 @@ flowchart TD
     R --> D["Choose a suggestion;<br/>edit the prompt"]
     D --> U["You decide when to send"]
     M --> L["Record advisory judgment;<br/>keep selected model"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
     class K synapse
     class U artist
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 ## What leaves the panel

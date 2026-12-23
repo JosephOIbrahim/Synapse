@@ -12,12 +12,12 @@
 <p align="center"><sub>v5.105.9 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.105.9 is Latest</sub></p>
 
 <p align="center">
-  <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=2F5878"></a>
+  <a href="https://github.com/JosephOIbrahim/Synapse/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JosephOIbrahim/Synapse?style=flat-square&amp;labelColor=0A0A0A&amp;color=FF7759"></a>
   <a href="https://github.com/JosephOIbrahim/Synapse/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/JosephOIbrahim/Synapse/ci.yml?branch=master&amp;style=flat-square&amp;labelColor=0A0A0A"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2F5878?style=flat-square&amp;labelColor=0A0A0A"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-FF7759?style=flat-square&amp;labelColor=0A0A0A"></a>
 </p>
 
-<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.9 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.9-2F5878?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the checksum check</a>.</sub></p>
+<p align="center"><a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe"><img alt="Download for Windows: SYNAPSE 5.105.9 Setup" src="https://img.shields.io/badge/Download_for_Windows-Setup_5.105.9-FF7759?style=for-the-badge&amp;labelColor=0A0A0A"></a><br><sub>Houdini 22, Windows. Close Houdini, run Setup, then open Houdini. <a href="#01-install">Steps and the checksum check</a>.</sub></p>
 
 <div align="center">
 
@@ -26,6 +26,17 @@
 [What's new](docs/releases/v5.105.9.md) · [Versions and tags](TAGS.md) · [Current limits](docs/status.md)
 
 </div>
+
+## Start here
+
+<p align="center"><a href="assets/synapse-explainer.mp4"><img src="assets/synapse-explainer.gif" alt="A 21-second explainer in five steps: install, open, connect, ask, edit" width="720"></a><br><sub><a href="assets/synapse-explainer.mp4">Watch the 21-second video</a>. Setup is unsigned, so <a href="#01-install">check the file against its checksum</a> before you run it.</sub></p>
+
+1. **Download** [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.105.9/SYNAPSE-5.105.9-Setup.exe), close Houdini and run it.
+2. **Open Houdini.** The Synapse panel opens beside the Network Editor.
+3. **Pick a model** in Connect models and add its key if it needs one. Choose Build and edit networks, then Use this model.
+4. **Type** `make a box` in a scratch scene.
+
+Read the box below before you use a scene you care about.
 
 [![Play the SYNAPSE tool demonstration](assets/demo_v2_video_thumb.jpg)](https://vimeo.com/1225720538)
 
@@ -66,15 +77,15 @@ flowchart LR
     O --> M["Use this model"]
     M --> B["Bridge starts<br/>with the model"]
     B --> T["Describe a task"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class D,M,T artist
     class O,B synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
-<sub>A dashed box is your step, a heavy box is SYNAPSE's, and a thin box is what stays for later. The panel opens by itself only on the first launch.</sub>
+<sub>An orange box is a step SYNAPSE takes. A gray box is your step, or something to use later. The panel opens by itself only on the first launch.</sub>
 
 **Setup creates a key, and in the default local mode SYNAPSE listens on this machine only.**
 
@@ -96,9 +107,9 @@ flowchart LR
 
 ## 02 What it does
 
-Eight workflows on one pattern. The bold line says what it does, Try shows how to start, the diagram is the whole mechanism, and Limits says what it does not do.
+Nine workflows on one pattern. The bold line says what it does, Try shows how to start, and the diagram is the whole mechanism. Open Limits to see what it does not do.
 
-Reading the diagrams: a dashed box is your side, what you ask for and what you get back. A heavy box is a step SYNAPSE takes.
+Reading the diagrams: an orange box is a step SYNAPSE takes. A gray box is your side: what you ask for and what you get back.
 
 | | Workflow | You do | SYNAPSE does |
 |---|---|---|---|
@@ -110,6 +121,7 @@ Reading the diagrams: a dashed box is your side, what you ask for and what you g
 | 02.6 | [Light a subject by role](#026-light-a-subject-by-role) | Name a subject and a rule | Builds a linked rig in one undo step and stores your reason |
 | 02.7 | [Small local models](#027-small-local-models) | Pick a local model | Sends a short tool list, a small prompt and an append-only history |
 | 02.8 | [Set parameters by name](#028-set-parameters-by-name) | Ask for a value | Lands near-miss names on the real parameter; several in one call |
+| 02.9 | [Build inside assets](#029-build-inside-assets-touch-only-what-it-made) | Ask for a change inside an asset | Builds in its editable network; leaves your locked nodes locked |
 
 ### 02.1 Build in plain words
 
@@ -133,15 +145,16 @@ flowchart LR
     P -->|"permitted"| T["The tool runs"]
     T --> R["Result or<br/>reason shown"]
     R --> I["Inspect in<br/>Houdini"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class U,I artist
     class M,P,X,T synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - Undo covers a recorded operation. It does not reverse a whole conversation, and it does not reverse files written to disk.
 - A failed build can leave partial nodes. Inspect the scene and Houdini's next Undo step first. One group can include several edits.
@@ -151,6 +164,8 @@ flowchart LR
   - Five builders in `_WORKER_BUILDER_ALLOWLIST` cover two Solaris graph tools, camera trails, lights by role and the explode control. The worker still checks requests for Python nodes and code parameters. Some builders generate their own node code.
 - **SYNAPSE Revert is unavailable.** The panel shows “Houdini Undo only” after confirmed changes. The Undo and Redo tools refuse requests, including inside a batch. Different edits can share a label.
 - Check the scene and Houdini's next Undo step first. Ctrl+Z can undo a later edit of yours. If you cannot identify the step, leave history alone.
+
+</details>
 
 <sub>[Tool policy and execution boundaries](docs/architecture/overview.md#permission-and-undo-boundaries)</sub>
 
@@ -174,20 +189,23 @@ flowchart LR
     A --> F["Read final<br/>connections"]
     F -->|"match"| V["Verified<br/>connections"]
     F -->|"mismatch"| E["Error: no verified<br/>connection claimed"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class C,A,F synapse
     class N,P,V,E artist
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 Verified connections come from the final wires. If a later cook changes a wire, the builder reports an error instead of returning a stale success receipt.
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - A failed build can leave changes to nodes, wires or layout. Inspect the scene before retrying. SYNAPSE does not step through your history to recover from a failed build.
 - These checks do not measure a complex scene's time savings, and they do not qualify every panel interaction.
+
+</details>
 
 <sub>Checked in Houdini 22.0.400: the seven-fix controls passed in fresh headless sessions. A separate graphical session then passed the real production bridge checks, including repeat builds and artist Undo after a refused wire change. See [release notes and evidence](docs/releases/v5.97.2.md#what-was-measured). The inherited merge-warning fix has standalone tests; its original limits remain in the [5.97.3 notes](docs/releases/v5.97.3.md#solaris-merge-warning-side-fix).</sub>
 
@@ -218,20 +236,23 @@ flowchart LR
     E -->|"no"| S["Built as sent"]
     F --> V["Values read back<br/>after the build"]
     B --> V
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class A,C artist
-    class R,F,V,B,D,S,U synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    class R,F,V,B,D,S,U,Q,E synapse
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 If everything is known, it builds the recipe with the recipe's own values. An older note in memory cannot change them, and any value it had to correct is listed in the reply. The reply includes an edit receipt.
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - The reader knows one scene shape today: the `/stage` network; exactly one camera; a Camera node feeding the render settings directly; one imported world that still carries its import record, with its source `.ply` and a sibling collider `.glb` beside it. Anything else is UNKNOWN.
 - Inspect the recorded operation before using Houdini's own Undo. Different edits can share a label.
+
+</details>
 
 <sub>The [release notes](docs/releases/v5.94.1.md) list what was seen in Houdini and what was not.</sub>
 
@@ -258,19 +279,22 @@ flowchart LR
     C --> K["Remove old comment blocks<br/>in one undo group"]
     K --> W["Draw an overlay<br/>above the editor"]
     W --> V["Follow pan and zoom;<br/>overlay not saved"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class S,I artist
     class F,L,C,K,W,V synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - Each click reads and draws the first 60 selected nodes. The cap is `CAP = 60` in `python/synapse/identify/bubble.py`, applied before the fact read, and the chip still reports your full selection.
 - The overlay is not saved into your scene.
 - Identify can also remove its own old-format comment blocks in one undo group while preserving artist text. [Cleanup details](docs/architecture/overview.md#identify).
+
+</details>
 
 <sub>The [release notes](docs/releases/v5.85.0.md) explain the details and the current limits.</sub>
 
@@ -293,12 +317,12 @@ flowchart LR
     L -->|"yes"| P
     L -->|"no"| S["Stop and<br/>report"]
     E -->|"passes"| G["Report"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class I,X,S,G artist
     class P,V,R,E,L synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 **Limits.** Three bounds apply:
@@ -330,19 +354,22 @@ flowchart LR
     L -->|"no"| O["Build taken out"]
     L -->|"yes"| D["Rule stored<br/>as a decision"]
     D --> W["Ask why later:<br/>recall answers"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class U,W artist
     class C,X,B,L,O,D synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - It builds its standard rig: four set lights, three hero lights and a dome, at their node defaults and unplaced. There is no rim-only mode.
 - It refuses when a node it would name already exists in that network (`karma_settings`, `OUTPUT` among them), or when its light paths under `/lights` are taken.
 - Shadow links stay at their default, and the stored reason stays in memory after Ctrl+Z.
+
+</details>
 
 <sub>Producer: `python/synapse/server/handlers_light_role.py`. Full limits: the [5.105.0 note](docs/releases/v5.105.0.md#limits).</sub>
 
@@ -363,23 +390,26 @@ flowchart LR
     A -->|"yes"| K["Compact once, oldest<br/>part becomes a note"]
     K --> C
     F --> D
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class D artist
     class W,R,S,F,C,A,K synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 - **A turn that is going nowhere stops,** on any model. After a turn has tried a write, 4 counted rounds in a row that change nothing end it. Separately, the same call asked again with nothing new learned ends any turn. A turn that only reads different nodes is not stopped.
 - **Append-only up to 32,768 tokens.** The append-only history and the shorter replies apply to any reported window up to 32,768 tokens; the short list and small prompt to 16,384 or fewer.
 - **Shorter replies.** Tool replies the model sees lose internal telemetry and are cut to about 2,000 characters.
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - The window comes from Ollama, from `GET /props` on a custom endpoint on this machine, from SYNAPSE's model table, or from `OLLAMA_CONTEXT_LENGTH`. A remote custom endpoint is never asked.
 - Ollama cuts an oversized prompt without refusing it, so a size refusal never reaches SYNAPSE there.
 - A local model is slower than a cloud one. On the maintainer's machine the median request took about 30 s on 5.105.7 (one run; see the [5.105.7 note](docs/releases/v5.105.7.md#evidence)).
+
+</details>
 
 <sub>Producer: `COMPACT_WORKER_TOOLS` and `TINY_WINDOW_DROPS` in `python/synapse/panel/worker_policy.py`; `python/synapse/panel/history_view.py`; `python/synapse/panel/progress_watch.py`. Full limits: the [5.105.7 note](docs/releases/v5.105.7.md#limits).</sub>
 
@@ -403,29 +433,32 @@ flowchart LR
     R -->|"yes, value fits"| N["Written, reply<br/>names the rewrite"]
     R -->|"no"| X["Refused, ranked<br/>suggestions"]
     X --> B["Several at once:<br/>nothing written"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class U,W,N,B artist
     class A,R,X synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 - **Repaired:** a doubled or glued `light` prefix, spaces for underscores, a light input's USD name (`inputs:intensity`), `focal`, light colour channels (`lightcolorr`) and brightness names (`energy`, which goes to intensity, never exposure).
 - **Several at once:** `houdini_set_parm` with `parms`, `{name: value, ...}`. One undo step, all or nothing.
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - The repair runs only after the name and its USD alias were refused, and only onto a parameter the node has. A menu also needs one of its values.
 - A nested USD name such as `inputs:shadow:color` is refused, never cut down to `color`. Two names that land on one parameter refuse the whole call.
 - Any other wrong name is refused with suggestions, for example `lightpower`.
 - `parms` covers one node per call. It saves calls and time, not model rounds.
 
+</details>
+
 <sub>Producer: `python/synapse/core/parm_repair.py`; the `parms` form in `_handle_set_parms`, `python/synapse/server/handlers.py`. Full limits: the [5.105.6 note](docs/releases/v5.105.6.md#limits).</sub>
 
 ### 02.9 Build inside assets, touch only what it made
 
-**In 5.105.7, the panel's model can build inside a locked asset and delete nodes, but only ones it made in the same request.** Your own locked nodes stay locked.
+**The panel's model can build inside a locked asset and delete nodes, but only ones it made in the same request.** Your own locked nodes stay locked.
 
 ```mermaid
 flowchart LR
@@ -438,23 +471,26 @@ flowchart LR
     E -->|"no"| C{"Made by this<br/>request?"}
     C -->|"yes"| U["Unlocked and built,<br/>one Ctrl+Z re-locks"]
     C -->|"no"| X["Refused, reply<br/>names the route"]
-    classDef default fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,color:#0A0A0A
-    classDef artist fill:#FFFFFF,stroke:#2F5878,stroke-width:1.5px,stroke-dasharray:5 3,color:#0A0A0A
-    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:3px,color:#0A0A0A
+    classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
+    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
     class B,W,R,U,X artist
     class L,E,C synapse
-    linkStyle default stroke:#2F5878,stroke-width:2px
+    linkStyle default stroke:#808080,stroke-width:2px
 ```
 
 - **Your locked nodes stay locked.** A locked node you already had is refused. The reply names the node, its editable networks, and a node to add after it instead, such as Edit Properties.
-- **New: scoped deletes.** In 5.105.6 the panel refused every delete. In 5.105.7 the panel's model can delete nodes the same request created, without asking. Any other delete is refused with the nodes named, for you to delete.
+- **Scoped deletes.** The panel's model can delete nodes the same request created, without asking. Any other delete is refused with the nodes named, for you to delete.
 - **The editable network is found for you.** A SOP Create is built in its `sopnet/create`. A Material Library is not locked, so it is built in directly.
 
-**Limits**
+<details>
+<summary><strong>Limits</strong></summary>
 
 - The unlock rule is the setting `SYNAPSE_UNLOCK_LOCKED_ASSETS`: `created_this_request` (the default), `always` or `never`. Any other value reads as `never`. Some compound assets are never unlocked, whatever it says.
 - The request rule is the panel's. A delete from Claude Code follows Claude Code's own permission prompt, as before. With no panel request open, an unlock under the default setting is refused.
 - The Ctrl+Z re-lock was probed on headless hython 22.0.400. No probe on 22.0.429 is recorded.
+
+</details>
 
 <sub>Producer: `python/synapse/server/locked_hda.py`; `python/synapse/core/request_scope.py`; `REQUEST_SCOPED_TOOLS` in `python/synapse/panel/worker_policy.py`. Full limits: the [5.105.7 note](docs/releases/v5.105.7.md#limits).</sub>
 
@@ -465,7 +501,7 @@ flowchart LR
 - **Optional JEV assistance:** rank selected-network actions or measure routing. Your generation model stays selected.
 - **Local knowledge:** the [SideFX library](docs/studio/SIDEFX_LIBRARY.md), [project memory](docs/architecture/overview.md#project-and-scene-memory) and [checked lookdev suggestions](docs/development/rsi_stage0.md).
 
-[Current limits](docs/status.md) (reviewed for v5.99.0) · [Public 5.105.7 release notes](docs/releases/v5.105.7.md) · [Changelog](CHANGELOG.md)
+[Current limits](docs/status.md) (reviewed for v5.99.0) · [Changelog](CHANGELOG.md)
 
 **5.105.9** · [Latest release notes](docs/releases/v5.105.9.md).
 
