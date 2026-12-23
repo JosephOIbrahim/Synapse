@@ -403,6 +403,8 @@ def turn_row(record, readback=None, credit=None, warned=0):
             parts.append("the reply's values differ from what the calls read back")
         if isinstance(claims, dict) and claims.get("render_running"):
             parts.append("the reply says a render was made; it was still running")
+        if isinstance(claims, dict) and claims.get("already_unread"):
+            parts.append("the reply says it was already so; nothing read it")
         if isinstance(claims, dict) and claims.get("done_after_error"):
             parts.append("the reply says done; the last change failed")
         tone = "warn"

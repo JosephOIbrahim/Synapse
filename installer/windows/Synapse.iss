@@ -65,6 +65,7 @@ var
   SourceLabel, NativeLabel: TNewStaticText;
   Boot, DiscoveryIni, ReportFile, TestRoot: String;
   DiscoveryCount: Integer;
+  InstallFailed: Boolean;
 
 function ReadNumber(Section, Key: String; Default: Integer; Filename: String): Integer;
 begin
@@ -262,12 +263,24 @@ begin
 #ifdef TestBuild
     SetIniString('Test', 'Root', TestRoot, ExpandConstant('{app}\maintenance\test-root.ini'));
 #endif
-    if not RunEngine(Boot, InstallArguments('install')) then RaiseException(EngineError);
+    if not RunEngine(Boot, InstallArguments('install')) then begin
+      InstallFailed := True;
+      RaiseException(EngineError);
+    end;
     WizardForm.FinishedLabel.Caption := 'SYNAPSE {#AppVersion} files and registration passed verification.' + #13#10#13#10 +
       'Open Houdini, then New Pane Tab > Synapse. Use Doctor to check the running components.' + #13#10#13#10 +
       'Choose Connect models to select a model and check its connection. This is a separate setup step.' + #13#10#13#10 +
       'Package loading, panel opening and model access still require a check inside Houdini.';
   end;
+end;
+
+{ Asked only when Setup would exit with 0. By then its own files are copied, so
+  an install step that failed must be reported here: a script running Setup
+  silently has no other sign of it. }
+function GetCustomSetupExitCode: Integer;
+begin
+  Result := 0;
+  if InstallFailed then Result := 1;
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,

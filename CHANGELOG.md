@@ -19,6 +19,9 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
   order ("the first", "before we changed it"), by shot ("shot 10" is sh010), and two subjects at once. A
   changed decision comes before the one it replaced, and the older one is named with its date. When no
   decision matches but a note does, the note is given as a note.
+- **"It's already set."** A reply that says a value was already right, when nothing read it, gets a note.
+- **Setup.** Setup returns a failure code when its install step fails, so a script can tell. Not yet built
+  or run on Windows.
 - **Two network editors.** The network on screen that holds your selection is used, not the first one Houdini lists.
 
 ## Unreleased - Solaris setups from a list, and the panel fills its pane

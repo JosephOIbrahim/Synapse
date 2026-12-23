@@ -549,6 +549,43 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
     return "uncertain" if uncertain else None
 
 
+def unread_already(text: str, messages) -> bool:
+    """The reply to an edit request says the value was already so, and nothing
+    in the conversation read or set it. The model skipped the work: no call
+    means it does not know. Any successful look at the scene in this request
+    keeps it quiet, and so does an earlier call that shows the number."""
+    from synapse.panel.change_claims import already_claims, request_kind
+    claims = already_claims(text)
+    messages = [m for m in messages or () if isinstance(m, dict)]
+    start = _request_start(messages)
+    if not claims or not messages or not _is_typed_message(messages[start]):
+        return False
+    before = next((_message_text(m) for m in reversed(messages[:start])
+                   if m.get("role") == "assistant"), "")
+    if request_kind(_message_text(messages[start]), before) != "edit":
+        return False
+    raw = _calls_in(messages[start:])
+    if any(retry_blocked(c) or _lost(c) for c in raw):
+        return False
+    if any(_saw_scene(_receipt_call(c)) for c in raw):
+        return False
+    earlier = [_receipt_call(c) for c in _calls_in(messages[:start])]
+    earlier = [c for c in earlier if _saw_scene(c)]
+    return any(not (any(_shows(c, numbers) for c in earlier) if numbers else earlier)
+               for numbers in claims)
+
+
+#: Successful calls that show nothing about the scene as it is.
+_NOT_THE_SCENE = ("synapse_recall", "synapse_search", "synapse_decide", "synapse_scout",
+                  "synapse_knowledge", "synapse_memory_query")
+
+
+def _saw_scene(call) -> bool:
+    name = call.get("name")
+    return (call.get("is_error") is False and isinstance(name, str)
+            and name not in NO_BACKING_TOOLS and not name.startswith(_NOT_THE_SCENE))
+
+
 # ---------------------------------------------------------------------------
 # "I rendered it" with no render behind it (5.105.9)
 # ---------------------------------------------------------------------------
@@ -617,7 +654,8 @@ def render_claim(text: str, messages) -> Optional[str]:
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
-    "done_after_error": [..], "done_after_unknown": [..], "uncertain_actions": [..]}``."""
+    "done_after_error": [..], "done_after_unknown": [..], "uncertain_actions": [..],
+    "already_unread": ["read"]}``."""
     history = request_calls(messages)
     calls = [_receipt_call(call) for call in history if not retry_blocked(call)]
     succeeded = [c.get("name") for c in calls if c.get("is_error") is False]
@@ -655,6 +693,8 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
             findings["unbacked"] = findings.get("unbacked", []) + ["change"]
         elif change == "uncertain":
             findings["uncertain_actions"] = findings.get("uncertain_actions", []) + ["change"]
+    if not findings and unread_already(text, messages):
+        findings["already_unread"] = ["read"]
     render = render_claim(text, messages)
     if render == "running":
         findings["render_running"] = ["render"]
@@ -689,6 +729,9 @@ def reply_note(text: str, messages) -> Optional[str]:
         lines.append("Check: %s." % sentence)
     for sentence in findings.get("display", ()):
         lines.append("Check: %s. Look at the network before relying on it." % sentence)
+    if findings.get("already_unread"):
+        lines.append("Check: the reply above says it was already so, but nothing in this "
+                     "request read it. Look at the value before relying on it.")
     if findings.get("done_after_unknown") and not findings.get("uncertain_actions"):
         lines.append("The reply says the work is done. The last edit returned no confirmation. "
                      "Check the current value before trying again.")

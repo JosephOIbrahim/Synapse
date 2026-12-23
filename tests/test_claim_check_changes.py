@@ -147,7 +147,11 @@ TRUE_OR_NO_CLAIM = [
     ("What did you do?", "I set the radius to 1.75.", BEFORE, []),
     ("thanks", "You're welcome. I set the radius to 1.75.", BEFORE, []),
     # already so
-    (EDIT, "It is already set to 1.75", [], []),
+    (EDIT, "It is already set to 1.75", BEFORE, []),
+    (EDIT, "It is already set to 1.75", [], [GATEWAY_READ]),
+    (EDIT, "If it is already 1.75, there is nothing to do.", [], []),
+    (EDIT, "Is it already set to 1.75?", [], []),
+    (ASK, "It is already set to 1.75.", [], []),
     (EDIT, "The radius is already 1.75, so I changed nothing.", [], [READ]),
     (EDIT, "Done. The radius was already 1.75.", [], [READ]),
     (EDIT, "The radius is now 1.75.", [], [READ]),
@@ -249,3 +253,18 @@ def test_the_receipt_row_warns_instead_of_a_quiet_no_changes():
                                          "Done, now set to 1.75")
     line, tone, _ = cv.turn_row(record, {})
     assert tone == "warn" and "the reply claims work no call did" in line
+
+
+RECALLED = _call("k", "synapse_recall", {"found": True, "matches": [{"content": "Radius 1.75"}]})
+
+
+@pytest.mark.parametrize("answer,before,calls", [
+    ("It is already set to 1.75", [], []),
+    ("The radius is already 1.75, so I changed nothing.", [], []),
+    ("The radius was already at 1.75.", [], [RECALLED]),          # memory is not the scene
+    ("It is already set to 1.75", _turn(ASK, "It is 1.", _call("p", "houdini_get_parm", {"value": 1.0})), []),
+])
+def test_already_so_with_nothing_read_gets_its_own_note(answer, before, calls):
+    findings, note = _findings(EDIT, answer, before, calls)
+    assert findings == {"already_unread": ["read"]}
+    assert "nothing in this request read it" in note

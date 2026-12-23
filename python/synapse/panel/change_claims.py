@@ -170,6 +170,22 @@ def _plain(text: str) -> str:
     return re.sub(r"\*+|(?<!\w)_+|_+(?!\w)", "", text)
 
 
+_ALREADY_SO = re.compile(
+    r"\b(?:is|are|was|were|it's|that's)\s+already\b|\balready\s+(?:set|at|on|off|enabled|"
+    r"disabled|has|have|uses?)\b", re.I)
+
+
+def already_claims(reply: str) -> List[tuple]:
+    """The numbers of each sentence that says the asked-for state was there
+    before ("It is already set to 1.75"). True only if something read it."""
+    out = []
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")):
+        if (_ALREADY_SO.search(sentence) and not sentence.rstrip().endswith("?")
+                and not _HYPOTHETICAL.search(sentence) and not _FAILED.search(sentence)):
+            out.append(tuple(float(n) for n in _NUMBER.findall(sentence)))
+    return out
+
+
 def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
     """The changes ``reply`` claims: ``(strength, earlier, numbers)`` each,
     where ``earlier`` marks a claim about an earlier turn ("in the last step")."""
