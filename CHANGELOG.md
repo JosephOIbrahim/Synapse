@@ -62,7 +62,8 @@ Tested on Houdini 22.0.508 and 22.0.429. The full note, with its limits, is
 - **Solaris setups, off by default** (`SYNAPSE_SCENE_RECIPES=1`). Pick a light rig, camera, Karma
   settings, material or SOP import from a list in the panel. SYNAPSE builds it without a model request,
   as one undo step, then reads the scene and says what it made, what it checked and what is still open.
-  With the switch on, other turns that change the scene end with a list of what changed.
+  With the switch on, other turns that change the scene end with a list of what changed in `/stage`
+  and `/obj`. A stopped or failed turn may have none.
   See [docs/SCENE_RECIPES.md](docs/SCENE_RECIPES.md).
 - **Karma shots keep the height you ask for.** The shot builder set the height while Houdini still kept
   it locked to the camera, so a portrait shot came out landscape. Found and fixed on 22.0.508.
