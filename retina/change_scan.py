@@ -52,6 +52,7 @@ MIN_SIDE = 16              # below this there are too few blocks to measure any 
 # --- viewport
 VIEW_VISIBLE = 0.06        # 2 to 4 steps of an 8-bit picture: the least an artist could see
 VIEW_NOISE_K = 4.0         # times the pair's own noise; the compared averages have less than that
+SETTLE_MOST = 0.15         # a gap this big between the two is loading, however even it is
 SETTLE_SHARE = 0.0002      # a pair that differs over more than this was still changing
 
 # --- render
@@ -183,7 +184,9 @@ def _pair(np: Any, cv2: Any, pictures: List[Any]) -> Tuple[Any, Any]:
         return last, np.zeros(last.shape[:2], np.float32)
     other = _encode(np, cv2, pictures[-2])
     gap = cv2.absdiff(last, other).max(axis=2)
-    moving = np.count_nonzero(_box(cv2, gap, 3) > np.maximum(VIEW_VISIBLE, VIEW_NOISE_K * 1.2533 * float(np.median(gap))))
+    # Noise raises the bar, but only so far: a light still coming up moves every pixel too.
+    bar = min(max(VIEW_VISIBLE, VIEW_NOISE_K * 1.2533 * float(np.median(gap))), SETTLE_MOST)
+    moving = np.count_nonzero(_box(cv2, gap, 3) > bar)
     if moving > SETTLE_SHARE * gap.size:
         raise _Unclear(WHY_LOADING)
     # Its own difference as well as the local average: one flickering pixel stays judged alone.

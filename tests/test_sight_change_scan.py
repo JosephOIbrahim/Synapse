@@ -117,6 +117,12 @@ def test_an_end_that_had_not_settled_is_unclear(base):
         assert "still loading" in got["why"]
 
 
+def test_a_light_still_coming_up_all_over_is_unclear():
+    dim, half, full = (scenes.viewport(scenes.scene(power=p), 1) for p in (0.7, 1.0, 1.4))
+    got = compare([dim, dim], [half, full], mode="viewport")
+    assert (got["status"], got["why"]) == ("unclear", change_scan.WHY_LOADING)
+
+
 def test_only_the_last_two_pictures_of_an_end_count(base):
     got = compare([scenes.scene(checker=False), base, base], [base] * 4, mode="viewport")
     assert got["status"] == "unchanged"
