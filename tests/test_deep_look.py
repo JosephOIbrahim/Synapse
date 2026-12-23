@@ -82,6 +82,9 @@ class Node:
     def isMaterialFlagSet(self): return self._material
     def isBypassed(self): return self._bypassed
     def parm(self, name): return self._parms.get(name)
+    def parms(self): return ()
+    def inputs(self): return tuple(c.inputNode() for c in self._inputs)
+    def outputConnections(self): return ()
     def parmTuples(self): return [_ParmTuple(k, p) for k, p in self._parms.items()]
 
     def type(self):
@@ -405,3 +408,35 @@ def test_an_expression_is_shown_and_never_evaluated(monkeypatch):
     assert shader_read.colour_spaces(img) == {}
     assert "file=hou.node" in " ".join(shader_read._changed(img))
     assert ran == []
+
+
+# -- the same material, asked about the ways a small model asks -----------------
+
+def _bypassed(tmp_path):
+    mat = copper(tmp_path)
+    mat.node("remap1")._bypassed = True
+    return scene(mat)
+
+
+@pytest.mark.parametrize("asked", [
+    {"context_filter": "*", "find": "*", "max_depth": 2},
+    {"context_filter": "lop", "find": "copper", "max_depth": 1},
+    {"context_filter": "all"},
+])
+def test_a_filter_the_model_guessed_never_hides_a_materials_faults(read, tmp_path, asked):
+    result = read(_bypassed(tmp_path), root="/stage/materiallibrary1/copper", **asked)
+    text = json.dumps(budget_value(result, "synapse_inspect_scene"))
+    assert "remap1" in text and "bypassed, and it is in the chain" in text
+    assert "hid" not in result["search_note"]
+
+
+def test_inspecting_the_material_node_itself_gives_its_wiring_and_faults(read, tmp_path):
+    read(_bypassed(tmp_path))
+    detail = introspection.inspect_node_detail("/stage/materiallibrary1/copper", compact=True)
+    seen = json.dumps(budget_value(detail, "synapse_inspect_node"))
+    assert "remap1: bypassed, and it is in the chain that reaches the output" in seen
+    assert "std1 [mtlxstandard_surface] <- base_color: col_tex" in seen
+    one = introspection.inspect_node_detail("/stage/materiallibrary1/copper/remap1", compact=True)
+    assert one["issues"]["warnings"] == ["SYNAPSE check: bypassed, and it is in the chain that reaches the output"]
+    assert "shader_nodes" not in one
+    assert "shader_checks" not in introspection.inspect_node_detail("/stage", compact=True)

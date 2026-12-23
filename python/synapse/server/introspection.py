@@ -639,7 +639,7 @@ def _wanted_category(context_filter: Any) -> str:
     Any other text is compared with the categories as it is.
     """
     text = "" if context_filter is None else str(context_filter).strip().casefold()
-    if not text:
+    if text in ("", "*", "all", "any"):     # a small model writes "*" for "everything"
         return ""
     try:
         # Absolute import: the introspection tests load this module standalone.
@@ -648,6 +648,29 @@ def _wanted_category(context_filter: Any) -> str:
     except ImportError:
         return text
     return _CTX_TO_CATEGORY.get(_CONTEXT_WORDS.get(text, ""), text).casefold()
+
+
+def _holds_shaders(node: Any) -> bool:
+    """True for a material, or a network with shader nodes right inside it."""
+    return any(_shader_read.is_vop(kid) and not kid.children() for kid in node.children())
+
+
+def _shader_facts(node: Any, info: Dict[str, Any]) -> None:
+    """What inspect_scene says about a material, for the same question asked of one node:
+    a material gets its wiring and every fault in it, a shader node gets its own faults."""
+    material = _holds_shaders(node)
+    network = node if material else node.parent() if _shader_read.is_vop(node) else None
+    if network is None:
+        return
+    inside = []
+    for at, fact in _shader_read.checks(network.children(), _shader_read.Disk()):
+        if at.path() == node.path():
+            info["issues"]["warnings"].append(_shader_read.CHECK + fact)
+        elif material:
+            inside.append("%s: %s" % (at.name(), fact))
+    if material:
+        info["shader_checks"] = inside
+        info["shader_nodes"] = _shader_read.node_lines(node.children())
 
 
 def _filter_miss(context_filter: Any, seen: Dict[str, int], depth_limited: bool,
@@ -754,7 +777,8 @@ def inspect_scene(
     issues_omitted = 0
     notes_omitted = 0
     contexts: Dict[str, int] = {}
-    wanted = _wanted_category(context_filter)
+    # A material holds shader nodes only, so a filter there could only hide its faults.
+    wanted = "" if _holds_shaders(root_node) else _wanted_category(context_filter)
     passed_over: Dict[str, int] = {}    # filtered-out nodes below the root
     issues: List[Dict[str, Any]] = []
     notes: List[Dict[str, Any]] = []
@@ -935,9 +959,8 @@ def inspect_scene(
         look.below(lambda: _tick(_op), max(SCENE_VISIT_CAP - visits, 0))
 
     shader_nodes = []
-    kids = root_node.children()
-    if any(_shader_read.is_vop(kid) and not kid.children() for kid in kids):
-        shader_nodes = _shader_read.node_lines(kids)
+    if _holds_shaders(root_node):
+        shader_nodes = _shader_read.node_lines(root_node.children())
         look.library = _shader_read.library_state(root_node)
     issues = _deep_look.rank_issues(issues)
 
@@ -1040,6 +1063,10 @@ def inspect_node_detail(
     info = _node_basic(node)
     info["connections"] = _connections(node)
     info["issues"] = _node_issues(node)
+    try:
+        _shader_facts(node, info)
+    except Exception as exc:  # noqa: BLE001 -- the node's own reading still stands
+        logger.debug("inspect_node: shader checks: %s", exc)
 
     # ── All parms grouped by folder ──
     parm_groups: Dict[str, list] = {}

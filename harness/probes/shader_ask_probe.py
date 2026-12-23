@@ -40,8 +40,12 @@ QUESTION = "The copper material looks wrong when I render. What's broken in it? 
 
 def build(fault):
     hou.hipFile.clear(suppress_save_prompt=True)
-    good = os.path.join(SCRATCH, "col.exr").replace("\\", "/")
-    open(good, "wb").close()
+
+    def texture(name):
+        """A file of its own for each map: one file for all of them is a fault in itself."""
+        path = os.path.join(SCRATCH, "copper_%s.exr" % name).replace("\\", "/")
+        open(path, "wb").close()
+        return path
     library = hou.node("/stage").createNode("materiallibrary", "materiallibrary1")
     mat = library.createNode("subnet", "copper")
     for child in mat.children():
@@ -51,15 +55,19 @@ def build(fault):
         node = mat.createNode("mtlximage", name)
         node.parm("file").set(path)
         node.parm("filecolorspace").set(space)
+        # Color for color, vector for the normal map, a single value for the rest: a color wired
+        # into a single-value input is a fault of its own, and Houdini does not report it.
+        node.parm("signature").set({"col_tex": "color3", "nrm_tex": "vector3"}.get(name, "default"))
         return node
     std = mat.createNode("mtlxstandard_surface", "std1")
     remap = mat.createNode("mtlxremap", "remap1")
-    remap.setNamedInput("in", image("rough_tex", good, "srgb_texture" if fault == "roughness_srgb" else "Raw"), "out")
-    std.setNamedInput("base_color", image("col_tex", good, "srgb_texture"), "out")
+    remap.parm("signature").set("default")
+    remap.setNamedInput("in", image("rough_tex", texture("roughness"), "srgb_texture" if fault == "roughness_srgb" else "Raw"), "out")
+    std.setNamedInput("base_color", image("col_tex", texture("color"), "srgb_texture"), "out")
     std.setNamedInput("specular_roughness", remap, "out")
     gone = SCRATCH.replace("\\", "/") + "/gone.exr"
-    std.setNamedInput("metalness", image("metal_tex", gone if fault == "missing_file" else good, "Raw"), "out")
-    normal = image("nrm_tex", good, "Raw")
+    std.setNamedInput("metalness", image("metal_tex", gone if fault == "missing_file" else texture("metalness"), "Raw"), "out")
+    normal = image("nrm_tex", texture("normal"), "Raw")
     if fault != "normal_no_map":
         bump = mat.createNode("mtlxnormalmap", "nrm_map")
         bump.setNamedInput("in", normal, "out")
@@ -93,6 +101,12 @@ def said(messages):
         calls += [{"tool": b.get("name"), "input": b.get("input")} for b in blocks if b.get("type") == "tool_use"]
         reply = text or reply
     return reply, calls
+
+
+def tool_replies(messages):
+    """What the tools told the model, so a wrong answer can be traced to what it read."""
+    return [str(b.get("content"))[:4000] for m in messages if isinstance(m.get("content"), list)
+            for b in m["content"] if b.get("type") == "tool_result"]
 
 
 def tool_errors(messages):
@@ -165,7 +179,7 @@ def main():
                         system_prompt=build_system_prompt({"network": network, "selection": [], "frame": 1, "hip": "untitled.hip"}),
                         provider=engine())
                     row["reply"], row["calls"] = said(done)
-                    row["tool_errors"] = tool_errors(done)
+                    row["tool_errors"], row["tool_replies"] = tool_errors(done), tool_replies(done)
                     row.update(grade(fault, row["reply"]))
                 except Exception as exc:  # noqa: BLE001 -- a crash is a failed answer, recorded as one
                     row.update(right=False, raised="%s: %s" % (type(exc).__name__, exc))

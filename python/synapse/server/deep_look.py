@@ -53,7 +53,7 @@ class Look:
         self._clock = clock
         self._seen = seen
         self._name_cap = name_cap
-        self.find = "" if find is None else str(find).strip()
+        self.find = "" if find is None else str(find).strip().strip("*")
         self._needle = self.find.casefold()
         self._disk = shader_read.Disk(clock)
         self._pending: deque = deque()   # (node, the tree record it is inside)

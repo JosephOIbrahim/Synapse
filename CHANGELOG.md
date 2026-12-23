@@ -4,8 +4,8 @@ The full version-by-version history and per-tool capability detail. The [README]
 
 ## Unreleased - Reads every level
 
-Reading materials passed in Houdini 22.0.508, without its window. The rest has run on stand-in scenes only, and
-nothing has run with a local model yet. The draft release note is [docs/releases/v5.107.0.md](docs/releases/v5.107.0.md).
+Reading materials, writing caches and scattering copies passed in Houdini 22.0.508, without its window. The rest
+has run on stand-in scenes only. The draft release note is [docs/releases/v5.107.0.md](docs/releases/v5.107.0.md).
 
 - **Ask for it.** A typed line now does what a button, form or menu does: the six setups, Stop, Local only,
   scene report, simulation caches, shader repair, renders, saved networks, layout, alerts, models and the
