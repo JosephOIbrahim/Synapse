@@ -9,7 +9,7 @@ careful. A stale version string is worse: the download button 404s.
 What this proves, and what it does not
 --------------------------------------
 It proves the SOURCE declares what this file checks: every diagram node resolves
-to the two-tone signal-blue palette (white fill, #0A0A0A ink, #2F5878 stroke,
+to the orange and gray palette (#FF7759 or #CFCFCF fill, #0A0A0A ink and outline,
 edges pinned by ``linkStyle default``), the page's current-release pointers
 name VERSION, every release page it links exists, and the tool count matches the
 module the page itself names as its producer.
@@ -67,6 +67,10 @@ Fourth revision: the diagrams went strictly two-tone to match the wordmark - whi
 ink text, one signal blue for every stroke and edge. Artist and SYNAPSE steps differ by
 stroke weight and dash, not colour. The retired light blue #6A9BC3 is now a negative
 control of its own.
+
+Fifth revision: orange and gray fills with a black outline. SYNAPSE steps are orange, the
+rest is gray, and edges are a mid gray that shows on light and dark pages. The blue palette
+is now a negative control.
 """
 from __future__ import annotations
 
@@ -77,10 +81,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # The declared styling. One place, so the check and the expectation cannot drift.
-WANT_FILLS = ("#FFFFFF",)  # one fill for every class
+WANT_FILLS = ("#FF7759", "#CFCFCF")  # SYNAPSE steps are orange, everything else is gray
 WANT_INK = "#0A0A0A"
-WANT_STROKES = ("#2F5878",)  # one signal blue; weight and dash tell the classes apart
-WANT_LINK = "linkStyle default stroke:#2F5878,stroke-width:2px"  # 2px so edges hold up in dark mode
+WANT_STROKES = ("#0A0A0A",)  # one black outline
+WANT_LINK = "linkStyle default stroke:#808080,stroke-width:2px"  # a mid gray shows on light and dark pages
 
 NODE_REF = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?=[\[\{\(])")
 CLASS_DEF = re.compile(r"^classDef\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$")
@@ -228,18 +232,18 @@ WRONG_INK_CONTROL = """flowchart LR
     class A,B dark
 """
 
-_LINK = "    linkStyle default stroke:#2F5878,stroke-width:2px\n"
+_LINK = "    linkStyle default stroke:#808080,stroke-width:2px\n"
 GREY_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
                 "    classDef default fill:#333333,stroke:#333333,color:#FFFFFF\n" + _LINK)
 OFF_DEFAULT_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                       "    classDef default fill:#FF0000,stroke:#2F5878,color:#0A0A0A\n" + _LINK)
+                       "    classDef default fill:#FF0000,stroke:#0A0A0A,color:#0A0A0A\n" + _LINK)
 NO_LINK_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                   "    classDef default fill:#FFFFFF,stroke:#2F5878,color:#0A0A0A\n")
+                   "    classDef default fill:#CFCFCF,stroke:#0A0A0A,color:#0A0A0A\n")
 RETIRED_BLUE_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                        "    classDef default fill:#FFFFFF,stroke:#6A9BC3,color:#0A0A0A\n" + _LINK)
+                        "    classDef default fill:#CFCFCF,stroke:#2F5878,color:#0A0A0A\n" + _LINK)
 GOOD_CONTROL = ("flowchart LR\n    A[\"one\"] --> B[\"two\"]\n"
-                "    classDef default fill:#FFFFFF,stroke:#2F5878,color:#0A0A0A\n"
-                "    classDef synapse fill:#FFFFFF,stroke:#2F5878,stroke-width:2.5px,color:#0A0A0A\n"
+                "    classDef default fill:#CFCFCF,stroke:#0A0A0A,color:#0A0A0A\n"
+                "    classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A\n"
                 "    class B synapse\n" + _LINK)
 
 BAD_CONTROLS = (
@@ -248,7 +252,7 @@ BAD_CONTROLS = (
     ("retired grey palette", GREY_CONTROL),
     ("off-palette default", OFF_DEFAULT_CONTROL),
     ("no linkStyle", NO_LINK_CONTROL),
-    ("retired light-blue stroke", RETIRED_BLUE_CONTROL),
+    ("retired blue stroke", RETIRED_BLUE_CONTROL),
 )
 
 
@@ -388,7 +392,7 @@ def report(rd: Verdict) -> int:
         print()
         print(f"RESULT: FAIL - {len(rd.failures)} check(s) did not hold")
         return 1
-    print("RESULT: PASS - source declares the signal-blue palette on every node and edge,")
+    print("RESULT: PASS - source declares the orange and gray palette on every node and edge,")
     print("        the current-release pointers name VERSION, every linked release page")
     print("        exists, and the tool count matches its producer.")
     print("        NOT PROVEN: that GitHub renders those colours. No renderer was invoked.")

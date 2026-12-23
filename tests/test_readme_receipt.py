@@ -1,6 +1,6 @@
 """BP12 item 17: the README receipt runs in the normal suite, and it fails when it should.
 
-harness/notes/readme_check.py resolves the README's diagram styling against the signal-blue
+harness/notes/readme_check.py resolves the README's diagram styling against the orange and gray
 palette, checks the current-release pointers against VERSION, and checks the tool count. It sat
 stale for several releases because nothing ran it. Each mutation below is applied to the README
 text in memory (nothing is written), and each must trip the receipt on its own channel.
@@ -45,17 +45,17 @@ def test_the_receipt_passes_on_this_tree():
 
 
 def test_a_grey_stroke_is_caught():
-    fails = _failures(_mutated("stroke:#2F5878", "stroke:#333333"))
+    fails = _failures(_mutated("stroke:#0A0A0A", "stroke:#333333"))
     assert any("resolves via class" in f and "stroke" in f for f in fails)
 
 
 def test_an_off_palette_fill_is_caught():
-    fails = _failures(_mutated("fill:#FFFFFF", "fill:#333333"))
+    fails = _failures(_mutated("fill:#CFCFCF", "fill:#333333"))
     assert any("resolves via class" in f for f in fails)
 
 
-def test_the_retired_light_blue_stroke_is_caught():
-    fails = _failures(_mutated("stroke:#2F5878", "stroke:#6A9BC3"))
+def test_the_retired_blue_stroke_is_caught():
+    fails = _failures(_mutated("stroke:#0A0A0A", "stroke:#2F5878"))
     assert any("resolves via class" in f and "stroke" in f for f in fails)
 
 
