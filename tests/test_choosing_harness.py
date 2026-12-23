@@ -358,6 +358,19 @@ def test_no_verdict_without_every_answer():
     assert "timed out" in score.verdict(arms, common.limits(), {"shape_a": 1, "shape_b": 1})["why"]
 
 
+@pytest.mark.parametrize("limit, pick", [(None, "shape_a"), (180, None), (999, None)])
+def test_a_limited_run_gets_no_verdict(limit, pick, tmp_path):
+    added = {"baseline": 0, "shape_a": 10, "shape_b": 20}
+    head = {"type": "run", "split": "scored", "limit": limit, "model": "m", "sampling": {},
+            "frozen": common.file_hashes(), "recipe_code_sha256": common.recipe_code_hash(),
+            "arms": {arm: {"added_chars": n} for arm, n in added.items()}}
+    lines = [head] + [dict(row, case=name, arm=arm) for arm in added for name, row in _perfect_rows(arm).items()]
+    out, summary = tmp_path / "r.jsonl", tmp_path / "s.json"
+    out.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    assert score.main([str(out), "--json", str(summary)]) == 0
+    assert json.loads(summary.read_text(encoding="utf-8"))["verdict"]["pick"] == pick
+
+
 def test_summary_counts_and_seconds():
     rows = _perfect_rows("shape_b", spoil=[REQUEST_IDS[0]])
     for i, name in enumerate(REQUEST_IDS):
