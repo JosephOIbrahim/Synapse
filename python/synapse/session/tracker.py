@@ -766,8 +766,11 @@ class SynapseBridge:
                 ("Nothing matches at scope %s, but a decision at scope %s does. "
                  "Call synapse_recall again with scope all before answering."
                  % (payload.get("scope"), elsewhere)) if elsewhere else
-                ("No stored decision matches this question. Tell the artist that "
-                 "no reason was recorded for it. Do not offer a reason of your own."))
+                # A miss is a search by words, so it can't say that nothing was
+                # recorded: the record may use other words than the question.
+                ("No stored decision matches the words of this question. Tell the "
+                 "artist that you found no matching decision, and that it may be "
+                 "saved under other words. Do not offer a reason of your own."))
             # Something may still have been written down about it. It goes under
             # its own key: found and matches speak for decisions only.
             notes = [] if raw_types or elsewhere else self._synapse.recall_notes(query, tier=tier)

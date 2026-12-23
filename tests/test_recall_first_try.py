@@ -250,3 +250,13 @@ def test_the_tool_s_own_payload_reaches_the_record(bridge):
     out = bridge.handle_memory_add(add_memory_payload(
         {"content": "Plate library index", "memory_type": "reference", "tags": ["plates"]}))
     assert out["type"] == "reference"
+
+
+def test_a_miss_does_not_say_that_nothing_was_recorded(bridge):
+    # The search goes by words. "A decision exists under another word" and
+    # "nobody decided it" look the same from here, so only the search is named.
+    out = bridge.handle_memory_recall({"query": "Why did we pick the wing colour?"})
+    assert out["found"] is False and out["matches"] == []
+    rule = out["answer_rule"]
+    assert "found no matching decision" in rule and "Do not offer a reason of your own" in rule
+    assert "no reason was recorded" not in rule
