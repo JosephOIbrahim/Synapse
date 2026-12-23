@@ -400,6 +400,16 @@ def test_line_endings_do_not_change_a_hash(tmp_path):
     assert common.sha(tmp_path / "a") == common.sha(tmp_path / "b")
 
 
+@pytest.mark.parametrize("name", ["run.py", "choosing_wire.py"])
+def test_the_runner_and_its_answers_are_fingerprinted(name, tmp_path, monkeypatch):
+    for each in {*common.FROZEN_FILES, name}:
+        (tmp_path / each).write_text("one", encoding="utf-8")
+    monkeypatch.setattr(common, "HERE", tmp_path)
+    before = common.file_hashes()              # what a result file's header holds
+    (tmp_path / name).write_text("two", encoding="utf-8")
+    assert common.file_hashes() != before
+
+
 # -- the requests -------------------------------------------------------------
 
 def test_every_request_builds_and_fits(capsys):
