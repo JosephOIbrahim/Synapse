@@ -1,0 +1,23 @@
+{
+  "version": "5.106.0",
+  "review": "Gate C code review in two reads: first the change up to c8ec8cc7ba72a5fbeef12ab3d3d3d8c4dedb7c0e, then the difference from it to 41f60df9a457d24891905ad50978f4a1dbe87a11, which is the commit the Setup is built from",
+  "reviewer": "Claude, project coordinator",
+  "reviewed_date": "2026-12-23",
+  "verdict": "no blocker",
+  "passed": true,
+  "commit_range": "ea94973015e60a2396c85a483123ae5ffec57ae2..41f60df9a457d24891905ad50978f4a1dbe87a11",
+  "coverage": {
+    "read": "the code of the Build list, its action, the one-use ticket, the turn watch, the reply labels, and the panel and worker changes; then every change after c8ec8cc7",
+    "not_reviewed": "the build PC's raw logs; the reviewer read the reported results",
+    "independence": "Claude did the work and Claude reviewed it, in separate sessions"
+  },
+  "known_items": [
+    "Only with SYNAPSE_SCENE_RECIPES on: if a build's hand-back to the panel is lost without an error, the panel keeps saying a setup is still being built and refuses prompts and Spatial until Houdini restarts. Found by reading, never seen. A time limit is a candidate for the next release"
+  ],
+  "evidence_outside_this_review": {
+    "suites": "full suite on 41f60df9 on the build PC: 17,496 passed, 702 skipped, 1 failed (the handlers_tops guard, against an old local master). GitHub's commands on 41f60df9: no failures on Linux on Python 3.11 and 3.14; on Windows 3 failures on each, all in tests/test_hooks_guard_edit.py and caused by the copy sitting under AppData, as with 5.105.9",
+    "houdini": "on 9814a9a2, in 22.0.508 and 22.0.429 without a window: six builds with one undo each; live tests 298 passed, 3 failed, 14 skipped; panel tests 774 passed, 2 failed; the same failures as 5.105.9. On screen in 22.0.508 on c8ec8cc7: all six checks passed",
+    "setup": "SYNAPSE-5.106.0-Setup.exe, sha256 fbb3f152b680a589fdb173d6dcd294c005d1034406e39080e329c95eb0036e9f, unsigned. Install, upgrade from 5.105.9, uninstall and reinstall pass in a sandbox on both builds. One check fails because the build PC already had SYNAPSE registered",
+    "not_checked": "macOS before GitHub's own run; a render from the Karma setup; receipt time in heavy scenes; dome direction on a Z-up stage"
+  }
+}
