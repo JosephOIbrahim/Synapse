@@ -84,7 +84,7 @@ _EDITS = re.compile(
 _RENDERERS = re.compile(r"\b(?:v-?ray|arnold|redshift|render ?man|prman|octane|mantra|cycles|eevee|corona|unreal|storm|"
                         r"maya|substance|mari|zbrush|blender|nuke|c4d|cinema ?4d|katana)\b")
 _OPINION = re.compile(r"\b(?:always|usually|often|never|generally|normally|typically|i (?:think|like|love|hate|prefer|wish|feel|hope)|"
-                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|what would you|tacky|honestly|overused|"
+                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|reads like|looks like a|what would you|tacky|honestly|overused|"
                       r"would have|maybe|not sure|worth|the client|director)\b")
 _QUOTE = re.compile(r"(?<!\w)(['\"])(?=\S)((?:(?!\1(?!\w)).)*\s(?:(?!\1(?!\w)).)*)\1(?!\w)")
 _NOT = re.compile(r"\b(?:no|not|don't|dont|do not|never|without|nothing|none|isn't|aren't|won't|can't|cannot|"
@@ -217,6 +217,16 @@ def _cache_near(text: Text, world: World, among: tuple[str, ...]):
     return near or among
 
 
+_ORDERS = re.compile(r"(?:^|[.!;:,]\s*|\b(?:and|so|now|please|pls|just|then) )(?:(?:ok|okay|hey|right|so|and|now|please|pls|just|yes|also|go ahead and) )*"
+                     r"(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull|run|start|kick|write|do|make|bake|begin|cache|launch|fire|save|get|recache|go|follow|back|no longer|don't let|let|set|only|put|turn|switch|keep|force|enable|disable|nothing|wrap|package|build|create|convert|generate|stay|lock|bring|use|allow|leave local)\b|"
+                     r"\b(?:needs? (?:to|a|it|that|this|the|my|some)|want|wants|i'd like|let's|needs|sh(?:ou)?ld (?:just|only|be|stop|go|follow|use|write)|you (?:can|may)|from now on|back to|belongs?|supposed to|(?:can|could|would|will) (?:you|we|i|this|that|the)|please|pls|plz|time to)\b")
+
+
+def orders(low: str) -> bool:
+    """The line tells somebody to do something, and does not only mention it."""
+    return bool(_ORDERS.search(low))
+
+
 def _consent(text: Text, world: World) -> Reading | None:
     low = text.low
     question = is_question(low)
@@ -287,7 +297,7 @@ def _consent(text: Text, world: World) -> Reading | None:
         if every or not world.caches:
             return Reading(ASK, "cache_mode", {"mode": mode})
         return Reading(ASK, "cache_mode", {"mode": mode}, asks="node", options=near)
-    if negated:
+    if negated or not orders(low) and len(low.split()) > 5:
         return None
     if re.search(r"\b(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull the plug)\b", low):
         if not world.running:
@@ -911,6 +921,32 @@ def read(line: str, world: World) -> Reading:
     it holds (``evidence``). What those find is always a question, never something to act on."""
     if _NONE_YET.fullmatch(line or ""):
         return _pass("a no: nothing is wanted yet")
+    got = _reading(line, world)
+    if got.action in _NEEDS_AN_ORDER and not commands.match(line) and _no_order(words.norm(line).lower()):
+        return _pass("nobody asked for it")
+    return got
+
+
+_NEEDS_AN_ORDER = ("local_only", "build_hda", "cache_start", "cache_stop", "cache_mode")
+#: A line may say what must not happen, or what is fine as it is. Neither asks for the opposite.
+_LET_BE = re.compile(r"\b(?:don't|dont|do not|never|no need|not (?:yet|now|going|the)|as (?:it|they) (?:is|are)|the way (?:it|they|things) (?:is|are)|alone|for all i care|"
+                     r"always found|last (?:year|month|week|time|night)|this morning|yesterday|worth|unless|until|till|once (?:i|we|the|it|that)|after (?:i|we|the|lunch|that)|"
+                     r"(?:i|we)(?:'ll| will| might| may|'m going to|'re going to)|wonder\w*|supposedly|apparently|heard|remember(?:ed)?)\b")
+_LOCKS = re.compile(r"\b(?:don't|do not|never) (?:let|send|allow|upload|share|talk|use)\b|\bno (?:longer|more)\b|\b(?:don't|do not) let (?:it|that|this|them) (?:finish|continue|carry on|go on|keep going|complete|run)\b|"
+                    r"\bonly\b.*\bwhen (?:i|we)\b|\bdon't want (?:it|this|that|the \w+|anything)\b")
+
+
+def _no_order(low: str) -> bool:
+    """For what needs a yes, even the question is unwelcome unless somebody asked for the thing."""
+    plain = _LOCKS.sub(" stop ", low)
+    if _LET_BE.search(plain):
+        return True
+    if is_question(low) and not _POLITE.search(low):
+        return True
+    return len(low.split()) > 5 and not orders(low)
+
+
+def _reading(line: str, world: World) -> Reading:
     first = _read(line, world)
     if first.route == ASK and first.action in _SETUPS:
         first = _filled(first, line, world)

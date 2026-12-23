@@ -17,7 +17,7 @@ from .world import World
 _STOP = re.compile(
     r"\b(?:don't|dont|do not|never|hold off|leave|cancel|stop|yesterday|last (?:week|time|night|year)|back in|used to|someday|one day|tomorrow|tonight|"
     r"after (?:lunch|that|dailies)|once|until|till|next week\w*|(?:i|we)'ll (?!want|need)|(?:i|we) (?:added|made|did|lit|had|cached|built)|already|overused|"
-    r"last night|too many|(?:should|shall) (?:the|i|we|it)|wonder(?:ing)? (?:if|whether|what|how)|what's your take|whats your take|cheesy|if (?:we|i) ever|like it dark|looked|"
+    r"last night|this morning|(?<!lit )before lunch|all good|instead of out|makes? an? \w+ look|too many|(?:should|shall) (?:the|i|we|it)|wonder(?:ing)? (?:if|whether|what|how)|what's your take|whats your take|cheesy|if (?:we|i) ever|like it dark|looked|"
     r"translate|model a|unassign|merge|sdf|vdb|stays? (?:in|off|out|where|put)|staying|just that|kicker|(?<!rim )(?<!rim light )(?<!rim)behind (?:the|my)|this morning|other version|what would you|(?:could|can) (?:you|i|we) \w+ .*\bbefore it|colleague|should live|ness to|"
     r"\w+[.,;]? (?:and )?then|(?<!\bbut )no \w+, no|said|says|told|asked|substance|always|usually|if you ask me|not sure|honestly|tacky|"
     r"move|mov(?:ed?|ing)|nudge|rename|delete|get rid|remove|swap|replace|change|rotate|scale|tweak|adjust|raise|lower|increase|decrease|dim|brighten|bring it down|"
@@ -81,7 +81,7 @@ def _name(said: str) -> "str | None":
 
 def _scatter(low: str, hits, stage) -> "str | None":
     prims = tuple(dict.fromkeys(p for _, _, p in hits))
-    if len(prims) == 1 and re.search(r"\bcop(?:y|ies)\b", low):
+    if len(prims) == 1 and (_number(low) or re.search(r"\bcop(?:y|ies)\b", low)):
         # "a single crate on all that ground": an everyday word the scene has as a prim
         for k in stage:
             word = k.path.rsplit("/", 1)[-1].lower()
@@ -271,8 +271,9 @@ def job(line: str, world: World) -> "str | None":
     low = words.norm(line).lower()
     if len(low.split()) > 30 or re.search(r"['\"][^'\"]* [^'\"]*['\"](?!\w)", low):
         return None
+    from . import reader
     cache = _cache(low, world)
-    if cache:
+    if cache and (cache == "cache status" or reader.orders(low)):
         return cache
     if re.search(r"\b(?:hda|digital asset|reusable (?:tool|node|asset)|(?:as|into) an? (?:asset|tool))\b", low) and re.search(
             r"\b(?:wrap|package|turn|make|bundle|from|out of)\b", low) and not re.search(r"\b(?:how|why|what|might|maybe|one day|don't|delete|install|edit|if)\b", low):

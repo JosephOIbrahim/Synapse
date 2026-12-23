@@ -279,3 +279,9 @@ def test_what_a_line_names_is_only_ever_asked_about():
 @pytest.mark.parametrize("line", ("no camera yet please", "no lights for now", "not a camera yet"))
 def test_nothing_yet_means_nothing(line):
     assert reader.read(line, World((Known("/world/crate", "Mesh", "prim"),))).route == reader.PASS
+
+
+def test_lines_that_only_mention_a_job_are_left_alone():
+    """A question about a cache, a privacy setting or an HDA is unwelcome too when nobody asked for one."""
+    got = Counter(run.judge(row, SCENES.get("scenes", SCENES))[0] for row in run.rows(DATA / "fresh_traps.jsonl"))
+    assert not got["unasked"] and got["asked"] <= 2
