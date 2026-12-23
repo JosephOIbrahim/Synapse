@@ -245,3 +245,15 @@ def test_a_build_that_never_reports_back_frees_the_other_panels(make_panel, scen
     panel._recipe_run_on_main = lost
     picker.build.click()
     assert not active_workers
+
+
+def test_a_setups_receipt_row_never_shows_the_last_turns_words(make_panel, scene):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera")
+    panel._receipt_stamp.setText("No changes confirmed")
+    panel._receipt_source.setText("Checked against the tool log")
+    panel._receipt_stamp.show()
+    panel._receipt_source.show()
+    picker.build.click()
+    settle()
+    for label in (panel._receipt_stamp, panel._receipt_source):
+        assert label.text() == "" and label.isHidden()

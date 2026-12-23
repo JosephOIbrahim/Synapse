@@ -1941,6 +1941,11 @@ class SynapsePanel(QtWidgets.QWidget):
         self._sync_consent_slot()
 
     def _hide_turn_receipt(self):
+        # A setup or a click shows the row again: it must not bring the last turn's words.
+        for label in (getattr(self, "_receipt_stamp", None), getattr(self, "_receipt_source", None)):
+            if label is not None:
+                label.clear()
+                label.hide()
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is not None:
             receipt.hide()
