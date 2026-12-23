@@ -35,6 +35,13 @@ class Named:
         return self._name
 
 
+def _items(*states):
+    """One item for each frame. All of them sit in a batch, which is not listed itself."""
+    batch = Named("batch")
+    return [Named(f"w{i}", state=f"workItemState.{s}", batchParent=batch)
+            for i, s in enumerate(states)]
+
+
 class Parm:
     def __init__(self, node, name, value, menu=None, labels=None):
         self.node, self._name, self.value = node, name, value
@@ -62,8 +69,10 @@ class Parm:
         return tuple(self.labels or ())
 
     def set(self, value):
-        if self.menu:
-            assert isinstance(value, int) and 0 <= value < len(self.menu)
+        if self.menu:                   # as measured in 22.0.508
+            by_token = isinstance(value, str) or all(t.isdigit() for t in self.menu)
+            value = self.menu.index(str(value)) if by_token else value
+            assert 0 <= value < len(self.menu)
         self.value = value
         self.node.hou.edits.append((self.node.path(), self._name, value))
 
@@ -71,13 +80,20 @@ class Parm:
 class Tuple_:
     def __init__(self, node, name, values):
         self.node, self._name, self.values = node, name, list(values)
+        self.driven = set()             # components that hold an expression
+
+    def __iter__(self):
+        return iter([Named(f"{self._name}{i + 1}",
+                           deleteAllKeyframes=lambda i=i: self.driven.discard(i))
+                     for i in range(len(self.values))])
 
     def eval(self):
         return tuple(self.values)
 
-    def set(self, values):
+    def set(self, values):              # an expression stays in place, as in 22.0.508
         assert len(values) == len(self.values)
-        self.values = list(values)
+        self.values = [old if i in self.driven else new
+                       for i, (old, new) in enumerate(zip(self.values, values))]
         self.node.hou.edits.append((self.node.path(), self._name, tuple(values)))
 
 
@@ -93,7 +109,7 @@ class Node:
                 continue
             value = default[0] if isinstance(default, list) and default else default
             if spec["type"] == "Menu":
-                menu = spec.get("menu_tokens") or ["m0", "m1", "m2"]
+                menu = spec.get("menu_tokens") or ["0", "1", "2"]
                 labels = spec.get("menu_labels") or ["Automatic", "Read Files", "Write Files"]
                 self.parms[pname] = Parm(self, pname, value or 0, menu, labels)
             else:
@@ -127,6 +143,8 @@ class Node:
 
     def createNode(self, type_name, name=None):
         kid = Node(self.hou, "Top", type_name, name or type_name + "1", self)
+        if type_name == "ropfetch":     # $FSTART and $FEND
+            kid.tuples["range"].values, kid.tuples["range"].driven = [1.0, 240.0, 1.0], {0, 1}
         self.kids.append(kid)
         return kid
 
@@ -167,9 +185,11 @@ class Node:
                                "range": self.tuples["range"].eval(),
                                "batchall": self.parms["batchall"].value,
                                "rop": self.parms["roppath"].value,
+                               "frames": self.parms["framegeneration"].evalAsString(),
+                               "process": self.parms["pdg_cooktype"].evalAsString(),
                                "mode": self.parms["pdg_cachemode"].labels[
                                    self.parms["pdg_cachemode"].value]})
-        self.hou.items = [Named("w", state="workItemState.Cooking", batchParent=None)]
+        self.hou.items = _items("Cooking")
 
     def getPDGNode(self):
         if self.hou.deleted:
@@ -290,7 +310,7 @@ def _write(hou, version=1, frames=(1, 2, 3, 4), size=1000):
 
 
 def _finish(hou, state="CookedSuccess"):
-    hou.items = [Named("w", state=f"workItemState.{state}", batchParent=None)]
+    hou.items = _items("CookedSuccess", state)
 
 
 # ------------------------------------------------------------------ ask first
@@ -324,7 +344,8 @@ def test_a_yes_starts_one_background_batch_from_a_copy_of_the_scene(scene):
     assert out["ok"] and out["state"] == "running"
     copy = f"{hou.folder}/backup/shot_bak1.hip"
     assert hou.cooks == [{"hip": copy, "use": 1, "sethip": 1, "range": (1.0, 4.0, 1.0),
-                          "batchall": 1, "rop": PATH, "mode": "Write Files"}]
+                          "batchall": 1, "rop": PATH, "mode": "Write Files",
+                          "frames": "1", "process": "2"}]
     assert hou.copied["basedir"] == f"{hou.folder}/geo"         # pinned in the copy
     assert cache.parms["basedir"].value == "$HIP/geo"           # and put back
     assert hou.hipFile.path() == f"{hou.folder}/shot.hip"

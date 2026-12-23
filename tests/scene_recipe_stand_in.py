@@ -479,6 +479,8 @@ def compose(node):
         source = val_of(n, "protogroupprims0")
         inst = UsdGeom.PointInstancer.Define(stage, root)
         UsdGeom.Xform.Define(stage, root + "/Prototypes/a").GetPrim().GetReferences().AddInternalReference(source)
+        if val_of(n, "addprototypesfromsecondinput"):
+            return                      # measured in 22.0.508: an empty input leaves nothing to copy
         inst.CreatePrototypesRel().SetTargets([root + "/Prototypes/a"])
         count = int(val_of(n, "scattercount"))
         inst.CreatePositionsAttr([(i, 0, 0) for i in range(count)])

@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "python"))
 
 import hou  # noqa: E402
-from pxr import Gf, Usd, UsdGeom, UsdShade  # noqa: E402
+from pxr import Gf, Usd, UsdGeom, UsdLux, UsdShade  # noqa: E402
 
 from synapse.panel import prompt_saved, prompt_world  # noqa: E402
 from synapse.prompts import reader  # noqa: E402
@@ -74,9 +74,10 @@ def scene(up="Y"):
             lop.setInput(0, tail)
         tail = lop
     if up == "Z":
-        axis = STAGE.createNode("pythonscript", "z_up")
+        axis = STAGE.createNode("configurelayer", "z_up")
         axis.setInput(0, tail)
-        axis.parm("python").set("from pxr import UsdGeom\nUsdGeom.SetStageUpAxis(hou.pwd().editableStage(), 'Z')\n")
+        axis.parm("setupaxis").set(1)
+        axis.parm("upaxis").set("z")
         tail = axis
     tail.setDisplayFlag(True)
     stage = tail.stage()
@@ -109,9 +110,13 @@ def typed(line):
     return row, STAGE.displayNode().stage()
 
 
-def build(line, action, look, up="Y"):
+def build(line, action, look, up="Y", camera=False):
     """Type ``line``, check what stands on the stage with ``look``, then undo once."""
     scene(up)
+    if camera:
+        shot = STAGE.createNode("camera", "shot")
+        shot.setInput(0, STAGE.displayNode())
+        shot.setDisplayFlag(True)
     before, shown = names(), STAGE.displayNode().path()
     row, stage = typed(line)
     row["seen"] = look(stage) if stage is not None else {"ok": False}
@@ -152,10 +157,14 @@ def copies(count, up, straight=None):
 
 def kinds(wanted, least=1):
     def look(stage):
-        found = [str(p.GetPath()) for p in stage.Traverse() if p.GetTypeName() in wanted or
-                 any(p.GetTypeName().endswith(w) for w in wanted if w == "Light")]
+        found = [str(p.GetPath()) for p in stage.Traverse() if p.GetTypeName() == wanted]
         return {"ok": len(found) >= least, "found": found}
     return look
+
+
+def lights(stage):
+    found = [str(p.GetPath()) for p in stage.Traverse() if p.HasAPI(UsdLux.LightAPI)]
+    return {"ok": len(found) >= 3, "found": found}
 
 
 def painted(stage):
@@ -163,14 +172,15 @@ def painted(stage):
     bound, _rel = UsdShade.MaterialBindingAPI(crate).ComputeBoundMaterial()
     rough = [i.Get() for p in Usd.PrimRange(bound.GetPrim()) for i in UsdShade.Shader(p).GetInputs()
              if p.IsA(UsdShade.Shader) and i.GetBaseName() == "specular_roughness"] if bound else []
-    return {"ok": bool(bound) and any(v is not None and abs(v - 0.2) < 1e-4 for v in rough),
+    return {"ok": bool(bound) and any(v is not None and abs(v - 0.35) < 1e-4 for v in rough),
             "material": str(bound.GetPath()) if bound else None, "roughness": rough}
 
 
 def lens(stage):
     made = [UsdGeom.Camera(p) for p in stage.Traverse() if p.IsA(UsdGeom.Camera)]
-    return {"ok": len(made) == 1 and abs(made[0].GetFocalLengthAttr().Get() - 35) < 1e-3,
-            "lens": [c.GetFocalLengthAttr().Get() for c in made]}
+    # USD keeps a lens in tenths of a scene unit.
+    millimeters = [c.GetFocalLengthAttr().Get() * UsdGeom.GetStageMetersPerUnit(stage) * 100 for c in made]
+    return {"ok": len(made) == 1 and abs(millimeters[0] - 35) < 1e-3, "lens": millimeters}
 
 
 def saved_network():
@@ -212,11 +222,11 @@ def main():
         ("scatter, Y up, upright", "scatter 40 crates on the ground, upright", "scatter_copies", copies(40, "Y")),
         ("scatter, Z up, following the ground", "scatter 40 crates on the ground", "scatter_copies", copies(40, "Z"), "Z"),
         ("scatter, Z up, upright", "scatter 40 crates on the ground, upright", "scatter_copies", copies(40, "Z"), "Z"),
-        ("light rig", "give me a light rig for the crate", "light_rig", kinds(("Light",), 3)),
+        ("light rig", "give me a light rig for the crate", "light_rig", lights),
         ("camera", "add a 35mm camera on the crate", "camera", lens),
-        ("material", "make the crate a red material, roughness 20%", "material", painted),
-        ("Karma settings", "set up karma at 1280x720 on the cpu", "karma_settings", kinds(("RenderSettings",))),
-        ("SOP import", "bring /obj/crate into solaris at /world/second", "sop_import", kinds(("Mesh",), 3)),
+        ("material", "make the crate a red material, roughness 35%", "material", painted),
+        ("Karma settings", "set up karma at 1280x720 on the cpu", "karma_settings", kinds("RenderSettings"), "Y", True),
+        ("SOP import", "bring /obj/crate into solaris at /world/second", "sop_import", kinds("Mesh", 3)),
     ):
         ask(name, lambda call=call: build(*call))
     ask("a saved network, saved and inserted", saved_network)

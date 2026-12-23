@@ -15,8 +15,7 @@ Files: with versioning on, a run always goes to a version folder that holds no f
 With versioning off, or an explicit path, a run can replace files; the plan counts them
 in ``overwrites`` and the caller must have asked about exactly that number.
 
-Names were checked against the 22.0.508 catalogue and symbol table. None of this has
-been cooked in Houdini yet; ``tests/assay_h22_sim_cache.py`` is the check to run there.
+``tests/assay_h22_sim_cache.py`` is the check to run in Houdini after a change here.
 """
 from __future__ import annotations
 
@@ -72,11 +71,12 @@ def set_parm(node, name: str, value) -> None:
 
 
 def set_menu(node, name: str, token: str) -> None:
+    """Pick a menu entry by its token. By position is wrong on some menus: where the tokens
+    are numbers, Houdini takes an integer as the token."""
     parm = node.parm(name)
-    items = list(parm.menuItems()) if parm is not None else []
-    if token not in items:
+    if parm is None or token not in parm.menuItems():
         raise CacheRefusal(f"{node.path()} has no {name} choice {token!r} in this Houdini.")
-    parm.set(items.index(token))
+    parm.set(token)
 
 
 def undo_group(hou, label: str):
@@ -342,6 +342,8 @@ class CacheJob:
         frames = self.plan.frames
         set_parm(fetch, "roppath", self.node_path)
         set_menu(fetch, "framegeneration", "1")                       # Frame Range
+        for part in fetch.parmTuple("range"):
+            part.deleteAllKeyframes()       # a new node holds $FSTART and $FEND, which set() keeps
         set_parm(fetch, "range", [float(frames[0]), float(frames[-1]), float(self.plan.step)])
         set_parm(fetch, "batchall", 1)                                # one job: sims stay in memory
         set_menu(fetch, "pdg_cooktype", "2")                          # Out-of-Process
@@ -350,7 +352,7 @@ class CacheJob:
         mode = fetch.parm("pdg_cachemode")
         labels = list(mode.menuLabels()) if mode is not None else []
         if WRITE_FILES_LABEL in labels:
-            mode.set(labels.index(WRITE_FILES_LABEL))
+            mode.set(mode.menuItems()[labels.index(WRITE_FILES_LABEL)])
         elif self.plan.overwrites:
             raise CacheRefusal("This Houdini gives me no way to replace the old cache files. "
                                "Turn on versioning, or press Save to Disk on the node.")
@@ -417,8 +419,8 @@ class CacheJob:
             return self.state
         try:
             top = self._fetch.getPDGNode()
-            items = [w for w in top.workItems if w.batchParent is None] if top else []
-            states = [str(w.state).rsplit(".", 1)[-1] for w in items]
+            # One item for each frame. The batch that holds them is not in this list.
+            states = [str(w.state).rsplit(".", 1)[-1] for w in top.workItems] if top else []
             context = self._fetch.getPDGGraphContext()
             cooking = bool(context.cooking) if context is not None else False
         except Exception as exc:  # noqa: BLE001

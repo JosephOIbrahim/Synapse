@@ -61,6 +61,8 @@ def prepare_scatter(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan 
         "scattermethod": 0, "scattercount": count, "orient": 0.0 if upright else 1.0,
         # The original is the artist's: it is copied from, never hidden.
         "protopattern": source, "hideprotosourceprims": 0,
+        # On by default, and with nothing in that input it leaves the copies without an object.
+        "addprototypesfromsecondinput": 0,
         "protogroups": 1, "protogroupprims0": source, "protogroupweight0": 1.0})
     chain.check("parm", "It copies %s" % source, path=at, parm="protogroupprims0", value=source)
     chain.check("parm", "It asks for %d copies" % count, path=at, parm="scattercount", value=count)
