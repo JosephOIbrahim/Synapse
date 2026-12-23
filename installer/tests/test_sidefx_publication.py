@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -129,6 +130,13 @@ class SidefxPublicationTests(unittest.TestCase):
             self.assertEqual(listed.call_count, 1)
             self.assertEqual(head.call_count, 1)
             self.assertEqual(result["version"], "0.0.1")
+            # The Setup builder reads this result: a key it needs but build() leaves out stops every
+            # Setup build, and nothing else runs build_windows.py.
+            builder = (ROOT / "installer/build_windows.py").read_text(encoding="utf-8")
+            needed = set(re.findall(r"payload\[['\"](\w+)['\"]\]", builder))
+            self.assertIn("payload_id", set(result))
+            self.assertTrue(needed)
+            self.assertEqual(needed - set(result), set())
             with zipfile.ZipFile(archive) as z:
                 names = set(z.namelist())
                 manifest = json.loads(z.read("payload-manifest.json"))

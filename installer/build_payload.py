@@ -210,7 +210,8 @@ def build(output, wheel_dir, moneta_bundle=None, moneta_sha256=None, source=ROOT
     zip_bytes(output, files)
     from synapse_setup.engine import load_manifest
     validated = load_manifest(output)
-    return {"path": str(output), "version": version, "sha256": digest(output.read_bytes()), "files": len(manifest["files"]), "payload_id": validated["payload_id"], "moneta": moneta, "native": native}
+    return {"path": str(output), "version": version, "sha256": digest(output.read_bytes()), "files": len(manifest["files"]), "payload_id": validated["payload_id"], "moneta": moneta, "native": native,
+            "tested_houdini_builds": manifest["tested_houdini_builds"]}
 
 
 if __name__ == "__main__":
