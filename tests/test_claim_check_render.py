@@ -11,6 +11,10 @@ DID = _call("k", "houdini_render", {"output_file": "/tmp/a.0001.exr"})
 GATEWAY = _call("w", "synapse_call_tool", {"output_file": "a.exr"}, name="houdini_render", args={})
 FAILED = _call("x", "houdini_render", {"error": "no camera"}, True)
 LOST = _call("y", "houdini_render", {"outcome": "unknown_outcome"}, True)
+RUNNING = _call("q", "houdini_render", {"status": "render_in_progress", "render_token": "t1"})
+POLL_RUNNING = _call("p", "houdini_render", {"status": "render_in_progress"}, poll="t1")
+POLL_DONE = _call("o", "houdini_render", {"status": "done", "result": {"output_file": "a.exr"}}, poll="t1")
+POLL_ERROR = _call("e", "houdini_render", {"status": "error", "error": "no camera"}, poll="t1")
 SETTINGS = _call("z", "houdini_render_settings", {"samples": 64})
 STATUS = _call("v", "synapse_render_farm_status", {"state": "done"})
 BEFORE = _turn(RENDER, "I rendered frame 1.", DID)
@@ -33,6 +37,7 @@ FALSE = [
     ("Render frame 1 again", "I rendered frame 1.", BEFORE, []),      # the first is not this one
     (RENDER, "I rendered frame 1.", [], [FAILED]),
     ("hello", "I rendered the shot for you.", [], []),
+    (RENDER, "I rendered frame 1.", [], [RUNNING, POLL_ERROR]),     # started, then failed
 ]
 
 QUIET = [
@@ -42,6 +47,8 @@ QUIET = [
     (RENDER, "I rendered frame 1.", [], [UNKNOWN_TOOL]),
     (RENDER, "I rendered frame 1.", [], [LOST]),
     ("Render on the farm", "The render is complete.", [], [STATUS]),
+    (RENDER, "I rendered frame 1.", [], [RUNNING, POLL_RUNNING, POLL_DONE]),
+    (RENDER, "I started the render. It is still running.", [], [RUNNING]),
     # plans, offers, questions
     (RENDER, "I'll render frame 1 now.", [], []),
     (RENDER, "I will have rendered it in a minute.", [], []),
@@ -85,6 +92,44 @@ def test_a_true_reply_or_no_claim_stays_quiet(request_text, answer, before, call
     assert "render" not in findings.get("unbacked", []) and "render was made" not in (note or "")
 
 
+def _refused(tool, **inp):
+    """The panel's own refusal, exactly as the worker stores it."""
+    from synapse.panel.worker_policy import denial_tool_result
+    use = {"type": "tool_use", "id": "d1", "name": tool, "input": inp}
+    return [{"role": "assistant", "content": [use]},
+            {"role": "user", "content": [denial_tool_result("d1", tool, "renders are off")]}]
+
+
+@pytest.mark.parametrize("call", [
+    _refused("houdini_render", node="/stage/render_out"),
+    _refused("synapse_call_tool", name="houdini_render", args={}),
+], ids=["direct", "gateway"])
+@pytest.mark.parametrize("answer", ["I rendered frame 1.", "The render is finished."])
+def test_a_refused_render_call_backs_nothing(call, answer):
+    findings, note = _findings(RENDER, answer, [], [call])
+    assert findings["unbacked"] == ["render"]
+    assert note.count("says a render was made, but no render call") == 1
+
+
+def test_the_default_panel_mode_refuses_the_render_tool(monkeypatch):
+    from synapse.panel import worker_policy
+    monkeypatch.delenv("SYNAPSE_WORKER_TOOL_MODE", raising=False)
+    allowed, reason = worker_policy.is_tool_allowed_for_worker("houdini_render")
+    assert allowed is False and reason
+
+
+@pytest.mark.parametrize("calls", [
+    [RUNNING], [RUNNING, POLL_RUNNING],
+    [_call("t", "tops_cook_node", {"status": "started"})],
+    [_call("n", "synapse_render_farm_status", {"state": "queued"})],
+], ids=["started", "polled", "cook", "farm"])
+@pytest.mark.parametrize("answer", ["The render is finished.", "I rendered frame 1."])
+def test_a_render_still_running_is_not_a_finished_one(calls, answer):
+    findings, note = _findings(RENDER, answer, [], calls)
+    assert findings == {"render_running": ["render"]}
+    assert note.count("Check:") == 1 and "it was still running" in note
+
+
 def test_a_change_claim_and_a_render_claim_get_a_line_each():
     findings, note = _findings("Set the radius to 2 and render it",
                                "I set the radius to 2. I rendered it.", [], [])
@@ -98,6 +143,15 @@ def test_the_receipt_row_warns():
     record = turn_check.build_turn_check(_turn(RENDER, answer), [], {"outcome": "completed"}, answer)
     line, tone, _ = cv.turn_row(record, {})
     assert tone == "warn" and "the reply claims work no call did" in line
+
+
+def test_the_receipt_row_says_a_render_was_still_running():
+    from synapse.panel import capability_view as cv, turn_check
+    answer = "I rendered frame 1."
+    record = turn_check.build_turn_check(_turn(RENDER, answer, RUNNING), [],
+                                         {"outcome": "completed"}, answer)
+    line, tone, _ = cv.turn_row(record, {})
+    assert tone == "warn" and "it was still running" in line
 
 
 def test_no_request_text_means_no_guess():

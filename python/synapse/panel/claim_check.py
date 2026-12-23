@@ -571,24 +571,47 @@ def _could_render(name) -> bool:
     return not (name in known or name.startswith(READ_ONLY_PREFIXES))   # unknown: stay quiet
 
 
-def render_claim(text: str, messages) -> bool:
-    """The reply says SYNAPSE rendered, or that a render finished or was saved,
-    and no call could have done it. A lost render call keeps it quiet."""
+# What a call that returned can still say about its render: it is not done, or it
+# failed (a poll of a failed render session is itself a successful call).
+_RUNNING = frozenset({"render_in_progress", "in_progress", "running", "started", "submitted",
+                      "queued", "pending", "cooking", "rendering"})
+_NOT_MADE = frozenset({"error", "failed", "cancelled", "canceled"})
+
+
+def _render_status(call) -> str:
+    """The result's own top-level status word, or an empty string."""
+    result = call.get("result")
+    if not isinstance(result, dict):
+        return ""
+    word = result.get("status") or result.get("state")
+    return word.lower() if isinstance(word, str) else ""
+
+
+def render_claim(text: str, messages) -> Optional[str]:
+    """``"unbacked"`` when the reply says SYNAPSE rendered, or that a render finished
+    or was saved, and no call could have done it. ``"running"`` when a call started
+    one and the latest result says it still runs. Else None. A refused or failed call
+    backs nothing; a lost one keeps it quiet."""
     from synapse.panel.render_claims import asks_for_render, claims_render
     claim = claims_render(text)
     messages = [m for m in messages or () if isinstance(m, dict)]
     start = _request_start(messages)
     if not claim or not messages or not _is_typed_message(messages[start]):
-        return False
+        return None
     before = next((_message_text(m) for m in reversed(messages[:start])
                    if m.get("role") == "assistant"), "")
     asked = asks_for_render(_message_text(messages[start]), before)
     if claim == "state" and not asked:
-        return False
+        return None
     # Not asked to render now: "I rendered it" may be about an earlier request.
     calls = [_receipt_call(c) for c in _calls_in(messages[start:] if asked else messages)]
-    return not any(_could_render(c.get("name")) and (c.get("is_error") is not True or _lost(c))
-                   for c in calls)
+    calls = [c for c in calls if _could_render(c.get("name"))]
+    if any(_lost(c) or (c.get("is_error") is not True
+                        and _render_status(c) not in _RUNNING | _NOT_MADE) for c in calls):
+        return None
+    if calls and calls[-1].get("is_error") is not True and _render_status(calls[-1]) in _RUNNING:
+        return "running"
+    return "unbacked"
 
 
 def reply_findings(text: str, messages) -> Dict[str, list]:
@@ -632,7 +655,10 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
             findings["unbacked"] = findings.get("unbacked", []) + ["change"]
         elif change == "uncertain":
             findings["uncertain_actions"] = findings.get("uncertain_actions", []) + ["change"]
-    if render_claim(text, messages):
+    render = render_claim(text, messages)
+    if render == "running":
+        findings["render_running"] = ["render"]
+    elif render:
         findings["unbacked"] = findings.get("unbacked", []) + ["render"]
     return findings
 
@@ -647,6 +673,10 @@ def reply_note(text: str, messages) -> Optional[str]:
     if "render" in unbacked:
         lines.append("Check: the reply above says a render was made, but no render call "
                      "in this request did that. Look for the file before relying on it.")
+    if findings.get("render_running"):
+        lines.append("Check: the reply above says a render was made, but the last result "
+                     "said it was still running. Look for the finished file before relying "
+                     "on it.")
     if findings.get("uncertain_actions"):
         nodes = [_WORDS[a] for a in findings["uncertain_actions"] if a != "change"]
         if nodes:

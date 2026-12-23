@@ -401,6 +401,8 @@ def turn_row(record, readback=None, credit=None, warned=0):
                 parts.append("the reply claims work no call did")
         if isinstance(claims, dict) and (claims.get("tuples") or claims.get("display")):
             parts.append("the reply's values differ from what the calls read back")
+        if isinstance(claims, dict) and claims.get("render_running"):
+            parts.append("the reply says a render was made; it was still running")
         if isinstance(claims, dict) and claims.get("done_after_error"):
             parts.append("the reply says done; the last change failed")
         tone = "warn"
