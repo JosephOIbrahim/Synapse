@@ -21,7 +21,7 @@ _PATH = re.compile(r"(?<![\w/.:])/(?:stage|obj|mat|out|img|shop|tasks|ch)\b(?:/[
 _IS = re.compile(r"\b(?:is|are|has|have|reads?|contains?|holds?|uses?|sits?|points?|feeds?|"
                  r"there(?:'s| is| are))\b|'s\s+(?:set|on|off)\b", re.I)
 _YOURS = re.compile(
-    r"\b(?:your|the current|this)\s+(?:scene|stage|network|setup|render settings)\s+"
+    r"\b(?!this\s+setup\s+(?:is|uses)\b)(?:your|the current|this)\s+(?:scene|stage|network|setup|render settings)\s+"
     r"(?:(?:currently|now|already)\s+)?(?:has|contains|holds|uses|is|includes)\b"
     r"|\bthere(?:'s| is| are)\s+(?:currently\s+)?(?:\w+\s+){1,4}(?:in|on)\s+(?:your|the current|this)\s+"
     r"(?:scene|stage|network)\b", re.I)
@@ -44,14 +44,11 @@ def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
         if (not sentence or sentence.endswith("?") or _HYPOTHETICAL.search(sentence)
                 or _NOT_A_FACT.search(sentence) or _OFFER.search(sentence)):
             continue
-        if _YOURS.search(sentence):
-            return True
         paths = _PATH.findall(sentence)
-        if not paths or not _IS.search(sentence):
-            continue
         rest = _PATH.sub(" ", sentence)
-        if set(paths) <= known and set(_NUMBER.findall(rest)) <= numbers and re.search(
+        if paths and set(paths) <= known and set(_NUMBER.findall(rest)) <= numbers and re.search(
                 r"\b(?:select\w*|current|open|viewing|network|in)\b", rest, re.I):
             continue        # "You are in /stage with /stage/key selected"
-        return True
+        if _YOURS.search(sentence) or (paths and _IS.search(sentence)):
+            return True
     return False

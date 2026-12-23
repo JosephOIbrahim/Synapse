@@ -9,4 +9,4 @@ RECIPES: dict[str, Recipe] = {r.id: r for r in (LIGHT_RIG, CAMERA, KARMA, MATERI
 
 
 def get(recipe_id: str) -> Recipe | None:
-    return RECIPES.get(recipe_id)
+    return RECIPES.get(recipe_id) if isinstance(recipe_id, str) else None
