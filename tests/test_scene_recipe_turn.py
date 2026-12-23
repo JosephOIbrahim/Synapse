@@ -155,9 +155,13 @@ def test_the_stand_in_holds_what_the_shipped_catalogue_says():
     for kind, node in held["types"].items():
         parms = {p["name"]: p for p in listed[kind]["parms"]}
         for name, value in node["defaults"].items():
-            whole = parms.get(name) or next(parms[name[:-n]] for n in (1, 2) if name[:-n] in parms)
+            if name in parms:
+                whole, index = parms[name], 0
+            else:                                  # one component: tx, colorg, resolutiony
+                whole = parms[name[:-1]]
+                index = next(s.index(name[-1]) for s in ("1234", "xyzw", "rgba") if name[-1] in s)
             default = whole["default"]
-            assert value in (default if isinstance(default, list) else [default]), (kind, name)
+            assert value == (default[index] if isinstance(default, list) else default), (kind, name)
         for name, menu in node["menus"].items():
             assert menu["tokens"] == parms[name]["menu_tokens"], (kind, name)
 
