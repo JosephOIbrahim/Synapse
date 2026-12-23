@@ -4,7 +4,8 @@ The full version-by-version history and per-tool capability detail. The [README]
 
 ## Unreleased - Reads every level
 
-Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
+Reading materials passed in Houdini 22.0.508, without its window. The rest has run on stand-in scenes only, and
+nothing has run with a local model yet. The draft release note is [docs/releases/v5.107.0.md](docs/releases/v5.107.0.md).
 
 - **Ask for it.** A typed line now does what a button, form or menu does: the six setups, Stop, Local only,
   scene report, simulation caches, shader repair, renders, saved networks, layout, alerts, models and the
@@ -16,7 +17,7 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
   shows what was decided and why, and a typed yes makes that one change. Decisions saved before this version
   name no node, so they are not checked.
 - **Right tools for the request.** A small local model gets the few tools a request names (caches, HDAs,
-  lights) in place of ones it does not need. That turn's first words come slower. `SYNAPSE_TURN_TOOLS=0`
+  lights) in place of ones it does not need. `SYNAPSE_TURN_TOOLS=0`
   turns it off.
 - **In the picture.** Off until you turn it on ("turn on the picture check with C:\\path\\python.exe"; it needs a
   Python with OpenCV). SYNAPSE compares the viewport before and after a change and says what looks different and
