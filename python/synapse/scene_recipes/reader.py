@@ -689,10 +689,10 @@ def _authored(parm) -> str | None:
     # it is asked only when the text is one of Houdini's own curve functions.
     if _CURVE.match(raw):
         keys = parm.keyframes()
-        if len(keys) > 1:
+        if keys:    # one key too: its value is not in the raw text
             heads, codes = zip(*map(_key, keys))
             # Frames and values first: editing one key also moves the slopes next to it.
-            return "%d keys: %s. %s" % (len(keys), "; ".join(heads), "; ".join(codes))
+            return "%d key%s: %s. %s" % (len(keys), "s"[:len(keys) != 1], "; ".join(heads), "; ".join(codes))
     return raw
 
 

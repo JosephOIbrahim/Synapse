@@ -335,3 +335,37 @@ def test_a_node_that_cannot_cook_or_be_read_is_not_a_pass():
     hou.node(S + "mix").cook = cook
     result = next(r for r in reader.judge(hou, PLAN, {}) if r.check.kind == "no_errors")
     assert result.status == UNKNOWN and "/stage/mix could not be cooked" in result.found
+
+
+def test_an_edit_to_a_lone_key_is_seen():
+    class Key:
+        def __init__(self, value):
+            self._value = value
+
+        def frame(self):
+            return 1.0
+
+        def value(self):
+            return self._value
+
+        def asCode(self):
+            return "hkey = hou.Keyframe()\nhkey.setValue(%s)" % self._value
+
+    class Parm:
+        def __init__(self, value):
+            self._keys = (Key(value),)
+
+        def isAtDefault(self, **_kw):
+            return False
+
+        def parmTemplate(self):
+            raise AttributeError("not needed")
+
+        def rawValue(self):
+            return "bezier()"
+
+        def keyframes(self):
+            return self._keys
+
+    assert reader._authored(Parm(1.0)) != reader._authored(Parm(2.0))
+    assert reader._authored(Parm(2.0)).startswith("1 key: frame 1 = 2")
