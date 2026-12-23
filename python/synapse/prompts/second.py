@@ -37,8 +37,10 @@ SETUPS = {
     "open_saved_networks": ("open the list of saved networks", None, None),
     "open_updates": ("open the list of updates and alerts", None, None),
 }
-#: A second reading is no use for these, whatever the wording.
-_NEVER = frozenset(("it quotes someone", "the setups are switched off", "not one short request"))
+#: The reader left these lines alone on purpose, so no second reading may reopen them.
+_NEVER = ("it quotes someone", "the setups are switched off", "not one short request", "not on the stage", "so this may be an edit",
+          "it names a ", "it is about later", "the setup does not cover",
+          "not now:", "already done:", "an edit:", "another renderer:", "a render:", "a no:", "code:")
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["job", "thing", "place", "values"],
     "properties": {"job": {"type": "string", "enum": [NONE, *SETUPS]},
@@ -66,7 +68,7 @@ def worth(first: reader.Reading, line: str) -> bool:
     """Whether one more model call may help. Cheap: most chat never gets here."""
     if first.route == reader.ASK:
         return bool(first.asks or first.left) and not first.options and first.action in SETUPS
-    return first.route == reader.PASS and first.why not in _NEVER and reader.might(line) and len(line.split()) <= 45
+    return first.route == reader.PASS and not any(w in first.why for w in _NEVER) and reader.might(line) and len(line.split()) <= 45
 
 
 def request(line: str) -> tuple[str, str, dict]:
@@ -133,16 +135,18 @@ def _stated(given: Any, job: str, line: str) -> dict:
     return out
 
 
-def reading(answer: Any, line: str, world: World) -> "reader.Reading | None":
+def reading(answer: Any, line: str, world: World, first: "reader.Reading | None" = None) -> "reader.Reading | None":
     """The model's answer as a question for the artist, or None. It can never act."""
     if not isinstance(answer, dict) or answer.get("job") not in SETUPS:
         return None
     job = answer["job"]
+    if first is not None and first.action and first.action != job:
+        return None                                 # the rules placed it, so their job stands
     if (job == "repair_shader" and not world.faults or job.startswith("cache") and not world.caches
             or job in reader._FILL and not world.recipes):
         return None
     text = Text(line)
-    text.asked = text.low
+    text.asked = reader._parts(text)[0].strip() and reader._parts(text)[0] or text.low
     values, asks, options, left = {}, None, (), ()
     if job in reader._FILL:
         values, asks, options = reader._FILL[job](text, world)

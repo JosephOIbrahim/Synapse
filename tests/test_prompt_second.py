@@ -53,3 +53,14 @@ def test_a_value_counts_only_when_the_line_states_it():
     assert got.values["focal_length"] == 50.0                # the code's own reading wins
     got = second.reading({"job": "light_rig", "thing": None, "place": None, "values": {"rim": False}}, "light it", WORLD)
     assert "rim" not in got.values
+
+
+@pytest.mark.parametrize("line", ["make the key light warmer", "add a camera tomorrow", "don't scatter pebbles on the floor",
+                                  "render the chair in arnold with a new camera"])
+def test_a_line_the_rules_refused_on_purpose_is_never_reopened(line):
+    assert not second.worth(reader.read(line, WORLD), line)
+
+
+def test_the_model_can_not_replace_the_job_the_rules_found():
+    first = reader.Reading(reader.ASK, "camera", {}, "look_at")
+    assert second.reading({"job": "material", "thing": "the chair"}, "the chair please", WORLD, first) is None

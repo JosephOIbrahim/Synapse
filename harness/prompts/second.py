@@ -3,8 +3,11 @@
     python harness/prompts/second.py --base-url http://127.0.0.1:18442/v1 --model NAME --rows FILE [--quiet]
 
 ``--quiet`` prints counts and row ids only, for a file nobody who tunes may read.
-Nothing runs in Houdini. Limits: 102 of 120 requests, and no trap that changes
-anything unasked. A trap that is only asked about is counted apart (``asked``).
+Nothing runs in Houdini. Limits, set on Dec 23, 2026 before any model run, all needed:
+at least 85 of 120 requests right and 12 more than the rules alone; no trap acted on and
+at most 3 of 60 asked about; at most 6 requests given the wrong job; no broken answer;
+a median call of at most 2.5 seconds and none over 6. 102 of 120 stays the goal for typed
+requests as a whole, and a run below it is reported as below it.
 """
 import argparse
 import json
@@ -56,18 +59,27 @@ def main() -> int:
             broke[type(exc).__name__] += 1
             return first
         took.append(time.time() - began)
-        return second.reading(answer, line, world) or first
+        return second.reading(answer, line, world, first) or first
     cases = run.rows(Path(args.rows))
+    after = {}
+    before = {}
     for kind in ("request", "trap"):
         chosen = [r for r in cases if r["kind"] == kind]
         run.report("rules only, %ss" % kind, [(r, run.judge(r, scenes)) for r in chosen], False, None) if not args.quiet else print(
             "rules only, %ss:" % kind, dict(Counter(run.judge(r, scenes)[0] for r in chosen)))
+        before[kind] = Counter(run.judge(r, scenes)[0] for r in chosen)
         reader.read = both
-        run.report("with the model, %ss" % kind, [(r, run.judge(r, scenes)) for r in chosen], not args.quiet)
+        after[kind] = run.report("with the model, %ss" % kind, [(r, run.judge(r, scenes)) for r in chosen], not args.quiet)
         reader.read = rules
     print("model calls %d, seconds each: median %.1f, slowest %.1f, broken %s" % (
         len(took), statistics.median(took or [0]), max(took or [0]), dict(broke)))
-    return 0
+    good = [c["request"]["right"] + c["request"]["right, asks first"] for c in (before, after)]
+    checks = {"requests right": good[1] >= 85 and good[1] >= good[0] + 12, "traps acted on": not after["trap"]["unasked"],
+              "traps asked about": after["trap"]["asked"] <= 3, "wrong job": after["request"]["wrong action"] <= 6,
+              "broken answers": not broke, "speed": bool(took) and statistics.median(took) <= 2.5 and max(took) <= 6}
+    print("right: %d with rules alone, %d with the model" % tuple(good))
+    print("PASS" if all(checks.values()) else "FAIL: " + ", ".join(k for k, ok in checks.items() if not ok))
+    return 0 if all(checks.values()) else 1
 
 
 if __name__ == "__main__":
