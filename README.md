@@ -38,8 +38,6 @@
 
 Read the box below before you use a scene you care about.
 
-[![Play the SYNAPSE tool demonstration](assets/demo_v2_video_thumb.jpg)](https://vimeo.com/1225720538)
-
 [Watch the recorded demonstration on Vimeo](https://vimeo.com/1225720538)
 
 SYNAPSE does the work inside your Houdini scene through tools you can inspect, and what it builds stays yours to edit.
