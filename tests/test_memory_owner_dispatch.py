@@ -198,7 +198,11 @@ def test_registered_memory_tool_route_keeps_owner_work_on_main(
     # return it): both visits are owner work and both stay on main.
     # Then the notes: one by-type lookup for each of the three kinds.
     visits = 5 if tool_name == "synapse_recall" else 1
-    assert calls == [(expected_backend, threading.main_thread().ident)] * visits
+    expected = [expected_backend] * visits
+    if tool_name == "synapse_decide":
+        # Before the save: one look for the earlier decision it replaces.
+        expected.insert(0, "get_by_type")
+    assert calls == [(name, threading.main_thread().ident) for name in expected]
     assert augmentation == []
     if requests:
         assert requests[0].tier == MemoryTier.SHOW

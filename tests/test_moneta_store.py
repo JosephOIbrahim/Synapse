@@ -318,3 +318,15 @@ def test_embedder_swap_detectable():
     s2 = MonetaBackedStore(handle, HashEmbedder(dim=384))
     assert s2.embedder_id == "hash-ngram-v1-d384-n1_3"
     assert s1.embedder_id != s2.embedder_id
+
+
+def test_get_by_type_reads_every_record_of_that_type_and_no_other(tmp_path):
+    if not mr.moneta_available():
+        pytest.skip("Moneta not importable")
+    from synapse.memory.moneta_store import MonetaBackedStore
+    store = MonetaBackedStore.from_storage_dir(tmp_path, HashEmbedder(dim=16), dual_write_jsonl=False)
+    kept = Memory(content="Key at 2", memory_type=MemoryType.DECISION)
+    store.add(kept)
+    store.add(Memory(content='A note that says "decision"', memory_type=MemoryType.NOTE, tags=["decision"]))
+    assert [m.id for m in store.get_by_type(MemoryType.DECISION)] == [kept.id]
+    store.close()

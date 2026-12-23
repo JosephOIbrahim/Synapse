@@ -594,6 +594,7 @@ class SynapseBridge:
                 alternatives=alternatives,
                 tags=tags + ["ai_decision"],
                 tier=_scope_tier(scope),
+                targets=payload.get("targets"),
             )
         except Exception as exc:
             # A partial in-memory deposit is not a durable acknowledgement.
@@ -640,9 +641,33 @@ class SynapseBridge:
             "tier": memory.tier.value,
             "storage_dir": str(self._synapse.storage_dir),
         }
+        # Read from the words, so the artist can hear them back and correct them.
+        if memory.decided_by:
+            result["decided_by"] = memory.decided_by
+        old = self._synapse.store.get(memory.links[0].target_id) if memory.links else None
+        if old is not None:
+            result["replaces"] = {"id": old.id, "summary": old.summary, "date": _recall_date(old)}
         if warnings:
             result["warnings"] = warnings
         return result
+
+    def handle_decision_check(self, payload: Dict) -> Dict:
+        """The saved decisions that edits about to run would go against.
+
+        ``payload``: {"edits": [{"op": "set_parm", "node", "parm", "value"} or
+        {"op": "delete" | "bypass" | "rewire", "node"}]}. Reads only, never
+        blocks an edit and never raises: with no answer it reports no conflict
+        and says why under ``error``."""
+        if not self._synapse:
+            return {"conflicts": [], "error": "Memory not available"}
+        try:
+            found = self._synapse.decision_conflicts(payload.get("edits"))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Decision check failed: %s", exc)
+            return {"conflicts": [], "error": f"Decision check failed: {exc}"}
+        for row in found:
+            row["date"] = _stamp_date(row["date"])
+        return {"conflicts": found}
 
     def handle_memory_context(self, payload: Dict) -> Dict:
         """Handle context request -- now includes file-based scene memory."""
@@ -814,8 +839,16 @@ class SynapseBridge:
                 + "This is what was recorded on its date, not a check of the "
                 "scene as it is now. "
                 "Do not call another tool or change the scene for this question.")
+            if recalled[0].decided_by:
+                out["answer_rule"] += " It was decided by: %s." % recalled[0].decided_by
             others = [m for m in recalled[1:] if recall_replaces(recalled[0], m)]
-            if others:
+            newest = (self._synapse.replacement_of(recalled[0])
+                      if recalled[0].memory_type == MemoryType.DECISION else None)
+            if newest is not None and newest not in others:
+                out["answer_rule"] += (
+                    " A later decision replaced the first match. It is dated %s: \"%s\". "
+                    "Give that as the current one." % (_recall_date(newest), newest.summary))
+            elif others:
                 newer = [m for m in others if (m.created_at or "") > (recalled[0].created_at or "")]
                 out["answer_rule"] += (
                     " The first match is an earlier decision. A later one on the same "
@@ -836,8 +869,12 @@ def _recall_list_on() -> bool:
 def _recall_date(memory) -> str:
     """The artist's calendar day of a record, so "yesterday" and the date in
     the answer agree in the evening too, when the UTC day has moved on."""
-    day = local_day(memory.created_at or "")
-    return day.isoformat() if day else (memory.created_at or "").split("T")[0]
+    return _stamp_date(memory.created_at or "")
+
+
+def _stamp_date(created_at: str) -> str:
+    day = local_day(created_at)
+    return day.isoformat() if day else created_at.split("T")[0]
 
 
 # =============================================================================

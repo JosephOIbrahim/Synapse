@@ -136,6 +136,9 @@ class Memory:
     alternatives: List[str] = field(default_factory=list)  # decision: options considered
     status: str = ""                                       # task: started|completed|blocked
     ref_uri: str = ""                                      # reference: file / URL / asset
+    decided_by: str = ""                                   # decision: who, when the words say
+    # decision: the edits it is about, [{"node", "parm", "value"}] (decision_links)
+    targets: List[Dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self):
         # created_at MUST be defaulted before _generate_id(): the id hashes
@@ -187,7 +190,7 @@ class Memory:
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize to dictionary for JSON storage."""
-        return {
+        out = {
             "id": self.id,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -215,6 +218,12 @@ class Memory:
             "status": self.status,
             "ref_uri": self.ref_uri,
         }
+        # Written only when set, so a record without them keeps its exact bytes.
+        if self.decided_by:
+            out["decided_by"] = self.decided_by
+        if self.targets:
+            out["targets"] = self.targets
+        return out
 
     def to_json(self) -> str:
         """Serialize to JSON string."""
@@ -254,6 +263,8 @@ class Memory:
             alternatives=data.get("alternatives", []),
             status=data.get("status", ""),
             ref_uri=data.get("ref_uri", ""),
+            decided_by=data.get("decided_by", ""),
+            targets=data.get("targets", []),
         )
 
     @classmethod

@@ -1550,7 +1550,9 @@ class MonetaBackedStore:
 
     # -- enumerate (the one coupling to Moneta internals, centralized) ------
 
-    def _iter_memories(self, *, strict: bool = False) -> List[Memory]:
+    def _iter_memories(self, *, strict: bool = False, holding: str = "") -> List[Memory]:
+        # ``holding``: read only the payloads with this text in them. Parsing is
+        # the slow part, and a check that runs before each edit can't wait for it.
         # Snapshot the engine under the lock and return a list — NOT a generator.
         # A lazy generator would hold the lock across caller work (or until GC if
         # abandoned). Materializing the rows under the lock gives every read an
@@ -1561,6 +1563,8 @@ class MonetaBackedStore:
         # entire read — one bad entry must never hide every other memory.
         with self._lock:
             rows = list(self._handle.ecs.iter_rows())
+        if holding:
+            rows = [row for row in rows if holding in row.payload]
         result: List[Memory] = []
         for row in rows:
             try:
@@ -1753,7 +1757,8 @@ class MonetaBackedStore:
         )[:limit]
 
     def get_by_type(self, memory_type: MemoryType) -> List[Memory]:
-        return [m for m in self._iter_memories() if m.memory_type == memory_type]
+        return [m for m in self._iter_memories(holding=json.dumps(memory_type.value))
+                if m.memory_type == memory_type]
 
     def get_by_tag(self, tag: str) -> List[Memory]:
         # Raw, case-sensitive — matches search() tag semantics across stores.

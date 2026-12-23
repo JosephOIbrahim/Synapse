@@ -1,0 +1,122 @@
+[
+ {
+  "decision": "Shot 04 lens set to 35mm.",
+  "reasoning": "Mara (DP) decided it after the layout check.",
+  "who": "Mara (DP)",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 07 key light colour temperature 5600K.",
+  "reasoning": "Tomasz (lighting lead) saw the sky clipping on the monitor but did not pick a value.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 04 lens changed to 40mm from 35mm, approved by Ines (director).",
+  "reasoning": "",
+  "who": "Ines (director)",
+  "replaces": 0
+ },
+ {
+  "decision": "Shot 03 dune foreground sand scatter density 0.2.",
+  "reasoning": "Ruth (environment artist) suggested the range, nobody has signed it off.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 12 render samples 256.",
+  "reasoning": "Ruth (environment artist) wanted 512 for the dome, not applied.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 05 dust plume voxel size 0.1 m.",
+  "reasoning": "Dev (FX lead) owns the sim cache and will re-cache tonight.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 05 dust plume voxel size 0.05 m, replacing 0.1 m.",
+  "reasoning": "Dev (FX lead) suggested the finer grid; Kofi (lookdev supervisor) signed off.",
+  "who": "Kofi (lookdev supervisor)",
+  "replaces": 5
+ },
+ {
+  "decision": "Shot 11 night dome exposure +0.5 EV.",
+  "reasoning": "",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 09 camera dolly speed 0.6 m/s.",
+  "reasoning": "Lena (camera operator) wants 1.0 m/s, but that was not applied.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 12 dome paint roughness 0.35, picked by Idris (art director).",
+  "reasoning": "",
+  "who": "Idris (art director)",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 04 render samples 512.",
+  "reasoning": "Priya (render wrangler) suggested 256 for the preview pass; not applied to the final.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 04 frame range set to 1001-1096.",
+  "reasoning": "Yusuf (editor) locked it, says the tail is dead.",
+  "who": "Yusuf (editor)",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 05 dust plume voxel size 0.08 m, up from 0.05 m.",
+  "reasoning": "Dev (FX lead) asked for the cheaper cache; the director has not reviewed the plume.",
+  "who": "Dev (FX lead)",
+  "replaces": 6
+ },
+ {
+  "decision": "Shot 09 key light colour temperature 4200K.",
+  "reasoning": "Set by Tomasz (lighting lead).",
+  "who": "Tomasz (lighting lead)",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 14 night dome exposure +0.8 EV.",
+  "reasoning": "Lena suggested the number; Idris has not seen the shot.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 11 night dome exposure set to +0.3 EV, from +0.5.",
+  "reasoning": "Nour (producer) approved the dimmer sky.",
+  "who": "Nour (producer)",
+  "replaces": 7
+ },
+ {
+  "decision": "Shot 03 dune foreground sand scatter density 0.25, from 0.2.",
+  "reasoning": "Ruth (environment artist) wanted 0.35 for the foreground, not used.",
+  "who": "",
+  "replaces": 3
+ },
+ {
+  "decision": "Shot 12 dome paint roughness goes to 0.5 for the low sun.",
+  "reasoning": "Idris (art director) ruled it, the dome reads too shiny at 0.35.",
+  "who": "Idris (art director)",
+  "replaces": 9
+ },
+ {
+  "decision": "Shot 07 render samples 384.",
+  "reasoning": "Priya (render wrangler) noticed the noise at 256 and wants to review the final.",
+  "who": "",
+  "replaces": null
+ },
+ {
+  "decision": "Shot 09 key light colour temperature 3900K, from 4200K.",
+  "reasoning": "Tomasz (lighting lead) approved it once the sun dropped.",
+  "who": "Tomasz (lighting lead)",
+  "replaces": 13
+ }
+]

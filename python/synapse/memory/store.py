@@ -2185,6 +2185,8 @@ class SynapseMemory:
         alternatives: List[str] = None,
         status: str = "",
         ref_uri: str = "",
+        decided_by: str = "",
+        targets: List[Dict[str, Any]] = None,
         tier: MemoryTier = MemoryTier.SHOT,
         require_durable: bool = False,
     ) -> Memory:
@@ -2249,6 +2251,8 @@ class SynapseMemory:
             alternatives=alternatives or [],
             status=status,
             ref_uri=ref_uri,
+            decided_by=decided_by,
+            targets=targets or [],
         )
 
         # Add links
@@ -2295,16 +2299,22 @@ class SynapseMemory:
         alternatives: List[str] = None,
         tags: List[str] = None,
         tier: MemoryTier = MemoryTier.SHOT,
+        targets: List[Dict[str, Any]] = None,
     ) -> Memory:
         """
-        Record a decision with reasoning.
+        Record a decision with reasoning. Who made it and which earlier
+        decision it replaces are read from its words and its targets
+        (decision_links), and left empty when those don't say.
 
         Args:
             decision: What was decided
             reasoning: Why this was chosen
             alternatives: Other options considered
             tags: Categorical tags
+            targets: The edits it is about, [{"node", "parm", "value"}]
         """
+        from .decision_links import clean_targets, replaced_by, who_decided
+
         content_lines = [
             f"**Decision:** {decision}",
             f"**Reasoning:** {reasoning}"
@@ -2313,6 +2323,18 @@ class SynapseMemory:
             content_lines.append("**Alternatives Considered:**")
             for alt in alternatives:
                 content_lines.append(f"- {alt}")
+
+        targets = clean_targets(targets)
+        links = []
+        try:
+            old = replaced_by(
+                Memory(content="\n".join(content_lines), memory_type=MemoryType.DECISION,
+                       tier=tier, targets=targets),
+                self._decisions_in_reach(tier))
+            if old is not None:
+                links = [{"target_id": old.id, "type": LinkType.SUPERSEDES.value}]
+        except Exception:  # noqa: BLE001 -- the decision itself must still be saved
+            logger.warning("Could not look for the decision this one replaces", exc_info=True)
 
         return self.add(
             content="\n".join(content_lines),
@@ -2330,8 +2352,31 @@ class SynapseMemory:
             reasoning=reasoning,
             alternatives=alternatives or [],
             tier=tier,
+            decided_by=who_decided(decision, reasoning),
+            targets=targets,
+            links=links,
             require_durable=True,
         )
+
+    @_on_memory_main
+    def _decisions_in_reach(self, tier: Optional[MemoryTier] = None) -> List[Memory]:
+        """Every decision that applies here: this scene's own, and the project's."""
+        sources = self._scene_sources()
+        return [m for m in self.store.get_by_type(MemoryType.DECISION)
+                if (tier is None or m.tier == tier)
+                and (m.tier != MemoryTier.SHOT or self._belongs_to_scene(m, sources))]
+
+    @_on_memory_main
+    def decision_conflicts(self, edits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """The standing decisions that ``edits`` go against. Reads only."""
+        from .decision_links import conflicts
+        return conflicts(self._decisions_in_reach(), edits)
+
+    @_on_memory_main
+    def replacement_of(self, memory: Memory) -> Optional[Memory]:
+        """The later decision that says it replaces ``memory``, or None."""
+        return next((m for m in self._decisions_in_reach(memory.tier) for link in m.links
+                     if link.target_id == memory.id and link.link_type == LinkType.SUPERSEDES), None)
 
     def action(
         self,
