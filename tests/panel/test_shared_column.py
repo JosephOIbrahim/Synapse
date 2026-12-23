@@ -23,8 +23,10 @@ from synapse.panel.synapse_panel import SynapsePanel
 
 
 @pytest.fixture
-def panel():
+def panel(monkeypatch):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    # The gutters asserted below are the unscaled ones, whatever the host font.
+    monkeypatch.setattr(SynapsePanel, "_host_font_scale", lambda self: 1.0)
     widget = SynapsePanel()
     widget.setStyleSheet(qss.stylesheet())
     widget.show()
