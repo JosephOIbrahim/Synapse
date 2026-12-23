@@ -3090,7 +3090,7 @@ class SynapsePanel(QtWidgets.QWidget):
         helptxt = " Include help text." if self._hda_help.isChecked() else ""
         if self._send(
             "Build a %s HDA: %s. Use the houdini_hda_package tool, then show me "
-            "the node path and the promoted parameters.%s" % (ctx, prompt, helptxt)
+            "the node path and the promoted parameters.%s" % (ctx, prompt, helptxt), to_model=True
         ):
             self._hda_prompt.clear()
             self._set_direct_view("chat")
@@ -4087,22 +4087,26 @@ class SynapsePanel(QtWidgets.QWidget):
         self._input.parentWidget().setVisible(not listed)
         self._fit_composer_to_pane()
 
-    def _run_recipe(self, recipe_id, given, parent):
-        """Build the artist's pick. Same threading and refusals as the Spatial click."""
+    def _run_recipe(self, recipe_id, given, parent, prompted=False):
+        """Build the artist's pick. Same threading and refusals as the Spatial click.
+        ``prompted``: it was typed, so the chat answers and the list is not involved."""
         from synapse.panel import recipe_action, turn_revert
         worker = getattr(self, "_worker", None)
         why = (recipe_action.RUNNING if getattr(self, "_recipe_running", False) else
                recipe_action.BUSY if _ACTIVE_PANEL_WORKERS or getattr(self, "_spatial_running", False)
                or (worker is not None and worker.isRunning()) else None)
         if why:
-            self._recipe_picker.say(why)
+            (self._chat.append_system_message if prompted else self._recipe_picker.say)(why)
             return False
         self._hide_turn_receipt()
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
         self._turn_undo_after = None
         self._turn_revert_held = False
-        self._recipe_running = True
-        self._recipe_picker.set_building(True)
+        self._recipe_running, self._recipe_prompted = True, prompted
+        if prompted:
+            self._chat.append_system_message("Building.")
+        else:
+            self._recipe_picker.set_building(True)
         launch = getattr(self, "_recipe_launch", None) or _spatial_launch_default
         launch(lambda: self._recipe_worker(recipe_id, given, parent))
         return True
@@ -4128,9 +4132,11 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel.history_view import receipt_block
         self._recipe_running = False
         self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
-        self._recipe_picker.set_building(False)
+        prompted = getattr(self, "_recipe_prompted", False)
+        if not prompted:
+            self._recipe_picker.set_building(False)
         text, outcome, changed = recipe_action.outcome(recipe_id, parent, result, error)
-        if outcome == "refused":        # nothing was written: the fields stay, with the reason
+        if outcome == "refused" and not prompted:        # nothing was written: the fields stay, with the reason
             self._recipe_picker.say_refusal(result["receipt"])
             return
         self._chat.append_synapse_message(text, signed=recipe_action.SIGNED)
@@ -4263,7 +4269,14 @@ class SynapsePanel(QtWidgets.QWidget):
         return ("Another SYNAPSE panel in this Houdini is still running a task. "
                 "Wait for it to finish before starting another.")
 
-    def _send(self, text):
+    def _send(self, text, to_model=False):
+        """``to_model``: the text is already an instruction for the model, so
+        the prompt reader leaves it alone (panel/prompt_drive)."""
+        from synapse.panel import prompt_drive
+        if not to_model:
+            handled = prompt_drive.early(self, text)
+            if handled is not None:
+                return handled
         if (text or "").strip().lower() == "/render":
             self._open_render_workspace()
             return True
@@ -4321,6 +4334,10 @@ class SynapsePanel(QtWidgets.QWidget):
         if (text or "").strip().lower() in ("/restore-session", "/restore_session"):
             self._restore_previous_session()
             return True
+        # Whatever SYNAPSE can do itself, it does here, with no model turn.
+        handled = None if to_model else prompt_drive.take(self, text)
+        if handled is not None:
+            return handled
         if ClaudeWorker is None:
             self._chat.append_system_message("The chat worker is unavailable in this build.")
             return False

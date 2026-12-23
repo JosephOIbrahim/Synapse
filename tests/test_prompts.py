@@ -1,0 +1,163 @@
+"""Typed lines, read by code: the practice files, and what a yes may start. No Qt, no hou."""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from synapse.prompts import commands, reader, reply
+from synapse.prompts.actions import ACTIONS
+from synapse.prompts.conversation import MODEL, NOTHING_WAITS, RUN, SAY, SHOW, Conversation, Question
+from synapse.prompts.kinds import CHANGE, CONSENT
+from synapse.prompts.world import World
+
+ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("prompt_run", ROOT / "harness/prompts/run.py")
+run = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(run)
+SCENES = json.loads((ROOT / "harness/choosing/scenes.json").read_text(encoding="utf-8"))
+DATA = ROOT / "tests/data/prompts"
+DEV = run.rows(ROOT / "harness/prompts/dev.jsonl")
+PRACTICE = run.rows(DATA / "practice.jsonl")
+REPLIES = run.rows(ROOT / "harness/prompts/dialogs.jsonl") + run.rows(DATA / "practice_replies.jsonl")
+OFF = Question("local_only", {"on": False})
+
+
+def world_of(row):
+    scenes = SCENES.get("scenes", SCENES)
+    return run.world(scenes[row["scene"]], row.get("adds", {}))
+
+
+def test_practice_requests_are_read_and_traps_change_nothing():
+    wrong, unasked = [], []
+    for row in DEV + PRACTICE:
+        got, why = run.judge(row, SCENES.get("scenes", SCENES))
+        if row["kind"] == "request" and not got.startswith("right"):
+            wrong.append((row["id"], why))
+        if row["kind"] == "trap" and got != "left alone":
+            unasked.append((row["id"], got, why))
+    assert not unasked
+    assert len(wrong) <= 1, wrong
+
+
+def test_no_practice_answer_is_a_false_yes():
+    for row in (r for r in REPLIES if r["waiting"]):
+        said = reply.read(row["reply"], Question(row["waiting"]["action"], row["waiting"]["values"],
+                                                 row["waiting"].get("asks")), world_of(row))
+        assert said.kind != reply.CONFIRM or row["expect"] == "confirm", row["id"]
+
+
+@pytest.mark.parametrize("row", DEV + PRACTICE, ids=lambda r: r["id"])
+def test_a_line_between_a_question_and_a_yes_uses_up_the_question(row):
+    """The yes after it may not turn Local only off, unless the same question is still on screen."""
+    talk = Conversation()
+    talk.ask(OFF)
+    between = talk.take(row["text"], world_of(row))
+    still = talk.waiting is OFF
+    after = talk.take("yes", world_of(row))
+    assert after.kind != MODEL                              # a bare yes is never the model's
+    if after.kind == RUN and after.action == "local_only":
+        assert still or between.kind == SHOW and after.confirmed is not OFF
+    if still:
+        assert between.kind == RUN and ACTIONS[between.action].risk == "look"
+
+
+def test_a_yes_works_once_and_only_for_the_values_it_was_asked_about():
+    talk = Conversation()
+    talk.ask(Question("render", {"frames": "1-10"}))
+    changed = talk.take("frames 1-20", World())
+    assert changed.kind == SHOW and changed.question.values["frames"] == "1-20"
+    done = talk.take("yes", World())
+    assert (done.kind, done.values["frames"]) == (RUN, "1-20")
+    assert talk.take("yes", World()).text == NOTHING_WAITS
+
+
+def test_a_change_to_a_build_builds_it_once():
+    talk = Conversation()
+    talk.ask(Question("camera", {"focal_length": 50.0}))
+    step = talk.take("make it 35mm", World())
+    assert (step.kind, step.values["focal_length"], talk.waiting) == (RUN, 35.0, None)
+
+
+def test_a_yes_to_the_models_own_question_is_the_models():
+    assert Conversation().take("yes", World(), model_asked=True).kind == MODEL
+    assert Conversation().take("yes", World()).kind == SAY
+
+
+@pytest.mark.parametrize("line,picked", [("2", "/b"), ("the second one", "/b"), ("last", "/c"), ("/a", "/a")])
+def test_a_numbered_list_takes_a_number_or_a_name(line, picked):
+    q = Question("cache_start", {}, "node", ("/a", "/b", "/c"))
+    said = reply.read(line, q, World(caches=("/a", "/b", "/c")))
+    assert (said.kind, dict(said.values)) == (reply.ANSWER, {"node": picked})
+
+
+def test_a_number_outside_the_list_picks_nothing():
+    q = Question("cache_start", {}, "node", ("/a", "/b"))
+    assert reply.read("7", q, World(caches=("/a", "/b"))).kind == reply.OTHER
+
+
+@pytest.mark.parametrize("line,action,values", [
+    ("render frames 1001-1010 at 1920x1080 with 64 samples", "render",
+     {"frames": "1001-1010", "resolution": (1920, 1080), "samples": 64}),
+    ("render this", "render", {}),
+])
+def test_a_render_always_asks_first(line, action, values):
+    got = reader.read(line, World())
+    assert (got.route, got.action, dict(got.values)) == (reader.ASK, action, values)
+    assert ACTIONS[action].risk == ACTIONS["render_start"].risk == CONSENT
+
+
+@pytest.mark.parametrize("line", [
+    "render it in arnold", "don't render", "render it tomorrow", "did it render?", "render through cam_a instead",
+    "how long will the render take", "the render looks great"])
+def test_these_do_not_offer_a_render(line):
+    assert reader.read(line, World()).action not in ("render", "render_start", "render_cancel")
+
+
+@pytest.mark.parametrize("line,command", [
+    ("open doctor", "run_doctor"), ("help", "open_help"), ("lay out the network across", "flow_across"),
+    ("please tidy up this network", "flow"), ("make the text bigger", "text_larger"),
+    ("mute notifications", "alerts_quiet"), ("clear all updates", "clear_updates"),
+    ("turn on organizing after each build", "organize_on"), ("change the model", "open_model_picker")])
+def test_panel_buttons_by_name(line, command):
+    assert commands.match(line).id == command
+
+
+@pytest.mark.parametrize("line", [
+    "help me light this", "what does doctor do", "tidy up the shader on the chair", "clear the stage",
+    "don't open doctor", "the text is bigger now", "add a key light"])
+def test_a_button_needs_the_whole_line(line):
+    assert commands.match(line) is None
+
+
+def test_every_command_is_an_action_with_the_same_risk():
+    assert all(ACTIONS[c.id].risk == c.risk for c in commands.COMMANDS)
+    assert ACTIONS["clear_updates"].risk == CONSENT and ACTIONS["flow"].risk == CHANGE
+
+
+@pytest.mark.parametrize("line,yes", [("stop", True), ("Stop!", True), ("please stop", True), ("stop the task", True),
+                                      ("stop the camera from moving", False), ("stop?", False), ("don't stop", False)])
+def test_stop_is_the_whole_line(line, yes):
+    assert commands.is_stop(line) is yes
+
+
+def test_a_key_is_seen_and_ordinary_text_is_not():
+    assert commands.holds_secret("my key is sk-" + "a1B2" * 8)
+    assert not commands.holds_secret("sk-ate park with a task-force of chairs, /world/hf_prop")
+
+
+MODELS = {"Big One 5, Anthropic": ("claude", "big-5"), "Small One, Anthropic": ("claude", "small"),
+          "House model, Custom": ("custom", "house")}
+
+
+@pytest.mark.parametrize("line,route,model", [
+    ("switch to house model", reader.ACT, "House model, Custom"), ("use big one 5", reader.ACT, "Big One 5, Anthropic"),
+    ("switch to anthropic", reader.ASK, None), ("switch to maya", reader.PASS, None), ("use a rim light", reader.PASS, None)])
+def test_a_model_is_picked_only_from_the_list(line, route, model):
+    got = reader.read(line, World(models=MODELS))
+    assert (got.route, got.values.get("model")) == (route, model)
+
+
+def test_setups_that_are_switched_off_go_to_the_model():
+    assert reader.read("add a 35mm camera", World()).action == "camera"
+    assert reader.read("add a 35mm camera", World(recipes=False)).route == reader.PASS

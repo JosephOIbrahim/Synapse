@@ -1,0 +1,229 @@
+"""Renders by prompt: prepare, start, cancel, progress.
+
+It drives the Render window's own model and requests, with the window closed or open, so
+both show the same render. Two yeses: one to prepare, one to start. The second is bound to
+the prepared plan (its request id and digest) and nothing else can use it.
+"""
+from __future__ import annotations
+
+import logging
+import ntpath
+
+try:
+    from PySide6 import QtCore
+except ImportError:  # pragma: no cover
+    from PySide2 import QtCore
+
+from synapse.panel.render_presenter import POLL_STATES, job_presentation, prepared_summary
+from synapse.prompts.conversation import Question
+
+logger = logging.getLogger(__name__)
+
+WAIT = "The last render request is still being answered. Try again in a moment."
+NONE = "I don't see a render that is running or prepared."
+_LIVE = POLL_STATES | {"prepared"}
+
+
+class PromptedRender(QtCore.QObject):
+    FIRST_MS, LONGEST_MS = 2000, 15000
+
+    def __init__(self, panel):
+        super().__init__(panel if isinstance(panel, QtCore.QObject) else None)
+        self._panel, self._need, self._then, self._following = panel, set(), None, None
+        self._timer = QtCore.QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._look)
+
+    # -- small parts --------------------------------------------------------------
+    @property
+    def _window(self):
+        window = getattr(self._panel, "_render_workspace_dialog", None)
+        if window is None:
+            from synapse.panel.render_workspace import RenderWorkspaceDialog
+            window = self._panel._render_workspace_dialog = RenderWorkspaceDialog(self._panel)
+        if getattr(self, "_wired", None) is not window:
+            window.responded.connect(self._responded)
+            self._wired = window
+        return window
+
+    def _say(self, words):
+        self._panel._chat.append_system_message(words)
+
+    def _ask(self, question, plan):
+        """A question that arrives by itself never lands under a line being typed."""
+        from synapse.panel import prompt_drive
+        if prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+            self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
+        else:
+            prompt_drive.ask(self._panel, question, plan)
+
+    def _after(self, kinds, then):
+        """Run ``then`` when every named request has been answered."""
+        self._need, self._then = set(kinds), then
+
+    def _responded(self, kind):
+        self._need.discard(kind)
+        if self._then is not None and not self._need:
+            then, self._then = self._then, None
+            then()
+
+    def _state(self):
+        model = self._window._model
+        return job_presentation(model.job, observation_note=model.observation_note)
+
+    # -- prepare --------------------------------------------------------------------
+    def plan(self, values) -> str:
+        form = dict(self._window._model.form)
+        width, height = values.get("resolution") or (form["width"], form["height"])
+        return ("Prepare a render? %s at %dx%d, %s samples. This copies the saved scene and checks it. "
+                "Nothing renders until you say yes a second time." % (
+                    "Frames %s" % values["frames"] if values.get("frames") else "The scene's own frame range",
+                    width, height, values.get("samples", form["samples"])))
+
+    def prepare(self, values) -> bool:
+        window = self._window
+        if window._model.pending or self._then is not None:
+            self._say(WAIT)
+            return True
+        window._new_render() if window._model.job else None
+        self._say("Checking the saved scene.")
+        self._after(("capabilities", "inspect"), lambda: self._prepare(values))
+        window._call("capabilities", "synapse_farm_capabilities", {})
+        window._inspect(force=True)
+        return True
+
+    def _prepare(self, values):
+        window, model = self._window, self._window._model
+        given = {k: values[k] for k in ("frames", "samples") if values.get(k)}
+        if values.get("resolution"):
+            given["width"], given["height"] = values["resolution"]
+        model.edit(given)
+        window._write_form()
+        if window._unsaved:
+            self._say("The render was not prepared. %s" % (
+                window._inspection_note or "Save the scene first, then ask again."))
+            return
+        self._after(("prepare",), self._prepared)
+        window._primary_action()
+        if not model.pending and self._then is not None:
+            self._then = None
+            self._say("The render was not prepared. %s" % (model.observation_note or "Open the Render window to see why."))
+
+    def _prepared(self):
+        ready = self.ready_question()
+        if ready is not None:
+            self._ask(*ready)
+        elif self._window._model.job and self._window._model.job.get("state") in POLL_STATES:
+            self._follow()
+        else:
+            self._tell()
+
+    # -- start ------------------------------------------------------------------------
+    def ready_question(self):
+        """``(question, plan)`` for the prepared render, or None."""
+        window = getattr(self._panel, "_render_workspace_dialog", None)
+        if window is None or not window._model.can_submit:
+            return None
+        job = window._model.job
+        return Question("render_start", {"request_id": job["request_id"], "digest": job["digest"]}), self.start_plan()
+
+    def start_plan(self) -> str:
+        return prepared_summary(self._window._model.job) + "\n\nStart rendering?"
+
+    def start(self, values) -> bool:
+        window, job = self._window, self._window._model.job or {}
+        if not window._model.can_submit or (job.get("request_id"), job.get("digest")) != (
+                values.get("request_id"), values.get("digest")):
+            self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
+            return True
+        self._after(("submit",), self._started)
+        window._primary_action()
+        return True
+
+    def _started(self):
+        self._tell()
+        self._follow()
+
+    # -- progress ------------------------------------------------------------------------
+    def _tell(self):
+        now = self._state()
+        lines = [now["title"], now["note"]]
+        if now["verified"] is not None and now["total"] and now["state"] not in ("prepared", "complete"):
+            lines.append("%d of %d frames verified." % (now["verified"], now["total"]))
+        self._say("\n".join(line for line in lines if line))
+
+    def _follow(self):
+        self._following = (self._window._model.job or {}).get("request_id")
+        self._timer.start(self.FIRST_MS)
+
+    def _look(self):
+        """Ask how the render is going, less often each time, until it ends."""
+        model = self._window._model
+        job = model.job or {}
+        if self._following is None or job.get("request_id") != self._following:
+            return
+        if job.get("state") in POLL_STATES:
+            if not model.pending:
+                self._window._call("job", "synapse_farm_job", {"request_id": self._following})
+            self._timer.start(min(self.LONGEST_MS, max(self.FIRST_MS, int(self._timer.interval() * 1.3))))
+            return
+        self._following = None
+        self._prepared() if job.get("state") == "prepared" else self._tell()
+
+    def _jobs(self, then) -> bool:
+        window = self._window
+        if window._model.pending or self._then is not None:
+            self._say(WAIT)
+            return True
+        self._after(("jobs",), then)
+        window._call("jobs", "synapse_farm_jobs", {"limit": 20})
+        return True
+
+    def _live(self) -> dict:
+        """Renders that have not ended, by a name an artist can tell apart."""
+        out = {}
+        for job in sorted(self._window._model.jobs.values(), key=lambda j: str(j.get("updated_at") or ""), reverse=True):
+            if job.get("state") in _LIVE:
+                plan = job.get("plan") if isinstance(job.get("plan"), dict) else {}
+                name = "%s, %s, %s" % (ntpath.basename(str(plan.get("source_hip") or "Render")),
+                                       str(job["state"]).replace("_", " "), job["request_id"][:6])
+                out[name] = job["request_id"]
+        return out
+
+    def status(self, _values) -> bool:
+        def told():
+            live = self._live()
+            if not live:
+                self._say(NONE)
+                return
+            self._select(next(iter(live.values())), self._tell)
+        return self._jobs(told)
+
+    def _select(self, request_id, then):
+        window = self._window
+        if (window._model.job or {}).get("request_id") != request_id:
+            window._model.select_job(request_id)
+            window._write_form()
+        self._after(("job",), then)
+        window._call("job", "synapse_farm_job", {"request_id": request_id})
+
+    # -- cancel ---------------------------------------------------------------------------
+    def cancel(self, values) -> bool:
+        """The only render that has not ended stops at once. With more, it asks which."""
+        def chosen():
+            from synapse.panel import prompt_drive
+            live = self._live()
+            if values.get("job") in live or len(live) == 1:
+                self._select(live.get(values.get("job")) or next(iter(live.values())), self._stop)
+            elif live:
+                prompt_drive.ask(self._panel, Question("render_cancel", {}, "job", tuple(live)))
+            else:
+                self._say(NONE)
+        return self._jobs(chosen)
+
+    def _stop(self):
+        if not self._state()["can_cancel"]:
+            self._tell()
+            return
+        self._after(("cancel",), self._started)
+        self._window._cancel()

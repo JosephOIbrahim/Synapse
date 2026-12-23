@@ -122,6 +122,7 @@ def _destination_for_scene(path):
 class RenderWorkspaceDialog(QtWidgets.QDialog):
     _received = QtCore.Signal(object)
     job_changed = QtCore.Signal(dict)
+    responded = QtCore.Signal(str)      # a request of this kind was answered, or failed
 
     def __init__(self, parent=None, *, transport_factory=None):
         super().__init__(parent)
@@ -422,6 +423,10 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
 
     @QtCore.Slot(object)
     def _on_response(self, envelope):
+        self._take_response(envelope)
+        self.responded.emit(envelope[0]["kind"])
+
+    def _take_response(self, envelope):
         context, succeeded, response = envelope
         kind = context["kind"]
         self._inflight.discard(kind)

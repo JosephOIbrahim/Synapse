@@ -22,6 +22,8 @@ class World:
     running: tuple[str, ...] = ()               # the ones writing now
     faults: Mapping[str, str] = field(default_factory=dict)      # texture node -> what is wrong
     read: bool = True
+    recipes: bool = True                        # the setups are switched on
+    models: Mapping[str, tuple[str, str]] = field(default_factory=dict)    # name shown -> (provider, id)
 
     @property
     def on_stage(self) -> bool:

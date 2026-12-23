@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import words
+from . import commands, words
 from .actions import ACTIONS, CONSENT
 from .words import Text
 from .world import World
@@ -296,6 +296,62 @@ def _consent(text: Text, world: World) -> Reading | None:
             return Reading(ASK, "cache_start", {"node": near[0]})
         return Reading(ASK, "cache_start", {}, asks="node", options=near)
     return None
+
+
+_TO_MODEL = re.compile(r"(?:switch|change|go|move|swap)(?: the model| models| engines?)? (?:back )?to (?:the )?(.+?)(?: model| engine)?|"
+                       r"(?:use|pick|choose|select|try) (?:the )?(.+?)(?: model| engine)?(?: (?:for the next|from now).*)?")
+
+
+def _pick_model(text: Text, world: World) -> Reading | None:
+    """A model by its name, and only one the panel lists. Its permission step is unchanged."""
+    said = _TO_MODEL.fullmatch(commands.plain(text.said))
+    if not said or not world.models:
+        return None
+    wanted = set(re.findall(r"[a-z]+|\d+", next(g for g in said.groups() if g)))
+    near = tuple(name for name in world.models
+                 if wanted and wanted <= set(re.findall(r"[a-z]+|\d+", (name + " " + world.models[name][1]).lower())))
+    if len(near) == 1:
+        return Reading(ACT, "pick_model", {"model": near[0]})
+    return Reading(ASK, "pick_model", {}, asks="model", options=near[:9]) if near else None
+
+
+_RENDER = re.compile(
+    r"\brender\b(?!er|ing)(?![- ]?(?:settings?|setup|workspace|window|node|rop|region|view|stats|farm settings|delegate|engine|pass|passes))")
+_FRAMES = re.compile(r"\bframes? (\d+)(?:\s*(?:-|to|through|thru|until)\s*(\d+))?\b|\b(\d+)\s*(?:-|to)\s*(\d+)\b(?!\s*mm)")
+
+
+def _render(text: Text, world: World) -> Reading | None:
+    """A render always asks, twice: once to prepare it, once to start it."""
+    low = text.low
+    if re.search(r"\b(?:cancel|stop|kill|abort) (?:the |this |my |that )?(?:render|rendering)\b", low) and not is_question(low):
+        return None if _NOT.search(re.sub(r"\bstop\b", "", low)) or _LATER.search(low) else Reading(ACT, "render_cancel")
+    if re.search(r"\b(?:render|rendering)\b", low) and re.search(
+            r"\bhow (?:far|long|is|are)\b|\bhow's\b|\b(?:progress|status|percent|eta)\b|\b(?:is|has)\b.*\b(?:done|finished|running)\b", low) and \
+            not re.search(r"\bwould|\bwill\b|\bsettings\b|\btake\b", low):
+        return Reading(ACT, "render_status")
+    if not _RENDER.search(low) or is_question(low) or _LATER.search(low) or _DONE.search(low) or _OPINION.search(low) or "instead" in low:
+        return None
+    if _NOT.search(low) or _RENDERERS.search(low) or _EDITS.search(low):
+        return None
+    asks = re.match(r"\W*(?:(?:hey|ok|okay|please|pls|now|and|so|let's|lets|go ahead and|can you|could you|can we|just|quick|i want to|"
+                    r"i'd like to|i need to|do|give me|start|kick off|launch|run|fire off|make|a|an|the|quick|test|draft|preview|final)[ ,]+)*render\b", low)
+    if not asks:
+        return None
+    values: dict[str, Any] = {}
+    size = words.size(text)
+    if size:
+        values["resolution"] = size
+    samples = text.take(r"\b(\d+) samples\b|\bsamples (?:at |of |to )?(\d+)\b")
+    if samples:
+        values["samples"] = int(samples.group(1) or samples.group(2))
+    span = _FRAMES.search(text.low)
+    if span:
+        text.mark(*span.span())
+        first, last = span.group(1) or span.group(3), span.group(2) or span.group(4)
+        values["frames"] = first if last is None else "%s-%s" % (first, last)
+    text.take_all(r"\b(?:render|current|frames?|karma|xpu|cpu|shot|scene|stage|this|start|kick|run|quick|test|draft|preview|final|cam|camera|from|through)\b")
+    left = text.left()
+    return None if len(left) > _MOST_LEFT else Reading(ASK, "render", values, left=left)
 
 
 # -- the actions that change the scene -------------------------------------------------
@@ -777,11 +833,32 @@ def read(line: str, world: World) -> Reading:
     text = Text(line)
     if _QUOTE.search(text.said):
         return _pass("it quotes someone")
-    for step in (_repair, _consent, _look):
+    command = commands.match(line)
+    if command:
+        return Reading(ASK if command.risk == CONSENT else ACT, command.id)
+    for step in (_pick_model, _repair, _consent, _render, _look):
         reading = step(Text(line), world)
         if reading:
             return reading
-    return _change(text, world)
+    reading = _change(text, world)
+    if reading.action and not world.recipes:
+        return _pass("the setups are switched off")
+    return reading
+
+
+_MIGHT = re.compile(
+    "|".join("(?:%s)" % part for part in (
+        *(cue for _, cue in _CUES), *(about for _, about, _ in _LOOKS), _CACHE, r"\brender", r"\bhda\b|\botl\b|\bdigital asset\b",
+        r"\blocal[- ]?(?:only|mode)\b|\b(?:machine|computer|workstation|pc|offline)\b", r"\b(?:fix|repair|correct|resolve|mend|patch)\b",
+        r"\b(?:stage|lops?|solaris)\b", r"(?<![\w/])/(?:obj|stage|world)\b",
+        r"\b\d+ (?:\w+ ){1,3}(?:on|onto|over|across|around)\b", r"\blight\b.*\brig\b")))
+
+
+def might(line: str) -> bool:
+    """Whether reading the scene for this line could matter. Cheap, and errs to yes."""
+    low = words.norm(line or "").lower()
+    return 0 < len(low) <= _LONGEST and bool(
+        _MIGHT.search(low) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

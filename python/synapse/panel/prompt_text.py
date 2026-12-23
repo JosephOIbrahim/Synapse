@@ -1,0 +1,67 @@
+"""The words a prompt gets back: the question on screen, and how to answer it. No Qt, no hou."""
+from __future__ import annotations
+
+from synapse.panel.recipe_action import FIELDS, SUMMARIES
+from synapse.prompts.actions import ACTIONS
+from synapse.prompts.conversation import Question
+
+SIGNED = "SYNAPSE · no model request"
+YES_NO = "Type yes or no."
+CHANGES = "Type yes or no, or change a value, such as \u201c%s\u201d."
+_EXAMPLE = {"camera": "35mm", "karma_settings": "1280x720", "material": "roughness 0.4", "light_rig": "no rim",
+            "scatter_copies": "50 copies", "sop_import": "put it at /world/rock", "render": "frames 1-10"}
+_SENTENCES = {
+    "clear_updates": "Clear every finished update from the list? They can't be brought back.",
+    "cache_stop": "Stop caching %(node)s? Frames already written stay on disk.",
+}
+
+
+def shown(value) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (tuple, list)):
+        return ("%dx%d" % tuple(value) if len(value) == 2 else ", ".join("%g" % v for v in value))
+    return "%g" % value if isinstance(value, float) else str(value)
+
+
+def label(action: str, slot: str) -> str:
+    field = FIELDS.get(action, {}).get(slot)
+    return field[0].split(",")[0] if field else slot.replace("_", " ").capitalize()
+
+
+def _choose(q: Question) -> str:
+    ask = {"node": "Which node?", "model": "Which model?", "job": "Which render?"}.get(
+        q.asks, "%s: which one?" % label(q.action, q.asks))
+    if not q.options:
+        return ask + " Type its name or path."
+    return "\n".join([ask, *("%d. %s" % (i, o) for i, o in enumerate(q.options, 1)), "", "Type its number or name."])
+
+
+def question(q: Question, plan: str = "") -> str:
+    """``plan`` is what the thing itself says it would do, when it can say."""
+    title = ACTIONS[q.action].title
+    lines = ["**%s**" % title]
+    told = ["%s: %s" % (label(q.action, slot), shown(q.values[slot]))
+            for slot in ACTIONS[q.action].slots if slot in q.values and slot not in ("request_id", "digest", "on")]
+    if q.asks:
+        lines += [*told, _choose(q)]
+    elif plan:
+        lines.append(plan)
+    elif q.action in _SENTENCES:
+        lines.append(_SENTENCES[q.action] % q.values)
+    else:
+        lines += [SUMMARIES.get(q.action, ""), *told, "Build this?" if ACTIONS[q.action].recipe else "Do this?"]
+    if q.left:
+        lines.append("Not used: %s." % ", ".join("\u201c%s\u201d" % w for w in q.left))
+    if not q.asks:
+        lines.append(CHANGES % _EXAMPLE[q.action] if q.action in _EXAMPLE else YES_NO)
+    return "\n\n".join("\n".join(part.rstrip() for part in line.splitlines()) for line in lines if line)
+
+
+def set_aside(q: Question) -> str:
+    return "Set aside: %s. Nothing was changed. Ask again if you still want it." % ACTIONS[q.action].title
+
+
+def local_only(on: bool) -> str:
+    return ("Turn Local only off? SYNAPSE then asks before it sends project content to another service, "
+            "unless Project rules already allow that model." if not on else "Turn Local only on?")

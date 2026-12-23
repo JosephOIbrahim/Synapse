@@ -188,6 +188,16 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
         res = words.size(text)
         if res:
             out["resolution"] = res
+    if "samples" in have:
+        many = text.take(r"\b(\d+) samples\b|\bsamples (?:at |of |to )?(\d+)\b")
+        if many:
+            out["samples"] = int(many.group(1) or many.group(2))
+    if "frames" in have:
+        span = reader._FRAMES.search(text.low)
+        if span:
+            text.mark(*span.span())
+            first, last = span.group(1) or span.group(3), span.group(2) or span.group(4)
+            out["frames"] = first if last is None else "%s-%s" % (first, last)
     if "engine" in have:
         engine = words.engine(text)
         if engine:
@@ -243,6 +253,20 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
     return out, options
 
 
+_NTH = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4, "last": 0}
+
+
+def _nth(low: str, options: tuple[str, ...]) -> str | None:
+    """"2", "the second one": a place in the numbered list on screen."""
+    said = re.fullmatch(r"\W*(?:(?:number|option|the|no\.?|#) ?)*(\d|first|1st|second|2nd|third|3rd|fourth|4th|last)(?: one| option)?"
+                        r"(?: please| pls)?\W*", low)
+    if not said or not options:
+        return None
+    at = _NTH.get(said.group(1), said.group(1))
+    at = len(options) if at == 0 else int(at)
+    return options[at - 1] if 1 <= at <= len(options) else None
+
+
 def _all_yes(low: str) -> bool:
     said = re.findall(r"[a-z0-9']+", low)
     return bool(said) and bool(_YES_CORE.search(low)) and all(w in _YES or w in _YES_FILL for w in said)
@@ -277,6 +301,10 @@ def read(line: str, waiting, world: World) -> Reply:
     if re.match(r"\W*(?:no thanks|no thank you|sorry,? wrong|wrong button|my mistake|no,? let it)\b", low) or re.search(
             r"[.!,] ?no[ .!]*$|\brather (?:you )?(?:didn't|not)\b|\bnot today\b|\bnot (?:right )?now\b", low):
         return Reply(CANCEL)
+    if waiting.asks and waiting.options:
+        picked = _nth(low, waiting.options) or next((o for o in waiting.options if o.lower() == low.strip(" .!")), None)
+        if picked:
+            return Reply(ANSWER, {waiting.asks: picked})
     changed, options = _values(text, waiting, world)
     same = {k for k, v in changed.items() if waiting.values.get(k) == v}
     changed = {k: v for k, v in changed.items() if waiting.values.get(k) != v or k == waiting.asks}

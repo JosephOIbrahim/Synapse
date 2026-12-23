@@ -1,18 +1,11 @@
-"""Every action a prompt can start.
-
-``risk`` decides what a clear request does:
-
-``look``     reads or opens something: runs at once
-``tighten``  makes SYNAPSE do or send less: runs at once
-``change``   edits the scene in one undo step: runs at once when nothing is left unclear
-``consent``  writes files, loosens privacy, or stops work: always asks, and needs a typed yes
-"""
+"""Every action a prompt can start. ``risk`` (see ``kinds``) decides what a clear request does."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-LOOK, TIGHTEN, CHANGE, CONSENT = "look", "tighten", "change", "consent"
+from .commands import COMMANDS
+from .kinds import CHANGE, CONSENT, LOOK, TIGHTEN
 
 
 @dataclass(frozen=True)
@@ -55,5 +48,11 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("cache_start", "Write a cache", CONSENT, ("node",), ("node",)),
     Action("cache_stop", "Stop a cache", CONSENT, ("node",), ("node",)),
     Action("cache_mode", "Cache mode", CONSENT, ("node", "mode"), ("mode",)),
+    Action("render", "Render", CONSENT, ("frames", "resolution", "samples")),
+    Action("render_start", "Start the render", CONSENT, ("request_id", "digest")),
+    Action("render_cancel", "Cancel the render", TIGHTEN, ("job",)),
+    Action("pick_model", "Model", CHANGE, ("model",), ("model",)),
+    Action("render_status", "Render progress", LOOK),
     Action("local_only", "Local only", CONSENT, ("on",), ("on",)),
+    *(Action(c.id, c.title, c.risk) for c in COMMANDS),
 )}

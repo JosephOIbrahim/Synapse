@@ -1,0 +1,312 @@
+"""A typed line through the real panel: what runs, what asks, and what the model gets."""
+import pytest
+
+from test_panel_faces import _HAVE_QT, _make_panel
+from test_render_workspace import record
+
+if not _HAVE_QT:
+    pytestmark = pytest.mark.skip(reason="PySide unavailable")
+
+from synapse.prompts.world import World  # noqa: E402
+from synapse.scene_recipes.names import NODE, PRIM, Known  # noqa: E402
+
+STAGE = World((Known("/world/chair", "Mesh", PRIM), Known("/world/lamp", "Mesh", PRIM),
+               Known("/obj/sim/filecache1", "filecache::2.0", NODE)), caches=("/obj/sim/filecache1",))
+
+
+class Worker:
+    def __init__(self):
+        self.aborted = False
+
+    def isRunning(self):
+        return True
+
+    def abort(self):
+        self.aborted = True
+
+
+@pytest.fixture
+def panel(monkeypatch):
+    from synapse.panel import prompt_drive, synapse_panel
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
+    monkeypatch.delenv("SYNAPSE_PROMPTS", raising=False)
+    p = _make_panel()
+    p.world, p.to_model, p.said, p.built, p.local = STAGE, [], [], [], []
+    monkeypatch.setattr(prompt_drive, "_world", lambda panel, line: panel.world)
+    monkeypatch.setattr(synapse_panel, "ClaudeWorker", None)        # the ordinary turn stops there
+    monkeypatch.setattr(p._chat, "append_system_message", p.said.append)
+    monkeypatch.setattr(p._chat, "append_synapse_message", lambda text, signed=None: p.said.append(text))
+    monkeypatch.setattr(p, "_run_recipe", lambda rid, given, parent, prompted=False:
+                        p.built.append((rid, given, parent, prompted)) or True)
+    monkeypatch.setattr(p, "_set_local_only", p.local.append)
+    monkeypatch.setattr(p, "_local_only_state", lambda: (True, True, ""))
+    p._messages[:] = []
+    yield p
+    p.deleteLater()
+
+
+NO_MODEL = "The chat worker is unavailable in this build."
+
+
+def test_a_clear_request_builds_without_the_model(panel):
+    assert panel._send("add a 35mm camera on the chair") is True
+    assert panel.built == [("camera", {"focal_length": 35.0, "look_at": "/world/chair"}, "/stage", True)]
+    assert NO_MODEL not in panel.said
+
+
+def test_an_ordinary_line_still_goes_to_the_model(panel):
+    assert panel._send("why is my chair so dark?") is False
+    assert panel.said == [NO_MODEL] and not panel.built
+
+
+def test_local_only_off_needs_the_yes_that_was_asked_for(panel):
+    panel._send("turn off local only")
+    assert panel.local == [] and "Turn Local only off?" in panel.said[-1]
+    panel._send("why is my chair so dark?")
+    assert any(s.startswith("Set aside: Local only") for s in panel.said)
+    panel._send("yes")
+    assert panel.local == []
+    panel._send("turn off local only")
+    panel._send("yes")
+    assert panel.local == [False]
+
+
+def test_a_look_keeps_the_question_and_shows_it_again(panel, monkeypatch):
+    monkeypatch.setattr(panel, "_open_doctor", lambda: panel.said.append("doctor"))
+    panel._send("turn off local only")
+    asked = panel.said[-1]
+    panel._send("open doctor")
+    assert "doctor" in panel.said and panel.said[-1] == asked
+    panel._send("yes")
+    assert panel.local == [False]
+
+
+def test_a_new_scene_file_drops_the_question(panel, monkeypatch):
+    from synapse.panel import prompt_drive
+    panel._send("turn off local only")
+    monkeypatch.setattr(prompt_drive, "_hip", lambda: "/shots/other.hip")
+    panel._send("yes")
+    assert panel.local == [] and prompt_drive.MOVED in panel.said
+
+
+def test_stop_and_sending_less_work_while_a_task_runs(panel, monkeypatch):
+    from synapse.panel import synapse_panel
+    worker = panel._worker = Worker()
+    monkeypatch.setattr(synapse_panel, "_ACTIVE_PANEL_WORKERS", {worker})
+    monkeypatch.setattr(panel, "_local_only_state", lambda: (False, True, ""))
+    assert panel._send("turn on local only") is True and panel.local == [True]
+    assert panel._send("add a 35mm camera") is False and not panel.built
+    assert panel._send("turn off local only") is False and panel.local == [True]
+    assert panel._send("stop") is True and worker.aborted
+    panel._worker = None
+
+
+def test_stop_with_nothing_running_says_so(panel):
+    assert panel._send("stop") is True and panel.said[-1] == "Nothing is running."
+
+
+def test_a_key_is_neither_sent_nor_shown_nor_kept(panel):
+    key = "sk-" + "a1B2" * 8
+    assert panel._send("use " + key) is False
+    assert not any(key in s for s in panel.said) and panel._messages == []
+
+
+def test_the_switch_turns_prompts_off(panel, monkeypatch):
+    monkeypatch.setenv("SYNAPSE_PROMPTS", "0")
+    assert panel._send("add a 35mm camera") is False and panel.said == [NO_MODEL]
+
+
+def test_a_cache_is_written_only_after_yes_and_asks_again_if_it_changed(panel, monkeypatch):
+    from synapse.sims import cache_control
+    started, state = [], ["needs_yes", "running"]
+    monkeypatch.setattr(cache_control, "run_automatic", lambda node: {"state": "needs_yes", "says": "Cache it? PLAN"})
+    monkeypatch.setattr(cache_control, "start", lambda node, confirmed: started.append(confirmed) or
+                        {"state": state[len(started) - 1], "says": "says %d" % len(started)})
+    panel._send("cache the sim")
+    assert started == [] and "PLAN" in panel.said[-1]
+    panel._send("yes")
+    assert started == [True] and "says 1" in panel.said[-1]          # the plan changed: asked again
+    panel._send("yes")
+    assert started == [True, True] and panel.said[-1] == "says 2"
+    panel._send("yes")
+    assert len(started) == 2
+
+
+def test_a_shader_repair_runs_the_button_free_tool_once(panel):
+    from dataclasses import replace
+    panel.world = replace(STAGE, faults={"/stage/mat/rough_map": "read as color"},
+                          things=(*STAGE.things, Known("/stage/mat/rough_map", "mtlximage", NODE)))
+    calls = []
+    panel._spatial_launch = lambda work: work()
+    panel._spatial_run_on_main = lambda fn: fn()
+    panel._repair_call = lambda node: calls.append(node) or ({"fault": "read as color", "repair_note": "Checked again."}, None)
+    assert panel._send("fix the rough_map") is True
+    assert calls == ["/stage/mat/rough_map"] and "Checked again." in panel.said[-1]
+    assert panel._messages[-2]["content"] == "fix the rough_map" and panel._spatial_running is False
+
+
+def test_a_prompted_build_is_answered_in_the_chat_without_the_list(monkeypatch):
+    p = _make_panel()
+    said = []
+    monkeypatch.setattr(p._chat, "append_synapse_message", lambda text, signed=None: said.append(text))
+    p._recipe_launch, p._recipe_run_on_main = (lambda work: work()), (lambda fn: fn())
+    refused = {"receipt_text": "Not built: no stage.", "receipt": {"outcome": "refused", "why": "no stage"}}
+    p._recipe_call = lambda *a: (refused, None)
+    assert p._run_recipe("camera", {}, "/stage", prompted=True) is True
+    assert said == ["Not built: no stage."] and p._recipe_picker is None and p._recipe_running is False
+
+
+def test_the_hda_form_text_is_not_read_as_a_prompt(panel):
+    panel._hda_prompt.setPlainText("a scatter tool with density control")
+    panel._on_build_hda()
+    assert panel.said == [NO_MODEL]
+
+
+# -- renders -------------------------------------------------------------------------------
+
+class Farm:
+    """Answers the Render window's requests at once, like the service would."""
+
+    def __init__(self):
+        self.calls, self.job, self.unsaved = [], None, False
+
+    def __call__(self, tool, arguments):
+        self.calls.append((tool, arguments))
+        return Call(self.answer(tool.rpartition("_")[2], arguments))
+
+    def answer(self, kind, given):
+        if kind == "capabilities":
+            return {"profiles": [{"id": "local", "available": True}]}
+        if kind == "inspect":
+            return {"status": "ready", "source_hip": "C:/shots/scene.hiplc", "source_node": "/stage/OUT", "note": "Save it.",
+                    "source_nodes": [{"path": "/stage/OUT"}], "frames": [1001, 1005, 2], "unsaved": self.unsaved}
+        if kind == "jobs":
+            return {"jobs": [self.job] if self.job else []}
+        state = {"prepare": "prepared", "submit": "rendering", "cancel": "cancelled"}.get(kind)
+        if state:
+            self.job = record(given["request_id"], state, (self.job or {"revision": 1})["revision"] + 1)
+        return self.job
+
+
+class Call:
+    def __init__(self, answer):
+        class Signal:
+            def __init__(self):
+                self.to = []
+
+            def connect(self, fn):
+                self.to.append(fn)
+        self.succeeded, self.failed, self.finished, self._answer = Signal(), Signal(), Signal(), answer
+
+    def setParent(self, _parent):
+        pass
+
+    def deleteLater(self):
+        pass
+
+    def start(self):
+        for fn in self.succeeded.to + self.finished.to:
+            fn(*([self._answer] if fn in self.succeeded.to else []))
+
+
+@pytest.fixture
+def farm(panel):
+    from synapse.panel.render_workspace import RenderWorkspaceDialog
+    made = Farm()
+    panel._render_workspace_dialog = RenderWorkspaceDialog(panel, transport_factory=made)
+    return made
+
+
+def ran(farm):
+    return [tool.rpartition("_")[2] for tool, _ in farm.calls if tool.endswith(("prepare", "submit", "cancel"))]
+
+
+def test_a_render_takes_two_yeses(panel, farm):
+    panel._send("render frames 1001-1005 at 640x360 with 16 samples")
+    assert ran(farm) == [] and "640x360" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == ["prepare"]
+    sent = next(a for t, a in farm.calls if t.endswith("prepare"))
+    assert (sent["frames"], sent["width"], sent["height"], sent["samples"]) == ("1001-1005", 640, 360, 16)
+    assert "Start rendering?" in panel.said[-1] and "3 frames" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == ["prepare", "submit"]
+    panel._send("yes")
+    assert ran(farm) == ["prepare", "submit"]
+
+
+def test_no_to_the_second_question_starts_nothing(panel, farm):
+    for line in ("render this", "yes", "no", "yes"):
+        panel._send(line)
+    assert ran(farm) == ["prepare"]
+    panel._send("start the render")
+    assert "Start rendering?" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == ["prepare", "submit"]
+
+
+def test_a_plan_edited_after_the_question_is_not_started(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    panel._render_workspace_dialog.samples.setValue(512)
+    panel._send("yes")
+    assert ran(farm) == ["prepare"] and "changed after you were asked" in panel.said[-1]
+
+
+def test_the_second_question_does_not_land_under_a_line_being_typed(panel, farm):
+    panel._send("render this")
+    panel._input.setPlainText("yes, the chair")
+    panel._send("yes")
+    assert "start the render" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == ["prepare"]
+
+
+def test_an_unsaved_scene_is_not_prepared(panel, farm):
+    farm.unsaved = True
+    panel._send("render this")
+    panel._send("yes")
+    assert ran(farm) == [] and "not prepared" in panel.said[-1]
+
+
+def test_cancel_stops_the_one_render_and_says_when_there_is_none(panel, farm):
+    panel._send("cancel the render")
+    assert ran(farm) == [] and "don't see a render" in panel.said[-1]
+    for line in ("render this", "yes", "yes", "cancel the render"):
+        panel._send(line)
+    assert ran(farm)[-1] == "cancel" and "cancelled" in panel.said[-1].lower()
+
+
+# -- every action has somewhere to go --------------------------------------------------------
+
+def test_every_action_is_wired(panel):
+    from synapse.panel import prompt_drive
+    from synapse.prompts.actions import ACTIONS
+    elsewhere = {"scene_report", "spatial_read", "local_only", "pick_model", "repair_shader", "build_hda",
+                 "cache_start", "cache_stop", "cache_mode", "cache_status",
+                 "render", "render_start", "render_cancel", "render_status"}
+    recipes = {a.id for a in ACTIONS.values() if a.recipe}
+    assert set(ACTIONS) == elsewhere | recipes | set(prompt_drive._DO)
+
+
+def test_the_scene_is_read_for_a_prompt_and_left_as_it_was(monkeypatch):
+    import scene_recipe_stand_in as stand_in
+    from synapse.panel import prompt_world
+    from synapse.prompts import reader
+    hou = stand_in.scene()
+    stand_in.install(monkeypatch, hou)
+    hou.selectedNodes = lambda: ()
+    before = hou.state()
+    world = prompt_world.gather(hou, "light the ball")
+    assert hou.state() == before
+    assert "/ball" in {k.path for k in world.things} and world.network == "/stage"
+    got = reader.read("light the ball", world)
+    assert (got.action, got.values["subject"]) == ("light_rig", "/ball")
+    assert world.read, "a part of the stand-in scene could not be read"
+
+
+def test_no_houdini_means_every_setup_asks(monkeypatch):
+    from synapse.panel import prompt_world
+    from synapse.prompts import reader
+    got = reader.read("add a 35mm camera", prompt_world.gather(None, "add a 35mm camera"))
+    assert (got.route, got.action) == (reader.ASK, "camera")

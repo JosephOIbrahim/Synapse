@@ -1,0 +1,475 @@
+"""A typed line, before any model sees it.
+
+``early``  what must work while a task runs: stop, a window, sending less. Also keeps keys out.
+``take``   everything else. True: handled. False: refused, the draft stays. None: the model's turn.
+
+Reading and deciding is ``synapse.prompts``. This file only calls what the buttons call,
+so a prompt and a button can't drift apart. No model takes part in anything here, and a
+model can't answer a question that SYNAPSE asked.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+
+from synapse.panel import prompt_text as T
+from synapse.prompts import commands, reader
+from synapse.prompts.actions import ACTIONS
+from synapse.prompts.conversation import RUN, SAY, SHOW, Conversation, Question, bare_answer
+from synapse.prompts.kinds import LOOK, TIGHTEN
+from synapse.prompts.world import World
+
+logger = logging.getLogger(__name__)
+
+IDLE = "Nothing is running."
+MOVED = "The scene file changed, so the last question was dropped. Nothing was changed."
+NO_HDA = ("SYNAPSE's panel rules don't let a model create asset files, so it can't build the HDA for you. "
+          "In Houdini, put the nodes in a subnetwork, then use Assets > New Digital Asset From Selection.")
+_SLASH = re.compile(r"\s*/[a-z][a-z_-]*(?:\s|$)", re.I)
+
+
+def enabled() -> bool:
+    return os.environ.get("SYNAPSE_PROMPTS", "1").strip() != "0"
+
+
+def _hou():
+    try:
+        import hou
+        return hou
+    except ImportError:
+        return None
+
+
+def _hip() -> str:
+    hou = _hou()
+    try:
+        return hou.hipFile.path() if hou is not None else ""
+    except Exception:  # noqa: BLE001
+        logger.debug("scene path not read", exc_info=True)
+        return ""
+
+
+def talk(panel) -> Conversation:
+    if getattr(panel, "_prompt_talk", None) is None:
+        panel._prompt_talk, panel._prompt_hip = Conversation(), ""
+    return panel._prompt_talk
+
+
+def say(panel, words: str) -> None:
+    panel._chat.append_system_message(words)
+
+
+def ask(panel, question: Question, plan: str = "") -> None:
+    """Put one question on screen, bound to this scene file."""
+    talk(panel).ask(question)
+    panel._prompt_hip = _hip()
+    panel._chat.append_synapse_message(T.question(question, plan), signed=T.SIGNED)
+
+
+def _heard(panel, line: str) -> None:
+    dismiss = getattr(panel, "_dismiss_welcome", None)
+    if dismiss is not None:
+        dismiss()
+    panel._chat.append_user_message(line)
+
+
+# -- while a task may be running ------------------------------------------------------
+
+def early(panel, line: str) -> "bool | None":
+    if commands.holds_secret(line):                 # also when prompts are switched off
+        say(panel, commands.SECRET_SAYS)
+        return False
+    if not enabled():
+        return None
+    from synapse.panel.synapse_panel import _ACTIVE_PANEL_WORKERS
+    if commands.is_halt(line) or commands.is_cancel_cook(line):
+        _heard(panel, line)
+        (panel._on_emergency_halt if commands.is_halt(line) else panel._on_cancel_cook)()
+        return True
+    if not _ACTIVE_PANEL_WORKERS:
+        return None
+    worker = getattr(panel, "_worker", None)
+    if commands.is_stop(line):
+        if worker is None or worker not in _ACTIVE_PANEL_WORKERS:
+            return None                             # another panel's task: the busy message says so
+        panel._on_stop()
+        return True
+    reading = reader.read(line, World(read=False))
+    if reading.route == reader.ACT and (reading.action in _WINDOWS or reader.risk(reading) == TIGHTEN):
+        _heard(panel, line)
+        return _run(panel, reading.action, dict(reading.values), line)
+    return None
+
+
+# -- when nothing is running ------------------------------------------------------------
+
+def _model_asked(panel) -> bool:
+    last = (getattr(panel, "_messages", None) or [{}])[-1]
+    content = last.get("content")
+    if isinstance(content, list):
+        content = " ".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return last.get("role") == "assistant" and str(content or "").rstrip(" *_)\"'").endswith("?")
+
+
+def _models(panel) -> dict:
+    try:
+        return {"%s, %s" % (label, provider) if label.lower() != provider.lower() else label: (pid, mid)
+                for pid, provider, rows in panel._author_menu_items() for mid, label, _on in rows}
+    except Exception:  # noqa: BLE001
+        logger.debug("models not listed", exc_info=True)
+        return {}
+
+
+def _world(panel, line: str) -> World:
+    from synapse.panel import prompt_world
+    from synapse.scene_recipes import surface
+    return prompt_world.gather(_hou(), line, recipes=surface.enabled(), models=_models(panel))
+
+
+def take(panel, line: str) -> "bool | None":
+    if not enabled() or _SLASH.match(line) or getattr(panel, "_pending_context", None):
+        return None                                 # a slash command, or files meant for the model
+    conversation = talk(panel)
+    if conversation.waiting is not None and panel._prompt_hip != _hip():
+        conversation.drop()
+        say(panel, MOVED)
+    waiting = conversation.waiting
+    if waiting is None and commands.is_stop(line):
+        return _stop_idle(panel, line)
+    if waiting is None and not reader.might(line) and not bare_answer(line):
+        return None
+    step = conversation.take(line, _world(panel, line), model_asked=_model_asked(panel))
+    if step.kind not in (RUN, SHOW, SAY):
+        if step.dropped is not None:
+            say(panel, T.set_aside(step.dropped))
+        return None
+    _heard(panel, line)
+    if step.kind == SAY:
+        say(panel, step.text)
+        return True
+    if step.dropped is not None and step.dropped.action != (step.action or step.question.action):
+        say(panel, T.set_aside(step.dropped))
+    if step.kind == SHOW:
+        return _show(panel, step.question)
+    done = _run(panel, step.action, dict(step.values), line)
+    if step.question is not None and conversation.waiting is step.question:
+        _show(panel, step.question)                 # a look answered; the same question still waits
+    return done
+
+
+def _stop_idle(panel, line: str) -> bool:
+    _heard(panel, line)
+    world = _world(panel, line)
+    if world.running:
+        one = len(world.running) == 1
+        ask(panel, Question("cache_stop", {"node": world.running[0]} if one else {},
+                            None if one else "node", () if one else world.running))
+    else:
+        say(panel, IDLE)
+    return True
+
+
+def _show(panel, q: Question) -> bool:
+    """Show a question. Some know their own plan, and some turn out not to need asking."""
+    plan = ""
+    if q.asks is None and q.action == "cache_start":
+        from synapse.sims import cache_control
+        reply = cache_control.run_automatic(q.values["node"])
+        if reply["state"] != "needs_yes":           # set to automatic, already running, or refused
+            talk(panel).drop()
+            say(panel, reply["says"])
+            return True
+        plan = reply["says"]
+    elif q.action == "local_only":
+        is_on, can_change, why = panel._local_only_state()
+        if not can_change or is_on == q.values["on"]:
+            talk(panel).drop()
+            say(panel, why if not can_change else "Local only is already %s." % ("on" if is_on else "off"))
+            return True
+        plan = T.local_only(q.values["on"])
+    elif q.action == "build_hda":
+        from synapse.panel.worker_policy import is_tool_advertised_for_worker
+        if not is_tool_advertised_for_worker("houdini_hda_package"):
+            talk(panel).drop()
+            say(panel, NO_HDA)
+            return True
+    elif q.asks is None and q.action == "cache_mode":
+        where = q.values.get("node") or "every File Cache node in the scene"
+        plan = "Set %s to %s?" % (where, "automatic. SYNAPSE can then start it without asking"
+                                  if q.values["mode"] == "auto" else "manual. SYNAPSE then asks before each cache")
+    elif q.action == "render":
+        ready = _render(panel).ready_question()
+        if ready is not None and not q.values:      # "start the render", and one is prepared
+            ask(panel, *ready)
+            return True
+        plan = _render(panel).plan(q.values)
+    elif q.action == "render_start":
+        plan = _render(panel).start_plan()
+    ask(panel, q, plan)
+    return True
+
+
+# -- doing it ----------------------------------------------------------------------------
+
+def _overlay_clear(panel):
+    from synapse.identify import overlay
+    overlay.clear()
+
+
+def _policy(**changes):
+    def change(panel):
+        controller = getattr(panel, "_notification_controller", None)
+        if controller is None:
+            return "Local updates are unavailable in this host."
+        if not controller.change_policy(changes):
+            return "That could not be saved. Your previous alert settings are still active."
+        return "Updates are quiet now." if changes["quiet"] else "Updates can alert you again."
+    return change
+
+
+def _journal(method: str, words: str):
+    def change(panel):
+        controller = getattr(panel, "_notification_controller", None)
+        if controller is None:
+            return "Local updates are unavailable in this host."
+        getattr(controller.journal, method)()
+        controller.refresh()
+        return words
+    return change
+
+
+def _watch(panel):
+    controller = getattr(panel, "_notification_controller", None)
+    if controller is None:
+        return "Local updates are unavailable in this host."
+    try:
+        got = controller.watch_selected()
+    except Exception:  # noqa: BLE001 -- the Updates window words it the same way
+        logger.warning("selection not watched", exc_info=True)
+        got = {}
+    lines = ["Watching %s." % item["path"] for item in got.get("watched", ())]
+    lines += ["%s: %s" % (item.get("path", "Selection"), item["reason"]) for item in got.get("unavailable", ())]
+    return "\n".join(lines) or "Select a render or cache output, or a TOP network, first."
+
+
+def _unwatch(panel):
+    controller = getattr(panel, "_notification_controller", None)
+    if controller is not None:
+        controller.stop_watching()
+    return "Stopped watching. Running jobs continue."
+
+
+def _organize(on: bool):
+    def change(panel):
+        panel._set_organise_builds(on)
+        return ("Nodes are organized after each build from now on. It is one undo step each time."
+                if on else "Nodes stay where they are built from now on.")
+    return change
+
+
+def _scale(larger: bool):
+    def change(panel):
+        from synapse.panel.designsystem import tokens as t
+        now = getattr(panel, "_font_scale", t.FONT_SCALE_DEFAULT)
+        panel._set_scale(max(now, t.next_font_scale(now, panel._chrome_scale)) if larger else panel._chrome_scale)
+        return "Text size changed." if panel._font_scale != now else "The text is already that size."
+    return change
+
+
+def _worldlabs(panel):
+    from synapse.panel.worldlabs_dialog import open_worldlabs
+    open_worldlabs(panel)
+
+
+def _setups(panel):
+    from synapse.scene_recipes import surface
+    if not surface.enabled():
+        return "The setup list is switched off in this install."
+    panel._open_recipes()
+
+
+#: Windows and lists. Safe to open while a task runs.
+_WINDOWS = {
+    "open_render_workspace": lambda p: p._open_render_workspace(),
+    "open_saved_networks": lambda p: p._open_saved_recipes(),
+    "open_updates": lambda p: p._open_notifications(),
+    "open_commands": lambda p: p._open_palette(),
+    "run_doctor": lambda p: p._open_doctor(),
+    "open_model_picker": lambda p: p._open_author_menu(),
+    "open_connect_models": lambda p: p._open_connections(),
+    "see_connection_details": lambda p: p._open_connection_details(),
+    "open_help": lambda p: p._on_help(),
+    "open_worldlabs": _worldlabs,
+    "text_larger": _scale(True),
+    "text_default": _scale(False),
+    "copy_conversation": lambda p: p._copy_conversation(),
+    "clear_bubbles": _overlay_clear,
+    "mark_updates_read": _journal("mark_read", "Every update is marked as read."),
+    "alerts_quiet": _policy(quiet=True),
+    "alerts_normal": _policy(quiet=False),
+}
+#: The rest, each the function its button calls. A returned text is shown.
+_DO = {
+    **_WINDOWS,
+    "open_setup_list": _setups,
+    "open_hda_form": lambda p: p._set_direct_view("hda"),
+    "open_selected_network": lambda p: p._open_selection_inspector(),
+    "open_lookdev_suggestion": lambda p: p._open_lookdev_suggestion(),
+    "restore_session": lambda p: p._restore_previous_session(),
+    "identify_selected": lambda p: p._run_identify("toggle"),
+    "connect_bridge": lambda p: p._on_connect(),
+    "clear_updates": _journal("clear_finished", "Finished updates are cleared."),
+    "revoke_models": lambda p: p._revoke_session_approvals(),
+    "organize_on": _organize(True),
+    "organize_off": _organize(False),
+    "flow": lambda p: p._flow.click() and None,
+    "flow_across": lambda p: p._flow.choose("horizontal") and None,
+    "flow_down": lambda p: p._flow.choose("vertical") and None,
+    "flow_compact": lambda p: p._flow.compact() and None,
+    "watch_selected": _watch,
+    "stop_watching": _unwatch,
+}
+
+
+def _run(panel, action: str, values: dict, line: str) -> bool:
+    try:
+        return _start(panel, action, values, line)
+    except Exception as exc:  # noqa: BLE001 -- shown in the chat, never swallowed
+        logger.exception("prompt action %s failed", action)
+        say(panel, "%s did not finish: %s: %s" % (ACTIONS[action].title, type(exc).__name__, exc))
+        return True
+
+
+def _start(panel, action: str, values: dict, line: str) -> bool:
+    if ACTIONS[action].recipe:
+        return _build(panel, action, values)
+    if action in _DO:
+        words = _DO[action](panel)
+        if isinstance(words, str):
+            say(panel, words)
+        elif action in _WINDOWS and action.startswith(("open", "see", "run")):
+            say(panel, "Opened %s." % ACTIONS[action].title)
+        return True
+    if action == "scene_report":
+        return bool(panel._run_report())
+    if action == "spatial_read":
+        return bool(panel._run_spatial())
+    if action == "local_only":
+        is_on, can_change, why = panel._local_only_state()
+        if not can_change or is_on == values["on"]:
+            say(panel, why if not can_change else "Local only is already %s." % ("on" if is_on else "off"))
+        else:
+            panel._set_local_only(values["on"])
+        return True
+    if action == "pick_model":
+        pid, mid = _models(panel)[values["model"]]
+        panel._pick_engine_model(pid, mid)
+        return True
+    if action == "repair_shader":
+        return repair(panel, values["node"], line)
+    if action.startswith("cache"):
+        return _cache(panel, action, values)
+    if action == "build_hda":
+        from synapse.panel.worker_policy import is_tool_advertised_for_worker
+        if not is_tool_advertised_for_worker("houdini_hda_package"):
+            say(panel, NO_HDA)
+            return True
+        return bool(panel._send("Build an HDA%s: %s. Use the houdini_hda_package tool, then show me the node path and "
+                                "the promoted parameters." % (" named " + values["name"] if values.get("name") else "",
+                                                              values.get("description") or line), to_model=True))
+    render = _render(panel)
+    return {"render": render.prepare, "render_start": render.start,
+            "render_cancel": render.cancel, "render_status": render.status}[action](values)
+
+
+def _build(panel, recipe_id: str, values: dict) -> bool:
+    from synapse.panel import recipe_action
+    from synapse.panel.recipe_picker import PARENT
+    from synapse.scene_recipes.contract import Refusal
+    given = recipe_action.typed(recipe_id, {k: list(v) if isinstance(v, tuple) else v for k, v in values.items()})
+    if isinstance(given, Refusal):
+        say(panel, " ".join(part for part in ("Not built.", given.why, given.next_step) if part))
+        return True
+    return bool(panel._run_recipe(recipe_id, given, PARENT, prompted=True))
+
+
+def _cache(panel, action: str, values: dict) -> bool:
+    from synapse.sims import cache_control
+    node = values.get("node")
+    if action == "cache_status":
+        say(panel, cache_control.status(node)["says"])
+    elif action == "cache_stop":
+        say(panel, cache_control.stop(node)["says"])
+    elif action == "cache_start":
+        reply = cache_control.start(node, confirmed=True)
+        if reply["state"] == "needs_yes":           # what it would write changed since the question
+            ask(panel, Question("cache_start", {"node": node}), reply["says"])
+        else:
+            say(panel, reply["says"])
+    else:
+        nodes = (node,) if node else _world(panel, "").caches
+        mode = "auto" if values["mode"] == "auto" else "manual"
+        says = [cache_control.set_mode(path, mode)["says"] for path in nodes]
+        say(panel, "\n".join(says) or "There is no File Cache node in this scene.")
+    return True
+
+
+def _render(panel):
+    if getattr(panel, "_prompt_render", None) is None:
+        from synapse.panel.prompt_render import PromptedRender
+        panel._prompt_render = PromptedRender(panel)
+    return panel._prompt_render
+
+
+# -- the shader repair ---------------------------------------------------------------------
+
+def _call_repair(node: str):
+    from synapse.panel.tool_executor import ToolExecutor, ToolRequest
+    request = ToolRequest(tool_use_id="panel-repair", tool_name="houdini_set_parm",
+                          tool_input={"node": node, "repair": True})
+    ToolExecutor().execute_tool_off_main(request)
+    return request.result, str(request.error) if request.error else None
+
+
+def repair(panel, node: str, line: str) -> bool:
+    """One repair, off the Qt thread, as one undo step. The same tool the model has."""
+    from synapse.panel import recipe_action, turn_revert
+    from synapse.panel.synapse_panel import (
+        _ACTIVE_PANEL_WORKERS, _identify_run_on_main_default, _spatial_launch_default)
+    if _ACTIVE_PANEL_WORKERS or getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
+        say(panel, recipe_action.BUSY)
+        return False
+    panel._hide_turn_receipt()
+    panel._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
+    panel._turn_undo_after, panel._turn_revert_held = None, False
+    panel._spatial_running = True                   # the one flag every panel action checks
+    call = getattr(panel, "_repair_call", None) or _call_repair
+    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+
+    def done(result, error):
+        panel._spatial_running = False
+        panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
+        note = result.get("repair_note") if isinstance(result, dict) else None
+        if error or not note:
+            say(panel, "%s was not repaired. %s" % (node, error or "SYNAPSE could not confirm what changed. Check the node."))
+            return
+        text = "%s: %s.\n\n%s" % (node, str(result.get("fault") or "repaired").rstrip("."), note)
+        panel._chat.append_synapse_message(text, signed=recipe_action.SIGNED)
+        panel._show_turn_receipt(1)
+        panel._spatial_remember(text, ask=line)
+
+    def work():
+        try:
+            result, error = call(node)
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("shader repair raised")
+            result, error = None, "%s: %s" % (type(exc).__name__, exc)
+        try:
+            on_main(lambda: done(result, error))
+        except Exception:  # noqa: BLE001 -- the Qt thread never got the result
+            logger.exception("shader repair: the result could not be shown")
+            panel._spatial_running = False
+
+    (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+    return True
