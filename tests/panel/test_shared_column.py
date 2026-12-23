@@ -22,9 +22,13 @@ from synapse.panel.designsystem import qss, rhythm, tokens as t
 from synapse.panel.synapse_panel import SynapsePanel
 
 
+@pytest.fixture(scope="module")
+def app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
 @pytest.fixture
-def panel(monkeypatch):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def panel(app, monkeypatch):
     # The gutters asserted below are the unscaled ones, whatever the host font.
     monkeypatch.setattr(SynapsePanel, "_host_font_scale", lambda self: 1.0)
     widget = SynapsePanel()
@@ -108,7 +112,7 @@ def test_the_pane_is_one_shade_even_when_the_host_styles_the_root(panel):
 
 
 @pytest.mark.parametrize("width", [340, 1497])
-def test_the_receipt_follows_the_host_text_size(width, monkeypatch):
+def test_the_receipt_follows_the_host_text_size(app, width, monkeypatch):
     monkeypatch.setattr(SynapsePanel, "_host_font_scale", lambda self: 2.0)
     widget = SynapsePanel()
     try:
@@ -135,7 +139,7 @@ def test_the_edge_follows_the_ui_size_and_a_narrow_pane_keeps_its_room():
         t.GUTTER, 45, 2 * t.GUTTER, 2 * t.GUTTER]
 
 
-def test_every_part_and_the_header_line_move_with_the_edge(monkeypatch):
+def test_every_part_and_the_header_line_move_with_the_edge(app, monkeypatch):
     monkeypatch.setattr(SynapsePanel, "_host_font_scale", lambda self: 2.0)
     widget = SynapsePanel()
     try:
