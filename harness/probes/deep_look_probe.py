@@ -139,6 +139,19 @@ def main():
         return {"pass": not moved, "cooked_by_reading": moved}
     ask("reading cooks nothing", cooks)
 
+    def expressions():
+        hou.session.deep_look_ran = 0
+        parm = mat.node("std1").parm("specular_roughness")
+        parm.setExpression("setattr(hou.session, 'deep_look_ran', hou.session.deep_look_ran + 1) or 0.4",
+                           hou.exprLanguage.Python)
+        hou.session.deep_look_ran = 0
+        introspection.inspect_scene(root="/stage")
+        introspection.inspect_scene(root=mat.path())
+        ran = hou.session.deep_look_ran
+        parm.deleteAllKeyframes()
+        return {"pass": ran == 0, "times_run": ran}
+    ask("reading a material never runs an expression", expressions)
+
     def locked():
         rows = []
         for kind in ("sopcreate", "karmarendersettings", "componentgeometry", "karmaphysicalsky"):

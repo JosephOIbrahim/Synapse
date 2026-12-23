@@ -72,10 +72,24 @@ def inputs(node: Any) -> List[Tuple[str, Any, str]]:
     return out
 
 
+#: A function call, a backtick or a second line: an expression, not a value.
+_EXPRESSION = re.compile(r"`|\w\s*\(|\n")
+
+
+def _expression(parm: Any) -> str:
+    """The expression a parameter holds, else "". Evaluating one can cook the
+    node it refers to, and a Python one can do anything, so a read shows its
+    text instead. ``rawValue`` evaluates nothing."""
+    raw = str(parm.rawValue())
+    return raw if _EXPRESSION.search(raw) else ""
+
+
 def _connector_kind(node: Any) -> str:
     try:
         parm = node.parm("connectorkind")
-        return str(parm.evalAsString()) if parm is not None else ""
+        if parm is None or _expression(parm):
+            return ""
+        return str(parm.evalAsString())
     except Exception as exc:  # noqa: BLE001
         _log.debug("shader_read: connector: %s", exc)
         return ""
@@ -174,7 +188,9 @@ def texture_paths(node: Any) -> List[str]:
     for name in _FILE_PARMS:
         try:
             parm = node.parm(name)
-            value = parm.eval() if parm is not None else None  # noqa: S307 -- hou.Parm read
+            if parm is None or _expression(parm):
+                continue        # a computed path is not checked, so none is claimed
+            value = parm.eval()  # noqa: S307 -- hou.Parm read
         except Exception as exc:  # noqa: BLE001 -- unreadable: claim nothing
             _log.debug("shader_read: file parm: %s", exc)
             continue
@@ -192,7 +208,7 @@ def _colour_space(node: Any) -> str:
         try:
             parm = node.parm(name)
             if parm is not None:
-                return str(parm.evalAsString())
+                return "" if _expression(parm) else str(parm.evalAsString())
         except Exception as exc:  # noqa: BLE001
             _log.debug("shader_read: colour space: %s", exc)
     return ""
@@ -334,7 +350,7 @@ def _changed(node: Any) -> List[str]:
         try:
             if parms.isAtDefault() is not False:
                 continue
-            values = [_short(parm.eval()) for parm in parms]  # noqa: S307 -- hou.Parm read
+            values = [_short(_expression(parm) or parm.eval()) for parm in parms]  # noqa: S307 -- hou.Parm read
             out.append("%s=%s" % (parms.name(), values[0] if len(values) == 1
                                   else "(%s)" % ", ".join(values)))
         except Exception as exc:  # noqa: BLE001 -- a button or a ramp: skip it

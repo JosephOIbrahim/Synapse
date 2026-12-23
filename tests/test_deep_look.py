@@ -28,6 +28,9 @@ class _Parm:
     def evalAsString(self):
         return str(self.value)
 
+    def rawValue(self):
+        return str(self.value)
+
 
 class _ParmTuple(list):
     def __init__(self, name, parm):
@@ -359,3 +362,14 @@ def test_errors_come_first_and_the_inner_node_before_its_container():
         {"path": "/lib", "errors": ["e"], "warnings": []},
         {"path": "/lib/mat/bad", "errors": ["e"], "warnings": []}])
     assert [i["path"] for i in ranked] == ["/lib/mat/bad", "/lib", "/a"]
+
+
+def test_an_expression_is_shown_and_never_evaluated(monkeypatch):
+    ran = []
+    monkeypatch.setattr(_Parm, "eval", lambda self: ran.append(self.value) or self.value)
+    monkeypatch.setattr(_Parm, "evalAsString", lambda self: ran.append(self.value) or str(self.value))
+    img = vop("tex", "mtlximage", parms={"file": 'hou.node("/obj/a").cook()', "filecolorspace": "`chs('../space')`"})
+    assert shader_read.texture_paths(img) == []
+    assert shader_read._colour_space(img) == ""
+    assert "file=hou.node" in " ".join(shader_read._changed(img))
+    assert ran == []
