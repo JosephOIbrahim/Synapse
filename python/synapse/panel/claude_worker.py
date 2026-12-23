@@ -1165,6 +1165,9 @@ class ClaudeWorker(QThread):
                                 "role": "user",
                                 "content": cap_tool_results(shape_tool_results(tool_results, calls=calls)),
                             })
+                    # A stop during the build: the artist gets no receipt.
+                    if recipe_end is not None and self._abort and recipe_end["outcome"] != "held":
+                        return "stopped"
                     if recipe_end is not None:
                         # 5.106: SYNAPSE built it and read it back. The receipt is
                         # the closing message; the model adds nothing after it.
@@ -1254,7 +1257,7 @@ class ClaudeWorker(QThread):
             if (recipe_watch is not None and not self._abort
                     and "recipe_outcome" not in ledger):
                 _receipt = recipe_watch.closing()
-                if _receipt:
+                if _receipt and not self._abort:    # stopped during the read
                     _emit_token("\n\n" + _receipt)
                     ledger["scene_receipt"] = True
             _look_after = getattr(self, "_look_after", None)

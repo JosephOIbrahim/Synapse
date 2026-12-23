@@ -72,6 +72,7 @@ def panel(claude_worker_module, monkeypatch, tmp_path):  # noqa: F811
             self.model = Model(*script)
             worker = cw.ClaudeWorker(messages or [{"role": "user", "content": "Light the ball."}],
                                      provider=self.model, enforce_worker_policy=False)
+            self.worker = worker
             for sig in ("tool_status", "activity_changed", "token_received", "stream_done", "stream_error"):
                 setattr(worker, sig, MagicMock())
             worker.run()
@@ -82,6 +83,7 @@ def panel(claude_worker_module, monkeypatch, tmp_path):  # noqa: F811
             return self
 
     made = Panel()
+    made.build = handler._handle_solaris_build_graph
     made.ran, made.override, made.hou = [], {}, hou
     monkeypatch.setattr(cw, "try_mcp_tool_call", made.dispatch)
     return made
@@ -192,3 +194,28 @@ def test_nothing_changes_when_the_switch_is_off(panel, monkeypatch, value):
                ("end_turn", [{"type": "text", "text": "Added a null."}]))
     assert not offered(panel) and panel.shown == "Added a null."
     assert "scene_receipt" not in panel.row
+
+
+def test_a_stop_during_a_recipe_build_gets_no_receipt(panel):
+    def build_then_stop(args):
+        made = panel.build(args)
+        panel.worker.abort()
+        return made
+    panel.override[BUILD] = build_then_stop
+    panel.turn(use((BUILD, RIG), ("houdini_set_parm", {"node": "/stage/ball", "parm": "tx", "value": 1})))
+    assert "### " not in panel.shown and panel.row["outcome"] == "stopped"
+    assert panel.ran == [BUILD] and paired(panel.messages)
+    assert "recipe_outcome" not in panel.row
+
+
+def test_a_stop_during_the_closing_read_gets_no_receipt(panel, monkeypatch):
+    read, reads = panel_turn._read_scene, []
+
+    def read_then_stop():
+        reads.append(1)
+        if len(reads) == 2:
+            panel.worker.abort()
+        return read()
+    monkeypatch.setattr(panel_turn, "_read_scene", read_then_stop)
+    panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})), ANSWER)
+    assert len(reads) == 2 and "### " not in panel.shown and "scene_receipt" not in panel.row
