@@ -75,7 +75,20 @@ def test_noise_alone_is_not_a_change(kind):
     for i in range(25):
         b = bases[i % 4]
         got = render(make(b, 1000 + 2 * i), make(b, 1001 + 2 * i))
-        assert got["status"] == "unchanged", (kind, i, got)
+        assert got["status"] == "unchanged" or (
+            got["why"] == change_scan.WHY_NOISY and kind.startswith("strong")), (kind, i, got)
+
+
+def test_a_light_change_lost_in_noise_is_never_called_unchanged():
+    for level, power in ((0.3, 1.1), (0.6, 1.2), (1.2, 1.41)):
+        got = render(scenes.noisy(scenes.scene(), 1, level), scenes.noisy(scenes.scene(power=power), 2, level))
+        assert got["status"] != "unchanged", (level, got)
+
+
+@pytest.mark.parametrize("first, second", [(0.05, 0.6), (0.6, 0.05)])
+def test_a_different_amount_of_noise_is_not_a_change_in_light(first, second):
+    got = render(scenes.noisy(scenes.scene(), 1, first), scenes.noisy(scenes.scene(), 2, second))
+    assert got["why"] == change_scan.WHY_NOISY, got
 
 
 def test_viewport_dither_is_not_a_change(base):

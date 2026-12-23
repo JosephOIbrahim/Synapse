@@ -21,7 +21,7 @@ from synapse.panel.render_check import RenderChecker, check_for  # noqa: E402
 from synapse.sight import renders, settings  # noqa: E402
 from synapse.sight.contract import CHANGED, UNCHANGED, Finding, Region  # noqa: E402
 
-FOUND = {"scene": "/show/shot.hip", "camera": "/cameras/cam1", "settings": "abc"}
+FOUND = {"scene": "/show/shot.hip", "camera": "/cameras/cam1", "view": "1 0 0 50", "settings": "abc"}
 
 
 def body(tmp_path, name="beauty.0001.exr", frame=1, data=b"pixels", node="/stage/render"):
@@ -63,7 +63,7 @@ def test_the_second_render_is_compared_with_the_first(tmp_path, look):
 
 
 @pytest.mark.parametrize("change", [
-    {"scene": "/show/other.hip"}, {"camera": "/cameras/cam2"}, {"settings": "other"},
+    {"scene": "/show/other.hip"}, {"camera": "/cameras/cam2"}, {"view": "2 0 0 50"}, {"settings": "other"},
     {"frame": 2}, {"node": "/stage/other"}, {"size": (32, 18)}])
 def test_anything_different_is_not_compared(tmp_path, look, change):
     look(known(tmp_path))
@@ -73,7 +73,7 @@ def test_anything_different_is_not_compared(tmp_path, look, change):
     assert look(known(tmp_path, found, **how), size) == () and look.seen == []
 
 
-@pytest.mark.parametrize("missing", ["scene", "camera", "settings", "size"])
+@pytest.mark.parametrize("missing", ["scene", "camera", "view", "settings", "size"])
 def test_a_missing_part_means_no_comparison(tmp_path, look, missing):
     for _ in range(2):
         found = {**FOUND, missing: ""} if missing in FOUND else FOUND
@@ -138,14 +138,18 @@ class Prim:
     GetRelationships = lambda self: [NS(GetName=lambda n=n: n, GetTargets=lambda t=t: t)  # noqa: E731
                                      for n, t in self.rels.items()]
 
+    def GetAttribute(self, name):
+        return NS(Get=lambda _t: self.attrs.get(name))
+
     def GetRelationship(self, name):
         return NS(GetTargets=lambda: self.rels.get(name, []))
 
 
-def scene(samples=9, dirty=False, new=False, product="a.exr", settings_prims=1, **parms):
+def scene(samples=9, dirty=False, new=False, product="a.exr", settings_prims=1, lens=50, **parms):
     prims = [Prim("/Render/s%d" % i, "RenderSettings", {"samples": samples, "productName": product},
                   {"camera": ["/cameras/cam1"]}) for i in range(settings_prims)]
-    tree = {"/Render": Prim("/Render", children=prims), **{p.path: p for p in prims}}
+    tree = {"/Render": Prim("/Render", children=prims), **{p.path: p for p in prims},
+            "/cameras/cam1": Prim("/cameras/cam1", "Camera", {"focalLength": lens, "xform": (1, 2, 3)})}
     stage = NS(GetPrimAtPath=tree.get, GetMetadata=lambda _name: "")
     source = NS(needsToCook=lambda: dirty, stage=lambda: stage)
     table = {n: NS(name=lambda n=n: n, rawValue=lambda v=v: v, evalAsString=lambda v=v: v)
@@ -154,6 +158,12 @@ def scene(samples=9, dirty=False, new=False, product="a.exr", settings_prims=1, 
              type=lambda: NS(name=lambda: "usdrender", category=lambda: NS(name=lambda: "Driver")))
     return NS(node={"/out/render": rop, "/stage/out": source}.get,
               hipFile=NS(isNewFile=lambda: new, path=lambda: "/show/shot.hip"))
+
+
+@pytest.fixture(autouse=True)
+def world(monkeypatch):
+    """USD's own transform code is not here; the PC check reads a real camera."""
+    monkeypatch.setattr(renders, "_world", lambda prim, _frame: str(prim.attrs["xform"]))
 
 
 def read(**how):
@@ -166,7 +176,9 @@ def test_the_scene_read():
     assert read(product="b.exr", outputimage="b.exr", f1="7") == base     # where, not how
     assert read(samples=64)["settings"] != base["settings"]
     assert read(res_scale="50")["settings"] != base["settings"]
-    assert read(override_camera="/cameras/cam2")["camera"] == "/cameras/cam2"
+    away = read(override_camera="/cameras/cam2")
+    assert (away["camera"], away["view"]) == ("/cameras/cam2", "")       # not on the stage
+    assert base["view"] and read(lens=35)["view"] != base["view"]
 
 
 def test_the_scene_read_leaves_out_what_it_cannot_know():

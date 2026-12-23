@@ -18,8 +18,8 @@ Renders (``mode="render"``)
     the averaging would hide. That per-pixel part (:func:`pixel_step`) is what
     ``retina.change_cuda`` can run on a graphics card.
 
-Three things are never called "unchanged": a difference too small in area, one too
-faint, and a pair that could not be compared. Each is ``unclear`` with a reason.
+Four things are never called "unchanged": a difference too small in area, one too
+faint, a pair too noisy to rule one out, and a pair that could not be compared. Each is ``unclear`` with a reason.
 
 Known limits
     An object that vanishes into black, in a picture that is black all over afterwards,
@@ -85,6 +85,8 @@ SAME_EDGES = 0.6           # match of the edges of the two pictures, 0 to 1. On 
 NEAR_EDGE_SHARE = 0.8      # changes both ways that hug the edges: an edge moved slightly
 MIXED_SHARE = 0.2          # both ways means at least a fifth of the area each way
 DARK = 0.004               # linear; nothing can be made out below this
+LEAST_STOPS = 0.05         # "brighter" by less is noise: averaging log values bends with its strength
+NOISE_SURE = 0.15          # above this a light change of 10% was missed on generated renders
 MIN_STOP_VALUE = 0.002     # stops of darker pixels are mostly noise
 
 # --- a moved view
@@ -104,6 +106,7 @@ WHY_BAD = "too many pixels in the picture are not valid numbers"
 WHY_SMALL = "the picture is too small to compare"
 WHY_MOVED = "the view seems to have moved"
 WHY_TINY = "something differs, but it is too small to be sure of"
+WHY_NOISY = "there is too much noise to rule out a small change"
 WHY_FAINT = "the pictures differ very slightly, too little to be sure of"
 
 
@@ -504,6 +507,8 @@ def _judge(np: Any, cv2: Any, m: Dict[str, Any], out: Dict[str, Any]) -> Optiona
             return mask if share else None
         if faint:
             out.update(status="unclear", why=WHY_FAINT, tiny=True)
+        elif m["noise"] > NOISE_SURE:
+            out.update(status="unclear", why=WHY_NOISY)
         return None
 
     kinds = _Kinds(np, cv2, m)
@@ -519,8 +524,11 @@ def _judge(np: Any, cv2: Any, m: Dict[str, Any], out: Dict[str, Any]) -> Optiona
         else:
             found.append((area, kinds.plain(area)))
     found.sort(key=lambda item: -int(np.count_nonzero(item[0])))
-    out.update(status="changed", share=_r(share, 5), whole_picture=share >= WHOLE_SHARE,
-               regions=[_region(np, cv2, m, area, kind) for area, kind in found[:MAX_REGIONS]],
+    regions = [_region(np, cv2, m, area, kind) for area, kind in found[:MAX_REGIONS]]
+    if all(r["stops"] is not None and abs(r["stops"]) < LEAST_STOPS for r in regions):
+        out.update(status="unclear", why=WHY_NOISY)     # only the amount of noise differs
+        return None
+    out.update(status="changed", share=_r(share, 5), whole_picture=share >= WHOLE_SHARE, regions=regions,
                more_regions=max(0, len(found) - MAX_REGIONS) + len(areas) - len(big))
     return mask
 

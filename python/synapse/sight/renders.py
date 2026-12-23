@@ -1,7 +1,7 @@
 """Keeps this session's renders and compares each new one with the last like it.
 
-"Like it" means the same scene file, render node, camera, frame, size and render
-settings. Each is read, from the render's own result, its file or the scene. When
+"Like it" means the same scene file, render node, camera, camera position and lens,
+frame, size and render settings. Each is read, from the render's own result, its file or the scene. When
 one cannot be read there is no comparison, never a guess. No render is started.
 """
 from __future__ import annotations
@@ -32,6 +32,10 @@ COMPARE_TIMEOUT = 60.0
 MAX_PRIMS = 500
 
 # Where and when, not how: these may differ between two renders worth comparing.
+# Focus and exposure are left out: they change the picture, not what is in it.
+_LENS = ("projection", "focalLength", "horizontalAperture", "verticalAperture",
+         "horizontalApertureOffset", "verticalApertureOffset")
+_OBJ_LENS = ("projection", "focal", "aperture", "aspect", "winx", "winy", "winsizex", "winsizey")
 # The node's source is left out because a prompt that adds a node moves it.
 _NOT_SETTINGS = {"outputimage", "picture", "lopoutput", "savetodirectory_directory", "loppath",
                  "trange", "f1", "f2", "f3"}
@@ -45,6 +49,7 @@ class Key:
     scene: str
     node: str
     camera: str
+    view: str                 # where the camera stood, and its lens
     frame: int
     size: tuple
     settings: str
@@ -71,7 +76,7 @@ def facts(body: dict, read: Callable[[str, int], dict] | None = None) -> dict | 
             return None
         found = (read or _read_scene)(node, first)
         return {"product": product, "stamp": _stamp(product), "time": time.time(), "node": node, "frame": first,
-                **{k: found.get(k) for k in ("scene", "camera", "settings")}}
+                **{k: found.get(k) for k in ("scene", "camera", "view", "settings")}}
     except Exception as exc:  # noqa: BLE001 -- no facts, so no comparison
         logger.info("this render will not be compared with the next one: %s", exc)
         return None
@@ -95,23 +100,25 @@ def _read_scene(node_path: str, frame: int) -> dict:
 
 
 def read_scene(hou, node_path: str, frame: int) -> dict:
-    """Scene file, camera and a digest of the render settings. Never cooks."""
+    """Scene file, camera, its view and a digest of the render settings. Never cooks a stage."""
     node = hou.node(node_path)
     # An unsaved scene has no name that tells it from the next unsaved one.
     scene = "" if hou.hipFile.isNewFile() else hou.hipFile.path()
     authored = {p.name(): str(p.rawValue()) for p in node.parms() if p.name() not in _NOT_SETTINGS}
-    camera, on_stage = "", None
+    camera, view, on_stage = "", "", None
     source = _stage_node(hou, node)
     if source is None:
         camera = _text(node, "camera")
+        view = _obj_view(hou, hou.node(camera), frame)
     elif source.needsToCook() is False:
         stage = source.stage()
         on_stage = _usd_settings(stage, frame)
         camera = _text(node, "override_camera") or _usd_camera(stage, _text(node, "rendersettings"))
+        view = _usd_view(stage.GetPrimAtPath(camera), frame) if camera else ""
     if source is not None and on_stage is None:
-        return {"scene": scene, "camera": camera, "settings": ""}
+        return {"scene": scene, "camera": camera, "view": view, "settings": ""}
     digest = hashlib.sha256(json.dumps([node.type().name(), authored, on_stage], sort_keys=True).encode("utf-8"))
-    return {"scene": scene, "camera": camera, "settings": digest.hexdigest()}
+    return {"scene": scene, "camera": camera, "view": view, "settings": digest.hexdigest()}
 
 
 def _stage_node(hou, node):
@@ -144,6 +151,31 @@ def _usd_camera(stage, settings_path: str) -> str:
         prim = found[0] if len(found) == 1 else None
     targets = prim.GetRelationship("camera").GetTargets() if prim else []
     return str(targets[0]) if len(targets) == 1 else ""
+
+
+def _usd_view(prim, frame: int) -> str:
+    """The camera's place in the world and its lens, or "" when it is not there."""
+    if not prim:
+        return ""
+    lens = [str(prim.GetAttribute(name).Get(frame)) for name in _LENS]
+    return " ".join([_world(prim, frame), *lens])
+
+
+def _world(prim, frame: int) -> str:
+    from pxr import UsdGeom
+    return _numbers(v for row in UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(frame) for v in row)
+
+
+def _obj_view(hou, camera, frame: int) -> str:
+    if camera is None:
+        return ""
+    place = _numbers(camera.worldTransformAtTime(hou.frameToTime(frame)).asTuple())
+    lens = [str(camera.parm(name).evalAtFrame(frame)) for name in _OBJ_LENS if camera.parm(name) is not None]
+    return " ".join([place, *lens])
+
+
+def _numbers(values) -> str:
+    return " ".join("%.6g" % v for v in values)       # rounding in the scene is not a move
 
 
 def _usd_settings(stage, frame: int) -> dict | None:
