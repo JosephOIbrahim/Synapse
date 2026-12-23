@@ -173,6 +173,7 @@ _ORDERS = re.compile(r"\W*(?:add|build|make|create|render|cache|open|show|turn|s
 
 def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
     kinds, action = _slots(waiting.action), waiting.action
+    text.take(r"\b(?:instead of|rather than|not) %s ?(?:mm|mil|copies|samples)?(?![\w.])" % words.NUMBER)
     have = ACTIONS[action].slots
     out: dict = {}
     if "name" in have:

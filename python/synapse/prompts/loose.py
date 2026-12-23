@@ -19,12 +19,12 @@ _STOP = re.compile(
     r"what if|wondering (?:if|whether|what|how)|how (?:do|does|would|can|many|much)|why|should (?:i|we)|would it help|if (?:i|we|you|they) (?!can\b|could\b)|"
     r"already|used to|yesterday|last (?:week|time|night|shot|show|version)|said|says|told|asked|once (?:i|we|the|it)|after (?:i|we|the|lunch|that)|"
     r"(?:i|we)(?:'ll| will|'m going to| am going to|'re going to| might| may|'ve| have (?:lit|made|added|built|put|set|scattered|imported))|"
-    r"physics|simulat\w*|animat\w*|texture\w*|between|instead of|stays?|staying|not going|afterwards?|then)\b|\bafter$")
+    r"physics|simulat\w*|animat\w*|texture\w*|between|instead of|todo|to-do|translate|should live|as an? (?:sdf|vdb|volume|proxy|reference)|stays?|staying|not going|afterwards?|then)\b|\bafter$")
 _NEED = r"(?:needs?|wants?|must (?:have|get|be|look like|look)|has to (?:have|get|be|sit in|look like)|has got to (?:have|be)|should (?:have|get|be|look like)|deserves?|is (?:missing|lacking|begging for|crying out for)|could (?:use|do with|have|be))"
 
 #: "nothing works until there's a key light": the last part is the order.
 _UNTIL = re.compile(r"\b(?:won't|can't|cannot|can not|couldn't|isn't going to|nothing|nobody|no one)\b[^.;!?]*?\b(?:until|till|before|without|unless)\b(?= (?:there(?:'s| is| are)|it (?:has|gets)|a |an |some |karma\b|the render settings))")
-_REWRITES = tuple((re.compile(a), b) for a, b in (
+_REWRITES = tuple((re.compile(a, re.I), b) for a, b in (
     (r"\bthere(?:'s| is| are) (?=an? |some |key |lights?\b|\d)", "add "),
     (r"\bkarma (?:is|gets) (?:configured|set up|in place)\b", "add karma settings"),
     (r"^(?:so )?what (.+?) (?:is missing|needs|wants|lacks) is\b", r"\1 needs"),
@@ -84,7 +84,7 @@ def _spelled(line: str, world: World) -> str:
     return re.sub(r"\br (?=0?\.\d)", "roughness ", re.sub(r"\bx ?(\d+)\b", r"\1", line))
 
 
-_STARTS = re.compile(r"[,.;!?]\s+(?:(?:so|and|but|please|then|and so|for that) )*(?=(?:can|could|let's|please|give|get|add|set|put|make|build|i want|i need|we need|xpu|cpu|a |an |some)\b)|"
+_STARTS = re.compile(r"[,.;!?]\s+(?:(?:so|and|but|please|then|and so|for that) )*(?=(?:can|could|let's|give|get|add|set|put|make|build|i want|i need|we need|xpu|cpu|a |an |some)\b)|"
                      r"[,.]\s+so (?=\w)", re.I)
 
 
@@ -127,11 +127,17 @@ def plainer(line: str, world: World) -> "str | None":
         before = text[:until.end()]
         text = "please add" + text[until.end():]
         text = re.sub(r"^please add there(?:'s| is| are)", "please add", text)
+    if re.match(r"(?:when|while|does|do|did|is|are|was|has|which|where|who)\b(?! there (?:any|a) (?:chance|way))", low) and not until:
+        return None
     order, remark = _order(text)
+    if remark and re.match(r"(?:so )?(?:full|fully|about|around|roughness|metalness|\d)", order):
+        order, remark = text, ""
+    meant = False
     if remark and not _TOPIC.search(order):
         topic = _TOPIC.search(remark)
         one = re.search(r"\b(?:one|another)\b(?! of)", order)
         if topic and one:
+            meant = True
             order = order[:one.start()] + topic.group().rstrip("s") + order[one.end():]
         elif topic and (until or re.search(r"\brig\b", order)) or re.search(r"\bmaterial\b|\bglaze\b", remark):
             order, remark = text, ""
@@ -142,7 +148,7 @@ def plainer(line: str, world: World) -> "str | None":
     out = re.sub(r"\b%s\b" % _NEED, "please add", out, count=1) if not re.match(r"(?:please )?(?:add|put|give|set|make|build|get)\b", out) else out
     # "The crate is bare. A red one, please": the remark holds the thing.
     subject = (_named(remark, world) or _about(remark)) if remark and not _named(out, world) else None
-    if subject and re.search(r"\b(?:it|that|this|them|one|there)\b", out):
+    if subject and (meant or re.search(r"\b(?:it|that|this|them|one|there)\b", out)):
         out = re.sub(r"\b(?:over|across|around|on|onto|at|of) (?:it|that|this|there)\b", lambda m: "%s %s" % (m.group().split()[0], subject), out, count=1)
         if subject not in out:
             out += " on " + subject
@@ -165,7 +171,7 @@ def _setups(out: str, remark: str, world: World) -> str:
             out = re.sub(r"(?<![\w./])%s(?![\w./])" % lens[0], lens[0] + "mm", out)
     if re.search(r"\brig\b", low) and re.search(r"\b(?:rim|key|fill|dome|lookdev|light\w*|dark)\b", whole) and not re.search(r"\blight(?:s|ing)? rig\b", low):
         return re.sub(r"\brig\b", "light rig", out, count=1)
-    number = re.search(r"(?<![\w./])\d[\d,]*(?![\w./])", low)
+    number = re.search(r"(?<![\w./])\d(?:[\d,]*\d)?(?![\w./]*\w)", low)
     many = number.group() + " " if number else ""
     up = " upright" if "upright" in low else ""
     had = re.search(r"\b(?:if )?(?:the |that )?(\w+) (?:had|has|have|with|gets) (?:some |a few |a lot of )?(\w+) (?:scattered|strewn|spread(?: out)?|sprinkled|all) (?:over|around|across|on)(?: (?:it|there|top))?\b", low)
@@ -198,6 +204,10 @@ def _setups(out: str, remark: str, world: World) -> str:
         out += " new material"
     if re.search(r"\b(?:xpu|cpu|\d{3,4} ?x ?\d{3,4}|1080p|720p|uhd)\b", low) and "karma" in whole and "karma" not in low:
         out = "karma settings " + out
+    if re.search(r"\bkarma\b", low) and not re.search(r"\d{3,4} ?x ?\d{3,4}", low):
+        size = re.search(r"\b\d{3,4} ?x ?\d{3,4}\b", remark)
+        if size:
+            out += " " + size.group()
     return out
 
 

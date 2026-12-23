@@ -152,7 +152,7 @@ _LOOKS: tuple[tuple[str, str, str], ...] = (
      r"\bcam(?:era)?\b.*\bhow (?:near|close|far)\b|\bcam (?:path|move|trail)\b|\bwhere (?:does|is) (?:the |my )?cam(?:era)? (?:go|going|travel)|"
      r"\bhow (?:near|close|far)\b.*\bcam_\w+|\b(?:gap|distances?|clearance|space) (?:between|from|of) (?:the |my )?cam\w*|\bcam(?:era)? clearance\b|"
      r"\bcam\w*\b.*\b(?:near|close|hit|clip|bump|intersect|touch)\w*\b.*\b(?:along|during|move|path|frame|over the shot)\b",
-     r"\b(?:check|show|read|see|look|how|draw|trace|analy[sz]e|measure|where|what|review|spatial|give|get|plot|display|run)\b"),
+     r"\b(?:check|show|read|see|look|how|draw|trace|analy[sz]e|measure|where|what|review|spatial|clearance|give|get|plot|display|run)\b"),
     ("scene_report", r"\b(?:scene|file|hip|setup|stage|project|shot)\b(?: \w+)? (?:report|summary|overview|breakdown|write[- ]?up|audit|rundown)\b|"
      r"\b(?:report|summary|overview|breakdown|write[- ]?up|audit|rundown|run-?through|inventory)\b.*\b(?:scene|file|hip|setup|project|everything|shot|whole|stage)\b|"
      r"\b(?:scene|file|hip|project)\b.*\b(?:report|summary|overview|breakdown|write[- ]?up|audit|rundown)\b|"
@@ -683,7 +683,7 @@ _NEW = re.compile(r"\b(?:new|another|second|extra|additional|more|fresh|own)\b")
 
 
 def _repair(text: Text, world: World) -> Reading | None:
-    if not world.faults or not re.search(r"\b(?:fix|repair|correct|sort|heal|mend|resolve|patch)\b", text.low):
+    if not world.faults or not re.search(r"\b(?:fix|repair|correct|sort|heal|mend|resolve|patch)\b|\b(?:put|set) (?:it|that|this|them|\w+) (?:right|straight)\b", text.low):
         return None
     if is_question(text.low) or _LATER.search(text.low) or _DONE.search(text.low) or _NOT.search(text.low):
         return None

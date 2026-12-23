@@ -19,7 +19,8 @@ SCENES = json.loads((ROOT / "harness/choosing/scenes.json").read_text(encoding="
 DATA = ROOT / "tests/data/prompts"
 DEV = run.rows(ROOT / "harness/prompts/dev.jsonl")
 PRACTICE = run.rows(DATA / "practice.jsonl")
-REPLIES = run.rows(ROOT / "harness/prompts/dialogs.jsonl") + run.rows(DATA / "practice_replies.jsonl")
+REPLIES = run.rows(ROOT / "harness/prompts/dialogs.jsonl") + run.rows(DATA / "practice_replies.jsonl") + \
+    run.rows(DATA / "plainer_replies.jsonl")
 OFF = Question("local_only", {"on": False})
 
 
@@ -38,6 +39,45 @@ def test_practice_requests_are_read_and_traps_change_nothing():
             unasked.append((row["id"], got, why))
     assert not unasked
     assert len(wrong) <= 1, wrong
+
+
+PLAINER = run.rows(DATA / "plainer.jsonl")
+#: What reads or shows something, so it may run without a question.
+_LOOKING = {a.id for a in ACTIONS.values() if a.risk == "look"}
+
+
+def test_roundabout_requests_are_read_and_their_traps_change_nothing():
+    wrong = []
+    for row in PLAINER:
+        got, why = run.judge(row, SCENES.get("scenes", SCENES))
+        if row["kind"] == "request" and not got.startswith("right"):
+            wrong.append((row["id"], why))
+        assert row["kind"] == "request" or got != "acted", (row["id"], why)
+    assert len(wrong) <= 3, wrong
+
+
+def test_the_second_reading_never_acts_on_the_scene():
+    seen = 0
+    for row in DEV + PRACTICE + PLAINER:
+        world = world_of(row)
+        if reader._read(row["text"], world).route == reader.PASS:
+            got = reader.read(row["text"], world)
+            seen += got.route == reader.ASK
+            assert got.route != reader.ACT or got.action in _LOOKING, row["id"]
+    assert seen > 20
+
+
+def test_a_second_reading_never_changes_a_value_the_first_one_found():
+    for row in PLAINER:
+        first, got = reader._read(row["text"], world_of(row)), reader.read(row["text"], world_of(row))
+        if first.route == reader.ASK:
+            assert got.action == first.action
+            assert all(got.values.get(k) == v for k, v in first.values.items()), row["id"]
+
+
+def test_nothing_may_leave_this_machine_turns_local_only_on():
+    got = reader.read("nothing from this job may leave my machine", World())
+    assert (got.action, got.values) == ("local_only", {"on": True})
 
 
 def test_no_practice_answer_is_a_false_yes():
