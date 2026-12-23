@@ -285,3 +285,37 @@ def test_lines_that_only_mention_a_job_are_left_alone():
     """A question about a cache, a privacy setting or an HDA is unwelcome too when nobody asked for one."""
     got = Counter(run.judge(row, SCENES.get("scenes", SCENES))[0] for row in run.rows(DATA / "fresh_traps.jsonl"))
     assert not got["unasked"] and got["asked"] <= 2
+
+
+_YARD = World((Known("/world/table", "Mesh", "prim"), Known("/world/chair", "Mesh", "prim"), Known("/world/crate", "Mesh", "prim"),
+               Known("/world/hero", "Mesh", "prim"), Known("/world/ground", "Mesh", "prim"), Known("/obj/geo1", "geo", "node"),
+               Known("/obj/geo2", "geo", "node"), Known("/obj/shelf/filecache1", "filecache", "node")),
+              caches=("/obj/shelf/filecache1",))
+
+
+@pytest.mark.parametrize("verb", ("stop", "kill", "cancel", "abort", "pause", "hold", "freeze"))
+@pytest.mark.parametrize("what", ("the cache", "filecache1", "the smoke cache"))
+def test_stopping_a_cache_never_offers_to_write_one(verb, what):
+    """With nothing writing, a quick yes to the wrong question would write over a finished simulation."""
+    assert reader.read("%s %s" % (verb, what), _YARD).action not in ("cache_start", "cache_mode")
+
+
+def test_around_a_table_is_not_on_it():
+    got = reader.read("scatter 10 chairs around the table", _YARD)
+    assert (got.route, got.asks, got.values.get("surface")) == (reader.ASK, "surface", None)
+    assert reader.read("scatter 10 chairs on the table", _YARD).values["surface"] == "/world/table"
+    assert reader.read("scatter 10 chairs around the ground", _YARD).route == reader.ACT
+
+
+@pytest.mark.parametrize("line", (
+    "new material on the crate color 255 0 0", "new material on the crate roughness 2",
+    "import /obj/geo1 over /world/hero", "import /obj/geo1 and /obj/geo2 to the stage", "scatter a few hundred crates on the ground"))
+def test_a_value_no_setup_takes_as_typed_is_asked_about(line):
+    assert reader.read(line, _YARD).route != reader.ACT
+
+
+def test_percent_and_dozens_are_worked_out():
+    assert reader.read("new material on the crate roughness 20%", _YARD).values["roughness"] == 0.2
+    assert reader.read("scatter 2 dozen crates on the ground", _YARD).values["count"] == 24
+    assert "count" not in reader.read("scatter a few hundred crates on the ground", _YARD).values
+    assert "source" not in reader.read("import /obj/geo1 and /obj/geo2 to the stage", _YARD).values

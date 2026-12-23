@@ -64,6 +64,7 @@ class Text:
         self.said = norm(text)
         self.low = self.said.lower()
         self._free = [True] * len(self.low)
+        self.odd = ""                    # a value no setup takes as typed
         self.asked = self.low            # the sentences that ask for something, once known
 
     def free(self, start: int, end: int) -> bool:
@@ -142,6 +143,8 @@ def rgb(text: Text):
     if not found:
         return None
     three = tuple(float(v) for v in found.groups())
+    if not all(0 <= v <= 1 for v in three):
+        text.odd = found.group()                    # 0 to 255 is another scale, and the shade would be a guess
     return three if all(0 <= v <= 1 for v in three) else None
 
 
@@ -158,11 +161,26 @@ def color(text: Text):
 def share(text: Text, stem: str):
     """"rough 0.7", "roughness of .3", "0.2 roughness", "fairly rough, 0.7"."""
     found = text.take(r"\b%s\w*\b(?:[ ,:=]|\bis\b|\bof\b|\bat\b|\bto\b|\baround\b|\babout\b)*%s" % (stem, _NUM))
+    found = found or text.take(r"(?<![\w./])(%s)%% (?:on (?:the )?)?%s\w*\b" % (NUMBER, stem))
+    percent = found and (found.group().find("%") >= 0 or text.take(r"(?<=%s) ?%%" % re.escape(found.group(1)[-1])))
     found = found or text.take(_NUM + r" (?:on (?:the )?)?%s\w*\b" % stem)
-    return float(found.group(1)) if found else None
+    if not found:
+        return None
+    amount = float(found.group(1)) / (100 if percent else 1)
+    if amount > 1:
+        text.odd = found.group()
+        return None
+    return amount
 
 
 def count(text: Text):
+    some = text.take(r"\b(?:a )?(?:few|couple(?: of)?|several) (?:%s)s?\b(?: of)?" % "|".join(NUMBER_WORDS))
+    if some:
+        text.odd = some.group()
+        return None
+    many = text.take(r"(?<![\w./])(\d+) (dozen|hundred|thousand)\b(?: copies(?: of)?| of)?")
+    if many:
+        return int(many.group(1)) * NUMBER_WORDS[many.group(2)]
     found = text.take(r"(?<![\w./])(\d{1,3}(?:,\d{3})+|\d+)(?![\w./]|,\d)(?: copies(?: of)?| of)?")
     if found:
         return int(found.group(1).replace(",", ""))

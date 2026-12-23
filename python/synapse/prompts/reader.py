@@ -218,7 +218,7 @@ def _cache_near(text: Text, world: World, among: tuple[str, ...]):
 
 
 _ORDERS = re.compile(r"(?:^|[.!;:,]\s*|\b(?:and|so|now|please|pls|just|then) )(?:(?:ok|okay|hey|right|so|and|now|please|pls|just|yes|also|go ahead and) )*"
-                     r"(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull|run|start|kick|write|do|make|bake|begin|cache|launch|fire|save|get|recache|go|follow|back|no longer|don't let|let|set|only|put|turn|switch|keep|force|enable|disable|nothing|wrap|package|build|create|convert|generate|stay|lock|bring|use|allow|leave local)\b|"
+                     r"(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull|run|start|kick|write|do|make|bake|begin|cache|launch|fire|save|get|recache|go|render|follow|back|no longer|don't let|let|set|only|put|turn|switch|keep|force|enable|disable|nothing|wrap|package|build|create|convert|generate|stay|lock|bring|use|allow|leave local)\b|"
                      r"\b(?:needs? (?:to|a|it|that|this|the|my|some)|want|wants|i'd like|let's|needs|sh(?:ou)?ld (?:just|only|be|stop|go|follow|use|write)|you (?:can|may)|from now on|back to|belongs?|supposed to|(?:can|could|would|will) (?:you|we|i|this|that|the)|please|pls|plz|time to)\b")
 
 
@@ -301,12 +301,12 @@ def _consent(text: Text, world: World) -> Reading | None:
         return None
     if re.search(r"\b(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull the plug)\b", low):
         if not world.running:
-            return None
+            return Reading(ACT, "cache_status", {}) if world.caches else None       # it says nothing is writing
         near = _cache_near(text, world, world.running)
         if len(near) == 1:
             return Reading(ASK, "cache_stop", {"node": near[0]})
         return Reading(ASK, "cache_stop", {}, asks="node", options=near)
-    if _EDITS.search(low) or re.search(r"\b(?:add|create|new|clear|purge|open|load|read|find|connect|path|folder|version)\b", low):
+    if _EDITS.search(low) or re.search(r"\b(?:pause|hold|freeze|suspend|add|create|new|clear|purge|open|load|read|find|connect|path|folder|version)\b", low):
         return None
     if re.search(r"\b(?:run|start|kick|write|do|make|bake|begin|go|cache|launch|fire|save|get|need|want|recache)\b", low):
         if not world.caches:
@@ -832,7 +832,7 @@ def _change(text: Text, world: World) -> Reading:
     for start, end in _sentences(text.low):          # what was only told is not an order
         if told[start:end].strip():
             text.mark(start, end)
-    left = text.left()
+    left = text.left() + ((text.odd,) if text.odd else ())
     if len(left) > _MOST_LEFT:
         return _pass("too much of it was not understood: " + " ".join(left))
     if action == "scatter_copies" and values.get("object") == values.get("surface") and "object" in values:
@@ -844,6 +844,14 @@ def _change(text: Text, world: World) -> Reading:
         return Reading(ASK, action, values, asks, tuple(options), left, "a value is missing")
     if asks == "" or left:
         return Reading(ASK, action, values, None, (), left, "something was not understood")
+    beside = action == "scatter_copies" and re.search(r"\b(?:around|round) (?:(?:the|this|that|my) )?(\w+)", request)
+    if beside and "surface" in values and not re.search(r"(?:floor|ground|terrain|grid|field|set|room|stage)$", values["surface"].lower()) and \
+            values["surface"].lower().endswith(beside.group(1)):
+        values.pop("surface")                       # around a table is on the floor, not on the table
+        return Reading(ASK, action, values, "surface", (), (), "around it, or on it?")
+    if action == "sop_import":
+        if values.get("prim_path") in {k.path for k in world.things if k.kind == PRIM}:
+            return Reading(ASK, action, values, None, (), (), "something is already at %s" % values["prim_path"])
     if action == "light_rig" and world.lights:
         return Reading(ASK, action, values, None, (), (), "the stage has lights")
     if not world.read:
@@ -922,12 +930,16 @@ def read(line: str, world: World) -> Reading:
     if _NONE_YET.fullmatch(line or ""):
         return _pass("a no: nothing is wanted yet")
     got = _reading(line, world)
+    several = tuple(dict.fromkeys(re.findall(r"(?<![\w/])/obj/[\w./-]*\w", line or ""))) if got.action == "sop_import" else ()
+    if len(several) > 1 and got.route == ASK:
+        rest = {k: v for k, v in got.values.items() if k != "source"}
+        return Reading(ASK, "sop_import", rest, "source", several, (), "one at a time")
     if got.action in _NEEDS_AN_ORDER and not commands.match(line) and _no_order(words.norm(line).lower()):
         return _pass("nobody asked for it")
     return got
 
 
-_NEEDS_AN_ORDER = ("local_only", "build_hda", "cache_start", "cache_stop", "cache_mode")
+_NEEDS_AN_ORDER = ("local_only", "build_hda", "cache_start", "cache_stop", "cache_mode", "render")
 #: A line may say what must not happen, or what is fine as it is. Neither asks for the opposite.
 _LET_BE = re.compile(r"\b(?:don't|dont|do not|never|no need|not (?:yet|now|going|the)|as (?:it|they) (?:is|are)|the way (?:it|they|things) (?:is|are)|alone|for all i care|"
                      r"always found|last (?:year|month|week|time|night)|this morning|yesterday|worth|unless|until|till|once (?:i|we|the|it|that)|after (?:i|we|the|lunch|that)|"
@@ -946,8 +958,14 @@ def _no_order(low: str) -> bool:
     return len(low.split()) > 5 and not orders(low)
 
 
+#: Questions about a choice the line leaves open. What the line names can't settle them.
+_HIS_CALL = ("around it, or on it?", "something is already at")
+
+
 def _reading(line: str, world: World) -> Reading:
     first = _read(line, world)
+    if first.route == ASK and first.why.startswith(_HIS_CALL):
+        return first
     if first.route == ASK and first.action in _SETUPS:
         first = _filled(first, line, world)
         return _by_evidence(first, line, world) if first.asks or first.left else first

@@ -34,6 +34,9 @@ _METAL = r"(?:gold|silver|copper|steel|chrome|brass|bronze|iron|titanium|alumini
 _ON = r"(?:on|onto|over|across|around|atop|covering|along)"
 
 
+_UNITS = frozenset("hr hrs min mins sec secs mm cm km ft in px fps gb mb pt deg".split())
+
+
 def _letters(word: str) -> str:
     return word[:1] + re.sub(r"[aeiou]", "", word[1:])
 
@@ -48,11 +51,16 @@ def _written_out(line: str, world: World) -> str:
     def one(hit):
         word = hit.group().lower()
         full = short.get(word, ())
-        return next(iter(full)) if len(full) == 1 and word not in here else hit.group()
+        return next(iter(full)) if len(full) == 1 and word not in here and word not in _UNITS else hit.group()
     return re.sub(r"(?<![\w/.])[A-Za-z]{2,6}(?![\w/.])", one, line)
 
 
 def _number(low: str) -> "str | None":
+    if re.search(r"\b(?:few|couple(?: of)?|several) (?:%s)" % "|".join(words.NUMBER_WORDS), low):
+        return None
+    many = re.search(r"(?<![\w./])(\d+) (dozen|hundred|thousand)\b", low)
+    if many:
+        return str(int(many.group(1)) * words.NUMBER_WORDS[many.group(2)])
     found = [m.group().replace(",", "") for m in re.finditer(r"(?<![\w./])\d[\d,]*(?![\w/]|\.\d| ?(?:mm|x ?\d))", low)]
     if not found:
         found = [str(words.NUMBER_WORDS[m.group(1)]) for m in re.finditer(r"\b(%s)\b" % "|".join(words.NUMBER_WORDS), low)]
@@ -259,8 +267,10 @@ def _cache(low: str, world: World) -> "str | None":
         return "set %s to auto" % name if "cache" in name else None
     if re.search(r"\b(?:done|finished|progress|percent|far|long|left|status|eta|still|going|%)\b|%", low) and not re.search(r"\b(?:start|stop|kill)\b", low):
         return "cache status" if world.running or re.search(r"\bcach", low) else None
-    if world.running and re.search(r"\b(?:stop|kill|cancel|abort|halt|enough|quit|end)\b", low) and "?" not in low:
-        return "stop the cache"
+    if re.search(r"\b(?:stop|kill|cancel|abort|halt|enough|quit|end|pause|hold|freeze|suspend)\b", low):
+        if "?" in low or re.search(r"\b(?:pause|hold|freeze|suspend)\b", low):
+            return None
+        return "stop the cache" if world.running else "cache status"      # which says nothing is writing
     if re.search(r"\b(?:start|write|bake|cache|kick|get|need|want|put)\b", low) and "?" not in low and not re.search(r"\b(?:don't|not|no|until|till|after|once|leave)\b", low):
         return "start %s" % name if "cache" in name else None
     return None
