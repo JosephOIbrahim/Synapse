@@ -25,7 +25,7 @@ def _fixture():
     handle = SimpleNamespace(
         query=lambda embedding, limit: calls.append("query") or [row],
         signal_attention=lambda weights: calls.append("attention"),
-        ecs=SimpleNamespace(iter_rows=lambda: calls.append("iterate") or [row]),
+        ecs=SimpleNamespace(n=1, iter_rows=lambda: calls.append("iterate") or [row]),
         durability=None,
         close=lambda: calls.append("close"),
     )

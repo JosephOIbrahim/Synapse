@@ -1768,27 +1768,20 @@ class MonetaBackedStore:
 
     def _search_locked(self, query: MemoryQuery, embedding) -> List[MemorySearchResult]:
         """Search while holding the adapter lock through the attention update."""
-        # Hybrid: vector recall as candidate pre-filter, keyword scoring for ranking.
-        # When query.text is present, we embed it and use Moneta's vector query to
-        # retrieve a candidate pool (over-fetched 3x, minimum 50). The keyword
-        # scoring in score_memories then reranks these candidates — it needs room
-        # to differentiate memories that are all vector-nearby but differ in
-        # keyword/tag/text-match relevance. Over-fetching ensures the reranker has
-        # enough candidates to produce a meaningful ordering, not just the top-N
-        # that happened to be closest in embedding space.
-        # Non-positive limits mean unbounded recall, so retain all candidates.
-        # For non-text queries (tags/keywords only), fall back to the full scan.
+        # Every record is a candidate, and score_memories alone decides which
+        # ones match and in what order, exactly as on the JSONL store.
+        # Moneta ranks its hits by similarity times a utility that halves every
+        # few hours. A pool of the top 50 therefore dropped records by age and by
+        # how many others were stored, not by what they say: a three-day-old
+        # render fix was found with 40 decisions stored and lost with 55.
         if query.text:
             # Map SYNAPSE memory id -> Moneta entity_id (UUID). Only the vector
             # path yields entity ids; the keyword fallback below does not, so it
             # will not signal attention (correct -- there is nothing to key on).
             entity_by_syn_id: Dict[str, object] = {}
             try:
-                candidate_limit = (
-                    max(query.limit * 3, 50) if query.limit > 0 else self._handle.ecs.n
-                )
                 vector_results = self._handle.query(
-                    embedding, limit=candidate_limit
+                    embedding, limit=self._handle.ecs.n
                 )
                 memories = []
                 for r in vector_results:
@@ -1796,8 +1789,8 @@ class MonetaBackedStore:
                     memories.append(syn)
                     entity_by_syn_id[str(syn.id)] = r.entity_id
                 logger.info(
-                    "Vector recall: %d candidates from query (limit=%d, overfetch=%d)",
-                    len(vector_results), query.limit, candidate_limit,
+                    "Vector recall: %d candidates from query (limit=%d)",
+                    len(vector_results), query.limit,
                 )
             except Exception as exc:
                 logger.warning(
