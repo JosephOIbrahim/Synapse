@@ -80,7 +80,7 @@ def _camera_rows(face):
 
 def test_face_counts_an_ollama_task():
     _app()
-    from synapse.panel.face_token import FaceToken
+    from synapse.panel.face_token import FaceToken, UNKNOWN
     sink = _sink()
     try:
         sink.begin_task("nemotron-mini:latest", provider="ollama")
@@ -97,8 +97,10 @@ def test_face_counts_an_ollama_task():
         assert rows["session completion"] == "4"
         assert rows["session total"] == "15"
         assert rows["turns"] == "1"
-        assert rows["session cost"] == "$0"
-        assert "$0 · local" in face._session_note.text()
+        # A model tag alone does not prove the model ran on this machine, so the
+        # cost stays unknown and never a false $0 (tests/test_j2_token_wire.py).
+        assert rows["session cost"] == UNKNOWN
+        assert "price unknown for nemotron-mini:latest" in face._session_note.text()
         assert not face._session_note.isHidden()
         assert "not reported" not in face._spend_note.text()
         assert "ollama /api/show" in face._spend_note.text()

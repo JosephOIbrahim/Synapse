@@ -118,7 +118,11 @@ def test_expert_rail_has_space_32_air_above_the_identity_row():
         y = _top_y(p, p._wordmark)
         assert y == air, ("wordmark top y", y, "expected", air)
         # The whole identity row moves together: mark, wordmark, model token.
-        assert _top_y(p, p._mark) == y
+        # The mark is shorter than the row and sits on its centre line (5.105.9).
+        def middle(w):
+            return _top_y(p, w) + w.height() / 2
+        assert abs(middle(p._mark) - middle(p._author_lbl)) <= 1, (
+            middle(p._mark), middle(p._author_lbl))
         assert _top_y(p, p._author_lbl) == y
         # The rail's margins: GUTTER sides, SPACE_32 top, SPACE_SM bottom -
         # the air under the rail is unchanged.

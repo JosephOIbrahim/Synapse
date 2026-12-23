@@ -190,9 +190,14 @@ def test_transport_discovers_only_the_running_owner_and_tracks_reconnection(qt, 
     assert client._session_id is None
     client._session_id = "new-session"
     assert client.available is True and client._session_id == "new-session"
+    # Losing discovery keeps the last port and its session: only a failed request
+    # drops them (tests/test_mcp_local_client_available.py). An invalid port is
+    # never adopted, and a client that never found one stays unavailable.
     for invalid in (None, 0, 65536, True, "9235"):
         owner._port = invalid
-        assert client.available is False and client._session_id is None
+        assert client.available is True and client._port == 9235, invalid
+        assert client._session_id == "new-session", invalid
+        assert _MCPLocalClient().available is False, invalid
 
 
 def test_old_endpoint_response_cannot_replace_reconnected_session(qt, monkeypatch):

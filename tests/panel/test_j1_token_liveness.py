@@ -128,7 +128,10 @@ def test_connected_keyed_engine_is_live_then_working_then_live(scratch_settings)
         assert p._conn_state == "connected"
         assert tok.property("liveness") == "live", tok.property("liveness")
         assert _buckets(p, tok) == {_MODEL_BUCKET}, sorted(_buckets(p, tok))
-        assert tok.toolTip() == "Engine & model - click to switch", tok.toolTip()
+        # The action leads; the service, model and check state follow it.
+        tip = tok.toolTip()
+        assert tip.split("\n")[0] == "Engine & model - click to switch", tip
+        assert "Requested model: ollama/" in tip and "Service: http" in tip, tip
 
         p._set_busy(True)
         assert tok.property("liveness") == "working", tok.property("liveness")
