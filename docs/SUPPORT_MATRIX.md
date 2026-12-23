@@ -6,8 +6,8 @@ never as a pass.
 
 | Build | Symbol table | E2E | Node-type assay | Punycode | Dated |
 |---|---|---|---|---|---|
-| H22.0.508 (main) | 36,476 · `h22.0.508_symbol_table.json` | headless live tests 244 passed, 3 failed (the same 3 fail on 5.105.8), 14 skipped, on `7cbdac83`; the panel was used in an open window | own catalogue, `rag/catalog/h22.0.508/`, without SideFX Labs | not re-run | 2026-12-22 |
-| H22.0.429 | 36,475 · `h22.0.429_symbol_table.json` | headless live tests 244 passed, 3 failed (the same 3), 14 skipped, on `8f28e493`; open-window check **pending** | own catalogue, `rag/catalog/h22.0.429/`, without SideFX Labs | not re-run | 2026-12-22 |
+| H22.0.508 (main) | 36,476 · `h22.0.508_symbol_table.json` | headless live tests 298 passed, 3 failed (the same 3 fail on 5.105.9), 14 skipped, on `9814a9a2`; the panel was used in an open window | own catalogue, `rag/catalog/h22.0.508/`, without SideFX Labs | not re-run | 2026-12-23 |
+| H22.0.429 | 36,475 · `h22.0.429_symbol_table.json` | headless live tests 298 passed, 3 failed (the same 3), 14 skipped, on `9814a9a2`; open-window check **pending** | own catalogue, `rag/catalog/h22.0.429/`, without SideFX Labs | not re-run | 2026-12-23 |
 | H22.0.400 (retired 2026-12-22) | 35,908 · stamped · gate armed (verified-runtime, hython) | **pending** | open — 2 missing types (`instancer`, `layout` → `test_setdressing_recipe.py`) + 266 parm deltas (predominantly `apex::autorigbuilder`; rigging domain, refused without re-litigation) | 27 match / 0 changed / 0 vanished / **99 new, adoption pending** (lockstep rule) | 2026-08-09 |
 | H22.0.368 | 35,903 · superseded | verified | — | 27 match | 2026-08-06 |
 | H21.0.671 | 33,255 (`h21_symbol_table.json`) · H21 authority, untouched | verified | baseline catalog | — | — |

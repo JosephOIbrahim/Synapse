@@ -37,6 +37,7 @@ def test_a_scene_fact_is_found(reply):
     "```\nhou.node('/stage/key') is None\n```",
     "Karma has two engines, CPU and XPU.",
     "Your scene has /stage/key selected.",
+    "The node is the render node (e.g., /stage/render1) at the end of the chain.",
     "This setup is a common three-point rig.",
 ])
 def test_help_and_small_talk_are_left_alone(reply):

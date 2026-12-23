@@ -1,6 +1,6 @@
 # Houdini Upgrade Runbook
 
-The public release is [SYNAPSE 5.105.9](../releases/v5.105.9.md).
+The public release is [SYNAPSE 5.106.0](../releases/v5.106.0.md).
 This runbook was measured on Windows Houdini 22.0.400 with Python 3.13.
 Updating SYNAPSE and upgrading Houdini are separate actions.
 For ordinary installation, use the [user instructions](../../INSTRUCTIONS.md).

@@ -54,7 +54,10 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
   or run on Windows.
 - **Two network editors.** The network on screen that holds your selection is used, not the first one Houdini lists.
 
-## Unreleased - Solaris setups from a list, and the panel fills its pane
+## v5.106.0 - Solaris setups from a list, and the panel fills its pane
+
+Tested on Houdini 22.0.508 and 22.0.429. The full note, with its limits, is
+[docs/releases/v5.106.0.md](docs/releases/v5.106.0.md).
 
 - **Solaris setups, off by default** (`SYNAPSE_SCENE_RECIPES=1`). Pick a light rig, camera, Karma
   settings, material or SOP import from a list in the panel. SYNAPSE builds it without a model request,
