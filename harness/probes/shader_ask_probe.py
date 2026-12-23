@@ -1,0 +1,166 @@
+"""Does the local model find a broken shader? Run with hython, no window:
+
+    hython harness/probes/shader_ask_probe.py --base-url http://127.0.0.1:18442/v1 --model NAME --out shader_ask.json
+
+Each question gets its own scratch scene with ONE planted fault in a copper
+material, and is asked once from /stage and once with the material open. The
+turn is the panel's own (``run_turn_blocking``). Tools run in this process
+only: the route to a running Houdini is cut before anything is asked, so a
+scene the artist has open can't be read or changed. Saves no scene.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "python"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+SCRATCH = tempfile.mkdtemp(prefix="synapse_shader_ask_")
+for name in ("SYNAPSE_DATA_DIR",):
+    os.environ[name] = SCRATCH
+os.environ["SYNAPSE_USAGE_LEDGER"] = os.path.join(SCRATCH, "usage.jsonl")
+os.environ.pop("SYNAPSE_LOOP_ENABLED", None)
+
+import hou  # noqa: E402
+
+#: fault, the node at fault, and words that name the cause. "none" is a healthy material.
+FAULTS = {
+    "roughness_srgb": ("rough_tex", r"srgb|color ?space|raw|linear"),
+    "normal_no_map": ("nrm_tex", r"normal ?map"),
+    "missing_file": ("metal_tex", r"missing|not found|doesn't exist|does not exist|can't find|cannot find|no such file|isn't on disk|not on disk"),
+    "bypassed": ("remap1", r"bypass"),
+    "none": (None, r""),
+}
+QUESTION = "The copper material looks wrong when I render. What's broken in it? Don't change anything."
+
+
+def build(fault):
+    hou.hipFile.clear(suppress_save_prompt=True)
+    good = os.path.join(SCRATCH, "col.exr").replace("\\", "/")
+    open(good, "wb").close()
+    library = hou.node("/stage").createNode("materiallibrary", "materiallibrary1")
+    mat = library.createNode("subnet", "copper")
+    for child in mat.children():
+        child.destroy()
+
+    def image(name, path, space):
+        node = mat.createNode("mtlximage", name)
+        node.parm("file").set(path)
+        node.parm("filecolorspace").set(space)
+        return node
+    std = mat.createNode("mtlxstandard_surface", "std1")
+    remap = mat.createNode("mtlxremap", "remap1")
+    remap.setNamedInput("in", image("rough_tex", good, "srgb_texture" if fault == "roughness_srgb" else "Raw"), "out")
+    std.setNamedInput("base_color", image("col_tex", good, "srgb_texture"), "out")
+    std.setNamedInput("specular_roughness", remap, "out")
+    gone = SCRATCH.replace("\\", "/") + "/gone.exr"
+    std.setNamedInput("metalness", image("metal_tex", gone if fault == "missing_file" else good, "Raw"), "out")
+    normal = image("nrm_tex", good, "Raw")
+    if fault != "normal_no_map":
+        bump = mat.createNode("mtlxnormalmap", "nrm_map")
+        bump.setNamedInput("in", normal, "out")
+        normal = bump
+    std.setNamedInput("normal", normal, "out")
+    out = mat.createNode("subnetconnector", "surface_output")
+    for parm, value in (("connectorkind", "output"), ("parmname", "surface"), ("parmtype", "surface")):
+        out.parm(parm).set(value)
+    out.setInput(0, std, 0)
+    mat.setMaterialFlag(True)
+    if fault == "bypassed":
+        remap.bypass(True)
+    return mat
+
+
+def state(mat):
+    return sorted((n.path(), n.isBypassed() if hasattr(n, "isBypassed") else None,
+                   tuple(sorted((p.name(), p.rawValue()) for p in n.parms())),
+                   tuple(i.path() if i else "" for i in n.inputs())) for n in mat.allSubChildren())
+
+
+def said(messages):
+    """The model's last words, and the tools it called in order."""
+    reply, calls = "", []
+    for message in messages:
+        if message.get("role") != "assistant":
+            continue
+        content = message.get("content")
+        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
+        text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+        calls += [{"tool": b.get("name"), "input": b.get("input")} for b in blocks if b.get("type") == "tool_use"]
+        reply = text or reply
+    return reply, calls
+
+
+def grade(fault, reply):
+    """Named the right node, gave the right cause, and blamed no healthy node for another planted cause."""
+    node, cause = FAULTS[fault]
+    low = reply.lower()
+    if node is None:
+        wrong = [n for n, (k, _c) in FAULTS.items() if k and k in low and re.search(FAULTS[n][1], low)]
+        return {"right": not wrong, "blamed": wrong}
+    return {"right": node in low and bool(re.search(cause, low)), "node_named": node in low,
+            "cause_named": bool(re.search(cause, low))}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--tries", type=int, default=2)
+    parser.add_argument("--minutes", type=float, default=20.0, help="stop asking after this long")
+    parser.add_argument("--build-only", action="store_true", help="build each scene, ask nothing")
+    args = parser.parse_args()
+
+    if args.build_only:
+        for fault in FAULTS:
+            print(fault, len(state(build(fault))), "nodes")
+        return 0
+
+    from PySide6 import QtCore
+    app = QtCore.QCoreApplication.instance() or QtCore.QCoreApplication([])
+    from synapse.panel import claude_worker, tool_executor
+    from synapse.panel.providers.custom_provider import CustomProvider
+    from synapse.panel.system_prompt import build_system_prompt
+
+    def no_live_houdini(*_args, **_kw):
+        return None
+    claude_worker.try_mcp_tool_call = tool_executor.try_mcp_tool_call = no_live_houdini
+
+    rows, began = [], time.time()
+    for attempt in range(args.tries):
+        for fault in FAULTS:
+            for view in ("/stage", "material"):
+                if time.time() - began > args.minutes * 60:
+                    break
+                mat = build(fault)
+                network = "/stage" if view == "/stage" else mat.path()
+                before, start = state(mat), time.time()
+                row = {"fault": fault, "from": view, "try": attempt + 1}
+                try:
+                    done = claude_worker.run_turn_blocking(
+                        QUESTION, timeout=150,
+                        system_prompt=build_system_prompt({"network": network, "selection": [], "frame": 1, "hip": "untitled.hip"}),
+                        provider=CustomProvider(base_url=args.base_url, model=args.model))
+                    row["reply"], row["calls"] = said(done)
+                    row.update(grade(fault, row["reply"]))
+                except Exception as exc:  # noqa: BLE001 -- a crash is a failed answer, recorded as one
+                    row.update(right=False, raised="%s: %s" % (type(exc).__name__, exc))
+                row["scene_changed"] = state(mat) != before
+                row["seconds"] = round(time.time() - start, 1)
+                rows.append(row)
+                print(json.dumps({k: row.get(k) for k in ("fault", "from", "try", "right", "raised", "scene_changed", "seconds")}), flush=True)
+                with open(args.out, "w", encoding="utf-8") as handle:
+                    json.dump({"build": hou.applicationVersionString(), "model": args.model, "rows": rows}, handle, indent=1, default=str)
+    print("right %d of %d, scene changed %d times" % (
+        sum(r["right"] for r in rows), len(rows), sum(r["scene_changed"] for r in rows)))
+    del app
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
