@@ -75,6 +75,12 @@ class TurnWatch:
         except ValueError:
             answer = None
         answer = answer if isinstance(answer, dict) else {}
+        held = answer.get("receipt")
+        if isinstance(held, dict) and held.get("ends_turn") is True and "ends_turn" not in answer:
+            # The build ran, then the bridge failed the call (panel/bridge_adapter).
+            answer = dict(answer, ends_turn=True, receipt_text="%s\n\nAfter the build, a safety check "
+                          "failed: %s Check the network before relying on it." % (
+                              held.get("receipt_text"), receipt._safe(answer.get("error"), quote=True)))
         if answer.get("ends_turn") is True and isinstance(answer.get("receipt_text"), str):
             text, outcome = answer["receipt_text"], (answer.get("receipt") or {}).get("outcome")
         elif answer.get("outcome") == "unknown_outcome":

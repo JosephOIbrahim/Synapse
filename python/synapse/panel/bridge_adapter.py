@@ -597,7 +597,10 @@ def execute_through_bridge(
         # response the handler actually returned. Only a real dict receipt is
         # carried, and only when the handler ran: a failure the bridge raised
         # before dispatch has no handler response and gets no receipt.
-        # A successful handler's receipt is also omitted on this failure path.
+        # One successful answer is kept: a recipe's, whose build ends the turn.
+        # Without its receipt the model could build the same thing again. It
+        # rides inside "receipt", the one part every route keeps beside an
+        # error. Every other successful handler's receipt is omitted here.
         # The bridge never undoes a write. A write can land and the stage
         # check after it can still fail. The write stays in the scene.
         if handler_response and getattr(handler_response[-1], "success", None) is False:
@@ -605,6 +608,14 @@ def execute_through_bridge(
             receipt = handler_data.get("receipt") if isinstance(handler_data, dict) else None
             if isinstance(receipt, dict):
                 data["receipt"] = receipt
+        elif handler_response and tool_name == "synapse_solaris_build_graph":
+            built = getattr(handler_response[-1], "data", None)
+            if (isinstance(built, dict) and built.get("ends_turn") is True
+                    and isinstance(built.get("receipt"), dict)
+                    and isinstance(built.get("receipt_text"), str)):
+                data.update(receipt_text=built["receipt_text"], ends_turn=True,
+                            receipt=dict(built["receipt"], receipt_text=built["receipt_text"],
+                                         ends_turn=True))
         return SynapseResponse(
             id=command.id,
             success=False,

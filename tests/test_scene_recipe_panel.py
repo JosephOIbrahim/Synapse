@@ -247,3 +247,33 @@ def test_a_receipt_behind_a_question_still_reads_as_a_question(panel):
 def test_a_failed_builds_receipt_is_still_known_after_a_reload(head):
     bare = [{"role": "assistant", "content": "### Camera\n%s" % head}]
     assert hv.neutral_endings(bare)[0]["content"] == hv.RECEIPT_FAILED_TEXT
+
+
+def test_a_build_the_bridge_rejects_after_writing_ends_the_turn(panel, monkeypatch):
+    """Undo off: the handler built, then the bridge's undo evidence failed the call."""
+    from synapse.core.protocol import SynapseResponse
+    from synapse.mcp import tools as mcp_tools
+    from synapse.panel import bridge_adapter
+    from synapse.panel.tool_executor import _MCPLocalClient
+    from shared.bridge import IntegrityBlock
+    from shared.types import ExecutionResult
+
+    class Bridge:
+        def execute(self, op):
+            op.fn(*op.args, **op.kwargs)
+            return ExecutionResult.fail(error="undo group not confirmed",
+                                        error_type="integrity").with_integrity(IntegrityBlock())
+
+    class Handler:
+        def handle(self, command):
+            return SynapseResponse(id=command.id, success=True, data=panel.build(command.payload))
+
+    monkeypatch.setattr(bridge_adapter, "get_bridge", lambda: Bridge())
+    monkeypatch.setattr(bridge_adapter, "_capture_history_baseline", lambda _h: None)
+    client = _MCPLocalClient.__new__(_MCPLocalClient)
+    client._call_once = lambda name, args: {"result": mcp_tools.dispatch_tool(Handler(), name, args)}
+    panel.override[BUILD] = lambda args: client.call_tool(BUILD, args)
+    panel.turn(use((BUILD, RIG)), use((BUILD, RIG)))
+    assert panel.ran == [BUILD] and paired(panel.messages)
+    assert "Built," in panel.shown and "undo group not confirmed" in panel.shown
+    assert panel.row["recipe_outcome"] == "built"
