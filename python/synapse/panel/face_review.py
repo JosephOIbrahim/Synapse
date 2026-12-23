@@ -263,6 +263,8 @@ class FaceReview(QtWidgets.QWidget):
         loc.addWidget(self._locator_meta, 1)
         loc.addWidget(_verb("⤢ open in render view",
                             lambda _=False: self.open_render_requested.emit()))
+        # The button does nothing yet, so it is not offered.
+        loc.itemAt(loc.count() - 1).widget().setVisible(False)
         self._locator.setVisible(False)
         col.addWidget(self._locator)
 
