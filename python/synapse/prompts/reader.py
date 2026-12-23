@@ -82,9 +82,9 @@ _EDITS = re.compile(
     r"\b(?:more|less|higher|softer|harder|brighter|darker|warmer|cooler|wider|tighter|closer|bigger|smaller|rougher|"
     r"shinier|stronger|weaker|longer|shorter|faster|slower)\b(?! (?:cameras?|cams?|light rig|shots?|copies|lamps|lights|chairs)\b)")
 _RENDERERS = re.compile(r"\b(?:v-?ray|arnold|redshift|render ?man|prman|octane|mantra|cycles|eevee|corona|unreal|storm|"
-                        r"maya|blender|nuke|c4d|cinema ?4d|katana)\b")
+                        r"maya|substance|mari|zbrush|blender|nuke|c4d|cinema ?4d|katana)\b")
 _OPINION = re.compile(r"\b(?:always|usually|often|never|generally|normally|typically|i (?:think|like|love|hate|prefer|wish|feel|hope)|"
-                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|tacky|honestly|overused|"
+                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|what would you|tacky|honestly|overused|"
                       r"would have|maybe|not sure|worth|the client|director)\b")
 _QUOTE = re.compile(r"(?<!\w)(['\"])(?=\S)((?:(?!\1(?!\w)).)*\s(?:(?!\1(?!\w)).)*)\1(?!\w)")
 _NOT = re.compile(r"\b(?:no|not|don't|dont|do not|never|without|nothing|none|isn't|aren't|won't|can't|cannot|"
@@ -189,7 +189,7 @@ def _look(text: Text, world: World) -> Reading | None:
         rest = re.sub(r"\bwrite[- ]?up\b|\b(?:anything|what's|something) new\b", " ", low[:hit.start()] + " " + low[hit.end():])
         if action == "scene_report":
             rest = re.sub(r"\bwrite (?:me |us |up )?(?:a |the )?", " ", rest)
-        if _MAKES_ONE.search(rest) or re.search(r"\b(?:how (?:do|does|can|would)|why)\b", low):
+        if _MAKES_ONE.search(re.sub(r"\bhow close\b", " ", rest)) or re.search(r"\b(?:how (?:do|does|can|would)|why)\b", low):
             continue
         if action == "restore_session" and re.search(r"\bsave\b", low):
             continue

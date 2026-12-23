@@ -1,6 +1,7 @@
 """Typed lines, read by code: the practice files, and what a yes may start. No Qt, no hou."""
 import importlib.util
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from synapse.prompts.actions import ACTIONS
 from synapse.prompts.conversation import MODEL, NOTHING_WAITS, RUN, SAY, SHOW, Conversation, Question
 from synapse.prompts.kinds import CHANGE, CONSENT
 from synapse.prompts.world import World
+from synapse.scene_recipes.names import Known
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("prompt_run", ROOT / "harness/prompts/run.py")
@@ -256,3 +258,24 @@ def test_picking_a_saved_network_still_needs_a_yes():
     step = talk.take("2", KEPT)
     assert step.kind == "show" and step.question.values == {"saved": "Hero Rim"}
     assert talk.take("yes", KEPT).action == "network_insert"
+
+
+@pytest.mark.parametrize("name, wanted", (("fresh_a.jsonl", 114), ("fresh_b.jsonl", 90)))
+def test_wordings_from_other_writers_are_read_by_what_they_name(name, wanted):
+    rows = [json.loads(line) for line in (DATA / name).read_text(encoding="utf-8").splitlines()]
+    scenes = SCENES.get("scenes", SCENES)
+    got = Counter((row["kind"], run.judge(row, scenes)[0]) for row in rows)
+    assert got["request", "right"] + got["request", "right, asks first"] >= wanted
+    assert not got["trap", "unasked"] and got["trap", "asked"] <= 3
+
+
+def test_what_a_line_names_is_only_ever_asked_about():
+    world = World((Known("/world/crate", "Mesh", "prim"), Known("/world/ground", "Mesh", "prim")))
+    got = reader.read("That ground can't stay empty. I'm picturing 90 crates across it, all pointing straight up.", world)
+    assert got.route == reader.ASK
+    assert dict(got.values) == {"object": "/world/crate", "surface": "/world/ground", "count": 90, "upright": True}
+
+
+@pytest.mark.parametrize("line", ("no camera yet please", "no lights for now", "not a camera yet"))
+def test_nothing_yet_means_nothing(line):
+    assert reader.read(line, World((Known("/world/crate", "Mesh", "prim"),))).route == reader.PASS

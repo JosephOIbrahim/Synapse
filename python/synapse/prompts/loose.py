@@ -55,7 +55,7 @@ _LANDS = (r"(?:exists? only|only exists?|lives?|sits?|is|are) (?:over )?in sops\
 _WORDS = """light lights lighting rig dome fill camera karma settings render rough roughness metal metalness material shader metallic matte glossy
     chrome gold silver copper brass bronze aluminum steel plastic rubber scatter spread random upright copies stage solaris import
     lens resolution table ground around over across network workspace selected cache report scene through surface saved node""".split()
-_KNOWN = frozenset("""scatr:scatter krma:karma krama:karma stge:stage lgt:light blk:black grn:green wht:white yel:yellow lgts:lights lgting:lighting shdr:shader shd:shader mat:material nw:new abt:about
+_KNOWN = frozenset("""scatr:scatter krma:karma krama:karma stge:stage lgt:light lites:lights lite:light evrything:everything blk:black grn:green wht:white yel:yellow lgts:lights lgting:lighting shdr:shader shd:shader mat:material nw:new abt:about
     rgh:roughness mtl:metalness cam:camera wats:what's whats:what's wkspace:workspace wkspc:workspace std:standard rendersettings:render_settings sopimport:import sel:selected
     ovr:over arnd:around rnd:random bg:background ntwk:network thru:through rez:resolution res:resolution geo:geometry""".split())
 _SHORTHAND = {a: b.replace("_", " ") for a, b in (pair.split(":") for pair in _KNOWN)}
@@ -81,6 +81,7 @@ def _spelled(line: str, world: World) -> str:
     line = re.sub(r"\b(?:2|to|->) ?(?:lops?|stage)\b(?=$|[ ,.])|-> lops?\b", "to the stage", line)
     line = re.sub(r"\bin to\b", "into", line)
     line = re.sub(r"(\w) > (\w)", r"\1 onto the \2", line)
+    line = re.sub(r"([a-z]) ?-> ?(?=[a-z])(?!stage|lops?\b|solaris)", r"\1 onto the ", line)
     return re.sub(r"\br (?=0?\.\d)", "roughness ", re.sub(r"\bx ?(\d+)\b", r"\1", line))
 
 
@@ -159,7 +160,9 @@ def plainer(line: str, world: World) -> "str | None":
 
 def _setups(out: str, remark: str, world: World) -> str:
     low, whole = out.lower(), (remark + " " + out).lower()
-    if re.search(_LANDS, whole) or re.search(r"\bimport\b|\bto the stage\b", low):
+    if re.search(r"\b(?:random\w*|scatter\w*|cop(?:y|ies)|over and over)\b", whole):
+        pass
+    elif re.search(_LANDS, whole) or re.search(r"\bimport\b|\bto the stage\b", low):
         path = re.search(r"/obj/[\w/.]*\w", whole)
         spot = re.search(r"(?<![\w/])/(?!obj/)[a-z]\w*(?:/\w+)+", remark + " " + out)
         what = path.group() if path else "selected" if re.search(r"\bselected|\bthis\b", whole) else _model(whole, world)

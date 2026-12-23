@@ -18,8 +18,8 @@ _STOP = re.compile(
     r"\b(?:don't|dont|do not|never|hold off|leave|cancel|stop|yesterday|last (?:week|time|night|year)|back in|used to|someday|one day|tomorrow|tonight|"
     r"after (?:lunch|that|dailies)|once|until|till|next week\w*|(?:i|we)'ll (?!want|need)|(?:i|we) (?:added|made|did|lit|had|cached|built)|already|overused|"
     r"last night|too many|(?:should|shall) (?:the|i|we|it)|wonder(?:ing)? (?:if|whether|what|how)|what's your take|whats your take|cheesy|if (?:we|i) ever|like it dark|looked|"
-    r"translate|model a|unassign|merge|sdf|vdb|stays?|staying|just that|kicker|behind|should live|ness to|"
-    r"\w+[.,;]? (?:and )?then|(?<!\bbut )no \w+, no|said|says|told|asked|substance|always|usually|if you ask me|honestly|tacky|"
+    r"translate|model a|unassign|merge|sdf|vdb|stays? (?:in|off|out|where|put)|staying|just that|kicker|(?<!rim )(?<!rim light )(?<!rim)behind (?:the|my)|this morning|other version|what would you|(?:could|can) (?:you|i|we) \w+ .*\bbefore it|colleague|should live|ness to|"
+    r"\w+[.,;]? (?:and )?then|(?<!\bbut )no \w+, no|said|says|told|asked|substance|always|usually|if you ask me|not sure|honestly|tacky|"
     r"move|mov(?:ed?|ing)|nudge|rename|delete|get rid|remove|swap|replace|change|rotate|scale|tweak|adjust|raise|lower|increase|decrease|dim|brighten|bring it down|"
     r"warmer|cooler|brighter|darker|bevel|ramp|physics|animat\w*|turntable|dolly|textures?|maps?|uvs?|marble|displace\w*|bump|glass|"
     r"spot(?: |-)?lights?|area lights?|hdri?|sun|exposure|intensity|noise|file|fbx|abc|usd file|sublayer|reference|nothing (?:else|more)|"
@@ -129,7 +129,7 @@ def _import(said: str, low: str, world: World) -> "str | None":
     if re.search(r"\b(?:lights?|lighting|dome|camera|karma|material|shader|scatter\w*|copies)\b", low):
         return None
     source = path.group() if path else None
-    if source is None and re.search(r"\b(?:selected|selection|picked)\b", low):
+    if source is None and re.search(r"\b(?:selected|selection|picked|this one|this (?:geo\w*|sop|node))\b", low):
         picked = [p for p in world.selection if p.startswith("/obj/")]
         source = picked[0] if len(picked) == 1 else None
     if source is None:
@@ -148,7 +148,7 @@ def _material(said: str, low: str, hits, world: World) -> "str | None":
     if len(prims) > 1:
         # "The chair has its red but the table got forgotten": the one with nothing on it.
         bare = tuple(p for p in prims if p not in world.bound)
-        after = [p for a, _, p in hits if re.search(r"\bbut (?:the |that |this )?$", low[:a])]
+        after = [p for a, b, p in hits if re.search(r"(?:\bbut |, )(?:the |that |this )?$", low[:a]) or re.match(r" never\b", low[b:])]
         prims = tuple(after) or bare
         if len(prims) != 1:
             return None
@@ -179,14 +179,14 @@ def _material(said: str, low: str, hits, world: World) -> "str | None":
 
 def _lights(low: str, hits, world: World) -> "str | None":
     parts = {w for w in ("key", "fill", "dome", "rim") if re.search(r"\b%s\w*\b" % w, low)}
-    named = re.search(r"\b(?:lights|lighting|lit|light (?:it|this|that|the)|(?:studio|light\w*|lookdev|3|three)[- ](?:setup|rig|pt|point))\b", low)
+    named = re.search(r"\b(?:lights|lighting|lit|light (?:it|this|that|the)|(?:studio|light\w*|lookdev|3|three)[- ](?:setup|rig|pt|point)|a (?:proper |decent )?rig)\b", low)
     if len(parts - {"rim"}) < 2 and not named:
         return None
     if re.search(r"\b(?:single|one|just|only|no lights?)\b(?! more)", low) and len(parts) < 2:
         return None
     prims = tuple(dict.fromkeys(p for a, _, p in hits if p not in world.cameras))
     rim = re.search(r"\brim\w*\b", low)
-    no = re.search(r"\b(?:no|skip|without|minus|drop|lose|don't (?:want|need)|not)\b(?: (?:a|the|any))? rim\b|\brim\b(?: light)? (?:off|out|not)\b", low)
+    no = re.search(r"\b(?:no|skip|without|minus|drop|lose|don't (?:want|need)|not)\b(?: (?:a|the|any))? rim\b|\brim\b(?: light)? (?:off|out|not (?:needed|wanted|required)|no(?=\W*$))", low)
     more = " no rim" if no else " with rim" if rim or re.search(r"\b(?:3|three)[- ]?(?:point|pt)\b", low) else " no rim" if len(parts) == 3 else ""
     return "set up a light rig%s%s" % (" on " + prims[0] if len(prims) == 1 else "", more)
 
@@ -194,12 +194,13 @@ def _lights(low: str, hits, world: World) -> "str | None":
 def _karma(low: str, world: World) -> "str | None":
     if not re.search(r"\bkarma\b|\brender settings\b", low) or world.render_settings:
         return None
-    size = re.search(r"\b\d{3,5} ?(?:x|by) ?\d{3,5}\b|\b(?:4k|uhd|1080p|720p|1440p|2160p)\b", low)
-    engine = re.search(r"\b(?:xpu|cpu|gpu)\b", low)
+    text = words.Text(low)
+    size = words.size(text)
+    engine = words.engine(text)
     cams = [p for p in world.cameras if re.search(r"\b%s\b" % re.escape(p.rsplit("/", 1)[-1].lower()), low)]
     if not (size or engine or cams):
         return None
-    return " ".join(p for p in ("add karma render settings", size and size.group(), engine and engine.group(),
+    return " ".join(p for p in ("add karma render settings", size and "%dx%d" % size, engine,
                                 "through " + cams[0].rsplit("/", 1)[-1] if len(cams) == 1 else "") if p)
 
 
@@ -209,7 +210,7 @@ def order(line: str, world: World) -> "str | None":
     said = _written_out(loose._spelled(words.norm(line), world), world)
     low = said.lower()
     told = re.sub(r"\bdon't (?:want|need|mind)\b|\bcan't stay\b|\bnever (?:made|been|used)\b|\bnobody's ever\b|\b(?:any good|doesn't know)\b|\bhow many\b|"
-                  r"\b(?:look|looks) like (?=the end)|\b(?:shouldn't|is going to ask why|will be looking)\b|\bcan't tell\b|\bchange that\b|\bif it looked\b|\bflip over\b|\bsaved? (?:it )?as\b|\btoo (?:much to ask|\w+)\b(?! many)", " ", low)
+                  r"\b(?:look|looks) like (?=the end)|\b(?:shouldn't|is going to ask why|will be looking)\b|\bcan't tell\b|\bchange that\b|\bif it looked\b|\bnever (?:got|gets|did)\b|\b(?:about|sense of|to) scale\b|\bstay as they are\b|\bflip over\b|\bsaved? (?:it )?as\b|\btoo (?:much to ask|\w+)\b(?! many)", " ", low)
     if re.search(r"\btoo many\b", low) or reader._EDITS.search(re.sub(r"\b(?:match\w*|more)\b", " ", told)):
         return None
     if len(low.split()) > 45 or _STOP.search(told):

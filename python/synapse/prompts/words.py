@@ -115,6 +115,9 @@ def size(text: Text):
     found = text.take(r"(?<![\w.])(\d{2,5})\s*(?:x|by|\*)\s*(\d{2,5})(?!\w)")
     if found:
         return int(found.group(1)), int(found.group(2))
+    found = text.take(r"(?<![\w.])(\d{3,5}) (?:wide|across)(?: (?:and|by|x))?,? (\d{3,5})(?: (?:high|tall))?\b")
+    if found:
+        return int(found.group(1)), int(found.group(2))
     found = text.take(r"\bsquare,? (?:at |of )?(\d{3,5})\b|\b(\d{3,5}) square\b")
     if found:
         return (int(found.group(1) or found.group(2)),) * 2
@@ -123,6 +126,12 @@ def size(text: Text):
 
 
 def engine(text: Text):
+    off = text.take(r"\b(?:off|not|no|without|instead of|has no|have no)\b (?:the |a |any )?(?:gpu|xpu|graphics cards?)\b")
+    if off:
+        text.take_all(r"\b(?:karma )?(?:cpu)\b")
+        return "cpu"
+    if text.take(r"\b(?:use|using|on) (?:the |my )?(?:graphics )?card\b"):
+        return "xpu"
     found = text.take(r"\b(?:karma )?(xpu|cpu|gpu)\b")
     return None if not found else "cpu" if found.group(1) == "cpu" else "xpu"
 
