@@ -57,7 +57,8 @@ def _fail_on_error(result):
 #: is built auto-approve with its gate nulled (CLAUDE.md 1.2.1). So the handler
 #: refuses unless the PROCESS ENVIRONMENT holds exactly "1" here. The request
 #: payload is never consulted, so no caller can opt itself in.
-SLEEP_PASS_OPT_IN_ENV = "SYNAPSE_ALLOW_SLEEP_PASS"
+#: The name is defined beside the search that also reads it.
+from ..memory.moneta_store import SLEEP_PASS_OPT_IN_ENV  # noqa: E402
 
 _SLEEP_PASS_REFUSAL = (
     "synapse_sleep_pass is refused by default because it permanently prunes "

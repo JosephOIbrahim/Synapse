@@ -46,6 +46,10 @@ _DEFAULT_PROTECTED_FLOOR = 0.9
 AUTO_CONSOLIDATE_ENV = "SYNAPSE_AUTO_CONSOLIDATE"
 _TRUTHY = ("1", "true", "yes", "on")
 
+# Opt-in for the ``sleep_pass`` command. Exactly "1"; the command itself is
+# gated in ``server/handlers_memory.py``, which reads it from here.
+SLEEP_PASS_OPT_IN_ENV = "SYNAPSE_ALLOW_SLEEP_PASS"
+
 
 def _auto_consolidate_env_armed() -> bool:
     """True only when ``$SYNAPSE_AUTO_CONSOLIDATE`` is explicitly truthy.
@@ -390,8 +394,9 @@ class MonetaBackedStore:
     persistent, readable store, propagates snapshot failures, and resolves
     retries by immutable memory identity before depositing again.
 
-    Successful vector searches call ``signal_attention``, so the WAL
-    (``wal.log``) may contain attention updates. Deposits are persisted through
+    When a prune is opted into, successful vector searches call
+    ``signal_attention``, so the WAL (``wal.log``) may contain attention
+    updates; otherwise it stays empty. Deposits are persisted through
     the snapshot below; an attention WAL is not proof of deposit journalling.
 
     The per-record JSON file (``snapshot.json``) is the durable source of
@@ -523,15 +528,13 @@ class MonetaBackedStore:
             embedding_dim=dim,
             quota_override=protected_quota,
             snapshot_path=snapshot_path,
-            # wal_path is LIVE under SYNAPSE: Moneta's only WAL writer is
-            # signal_attention, which _search_locked calls on every
-            # vector-backed text search that returns results, and every
-            # snapshot (Moneta's durability.snapshot_ecs, taken by save() and by
-            # a completed sleep pass) unlinks it again. It holds attention
-            # signals only, so deposit durability still rests entirely on
-            # snapshots (save() + the atexit hook in from_storage_dir), NOT on
-            # this log -- do not read it as "deposits are journalled today,"
-            # because they are not.
+            # Moneta's only WAL writer is signal_attention, which
+            # _search_locked calls only while a prune is opted into. A save
+            # removes only the lines a sleep pass has already applied, so
+            # without a pass the log grows. It holds attention signals only:
+            # deposit durability rests entirely on snapshots (save() + the
+            # atexit hook in from_storage_dir), NOT on this log -- do not read
+            # it as "deposits are journalled today," because they are not.
             wal_path=base / "wal.log",
             # Phase 4: author typed MonetaMemory prims to USD sublayers.
             # Requires the MonetaMemory schema to be registered
@@ -604,6 +607,8 @@ class MonetaBackedStore:
         store = cls(handle, embedder, protected_floor=protected_floor,
                     cortex=cortex, jsonl_net=jsonl_net)
         store._load_issue = load_issue
+        if load_issue is None and not require_compatible_snapshot:
+            store._apply_leftover_attention()
         # Retain the clean-exit checkpoint in addition to per-deposit saves.
         import atexit
         atexit.register(store.close)
@@ -1297,6 +1302,33 @@ class MonetaBackedStore:
             return bool(override)
         return _auto_consolidate_env_armed()
 
+    def _attention_has_a_reader(self) -> bool:
+        """True when a prune may run in this process: the unasked one inside
+        ``add()``, or the ``sleep_pass`` command, which is opt-in too."""
+        return (self._auto_consolidate_armed()
+                or os.environ.get(SLEEP_PASS_OPT_IN_ENV) == "1")
+
+    def _apply_leftover_attention(self) -> None:
+        """Empty a ``wal.log`` that earlier versions filled and nothing drained.
+
+        The signals are applied to the records they name, then the store is
+        saved, which removes the applied lines. No record is added, changed or
+        removed. Best-effort: a failure leaves the log as it was."""
+        with self._lock:
+            log = getattr(self._handle, "attention", None)
+            if log is None or not len(log) or self._attention_has_a_reader():
+                return
+            waiting = len(log)
+            try:
+                from moneta.attention_log import reduce_attention_log
+                reduce_attention_log(log, self._handle.ecs, self._handle.decay, time.time())
+            except Exception as exc:  # noqa: BLE001 -- never blocks opening the store
+                logger.warning("Leftover attention signals were not applied (%s: %s)",
+                               type(exc).__name__, exc)
+                return
+            self.save()
+            logger.info("Applied %d leftover attention signals and cleared the log", waiting)
+
     def _mirror_gap_blocking_prune(self) -> Optional[str]:
         """Reason to REFUSE an automatic prune, or ``None`` when every live
         record demonstrably has a second copy.
@@ -1800,6 +1832,9 @@ class MonetaBackedStore:
                 memories = self._iter_memories()
             results = score_memories(memories, query)
             # Attention signaling: boost utility of frequently-accessed memories.
+            # Only the prune reads that utility, and only the prune drains the
+            # log. With both prunes off (the default) the signals would pile up
+            # in wal.log unread, so none are sent.
             # Signal on Moneta ENTITY ids (UUIDs), never SYNAPSE string ids
             # ('mem_...'). Two reasons: (1) those strings are not entities Moneta
             # indexes, so the old signal was a no-op; (2) PRST SEAM -- Moneta
@@ -1808,7 +1843,7 @@ class MonetaBackedStore:
             # non-UUID key there crashes the very NEXT reopen, which _make_store
             # then swallows into a silent empty-jsonl downgrade. Best-effort and
             # non-critical: failure never breaks search().
-            if results and entity_by_syn_id:
+            if results and entity_by_syn_id and self._attention_has_a_reader():
                 try:
                     weights = {}
                     for r in results[:5]:

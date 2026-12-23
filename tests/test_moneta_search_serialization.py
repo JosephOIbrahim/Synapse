@@ -15,7 +15,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 from synapse.memory.embedding import HashEmbedder
 from synapse.memory.models import Memory, MemoryQuery
-from synapse.memory.moneta_store import MonetaBackedStore
+from synapse.memory.moneta_store import SLEEP_PASS_OPT_IN_ENV, MonetaBackedStore
+
+
+@pytest.fixture
+def prune_opted_in(monkeypatch):
+    """Attention is signaled only for a prune to read."""
+    monkeypatch.setenv(SLEEP_PASS_OPT_IN_ENV, "1")
 
 
 def _fixture():
@@ -60,7 +66,7 @@ def _join(worker):
     return results
 
 
-def test_text_search_waits_for_existing_engine_owner():
+def test_text_search_waits_for_existing_engine_owner(prune_opted_in):
     store, memory, calls = _fixture()
     with store._lock:
         worker = _start(lambda: store.search(MemoryQuery(text="coral")))
@@ -72,7 +78,7 @@ def test_text_search_waits_for_existing_engine_owner():
     assert [hit.memory.id for hit in results] == [memory.id]
 
 
-def test_close_waits_until_query_and_attention_finish():
+def test_close_waits_until_query_and_attention_finish(prune_opted_in):
     store, memory, calls = _fixture()
     entered, release_query = threading.Event(), threading.Event()
     original_query = store._handle.query
@@ -177,7 +183,7 @@ def test_vector_failure_falls_back_without_reentrant_deadlock():
     assert calls == ["query", "iterate"]
 
 
-def test_attention_failure_preserves_search_result_and_releases_owner():
+def test_attention_failure_preserves_search_result_and_releases_owner(prune_opted_in):
     store, memory, calls = _fixture()
 
     def signal(weights):
