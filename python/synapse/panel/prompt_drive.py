@@ -198,6 +198,13 @@ def _show(panel, q: Question) -> bool:
         where = q.values.get("node") or "every File Cache node in the scene"
         plan = "Set %s to %s?" % (where, "automatic. SYNAPSE can then start it without asking"
                                   if q.values["mode"] == "auto" else "manual. SYNAPSE then asks before each cache")
+    elif q.action in ("network_save", "network_insert"):
+        from synapse.panel import prompt_saved
+        plan, refused = prompt_saved.plan(panel, q)
+        if refused:
+            talk(panel).drop()
+            say(panel, refused)
+            return True
     elif q.action == "render":
         ready = _render(panel).ready_question()
         if ready is not None and not q.values:      # "start the render", and one is prepared
@@ -370,6 +377,10 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return repair(panel, values["node"], line)
     if action.startswith("cache"):
         return _cache(panel, action, values)
+    if action.startswith("network"):
+        from synapse.panel import prompt_saved
+        say(panel, prompt_saved.do(panel, action, values))
+        return True
     if action == "build_hda":
         from synapse.panel.worker_policy import is_tool_advertised_for_worker
         if not is_tool_advertised_for_worker("houdini_hda_package"):

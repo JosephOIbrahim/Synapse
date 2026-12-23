@@ -405,6 +405,16 @@ class ClaudeWorker(QThread):
 
     # -- scene recipes and receipts (scene_recipes/panel_turn.py) -----------
 
+    def _turn_tools(self, full, short):
+        """A shortened list also gets the few tools this request is about (turn_tools).
+        A tiny window keeps the list it was measured with."""
+        from synapse.panel.worker_policy import TINY_WINDOW_DROPS
+        names = {t.get("name") for t in short}
+        if len(short) >= len(full) or not names & set(TINY_WINDOW_DROPS):
+            return short
+        from synapse.panel.turn_tools import fit
+        return fit(full, short, self._messages)
+
     def _offer_recipes(self, tools):
         """Runs after the roster is fitted: that step rewrites the build tool's text."""
         import os   # here: test_task_history execs this class without the module's names
@@ -597,7 +607,8 @@ class ClaudeWorker(QThread):
             if not api_key:
                 error_message = self._provider.key_error_message()
             else:
-                self._tools = self._offer_recipes(self._fit_roster_to_window(self._tools))
+                self._tools = self._offer_recipes(self._turn_tools(
+                    self._tools, self._fit_roster_to_window(self._tools)))
                 self._conversation_loop(api_key)
                 outcome = "completed"
 

@@ -9,6 +9,7 @@ import logging
 import re
 from collections import deque
 
+from synapse.prompts.saved import MIGHT as saved_words
 from synapse.prompts.world import World
 from synapse.scene_recipes import reader
 from synapse.scene_recipes.names import NODE, PRIM, Known
@@ -93,6 +94,19 @@ def _caches():
     return tuple(job["node"] for job in cache_control.status().get("jobs", ()) if job["state"] == "running")
 
 
+def _saved() -> dict:
+    """Saved networks by name, newest first. Two with one name are told apart by a number."""
+    from synapse.host.saved_networks import SavedNetworkService
+    out = {}
+    for item in SavedNetworkService().search()[0]:
+        name, n = item["name"], 1
+        while name in out:
+            n += 1
+            name = "%s (%d)" % (item["name"], n)
+        out[name] = (item["recipe_id"], item["version"])
+    return out
+
+
 def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=None) -> World:
     """Every part is read on its own. A part that can't be read leaves ``read`` False,
     and then no setup starts without a question."""
@@ -125,6 +139,12 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
             faults = _faults(hou, nodes, selection)
         except Exception:  # noqa: BLE001
             logger.warning("shader faults not read for a prompt", exc_info=True)
+    saved = {}
+    if saved_words.search(line.lower()):
+        try:
+            saved = _saved()
+        except Exception:  # noqa: BLE001
+            logger.warning("saved networks not read for a prompt", exc_info=True)
     things = (*(Known(p.path, p.type, PRIM) for p in prims),
               *(Known(n.path(), n.type().name(), NODE) for n in nodes))
     return World(
@@ -132,4 +152,4 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
         tuple(p.path for p in prims if p.type == "Camera"),
         tuple(p.path for p in prims if p.type.endswith("Light")), bound,
         any(p.type in ("RenderSettings", "KarmaRenderSettings") for p in prims),
-        caches, running, faults, whole, recipes, models)
+        caches, running, faults, whole, recipes, saved, models)

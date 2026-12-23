@@ -23,7 +23,7 @@ MAX_TOKENS = 4096            # registry.CUSTOM_MAX_TOKENS: what the panel asks f
 #: The panel's own estimate (panel/history_view.py): characters per token.
 FIXED_CHARS_PER_TOKEN, TALK_CHARS_PER_TOKEN = 3.6, 3.0
 CLEARED_ENV = ("SYNAPSE_WORKER_TOOL_ALLOWLIST", "SYNAPSE_WORKER_TOOL_MODE", "SYNAPSE_WORKER_TOOL_PROFILE",
-               "SYNAPSE_WORKER_TOOL_GATEWAY", "SYNAPSE_SCENE_RECIPES")
+               "SYNAPSE_WORKER_TOOL_GATEWAY", "SYNAPSE_TURN_TOOLS", "SYNAPSE_SCENE_RECIPES")
 BUILD_TOOL = "synapse_solaris_build_graph"
 NOTE_TOOLS = ("synapse_decide",)      # writes a memory record, not the scene
 
@@ -31,11 +31,11 @@ NOTE_TOOLS = ("synapse_decide",)      # writes a memory record, not the scene
 def _worker_code() -> dict:
     source = common.REPO / "python/synapse/panel/claude_worker.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
-    names = ("_messages_for_send", "_fit_roster_to_window")
+    names = ("_messages_for_send", "_fit_roster_to_window", "_turn_tools")
     methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names]
     constants = [n for n in tree.body if isinstance(n, ast.Assign)
                  and getattr(n.targets[0], "id", "") in ("_SHORT_ROSTER_NOTE", "_NOT_LOADED_SOURCE")]
-    if len(methods) != 2 or len(constants) != 2:
+    if len(methods) != 3 or len(constants) != 2:
         raise RuntimeError("claude_worker.py changed: the request can no longer be built as the panel builds it")
     space = {"json": json, "logger": logging.getLogger("choosing"), "_window_too_small": lambda *a: None,
              "__package__": "synapse.panel", "__name__": "synapse.panel.claude_worker"}
@@ -103,6 +103,7 @@ class Conversation:
         worker = types.SimpleNamespace(_provider=_Window(), _messages=self.messages,
                                        _system=build_system_prompt(self.scene["context"]))
         fitted = builder.code["_fit_roster_to_window"](worker, builder.roster)
+        fitted = builder.code["_turn_tools"](worker, builder.roster, fitted)
         worker._tools = arm_tools(fitted, arm)
         self._send = functools.partial(builder.code["_messages_for_send"], worker)
         self.system, self.tools = worker._system, worker._tools

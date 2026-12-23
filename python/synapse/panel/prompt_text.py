@@ -30,8 +30,11 @@ def label(action: str, slot: str) -> str:
 
 
 def _choose(q: Question) -> str:
-    ask = {"node": "Which node?", "model": "Which model?", "job": "Which render?"}.get(
+    ask = {"node": "Which node?", "model": "Which model?", "job": "Which render?",
+           "saved": "Which saved network?"}.get(
         q.asks, "%s: which one?" % label(q.action, q.asks))
+    if q.action == "network_save" and not q.options:
+        return "What should it be called?"
     if not q.options:
         return ask + " Type its name or path."
     return "\n".join([ask, *("%d. %s" % (i, o) for i, o in enumerate(q.options, 1)), "", "Type its number or name."])
@@ -42,7 +45,7 @@ def question(q: Question, plan: str = "") -> str:
     title = ACTIONS[q.action].title
     lines = ["**%s**" % title]
     told = ["%s: %s" % (label(q.action, slot), shown(q.values[slot]))
-            for slot in ACTIONS[q.action].slots if slot in q.values and slot not in ("request_id", "digest", "on")]
+            for slot in ACTIONS[q.action].slots if slot in q.values and slot not in ("request_id", "digest", "on", "nodes")]
     if q.asks:
         lines += [*told, _choose(q)]
     elif plan:

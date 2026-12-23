@@ -161,3 +161,58 @@ def test_a_model_is_picked_only_from_the_list(line, route, model):
 def test_setups_that_are_switched_off_go_to_the_model():
     assert reader.read("add a 35mm camera", World()).action == "camera"
     assert reader.read("add a 35mm camera", World(recipes=False)).route == reader.PASS
+
+
+# -- saved networks ---------------------------------------------------------------------
+
+from synapse.prompts import conversation as _conv, reader as _reader  # noqa: E402
+from synapse.prompts.world import World as _World  # noqa: E402
+
+KEPT = _World(selection=("/stage/key", "/stage/fill"), saved={"Hero Lights": ("a" * 32, 2), "Hero Rim": ("b" * 32, 1), "camera": ("c" * 32, 1)})
+
+
+@pytest.mark.parametrize("line, action, values, asks", [
+    ("save the selection as Hero Lights", "network_save", {"name": "Hero Lights"}, None),
+    ("save the selected nodes as \"Soft Key\" tagged studio, warm", "network_save", {"name": "Soft Key", "tags": ("studio", "warm")}, None),
+    ("can you save this network as soft_key please", "network_save", {"name": "soft_key"}, None),
+    ("save the selection", "network_save", {}, "name"),
+    ("save a new version of hero lights", "network_save", {"name": "Hero Lights"}, None),
+    ("insert hero lights", "network_insert", {"saved": "Hero Lights"}, None),
+    ("bring in my saved network hero lights", "network_insert", {"saved": "Hero Lights"}, None),
+    ("insert my saved network hero", "network_insert", {}, "saved"),
+    ("use the saved camera setup", "network_insert", {"saved": "camera"}, None),
+    ("find my saved networks with rim", "network_find", {"words": "rim"}, None),
+])
+def test_saved_network_requests(line, action, values, asks):
+    got = _reader.read(line, KEPT)
+    assert (got.action, got.asks) == (action, asks)
+    assert {k: v for k, v in got.values.items() if k != "nodes"} == values
+    assert got.route == ("act" if action == "network_find" else "ask")
+    assert _reader.might(line)
+
+
+@pytest.mark.parametrize("line", [
+    "save the scene as shot_010", "save this as /tmp/test.hip", "save the network as test.hip", "save my scene", "save",
+    "insert a light", "add a camera", "load the camera path", "insert a file cache node", "how do I save a network?",
+    "did you save the selection as hero lights", "don't save the selection", "I saved the network as hero lights",
+    "insert hero lights later", "add hero lights", "save time on this network", "place the chair on the table",
+])
+def test_lines_that_are_not_about_the_library(line):
+    assert not (_reader.read(line, KEPT).action or "").startswith("network")
+
+
+def test_a_network_is_saved_only_after_a_name_and_a_yes():
+    talk = _conv.Conversation()
+    assert talk.take("save the selection", KEPT).question.asks == "name"
+    step = talk.take("soft light rig", KEPT)
+    assert step.kind == "show" and step.question.values["name"] == "soft light rig" and step.question.asks is None
+    done = talk.take("yes", KEPT)
+    assert (done.kind, done.action, done.values["nodes"]) == ("run", "network_save", KEPT.selection)
+
+
+def test_picking_a_saved_network_still_needs_a_yes():
+    talk = _conv.Conversation()
+    assert talk.take("insert my saved network hero", KEPT).question.options == ("Hero Lights", "Hero Rim")
+    step = talk.take("2", KEPT)
+    assert step.kind == "show" and step.question.values == {"saved": "Hero Rim"}
+    assert talk.take("yes", KEPT).action == "network_insert"

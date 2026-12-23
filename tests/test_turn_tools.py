@@ -1,0 +1,83 @@
+"""Which tools a small local model is shown for a request."""
+import json
+
+import pytest
+
+from synapse.panel import turn_tools as tt, worker_policy as wp
+from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
+
+
+@pytest.fixture()
+def full(monkeypatch):
+    for name in ("SYNAPSE_WORKER_TOOL_ALLOWLIST", "SYNAPSE_WORKER_TOOL_MODE", "SYNAPSE_WORKER_TOOL_GATEWAY", "SYNAPSE_TURN_TOOLS"):
+        monkeypatch.delenv(name, raising=False)
+    return get_anthropic_tools_for_worker()
+
+
+def shown(full, *lines):
+    messages = [{"role": "user", "content": line} for line in lines]
+    return [t["name"] for t in tt.fit(full, wp.fit_roster_to_window(full, 16384), messages)]
+
+
+@pytest.mark.parametrize("line, tool", [
+    ("why did my TOP network fail?", "tops_diagnose"), ("which work items failed in topnet1", "tops_get_work_items"),
+    ("connect these two COPs", "cops_connect"), ("build a copernicus noise texture", "cops_procedural_texture"),
+    ("keyframe the lamp at frame 10", "houdini_set_keyframe"), ("add a variant set to the chair", "houdini_manage_variant_set"),
+    ("reference /assets/chair.usd into the stage", "houdini_reference_usd"),
+    ("link the rim light only to the chair with light linking", "houdini_configure_light_linking"),
+    ("find all mesh prims", "houdini_query_prims"), ("use wood_albedo.exr on the table", "houdini_create_textured_material"),
+    ("is this ready to render?", "synapse_assess_render_ready"), ("add an explode control to the rig", "synapse_add_explode_control"),
+    ("what should I cache here?", "synapse_assess_cache"),
+])
+def test_a_topic_brings_its_tools_inside_the_budget(full, line, tool):
+    names = shown(full, line)
+    assert tool in names
+    tools = tt.fit(full, wp.fit_roster_to_window(full, 16384), [{"role": "user", "content": line}])
+    assert len(json.dumps(tools)) <= tt.BUDGET
+    assert {"synapse_inspect_scene", "synapse_inspect_node", "houdini_set_parm", "houdini_create_node", "houdini_connect_nodes",
+            "synapse_knowledge_lookup", "synapse_recall"} <= set(names)
+
+
+@pytest.mark.parametrize("line", ["add a sphere", "why is the chair dark?", "put a light on top of the table", "make it red", "a top light please"])
+def test_a_request_with_no_topic_gets_the_same_list(full, line):
+    short = wp.fit_roster_to_window(full, 16384)
+    assert tt.fit(full, short, [{"role": "user", "content": line}]) is short
+
+
+def test_every_topic_tool_is_one_the_panel_allows(full):
+    names = {t["name"] for t in full}
+    assert {n for _, tools in tt._TOPICS for n in tools} <= names
+    assert set(tt._ROOM) <= set(wp.COMPACT_WORKER_TOOLS)
+
+
+def test_all_topics_at_once_still_fit(full):
+    line = "tops cops keyframe variants payload light linking prims with a primvar on the stage textured render-ready viewport note hda"
+    tools = tt.fit(full, wp.fit_roster_to_window(full, 16384), [{"role": "user", "content": line}])
+    assert len(json.dumps(tools)) <= tt.BUDGET and "synapse_inspect_scene" in {t["name"] for t in tools}
+
+
+def test_a_follow_up_keeps_the_topic_and_tool_results_are_not_read(full):
+    short = wp.fit_roster_to_window(full, 16384)
+    messages = [{"role": "user", "content": "keyframe the lamp at frame 10"},
+                {"role": "user", "content": [{"type": "tool_result", "content": "a copernicus topnet"}]},
+                {"role": "assistant", "content": "Done. pdg"}, {"role": "user", "content": "same again at 48"}]
+    names = {t["name"] for t in tt.fit(full, short, messages)}
+    assert "houdini_set_keyframe" in names and not {n for n in names if n.startswith(("cops", "tops"))}
+
+
+def test_the_switch_and_the_attached_file_note(full, monkeypatch):
+    assert tt.artist_lines([{"role": "user", "content": "[Context: /tmp/tops.usd]\nmake it red"}]) == ["make it red"]
+    monkeypatch.setenv("SYNAPSE_TURN_TOOLS", "0")
+    assert "tops_diagnose" not in shown(full, "why did my TOP network fail?")
+
+
+def test_large_and_tiny_windows_are_left_alone(full):
+    from synapse.panel.claude_worker import ClaudeWorker
+
+    class Turn:
+        _messages = [{"role": "user", "content": "why did my TOP network fail?"}]
+    pick = ClaudeWorker.__dict__["_turn_tools"]
+    for window in (None, 200_000, 8192):
+        short = wp.fit_roster_to_window(full, window)
+        assert pick(Turn(), full, short) is short
+    assert "tops_diagnose" in {t["name"] for t in pick(Turn(), full, wp.fit_roster_to_window(full, 16384))}

@@ -284,7 +284,8 @@ def test_every_action_is_wired(panel):
     from synapse.prompts.actions import ACTIONS
     elsewhere = {"scene_report", "spatial_read", "local_only", "pick_model", "repair_shader", "build_hda",
                  "cache_start", "cache_stop", "cache_mode", "cache_status",
-                 "render", "render_start", "render_cancel", "render_status"}
+                 "render", "render_start", "render_cancel", "render_status",
+                 "network_find", "network_save", "network_insert"}
     recipes = {a.id for a in ACTIONS.values() if a.recipe}
     assert set(ACTIONS) == elsewhere | recipes | set(prompt_drive._DO)
 
@@ -310,3 +311,73 @@ def test_no_houdini_means_every_setup_asks(monkeypatch):
     from synapse.prompts import reader
     got = reader.read("add a 35mm camera", prompt_world.gather(None, "add a 35mm camera"))
     assert (got.route, got.action) == (reader.ASK, "camera")
+
+
+class Library:
+    """The saved-network service, without Houdini."""
+    def __init__(self):
+        self.kept, self.inserted = [], []
+        self.picked = ((1, "/stage/key"), (2, "/stage/fill"))
+
+    def search(self, query=""):
+        return [r for r in self.kept if query.lower() in r["name"].lower()], []
+
+    def inspect(self, recipe_id, version):
+        return next(r for r in self.kept if (r["recipe_id"], r["version"]) == (recipe_id, version))
+
+    def selection_identity(self):
+        return self.picked
+
+    def scene_path(self):
+        return "/shots/a.hip"
+
+    def save_identity(self, *, name, tags, notes, recipe_id, identities, source_scene, reason):
+        self.kept.insert(0, {"name": name, "tags": tags, "notes": notes, "recipe_id": recipe_id or "r1", "version": len(self.kept) + 1,
+                             "snapshot": {"houdini": "22.0.508", "nodes": [1, 2], "dependencies": [
+                                 {"kind": "file", "status": "present", "value": "/tex/wood.exr"}]}})
+        self.kept[:] = self.kept[:1]
+        return self.kept[0]
+
+    def record_notice(self, result):
+        pass
+
+    def restore(self, recipe_id, version, *, dependencies_reviewed):
+        assert dependencies_reviewed
+        self.inserted.append((recipe_id, version))
+        return {"message": "Inserted.", "path": "/stage/recipe_r1"}
+
+
+@pytest.fixture
+def library(panel, monkeypatch):
+    from dataclasses import replace
+    from synapse.host import saved_networks
+    lib = panel._prompt_saved = Library()
+    monkeypatch.setattr(saved_networks, "SavedNetworkService", lambda: lib)
+    panel.world = replace(STAGE, selection=("/stage/key", "/stage/fill"), saved={"Soft Key": ("r1", 1)})
+    return lib
+
+
+def test_a_network_is_saved_and_inserted_by_prompt(panel, library):
+    panel._send("save the selection as Soft Key")
+    assert library.kept == [] and "Save 2 selected nodes to your library as Soft Key? key, fill" in panel.said[-1]
+    panel._send("yes")
+    assert library.kept[0]["name"] == "Soft Key" and panel.said[-1] == "Saved Soft Key, version 1, to your library."
+    panel._send("insert soft key")
+    assert library.inserted == [] and "/tex/wood.exr" in panel.said[-1]
+    panel._send("yes")
+    assert library.inserted == [("r1", 1)] and panel.said[-1] == "Inserted. /stage/recipe_r1"
+    panel._send("find my saved networks with soft")
+    assert panel.said[-1].startswith("Soft Key, version 1, 2 nodes")
+
+
+def test_a_yes_covers_only_what_the_question_showed(panel, library):
+    panel._send("save the selection as Soft Key")
+    library.picked = ((3, "/stage/other"),)
+    panel._send("yes")
+    assert library.kept == [] and "Nothing was saved" in panel.said[-1] or "nothing was saved" in panel.said[-1]
+    library.picked = ((1, "/stage/key"), (2, "/stage/fill"))
+    panel._send("save the selection as Soft Key"), panel._send("yes")
+    panel._send("insert soft key")
+    library.kept[0]["version"] = 7
+    panel._send("yes")
+    assert library.inserted == [] and "changed since the question" in panel.said[-1]

@@ -23,6 +23,7 @@ class World:
     faults: Mapping[str, str] = field(default_factory=dict)      # texture node -> what is wrong
     read: bool = True
     recipes: bool = True                        # the setups are switched on
+    saved: Mapping[str, tuple[str, int]] = field(default_factory=dict)     # saved network -> (id, newest version)
     models: Mapping[str, tuple[str, str]] = field(default_factory=dict)    # name shown -> (provider, id)
 
     @property

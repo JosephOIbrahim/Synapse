@@ -167,6 +167,10 @@ def _loose(text: Text, things) -> list:
     return []
 
 
+_ORDERS = re.compile(r"\W*(?:add|build|make|create|render|cache|open|show|turn|switch|delete|move|scatter|insert|find|put|give|"
+                     r"change|assign|import|set up)\b")
+
+
 def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
     kinds, action = _slots(waiting.action), waiting.action
     have = ACTIONS[action].slots
@@ -174,7 +178,10 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
     if "name" in have:
         name = words.new_name(text)
         if not name and waiting.asks == "name":
-            bare = re.fullmatch(r"\W*(?:call it |name it |use )?([A-Za-z_]\w*)\W*", text.said)
+            bare = re.fullmatch(r"\W*(?:call it |name it |use )?(%s)\W*" % (
+                r"[A-Za-z]\w*(?:[ -]\w+){0,3}" if action == "network_save" else r"[A-Za-z_]\w*"), text.said)
+            if bare and action == "network_save" and _ORDERS.match(text.low):
+                bare = None                         # another request, not a name
             name = bare.group(1) if bare else None
             if bare:
                 text.mark(0, len(text.low))
