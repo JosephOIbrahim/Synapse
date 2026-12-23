@@ -92,11 +92,12 @@ def ask(provider, body, timeout, key=None):
     scheme, host, path = provider._get_endpoint()
     kind = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
     conn, late = kind(host, timeout=timeout), threading.Event()
+    sock = None      # kept: a reply that closes the connection takes conn.sock with it
 
     def cut():
         late.set()
         try:
-            conn.sock.shutdown(socket.SHUT_RDWR)
+            (sock or conn.sock).shutdown(socket.SHUT_RDWR)
         except (OSError, AttributeError):
             pass
     timer = threading.Timer(timeout, cut)
@@ -109,6 +110,7 @@ def ask(provider, body, timeout, key=None):
         if key:
             headers["Authorization"] = "Bearer " + key
         conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers=headers)
+        sock = conn.sock
         response = conn.getresponse()
         if response.status != 200:
             detail = response.read(400).decode("utf-8", "replace")

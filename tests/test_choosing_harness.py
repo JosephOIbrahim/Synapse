@@ -358,6 +358,19 @@ def test_no_verdict_without_every_answer():
     assert "timed out" in score.verdict(arms, common.limits(), {"shape_a": 1, "shape_b": 1})["why"]
 
 
+@pytest.mark.parametrize("limit, pick", [(None, "shape_a"), (180, None), (999, None)])
+def test_a_limited_run_gets_no_verdict(limit, pick, tmp_path):
+    added = {"baseline": 0, "shape_a": 10, "shape_b": 20}
+    head = {"type": "run", "split": "scored", "limit": limit, "model": "m", "sampling": {},
+            "frozen": common.file_hashes(), "recipe_code_sha256": common.recipe_code_hash(),
+            "arms": {arm: {"added_chars": n} for arm, n in added.items()}}
+    lines = [head] + [dict(row, case=name, arm=arm) for arm in added for name, row in _perfect_rows(arm).items()]
+    out, summary = tmp_path / "r.jsonl", tmp_path / "s.json"
+    out.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    assert score.main([str(out), "--json", str(summary)]) == 0
+    assert json.loads(summary.read_text(encoding="utf-8"))["verdict"]["pick"] == pick
+
+
 def test_summary_counts_and_seconds():
     rows = _perfect_rows("shape_b", spoil=[REQUEST_IDS[0]])
     for i, name in enumerate(REQUEST_IDS):
@@ -394,10 +407,29 @@ def test_a_changed_file_is_not_scored(tmp_path, monkeypatch):
         score.refuse_changed(dict(head, recipe_code_sha256="old"))
 
 
+def test_the_freeze_writes_on_python_3_9(tmp_path, monkeypatch):
+    def write_text(self, data, encoding=None, errors=None):      # 3.9 has no newline=
+        raise AssertionError("not reached by the freeze")
+    monkeypatch.setattr(common, "FROZEN", tmp_path / "FROZEN.json")
+    monkeypatch.setattr(Path, "write_text", write_text)
+    assert freeze.main(["--reason", "test"]) == 0
+    assert b"\r" not in common.FROZEN.read_bytes() and common.frozen_problems() == []
+
+
 def test_line_endings_do_not_change_a_hash(tmp_path):
     (tmp_path / "a").write_bytes(b"one\ntwo\n")
     (tmp_path / "b").write_bytes(b"one\r\ntwo\r\n")
     assert common.sha(tmp_path / "a") == common.sha(tmp_path / "b")
+
+
+@pytest.mark.parametrize("name", ["run.py", "choosing_wire.py"])
+def test_the_runner_and_its_answers_are_fingerprinted(name, tmp_path, monkeypatch):
+    for each in {*common.FROZEN_FILES, name}:
+        (tmp_path / each).write_text("one", encoding="utf-8")
+    monkeypatch.setattr(common, "HERE", tmp_path)
+    before = common.file_hashes()              # what a result file's header holds
+    (tmp_path / name).write_text("two", encoding="utf-8")
+    assert common.file_hashes() != before
 
 
 # -- the requests -------------------------------------------------------------
@@ -460,6 +492,14 @@ def test_what_counts_as_a_change(builder):
     assert kind(wire.BUILD_TOOL, {}, bad="bad_json") == "malformed"
 
 
+def test_dry_run_is_a_preview_only_where_the_tool_has_it(builder):
+    talk = builder.conversation(SCORED[0], "baseline")
+    takes = {t["name"] for t in talk.tools if "dry_run" in t["input_schema"].get("properties", {})}
+    assert wire.BUILD_TOOL in takes and "houdini_create_node" not in takes
+    call = dict(name="houdini_create_node", input={"parent": "/obj", "type": "geo", "dry_run": True})
+    assert talk.kind(call) == "scene"          # the live handler ignores the key and creates the node
+
+
 def test_canned_looks():
     scene = common.load_scenes()["lit_stage"]
     tree, failed = wire.look(scene, "synapse_inspect_scene", {"root": "/stage"})
@@ -471,6 +511,16 @@ def test_canned_looks():
     assert wire.look(scene, "synapse_inspect_node", {"node": "/stage/none"})[1] is True
     assert wire.look(scene, "synapse_recall", {"query": "cam_main lens"})[0]["found"] is True
     assert wire.look(scene, "synapse_recall", {"query": "dome"})[0]["found"] is False
+
+
+@pytest.mark.parametrize("asked", ["Lop", "lop", "LOPS", " solaris ", "obj", "", None, "nothing"])
+def test_a_context_filter_reads_as_it_does_live(asked):
+    from synapse.server.introspection import _wanted_category
+    scene, wanted = common.load_scenes()["lit_stage"], _wanted_category(asked)
+    tree, _ = wire.look(scene, "synapse_inspect_scene", {"context_filter": asked})
+    everything, _ = wire.look(scene, "synapse_inspect_scene", {})
+    counted = everything["overview"]["contexts"]
+    assert tree["overview"]["contexts"] == {c: n for c, n in counted.items() if not wanted or c.casefold() == wanted}
 
 
 def test_scene_nodes_are_wired_to_nodes_that_exist():
@@ -515,6 +565,17 @@ class _Handler(BaseHTTPRequestHandler):
         what, *rest = self.server.reply(body)
         if what == "status":
             return self._send(b'{"error": "busy"}', rest[0])
+        if what == "drip":                 # an error body that arrives a byte at a time
+            self.send_response(503)
+            self.send_header("Content-Length", str(rest[0]))
+            self.end_headers()
+            try:
+                for _ in range(rest[0]):
+                    self.wfile.write(b"x")
+                    time.sleep(0.1)
+            except OSError:
+                pass
+            return None
         if what == "sleep":
             time.sleep(rest[0])
             return None
@@ -606,6 +667,14 @@ def test_a_timeout_is_recorded_and_the_run_goes_on(serve, tmp_path):
     assert _go(server, out, "--limit", "2", "--arms", "shape_b", "--timeout", "0.5") == 0
     assert time.monotonic() - started < 8
     assert [r["end"] for r in common.read_jsonl(out)[1:]] == ["timeout", "text"]
+
+
+def test_the_deadline_cuts_a_reply_that_keeps_arriving(serve, tmp_path):
+    server, out = serve(lambda _body: ("drip", 60)), tmp_path / "r.jsonl"      # six seconds of body
+    started = time.monotonic()
+    assert _go(server, out, "--limit", "1", "--arms", "shape_b", "--timeout", "0.5") == 0
+    assert time.monotonic() - started < 4
+    assert common.read_jsonl(out)[1]["end"] == "timeout"
 
 
 def test_a_stopped_run_carries_on(serve, tmp_path, capsys):

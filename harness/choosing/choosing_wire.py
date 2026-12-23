@@ -141,7 +141,10 @@ class Conversation:
         if name in NOTE_TOOLS or is_read_only_tool(name):
             return "look"
         # A preview changes nothing, unless it names a recipe: that is a choice.
-        if args.get("dry_run") is True and not args.get("recipe"):
+        # A tool with no dry_run ignores the key and runs.
+        previews = any(t["name"] == name and "dry_run" in t["input_schema"].get("properties", {})
+                       for t in self.tools)
+        if previews and args.get("dry_run") is True and not args.get("recipe"):
             return "look"
         return "scene"
 
@@ -209,6 +212,14 @@ def look(scene, name, args):
     return {"status": "preview", "message": "A preview only. Nothing was built or changed."}, False
 
 
+def _wanted(context_filter) -> str:
+    """The category a filter asks for, as the live reader has it (server/introspection.py)."""
+    common.use_repo()
+    from synapse.routing.knowledge_compact import _CONTEXT_WORDS, _CTX_TO_CATEGORY
+    text = "" if context_filter is None else str(context_filter).strip().casefold()
+    return _CTX_TO_CATEGORY.get(_CONTEXT_WORDS.get(text, ""), text).casefold()
+
+
 def _scene_tree(rows, args):
     root = str(args.get("root") or "/").rstrip("/") or "/"
     depth = args.get("max_depth")
@@ -216,13 +227,13 @@ def _scene_tree(rows, args):
     managers = [{"path": p, "type": t, "category": c} for p, t, c in (
         ("/obj", "obj", "Manager"), ("/out", "ropnet", "Manager"), ("/stage", "stage", "Manager"))]
     rows = [{"path": "/", "type": "root", "category": "Director"}] + managers + rows
-    contexts, count = {}, [0]
+    contexts, count, only = {}, [0], _wanted(args.get("context_filter"))
 
     def walk(row, level):
-        path, only = row["path"], args.get("context_filter")
+        path = row["path"]
         entry = {"path": path, "name": path.rsplit("/", 1)[-1] or "/", "type": row["type"],
                  "category": row["category"]}
-        kept = not only or row["category"] == only
+        kept = not only or row["category"].casefold() == only
         if kept:
             count[0] += 1
             contexts[row["category"]] = contexts.get(row["category"], 0) + 1

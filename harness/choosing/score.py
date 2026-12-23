@@ -299,7 +299,9 @@ def main(argv=None) -> int:
     cases = common.load_cases(head["split"])
     arms = {arm: summarize(cases, rows[arm], common.parse_recipe) for arm in head["arms"]}
     result = None
-    if head["split"] == "scored":      # the dev cases are for tuning; they never decide
+    if head["split"] == "scored" and head.get("limit") is not None:
+        result = {"pick": None, "why": "A --limit run is a trial. It is never scored."}
+    elif head["split"] == "scored":      # the dev cases are for tuning; they never decide
         result = verdict(arms, common.limits(), {arm: f["added_chars"] for arm, f in head["arms"].items()})
     print(show(head, arms, result, cases, a.misses))
     if a.json:

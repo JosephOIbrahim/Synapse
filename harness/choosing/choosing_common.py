@@ -10,7 +10,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 FROZEN = HERE / "FROZEN.json"
 #: What the scored set depends on. A change to any of these needs a new freeze.
-FROZEN_FILES = ("cases_scored.jsonl", "cases_dev.jsonl", "scenes.json", "LIMITS.json", "score.py", "choosing_common.py")
+FROZEN_FILES = ("cases_scored.jsonl", "cases_dev.jsonl", "scenes.json", "LIMITS.json", "score.py", "choosing_common.py",
+                "choosing_wire.py", "run.py")
 ARMS = ("baseline", "shape_a", "shape_b")
 STYLES = ("plain", "terse", "indirect")
 RECIPE_IDS = ("light_rig", "camera", "karma_settings", "material", "sop_import")

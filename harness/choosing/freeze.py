@@ -27,8 +27,9 @@ def main(argv=None) -> int:
         return 1 if problems else 0
     if not a.reason:
         ap.error("say why with --reason")
-    common.FROZEN.write_text(json.dumps({"reason": a.reason, "files": common.file_hashes()}, indent=1) + "\n",
-                             encoding="utf-8", newline="\n")
+    text = json.dumps({"reason": a.reason, "files": common.file_hashes()}, indent=1) + "\n"
+    with open(common.FROZEN, "w", encoding="utf-8", newline="\n") as out:     # 3.9 write_text has no newline
+        out.write(text)
     print("Wrote %s" % common.FROZEN)
     return 0
 
