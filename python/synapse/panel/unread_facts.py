@@ -47,7 +47,8 @@ def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
         paths = _PATH.findall(sentence)
         rest = _PATH.sub(" ", sentence)
         if paths and set(paths) <= known and set(_NUMBER.findall(rest)) <= numbers and re.search(
-                r"\b(?:select\w*|current|open|viewing|network|in)\b", rest, re.I):
+                r"\b(?:selected|selection|current (?:network|node)|viewing|open|(?:LOP|SOP|object) network|you(?:'re| are) (?:in|at|inside))\b",
+                rest, re.I):
             continue        # "You are in /stage with /stage/key selected"
         if _YOURS.search(sentence) or (paths and _IS.search(sentence)):
             return True

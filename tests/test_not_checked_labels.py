@@ -17,6 +17,8 @@ SCENE = "Current network: /stage; Selected: /stage/key; Frame: 12"
     "There are three lights in your scene.",
     "Sure. /stage/rim is wired into /stage/merge1.",
     "/stage/key is at frame 12 with exposure 4.",
+    "The light in /stage/key is red.",
+    "The current color of /stage/key is red.",
 ])
 def test_a_scene_fact_is_found(reply):
     assert states_unread_facts(reply, SCENE)
