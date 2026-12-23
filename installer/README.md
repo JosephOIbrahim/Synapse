@@ -12,8 +12,10 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.105.9 publishes a Setup and changes installer code: discovery accepts Houdini 22.0.508
-as the main tested build next to 22.0.429 and drops 22.0.400 (`TESTED_BUILDS` in
+v5.106.0 publishes a Setup and changes no installer code; under `installer/` the
+release commit changes only this README ([5.106.0 notes](../docs/releases/v5.106.0.md)).
+v5.105.9 also published a Setup and changed installer code: discovery accepts Houdini 22.0.508
+as the main tested build next to 22.0.429 and dropped 22.0.400 (`TESTED_BUILDS` in
 `synapse_setup/discovery.py`), the native bundle's host list gains 22.0.508, and the
 payload carries the render check's own Python files without OpenCV
 ([5.105.9 notes](../docs/releases/v5.105.9.md)).

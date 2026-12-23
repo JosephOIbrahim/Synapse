@@ -2,7 +2,7 @@
 
 The artist picks a recipe from a list in the panel and fills in its fields. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
 
-**Status:** all five recipes build and undo in Houdini 22.0.508, run without its window. The list's own path, from its Build button's call to the receipt, passes there too. It was clicked through on screen as well: build, refusal, Use selected, Ctrl+Z, a short pane, and File > Quit with the panel open. Off unless `SYNAPSE_SCENE_RECIPES=1`.
+**Status:** all five recipes build and undo in Houdini 22.0.508, run without its window. The list's own path, from its Build button's call to the receipt, passes there too. It was clicked through on screen as well: build, refusal, Pick, Use selected, Ctrl+Z, a short pane, and File > Quit with the panel open. Off unless `SYNAPSE_SCENE_RECIPES=1`.
 
 **Why a list.** The local model was to pick the recipe. It failed the [choosing test](../harness/choosing/README.md), and fell short again on practice cases after clearer wording: too few right, and it built setups nobody asked for. Letting a model start recipes needs `SYNAPSE_RECIPES_BY_MODEL=1` as well.
 
@@ -42,7 +42,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 - The build runs through the panel's own executor: one undo step, with its integrity record. No model request is made.
 - A refusal stays on the form with its reason, and nothing was written. A build closes the form and puts the receipt in the chat.
 - One Ctrl+Z takes a build back. Clicking in the network editor first adds Houdini's own selection step, so then it takes two.
-- It waits while a model turn or another build runs.
+- It waits while a model turn or another build runs, and a prompt or Spatial waits for it. Back stays live, so a build that never reports back cannot trap you.
 - If no receipt comes back, the chat says the build is not confirmed. It never says it worked.
 
 **Other turns.** In `panel/claude_worker.py`, behind the same switch.
@@ -66,7 +66,6 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 
 ## Still open
 
-1. The Pick button on screen. It replaced a combined list and text field that lost the text typed after its first click.
-2. Whether the render node renders with Karma XPU. The recipe leaves its renderer alone and says so.
-3. Dome light orientation on a Z-up stage.
-4. How long a reading takes in a heavy scene.
+1. Whether the render node renders with Karma XPU. The recipe leaves its renderer alone and says so.
+2. Dome light orientation on a Z-up stage.
+3. How long a reading takes in a heavy scene.

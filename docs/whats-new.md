@@ -4,6 +4,20 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.106.0
+
+**The panel fills its pane, and SYNAPSE can build five Solaris setups from a list.** The list is off until you set `SYNAPSE_SCENE_RECIPES=1`.
+
+- **Setups:** pick a light rig, camera, Karma settings, material or SOP import and fill in its fields. No model request is made. SYNAPSE builds it as one undo step, reads the scene, and says what it made and what is still open.
+- **Receipts:** with the same switch, a chat request that changes the scene ends with a list of what changed.
+- **Replies:** a reply about your scene that nothing had read gets a "Not checked" line. So does a reply whose check failed.
+- **Karma shots:** a portrait shot keeps the height you asked for on 22.0.508.
+- **Panel:** full width, margins that follow Houdini's UI size, one background, and a reply that stays readable in a short pane.
+
+**Limits.** No test has rendered from the Karma setup. A receipt can be partial in a large scene, and says so. The "Not checked" line goes by the wording, so it can miss a claim or mark a correct one.
+
+[Full notes and limits](releases/v5.106.0.md).
+
 ## 5.105.9
 
 **5.105.9 is tested on Houdini 22.0.508 and 22.0.429. Houdini 22.0.400 is retired.** If you work in 22.0.400, stay on 5.105.8.
