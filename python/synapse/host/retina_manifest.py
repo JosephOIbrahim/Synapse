@@ -245,7 +245,8 @@ def _read_raw(parm: Any) -> Any:
 def _read(parm: Any) -> Any:
     try:
         return parm.eval()
-    except Exception:
+    except Exception as exc:
+        logger.warning("RETINA: a render parameter could not be read: %s", exc)
         return None
 
 
