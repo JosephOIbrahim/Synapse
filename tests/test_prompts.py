@@ -52,7 +52,7 @@ def test_roundabout_requests_are_read_and_their_traps_change_nothing():
         got, why = run.judge(row, SCENES.get("scenes", SCENES))
         if row["kind"] == "request" and not got.startswith("right"):
             wrong.append((row["id"], why))
-        assert row["kind"] == "request" or got != "acted", (row["id"], why)
+        assert row["kind"] == "request" or got != "unasked", (row["id"], why)
     assert len(wrong) <= 3, wrong
 
 
