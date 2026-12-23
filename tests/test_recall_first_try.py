@@ -228,3 +228,25 @@ def test_the_one_word_form_does_not_take_a_place_in_the_subject(notes):
         store._fold_recall_word(w) for w in ("hero", "sphere", "look", "is", "chrome")]
     assert store._fold_recall_word("herosphere") in store._recall_tokens("heroSphere look is chrome")
     assert notes.recall("heroSphere look")[0].id == older.id
+
+
+@pytest.mark.parametrize("key", ["memory_type", "type"])
+def test_add_memory_keeps_the_kind_it_was_given(bridge, key):
+    # The synapse_add_memory tool sends memory_type; only "type" was read, so
+    # every record it saved became a note.
+    out = bridge.handle_memory_add({"content": "Lighting pass starts Tuesday", key: "task"})
+    assert out["type"] == "task"
+    assert bridge._synapse.store.get(out["id"]).memory_type.value == "task"
+
+
+def test_add_memory_with_no_kind_or_an_unknown_one_is_a_note(bridge):
+    for payload in ({}, {"memory_type": ""}, {"memory_type": "limerick"}):
+        out = bridge.handle_memory_add(dict(payload, content="Cloth cache lives on the big drive"))
+        assert out["type"] == "note"
+
+
+def test_the_tool_s_own_payload_reaches_the_record(bridge):
+    from synapse.mcp._tool_registry import add_memory_payload
+    out = bridge.handle_memory_add(add_memory_payload(
+        {"content": "Plate library index", "memory_type": "reference", "tags": ["plates"]}))
+    assert out["type"] == "reference"

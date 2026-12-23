@@ -173,6 +173,29 @@ def driver(mock_planner, mock_validator, mock_evaluator, mock_handler_interface,
 # FULL LOOP TESTS
 # =============================================================================
 
+@pytest.mark.asyncio
+async def test_a_finished_render_is_saved_to_a_real_store(
+        monkeypatch, tmp_path, mock_planner, mock_validator, mock_evaluator, mock_handler_interface):
+    """A MagicMock store accepts any argument, which hid that the real one
+    refused every save. Saved as an action, so it never answers a "why"."""
+    from cryptography.fernet import Fernet
+    from synapse.memory import store
+    from synapse.memory.models import MemoryType
+
+    monkeypatch.setattr(store, "HOU_AVAILABLE", False)
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "jsonl")
+    monkeypatch.setenv("SYNAPSE_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    memory = store.SynapseMemory(str(tmp_path))
+    driver = AutonomousDriver(
+        planner=mock_planner, validator=mock_validator, evaluator=mock_evaluator,
+        handler_interface=mock_handler_interface, memory_system=memory, max_iterations=3)
+    await driver.execute("render the gravel turntable")
+
+    saved = memory.store.get_by_type(MemoryType.ACTION)
+    assert len(saved) == 1
+    assert "gravel turntable" in saved[0].content and saved[0].source == "auto"
+    assert memory.recall("gravel turntable") == []
+
 
 class TestFullLoop:
     """Tests for the complete plan-validate-execute-evaluate loop."""

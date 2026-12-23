@@ -522,18 +522,22 @@ class AutonomousDriver:
             execution_mode="async",
         )
 
-        # Persist to memory
+        # Persist to memory. A finished render is an action SYNAPSE logged, not
+        # a decision with a reason: saved as one, it would answer "why" questions.
         if self._memory:
             try:
+                from ..memory.models import MemoryType
                 self._memory.add(
                     content=f"Autonomous render: '{intent}' - "
                             f"{'succeeded' if report.success else 'failed'} "
                             f"after {iteration} iteration(s) in {total_time:.1f}s",
-                    type="decision",
+                    memory_type=MemoryType.ACTION,
                     tags=["autonomy", "render"],
+                    source="auto",
                 )
-            except Exception:
-                logger.warning("Couldn't persist render report to memory")
+            except Exception as exc:
+                logger.warning("Couldn't persist render report to memory (%s: %s)",
+                               type(exc).__name__, exc)
 
         return report
 

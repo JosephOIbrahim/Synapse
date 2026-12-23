@@ -527,7 +527,9 @@ class SynapseBridge:
             return {"error": "Memory not available"}
 
         content = payload.get("content", "")
-        memory_type_str = payload.get("type", "note")
+        # The synapse_add_memory tool and the HTTP endpoint send
+        # ``memory_type``; older callers send ``type``.
+        memory_type_str = payload.get("memory_type") or payload.get("type") or "note"
         tags = payload.get("tags", [])
         keywords = payload.get("keywords", [])
 
@@ -566,6 +568,7 @@ class SynapseBridge:
 
         return {
             "id": memory.id,
+            "type": memory.memory_type.value,
             "summary": memory.summary,
             "created": True
         }
