@@ -7,15 +7,17 @@ writes beside the request. Only paths and small JSON cross the boundary (I-3).
 
 Invariants:
 
-* **I-1** Standard library only: no ``cv2``, no ``numpy``, no ``retina`` module,
-  no ``hou``. The protocol constants below are copies of the worker's, kept in
+* **I-1** No ``cv2``, no ``numpy``, no ``retina`` module, no ``hou``. Standard library
+  only, but for two small sight modules loaded when used: ``synapse.sight.contract``
+  (the answer's shape) and ``synapse.sight.settings`` (the saved interpreter). The protocol constants below are copies of the worker's, kept in
   step by ``tests/test_retina_worker_contract.py``.
 * **I-2** Refuses the main thread. A call on ``threading.main_thread()`` (Houdini's
   UI thread) raises :class:`MainThreadRefused` before anything is written or
   launched. Raising, not returning inconclusive, because the call is a caller bug
   that would block the UI for up to the timeout; it must fail loudly in
   development, not read as "the scan could not run".
-* **D3** The interpreter is ``SYNAPSE_RETINA_WORKER_PYTHON``, an explicit absolute
+* **D3** The interpreter is ``SYNAPSE_RETINA_WORKER_PYTHON``, else the one the artist
+  named when turning sight on (:func:`configured_python`), an explicit absolute
   path to an existing ``*.exe`` file (owner DECISION 2026-11-10: a ``.bat``/``.cmd``
   or any other suffix is not launched). Unset, relative, not an ``.exe``, or not an
   existing file (a bare ``python`` included): inconclusive ``not_configured``.
@@ -44,6 +46,11 @@ Returned dict (also the shape of an adapter-side inconclusive)::
      "mask_path": <str or None>,
      "worker": {"python", "returncode", "elapsed_s", "stderr_tail"}}
 
+Sight's two ops (docs/SIGHT.md) have their own functions: :func:`run_change` returns a
+``synapse.sight.contract.Finding`` and :func:`run_hello` a small dict. Every problem
+with the worker, its result or the arguments becomes an answer in plain words there;
+only a call on the main thread raises.
+
 ``refused`` and ``error`` come from the worker; ``inconclusive`` from this adapter.
 ``event`` is None when the adapter, not the worker, wrote the result (it imports no
 ``retina`` module to build one); ``check`` is always present so a caller can roll it
@@ -53,6 +60,7 @@ up.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import shutil
@@ -76,8 +84,12 @@ WORKER_MODULE = "retina.worker_entrypoint"
 #: Safety bound on one worker run, seconds (owner ruling D4).
 DEFAULT_TIMEOUT_S = 60.0
 
+#: The same for sight: a comparison is part of an answer, so it may not hold one up.
+CHANGE_TIMEOUT_S = 10.0
+HELLO_TIMEOUT_S = 20.0
+
 #: Check names per op; must match the worker's ``CHECK_NAMES``.
-CHECK_NAMES = {"fireflies": "firefly_scan"}
+CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "hello": "worker_hello"}
 
 _STDOUT_LIMIT = 64 * 1024
 _STDERR_LIMIT = 64 * 1024
@@ -96,6 +108,25 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.
 
 class MainThreadRefused(RuntimeError):
     """The adapter was called on the main thread (I-2)."""
+
+
+logger = logging.getLogger(__name__)
+
+
+def configured_python() -> str:
+    """The worker's Python: the environment variable, else the one saved with sight's
+    settings, else "". Not checked here: every launch does that."""
+    named = os.environ.get(ENV_VAR, "")
+    if named:
+        return named
+    try:
+        from synapse.sight.settings import saved_python
+
+        saved = saved_python()
+    except Exception:  # noqa: BLE001 - no settings, or damaged ones, mean not set up
+        logger.debug("no saved worker Python", exc_info=True)
+        return ""
+    return saved if isinstance(saved, str) else ""
 
 
 def _worker_argv(python: str, request_path: str) -> List[str]:
@@ -194,6 +225,70 @@ def _validate_result(raw: Any, request_id: str, op: str, product: str) -> Option
     return None
 
 
+def _number(value: Any, low: float, high: float) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
+            and math.isfinite(value) and low <= value <= high)
+
+
+def _bad_region(region: Any) -> Optional[str]:
+    if not isinstance(region, dict):
+        return "a region is not an object"
+    box, points, stops = region.get("box"), region.get("points"), region.get("stops")
+    if not (isinstance(box, list) and len(box) == 4 and all(_number(v, 0, 1) for v in box)
+            and box[0] < box[2] and box[1] < box[3]):
+        return f"a region has box {box!r}"
+    if not _number(region.get("share"), 0, 1):
+        return f"a region has share {region.get('share')!r}"
+    if region.get("kind") not in ("brighter", "darker", "color", "shape"):
+        return f"a region has kind {region.get('kind')!r}"
+    if stops is not None and not _number(stops, -64, 64):
+        return f"a region has stops {stops!r}"
+    if not (isinstance(points, list) and len(points) <= 3
+            and all(isinstance(p, list) and len(p) == 2 and all(_number(v, 0, 1) for v in p) for p in points)):
+        return "a region has bad points"
+    return None
+
+
+def _bad_finding(finding: Any, picture: str) -> Optional[str]:
+    """Why a worker's ``finding`` is not one this host can use, or None."""
+    if not isinstance(finding, dict):
+        return "result has no finding"
+    status, why = finding.get("status"), finding.get("why")
+    if status not in ("changed", "unchanged", "unclear"):
+        return f"finding status {status!r} is not one the worker gives"
+    if not isinstance(why, str) or (status == "unclear") != bool(why):
+        return "finding has a reason exactly when it is unclear, and this one does not"
+    regions = finding.get("regions")
+    if not isinstance(regions, list) or len(regions) > 6 or (status == "changed") != bool(regions):
+        return "finding regions do not fit its status"
+    for region in regions:
+        bad = _bad_region(region)
+        if bad:
+            return bad
+    more = finding.get("more_regions")
+    if isinstance(more, bool) or not isinstance(more, int) or more < 0:
+        return f"finding more_regions is {more!r}"
+    if not isinstance(finding.get("whole_picture"), bool) or not isinstance(finding.get("tiny"), bool):
+        return "finding whole_picture or tiny is not true or false"
+    if not _number(finding.get("share"), 0, 1) or not _number(finding.get("took_ms"), 0, 1e9):
+        return "finding share or took_ms is out of range"
+    if finding.get("ran_on") not in ("cpu", "gpu"):
+        return f"finding ran_on is {finding.get('ran_on')!r}"
+    drawn = finding.get("picture")
+    if drawn and (not picture or not isinstance(drawn, str)
+                  or os.path.normcase(os.path.realpath(drawn)) != os.path.normcase(os.path.realpath(picture))):
+        return "finding names a picture nobody asked for"
+    return None
+
+
+def _bad_hello(hello: Any) -> Optional[str]:
+    if not isinstance(hello, dict):
+        return "result has no hello"
+    if not all(isinstance(hello.get(k), str) for k in ("opencv", "numpy", "openimageio", "gpu_name", "gpu_why")):
+        return "hello lacks a version or a name"
+    return None if isinstance(hello.get("gpu"), bool) else "hello gpu is not true or false"
+
+
 def _launch(argv: List[str], cwd: str, timeout: float) -> Dict[str, Any]:
     """Run ``argv`` with bounded pipes and a hard deadline (the pattern of
     ``synapse.loop.subprocess_port._run_bounded``, copied, not imported).
@@ -274,29 +369,17 @@ def _launch(argv: List[str], cwd: str, timeout: float) -> Dict[str, Any]:
     }
 
 
-def run_worker(op: str, product: str, *, roots: Sequence[str], subimage: int = 0,
-               mask: str = "beside_frame", timeout: float = DEFAULT_TIMEOUT_S,
-               work_dir: Optional[str] = None) -> Dict[str, Any]:
-    """Run one worker request and return the validated result (module docstring).
-
-    ``op`` is passed through unchanged: the worker owns the allowlist and refuses
-    anything outside it. ``roots`` are the read-only roots the product must resolve
-    inside. ``work_dir`` holds a per-call directory for the request and result
-    (default: the system temp directory); it is removed afterwards. The mask, when
-    the policy is ``beside_frame``, is written beside the frame and kept.
-
-    Raises :class:`MainThreadRefused` on the main thread, :class:`ValueError`
-    for a ``timeout`` that is not a positive finite number, and ``TypeError`` for
-    a ``product`` or ``roots`` that is not a path / an iterable of paths.
-    """
+def _refuse_main_thread() -> None:
     if threading.current_thread() is threading.main_thread():
         raise MainThreadRefused(
             "the RETINA worker adapter blocks for up to its timeout and refuses the main "
             "thread (I-2); call it from a worker thread")
-    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
-            or not math.isfinite(timeout) or timeout <= 0):
-        raise ValueError(f"timeout must be a positive finite number of seconds, got {timeout!r}")
 
+
+def _exchange(op: str, fields: Dict[str, Any], python: str, timeout: float,
+              work_dir: Optional[str] = None) -> Dict[str, Any]:
+    """One worker run: check the interpreter, write the request, launch, read and
+    validate the result. A problem is an ``inconclusive`` result with a code."""
     request_id = uuid.uuid4().hex
     started = time.monotonic()
     worker: Dict[str, Any] = {"python": None, "returncode": None, "elapsed_s": 0.0, "stderr_tail": ""}
@@ -305,7 +388,6 @@ def run_worker(op: str, product: str, *, roots: Sequence[str], subimage: int = 0
         worker["elapsed_s"] = round(time.monotonic() - started, 3)
         return result
 
-    python = os.environ.get(ENV_VAR, "")
     worker["python"] = python or None
     # PLAN_GAP: D3 says "explicit path, no discovery" but not whether a relative
     # path counts. Implemented as: absolute path to an existing file only; a bare
@@ -317,24 +399,14 @@ def run_worker(op: str, product: str, *, roots: Sequence[str], subimage: int = 0
             or not os.path.isfile(python)):
         return done(_inconclusive(
             request_id, op, "not_configured",
-            f"worker not configured: {ENV_VAR} must name an existing interpreter *.exe by "
+            f"worker not configured: {ENV_VAR} or sight's settings must name an existing interpreter *.exe by "
             f"absolute path (got {python!r}); no interpreter is discovered", worker))
     entry = os.path.join(_REPO_ROOT, *WORKER_MODULE.split(".")) + ".py"
     if not os.path.isfile(entry):
         return done(_inconclusive(request_id, op, "entrypoint_missing",
                                   f"worker entrypoint not found at {entry}", worker))
 
-    product_abs = os.path.abspath(os.fspath(product))
-    request = {
-        "protocol": PROTOCOL,
-        "request_id": request_id,
-        "op": op,
-        "product": product_abs,
-        "subimage": subimage,
-        "roots": [os.path.abspath(os.fspath(r)) for r in roots],
-        "mask": mask,
-        "now": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }
+    request = {"protocol": PROTOCOL, "request_id": request_id, "op": op, **fields}
     try:
         call_dir = tempfile.mkdtemp(prefix="retina-worker-", dir=work_dir)
     except OSError as exc:
@@ -380,14 +452,52 @@ def run_worker(op: str, product: str, *, roots: Sequence[str], subimage: int = 0
             # RecursionError: a deeply nested document under the size cap.
             return done(_inconclusive(request_id, op, "bad_result",
                                       f"result is not readable JSON: {type(exc).__name__}: {exc}", worker))
-        why = _validate_result(raw, request_id, op, product_abs)
+        why = _validate_result(raw, request_id, op, fields.get("product", ""))
+        if why is None and op == "change" and raw["status"] == "ok":
+            why = _bad_finding(raw.get("finding"), fields.get("picture", ""))
+        if why is None and op == "hello" and raw["status"] == "ok":
+            why = _bad_hello(raw.get("hello"))
         if why is not None:
             return done(_inconclusive(request_id, op, "bad_result", why, worker))
         result = {key: raw[key] for key in _RESULT_KEYS}
+        for extra in ("finding", "hello"):
+            if op in ("change", "hello") and extra in raw:
+                result[extra] = raw[extra]
         result["worker"] = worker
         return done(result)
     finally:
         shutil.rmtree(call_dir, ignore_errors=True)
+
+
+def run_worker(op: str, product: str, *, roots: Sequence[str], subimage: int = 0,
+               mask: str = "beside_frame", timeout: float = DEFAULT_TIMEOUT_S,
+               work_dir: Optional[str] = None) -> Dict[str, Any]:
+    """Run one worker request and return the validated result (module docstring).
+
+    ``op`` is passed through unchanged: the worker owns the allowlist and refuses
+    anything outside it. ``roots`` are the read-only roots the product must resolve
+    inside. ``work_dir`` holds a per-call directory for the request and result
+    (default: the system temp directory); it is removed afterwards. The mask, when
+    the policy is ``beside_frame``, is written beside the frame and kept.
+
+    Raises :class:`MainThreadRefused` on the main thread, :class:`ValueError`
+    for a ``timeout`` that is not a positive finite number, and ``TypeError`` for
+    a ``product`` or ``roots`` that is not a path / an iterable of paths.
+    """
+    _refuse_main_thread()
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout) or timeout <= 0):
+        raise ValueError(f"timeout must be a positive finite number of seconds, got {timeout!r}")
+
+    product_abs = os.path.abspath(os.fspath(product))
+    fields = {
+        "product": product_abs,
+        "subimage": subimage,
+        "roots": [os.path.abspath(os.fspath(r)) for r in roots],
+        "mask": mask,
+        "now": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    return _exchange(op, fields, configured_python(), timeout, work_dir)
 
 
 def run_fireflies(product: str, *, roots: Sequence[str], subimage: int = 0,
@@ -398,6 +508,99 @@ def run_fireflies(product: str, *, roots: Sequence[str], subimage: int = 0,
                       mask="beside_frame", timeout=timeout, work_dir=work_dir)
 
 
+#: What an artist reads when the worker gave no answer. Clauses: the receipt puts words
+#: in front. The exact cause goes to the log.
+_PLAIN = {
+    "not_configured": "no Python with OpenCV is set up, or its python.exe is not where it was",
+    "entrypoint_missing": "a SYNAPSE file is missing, so the pictures could not be compared",
+    "request_failed": "SYNAPSE could not write to its temporary folder",
+    "launch_failed": "the Python with OpenCV did not start",
+    "timeout": "comparing the pictures took too long, so it was stopped",
+    "unavailable": "OpenCV, NumPy or OpenImageIO is missing from the Python that compares pictures",
+    "not_found": "one of the pictures is no longer there",
+    "unreadable": "one of the pictures could not be read",
+    "too_large": "the picture is too large to compare",
+    "outside_roots": "a picture was outside the folders SYNAPSE may read",
+    "unsafe_picture_path": "the comparison picture could not be saved safely",
+}
+_PLAIN_OTHER = "the comparison stopped because of a problem"
+
+
+def _plain(result: Dict[str, Any]) -> str:
+    logger.warning("sight worker: %s %s: %s (stderr: %s)", result.get("op"), result.get("code"),
+                   result.get("reason"), result["worker"].get("stderr_tail"))
+    return _PLAIN.get(str(result.get("code")), _PLAIN_OTHER)
+
+
+def run_change(before: Sequence[str], after: Sequence[str], *, roots: Sequence[str], mode: str,
+               picture: str = "", timeout: float = CHANGE_TIMEOUT_S) -> Any:
+    """Compare pictures in the worker; return a ``synapse.sight.contract.Finding``.
+
+    ``before`` and ``after`` are .png or .exr paths, oldest first, inside ``roots``.
+    ``mode`` is "viewport" or "render". ``picture`` is where to save before, after and
+    the marked areas side by side: a .png path inside ``roots``, or "" for none; the
+    Finding's ``picture`` is "" when it was not saved.
+
+    Any problem gives an unclear Finding that says why in plain words. Raises only
+    :class:`MainThreadRefused`, on the main thread."""
+    _refuse_main_thread()
+    from synapse.sight.contract import UNCLEAR, Finding, Region
+
+    try:
+        if not _number(timeout, 1e-3, 3600):
+            raise ValueError(f"timeout {timeout!r}")
+        if isinstance(before, (str, bytes)) or isinstance(after, (str, bytes)) or isinstance(roots, (str, bytes)):
+            raise TypeError("before, after and roots are lists")
+
+        def full(paths: Sequence[str]) -> List[str]:
+            return [os.path.abspath(os.fspath(p)) for p in paths]
+
+        fields = {"before": full(before), "after": full(after), "roots": full(roots), "mode": mode,
+                  "picture": os.path.abspath(os.fspath(picture)) if picture else ""}
+        result = _exchange("change", fields, configured_python(), float(timeout))
+        if result["status"] != "ok":
+            return Finding(UNCLEAR, _plain(result), took_ms=result["worker"]["elapsed_s"] * 1000.0)
+        got = result["finding"]
+        regions = tuple(
+            Region(box=tuple(r["box"]), share=float(r["share"]), kind=r["kind"], stops=r["stops"],
+                   points=tuple(tuple(p) for p in r["points"])) for r in got["regions"])
+        # The whole run, start-up included: that is what the artist waited for.
+        return Finding(status=got["status"], why=got["why"], share=float(got["share"]), regions=regions,
+                       more_regions=got["more_regions"], whole_picture=got["whole_picture"], tiny=got["tiny"],
+                       picture=got.get("picture") or "", ran_on=got["ran_on"],
+                       took_ms=result["worker"]["elapsed_s"] * 1000.0)
+    except Exception:  # noqa: BLE001 - sight never raises into its caller
+        logger.warning("sight could not compare the pictures", exc_info=True)
+        return Finding(UNCLEAR, _PLAIN_OTHER)
+
+
+def run_hello(python: str, timeout: float = HELLO_TIMEOUT_S) -> Dict[str, Any]:
+    """Start ``python`` once and ask what it has: ``{"ok", "why", "opencv", "gpu", "gpu_name"}``.
+
+    ``why`` is set when ``ok`` is False. ``gpu`` says whether its OpenCV can use a
+    graphics card. Raises only :class:`MainThreadRefused`, on the main thread."""
+    _refuse_main_thread()
+    answer = {"ok": False, "why": "", "opencv": "", "gpu": False, "gpu_name": ""}
+    try:
+        python = os.fspath(python)
+        if not (os.path.isabs(python) and python.lower().endswith(".exe") and os.path.isfile(python)):
+            return {**answer, "why": "it has to be the full path to a python.exe that exists"}
+        if not _number(timeout, 1e-3, 3600):
+            raise ValueError(f"timeout {timeout!r}")
+        result = _exchange("hello", {}, python, float(timeout))
+        if result["status"] != "ok":
+            _plain(result)
+            why = {"unavailable": "OpenCV, NumPy or OpenImageIO is missing from it",
+                   "launch_failed": "it did not start",
+                   "timeout": "it took too long to answer"}.get(result["code"], "it did not give a usable answer")
+            return {**answer, "why": why}
+        got = result["hello"]
+        return {**answer, "ok": True, "opencv": got["opencv"], "gpu": got["gpu"], "gpu_name": got["gpu_name"]}
+    except Exception:  # noqa: BLE001 - said to the artist, never raised
+        logger.warning("sight could not check a Python", exc_info=True)
+        return {**answer, "why": "the check stopped because of a problem"}
+
+
 __all__ = [
     "ENV_VAR",
     "PROTOCOL",
@@ -406,4 +609,7 @@ __all__ = [
     "MainThreadRefused",
     "run_worker",
     "run_fireflies",
+    "configured_python",
+    "run_change",
+    "run_hello",
 ]

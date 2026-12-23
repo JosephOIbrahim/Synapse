@@ -26,8 +26,9 @@ then ``os.replace``)::
 
 Rules:
 
-* Only ops in :data:`ALLOWED_OPS` run (owner ruling QC-Q7: the firefly scan is the
-  first and only one). Anything else is ``refused`` / ``op_not_allowed``.
+* Only ops in :data:`ALLOWED_OPS` (owner ruling QC-Q7: the firefly scan is the only
+  quality check) and :data:`SIGHT_OPS` (below) run. Anything else is ``refused`` /
+  ``op_not_allowed``.
 * The product must resolve (``realpath``, symlinks and ``..`` followed) inside one
   of the declared read-only roots (I-6), else ``refused`` / ``outside_roots``. The
   check runs before any pixel is read.
@@ -40,6 +41,21 @@ Rules:
 * Any exception becomes an ``error`` result with ``pass`` None and the reason; a
   request that cannot be parsed still gets a result, because the result path comes
   from argv, not from the request. Exit status 0 means a result was written.
+
+Sight's two ops (docs/SIGHT.md) use the same envelope with other request fields:
+
+* ``change`` compares pictures. Request: ``{"before": [<abs path>, ...], "after":
+  [...], "mode": "viewport"|"render", "picture": <abs .png path or "">, "roots"}``;
+  no ``product``, ``subimage`` or ``mask``. Every path must resolve inside a root.
+  ``picture`` is the one output path a request may name, because the host has to know
+  where to look: it must end in .png, have its folder inside a root, and pass the
+  mask's link checks, all before any picture is read. The result carries ``finding``,
+  the fields of ``synapse.sight.contract.Finding`` plus ``why_cpu``, ``noise`` and
+  ``excluded_pixels``.
+* ``hello`` takes no path. It loads OpenCV, NumPy and OpenImageIO and the result
+  carries ``hello``: their versions, and whether a graphics card can be used.
+
+Their ``pass`` is True when the op could answer, else None. Neither judges quality.
 
 Imports nothing from ``synapse`` and never ``hou``. The frame reader and the scan
 (which need OpenImageIO, numpy and cv2) are imported inside the operation, so a
@@ -65,11 +81,27 @@ PROTOCOL = "synapse.retina.worker/1"
 #: The only operations this worker runs (owner ruling QC-Q7).
 ALLOWED_OPS = frozenset({"fireflies"})
 
+#: Sight's operations (docs/SIGHT.md): they compare or report, and judge nothing.
+SIGHT_OPS = frozenset({"change", "hello"})
+
 #: Mask policies a request may name. The path itself is always computed here.
 MASK_POLICIES = frozenset({"beside_frame", "none"})
 
 #: Name of the check each op produces (``retina.firefly_scan.firefly_check``'s).
-CHECK_NAMES = {"fireflies": "firefly_scan"}
+CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "hello": "worker_hello"}
+
+#: What an op's event says it is about.
+_CLAIMS = {"change": "comparison of two pictures", "hello": "check of the worker's Python"}
+
+#: Most pictures per end of a ``change`` request.
+MAX_PICTURES = 4
+#: Largest picture read: 8192x8192. A bigger one would need several GB.
+MAX_PICTURE_PIXELS = 2**26
+#: Largest file part read, in values, all channels counted: 2 GB as float32.
+MAX_PICTURE_VALUES = 2**29
+CHANGE_MODES = frozenset({"viewport", "render"})
+#: Widest comparison picture, all three panels together.
+PICTURE_WIDTH = 1600
 
 #: A request is a few hundred bytes; anything past this is not a request.
 MAX_REQUEST_BYTES = 64 * 1024
@@ -189,18 +221,8 @@ def _read_request(request_path: str) -> Dict[str, Any]:
     return data
 
 
-def _validate(req: Dict[str, Any]) -> Tuple[str, int, str, Optional[str]]:
-    """Check the request; return ``(product_realpath, subimage, mask_policy, now)``.
-
-    Order matters: the op is judged before any path, and the roots before the
-    product is touched.
-    """
-    if req.get("protocol") != PROTOCOL:
-        raise Refusal("bad_request", f"protocol {req.get('protocol')!r} is not {PROTOCOL!r}")
-    op = req.get("op")
-    if not isinstance(op, str) or op not in ALLOWED_OPS:
-        raise Refusal("op_not_allowed", f"op {op!r} is not in the allowlist {sorted(ALLOWED_OPS)}")
-
+def _roots(req: Dict[str, Any]) -> List[str]:
+    """The request's declared roots, normalised; refused when there is none or one is bad."""
     roots = req.get("roots")
     if not isinstance(roots, list) or not roots:
         raise Refusal("bad_request", "no read-only roots declared; the worker reads nothing without one")
@@ -211,7 +233,22 @@ def _validate(req: Dict[str, Any]) -> Tuple[str, int, str, Optional[str]]:
         if not os.path.isdir(root):
             raise Refusal("bad_request", f"root {root!r} is not an existing directory")
         norm_roots.append(_norm(root))
+    return norm_roots
 
+
+def _validate(req: Dict[str, Any]) -> Tuple[str, int, str, Optional[str]]:
+    """Check the request; return ``(product_realpath, subimage, mask_policy, now)``.
+
+    Order matters: the op is judged before any path, and the roots before the
+    product is touched.
+    """
+    if req.get("protocol") != PROTOCOL:
+        raise Refusal("bad_request", f"protocol {req.get('protocol')!r} is not {PROTOCOL!r}")
+    op = req.get("op")
+    if not isinstance(op, str) or op not in ALLOWED_OPS:
+        raise Refusal("op_not_allowed", f"op {op!r} is not in the allowlist {sorted(ALLOWED_OPS | SIGHT_OPS)}")
+
+    norm_roots = _roots(req)
     product = req.get("product")
     if not isinstance(product, str) or not product or not os.path.isabs(product):
         raise Refusal("bad_request", f"product {product!r} is not an absolute path")
@@ -259,6 +296,227 @@ def _run_fireflies(product: str, subimage: int, mask: str) -> Tuple[Dict[str, An
     return firefly_check(result), result.get("mask_path")
 
 
+def _validate_change(req: Dict[str, Any]) -> Tuple[List[str], List[str], str, str]:
+    """Check a ``change`` request; return ``(before, after, mode, picture)``, the paths
+    resolved. Everything is judged before any picture is read."""
+    norm_roots = _roots(req)
+
+    def inside(path: str, what: str) -> str:
+        real = os.path.realpath(path)
+        if not any(_inside(os.path.normcase(real), r) for r in norm_roots):
+            raise Refusal("outside_roots", f"{what} {path!r} resolves to {real!r}, outside the declared roots")
+        return real
+
+    ends = []
+    for name in ("before", "after"):
+        paths = req.get(name)
+        if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_PICTURES:
+            raise Refusal("bad_request", f"{name} is not a list of 1 to {MAX_PICTURES} pictures")
+        for path in paths:
+            if not isinstance(path, str) or not os.path.isabs(path) or not path.lower().endswith((".exr", ".png")):
+                raise Refusal("bad_request", f"{name} picture {path!r} is not an absolute .exr or .png path")
+        ends.append([inside(path, "picture") for path in paths])
+
+    mode = req.get("mode")
+    if not isinstance(mode, str) or mode not in CHANGE_MODES:
+        raise Refusal("bad_request", f"mode {mode!r} is not one of {sorted(CHANGE_MODES)}")
+
+    picture = req.get("picture", "")
+    if not isinstance(picture, str):
+        raise Refusal("bad_request", f"picture {picture!r} is not a path")
+    if picture:
+        if not os.path.isabs(picture) or not picture.lower().endswith(".png"):
+            raise Refusal("unsafe_picture_path", f"picture {picture!r} is not an absolute .png path")
+        folder = inside(os.path.dirname(picture), "picture folder")
+        if not os.path.isdir(folder):
+            raise Refusal("unsafe_picture_path", f"picture folder {folder!r} does not exist")
+        picture = os.path.join(folder, os.path.basename(picture))
+        try:
+            _check_mask_path(picture, folder)
+        except Refusal as exc:
+            raise Refusal("unsafe_picture_path", str(exc).replace("mask path", "picture path", 1)) from None
+        if os.path.isdir(picture):
+            raise Refusal("unsafe_picture_path", f"picture {picture!r} is a folder")
+        if os.path.normcase(picture) in {os.path.normcase(p) for p in ends[0] + ends[1]}:
+            raise Refusal("unsafe_picture_path", "the picture would replace one of the pictures compared")
+    return ends[0], ends[1], mode, picture
+
+
+def _check_size(width: int, height: int, channels: int) -> None:
+    if width * height > MAX_PICTURE_PIXELS or width * height * channels > MAX_PICTURE_VALUES:
+        raise Refusal("too_large", f"a picture is {width}x{height} with {channels} channels, too large to compare")
+
+
+def _read_png(np: Any, cv2: Any, path: str) -> Any:
+    """An 8 or 16-bit sRGB .png as linear float32 R, G, B. Alpha is dropped."""
+    with open(path, "rb") as fh:
+        head = fh.read(33)
+        if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+            raise ValueError(f"{path} is not a PNG file")
+        # From the header, so that a small file cannot unpack into all of the memory.
+        _check_size(int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big"), 4)
+        fh.seek(0)
+        data = np.frombuffer(fh.read(), np.uint8)
+    # Decoded from memory: cv2.imread cannot open every Windows path.
+    img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
+    if img is None or img.dtype not in (np.uint8, np.uint16):
+        raise ValueError(f"{path} could not be read as an 8 or 16-bit PNG")
+    if img.ndim == 2 or img.shape[2] == 1:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
+    else:
+        img = cv2.cvtColor(img, cv2.COLOR_BGRA2RGB if img.shape[2] == 4 else cv2.COLOR_BGR2RGB)
+    top = int(np.iinfo(img.dtype).max)
+    x = np.arange(top + 1, dtype=np.float64) / top
+    table = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4).astype(np.float32)
+    return table[img]
+
+
+def _read_exr(np: Any, path: str) -> Any:
+    """The R, G, B of an .exr, placed in its display window so that positions are
+    positions in the frame and two crops of one frame line up."""
+    import OpenImageIO as oiio
+    from retina.frame_reader import read_frame
+
+    inp = oiio.ImageInput.open(path)
+    if inp is not None:
+        spec = inp.spec()
+        inp.close()
+        _check_size(spec.width, spec.height, spec.nchannels)
+        _check_size(spec.full_width, spec.full_height, 3)
+    rgb, info = read_frame(path)
+    window = info["window"]
+    ox, oy = info["origin"]
+    full_w, full_h = window["full_width"], window["full_height"]
+    if [ox, oy, window["width"], window["height"]] == [0, 0, full_w, full_h] or full_w < 1 or full_h < 1:
+        return rgb
+    frame = np.zeros((full_h, full_w, 3), np.float32)
+    x0, y0 = max(0, ox), max(0, oy)
+    x1, y1 = min(full_w, ox + window["width"]), min(full_h, oy + window["height"])
+    if x1 > x0 and y1 > y0:
+        frame[y0:y1, x0:x1] = rgb[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+    return frame
+
+
+def _draw(np: Any, cv2: Any, before: Any, after: Any, mask: Any, picture: str) -> None:
+    """Write before | after | after with the changed areas outlined, as a display PNG."""
+    gap = 8
+    height, width = before.shape[:2]
+    panel_w = min(width, (PICTURE_WIDTH - 2 * gap) // 3)
+    panel_h = max(1, round(height * panel_w / width))
+
+    def shown(linear: Any) -> Any:
+        x = np.clip(np.nan_to_num(linear, nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
+        x = cv2.resize(x, (panel_w, panel_h), interpolation=cv2.INTER_AREA)
+        x = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - 0.055)
+        return cv2.cvtColor(np.rint(x * 255).clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
+
+    first, second = shown(before), shown(after)
+    marked = second.copy()
+    if mask is not None:
+        area = cv2.resize(mask.astype(np.float32), (panel_w, panel_h), interpolation=cv2.INTER_AREA)
+        # Closed and widened a little, so the line runs around an area and not over it.
+        area = cv2.morphologyEx((area > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+        area = cv2.dilate(area, np.ones((5, 5), np.uint8))
+        lines, _ = cv2.findContours(area, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        # Orange on black: one of the two shows on any picture.
+        cv2.drawContours(marked, lines, -1, (0, 0, 0), 4)
+        cv2.drawContours(marked, lines, -1, (0, 140, 255), 2)
+    bar = np.full((panel_h, gap, 3), 40, np.uint8)
+    ok, data = cv2.imencode(".png", np.hstack([first, bar, second, bar, marked]))
+    if not ok:
+        raise ValueError("the comparison picture could not be made")
+    # A new file under a name nobody else can have placed there, then one swap.
+    part = f"{picture}.{os.getpid()}.part"
+    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data.tobytes())
+        os.replace(part, picture)
+    except OSError:
+        os.unlink(part)
+        raise
+
+
+def _run_change(before: List[str], after: List[str], mode: str, picture: str) -> Dict[str, Any]:
+    """Read the pictures, compare them, and draw the comparison when one was asked for."""
+    from retina.change_scan import compare_with_mask
+    from retina.firefly_scan import require_cv2, require_numpy
+
+    np, cv2 = require_numpy(), require_cv2()
+
+    def read(path: str) -> Any:
+        if not os.path.isfile(path):
+            raise FileNotFoundError(path)
+        return _read_exr(np, path) if path.lower().endswith(".exr") else _read_png(np, cv2, path)
+
+    # compare() uses the last two of each end, so no more are read.
+    first, second = ([read(path) for path in end[-2:]] for end in (before, after))
+    finding, mask = compare_with_mask(first, second, mode=mode)
+    finding["picture"] = ""
+    if picture and first[-1].shape == second[-1].shape:
+        try:
+            _draw(np, cv2, first[-1], second[-1], mask, picture)
+            finding["picture"] = picture
+        except (OSError, ValueError, cv2.error) as exc:
+            sys.stderr.write(f"comparison picture not written: {type(exc).__name__}: {exc}\n")
+    return finding
+
+
+def _device_name(cv2: Any) -> str:
+    """The card's name, or "". Python's cv2 has no call for it; OpenCV prints it, so the
+    print is caught."""
+    import re
+    import tempfile
+
+    try:
+        with tempfile.TemporaryFile() as caught:
+            sys.stdout.flush()
+            kept = os.dup(1)
+            try:
+                os.dup2(caught.fileno(), 1)
+                cv2.cuda.printShortCudaDeviceInfo(cv2.cuda.getDevice())
+            finally:
+                os.dup2(kept, 1)
+                os.close(kept)
+            caught.seek(0)
+            found = re.search(r'"([^"]+)"', caught.read(4096).decode("utf-8", "replace"))
+        return found.group(1).strip()[:120] if found else ""
+    except Exception:  # noqa: BLE001 - the name is a nicety
+        return ""
+
+
+def _run_hello() -> Dict[str, Any]:
+    """Load what the worker needs and say what it found. Raises when something is missing."""
+    from retina.backend_cuda import cuda_status
+    from retina.firefly_scan import require_cv2, require_numpy
+    from retina.frame_reader import _require
+
+    np, cv2, oiio = require_numpy(), require_cv2(), _require("OpenImageIO", "OpenImageIO")
+    gpu, why = cuda_status()
+    if gpu:
+        try:
+            cv2.cuda.GpuMat(16, 16, cv2.CV_32F).setTo((0.0, 0.0, 0.0, 0.0))
+        except Exception as exc:  # noqa: BLE001 - a card that fails here is not usable
+            gpu, why = False, f"the card did not accept an image: {type(exc).__name__}: {exc}"
+    return {"opencv": cv2.__version__, "numpy": np.__version__, "openimageio": oiio.__version__,
+            "gpu": gpu, "gpu_name": _device_name(cv2) if gpu else "", "gpu_why": "" if gpu else str(why)[:500]}
+
+
+def _handle_sight(req: Dict[str, Any]) -> Dict[str, Any]:
+    op = req["op"]
+    if req.get("protocol") != PROTOCOL:
+        raise Refusal("bad_request", f"protocol {req.get('protocol')!r} is not {PROTOCOL!r}")
+    if op == "hello":
+        hello = _run_hello()
+        check = make_check(CHECK_NAMES[op], True, "OpenCV, NumPy and OpenImageIO load")
+        return {**_envelope(req, "ok", None, check, None, None), "hello": hello}
+    finding = _run_change(*_validate_change(req))
+    clear = finding["status"] != "unclear"
+    check = make_check(CHECK_NAMES[op], True if clear else None,
+                       f"compared: {finding['status']}" if clear else f"inconclusive: {finding['why']}")
+    return {**_envelope(req, "ok", None, check, None, None), "finding": finding}
+
+
 def _error_code(exc: BaseException) -> str:
     try:
         from retina.t1 import T1Unavailable
@@ -277,9 +535,11 @@ def _envelope(req: Dict[str, Any], status: str, code: Optional[str], check: Dict
               mask_path: Optional[str], now: Optional[str]) -> Dict[str, Any]:
     passed = check["pass"]
     product = req.get("product")
+    op = req.get("op")
+    claim = _CLAIMS.get(op) if isinstance(op, str) else None
     event = make_event(
         tier=1,
-        claim=f"firefly scan of {product}" if isinstance(product, str) else "firefly scan",
+        claim=claim or (f"firefly scan of {product}" if isinstance(product, str) else "firefly scan"),
         checks=[check],
         proof=mask_path,
         now=now if isinstance(now, str) else None,  # type: ignore[arg-type]
@@ -307,6 +567,8 @@ def handle(request_path: str) -> Dict[str, Any]:
         rid = req.get("request_id")
         if not isinstance(rid, str) or not rid or len(rid) > _MAX_ID_LEN:
             raise Refusal("bad_request", f"request_id {rid!r} is not a non-empty string")
+        if isinstance(req.get("op"), str) and req["op"] in SIGHT_OPS:
+            return _handle_sight(req)
         product, subimage, mask, now = _validate(req)
         check, mask_path = _run_fireflies(product, subimage, mask)
         return _envelope(req, "ok", None, check, mask_path, now)
@@ -344,6 +606,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             # as an error result rather than leave the host with no result at all.
             check = make_check(result["check"]["name"], None,
                                f"inconclusive: result not serialisable: {exc}")
+            result.pop("finding", None)
+            result.pop("hello", None)
             write_result({**result, "status": "error", "code": "exception", "pass": None,
                           "reason": check["detail"], "check": check, "mask_path": None,
                           "event": make_event(tier=1, claim=result["event"]["claim"],

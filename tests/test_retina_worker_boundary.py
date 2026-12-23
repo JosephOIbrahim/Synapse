@@ -15,7 +15,7 @@ needs no cv2, numpy, OpenImageIO or hou, so it runs in stock CI.
 * ``test_retina_worker_tree_imports_no_hou``: no module under ``retina/`` imports ``hou``
   at any indentation; aliased, conditional and string-named dynamic forms included.
 * ``test_host_payload_ships_no_new_retina_module``: the ``retina/`` entries of
-  ``RUNTIME_FILES`` in ``installer/build_payload.py`` equal today's exact thirteen, no other
+  ``RUNTIME_FILES`` in ``installer/build_payload.py`` equal today's exact fifteen, no other
   path literal in that file names ``retina``, and no runtime tree covers ``retina/``. A
   node that changes the host payload on purpose updates ``_HOST_PAYLOAD_RETINA_FILES`` in
   the same commit.
@@ -50,6 +50,8 @@ _HOST_PAYLOAD_RETINA_FILES = frozenset({
     # The render check, run by its own Python outside Houdini (ADR-0002, 2026-12-22).
     "retina/worker_entrypoint.py", "retina/firefly_scan.py", "retina/frame_reader.py",
     "retina/fireflies_cuda.py", "retina/backend_cuda.py",
+    # Sight's picture comparison, run by the same Python (docs/SIGHT.md).
+    "retina/change_scan.py", "retina/change_cuda.py",
 })
 
 _STDLIB = frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names)

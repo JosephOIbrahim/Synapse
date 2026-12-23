@@ -1,6 +1,7 @@
 """Setup carries the render check's own Python files and nothing they run on.
 
-Owner answer 2026-12-22 (ADR-0002): five files of ``retina/`` join the payload. OpenCV,
+Owner answer 2026-12-22 (ADR-0002): five files of ``retina/`` join the payload.
+The picture comparison of docs/SIGHT.md adds two. OpenCV,
 NVIDIA files, models, test pictures and the worker's own Python do not. The names come
 from the builder's own rule over the tracked files, as in ``test_shipped_import_map.py``.
 """
@@ -25,6 +26,7 @@ finally:
 RENDER_CHECK = {
     "retina/worker_entrypoint.py", "retina/firefly_scan.py", "retina/frame_reader.py",
     "retina/fireflies_cuda.py", "retina/backend_cuda.py",
+    "retina/change_scan.py", "retina/change_cuda.py",
 }
 # A path part that belongs to OpenCV, OpenImageIO, NVIDIA or a model runtime.
 _PACKAGE = re.compile(
