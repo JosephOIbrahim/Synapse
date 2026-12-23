@@ -1,0 +1,28 @@
+"""The facts a prompt is read against. Filled by the panel, or by a test."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Mapping
+
+from synapse.scene_recipes.names import Known
+
+
+@dataclass(frozen=True)
+class World:
+    """``things`` is every named prim and node. None of the rest is ever guessed:
+    an empty tuple means there is none, and ``read`` False means nobody looked."""
+    things: tuple[Known, ...] = ()
+    network: str = "/stage"
+    selection: tuple[str, ...] = ()
+    cameras: tuple[str, ...] = ()               # camera prims
+    lights: tuple[str, ...] = ()                # light prims
+    bound: Mapping[str, str] = field(default_factory=dict)       # prim -> material it has
+    render_settings: bool = False
+    caches: tuple[str, ...] = ()                # file cache nodes
+    running: tuple[str, ...] = ()               # the ones writing now
+    faults: Mapping[str, str] = field(default_factory=dict)      # texture node -> what is wrong
+    read: bool = True
+
+    @property
+    def on_stage(self) -> bool:
+        return self.network == "/stage" or self.network.startswith("/stage/")

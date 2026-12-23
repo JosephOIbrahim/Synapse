@@ -1,0 +1,793 @@
+"""One typed line, read against the scene: do it, ask one question, or leave it alone.
+
+``read`` returns a ``Reading``:
+
+``act``   exactly one action fits, every value it needs is there, and no word is left over
+``ask``   one action fits, but a value is missing or something in the line was not understood
+``pass``  anything else. The line goes to the model unchanged
+
+Acting on a line that asked for nothing is worse than missing one that did, so
+every doubt moves a line from ``act`` to ``ask``, or from ``ask`` to ``pass``.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+
+from synapse.scene_recipes import names
+from synapse.scene_recipes.names import NODE, PRIM
+
+from . import words
+from .actions import ACTIONS, CONSENT
+from .words import Text
+from .world import World
+
+ACT, ASK, PASS = "act", "ask", "pass"
+#: Longer than this is a brief, not a request for one action.
+_LONGEST = 320
+#: More unread words than this, and the line was probably about something else.
+_MOST_LEFT = 4
+
+
+@dataclass(frozen=True)
+class Reading:
+    route: str
+    action: str | None = None
+    values: Mapping[str, Any] = field(default_factory=dict)
+    asks: str | None = None                # the value to ask for; None asks yes or no
+    options: tuple[str, ...] = ()
+    left: tuple[str, ...] = ()             # words that were not understood
+    why: str = ""
+
+
+def _pass(why: str) -> Reading:
+    return Reading(PASS, why=why)
+
+
+# -- what kind of sentence it is --------------------------------------------------
+
+_POLITE = re.compile(
+    r"\b(?:(?:can|could|will|would) (?:you|we|i|u)|would you mind|do you mind|(?:is|would) it (?:be )?possible|"
+    r"any chance (?:of|you|we|i)|can this|could this|mind (?:adding|making|putting|setting|if you)|how about|please|pls|plz)\b|"
+    r"\b(?:can|could) (?:(?:the|this|that|my|our) )?[\w/']+(?: [\w/']+){0,4} (?:get|have|go|be|come)\b")
+_ASKS = re.compile(
+    r"^(?:(?:so|ok|okay|and|but|hey|hi|hm+|um+|wait|well|also|yo|quick question|question)[ ,:-]+)*"
+    r"(?:what|what's|whats|which|how|how's|why|who|who's|whose|when(?! you)|when's|where|where's|is|isn't|are|aren't|"
+    r"am|was|were|do|does|did|didn't|doesn't|don't (?:you|we)|has|have (?:we|you|i)|had|should(?! (?:be|read|look|see|get)\b)|shouldn't|"
+    r"would(?! you mind)|can|could|will|any idea|anyone|explain|tell me|wondering|curious|i wonder|remind me|"
+    r"show me how|teach|describe)\b")
+_LATER = re.compile(
+    r"\b(?:tomorrow|tonight|overnight|later|tbd|next (?:week|time|month|shot)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|soon|"
+    r"eventually|someday|not yet|for now|hold off|wait (?:for|until|till)|until|till|unless|"
+    r"once (?:i|we|you|he|she|they|it|the|this|that|layout|\w+ing)|"
+    r"when (?!you (?:get|have|can)|possible|free)\w+|"
+    r"(?:after|before) (?:i|we|you|he|she|they|it|the|this|that|lunch|\w+ing|dailies|review)|"
+    r"afterwards?|after that|then|first (?:we|i|you)|going to|gonna|will be|planning|plan to|might|"
+    r"if (?!you (?:can|could|don't mind|get|have)|possible|that's ok|it's not)\w+)\b")
+_DONE = re.compile(
+    r"\b(?:already|(?:i|we|he|she|they|someone|somebody|client|\w+'s) (?:just |have |has )*(?:lit|made|added|built|did|put|"
+    r"set|rendered|scattered|assigned|imported|used|had|liked|said|wrote|asked|wanted|tried|got|gave|did|changed|"
+    r"brought|cached)|(?:said|says|told|asked) (?:to|me|us|that)|disagree|translate|yesterday|last (?:week|time|night|version)|used to|was|were|had been|thanks for|great job|nice job)\b")
+_EDITS = re.compile(
+    r"\b(?:rotat|mov|shift|swap|switch|replac|delet|remov|renam|duplicat|tweak|adjust|nudg|rais|lower|increas|decreas|"
+    r"reduc|bump|dim|brighten|darken|chang|edit|modif|scal|animat|doll(?:y|ies|ied)|orbit|pan|keyfram|unassign|"
+    r"disconnect|flip|mirror|align|resiz|reset|clean|convert|match|copy the|undo|redo|revert|debug|compar|updat|"
+    r"optimi[sz]|export|sav|hid|unhid|bypass|disabl|parent|snap|crop|blur|extrud|bevel|subdivid)(?:e|es|ed|ing|s|d|y|ies)?\b|"
+    r"\bturn (?:up|down)\b|\b(?:up|down) to\b|\b(?:up|down) (?:a|by|half)\b|\btoo (?:\w+ )?\w+|"
+    r"\b(?:more|less|higher|softer|harder|brighter|darker|warmer|cooler|wider|tighter|closer|bigger|smaller|rougher|"
+    r"shinier|stronger|weaker|longer|shorter|faster|slower)\b(?! (?:cameras?|cams?|light rig|shots?|copies|lamps|lights|chairs)\b)")
+_RENDERERS = re.compile(r"\b(?:v-?ray|arnold|redshift|render ?man|prman|octane|mantra|cycles|eevee|corona|unreal|storm|"
+                        r"maya|blender|nuke|c4d|cinema ?4d|katana)\b")
+_OPINION = re.compile(r"\b(?:always|usually|often|never|generally|normally|typically|i (?:think|like|love|hate|prefer|wish|feel|hope)|"
+                      r"looks? (?:good|great|fine|nice|better|bad|weird|off|amazing)|makes? sense|should have|could have|(?:would|might|could) (?:be|look|feel) \w+|birthday|film|boring|"
+                      r"would have|maybe|not sure|worth|the client|director)\b")
+_QUOTE = re.compile(r"(?<!\w)(['\"])(?=\S)((?:(?!\1(?!\w)).)*\s(?:(?!\1(?!\w)).)*)\1(?!\w)")
+_NOT = re.compile(r"\b(?:no|not|don't|dont|do not|never|without|nothing|none|isn't|aren't|won't|can't|cannot|"
+                  r"shouldn't|stop|avoid|minus|instead of|rather than|except|skip|leave)\b")
+_RENDER_NOW = re.compile(r"\brender (?:it|this|that|the|a|an|frames?|now|out|one|all|every|\d)|\b(?:start|kick off|launch|run) (?:a |the )?render")
+_CODE = re.compile(r"[{}`;]|\bimport \w+\n|==|\b(?:def|return|vex|python|wrangle|hscript|expression)\b")
+#: "the crate has no light at all" says what is missing. It does not forbid it.
+_LACKS = re.compile(
+    r"\b(?:has|have|got|there(?:'s| is| are)|with|still|is|are)?\s*(?:no|without(?: any)?|not (?:have )?(?:a|any)|missing)\s+"
+    r"(?:\w+ )?(?:lights?|lighting|cameras?|cam|materials?|shader|render (?:setup|settings)|karma(?: settings)?)(?: node)?\b"
+    r"(?:\s+(?:at all|yet|on it|in here|in it|(?:on|in) (?:this|the) (?:stage|scene)|whatsoever))+|"
+    r"\b(?:isn't|is not|not) (?:lit|shaded|imported)(?: yet)?\b|\bnot a single light\b|"
+    r"\b(?:\S+|there) (?:has|have|is|'s|with) no (?:karma |render )?(?:settings?|setup|camera|lights?|lighting|material|shader)(?: node)?\b|"
+    r"\b(?:no|not) (?:render(?:ing|s)?|need to render) (?:yet|now|though|tho|please|pls)\b|\b(?:don't|do not|no need to) render\b(?: (?:it|anything|yet))*|"
+    r"\bthere's no (?:lights?|lighting|cameras?|materials?|shader|karma|render settings)\b|"
+    r"\bbefore i forget\b|\b(?:nothing|not) (?:fancy|special|crazy|too fancy)\b|\bno (?:rush|hurry|fuss|frills|worries|big deal)\b|"
+    r"\bnot in here\b|\b(?:nothing|not much) (?:here|there|in (?:it|here)) (?:yet)?|\bstop asking\b")
+
+_MAKE = (r"(?:add|build|bung|chuck|create|do|drop|generate|get|give|gimme|help|i'?d like|i'?ll take|i need|i want|i'?d love|send|push|introduce|"
+         r"kick|knock|lay|let'?s|make|mock|need|needs|pop|prep|prepare|put|rig|set|slap|sort|spin|stick|throw|want|"
+         r"wants|we need|we want|whip|block|start|should|use|new|another|assign|apply|paint|color|shade|light|frame|"
+         r"import|bring|load|pull|drag|scatter|distribute|sprinkle|spread|strew|litter|populate|fill|cover|dress|"
+         r"instance|configure|initialize|throw|dump|plonk|whack|pls|please|plz)")
+_WANTS = re.compile(r"\b%s\b" % _MAKE)
+_STATES = re.compile(r"\b(?:is|are|was|were|has|have|comes|looks|seems|feels|goes|works|keeps|makes|gets|reads|loving|happy|love)\b|\w's\b|'(?:m|re|ve)\b|"
+                     r"\b(?:i|we|they) (?:never |only |just |also )?(?:made|did|had|got|\w+ed)\b")
+
+
+def _sentences(low: str) -> list[tuple[int, int]]:
+    out, start = [], 0
+    for stop in re.finditer(r"(?<=[\w)\]'\"%])[.!?]+(?=\s|$)|\s-\s|;", low):
+        out.append((start, stop.end()))
+        start = stop.end()
+    if start < len(low):
+        out.append((start, len(low)))
+    return [(a, b) for a, b in out if low[a:b].strip(" .!?-;")]
+
+
+def is_question(low: str) -> bool:
+    """A request put as a question ("can you add...") is not one."""
+    low = low.strip()
+    if re.match(r"(?:(?:so|and|but|hey|ok) )?(?:what(?!'s left)|where|how(?! about)|why(?! not)|when(?! you)|who|which)\b", low):
+        return True
+    if _POLITE.search(low):
+        return bool(re.match(r"(?:can|could|would) (?:you|we|i) (?:tell|explain|say|describe|remind|see|use|even)\b|"
+                             r"(?:can|could|will) (?:i|we) (?:use|see|even|still|ever)\b", low))
+    return bool(_ASKS.match(low)) or low.endswith("?")
+
+
+# -- the actions that open or read something -----------------------------------------
+
+_THING = r"(?:node|thing|one|object|prim|bit|part)s?"
+_LOOKS: tuple[tuple[str, str, str], ...] = (
+    ("open_render_workspace", r"\brender[- ]?(?:workspace|window|dialog)\b",
+     r"\b(?:open|show|bring|pull|get|see|go to|take me|launch|where|up|pls|please)\b|^\W*(?:the )?render[- ]?(?:workspace|window)\W*$"),
+    ("open_saved_networks", r"\b(?:saved|stored) (?:networks?|recipes?|setups?|graphs?)\b|\bnetwork (?:library|recipes)\b|"
+     r"\b(?:networks?|recipes?|setups?) (?:i|we|i've|we've|that i|that we) (?:have )?(?:saved|stored|kept)\b", r""),
+    ("open_updates", r"\b(?:updates|notifications|alerts|events)\b(?: (?:list|panel|window|log))?|\bnotification (?:list|panel|center)\b",
+     r"\b(?:open|show|check|see|view|any|anything|list|bring|pull|go to|page|new|what|read|unread|look|got|my)\b|^\W*\w+\W*$"),
+    ("restore_session", r"\b(?:session|chat|conversation|talk|messages|thread|history)\b",
+     r"\b(?:restore|reopen|recover|lost|resume|bring|get|pull|load|continue|pick)\b(?=.*\b(?:back|previous|last|old|earlier|"
+     r"restore|reopen|recover|yesterday|before|restart\w*|crash\w*|resume|left off)\b)|\bback\b"),
+    ("spatial_read", r"\bspatial(?:ly)?(?: (?:read|check|view|report))?\b|\bcamera'?s? ?(?:path|move(?:ment)?|motion|trail|travel|track)\b|"
+     r"\b(?:path|move|motion) of (?:the |my )?cam(?:era)?\b|\bhow (?:near|close|far)\b.*\bcam(?:era)?\b|"
+     r"\bcam(?:era)?\b.*\bhow (?:near|close|far)\b|\bcam (?:path|move|trail)\b|\bwhere (?:does|is) (?:the |my )?cam(?:era)? (?:go|going|travel)|"
+     r"\bhow (?:near|close|far)\b.*\bcam_\w+|\b(?:gap|distances?|clearance|space) (?:between|from|of) (?:the |my )?cam\w*|"
+     r"\bcam\w*\b.*\b(?:near|close|hit|clip|bump|intersect|touch)\w*\b.*\b(?:along|during|move|path|frame|over the shot)\b",
+     r"\b(?:check|show|read|see|look|how|draw|trace|analy[sz]e|measure|where|what|review|spatial|give|get|plot|display|run)\b"),
+    ("scene_report", r"\b(?:scene|file|hip|setup|stage|project|shot)\b(?: \w+)? (?:report|summary|overview|breakdown|write[- ]?up|audit|rundown)\b|"
+     r"\b(?:report|summary|overview|breakdown|write[- ]?up|audit|rundown|run-?through|inventory)\b.*\b(?:scene|file|hip|setup|project|everything|shot|whole|stage)\b|"
+     r"\b(?:scene|file|hip|project)\b.*\b(?:report|summary|overview|breakdown|write[- ]?up|audit|rundown)\b|"
+     r"\b(?:what(?:'s| is| do we have| have we got| all is| else is)|anything)\b(?: \w+)? (?:in|inside|broken in|wrong with|wrong in) (?:this|the|my|our) (?:scene|file|hip|project)\b|"
+     r"\b(?:summari[sz]e|audit|report on|document|sum up) (?:this |the |my )?(?:whole |entire )?(?:scene|file|hip|project|setup)\b|"
+     r"\b(?:summari[sz]e|list(?: out)?|go (?:through|over)|walk me through) (?:everything|what's|all|what is)\b.*\b(?:here|inside|scene|file|hip)\b|"
+     r"^\W*(?:full |quick )?report\W*(?:please|pls)?\W*$", r""),
+    ("identify_selected", r"\b(?:selected|highlighted|picked|selection)\b|\bthis %s\b|\b(?:have|got) selected\b|\bidentify\b|\b(?:i|i've|i just) (?:clicked|picked|selected)\b" % _THING,
+     r"\bwhat(?:'s| is| are| does| do|s)?\b.*\b(?:do|does|for|is|are|this|selected|selection|picked|highlighted|called)\b|"
+     r"\bidentify\b|\b(?:explain|describe|label|tell me about|name) (?:the |this |my )?(?:selected|selection|highlighted|picked|this|%s)" % _THING),
+)
+_CACHE = r"(?:file ?caches?\d*|filecaches?\w*|cach(?:e|es|ing)\d*|sims?(?:ulation)?s?)"
+_PROGRESS = re.compile(
+    r"\bhow (?:far|long|much|many|is|are|'s)\b|\bhow's\b|\b(?:progress|status|percent|eta|remaining|left)\b|"
+    r"\b(?:is|are|has|did)\b.*\b(?:done|finished|finish|complete|running|going|writing|through)\b|\bstill (?:going|running|writing|caching)\b|"
+    r"\b(?:done|finished) (?:yet|caching)\b|\bwhere (?:is|are|'s)\b|\bcheck (?:on )?|\bwhat frame\b")
+_MAKES_ONE = re.compile(r"\b(?:make|animate|smooth|change|fix|add|create|build|delete|remove|slow|speed|save|keyframe|edit|"
+                        r"adjust|shorten|extend|write|clear|turn off|mute|quiet|hide|close|rename|move|start a|new)\b")
+
+
+def _look(text: Text, world: World) -> Reading | None:
+    low = text.low
+    if _NOT.search(re.sub(r"\bwhy not\b", "", low)) or re.search(
+            r"\b(?:tomorrow|later|tonight|next week|once i|after (?:i|we|that|this)|before (?:i|we)|if (?:i|we|it))\b", low):
+        return None
+    if re.search(r"\b(?:send|push|import|bring|scatter|assign)\b.*\b(?:stage|lops?|solaris|to|on)\b", low) and not re.search(r"\b(?:chat|session|conversation)\b", low):
+        return None
+    for action, about, wants in _LOOKS:
+        hit = re.search(about, low)
+        if not hit or (wants and not re.search(wants, low)):
+            continue
+        rest = re.sub(r"\bwrite[- ]?up\b|\b(?:anything|what's|something) new\b", " ", low[:hit.start()] + " " + low[hit.end():])
+        if _MAKES_ONE.search(rest) or re.search(r"\b(?:how (?:do|does|can|would)|why)\b", low):
+            continue
+        if action == "restore_session" and re.search(r"\bsave\b", low):
+            continue
+        if action == "open_updates" and not re.search(r"\b(?:show|open|go to|see|check)\b(?: me)?(?: the| my)? (?:updates|notifications|alerts|events)\b", low) and re.search(r"\b(?:houdini|synapse|version|install|karma|driver|software)\b", rest):
+            continue
+        return Reading(ACT, action)
+    return None
+
+
+def _cache_near(text: Text, world: World, among: tuple[str, ...]):
+    """The cache nodes the line means: named, or by the network each sits in."""
+    nodes = tuple(k for k in world.things if k.kind == NODE and k.path in among)
+    hits = words.mentions(text, nodes)
+    if hits:
+        for a, b, _ in hits:
+            text.mark(a, b)
+        return tuple(dict.fromkeys(p for _, _, p in hits))
+    picked = tuple(p for p in world.selection if p in among)
+    if picked and re.search(r"\b(?:this|selected|selection|picked)\b", text.low):
+        return picked
+    said = set(re.findall(r"[a-z0-9]+", text.low))
+    near = tuple(p for p in among if any(
+        part in said and part not in ("obj", "geo", "stage", "cache", "filecache", "sim", "the", "out", "a")
+        for step in p.lower().split("/") for part in re.split(r"[_\d]+", step)))
+    return near or among
+
+
+def _consent(text: Text, world: World) -> Reading | None:
+    low = text.low
+    question = is_question(low)
+    blocked = bool(_LATER.search(low) or _DONE.search(low) or re.match(r"\W*(?:maybe |probably )?(?:i|we|they)(?:'ll| will)\b", low))
+    local = re.search(r"\blocal[- ]?(?:only|mode)\b", low)
+    private = re.search(r"\b(?:keep|make|force) (?:everything|it all|all of it|this|it) (?:on (?:this|my) (?:machine|computer|pc|workstation)|local|offline)\b|"
+                        r"\bnothing (?:should |can |may |must )?(?:leaves?|leaving) (?:this|my|the) (?:machine|computer|pc|workstation)\b", low)
+    if local or private:
+        if question or blocked:
+            return None
+        off = re.search(r"\b(?:off|disable|leave|exit|out of|stop|end|quit|deactivate|drop|lift|allow|remove|unset|kill)\b", low)
+        no = re.search(r"\b(?:don't|dont|do not|not|never|no)\b", re.sub(r"\bno (?:longer|more)\b", "off", low))
+        if no and not private:
+            return None
+        if re.search(r"\b(?:no longer|no more|not local)\b", low):
+            off = True
+        if local and not off and not re.search(
+                r"\b(?:on|enable|go|turn|switch|use|activate|start|set|put|stay|run|make|want|need|back)\b", low) and \
+                Text(re.sub(r"local[- ]?(?:only|mode)", "", low)).left():
+            return None
+        return Reading(ASK if off else ACT, "local_only", {"on": not off})
+
+    asset = re.search(r"\b(?:hda|otl|digital asset)s?\b", low)
+    if asset:
+        if question or blocked or _NOT.search(low) or not re.search(
+                r"\b(?:make|build|create|turn|generate|wrap|package|convert|want|need|new|can i get|give|like|please|pls)\b", low):
+            return None
+        if re.search(r"\b(?:install|update|edit|fix|open|delete|unlock|load|existing)\b", low):
+            return None
+        values = {}
+        name = words.new_name(text) or words.loose_name(text)
+        if name:
+            values["name"] = name
+        if ":" in text.said:
+            told = text.said.split(":", 1)[1].strip(" .,")
+            values["description"] = told
+        else:
+            told = re.search(r"\b(?:hda|otl|digital asset)\b(?: (?:for|that|which|of|to|with))?\s+(.+)$", text.said, re.I)
+            values["description"] = told.group(1).strip(" .,") if told else text.said
+        return Reading(ASK, "build_hda", values)
+
+    cache = re.search(r"\b%s\b" % _CACHE, low) or next(iter(words.mentions(
+        text, tuple(k for k in world.things if k.path in world.caches))), None)
+    if not cache:
+        return None
+    if _PROGRESS.search(low) and (question or not re.search(r"\b(?:stop|cancel|kill|start|run|write)\b", low)) and \
+            not re.search(r"\b(?:will|would|does|do|should) (?:it|this|that|the|caching)\b|\bhow (?:do|does|can)\b", low):
+        among = world.running or world.caches
+        if re.search(r"\b(?:disk|space|big|size|gb|frames per)\b", low) or _LATER.search(low):
+            return None
+        near = _cache_near(text, world, among)
+        if not among:
+            return None
+        return Reading(ACT, "cache_status", {"node": near[0]} if len(near) == 1 else {})
+    if question or blocked:
+        return None
+    mode = ("auto" if re.search(r"\bauto(?:matic(?:ally)?)?\b|\b(?:by|on) (?:itself|its own|themselves|their own)\b", low) else
+            "manual" if re.search(r"\bmanual(?:ly)?\b|\bby hand\b|\bonly when i (?:say|ask|tell)", low) else
+            "use_default" if re.search(r"\b(?:use|follow|back to)\b.*\bdefault\b", low) else None)
+    negated = _NOT.search(re.sub(r"\b(?:stop|not? longer)\b", "", low))
+    if mode and not negated:
+        every = re.search(r"\b(?:all|every|each|both|everything)\b|\bcaches\b|\bcaching\b(?!.*\bthe\b)", low)
+        near = _cache_near(text, world, world.caches)
+        if len(near) == 1 and (not every or len(world.caches) > 1 or re.search(r"\bfilecache\d", low)):
+            return Reading(ASK, "cache_mode", {"node": near[0], "mode": mode})
+        if every or not world.caches:
+            return Reading(ASK, "cache_mode", {"mode": mode})
+        return Reading(ASK, "cache_mode", {"mode": mode}, asks="node", options=near)
+    if negated:
+        return None
+    if re.search(r"\b(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull the plug)\b", low):
+        if not world.running:
+            return None
+        near = _cache_near(text, world, world.running)
+        if len(near) == 1:
+            return Reading(ASK, "cache_stop", {"node": near[0]})
+        return Reading(ASK, "cache_stop", {}, asks="node", options=near)
+    if _EDITS.search(low) or re.search(r"\b(?:add|create|new|clear|purge|open|load|read|find|connect|path|folder|version)\b", low):
+        return None
+    if re.search(r"\b(?:run|start|kick|write|do|make|bake|begin|go|cache|launch|fire|save|get|need|want|recache)\b", low):
+        if not world.caches:
+            return None
+        near = _cache_near(text, world, world.caches)
+        if len(near) == 1:
+            return Reading(ASK, "cache_start", {"node": near[0]})
+        return Reading(ASK, "cache_start", {}, asks="node", options=near)
+    return None
+
+
+# -- the actions that change the scene -------------------------------------------------
+
+_NOT_SUBJECTS = re.compile(r"Camera|Light|Material|Shader|NodeGraph|Render|Settings|Scope$")
+_COLOR_WORDS = "|".join(words.COLORS)
+_CUES: tuple[tuple[str, str], ...] = (
+    ("scatter_copies", r"\b(?:scatter|distribut|sprinkl|strew|litter|populat|instanc)\w*\b|\bspread\b|\bcopies of\b|"
+                       r"\b(?:fill|cover|dress|pepper)\b.*\bwith\b|\b(?:everywhere|all over)\b"),
+    ("karma_settings", r"\bkarma\b|\brender(?:er)? ?(?:settings?|setup)\b|\b(?:xpu|cpu)\b"),
+    ("material", r"\b(?:materials?|shaders?|mtlx|materialx|metal(?:lic|ness)?|rough(?:ness)?|plastic|rubber|matte|glossy|chrome|"
+                 r"colou?r|paint)\b|\b(?:%s)\b" % _COLOR_WORDS),
+    ("light_rig", r"\blights\b|\blighting\b|\b(?:un)?lit\b|\blight(?:ing)? ?(?:rig|setup)\b|\b(?:three|3)[- ]?(?:point|pt|light)\b|"
+                  r"\b(?:key|fill|dome)\b(?=.*\b(?:key|fill|dome|rim)\b)|\brim\b.*\b(?:key|fill|dome)\b|"
+                  r"\blight (?:the|this|up|my|it)\b|\blight (?=/)|\blight\b.*\brig\b"),
+    ("camera", r"\bcam(?:era)?s?\b|\b(?<!/)cam_\w+|\bshot\b|\bmm\b|\d\s?mm\b|\blens\b"),
+)
+
+
+def _parts(text: Text) -> tuple[str, str]:
+    """``(asked, told)``: the sentences that ask for something, and the ones that only tell.
+
+    Both keep their place in the line, with blanks around them. Questions are in neither.
+    """
+    asked, told = [" "] * len(text.low), [" "] * len(text.low)
+    for start, end in _sentences(text.low):
+        part = text.low[start:end]
+        if is_question(part):
+            text.mark(start, end)
+            continue
+        plain = _LACKS.sub(" ", part)
+        tells = bool(re.match(r"\W*(?:(?:maybe|probably|then|and|but|so) )?(?:i|we|they|he|she)(?:'ll| will)\b(?! (?:take|need|have)\b)", part)) or (_STATES.search(plain) and "->" not in plain and plain == part
+                 and not _WANTS.search(plain) and not _POLITE.search(plain))
+        (told if tells else asked)[start:end] = part
+    return "".join(asked), "".join(told)
+
+
+def _guard(low: str, action: str) -> str:
+    """Why this line must not start a change, or ""."""
+    plain = _LACKS.sub(" ", low)
+    if action == "light_rig":
+        plain = re.sub(r"\b(?:no|not|without|minus|skip|except|leave|don't need|drop|lose|kill)\b(?: (?:the|a|any|out|need for|on|add|for))*\s+rim\b(?: lights?)?|"
+                       r"\brim(?: light)? (?:off|not needed|no)\b", " ", plain)
+    if action == "material":
+        plain = re.sub(r"\b(?:no|not|non|isn't|zero|without)[- ](?:a |any )?(?:metal\w*|shiny|gloss\w*|textures?|maps?)\b", " ", plain)
+        plain = re.sub(r"\blook\b", " ", plain)
+    if action == "sop_import":
+        plain = re.sub(r"\bmissing\b", " ", plain)
+    if action == "scatter_copies":
+        plain = re.sub(r"\b(?:align|match|follow)\w*\b(?=.*\b(?:surface|slope|ground|normal)s?\b)|\bmore\b|"
+                       r"\b(?:not|don't|no) (?:lean\w*|tilt\w*|upright|follow\w*)", " ", plain)
+    if action == "light_rig":
+        plain = re.sub(r"\bfirst\b|\bafter\b(?=\s*(?:[.,;]|$))|\b(?:looks?|is|feels?) (?:too |so |really |pretty )?(?:dead|dark|flat|unlit|black)\b", " ", plain)
+    if action == "camera":
+        plain = re.sub(r"\b(?:one|a) more\b|\b(?:wider|tighter|closer|longer|lower|higher) (?:cam|camera|shot|one|angle|lens)\b", " ", plain)
+    for name, pattern in (("not now", _LATER), ("already done", _DONE), ("an edit", _EDITS), ("another renderer", _RENDERERS),
+                          ("an opinion", _OPINION), ("a render", _RENDER_NOW), ("a no", _NOT), ("code", _CODE)):
+        hit = pattern.search(plain)
+        if hit:
+            return "%s: %s" % (name, hit.group().strip())
+    return ""
+
+
+def _subjects(world: World):
+    return tuple(k for k in world.things if k.kind == PRIM and not _NOT_SUBJECTS.search(k.type or ""))
+
+
+def _aim(text: Text, things) -> tuple[tuple[str, ...], str]:
+    """Every prim the line names, and one it points at that is not there."""
+    hits = words.mentions(text, things)
+    for start, end, _ in hits:
+        text.mark(start, end)
+    have = {k.path.lower() for k in things}
+    for path in re.finditer(r"(?<![\w/.])/(?!obj/|stage\b)[a-z_]\w*(?:/\w+)*", text.low):
+        if path.group() not in have and text.free(*path.span()):
+            text.mark(*path.span())
+            return (), text.said[path.start():path.end()]       # never swapped for a likely one
+    # What the request itself names beats a remark, and a typed path beats a word.
+    for better in ([h for h in hits if text.asked[h[0]:h[1]].strip()], [h for h in hits if text.said[h[0]] == "/"]):
+        hits = tuple(better) or hits
+    lost = text.search(r"\b(?:on|onto|for|at|of|over|around|to|see|light)\s+(?:the|this|my|that)\s+([a-z][a-z0-9_]*)\b")
+    word = lost.group(1) if lost else ""
+    if word in words.FILLER or word in ("stage", "scene", "whole", "camera", "render", "surface", "background", "selected"):
+        word = ""
+    return tuple(dict.fromkeys(p for _, _, p in hits)), word
+
+
+def _whole_scene(text: Text) -> bool:
+    return bool(text.take(r"\b(?:for |on |of |in |over )?(?:the |this )?(?:whole|entire|full) (?:stage|scene|set|room|thing)\b|\beverything\b"))
+
+
+def _light_rig(text, world):
+    no_rim = text.take(r"\b(?:no|not|without|minus|skip|except|leave|don't need|drop|lose|kill|but)\b"
+                       r"(?: (?:the|a|any|out|need for|on|add|for|no|not))*\s+rim\b(?: lights?)?|\brim(?: light)? (?:off|not needed|no)\b") \
+        if not re.search(r"\bbut (?:a|the|with a)? ?rim\b", text.low) else None
+    rim = None if no_rim else text.take_all(r"\brim\b(?: lights?)?|\b(?:three|3)[- ]?(?:point|pt|light)s?\b")
+    paths, lost = _aim(text, _subjects(world))
+    everything = _whole_scene(text)
+    values = {"rim": False} if no_rim else {"rim": True} if rim else {}
+    text.take_all(r"\b(?:key|fill|dome|rig|lights?|lighting|lit|light(?:s|ing)? ?setup|kit|basic|classic|dead|dark|flat|unlit|"
+                  r"background|off|included|including|shape|behind|product|shot|base|start|viewport|from|separate|separation|props?|studio|usual|regular|default|models?|after|soft|solaris|stage|scene)\b")
+    if len(paths) == 1 and not everything:
+        values["subject"] = paths[0]
+    if len(paths) > 1:
+        return values, "subject", paths
+    if lost and not paths:
+        return values, "subject", ()
+    return values, None, ()
+
+
+def _camera(text, world):
+    values = {}
+    mm = words.focal(text)
+    if mm is None:                                      # "pop a 65 on the lamp"
+        bare = text.take(r"\b(?:a|an|at) (\d{2,3})\b(?! (?:frames?|fps|degrees?|\w*s)\b)")
+        mm = float(bare.group(1)) if bare else None
+    if mm is not None:
+        values["focal_length"] = mm
+    have = [k.path.rsplit("/", 1)[-1] for k in world.things]
+    name = words.new_name(text) or words.loose_name(text, have)
+    paths, lost = _aim(text, _subjects(world))
+    _whole_scene(text)
+    if name:
+        values["name"] = name
+    text.take_all(r"\b(?:cam|camera|shot|lens|angle|close|closeup|close-up|hero|see|seeing|frame|framing|framed|prime|solaris|stage|scene|extra|second|"
+                  r"pointed|pointing|aimed|props?)\b")
+    if len(paths) == 1:
+        values["look_at"] = paths[0]
+    if len(paths) > 1:
+        return values, "look_at", paths
+    if lost and not paths:
+        return values, "look_at", ()
+    return values, None, ()
+
+
+def _named_camera(text, world):
+    cameras = tuple(k for k in world.things if k.kind == PRIM and k.path in world.cameras)
+    hits = words.mentions(text, cameras)
+    for start, end, _ in hits:
+        text.mark(start, end)
+    if hits:
+        return tuple(dict.fromkeys(p for _, _, p in hits))
+    said = {w for w in re.findall(r"[a-z0-9]+", text.rest) if w not in ("cam", "camera", "the", "a")}
+    near = []
+    for path in world.cameras:
+        parts = set(re.split(r"[_\W]+", path.rsplit("/", 1)[-1].lower())) - {"cam", "camera", ""}
+        if parts and parts <= said:
+            near.append(path)
+    if near:
+        for path in near:
+            for part in re.split(r"[_\W]+", path.rsplit("/", 1)[-1].lower()):
+                text.take(r"\b%s\b" % re.escape(part))
+    return tuple(near)
+
+
+def _karma(text, world):
+    values = {}
+    res = words.size(text)
+    eng = words.engine(text)
+    if res:
+        values["resolution"] = res
+    if eng:
+        values["engine"] = eng
+    picked = _named_camera(text, world)
+    said = text.search(r"\b(?:through|thru|via|from|use|using|look|cam(?:era)?|with) (?:the |my )?(cam_\w+)")
+    text.take_all(r"\b(?:karma|rend(?:er|ers|ering|erer)|settings?|setup|config\w*|cam|camera|res|resolution|size|engine|through|thru|via|using|"
+                  r"node|stage|scene|solaris|output|lops?|square)\b")
+    if len(picked) == 1:
+        values["camera"] = picked[0]
+    elif said or len(picked) > 1 or len(world.cameras) > 1:
+        return values, "camera", picked or world.cameras
+    return values, None, ()
+
+
+def _material(text, world):
+    values = {}
+    for slot, stem in (("roughness", "rough"), ("metalness", "metal")):
+        amount = words.share(text, stem)
+        if amount is not None:
+            values[slot] = amount
+    if "metalness" not in values:
+        if text.take(r"\b(?:no|not|non|zero|isn't)[- ](?:a |any )?metal\w*\b"):
+            values["metalness"] = 0.0
+        elif text.take(r"\b(?:fully |full |all )?metal(?:lic)?\b(?! ?(?:library|x))"):
+            values["metalness"] = 1.0
+    triple = words.rgb(text)
+    name = words.new_name(text) or words.loose_name(text, [k.path.rsplit("/", 1)[-1] for k in world.things])
+    if name:
+        values["name"] = name
+    paths, lost = _aim(text, _subjects(world))
+    shade = words.color(text)
+    if triple:
+        values["base_color"] = triple
+    elif shade:
+        values["base_color"] = shade
+    text.take_all(r"\b(?:materials?|shaders?|mtlx|materialx|colou?r(?:ed)?|paint(?:ed)?|base|linear|rgb|roughness|fairly|look|bare|naked|finish|surface|"
+                  r"read|reads|props?|stage|scene|solaris|solid|flat|only)\b|->|=")
+    if triple or "roughness" in values:
+        text.take_all(r"\b(?:plastic|rubber|copper|gold|silver|steel|matte|glossy|satin|chrome|brass|bronze|paint|clay|rough)\b")
+    if shade:
+        text.take_all(r"\bplastic\b")
+    if len(paths) == 1:
+        values["target"] = paths[0]
+        return values, None, ()
+    return values, "target", paths
+
+
+def _sop_import(text, world):
+    values = {}
+    nodes = tuple(k for k in world.things if k.kind == NODE and k.path.startswith("/obj/"))
+    found = text.take(r"(?<![\w/])/obj/[\w./-]*\w")
+    if found:
+        values["source"] = text.said[found.start():found.end()]
+    spot = text.take(r"(?<![\w/])/(?!obj/)[a-z_][\w]*(?:/[\w]+)*")
+    if spot:
+        values["prim_path"] = text.said[spot.start():spot.end()]
+    text.take_all(r"\b(?:stage|lops?|solaris|usd|import\w*|bring\w*|push\w*|send|take|through|come|source|modell?ing|plane|in|sops?|geo|geometry|models?|under|next|node|too|network|selected|selection|picked|"
+                  r"prim|path|scene|obj)\b|->")
+    if "source" in values:
+        # "the crate, /obj/crate_geo/OUT": the word names the same thing.
+        steps = set(re.split(r"[/_\d]+", (values["source"] + "/" + values.get("prim_path", "")).lower()))
+        for word in re.findall(r"[a-z]+", text.rest):
+            if word in steps:
+                text.take(r"\b%s\b" % word)
+        return values, None, ()
+    out_said = re.search(r"\bout\b", text.low)
+    hits = words.mentions(text, nodes)
+    if hits:
+        for a, b, _ in hits:
+            text.mark(a, b)
+        paths = tuple(dict.fromkeys(p for _, _, p in hits))
+        if len(paths) == 1 and out_said and any(n.path == paths[0] + "/OUT" for n in nodes):
+            paths = (paths[0] + "/OUT",)
+            for word in re.split(r"[/_\d]+", paths[0].lower()):
+                if len(word) > 2:
+                    text.take_all(r"\b%s\b" % word)
+        if len(paths) == 1:
+            return dict(values, source=paths[0]), None, ()
+        return values, "source", paths
+    picked = tuple(p for p in world.selection if p.startswith("/obj"))
+    if picked and re.search(r"\b(?:this|these|it|that|selected|selection|picked|current)\b", text.low):
+        if len(picked) == 1:
+            for word in re.split(r"[/_\d]+", picked[0].lower()):
+                if len(word) > 2:
+                    text.take(r"\b%s\b" % word)
+            return dict(values, source=picked[0]), None, ()
+        return values, "source", picked
+    # "the crate" for /obj/crate_geo: offered, never assumed.
+    near = []
+    for word in re.findall(r"[a-z][a-z0-9]+", text.rest):
+        if word in words.FILLER:
+            continue
+        for k in nodes:
+            top = k.path.split("/")[2].lower()
+            if k.path.count("/") == 2 and word in re.split(r"[_\d]+", top):
+                out = k.path + "/OUT"
+                near.append(out if any(n.path == out for n in nodes) else k.path)
+                text.take(r"\b%s\b" % word)
+    near = tuple(dict.fromkeys(near))
+    if len(near) == 1:
+        return dict(values, source=near[0]), "", ()
+    return values, "source", near
+
+
+def _scatter(text, world):
+    values = {}
+    lean = text.take(r"\b(?:lean\w*|tilt\w*|align\w*|follow\w*|conform\w*|hug\w*|match\w*)\b(?: (?:with|to|along))?(?: the)?(?: (?:surface|slopes?|ground|normals?|terrain|mesh))?")
+    stand = text.take(r"\b(?:upright|(?:standing |stand |straight )+up(?:right)?|vertical(?:ly)?|standing(?: straight)?|stand straight)\b")
+    denied = lean and re.search(r"\b(?:not|don't|no|without)\s*$", text.low[:lean.start()])
+    if stand or denied:
+        values["upright"] = True
+    elif lean:
+        values["upright"] = False
+    subjects = _subjects(world)
+    hits = words.mentions(text, subjects)
+    surface, guessed = None, False
+    for bare in re.finditer(r"\b(floor|ground|table|terrain|plane|wall|desk|grid)\b", text.low):
+        if not any(a <= bare.start() < b for a, b, _ in hits):
+            match = names.find(bare.group(), subjects)
+            if match.status == names.ONE:
+                hits = tuple(sorted((*hits, (*bare.span(), match.path))))
+    if len(hits) == 2 and hits[0][2] != hits[1][2]:
+        verb = re.search(r"\b(?:fill|cover|populate|litter|dress|pepper)\s+(?:it|this|that)\s+(?:up )?with\b", text.low[hits[0][1]:hits[1][0]])
+        surface = hits[0][2] if verb else None         # "the ground is empty, fill it with crates"
+        if not verb and not re.search(r"\b(?:on|onto|over|across|around|with|of)\b", text.low):
+            flat = [p for _, _, p in hits if re.search(r"(?:floor|ground|table|terrain|grid|plane|wall|desk)\w*$", p.lower())]
+            surface, guessed = (flat[0], True) if len(flat) == 1 else (None, False)
+    for start, end, path in hits:
+        before = text.low[:start]
+        if re.search(r"\b(?:on|onto|over|across|atop|on top of|covering|along|around)\s+(?:(?:the|this|that|my|whole|entire)\s+)*$", before) or \
+                re.search(r"\b(?:fill|cover|populate|litter|dress|pepper|strew|sprinkle)\s+(?:(?:the|this|that|my|whole|entire)\s+)*$", before) \
+                and re.search(r"\bwith\b", text.low[end:]):
+            surface = surface or path
+    for start, end, _ in hits:
+        text.mark(start, end)
+    others = tuple(dict.fromkeys(p for _, _, p in hits if p != surface))
+    number = words.count(text)
+    if number is not None:
+        values["count"] = number
+    text.take_all(r"\b(?:scatter\w*|distribut\w*|sprinkl\w*|spread|strew\w*|litter\w*|populat\w*|instanc\w*|copies|copy|fill|cover|dress|pepper|everywhere|"
+                  r"random(?:ly)?|surface|em|dot|keep|throw|of|more|bunch|stage|scene|solaris|around)\b")
+    if surface:
+        values["surface"] = surface
+    if len(others) == 1:
+        values["object"] = others[0]
+    if len(others) > 1:
+        return values, "object", others
+    if not others:
+        return values, "object", ()
+    if surface and guessed:
+        return values, "", ()
+    return values, None if surface else "surface", ()
+
+
+_FILL = {"light_rig": _light_rig, "camera": _camera, "karma_settings": _karma, "material": _material,
+         "sop_import": _sop_import, "scatter_copies": _scatter}
+_TO_STAGE = re.compile(r"\b(?:stage|lops?|solaris|usd)\b")
+_NEW = re.compile(r"\b(?:new|another|second|extra|additional|more|fresh|own)\b")
+
+
+def _repair(text: Text, world: World) -> Reading | None:
+    if not world.faults or not re.search(r"\b(?:fix|repair|correct|sort|heal|mend|resolve|patch)\b", text.low):
+        return None
+    if is_question(text.low) or _LATER.search(text.low) or _DONE.search(text.low) or _NOT.search(text.low):
+        return None
+    nodes = tuple(k for k in world.things if k.path in world.faults)
+    hits = tuple(dict.fromkeys(p for _, _, p in words.mentions(text, nodes)))
+    if not hits and re.search(r"\b(?:shader|material|texture|color space|colou?rspace|map|normal|roughness)\b", text.low):
+        hits = tuple(world.faults)
+    if len(hits) == 1:
+        return Reading(ACT, "repair_shader", {"node": hits[0]})
+    return Reading(ASK, "repair_shader", {}, asks="node", options=hits) if hits else None
+
+
+def _from_sops(low: str, text: Text, world: World) -> bool:
+    """Geometry from SOPs, and the stage as where it goes."""
+    if re.search(r"\b(?:scatter\w*|karma|materials?|shader|cam(?:era)?|lights?|lighting|dome|copies)\b", low):
+        return False
+    path = re.search(r"(?<![\w/])/obj/\w", low)
+    if path and re.fullmatch(r"[\s,]*(?:/\S+|->|from|to|at|as|into?)(?:[\s,]+(?:/\S+|->|from|to|at|as|into?))*[\s.]*", low):
+        return True
+    if not (_TO_STAGE.search(low) or (path and re.search(r"\bimport\b", low))):
+        return False
+    if path or re.search(r"\b(?:bring|import|pull|load|get|push|send)\b", low):
+        return True
+    picked = [p for p in world.selection if p.startswith("/obj/")]
+    if picked and re.search(r"\b(?:selected|selection|picked|this one|this geo\w*|this sop|sop)\b", low):
+        return True
+    return bool(words.mentions(Text(low), tuple(
+        k for k in world.things if k.kind == NODE and k.path.startswith("/obj/"))))
+
+
+def _spread_over(low: str, world: World) -> bool:
+    """"25 lamps on the table": a number of one thing, over another."""
+    if re.search(r"\bcam(?:era)?\b|\bcam_|\bmm\b|\dmm\b|\bkarma\b", low):
+        return False
+    hits = words.mentions(Text(low), _subjects(world))
+    for (a, b, first), (c, d, second) in zip(hits, hits[1:]):
+        if first != second and re.search(r"\b(?:on|onto|over|across|around|all over)\b[\sa-z]*$", low[b:c]):
+            if re.search(r"(?<![\w./])\d{1,6} (?:\w+ )?$|\b(?:dozen|hundred|thousand|crowd of|army of|bunch of|loads of|lots of)\s*$", low[:a]):
+                return True
+    return False
+
+
+def _which(low: str, told: str, text: Text, world: World) -> str | None:
+    """The one setup this asks for. Two jobs in a line are left to the model."""
+    if _from_sops(low, text, world) or _from_sops(low + " " + told, text, world):
+        return "sop_import"
+    if _spread_over(low, world):
+        return "scatter_copies"
+    found = [name for name, cue in _CUES if re.search(cue, low)]
+    if not found:
+        # "There's no camera yet. Set me one up": the remark says what is missing.
+        lacks = " ".join(m.group() for m in _LACKS.finditer(text.low))
+        found = [name for name, cue in _CUES if re.search(cue, lacks + " " + told)]
+    if not found:
+        return None
+    first = found[0]
+    others = set(found[1:])
+    if first == "material" and "light_rig" in others and not re.search(
+            r"\b(?:materials?|shaders?|paint|plastic|metal\w*|rough\w*)\b", low):
+        return "light_rig" if others == {"light_rig"} else None       # "it's all black, light it"
+    if first == "scatter_copies":
+        others -= {"camera"} if not re.search(r"\bcam(?:era)?\b", low) else set()
+        others -= {"light_rig"} if not re.search(r"\blights\b|\blighting\b", low) else set()
+    if first == "karma_settings":
+        others -= {"camera"}
+    if first == "material" and not re.search(r"\b(?:lights|lighting|rig)\b", low):
+        others -= {"light_rig"}
+    if first == "light_rig" and re.search(r"\bshot\b", low) and not re.search(r"\bcam|\dmm|\d mm", low):
+        others -= {"camera"}
+    return None if others else first
+
+
+_WRONG_FOR = {
+    "light_rig": r"\b(?:soft ?box|spot ?lights?|area lights?|sun|sky|hdri?s?|ibl|portal|neon|practical|volumetric|god ?rays|gobo|mesh light|"
+                 r"(?<!3 )(?<!three )(?<!3-)point light|distant|exposure|intensity|color|temperature|shadows?|one light|single light|link\w*)\b",
+    "camera": r"\b(?:obj(?:ect)? level|in obj|cameras|cams|dolly|animated?|orbit\w*|handheld|frames? \d|crane|zoom|rack|turntable|stereo|\d+ ?fps|aperture|f/?\d|"
+              r"viewport|follow|track\w*|projection)\b",
+    "karma_settings": r"\b(?:samples?|noise|denois\w*|aovs?|passes|motion blur|dof|bounces|fireflies)\b",
+    "material": r"\b(?:textures?|maps?|uvs?|glass|hdri?|displace\w*|bump|normal|transparent|emissi\w*|glow\w*|subsurface|sss|skin|velvet|"
+                r"fabric|wood|marble|kicker|behind|next to|beside|in front|above|below|clear ?coat|variants?|lights?|every|all|each|both|per)\b",
+    "sop_import": r"\b(?:sdf|vdb|fbx|abc|alembic|file|download|asset|library|reference|sublayer|megascans?|copies|each|every|all)\b",
+    "scatter_copies": r"\b(?:to points|in here|points?|density|grow\w*|hair|grass blades|animated?|per)\b",
+}
+
+
+def _change(text: Text, world: World) -> Reading:
+    request, told = _parts(text)
+    if not request.strip():
+        return _pass("nothing was asked for")
+    if _LATER.search(_LACKS.sub(" ", told)) or _RENDERERS.search(told):
+        return _pass("it is about later, or about another program")
+    action = _which(request, told, text, world)
+    if not action:
+        return _pass("no single setup fits")
+    why = _guard(request, action)
+    if why:
+        return _pass(why)
+    wrong = re.search(_WRONG_FOR[action], request)
+    if wrong:
+        return _pass("the setup does not cover: %s" % wrong.group())
+    aimed = _TO_STAGE.search(request) or re.search(r"(?<![\w/.])/(?!obj/)[a-z_]\w*/\w", request)
+    if not world.on_stage and re.search(r"\bin here\b", _LACKS.sub(" ", request)):
+        return _pass("not on the stage")
+    if action == "scatter_copies" and not world.on_stage and not aimed:
+        return _pass("not on the stage")
+    if not world.on_stage and world.network.startswith("/obj/") and action != "sop_import" and not aimed:
+        # Inside a SOP or COP network, "a grid with red points" is about that network.
+        if action != "karma_settings":
+            return _pass("not on the stage")
+    if action == "karma_settings" and world.render_settings and not _NEW.search(request):
+        return _pass("the stage has render settings, so this may be an edit")
+    text.asked = request
+    text.take_all(_LACKS.pattern)
+    values, asks, options = _FILL[action](text, world)
+    if action == "material":
+        if len(values) == 0 or set(values) <= {"target"} and not re.search(r"\b(?:material|shader)\b", request):
+            return _pass("nothing says what the material is")
+        if values.get("target") in world.bound and not re.search(r"\b(?:new|another|second|different|own)\b", request):
+            return _pass("it has a material, so this may be an edit")
+    if action == "camera":
+        if not values and not re.search(r"\bcam(?:era)?\b", request):
+            return _pass("no camera was named")
+        if re.search(r"\bcam(?:era)?\b|\bcam_", text.low) is None and not {"focal_length", "look_at"} <= set(values):
+            return _pass("no camera was named")
+        used = [p for p in world.cameras if re.search(r"\b%s\b" % re.escape(p.rsplit("/", 1)[-1].lower()), request)]
+        if used:
+            return _pass("it names a camera the stage has")
+    made = {p.rsplit("/", 1)[-1].lower() for p in (*world.lights, *world.bound.values())}
+    if any(re.search(r"\b%s\b" % re.escape(name), request) for name in made):
+        return _pass("it names a light or material the stage has")
+    for start, end in _sentences(text.low):          # what was only told is not an order
+        if told[start:end].strip():
+            text.mark(start, end)
+    left = text.left()
+    if len(left) > _MOST_LEFT:
+        return _pass("too much of it was not understood: " + " ".join(left))
+    if action == "scatter_copies" and values.get("object") == values.get("surface") and "object" in values:
+        values.pop("object")
+        asks = "object"
+    if asks:
+        if left and not values:
+            return _pass("nothing in the scene fits")
+        return Reading(ASK, action, values, asks, tuple(options), left, "a value is missing")
+    if asks == "" or left:
+        return Reading(ASK, action, values, None, (), left, "something was not understood")
+    if action == "light_rig" and world.lights:
+        return Reading(ASK, action, values, None, (), (), "the stage has lights")
+    if not world.read:
+        return Reading(ASK, action, values, None, (), (), "the stage was not read")
+    return Reading(ACT, action, values)
+
+
+def read(line: str, world: World) -> Reading:
+    """What one typed line asks for. It never raises on odd text, and never runs anything."""
+    if len(line or "") > _LONGEST or "\n" in (line or "").strip() or not (line or "").strip():
+        return _pass("not one short request")
+    text = Text(line)
+    if _QUOTE.search(text.said):
+        return _pass("it quotes someone")
+    for step in (_repair, _consent, _look):
+        reading = step(Text(line), world)
+        if reading:
+            return reading
+    return _change(text, world)
+
+
+def risk(reading: Reading) -> str:
+    return ACTIONS[reading.action].risk_of(reading.values) if reading.action else ""
+
+
+def waits(reading: Reading) -> bool:
+    """A yes is needed before this may run."""
+    return reading.route == ASK or risk(reading) == CONSENT

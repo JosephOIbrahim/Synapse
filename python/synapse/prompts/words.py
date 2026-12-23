@@ -1,0 +1,197 @@
+"""Values out of a sentence, each with the place it was read from.
+
+``Text`` keeps the sentence and marks what has been understood. What is left
+over decides whether SYNAPSE may act at once or has to ask first.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Iterable
+
+from synapse.scene_recipes import names
+from synapse.scene_recipes.values import COLORS
+
+SIZES = {"720p": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "2160p": (3840, 2160),
+         "4k": (3840, 2160), "uhd": (3840, 2160), "full hd": (1920, 1080), "fhd": (1920, 1080),
+         "hd": (1920, 1080), "qhd": (2560, 1440)}
+NUMBER_WORDS = {"dozen": 12, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+                "hundred": 100, "thousand": 1000}
+NUMBER = r"(?:\d+(?:\.\d+)?|\.\d+)"
+_NUM = r"(?<![\w./])(%s)(?![\w]|\.\d)" % NUMBER
+
+#: Words that carry no instruction of their own.
+FILLER = frozenset("""
+    a about across actually add aim all alright also am an and another any apply around as assign at back be bit
+    bring build but by call called can cheers could create d did do done dont drop easy em ever everything
+    exactly fine first for from get give go going gonna good got great guys have here hey hi hiya hit how i
+    id ill im in is it its ive just kind kindly know left lets like look looking looks ll lot m make making
+    may maybe me might mind more much my n name named need needs new nice normal now of off ok okay on one
+    onto or our out over own perfect please plz pls place point pop possible put quick quickly re read ready
+    really right s same see set setup should simple so some something somewhere sort spin standard stick sure
+    t tell thanks thank that the their them there these they thing this tho those though throw thru through
+    thx to today too try up us usual ve w want wanna wants was way we well what whats will with within work
+    would x yeah yep yes you your
+    points pointing block blocking prepare still waiting plus neutral pull pulls loving happy dropping afternoon morning day
+    quickly empty default into times anywhere havent hasnt yet prep take load must wide angle third help version
+    small crowd army pile piece pieces whole works love guess think wondering sec second minute moment chance
+    fancy basically kinda sorta literally instead heres ttheres also shall should
+    """.split())
+
+
+#: Written several ways, meant one way.
+_SHORT = tuple((re.compile(a, re.I), b) for a, b in (
+    (r"(?<!\w)w/(?=\s)", "with"), (r"(?<!\w)w/o(?=\s)", "without"), (r"\bmtls?\b(?![/.])", "material"),
+    (r"\b(?:back|edge|hair|rim)[ -]?light(s?)\b", r"rim light\1"), (r"\b(table|desk|counter)[ -]?top\b", r"\1"),
+    (r"(?<=\s)/(?=stage\b(?!/))", ""), (r"\bcolour", "color"), (r"\bgrey\b", "gray"), (r"<-", " from ")))
+
+
+def norm(text: str) -> str:
+    """Same length rules everywhere: straight quotes, plain dashes, lower case."""
+    text = unicodedata.normalize("NFC", text or "")
+    for old, new in (("\u2019", "'"), ("\u2018", "'"), ("\u201c", '"'), ("\u201d", '"'),
+                     ("\u2013", "-"), ("\u2014", " - "), ("\u2192", "->"), ("\u00d7", "x"), ("\u00a0", " ")):
+        text = text.replace(old, new)
+    for short, full in _SHORT:
+        text = short.sub(full, text)
+    return " ".join(text.split())
+
+
+class Text:
+    """A sentence, and which of its letters have been understood."""
+
+    def __init__(self, text: str):
+        self.said = norm(text)
+        self.low = self.said.lower()
+        self._free = [True] * len(self.low)
+        self.asked = self.low            # the sentences that ask for something, once known
+
+    def free(self, start: int, end: int) -> bool:
+        return all(self._free[start:end])
+
+    def mark(self, start: int, end: int) -> None:
+        self._free[start:end] = [False] * (end - start)
+
+    def search(self, pattern: str):
+        """The first place nothing else has been read from."""
+        for found in re.finditer(pattern, self.low):
+            if self.free(*found.span()):
+                return found
+        return None
+
+    def take(self, pattern: str):
+        found = self.search(pattern)
+        if found:
+            self.mark(*found.span())
+        return found
+
+    def take_all(self, pattern: str) -> list:
+        found = [m for m in re.finditer(pattern, self.low) if self.free(*m.span())]
+        for one in found:
+            self.mark(*one.span())
+        return found
+
+    @property
+    def rest(self) -> str:
+        return "".join(c if ok else " " for c, ok in zip(self.low, self._free))
+
+    def left(self, also: Iterable[str] = ()) -> tuple[str, ...]:
+        """Words with a meaning that nothing has used."""
+        skip = FILLER | set(also)
+        return tuple(w for w in re.findall(r"[a-z0-9_./#%-]*[a-z0-9_]", self.rest.replace("'", ""))
+                     if w.strip("./-#") and w.strip("./-") not in skip)
+
+
+# -- values --------------------------------------------------------------------
+
+def focal(text: Text):
+    found = text.take(r"(?<![\w.])(%s)\s*-?\s*(?:mm|mil|mils|millimet(?:er|re)s?)\b(?: (?:lens|focal(?: length)?))?" % NUMBER)
+    found = found or text.take(r"\bfocal(?: length)?(?: of| at| is| to|:|=)? ?" + _NUM)
+    found = found or text.take(_NUM + r"(?= lens\b)") or text.take(r"\blens(?: of| at| is|:)? ?" + _NUM)
+    return float(found.group(1)) if found else None
+
+
+def size(text: Text):
+    found = text.take(r"(?<![\w.])(\d{2,5})\s*(?:x|by|\*)\s*(\d{2,5})(?!\w)")
+    if found:
+        return int(found.group(1)), int(found.group(2))
+    found = text.take(r"\bsquare,? (?:at |of )?(\d{3,5})\b|\b(\d{3,5}) square\b")
+    if found:
+        return (int(found.group(1) or found.group(2)),) * 2
+    found = text.take(r"(?<!\w)(%s)(?!\w)" % "|".join(sorted(SIZES, key=len, reverse=True)))
+    return SIZES[found.group(1)] if found else None
+
+
+def engine(text: Text):
+    found = text.take(r"\b(?:karma )?(xpu|cpu|gpu)\b")
+    return None if not found else "cpu" if found.group(1) == "cpu" else "xpu"
+
+
+def rgb(text: Text):
+    sep = r"(?:\s*[,/]\s*|\s+)"
+    found = text.take(r"(?:\brgb\s*)?[\[(]?(?<![\w.])(%s)%s(%s)%s(%s)(?!\w|\.\d)[\])]?" % (NUMBER, sep, NUMBER, sep, NUMBER))
+    if not found:
+        return None
+    three = tuple(float(v) for v in found.groups())
+    return three if all(0 <= v <= 1 for v in three) else None
+
+
+def color(text: Text):
+    """A color word on its own. "dark red" is left for a question, since the shade is a guess."""
+    found = text.search(r"\b(%s)\b" % "|".join(COLORS))
+    if not found:
+        return None
+    text.mark(*found.span())
+    return found.group(1)
+
+
+def share(text: Text, stem: str):
+    """"rough 0.7", "roughness of .3", "0.2 roughness", "fairly rough, 0.7"."""
+    found = text.take(r"\b%s\w*\b(?:[ ,:=]|\bis\b|\bof\b|\bat\b|\bto\b|\baround\b|\babout\b)*%s" % (stem, _NUM))
+    found = found or text.take(_NUM + r" (?:on (?:the )?)?%s\w*\b" % stem)
+    return float(found.group(1)) if found else None
+
+
+def count(text: Text):
+    found = text.take(r"(?<![\w./])(\d{1,3}(?:,\d{3})+|\d+)(?![\w./]|,\d)(?: copies(?: of)?| of)?")
+    if found:
+        return int(found.group(1).replace(",", ""))
+    found = text.take(r"\b(?:a |one )?(%s)\b(?: copies(?: of)?| of)?" % "|".join(NUMBER_WORDS))
+    return NUMBER_WORDS[found.group(1)] if found else None
+
+
+def new_name(text: Text):
+    """"called cam_a", "name it cam_a", "name: cam_a". Keeps the capitals that were typed."""
+    found = text.search(r"\b(?:name(?:d)?|call(?:ed)?)\b(?: (?:it|this|that|the \w+|one|should be|is|to))?\s*[:=]?\s*"
+                        r"['\"]?([a-z_][a-z0-9_]*)\b['\"]?(?![/.-]\w)")
+    if not found or found.group(1) in FILLER or found.group(1) in ("camera", "material", "shader"):
+        return None
+    text.mark(*found.span())
+    return text.said[found.start(1):found.end(1)]
+
+
+def loose_name(text: Text, taken: Iterable[str] = ()):
+    """A name typed bare: it has an underscore and nothing in the scene is called that."""
+    taken = {t.lower() for t in taken}
+    for found in re.finditer(r"(?<![\w/.-])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w/.-]*/|\w)", text.low):
+        if text.free(*found.span()) and found.group(1) not in taken:
+            text.mark(*found.span())
+            return text.said[found.start(1):found.end(1)]
+    return None
+
+
+# -- things in the scene --------------------------------------------------------
+
+def mentions(text: Text, things, *, types=None):
+    """``((start, end, path), ...)`` in order, only where nothing else was read."""
+    found = [m for m in names.mentions(text.said, things, types=types) if text.free(m[0], m[1])]
+    # A plain word that is also the name of a prim ("the floor") counts after a
+    # word that points at something.
+    for hit in re.finditer(r"\b(?:the|on|onto|over|across|for|at|of|frame|see|light)\s+(?:the |this |that |my )?"
+                           r"([a-z][a-z0-9_]*)\b", text.low):
+        start, end = hit.span(1)
+        if text.free(start, end) and not any(a < end and start < b for a, b, _ in found):
+            match = names.find(hit.group(1), things, types=types)
+            if match.status == names.ONE:
+                found.append((start, end, match.path))
+    return tuple(sorted(found))
