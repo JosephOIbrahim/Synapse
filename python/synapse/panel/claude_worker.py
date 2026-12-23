@@ -417,16 +417,16 @@ class ClaudeWorker(QThread):
 
     def _offer_recipes(self, tools):
         """Runs after the roster is fitted: that step rewrites the build tool's text."""
-        import os   # here: test_task_history execs this class without the module's names
-        if not os.environ.get("SYNAPSE_SCENE_RECIPES"):
+        from synapse.scene_recipes.surface import enabled
+        if not enabled():
             return tools
         from synapse.scene_recipes.panel_turn import offer
         return offer(tools)
 
     def _turn_watch(self):
         """This turn's recipe and receipt watch; None unless the switch is on."""
-        import os
-        if not os.environ.get("SYNAPSE_SCENE_RECIPES"):
+        from synapse.scene_recipes.surface import enabled
+        if not enabled():
             return None
         if getattr(self, "_recipe_watch", None) is None:
             from synapse.scene_recipes.panel_turn import TurnWatch

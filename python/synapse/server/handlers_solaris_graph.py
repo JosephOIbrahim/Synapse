@@ -9,7 +9,6 @@ import contextlib
 from collections import defaultdict, deque
 from typing import AbstractSet, Dict, List, Any, Optional, Tuple
 import logging
-import os
 import re
 
 try:
@@ -1137,13 +1136,12 @@ class SolarisGraphMixin:
 
         # 5.106: SYNAPSE builds these recipes and writes the receipt itself. Off
         # unless SYNAPSE_SCENE_RECIPES is set, and then only for the artist's own pick.
-        if os.environ.get("SYNAPSE_SCENE_RECIPES"):
-            from ..scene_recipes import surface as scene_recipes
-            if scene_recipes.admitted(payload):
-                from ..scene_recipes.turn import run_call
-                answered = run_call(hou, self, scene_recipes.BUILD_TOOL, payload)
-                if answered is not None:
-                    return answered
+        from ..scene_recipes import surface as scene_recipes
+        if scene_recipes.enabled() and scene_recipes.admitted(payload):
+            from ..scene_recipes.turn import run_call
+            answered = run_call(hou, self, scene_recipes.BUILD_TOOL, payload)
+            if answered is not None:
+                return answered
 
         if "recipe" in payload:
             from ..routing.solaris_recipes import scatter_request

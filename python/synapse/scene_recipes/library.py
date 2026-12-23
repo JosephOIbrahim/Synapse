@@ -13,4 +13,4 @@ FOR_MODEL: dict[str, Recipe] = {i: r for i, r in RECIPES.items() if r is not SCA
 
 
 def get(recipe_id: str) -> Recipe | None:
-    return RECIPES.get(recipe_id)
+    return RECIPES.get(recipe_id) if isinstance(recipe_id, str) else None

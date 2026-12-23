@@ -36,6 +36,8 @@ def test_a_scene_fact_is_found(reply):
     "A sphere in /obj would be a SOP; for example /obj/geo1 is a geometry container.",
     "```\nhou.node('/stage/key') is None\n```",
     "Karma has two engines, CPU and XPU.",
+    "Your scene has /stage/key selected.",
+    "This setup is a common three-point rig.",
 ])
 def test_help_and_small_talk_are_left_alone(reply):
     assert not states_unread_facts(reply, SCENE)

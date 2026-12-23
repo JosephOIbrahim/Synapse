@@ -3949,6 +3949,10 @@ class SynapsePanel(QtWidgets.QWidget):
                                      and worker.isRunning()):
             self._spatial_say(spatial_action.BUSY)
             return False
+        if getattr(self, "_recipe_running", False):
+            from synapse.panel import recipe_action
+            self._spatial_say(recipe_action.WAIT)
+            return False
         # The snapshot is used only to retire stale receipts.
         self._hide_turn_receipt()
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
@@ -4081,6 +4085,8 @@ class SynapsePanel(QtWidgets.QWidget):
             self._converse_stack.addWidget(self._recipe_picker)
             self._converse_stack.currentChanged.connect(self._give_the_list_room)
         self._recipe_picker.refresh()
+        # Also frees a list whose last build never reported back to this thread.
+        self._recipe_picker.set_building(bool(getattr(self, "_recipe_running", False)))
         self._set_direct_view("recipes")
 
     def _give_the_list_room(self, _index=None):
@@ -4139,6 +4145,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._recipe_picker.set_building(False)
         text, outcome, changed = recipe_action.outcome(recipe_id, parent, result, error)
         if outcome == "refused" and not prompted:        # nothing was written: the fields stay, with the reason
+            self._set_direct_view("recipes")    # the artist may have gone back to the chat
             self._recipe_picker.say_refusal(result["receipt"])
             return
         self._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
@@ -4318,6 +4325,10 @@ class SynapsePanel(QtWidgets.QWidget):
         worker = getattr(self, "_worker", None)
         if worker is not None and worker.isRunning():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
+            return False
+        if getattr(self, "_recipe_running", False):
+            from synapse.panel import recipe_action
+            self._chat.append_system_message(recipe_action.WAIT)
             return False
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message

@@ -177,6 +177,35 @@ def test_changing_the_setup_drops_the_last_setups_fields(make_panel, scene):  # 
     assert picker._rows.count() == 2
 
 
+def test_nothing_else_starts_while_a_setup_is_being_built(make_panel, scene):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera", look_at="/nope")
+    held = []
+    panel._recipe_launch = held.append
+    picker.build.click()
+    undo = panel._turn_undo_before
+    picker.back.click()
+    assert panel._send("make it brighter") is False and panel._run_spatial() is False
+    assert panel._turn_undo_before is undo and not getattr(panel, "_spatial_running", False)
+    panel._build_btn.click()
+    assert not picker.build.isEnabled()
+    picker.back.click()
+    held[0]()       # the refusal brings its form back
+    assert panel._converse_stack.currentWidget() is picker and picker.build.isEnabled()
+    assert "There is no /nope" in picker.message.text()
+
+
+def test_a_build_that_never_reports_back_does_not_lock_the_list(make_panel, scene):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera")
+
+    def lost(_fn):
+        raise RuntimeError("no Qt thread")
+    panel._recipe_run_on_main = lost
+    picker.build.click()
+    picker.back.click()
+    panel._build_btn.click()
+    assert picker.build.isEnabled() and picker.build.text() == "Build"
+
+
 def test_typed_fields_are_plain_ones(make_panel, scene):  # noqa: F811
     """Seen in Houdini 22.0.508: an editable combo box loses the text typed after its first click."""
     from PySide6 import QtWidgets

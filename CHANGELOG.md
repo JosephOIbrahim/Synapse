@@ -64,6 +64,11 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 - **Karma shots keep the height you ask for.** The shot builder set the height while Houdini still kept
   it locked to the camera, so a portrait shot came out landscape. Found and fixed on 22.0.508.
 
+- **Two new labels on replies.** When a reply says how your scene is and SYNAPSE did not look at it for
+  that reply, a line says so and suggests asking it to look. When the check of a reply itself fails,
+  the reply is marked "Not checked"; earlier versions said nothing. The first one goes by the wording,
+  so it can miss a claim or mark a correct one.
+
 - **Full width.** The header, chat, turn receipt, prompt and navigation span the whole pane at any
   width and still share both edges. 5.105.9 held them in one centred column, so a wide pane showed
   empty bands. A line of reply text still wraps at a readable length and starts at the left edge.
