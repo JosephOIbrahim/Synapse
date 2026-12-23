@@ -114,7 +114,7 @@ RECEIPT_FAILED_TEXT = ("[SYNAPSE ended this turn here with its receipt. The buil
 TURN_TEXT = "[SYNAPSE listed this turn's changes for the artist here.]"
 _TURN_RECEIPT = re.compile(r"\s*### (Changes this turn in |Not checked\nSYNAPSE could not read )")
 #: A receipt whose mark is gone (a reloaded session, or the model's own copy).
-_RECEIPT = re.compile(r"\s*### [^\n]+\n(Built, |Not confirmed as built\. Reason: )")
+_RECEIPT = re.compile(r"\s*### [^\n]+\n(Built, |Not confirmed as built\. Reason: |Not built\. Reason: )")
 SCENE_PREFIX = "[Scene when this was sent]"
 _ENDINGS = (ENDED_TEXT, RECEIPT_TEXT, RECEIPT_FAILED_TEXT, TURN_TEXT)
 _SCENE_HEADING = "## Current Scene Context"

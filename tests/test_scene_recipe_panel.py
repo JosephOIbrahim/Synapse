@@ -241,3 +241,9 @@ def test_a_receipt_behind_a_question_still_reads_as_a_question(panel):
     host = MagicMock()
     host._messages = made.messages
     assert prompt_drive._model_asked(host)
+
+
+@pytest.mark.parametrize("head", ["Not built. Reason: `boom`", "Not confirmed as built. Reason: `boom`"])
+def test_a_failed_builds_receipt_is_still_known_after_a_reload(head):
+    bare = [{"role": "assistant", "content": "### Camera\n%s" % head}]
+    assert hv.neutral_endings(bare)[0]["content"] == hv.RECEIPT_FAILED_TEXT
