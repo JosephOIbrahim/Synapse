@@ -2946,6 +2946,8 @@ class SynapsePanel(QtWidgets.QWidget):
         if any(record.get(k) != latest.get(k) for k in ("product", "render")):
             return
         self._chat.append_system_message(record["text"] + ".")
+        for line in record.get("sight", ()):    # against the last render like it
+            self._chat.append_system_message(line)
         rf = getattr(self, "_review_face", None)
         if rf is not None:
             rf.set_receipt(with_answer(self._render_receipt_event, record))
@@ -4589,6 +4591,8 @@ class SynapsePanel(QtWidgets.QWidget):
             return
         if old:
             _session_store.save_conversation_pinned(self._messages, old)
+        from synapse.sight.last import remember as _remember_look
+        _remember_look(None)        # it was about the other scene's picture
         messages, scope = _session_store.load_conversation_scoped(path=new)
         from synapse.core.tool_results import cap_history as _cap_history
         self._messages = _cap_history(messages)
@@ -4628,6 +4632,7 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             import hou
             from synapse.panel.open_network import open_networks
+            from synapse.sight.last import context_line
             selection = [n.path() for n in hou.selectedNodes()]
             net, others = open_networks(hou, selection)
             ctx = {
@@ -4636,6 +4641,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 "selection": selection,
                 "frame": int(hou.frame()),
                 "hip": hou.hipFile.basename(),
+                "picture": context_line(),
             }
         except Exception:
             ctx = {}

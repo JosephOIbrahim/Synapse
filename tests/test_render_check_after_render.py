@@ -301,6 +301,9 @@ def test_the_answer_is_said_in_the_chat():
     text = "Fireflies: 181 possible, marked in a.fireflies.png (on the GPU)"
     done(panel, {**latest, "passed": True, "text": text})
     assert said == [text + "."]
+    done(panel, {**latest, "passed": True, "text": text, "sight": ("In the render: brighter.",)})
+    assert said[1:] == [text + ".", "In the render: brighter."]
+    del said[1:]
     done(panel, {**latest, "render": "r1", "passed": True, "text": text})     # an older render's
     assert len(said) == 1
     line = "Firefly check did not run: it reads EXR files only."

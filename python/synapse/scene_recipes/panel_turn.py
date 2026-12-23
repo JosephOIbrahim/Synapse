@@ -46,6 +46,7 @@ class TurnWatch:
         self._read = read or _read_scene
         self._before = None
         self.changing = False       # something other than a recipe may have changed the scene
+        self.changes = ()           # what the receipt found, for sight (synapse/sight/turn.py)
 
     def before(self, name: str, tool_input: Any) -> None:
         """Call before each call that can change the scene. Reads once. A recipe
@@ -99,7 +100,8 @@ class TurnWatch:
         if after is None:
             return UNREAD
         try:
-            done = receipt.for_turn(reader.diff(self._before, after),
+            self.changes = reader.diff(self._before, after)
+            done = receipt.for_turn(self.changes,
                                     self._before.complete and after.complete)
             return receipt.render_text(done) + "\n\n" + NOT_CHECKED
         except Exception:  # noqa: BLE001 -- say it was not checked rather than nothing

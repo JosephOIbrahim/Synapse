@@ -423,6 +423,31 @@ class ClaudeWorker(QThread):
             self._recipe_watch = TurnWatch()
         return self._recipe_watch
 
+    # -- sight: what the turn changed in the picture (synapse/sight/turn.py) --
+
+    def _look_before(self):
+        """The viewport ahead of this turn's first change. Does nothing while sight is off."""
+        from synapse.sight.turn import TurnSight
+        if getattr(self, "_sight", None) is None:
+            self._sight = TurnSight()
+        self._sight.before()
+
+    def _look_after(self, changes=()):
+        """The receipt's "In the picture" block, or None. Shown to the artist only: it
+        is not added to the conversation."""
+        sight = getattr(self, "_sight", None)
+        if sight is None:
+            return None
+        paths = {"added": [], "removed": [], "changed": []}
+        for change in changes:
+            kind = {"added": "added", "retyped": "added", "removed": "removed"}.get(change.kind, "changed")
+            paths[kind].append(change.path)
+        note = sight.closing(cancelled=self._abort, **paths)
+        if note is None or not note.lines:
+            return None
+        from synapse.scene_recipes.receipt import _safe
+        return "### In the picture\n" + "\n".join("- " + _safe(line) for line in note.lines)
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -1219,7 +1244,15 @@ class ClaudeWorker(QThread):
                 if _receipt:
                     _emit_token("\n\n" + _receipt)
                     ledger["scene_receipt"] = True
+            _look_after = getattr(self, "_look_after", None)
+            _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None
+            if _seen:
+                _emit_token("\n\n" + _seen)
+                ledger["sight"] = True
         finally:
+            sight = getattr(self, "_sight", None)
+            if sight is not None:
+                sight.closing(cancelled=True)   # a turn that failed: does nothing after the one above
             try:
                 row = dict(ledger)
                 # The turn's self-check record, read from the ledger as it
@@ -1362,6 +1395,8 @@ class ClaudeWorker(QThread):
         turn_watch = self._turn_watch() if _may_mutate(tool_name) else None
         if turn_watch is not None:
             turn_watch.before(tool_name, tool_input)
+        if _may_mutate(tool_name):
+            self._look_before()
 
         # --- Try MCP dispatch first (worker-thread safe) ---
         try:
