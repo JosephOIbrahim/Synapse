@@ -28,7 +28,7 @@ class Bridge:
         for e in payload["edits"]:
             for (node, parm), value in self.LINKS.items():
                 if node == e["node"] and (e["op"] != "set_parm" or (e["parm"] == parm and e["value"] != value)):
-                    out.append({**FOUND, "node": node, "parm": parm, "decided": value, "asked": e.get("value")})
+                    out.append({**FOUND, "op": e["op"], "node": node, "parm": parm, "decided": value, "asked": e.get("value")})
         return {"conflicts": out}
 
 
@@ -195,3 +195,19 @@ def test_a_failed_change_is_not_called_done(asked):
     asked._held_tool_call = lambda tool, given: (None, "The node is locked.")
     asked._send("yes")
     assert asked.said[-1] == "The change was not made. The node is locked."
+
+
+# -- with the real saved decisions --------------------------------------------------------
+
+def test_the_real_check_and_the_question_agree(monkeypatch):
+    from synapse.memory import decision_links as links
+    from synapse.server import main_thread
+    from synapse.session import tracker
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, *a, **k: fn())
+    lamp = {"id": "d9", "decision": "Key exposure stays at 3", "reasoning": "it blew out", "date": "2026-12-01T10:00:00",
+            "decided_by": "", "node": "/stage/lights/key", "parm": "exposure", "decided": 3, "asked": None, "op": "delete"}
+    assert hasattr(links, "who_decided") and hasattr(tracker.SynapseBridge, "handle_decision_check")
+    monkeypatch.setattr(tracker, "get_bridge", lambda: SimpleNamespace(handle_decision_check=lambda _: {"conflicts": [lamp]}))
+    text = decision_hold.plan(decision_hold.conflicts("houdini_delete_node", {"node": "/stage/lights"}))
+    assert "This would delete /stage/lights, and /stage/lights/key is inside it." in text
+    assert "Decided on 2026-12-01: " in text

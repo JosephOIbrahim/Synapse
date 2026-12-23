@@ -62,8 +62,10 @@ def conflicts(tool: str, given) -> list[dict]:
     except Exception:  # noqa: BLE001 -- memory must not stop an edit the artist asked for
         logger.warning("saved decisions were not checked before %s", tool, exc_info=True)
         return []
-    for c in found:
-        c["op"] = next((e["op"] for e in wanted if e["node"] == c.get("node")), "set_parm")
+    for c in found:                 # deleting a network takes the decided node inside it along
+        c.setdefault("op", "set_parm")
+        c["on"] = next((e["node"] for e in wanted if e["op"] == c["op"]
+                        and str(c.get("node", "")).startswith(e["node"].rstrip("/") + "/")), c.get("node"))
     return found
 
 
@@ -75,7 +77,8 @@ def _line(text) -> str:
 def _change(c: dict) -> str:
     where = "%s.%s" % (c.get("node"), c["parm"]) if c.get("parm") else str(c.get("node"))
     if c["op"] != "set_parm":
-        return "This would %s %s." % (c["op"], c.get("node"))
+        inside = "" if c.get("on", c.get("node")) == c.get("node") else ", and %s is inside it" % c.get("node")
+        return "This would %s %s%s." % (c["op"], c.get("on", c.get("node")), inside)
     if c.get("decided") is None:
         return "This would set %s to %s." % (where, _line(c.get("asked")))
     return "This would set %s to %s. The decision was %s." % (where, _line(c.get("asked")), _line(c["decided"]))
@@ -86,7 +89,7 @@ def plan(found: list[dict]) -> str:
     parts = []
     for c in found[:_SHOWN]:
         by = " by %s" % _line(c["decided_by"]) if c.get("decided_by") else ""
-        parts.append("Decided%s%s: %s" % (" on %s" % c["date"] if c.get("date") else "", by, _line(c["decision"])))
+        parts.append("Decided%s%s: %s" % (" on %s" % str(c["date"])[:10] if c.get("date") else "", by, _line(c["decision"])))
         parts.append("Why: %s" % _line(c["reasoning"]) if c.get("reasoning") else "No reason was saved with it.")
         parts.append(_change(c))
     if len(found) > _SHOWN:
