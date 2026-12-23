@@ -10,6 +10,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).res
 import scene_recipe_stand_in as stand_in  # noqa: E402
 from test_panel_editorial import make_panel, settle  # noqa: E402,F401
 
+from synapse.host.panel_workers import active_workers  # noqa: E402
 from synapse.panel import recipe_action  # noqa: E402
 from synapse.scene_recipes import library, surface  # noqa: E402
 from synapse.scene_recipes.contract import PrimFact, Refusal  # noqa: E402
@@ -213,3 +214,34 @@ def test_typed_fields_are_plain_ones(make_panel, scene):  # noqa: F811
     for recipe in library.RECIPES:
         picker.choice.setCurrentIndex(picker.choice.findData(recipe))
         assert not [c for c in picker.findChildren(QtWidgets.QComboBox) if c.isEditable()]
+
+
+def test_a_second_panel_starts_nothing_while_a_setup_is_being_built(make_panel, scene):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera")
+    other = make_panel()
+    held, other_held = [], []
+    panel._recipe_launch, other._recipe_launch = held.append, other_held.append
+    other._spatial_launch = other_held.append
+    picker.build.click()
+    try:
+        assert other._send("make it brighter") is False
+        assert other._run_recipe("camera", {}, "/stage", prompted=True) is False
+        assert other._run_spatial() is False and other_held == [] and other._worker is None
+        assert recipe_action.BUSY in other._chat.toPlainText()
+        assert panel._send("stop") is False and panel._send("make it brighter") is False
+        assert panel._chat.toPlainText().count(recipe_action.WAIT) == 2
+        assert "Another SYNAPSE panel" not in panel._chat.toPlainText()
+        assert panel._run_spatial() is False
+    finally:
+        held[0]()
+    assert not active_workers
+
+
+def test_a_build_that_never_reports_back_frees_the_other_panels(make_panel, scene):  # noqa: F811
+    panel, picker = opened(make_panel, scene, "camera")
+
+    def lost(_fn):
+        raise RuntimeError("no Qt thread")
+    panel._recipe_run_on_main = lost
+    picker.build.click()
+    assert not active_workers

@@ -3944,14 +3944,14 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_spatial_running", False):
             self._spatial_say(spatial_action.RUNNING)
             return False
+        if getattr(self, "_recipe_running", False):
+            from synapse.panel import recipe_action
+            self._spatial_say(recipe_action.WAIT)
+            return False
         worker = getattr(self, "_worker", None)
         if _ACTIVE_PANEL_WORKERS or (worker is not None and hasattr(worker, "isRunning")
                                      and worker.isRunning()):
             self._spatial_say(spatial_action.BUSY)
-            return False
-        if getattr(self, "_recipe_running", False):
-            from synapse.panel import recipe_action
-            self._spatial_say(recipe_action.WAIT)
             return False
         # The snapshot is used only to retire stale receipts.
         self._hide_turn_receipt()
@@ -4103,7 +4103,10 @@ class SynapsePanel(QtWidgets.QWidget):
         why = (recipe_action.RUNNING if getattr(self, "_recipe_running", False) else
                recipe_action.BUSY if _ACTIVE_PANEL_WORKERS or getattr(self, "_spatial_running", False)
                or (worker is not None and worker.isRunning()) else None)
-        if why:
+        # The same single slot a model turn takes, so no other panel starts work meanwhile.
+        admission = None if why else _ACTIVE_PANEL_WORKERS.reserve()
+        if admission is None:
+            why = why or recipe_action.BUSY
             (self._chat.append_system_message if prompted else self._recipe_picker.say)(why)
             return False
         self._hide_turn_receipt()
@@ -4111,6 +4114,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._turn_undo_after = None
         self._turn_revert_held = False
         self._recipe_running, self._recipe_prompted = True, prompted
+        self._recipe_admission = admission
         if prompted:
             self._chat.append_system_message("Building.")
         else:
@@ -4134,11 +4138,13 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:  # noqa: BLE001 -- the Qt thread never got the result
             logger.exception("Recipe: the receipt could not be shown")
             self._recipe_running = False
+            _ACTIVE_PANEL_WORKERS.release_reservation(getattr(self, "_recipe_admission", None))
 
     def _recipe_done(self, recipe_id, given, parent, result, error, picture=""):
         from synapse.panel import recipe_action, turn_revert
         from synapse.panel.history_view import receipt_block
         self._recipe_running = False
+        _ACTIVE_PANEL_WORKERS.release_reservation(getattr(self, "_recipe_admission", None))
         self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         prompted = getattr(self, "_recipe_prompted", False)
         if not prompted:
@@ -4319,16 +4325,16 @@ class SynapsePanel(QtWidgets.QWidget):
             if _recipes_on():
                 self._open_recipes()
                 return True
+        if getattr(self, "_recipe_running", False):
+            from synapse.panel import recipe_action
+            self._chat.append_system_message(recipe_action.WAIT)
+            return False
         if _ACTIVE_PANEL_WORKERS:
             self._chat.append_system_message(self._busy_message())
             return False
         worker = getattr(self, "_worker", None)
         if worker is not None and worker.isRunning():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
-            return False
-        if getattr(self, "_recipe_running", False):
-            from synapse.panel import recipe_action
-            self._chat.append_system_message(recipe_action.WAIT)
             return False
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message

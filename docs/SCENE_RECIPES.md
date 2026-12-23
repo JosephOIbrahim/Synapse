@@ -42,7 +42,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 - The build runs through the panel's own executor: one undo step, with its integrity record. No model request is made.
 - A refusal stays on the form with its reason, and nothing was written. A build closes the form and puts the receipt in the chat.
 - One Ctrl+Z takes a build back. Clicking in the network editor first adds Houdini's own selection step, so then it takes two.
-- It waits while a model turn or another build runs, and a prompt or Spatial waits for it. Back stays live, so a build that never reports back cannot trap you.
+- It waits while a model turn or another build runs, in this panel or another, and a prompt or Spatial waits for it. Back stays live, so a build that never reports back cannot trap you.
 - If no receipt comes back, the chat says the build is not confirmed. It never says it worked.
 
 **Other turns.** In `panel/claude_worker.py`, behind the same switch.
