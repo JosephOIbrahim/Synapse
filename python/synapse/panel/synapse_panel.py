@@ -4274,7 +4274,7 @@ class SynapsePanel(QtWidgets.QWidget):
         the prompt reader leaves it alone (panel/prompt_drive)."""
         from synapse.panel import prompt_drive
         if not to_model:
-            handled = prompt_drive.early(self, text)
+            handled = prompt_drive.early(self, text, _ACTIVE_PANEL_WORKERS)
             if handled is not None:
                 return handled
         if (text or "").strip().lower() == "/render":

@@ -164,7 +164,7 @@ class TestPanelRevert:
 
     def test_turn_start_and_end_take_snapshots(self):
         src = (Path(_ROOT) / "python/synapse/panel/synapse_panel.py").read_text(encoding="utf-8")
-        send = src[src.index("    def _send(self, text):"):]
+        send = src[src.index("    def _send(self, text"):]
         done = src[src.index("    def _on_done(self):"):]
         assert "self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())" in send
         assert "self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())" in done

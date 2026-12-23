@@ -76,22 +76,22 @@ def _heard(panel, line: str) -> None:
 
 # -- while a task may be running ------------------------------------------------------
 
-def early(panel, line: str) -> "bool | None":
+def early(panel, line: str, running) -> "bool | None":
+    """``running``: every panel's live tasks in this Houdini."""
     if commands.holds_secret(line):                 # also when prompts are switched off
         say(panel, commands.SECRET_SAYS)
         return False
     if not enabled():
         return None
-    from synapse.panel.synapse_panel import _ACTIVE_PANEL_WORKERS
     if commands.is_halt(line) or commands.is_cancel_cook(line):
         _heard(panel, line)
         (panel._on_emergency_halt if commands.is_halt(line) else panel._on_cancel_cook)()
         return True
-    if not _ACTIVE_PANEL_WORKERS:
+    if not running:
         return None
     worker = getattr(panel, "_worker", None)
     if commands.is_stop(line):
-        if worker is None or worker not in _ACTIVE_PANEL_WORKERS:
+        if worker is None or worker not in running:
             return None                             # another panel's task: the busy message says so
         panel._on_stop()
         return True
@@ -435,9 +435,8 @@ def _call_repair(node: str):
 def repair(panel, node: str, line: str) -> bool:
     """One repair, off the Qt thread, as one undo step. The same tool the model has."""
     from synapse.panel import recipe_action, turn_revert
-    from synapse.panel.synapse_panel import (
-        _ACTIVE_PANEL_WORKERS, _identify_run_on_main_default, _spatial_launch_default)
-    if _ACTIVE_PANEL_WORKERS or getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
+    from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
+    if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
         say(panel, recipe_action.BUSY)
         return False
     panel._hide_turn_receipt()
