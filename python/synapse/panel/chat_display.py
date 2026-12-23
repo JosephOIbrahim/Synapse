@@ -257,8 +257,12 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         self._sync_empty_state()
 
     def hideEvent(self, event):
-        self._invitation_motion.suspend()
+        self._invitation_motion.suspend(hold=True)
         super().hideEvent(event)
+
+    def closeEvent(self, event):
+        self._invitation_motion.suspend()
+        super().closeEvent(event)
 
     def mousePressEvent(self, event):
         self.dismiss_invitation()

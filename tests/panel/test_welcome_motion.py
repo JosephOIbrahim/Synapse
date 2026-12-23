@@ -221,6 +221,66 @@ def test_hidden_dismissal_and_close_leave_no_animation_to_replay(make_chat):
     assert not running(chat) and chat._empty_state.isHidden()
 
 
+def test_the_show_hide_show_of_an_opening_pane_does_not_end_the_entrance(make_chat):
+    # The order Houdini 22.0.508 gives a new pane tab: built hidden, shown,
+    # resized, hidden for about 60 ms, shown again and resized to its final size.
+    chat = make_chat(show=False, width=636, height=476)
+    chat.resize(798, 395)
+    chat.show()
+    chat.resize(806, 300)
+    animation = chat._invitation_motion._animation
+    animation.setCurrentTime(14)
+    chat.hide()
+    assert not running(chat) and chat._empty_state.isHidden()
+    chat.resize(700, 320)  # a refit while hidden does not end it either
+    QtTest.QTest.qWait(60)
+    chat.show()
+    chat.resize(644, 420)
+    assert running(chat)
+    assert animation.currentTime() < animation.duration() // 2
+    assert chat._empty_state.isVisible()
+    assert chat._empty_state.wordmark._progress < 1.0
+    finish(chat)
+    centered(chat)
+    assert chat._empty_state.wordmark._progress == 1.0
+
+
+def test_hiding_the_panel_for_real_ends_the_entrance_cleanly(make_chat):
+    chat = make_chat()
+    motion = chat._invitation_motion
+    motion._animation.setCurrentTime(160)
+    chat.hide()
+    deadline = QtCore.QElapsedTimer()
+    deadline.start()
+    while motion._hold.isActive() and deadline.elapsed() < 5000:
+        QtTest.QTest.qWait(10)
+    # It ended while hidden: nothing is left paused or waiting.
+    assert motion._animation.state() == QtCore.QAbstractAnimation.Stopped
+    assert not motion._hold.isActive() and chat._empty_state.isHidden()
+    chat.show()
+    assert not running(chat)
+    centered(chat)
+    assert chat._empty_state.isVisible()
+    assert chat._empty_state.wordmark._progress == 1.0
+
+
+def test_a_held_entrance_yields_to_a_message_and_to_reduced_motion(make_chat):
+    chat = make_chat()
+    chat.hide()
+    chat.append_user_message("Hello.")
+    assert not chat._invitation_motion._hold.isActive()
+    chat.show()
+    assert not running(chat) and chat._empty_state.isHidden()
+
+    other = make_chat()
+    other.hide()
+    t.set_reduced_motion(True)
+    other.show()
+    assert not running(other)
+    centered(other)
+    assert not other._invitation_motion._hold.isActive()
+
+
 def test_event_loop_remains_responsive_during_motion(make_chat):
     chat = make_chat()
     events = []

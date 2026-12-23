@@ -8,6 +8,11 @@ except ImportError:  # pragma: no cover - Qt5 host fallback
 from synapse.panel.designsystem import tokens as t
 
 
+# Houdini shows, hides and shows a new pane tab while it opens it. The entrance
+# waits this long for the dock to come back before a hide counts as one.
+HOLD_MS = 250
+
+
 class WelcomeMotion(QtCore.QObject):
     """One entrance and one dismissal per empty conversation.
 
@@ -15,7 +20,8 @@ class WelcomeMotion(QtCore.QObject):
     offset, opacity and the logo's own progress change, so refitting a dock
     never restarts the clock. The group settles first; the logo then finishes
     on the same clock. Typing dismisses the welcome at any point in it.
-    Hidden/undersized docks settle active motion and retain its outcome.
+    Hidden/undersized docks settle active motion and retain its outcome; an
+    entrance hidden only for a moment pauses and goes on from the same frame.
     """
 
     def __init__(self, widget, parent=None):
@@ -37,6 +43,10 @@ class WelcomeMotion(QtCore.QObject):
         self._animation.setEndValue(1.0)
         self._animation.valueChanged.connect(self._frame)
         self._animation.finished.connect(self._finish)
+        self._hold = QtCore.QTimer(self)
+        self._hold.setSingleShot(True)
+        self._hold.setInterval(HOLD_MS)
+        self._hold.timeout.connect(self._finish)
 
     def show_at(self, rect, distance, ready=True):
         """Refit without replaying; wait for the first visible, usable dock."""
@@ -45,7 +55,7 @@ class WelcomeMotion(QtCore.QObject):
             self._target = QtCore.QRect(rect)
         self._distance = distance
         if not self._available:
-            self.suspend()
+            self.suspend(hold=rect is not None)
             return
         if self._phase == "pending":
             self._start("entering", -distance, 0.0, 0.0, 1.0,
@@ -53,6 +63,9 @@ class WelcomeMotion(QtCore.QObject):
         elif t.reduced_motion() and self._phase in ("entering", "exiting"):
             self._finish()
         else:
+            if self._hold.isActive():
+                self._hold.stop()
+                self._animation.resume()
             self._paint_frame()
 
     def dismiss(self):
@@ -72,15 +85,24 @@ class WelcomeMotion(QtCore.QObject):
 
     def cancel(self):
         """Remove immediately when real content arrives or the owner shuts down."""
+        self._hold.stop()
         self._animation.stop()
         self._phase = "dismissed"
         self._effect.setEnabled(False)
         self._widget.hide()
 
-    def suspend(self):
-        """Stop hidden motion without replaying it when the dock returns."""
+    def suspend(self, hold=False):
+        """Stop hidden motion without replaying it when the dock returns.
+
+        ``hold`` pauses an entrance for up to ``HOLD_MS`` instead of ending it.
+        """
         self._available = False
-        self._finish()
+        if hold and self._phase == "entering" and not t.reduced_motion():
+            if not self._hold.isActive():
+                self._animation.pause()
+                self._hold.start()
+        else:
+            self._finish()
         self._widget.hide()
 
     def _start(self, phase, offset_from, offset_to, opacity_from, opacity_to,
@@ -121,6 +143,7 @@ class WelcomeMotion(QtCore.QObject):
         self._paint_frame()
 
     def _finish(self):
+        self._hold.stop()
         self._animation.stop()
         if self._phase == "entering":
             self._phase = "shown"
