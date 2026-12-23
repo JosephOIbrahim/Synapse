@@ -34,6 +34,7 @@ In a scratch scene, send `make a box`. Inspect the nodes, change a parameter and
 
 - **Explicit OFF stays OFF.** Existing registrations without an explicit opt-in also remain OFF.
 - **Existing ON is preserved only after qualification.** Setup checks the pinned compatible artifact, actual primary Moneta backend, Rust scan/decay, encrypted mirror and fresh-process reopen on disposable data. An unsupported host or failed check refuses activation; it does not hide fallback.
+- **Moving from 22.0.400 to 22.0.429 with native ON:** Setup refuses, because native runs on 22.0.508 only. Uninstall the old version first, then install the new one. Native stays OFF on 22.0.429.
 - **Manual/source migration:** select “Back up and replace” only for the intended registration. Supported custom environment entries and extra import paths are retained; the original bytes are backed up and restored by uninstall.
 - **Edited managed packages, multiple registrations in one preference folder, conditional settings or custom Houdini paths:** Setup refuses automatic migration. Preserve the files and resolve the reported ambiguity. Do not discard a deliberate OFF setting to pass a check.
 - **Edits during qualification:** Setup rechecks package contents and namespace before activation; it refuses a changed plan.
