@@ -1,0 +1,11 @@
+{
+ "files": {
+  "dev.jsonl": "ec7f3e5d94a702b19347dca03be5a41c14e19c74a0dea07e5fca7b5e02c96417",
+  "blind.jsonl": "b59097066998cae670270adb3046c4513ddc9aec4a84d16713e5cb904c532657",
+  "dialogs.jsonl": "278acbc1c23c5a2a7cd70fba60eb38ee94af2296e522dba9fec5823797caadc4",
+  "dialogs_blind.jsonl": "96b5b45ae0dcdea47e8309c40b74725eb2ba96e27ae3407d7f25eec9ad93fd3b",
+  "README.md": "98406b7824a54e325ce5bd6aef6f978a55677b4e1609aacc24d7e9fe18ed877c",
+  "check.py": "30bc9ac47c1e27de51ccad6b3a30f101f8b63e3671a2fc6fbb634421ab6da7ba"
+ },
+ "scenes": "33927dc977a78a2d025d05cd95911b21d104ada16dc4a4c5322a83d58daa1d95"
+}
