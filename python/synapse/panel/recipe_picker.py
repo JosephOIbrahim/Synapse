@@ -13,7 +13,7 @@ except ImportError:  # pragma: no cover
     from PySide2 import QtCore, QtWidgets
 
 from synapse.panel import recipe_action
-from synapse.panel.designsystem import components as c, rhythm, tokens as t
+from synapse.panel.designsystem import components as c, rhythm, setup_list, tokens as t
 from synapse.scene_recipes import library
 from synapse.scene_recipes.contract import Refusal
 
@@ -32,6 +32,7 @@ class RecipePicker(QtWidgets.QWidget):
         self._fields: dict = {}
         self._prims = None
         self.setObjectName("DsSetupList")
+        setup_list.apply(self, scale)
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setProperty("rhythm_role", "group")
         # The fields scroll in a short pane. The message and the buttons stay in view.
