@@ -29,6 +29,9 @@ MAX_PRIMS = 10_000
 NAMED = 4
 _FOUND_CHARS = 90
 _ORDINALS = ("first", "second", "third", "fourth", "fifth")
+#: The text an animated parm holds between two keys.
+_CURVE = re.compile(r"\s*(bezier|constant|cubic|ease|easein|easeinp|easeout|easeoutp|easep|linear|match|matchin"
+                    r"|matchout|qlinear|quintic|raw|spline|vmatch|vmatchin|vmatchout)\s*\(\s*\)\s*$")
 _UI_PARMS = ("FolderSet", "Folder", "Button", "Label", "Separator")
 
 
@@ -633,10 +636,14 @@ def _authored(parm) -> str | None:
         kind = ""
     if kind in _UI_PARMS:       # an artist clicking a tab is not a change to the scene
         return None
-    keys = parm.keyframes()
-    if len(keys) > 1:
-        return "%d keys: %s" % (len(keys), " ".join(k.asCode() for k in keys))
-    return str(parm.rawValue())
+    raw = str(parm.rawValue())
+    # keyframes() evaluates an expression, and a Python one can do anything. So
+    # it is asked only when the text is one of Houdini's own curve functions.
+    if _CURVE.match(raw):
+        keys = parm.keyframes()
+        if len(keys) > 1:
+            return "%d keys: %s" % (len(keys), " ".join(k.asCode() for k in keys))
+    return raw
 
 
 def diff(before: NetSnapshot, after: NetSnapshot) -> tuple[Change, ...]:

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
-from .contract import BuildPlan, Check, InnerNode, Refusal, SceneFacts, Slot
+from .contract import BuildPlan, Check, InnerNode, Refusal, SceneFacts, Slot, Unlock
 
 _NOTHING = "Nothing was changed."
 
@@ -102,6 +102,7 @@ class Chain:
         self.wires: list[dict] = []
         self.checks: list[Check] = []
         self.inner: list[InnerNode] = []
+        self.unlocks: list[Unlock] = []
         self.tail: str | None = None
         self._terminal: set[str] = set()
         self._names = {leaf(n.path) for n in facts.nodes if n.path.rpartition("/")[0] == facts.parent.rstrip("/")}
@@ -160,7 +161,7 @@ class Chain:
                        at=at, prims=tuple(p.path for p in self.facts.prims))
         return BuildPlan(recipe=recipe, title=title, parent=self.facts.parent, values=dict(values),
                          nodes=tuple(self.nodes), connections=tuple(self.wires), display=self.tail,
-                         checks=tuple(self.checks), inner=tuple(self.inner),
+                         checks=tuple(self.checks), inner=tuple(self.inner), unlocks=tuple(self.unlocks),
                          still_open=tuple(still_open) + self._left_behind(), chosen=tuple(chosen))
 
     def _left_behind(self) -> tuple[str, ...]:

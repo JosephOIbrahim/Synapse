@@ -102,6 +102,8 @@ class _Parm:
     def set(self, value):
         if self._name in self._node._stuck:      # a parm that ignores writes, for broken-build tests
             return
+        if self._name in self._node._locked:
+            raise PermissionError("Parameter is locked: " + self._name)
         menu = self._menu()
         if menu and isinstance(value, str) and value not in menu["tokens"]:
             raise OperationFailed("Invalid menu item: " + value)
@@ -109,7 +111,8 @@ class _Parm:
         self._node._values[self._name] = value
 
     def pressButton(self):
-        return None
+        if self._name == "res_mode" and self.evalAsString() == "manual":    # its callback, 22.0.508
+            self._node._locked.discard("resolutiony")
 
     def isDisabled(self):
         return False
@@ -126,6 +129,8 @@ class Node:
         self._type = _Type(type_name, category)
         self._values, self._inputs, self._children = {}, {}, {}
         self._display, self._errors, self._stuck = False, (), set()
+        # A new Karma Render Settings holds its height with an expression (22.0.508).
+        self._locked = {"resolutiony"} if type_name.startswith("karmarendersettings") else set()
         self._pos, self._comment, self._alive = (0.0, 0.0), "", True
 
     # identity
@@ -443,7 +448,8 @@ def compose(node):
         elif kind == "karmarendersettings":
             rs = UsdRender.Settings.Define(stage, val("primpath") or "/Render/rendersettings")
             rs.CreateResolutionAttr(Gf.Vec2i(int(val("resolutionx")), int(val("resolutiony"))))
-            rs.GetPrim().CreateAttribute("karma:global:engine", Sdf.ValueTypeNames.Token).Set(val("engine"))
+            rs.GetPrim().CreateAttribute("husk:default_delegate", Sdf.ValueTypeNames.Token).Set(
+                {"cpu": "BRAY_HdKarma", "xpu": "BRAY_HdKarmaXPU"}[n.parm("engine").evalAsString()])
             if val("camera"):
                 rs.CreateCameraRel().SetTargets([val("camera")])
         elif kind == "materiallibrary":

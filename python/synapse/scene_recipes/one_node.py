@@ -5,7 +5,7 @@ import re
 from typing import Any, Mapping
 
 from .appending import Chain, SceneRecipe, base_type, cannot_append, leaf, missing_prim
-from .contract import BuildPlan, InnerNode, Refusal, SceneFacts, Slot
+from .contract import BuildPlan, InnerNode, Refusal, SceneFacts, Slot, Unlock
 from .values import COLORS
 
 SETTINGS = "/Render/rendersettings"
@@ -19,6 +19,10 @@ _GEOMETRY = frozenset({
 _HOLDS_GEOMETRY = frozenset({"", "Xform", "Scope", "SkelRoot"})
 #: SOP names that say nothing about what they hold; the parent's name does.
 _PLAIN_ENDS = re.compile(r"(out|output|null)\d*", re.IGNORECASE)
+
+
+#: What Karma Render Settings writes on the stage for each engine (read in 22.0.508).
+_DELEGATES = {"cpu": "BRAY_HdKarma", "xpu": "BRAY_HdKarmaXPU"}
 
 
 def prepare_karma(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | Refusal":
@@ -57,10 +61,11 @@ def prepare_karma(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | 
     chain = Chain(facts)
     width, height = resolution
     name = chain.free("karma_settings")
-    # res_mode goes first: another mode computes one side from the camera.
     at = chain.add("karmarendersettings", name, {
-        "primpath": SETTINGS, "res_mode": "manual", "resolutionx": width, "resolutiony": height,
-        "engine": engine, "camera": camera})
+        "primpath": SETTINGS, "res_mode": "manual", "engine": engine, "camera": camera})
+    # A new node computes the height from the camera and keeps it locked until the
+    # resolution menu's callback runs (22.0.508).
+    chain.unlocks.append(Unlock(name, "res_mode", {"resolutionx": width, "resolutiony": height}))
     rop = chain.free("render")
     rop_path = chain.add("usdrender_rop", rop, {"rendersettings": SETTINGS}, terminal=True)
     chain.check("parm", "%s uses %s" % (rop, SETTINGS), path=rop_path, parm="rendersettings", value=SETTINGS)
@@ -69,7 +74,7 @@ def prepare_karma(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | 
     chain.check("prim_attr", "Resolution is %d x %d" % resolution, at=at, prim=SETTINGS,
                 attr="resolution", value=(width, height))
     chain.check("prim_attr", "The stage asks for Karma %s" % engine.upper(), at=at, prim=SETTINGS,
-                attr="karma:global:engine", value=engine)
+                attr="husk:default_delegate", value=_DELEGATES[engine])
     chain.check("rel", "It renders from %s" % camera, at=at, prim=SETTINGS, rel="camera", target=camera)
     return chain.finish(
         "karma_settings", KARMA.title, dict(values, engine=engine, resolution=resolution, camera=camera),

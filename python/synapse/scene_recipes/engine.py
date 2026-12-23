@@ -110,6 +110,8 @@ def _make(hou, handler, plan: BuildPlan, scope) -> list[str]:
     if set(made) != _planned(plan):
         raise _Failed("Houdini made different nodes than planned")
     names = {node["id"]: node.get("name") for node in plan.nodes}
+    for unlock in plan.unlocks:
+        _unlock(hou, "%s/%s" % (plan.parent.rstrip("/"), names[unlock.node]), unlock)
     for inner in plan.inner:
         made.append(_make_inner(hou, "%s/%s" % (plan.parent.rstrip("/"), names[inner.inside]), inner))
     _refuse_errors(hou, plan)
@@ -130,12 +132,28 @@ def _make_inner(hou, holder_path: str, inner) -> str:
     node = holder.createNode(inner.type, inner.name)
     if node is None or node.name() != inner.name:
         raise _Failed("Houdini could not make %s inside %s" % (inner.name, holder_path))
-    for name, value in inner.parms.items():
-        parm = node.parm(name)
-        if parm is None:
-            raise _Failed("Houdini did not take these values: %s on %s" % (name, node.path()))
-        parm.set(value)
+    _set_all(node, inner.parms)
     return node.path()
+
+
+def _unlock(hou, path: str, unlock) -> None:
+    node = hou.node(path)
+    button = node.parm(unlock.press)
+    if button is None:
+        raise _Failed("%s has no %s" % (path, unlock.press))
+    button.pressButton()
+    _set_all(node, unlock.parms)
+
+
+def _set_all(node, parms) -> None:
+    for name, value in parms.items():
+        parm = node.parm(name)
+        try:
+            if parm is None:
+                raise LookupError(name)
+            parm.set(value)
+        except Exception as exc:  # noqa: BLE001 -- missing or locked: say which one
+            raise _Failed("Houdini did not take these values: %s on %s" % (name, node.path())) from exc
 
 
 def _planned(plan: BuildPlan) -> set[str]:

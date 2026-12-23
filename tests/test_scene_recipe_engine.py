@@ -293,3 +293,34 @@ def test_losing_the_main_thread_never_reads_as_clean(hou, handler, monkeypatch):
         monkeypatch.setattr(main_thread, "run_on_main", late)
         result = engine.build(hou, handler, planned(hou, "camera"))
         assert not result["ok"] and result["cleaned"] is cleaned
+
+
+def test_karma_height_is_set_after_the_resolution_menus_callback_runs(hou, handler):
+    ready(hou, handler, "karma_settings")
+    plan, result = build(hou, handler, "karma_settings", resolution="1280x720", engine="cpu")
+    assert result["ok"] and wrong(hou, plan) == []
+    node = hou.node(next(p for p in result["made"] if "karma_settings" in p))
+    assert (node.parm("resolutionx").eval(), node.parm("resolutiony").eval()) == (1280, 720)
+
+
+def test_a_value_that_stays_locked_fails_the_build_and_names_it(hou, handler, monkeypatch):
+    ready(hou, handler, "karma_settings")
+    before = hou.state()
+    monkeypatch.setattr(stand_in._Parm, "pressButton", lambda self: None)
+    result = engine.build(hou, handler, planned(hou, "karma_settings"))
+    assert not result["ok"] and result["cleaned"] is True and "resolutiony on" in result["error"]
+    assert hou.state() == before
+
+
+@pytest.mark.parametrize("raw, asked, text", [
+    ("hou.frame() * 2", 0, "hou.frame() * 2"), ("bezier", 0, "bezier"), ("bezier()", 1, "2 keys: a b")])
+def test_only_an_animated_parm_is_asked_for_its_keys(raw, asked, text):
+    from types import SimpleNamespace
+
+    from synapse.scene_recipes import reader
+    calls = []
+    keys = [SimpleNamespace(asCode=lambda c=c: c) for c in "ab"]
+    parm = SimpleNamespace(isAtDefault=lambda **_: False, rawValue=lambda: raw,
+                           keyframes=lambda: calls.append(1) or keys,
+                           parmTemplate=lambda: SimpleNamespace(type=lambda: "parmTemplateType.Float"))
+    assert reader._authored(parm) == text and len(calls) == asked

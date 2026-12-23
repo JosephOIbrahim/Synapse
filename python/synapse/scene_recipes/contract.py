@@ -120,6 +120,17 @@ class InnerNode:
 
 
 @dataclass(frozen=True)
+class Unlock:
+    """Values Houdini refuses until a parameter's own callback has run.
+
+    Setting a menu from a script does not run its callback; ``press`` does.
+    """
+    node: str            # id of a new node in ``BuildPlan.nodes``
+    press: str           # the parameter whose callback runs first
+    parms: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class BuildPlan:
     """Everything the engine needs, and everything the receipt is judged against.
 
@@ -136,6 +147,7 @@ class BuildPlan:
     display: str                             # id of the node that takes the display flag
     checks: tuple[Check, ...]
     inner: tuple[InnerNode, ...] = ()
+    unlocks: tuple[Unlock, ...] = ()
     still_open: tuple[str, ...] = ()         # what the recipe does not do, plain words
     chosen: tuple[str, ...] = ()             # values SYNAPSE picked, not the artist
 

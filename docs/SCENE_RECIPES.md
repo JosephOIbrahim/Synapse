@@ -45,12 +45,12 @@ All of it is behind the switch, in `panel/claude_worker.py`.
 
 Check these first; the stand-in cannot.
 
-1. **`performUndo` inside an open undo group.** `build_graph`'s own rollback calls it inside the engine's group. If it does not raise there, it would take back the artist's last edit.
+1. **`performUndo` inside an open undo group.** It raises there (settled, 22.0.508), so nothing in a build may count on it. The engine's clean-up does not.
 2. One Ctrl+Z removes a build made inside the panel's group. Destroying nodes puts the display flag back cleanly.
 3. The render node offers Karma XPU. Its renderer menu is filled at run time, so the catalogue lacks it. The recipe leaves it alone and says so.
 4. A Material Library turns the bare surface shader into `/materials/<name>`.
 5. SOP Import honours `pathprefix`. Geometry under a mesh or material does not draw.
-6. `res_mode` set to manual, and `karma:global:engine` as the composed attribute.
+6. Karma settings (read in 22.0.508): the height stays locked until the resolution menu's callback runs, and the engine lands on the stage as `husk:default_delegate`. Confirm the recipe builds with both.
 7. Dome light orientation on a Z-up stage. New nodes do not land on top of the displayed one.
 8. Light size and normalize, camera aperture, clipping and 16:9 aspect, rotate order.
-9. Snapshot speed, and that `isAtDefault` and `rawValue` do not cook.
+9. Snapshot speed. `isAtDefault` and `rawValue` do not evaluate (22.0.508); `keyframes()` does, so the reader asks it only about animated values. Confirm that an animated value's raw text is its curve function, such as `bezier()`.
