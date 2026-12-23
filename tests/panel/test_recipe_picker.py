@@ -283,3 +283,10 @@ def test_save_as_during_a_build_keeps_the_receipt(make_panel, scene, tmp_path): 
     panel._conversation_path = str(tmp_path / "saved" / "conversation.json")
     held[0]()
     assert len(panel._messages) == 2
+
+
+def test_build_typed_with_setups_off_is_answered_here(make_panel, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("SYNAPSE_SCENE_RECIPES", raising=False)
+    panel = make_panel()
+    assert panel._send("/build") is False and panel._worker is None
+    assert "SYNAPSE_SCENE_RECIPES=1" in panel._chat.toPlainText()

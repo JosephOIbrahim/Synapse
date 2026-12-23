@@ -4337,6 +4337,10 @@ class SynapsePanel(QtWidgets.QWidget):
             if _recipes_on():
                 self._open_recipes()
                 return True
+            self._chat.append_system_message(
+                "Solaris setups are switched off. Set SYNAPSE_SCENE_RECIPES=1 before starting "
+                "Houdini to turn them on.")
+            return False
         if getattr(self, "_recipe_running", False):
             from synapse.panel import recipe_action
             self._chat.append_system_message(recipe_action.WAIT)
