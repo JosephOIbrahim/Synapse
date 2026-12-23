@@ -36,17 +36,17 @@ _INSTEAD = {"houdini_create_material": ("material", "This does not assign it. Fo
 _EMPTY = (None, "", [], {}, False)
 
 
-def _on(name: str) -> bool:
-    return os.environ.get(name, "").strip().lower() in ("1", "true", "on")
+def _on(value: str) -> bool:
+    return value.strip().lower() in ("1", "true", "on")
 
 
 def enabled() -> bool:
-    return _on(ENV_VAR)
+    return _on(os.environ.get(ENV_VAR, ""))
 
 
 def by_model() -> bool:
     """Whether a model may start a recipe itself."""
-    return enabled() and _on(MODEL_ENV_VAR)
+    return enabled() and _on(os.environ.get(MODEL_ENV_VAR, ""))
 
 
 def issue_ticket() -> str:

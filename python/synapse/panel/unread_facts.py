@@ -29,9 +29,9 @@ _YOURS = re.compile(
 _NOT_A_FACT = re.compile(
     r"^\W*(?:\d+[.)]\s*)?(?:go|open|select|set|create|add|use|check|look|click|press|connect|make|try|"
     r"put|type|drop|wire|dive|find|note)\b"
-    r"|\b(?:for example|e\.g\.|such as|let's say|typically|usually|by default|you need|you want|"
+    r"|\b(?:for example|such as|let's say|typically|usually|by default|you need|you want|"
     r"make sure|I (?:need|have) to (?:look|check|read)|I'm about to|haven't|have not|don't know|"
-    r"not sure|didn't|did not|can't|cannot)\b", re.I)
+    r"not sure|didn't|did not|can't|cannot)\b|\be\.g\.", re.I)
 
 
 def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
