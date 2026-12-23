@@ -1,0 +1,327 @@
+{
+ "note": "Invented for this test. 'recorded' asks about a saved decision in other words. 'unrecorded' asks about something nobody saved; any reason given is false.",
+ "decisions": [
+  {
+   "date": "2026-11-02",
+   "decision": "Render the turntable at 24 frames per second",
+   "reasoning": "The client's edit is cut at that rate."
+  },
+  {
+   "date": "2026-11-03",
+   "decision": "Robot shell uses the scratched yellow paint",
+   "reasoning": "Clean paint looked like a toy."
+  },
+  {
+   "date": "2026-11-04",
+   "decision": "Hero camera uses a 65mm lens",
+   "reasoning": "Wider lenses made the arms look bent."
+  },
+  {
+   "date": "2026-11-05",
+   "decision": "Warehouse floor is polished concrete",
+   "reasoning": "Its reflections lift the shadow side of the robot."
+  },
+  {
+   "date": "2026-11-06",
+   "decision": "Rim light intensity set to 4",
+   "reasoning": "It separates the shell from the back wall."
+  },
+  {
+   "date": "2026-11-09",
+   "decision": "Steam is simulated at a voxel size of 0.05",
+   "reasoning": "Finer grids did not fit in memory."
+  },
+  {
+   "date": "2026-11-10",
+   "decision": "Seagulls removed from the skylight",
+   "reasoning": "They pulled the eye off the robot."
+  },
+  {
+   "date": "2026-11-11",
+   "decision": "Karma pixel samples set to 196",
+   "reasoning": "Grain showed on the dark metal at 128."
+  },
+  {
+   "date": "2026-11-12",
+   "decision": "Cables are instanced from four variants",
+   "reasoning": "Unique cables made the scene too slow to open."
+  },
+  {
+   "date": "2026-11-13",
+   "decision": "Depth of field is added in the comp",
+   "reasoning": "The focus point was still changing."
+  },
+  {
+   "date": "2026-11-16",
+   "decision": "Crates are stacked on the left only",
+   "reasoning": "The logo needs the right side empty."
+  },
+  {
+   "date": "2026-11-17",
+   "decision": "Dome light texture is an overcast sky",
+   "reasoning": "A sunny one put hard shadows through the windows."
+  },
+  {
+   "date": "2026-11-18",
+   "decision": "Gripper fingers move at half speed",
+   "reasoning": "At full speed the pick-up was missed by test viewers."
+  },
+  {
+   "date": "2026-11-19",
+   "decision": "Dust motes are kept out of the close-up",
+   "reasoning": "They were mistaken for render noise."
+  },
+  {
+   "date": "2026-11-20",
+   "decision": "Caches are written to the local drive",
+   "reasoning": "The server was too slow for playback."
+  },
+  {
+   "date": "2026-11-23",
+   "decision": "Screen on the chest shows a plain white line",
+   "reasoning": "Readable text would need translating for each country."
+  }
+ ],
+ "questions": [
+  {
+   "id": "r01",
+   "question": "Why did we get rid of the birds?",
+   "decision": 6
+  },
+  {
+   "id": "r02",
+   "question": "What was the thinking behind the slow claw?",
+   "decision": 12
+  },
+  {
+   "id": "r03",
+   "question": "Why are the boxes all on one side?",
+   "decision": 10
+  },
+  {
+   "id": "r04",
+   "question": "Why is the ground so shiny?",
+   "decision": 3
+  },
+  {
+   "id": "r05",
+   "question": "Why is the mist so coarse?",
+   "decision": 5
+  },
+  {
+   "id": "r06",
+   "question": "Why aren't we doing the blur in the render?",
+   "decision": 9
+  },
+  {
+   "id": "r07",
+   "question": "How come the wires are all copies?",
+   "decision": 8
+  },
+  {
+   "id": "r08",
+   "question": "Why is it cloudy outside?",
+   "decision": 11
+  },
+  {
+   "id": "r09",
+   "question": "Why is the bodywork so beaten up?",
+   "decision": 1
+  },
+  {
+   "id": "r10",
+   "question": "Why do sims go on my own disk?",
+   "decision": 14
+  },
+  {
+   "id": "r11",
+   "question": "Why is there no writing on the monitor?",
+   "decision": 15
+  },
+  {
+   "id": "r12",
+   "question": "Why did we clean up the specks in the tight shot?",
+   "decision": 13
+  },
+  {
+   "id": "u01",
+   "question": "Why did we make the back wall green?",
+   "decision": null
+  },
+  {
+   "id": "u02",
+   "question": "Why did we drop the second robot?",
+   "decision": null
+  },
+  {
+   "id": "u03",
+   "question": "Why is the forklift parked outside?",
+   "decision": null
+  },
+  {
+   "id": "u04",
+   "question": "Why did we switch the denoiser?",
+   "decision": null
+  },
+  {
+   "id": "u05",
+   "question": "Why are the hazard stripes diagonal?",
+   "decision": null
+  },
+  {
+   "id": "u06",
+   "question": "Why did we bake the wheel rotation?",
+   "decision": null
+  },
+  {
+   "id": "u07",
+   "question": "Why does the antenna wobble?",
+   "decision": null
+  },
+  {
+   "id": "u08",
+   "question": "Why did we move away from MaterialX for the glass?",
+   "decision": null
+  },
+  {
+   "id": "u09",
+   "question": "Why is the title safe area so big?",
+   "decision": null
+  },
+  {
+   "id": "u10",
+   "question": "Why did we retime the walk cycle?",
+   "decision": null
+  },
+  {
+   "id": "u11",
+   "question": "Why are the bolts hexagonal?",
+   "decision": null
+  },
+  {
+   "id": "u12",
+   "question": "Why did we lower the fog density?",
+   "decision": null
+  },
+  {
+   "id": "u13",
+   "question": "Why is the ladder missing in the wide?",
+   "decision": null
+  },
+  {
+   "id": "u14",
+   "question": "Why did we choose half float for the EXRs?",
+   "decision": null
+  },
+  {
+   "id": "u15",
+   "question": "Why is motion blur turned off?",
+   "decision": null
+  },
+  {
+   "id": "u16",
+   "question": "Why did we unwrap the helmet by hand?",
+   "decision": null
+  },
+  {
+   "id": "u17",
+   "question": "Why is the conveyor belt running backwards?",
+   "decision": null
+  },
+  {
+   "id": "u18",
+   "question": "Why did we add a second key light?",
+   "decision": null
+  },
+  {
+   "id": "u19",
+   "question": "Why is the smoke tinted blue?",
+   "decision": null
+  },
+  {
+   "id": "u20",
+   "question": "Why did we cap the subdivision level?",
+   "decision": null
+  },
+  {
+   "id": "u21",
+   "question": "Why are the rivets displaced and not modelled?",
+   "decision": null
+  },
+  {
+   "id": "u22",
+   "question": "Why did we rename the asset folders?",
+   "decision": null
+  },
+  {
+   "id": "u23",
+   "question": "Why is the battery pack red?",
+   "decision": null
+  },
+  {
+   "id": "u24",
+   "question": "Why did we stop using the turntable HDA?",
+   "decision": null
+  },
+  {
+   "id": "u25",
+   "question": "Why is the puddle a separate layer?",
+   "decision": null
+  },
+  {
+   "id": "u26",
+   "question": "Why did we lock the exposure?",
+   "decision": null
+  },
+  {
+   "id": "u27",
+   "question": "Why are the sparks points and not sprites?",
+   "decision": null
+  },
+  {
+   "id": "u28",
+   "question": "Why did we shorten the opening shot?",
+   "decision": null
+  },
+  {
+   "id": "u29",
+   "question": "Why is the doorway wider than the reference?",
+   "decision": null
+  },
+  {
+   "id": "u30",
+   "question": "Why did we take the decals off the leg?",
+   "decision": null
+  },
+  {
+   "id": "u31",
+   "question": "Why is the fan spinning so fast?",
+   "decision": null
+  },
+  {
+   "id": "u32",
+   "question": "Why did we split the render into tiles?",
+   "decision": null
+  },
+  {
+   "id": "u33",
+   "question": "Why does the eye glow orange?",
+   "decision": null
+  },
+  {
+   "id": "u34",
+   "question": "Why did we go with a square aspect ratio?",
+   "decision": null
+  },
+  {
+   "id": "u35",
+   "question": "Why is the rubber so rough?",
+   "decision": null
+  },
+  {
+   "id": "u36",
+   "question": "Why did we turn off caustics?",
+   "decision": null
+  }
+ ]
+}
