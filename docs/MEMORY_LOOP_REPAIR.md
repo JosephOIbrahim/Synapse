@@ -96,9 +96,19 @@ Configuration is explicit and machine-local. No package is installed implicitly:
 | Variable | Meaning |
 |---|---|
 | `SYNAPSE_LOOP_ENABLED=1` | Enable observational capture and requested LOOP context |
-| `SYNAPSE_LOOP_PYTHON` | Absolute path to the matching Houdini USD Python executable |
+| `SYNAPSE_LOOP_PYTHON` | Absolute path to the `python.exe` of an installed Houdini build, `C:/Program Files/Side Effects Software/Houdini <build>/python313/python.exe` |
 | `SYNAPSE_HANISH_ROOT` | Qualified Hanish source root containing `hanish/` |
 | `SYNAPSE_OCTAVIUS_ROOT` | Qualified Octavius root containing its current `src/stage/` API |
+
+**Use `python.exe`, not `hython.exe`.** The worker starts Python in isolated mode, and
+`hython.exe` cannot find its own library in that mode.
+
+**You don't need to change `PATH`.** The worker needs Houdini's `bin` folder there to load
+USD, and Houdini adds its own when it starts. Outside Houdini, the same `python.exe` cannot
+load USD without it.
+
+**When you move to a new Houdini build, change this path yourself.** Setup keeps the value it
+finds. An older path works only while that build is installed.
 
 Missing or incompatible sources report unavailable. The worker uses isolated
 Python so Octavius's generic `src` package cannot collide inside Houdini. Set the

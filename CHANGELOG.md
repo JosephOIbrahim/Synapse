@@ -10,9 +10,13 @@ Tested on Houdini 22.0.508 and 22.0.429; 22.0.400 is retired. The full note, wit
 - **Render Farm.** Earlier versions could drop KineFX or APEX nodes and still report a frame as
   complete. The worker now loads them, and refuses a scene it cannot load in full.
 - **Replies.** A search with no match no longer reads as an empty scene, a "Done" with no call behind
-  it gets a warning, and one refused Exposure edit no longer stops the rest of a build.
+  it gets a warning, and one refused Exposure edit no longer stops the rest of a build. A reply that
+  says a render was made, with no render call behind it, gets the warning too.
 - **Layout.** Adding a node no longer moves existing ones. One remembered direction, vertical by
-  default. Flow lays out selected nodes; the organiser is off by default.
+  default. Flow lays out selected nodes; the organiser is off by default. Nodes are measured as
+  Houdini draws them, so material and Copernicus nodes no longer land on each other.
+- **Renders.** The render receipt no longer fails a correct frame on a size the render node was set
+  not to use. The optional firefly check (source checkouts only) answers in the chat.
 
 - **One column.** The header, chat, turn receipt, prompt and navigation share the same left and
   right edges at every dock width. A wide dock centres that column instead of stretching the prompt
