@@ -477,3 +477,16 @@ def test_sentinel_full_loop_with_host_hook(tmp_path):
     written = sentinel.run()
     assert written == 1
     assert (tmp_path / "beauty.0001.exr.done").exists()
+
+
+@pytest.mark.parametrize("override, expected", [("", None), ("scale", None), ("specific", (1280, 720))])
+def test_the_rop_size_counts_only_when_the_rop_overrides_it(override, expected):
+    """USD Render ROP, 22.0.508: res_user1/2 read 1280x720 with the override off, while
+    the frame follows the render settings. T0 failed a correct 320x180 render on it."""
+    from types import SimpleNamespace
+    values = {"override_res": override, "res_user1": 1280, "res_user2": 720}
+    node = SimpleNamespace(parm=lambda n: SimpleNamespace(eval=lambda: values[n]) if n in values else None)
+    honesty = {}
+    assert rm._best_effort_resolution(node, None, honesty) == expected
+    assert bool(honesty) == (expected is None)
+    assert rm._best_effort_resolution(node, (640, 360), {}) == (640, 360)

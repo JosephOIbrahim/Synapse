@@ -242,6 +242,13 @@ def _read_raw(parm: Any) -> Any:
             return None
 
 
+def _read(parm: Any) -> Any:
+    try:
+        return parm.eval()
+    except Exception:
+        return None
+
+
 def _first_parm(node: Any, names: Tuple[str, ...]) -> Optional[Any]:
     for name in names:
         try:
@@ -258,6 +265,13 @@ def _best_effort_resolution(
 ) -> Optional[Tuple[int, int]]:
     if resolution and resolution[0] and resolution[1]:
         return int(resolution[0]), int(resolution[1])
+    # A USD Render ROP reads res_user1/2 only when "Override Resolution" says so.
+    # Left off, they still hold 1280x720 while the frame follows the render settings.
+    override = _first_parm(node, ("override_res",))
+    if override is not None and _read(override) != "specific":
+        honesty["resolution"] = (
+            "inconclusive: the ROP does not override the resolution; the render settings decide it")
+        return None
     rx = _first_parm(node, ("resolutionx", "res_user1"))
     ry = _first_parm(node, ("resolutiony", "res_user2"))
     if rx is not None and ry is not None:
