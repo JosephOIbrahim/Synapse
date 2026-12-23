@@ -196,7 +196,8 @@ def test_registered_memory_tool_route_keeps_owner_work_on_main(
     # A recall that finds nothing at the asked scope makes one more, bounded
     # lookup at the other scope (to say where the decision is, never to
     # return it): both visits are owner work and both stay on main.
-    visits = 2 if tool_name == "synapse_recall" else 1
+    # Then the notes: one by-type lookup for each of the three kinds.
+    visits = 5 if tool_name == "synapse_recall" else 1
     assert calls == [(expected_backend, threading.main_thread().ident)] * visits
     assert augmentation == []
     if requests:

@@ -26,6 +26,7 @@ import tempfile
 import threading
 from pathlib import Path
 from typing import List, Dict, Optional, Any, Callable
+from datetime import date
 from dataclasses import dataclass, field
 from functools import wraps
 
@@ -149,6 +150,7 @@ from .models import (
     MemoryQuery,
     MemorySearchResult
 )
+from . import recall_question
 from .native_panic import is_native_panic
 
 
@@ -183,6 +185,10 @@ _RECALL_FILLER = frozenset({
     # conversational padding: "is there a way to...", "too", "doing", "off"
     "way", "too", "off", "out", "doing", "like", "really", "very", "bit",
     "little", "lot", "got", "here", "then", "than", "if", "but", "not", "no",
+    "down", "come", "comes", "came", "most", "between",
+    # which of several decisions is asked for: read by recall_question
+    "first", "original", "originally", "initial", "initially", "earliest",
+    "previous", "previously", "latest", "newest", "recent", "recently", "current",
     "yes", "ok", "okay", "hey", "well", "quite", "pretty", "sort", "maybe",
     "anything", "something", "everything", "ones",
     "someone", "somebody", "anyone", "anybody", "everyone", "everybody",
@@ -196,6 +202,8 @@ _RECALL_VARIANTS = {
     # control. Mapped here, before stemming, because the stem of "slider" is
     # also the stem of the verb "slide".
     "slider": "control", "sliders": "control",
+    # "lens" is not the plural of "len"
+    "lenses": "lens",
 }
 
 # A question about "color" is answered by a record that names one.
@@ -230,7 +238,7 @@ def _stem_recall_word(word: str) -> str:
     elif len(word) > 4 and word.endswith(("ches", "shes", "sses", "xes", "zes")):
         word = word[:-2]
     elif (len(word) > 3 and word.endswith("s")
-            and not word.endswith(("ss", "us", "is"))):
+            and not word.endswith(("ss", "us", "is", "lens"))):
         word = word[:-1]
     stripped = True
     while stripped:  # renderer -> render -> rend, the same key as render
@@ -336,6 +344,11 @@ _RECALL_VALUE_WORDS = frozenset(_fold_recall_word(w) for w in (
     "organised", "organized", "layout", "structure", "range", "rate", "speed",
     "level", "strength", "intensity", "scale", "aperture", "detail", "details",
     "side", "position", "direction", "angle",
+    "format", "height", "width", "depth", "location", "date",
+    # the shape of a question about a change, or about how a thing compares
+    "change", "changed", "history", "differ", "different", "difference", "compare",
+    "short", "shorter", "long", "longer", "small", "smaller", "big", "bigger",
+    "low", "lower", "high", "higher", "slow", "slower", "fast", "faster",
 ))
 
 
@@ -533,6 +546,15 @@ def _recall_answered(terms: set, tokens) -> set:
 # replaced even when the old one carries more incidental words.
 _RECALL_SUBJECT_WORDS = 3
 
+# The label and the verbs a decision opens with. They name no subject.
+_RECALL_OPENERS = frozenset(_fold_recall_word(w) for w in (
+    "decision", "switched", "changed", "moved", "set", "kept"))
+
+_RECALL_CHANGE_WORDS = frozenset((
+    "switched", "changed", "replaced", "swapped", "moved", "reverted", "updated",
+    "raised", "lowered", "increased", "reduced", "dropped", "shortened",
+    "lengthened", "slowed", "warmed", "cooled", "dimmed", "brightened", "now"))
+
 # Where a decision record's reasoning starts (see SynapseMemory.decision).
 _RECALL_REASONING = re.compile(r"\*\*Reasoning:\*\*", re.IGNORECASE)
 
@@ -557,6 +579,62 @@ def _recall_subject(decision_line: str, names: dict) -> list:
             break
     window = window[:_RECALL_SUBJECT_WORDS]
     return window + sorted(side) + _recall_names_in(opening, names)[0]
+
+
+def _recall_shared_opening(a, b) -> int:
+    """How many of their first few subject words two decisions share."""
+    first, second = (
+        set(_recall_subject(recall_question.shots(
+            _RECALL_REASONING.split(m.content, 1)[0]), {})) - _RECALL_OPENERS
+        for m in (a, b))
+    return len(first & second)
+
+
+def recall_replaces(a, b) -> bool:
+    """True when two decisions read as an older and a newer one on one
+    subject: they open on the same words, or nearly and the newer one says it
+    is a change. Used to name the other one, never to hide it."""
+    shared = _recall_shared_opening(a, b)
+    return shared >= _RECALL_SUBJECT_WORDS or (
+        shared >= 2 and _recall_is_change(max(a, b, key=lambda m: m.created_at or "")))
+
+
+def _recall_is_change(memory) -> bool:
+    """True when the decision line says something was changed: "Switched the
+    wide to 85mm", "Exposure lowered to 2"."""
+    line = _RECALL_REASONING.split(memory.content, 1)[0]
+    return bool(_RECALL_CHANGE_WORDS & set(_recall_words(line)))
+
+
+def _recall_by_age(scored: list, order: Optional[str]) -> list:
+    """The records of ``scored`` rows, best first, with the ones on the first
+    one's subject put in date order in the places they hold. Newest first,
+    because the newest one stands; the other way round when the question asks
+    for an older one.
+
+    Two decisions can open alike and still be about two things ("Synapse
+    panel font", "Houdini panel font"). So they are only dated against each
+    other when they answer the question equally well, or when the newer one
+    says it is a change."""
+    ranked = [row[3] for row in scored]
+    if len(ranked) < 2:
+        return ranked
+
+    def together(i):
+        if scored[i][0] != scored[0][0] or _recall_shared_opening(ranked[0], ranked[i]) < 2:
+            return False
+        newer = max(ranked[0], ranked[i], key=lambda m: m.created_at or "")
+        return scored[i][1] == scored[0][1] or _recall_is_change(newer)
+    places = [i for i in range(len(ranked)) if i == 0 or together(i)]
+    dated = sorted((ranked[i] for i in places), key=lambda m: m.created_at or "", reverse=True)
+    if order == recall_question.OLDEST:
+        dated.reverse()
+    elif order == recall_question.PREVIOUS and len(dated) > 1:
+        dated = dated[1:] + dated[:1]
+    out = list(ranked)
+    for i, m in zip(places, dated):
+        out[i] = m
+    return out
 
 
 def _recall_required(n_terms: int) -> int:
@@ -2327,6 +2405,46 @@ class SynapseMemory:
             str(Path(memory.hip_file).resolve())
         ) in sources
 
+    @staticmethod
+    def _recall_ranked(text: str, pool: List[Memory], order: Optional[str] = None) -> List[Memory]:
+        """Records of ``pool`` (newest first) that answer ``text``, best first.
+        See :meth:`recall` for the rules."""
+        required, value, loose, names = _recall_question(text)
+        read = {m.id: _recall_read(recall_question.shots(m.content + "\n" + m.summary), names)
+                for m in pool}
+        known = _recall_answered(required, (t for toks, _ in read.values() for t in toks))
+        absent = required - known
+        if absent and absent <= loose:
+            required = known  # an unknown verb or adverb is not a subject
+            absent = set()
+        if not required or absent:
+            return []
+        terms = required | value
+        need = _recall_required(len(required))
+        scored = []
+        for m in pool:
+            tokens, _ = read[m.id]
+            answered = _recall_answered(required, tokens)
+            # Every asked name must be answered: two plain words in
+            # common are not the node the question is about.
+            if len(answered) >= need and set(names) <= answered:
+                # A term the decision line answers counts twice; one only
+                # the reasoning answers counts once, because the reasoning
+                # mentions neighbours ("behind the plinth") that the
+                # decision is not about.
+                decision_line = recall_question.shots(_RECALL_REASONING.split(m.content, 1)[0])
+                # literal: the name written in the decision itself, not a
+                # mention in another decision's reasoning
+                decided, literal = _recall_read(decision_line, names)
+                hits = (len(_recall_answered(terms, tokens))
+                        + len(_recall_answered(terms, decided)))
+                subject = len(_recall_answered(terms, _recall_subject(decision_line, names)))
+                scored.append((-literal, -hits, -subject, m))
+        # Stable: an equal score keeps the fresher-first, id-asc order of the
+        # pool, so a changed decision outranks the one it replaced.
+        scored.sort(key=lambda row: row[:3])
+        return _recall_by_age(scored, order)
+
     @_on_memory_main
     def recall(
         self,
@@ -2392,42 +2510,40 @@ class SynapseMemory:
         # _recall_question). A record that holds the name as written ranks
         # ahead of one that only holds its words: "lookDev" is the record
         # that says "lookdev", before one about a look on the dev branch.
-        required, value, loose, names = _recall_question(q)
-        read = {m.id: _recall_read(m.content + "\n" + m.summary, names) for m in pool}
-        known = _recall_answered(required, (t for toks, _ in read.values() for t in toks))
-        absent = required - known
-        if absent and absent <= loose:
-            required = known  # an unknown verb or adverb is not a subject
-            absent = set()
-        terms = required | value
-        need = _recall_required(len(required))
-        scored = []
-        if required and not absent:
-            for m in pool:
-                tokens, _ = read[m.id]
-                answered = _recall_answered(required, tokens)
-                # Every asked name must be answered: two plain words in
-                # common are not the node the question is about.
-                if len(answered) >= need and set(names) <= answered:
-                    # A term the decision line answers counts twice; one only
-                    # the reasoning answers counts once, because the reasoning
-                    # mentions neighbours ("behind the plinth") that the
-                    # decision is not about.
-                    decision_line = _RECALL_REASONING.split(m.content, 1)[0]
-                    # literal: the name written in the decision itself, not a
-                    # mention in another decision's reasoning
-                    decided, literal = _recall_read(decision_line, names)
-                    hits = (len(_recall_answered(terms, tokens))
-                            + len(_recall_answered(terms, decided)))
-                    subject = len(_recall_answered(terms, _recall_subject(decision_line, names)))
-                    scored.append((-literal, -hits, -subject, m))
-        # Stable: an equal score keeps the fresher-first, id-asc order
-        # above, so a changed decision outranks the one it replaced.
-        scored.sort(key=lambda row: row[:3])
-        matches = [row[3] for row in scored]
+        asked = recall_question.read(q)
+        if asked.days:
+            first, last = asked.days
+            pool = [m for m in pool
+                    if first <= (recall_question.local_day(m.created_at) or date.min) <= last]
+        matches = self._recall_ranked(asked.text, pool, asked.order)
+        # "the rim light and the sun angle" is two questions. Each half must
+        # find its own record, or the answer would pass over the missing half.
+        halves = re.split(r"\band\b", asked.text, flags=re.IGNORECASE)
+        if len(halves) == 2:
+            found = [self._recall_ranked(half, pool, asked.order) for half in halves]
+            if all(found) and found[0][0].id != found[1][0].id:
+                tops = [found[0][0], found[1][0]]
+                matches = tops + [m for m in matches if m not in tops]
+        required, value, _, names = _recall_question(asked.text)
+        if not matches and not (required or value or names) and (asked.days or asked.order):
+            # Only a day or "the first/latest" was asked for: the pool answers.
+            matches = pool[::-1] if asked.order == recall_question.OLDEST else list(pool)
         if not q:
             matches = pool
         return matches[:limit] if limit and limit > 0 else matches
+
+    def recall_notes(self, query: str, limit: int = 2,
+                     tier: Optional[MemoryTier] = None) -> List[Memory]:
+        """Notes, feedback and context a person or a model wrote down that
+        answer ``query``, by the same rules as :meth:`recall`. For a question no
+        decision answers. Records SYNAPSE logged by itself are left out, and a
+        question with no subject ("what did we decide last week?") gets none."""
+        required, value, _, names = _recall_question(recall_question.read(query or "").text)
+        if not (required or value or names):
+            return []
+        found = self.recall(query, kinds=[MemoryType.NOTE, MemoryType.FEEDBACK, MemoryType.CONTEXT],
+                            limit=0, tier=tier)
+        return [m for m in found if m.source != "auto"][:limit]
 
     @_on_memory_main
     def get_decisions(self) -> List[Memory]:

@@ -19,7 +19,9 @@ try:
 except ImportError:
     HOU_AVAILABLE = False
 
-from ..memory.store import SynapseMemory, get_synapse_memory, reset_synapse_memory
+from ..memory.recall_question import local_day
+from ..memory.store import (
+    SynapseMemory, get_synapse_memory, recall_replaces, reset_synapse_memory)
 from ..memory.native_panic import is_native_panic
 from ..memory.models import Memory, MemoryType, MemoryQuery, MemoryTier
 from ..memory.markdown import MarkdownSync, load_context
@@ -739,7 +741,7 @@ class SynapseBridge:
                 "id": m.id,
                 "summary": m.summary,
                 "content": m.content,
-                "date": m.created_at.split("T")[0] if m.created_at else "",
+                "date": _recall_date(m),
             }
             for m in recalled
         ]
@@ -763,6 +765,16 @@ class SynapseBridge:
                  % (payload.get("scope"), elsewhere)) if elsewhere else
                 ("No stored decision matches this question. Tell the artist that "
                  "no reason was recorded for it. Do not offer a reason of your own."))
+            # Something may still have been written down about it. It goes under
+            # its own key: found and matches speak for decisions only.
+            notes = [] if raw_types or elsewhere else self._synapse.recall_notes(query, tier=tier)
+            if notes:
+                out["notes"] = [{"content": (m.content or "")[:400], "date": _recall_date(m)}
+                                for m in notes]
+                out["answer_rule"] = (
+                    "No stored decision matches this question, but a note does. Tell the "
+                    "artist what the note says and its date, and that it is a note, not a "
+                    "recorded decision. Do not offer a reason of your own.")
         else:
             # After a hit a small local model went on to redo the decision it had
             # just read (it called the build tool again) and never answered
@@ -784,7 +796,23 @@ class SynapseBridge:
                 + "This is what was recorded on its date, not a check of the "
                 "scene as it is now. "
                 "Do not call another tool or change the scene for this question.")
+            others = [m for m in recalled[1:] if recall_replaces(recalled[0], m)]
+            if others:
+                newer = [m for m in others if (m.created_at or "") > (recalled[0].created_at or "")]
+                out["answer_rule"] += (
+                    " The first match is an earlier decision. A later one on the same "
+                    "subject is dated %s: say so." % _recall_date(newer[0]) if newer else
+                    " An earlier decision on the same subject is dated %s. The first "
+                    "match is the newest one: give that as the current one."
+                    % _recall_date(others[0]))
         return out
+
+
+def _recall_date(memory) -> str:
+    """The artist's calendar day of a record, so "yesterday" and the date in
+    the answer agree in the evening too, when the UTC day has moved on."""
+    day = local_day(memory.created_at or "")
+    return day.isoformat() if day else (memory.created_at or "").split("T")[0]
 
 
 # =============================================================================

@@ -15,6 +15,10 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
 - **Find.** A node can be found by name or type at any depth.
 - **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step. Every
   wire is read before and after, and one that no longer arrives, or cannot be confirmed, is named.
+- **Why did we do that.** Memory finds more decisions from an ordinary question: by day ("on October 14"), by
+  order ("the first", "before we changed it"), by shot ("shot 10" is sh010), and two subjects at once. A
+  changed decision comes before the one it replaced, and the older one is named with its date. When no
+  decision matches but a note does, the note is given as a note.
 - **Two network editors.** The network on screen that holds your selection is used, not the first one Houdini lists.
 
 ## Unreleased - Solaris setups from a list, and the panel fills its pane
