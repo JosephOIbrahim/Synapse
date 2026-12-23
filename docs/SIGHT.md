@@ -1,0 +1,108 @@
+# Sight: SYNAPSE looks at what a prompt changed (5.107)
+
+The scene receipt says which nodes and parameters changed. Sight adds what that did to the picture:
+
+> In the viewport, not a render: brighter on /World/chair, left of the picture (12% of it). No other visible change.
+
+and, just as useful, "No visible change in this view", when a prompt edited something that does not show.
+
+**Status:** in progress. Nothing has run in Houdini or on a graphics card. Off unless turned on.
+
+## One turn
+
+| Step | Where | What |
+|---|---|---|
+| 1 Before | Houdini, main thread | Ahead of the first call that can change the scene, recipes included: viewport pictures and the `View` they were taken from |
+| 2 After | Houdini, main thread | When the turn closes: the same again |
+| 3 Compare | OpenCV worker, its own process | Picture files in, one small JSON out: areas that differ, how, how much |
+| 4 Name | Houdini, main thread | For each area, ask the viewer which prim is at up to 3 points (`hou.SceneViewer.locateSceneGraphPrim`), before anything else runs |
+| 5 Tell | plain Python | Up to 4 lines on the receipt. The model is not given them |
+
+One comparison per prompt. The turn runs off Houdini's main thread, so waits between pictures do not freeze Houdini.
+
+## When sight does not answer
+
+Each gives a status and a reason in plain words.
+
+- **The viewer does not show the change** (`not_looked`): none of the changed nodes feeds the node on show.
+- **The view changed** (`unclear`): camera, viewport size, frame, renderer, shown node's viewer, or display options differ. A prompt that moves the camera lands here, on purpose.
+- **The viewport shows a rendering engine such as Karma** (`not_looked`). A picture could start or restart a render.
+- **Manual update, playback, no window, no visible Scene Viewer, or a render running** (`not_looked`).
+- **The picture had not settled** (`unclear`): textures, shaders or the viewer were still loading.
+
+## Telling change from noise
+
+- The viewport picture leaves out handles, guides and selection highlight (`beautyPassOnly`), has the viewport's own shape, and is saved without loss.
+- **Two pictures at each end**, a quarter of a second apart. If a pair differs, a third and fourth are taken; if they still differ the answer is `unclear`. Each pair also measures the noise.
+- Something that differs but is too small to be sure of is `unclear`, never "no change".
+- Renders are noisy: pixels are averaged in blocks, and noise is measured from the pair itself.
+
+## What it may say
+
+- What the pictures show, never what caused it.
+- "No visible change in this view", never "nothing changed".
+- Every viewport line says it is the viewport and not a render. Stops are given for renders only.
+- A prim is named only if it exists in both readings of the scene. Where the shape changed, it says what is visible there now.
+
+## Renders
+
+When a render finishes through SYNAPSE's chat, a copy is kept for this Houdini session (newest 6, at most 2 GB, deleted on exit). The next one is compared with it only if the scene file, render node, camera, frame, size and render settings are the same. The line says which render it was compared with. No render is ever started for this.
+
+## CPU and GPU
+
+- **Viewport pictures are compared on the CPU.** They are about half a million pixels, and starting CUDA costs more than comparing them.
+- **Renders use the GPU** from about 2 million pixels, when the worker's OpenCV is a CUDA build and the card has room, else the CPU. The answer says which.
+- `harness/vision/sight_bench/` measures both, uploads and start-up included, to confirm or move that line.
+- One worker run per comparison, so nothing stays on the card between prompts.
+- No OpenCV or NVIDIA file is in the repo or in Setup. OpenCV never loads inside Houdini.
+
+## Limits
+
+- Pictures are at most 960 px on the longest side. Time is measured inside Houdini's main thread, not while waiting for it. Over 1,500 ms twice, sight turns itself off for the session and says so once.
+- Worker: 10 s for viewport pictures, then `unclear`.
+
+## Privacy
+
+Pictures stay on this computer, in a private temp folder. Only the last comparison is kept. No model gets a picture or the text.
+
+## Turning it on
+
+`sight.settings`: `status()`, `turn_on(python="")`, `turn_off()`. SYNAPSE never searches for a Python: the artist names it, sight starts it once to check that OpenCV, NumPy and OpenImageIO load and whether it can use the card, then remembers it. The firefly check uses the same Python. `SYNAPSE_RETINA_WORKER_PYTHON` still works and wins.
+
+## Who owns what
+
+| Module | Job |
+|---|---|
+| `sight/contract.py` | Shared shapes. Start here |
+| `sight/viewport.py` | Takes the pictures, says whether two views match, names what is at a point |
+| `sight/turn.py` | One turn from start to finish. `TurnSight` is what the panel calls |
+| `sight/words.py` | Writes the lines |
+| `sight/renders.py` | Keeps the last renders and pairs them |
+| `sight/settings.py` | On, off, and which Python |
+| `retina/change_scan.py`, `retina/change_cuda.py` | The comparison, CPU and GPU. Worker only |
+| `host/retina_worker.py`, `retina/worker_entrypoint.py` | The process around it: ops `change` and `hello` |
+
+Signatures the parts share:
+
+```python
+# host/retina_worker.py
+def configured_python() -> str                       # env var, else sight.settings.saved_python(), else ""
+def run_change(before: list[str], after: list[str], *, roots, mode: "viewport" | "render",
+               picture: str = "", timeout=10.0) -> Finding   # never raises except on the main thread
+def run_hello(python: str, timeout=20.0) -> dict     # {"ok", "why", "opencv", "gpu": bool, "gpu_name"}
+# sight/viewport.py  (all marshal to the main thread themselves; never raise)
+def take(folder: str, tag: str) -> Shot
+def comparable(a: View, b: View) -> str              # "" or the reason in plain words
+def shows(view: View, changed: tuple[str, ...]) -> bool | None    # None: cannot tell
+def names_at(view: View, points: list[tuple[float, float]]) -> list[str]   # "" where unknown
+# sight/turn.py
+class TurnSight:
+    def before(self) -> None                         # ahead of each changing call; works once
+    def closing(self, changed=(), removed=(), cancelled=False) -> SightNote | None
+def last_note() -> SightNote | None                  # answers "what changed in the picture?"
+# sight/settings.py: one JSON file, <repo>/.synapse/sight.json {"on": bool, "python": str}
+```
+
+## Later
+
+Following changes live: the same `View` check and comparison, started by the viewer's own change counter (`hou.SceneViewer.stageSerial`) and a worker that stays open. Needs the measured cost first. Giving the model the text, or a local model the picture, needs its own test: a small model repeats it as its own claim and adds a cause.
