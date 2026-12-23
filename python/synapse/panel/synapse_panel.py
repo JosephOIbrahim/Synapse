@@ -1920,6 +1920,8 @@ class SynapsePanel(QtWidgets.QWidget):
             if not w.isHidden():
                 live = True
         slot.setVisible(live)
+        # The slot takes its height from the chat, so share the pane again.
+        QTimer.singleShot(0, self, self._fit_composer_to_pane)
 
     def _show_turn_receipt(self, count):
         """Show a manual history note. A zero net count gets no badge."""
@@ -2284,32 +2286,34 @@ class SynapsePanel(QtWidgets.QWidget):
         # The legend and wrapped shortcuts consume real height below the
         # field. Qt may compress a nested height-for-width owner before its
         # parent sees that height, overlapping siblings. Reserve it explicitly.
-        required = composer_layout.totalHeightForWidth(composer.width())
-        if required < 0:
-            required = composer_layout.sizeHint().height()
-        composer.setMinimumHeight(required)
-        _relayout()
-        bottom = composer.mapTo(self, QtCore.QPoint(0, composer.height())).y()
-        room = self.height() - bottom
-        shortage = 0
-        if footer is not None:
-            # Keep a readable conversation and composer when a large host
-            # font turns the footer into six rows. Only that footer scrolls.
-            chat = getattr(self, "_converse_stack", None)
-            reserve = t.scaled(t.SPACE_48, self._chrome_scale)
-            shortage = max(0, reserve - (chat.height() if chat is not None else reserve))
-            if room < shortage:
-                footer.cap_height(footer.height() + room - shortage)
-                composer.setMinimumHeight(composer_layout.totalHeightForWidth(composer.width()))
-                _relayout()
+        def _reserve():
+            required = composer_layout.totalHeightForWidth(composer.width())
+            composer.setMinimumHeight(
+                required if required >= 0 else composer_layout.sizeHint().height())
+            _relayout()
+        _reserve()
+        # A short pane must still show a reply. The prompt yields first, down to
+        # two lines; then the footer scrolls; then the prompt goes to one line.
+        # A height the artist dragged is a choice, so then the footer goes first.
+        chat = getattr(self, "_converse_stack", None)
+        reading = t.scaled(2 * t.SPACE_48, self._chrome_scale)     # about five lines
+        def _yield(widget, floor):
+            for _ in range(3):      # one cap can reflow the rows around it
                 bottom = composer.mapTo(self, QtCore.QPoint(0, composer.height())).y()
-                room = self.height() - bottom
-                # Once the footer reaches its one-row floor, the composer
-                # must share the remaining shortage with the conversation.
-                shortage = max(0, reserve - (chat.height() if chat is not None else reserve))
-        if room < shortage:
-            inp.cap_height(inp.height() + room - shortage)
-            composer.setMinimumHeight(composer_layout.totalHeightForWidth(composer.width()))
+                need = max(0, bottom - self.height())
+                if chat is not None:
+                    need += max(0, reading - chat.height())
+                target = max(floor, widget.height() - need)
+                if target >= widget.height():
+                    return
+                widget.cap_height(target)
+                _reserve()
+        one_line = inp._readable_floor()
+        if inp._user_h == t.scaled(4 * t.SPACE_48, self._chrome_scale):
+            _yield(inp, one_line + inp.fontMetrics().height())
+        if footer is not None:
+            _yield(footer, 0)       # the footer keeps one row itself
+        _yield(inp, one_line)
         # Nested layouts converge over event-loop turns, not in one call: a
         # pass that moved the cap schedules one more, until the cap is stable
         # (bounded - never a loop that outlives the resize).

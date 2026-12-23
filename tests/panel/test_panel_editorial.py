@@ -821,6 +821,30 @@ def test_completion_keeps_real_usage_without_a_token_tab(make_panel):
         USAGE_SINK.clear()
 
 
+@pytest.mark.parametrize("scale,width,height", [(1.0, 340, 760), (2.0, 500, 908),
+                                               (2.0, 1500, 908), (2.0, 500, 1100)])
+def test_short_pane_keeps_a_reply_readable_under_a_receipt(make_panel, scale, width, height):
+    """A 500x908 pane at UI size 2 showed 24 px of chat above a 381 px prompt."""
+    panel = make_panel(scale, width, height)
+    line = panel._chat.fontMetrics().height()
+    preferred, at_rest = panel._input._user_h, panel._input.height()
+    panel._receipt_stamp.setText("1 made")
+    panel._receipt_source.setText("Checked against this turn's calls and the scene")
+    panel._receipt_stamp.show()
+    panel._receipt_source.show()
+    panel._show_turn_receipt(1)
+    settle()
+    assert panel._turn_receipt.isVisible()
+    assert panel._chat.height() >= 4 * line
+    # The prompt still takes a line of text, and Send stays inside the pane.
+    assert panel._input.viewport().height() >= panel._input.fontMetrics().height()
+    for widget in (panel._input, panel._send_btn, panel._inset_footer):
+        assert panel.rect().contains(box(widget, panel)), widget.objectName()
+    panel._hide_turn_receipt()
+    settle()
+    assert panel._input.height() == at_rest and panel._input._user_h == preferred
+
+
 def test_first_run_leaves_reading_room_and_retains_artist_height(make_panel):
     # The dock grows by exactly the full-width Render row (9/30), which comes out
     # of the transcript because the starting composer is pinned; the check is unchanged.

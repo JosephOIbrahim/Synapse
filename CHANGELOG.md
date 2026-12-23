@@ -10,6 +10,9 @@ The full version-by-version history and per-tool capability detail. The [README]
 - **Edges.** The margin on each side follows Houdini's UI size, as SideFX's own Python panels do.
   It was a fixed 30 pixels, which looked thin at large UI sizes. A narrow pane keeps the 30.
 - **One background.** The panel paints its own ground, so no lighter grey shows around the header.
+- **Short panes.** A reply stays readable when the pane is short or the text is large. The prompt box
+  gives up height first, then the buttons scroll. If you dragged the prompt box to a height, the buttons
+  scroll first, and your height comes back when there is room.
 - **Turn receipt.** Its text follows Houdini's interface size; it stayed small on large-text setups.
 
 ## v5.105.9 - Houdini 22.0.508, fewer false replies and steady layouts
