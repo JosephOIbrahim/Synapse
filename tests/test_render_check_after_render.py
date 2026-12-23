@@ -110,6 +110,17 @@ def test_no_line_without_a_worker_or_when_the_check_runs(worker_set, monkeypatch
     assert why_not(late, compute_receipt("houdini_render", late)) is None
 
 
+def test_a_render_with_no_worker_says_once_that_the_check_is_off(monkeypatch, tmp_path):
+    from synapse.panel import render_check
+    monkeypatch.delenv(ENV_VAR, raising=False)
+    monkeypatch.setenv("SYNAPSE_SIGHT_SETTINGS", str(tmp_path / "none.json"))
+    monkeypatch.setattr(render_check, "_said_off", False)
+    result = _render(tmp_path)
+    receipt = compute_receipt("houdini_render", result)
+    assert "firefly check is off" in why_not(result, receipt)
+    assert why_not(result, receipt) is None
+
+
 # ------------------------------------------------------------- running it
 
 
@@ -290,6 +301,9 @@ def test_the_answer_is_said_in_the_chat():
     text = "Fireflies: 181 possible, marked in a.fireflies.png (on the GPU)"
     done(panel, {**latest, "passed": True, "text": text})
     assert said == [text + "."]
+    done(panel, {**latest, "passed": True, "text": text, "sight": ("In the render: brighter.",)})
+    assert said[1:] == [text + ".", "In the render: brighter."]
+    del said[1:]
     done(panel, {**latest, "render": "r1", "passed": True, "text": text})     # an older render's
     assert len(said) == 1
     line = "Firefly check did not run: it reads EXR files only."

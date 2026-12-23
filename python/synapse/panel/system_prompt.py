@@ -376,6 +376,8 @@ def _format_scene_context(context: dict) -> str:
 
     lines.append(f"- Frame: {frame}")
     lines.append(f"- File: {hip}")
+    if context.get("picture"):
+        lines.append(f"- {context['picture']}")
 
     return "\n".join(lines)
 
@@ -426,6 +428,7 @@ def build_system_prompt(context: dict) -> str:
             selection (list) -- selected node paths
             frame    (int)  -- current frame number
             hip      (str)  -- hip file path or name
+            picture  (str)  -- what sight measured after the last change, or ""
 
     Returns:
         Complete system prompt string.

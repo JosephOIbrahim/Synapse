@@ -1,0 +1,197 @@
+"""The comparison's per-pixel part on the card, and its fall back to the CPU.
+
+There is no card here. ``FakeCuda`` stands in for ``cv2.cuda`` with the calls the module
+makes, built on CPU cv2 and NumPy: it checks the steps, the way cells are picked out of
+the filtered images, and every way to decline. It says nothing about a real device; the
+last test does, and skips without one.
+"""
+from __future__ import annotations
+
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+cv2 = pytest.importorskip("cv2")
+if not isinstance(getattr(cv2, "__version__", None), str) or not isinstance(getattr(np, "__version__", None), str):
+    pytest.skip("cv2 or numpy in sys.modules is not the real package", allow_module_level=True)
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "harness" / "vision" / "sight_bench"))
+try:
+    import scenes  # noqa: E402
+finally:
+    sys.path.pop(0)
+
+from retina import change_cuda, change_scan  # noqa: E402
+from retina.backend_cuda import CudaUnavailable  # noqa: E402
+
+
+class FakeMat:
+    def __init__(self, height, width, kind):
+        self.a = np.full((height, width) + ((3,) if kind == cv2.CV_32FC3 else ()), np.nan, np.float32)
+
+    def upload(self, a):
+        assert a.shape == self.a.shape and a.dtype == np.float32
+        self.a[...] = a
+
+    def download(self):
+        return self.a.copy()
+
+    def setTo(self, value):
+        self.a[...] = value[0]
+
+
+class FakeFilter:
+    def __init__(self, fn):
+        self.fn = fn
+
+    def apply(self, src, dst):
+        dst.a[...] = self.fn(src.a)
+
+
+class FakeCuda:
+    GpuMat = FakeMat
+    free = 8 * 2**30
+    devices = 1
+
+    def getCudaEnabledDeviceCount(self):
+        return self.devices
+
+    def DeviceInfo(self):
+        return types.SimpleNamespace(freeMemory=lambda: self.free)
+
+    def createSeparableLinearFilter(self, _s, _d, row, col, anchor, rowBorderMode, columnBorderMode):
+        assert rowBorderMode == columnBorderMode == cv2.BORDER_REPLICATE
+        return FakeFilter(lambda a: cv2.sepFilter2D(a, cv2.CV_32F, row, col, anchor=anchor,
+                                                    borderType=cv2.BORDER_REPLICATE))
+
+    def createMorphologyFilter(self, op, kind, kernel):
+        assert kind == cv2.CV_32F
+        # The device mirrors the picture at its border; the CPU code ignores the outside.
+        return FakeFilter(lambda a: cv2.morphologyEx(a, op, kernel, borderType=cv2.BORDER_REFLECT_101))
+
+    def split(self, src, dst):
+        for i, mat in enumerate(dst):
+            mat.a[...] = src.a[:, :, i]
+
+    def addWithScalar(self, a, s, dst):
+        dst.a[...] = a.a + np.float32(s[0])
+
+    def multiplyWithScalar(self, a, s, dst):
+        dst.a[...] = a.a * np.float32(s[0])
+
+    def divide(self, a, b, dst):
+        dst.a[...] = a.a / b.a
+
+    def max(self, a, b, dst):
+        dst.a[...] = np.maximum(a.a, b.a)
+
+    def log(self, a, dst):
+        dst.a[...] = np.log(a.a)
+
+    def resize(self, src, size, dst, fx, fy, how):
+        assert how == cv2.INTER_NEAREST and fx == fy == 0
+        w, h = size
+        ys = (np.arange(h) * (src.a.shape[0] / h)).astype(int)
+        xs = (np.arange(w) * (src.a.shape[1] / w)).astype(int)
+        dst.a[...] = src.a[np.ix_(ys, xs)]
+
+
+@pytest.fixture
+def card(monkeypatch):
+    def install(minimum=1, **attrs):
+        cuda = FakeCuda()
+        for name, value in attrs.items():
+            setattr(cuda, name, value)
+        monkeypatch.setattr(cv2, "cuda", cuda)
+        monkeypatch.setattr(change_cuda, "MIN_PIXELS", minimum)
+        return cuda
+
+    return install
+
+
+@pytest.fixture(scope="module")
+def pictures():
+    return (scenes.noisy(scenes.scene(480, 272), 1),
+            scenes.noisy(scenes.scene(480, 272, color=(0.15, 0.55, 0.2)), 2))
+
+
+@pytest.mark.parametrize("cell", [1, 2, 3, 4])
+def test_the_card_step_equals_the_cpu_one(card, pictures, cell):
+    card()
+    h, w = (272 // (4 * cell)) * 4 * cell, 480
+    before, after = (p[:h].copy() for p in pictures)
+    want = change_scan.pixel_step(np, cv2, before, after, cell)
+    got = change_cuda.pixel_step_cuda(np, cv2, before, after, cell)
+    assert got.keys() == want.keys()
+    for name in want:
+        assert got[name].shape == want[name].shape, name
+        assert np.all(np.abs(got[name] - want[name]) <= change_cuda.TOLERANCE * np.maximum(1, want[name])), name
+
+
+def test_a_large_render_uses_the_card_and_answers_the_same(card, monkeypatch):
+    card(minimum=change_cuda.MIN_PIXELS)
+    before = scenes.noisy(scenes.scene(1920, 1080), 1)
+    after = scenes.noisy(scenes.scene(1920, 1080, x=0.6), 2)
+    gpu = change_scan.compare([before], [after], mode="render")
+    cpu = change_scan.compare([before], [after], mode="render", backend="cpu")
+    assert (gpu["ran_on"], gpu["why_cpu"], cpu["ran_on"]) == ("gpu", "", "cpu")
+    for got in (gpu, cpu):
+        for key in ("ran_on", "why_cpu", "took_ms"):
+            got.pop(key)
+    assert gpu == cpu
+
+
+def raiser(exc):
+    def fn(*_args, **_kwargs):
+        raise exc
+
+    return fn
+
+
+@pytest.mark.parametrize("attrs, why", [
+    ({"minimum": 2_000_000}, "small picture"),
+    ({"devices": 0}, "no CUDA device"),
+    ({"free": 100 * 2**20}, "MB free"),
+    ({"divide": raiser(cv2.error("out of memory"))}, "out of memory"),
+    ({"divide": raiser(RuntimeError("surprise"))}, "RuntimeError: surprise"),
+    ({"log": lambda a, dst: dst.a.fill(0.0)}, "did not match"),
+    ({"resize": lambda s, size, d, *_: d.a.__setitem__(..., s.a[1::s.a.shape[0] // size[1], 1::s.a.shape[1] // size[0]])},
+     "did not match"),
+])
+def test_it_declines_with_a_reason_and_the_cpu_answers(card, attrs, why):
+    card(**attrs)
+    a, b = scenes.scene(1280, 720), scenes.scene(1280, 720, x=0.6)
+    if "resize" in attrs:       # the cell has to be over 1 for the card to resize
+        a, b = scenes.scene(1920, 1080), scenes.scene(1920, 1080, x=0.6)
+    got = change_scan.compare([a], [b], mode="render")
+    assert got["ran_on"] == "cpu" and why in got["why_cpu"], got["why_cpu"]
+    assert got["status"] == "changed"
+
+
+def test_a_missing_function_is_named(card, monkeypatch):
+    card()
+    monkeypatch.setattr(change_cuda, "_REQUIRED", change_cuda._REQUIRED + ("noSuchCall",))
+    with pytest.raises(CudaUnavailable, match="noSuchCall"):
+        change_cuda.pixel_step_cuda(np, cv2, np.ones((64, 64, 3), np.float32), np.ones((64, 64, 3), np.float32), 1)
+
+
+def test_viewport_pictures_never_try_the_card(monkeypatch):
+    monkeypatch.setattr(change_cuda, "pixel_step_cuda", raiser(AssertionError("tried the card")))
+    big = np.full((1500, 2000, 3), 0.18, np.float32)
+    got = change_scan.compare([big], [big], mode="viewport")
+    assert got["ran_on"] == "cpu" and got["status"] == "unchanged"
+
+
+def test_on_a_real_card():
+    from retina.backend_cuda import cuda_status
+
+    ok, why = cuda_status()
+    if not ok:
+        pytest.skip(f"no usable card: {why}")
+    before, after = scenes.scene(3840, 2160), scenes.scene(3840, 2160, x=0.6)
+    got = change_scan.compare([before], [after], mode="render")
+    assert got["ran_on"] == "gpu", got["why_cpu"]

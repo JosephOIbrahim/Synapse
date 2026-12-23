@@ -3,20 +3,20 @@
   "node": "NR-VG-RETINA-GUARDS",
   "spec": "docs/reviews/opencv51-gpu-g0-receipt-2026-11-07.md, section 11, Slice 1",
   "guard_file": "tests/test_retina_worker_boundary.py",
-  "guard_sha256": "fa935eea7dd5aa1934eb8fff6a814f5bf0380efbc8c79a172d2929bc7a194558",
+  "guard_sha256": "9d6d61c38b7c59dce536d7b78f8ebb11a32812bfab2bc47411dc4f24d8c6746c",
   "guard_tests": [
     "test_in_host_retina_modules_cannot_reach_a_backend",
     "test_retina_worker_tree_imports_no_hou",
     "test_host_payload_ships_no_new_retina_module"
   ],
-  "exported_commit": "641c24d8c1a1f71ee061c754f71140f898a14d93",
+  "exported_commit": "b32a5d8878f99f114fdf6eb2440b4782b9005bf6",
   "interpreter": {
     "implementation": "CPython",
-    "version": "3.12.10",
-    "sys_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
+    "version": "3.12.3",
+    "sys_version": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]"
   },
-  "pytest_version": "9.0.2",
-  "platform": "Windows-11",
+  "pytest_version": "9.2.0",
+  "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
   "commands": {
     "runner": "<python> harness/vision/retina_guards/run_mutations.py --scratch <scratch>  (cwd <repo>)",
     "export": "git -C <repo> archive --format=tar HEAD  (extracted into <export>; <repo>/tests/test_retina_worker_boundary.py copied over <export>/tests/test_retina_worker_boundary.py)",
@@ -25,7 +25,7 @@
   "guard_environment": {
     "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
     "PYTHONDONTWRITEBYTECODE": "1",
-    "PYTHONPATH": "<export>/python;<export>",
+    "PYTHONPATH": "<export>/python:<export>",
     "TEMP": "<scratch>/tmp",
     "TMP": "<scratch>/tmp",
     "SYNAPSE_LOG_DIR": "<scratch>/tmp",
@@ -44,7 +44,7 @@
     "test_retina_worker_tree_imports_no_hou": "passed",
     "test_host_payload_ships_no_new_retina_module": "passed"
   },
-  "unmutated_summary": "3 passed, 1 warning",
+  "unmutated_summary": "3 passed",
   "mutations": [
     {
       "id": "t0_imports_t1",
@@ -67,7 +67,7 @@
         "test_retina_worker_tree_imports_no_hou": "passed",
         "test_host_payload_ships_no_new_retina_module": "passed"
       },
-      "summary": "1 failed, 2 passed, 1 warning",
+      "summary": "1 failed, 2 passed",
       "failure": "AssertionError: in-host RETINA import closure breached: retina/t0.py:420 reaches retina.t1, outside the in-host set",
       "restored_byte_identical": true
     },
@@ -93,7 +93,7 @@
         "test_retina_worker_tree_imports_no_hou": "passed",
         "test_host_payload_ships_no_new_retina_module": "passed"
       },
-      "summary": "1 failed, 2 passed, 1 warning",
+      "summary": "1 failed, 2 passed",
       "failure": "AssertionError: in-host RETINA import closure breached: retina/t0.py:421 dynamic import or exec surface .import_module",
       "restored_byte_identical": true
     },
@@ -118,7 +118,7 @@
         "test_retina_worker_tree_imports_no_hou": "failed",
         "test_host_payload_ships_no_new_retina_module": "passed"
       },
-      "summary": "1 failed, 2 passed, 1 warning",
+      "summary": "1 failed, 2 passed",
       "failure": "AssertionError: retina/ imports hou: retina/t1.py:104 import hou",
       "restored_byte_identical": true
     },
@@ -143,7 +143,7 @@
         "test_retina_worker_tree_imports_no_hou": "passed",
         "test_host_payload_ships_no_new_retina_module": "failed"
       },
-      "summary": "1 failed, 2 passed, 1 warning",
+      "summary": "1 failed, 2 passed",
       "failure": "AssertionError: host payload retina/ allowlist breached: RUNTIME_FILES retina/ entries changed: added ['retina/backend_opencl.py'], removed []",
       "restored_byte_identical": true
     }

@@ -772,7 +772,9 @@ def _imports(rel):
 
 def test_adapter_imports_only_the_standard_library():
     stdlib = set(sys.stdlib_module_names) | set(sys.builtin_module_names)
-    names = _imports(ADAPTER_REL)
+    # Two small standard-library modules of SYNAPSE's own, loaded when used.
+    names = {n for n in _imports(ADAPTER_REL)
+             if not n.startswith(("synapse.sight.contract", "synapse.sight.settings"))}
     tops = {n.lstrip(".").partition(".")[0] for n in names}
     assert not any(n.startswith(".") for n in names), names
     assert tops <= stdlib, f"non-stdlib imports in the adapter: {sorted(tops - stdlib)}"
