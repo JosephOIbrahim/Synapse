@@ -7,6 +7,8 @@ The full version-by-version history and per-tool capability detail. The [README]
 - **Full width.** The header, chat, turn receipt, prompt and navigation span the whole pane at any
   width and still share both edges. 5.105.9 held them in one centred column, so a wide pane showed
   empty bands. A line of reply text still wraps at a readable length and starts at the left edge.
+- **Edges.** The margin on each side follows Houdini's UI size, as SideFX's own Python panels do.
+  It was a fixed 30 pixels, which looked thin at large UI sizes. A narrow pane keeps the 30.
 - **One background.** The panel paints its own ground, so no lighter grey shows around the header.
 - **Turn receipt.** Its text follows Houdini's interface size; it stayed small on large-text setups.
 

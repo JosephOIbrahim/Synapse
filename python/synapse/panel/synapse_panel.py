@@ -2339,7 +2339,11 @@ class SynapsePanel(QtWidgets.QWidget):
         """
         if not hasattr(self, "_overflow_btn"):
             return
-        available = max(t.SPACE_48, self.width() - 2 * t.GUTTER)
+        inset = rhythm.edge_inset(self.width(), self._chrome_scale)
+        if self.property("rhythm_inset") != inset:
+            rhythm.fit_edges(self, inset)
+            qss.fit_header_line(self._region_cache["_build_rail"], inset)
+        available = max(t.SPACE_48, self.width() - 2 * inset)
         self._fit_receipt(available)
         label = self._author_lbl
         full = self._author_display_label()

@@ -599,6 +599,12 @@ def sweep_a_style(widget, name, color=None):
     widget.update()
 
 
+def fit_header_line(header, inset):
+    """The header's hairline is a border, so its inset is a style margin."""
+    header.setStyleSheet(
+        "QWidget#DsHeader {{ margin-left: {0}px; margin-right: {0}px; }}".format(inset))
+
+
 def install_sweep_a_root(root):
     """The alternate chat entry has no compositor; install the same authority."""
     from . import rhythm

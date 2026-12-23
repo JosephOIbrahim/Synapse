@@ -92,9 +92,11 @@ def _apply_type(widget, role):
     widget.setFont(font)
 
 
-def apply_layout_margins(layout, role, density="standard", edge=None):
+def apply_layout_margins(layout, role, density="standard", edge=None, inset=None):
     """Use the shared role margins for both widget-owned and nested layouts."""
     margins = _MARGINS.get(role, (0, 0, 0, 0))
+    if inset and role == "shell":
+        margins = (inset, margins[1], inset, margins[3])
     if edge == "top" and role in _EDGE_TOP:
         margins = (margins[0], tokens.gap(_EDGE_TOP[role], density),
                    margins[2], margins[3])
@@ -102,6 +104,36 @@ def apply_layout_margins(layout, role, density="standard", edge=None):
         margins = (margins[0], margins[1], margins[2],
                    tokens.gap(_EDGE_TOP[role], density))
     layout.setContentsMargins(*margins)
+
+
+def edge_inset(width, scale):
+    """Space between the pane's edge and the panel's content, in px.
+
+    SideFX's own Python panels (Houdini 22.0.508) write margins at the Normal UI
+    size and multiply them by the UI size, and they use one inset per surface.
+    GUTTER follows the same rule here. A pane too narrow for the full inset
+    keeps the unscaled one, so large text does not lose its line to margins.
+    """
+    full = tokens.scaled(tokens.GUTTER, scale)
+    return min(full, max(tokens.GUTTER, int(width) // 20))
+
+
+def fit_edges(root, inset):
+    """Give every shell under ``root`` the same left and right inset.
+
+    The value stays on the root, so a later ``apply`` (a recompose) keeps it.
+    """
+    if root.property("rhythm_inset") == inset:
+        return
+    root.setProperty("rhythm_inset", inset)
+    stack = [root]
+    while stack:
+        widget = stack.pop()
+        stack.extend(widget.children())
+        if widget.property("rhythm_role") != "shell" or widget.layout() is None:
+            continue
+        margins = widget.layout().contentsMargins()
+        widget.layout().setContentsMargins(inset, margins.top(), inset, margins.bottom())
 
 
 def model_picker_layout(outer, footer, scale, title, current):
@@ -128,6 +160,8 @@ def apply(root, density="standard"):
         _warn_once("density", density)
         density = "standard"
     applied = 0
+    root_prop = getattr(root, "property", None)
+    inset = root_prop("rhythm_inset") if callable(root_prop) else None
     stack = [root]
     while stack:
         widget = stack.pop()
@@ -150,7 +184,7 @@ def apply(root, density="standard"):
             layout.setSpacing(tokens.gap(ROLE_GAPS[role], level))
             # J5: the top-edge condition is the owner's, not the role's; the
             # value is the role table's, scaled like every other gap.
-            apply_layout_margins(layout, role, level, prop("rhythm_edge"))
+            apply_layout_margins(layout, role, level, prop("rhythm_edge"), inset)
             applied += 1
         else:
             # bc-wave BC-3: a marked item VIEW (a QListView - no layout of

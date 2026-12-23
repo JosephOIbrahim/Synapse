@@ -18,7 +18,7 @@ from PySide6 import QtCore, QtGui
 if not isinstance(QtWidgets.QApplication, type):
     pytest.skip("Real Qt required, not a mock QApplication", allow_module_level=True)
 
-from synapse.panel.designsystem import qss, tokens as t
+from synapse.panel.designsystem import qss, rhythm, tokens as t
 from synapse.panel.synapse_panel import SynapsePanel
 
 
@@ -122,6 +122,39 @@ def test_the_receipt_follows_the_host_text_size(width, monkeypatch):
         assert note[1] <= width - t.GUTTER
         assert widget.width() == width
         assert not widget._receipt_history.geometry().intersects(widget._receipt_stamp.geometry())
+    finally:
+        widget.close()
+        widget.deleteLater()
+
+
+def test_the_edge_follows_the_ui_size_and_a_narrow_pane_keeps_its_room():
+    assert [rhythm.edge_inset(w, 1.0) for w in (340, 900, 2560)] == [t.GUTTER] * 3
+    assert [rhythm.edge_inset(w, 2.0) for w in (340, 900, 1497, 2560)] == [
+        t.GUTTER, 45, 2 * t.GUTTER, 2 * t.GUTTER]
+
+
+def test_every_part_and_the_header_line_move_with_the_edge(monkeypatch):
+    monkeypatch.setattr(SynapsePanel, "_host_font_scale", lambda self: 2.0)
+    widget = SynapsePanel()
+    try:
+        widget.show()
+        for width in (1497, 340, 900, 1497):
+            settle(widget, width)
+            inset = rhythm.edge_inset(width, 2.0)
+            for part in (widget._chat, widget._input, widget._composer_hints, widget._inset_footer):
+                assert edges(part, widget) == (inset, width - inset), (width, part.objectName())
+            assert edges(widget._author_lbl, widget)[1] == width - inset
+        # The hairline under the header starts and stops at the same inset.
+        header = widget._region_cache["_build_rail"]
+        image = widget.grab().toImage()
+        y = header.mapTo(widget, QtCore.QPoint(0, header.height() - 1)).y()
+        ground = QtGui.QColor(t.PANEL).name()
+        line = [x for x in range(1497) if image.pixelColor(x, y).name() != ground]
+        assert (line[0], line[-1]) == (60, 1497 - 60 - 1)
+        # A recompose reapplies the role margins; the inset must survive it.
+        rhythm.apply(widget)
+        settle(widget, 1497)
+        assert edges(widget._chat, widget) == (60, 1497 - 60)
     finally:
         widget.close()
         widget.deleteLater()
