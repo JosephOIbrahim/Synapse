@@ -10,7 +10,8 @@ Checked with stand-in scenes only. Not yet run in Houdini or with a local model.
   the reply still called itself complete. It now reads every level, locked assets included, and says what
   it did not reach.
 - **Materials.** With a material open, SYNAPSE gets its wiring: which node feeds which input. It also reports
-  faults Houdini does not flag: a missing texture file, a data map read as sRGB, a normal map with no normal
+  faults Houdini does not flag: a missing texture file, a data map read as sRGB (or left on automatic
+  in an 8-bit file), a normal map with no normal
   map node, a bypassed node in the chain, and nodes that never reach the output.
 - **Find.** A node can be found by name or type at any depth.
 - **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step. Every

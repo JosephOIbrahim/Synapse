@@ -35,8 +35,18 @@ _NOT_A_DISK_PATH = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]+:")   # op:, opdef:, ht
 
 #: Inputs that carry data, never a colour seen by eye.
 _DATA_INPUT = re.compile(r"rough|metal|normal|displace|bump|anisotropy|height", re.IGNORECASE)
-_COLOUR_SPACE_PARMS = ("filecolorspace", "colorspace")
-_DISPLAY_ENCODED = re.compile(r"^(srgb_|g22_|g18_|rec709_display)", re.IGNORECASE)
+#: Checked against rag/catalog/h22.0.508/Vop.json. A triplanar has one per file.
+_COLOUR_SPACE_PARMS = ("filecolorspace", "colorspace", "sourceColorSpace", "srcColorSpace",
+                       "srccolorspace", "filexcolorspace", "fileycolorspace", "filezcolorspace")
+_DISPLAY_ENCODED = re.compile(r"^(srgb$|srgb_|g22_|g18_|rec709_display)", re.IGNORECASE)
+#: MaterialX readers whose default signature is a colour. Left with no colour
+#: space, an 8-bit file is usually taken for sRGB. The other readers' automatic
+#: setting depends on the file's channels, which are not read, so nothing is
+#: said about them; a float or vector signature is not converted.
+_COLOUR_READER = re.compile(
+    r"^mtlx(image|tiledimage|hextiledimage|latlongimage|gltf_colorimage|triplanarprojection)$")
+_EIGHT_BIT = re.compile(r"\.(png|jpe?g|tga|bmp|gif)$", re.IGNORECASE)
+_COLOUR_SIGNATURE = ("", "default", "color3", "color4")
 
 _OUTPUT_TYPES = frozenset({"suboutput", "collect", "mtlxsurfacematerial"})
 _CONNECTOR = "subnetconnector"
@@ -203,15 +213,47 @@ def texture_paths(node: Any) -> List[str]:
 # Faults without an error
 # ---------------------------------------------------------------------------
 
-def _colour_space(node: Any) -> str:
+def colour_spaces(node: Any) -> Dict[str, str]:
+    """Each colour-space parameter of a texture node and what it is set to. One
+    held by an expression is left out: nothing is known about it."""
+    out: Dict[str, str] = {}
     for name in _COLOUR_SPACE_PARMS:
         try:
             parm = node.parm(name)
-            if parm is not None:
-                return "" if _expression(parm) else str(parm.evalAsString())
+            if parm is not None and not _expression(parm):
+                out[name] = str(parm.evalAsString())
         except Exception as exc:  # noqa: BLE001
             _log.debug("shader_read: colour space: %s", exc)
-    return ""
+    return out
+
+
+def _reads_as_colour(node: Any) -> bool:
+    if not _COLOUR_READER.match(_type(node)):
+        return False
+    try:
+        parm = node.parm("signature")
+        return parm is None or str(parm.rawValue()) in _COLOUR_SIGNATURE
+    except Exception as exc:  # noqa: BLE001 -- unreadable: claim nothing
+        _log.debug("shader_read: signature: %s", exc)
+        return False
+
+
+def not_raw(node: Any, ends_in: Iterable[str]) -> Tuple[List[str], str]:
+    """``(colour-space parameters to set to Raw, what is wrong)`` for a texture
+    that only feeds data inputs, else ``([], "")``."""
+    ends_in = sorted(ends_in)
+    if not ends_in or not all(_DATA_INPUT.search(name) for name in ends_in):
+        return [], ""
+    spaces = colour_spaces(node)
+    data = "it only feeds data (%s)" % ", ".join(ends_in)
+    wrong = [name for name, space in spaces.items() if _DISPLAY_ENCODED.match(space)]
+    if wrong:
+        return wrong, "read as %s, but %s, which should be Raw" % (spaces[wrong[0]], data)
+    loose = [name for name, space in spaces.items() if not space]
+    if loose and _reads_as_colour(node) and any(_EIGHT_BIT.search(t) for t in texture_paths(node)):
+        return loose, ("colour space is automatic, which usually reads an 8-bit colour file "
+                       "as sRGB, but %s, which should be Raw" % data)
+    return [], ""
 
 
 def checks(children: Iterable[Any], disk: Disk) -> List[Tuple[Any, str]]:
@@ -251,11 +293,9 @@ def checks(children: Iterable[Any], disk: Disk) -> List[Tuple[Any, str]]:
         if not _TEXTURE_TYPE.match(_type(node)):
             continue
         ends_in = _final_inputs(path, feeds)
-        space = _colour_space(node)
-        if (_DISPLAY_ENCODED.match(space) and ends_in
-                and all(_DATA_INPUT.search(name) for name in ends_in)):
-            found.append((node, "read as %s, but it only feeds data (%s), which should be Raw"
-                          % (space, ", ".join(sorted(ends_in)))))
+        _parms, wrong = not_raw(node, ends_in)
+        if wrong:
+            found.append((node, wrong))
         if "normal" not in _type(node):
             for name, target in feeds.get(path, ()):
                 # A normal-map node takes its texture on "in"; this is a surface's own input.

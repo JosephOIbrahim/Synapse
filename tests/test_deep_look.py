@@ -326,6 +326,38 @@ def test_a_texture_that_also_feeds_colour_is_not_called_wrong():
     assert shader_read.checks([img, std], shader_read.Disk()) == []
 
 
+def _colour_facts(kind, parms, into="specular_roughness"):
+    tex = vop("tex", kind, parms=parms)
+    std = vop("std", "mtlxstandard_surface", material=True).wire(into, tex)
+    vop("m", "subnet", children=[tex, std])
+    return [fact for _node, fact in shader_read.checks([tex, std], shader_read.Disk())]
+
+
+@pytest.mark.parametrize("kind,parms", [
+    ("mtlximage", {"file": "rough.png", "filecolorspace": ""}),
+    ("mtlxtiledimage", {"file": "rough.<UDIM>.JPG", "filecolorspace": "", "signature": "default"}),
+    ("mtlxtriplanarprojection", {"filex": "rough.png", "filexcolorspace": "srgb_texture"}),
+    ("usduvtexture::2.0", {"file": "rough.png", "sourceColorSpace": "sRGB"}),
+    ("kma_hextiled_texture", {"filename": "rough.exr", "sourceColorSpace": "sRGB"}),
+])
+def test_a_data_map_read_as_colour_is_caught_on_every_kind_of_texture(kind, parms):
+    facts = _colour_facts(kind, parms)
+    assert len(facts) == 1 and "should be Raw" in facts[0]
+
+
+@pytest.mark.parametrize("kind,parms,into", [
+    ("mtlximage", {"file": "rough.png", "filecolorspace": "Raw"}, "specular_roughness"),
+    ("mtlximage", {"file": "rough.exr", "filecolorspace": ""}, "specular_roughness"),
+    ("mtlximage", {"file": "rough.png", "filecolorspace": "", "signature": "float"}, "specular_roughness"),
+    ("mtlximage", {"file": "col.png", "filecolorspace": ""}, "base_color"),
+    ("mtlxgltf_image", {"file": "rough.png", "filecolorspace": ""}, "specular_roughness"),   # float by default
+    ("usduvtexture::2.0", {"file": "rough.png", "sourceColorSpace": "auto"}, "specular_roughness"),
+    ("mtlximage", {"file": "rough.png", "filecolorspace": "`chs('../cs')`"}, "specular_roughness"),
+])
+def test_a_colour_space_that_may_be_right_is_left_alone(kind, parms, into):
+    assert _colour_facts(kind, parms, into) == []
+
+
 # -- textures on disk --------------------------------------------------------
 
 def test_paths_the_disk_cannot_settle_are_not_called_missing():
@@ -370,6 +402,6 @@ def test_an_expression_is_shown_and_never_evaluated(monkeypatch):
     monkeypatch.setattr(_Parm, "evalAsString", lambda self: ran.append(self.value) or str(self.value))
     img = vop("tex", "mtlximage", parms={"file": 'hou.node("/obj/a").cook()', "filecolorspace": "`chs('../space')`"})
     assert shader_read.texture_paths(img) == []
-    assert shader_read._colour_space(img) == ""
+    assert shader_read.colour_spaces(img) == {}
     assert "file=hou.node" in " ".join(shader_read._changed(img))
     assert ran == []
