@@ -1287,6 +1287,11 @@ class ClaudeWorker(QThread):
                         _note = _claims(completed, ledger)
                         if _note:
                             _emit_token(_note)
+                    _menus = getattr(self, "_check_claimed_entries", None)
+                    if callable(_menus):
+                        _note = _menus(completed)
+                        if _note:
+                            _emit_token(_note)
                     _started = getattr(self, "_starting_brightness", None)
                     if callable(_started):
                         _line = _started(completed)
@@ -1783,6 +1788,21 @@ class ClaudeWorker(QThread):
             ledger["claim_check_failed"] = True
             return self._CLAIM_CHECK_FAILED
         return None
+
+    def _check_claimed_entries(self, completed):
+        """The line for a reply that names a menu entry the node isn't on
+        (panel/menu_claims.py), or "". Never raises."""
+        try:
+            from synapse.panel.menu_claims import note
+            scope = getattr(self, "_request_scope", None)
+            paths = list(scope.created()) if scope is not None else []
+            paths += [e.get("node") for e in getattr(self, "_turn_edits", None) or ()]
+            text = "\n".join(str(b.get("text") or "") for b in completed or ()
+                             if isinstance(b, dict) and b.get("type") == "text")
+            return note(text, [p for p in dict.fromkeys(paths) if isinstance(p, str)])
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.warning("the reply's menu settings were not checked", exc_info=True)
+            return ""
 
     def _starting_brightness(self, completed):
         """The line that names a new light's starting Exposure when the reply

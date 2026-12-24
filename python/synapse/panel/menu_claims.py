@@ -1,0 +1,110 @@
+"""Does a reply name a menu entry that the node isn't on?
+
+"The cap and collar are polygon type" while both tubes were still primitives,
+"an XY plane" while the grid lay in YZ: no number is wrong, so the checks in
+``claim_check`` had nothing to compare. This reads the menus of the nodes this
+request made or changed, and compares the entry the reply names with the one
+the node holds.
+
+A false note costs the artist's trust in the true ones, so an entry counts as
+named only with the menu's own words beside it ("polygon type", "orientation
+is YZ") or when it has a name of two words that means nothing else ("XY
+plane"), and only in a sentence that states how things are.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, Iterable, List, Optional
+
+#: Nodes read after one turn, and notes shown.
+MOST_NODES, MOST_NOTES = 40, 4
+#: A longer menu is a list of names (materials, files), not a setting.
+_LONGEST_MENU = 12
+_NOT_STATED = re.compile(r"\b(?:not|no|never|if|would|could|should|can|may|might|instead|from|was|were|"
+                         r"want|options?|choices?|or|unless|rather)\b|n't\b", re.I)
+
+
+def read(hou: Any, paths: Iterable[str]) -> List[Dict[str, Any]]:
+    """The menus of these nodes: ``{node, label, entries, held}``. Main thread."""
+    from synapse.server.parm_write import _menu
+    out = []
+    for path in list(paths)[:MOST_NODES]:
+        node = hou.node(path)
+        for parm in node.parms() if node is not None else ():
+            template = parm.parmTemplate()
+            if getattr(template.type(), "name", lambda: "")() != "Menu" or not template.menuItems():
+                continue
+            entries = _menu(parm)
+            if 2 <= len(entries) <= _LONGEST_MENU:
+                out.append({"node": path, "label": template.label(), "entries": entries,
+                            "held": parm.evalAsString()})
+    return out
+
+
+def _words(text: str) -> str:
+    return " ".join(re.sub(r"[_\W]+", " ", text).lower().split())
+
+
+def _patterns(menu, entry) -> tuple:
+    """How a sentence names this entry about this menu: "orientation is YZ",
+    then "polygon type" and "XY plane". Empty when it can't."""
+    token, label = (_words(part) for part in entry)
+    about = _words(menu["label"])
+    if not label or not about:
+        return ()
+    word = "(?:%s)" % "|".join(sorted({re.escape(w) for w in (label, token) if w}, key=len, reverse=True))
+    before = [word + r" (?:%s|%s)" % (re.escape(about), re.escape(about.split()[-1]))]
+    parts = label.split()
+    if len(parts) > 1 and min(map(len, parts)) > 1:
+        before.append(re.escape(label))
+    return (r"\b%s (?:(?:is|are|now|set|to|as|of) )*%s\b" % (re.escape(about), word),
+            r"\b(?:%s)\b" % "|".join(before))
+
+
+def _claimed(sentence: str, menu) -> List[tuple]:
+    """The entries of ``menu`` the sentence names, longest first: "polygon soup"
+    is not "polygon". In "Primitive Type is Polygon" the menu's own name holds
+    an entry's word, so the plain form is read first and settles it."""
+    patterns = [(entry, _patterns(menu, entry)) for entry in menu["entries"]]
+    for form in (0, 1):
+        found = []
+        for entry, ways in patterns:
+            hit = re.search(ways[form], sentence) if ways else None
+            if hit:
+                found.append((hit.end() - hit.start(), entry))
+        if found:
+            return [entry for _length, entry in sorted(found, key=lambda f: -f[0])]
+    return []
+
+
+def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
+    """One sentence for each menu entry the reply names and the node isn't on."""
+    from synapse.panel.change_claims import _plain
+    out: List[str] = []
+    for raw in re.split(r"(?<=[.!?;])\s+|\n+", _plain(text or "")):
+        if raw.rstrip().endswith("?") or _NOT_STATED.search(raw):
+            continue
+        sentence = _words(raw)
+        named = [m for m in menus if re.search(r"\b%s\b" % re.escape(_words(m["node"].rsplit("/", 1)[-1])), sentence)]
+        for menu in named or menus:
+            # Without a name the sentence has to fit one node only.
+            if not named and sum(m["entries"] == menu["entries"] for m in menus) > 1:
+                continue
+            said = _claimed(sentence, menu)
+            held = next((e for e in menu["entries"] if e[0] == menu["held"]), None)
+            if not said or held is None or held in said:
+                continue
+            line = "%s on %s is %s, not %s" % (menu["label"], menu["node"], held[1] or held[0], said[0][1] or said[0][0])
+            if line not in out:
+                out.append(line)
+    return out[:MOST_NOTES]
+
+
+def note(text: str, paths: List[str]) -> str:
+    """The lines to show under the reply, or "". Reads the scene on the main thread."""
+    if not text or not paths:
+        return ""
+    import hou
+    from synapse.server.main_thread import run_on_main
+    lines = wrong(text, run_on_main(lambda: read(hou, paths), label="panel:menu_claims"))
+    return "".join("\n\nCheck: %s." % line for line in lines)

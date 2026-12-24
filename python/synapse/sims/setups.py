@@ -10,6 +10,7 @@ import logging
 from typing import Any, Dict
 
 from . import h22_recipes as recipes
+from ..server.node_placement import arrange_children, place_node
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +36,8 @@ def make(which: str, hou: Any) -> Dict[str, Any]:
             shown = hou.node(cache["cache_node"])
             shown.setDisplayFlag(True)
             shown.setRenderFlag(True)
-            home.layoutChildren()
-            home.moveToGoodPosition()
+            arrange_children(home)
+            place_node(home)
         except Exception:
             home.destroy()
             raise

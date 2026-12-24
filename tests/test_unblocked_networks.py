@@ -140,9 +140,7 @@ def test_request_record_covers_created_nodes_and_their_insides():
 
 def test_created_paths_read_only_known_result_shapes():
     rs = request_scope.created_paths_from_result
-    assert rs("houdini_create_node", {"path": "/stage/m", "shader_path": "/stage/m/s",
-                                      "uv_reader_path": "/stage/m/uv"}) == [
-        "/stage/m", "/stage/m/s", "/stage/m/uv"]
+    assert rs("houdini_create_node", {"path": "/stage/m", "type": "null"}) == ["/stage/m"]
     assert rs("synapse_solaris_build_graph",
               {"nodes_created": [{"path": "/stage/a"}, "/stage/b", {"x": 1}]}) == [
         "/stage/a", "/stage/b"]

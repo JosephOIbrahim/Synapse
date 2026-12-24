@@ -176,26 +176,6 @@ def test_create_node_enters_exactly_one_group(env):
     assert result["undo"]["label"] == rec.groups[0]
 
 
-def test_create_materiallibrary_scaffold_shares_one_group(env):
-    """The MaterialX auto-populate (extra createNodes + parm sets) must live in
-    the SAME single group as the parent create — one Ctrl+Z undoes it all."""
-    handler, hou_mock, rec = env
-    parent = _MockNode(rec, "/stage", "stage", "stage")
-    hou_mock.node = MagicMock(return_value=parent)
-
-    result = handler._handle_create_node(
-        {"parent": "/stage", "type": "materiallibrary", "name": "matlib1"}
-    )
-
-    assert rec.groups == ["synapse_node_create"]  # exactly one, not one-per-child
-    assert rec.depth == 0
-    ops = [op for op, _ in rec.mutations]
-    assert ops.count("createNode") >= 3  # matlib + shader + uv_reader
-    assert ops.count("setPosition") == 3  # the library, then both scaffold nodes
-    assert all(depth == 1 for _op, depth in rec.mutations)
-    assert result["materialx_ready"] is True
-
-
 # ── delete_node ────────────────────────────────────────────────────
 
 def test_delete_node_enters_exactly_one_group(env):

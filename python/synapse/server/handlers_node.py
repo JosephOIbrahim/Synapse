@@ -19,12 +19,12 @@ except ImportError:
 import logging
 
 from ..core.aliases import resolve_param, resolve_param_with_default
-from ..core.mtlx_types import MTLX_STANDARD_SURFACE, MTLX_GEOMPROPVALUE
+from ..core.mtlx_types import MTLX_STANDARD_SURFACE
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
 from ..core import request_scope
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
 from . import locked_hda, wiring
-from .node_placement import arrange_children, place_node, placed_here, replace_after_connect
+from .node_placement import place_node, placed_here, replace_after_connect
 
 _log = logging.getLogger(__name__)
 
@@ -195,41 +195,12 @@ class NodeHandlerMixin:
                     result["type_requested"] = node_type
                     result["note"] = resolution_note(node_type, created_type)
 
-                # Auto-populate materiallibrary with MaterialX shader nodes.
-                # Professional VFX artists expect a materiallibrary to contain
-                # a ready-to-use MaterialX standard surface shader — creating
-                # an empty materiallibrary is never useful.
-                if created_type in ("materiallibrary",):
-                    try:
-                        new_node.cook(force=True)
-                        mat_name = new_node.name()
-                        shader = new_node.createNode(
-                            MTLX_STANDARD_SURFACE, mat_name
-                        )
-                        if shader is not None:
-                            # Create UV coordinate reader (shared across textures)
-                            uv_node = new_node.createNode(
-                                MTLX_GEOMPROPVALUE, "uv_reader"
-                            )
-                            if uv_node:
-                                sig_parm = uv_node.parm("signature")
-                                if sig_parm:
-                                    sig_parm.set("vector2")
-                                prop_parm = uv_node.parm("geomprop")
-                                if prop_parm:
-                                    prop_parm.set("st")
-                            arrange_children(new_node)
-                            result["shader_path"] = shader.path()
-                            result["shader_type"] = MTLX_STANDARD_SURFACE
-                            if uv_node:
-                                result["uv_reader_path"] = uv_node.path()
-                            result["materialx_ready"] = True
-                    except Exception as exc:
-                        _log.warning(
-                            "Auto-populate materiallibrary with MaterialX failed: %s",
-                            exc,
-                        )
-                        result["materialx_ready"] = False
+                if created_type == "materiallibrary":
+                    # Nothing is put inside: an extra shader would be a material
+                    # nobody asked for on the artist's stage.
+                    result["contents"] = (
+                        "Empty. For a material, create a %s node in it, named as the material."
+                        % MTLX_STANDARD_SURFACE)
 
                 # Track node in session (logging handled by generic executor in handle())
                 bridge = self._get_bridge()  # type: ignore[attr-defined]

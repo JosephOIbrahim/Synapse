@@ -34,6 +34,11 @@ _RELATIVE = re.compile(r"\b(?:by|double|triple|twice|half|times)\b|\d[x%]|(?<!\w
 _NUMBER = r"(?<![\w.+-])-?\d+(?:\.\d+)?(?!\w|\.\d|[ -]+stops?\b)"
 _TO_VALUE = re.compile(r"\b(?:to|at) " + _NUMBER)
 _BARE_NUMBER = re.compile(_NUMBER)
+# "a key light, exposure 3.5": a value, unless the sentence moves the light from where it is.
+_EXPOSURE_IS = re.compile(r"\bexposure(?:\s*[:=]|\s+(?:of|is|value))?\s*" + _NUMBER
+                          + r"(?!\s+(?:up|down|more|less|higher|lower)\b)")
+_MOVES = re.compile(r"\b(?:raise|lower|increase|decrease|reduce|bump|boost|turn|push|pull|adjust|change|"
+                    r"double|triple|twice|half|times)\b|\bby " + _NUMBER)
 _SET = re.compile(r"\bset\b")
 _REPEAT = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
@@ -75,6 +80,8 @@ def _question(text):
 
 
 def _stated_value(text):
+    if _EXPOSURE_IS.search(text) and not _MOVES.search(text) and not _COMPARATIVE.search(text):
+        return True
     # The value and the relevant word may occur anywhere in the same message.
     if _RELATIVE.search(text) or _COMPARATIVE.search(text) or _DIRECTION.search(text):
         return False

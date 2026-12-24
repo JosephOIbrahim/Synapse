@@ -34,6 +34,13 @@ def _keep_qt_core_loaded():
     pytest.param("The standby light's exposure goes to 1.25.", True, id="standby"),
     pytest.param("The backup light's exposure goes to 0.6.", True, id="backup"),
     pytest.param("Hair light exposure to 2x.", False, id="multiplier"),
+    pytest.param("Add a light by the door, 2x2, exposure 3.5.", True, id="new-light"),
+    pytest.param("Add a key light with an exposure of 3.5 aimed down at the table.", True, id="of"),
+    pytest.param("Add a fill, exposure: -1", True, id="colon"),
+    pytest.param("Raise the key exposure 0.5.", False, id="raise-bare"),
+    pytest.param("Hair light exposure 1 down.", False, id="bare-down"),
+    pytest.param("Hair light exposure 2 stops.", False, id="bare-stops"),
+    pytest.param("Hair light exposure 2x.", False, id="bare-multiplier"),
 ])
 def test_exposure_send(text, passes):
     panel, connection, _ = fixture_panel()

@@ -325,8 +325,8 @@ class TestMaterialLibraryAutoPopulate:
         parent.createNode.return_value = new_node
         return parent, new_node, shader_node, uv_node
 
-    def test_materiallibrary_creates_shader(self, mock_env):
-        """Creating a materiallibrary should auto-create mtlxstandard_surface."""
+    def test_materiallibrary_stays_empty(self, mock_env):
+        """No material nobody asked for: the receipt says how to add one (5.108)."""
         from synapse.server.handlers_node import NodeHandlerMixin
 
         parent, matlib, shader, uv = self._make_parent_node()
@@ -342,14 +342,8 @@ class TestMaterialLibraryAutoPopulate:
                 "name": "matlib1",
             })
 
-        assert result["materialx_ready"] is True
-        assert result["shader_path"] == "/stage/matlib1/matlib1_shader"
-        assert result["shader_type"] == "mtlxstandard_surface"
-        assert result["uv_reader_path"] == "/stage/matlib1/uv_reader"
-
-        # Verify the shader was created inside the matlib
-        matlib.createNode.assert_any_call("mtlxstandard_surface", "matlib1")
-        matlib.createNode.assert_any_call("mtlxgeompropvalue", "uv_reader")
+        matlib.createNode.assert_not_called()
+        assert "shader_path" not in result and "mtlxstandard_surface" in result["contents"]
 
     def test_non_materiallibrary_no_auto_populate(self, mock_env):
         """Creating a non-materiallibrary node should NOT auto-populate."""
@@ -377,23 +371,3 @@ class TestMaterialLibraryAutoPopulate:
         assert "shader_path" not in result
         # No createNode calls on the child node itself
         new_node.createNode.assert_not_called()
-
-    def test_materiallibrary_uv_reader_configured(self, mock_env):
-        """UV reader should be set to vector2 signature and 'st' geomprop."""
-        from synapse.server.handlers_node import NodeHandlerMixin
-
-        parent, matlib, shader, uv = self._make_parent_node()
-
-        with patch.object(_mock_hou, "node", create=True, return_value=parent):
-            handler = type("H", (NodeHandlerMixin,), {
-                "_get_bridge": lambda self: MagicMock(get_session=lambda sid: None),
-                "_session_id": None,
-            })()
-            handler._handle_create_node({
-                "parent": "/stage",
-                "type": "materiallibrary",
-            })
-
-        # Check UV reader parm calls
-        uv.parm.assert_any_call("signature")
-        uv.parm.assert_any_call("geomprop")

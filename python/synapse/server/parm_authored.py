@@ -217,6 +217,14 @@ def _label(parm) -> str:
         return str(name) if name else "this parameter"
 
 
+def _held(parm) -> str:
+    """", now 'value'" for a refusal, or "" when the value can't be read."""
+    try:
+        return ", now %s" % repr(parm.eval())[:80]  # noqa: S307
+    except _READ_ERRORS:
+        return ""
+
+
 def _plan_write(parm, mode, frame=None):
     """Resolve what will actually be written, or refuse before any mutation.
 
@@ -233,9 +241,11 @@ def _plan_write(parm, mode, frame=None):
     if source is not None:
         if mode != "write_source":
             raise ParmWriteRefused(
-                f"{_label(parm)} is driven by {_label(source)}. Nothing was "
-                "written. Pass mode='write_source' to write that parameter, "
-                "or change the expression that drives it.",
+                f"{_label(parm)} is driven by {_label(source)}{_held(source)}. "
+                "Nothing was written. That is a different setting, and every "
+                "parameter that follows it changes with it. Pass "
+                "mode='write_source' only if the artist asked to change that "
+                "one. Otherwise leave both and say what drives it.",
                 code="parm.reference_requires_write_source")
         parm = source
         # The source is a different parameter; inspect that one.

@@ -11,7 +11,7 @@ These are **empirically verified** in this H21 session. Do NOT trust knowledge b
 |---|---|---|
 | Geo from USD file | `reference::2.0` | Use `primpath1`, `filepath1` parms |
 | Geo from SOPs | `sopcreate` | Internal sopnet is locked — use file SOP inside |
-| Material container | `materiallibrary` | Auto-creates `mtlxstandard_surface` + `uv_reader` inside |
+| Material container | `materiallibrary` | Created empty (5.108); add a `mtlxstandard_surface` inside, named as the material |
 | Material assignment | `materiallinker` | Preferred over `assignmaterial` in H21 |
 | Camera | `camera` | parms: `resx`, `resy`, `focal`, `aperture`, `fstop` |
 | Area/rect light | `light::2.0` | ⚠️ `rectlight` is INVALID — use this versioned name |

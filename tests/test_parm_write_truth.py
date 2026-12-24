@@ -309,7 +309,10 @@ def test_referenced_parm_is_refused_and_write_source_writes_the_source():
 
     with pytest.raises(ParmWriteRefused) as exc:
         author_parm_write([driven], [4.0])
-    assert "driven by" in str(exc.value)
+    # Both named, the source's value too, and no nudge to write it (a render
+    # integrator's path was changed that way in place of the integrator).
+    assert "driven by" in str(exc.value) and ", now 1.0. Nothing was written" in str(exc.value)
+    assert "only if the artist asked to change that one" in str(exc.value)
     assert source.eval() == 1.0
 
     out = author_parm_write([driven], [4.0], mode="write_source")

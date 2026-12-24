@@ -31,8 +31,6 @@ def hou(monkeypatch):
         for path in [p for p in h.registry if p == node.path() or p.startswith(node.path() + "/")]:
             del h.registry[path]
     monkeypatch.setattr(FakeNode, "destroy", destroy, raising=False)
-    monkeypatch.setattr(FakeNode, "layoutChildren", lambda node: None, raising=False)
-    monkeypatch.setattr(FakeNode, "moveToGoodPosition", lambda node: None, raising=False)
     return h
 
 

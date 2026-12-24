@@ -187,7 +187,7 @@ def created_in_active_request(path) -> bool:
 # same call, a partial result (cook_error, material_error) included. A key that
 # can also name a reused or edited node does not belong here.
 _CREATED_KEYS: Dict[str, tuple] = {
-    "houdini_create_node": ("path", "shader_path", "uv_reader_path"),
+    "houdini_create_node": ("path",),
     "houdini_create_material": ("matlib_path", "shader_path"),
     "houdini_create_textured_material": ("matlib_path", "shader_path", "assign_node"),
     "houdini_assign_material": ("node_path",),

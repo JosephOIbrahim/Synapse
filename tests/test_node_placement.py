@@ -284,13 +284,6 @@ def test_creating_is_still_one_undo_step_and_moves_only_the_new_node(net, handle
     assert net.kids[-1].moves == [1] and artist.moves == []
 
 
-def test_a_material_library_scaffold_follows_the_direction(net, handler):
-    receipt = handler._handle_create_node(
-        {"parent": "/net", "type": "materiallibrary", "name": "m"})
-    shader, uv = net.kids[0].kids
-    assert receipt["materialx_ready"] and shader.pos[0] == uv.pos[0] and shader.pos[1] != uv.pos[1]
-
-
 # -- wiring afterwards ---------------------------------------------------------
 
 def _pair(handler, net):
