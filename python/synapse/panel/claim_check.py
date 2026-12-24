@@ -817,7 +817,7 @@ def _failed_for_good(calls) -> bool:
     return False
 
 
-_IDLE = frozenset("the and new now for with that this then node nodes set light lights add added made create created earlier "
+_IDLE = frozenset("deleted removed connected wired created built changed the and new now for with that this then node nodes set light lights add added made create created earlier "
                   "previously last step turn request message previous your all name type".split())
 _IN_THE_PAST = re.compile(r"\b(?:earlier|previously|(?:last|previous)\s+(?:step|turn|request|message))\b", re.I)
 
