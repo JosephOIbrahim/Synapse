@@ -61,13 +61,14 @@ def render_size(**asked):
         before = node.parm("res_mode").evalAsString(), node.parmTuple("resolution").eval()
         locked = [p.name() for p in node.parmTuple("resolution") if p.isLocked()]
         done, error = call("set_parm", node=node.path(), **asked)
-        wanted = (1280, 720) if "resolutionx" not in str(asked) else (1280, before[1][1])
+        # only the height starts locked, so a width alone needs no change of mode
+        wanted = ("manual", (1000, 500)) if asked["parm"] == "resolution" else (before[0], (1000, before[1][1]))
         got = node.parm("res_mode").evalAsString(), node.parmTuple("resolution").eval()
         product = [tuple(p.GetAttribute("resolution").Get() or ()) for p in node.stage().Traverse()
                    if p.GetTypeName() in ("RenderSettings", "RenderProduct") and p.GetAttribute("resolution")]
         hou.undos.performUndo()
         undone = node.parm("res_mode").evalAsString(), node.parmTuple("resolution").eval()
-        return {"pass": error is None and got == ("manual", wanted) and wanted in product and undone == before,
+        return {"pass": error is None and got == wanted and wanted[1] in product and undone == before,
                 "locked_at_first": locked, "before": before, "after": got, "on_stage": product,
                 "after_one_undo": undone, "receipt": done, "error": error}
     return run
@@ -118,9 +119,13 @@ def graph_refusals():
 
 
 def failure_names_the_node():
-    _data, error = call("solaris_build_graph", parent="/stage", connections=[],
-                        nodes=[{"id": "a", "type": "cube", "parms": {"no_such_parameter": 3}}])
-    return {"pass": bool(error) and "a" in error and "no_such_parameter" in error, "error": error}
+    """The rest is built, and the warning says which parameter of which node was not set."""
+    done, error = call("solaris_build_graph", parent="/stage", connections=[],
+                       nodes=[{"id": "a", "type": "cube", "parms": {"no_such_parameter": 3}}])
+    warned = " ".join((done or {}).get("warnings") or [])
+    return {"pass": error is None and "no_such_parameter on /stage/" in warned
+            and (done or {}).get("verification", {}).get("parameters") == "partial",
+            "error": error, "warned": warned}
 
 
 def a_read_is_no_step():
@@ -149,8 +154,8 @@ if __name__ == "__main__":
         ("a wire between the artist's nodes leaves the view", artist_view_stays),
         ("an input is found by its label", input_by_name),
         ("the stage is read with nothing selected", stage_info),
-        ("a locked Karma size, both numbers", render_size(parm="resolution", value=[1280, 720])),
-        ("a locked Karma size, width alone", render_size(parm="resolutionx", value=1280)),
+        ("a locked Karma size, both numbers", render_size(parm="resolution", value=[1000, 500])),
+        ("a locked Karma size, width alone", render_size(parm="resolutionx", value=1000)),
         ("another locked parameter is refused by name", other_locks_hold),
         ("a menu is read by name, and a wrong claim about it is caught", menu_is_named),
         ("a material has the name asked for", material_name),

@@ -20,7 +20,7 @@ AGAINST = [
     ("renamed, bypass", dict(node="hero", flags={"bypass": True})),
     ("renamed, delete", dict(node="hero")),
     ("rewire: leaves it out", dict(source="paper", target="grade", target_input=0)),
-    ("rewire: its input goes to another node", dict(source="fill", target="key", target_input=0)),
+    ("rewire: a decided wire is replaced", dict(source="fill", target="key", target_input=0)),
     ("rewire: a branch cuts it off", dict(source="fill", target="grade", target_input=0)),
 ]
 HARMLESS = [
@@ -38,7 +38,9 @@ HARMLESS = [
 
 
 def build(what):
-    """paper > key > grade, with fill, spare and end beside them. The decision is on key."""
+    """paper > key > grade, with fill, spare and end beside them. The decision is on key.
+    Swapping what feeds key leaves key's own value in place, so that is only against a
+    decision about the wire."""
     stage = hou.node("/stage")
     made = {}
     for name, kind in (("paper", "cube"), ("key", "camera"), ("grade", "null"),
@@ -50,8 +52,12 @@ def build(what):
     if what.startswith("delete the network"):
         inner = hou.node("/obj").createNode("geo", "prop").createNode("box", "base")
         target = {"node": inner.path(), "parm": "sizex", "value": 2}
+    said = "Keep %s at %s" % (target["parm"], target["value"])
+    if what == "rewire: a decided wire is replaced":        # here the wire itself was decided
+        target = {"node": "/stage/key", "parm": "input 0", "value": "/stage/paper"}
+        said = "Keep paper wired into key"
     saved = get_bridge().handle_memory_decide({
-        "decision": "Keep %s at %s" % (target["parm"], target["value"]), "targets": [target]})
+        "decision": said, "targets": [target]})
     if saved.get("error"):
         raise RuntimeError(saved["error"])
     if what.startswith("renamed"):

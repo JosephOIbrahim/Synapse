@@ -1829,8 +1829,10 @@ class SolarisGraphMixin:
                     "duplicating them" % len(nodes_reused))
             if parms_missed:
                 warnings.append(
-                    "%d parameter(s) could not be set and were NOT applied -- "
-                    "see parms_missed" % len(parms_missed))
+                    "%d parameter(s) could not be set and were NOT applied (%s) -- "
+                    "see parms_missed" % (len(parms_missed), ", ".join(
+                        "%s on %s" % (m["parm"], m["node"]) for m in parms_missed[:4])
+                        + (", ..." if len(parms_missed) > 4 else "")))
 
             # G2: frame the network editor on what this build made. After the
             # undo group has closed (selection is not undoable, and a framing

@@ -17,7 +17,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 - **Memory:** a save that Windows refuses is tried again.
 - **Also:** each saved reply keeps the name of the model that wrote it, and a scene read no longer adds a step to Undo.
 
-**Limits.** None of this has run in Houdini or with a local model yet.
+**Limits.** It has run in Houdini 22.0.508 without a window only, and not with a local model yet.
 
 ## 5.107.0
 
