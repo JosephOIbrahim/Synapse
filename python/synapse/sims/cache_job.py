@@ -147,6 +147,7 @@ class Plan:
         self.explicit: List[str] = []           # explicit mode: each frame's path
         self.basename = ""
         self.overwrites = 0
+        self.kept = 0                           # files already there that this run keeps
         self.bytes: Optional[int] = None
         self.bytes_basis = ""
 
@@ -319,7 +320,7 @@ class CacheJob:
                 set_parm(self._fetch, "useexternalhip", 1)
                 set_parm(self._fetch, "sethip", 1)
             self._before = self.plan.files()
-            if len(self._before) > self.plan.overwrites:
+            if len(self._before) > self.plan.overwrites + self.plan.kept:
                 raise CacheRefusal("New files appeared in the cache folder just now. Ask again.")
             self._fetch.dirtyAllWorkItems(False)      # forget the last run; keep its files
             self._t0 = self._clock()

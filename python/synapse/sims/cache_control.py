@@ -32,9 +32,16 @@ Call everything on Houdini's main thread. ``hou`` is imported when needed; tests
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+import os
+import re
+import shutil
+import time
+from typing import Any, Dict, List, Optional
 
 from . import cache_job as J
+from . import smart_cache as S
+
+_log = logging.getLogger(__name__)
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +52,8 @@ AUTO_MAX_BYTES = 20 * 10 ** 9           # automatic asks above this
 
 _JOBS: Dict[str, J.CacheJob] = {}       # node path -> its latest job
 _ASKED: Dict[str, tuple] = {}           # node path -> signature of the question on screen
+PRECOOK_FRAMES = 3
+_FRAME_IN_NAME = re.compile(r"\.(-?\d+)\.[A-Za-z0-9]+(?:\.sc|\.gz|\.lz4)?$")
 
 
 def _hou(hou_module=None):
@@ -99,6 +108,10 @@ def _describe(p: J.Plan) -> str:
         what = f"frames {p.frames[0]} to {p.frames[-1]} ({n} files)"
     size = (f"About {J.human_bytes(p.bytes)}, going by {p.bytes_basis}." if p.bytes
             else "I can't tell the size before it runs.")
+    reused = getattr(p, "reused", 0)
+    if reused:
+        what += (f", after the {reused} frames the pre-cook already wrote there, which are kept. "
+                 f"The simulation still cooks those {reused} frames again to reach the next one")
     if p.overwrites:
         files = "file" if p.overwrites == 1 else "files"
         old = f"This can replace {p.overwrites} cache {files} already there."
@@ -121,6 +134,9 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
     state, done, total, where = job.poll(), job.written(), job.expected, job.plan.shown_folder
     count = f"{done} of {total} frames"
     job.told = job.told or state != "running"
+    fc = _measured_forecast(job)
+    if state != "running" and getattr(job, "record", None) is not None and not job.record["ended"]:
+        _finish_record(job, state, fc)
     says = {
         "running": f"{job.node_path} is caching: {count} written to {where}.",
         "complete": f"{job.node_path} is cached: {count} in {where}. "
@@ -129,16 +145,137 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
     }.get(state, f"Caching {job.node_path} did not finish: {count} written to {where}. {job.error}")
     if state == "running" and job.stopping:
         says = f"Stopping the cache on {job.node_path}. {count} are written and stay in {where}."
+    warned: List[str] = []
+    if fc is not None:
+        if state == "running":
+            warned = S.warnings(fc, free_bytes=_free(job.plan.folder),
+                                time_limit=_time_limit(job.node))
+            says += " " + S.describe(fc, J.human_bytes)
+            if warned:
+                says += (f" Careful: at this rate it {' and '.join(warned)}. "
+                         f"Say stop to keep what is written.")
+        elif getattr(job, "kind", "cache") == "precook" and state == "complete":
+            full = getattr(job, "full_frames", None) or job.plan.frames
+            says = (f"Pre-cook of {job.node_path} done: {count} written to {where}. "
+                    + S.describe(S.forecast(fc["measured"], full, _previous_curve(job.node)),
+                                 J.human_bytes)
+                    + " Say \"cache the sim\" to write the rest; these frames are kept if "
+                      "nothing upstream changes first.")
     return _reply(state, says, ok=state in ("running", "complete", "stopped"),
                   node=job.node_path, frames_written=done, frames=total, folder=where,
-                  version=job.plan.version)
+                  version=job.plan.version, forecast=fc, warnings=warned or None)
 
 
-def _begin(node, p: J.Plan, hou) -> Dict[str, Any]:
+def _frames_on_disk(folder: str, basename: str = "", explicit=None, frames=None) -> Dict[int, str]:
+    """frame -> file path for the cache files in ``folder``."""
+    if explicit:
+        return {f: p for f, p in zip(frames or (), explicit) if os.path.isfile(p)}
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return {}
+    out = {}
+    for n in names:
+        if basename and not n.startswith(basename):
+            continue
+        m = _FRAME_IN_NAME.search(n)
+        if m:
+            out[int(m.group(1))] = os.path.join(folder, n)
+    return out
+
+
+def _measured_forecast(job: J.CacheJob) -> Optional[Dict[str, Any]]:
+    started = getattr(job, "started_wall", None)
+    if started is None:
+        return None
+    p = job.plan
+    files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames)
+    mine = {f: path for f, path in files.items() if f in set(p.frames)}
+    measured = S.measure(mine, started)
+    earlier = getattr(job, "earlier_measured", [])
+    frames = getattr(job, "full_frames", None) or p.frames
+    if getattr(job, "kind", "cache") == "precook":
+        frames = p.frames
+    return S.forecast(list(earlier) + measured, frames, _previous_curve(job.node))
+
+
+def _previous_curve(node) -> Optional[List[Dict[str, Any]]]:
+    """Per-frame times of this node's last complete cache, if any."""
+    try:
+        recs = [r for r in S.read_records(node) if r.get("kind") == "cache"
+                and r.get("ended") == "complete" and (r.get("actual") or {}).get("frames")]
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: skipped at line 205", exc_info=True)
+        return None
+    return recs[-1]["actual"]["frames"] if recs else None
+
+
+def _finish_record(job: J.CacheJob, state: str, fc: Optional[Dict[str, Any]]) -> None:
+    rec = job.record
+    rec["ended"] = state
+    p = job.plan
+    files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames)
+    want = range(rec["frames"][0], rec["frames"][1] + 1) if rec.get("frames") else ()
+    rec["files"] = {str(f): S._file_stamp(files[f]) for f in want if f in files}
+    measured = fc["measured"] if fc else []
+    rec["ended_frame"] = measured[-1]["frame"] if measured else None
+    rec["startup_seconds"] = measured[0]["seconds"] if measured and measured[0].get("startup") else None
+    rec["actual"] = {"frames": fc["measured"] if fc else [],
+                     "total_seconds": sum(m["seconds"] for m in fc["measured"]) if fc else None,
+                     "total_bytes": sum(m["bytes"] for m in fc["measured"]) if fc else None,
+                     "peak_memory": None}          # not measured yet: the worker isn't watched
+    try:
+        S.write_record(job.node, rec, S.log_path(job.hou))
+    except Exception:  # noqa: BLE001 -- the cache itself is fine; only its memory is lost
+        logger.warning("cache record not kept for %s", job.node_path, exc_info=True)
+
+
+def _free(folder: str) -> Optional[int]:
+    probe = folder
+    while probe and not os.path.isdir(probe) and os.path.dirname(probe) != probe:
+        probe = os.path.dirname(probe)
+    try:
+        return shutil.disk_usage(probe).free
+    except OSError:
+        return None
+
+
+def _time_limit(node) -> Optional[float]:
+    try:
+        text = node.userData(S.LIMIT_KEY)
+        return float(text) if text else None
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: skipped at line 244", exc_info=True)
+        return None
+
+
+def _begin(node, p: J.Plan, hou, kind: str = "cache", full_frames=None,
+           earlier=None, forecast_shown=None) -> Dict[str, Any]:
     _ASKED.pop(p.node_path, None)
+    _ASKED.pop("precook:" + p.node_path, None)
     job = J.CacheJob(node, p, hou)
+    job.kind, job.full_frames, job.earlier_measured = kind, full_frames, list(earlier or [])
+    try:
+        fp = S.fingerprint(node, hou, full_frames or p.frames)
+    except Exception as exc:  # noqa: BLE001 -- the cache can still run; its record says so
+        logger.warning("upstream of %s not read", p.node_path, exc_info=True)
+        fp = {"nodes": {}, "blind": [{"path": p.node_path, "why": f"upstream could not be read "
+                                                                   f"({type(exc).__name__})"}],
+              "own": {}, "houdini": "", "cut_off": False}
+    frames = p.frames if kind == "precook" else (full_frames or p.frames)
+    job.record = S.new_record(kind, p.node_path, p.version, p.folder, frames, fp, forecast_shown)
+    try:
+        job.record["machine"] = S.machine(hou)
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: skipped at line 265", exc_info=True)
+        job.record["machine"] = None
     job.start()
+    job.started_wall = time.time()
     _JOBS[p.node_path] = job
+    if kind == "precook":
+        return _reply("running", f"Pre-cooking {p.node_path} in the background: frames "
+                                 f"{p.frames[0]} to {p.frames[-1]} to {p.shown_folder}, to measure "
+                                 f"them. Ask how it is going.", **_facts(p))
     return _reply("running", f"Caching {p.node_path} in the background. {_describe(p)} "
                              f"Ask how it is going, or tell me to stop it.", **_facts(p))
 
@@ -166,12 +303,21 @@ def start(node_path: str, confirmed: bool = False, *, hou_module=None) -> Dict[s
         job = _running(node.path())
         if job is not None:
             return _job_reply(job)
-        p = J.plan(node, hou)
+        p, pre = _plan_for(node, hou)
         asked = _ASKED.get(p.node_path)
         if confirmed is not True or (p.overwrites and asked is None) \
                 or (asked is not None and asked != p.signature()):
-            return _question(p)
-        return _begin(node, p, hou)
+            out = _question(p)
+            if pre is not None:
+                fc = S.forecast(pre["actual"]["frames"], _full_frames(node, hou),
+                                _previous_curve(node))
+                out["says"] += " " + S.describe(fc, J.human_bytes)
+                out["forecast"] = fc
+            return out
+        if pre is None:
+            return _begin(node, p, hou)
+        return _begin(node, p, hou, full_frames=_full_frames(node, hou),
+                      earlier=pre["actual"]["frames"])
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
 
@@ -231,6 +377,143 @@ def stop(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         return _reply("running", f"I couldn't stop {job.node_path}. {job.error} Cancel it on "
                                  f"its TOP network.", ok=False, node=job.node_path)
     return _job_reply(job)
+
+
+def _full_frames(node, hou) -> List[int]:
+    return J._frames(node, hou)[0]
+
+
+def _version_folder(node, version: Optional[int]) -> str:
+    folder = node.parm("cachedir").evalAsString().rstrip("/\\")
+    if version is None or not node.parm("enableversion").eval():
+        return folder
+    return os.path.join(os.path.dirname(folder), f"v{version}")
+
+
+def _plan_for(node, hou):
+    """The plan for a full cache. When a pre-cook of this node finished, nothing upstream
+    changed since, and its files are still there, the plan writes the rest into that
+    pre-cook's version folder."""
+    p = J.plan(node, hou)
+    pre = _usable_precook(node, hou, p.frames)
+    if pre is None:
+        return p, None
+    done = pre["frame_count"]
+    p.version, p.folder = pre["version"], pre["folder"]
+    p.shown_folder = J.display_path(p.folder, hou.text.expandString("$HIP"))
+    p.frames = [f for f in p.frames if f > pre["frames"][1]]
+    p.overwrites = len([f for f in _frames_on_disk(p.folder, p.basename) if f in set(p.frames)])
+    measured = pre["actual"]["frames"]
+    full = list(range(pre["frames"][0], pre["frames"][1] + 1)) + list(p.frames)
+    fc = S.forecast(measured, full)
+    if fc["disk_low"] is not None:
+        rest = fc["disk_low"] - sum(m["bytes"] for m in fc["measured"])
+        p.bytes, p.bytes_basis = int(rest), "the pre-cook's measured frames (at least)"
+    p.reused = p.kept = done
+    return p, pre
+
+
+def _usable_precook(node, hou, frames) -> Optional[Dict[str, Any]]:
+    try:
+        records = S.read_records(node)
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: skipped at line 414", exc_info=True)
+        return None
+    pres = [r for r in records if r.get("kind") == "precook"
+            and r.get("ended") == "complete"]
+    if not pres or not frames:
+        return None
+    pre = pres[-1]
+    first, last = pre["frames"]
+    if first != frames[0] or last >= frames[-1] or pre.get("version") is None:
+        return None
+    on_disk = _frames_on_disk(pre["folder"])
+    if any(f not in on_disk for f in range(first, last + 1)):
+        return None
+    if any(f in on_disk for f in frames if f > last):
+        return None
+    now = S.fingerprint(node, hou, frames)
+    if S.compare(pre["fingerprint"], now)["changed"] or now["blind"] or now.get("cut_off"):
+        return None
+    return pre
+
+
+def precook(node_path: str, confirmed: bool = False, *, frames: int = PRECOOK_FRAMES,
+            hou_module=None) -> Dict[str, Any]:
+    """Write the first few frames to measure them. It writes files, so it asks first.
+
+    They go into the next version folder, which stays visible. A later "cache it" with nothing
+    changed upstream keeps them and writes the rest; otherwise they stay where they are
+    (nothing is deleted).
+    """
+    hou = _hou(hou_module)
+    try:
+        node = _node(node_path, hou)
+        job = _running(node.path())
+        if job is not None:
+            return _job_reply(job)
+        p = J.plan(node, hou)
+        full = list(p.frames)
+        if len(full) <= frames:
+            return _refused(f"{node.path()} has only {len(full)} frames. Cache it instead: a "
+                            f"pre-cook would be the whole thing.", node.path())
+        p.frames = full[:frames]
+        key = "precook:" + p.node_path
+        if confirmed is not True or _ASKED.get(key) not in (None, p.signature()):
+            _ASKED[key] = p.signature()
+            return _reply("needs_yes", f"Pre-cook {p.node_path}? It writes frames {p.frames[0]} "
+                                       f"to {p.frames[-1]} to {p.shown_folder} and measures each "
+                                       f"one's time and size. The files stay there. Start it?",
+                          **_facts(p))
+        return _begin(node, p, hou, kind="precook", full_frames=full)
+    except J.CacheRefusal as exc:
+        return _refused(str(exc), node_path)
+
+
+def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
+    """Is the cache this node points at still up to date? Reads only; cooks nothing."""
+    hou = _hou(hou_module)
+    try:
+        node = _node(node_path, hou)
+        frames = _full_frames(node, hou)
+    except J.CacheRefusal as exc:
+        return _refused(str(exc), node_path)
+    version = int(node.parm("version").eval()) if node.parm("enableversion").eval() else None
+    basename = node.parm("basename").evalAsString()
+    out = S.state(node, hou, frames=frames, current_version=version,
+                  folder_files=lambda v: _frames_on_disk(_version_folder(node, v), basename))
+    return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
+                  reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
+
+
+def go_live(node_path: str, live: bool = True, *, hou_module=None) -> Dict[str, Any]:
+    """Play the live simulation (``live``) or the cache. One undo step; the output node
+    downstream stays the same."""
+    hou = _hou(hou_module)
+    try:
+        node = _node(node_path, hou)
+        with J.undo_group(hou, "SYNAPSE: " + ("play the live sim" if live else "play the cache")):
+            J.set_parm(node, "loadfromdisk", 0 if live else 1)
+    except J.CacheRefusal as exc:
+        return _refused(str(exc), node_path)
+    if live:
+        return _reply("live", f"{node.path()} now plays the live simulation. Its cache files "
+                              f"are untouched.", node=node.path())
+    return _reply("cached", f"{node.path()} now plays its cache from disk.", node=node.path())
+
+
+def set_time_limit(node_path: str, seconds: Optional[float], *, hou_module=None) -> Dict[str, Any]:
+    """The longest this node's cache should take. Used only to warn; it stops nothing."""
+    hou = _hou(hou_module)
+    try:
+        node = _node(node_path, hou)
+    except J.CacheRefusal as exc:
+        return _refused(str(exc), node_path)
+    node.setUserData(S.LIMIT_KEY, "" if not seconds else str(float(seconds)))
+    if not seconds:
+        return _reply("idle", f"{node.path()} has no time limit.", node=node.path())
+    return _reply("idle", f"SYNAPSE warns if {node.path()}'s cache looks set to take longer "
+                          f"than {S._duration(seconds)}.", node=node.path())
 
 
 def set_mode(node_path: str, mode: str, *, hou_module=None) -> Dict[str, Any]:

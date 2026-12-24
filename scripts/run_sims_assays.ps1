@@ -32,6 +32,17 @@
   Run only tests\assay_h22_sim_cache.py, under the same throwaway environment (its temp
   scene folder is also made inside the temp root).
 
+.PARAMETER SmartCacheOnly
+  Run only tests\assay_h22_smart_cache.py (smart file cache: live against live, pre-cook,
+  kept frames, cached against live, out of date, forecast against actual). Receipt:
+  smart_cache_<build>_<device>.json, plus live samples for a CPU/GPU comparison.
+
+.PARAMETER Device
+  With -SmartCacheOnly: CPU (default) or GPU OpenCL. GPU needs the card free.
+
+.PARAMETER CompareWith
+  With -SmartCacheOnly: the other device's live samples file, to compare against.
+
 .PARAMETER CookTimeoutSeconds
   0 (default): two recipe budgets + two cache waits + 900 s.
 
@@ -53,6 +64,11 @@ param(
     [int]$CookTimeoutSeconds = 0,
     [int]$CacheCheckTimeoutSeconds = 1800,
     [switch]$CacheCheckOnly,
+    [switch]$SmartCacheOnly,
+    [ValidateSet("CPU", "GPU")][string]$Device = "CPU",
+    [string]$CompareWith = "",
+    [int]$SmartFrames = 48,
+    [int]$SmartTimeoutSeconds = 5400,
     [switch]$KeepTemp,
     [switch]$AllowNonCpu
 )
@@ -70,6 +86,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Probe = Join-Path $RepoRoot "tests\assay_h22_sims_probe.py"
 $Cook = Join-Path $RepoRoot "tests\assay_h22_sims_cook.py"
 $CacheCheck = Join-Path $RepoRoot "tests\assay_h22_sim_cache.py"
+$Smart = Join-Path $RepoRoot "tests\assay_h22_smart_cache.py"
 if ($CookTimeoutSeconds -le 0) {
     $CookTimeoutSeconds = 2 * $BudgetSeconds + 2 * $CacheTimeoutSeconds + 900
 }
@@ -88,7 +105,14 @@ $RunId = [guid]::NewGuid().ToString("N")
 $ProbeOut = Join-Path $OutDir "sims_h22_probe_assay_$Build.json"
 $CookOut = Join-Path $OutDir "sims_h22_cook_assay_$Build.json"
 $CacheOut = Join-Path $OutDir "sim_cache_$Build.json"
-if ($CacheCheckOnly) {
+$SmartOut = Join-Path $OutDir ("smart_cache_{0}_{1}.json" -f $Build, $Device.ToLower())
+$SamplesOut = Join-Path $OutDir ("smart_cache_live_samples_{0}.json" -f $Device.ToLower())
+if ($SmartCacheOnly) {
+    $Stubs = [ordered]@{
+        $SmartOut = [ordered]@{ schema = "smart_cache_h22_assay/v1"; run_id = $RunId
+                                exit_status = "not_run"; items = @() }
+    }
+} elseif ($CacheCheckOnly) {
     $Stubs = [ordered]@{
         $CacheOut = [ordered]@{ houdini = "unknown"; passed = $false; checks = @()
                                 status = "not_run"; run_id = $RunId }
@@ -125,7 +149,7 @@ $HTemp = Join-Path $Root "htemp"
 New-Item -ItemType Directory -Force -Path $Work, $HTemp | Out-Null
 
 $EnvSet = [ordered]@{
-    HOUDINI_OCL_DEVICETYPE  = "CPU"          # UNVERIFIED: recorded in the cook receipt
+    HOUDINI_OCL_DEVICETYPE  = $(if ($SmartCacheOnly) { $Device } else { "CPU" })  # recorded in the receipt
     HOUDINI_USE_HFS_OCL     = "1"            # UNVERIFIED: Houdini's bundled CPU OpenCL
     HOUDINI_USER_PREF_DIR   = $Prefs         # throwaway prefs, never the user's
     HOUDINI_TEMP_DIR        = $HTemp
@@ -170,7 +194,14 @@ function Invoke-Hython([string[]]$ArgList, [int]$TimeoutSeconds, [string]$Label)
 
 $codes = @{}
 try {
-    if ($CacheCheckOnly) {
+    if ($SmartCacheOnly) {
+        Write-Host "== smart cache ($Device OpenCL, temp `$HIP) =="
+        $smartArgs = @($Smart, "--out", $SmartOut, "--tmp", $Work, "--frames", "$SmartFrames",
+            "--device-label", $Device.ToLower(), "--samples-out", $SamplesOut,
+            "--cache-timeout", "$CacheTimeoutSeconds")
+        if ($CompareWith) { $smartArgs += @("--compare-with", (Resolve-Path -LiteralPath $CompareWith).Path) }
+        $codes.smart = Invoke-Hython $smartArgs $SmartTimeoutSeconds "smart cache"
+    } elseif ($CacheCheckOnly) {
         Write-Host "== cache check (temp prefs and scene) =="
         $codes.cache = Invoke-Hython @($CacheCheck, $CacheOut) $CacheCheckTimeoutSeconds "cache check"
     } else {
