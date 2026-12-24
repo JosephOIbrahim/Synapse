@@ -67,6 +67,24 @@ _AGAIN = {
 #: What a failed edit says when part of it may still be in the scene.
 _LEFT_SOMETHING = re.compile(r"\bmay (?:still )?(?:remain|be in the network)\b|\bstill in the network\b"
                              r"|['\"]write['\"]: ['\"](?:partial|unknown)", re.I)
+_CHANGED_NOTHING = re.compile(r"\bnothing was (?:changed|created|written|built|wired|authored|applied|inserted|left in the network)\b", re.I)
+#: One write each, so a plain error means it did not happen.
+_ONE_STEP = frozenset({"houdini_set_parm", "houdini_set_keyframe", "houdini_delete_node",
+                       "houdini_connect_nodes", "houdini_create_node"})
+#: Many steps under one error: a step's "nothing was changed" says nothing of the others.
+_MANY_STEPS = ("batch", "execute")
+
+
+def _left_nothing(call) -> bool:
+    """A failed edit that is known to have changed nothing. Any other may have left part of
+    its work: tools say so in many ways, or not at all."""
+    name, result = str(call.get("name")), call.get("result")
+    if isinstance(result, dict) and (result.get("outcome") == "refused" or result.get("dispatched") == "no"):
+        return True
+    if (isinstance(result, dict) and result.get("outcome") == "unknown_outcome") or _LEFT_SOMETHING.search(str(result)):
+        return False
+    return name in _ONE_STEP or (not any(part in name for part in _MANY_STEPS)
+                                 and bool(_CHANGED_NOTHING.search(str(result))))
 
 
 class TruthGate:
@@ -204,15 +222,15 @@ class TruthGate:
         return None
 
     def _ran(self) -> list:
-        """The calls of this request that changed something, or may have: a recorded decision
-        and an edit that failed part of the way too."""
+        """The calls of this request that changed something, or may have: a recorded decision,
+        and a failed edit unless it is known to have changed nothing."""
         from synapse.panel import claim_check
         calls = map(claim_check._receipt_call,
                     claim_check.request_calls(getattr(self._worker, "_messages", None)))
         return [c for c in calls if claim_check._may_have_changed(c)
                 or (c.get("name") == "synapse_decide" and c.get("is_error") is not True)
                 or (claim_check._changes_scene(c.get("name"))
-                    and (claim_check._lost(c) or _LEFT_SOMETHING.search(str(c.get("result")))))]
+                    and c.get("is_error") is True and not _left_nothing(c))]
 
     @staticmethod
     def _changed_before(messages) -> bool:
@@ -248,15 +266,21 @@ class TruthGate:
                                   {"outcome": "completed"}, "")
         touched = list(dict.fromkeys(record["made"] + record["changed"]))
         failed = record["failed"][-1] if record["failed"] else None
-        ran = list(dict.fromkeys(str(c.get("name")) for c in self._ran()
-                                 if c.get("name") != "synapse_decide"))
+        ran, tried = [], []
+        for call in self._ran():
+            names = tried if call.get("is_error") is True else ran
+            if call.get("name") != "synapse_decide" and call.get("name") not in names:
+                names.append(call.get("name"))
         lines = []
         if touched:
             lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE did.")
             lines.append("Nodes this request did touch: %s." % _listed(touched))
-        elif ran:
+        elif ran or tried:
             lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE can confirm.")
-            lines.append("These did run and may have changed the scene: %s. Check it before you go on." % _listed(ran))
+            if ran:
+                lines.append("These did run and may have changed the scene: %s. Check it before you go on." % _listed(ran))
+            if tried:
+                lines.append("These did not finish and may have changed the scene: %s. Check it before you go on." % _listed(tried))
         elif getattr(self, "_promised", False):
             lines.append(WITHHELD_PREFIX + "it said it would make the change, but no edit ran. "
                          "The scene is as it was before this request.")

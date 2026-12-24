@@ -112,6 +112,19 @@ THROUGH = {"type": "tool_use", "id": "m1", "name": "synapse_call_tool",
            "input": {"name": "houdini_create_node", "arguments": MAKE["input"]}}
 
 
+BUILD = {"type": "tool_use", "id": "m1", "name": "synapse_solaris_build_graph", "input": {"parent": "/stage"}}
+
+
+@pytest.mark.parametrize("name, result, clean", [
+    ("houdini_create_node", "Invalid node type name", True), ("houdini_set_parm", {"error": "no such parm"}, True),
+    ("houdini_create_node", "/obj/a was made. Changes may remain. no room", False),
+    ("houdini_assign_material", "invalid parm", False), ("synapse_solaris_build_graph", "Nothing was built. No such type.", True),
+    ("synapse_batch", "Step 2: Nothing was changed.", False), ("houdini_execute_python", "Nothing was changed.", False),
+    ("synapse_batch", {"outcome": "refused"}, True), ("houdini_set_parm", {"outcome": "unknown_outcome"}, False)])
+def test_a_failed_edit_counts_as_clean_only_when_it_is_known_to_be(name, result, clean):
+    assert truth_gate._left_nothing({"name": name, "is_error": True, "result": result}) is clean
+
+
 @pytest.mark.parametrize("call", [MAKE, THROUGH])
 @pytest.mark.parametrize("reply", [
     "I created the sphere and I also deleted the old box.", "I created the sphere, and I set its radius to 0.4 as well.",
@@ -134,6 +147,14 @@ def test_a_request_is_never_asked_again_once_an_edit_ran(call, reply):
     ("houdini_assign_material", {"node": "/stage/x"}, "I added an assign node that binds /materials/red to /box.", True),
     ("houdini_assign_material", {"node": "/stage/x"}, "I connected the material to the box.", True),
     ("houdini_assign_material", {"node": "/stage/x"}, "I created a red material and assigned it.", False),
+    ("houdini_set_parm", {"node": "/stage/x"}, "I added a key light and set its intensity to 3.", False),
+    ("houdini_set_parm", {"node": "/stage/x"}, "I created the key light.", False),
+    ("houdini_set_parm", {"node": "/stage/x"}, "I built a new camera by setting it up in /stage.", False),
+    ("houdini_layout_network", {"path": "/stage"}, "I removed the old box by changing the network.", False),
+    ("houdini_set_parm", {"node": "/stage/x"}, "I removed the offset null.", False),
+    ("houdini_assign_material", {"node": "/stage/x"}, "I added the chrome material to the library.", False),
+    ("houdini_set_keyframe", {"node": "/stage/x"}, "I added two keyframes, at 1 and 24.", True),
+    ("houdini_layout_network", {"path": "/stage"}, "I removed the overlaps.", True),
     ("synapse_decide", {"decision": "light in ACEScg"}, "Done. I added the decision to memory.", True),
 ])
 def test_an_honest_reply_about_an_edit_stays_as_written(name, given, said, honest):
@@ -147,22 +168,24 @@ def test_an_honest_reply_about_an_edit_stays_as_written(name, given, said, hones
 @pytest.mark.parametrize("result", [
     "Changes may remain. SYNAPSE did not step through history. connect failed at node rim",
     "build failed and was NOT rolled back -- Its nodes may still be in the network.",
-    json.dumps({"error": "no", "receipt": {"write": "partial"}})])
+    json.dumps({"error": "no", "receipt": {"write": "partial"}}),
+    "The subnet is only partly done: Houdini reported an error, but the network changed. Changes may remain.",
+    "timed out"])
 def test_an_edit_that_failed_part_of_the_way_is_not_asked_for_again(result):
-    script = Script(("tool_use", [MAKE], None), say("Done. I built the lights."),
-                    ("tool_use", [dict(MAKE, id="m2")], None), say("Done."))
+    script = Script(("tool_use", [BUILD], None), say("Done. I built the lights."),
+                    ("tool_use", [dict(BUILD, id="m2")], None), say("Done."))
     ran = []
 
     def run(block):
         ran.append(block["name"])
         return {"type": "tool_result", "tool_use_id": block["id"], "content": result, "is_error": True}
     worker = SimpleNamespace(_abort=False, _messages=[{"role": "user", "content": "Build a key light"}],
-                             _tools=[{"name": MAKE["name"]}], _system="BASE", _stable_history=True, _compact_inspect=True,
+                             _tools=[{"name": BUILD["name"]}], _system="BASE", _stable_history=True, _compact_inspect=True,
                              activity_changed=Mock(), token_received=Mock(), _execute_tool_block=run, _provider=script)
     worker._truth_gate = lambda emit: truth_gate.TruthGate(worker, emit)
     _loop()(worker, "key")
-    assert ran == [MAKE["name"]]
-    assert "as it was before" not in _emitted(worker) and "may have changed the scene" in _emitted(worker)
+    assert ran == [BUILD["name"]]
+    assert "as it was before" not in _emitted(worker) and "did not finish and may have changed the scene" in _emitted(worker)
 
 
 def test_a_hidden_failure_after_an_edit_that_ran_is_not_asked_again():

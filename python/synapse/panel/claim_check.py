@@ -98,18 +98,20 @@ def _could_back(action: str, tool: str) -> bool:
 
 
 #: What a tool that makes no node of its own does, in the words people use for it:
-#: "I added 0.5 to the radius", "I removed the offset by setting tx to 0".
+#: "I added 0.5 to the radius", "I removed the offset". Each names a value, a key at a
+#: frame, or the assignment. "I added a key light" names a node, so it is never one of them.
+_VALUES = r"(?:offsets?|rotations?|translations?|tilt|overlaps?|scaling)"
 _SAID_OF = (
     (frozenset({"synapse_decide"}),
-     re.compile(r"\b(?:created|added)\b(?=\s+(?:(?:a|the|this|that|your)\s+)?(?:\w+\s+)?(?:decision|record|entry)\b"
+     re.compile(r"\b(?:created|added)\b(?=\s+(?:(?:a|the|this|that|your)\s+)?(?:decision|record|entry)\b(?!\s+(?:node|light|null)\b)"
                 r"|\s+(?:it|this|that)\s+to\s+(?:the\s+|your\s+)?(?:\w+\s+)?(?:memory|decisions|records)\b)", re.I)),
     (frozenset({"houdini_set_parm", "houdini_set_keyframe", "houdini_set_usd_attribute", "houdini_layout_network"}),
-     re.compile(r"\b(?:added|removed|built|created)\b(?=\s+(?:another\s+)?-?\d+(?:\.\d+)?\s*(?:%|degrees|stops?|units?)?\s+(?:to|from)\b"
-                r"|[^.!?\n]*\bby\s+(?:setting|changing|lowering|raising|moving|laying|turning|switching)\b"
-                r"|\s+(?:a\s+|the\s+)?(?:\w+\s+)?key(?:frame)?s?\b)", re.I)),
+     re.compile(r"\badded\b(?=\s+(?:another\s+)?-?\d+(?:\.\d+)?\s*(?:%|degrees|stops?|units?)?\s+(?:to|from)\b)"
+                r"|\bremoved\b(?=\s+(?:the|its|that|any|all)\s+(?:[xyz]\s+)?" + _VALUES + r"\b(?!\s+(?:\w+\s+)?(?:nodes?|nulls?|box|xforms?|transforms?)\b))"
+                r"|\b(?:created|added|removed)\b(?=\s+(?:(?:a|the|two|three|\d+)\s+)?(?:keyframes?|keys?\s+(?:at|on|for)\s+frames?)\b(?!\s+(?:nodes?|lights?)\b))", re.I)),
     (frozenset({"houdini_assign_material"}),
-     re.compile(r"\b(?:created|added|built)\b(?=\s+(?:a|an|the|one)?\s*(?:new\s+)?(?:material\s+)?assign\w*\b)"
-                r"|\b(?:connected|wired|added|removed)\b(?=\s+(?:the|your|that|this)\s+(?:\w+\s+)?material\s+(?:to|on|onto|from)\b)", re.I)),
+     re.compile(r"\b(?:created|added)\b(?=\s+(?:an?|the|one)\s+(?:new\s+)?(?:material\s+)?assign(?:ment)?(?:\s+material)?(?:\s+node)?\b)"
+                r"|\b(?:connected|wired)\b(?=\s+(?:the|your|that|this)\s+(?:\w+\s+)?material\s+(?:to|onto)\b(?![^.!?\n]*\b(?:library|network|output|shader|node|input)\b))", re.I)),
 )
 #: "I added 0.5 to the radius and created a light" also claims a light.
 _MORE_WORK = re.compile(r"(?:[^.!?\n]|\.\d)*?(?:\band|,)\s+(?:I\s+)?(?:(?:also|then|now)\s+)?(?:created|added|made|built|removed|deleted|connected|wired)\b", re.I)

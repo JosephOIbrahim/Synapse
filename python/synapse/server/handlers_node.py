@@ -18,6 +18,7 @@ except ImportError:
 
 import logging
 
+from ..core.created_nodes import warn_partial
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.mtlx_types import MTLX_STANDARD_SURFACE
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
@@ -181,7 +182,11 @@ class NodeHandlerMixin:
                         new_node = parent_node.createNode(created_type)
 
                 relock.touched()   # a node now exists inside: never re-lock
-                place_node(new_node)
+                try:
+                    place_node(new_node)
+                except Exception as exc:
+                    warn_partial(exc, "%s was made." % new_node.path())
+                    raise
 
                 result = {
                     "path": new_node.path(),

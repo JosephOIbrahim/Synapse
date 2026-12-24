@@ -649,6 +649,11 @@ def _recall_required(n_terms: int) -> int:
 # MEMORY STORE
 # =============================================================================
 
+def _size_on_disk(text: str) -> int:
+    """Bytes ``text`` takes in a file opened in text mode."""
+    return len(text.replace("\n", os.linesep).encode("utf-8"))
+
+
 def _metadata_richness(memory) -> tuple:
     """How much artist metadata a record carries, as a sortable tuple.
 
@@ -838,7 +843,7 @@ class MemoryStore:
                 # so the next whole save takes them in. A size that doesn't add up means one
                 # was added during this append.
                 after = self._file_state()
-                size = (before[1] if before else 0) + len("".join(lines).replace("\n", os.linesep).encode("utf-8"))
+                size = (before[1] if before else 0) + _size_on_disk("".join(lines))
                 if self._last_seen is None or (before == self._last_seen and after and after[1] == size):
                     self._last_seen = after
                 self._note_saved()
@@ -1219,7 +1224,6 @@ class MemoryStore:
                     self._needs_rewrite = True
                     self._log_unsaved(exc)
                 raise
-            self._last_seen = self._file_state()
             self._note_saved()
 
     def _save_unlocked(self):
@@ -1264,6 +1268,10 @@ class MemoryStore:
             # mid-save leaves the prior file intact instead of truncated.
             write_report(self.memory_file.name, mem_content,
                          base_dir=str(self.storage_dir), backups=1)
+            # Another size means another Houdini wrote since. Its lines are read next time.
+            now = self._file_state()
+            if now and now[1] == _size_on_disk(mem_content):
+                self._last_seen = now
             try:
                 write_report(self.index_file.name, index_content,
                              base_dir=str(self.storage_dir), backups=1)

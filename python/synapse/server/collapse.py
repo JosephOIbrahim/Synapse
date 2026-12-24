@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from ..core.created_nodes import warn_partial
 from ..core.errors import SynapseUserError
 
 _log = logging.getLogger(__name__)
@@ -175,10 +176,12 @@ def collapse(nodes: Sequence[Any], name: Optional[str], find: Any) -> Dict[str, 
         gone = [path for path in old_paths if find(path) is None]
         if not made and not gone:
             raise
-        raise SynapseUserError(
+        partly = SynapseUserError(
             "%s: Houdini reported an error (%s), but the network changed. New: %s. No longer in place: %s. "
             "One Ctrl+Z in Houdini puts it back." % (PARTLY, exc, ", ".join(made) or "nothing",
-                                                      ", ".join(gone) or "nothing")) from exc
+                                                      ", ".join(gone) or "nothing"))
+        warn_partial(partly)
+        raise partly from exc
 
     base = subnet.path()
     moved = {old: "%s/%s" % (base, own) for old, own in zip(old_paths, names)}

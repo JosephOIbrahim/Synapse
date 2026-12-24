@@ -25,6 +25,7 @@ import os
 import re
 from pathlib import Path
 
+from ..core.created_nodes import warn_partial
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .handlers_network_layout import _same_color
@@ -363,8 +364,10 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
             if changed_meta:
                 parent.setUserData(METADATA_KEY, encoded)
     except Exception as exc:  # noqa: BLE001 -- group already closed; re-raised typed, never swallowed
-        raise OrganiseWriteError(
-            "the network may be partly tidied (%s: %s)" % (type(exc).__name__, exc)) from exc
+        partly = OrganiseWriteError(
+            "the network may be partly tidied (%s: %s)" % (type(exc).__name__, exc))
+        warn_partial(partly)
+        raise partly from exc
     return {"status": "updated" if changed or changed_meta else "unchanged",
             "direction": direction, "departments": [s["label"] for s in plan["sections"]],
             "changed_nodes": sorted(changed)}

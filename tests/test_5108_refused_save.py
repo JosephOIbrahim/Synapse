@@ -370,3 +370,21 @@ def test_a_line_added_during_an_append_is_kept(tmp_path, monkeypatch):
     first.delete(old.id)
     first.flush()
     assert on_disk(tmp_path) == ["ours", "theirs"]
+
+
+def test_a_save_that_lands_just_after_this_one_is_kept(tmp_path, monkeypatch):
+    first, other = quiet_store(tmp_path), quiet_store(tmp_path)
+    old = note("old")
+    first.add_durable_if_absent(old)
+    real = report_module.write_report
+
+    def write(name, *a, **k):
+        if name == "index.json" and other is not None and not other.all():
+            other.add(note("theirs"))
+            other.flush()
+        return real(name, *a, **k)
+    monkeypatch.setattr(report_module, "write_report", write)
+    first.add_durable_if_absent(note("ours"))
+    first.delete(old.id)
+    first.flush()
+    assert on_disk(tmp_path) == ["ours", "theirs"]
