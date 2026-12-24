@@ -1108,9 +1108,11 @@ def inspect_node_detail(
     spare_parms: List[str] = []
 
     omitted_defaults: List[str] = []
+    # What a wrangle runs over decides what its code means, so it is shown at its default too.
+    runs_code = compact and node.parm("snippet") is not None
     for parm in node.parms():
         try:
-            if compact and _at_default_and_static(parm):
+            if compact and not (runs_code and parm.name() == "class") and _at_default_and_static(parm):
                 omitted_defaults.append(parm.name())
                 continue
             tmpl = parm.parmTemplate()

@@ -435,6 +435,14 @@ class MaterialHandlerMixin:
 
             parent = node.parent()
 
+            upstream_stage = node.stage()
+            is_valid, message = _validate_prim_pattern(upstream_stage, prim_pattern)
+            material = _check_material_path(upstream_stage, material_path)
+            # A path that names nothing binds nothing: then the view stays where it is.
+            binds_nothing = material.get("material_path_verified") is False or (
+                not is_valid and message.startswith("Couldn't find a prim") and not any(
+                    c in prim_pattern for c in "*?[{%+ "))
+
             with hou.undos.group("SYNAPSE: assign_material"):
                 # Safe node name from the material path
                 safe_name = _safe_node_name(material_path.rstrip("/").rsplit("/", 1)[-1], fallback="mat")
@@ -447,7 +455,7 @@ class MaterialHandlerMixin:
                 assign_node.parm("matspecpath1").set(material_path)
 
                 # Display mutation stays undo-wrapped.
-                display_keys = _wire_display(assign_node, node, set_display)
+                display_keys = _wire_display(assign_node, node, set_display and not binds_nothing)
 
             result = {
                 "node_path": assign_node.path(),
@@ -456,16 +464,18 @@ class MaterialHandlerMixin:
             }
             result.update(display_keys)
 
-            upstream_stage = node.stage()
-            is_valid, message = _validate_prim_pattern(upstream_stage, prim_pattern)
             if not is_valid and message:
                 result["warning"] = message
+            if binds_nothing:
+                result["next_step"] = ("%s binds nothing as it is, so the view was left alone. Correct primpattern1 or "
+                                       "matspecpath1 on it with houdini_set_parm, or delete it. Don't make another."
+                                       % assign_node.path())
 
             # Seat run 2026-12-09: two assigns bound /materials/matte_grey,
             # which did not exist; the node cooked with "Unable to find
             # primitive" and the reply said "assigned". The material must be
             # on the stage the node reads, or the result says it is not.
-            result.update(_check_material_path(upstream_stage, material_path))
+            result.update(material)
 
             return result
 

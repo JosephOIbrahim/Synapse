@@ -109,6 +109,11 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
     undo group: the menu change belongs to the same step as the size."""
     from .parm_authored import author_parm_write, write_refusal
 
+    wrong = _wrong_entry(parms, values)
+    if wrong:
+        raise write_refusal(
+            wrong, code="parm.menu_entry", request=kwargs.get("request"), mode=mode, values=values,
+            frame=kwargs.get("frame"), queued=bool(kwargs.get("queued")), expect=kwargs.get("expect"))
     opened = None
     if _locked(parms):
         opened = _open_size(node, list(parms), values)
@@ -137,6 +142,28 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
     elif named:
         applied["choice"] = named
     return applied
+
+
+def _wrong_entry(parms, values) -> Optional[str]:
+    """What to say when a value is no entry of a menu, or None. Houdini only says
+    "Invalid menu item"; the entries let the next call be right. A string parameter
+    with a menu takes any text, so it is left alone, and so are numbers and expressions."""
+    for parm, value in zip(parms, values):
+        if not isinstance(value, str) or not value or value[0] in "$`" or value.lstrip("-").isdigit():
+            continue
+        try:
+            kind = parm.parmTemplate().type()
+            menu = _menu(parm) if getattr(kind, "name", lambda: "")() == "Menu" else []
+            if not menu or value in [name for pair in menu for name in pair]:
+                continue
+        except Exception as exc:  # noqa: BLE001 -- unreadable menu: let Houdini judge
+            _log.debug("menu entries unavailable: %s", exc)
+            continue
+        shown = ", ".join(_entry(*pair) for pair in menu[:MAX_CHOICES])
+        more = " and %d more" % (len(menu) - MAX_CHOICES) if len(menu) > MAX_CHOICES else ""
+        return "'%s' is not an entry of %s. Its entries: %s%s. Nothing was written." % (
+            value, parm.name(), shown, more)
+    return None
 
 
 def _put_back(opened) -> None:

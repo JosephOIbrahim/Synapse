@@ -148,6 +148,30 @@ def following_parameter():
             and other.evalParm("sizex") == 1.0, "error": error}
 
 
+def wrong_menu_word():
+    code = geo().createNode("attribwrangle", "split")
+    _data, error = call("set_parm", node=code.path(), parm="class", value="primitives")
+    fixed, second = call("set_parm", node=code.path(), parm="class", value="primitive")
+    return {"pass": bool(error) and "primitive (" in error and second is None
+            and code.parm("class").evalAsString() == "primitive", "error": error, "then": fixed or second}
+
+
+def run_over_is_read():
+    code = geo().createNode("attribwrangle", "split")
+    read = did("inspect_node", node=code.path(), compact=True)
+    return {"pass": "point (" in str(read), "read": read}
+
+
+def a_loose_assignment():
+    ground = hou.node("/stage").createNode("cube", "prop")
+    ground.setDisplayFlag(True)
+    looks = did("create_material", node=ground.path(), name="clay", roughness=0.4)
+    lib = hou.node(looks["matlib_path"])
+    lib.setDisplayFlag(True)
+    done = did("assign_material", node=lib.path(), prim_pattern="/not/there", material_path=looks["material_usd_path"])
+    return {"pass": hou.node("/stage").displayNode() == lib and "next_step" in done, "receipt": done}
+
+
 if __name__ == "__main__":
     for title, fn in (
         ("a new node wired after the display is shown, one undo puts both back", display_follows),
@@ -164,6 +188,9 @@ if __name__ == "__main__":
         ("a parameter that doesn't exist names the node", failure_names_the_node),
         ("a scene read adds no undo step", a_read_is_no_step),
         ("a parameter that follows another is refused", following_parameter),
+        ("a wrong menu word is told the entries", wrong_menu_word),
+        ("a wrangle's Run Over is read at its default", run_over_is_read),
+        ("an assignment that binds nothing leaves the view", a_loose_assignment),
     ):
         ask(title, fn)
     sys.exit(finish(out_path()))

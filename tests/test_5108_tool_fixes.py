@@ -398,3 +398,50 @@ def test_a_claimed_value_after_a_short_order_is_checked():
                                       "content": json.dumps({"node": "/obj/geo1/sphere1", "parm": "radx",
                                                              "value": 1.75})}]}]
     assert not change_claim("The radius is now 1.75.", read)
+
+
+# ── from the shot SYNAPSE built without help ─────────────────────────
+
+RUN_OVER = (("detail", "Detail (only once)"), ("primitive", "Primitives"), ("point", "Points"))
+
+
+def test_a_wrong_menu_word_is_told_the_entries(writer):
+    run_over = Parm("class", 2, RUN_OVER, kind="Menu")
+    node = SimpleNamespace(path=lambda: "/obj/w", type=lambda: Kind("attribwrangle"))
+    with pytest.raises(writer.ParmWriteRefused, match=r"'primitives' is not an entry of class.*primitive \(Primitives\)"):
+        parm_write.write(node, [run_over], ["primitives"])
+    assert run_over.value == 2
+    parm_write.write(node, [run_over], ["primitive"])
+    assert run_over.value == "primitive"
+
+
+@pytest.mark.parametrize("kind, value", [("String", "my own text"), ("Menu", "1"), ("Menu", "$F"), ("Menu", "Points")])
+def test_other_words_are_left_to_houdini(writer, kind, value):
+    parm = Parm("mode", 0, RUN_OVER, kind=kind)
+    assert parm_write._wrong_entry([parm], [value]) is None
+
+
+def test_a_short_inspect_still_says_what_a_wrangle_runs_over(monkeypatch):
+    from synapse.server import introspection
+
+    def parm(name, value, menu=()):
+        p = Parm(name, value, menu, kind="Menu" if menu else "Float")
+        p.isAtDefault, p.keyframes = lambda: True, lambda: ()
+        p.eval, p.containingFolders, p.isSpare = lambda: value, lambda: (), lambda: False
+        p.expression = lambda: ""
+        template = p.parmTemplate()
+        template.label = lambda: name
+        p.parmTemplate = lambda: template
+        return p
+
+    def read(*parms):
+        by = {p.name(): p for p in parms}
+        node = SimpleNamespace(parms=lambda: list(parms), parm=by.get)
+        monkeypatch.setattr(introspection, "hou", SimpleNamespace(node=lambda _p: node), raising=False)
+        for helper in ("_node_basic", "_connections", "_node_issues"):
+            monkeypatch.setattr(introspection, helper, lambda _n: {})
+        found = introspection.inspect_node_detail("/x", include_code=False, include_geometry=False, compact=True)
+        return str(found["parameters"])
+
+    assert "point (Points)" in read(parm("snippet", ""), parm("class", 2, RUN_OVER))
+    assert "Points" not in read(parm("class", 2, RUN_OVER))       # no code on the node
