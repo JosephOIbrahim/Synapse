@@ -363,3 +363,39 @@ def test_a_short_line_with_no_order_word_builds_on_purpose(line, action):
     chair = Known("/world/chair", "Mesh", "prim")
     got = reader.read(line, World((chair,), "/stage"))
     assert (got.route, got.action) == (reader.ACT, action)
+
+
+# -- a question that a label or a page does not answer ----------------------------------
+
+@pytest.mark.parametrize("line", [
+    "is the cusp angle on my selected node too low for a smooth look?",
+    "what's wrong with the selected node?",
+    "does the selected node have an error?",
+    "what is the cusp angle on the selected node?",
+    "which file does my selected node read?",
+    "what does the selected node do, and what feeds it?",
+    "is my selected node bypassed?",
+    "identify the noisy light",
+    "what's new in houdini 22",
+    "any updates to this node?",
+    "what is in this scene that could cause fireflies?",
+    "what lens does the camera path use?",
+])
+def test_a_question_a_label_does_not_answer_goes_to_the_model(line):
+    assert reader.read(line, World((), selection=("/obj/props/normal1",))).route == reader.PASS
+
+
+@pytest.mark.parametrize("line, action", [
+    ("what does the selected node do?", "identify_selected"),
+    ("explain the selected node", "identify_selected"),
+    ("wats this node", "identify_selected"),
+    ("no idea what i just clicked, remind me", "identify_selected"),
+    ("what's this node's name", "identify_selected"),
+    ("anything new? open updates", "open_updates"),
+    ("what's wrong with this scene?", "scene_report"),
+    ("give me a report of everything that's in the scene", "scene_report"),
+    ("how close is the camera to the chair?", "spatial_read"),
+])
+def test_a_question_it_does_answer_still_opens_it(line, action):
+    got = reader.read(line, World((), selection=("/obj/props/normal1",)))
+    assert (got.route, got.action) == (reader.ACT, action)

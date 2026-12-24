@@ -383,3 +383,53 @@ def test_a_yes_covers_only_what_the_question_showed(panel, library):
     library.kept[0]["version"] = 7
     panel._send("yes")
     assert library.inserted == [] and "changed since the question" in panel.said[-1]
+
+
+class Flow:
+    """The button's controller, with a set result."""
+    def __init__(self, got):
+        self.got, self.asked = got, []
+
+    def click(self):
+        self.asked.append("click")
+        return self.got
+
+    def compact(self):
+        self.asked.append("compact")
+        return self.got
+
+    def choose(self, way):
+        self.asked.append(way)
+        return self.got
+
+
+@pytest.mark.parametrize("line, asked, words", [
+    ("tidy this network", "click", "5 nodes moved, as one undo step."),
+    ("lay out the network compact", "compact", "closer together: 5 nodes moved"),
+    ("lay out the network across", "horizontal", "From now on Flow lays out"),
+])
+def test_a_typed_layout_says_what_moved(panel, line, asked, words):
+    panel._flow = Flow({"status": "updated", "moved": ["/obj/n%d" % i for i in range(5)]})
+    assert panel._send(line) is True
+    assert panel._flow.asked == [asked] and words in panel.said[-1]
+
+
+def test_a_typed_layout_that_moves_nothing_says_so(panel):
+    panel._flow = Flow({"status": "unchanged", "moved": []})
+    panel._send("tidy this network")
+    assert panel.said[-1].startswith("Nothing moved")
+
+
+def test_a_layout_that_stops_leaves_the_words_to_flow(panel):
+    panel._flow, before = Flow(None), list(panel.said)
+    panel._send("tidy this network")
+    assert panel.said == before
+
+
+@pytest.mark.parametrize("line", ["tidy this network", "stop", "turn off local only"])
+def test_the_last_turns_receipt_does_not_stay_under_a_new_line(panel, line):
+    panel._flow = Flow({"status": "updated", "moved": ["/obj/a"]})
+    panel._fill_turn_receipt([])
+    assert "no changes this turn" in panel._receipt_stamp.text() and not panel._turn_receipt.isHidden()
+    panel._send(line)
+    assert panel._turn_receipt.isHidden() and not panel._receipt_stamp.text()

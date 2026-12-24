@@ -922,6 +922,46 @@ def _by_evidence(first: Reading, line: str, world: World) -> Reading:
 _NONE_YET = re.compile(r"\W*(?:please )?(?:no|not a|not any) [\w ]{3,30}?(?: (?:yet|now|today|here|for now|please|pls|thanks))+\W*", re.I)
 
 
+#: A label or a page answers a few questions. It must not swallow the rest: "what's wrong with
+#: the selected node" is a question for the model, although "what is the selected node" is not.
+_LABEL_WORDS = frozenset((
+    "what whats wat wats what's which who is are was am does do did doing be the a an this that these those it its they them "
+    "there here my i i've ive i'm me we you your u have has got get selected selection select highlighted highlight picked "
+    "pick clicked click chosen current currently now right just on of in at under cursor mouse node nodes thing things thingy "
+    "one ones object objects prim prims bit part parts sel guy sop lop light camera material shader network for called name "
+    "named type kind sort identify label explain describe tell say remind show about and or so ok okay hey hi hm um please "
+    "pls plz can could would will want to know no not idea clue sure don't dont dunno remember forgot forget exactly actually "
+    "even again something quick quickly thanks synapse supposed mean means meant").split())
+_UPDATE_WORDS = frozenset((
+    "what what's whats which is are was were did do does have has i i've ive i'm we me my us the a an any anything something "
+    "all of on in to from for since while new latest recent unread missed miss got get getting see show open check view read "
+    "look looking list bring pull up go page pages pg panel window log screen tab center update updates notification "
+    "notifications notifs alert alerts event events there here away gone out afk lunch back today yesterday last night this "
+    "morning can could would you please pls plz ok okay hey so and synapse now again just quick quickly happened came come "
+    "arrived waiting left").split())
+_NOT_THE_WHOLE_SCENE = re.compile(
+    r"\b(?:scene|file|hip|project|stage|setup|here)\b,? (?:could|might|causing|making|using|slowing|to (?:cause|make|slow)|"
+    r"(?:that|which)(?: \w+)? (?:uses?|causes?|makes?|slows?|takes?|breaks?|needs?|could|might|can|would|(?:is|are|'s) (?:too|not|so|slow\w*|causing|making|using|breaking)))\b|"
+    r"\b(?:what|anything|something|whatever)\b (?:\w+ )?(?:causing|making|using|slowing)\b")
+_NOT_THE_PATH = re.compile(r"\b(?:lens|focal|mm|aperture|f-?stop|exposure|resolution|sensor|focus|shutter|film ?back|expression|keyframes?|keys)\b")
+
+
+def _answers(action: str, line: str) -> bool:
+    """Whether what this action shows is all the line asks for."""
+    low = words.norm(line).lower()
+    if action == "open_updates":                    # "while i was at lunch" is when, not what
+        low = re.sub(r"\b(?:while|since|when) (?:i|we)\b[^.?!,]*", " ", low)
+    said = set(re.findall(r"[a-z][a-z']*", re.sub(r"(?<=[a-z])'s\b", "", low)))
+    if action == "identify_selected":
+        return said <= _LABEL_WORDS
+    if action == "open_updates":
+        return said <= _UPDATE_WORDS or not is_question(low) or bool(re.search(
+            r"\b(?:show|open|go to|see|check|list|view)(?: me)?(?: the| my| all)* (?:updates|notifications|alerts)\b", low))
+    if action == "scene_report":
+        return not _NOT_THE_WHOLE_SCENE.search(low)
+    return action != "spatial_read" or not _NOT_THE_PATH.search(low)
+
+
 def read(line: str, world: World) -> Reading:
     """What one typed line asks for. It never raises on odd text, and never runs anything.
 
@@ -930,6 +970,8 @@ def read(line: str, world: World) -> Reading:
     if _NONE_YET.fullmatch(line or ""):
         return _pass("a no: nothing is wanted yet")
     got = _reading(line, world)
+    if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
+        return _pass("it asks for more than that shows")
     several = tuple(dict.fromkeys(re.findall(r"(?<![\w/])/obj/[\w./-]*\w", line or ""))) if got.action == "sop_import" else ()
     if len(several) > 1 and got.route == ASK:
         rest = {k: v for k, v in got.values.items() if k != "source"}

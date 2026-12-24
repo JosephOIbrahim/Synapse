@@ -153,6 +153,7 @@ def take(panel, line: str) -> "bool | None":
         if step.dropped is not None:
             say(panel, T.set_aside(step.dropped))
         return None
+    panel._hide_turn_receipt()                      # it speaks for the turn before this line
     _heard(panel, line)
     if step.kind == SAY:
         say(panel, step.text)
@@ -168,6 +169,7 @@ def take(panel, line: str) -> "bool | None":
 
 
 def _stop_idle(panel, line: str) -> bool:
+    panel._hide_turn_receipt()
     _heard(panel, line)
     world = _world(panel, line)
     if world.running:
@@ -296,6 +298,25 @@ def _scale(larger: bool):
     return change
 
 
+def _flow(way: str = "", compact: bool = False):
+    """The Flow button's own layout. It speaks only when it stops, so the typed line gets the rest here."""
+    def change(panel):
+        from synapse.core.layout_direction import current_direction
+        from synapse.panel.flow_button import WAYS
+        got = panel._flow.choose(way) if way else panel._flow.compact() if compact else panel._flow.click()
+        if got is None:
+            return None                             # Flow said why
+        moved = len(got["moved"])
+        laid = WAYS[current_direction()]
+        kept = " From now on Flow lays out %s." % laid if way else ""
+        if not moved:
+            return ("Nothing moved: these nodes are already in place. Flow arranges the selected nodes or, "
+                    "with none selected, only the nodes SYNAPSE made." + kept)
+        return "Laid out %s%s: %d node%s moved, as one undo step.%s" % (
+            laid, ", closer together" if compact else "", moved, "" if moved == 1 else "s", kept)
+    return change
+
+
 def _worldlabs(panel):
     from synapse.panel.worldlabs_dialog import open_worldlabs
     open_worldlabs(panel)
@@ -357,10 +378,10 @@ _DO = {
     "revoke_models": lambda p: p._revoke_session_approvals(),
     "organize_on": _organize(True),
     "organize_off": _organize(False),
-    "flow": lambda p: p._flow.click() and None,
-    "flow_across": lambda p: p._flow.choose("horizontal") and None,
-    "flow_down": lambda p: p._flow.choose("vertical") and None,
-    "flow_compact": lambda p: p._flow.compact() and None,
+    "flow": _flow(),
+    "flow_across": _flow("horizontal"),
+    "flow_down": _flow("vertical"),
+    "flow_compact": _flow(compact=True),
     "watch_selected": _watch,
     "stop_watching": _unwatch,
 }
