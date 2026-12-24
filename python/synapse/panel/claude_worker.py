@@ -1368,15 +1368,16 @@ class ClaudeWorker(QThread):
                         return "truncated"
                     # Claimed-action check: a final answer that says it deleted,
                     # created or wired nodes when no successful call did.
-                    # Then menu entries, starting brightness, what nobody looked at, and
-                    # who renders. Each line is stored with the reply, so a chat that is
+                    # Then menu entries, starting brightness, what nobody looked at,
+                    # who renders, and typed values the scene does not have. Each line is stored with the reply, so a chat that is
                     # opened again does not show a flagged reply as a clean one.
                     from synapse.panel.history_view import keep_line as _keep_line
                     for _name, _given in (("_check_claimed_actions", (completed, ledger)),
                                           ("_check_claimed_entries", (completed,)),
                                           ("_starting_brightness", (completed,)),
                                           ("_say_not_looked", (completed,)),
-                                          ("_say_no_render", (completed,))):
+                                          ("_say_no_render", (completed,)),
+                                          ("_say_not_set", ())):
                         _check = getattr(self, _name, None)
                         _line = _check(*_given) if callable(_check) else None
                         if _line:
@@ -1937,6 +1938,22 @@ class ClaudeWorker(QThread):
             return note(_message_text(messages[_request_start(messages)]), text) if messages else ""
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the render line was not added", exc_info=True)
+            return ""
+
+    def _say_not_set(self):
+        """A line for each value the artist typed that the scene doesn't have
+        (panel/asked_values.py), or "". Never raises."""
+        try:
+            from synapse.panel.asked_values import note
+            from synapse.panel.claim_check import _message_text, _request_start
+            messages = [m for m in self._messages if isinstance(m, dict)]
+            scope = getattr(self, "_request_scope", None)
+            paths = list(scope.created()) if scope is not None else []
+            paths += [e.get("node") for e in getattr(self, "_turn_edits", None) or ()]
+            paths = [p for p in dict.fromkeys(paths) if isinstance(p, str)]
+            return note(_message_text(messages[_request_start(messages)]), paths) if messages else ""
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.debug("the values asked for were not compared", exc_info=True)
             return ""
 
     def _starting_brightness(self, completed):
