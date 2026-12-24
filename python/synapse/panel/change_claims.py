@@ -93,7 +93,7 @@ _DID = (r"(?:set|changed|updated|adjusted|modified|moved|renamed|increased|decre
         r"raised|lowered|scaled|rotated|resized|enabled|disabled|turned(?!\s+to\b)|switched|toggled|applied|"
         r"assigned|doubled|halved|tripled|brightened|darkened|dimmed|hid(?:den)?|unhid|bypassed|"
         r"tinted|recolou?red|colou?red|swapped|replaced|reset|positioned|repositioned|aligned|"
-        r"cent(?:er|r)ed|nudged|shifted|bumped|tweaked|flipped|locked|unlocked)")
+        r"dropped(?=\s+(?:to|from|by)\b)|cent(?:er|r)ed|nudged|shifted|bumped|tweaked|flipped|locked|unlocked)")
 _ADVERB = r"(?:(?:also|now|then|just|successfully|already|since|previously|gone ahead and)\s+)*"
 # "I set", "I've changed", "I made it blue", "I found the sphere and set ..."
 _FIRST = re.compile(
@@ -124,12 +124,15 @@ _PASSIVE = re.compile(
     r"|^\W*(?:done|all set|ok(?:ay)?)\b\W+(?:it(?:'s| is)\s+)?(?:now\s+)?" + _DID + r"\s+to\b"
     r"|^\W*(?:now\s+|the\s+)?(?:[\w'-]+\s+){0,4}?(?:is\s+|are\s+|was\s+|were\s+)?(?:now\s+)?"
     + _DID + r"(?:\s+(?:to|from)\b|\W*$)", re.I)
-_NOW = re.compile(r"\b(?:is|are|it's|has|reads)\s+now\b|\bnow\s+(?:is|are|has|reads|sits)\b"
+_NOW = re.compile(r"\b(?:is|are|it's|has|reads)\s+now\b|\bnow\s+(?:is|are|has|reads|sits|uses)\b"
                   r"|\b(?:is|are|it's)\s+[^,;:]{1,30}?\s+now\W*$", re.I)
 _NOW_NOT = re.compile(r"\bnow\s+(?:possible|able|unclear|ready|time|safe|your|up\s+to)\b", re.I)
 _IS_SET = re.compile(r"\b(?:is|are|was|were)\s+" + _DID + r"\b", re.I)
 # Says how it came to be, or how it is by nature: a description, not a claim.
 _DESCRIBES = re.compile(r"\b(?:by|when|default|currently|loaded|in\s+houdini)\b", re.I)
+# "Locked by another user", "disabled by the asset": someone else's doing.
+_BY_ANOTHER = re.compile(r"\bby\s+(?:(?:the|an?|its|your|another|some)\s+)?(?:\w+\s+)?(?:assets?|hda|users?|artist|"
+                         r"someone|somebody|you|houdini|expressions?|channels?|references?|layers?|decisions?|policy|locks?)\b", re.I)
 _EXPLAINS = re.compile(r"\bbecause\b|\b(?:which|that)(?: is|'s) why\b", re.I)
 _YES_WORD = (r"(?:(?:ok(?:ay)?|sure(?: thing)?|great|yes|yep|yeah|absolutely|certainly|definitely|of course|"
              r"perfect|alright|got it|no problem|all good|there you go)\b\W+)*")
@@ -238,8 +241,19 @@ _I_MADE = re.compile(
     r"smoothed|inserted|attached|parented|fixed|rebuilt|wrapped|keyed|instanced|stacked|arranged|grouped|"
     r"textured|tilted|aimed|pointed|undid|undone|reverted|restored|sorted|added|created|built|deleted|removed|"
     r"connected|wired)\s+(?:back\s+)?(?:the|a|an|it|its|your|all|both|these|those|this|that|one|two|\d|/)", re.I)
-_NOT_MADE = re.compile(r"\b(?:put|gave|given|placed|added|sorted|created|built)\s+(?:\w+\s+){0,3}?(?:list|steps?|"
-                       r"options?|answers?|notes?|plan|name|names|details?|summary|example|request|question)\b", re.I)
+_NOT_MADE = re.compile(r"\b(?:put|gave|given|placed|added|sorted|created|built|grouped|arranged|aimed|pointed)\s+(?:\w+\s+){0,3}?(?:lists?|steps?|"
+                       r"options?|answers?|notes?|plans?|names?|details?|summary|example|request|question|reasons?|"
+                       r"warnings?|repl(?:y|ies)|explanations?|causes?|suggestions?|alternatives?|findings?|comparison|context)\b"
+                       r"|\bwrapped\s+(?:this|that|it)\s+up\b|\bwithout\s+(?:touching|changing|editing)\b"
+                       r"|\bpointed\s+(?:it|that|this)\s+out\b", re.I)
+# Finished, whatever the work was: "I took care of it.", "Consider it done."
+_ALL_DONE = re.compile(r"\b(?:I|we)(?:'ve| have)?\s+(?:(?:also|now|just)\s+)*(?:took|taken)\s+(?:care\s+of\b|(?:it|that|the\s+\w+)\s+(?:up|down)\s+to\b)"
+                       r"|^\W*" + _YES_WORD + r"(?:all sorted|(?:consider )?(?:it|that)(?:'s| is)?(?: now| all)* (?:done|sorted|handled|taken care of)"
+                       r"|(?:that|this) should (?:do it|do the trick|be it))(?:\s+(?:now|for you))?\W*$", re.I)
+
+
+# "Roughness: 0.2." as the answer to "set it to 0.2".
+_VALUE_LINE = re.compile(r"^\W*(?:[\w'/.-]+\s+){0,3}[\w'/.-]+\s*[:=]\s*-?\d+(?:\.\d+)?\W*$")
 
 
 def did_the_work(reply: str) -> bool:
@@ -248,6 +262,8 @@ def did_the_work(reply: str) -> bool:
     if _FAILED.search(_NO_FAILURE.sub("", text)):
         return False
     for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text):
+        if _ALL_DONE.search(sentence) and not _EARLIER.search(sentence):
+            return True
         said = _I_MADE.search(sentence)
         if (said and not sentence.rstrip().endswith("?") and not _HYPOTHETICAL.search(sentence[:said.start()])
                 and not _NOT_MADE.search(sentence) and not _EARLIER.search(sentence)):
@@ -267,7 +283,7 @@ def reports_work(reply: str) -> List[Tuple[bool, tuple]]:
         sentence = _PLEASANTRY.sub("", sentence.strip())
         if not sentence or sentence.endswith("?") or _SAYS_NOT.search(sentence):
             continue
-        said = _REPORTS_WORK.search(sentence)
+        said = _REPORTS_WORK.search(sentence) or _ALL_DONE.search(sentence) or _VALUE_LINE.match(sentence)
         if said and not _HYPOTHETICAL.search(sentence[:said.start()]):
             out.append((bool(_EARLIER.search(sentence)), tuple(float(n) for n in _NUMBER.findall(sentence))))
     return out
@@ -334,7 +350,7 @@ def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
             if not has_code:
                 found.append(("done", False, ()))
             continue
-        if state is None or _HYPOTHETICAL.search(sentence[:state.end()]):
+        if state is None or _HYPOTHETICAL.search(sentence[:state.end()]) or _BY_ANOTHER.search(sentence):
             continue
         opens_done = re.match(r"\W*(?:done|all set)\b", sentence, re.I)
         # "is set to" without "now" may be a plain reading of the scene.

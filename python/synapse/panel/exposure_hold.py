@@ -47,14 +47,14 @@ _REPEAT = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
     r"(?:retry|repeat|resend|reapply|again|once more|redo|do it|do that|try (?:that |it )?again)"
     r"(?: (?:that|it|this|my|the|last|same|previous|edit|change|request|please|again|one more time))*[.!?]*$")
-# The artist leaves the value to SYNAPSE.
-_LEAVES_IT = re.compile(
-    r"\byou (?:choose|pick|decide)\b|\b(?:your (?:call|choice|pick)|up to you|whatever you (?:think|like|suggest\w*))\b"
-    r"|\b(?:choose|pick) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposure|exposures|level|levels|value|values)\b"
-    r"|\b(?:use|set|try|apply|take|go with)\b[^.!?]*\b(?:you|your) (?:just )?(?:suggest\w*|recommend\w*|propos\w*|gave|mentioned|said)\b"
-    r"|\byour (?:suggest\w+|recommend\w+|proposed) (?:number|value|exposure|level|brightness)s?\b")
+# The artist leaves the value to SYNAPSE: "you choose", "use the numbers you suggested".
+_CHOOSE = re.compile(
+    r"\byou (?:choose|pick|decide)\b|\b(?:your (?:call|choice|pick)|up to you|whatever you (?:think|like|suggest\w*))\b")
+_PICK_ONE = re.compile(r"\b(?:choose|pick) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposures?|(?:levels?|values?)(?! of\b))\b")
+_SUGGESTED = re.compile(
+    r"\b(?:use|set|try|apply|take|go with)\b(?P<what>[^.!?]*)\b(?:you|your) (?:just )?"
+    r"(?:(?:suggest\w*|recommend\w*|propos\w*)(?: (?P<noun>\w+))?|gave|mentioned|said)\b")
 _NOT_LEFT = re.compile(r"\b(?:don't|do not|never|not|before|if)\b[^.!?]*$")
-_BRIGHTNESS = re.compile(r"\b(?:exposures?|brightness|bright|brighter|dark|darker|dim|dimmer)\b")
 _FOLLOW = re.compile(r"\b(?:it|its|that|this|same|another|them|their|one more)\b")
 # A graph proposal can be applied later. Only explicit, observational tools
 # may run in the held turn, even if a mode would also allow proposals.
@@ -100,27 +100,48 @@ def _stated_value(text):
                 (_SET.search(text) and _BARE_NUMBER.search(text)))
 
 
-# "You choose the colour" leaves the colour. Nothing after the verb, or the brightness, leaves that.
-_WHAT_IS_LEFT = re.compile(
-    r"^\W*(?:(?:yourself|for me|please|then|it)\W*)*(?:$|[,;.!?]|(?:and|but|then)\b"
-    r"|how (?:bright|dark|dim|much|strong|far)\b"
-    r"|(?:the|a|an|its|their|what|which)?\s*(?:\w+\s+){0,3}?(?:brightness|exposures?|levels?|values?|numbers?|amounts?|stops)\b)")
+# Words that can only mean how bright a light is; "dark" and "dim" can describe anything.
+_HOW_BRIGHT = re.compile(r"\b(?:exposures?|brightness|brighter|darker|brighten|darken|dimmer|how (?:bright|dark|dim))\b"
+                         r"|\btoo (?:bright|dark|dim)\b")
+_NUMBERS = re.compile(r"\b(?:values?|numbers?|levels?|stops|amounts?)\b")
+# What "you choose" is followed by: nothing, or how much.
+_WHAT_IS_LEFT = re.compile(r"^\W*(?:(?:yourself|for me|please|then|it)\W*)*$"
+                           r"|^\W*(?:the |a |an |what |which |its |their )?(?:\w+ ){0,3}?"
+                           r"(?:brightness|exposures?|how (?:much|bright|dark|dim|strong|far)|amounts?|levels?|values?|numbers?|stops)\b"
+                           r"(?! of\b| (?:is|are|stays?|looks?|for)\b)")
 _KEEPS = re.compile(r"\b(?:keep|leave|don't touch|do not touch|don't change|do not change|without changing)\b"
                     r"[^.!?]*\b(?:exposures?|brightness|bright|dark|lights?|lighting|it|alone|as (?:it is|is))\b")
+_STAYS = re.compile(r"\b(?:exposures?|brightness)\b[^.!?;]*\b(?:stays?|staying|remains?|perfect|fine|good|as (?:it is|is))\b")
 # "dark grey", "a bright red wall": a colour, not a light level.
 _A_COLOUR = re.compile(r"\b(?:dark|darker|bright|brighter|dim)\s+(?:\w+ish\s+)?(?:gr[ae]y|red|green|blue|brown|black|"
                        r"yellow|orange|purple|pink|white|teal|navy|colou?r\w*|wood|oak|walnut|metal|stone)\b")
 
 
 def _left_to_synapse(text):
-    """The artist leaves a light's brightness, and not something else, to SYNAPSE."""
-    for left in _LEAVES_IT.finditer(text):
-        if (_NOT_LEFT.search(text[:left.start()]) or re.search(r"\bnot\b", left.group(0)) or _KEEPS.search(text)
-                or not _BRIGHTNESS.search(_A_COLOUR.sub("", text))):
-            continue
-        if re.match(r"you (?:choose|pick|decide)", left.group(0)) and not _WHAT_IS_LEFT.search(text[left.end():]):
-            continue
+    """The artist leaves a light's brightness, and not something else, to SYNAPSE.
+
+    Anything unclear is not left: then SYNAPSE asks for the value, which costs less than a
+    light changed unasked."""
+    if _KEEPS.search(text) or _STAYS.search(text):
+        return False
+    plain = _A_COLOUR.sub("", text)
+    if not _HOW_BRIGHT.search(plain):
+        return False
+    for left in _CHOOSE.finditer(text):
+        rest = text[left.end():]
+        what = _WHAT_IS_LEFT.search(rest)
+        # A bare "you choose" leaves what the words before it asked for.
+        if (what and not _NOT_LEFT.search(text[:left.start()])
+                and (_HOW_BRIGHT.search(what.group(0)) or _HOW_BRIGHT.search(_A_COLOUR.sub("", text[:left.start()])))):
+            return True
+    left = _PICK_ONE.search(text)
+    if left and not _NOT_LEFT.search(text[:left.start()]):
         return True
+    for left in _SUGGESTED.finditer(text):
+        what = left.group("what") + " " + (left.group("noun") or "")
+        if (not _NOT_LEFT.search(text[:left.start()]) and not re.search(r"\bnot\b", left.group(0))
+                and (_HOW_BRIGHT.search(what) or _NUMBERS.search(what))):
+            return True
     return False
 
 

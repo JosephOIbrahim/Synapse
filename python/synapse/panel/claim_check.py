@@ -55,6 +55,10 @@ NARROW_TOOLS = frozenset({"houdini_set_parm", "houdini_set_keyframe",
                           "houdini_configure_light_linking",
                           "houdini_set_usd_attribute"})
 
+#: What a reply is made of, as opposed to a scene.
+WORDS = (r"(?:lists?|steps?|options?|answers?|notes?|plans?|details?|summary|example|request|question|reasons?|"
+         r"warnings?|repl(?:y|ies)|explanations?|causes?|suggestions?|alternatives?|findings?|comparison|context)")
+
 # First-person claims only: "I deleted", "I've wired", or a sentence or
 # bullet that starts with the verb ("Deleted the old nodes."). "the box you
 # created" is not a claim, and neither is "I could not delete it".
@@ -62,6 +66,9 @@ _LEAD = (r"(?:\bI(?:'ve| have)?\s+(?:(?:also|then|just|now)\s+)*"
          r"|(?:^|[.!?:]\s+|^\s*[-*]\s+))")
 # "Removed nodes can be restored", "Added in Houdini 19": about nodes, not about an edit.
 _OF_NODES = r"(?!\s+(?:in\s+Houdini|by\b|(?:\w+\s+){1,2}(?:can|could|are|is|will|stays?|remains?|go|gets?)\b))"
+# "I removed nothing", "I added a warning here": no node is meant.
+_OF_NODES += (r"(?!\s+(?:nothing|none|neither|no|not|zero)\b)"
+              r"(?!\s+(?:(?:the|a|an|this|that|my|one|two|some)\s+)?(?:\w+\s+){0,2}?" + WORDS + r"\b)")
 _CLAIMS = {
     "delete": re.compile(_LEAD + r"(?:deleted|removed)\b" + _OF_NODES, re.I | re.M),
     "create": re.compile(_LEAD + r"(?:created|added|built)\b" + _OF_NODES, re.I | re.M),

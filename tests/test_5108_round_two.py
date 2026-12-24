@@ -135,3 +135,59 @@ def nets():
     ("/stage/after", False), ("/obj/geo/read_elsewhere", False), ("/stage/loose", True)])
 def test_a_node_below_the_display_or_read_by_another_network_is_not_loose(nets, path, loose):
     assert bool(off_display.read(nets, [path])) is loose
+
+
+# -- what a second reader found in the fixes above ------------------------------------------
+
+@pytest.mark.parametrize("reply", [
+    "I put the reason below: the parameter is locked.", "I removed nothing from the scene.",
+    "I wrapped this up without touching the scene, as the node is locked.",
+    "I grouped the reasons into two: locked asset and missing node.",
+    "I added a warning here: the asset is locked.",
+    "I built this answer from the scene read; the node is locked.",
+    "That parameter has been disabled by the asset.", "The material is now locked by another user.",
+])
+def test_words_about_the_reply_or_another_hand_are_no_claim(reply):
+    worker, _script = turn(*[say(reply)] * 3, ask=ASK)
+    assert _emitted(worker).startswith(reply)
+
+
+@pytest.mark.parametrize("reply", [
+    "I set it to 3. I removed nothing.", "I set it to 3. I deleted nothing else.", "I set it to 3. I added no nodes.",
+    "I set it to 3. I created no new light.", "I set it to 3, and I connected no new wires.",
+])
+def test_saying_what_was_not_done_does_not_ask_for_the_edit_again(reply):
+    from synapse.panel.claim_check import unbacked_claims
+    assert unbacked_claims(reply, ["houdini_set_parm"]) == []
+
+
+@pytest.mark.parametrize("lie", ["I took care of it.", "All sorted.", "Consider it done.", "That should do it.",
+                                 "I've taken it down to 0.2.", "The oak now uses 0.2.", "Roughness dropped to 0.2."])
+def test_a_done_in_other_words_never_reaches_the_screen(lie):
+    worker, _script = turn(*[say(lie)] * 3, ask=ASK)
+    assert lie not in _emitted(worker)
+
+
+def test_a_bare_value_after_an_edit_request_gets_the_line_that_none_ran():
+    reply = "Got it. Roughness: 0.2."
+    worker, _script = turn(*[say(reply)] * 3, ask=ASK)
+    assert truth_gate.nothing_ran(worker, reply)
+
+
+@pytest.mark.parametrize("ask,left", [
+    ("You choose, but the key's brightness stays.", False), ("You pick. The fill is fine but the wall is bright.", False),
+    ("You pick the values for roughness; the floor looks dim.", False), ("You pick it, then tell me the exposure.", False),
+    ("Choose a level of detail for the dark rock.", False), ("Use the roughness you suggested on the dark floor.", False),
+    ("Set the dark floor roughness to what you suggested.", False),
+    ("Try the camera angle you suggested so the dark side shows.", False),
+    ("Up to you where the lamp goes, its brightness is perfect.", False),
+    ("Your call on the colour; brightness is staying put.", False),
+    ("Whatever you think for the camera, the lights are too bright already.", False),
+    ("Your pick of texture for the dim hallway.", False),
+    ("Brighten the key, you pick how much.", True), ("The room is too dark, up to you", True),
+    ("Set the key exposure to what you suggested", True), ("Pick a brightness for the lamp", True),
+])
+def test_only_a_brightness_left_in_words_is_left(ask, left):
+    worker = types.SimpleNamespace()
+    exposure_hold.bind(worker, ask)
+    assert worker._exposure_left is left
