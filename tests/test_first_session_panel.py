@@ -200,7 +200,10 @@ def test_truncated_terminal_tool_is_not_replayed_or_executed():
                              activity_changed=Mock(), token_received=Mock(), _execute_tool_block=Mock(),
                              _provider=SimpleNamespace(stream=lambda **_: ("max_tokens", retained + [incomplete])))
     ns["_conversation_loop"](worker, "test-key")
-    assert worker._messages == [{"role": "assistant", "content": retained}]
+    # 5.109: the reply keeps the line that says so, for a chat that is opened again.
+    assert len(worker._messages) == 1 and worker._messages[0]["content"][:-1] == retained
+    ending = worker._messages[0]["content"][-1]
+    assert ending["type"] == "text" and "cut off my list_nodes call" in ending["text"]
     worker._execute_tool_block.assert_not_called()
 
 

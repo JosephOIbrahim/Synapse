@@ -445,7 +445,7 @@ class ClaudeWorker(QThread):
 
     def _look_after(self, changes=()):
         """The receipt's "In the picture" block, or None. Shown to the artist only: it
-        is not added to the conversation."""
+        is stored as a line under the reply, which no model is sent."""
         sight = getattr(self, "_sight", None)
         if sight is None:
             return None
@@ -604,6 +604,9 @@ class ClaudeWorker(QThread):
                         " unfinished plan unless the artist asks again. Follow the next user request."
                     ),
                 })
+                from synapse.panel.history_view import ERROR_LINE, NO_ERROR_TEXT, STOPPED_LINE, keep_line
+                keep_line(self._messages, STOPPED_LINE if outcome == "stopped" else
+                          ERROR_LINE % (getattr(self, "_error_text", None) or NO_ERROR_TEXT), by="panel")
             self._name_replies()
             self._terminal_messages = copy.deepcopy(self._messages)
             view = getattr(self, "_history_view", None)
@@ -654,6 +657,7 @@ class ClaudeWorker(QThread):
                 outcome = "stopped"
             _request_scope.end(getattr(self, "_request_scope", None))
             self._request_scope = None   # a call after the turn has no record
+            self._error_text = error_message
             self._publish_terminal_messages(outcome)
             self._model_scope.active = False
             grant = getattr(self._provider, "_model_grant", None)
@@ -662,7 +666,8 @@ class ClaudeWorker(QThread):
         if outcome == "completed":
             self.stream_done.emit()
         elif outcome == "error":
-            self.stream_error.emit(error_message or "The task ended before completion.")
+            from synapse.panel.history_view import NO_ERROR_TEXT
+            self.stream_error.emit(error_message or NO_ERROR_TEXT)
 
     # ------------------------------------------------------------------
     # Core conversation loop
@@ -984,7 +989,9 @@ class ClaudeWorker(QThread):
                 if not isinstance(cut_by_id, dict):
                     cut_by_id = {}
                 if gate is not None and (self._abort or stop_reason == "tool_use"):
-                    gate.settle()
+                    if gate.settle():
+                        from synapse.panel.history_view import said_blocks as _said_blocks
+                        content_blocks = _said_blocks(content_blocks, gate.shown)
                 if self._abort:
                     return "stopped"
 
@@ -1268,9 +1275,12 @@ class ClaudeWorker(QThread):
                         logger.warning(
                             "Model hit its response token limit (stop_reason=%s) "
                             "before answering or completing a tool call", stop_reason)
-                        _emit_token(getattr(self, "_window_warning", None)
-                                    or "I ran out of response budget before answering -- "
-                                       "please send that again.")
+                        closing = (getattr(self, "_window_warning", None)
+                                   or "I ran out of response budget before answering -- "
+                                      "please send that again.")
+                        _emit_token(closing)
+                        from synapse.panel.history_view import keep_ending as _keep_ending
+                        _keep_ending(self._messages, closing, bool(completed))
                         return "truncated"
                     # PUX-05: text was shown ("Building the network now...") but the
                     # tool call after it was cut off and dropped above. Ending as
@@ -1281,37 +1291,29 @@ class ClaudeWorker(QThread):
                         logger.warning(
                             "Model hit its response token limit (stop_reason=%s) "
                             "mid tool call; dropped unexecuted: %s", stop_reason, ", ".join(cut))
-                        _emit_token("\n\nThe response limit cut off my %s call before it ran, so "
-                                    "that call changed nothing in Houdini. Please send that again, or ask "
-                                    "for a smaller step." % ", ".join(cut))
+                        from synapse.panel.history_view import CUT_PREFIX as _cut_prefix, keep_ending as _keep_ending
+                        closing = (_cut_prefix + "%s call before it ran, so "
+                                   "that call changed nothing in Houdini. Please send that again, or ask "
+                                   "for a smaller step." % ", ".join(cut))
+                        _emit_token("\n\n" + closing)
+                        _keep_ending(self._messages, closing, bool(completed))
                         return "truncated"
                     # Claimed-action check: a final answer that says it deleted,
                     # created or wired nodes when no successful call did.
-                    _claims = getattr(self, "_check_claimed_actions", None)
-                    if callable(_claims):
-                        _note = _claims(completed, ledger)
-                        if _note:
-                            _emit_token(_note)
-                    _menus = getattr(self, "_check_claimed_entries", None)
-                    if callable(_menus):
-                        _note = _menus(completed)
-                        if _note:
-                            _emit_token(_note)
-                    _started = getattr(self, "_starting_brightness", None)
-                    if callable(_started):
-                        _line = _started(completed)
+                    # Then menu entries, starting brightness, what nobody looked at, and
+                    # who renders. Each line is stored with the reply, so a chat that is
+                    # opened again does not show a flagged reply as a clean one.
+                    from synapse.panel.history_view import keep_line as _keep_line
+                    for _name, _given in (("_check_claimed_actions", (completed, ledger)),
+                                          ("_check_claimed_entries", (completed,)),
+                                          ("_starting_brightness", (completed,)),
+                                          ("_say_not_looked", (completed,)),
+                                          ("_say_no_render", (completed,))):
+                        _check = getattr(self, _name, None)
+                        _line = _check(*_given) if callable(_check) else None
                         if _line:
                             _emit_token(_line)
-                    _look = getattr(self, "_say_not_looked", None)
-                    if callable(_look):
-                        _line = _look(completed)
-                        if _line:
-                            _emit_token(_line)
-                    _picture = getattr(self, "_say_no_render", None)
-                    if callable(_picture):
-                        _line = _picture(completed)
-                        if _line:
-                            _emit_token(_line)
+                            _keep_line(self._messages, _line)
                     # L9: record the sequential-turn count (the dominant latency
                     # term) so an imperative build (many turns) vs a one-shot
                     # declarative call (1 turn) is measurable on disk.
@@ -1350,6 +1352,8 @@ class ClaudeWorker(QThread):
             _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None
             if _seen:
                 _emit_token("\n\n" + _seen)
+                from synapse.panel.history_view import keep_line as _keep_line
+                _keep_line(self._messages, _seen)
                 ledger["sight"] = True
         finally:
             sight = getattr(self, "_sight", None)
@@ -1508,7 +1512,7 @@ class ClaudeWorker(QThread):
             found = decision_hold.conflicts(tool_name, tool_input)
             if found:
                 self._held_call = {"tool": tool_name, "input": dict(tool_input), "found": found}
-                self.tool_status.emit(tool_name, "error", decision_hold.HELD)
+                self.tool_status.emit(tool_name, "held", decision_hold.HELD)
                 return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
                         "content": json.dumps({"error": decision_hold.HELD, "outcome": "held",
                                                "dispatched": "no"}, sort_keys=True)}
@@ -1829,11 +1833,11 @@ class ClaudeWorker(QThread):
         """The lines for a warning the reply leaves out, and for words about the picture
         when nobody looked at one (panel/unlooked.py), or "". Never raises."""
         try:
-            from synapse.panel.claim_check import request_calls
+            from synapse.panel.claim_check import earlier_calls, request_calls
             from synapse.panel.unlooked import note
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
-            return note(text, request_calls(self._messages))
+            return note(text, request_calls(self._messages), earlier_calls(self._messages))
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the reply's words about the picture were not checked", exc_info=True)
             return ""

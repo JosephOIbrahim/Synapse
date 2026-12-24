@@ -20,6 +20,7 @@ Shape (``version`` 1)::
      "landed_differently": [{"node", "parm", "asked", "landed"}],
                                          # or one call-level entry, see below
      "failed": [{"tool", "node", "why"}],  # unconfirmed marks lost edit replies
+     "held": [{"tool", "node"}],           # waits for the artist's yes; not a failure. Absent when none
      "unbacked": claim_check.reply_findings(reply_text, messages) or {},
      "source": "calls"}
 
@@ -442,7 +443,7 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
         except TypeError:
             record["made"] = []
 
-        from synapse.panel.claim_check import request_calls, retry_blocked
+        from synapse.panel.claim_check import held, request_calls, retry_blocked
         last_changing = None
         pending = None
         for call in request_calls(messages):
@@ -453,6 +454,12 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
             if not isinstance(name, str):
                 continue
             result = call.get("result")
+            if held(call):
+                record.setdefault("held", []).append(
+                    {"tool": name, "node": _path(tool_input.get("node")) or _path(tool_input.get("target"))})
+                continue
+            if record.get("held") and call.get("is_error") is True:
+                continue        # "not run" after a held call: nothing failed there either
             if _changes_scene(name):
                 last_changing = call
                 if pending is not None:

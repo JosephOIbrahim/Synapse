@@ -10,10 +10,13 @@ Text only: no tools, no Qt, no hou.
 """
 from __future__ import annotations
 
+import json
 import re
 
-from synapse.panel.change_claims import _OFFER, _plain
-from synapse.panel.claim_check import _ADMITS_RE, _changes_scene
+from synapse.panel.change_claims import (_DID, _EARLIER, _HYPOTHETICAL, _OFFER, _plain, change_claims,
+                                         reports_work)
+from synapse.panel.claim_check import (_ADMITS_RE, _changes_scene, _claimed, _may_have_changed, _receipt_call,
+                                       done_after_error, failed_edits)
 
 #: Tools that return a picture or measure one. The others only talk about rendering.
 _LOOKS = ("capture", "render", "viewport", "picture", "sight")
@@ -100,7 +103,48 @@ def _looked(call) -> bool:
             and not any(said in str(call.get("result")) for said in _NOT_SENT))
 
 
-def note(reply: str, calls) -> str:
+_ROOT = r"/(?:obj|stage|mat|out|img|shop|tasks|ch)/[\w/.-]*\w"
+_CHANGED = r"(?:%s|deleted|removed|added|created|built|connected|wired|made)" % _DID
+#: Words between the verb and the node that keep the node its object: "set the exposure on".
+_BETWEEN = (r"(?:\s+(?!(?:to|into|onto|from|against|relative|above|below|under|near|like|than|match\w*|of|before|"
+            r"after|with|as|at|so|and|but|which|that)\b)[\w'-]+){0,4}?")
+_CHANGED_IT = re.compile(r"\b" + _CHANGED + r"\b" + _BETWEEN + r"(?:\s+(?:on|for|of))?\s+[`'\"\u201c]?(" + _ROOT + ")", re.I)
+_IT_CHANGED = re.compile(r"(?:^\W*|\b(?:on|of)\s+)[`'\"\u201c]?(" + _ROOT + r")[`'\"\u201d]?(?:'s\s+\w+)?\s+(?:(?:has\s+been|"
+                         r"was|is\s+now|now)\s+(?:also\s+)?" + _CHANGED + r"(?!\s+by\b)|(?:is\s+now|now\s+reads)\s+-?\d)", re.I)
+_NOT_THIS = re.compile(r"\b(?:no|not|nothing|never|alone|unchanged|you)\b|n't\b", re.I)
+#: What these change does not show in their input and result.
+_CHANGES_ANYTHING = ("execute", "batch", "recipe", "instantiate", "build_graph", "scene_template", "assemble", "propose")
+
+
+def untouched_nodes(reply, calls, earlier=()):
+    """Nodes the reply names by their whole path as changed, when edits ran and none of
+    them, nor an earlier request's, names that node or one above or below it. A bare name
+    is prose too often to judge."""
+    changing = [c for c in map(_receipt_call, calls or ()) if _changes_scene(c.get("name"))]
+    if not changing or any(part in str(c.get("name")) for c in changing for part in _CHANGES_ANYTHING):
+        return []
+    changing += [c for c in map(_receipt_call, earlier or ()) if _changes_scene(c.get("name"))]
+    known = set(re.findall(_ROOT, " ".join(json.dumps([c.get("input"), c.get("result")], default=str) for c in changing)))
+    if any(part in str(c.get("name")) for c in changing for part in _CHANGES_ANYTHING):
+        return []
+    out = []
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")):
+        if (sentence.rstrip().endswith("?") or _EARLIER.search(sentence) or _HYPOTHETICAL.search(sentence)
+                or _NOT_THIS.search(sentence)):
+            continue
+        for pattern in (_CHANGED_IT, _IT_CHANGED):
+            for path in pattern.findall(sentence):
+                if path not in out and not any(k == path or k.startswith(path + "/") or path.startswith(k + "/")
+                                               for k in known):
+                    out.append(path)
+    return out
+
+
+def _claims_work(reply):
+    return bool(change_claims(reply) or _claimed(reply) or reports_work(reply))
+
+
+def note(reply: str, calls, earlier=()) -> str:
     """The lines under ``reply``, or ""."""
     lines = []
     warning = open_warning(calls)
@@ -108,6 +152,13 @@ def note(reply: str, calls) -> str:
         if len(warning) > _WARNING_CHARS:
             warning = warning[:_WARNING_CHARS].rsplit(" ", 1)[0] + " ..."
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
+    failed = failed_edits(calls)
+    if (failed and not _ADMITS_RE.search(reply or "") and _claims_work(reply) and not done_after_error(reply, calls)
+            and any(_may_have_changed(_receipt_call(c)) for c in calls)):
+        lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
+    named = untouched_nodes(reply, calls, earlier)
+    if named:
+        lines.append("Check: no change in this request touched %s." % ", ".join(named[:3]))
     if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(map(_looked, calls)):
         seen, aimed = about_the_picture(reply)
         if seen or aimed:

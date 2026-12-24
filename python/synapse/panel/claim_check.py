@@ -62,7 +62,7 @@ WORDS = (r"(?:lists?|steps?|options?|answers?|notes?|plans?|details?|summary|exa
 # First-person claims only: "I deleted", "I've wired", or a sentence or
 # bullet that starts with the verb ("Deleted the old nodes."). "the box you
 # created" is not a claim, and neither is "I could not delete it".
-_LEAD = (r"(?:\bI(?:'ve| have)?\s+(?:(?:also|then|just|now)\s+)*"
+_LEAD = (r"(?:\bI(?:'ve| have)?\s+(?:(?:also|then|just|now|successfully|finally|newly)\s+)*"
          r"|(?:^|[.!?:]\s+|^\s*[-*]\s+))")
 # "Removed nodes can be restored", "Added in Houdini 19": about nodes, not about an edit.
 _OF_NODES = r"(?!\s+(?:in\s+Houdini|by\b|(?:\w+\s+){1,2}(?:can|could|are|is|will|stays?|remains?|go|gets?)\b))"
@@ -174,7 +174,9 @@ _DONE_RE = re.compile(
     re.I | re.M)
 _ADMITS_RE = re.compile(
     r"\b(?:fail\w*|couldn't|could not|can't|cannot|error\w*|didn't|did not|unable|"
-    r"not found|wasn't|was not|miss\w*|refused|not applied|no such)\b", re.I)
+    r"not found|wasn't|was not|miss\w*|refused|not applied|no such|skipped|no effect|binds nothing|"
+    r"there(?:'s| is| was| are| were) no|(?:is|are|was|were|it's|they're)\s+(?:still\s+)?locked|"
+    r"(?:one|two|three|[1-9]) (?:out )?of (?:the )?(?:two|three|four|five|six|[2-9]))\b", re.I)
 _CLOSE = 1e-3
 
 
@@ -214,6 +216,12 @@ def request_calls(messages) -> List[dict]:
     artist typed; ``result`` is the decoded tool_result content."""
     messages = [m for m in messages or () if isinstance(m, dict)]
     return _calls_in(messages[_request_start(messages):])
+
+
+def earlier_calls(messages) -> List[dict]:
+    """The calls of this conversation's requests before the current one."""
+    messages = [m for m in messages or () if isinstance(m, dict)]
+    return _calls_in(messages[:_request_start(messages)])
 
 
 def _request_start(messages) -> int:
@@ -295,6 +303,15 @@ def _consistent(claim, value) -> bool:
     return not any(_close(claim, v) for v in numbers)
 
 
+_ONE_AXIS = re.compile(r"[\s_.]*[xyzwrgba]\b", re.I)
+
+
+def _lists_all(value, after: str) -> bool:
+    """The numbers right after a tuple's name are the whole of what it reads."""
+    said = _NUMBER_RE.findall(after)[:len(value)]
+    return len(value) > 1 and len(said) == len(value) and all(map(_close, said, value))
+
+
 def tuple_mismatches(text: str, calls) -> List[str]:
     """Sentences for each tuple the reply states a value for that the call's
     read-back ``tuple_values`` contradicts."""
@@ -303,7 +320,11 @@ def tuple_mismatches(text: str, calls) -> List[str]:
     for name, value in _tuples(calls).items():
         if sum(c.isalpha() for c in name) < 3:
             continue    # 't', 'r', 's': too short to find in prose without guessing
+        if any(_lists_all(value, text[m.end():m.end() + 60]) for m in _mention(name).finditer(text)):
+            continue    # "size is now 2, 3, 4" for (2, 3, 4)
         for match in _mention(name).finditer(text):
+            if _ONE_AXIS.match(text, match.end()):
+                continue        # "size x to 2" speaks of one component
             near = text[max(0, match.start() - 40):match.end() + 40]
             after = text[match.end():match.end() + 40]
             ratio = _RATIO_RE.search(near)
@@ -320,6 +341,36 @@ def tuple_mismatches(text: str, calls) -> List[str]:
                              % (name, said, ", ".join(_fmt(v) for v in value)))
                 break
     return found
+
+
+def failed_edits(calls) -> List[str]:
+    """What failed for good in this request, in words: an edit that was not made after all
+    on that node or on the one it was meant for ("/obj/key", then "/stage/key"), and a
+    batch that did only a part. Four lights set to one value are four edits. An edit
+    held for the artist, a lost reply and a blocked retry have lines of their own."""
+    from synapse.panel.capability_view import tool_words
+    made, out = [], []
+    for call in reversed([_receipt_call(c) for c in calls or ()]):
+        name, given, result = call.get("name"), call.get("input") or {}, call.get("result")
+        if name == "synapse_call_tool" and call.get("is_error") is True:
+            from synapse.panel.progress_watch import effective_call
+            name, given = effective_call(call)
+        if not _changes_scene(name) or name in NO_BACKING_TOOLS or not isinstance(given, dict):
+            continue
+        node = str(given.get("node") or given.get("node_path") or given.get("path") or "")
+        asked = sorted(given["parms"]) if isinstance(given.get("parms"), dict) else given.get("parm")
+        last = _base(node)
+        words = (tool_words(name) or name) + (" on %s" % node if node else "")
+        if call.get("is_error") is False:
+            made.append((name, node, asked, last))
+            if isinstance(result, dict) and "partial" in (result.get("batch_status"), result.get("texture_status")):
+                out.append("%s was only partly done" % words)
+        elif call.get("is_error") is True and not (held(call) or retry_blocked(call) or _lost(call)):
+            again = any(name == tool and (node == there or (last and base and asked == what and (last in base or base in last)))
+                        for tool, there, what, base in made)
+            if not again:
+                out.append("%s failed" % words)
+    return list(dict.fromkeys(reversed(out)))
 
 
 def _changes_scene(name) -> bool:
@@ -475,6 +526,13 @@ def retry_blocked(call):
             and result.get("outcome") == "retry_blocked"
             and result.get("dispatched") == "no"
             and result.get("reason") == "unconfirmed_solaris_translation")
+
+
+def held(call):
+    """The panel kept this change back for the artist's answer (decision_hold)."""
+    result = call.get("result")
+    return (call.get("is_error") is True and isinstance(result, dict)
+            and result.get("outcome") == "held" and result.get("dispatched") == "no")
 
 
 def _receipt_call(call):
@@ -730,6 +788,18 @@ def _failed_for_good(calls) -> bool:
     return False
 
 
+_IN_THE_PAST = re.compile(r"\b(?:earlier|previously|(?:last|previous)\s+(?:step|turn|request|message))\b", re.I)
+
+
+def _done_earlier(action: str, text: str, messages) -> bool:
+    """Every sentence that claims ``action`` speaks of an earlier request, and a call there
+    did it ("Earlier I added the dome; now I set the key to 3.")."""
+    claims = [s for s in re.split(r"(?<=[.!?;])\s+|\n+", text or "") if action in _claimed(s)]
+    return (bool(claims) and all(_IN_THE_PAST.search(s) for s in claims)
+            and any(call.get("is_error") is False and _could_back(action, call.get("name"))
+                    for call in map(_receipt_call, earlier_calls(messages))))
+
+
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
@@ -743,6 +813,8 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
     if len(calls) != len(history) and _DONE_RE.search(text or ""):
         findings["retry_blocked"] = ["unconfirmed_solaris_translation"]
     unbacked = unbacked_claims(text, succeeded)
+    if unbacked:
+        unbacked = [a for a in unbacked if not _done_earlier(a, text, messages)]
     # A missing acknowledgement is not evidence of an absent edit. Match the
     # uncertainty to its own action without excusing unrelated claims.
     unknown = [c.get("name") for c in calls

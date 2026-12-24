@@ -84,6 +84,9 @@ _MANY_STEPS = ("batch", "execute")
 def _left_nothing(call) -> bool:
     """A failed edit that is known to have changed nothing. Any other may have left part of
     its work: tools say so in many ways, or not at all."""
+    if call.get("name") == "synapse_call_tool":     # judged as the tool it ran
+        from synapse.panel.progress_watch import effective_call
+        call = dict(call, name=effective_call(call)[0])
     name, result = str(call.get("name")), call.get("result")
     if isinstance(result, dict) and (result.get("outcome") == "refused" or result.get("dispatched") == "no"):
         return True
@@ -153,12 +156,14 @@ class TruthGate:
         if text:
             self._emit(text)
 
-    def settle(self) -> None:
+    def settle(self) -> bool:
         """The round did not end the turn (it calls tools, or was stopped): show
-        what is left, unless it claims a change ahead of the call that makes it."""
+        what is left, unless it claims a change ahead of the call that makes it.
+        True when words were kept off screen."""
         if self._pending and self.problem(self._shown + self._pending) in (None, "promised", "loose"):
             self._show(len(self._pending))
-        self._pending = ""
+        dropped, self._pending = bool(self._pending.strip()), ""
+        return dropped
 
     # -- when the reply is whole --------------------------------------------
 

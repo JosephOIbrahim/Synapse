@@ -30,7 +30,7 @@ from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .handlers_network_layout import _same_color
 from .network_flow import stack_sections, step_aside, top_left
-from .node_placement import TILE, drawn_rect, position_at, staying_rects
+from .node_placement import TILE, _items, _rect, drawn_rect, position_at, staying_rects
 from .network_layout import _ordered
 
 METADATA_KEY = "synapse.network_organise.v1"
@@ -373,17 +373,42 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
             "changed_nodes": sorted(changed)}
 
 
-def _seat_note(native, note, box):
-    """Keep a SYNAPSE note sitting above its box. Never touches its text."""
+_NOTE_GAP, _NOTE_HEIGHT = 0.3, 1.0
+
+
+def _note_corner(note, box, parent):
+    """Where the note goes: above its box, else below it, else the first free place
+    further up, so it never covers a node, box or note that is not its own."""
     bx, by = box.position()
     bw, bh = box.size()
-    if tuple(note.position()) != (bx, by + bh + 0.3):
-        note.setPosition(native.Vector2((bx, by + bh + 0.3)))
-        note.setSize(native.Vector2((bw, 1.0)))
+    inside = _items(box, "items")
+    around = [r for getter, own in (("children", None), ("networkBoxes", box.name()), ("stickyNotes", note.name()))
+              for i in _items(parent, getter)
+              if i not in inside and (own is None or i.name() != own)
+              for r in [_rect(i)] if r is not None]
+
+    def covered(y):
+        return [r for r in around if r[0] < bx + bw and bx < r[0] + r[2]
+                and r[1] < y + _NOTE_HEIGHT and y < r[1] + r[3]]
+    above = by + bh + _NOTE_GAP
+    below = by - _NOTE_GAP - _NOTE_HEIGHT
+    if not covered(above) or covered(below):
+        while covered(above):           # each step clears at least one of them for good
+            above = max(r[1] + r[3] for r in covered(above)) + _NOTE_GAP
+        return bx, above
+    return bx, below
+
+
+def _seat_note(native, note, box, parent):
+    """Keep a SYNAPSE note sitting by its box. Never touches its text."""
+    corner = _note_corner(note, box, parent)
+    if tuple(note.position()) != corner:
+        note.setPosition(native.Vector2(corner))
+        note.setSize(native.Vector2((box.size()[0], _NOTE_HEIGHT)))
 
 
 def seat_notes(native, parent):
-    """Put every SYNAPSE note back above its SYNAPSE box, for a caller that moved
+    """Put every SYNAPSE note back by its SYNAPSE box, for a caller that moved
     the boxes. The caller owns the undo group. Unreadable metadata: no change."""
     try:
         metadata = _read_metadata(parent)
@@ -395,7 +420,7 @@ def seat_notes(native, parent):
         box = boxes.get(box_name)
         if (note.name() in metadata["notes"] and box is not None
                 and metadata["boxes"].get(box_name) == box.comment()):
-            _seat_note(native, note, box)
+            _seat_note(native, note, box, parent)
 
 
 def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
@@ -464,5 +489,5 @@ def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
             if note.text() != text:
                 note.setText(text)
             metadata["notes"][note_name] = text
-        # Owned note (text edited or not): keep it sitting above its box.
-        _seat_note(native, note, box)
+        # Owned note (text edited or not): keep it sitting by its box.
+        _seat_note(native, note, box, parent)

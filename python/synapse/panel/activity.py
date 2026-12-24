@@ -122,12 +122,12 @@ def tool_status(name, phase, detail=None):
     ``Finished with misses: <label> - <detail>``.
     """
     prefix = {"running": "Running", "done": "Finished", "ok": "Finished",
-              "warn": "Finished with misses",
+              "warn": "Finished with misses", "held": "Waiting for your answer",
               "error": "Failed", "failed": "Failed"}.get(phase, "Status")
     line = "%s: %s" % (prefix, tool_label(name))
     receipt, rest = split_undo_receipt(detail)
     if receipt:
         line = "%s \u2014 %s" % (line, receipt)
-    elif phase in ("error", "failed", "warn") and rest:
+    elif phase in ("error", "failed", "warn", "held") and rest:
         line = "%s - %s" % (line, rest)
     return line

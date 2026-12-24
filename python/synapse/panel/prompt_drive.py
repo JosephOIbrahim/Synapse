@@ -73,7 +73,11 @@ def hold(panel, call: dict) -> None:
     from synapse.panel import decision_hold
     line = getattr(panel, "_last_request_text", "") or "the change"
     panel._prompt_declined = None
-    ask(panel, Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"]))
+    question, plan = Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"])
+    ask(panel, question, plan)
+    keep = getattr(panel, "_keep_panel_line", None)     # a reopened chat shows what was asked
+    if callable(keep):
+        keep(T.question(question, plan))
 
 
 #: Said to a reply that refused the change. It only brings the question back.

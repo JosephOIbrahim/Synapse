@@ -2933,6 +2933,9 @@ class SynapsePanel(QtWidgets.QWidget):
         cannot read says why in the chat."""
         if check.get("line"):
             self._chat.append_system_message(check["line"])
+            keep = getattr(self, "_keep_panel_line", None)
+            if keep is not None:
+                keep(check["line"])
             return
         from synapse.panel.render_check import RenderChecker
         checker = getattr(self, "_render_checker", None)
@@ -2950,9 +2953,11 @@ class SynapsePanel(QtWidgets.QWidget):
         latest = getattr(self, "_render_check_latest", None) or {}
         if any(record.get(k) != latest.get(k) for k in ("product", "render")):
             return
-        self._chat.append_system_message(record["text"] + ".")
-        for line in record.get("sight", ()):    # against the last render like it
+        keep = getattr(self, "_keep_panel_line", None)
+        for line in (record["text"] + ".", *record.get("sight", ())):   # then against the last render like it
             self._chat.append_system_message(line)
+            if keep is not None:
+                keep(line)
         rf = getattr(self, "_review_face", None)
         if rf is not None:
             rf.set_receipt(with_answer(self._render_receipt_event, record))
@@ -4065,15 +4070,19 @@ class SynapsePanel(QtWidgets.QWidget):
         """Give the model's history the click as one ask-and-answer pair, so a
         follow-up question can refer to it, and save it as _on_done saves
         a turn. ``ask`` and ``text`` are kept as given for another panel action.
-        Skipped when the history does not end on an answer: two user
-        messages in a row are not a conversation a provider accepts."""
+        Skipped when the history ends on a request with no answer: two user
+        messages in a row are not a conversation a provider accepts. The status
+        line of a stopped or failed task is one, and the next request follows it
+        anyway (claude_worker._publish_terminal_messages)."""
         if ask is None:
             from synapse.panel import spatial_action
             ask, text = spatial_action.HISTORY_ASK, text + spatial_action.HISTORY_NOTE
         messages = getattr(self, "_messages", None)
         if messages is None:
             return
-        if messages and messages[-1].get("role") != "assistant":
+        from synapse.panel.history_view import _is_generated
+        if (messages and messages[-1].get("role") != "assistant"
+                and not _is_generated(messages[-1].get("content"))):
             logger.debug("the history does not end on an answer; the panel's action was not recorded")
             return
         messages.append({"role": "user", "content": ask})
@@ -4500,9 +4509,28 @@ class SynapsePanel(QtWidgets.QWidget):
         for who, text, model in rows:
             if who == "user":
                 chat.append_user_message(text)
+            elif who == "panel":
+                chat.append_system_message(text)
             else:
                 chat.append_synapse_message(text, signed=model)
         return len(rows)
+
+    def _keep_panel_line(self, text):
+        """Store a line of the panel's own that a reopened chat must show too: a render's
+        findings, a question about a held change. It goes under the newest message; no
+        model is sent it."""
+        messages = getattr(self, "_messages", None)
+        worker = getattr(self, "_worker", None)
+        if not messages or (worker is not None and worker.isRunning()):
+            return              # the running task hands back its own copy of the chat
+        try:
+            from synapse.panel.history_view import keep_line
+            from synapse.server import session_store as _session_store
+            keep_line(messages, text, by="panel")
+            _session_store.save_conversation_pinned(
+                messages, getattr(self, "_conversation_path", None))
+        except Exception as exc:  # noqa: BLE001 -- persistence is best-effort, as in _on_done
+            logger.debug("line not saved: %s", exc)
 
     def _announce_reattached(self):
         """Say that this panel opened onto a stored conversation, drawn in the
@@ -4897,7 +4925,8 @@ class SynapsePanel(QtWidgets.QWidget):
             return
         if getattr(worker, "_abort", False):
             self._on_done()
-            self._chat.append_system_message("Stopped this task. An operation already sent to Houdini may still be finishing.")
+            from synapse.panel.history_view import STOPPED_LINE
+            self._chat.append_system_message(STOPPED_LINE)      # the worker stored it
         else:
             self._on_error("The task ended without a completion receipt.")
 
@@ -5124,7 +5153,8 @@ class SynapsePanel(QtWidgets.QWidget):
             except Exception:
                 pass
         try:
-            self._chat.append_system_message("We hit a snag: %s" % msg)
+            from synapse.panel.history_view import ERROR_LINE
+            self._chat.append_system_message(ERROR_LINE % msg)  # the worker stored it
         except Exception:
             pass
         self._set_busy(False)

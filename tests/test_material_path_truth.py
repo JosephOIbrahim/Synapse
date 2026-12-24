@@ -334,7 +334,9 @@ def test_an_assignment_that_binds_nothing_leaves_the_view(stage, monkeypatch, ma
     if not moves:       # on a side branch the display flag belongs to the main chain
         monkeypatch.setattr(hm, "_wire_display", lambda *a: {"display_node": "/stage/render", "needs_rewire": "x"})
         side = handler._handle_assign_material({"prim_pattern": prims, "material_path": material})
-        assert "set its display flag" not in side["next_step"] and side["needs_rewire"] == "x"
+        assert "set its display flag" not in side["next_step"]
+        # 5.109: no advice to show a node that binds nothing; it says where the flag is.
+        assert "needs_rewire" not in side and "the display flag is on /stage/render and stays" in side["next_step"]
     assert asked == [moves] and ("next_step" in done) is not moves
     assert ("needs_rewire" in done) is moves
     assert moves or "then set its display flag" in done["next_step"]

@@ -63,11 +63,14 @@ def _turn(steps, **over):
     return worker
 
 
-def test_the_artist_sees_it_after_the_reply_and_the_conversation_does_not_hold_it():
+def test_the_artist_sees_it_after_the_reply_and_no_model_is_sent_it():
     worker = _turn([("end_turn", [{"type": "text", "text": "Done."}], "Done.")])
     _loop()(worker, "key")
     assert _emitted(worker) == "Done.\n\n### In the picture\n- " + LINE
-    assert LINE not in str(worker._messages)
+    # 5.109: stored under the reply, so a reopened chat shows it.
+    from synapse.panel.history_view import lines_of, neutral_endings
+    assert LINE in str(lines_of(worker._messages[-1]))
+    assert LINE not in str(neutral_endings(worker._messages))
 
 
 def test_a_turn_that_fails_still_ends_the_look():

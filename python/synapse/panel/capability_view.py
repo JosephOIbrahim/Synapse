@@ -350,7 +350,9 @@ def turn_row(record, readback=None, credit=None, warned=0):
         parts.append("SYNAPSE's changes did not land as asked")
         tone = "warn"
     elif state == "unchanged" and not unknown and not record.get("retry_blocked"):
-        if failed or warned:
+        if record.get("held"):
+            text, tone = "No changes yet: SYNAPSE waits for your answer", "muted"
+        elif failed or warned:
             text, tone = "No changes confirmed. Check the scene.", "warn"
         else:
             words = _net_zero_words(credit)
@@ -390,6 +392,8 @@ def turn_row(record, readback=None, credit=None, warned=0):
     if failed and state != "failed":
         parts.append("%s failed" % _n("call", len(failed)))
         tone = "warn"
+    if record.get("held") and state != "unchanged":
+        parts.append("one change waits for your answer")
     claims = record.get("unbacked")
     if claims:
         # reply_findings keys: each says a different thing about the reply.
@@ -549,12 +553,13 @@ def history_for_view(messages, max_turns=REPLAY_TURNS, named=False):
     ``(rows, shown, total)``: ``rows`` are ``("user" | "synapse", text)`` in
     order; ``shown`` is how many stored messages the rows cover (from the cut
     to the end) and ``total`` how many the model holds. The artist's own
-    messages and SYNAPSE's text are shown; tool calls, tool results and status
+    messages, SYNAPSE's text and the lines shown under a message
+    (history_view.LINES_KEY; ``"panel"`` rows are the panel's own) are shown; tool calls, tool results and status
     lines SYNAPSE wrote for the model are not (they never were). With more
     than ``max_turns`` typed messages, the view starts at the
     ``max_turns``-th last one, and the caller must say so. ``named`` adds a third
     value to each row: the model that wrote it, or None."""
-    from synapse.panel.history_view import _is_typed, _typed_text
+    from synapse.panel.history_view import _is_typed, _typed_text, lines_of
     stored = [m for m in (messages or ()) if isinstance(m, dict)]
     total = len(stored)
     typed = [i for i, m in enumerate(stored) if _is_typed(m)]
@@ -566,9 +571,15 @@ def history_for_view(messages, max_turns=REPLAY_TURNS, named=False):
             if text:
                 rows.append(("user", text) + ((None,) if named else ()))
         elif message.get("role") == "assistant":
-            text = _assistant_text(message)
+            text = "\n\n".join(filter(None, [_assistant_text(message)] + [
+                line["text"].strip() for line in lines_of(message) if line.get("by") != "panel"]))
             if text:
                 rows.append(("synapse", text) + ((model_of(message),) if named else ()))
+        else:       # nothing was said before the line
+            rows.extend(("synapse", line["text"].strip()) + ((None,) if named else ())
+                        for line in lines_of(message) if line.get("by") != "panel")
+        rows.extend(("panel", line["text"].strip()) + ((None,) if named else ())
+                    for line in lines_of(message) if line.get("by") == "panel")
     return rows, total - start, total
 
 

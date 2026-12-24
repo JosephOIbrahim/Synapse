@@ -472,12 +472,14 @@ class MaterialHandlerMixin:
                 # The new node goes on display only where the view already was. There the advice
                 # to show it is wrong until it binds something. A side branch stays one.
                 in_view = result.get("display_node") in (None, node.path())
-                if in_view:
-                    result.pop("needs_rewire", None)
+                result.pop("needs_rewire", None)
                 result["next_step"] = ("%s binds nothing as it is, so the view was left alone. Correct primpattern1 or "
                                        "matspecpath1 on it with houdini_set_parm%s, or delete it. Don't make another."
                                        % (assign_node.path(),
                                           ", then set its display flag" if set_display and in_view else ""))
+                if not in_view:
+                    result["next_step"] += (" It is on a side branch: the display flag is on %s and stays there."
+                                            % result["display_node"])
 
             # Seat run 2026-12-09: two assigns bound /materials/matte_grey,
             # which did not exist; the node cooked with "Unable to find

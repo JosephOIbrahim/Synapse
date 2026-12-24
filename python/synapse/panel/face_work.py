@@ -48,6 +48,7 @@ _PHASE = {
     "done":    ("✓", t.GROW),
     "ok":      ("✓", t.GROW),
     "warn":    ("!", t.HOT_SOFT),   # TT-3: ran, but reported misses
+    "held":    ("!", t.HOT_SOFT),   # not run: waits for the artist's answer
     "error":   ("✗", t.ERROR),
     "failed":  ("✗", t.ERROR),
 }
@@ -270,7 +271,7 @@ class FaceWork(QtWidgets.QWidget):
         self._status.setText(tool_status(name, phase, detail))
         # BP9-WORKER: on the error phase the tooltip carries the full failure
         # reason (the worker's translated detail), so a hover shows why.
-        if phase in ("error", "failed", "warn") and detail:
+        if phase in ("error", "failed", "warn", "held") and detail:
             self._status.setToolTip("%s\n%s" % (name, detail))
         else:
             self._status.setToolTip(str(name))

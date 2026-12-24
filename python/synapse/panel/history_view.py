@@ -99,6 +99,8 @@ GENERATED_PREFIXES = ("[SYNAPSE task status]", NOTE_PREFIX)
 #: was copied by the model, which ended later requests with it.
 STOP_PREFIX = "I stopped without finishing this request: "
 CAP_PREFIX = "I stopped here: this request "
+#: Begins the ending of a turn whose reply hit the length limit in the middle of a call.
+CUT_PREFIX = "The response limit cut off my "
 #: Begins a reply SYNAPSE wrote in place of one that claimed work nothing did
 #: (truth_gate.replacement).
 WITHHELD_PREFIX = "The model's reply was left out: "
@@ -107,6 +109,15 @@ WITHHELD_PREFIX = "The model's reply was left out: "
 ENDING_KEY = "_synapse_ending"
 #: The key on a stored reply that names the model that wrote it. Never sent.
 MODEL_KEY = "_synapse_model"
+#: The key on a stored message for the lines SYNAPSE showed under it ("Check: ...", "We hit
+#: a snag: ..."): ``[{"text", "by"}]``, ``by`` being "reply" for a line that ended the reply
+#: itself and "panel" for one of its own. A reopened chat draws them. Never sent.
+LINES_KEY = "_synapse_lines"
+_PRIVATE_KEYS = (MODEL_KEY, LINES_KEY)
+#: What the panel says when a task stops or fails. The worker stores the same words.
+STOPPED_LINE = "Stopped this task. An operation already sent to Houdini may still be finishing."
+ERROR_LINE = "We hit a snag: %s"
+NO_ERROR_TEXT = "The task ended before completion."
 #: What the model is sent in an ending's place.
 ENDED_TEXT = "[SYNAPSE ended this turn here. The request above is unfinished.]"
 #: What the model is sent in the place of a recipe's receipt, which closed the
@@ -166,6 +177,45 @@ def name_the_model(messages, start, model):
         messages[i] = dict(message, **{MODEL_KEY: model})
 
 
+def keep_line(messages, text, by="reply"):
+    """Store a line the artist was shown after the newest message, so a reopened chat
+    shows it too. Nothing is stored in an empty chat."""
+    text = text.strip() if isinstance(text, str) else ""
+    if not text or not messages or not isinstance(messages[-1], dict):
+        return
+    last = messages[-1]
+    messages[-1] = dict(last, **{LINES_KEY: lines_of(last) + [{"text": text, "by": by}]})
+
+
+def lines_of(message):
+    """The lines stored with a message; anything that is not one is left out."""
+    lines = message.get(LINES_KEY) if isinstance(message, dict) else None
+    return [line for line in lines if isinstance(line, dict) and isinstance(line.get("text"), str)
+            and line["text"].strip()] if isinstance(lines, list) else []
+
+
+def keep_ending(messages, text, said):
+    """Store an ending SYNAPSE wrote in the newest reply, or as a reply of its own when
+    the model said nothing (``said`` False)."""
+    if said:
+        messages[-1] = dict(messages[-1], content=list(messages[-1]["content"]) + [ending_block(text)])
+    else:
+        messages.append({"role": "assistant", "content": [ending_block(text)]})
+
+
+def said_blocks(blocks, shown):
+    """A reply's blocks with its text as it was shown, for a reply ``truth_gate`` kept in
+    part off screen: stored whole, the claim came back when the chat was reopened."""
+    kept, said = [], False
+    for block in blocks:
+        if block.get("type") != "text":
+            kept.append(block)
+        elif not said and shown.strip():
+            kept.append(dict(block, text=shown))
+            said = True
+    return kept
+
+
 def keep_turn_receipt(messages, text):
     """Store a turn's change list at the end of the reply it followed."""
     block = receipt_block(text, "turn")
@@ -196,7 +246,7 @@ def _neutral_text(text, mark=None):
         return (RECEIPT_TEXT if receipt.group(1).startswith("Built") else
                 NOT_BUILT_TEXT if receipt.group(1).startswith("Not built") else RECEIPT_FAILED_TEXT)
     if not isinstance(mark, dict) and not (
-            isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX, WITHHELD_PREFIX))):
+            isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX, CUT_PREFIX, WITHHELD_PREFIX))):
         return None
     nodes = [str(n) for n in (mark.get("nodes") or ())] if isinstance(mark, dict) else []
     if not nodes:
@@ -206,11 +256,13 @@ def _neutral_text(text, mark=None):
 
 
 def _neutral_message(message):
-    """``message`` with each SYNAPSE-written ending replaced and no model name, or itself."""
-    if not (isinstance(message, dict) and message.get("role") == "assistant"):
+    """``message`` with each SYNAPSE-written ending replaced and none of SYNAPSE's own keys, or itself."""
+    if not isinstance(message, dict):
         return message
-    if MODEL_KEY in message:
-        message = {k: v for k, v in message.items() if k != MODEL_KEY}
+    if any(key in message for key in _PRIVATE_KEYS):
+        message = {k: v for k, v in message.items() if k not in _PRIVATE_KEYS}
+    if message.get("role") != "assistant":
+        return message
     content = message.get("content")
     if isinstance(content, str):
         text = _neutral_text(content)
@@ -273,6 +325,9 @@ def reset():
 
 
 def _digest(messages):
+    # A line can be added under a reply that was already seen; the chat is still the same one.
+    messages = [{k: v for k, v in m.items() if k != LINES_KEY} if isinstance(m, dict) and LINES_KEY in m else m
+                for m in messages] if isinstance(messages, list) else messages
     return hashlib.sha256(
         json.dumps(messages, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 

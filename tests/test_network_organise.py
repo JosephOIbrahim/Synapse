@@ -401,6 +401,28 @@ def test_apply_is_idempotent():
     assert again["status"] == "unchanged" and again["changed_nodes"] == []
 
 
+@pytest.mark.parametrize("above, below", [(True, False), (True, True)])
+def test_a_note_never_covers_an_artists_node(above, below):
+    # 5.108's window check: the yellow note sat on top of the artist's own node.
+    hou, paths = scene()
+    org.apply_organise(hou, "/stage", paths, "horizontal", STUDIO, RECEIPT)
+    note = hou.stage.stickyNotes()[0]
+    box = next(b for b in hou.stage.networkBoxes() if org._NOTE_PREFIX + b.name()[len(org._BOX_PREFIX):] == note.name())
+    (bx, by), (_, bh) = box.position(), box.size()
+    spots = [(bx, by + bh + 0.5)] * above + [(bx, by - 1.0)] * below
+    for i, spot in enumerate(spots):
+        hou.add("artist%d" % i, "xform")._pos = spot
+    org.seat_notes(hou, hou.stage)
+    nx, ny, nw, nh = org._rect(note)
+    for node in (n for n in hou.stage.children() if n.path().startswith("/stage/artist")):
+        x, y, w, h = org._rect(node)
+        assert nx >= x + w or x >= nx + nw or ny >= y + h or y >= ny + nh, (note.position(), node.path())
+    assert (tuple(note.position())[1] < by) is not below    # below its box when that is free, else further up
+    seat = tuple(note.position())
+    org.seat_notes(hou, hou.stage)
+    assert tuple(note.position()) == seat
+
+
 def test_only_the_given_nodes_are_touched_and_artist_items_survive():
     hou, paths = scene()
     artist = hou.add("artist", "xform")

@@ -149,7 +149,8 @@ def test_only_tool_stop_retains_actual_result_and_boundary_in_next_request(worke
     assert len(boundary) == 1, 'The next request must record that the artist stopped the old task'
     assert 'stopped' in boundary[0]['content'].lower()
     assert payload.index(boundary[0]) > next(i for i,m in enumerate(payload) if m['role'] == 'tool')
-    assert markers(saved[0]) == boundary
+    from synapse.panel.history_view import neutral_endings
+    assert markers(neutral_endings(saved[0])) == boundary       # 5.109: the saved one also keeps the panel's line
 
 
 @pytest.mark.parametrize('error_kind', ['provider', 'permission'])
