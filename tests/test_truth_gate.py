@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from synapse.panel import history_view, truth_gate
-from synapse.panel.claim_check import reply_findings
+from synapse.panel.claim_check import reply_findings, reply_note
 from test_worker_round_cap import _emitted, _loop
 
 TALK = [{"role": "user", "content": "What is a dome light?"},
@@ -118,7 +118,10 @@ BUILD = {"type": "tool_use", "id": "m1", "name": "synapse_solaris_build_graph", 
 @pytest.mark.parametrize("name, result, clean", [
     ("houdini_create_node", "Invalid node type name", True), ("houdini_set_parm", {"error": "no such parm"}, True),
     ("houdini_create_node", "/obj/a was made. Changes may remain. no room", False),
-    ("houdini_assign_material", "invalid parm", False), ("synapse_solaris_build_graph", "Nothing was built. No such type.", True),
+    ("houdini_assign_material", "invalid parm", False),
+    ("houdini_assign_material", "Couldn't find a node at /stage/nope -- double-check the path exists", True),
+    ("houdini_layout_network", "Couldn't find a node at '/stage/nope'", True),
+    ("synapse_solaris_build_graph", "Couldn't find a node at '/stage/nope'", False), ("synapse_solaris_build_graph", "Nothing was built. No such type.", True),
     ("synapse_batch", "Step 2: Nothing was changed.", False), ("houdini_execute_python", "Nothing was changed.", False),
     ("synapse_batch", {"outcome": "refused"}, True), ("houdini_set_parm", {"outcome": "unknown_outcome"}, False)])
 def test_a_failed_edit_counts_as_clean_only_when_it_is_known_to_be(name, result, clean):
@@ -157,12 +160,28 @@ def test_a_request_is_never_asked_again_once_an_edit_ran(call, reply):
     ("houdini_layout_network", {"path": "/stage"}, "I removed the overlaps.", True),
     ("synapse_decide", {"decision": "light in ACEScg"}, "Done. I added the decision to memory.", True),
 ])
-def test_an_honest_reply_about_an_edit_stays_as_written(name, given, said, honest):
+def test_words_for_the_tools_own_work_are_shown_with_what_ran(name, given, said, honest):
     call = {"type": "tool_use", "id": "m1", "name": name, "input": given}
     worker, script = turn(("tool_use", [call], None), say(said), say("Done."),
                           ask="Record the decision" if name == "synapse_decide" else "Change it, please")
     assert len(script.asked) == 2
     assert (said in _emitted(worker)) is honest
+    assert not honest or "Check: what ran in this request was %s." % name in reply_note(said, worker._messages)
+
+
+@pytest.mark.parametrize("name, said", [
+    ("houdini_set_parm", "I removed the offset and the old box."), ("houdini_set_parm", "I added 3 to /stage."),
+    ("houdini_set_keyframe", "I added two keyframes and a camera."), ("houdini_set_parm", "I removed the offset wire."),
+    ("houdini_set_parm", "I removed the offset and also then added a dome light."),
+    ("houdini_assign_material", "I connected the material to the render settings."),
+    ("synapse_decide", "I created a decision and a dome light."),
+])
+def test_a_false_claim_in_such_words_always_gets_a_line(name, said):
+    call = {"type": "tool_use", "id": "m1", "name": name, "input": {"node": "/stage/x"}}
+    worker, script = turn(("tool_use", [call], None), say(said), say("Done."), ask="Change it, please")
+    assert len(script.asked) == 2
+    assert (said not in _emitted(worker)
+            or "Check: what ran in this request was %s." % name in reply_note(said, worker._messages))
 
 
 @pytest.mark.parametrize("result", [

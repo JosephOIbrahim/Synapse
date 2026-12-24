@@ -419,8 +419,10 @@ class NodeHandlerMixin:
                         access[name][0](flags[name])
                     except Exception as exc:
                         if locked_hda.is_locked_asset_error(exc):
-                            raise locked_hda.enrich_locked_error(node, exc) from exc
-                        raise
+                            exc = locked_hda.enrich_locked_error(node, exc)
+                        if name != min(flags):      # an earlier flag took
+                            warn_partial(exc)
+                        raise exc
             observed = {name: bool(access[name][1]()) for name in sorted(flags)}
             result = {"node": node.path(), "flags": observed,
                       **undo_receipt("synapse_set_flags")}

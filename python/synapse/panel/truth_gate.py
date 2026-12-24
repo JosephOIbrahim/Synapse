@@ -63,6 +63,7 @@ _AGAIN = {
               "with synapse_inspect_scene. If one node fits, make the change. If several fit, name them and ask which. If no tool you have can do it, say so."),
 }
 
+_AGAIN["own"] = _AGAIN["loose"]
 
 #: What a failed edit says when part of it may still be in the scene.
 _LEFT_SOMETHING = re.compile(r"\bmay (?:still )?(?:remain|be in the network)\b|\bstill in the network\b"
@@ -71,6 +72,9 @@ _CHANGED_NOTHING = re.compile(r"\bnothing was (?:changed|created|written|built|w
 #: One write each, so a plain error means it did not happen.
 _ONE_STEP = frozenset({"houdini_set_parm", "houdini_set_keyframe", "houdini_delete_node",
                        "houdini_connect_nodes", "houdini_create_node"})
+#: These look the node up before they touch anything.
+_LOOK_FIRST = frozenset({"houdini_assign_material", "houdini_set_usd_attribute", "houdini_layout_network"})
+_WRONG_NODE = re.compile(r"\bCouldn't find a node at\b|\bisn't a LOP node\b")
 #: Many steps under one error: a step's "nothing was changed" says nothing of the others.
 _MANY_STEPS = ("batch", "execute")
 
@@ -83,6 +87,8 @@ def _left_nothing(call) -> bool:
         return True
     if (isinstance(result, dict) and result.get("outcome") == "unknown_outcome") or _LEFT_SOMETHING.search(str(result)):
         return False
+    if name in _LOOK_FIRST and _WRONG_NODE.search(str(result)):
+        return True
     return name in _ONE_STEP or (not any(part in name for part in _MANY_STEPS)
                                  and bool(_CHANGED_NOTHING.search(str(result))))
 
@@ -164,14 +170,14 @@ class TruthGate:
             self._show(len(self._pending))
             return "show"
         look = problem in ("unread", "asked")
-        most = 1 if look or problem == "loose" else RETRIES
+        most = 1 if look or problem in ("loose", "own") else RETRIES
         if (can_retry and not self._shown and self.retries < most and getattr(self._worker, "_tools", None)
                 and not self._ran()):
             self.retries += 1
             self._looked = self._looked or look
             self.note = _AGAIN[problem]
             return "again"
-        if problem in ("unread", "asked", "already", "loose") or self._request_kind() == "read":
+        if problem in ("unread", "asked", "already", "loose", "own") or self._request_kind() == "read":
             # Labelled by _check_claimed_actions. An answer to a question may be
             # about an earlier turn, so its words stay.
             self._show(len(self._pending))
@@ -190,12 +196,15 @@ class TruthGate:
             from synapse.panel import claim_check, change_claims
             messages = getattr(self._worker, "_messages", None)
             kind = self._request_kind()
+            own = None
             if kind != "read" and (claim_check._claimed(text) or claim_check._DONE_RE.search(text)
                     or change_claims.change_claims(text) or change_claims.already_claims(text)
                     or _RENDERED.search(text)):
                 found = claim_check.reply_findings(text, messages)
                 if found.get("unbacked") and not (kind == "other" and self._changed_before(messages)):
-                    return "claim"      # "thanks" is answered with what an earlier request did
+                    if not found.get("ran") or {"change", "render"} & set(found["unbacked"]):
+                        return "claim"      # "thanks" is answered with what an earlier request did
+                    own = "own"     # "I added 0.5 to the radius": shown, with a line that says what ran
                 if found.get("done_after_error"):
                     return "failed"
                 if found.get("already_unread"):
@@ -217,6 +226,7 @@ class TruthGate:
                     return "asked"
                 if not called and states_unread_facts(text, seen):
                     return "unread"
+            return own
         except Exception:  # noqa: BLE001 -- the label after the reply still applies
             logger.warning("the reply could not be checked before it was shown", exc_info=True)
         return None

@@ -394,6 +394,28 @@ def test_flags_prefer_the_generic_flag_api(monkeypatch):
     assert handlers_node._flag_access(types.SimpleNamespace(), "display") is None
 
 
+@pytest.mark.parametrize("refused, partial", [("display", True), ("bypass", False)])
+def test_a_flag_refused_after_another_took_says_so(monkeypatch, refused, partial):
+    import contextlib
+    from synapse.server import handlers_node, main_thread
+
+    def setter(name):
+        def write(value):
+            if name == refused:
+                raise RuntimeError("The attempted operation failed.")
+        return write, lambda: False
+    monkeypatch.setattr(handlers_node, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(handlers_node, "hou", types.SimpleNamespace(
+        node=lambda path: types.SimpleNamespace(path=lambda: path),
+        undos=types.SimpleNamespace(group=lambda label: contextlib.nullcontext())), raising=False)
+    monkeypatch.setattr(handlers_node, "_flag_access", lambda node, name: setter(name))
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **kw: fn())
+    with pytest.raises(RuntimeError) as error:
+        handlers_node.NodeHandlerMixin()._handle_set_flags(
+            {"node": "/obj/a", "flags": {"bypass": True, "display": True}})
+    assert bool(getattr(error.value, "synapse_partial", "")) is partial
+
+
 # ── worker policy: request-scoped delete ─────────────────────────────
 
 def test_delete_is_allowed_only_for_nodes_this_request_created(monkeypatch):

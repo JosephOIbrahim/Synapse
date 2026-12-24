@@ -99,7 +99,9 @@ def _could_back(action: str, tool: str) -> bool:
 
 #: What a tool that makes no node of its own does, in the words people use for it:
 #: "I added 0.5 to the radius", "I removed the offset". Each names a value, a key at a
-#: frame, or the assignment. "I added a key light" names a node, so it is never one of them.
+#: frame, or the assignment. Words like these can't be told apart from a false claim every
+#: time ("I removed the offset and the old box"), so they never excuse one: the reply is
+#: shown instead of replaced, with a line under it that names what ran.
 _VALUES = r"(?:offsets?|rotations?|translations?|tilt|overlaps?|scaling)"
 _SAID_OF = (
     (frozenset({"synapse_decide"}),
@@ -120,11 +122,16 @@ _MORE_WORK = re.compile(r"(?:[^.!?\n]|\.\d)*?(?:\band|,)\s+(?:I\s+)?(?:(?:also|t
 def unbacked_claims(text: str, succeeded_tools: Iterable[str]) -> List[str]:
     """The actions ``text`` claims that no tool in ``succeeded_tools`` backs."""
     tools = [t for t in succeeded_tools or () if isinstance(t, str)]
+    return [action for action in _claimed(text)
+            if not any(_could_back(action, tool) for tool in tools)]
+
+
+def _may_be_own_work(text: str, tools: List[str]) -> bool:
+    """Every unbacked claim in ``text`` is worded as what one of ``tools`` does."""
     for names, said in _SAID_OF:
         if names.intersection(tools):
             text = said.sub(lambda m: m.group() if _MORE_WORK.match(m.string, m.end()) else "set", text or "")
-    return [action for action in _claimed(text)
-            if not any(_could_back(action, tool) for tool in tools)]
+    return not unbacked_claims(text, tools)
 
 
 _WORDS = {"delete": "deleted", "create": "created", "connect": "connected"}
@@ -712,7 +719,8 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
     "done_after_error": [..], "done_after_unknown": [..], "uncertain_actions": [..],
-    "already_unread": ["read"]}``."""
+    "already_unread": ["read"]}``. ``"ran"`` names the edits that ran when the unbacked
+    words may only describe them."""
     history = request_calls(messages)
     calls = [_receipt_call(call) for call in history if not retry_blocked(call)]
     succeeded = [c.get("name") for c in calls if c.get("is_error") is False]
@@ -732,6 +740,9 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
         unbacked = [a for a in unbacked if a not in uncertain]
     if unbacked:
         findings["unbacked"] = unbacked
+        ran = [n for n in dict.fromkeys(succeeded) if _changes_scene(n) or n == "synapse_decide"]
+        if ran and _may_be_own_work(text, succeeded):
+            findings["ran"] = ran
     tuples = tuple_mismatches(text, calls)
     if tuples:
         findings["tuples"] = tuples
@@ -765,7 +776,10 @@ def reply_note(text: str, messages) -> Optional[str]:
     findings = reply_findings(text, messages)
     lines = []
     unbacked = findings.get("unbacked") or []
-    if [a for a in unbacked if a != "render"]:
+    if findings.get("ran") and "change" not in unbacked:
+        lines.append("Check: what ran in this request was %s. Look at the network before relying "
+                     "on anything more the reply above says." % ", ".join(findings["ran"]))
+    elif [a for a in unbacked if a != "render"]:
         lines.append(claim_note([a for a in unbacked if a != "render"]).strip())
     if "render" in unbacked:
         lines.append("Check: the reply above says a render was made, but no render call "
