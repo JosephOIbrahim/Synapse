@@ -205,7 +205,7 @@ def _paths_for(cache, frames):
 _DEVICE_LOG = {}
 
 
-def _run_all(a, work, env_report, run_root):
+def _run_all(a, work, env_report, run_root, checkpoint=None):
     items = []
     n = [0]
 
@@ -456,6 +456,14 @@ def _run_all(a, work, env_report, run_root):
             it.failed("no container was created, nothing to verify")
         else:
             path = container.path()
+            if checkpoint is not None:
+                # Deleting a container that holds a finished background cache job and a
+                # generated wedge has hung natively in 22.0.508 (2 of 2): write what we have
+                # first, so a hang still leaves the items behind.
+                try:
+                    checkpoint(items)
+                except Exception:  # noqa: BLE001
+                    pass
             try:
                 container.destroy()
             except Exception:  # noqa: BLE001
@@ -520,7 +528,14 @@ def main():
 
     run_root = a.run_root or tempfile.gettempdir()
     roots["<RUN>"] = a.run_root
-    items = _run_all(a, work, env_report, run_root)
+    def checkpoint(done):
+        part = dict(stub, exit_status="fail", items=[i.to_dict() for i in done],
+                    opencl_device=_DEVICE_LOG,
+                    note="partial: written before the container is destroyed; "
+                         "a full receipt replaces it if cleanup returns")
+        RC.write_receipt(RC.finalize(part, roots), out)
+
+    items = _run_all(a, work, env_report, run_root, checkpoint=checkpoint)
 
     try:
         hou.hipFile.clear(suppress_save_prompt=True)

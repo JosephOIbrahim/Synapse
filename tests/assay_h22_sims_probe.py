@@ -260,6 +260,10 @@ def _run_all():
                 tname = R.resolve_type(category, base)
                 node = containers[category].createNode(tname, f"probe_{base}")
                 try:
+                    if base == "wedge":
+                        # A fresh Wedge TOP has no attribute rows, so name1/values1/... only
+                        # exist once the multiparm has one instance, as the recipe makes it.
+                        R.set_parm(node, "wedgeattributes", 1)
                     parms = [_parm_record(p) for p in node.parms()]
                     names = {p["name"] for p in parms}
                     tuples = {pt.name() for pt in node.parmTuples()}

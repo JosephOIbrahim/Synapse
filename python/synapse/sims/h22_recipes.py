@@ -655,7 +655,7 @@ def wedge_sim_cache(parent, cache_node, *, sim_parm: str, values: Sequence[float
     listing = {}
     for entry in _listdir_or_empty(listdir, basedir):
         if entry.startswith(prefix + ".w"):
-            listing[entry] = _listdir_or_empty(listdir, os.path.join(basedir, entry))
+            listing[entry] = _listdir_or_empty(listdir, basedir.rstrip("/\\") + "/" + entry)
     version = next_free_version_multi(listing)
     set_parm(cache_node, "basename", wedge_basename(base_raw), rec.parms)
     set_parm(cache_node, "hardenbasename", 0, rec.parms)
