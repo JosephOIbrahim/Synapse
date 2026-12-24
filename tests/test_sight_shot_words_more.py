@@ -198,9 +198,9 @@ def test_orthographic_light_beside_and_before():
     card.CreateHeightAttr(.3)
     assert '"card" stands in front of "crate"' in said(s)[1][2]
     put(card, x=1.0, z=2)
-    assert "card stands" not in said(s)[1][2]
+    assert '"card" stands' not in said(s)[1][2]
     put(card, z=-2)
-    assert "card stands" not in said(s)[1][2]
+    assert '"card" stands' not in said(s)[1][2]
 
 
 def test_every_stand_in_is_in_the_object_count():
