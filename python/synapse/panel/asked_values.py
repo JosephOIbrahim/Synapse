@@ -32,16 +32,21 @@ _GLUE = re.compile(
     r"(?:[\s,:(]+|(?:and|also|with|use|using|set|change|make|its|the|these|this|values?|param(?:eter)?s?)\b"
     r"|wired\s+(?:in\s+)?(?:after|before|into)\s+[\w/.]*\w)*", re.I)
 #: What may follow a value. "85 mm", "1 0 0 relative to it" and "10^2" are not the value as typed.
-_ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|(?:and|on|for|of|in)\b|(?=[A-Za-z_]\w*\s+(?:[-+.\d/\"']|to\s)))", re.I)
+_ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|and\b(?!\s*[-+.\d])|(?:on|for|of|in)\b|(?!(?:and|plus|minus|times|over|x|by)\s)(?=[A-Za-z_]\w*\s+(?:[-+.\d/\"']|to\s)))", re.I)
 _LEAD = re.compile(r"\W*(?:(?:please|now|also|next|finally|then|and|(?:can|could|would|will)\s+you)[\s,]+)*", re.I)
 _ORDER = re.compile(r"(?:set|change|use|make|give\s+it|with)\b", re.I)
 _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?\W*$", re.I)
 #: Code in the request: "r = 0.5" there is a line of VEX.
-_CODE = re.compile(r"[@{}]|;\s*\S|==|\w\((?!\s)|\bsnippet\b", re.I)
+_CODE = re.compile(r"[@{}]|=[^=;]*;|==|\w\((?!\s)|\bsnippet\b", re.I)
 #: The artist takes something back, so an earlier value may not be the wanted one.
 _CORRECTED = re.compile(
     r"\b(?:actually|undo|revert|scratch\s+that|go\s+back|put\s+it\s+back|make\s+(?:that|it)\s+[-\d]|"
-    r"no,|wait\b|sorry|i\s+mean|correction|never\s?mind|on\s+second\s+thought)", re.I)
+    r"no,|wait\b|sorry|i\s+mean|correction|never\s?mind|on\s+second\s+thought|"
+    r"(?:double|halve|triple|swap|multiply|divide|bump|nudge|subtract)\b|"
+    r"(?:set|make|take|bring|turn|move|push|pull|drop|get|change|raise|lower|scale|increase|decrease|reduce|offset|"
+    r"flip|invert|reverse)\s+(?:it|that|them|those|these|this|both)\b)", re.I)
+#: A number in a clause that wasn't understood ("add 5 more") may change a value given before it.
+_LOOSE_NUMBER = re.compile(r"(?<![\w./])\d")
 #: A clause that measures from somewhere else, gives a choice, or says what may come later.
 _NOT_EXACT = re.compile(
     r"\b(?:not|no|never|without|if|unless|maybe|perhaps|about|around|roughly|approximately|between|at (?:least|most)|"
@@ -58,12 +63,12 @@ _INTO = re.compile(
     r"(?:(?:the\s+|its\s+)?(?P<name>[A-Za-z_]\w*)\s+input|(?:the\s+)?input\s+(?P<number>\d+))"
     r"(?:\s+of\s+(?P<target>%s|[A-Za-z_]\w*))" % (_PATH, _PATH), re.I)
 #: Something goes between or comes off again, so a wire typed earlier may rightly be gone.
-_REWIRED = re.compile(r"\b(?:between|insert|disconnect|unplug|unwire|replace|swap|delete|remove|bypass)\b", re.I)
+_REWIRED = re.compile(r"\b(?:between|after|before|through|via|in\s+front|insert|disconnect|unplug|unwire|replace|swap|delete|remove|bypass)\b", re.I)
 
 
 def _clauses(text: str) -> List[str]:
     sentences = re.split(r"(?<=[.!?])\s+|\n+", text or "")
-    return [c for s in sentences for c in re.split(r"(?:\s*[,;]\s*|\s+)(?:and\s+)?then\b[\s,]*", s) if c.strip()]
+    return [c for s in sentences for c in re.split(r"(?:\s*[,;]\s*|\s+)(?:and\s+)?then\b[\s,]*|;\s+", s) if c.strip()]
 
 
 def _path_of(name: str, names: Dict[str, str]) -> Optional[tuple]:
@@ -127,6 +132,16 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
     if _CORRECTED.search(text or ""):
         return []
     out: List[Dict[str, Any]] = []
+    for clause, found in _read(text, names):
+        if not found and _LOOSE_NUMBER.search(clause) and not _NEW.search(clause) and not _WIRES.search(clause):
+            out.clear()
+        out += found
+    return out
+
+
+def _read(text: str, names: Dict[str, str]) -> List[Tuple[str, List[Dict[str, Any]]]]:
+    """Each clause with the settings it gives."""
+    read: List[Tuple[str, List[Dict[str, Any]]]] = []
     one, several = _several(names)
     param = r"\s+(?:param(?:eter)?\s+|parm\s+|value\s+)?"
     # "Set timescale on /obj/a/solver to 0.5", "Set the Exposure of /stage/key to 4.5", "Set ball's rows to 40"
@@ -135,6 +150,8 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
     owner: Optional[tuple] = None
     for clause in _clauses(text):
         before, owner = owner, None
+        out: List[Dict[str, Any]] = []
+        read.append((clause, out))
         if _CODE.search(clause):
             continue
         exact = not _NOT_EXACT.search(clause.replace("?", "") if _POLITE.match(clause) else clause)
@@ -185,7 +202,7 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
             owner = turns[-1][2]
         if _WIRES.search(clause):
             owner = None
-    return out
+    return read
 
 
 def _plain(number: float) -> str:
