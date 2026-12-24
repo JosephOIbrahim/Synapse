@@ -845,3 +845,42 @@ def test_after_an_input_change_the_old_average_size_is_not_trusted(smart, monkey
     monkeypatch.setattr(C.J, "_geometry_bytes", lambda src, hou: 5000)
     out = C.estimate(PATH, hou_module=hou)
     assert "inputs changed" in out["says"] and out["bytes"] == int(5000 * C.J.SIZE_SAFETY * 10)
+
+
+def test_a_finished_cache_says_when_the_scene_moved_on(smart):
+    hou, cache, upstream = smart
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, range(1, 11), size=500)
+    _finish(hou)
+    assert "Load from Disk" in C.status(PATH)["says"]
+    upstream["value"] = 2                                     # friction 30 -> 45 upstream
+    out = C.status(PATH)
+    assert out["check"] == "out_of_date" and "no longer matches" in out["says"]
+    assert "/obj/crate/src" in out["says"]
+
+
+def test_a_stopped_cache_never_feeds_the_next_estimate(smart, monkeypatch):
+    hou, cache, upstream = smart
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, range(1, 4), size=500)
+    C.stop(PATH)
+    C.status(PATH)
+    monkeypatch.setattr(C.J, "_geometry_bytes", lambda src, hou: 5000)
+    out = C.estimate(PATH, hou_module=hou)
+    assert "the last cache" not in out["says"].split("not the last cache")[0], out["says"]
+    assert out["bytes"] == int(5000 * C.J.SIZE_SAFETY * 10)
+
+
+def test_a_cache_left_behind_by_a_save_under_a_new_name_is_found(smart):
+    hou, cache, upstream = smart
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, range(1, 11), size=500)
+    _finish(hou)
+    C.status(PATH)
+    cache.parms["basename"].value = "renamed_scene.fall_cache"   # $HIPNAME after Save As
+    out = C.check(PATH, hou_module=hou)
+    assert out["state"] == "moved" and "shot.fall_cache" in out["says"], out["says"]
+    assert "Nothing was changed" in out["says"]

@@ -273,6 +273,33 @@ def main():
         (it.passed if ok else it.failed)({"edited": st_edit["says"], "undone": st_back["says"]})
         save()
 
+        # --- the smart-layer test: friction changed, "is it cached?" and "is it up to date?"
+        it = new("friction changed with Load from Disk on: status and check both say out of "
+                 "date and name the solver; moving a node does not")
+        fr = solver.parm("groundfriction")
+        if fr is None:
+            it.failed({"why": "no groundfriction parm on " + solver.path()})
+        else:
+            cache.parm("loadfromdisk").set(1)
+            old_fr = fr.eval()
+            with hou.undos.group("assay friction"):
+                fr.set(old_fr * 1.5 if old_fr else 0.5)
+            st_status = C.status(cache.path())
+            st_check = C.check(cache.path())
+            hou.undos.performUndo()
+            x, y = solver.position()
+            solver.setPosition((x + 3.0, y - 2.0))           # a layout move only
+            st_moved = C.check(cache.path())
+            ok = (st_check["state"] == "out_of_date" and solver.path() in st_check["says"]
+                  and st_status.get("check") == "out_of_date"
+                  and "no longer matches" in st_status["says"]
+                  and st_moved["state"] == "up_to_date")
+            (it.passed if ok else it.failed)({"status": st_status["says"],
+                                              "check": st_check["says"],
+                                              "after_move": st_moved["says"]})
+            cache.parm("loadfromdisk").set(0)
+        save()
+
         # --- forecast against actual
         it = new("forecast against actual: the pre-cook's forecast, the real totals, per-frame times")
         full = next((r for r in reversed(S.read_records(cache)) if r["kind"] == "cache"
@@ -295,6 +322,18 @@ def main():
               and -0.25 <= detail["disk_low_error"] <= 0
               and detail.get("time_low_error") is not None and detail["time_low_error"] <= 0)
         (it.passed if ok else it.failed)(detail)
+        save()
+
+        # --- Save As under a new name: a $HIPNAME path points at an empty folder
+        it = new("after Save As under a new name, check says where the last cache is")
+        raw_dir = cache.parm("cachedir").unexpandedString() if cache.parm("cachedir") else ""
+        if "HIPNAME" not in raw_dir and "HIPNAME" not in cache.parm("basename").unexpandedString():
+            it.passed({"note": "this File Cache's path does not use $HIPNAME", "path": raw_dir})
+        else:
+            renamed = os.path.join(os.path.dirname(hou.hipFile.path()), "renamed_scene.hip")
+            hou.hipFile.save(renamed)
+            st = C.check(cache.path())
+            (it.passed if st["state"] == "moved" else it.failed)({"says": st["says"]})
         save()
 
         # --- restart offered?

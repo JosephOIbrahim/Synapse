@@ -154,6 +154,20 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
                     f"Turn on Load from Disk on the node to play it back.",
         "stopped": f"Stopped caching {job.node_path}. {count} were written and stay in {where}.",
     }.get(state, f"Caching {job.node_path} did not finish: {count} written to {where}. {job.error}")
+    if state == "complete" and getattr(job, "record", None) is not None:
+        try:
+            now = check(job.node_path, hou_module=job.hou)
+        except Exception:  # noqa: BLE001 -- the reply still says what was written
+            _log.debug("cache_control: check after a finished cache failed", exc_info=True)
+            now = None
+        if now is not None and now["state"] in ("out_of_date", "cant_tell", "incomplete"):
+            says = (f"{job.node_path} was cached ({count} in {where}), but it no longer matches "
+                    f"the scene. {now['says'].split(': ', 1)[-1]}")
+            state_note = now["state"]
+        else:
+            state_note = None
+    else:
+        state_note = None
     if state == "running" and job.stopping:
         says = f"Stopping the cache on {job.node_path}. {count} are written and stay in {where}."
     warned: List[str] = []
@@ -174,6 +188,7 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
                       "nothing upstream changes first.")
     return _reply(state, says, ok=state in ("running", "complete", "stopped"),
                   node=job.node_path, frames_written=done, frames=total, folder=where,
+                  matches_scene=None if state_note is None else False, check=state_note,
                   version=job.plan.version, forecast=fc, warnings=warned or None)
 
 
@@ -418,20 +433,24 @@ def _plan(node, hou) -> J.Plan:
     if p.bytes_basis != "the last cache":
         return p
     try:
-        recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")
-                and r.get("ended") == "complete"]
+        recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")]
         if not recs:
             return p
+        last = recs[-1]
         now = S.fingerprint(node, hou, _full_frames(node, hou))
-        if not (S.compare(recs[-1]["fingerprint"], now)["changed"] or now["blind"]):
+        if last.get("ended") == "complete" and not (
+                S.compare(last["fingerprint"], now)["changed"] or now["blind"]):
             return p
+        # A stopped or partial cache, or one made from other inputs, says nothing reliable
+        # about the size of this one.
     except Exception:  # noqa: BLE001 -- unreadable: say the size is unknown below
         _log.debug("cache_control: last cache's inputs unread", exc_info=True)
     per_frame = J._geometry_bytes(node.inputs()[0], hou) if node.inputs() else None
     if per_frame:
         p.bytes = int(per_frame * J.SIZE_SAFETY * len(p.frames))
-        p.bytes_basis = ("the frame that is cooked now, not the last cache, because the inputs "
-                         "changed since (this usually over-estimates; a pre-cook measures it)")
+        p.bytes_basis = ("the frame that is cooked now, not the last cache, because the last "
+                         "one was stopped or its inputs changed since (this usually "
+                         "over-estimates; a pre-cook measures it)")
         free = _free(p.folder)
         if free is not None and free < p.bytes * J.DISK_HEADROOM:
             raise J.CacheRefusal(f"Not enough disk space. This needs about "
@@ -567,8 +586,34 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         def files(v):
             return _frames_on_disk(_version_folder(node, v), basename, frames=frames)
     out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
+    if out["state"] in ("not_cached", "incomplete") and not files(version):
+        moved = _moved_cache(node, frames)
+        if moved is not None:
+            out = moved
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
+
+
+def _moved_cache(node, frames) -> Optional[Dict[str, Any]]:
+    """The node's path finds nothing, but SYNAPSE wrote a cache for it elsewhere: typically a
+    path built from $HIPNAME after the scene was saved under a new name."""
+    try:
+        recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")]
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: records unread", exc_info=True)
+        return None
+    for rec in reversed(recs):
+        found = _frames_on_disk(rec.get("folder") or "", frames=frames)
+        if found:
+            raw = node.parm("cachedir").unexpandedString() if node.parm("cachedir") else ""
+            why = (" Its path uses $HIPNAME, and the scene now has a different name."
+                   if "HIPNAME" in raw else " The cache path changed since.")
+            return {"state": "moved", "reasons": [why.strip()], "folder": rec["folder"],
+                    "says": f"Nothing at the path it points to now, but SYNAPSE's last cache for "
+                            f"it (version {rec.get('version')}, {len(found)} files) is in "
+                            f"{rec['folder']}.{why} Nothing was changed; point the node there, "
+                            f"or cache it again under the new name."}
+    return None
 
 
 def go_live(node_path: str, live: bool = True, *, hou_module=None) -> Dict[str, Any]:
