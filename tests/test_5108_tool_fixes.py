@@ -421,6 +421,17 @@ def test_other_words_are_left_to_houdini(writer, kind, value):
     assert parm_write._wrong_entry([parm], [value]) is None
 
 
+def test_a_scripted_menu_is_left_to_houdini_when_written_with_others(writer):
+    grid = Parm("family", "box", (("box", "Box"), ("grid", "Grid")), kind="Menu")
+    shape = Parm("shape", "cube", (("cube", "Cube"),), kind="Menu")
+    assert "not an entry of shape" in parm_write._wrong_entry([grid, shape], ["grid", "tri"])
+    template = shape.parmTemplate()  # a menu built by a script: the template names no entries
+    template.menuItems, shape.menuItems, shape.menuLabels = lambda: [], lambda: ["cube"], lambda: ["Cube"]
+    shape.parmTemplate = lambda: template
+    assert parm_write._wrong_entry([grid, shape], ["grid", "tri"]) is None
+    assert "not an entry of shape" in parm_write._wrong_entry([shape], ["tri"])
+
+
 def test_a_short_inspect_still_says_what_a_wrangle_runs_over(monkeypatch):
     from synapse.server import introspection
 

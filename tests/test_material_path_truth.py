@@ -319,14 +319,17 @@ def test_assign_expression_path_is_not_judged(stage, monkeypatch):
 
 @pytest.mark.parametrize("material, prims, moves", [
     ("/materials/product/matte_grey", "/not/there", False), ("/materials/nothing", "/World/*", False),
-    ("/materials/product/matte_grey", "/World/*", True)])
+    ("/materials/product/matte_grey", "/World/*", True), ("/materials/product/matte_grey", "/a.collection:lights", True),
+    ("/materials/product/matte_grey", "/not/there,/World", True)])
 def test_an_assignment_that_binds_nothing_leaves_the_view(stage, monkeypatch, material, prims, moves):
     _hou(monkeypatch)
     asked = []
-    monkeypatch.setattr(hm, "_wire_display", lambda new, old, on: asked.append(on) or {})
+    monkeypatch.setattr(hm, "_wire_display", lambda new, old, on: asked.append(on) or {"needs_rewire": "x"})
     assign = SimpleNamespace(setInput=lambda *a: None, moveToGoodPosition=lambda: None, path=lambda: "/stage/a",
                              parm=lambda name: SimpleNamespace(set=lambda v: None))
     node = SimpleNamespace(parent=lambda: SimpleNamespace(createNode=lambda t, n: assign), stage=lambda: stage)
     handler = type("H", (hm.MaterialHandlerMixin,), {"_resolve_lop_node": lambda self, path: node})()
     done = handler._handle_assign_material({"prim_pattern": prims, "material_path": material})
     assert asked == [moves] and ("next_step" in done) is not moves
+    assert ("needs_rewire" in done) is moves
+    assert moves or "then set its display flag" in done["next_step"]

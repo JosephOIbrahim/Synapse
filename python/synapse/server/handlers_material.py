@@ -6,6 +6,7 @@ and reading handlers for the SynapseHandler class.
 """
 
 import logging
+import re
 from typing import Dict, List, Optional, Tuple
 
 try:
@@ -439,9 +440,10 @@ class MaterialHandlerMixin:
             is_valid, message = _validate_prim_pattern(upstream_stage, prim_pattern)
             material = _check_material_path(upstream_stage, material_path)
             # A path that names nothing binds nothing: then the view stays where it is.
+            # Only a plain prim path can say so; patterns, collections and lists are Houdini's to read.
             binds_nothing = material.get("material_path_verified") is False or (
-                not is_valid and message.startswith("Couldn't find a prim") and not any(
-                    c in prim_pattern for c in "*?[{%+ "))
+                not is_valid and message.startswith("Couldn't find a prim")
+                and re.fullmatch(r"(/[^\W\d]\w*)+", prim_pattern) is not None)
 
             with hou.undos.group("SYNAPSE: assign_material"):
                 # Safe node name from the material path
@@ -467,9 +469,12 @@ class MaterialHandlerMixin:
             if not is_valid and message:
                 result["warning"] = message
             if binds_nothing:
+                # Its advice is to show this node, which is wrong until the node binds something.
+                result.pop("needs_rewire", None)
                 result["next_step"] = ("%s binds nothing as it is, so the view was left alone. Correct primpattern1 or "
-                                       "matspecpath1 on it with houdini_set_parm, or delete it. Don't make another."
-                                       % assign_node.path())
+                                       "matspecpath1 on it with houdini_set_parm%s, or delete it. Don't make another."
+                                       % (assign_node.path(),
+                                          ", then set its display flag" if set_display else ""))
 
             # Seat run 2026-12-09: two assigns bound /materials/matte_grey,
             # which did not exist; the node cooked with "Unable to find

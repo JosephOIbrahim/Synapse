@@ -154,6 +154,8 @@ def _wrong_entry(parms, values) -> Optional[str]:
         try:
             kind = parm.parmTemplate().type()
             menu = _menu(parm) if getattr(kind, "name", lambda: "")() == "Menu" else []
+            if len(parms) > 1 and not parm.parmTemplate().menuItems():
+                continue        # a scripted menu may change with the values written before it
             if not menu or value in [name for pair in menu for name in pair]:
                 continue
         except Exception as exc:  # noqa: BLE001 -- unreadable menu: let Houdini judge
