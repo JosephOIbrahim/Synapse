@@ -28,15 +28,28 @@ KEY = "synapse_decided_as"
 _WALK = 2000
 
 
-def _names(node) -> List[str]:
+def _note(node) -> Dict[str, Any]:
     raw = node.userData(KEY)
-    if not isinstance(raw, str) or not raw:
-        return []
     try:
-        names = json.loads(raw)
+        note = json.loads(raw) if isinstance(raw, str) and raw else {}
     except ValueError:
-        return []
+        note = {}
+    return note if isinstance(note, dict) else {}
+
+
+def _names(node) -> List[str]:
+    names = _note(node).get("names")
     return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
+def _is_copy(hou, node) -> bool:
+    """The node the note was written on is still here, and it isn't this one. Session
+    ids are new after a load; then the paths alone decide, in :func:`names`."""
+    first = _note(node).get("session")
+    if not isinstance(first, int) or first == node.sessionId():
+        return False
+    owner = hou.nodeBySessionId(first)
+    return owner is not None and _note(owner).get("session") == first
 
 
 def names(hou, node) -> List[str]:
@@ -45,23 +58,32 @@ def names(hou, node) -> List[str]:
     original is still in place."""
     path = node.path()
     out = [path]
-    for name in _names(node):
+    for name in [] if _is_copy(hou, node) else _names(node):
         holder = hou.node(name) if name != path else None
         if name not in out and (holder is None or name not in _names(holder)):
             out.append(name)
     return out
 
 
+def _is_wire(target) -> bool:
+    """A decision about a wire. Its value is the node that feeds it, which can be renamed too."""
+    return str(target.get("parm") or "").startswith("input ")
+
+
 def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
     """Leave the note on the nodes of a new decision. Adds no step to the undo list."""
     from .main_thread import quiet_history
-    for path in dict.fromkeys(t["node"] for t in targets if isinstance(t.get("node"), str)):
+    ends = [p for t in targets for p in (t.get("node"), t.get("value") if _is_wire(t) else None)]
+    for path in dict.fromkeys(p for p in ends if isinstance(p, str)):
         try:
             node = hou.node(path)
-            if node is None or path in _names(node):
+            if node is None:
+                continue
+            known = [] if _is_copy(hou, node) else _names(node)
+            if path in known:
                 continue
             with quiet_history(hou):
-                node.setUserData(KEY, json.dumps(_names(node) + [path]))
+                node.setUserData(KEY, json.dumps({"session": node.sessionId(), "names": known + [path]}))
         except Exception as exc:  # noqa: BLE001 -- the decision itself is saved
             logger.warning("%s can't be followed through a rename: %s", path, exc)
 

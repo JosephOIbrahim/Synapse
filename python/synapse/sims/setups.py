@@ -31,9 +31,13 @@ def make(which: str, hou: Any) -> Dict[str, Any]:
         home = hou.node("/obj").createNode("geo", which)
         try:
             built = build(home, hou_module=hou)
+            # The new node is on display. Past the first frame Houdini would simulate
+            # every frame up to the playhead to draw it, before anyone pressed play.
+            shows = hou.frame() <= FRAMES[0]
             cache = recipes.cache_sim_versioned(hou.node(built["sim_node"]), name=which + "_cache",
                                                 frame_range=FRAMES, hou_module=hou)
             shown = hou.node(cache["cache_node"])
+            home.setDisplayFlag(shows)
             shown.setDisplayFlag(True)
             shown.setRenderFlag(True)
             arrange_children(home)
@@ -41,13 +45,15 @@ def make(which: str, hou: Any) -> Dict[str, Any]:
         except Exception:
             home.destroy()
             raise
-        return {"home": home.path(), "sim": built["sim_node"], "cache": shown.path(), "frames": list(FRAMES)}
+        return {"home": home.path(), "sim": built["sim_node"], "cache": shown.path(), "frames": list(FRAMES),
+                "hidden": not shows}
 
 
 def words(which: str, made: Dict[str, Any]) -> str:
     title, _build, says = SETUPS[which]
     return ("%s: built in %s, as one undo step. %s\n\n"
-            "Go to frame %d and press play. Nothing was simulated or written yet. It is small on purpose, "
+            "Go to frame %d%s and press play. Nothing was simulated or written yet. It is small on purpose, "
             "about 1,000 points, so it is a start and not a final look.\n\n"
             "To write frames %d to %d to disk, say \"cache the sim\". SYNAPSE asks before it writes."
-            % (title, made["home"], says, made["frames"][0], *made["frames"]))
+            % (title, made["home"], says, made["frames"][0],
+               ", turn on the display flag of %s" % made["home"] if made.get("hidden") else "", *made["frames"]))

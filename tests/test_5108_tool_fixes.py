@@ -222,7 +222,7 @@ class Parm:
 
 
 def karma():
-    mode = Parm("res_mode", "autow", (("autow", "Set Height"), ("manual", "Set Width and Height")), kind="String")
+    mode = Parm("res_mode", "autoheight", (("autoheight", "Set Width"), ("manual", "Set Width and Height")), kind="String")
     # The lock opens when the menu's callback runs, not when its value changes.
     x = Parm("resolutionx", 1280)
     y = Parm("resolutiony", 720, locked=lambda: not (mode.value == "manual" and mode.pressed))
@@ -250,12 +250,23 @@ def test_a_locked_render_size_is_opened_and_the_menu_named(writer):
     assert out["also_set"] == {"res_mode": "manual (Set Width and Height)"}
 
 
+@pytest.mark.parametrize("held, side", [("manual", "y"), ("autoheight", "x")])
+def test_a_size_the_artist_locked_stays_locked(writer, held, side):
+    node, mode, x, y = karma()
+    mode.value, mode.pressed = held, 1
+    {"x": x, "y": y}[side]._locked = lambda: True
+    with pytest.raises(writer.ParmWriteRefused) as said:
+        parm_write.write(node, [x, y], [1920, 1080])
+    assert (x.value, y.value, mode.value) == (1280, 720, held)
+    assert ("Set res_mode" in str(said.value)) is (held != "manual")
+
+
 def test_a_failed_size_write_puts_the_menu_back(writer, monkeypatch):
     node, mode, x, y = karma()
     monkeypatch.setattr(writer, "author_parm_write", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no")))
     with pytest.raises(RuntimeError):
         parm_write.write(node, [y], [1080])
-    assert mode.value == "autow"
+    assert mode.value == "autoheight"
 
 
 def test_any_other_locked_parameter_is_refused_by_name_before_a_write(writer):

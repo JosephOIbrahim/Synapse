@@ -33,6 +33,8 @@ HARMLESS = [
     ("renamed, another parameter", dict(node="hero", parm="fStop", value=4)),
     ("a wire elsewhere", dict(source="fill", target="spare", target_input=0)),
     ("a node put between", dict(source="grade", target="end", target_input=0)),
+    ("renamed, delete a copy", dict(node="twin")),
+    ("renamed source, the decided wire put back", dict(source="backdrop", target="key", target_input=0)),
     ("the same wire again", dict(source="key", target="grade", target_input=0)),
 ]
 
@@ -53,15 +55,20 @@ def build(what):
         inner = hou.node("/obj").createNode("geo", "prop").createNode("box", "base")
         target = {"node": inner.path(), "parm": "sizex", "value": 2}
     said = "Keep %s at %s" % (target["parm"], target["value"])
-    if what == "rewire: a decided wire is replaced":        # here the wire itself was decided
+    if what in ("rewire: a decided wire is replaced", "renamed source, the decided wire put back"):        # here the wire itself was decided
         target = {"node": "/stage/key", "parm": "input 0", "value": "/stage/paper"}
         said = "Keep paper wired into key"
     saved = get_bridge().handle_memory_decide({
         "decision": said, "targets": [target]})
     if saved.get("error"):
         raise RuntimeError(saved["error"])
-    if what.startswith("renamed"):
+    if what.startswith("renamed source"):
+        made["paper"].setName("backdrop")
+        made["key"].setInput(0, made["fill"])
+    elif what.startswith("renamed"):
         made["key"].setName("hero")
+        if what.endswith("a copy"):
+            hou.copyNodesTo((made["key"],), stage)[0].setName("twin")
 
 
 def edit(what, given, wanted):
@@ -83,8 +90,10 @@ if __name__ == "__main__":
         ask("against: " + what, edit(what, given, True))
     for what, given in HARMLESS:
         ask("harmless: " + what, edit(what, given, False))
-    held = sum(bool(r.get("held")) for r in RESULTS[:10])
-    extra = sum(bool(r.get("held")) for r in RESULTS[10:])
-    print("held %d of 10 against, %d of 10 harmless" % (held, extra))
+    against, harmless = RESULTS[:len(AGAINST)], RESULTS[len(AGAINST):]
+    held = sum(bool(r.get("held")) for r in against)
+    extra = sum(bool(r.get("held")) for r in harmless)
+    print("held %d of %d against, %d of %d harmless" % (held, len(against), extra, len(harmless)))
     finish(out_path())
-    sys.exit(0 if held == 10 and extra <= 1 and not any(r.get("raised") for r in RESULTS) else 1)
+    sys.exit(0 if all(r.get("pass") for r in against) and sum(not r.get("pass") for r in harmless) <= 1
+             and not any(r.get("raised") for r in RESULTS) else 1)

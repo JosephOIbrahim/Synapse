@@ -54,6 +54,7 @@ def _replaced(given: dict) -> list[dict]:
     one through the new nodes. An ``insert`` keeps the old source, so it isn't here."""
     parent = str(given.get("parent") or "/stage").rstrip("/")
     paths = {}
+    there = {n.get("id") for n in given.get("nodes") or () if isinstance(n, dict) and n.get("existing")}
     for n in given.get("nodes") or ():
         if isinstance(n, dict) and n.get("id"):
             path = str(n.get("path") or n.get("name") or n["id"])
@@ -62,8 +63,8 @@ def _replaced(given: dict) -> list[dict]:
              and c.get("from") in paths and c.get("to") in paths]
     out = []
     for link in links:
-        if link.get("replace") is not True:
-            continue
+        if link.get("replace") is not True or (link["to"] in there and "input" not in link):
+            continue            # without an input, an existing node gets the wire on a free one
         feeds, todo = [], [link["from"]]
         while todo:
             here = todo.pop()

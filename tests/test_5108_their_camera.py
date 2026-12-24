@@ -11,10 +11,19 @@ SHOT = World(things=(Known("/camera1", "Camera", PRIM), Known("/stage/camera", "
 
 @pytest.mark.parametrize("line", [
     "set the camera's focal length to 85", "set the camera to 85mm", "give the shot camera an 85mm lens",
-    "make my camera a 35mm", "add a color node at the end and make it red",
+    "make my camera a 35mm", "set camera focal length to 85", "camera focal length 85", "make camera 85mm",
+    "set the main render camera to 85mm", "the camera on set is at 85mm", "add a color node at the end and make it red",
 ])
 def test_it_goes_to_the_model(line):
     assert reader.read(line, SHOT).route == "pass"
+
+
+@pytest.mark.parametrize("line", [
+    "the lighting on the set is flat today", "the set lighting is flat", "the light rig is flat", "the camera on set is at 85mm",
+    "turn the lights off", "dim the lights", "lights off please",
+])
+def test_a_remark_or_lights_off_builds_nothing(line):
+    assert reader.read(line, World()).route == "pass"
 
 
 @pytest.mark.parametrize("line, world", [

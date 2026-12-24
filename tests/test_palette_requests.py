@@ -138,7 +138,8 @@ def test_the_panel_sends_the_whole_request(monkeypatch):
     pytest.importorskip("PySide6")
     from synapse.panel import tool_palette
     sends = {row["title"]: row["send"] for row in tool_palette._load_entries()}
-    assert sends["Quick preview render"].endswith("layout and lighting.")
+    assert "Quick preview render" not in sends      # the panel lets no model render
+    assert sends["Lookdev scene"].endswith(".") and len(sends["Lookdev scene"]) > 30
     assert sends["VEX fit"] == "Explain fit in VEX, with a short example."
 
 

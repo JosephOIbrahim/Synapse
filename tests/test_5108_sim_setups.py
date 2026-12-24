@@ -25,6 +25,7 @@ def hou(monkeypatch):
         yield
     h.undos = type("Undos", (), {"group": staticmethod(group)})()
     h.node = h.registry.get
+    h.frame = lambda: 1.0
 
     def destroy(node):
         node._parent._children.remove(node)
@@ -63,6 +64,13 @@ def test_it_builds_in_its_own_object_with_a_cache_that_is_shown(hou, which):
     assert cache.parm("loadfromdisk").eval() == 0
     said = setups.words(which, made)
     assert made["home"] in said and "frames 1 to 24" in said and "—" not in said
+
+
+def test_past_the_first_frame_nothing_is_simulated_to_draw_it(hou):
+    hou.frame = lambda: 1001.0
+    made = setups.make("sand_pile", hou)
+    assert hou.node(made["home"]).display is False
+    assert "turn on the display flag of /obj/sand_pile" in setups.words("sand_pile", made)
 
 
 def test_a_failed_build_leaves_nothing(hou, monkeypatch):

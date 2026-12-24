@@ -344,7 +344,10 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>SYNAPSE compares some replies with what it really did. When they do not match, it adds a line.</p>
       <dl class="terms">
         <dt><span class="says">Check:</span></dt>
-        <dd>The reply says something was done, and SYNAPSE found nothing that did it.</dd>
+        <dd>The reply says something was done, and SYNAPSE found nothing that did it. Or it names a menu
+        entry, and the node is on another one.</dd>
+        <dt><span class="says">The model's reply was left out:</span></dt>
+        <dd>The model kept saying it made a change that did not happen. SYNAPSE writes what did run instead.</dd>
         <dt><span class="says">Not checked</span></dt>
         <dd>The reply talks about your scene or your saved decisions, and nobody looked at them for it.</dd>
         <dt><span class="says">Not in your records</span></dt>
@@ -707,6 +710,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <a href="#c-commands">Commands</a><a href="#c-saved">Saved networks</a><a href="#c-updates">Updates</a>
         <a href="#c-where">Cloud relay</a><a href="#c-world">World Labs</a><a href="#c-models">Connect models</a>
         <a href="#c-identify">Identify</a><a href="#c-flow">Flow &#9662;</a><a href="#c-render">Render</a>
+        <a href="#c-build">Build</a>
       </div>
       <figcaption>The panel, drawn as a map. &ldquo;Cloud relay&rdquo; is one of five words that cell can show.
       In the panel, hold any button for half a second to read what it does. Letting go then does not click it, except <b>Stop</b>, which always stops.</figcaption>
@@ -965,12 +969,12 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       </div>
 
       <div class="row" id="c-build">
-        <div><h4>Build</h4><p class="where">Beside Render, when the setups are on</p></div>
+        <div><h4>Build</h4><p class="where">Beside Render</p></div>
         <div>
           <p>It opens the list of Solaris setups. Pick one, fill in the fields you care about, and
           click <b>Build</b>. An empty field uses what its gray text says.</p>
           <p>If it refuses, the form stays open with the reason and nothing is written.</p>
-          <p>You will not see this button until you <a href="#t-setups">turn the setups on</a>.</p>
+          <p>It is there from the first start. If it is missing, the <a href="#t-setups">setups are switched off</a>.</p>
         </div>
       </div>
     </div>

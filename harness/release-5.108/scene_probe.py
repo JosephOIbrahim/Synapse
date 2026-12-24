@@ -41,7 +41,9 @@ def tidy(number):
         after = places(net)
         hou.undos.performUndo()      # this scratch session only
         undone = places(net) == before and (len(net.networkBoxes()), len(net.stickyNotes())) == before_boxes
-        return {"pass": bool(results) and all(r.get("status") != "failed" for r in results)
+        tidied = any(r.get("status") == "updated" for r in results)
+        return {"pass": tidied and any(after[p] != before[p] for p in made)
+                and all(r.get("status") != "failed" for r in results)
                 and all(after[p] == at for p, at in mine.items()) and undone,
                 "artist_nodes_moved": [p for p, at in mine.items() if after[p] != at],
                 "one_undo_restores": undone, "status": [r.get("status") for r in results]}

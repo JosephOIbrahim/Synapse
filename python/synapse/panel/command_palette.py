@@ -288,16 +288,11 @@ RECIPE_TITLES: dict[str, str] = {
     "dome_light_environment": "Dome light with a texture",
     "turntable_render": "Turntable",
     "lookdev_scene": "Lookdev scene",
-    "render_preview": "Quick preview render",
-    "render_sequence": "Render a frame range",
-    "render_validate_frame": "Render a frame and check it",
     "setup_render_farm": "Prepare render farm settings",
     "spotlight_rig": "Spot light",
     "distant_light_sun": "Sun light",
     "area_light_panel": "Area light",
     "mesh_light_emission": "Mesh light",
-    "safe_render": "Check, then render",
-    "render_progressively": "Render in three passes",
     "pyro_source_setup": "Pyro source",
     "vellum_cloth_sim": "Vellum cloth simulation",
     "pyro_fire_sim": "Pyro fire simulation",
@@ -305,7 +300,6 @@ RECIPE_TITLES: dict[str, str] = {
     "dop_network_setup": "DOP network",
     "edit_transform": "Move a prim",
     "file_cache": "Cache geometry to disk",
-    "multi_shot_render": "Render several shots",
     "copernicus_procedural_texture": "Copernicus noise texture",
     "copernicus_pixel_sort": "Copernicus pixel sort",
     "copernicus_reaction_diffusion": "Copernicus reaction-diffusion",
@@ -316,15 +310,12 @@ RECIPE_TITLES: dict[str, str] = {
     "copernicus_stamp_scatter": "Copernicus stamp scatter",
     "copernicus_batch_process": "Cook several Copernicus nodes",
     "camera_match_real": "Match a real camera",
-    "tops_parameter_sweep": "Sweep a parameter with TOPs",
-    "tops_quick_cook": "Cook a TOP node and check it",
     "tops_diagnose_recipe": "Find out why a TOP node failed",
-    "resume_failed_tops_cook": "Cook failed TOP items again",
-    "tops_monitored_render": "Render a range with TOPs",
 }
 _STALE = "its saved recipe sets nodes or parameters Houdini 22.0.508 doesn't have"
 _SETUP = "'Build a Solaris setup' builds this without a model"
 _NO_HDA = "the panel doesn't let a model create asset files"
+_NO_RUN = "the panel doesn't let a model start a render or a TOP cook; the render workspace does that"
 #: Not on the list, and why. tests/test_palette_requests.py checks that every
 #: saved recipe is in one table or the other, and that no row left on the list
 #: rests on a node type or parameter 22.0.508 lacks.
@@ -347,6 +338,16 @@ DROPPED_RECIPES: dict[str, str] = {
     "karma_render_setup": _SETUP,
     "material_quick_setup": _SETUP,
     "sopimport_chain": _SETUP,
+    "render_preview": _NO_RUN,
+    "render_sequence": _NO_RUN,
+    "render_validate_frame": _NO_RUN,
+    "safe_render": _NO_RUN,
+    "render_progressively": _NO_RUN,
+    "multi_shot_render": _NO_RUN,
+    "tops_parameter_sweep": _NO_RUN,
+    "tops_quick_cook": _NO_RUN,
+    "resume_failed_tops_cook": _NO_RUN,
+    "tops_monitored_render": _NO_RUN,
     "verify_installation": "a check of SYNAPSE's own files, which Setup does",
 }
 _VERBS = frozenset("add apply assign batch-process configure cook create debug diagnose dirty "

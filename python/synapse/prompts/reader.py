@@ -113,6 +113,11 @@ _STATES = re.compile(r"\b(?:is|are|was|were|has|have|comes|looks|seems|feels|goe
                      r"\b(?:i|we|they) (?:never |only |just |also )?(?:made|did|had|got|\w+ed)\b")
 
 
+#: "the set lighting is flat", "the camera on set": a thing, not an order.
+_NOUNS = re.compile(r"\b(the|a|this|that|our|my|on|off) (?:(?:film|movie|whole|full|main|key|fill|rim|light) )*(?:set|light|rig)\b")
+_ON_SET = re.compile(r"\b(the|this|that|our|my|on|off) set\b", re.I)
+
+
 def _sentences(low: str) -> list[tuple[int, int]]:
     out, start = [], 0
     for stop in re.finditer(r"(?<=[\w)\]'\"%])[.!?]+(?=\s|$)|\s-\s|;", low):
@@ -410,7 +415,7 @@ def _parts(text: Text) -> tuple[str, str]:
             continue
         plain = _LACKS.sub(" ", part)
         tells = bool(re.match(r"\W*(?:(?:maybe|probably|then|and|but|so) )?(?:i|we|they|he|she)(?:'ll| will)\b(?! (?:take|need|have)\b)", part)) or (_STATES.search(plain) and "->" not in plain and plain == part
-                 and not _WANTS.search(plain) and not _POLITE.search(plain))
+                 and not _WANTS.search(_NOUNS.sub(" ", plain)) and not _POLITE.search(plain))
         (told if tells else asked)[start:end] = part
     return "".join(asked), "".join(told)
 
@@ -792,7 +797,9 @@ _WRONG_FOR = {
 
 
 #: "set the camera's focal length to 85" changes a camera, it doesn't build one.
-_THEIR_CAMERA = re.compile(r"\b(?:the|my|our|this|that|its) (?:\w+ )?(?:cam|camera|lens|focal length)\b")
+_THEIR_CAMERA = re.compile(r"\b(?:the|my|our|this|that|its) (?:\w+ ){0,3}(?:cam|camera|lens|focal length)\b"
+                           r"|\b(?:set|make|change|put) (?:cam|camera)\b|\b(?:cam|camera) (?:focal length|lens)\b")
+_LIGHTS_OFF = re.compile(r"\b(?:turn|switch|shut|kill|dim|disable|mute|hide)\b.*\b(?:lights?|lighting)\b|\b(?:lights?|lighting) (?:off|out|down)\b")
 _A_CAMERA = re.compile(r"\b(?:a|an|another|new|second|third|one more|extra)\b(?: [\w-]+){0,3} (?:cam|camera|shot)\b")
 
 
@@ -805,6 +812,8 @@ def _change(text: Text, world: World) -> Reading:
     action = _which(request, told, text, world)
     if not action:
         return _pass("no single setup fits")
+    if action == "light_rig" and _LIGHTS_OFF.search(request):
+        return _pass("it turns lights off or down")
     why = _guard(request, action)
     if why:
         return _pass(why)
@@ -924,13 +933,15 @@ def _filled(first: Reading, line: str, world: World) -> Reading:
 
 #: The scene, not the wording, is why these were left alone.
 _STAYS = ("it quotes someone", "the setups are switched off", "not one short request", "it has a material", "the stage has render settings",
-          "it names a ", "another renderer", "code:")
+          "it names a ", "it turns lights", "another renderer", "code:")
 
 
 def _by_evidence(first: Reading, line: str, world: World) -> Reading:
     """What the line holds, when its wording was not understood or left something out."""
     if first.route == PASS and first.why.startswith(_STAYS):
         return first
+    if not any(k.path.lower().endswith("/set") for k in world.things):
+        line = _ON_SET.sub(r"\1 stage", line)
     plain = evidence.order(line, world)
     again = _read(plain, world) if plain else first
     if again.action not in _SETUPS or again.asks and (first.action or not again.values):

@@ -88,12 +88,17 @@ def _open_size(node, parms, values) -> Optional[Dict[str, Any]]:
         return None
     menu_name, entry, sizes = _SIZE_LOCKS.get(kind, (None, None, ()))
     menu = node.parm(menu_name) if menu_name else None
-    if menu is None or not all(p.name() in sizes for p in _locked(parms)):
+    if menu is None:
+        return None
+    # Each mode but "manual" locks one side of the size. Any other lock is the artist's.
+    before = menu.evalAsString()
+    side = {entry: None, "autoheight": "resolutiony"}.get(before, "resolutionx")
+    locked = _locked(parms + [p for p in map(node.parm, sizes) if p is not None and p not in parms])
+    if any(p.name() != side for p in locked):
         return None
     for parm, value in zip(parms, values):
         if parm.name() == menu_name and value != entry:
             return None         # the same call asks for another mode
-    before = menu.evalAsString()
     menu.set(entry)
     menu.pressButton()
     return {"menu": menu, "before": before, "entry": entry}
@@ -106,12 +111,13 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
 
     opened = None
     if _locked(parms):
-        opened = _open_size(node, parms, values)
+        opened = _open_size(node, list(parms), values)
         still = [p.name() for p in _locked(parms)]
         if still:
             _put_back(opened)
             lock = _SIZE_LOCKS.get(node.type().name().split("::")[0])
             first = (" Set %s to %s first." % lock[:2] if lock and set(still) <= set(lock[2])
+                     and node.parm(lock[0]).evalAsString() != lock[1]
                      else " Another setting on the node, or whoever locked it, decides its value.")
             raise write_refusal(
                 "%s on %s is locked.%s Nothing was written." % (" and ".join(still), node.path(), first),

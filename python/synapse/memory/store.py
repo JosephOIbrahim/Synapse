@@ -715,6 +715,7 @@ class MemoryStore:
         }
         self._lock = ReadWriteLock()
         self._dirty = False
+        self._retired_at = None      # What the file looked like when the owner let go
         self._needs_rewrite = False  # Set by update/delete, or a failed save, to trigger full save
         # Why the last save did not land, "" when everything is on disk (5.108).
         self._unsaved = ""
@@ -803,6 +804,13 @@ class MemoryStore:
             return
         # Check if a full rewrite is needed (update/delete happened)
         if self._needs_rewrite:
+            if self._retired_at is not None and self._file_state() != self._retired_at:
+                # Another store has written this file since. This one's copy is older, and
+                # writing it whole would erase the newer records.
+                self._needs_rewrite = False
+                logger.error("Memory not saved: %s changed after this copy was closed, so its "
+                             "unsaved changes were dropped", self.memory_file)
+                return
             # save() also drains the append buffer (those adds are already in
             # _memories). A refused one keeps _needs_rewrite set, so the next
             # flush and the exit handler write everything again.
@@ -832,7 +840,8 @@ class MemoryStore:
     def _log_unsaved(self, exc: Exception) -> None:
         """Remember, and log once per cause, that memory is ahead of the disk."""
         reason = ("the last save did not reach the disk (%s: %s); it is kept in memory and "
-                  "tried again at the next save and when Houdini closes" % (type(exc).__name__, exc))
+                  "tried again at the next save and when Houdini closes" % (
+                      type(exc).__name__, getattr(exc, "strerror", None) or exc))
         if reason != self._unsaved:
             logger.error("Memory not saved: %s", reason)
         self._unsaved = reason
@@ -847,6 +856,20 @@ class MemoryStore:
     def flush(self):
         """Force-flush any buffered writes (call on shutdown)."""
         self._flush_writes()
+
+    def _file_state(self):
+        try:
+            seen = os.stat(self.memory_file)
+        except OSError:
+            return ()
+        return seen.st_mtime_ns, seen.st_size
+
+    def retire(self) -> None:
+        """The owner lets go of this store. What a refused save left is still tried at
+        exit, unless something else has written the file by then."""
+        self._flusher_running = False
+        self._flush_event.set()
+        self._retired_at = self._file_state()
 
     def _shutdown_flush(self):
         """atexit handler: stop flusher thread and drain buffer."""
@@ -1202,8 +1225,11 @@ class MemoryStore:
             # mid-save leaves the prior file intact instead of truncated.
             write_report(self.memory_file.name, mem_content,
                          base_dir=str(self.storage_dir), backups=1)
-            write_report(self.index_file.name, index_content,
-                         base_dir=str(self.storage_dir), backups=1)
+            try:
+                write_report(self.index_file.name, index_content,
+                             base_dir=str(self.storage_dir), backups=1)
+            except OSError as exc:      # every record is on disk; a load rebuilds the index
+                logger.warning("The memory index was not saved: %s", exc)
 
             # C3: stamp the active key's (non-secret) fingerprint so the next load can
             # detect a key change before rewriting. Plaintext on purpose — it must be
@@ -2818,6 +2844,8 @@ def _close_memory_quietly(mem: "SynapseMemory", why: str) -> None:
         logger.error("Saving the %s memory handle FAILED (%s: %s); buffered "
                      "memories may not have reached disk",
                      why, type(exc).__name__, exc)
+    if isinstance(store, MemoryStore):
+        store.retire()
 
 
 def get_synapse_memory() -> SynapseMemory:

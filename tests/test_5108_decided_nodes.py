@@ -22,6 +22,7 @@ class Node:
     def inputs(self): return tuple(self.wires)
     def inputNames(self): return ["input%d" % i for i in range(4)]
     def inputLabels(self): return self.inputNames()
+    def sessionId(self): return id(self)
     def userData(self, key): return self.data.get(key)
     def setUserData(self, key, value): self.data[key] = value
     def isNetwork(self): return bool(self.allSubChildren())
@@ -42,6 +43,7 @@ class Scene:
     """hou, as far as this module sees it."""
     def __init__(self): self.nodes = {}
     def node(self, path): return self.nodes.get(path)
+    def nodeBySessionId(self, sid): return next((n for n in self.nodes.values() if id(n) == sid), None)
 
 
 KEY = {"node": "/stage/key", "parm": "exposure", "value": 2}
@@ -125,6 +127,9 @@ def test_a_copy_is_not_the_decided_node(scene):
     copy = Node(scene, "/stage/key2")
     copy.data = dict(scene.node("/stage/key").data)
     assert held(scene, [KEY], "houdini_delete_node", {"node": "/stage/key2"}) == []
+    scene.node("/stage/key").rename("/stage/hero_key")
+    assert held(scene, [KEY], "houdini_delete_node", {"node": "/stage/key2"}) == []
+    assert len(held(scene, [KEY], "houdini_delete_node", {"node": "/stage/hero_key"})) == 1
 
 
 @pytest.mark.parametrize("call", [
@@ -161,12 +166,12 @@ def _graph(*links, **last):
 
 
 def test_a_graph_that_replaces_the_decided_node_is_held(scene):
-    assert len(held(scene, [KEY], *_graph(("fill", "grade"), replace=True))) == 1
-    assert len(held(scene, [KEY], *_graph(("fill", "new"), ("new", "grade"), replace=True))) == 1
+    assert len(held(scene, [KEY], *_graph(("fill", "grade"), replace=True, input=0))) == 1
+    assert len(held(scene, [KEY], *_graph(("fill", "new"), ("new", "grade"), replace=True, input=0))) == 1
 
 
 def test_a_graph_that_keeps_the_decided_node_feeding_is_not_held(scene):
-    assert held(scene, [KEY], *_graph(("key", "new"), ("new", "grade"), replace=True)) == []
+    assert held(scene, [KEY], *_graph(("key", "new"), ("new", "grade"), replace=True, input=0)) == []
     assert held(scene, [KEY], *_graph(("key", "new"), ("new", "grade"), insert=True)) == []
 
 
@@ -181,10 +186,21 @@ def test_a_decision_about_a_wire_holds_that_input_only(scene):
     assert decision_hold._change(row) == ("This would wire /stage/fill into input 0 of /stage/hero_key. "
                                           "The decision was /stage/paper.")
     assert held(scene, wire, *_wire("/stage/fill", "/stage/hero_key", 1)) == []
+    # Putting the decided wire back is not held, though its source has a new name.
+    hero, paper = scene.node("/stage/hero_key"), scene.node("/stage/paper")
+    paper.rename("/stage/backdrop")
+    hero.wires = [scene.node("/stage/fill")]
+    assert held(scene, wire, *_wire("/stage/backdrop", "/stage/hero_key")) == []
+
+
+def test_a_graph_wire_without_an_input_is_appended_and_not_held(scene):
+    tool, given = _graph(("fill", "grade"), replace=True)
+    assert "input" not in given["connections"][0]
+    assert decision_hold.edits(tool, given) == []
 
 
 def test_unreadable_notes_fall_back_to_the_path(scene):
     scene.node("/stage/key").data[decided_nodes.KEY] = "not json"
     assert decided_nodes.names(scene, scene.node("/stage/key")) == ["/stage/key"]
     decided_nodes.mark(scene, [KEY, {"node": "/stage/gone"}])
-    assert json.loads(scene.node("/stage/key").data[decided_nodes.KEY]) == ["/stage/key"]
+    assert json.loads(scene.node("/stage/key").data[decided_nodes.KEY])["names"] == ["/stage/key"]

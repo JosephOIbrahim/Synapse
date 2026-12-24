@@ -393,6 +393,18 @@ def _release(owner):
             raise
         owner.store._shutdown_flush()
         owner.store.save()
+        owner.store.retire()
+
+
+def _drop(owner):
+    """Let go of a store that never became the project's memory. The first error is the
+    one to report, so a second refusal here is only logged."""
+    try:
+        _release(owner)
+    except Exception as exc:  # noqa: BLE001
+        _LOG.warning("The unused memory copy was not closed cleanly: %s", exc)
+        if hasattr(owner.store, "retire"):
+            owner.store.retire()
 
 
 def _open(base):
@@ -509,7 +521,7 @@ def rebind_owner(project_path, *, records=None, binding=None, inherited_hips=Non
                 raise RuntimeError("Reopened migrated memory differs")
             _release(old)
         except Exception:
-            _release(replacement)
+            _drop(replacement)
             raise
         if binding is not None:
             replacement._memory_binding = binding

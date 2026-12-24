@@ -59,7 +59,7 @@ def scanner(monkeypatch):
 @pytest.fixture
 def impatient(monkeypatch):
     """No half second of waiting in tests about what happens after it."""
-    monkeypatch.setattr(report_module, "patiently", lambda action: action())
+    monkeypatch.setattr(report_module, "patiently", lambda action, patience=0: action())
 
 
 def test_a_short_refusal_is_not_noticed(tmp_path, scanner):
@@ -176,3 +176,35 @@ def test_moneta_retries_its_snapshot_and_says_unsaved():
     refusals[0] = 0
     store.save(require_durable=True)
     assert "unsaved" not in store.health()
+
+
+@pytest.mark.parametrize("newer", [True, False])
+def test_a_closed_store_never_writes_over_newer_memory(tmp_path, scanner, impatient, newer):
+    from synapse.memory import store as module
+    old = quiet_store(tmp_path)
+    old.add(note("first"))
+    old.save()
+    old.add(note("waiting"))
+    scanner.left = 99
+    module._close_memory_quietly(SimpleNamespace(store=old, save=old.save), "reset")
+    scanner.left = 0
+    if newer:
+        other = quiet_store(tmp_path)
+        other.add(note("newer"))
+        other.save()
+    old._shutdown_flush()
+    assert on_disk(tmp_path) == (["first", "newer"] if newer else ["first", "waiting"])
+
+
+def test_a_refused_index_does_not_report_memory_unsaved(tmp_path, monkeypatch):
+    real = report_module.write_report
+
+    def refuse(name, *a, **k):
+        if name == "index.json":
+            raise PermissionError(13, "Access is denied")
+        return real(name, *a, **k)
+    monkeypatch.setattr(report_module, "write_report", refuse)
+    store = quiet_store(tmp_path)
+    store.add(note("kept"))
+    store.save()
+    assert "unsaved" not in store.health() and on_disk(tmp_path) == ["kept"]

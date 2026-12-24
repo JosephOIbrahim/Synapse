@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
-from ..core.patient_write import patiently
+from ..core.patient_write import PATIENCE, patiently
 from .models import Memory, MemoryQuery, MemorySearchResult, MemoryTier, MemoryType
 
 logger = logging.getLogger(__name__)
@@ -1883,7 +1883,9 @@ class MonetaBackedStore:
                 try:
                     # Each snapshot holds the whole engine, so the next one (any
                     # add, or close() at exit) also lands what this one didn't.
-                    patiently(lambda: dur.snapshot_ecs(self._handle.ecs))
+                    # After a refusal, one try each: a lasting one must not cost every edit the wait.
+                    patiently(lambda: dur.snapshot_ecs(self._handle.ecs), 
+                              0.0 if self._unsaved and not getattr(self, "_closed", False) else PATIENCE)
                     self._last_save = time.monotonic()
                     self._unsaved = ""
                 except Exception as exc:
