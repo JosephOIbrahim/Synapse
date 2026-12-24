@@ -146,6 +146,8 @@ def main():
             patterns = made_up(scratch, tuple(int(v) for v in args.size.split("x")), args.frames)
         for pattern in patterns:                 # so the first run does not pay for a cold disk
             for frame in range(args.first, last + 1):
+                if not os.path.isfile(sequence.frame_path(pattern, frame)):
+                    continue                     # reported as missing by the run itself
                 with open(sequence.frame_path(pattern, frame), "rb") as fh:
                     while fh.read(1 << 24):
                         pass
