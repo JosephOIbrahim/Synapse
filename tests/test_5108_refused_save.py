@@ -208,3 +208,103 @@ def test_a_refused_index_does_not_report_memory_unsaved(tmp_path, monkeypatch):
     store.add(note("kept"))
     store.save()
     assert "unsaved" not in store.health() and on_disk(tmp_path) == ["kept"]
+
+
+def test_a_save_under_way_at_exit_gets_a_last_try(tmp_path, scanner, impatient):
+    """Closing while a save is still being refused: what that save leaves is tried once more."""
+    store = quiet_store(tmp_path)
+    store.add(note("typed at the last moment"))
+    began, go = threading.Event(), threading.Event()
+    real = store._save_unlocked
+
+    def slow():
+        store._save_unlocked = real
+        began.set()
+        go.wait(5)
+        scanner.left = 1
+        real()
+    store._save_unlocked = slow
+
+    def save():
+        with pytest.raises(PermissionError):
+            store.save()
+    saving = threading.Thread(target=save)
+    saving.start()
+    began.wait(5)
+    with store._write_lock:
+        store._write_buffer.clear()             # the save has already taken the waiting lines
+    threading.Timer(0.2, go.set).start()
+    store._shutdown_flush()
+    saving.join(5)
+    assert on_disk(tmp_path) == ["typed at the last moment"]
+
+
+def test_the_retry_keeps_what_another_session_saved(tmp_path, scanner, impatient):
+    first = quiet_store(tmp_path)
+    old, dropped = note("old"), note("dropped here")
+    first.add(old)
+    first.add(dropped)
+    first.save()
+    first.delete(dropped.id)
+    first.add(note("waiting"))
+    scanner.left = 99
+    first.flush()
+    scanner.left = 0
+    other = quiet_store(tmp_path)
+    other.add(note("theirs"))
+    other.save()
+    first.flush()
+    assert on_disk(tmp_path) == ["old", "theirs", "waiting"]
+
+
+def test_the_retry_writes_nothing_over_a_file_it_cannot_read(tmp_path, scanner, impatient):
+    store = quiet_store(tmp_path)
+    store.add(note("old"))
+    store.save()
+    scanner.left = 99
+    with pytest.raises(PermissionError):
+        store.add_durable_if_absent(note("waiting"))
+    scanner.left = 0
+    theirs = store.memory_file.read_text() + "{not a record\n"
+    store.memory_file.write_text(theirs)
+    store.flush()
+    assert store.memory_file.read_text() == theirs and "unsaved" in store.health()
+
+
+def _memory(folder):
+    from synapse.memory.store import SynapseMemory
+    memory = SynapseMemory.__new__(SynapseMemory)
+    memory.store, memory._on_memory_added = quiet_store(folder), []
+    return memory
+
+
+def test_a_refused_decision_is_not_called_unrecorded(tmp_path, scanner, impatient, monkeypatch):
+    from synapse.memory.store import NotOnDiskYet
+    from synapse.session import tracker
+    memory = _memory(tmp_path)
+    monkeypatch.setattr(tracker, "HOU_AVAILABLE", False)
+    kept = note("Key light stays warm", MemoryType.DECISION)
+    kept.summary = kept.content
+
+    def decision(**_):
+        try:
+            memory.store.add_durable_if_absent(kept)
+        except Exception as exc:
+            assert memory._kept_for_later(kept)
+            raise NotOnDiskYet(kept, exc) from exc
+        return kept
+    bridge = tracker.SynapseBridge.__new__(tracker.SynapseBridge)
+    bridge._synapse = SimpleNamespace(decision=decision, storage_dir=tmp_path, store=memory.store)
+    bridge._markdown_sync, bridge.invalidate_context_cache = None, lambda: None
+    scanner.left = 99
+    got = bridge.handle_memory_decide({"decision": "Key light stays warm"})
+    assert got["recorded"] is True and got["on_disk"] is False and "error" not in got
+    assert "not on disk yet" in got["warnings"][0] and "Don't record it again" in got["warnings"][0]
+    scanner.left = 0
+    memory.store._shutdown_flush()
+    assert on_disk(tmp_path) == ["Key light stays warm"]
+
+
+def test_a_decision_the_store_did_not_keep_is_an_error(tmp_path):
+    memory = _memory(tmp_path)
+    assert not memory._kept_for_later(note("never got in"))

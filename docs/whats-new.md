@@ -9,12 +9,13 @@ Newest first. Each block is the short version. The linked note has the detail an
 **"Done" is held back until something was done.** The Solaris setups and the tidy step are now on from the first start.
 
 - **Replies:** a sentence that claims a change is checked before you see it. With no edit behind it, the model is asked again. If it says so again, SYNAPSE writes what did happen.
-- **"What's broken?":** SYNAPSE reads the scene first, then the model answers.
+- **Lines under a reply:** SYNAPSE says when a warning was left out, when new nodes are not on display, when nobody looked at the picture, and which brightness it chose.
+- **"What's broken?":** on a small local model, SYNAPSE reads the scene first, then the model answers.
 - **Builds:** new geometry goes on display. A locked Karma size opens when you ask for a size. A refused graph names the entry that is wrong. A new material library is empty, and a material has the name you gave.
 - **Setups and tidy:** on from the start, with nothing to edit. `SYNAPSE_SCENE_RECIPES=0` turns the setups off.
 - **Saved decisions:** they hold after a node is renamed, and against a new wire.
 - **Simulations:** "make a sand pile" or "make a soft-body drop" builds a small one. Nothing is written until you say "cache the sim" and confirm.
-- **Memory:** a save that Windows refuses is tried again.
+- **Memory:** a save that Windows refuses is tried again. A decision that is not on disk yet says so.
 - **Also:** each saved reply keeps the name of the model that wrote it, and a scene read no longer adds a step to Undo.
 
 **Limits.** It has run in Houdini 22.0.508 without a window only, and not with a local model yet.
@@ -72,7 +73,7 @@ Lost edit replies stay unconfirmed, even if a later read finds the requested val
 
 **5.105.7 is faster on a small local model, and the panel's model touches only what it made.** On the same 36 requests it was about 2.2x faster than 5.105.6 (median 30 s against 67 s, one run). It did not cut false "done" claims: 27 of 36 requests against 26.
 
-- **Small local models:** an append-only history, a small system prompt, a 17-tool list, and a compact lookup. See [02.7](workflows.md#027-small-local-models).
+- **Small local models:** an append-only history, a small system prompt, a 16-tool list, and a compact lookup. See [02.7](workflows.md#027-small-local-models).
 - **Any model:** a turn that has tried a write and then gets nowhere stops with a note.
 - **Your nodes:** it can delete nodes, and unlock a locked asset to build inside it, only when the same request made them. See [02.9](workflows.md#029-build-inside-assets-touch-only-what-it-made).
 - **Handed to you:** the panel's model no longer runs cooks, wedges, asset installs and edits, renders, farm jobs, file writes or Python nodes. It says so and offers what it can do instead.

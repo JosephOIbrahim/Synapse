@@ -80,10 +80,10 @@ def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
             if node is None:
                 continue
             known = [] if _is_copy(hou, node) else _names(node)
-            if path in known:
+            if path in known and _note(node).get("session") == node.sessionId():
                 continue
             with quiet_history(hou):
-                node.setUserData(KEY, json.dumps({"session": node.sessionId(), "names": known + [path]}))
+                node.setUserData(KEY, json.dumps({"session": node.sessionId(), "names": known + [path] * (path not in known)}))
         except Exception as exc:  # noqa: BLE001 -- the decision itself is saved
             logger.warning("%s can't be followed through a rename: %s", path, exc)
 

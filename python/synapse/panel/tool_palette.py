@@ -168,11 +168,14 @@ def _load_entries():
     except Exception:
         panel_order = ()
 
-    # a) the 110 registry tools — classified on both axes (verb × context)
+    # a) the registry tools the panel gives a model — classified on both axes (verb × context)
     try:
         from synapse.mcp._tool_registry import TOOL_DEFS
+        from synapse.panel.worker_policy import is_tool_advertised_for_worker
         for d in TOOL_DEFS:
             name, desc, destr = d[0], d[3], bool(d[6])
+            if not is_tool_advertised_for_worker(name):
+                continue        # the row asks the model, and the panel refuses it this tool
             title = name.replace("houdini_", "").replace("synapse_", "").replace("_", " ").title()
             verb, ctx = _classify(name, title, desc)
             entries.append(dict(domain=_domain(name), title=title, desc=desc,

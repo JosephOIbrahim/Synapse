@@ -306,16 +306,14 @@ RECIPE_TITLES: dict[str, str] = {
     "copernicus_growth": "Copernicus growth",
     "copernicus_stylize": "Copernicus stylized look",
     "copernicus_wetmap": "Copernicus wet map",
-    "copernicus_bake_textures": "Copernicus texture bake",
     "copernicus_stamp_scatter": "Copernicus stamp scatter",
-    "copernicus_batch_process": "Cook several Copernicus nodes",
-    "camera_match_real": "Match a real camera",
     "tops_diagnose_recipe": "Find out why a TOP node failed",
 }
 _STALE = "its saved recipe sets nodes or parameters Houdini 22.0.508 doesn't have"
 _SETUP = "'Build a Solaris setup' builds this without a model"
 _NO_HDA = "the panel doesn't let a model create asset files"
 _NO_RUN = "the panel doesn't let a model start a render or a TOP cook; the render workspace does that"
+_NO_COP_COOK = "the panel doesn't let a model cook Copernicus nodes or write their images"
 #: Not on the list, and why. tests/test_palette_requests.py checks that every
 #: saved recipe is in one table or the other, and that no row left on the list
 #: rests on a node type or parameter 22.0.508 lacks.
@@ -346,6 +344,9 @@ DROPPED_RECIPES: dict[str, str] = {
     "multi_shot_render": _NO_RUN,
     "tops_parameter_sweep": _NO_RUN,
     "tops_quick_cook": _NO_RUN,
+    "copernicus_bake_textures": _NO_COP_COOK,
+    "copernicus_batch_process": _NO_COP_COOK,
+    "camera_match_real": "it promises a list of real cameras that the model doesn't have",
     "resume_failed_tops_cook": _NO_RUN,
     "tops_monitored_render": _NO_RUN,
     "verify_installation": "a check of SYNAPSE's own files, which Setup does",

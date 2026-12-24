@@ -3789,11 +3789,12 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_tool_picked(self, prompt):
         """Dispatch the selected command or prompt through the existing handler.
 
-        A row that isn't a command or one of SYNAPSE's own simulations is written for
-        the model. The reader would take "camera, render settings, lights" for a setup."""
+        A row that isn't a command, a render or one of SYNAPSE's own simulations is written
+        for the model, which may not render. The reader would take "camera, render settings, lights" for a setup."""
         from synapse.sims.setups import SETUPS
         own = {"make a %s" % row[0].lower() for row in SETUPS.values()}
-        self._send(prompt, to_model=not prompt.startswith("/") and prompt not in own)
+        ours = prompt.startswith(("/", "Render the current scene at ")) or prompt in own
+        self._send(prompt, to_model=not ours)
 
     def _open_lookdev_suggestion(self):
         card = getattr(self, "_lookdev_suggestion", None)

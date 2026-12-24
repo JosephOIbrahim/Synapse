@@ -587,6 +587,8 @@ class SynapseBridge:
             return {"error": "Decision scope must be scene or project", "recorded": False}
         if not isinstance(decision, str) or not decision.strip():
             return {"error": "A decision must contain readable text", "recorded": False}
+        warnings = []
+        from ..memory.store import NotOnDiskYet
         try:
             memory = self._synapse.decision(
                 decision=decision,
@@ -596,12 +598,17 @@ class SynapseBridge:
                 tier=_scope_tier(scope),
                 targets=payload.get("targets"),
             )
+        except NotOnDiskYet as exc:
+            # "Not recorded" would be wrong a moment later, and saying it again would double it.
+            memory = exc.memory
+            warnings.append("The decision is kept in memory but is not on disk yet (%s). SYNAPSE tries again "
+                            "by itself, also when Houdini closes. Don't record it again." % exc.__cause__)
         except Exception as exc:
             # A partial in-memory deposit is not a durable acknowledgement.
             return {"error": f"Decision persistence failed: {exc}", "recorded": False,
                     "scope": scope, "storage_dir": str(self._synapse.storage_dir)}
 
-        warnings = []
+        on_disk = not warnings
         if memory.targets and HOU_AVAILABLE:
             from ..memory.store import _read_on_main
             from ..server.decided_nodes import mark
@@ -644,6 +651,7 @@ class SynapseBridge:
             "id": memory.id,
             "summary": memory.summary,
             "recorded": True,
+            "on_disk": on_disk,
             "scope": scope,
             "tier": memory.tier.value,
             "storage_dir": str(self._synapse.storage_dir),

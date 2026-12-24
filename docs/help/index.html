@@ -345,13 +345,22 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <dl class="terms">
         <dt><span class="says">Check:</span></dt>
         <dd>The reply says something was done, and SYNAPSE found nothing that did it. Or it names a menu
-        entry, and the node is on another one.</dd>
+        entry, and the node is on another one. It also stands under a reply that leaves out a warning, and
+        when new nodes are not connected to the node on display.</dd>
+        <dt><span class="says">no edit ran in this request</span></dt>
+        <dd>The model talks as if it worked on the scene. Nothing in the scene changed.</dd>
         <dt><span class="says">The model's reply was left out:</span></dt>
         <dd>The model kept saying it made a change that did not happen. SYNAPSE writes what did run instead.</dd>
         <dt><span class="says">Not checked</span></dt>
-        <dd>The reply talks about your scene or your saved decisions, and nobody looked at them for it.</dd>
+        <dd>The reply talks about your scene or your saved decisions, and nobody looked at them for it. Or it
+        says what you will see in the picture, and SYNAPSE did not look at one.</dd>
         <dt><span class="says">Not in your records</span></dt>
         <dd>SYNAPSE looked in the saved decisions and found no match. Do not take the reason as yours.</dd>
+        <dt><span class="says">Starting brightness</span></dt>
+        <dd>You gave no number, so SYNAPSE chose one for a new light. Change it as you like. For a light you
+        already had, the line says <span class="says">Brightness SYNAPSE chose</span>.</dd>
+        <dt><span class="says">SYNAPSE doesn't let a model render</span></dt>
+        <dd>You asked for a picture. The model can build the scene, and you start the render yourself.</dd>
       </dl>
       <p class="note">Trust the scene and these lines, not the word &ldquo;done&rdquo;. No line is not proof:
       the check can miss a claim.</p>

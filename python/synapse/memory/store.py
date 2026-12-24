@@ -25,7 +25,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
-from typing import List, Dict, Optional, Any, Callable
+from typing import List, Dict, Optional, Any, Callable, Set
 from datetime import date
 from dataclasses import dataclass, field
 from functools import wraps
@@ -715,6 +715,9 @@ class MemoryStore:
         }
         self._lock = ReadWriteLock()
         self._dirty = False
+        # What the file looked like when this store last read or wrote it; () is no file yet.
+        self._last_seen: Optional[tuple] = None
+        self._deleted: Set[str] = set()     # ids taken out here, so a merge can't bring them back
         self._retired_at = None      # What the file looked like when the owner let go
         self._needs_rewrite = False  # Set by update/delete, or a failed save, to trigger full save
         # Why the last save did not land, "" when everything is on disk (5.108).
@@ -811,6 +814,11 @@ class MemoryStore:
                 logger.error("Memory not saved: %s changed after this copy was closed, so its "
                              "unsaved changes were dropped", self.memory_file)
                 return
+            try:
+                self._take_in_what_others_wrote()
+            except Exception as e:
+                self._log_unsaved(e)        # writing the file whole now could erase their records
+                return
             # save() also drains the append buffer (those adds are already in
             # _memories). A refused one keeps _needs_rewrite set, so the next
             # flush and the exit handler write everything again.
@@ -830,12 +838,34 @@ class MemoryStore:
             try:
                 with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
                     f.write("".join(lines))
+                self._last_seen = self._file_state()
                 self._note_saved()
             except Exception as e:
                 self._log_unsaved(e)
                 with self._write_lock:
                     # Prepend failed lines back (they're older than anything new)
                     self._write_buffer[0:0] = lines
+
+    def _take_in_what_others_wrote(self) -> None:
+        """Before the file is written whole in the background: add the records another
+        Houdini put in it since this store last read or wrote it. Raises when a line
+        can't be read, and then nothing is written."""
+        if self._last_seen is None or self._file_state() in ((), self._last_seen):
+            return
+        crypto = _get_crypto()
+        with self._append_lock:
+            before = self._file_state()
+            with open(self.memory_file, encoding="utf-8") as f:
+                lines = [line.strip() for line in f if line.strip()]
+            theirs = [Memory.from_dict(json.loads(crypto.decrypt_line(line) if crypto else line)) for line in lines]
+            with self._lock.write_lock():
+                new = [m for m in theirs if m.id not in self._memories and m.id not in self._deleted]
+                for memory in new:
+                    self._memories[memory.id] = memory
+                    self._index_memory(memory)
+            self._last_seen = before
+        if new:
+            logger.warning("%d records another session saved in %s were kept", len(new), self.memory_file)
 
     def _log_unsaved(self, exc: Exception) -> None:
         """Remember, and log once per cause, that memory is ahead of the disk."""
@@ -874,6 +904,10 @@ class MemoryStore:
     def _shutdown_flush(self):
         """atexit handler: stop flusher thread and drain buffer."""
         self._flusher_running = False
+        # A save already under way may still be refused. Wait for it, so that what it
+        # leaves behind gets this last try.
+        if self._append_lock.acquire(timeout=5):
+            self._append_lock.release()
         self._flush_writes()
 
     def _ensure_storage_dir(self):
@@ -922,12 +956,14 @@ class MemoryStore:
     def _load(self):
         """Load memories from disk."""
         if not self.memory_file.exists():
+            self._last_seen = ()
             self._loaded.set()
             return
 
         crypto = _get_crypto()
         unreadable = []
         seen = {}
+        self._last_seen = self._file_state()
 
         with self._lock.write_lock():
             try:
@@ -1182,6 +1218,7 @@ class MemoryStore:
                     self._needs_rewrite = True
                     self._log_unsaved(exc)
                 raise
+            self._last_seen = self._file_state()
             self._note_saved()
 
     def _save_unlocked(self):
@@ -1445,6 +1482,7 @@ class MemoryStore:
         with self._lock.write_lock():
             if memory_id in self._memories:
                 del self._memories[memory_id]
+                self._deleted.add(memory_id)
                 self._dirty = True
                 self._needs_rewrite = True
                 # Wake flusher to persist the change
@@ -1476,6 +1514,7 @@ class MemoryStore:
         """
         self._require_writable_load()
         with self._lock.write_lock():
+            self._deleted.update(self._memories)
             self._memories.clear()
             self._index = {
                 "by_type": {},
@@ -1967,6 +2006,15 @@ def _on_memory_main(method):
     return call
 
 
+class NotOnDiskYet(OSError):
+    """The record is kept in memory, but the file refused it. The store tries again at
+    the next save and when Houdini closes, so saving the same words again would double it."""
+
+    def __init__(self, memory: Memory, cause: BaseException):
+        super().__init__("not on disk yet: %s" % cause)
+        self.memory = memory
+
+
 class SynapseMemory:
     """
     High-level API for Synapse memory system.
@@ -2339,12 +2387,17 @@ class SynapseMemory:
                 identity, sort_keys=True, allow_nan=False,
             ).encode("utf-8")).hexdigest()[:12]
         durable_add = getattr(self.store, "add_durable_if_absent", None)
-        if require_durable and callable(durable_add):
-            durable_add(memory)
-        else:
-            self.store.add(memory)
-            if require_durable:
-                self.store.save()
+        try:
+            if require_durable and callable(durable_add):
+                durable_add(memory)
+            else:
+                self.store.add(memory)
+                if require_durable:
+                    self.store.save()
+        except Exception as exc:
+            if self._kept_for_later(memory):
+                raise NotOnDiskYet(memory, exc) from exc
+            raise
 
         # Notify callbacks
         for callback in self._on_memory_added:
@@ -2354,6 +2407,16 @@ class SynapseMemory:
                 logger.error("Callback error: %s", e)
 
         return memory
+
+    def _kept_for_later(self, memory: Memory) -> bool:
+        """After a refused save: the record is in the store, which still owes it to the disk."""
+        try:
+            kept = self.store.get(memory.id)
+            return bool(self.store.health().get("unsaved")) and kept is not None and (
+                kept.to_json() == memory.to_json())
+        except Exception as exc:  # noqa: BLE001 -- then the refusal itself is reported
+            logger.warning("Could not tell whether an unsaved record was kept: %s", exc)
+            return False
 
     def decision(
         self,

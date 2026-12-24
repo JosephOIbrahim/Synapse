@@ -144,7 +144,8 @@ def test_the_panel_sends_the_whole_request(monkeypatch):
 
 
 def test_only_the_light_rig_and_the_simulations_are_typed_actions(rows):
-    """SYNAPSE builds these itself. The other rows ask the model, and must not be taken."""
+    """Typed by hand, SYNAPSE builds these itself. Picked from the list, only the simulations
+    are; the light rig row goes to the model, as the others do."""
     from synapse.prompts import reader
     from synapse.prompts.world import World
     taken = [(e.label, got.action) for e in rows

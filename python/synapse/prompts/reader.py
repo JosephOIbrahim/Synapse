@@ -134,7 +134,7 @@ def is_question(low: str) -> bool:
     if re.match(r"(?:(?:so|and|but|hey|ok) )?(?:what(?!'s left)|where|how(?! about)|why(?! not)|when(?! you)|who|which)\b", low):
         return True
     if _POLITE.search(low):
-        return bool(re.match(r"(?:can|could|would) (?:you|we|i) (?:tell|explain|say|describe|remind|see|use|even)\b|"
+        return bool(re.match(r"(?:can|could|would) (?:you|we|i) (?:please )?(?:tell|explain|say|describe|remind|see|use|even)\b|"
                              r"(?:can|could|will) (?:i|we) (?:use|see|even|still|ever)\b", low))
     return bool(_ASKS.match(low)) or low.endswith("?")
 
@@ -435,7 +435,8 @@ def _guard(low: str, action: str) -> str:
         plain = re.sub(r"\b(?:align|match|follow)\w*\b(?=.*\b(?:surface|slope|ground|normal)s?\b)|\bmore\b|"
                        r"\b(?:not|don't|no) (?:lean\w*|tilt\w*|upright|follow\w*)", " ", plain)
     if action == "light_rig":
-        plain = re.sub(r"\bfirst\b|\bafter\b(?=\s*(?:[.,;]|$))|\b(?:looks?|is|feels?) (?:too |so |really |pretty )?(?:dead|dark|flat|unlit|black)\b", " ", plain)
+        plain = re.sub(r"\bfirst\b|\bafter\b(?=\s*(?:[.,;]|$))|\b(?:looks?|is|feels?) (?:too |so |really |pretty )?(?:dead|dark|flat|unlit|black)\b|"
+                       r"\bdim\b(?! (?:it|this|that|the|my|our|a|down|key|fill|rim|dome)\b)", " ", plain)
     if action == "camera":
         plain = re.sub(r"\b(?:one|a) more\b|\b(?:wider|tighter|closer|longer|lower|higher) (?:cam|camera|shot|one|angle|lens)\b", " ", plain)
     for name, pattern in (("not now", _LATER), ("already done", _DONE), ("an edit", _EDITS), ("another renderer", _RENDERERS),
@@ -799,7 +800,20 @@ _WRONG_FOR = {
 #: "set the camera's focal length to 85" changes a camera, it doesn't build one.
 _THEIR_CAMERA = re.compile(r"\b(?:the|my|our|this|that|its) (?:\w+ ){0,3}(?:cam|camera|lens|focal length)\b"
                            r"|\b(?:set|make|change|put) (?:cam|camera)\b|\b(?:cam|camera) (?:focal length|lens)\b")
-_LIGHTS_OFF = re.compile(r"\b(?:turn|switch|shut|kill|dim|disable|mute|hide)\b.*\b(?:lights?|lighting)\b|\b(?:lights?|lighting) (?:off|out|down)\b")
+#: The verb has to reach the lights: "dim moody lighting" and "lay the lights out" ask for some.
+_LIGHTS_OFF = re.compile(
+    r"\b(?:turn|switch|shut|kill|dim|disable|mute|hide) (?:(?:off|out|down|the|all|both|every|each|of|my|our|your|these|those|key|fill|rim|dome|area|and) )+"
+    r"(?:lights?|lighting)\b|\b(?:kill|dim|disable|mute|hide) lights\b|"
+    r"^(?!.*\b(?:put|lay|set|place|throw|drop|get|want|need)\b).*\b(?:lights?|lighting) (?:off|out|down)\b")
+_NO_RIM = re.compile(r"\b(?:kill|lose|drop|skip|disable|hide|turn off|switch off) (?:the |any )?rim(?: lights?)?\b")
+#: "great camera", "the lights": a remark, or half a thought. Nothing is asked for.
+_JUST_SAYS = re.compile(
+    r"\W*(?:(?:oh|wow|ok|okay|hm+|ah)\W+)?(?:(?:what an?|such an?|the|this|that|these|those|my|your)\s+(?:\w+\s+)?|"
+    r"(?:(?:really|very|so|pretty)\s+)?(?:great|nice|cool|lovely|good|awesome|beautiful|amazing|perfect|sweet|ugly|bad|horrible)\s+)"
+    r"(?:lights?|lighting|light rig|cam|camera|materials?|shader)\W*")
+#: "i'd add a light rig" weighs an idea; "i'd like one" asks.
+_WOULD = re.compile(r"\W*(?:(?:maybe|perhaps|or|well|so) )*(?:(?:i|we|you)(?:'d| would| could| might)|one could)\b"
+                    r"(?! (?:like|love|want|need|appreciate|be (?:glad|happy|grateful)|you|we|i)\b)(?!\W*(?:rather|really) (?:like|want|have))")
 _A_CAMERA = re.compile(r"\b(?:a|an|another|new|second|third|one more|extra)\b(?: [\w-]+){0,3} (?:cam|camera|shot)\b")
 
 
@@ -812,7 +826,10 @@ def _change(text: Text, world: World) -> Reading:
     action = _which(request, told, text, world)
     if not action:
         return _pass("no single setup fits")
-    if action == "light_rig" and _LIGHTS_OFF.search(request):
+    if _JUST_SAYS.fullmatch(text.low) or _WOULD.match(request):
+        return _pass("it remarks on it, or weighs an idea")
+    if action == "light_rig" and (_LIGHTS_OFF.search(_NO_RIM.sub(" ", request)) or
+                                  not re.search(r"\bl(?:ights?|it|ighting)\b", _NO_RIM.sub(" ", request)) and _NO_RIM.search(request)):
         return _pass("it turns lights off or down")
     why = _guard(request, action)
     if why:
@@ -933,12 +950,17 @@ def _filled(first: Reading, line: str, world: World) -> Reading:
 
 #: The scene, not the wording, is why these were left alone.
 _STAYS = ("it quotes someone", "the setups are switched off", "not one short request", "it has a material", "the stage has render settings",
-          "it names a ", "it turns lights", "another renderer", "code:")
+          "it names a ", "it turns lights", "it remarks on it", "another renderer", "code:")
+
+
+#: "can you tell me why the lights are black" is about the lights. It isn't an order for some.
+_TELL_ME = re.compile(r"\W*(?:(?:can|could|would|will) (?:you|we) )?(?:please )?(?:tell|explain|describe|say|remind)\b"
+                      r"(?: (?:to )?(?:me|us))? (?:why|what|how|which|where|when|who|if|whether)\b")
 
 
 def _by_evidence(first: Reading, line: str, world: World) -> Reading:
     """What the line holds, when its wording was not understood or left something out."""
-    if first.route == PASS and first.why.startswith(_STAYS):
+    if first.route == PASS and (first.why.startswith(_STAYS) or _TELL_ME.match(words.norm(line).lower())):
         return first
     if not any(k.path.lower().endswith("/set") for k in world.things):
         line = _ON_SET.sub(r"\1 stage", line)
