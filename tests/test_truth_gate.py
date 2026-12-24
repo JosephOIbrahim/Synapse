@@ -207,6 +207,15 @@ def test_an_edit_that_failed_part_of_the_way_is_not_asked_for_again(result):
     assert "as it was before" not in _emitted(worker) and "did not finish and may have changed the scene" in _emitted(worker)
 
 
+def test_what_ran_is_not_listed_beside_an_edit_that_failed():
+    messages = [{"role": "user", "content": "Set the offset to 0"}]
+    for call, error in ((SET, False), ({"type": "tool_use", "id": "p1", "name": "houdini_execute_python", "input": {}}, True)):
+        messages += [{"role": "assistant", "content": [call]}, {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": call["id"], "content": "Changes may remain." if error else "{}", "is_error": error}]}]
+    assert "ran" not in reply_findings("I removed the offset.", messages)
+    assert "ran" in reply_findings("I removed the offset.", messages[:3])
+
+
 def test_a_hidden_failure_after_an_edit_that_ran_is_not_asked_again():
     worker, script = turn(("tool_use", [MAKE], None), ("tool_use", [SET], None), say("Done."),
                           ("tool_use", [dict(MAKE, id="m2")], None), say("Done."), ask="Add a sphere", fails={"s1"})

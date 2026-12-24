@@ -196,3 +196,47 @@ def test_only_a_brightness_left_in_words_is_left(ask, left):
     worker = types.SimpleNamespace()
     exposure_hold.bind(worker, ask)
     assert worker._exposure_left is left
+
+
+#: Typed in a real session on 24 December. Each was offered a rig of three lights.
+_NODE = ("In /stage, add a light node called %s, wired after /stage/%s: primpath /lights/%s, lighttype UsdLuxRectLight, "
+         "t %s, lookatenable 1, lookatposition 0 0.1 0, xn__inputswidth_zta %s. Put the display flag on it.")
+_ONE_LIGHT = (
+    _NODE % ("key", "shot_cam", "key", "-1.2 0.95 -0.55", "0.5"), _NODE % ("overhead", "key", "overhead", "0.2 1.7 -0.3", "1.2"),
+    _NODE % ("strip", "overhead", "strip", "1.2 0.6 0.5", "0.2"), _NODE % ("glow", "strip", "glow", "0 0.35 -1.9", "0.3"),
+    "Add a key light 2 units wide and 1 tall at 3, 4, 2, aimed at the origin, exposure 3",
+    "Now a thin strip light behind the vase on the left, 0.15 by 2, exposure 10", "add a rim light behind the ball",
+    "Create a sphere light for the glow at 0, 0.2, 0 with a warm color and exposure 2",
+    "put a fill light camera right, half as bright as the key", "Light the ball with a single key light from above",
+    "Create a light named /lights/top, 2 by 2, 4 units up, pointing down", "Can you add a key light with exposure 5 to this shot?",
+)
+
+
+@pytest.mark.parametrize("line", _ONE_LIGHT)
+def test_one_named_light_is_never_offered_a_rig(line):
+    from synapse.prompts import second
+    from synapse.prompts.reader import PASS, read
+    from synapse.prompts.world import World
+    for world in (World(read=False), World(read=True, network="/stage")):
+        got = read(line, world)
+        assert got.route == PASS and not second.worth(got, line)
+
+
+def test_values_for_several_named_lights_are_left_to_the_model():
+    from synapse.prompts import second
+    from synapse.prompts.reader import PASS, read
+    from synapse.prompts.world import World
+    for line in ('On these four lights, /stage/key, /stage/overhead, /stage/strip and /stage/glow, set visibility_control to "set" and visibility to 0.',
+                 "For the lights /stage/key and /stage/fill, set exposure to 4"):
+        got = read(line, World(read=False))
+        assert got.route == PASS and not second.worth(got, line)
+
+
+@pytest.mark.parametrize("line", [
+    "Build a three point light rig", "Add a key light, a fill light and a rim light", "light this with a key, fill and rim",
+    "Set up a light rig", "Light the scene", "Build a studio light setup", "Drop in your usual key/fill/dome and skip the back light",
+    "There isn't a single light here, so give the crate the usual lighting"])
+def test_a_rig_is_still_offered_when_one_is_asked_for(line):
+    from synapse.prompts.reader import read
+    from synapse.prompts.world import World
+    assert read(line, World(read=True, network="/stage")).action == "light_rig"

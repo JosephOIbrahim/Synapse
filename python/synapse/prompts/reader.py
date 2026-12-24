@@ -1025,6 +1025,8 @@ def read(line: str, world: World) -> Reading:
     if _NONE_YET.fullmatch(line or ""):
         return _pass("a no: nothing is wanted yet")
     got = _reading(line, world)
+    if got.action in (None, "light_rig") and _wants_one_light(words.norm(line or "").lower()):
+        return _pass("it asks for one light")
     if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
         return _pass("it asks for more than that shows")
     if got.action in _SETUPS and _edits_a_parameter(words.norm(line).lower()):
@@ -1077,11 +1079,31 @@ _VALUE_AT = re.compile(r"\b%s PATH(?:'s)?,? [a-z_]\w* (?:to |= ?)?-?\.?\d|\bPATH
 _NAME_AND_NUMBER = re.compile(r"PATH(?:'s)?,? (?!(?:in|into|to|on|onto|at|with|by|for|from|and|a|an|the)\b)[a-z_]\w* (?:to |= ?)?-?\.?\d")
 
 
+#: "on PATH, PATH and PATH, set visibility to 0"
+_VALUE_ON_ALL = re.compile(r"\bPATH,? (?:please )?%s (?:the |its |their )?[a-z_]\w* to\b" % _CHANGE)
+_LIGHT_KIND = r"(?:key|fill|rim|back|top|side|dome|overhead|strip|kicker|glow|bounce|accent|area|rect|spot|sphere|disk|distant)"
+_LIGHT = r"(?:%s |[\w'.-]+ ){0,5}?(?:light(?! (?:rig|setup|kit)s?\b)|soft ?box|spotlight|kicker|(?:key|fill|rim)(?= (?:light\b(?! (?:rig|setup|kit))|for|on|at|from|behind|above|near)\b|[:,.]|$))\b" % _LIGHT_KIND
+_A_LIGHT = re.compile(r"\b(?:a|an|one|another|single|new|the) (?!light(?:ing)? (?:rig|setup|kit)\b)%s" % _LIGHT)
+_AN_ORDER_FOR_IT = re.compile(r"\b(?:add|make|build|create|put|place|drop|give|need|want|set ?up|get|insert|use|light (?:the|this|it|my))\b")
+_A_WHOLE_RIG = re.compile(r"\b(?:rigs?|lighting|kit|light setup|(?:three|3|two|2)[- ]?(?:point|pt|light)s?|lights)\b")
+_AND_MORE = re.compile(r"(?:,| and| plus| with|&|/) ?(?:(?:a|an|the|one|another|some) )?(?:[\w-]+ )?(?:key|fill|rim|dome|kicker|back ?light|top ?light)\b")
+
+
+def _wants_one_light(low: str) -> bool:
+    """ "Add a strip light on the right, 0.2 by 3": one light, so never the rig of three."""
+    plain = re.sub(r"(?<![\w/.$])/\w[\w./-]*", "PATH", low)
+    if _A_WHOLE_RIG.search(plain) or not _AN_ORDER_FOR_IT.search(plain):
+        return False
+    return bool(_A_LIGHT.search(plain)) and not _AND_MORE.search(plain)
+
+
 def _edits_a_parameter(low: str) -> bool:
     """ "set the f parameter of /obj/sim/cache to 1 72 1": a value for a node that exists,
     whatever its path or its parameter is called, so no setup."""
     plain = _PATH.sub("PATH", low)
     if _VALUE_OF.search(plain) or _VALUE_AT.search(plain):
+        return True
+    if _VALUE_ON_ALL.search(plain) and not _NEW_OR_MOVED.search(plain):
         return True
     if "PATH" not in plain or _NEW_OR_MOVED.search(plain) or _A_SETUP.search(plain):
         return False

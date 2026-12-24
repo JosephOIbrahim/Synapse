@@ -741,7 +741,9 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
     if unbacked:
         findings["unbacked"] = unbacked
         ran = [n for n in dict.fromkeys(succeeded) if _changes_scene(n) or n == "synapse_decide"]
-        if ran and _may_be_own_work(text, succeeded):
+        # Beside an edit that failed, "what ran" would leave that one out.
+        failed = any(c.get("is_error") is not False and _changes_scene(c.get("name")) for c in calls)
+        if ran and not failed and _may_be_own_work(text, succeeded):
             findings["ran"] = ran
     tuples = tuple_mismatches(text, calls)
     if tuples:

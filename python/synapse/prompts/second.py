@@ -39,7 +39,7 @@ SETUPS = {
 }
 #: The reader left these lines alone on purpose, so no second reading may reopen them.
 _NEVER = ("it quotes someone", "the setups are switched off", "not one short request", "not on the stage", "so this may be an edit",
-          "it names a ", "it is about later", "the setup does not cover",
+          "it names a ", "it asks for one light", "it sets a parameter", "it is about later", "the setup does not cover",
           "not now:", "already done:", "an edit:", "another renderer:", "a render:", "a no:", "code:")
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["job", "thing", "place", "values"],
