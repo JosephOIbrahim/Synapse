@@ -298,7 +298,7 @@ _PLAIN = (r"(?:yes|yeah|yep|yup|yea|ye|ya|aye|y|sure(?: thing)?|ok|okay|okey|oki
 #: May stand beside a plain yes, and never makes one.
 _BESIDE = (r"(?:please|pls|plz|thanks|thank you|thx|ty|cheers|right now|now|then|i'm sure|i am sure|mate|man|buddy|synapse|for me|"
            r"good|great|fine|perfect|cool|nice|excellent|alright|all right)")
-_PLAIN_YES = re.compile(r"\W*(?:(?:oh|well|just|%s)\W+)*%s(?:\W+(?:(?:and|just)\W+)?(?:%s|%s))*\W*" % (_BESIDE, _PLAIN, _PLAIN, _BESIDE))
+_PLAIN_YES = re.compile(r"\W*(?:(?:oh|well|just|%s)\W+)*%s(?:\W+(?:(?:and(?!\W+then\b)|just)\W+)?(?:%s|%s))*\W*" % (_BESIDE, _PLAIN, _PLAIN, _BESIDE))
 #: No thanks, in words that are all yes words.
 _DECLINES = re.compile(
     r"\W*(?:(?:oh|ok|okay|yeah|no|nah|well|thanks|cool|great)\W+)*(?:"

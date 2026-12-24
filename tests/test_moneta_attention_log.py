@@ -5,6 +5,7 @@ Before this, every matching search added lines to ``.moneta/wal.log`` and
 nothing ever removed them.
 """
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -68,7 +69,13 @@ def _leave_a_log(tmp_path, monkeypatch):
     for memory in memories:
         store.add(memory)
     _search(store)
+    # A normal close saves, and the save clears the log. Houdini killed or crashed
+    # leaves the files as they are now, which is what an earlier version left behind.
+    folder, kept = tmp_path / ".moneta", tmp_path / "kept"
+    shutil.copytree(folder, kept)
     store.close()
+    shutil.rmtree(folder)
+    kept.rename(folder)
     assert _log(tmp_path)
     return {m.id: m.to_json() for m in memories}
 

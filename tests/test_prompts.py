@@ -327,10 +327,10 @@ _NOT_A_YES = """I'm good|im good|we're good|we good|all good|good for now|fine f
     it's fine as it is|it's good as is|is that right|is it ok|is this fine|yeah right|don't worry|stop asking|great, that's all|good one|
     I am fine|I'm fine thanks|cool thanks|right now|ok so|ok wait|ok no|yeah nah|maybe|ok later|fine, forget it|go ahead and cancel|yes stop|
     ok?|thanks|nice|I\u2019m good|ok I'm good|ok is that right|will it overwrite|does that send my scene|do we have to|ok leave it off|
-    yes keep it off|good|fine|cool|right|great|perfect|why not|not bad|no problem|do it later|do it yourself|yes and no|yes and|
+    yes keep it off|good|fine|cool|right|great|perfect|why not|not bad|no problem|do it later|do it yourself|yes and no|yes and|ok and then|yes and then|go ahead and then|sure, and then...|ok but|yes so|yes, then and|
     ok, oh well|sure it is|start over|ok all good|yes i'm good"""
 _A_YES = """yes|ok|go ahead|do it|sure|yep|yes please|ok do it|go for it|sure thing|yes, go ahead|confirm|great, do it|sounds good|start it|
-    yes, start it|Yes. I'm sure.|YES!|do it right now|yes thanks"""
+    yes, start it|Yes. I'm sure.|YES!|do it right now|yes thanks|ok then"""
 
 
 @pytest.mark.parametrize("action, values", _CONSENT_QUESTIONS, ids=[a for a, _ in _CONSENT_QUESTIONS])
