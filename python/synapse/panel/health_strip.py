@@ -246,6 +246,9 @@ def cell_memory(memory: Any) -> StripCell:
     write_health = memory.get("write_health")
     if isinstance(write_health, dict) and write_health.get("sick"):
         detail = str(write_health.get("reason") or "").strip()
+        if write_health.get("unsaved"):
+            return StripCell("memory", "mem", Verdict.RED, "unsaved", reason=(
+                "memory has changes that are not saved yet (%s)" % detail))
         reason = (
             "memory is not accepting writes — anything you ask to be remembered "
             "is being discarded. Recover the store file, then reopen the scene."
@@ -418,6 +421,7 @@ def _read_write_health(live_store: Any) -> Any:
     primary_answered = False
     sick = False
     sick_reason = ""
+    unsaved = ""
     for index, (member, obj) in enumerate(candidates):
         try:
             # health() IS THE CONTRACT, so it is asked FIRST -- not as a fallback.
@@ -444,6 +448,8 @@ def _read_write_health(live_store: Any) -> Any:
                 if index == 0 or member == "primary":
                     primary_answered = True
                 overwrote_n = overwrote if isinstance(overwrote, int) and overwrote > 0 else 0
+                if reading.get("unsaved"):
+                    unsaved = unsaved or str(reading["unsaved"])
                 if degraded or not writable or overwrote_n:
                     # SICKNESS IS THE BOOLEAN, NEVER THE TEXT. An earlier version
                     # returned {"sick": bool(sick_reason)}, so a store reporting
@@ -479,6 +485,8 @@ def _read_write_health(live_store: Any) -> Any:
         # A net answered, or nobody did: either way the PRIMARY is silent, and
         # a silent primary is UNKNOWN, never green (R-030).
         return None
+    if unsaved and not sick:
+        return {"sick": True, "reason": unsaved, "unsaved": True}
     return {"sick": sick, "reason": sick_reason}
 
 

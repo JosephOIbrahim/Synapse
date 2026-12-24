@@ -1,0 +1,178 @@
+"""A save Windows refuses is tried again, and never lost (5.108).
+
+The refusal is os.replace raising PermissionError, as a virus scanner holding
+memory.jsonl does. Stores here run with their background thread stopped.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+import synapse.cognitive.tools.write_report  # noqa: F401 -- loads the module
+from synapse.core import patient_write
+from synapse.memory.models import Memory, MemoryType
+from synapse.memory.store import MemoryStore
+from synapse.panel import health_strip
+from synapse.server import write_plane
+
+
+report_module = sys.modules["synapse.cognitive.tools.write_report"]   # the package exports its function
+
+
+def note(text, kind=MemoryType.NOTE):
+    return Memory(content=text, memory_type=kind)
+
+
+def quiet_store(folder):
+    store = MemoryStore(folder, background_load=False)
+    store._flusher_running = False
+    store._flush_event.set()
+    store._flusher.join(5)
+    return store
+
+
+def on_disk(folder):
+    return sorted(m.content for m in quiet_store(folder).all())
+
+
+@pytest.fixture
+def scanner(monkeypatch):
+    """Refuses os.replace while ``left`` is above 0."""
+    real, state = os.replace, SimpleNamespace(left=0, tries=0)
+
+    def replace(src, dst):
+        state.tries += 1
+        if state.left > 0:
+            state.left -= 1
+            raise PermissionError(13, "Access is denied")
+        return real(src, dst)
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(patient_write, "PATIENCE", 0.5)
+    return state
+
+
+@pytest.fixture
+def impatient(monkeypatch):
+    """No half second of waiting in tests about what happens after it."""
+    monkeypatch.setattr(report_module, "patiently", lambda action: action())
+
+
+def test_a_short_refusal_is_not_noticed(tmp_path, scanner):
+    scanner.left = 4
+    report_module.write_report("a.txt", "new", base_dir=str(tmp_path))
+    assert (tmp_path / "a.txt").read_text() == "new" and scanner.tries == 5
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_refusal_for_good_is_raised_after_half_a_second():
+    began = time.monotonic()
+
+    def always():
+        raise PermissionError(13, "Access is denied")
+    with pytest.raises(PermissionError):
+        patient_write.patiently(always)
+    assert 0.45 <= time.monotonic() - began < 3
+
+
+def test_another_error_is_raised_at_once_and_a_wrapped_refusal_is_known():
+    calls = []
+
+    def full():
+        calls.append(1)
+        raise OSError(28, "No space left on device")
+    with pytest.raises(OSError):
+        patient_write.patiently(full)
+    assert len(calls) == 1
+    try:
+        try:
+            raise PermissionError(13, "Access is denied")
+        except PermissionError as inner:
+            raise RuntimeError("snapshot failed") from inner
+    except RuntimeError as outer:
+        assert patient_write.refused(outer)
+
+
+@pytest.mark.parametrize("later", ["next save", "exit"])
+def test_an_edit_whose_save_was_refused_lands_later(tmp_path, scanner, impatient, later):
+    store = quiet_store(tmp_path)
+    old = note("old note")
+    store.add_durable_if_absent(old)
+    store.add(note("a new note"))
+    changed = store.get(old.id)
+    changed.tags = ["x"]
+    store.update(changed)
+    scanner.left = 99
+    store.flush()
+    assert "a new note" not in on_disk(tmp_path)
+    assert "Access is denied" in store.health()["unsaved"]
+    scanner.left = 0
+    store.flush() if later == "next save" else store._shutdown_flush()
+    assert on_disk(tmp_path) == ["a new note", "old note"]
+    assert quiet_store(tmp_path).get(old.id).tags == ["x"]
+    assert "unsaved" not in store.health() and store.health()["reason"] == ""
+
+
+def test_a_refused_decision_raises_and_still_lands_at_exit(tmp_path, scanner, impatient):
+    store = quiet_store(tmp_path)
+    store.add_durable_if_absent(note("old note"))
+    scanner.left = 99
+    with pytest.raises(PermissionError):
+        store.add_durable_if_absent(note("a decision", MemoryType.DECISION))
+    scanner.left = 0
+    store._shutdown_flush()
+    assert on_disk(tmp_path) == ["a decision", "old note"]
+
+
+def test_the_background_thread_waits_longer_each_time(tmp_path, scanner, impatient):
+    store = quiet_store(tmp_path)
+    scanner.left = 99
+    waits = []
+    for _ in range(8):
+        with pytest.raises(PermissionError):
+            store.save()
+        waits.append(store._retry_wait)
+    assert waits[:3] == [2.0, 4.0, 8.0] and waits[-1] == 60.0
+
+
+def test_memory_health_says_unsaved(tmp_path, scanner, impatient):
+    store = quiet_store(tmp_path)
+    store.add_durable_if_absent(note("old note"))
+    assert write_plane.read_store_write_health(store)["status"] == "ok"
+    scanner.left = 99
+    with pytest.raises(PermissionError):
+        store.save()
+    seen = write_plane.read_store_write_health(store)
+    assert seen["status"] == "degraded" and seen["accepting_writes"] is True
+    assert "not saved yet" in seen["reason"]
+    strip = health_strip._read_write_health(store)
+    cell = health_strip.cell_memory({"backend": "jsonl", "write_health": strip})
+    assert cell.value == "unsaved" and "did not reach the disk" in cell.reason
+    assert "discarded" not in cell.reason
+
+
+def test_moneta_retries_its_snapshot_and_says_unsaved():
+    from synapse.memory.moneta_store import MonetaBackedStore
+    refusals = [3]
+
+    def snapshot(_ecs):
+        if refusals[0]:
+            refusals[0] -= 1
+            raise PermissionError(13, "Access is denied")
+    store = MonetaBackedStore.__new__(MonetaBackedStore)
+    store._lock, store._unsaved, store._last_save = threading.RLock(), "", 0.0
+    store._load_issue, store._strict_deposit_failed, store._closed = None, False, False
+    store._handle = SimpleNamespace(durability=SimpleNamespace(snapshot_ecs=snapshot),
+                                    ecs=SimpleNamespace(n=2, iter_rows=lambda: iter(())))
+    store.save()
+    assert refusals == [0] and "unsaved" not in store.health()
+    refusals[0] = 10_000
+    store.save()                                            # best effort: no raise
+    assert "Access is denied" in store.health()["unsaved"]
+    refusals[0] = 0
+    store.save(require_durable=True)
+    assert "unsaved" not in store.health()

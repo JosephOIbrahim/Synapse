@@ -150,6 +150,7 @@ from .models import (
     MemoryQuery,
     MemorySearchResult
 )
+from ..core.patient_write import patiently
 from . import recall_question
 from .native_panic import is_native_panic
 
@@ -714,7 +715,11 @@ class MemoryStore:
         }
         self._lock = ReadWriteLock()
         self._dirty = False
-        self._needs_rewrite = False  # Set by update/delete to trigger full save
+        self._needs_rewrite = False  # Set by update/delete, or a failed save, to trigger full save
+        # Why the last save did not land, "" when everything is on disk (5.108).
+        self._unsaved = ""
+        self._retry_after = 0.0      # monotonic time of the next background try
+        self._retry_wait = 0.0
         # Any incomplete load refuses writes so a checkpoint cannot destroy
         # recoverable plaintext, ciphertext, or conflicting identities.
         self._degraded_load = False
@@ -780,6 +785,8 @@ class MemoryStore:
             # Clear before wait to prevent eating a set() signal from another thread
             self._flush_event.clear()
             self._flush_event.wait(timeout=self._flush_interval)
+            if self._unsaved and time.monotonic() < self._retry_after:
+                continue    # a refused save waits longer each time; exit always tries
             self._flush_writes()
 
     def _flush_writes(self):
@@ -796,14 +803,13 @@ class MemoryStore:
             return
         # Check if a full rewrite is needed (update/delete happened)
         if self._needs_rewrite:
-            # Drain the append buffer (those adds are already in _memories)
-            with self._write_lock:
-                self._write_buffer.clear()
-            self._needs_rewrite = False
+            # save() also drains the append buffer (those adds are already in
+            # _memories). A refused one keeps _needs_rewrite set, so the next
+            # flush and the exit handler write everything again.
             try:
                 self.save()
             except Exception as e:
-                logger.error("Full rewrite flush error: %s", e)
+                logger.debug("Full rewrite flush error: %s", e)     # _note_unsaved logged it
             return
 
         with self._append_lock:
@@ -814,13 +820,29 @@ class MemoryStore:
                 self._write_buffer.clear()
 
             try:
-                with open(self.memory_file, 'a', encoding='utf-8') as f:
+                with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
                     f.write("".join(lines))
+                self._note_saved()
             except Exception as e:
-                logger.error("Write flush error, restoring %d lines to buffer: %s", len(lines), e)
+                self._note_unsaved(e)
                 with self._write_lock:
                     # Prepend failed lines back (they're older than anything new)
                     self._write_buffer[0:0] = lines
+
+    def _note_unsaved(self, exc: Exception) -> None:
+        """Remember, and log once per cause, that memory is ahead of the disk."""
+        reason = ("the last save did not reach the disk (%s: %s); it is kept in memory and "
+                  "tried again at the next save and when Houdini closes" % (type(exc).__name__, exc))
+        if reason != self._unsaved:
+            logger.error("Memory not saved: %s", reason)
+        self._unsaved = reason
+        self._retry_wait = min(60.0, (self._retry_wait or self._flush_interval / 2) * 2)
+        self._retry_after = time.monotonic() + self._retry_wait
+
+    def _note_saved(self) -> None:
+        if self._unsaved:
+            logger.warning("Memory saved: the changes that were waiting are on disk now")
+        self._unsaved, self._retry_wait = "", 0.0
 
     def flush(self):
         """Force-flush any buffered writes (call on shutdown)."""
@@ -1078,6 +1100,8 @@ class MemoryStore:
           ``rejected_writes``, which also rises on ``add_durable_if_absent``'s
           CORRECT idempotency refusal and so cannot be read as a fault on its own.
           A non-zero value here means metadata was lost and nothing raised.
+        - ``unsaved`` is there only while a save has failed and not landed since:
+          why, in words. ``reason`` carries it too when nothing worse does.
         - A health check that throws is not a health check: any failure returns
           the fail-closed defaults below (degraded, unwritable) rather than a
           green answer or an exception.
@@ -1116,6 +1140,9 @@ class MemoryStore:
             rejected_writes=rejected,
             overwrote_prior=overwrote,
         )
+        if self._unsaved:
+            report["unsaved"] = self._unsaved
+            report["reason"] = reason or self._unsaved
         return report
 
     def save(self):
@@ -1123,7 +1150,16 @@ class MemoryStore:
         # An in-flight flusher append finishes before the file is replaced, and none starts
         # until the replace is done, so a taken line can neither duplicate nor resurrect.
         with self._append_lock:
-            self._save_unlocked()
+            try:
+                self._save_unlocked()
+            except Exception as exc:
+                if not self._write_refusal_reason():
+                    # The buffer is drained and every record is in _memories, so
+                    # only a full rewrite can still land them.
+                    self._needs_rewrite = True
+                    self._note_unsaved(exc)
+                raise
+            self._note_saved()
 
     def _save_unlocked(self):
         self._require_writable_load()
@@ -1140,6 +1176,7 @@ class MemoryStore:
             # the Windows CI job on 2026-09-28: 7 seeded lines became 14).
             with self._write_lock:
                 self._write_buffer.clear()
+            self._needs_rewrite = False     # under the lock update() sets it in
             # Build memory.jsonl content (per-line encrypted when crypto is present).
             mem_lines = []
             for memory in self._memories.values():

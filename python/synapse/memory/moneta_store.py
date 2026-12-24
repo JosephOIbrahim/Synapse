@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+from ..core.patient_write import patiently
 from .models import Memory, MemoryQuery, MemorySearchResult, MemoryTier, MemoryType
 
 logger = logging.getLogger(__name__)
@@ -436,6 +437,7 @@ class MonetaBackedStore:
         self._save_interval: float = 30.0
         self._add_count: int = 0
         self._load_issue: Optional[str] = None
+        self._unsaved = ""      # why the last snapshot failed, "" once one landed
         self._strict_deposit_failed = False
         # B1: the "consolidation is due and is being skipped" warning is latched
         # to ONE line per store. The condition it reports stays true on every
@@ -1736,6 +1738,10 @@ class MonetaBackedStore:
                 writable=not degraded,
                 records=int(self._handle.ecs.n),
             )
+            unsaved = getattr(self, "_unsaved", "")
+            if unsaved:     # as on MemoryStore: there only while a save is owed
+                report["unsaved"] = unsaved
+                report["reason"] = reason or unsaved
         except Exception as exc:  # noqa: BLE001 -- a health check that throws is not a health check
             report["reason"] = "health probe failed: %s: %s" % (
                 type(exc).__name__, exc)
@@ -1875,9 +1881,15 @@ class MonetaBackedStore:
             dur = getattr(self._handle, "durability", None)
             if dur is not None:
                 try:
-                    dur.snapshot_ecs(self._handle.ecs)
+                    # Each snapshot holds the whole engine, so the next one (any
+                    # add, or close() at exit) also lands what this one didn't.
+                    patiently(lambda: dur.snapshot_ecs(self._handle.ecs))
                     self._last_save = time.monotonic()
+                    self._unsaved = ""
                 except Exception as exc:
+                    self._unsaved = (
+                        "the last save did not reach the disk (%s: %s); it is kept in memory and "
+                        "tried again at the next save and when Houdini closes" % (type(exc).__name__, exc))
                     if require_durable:
                         raise
                     logger.warning("Moneta snapshot on save() failed: %s", exc)

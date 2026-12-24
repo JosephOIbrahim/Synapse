@@ -417,6 +417,8 @@ def _ask_one_store_health(label: str, obj: Any) -> Dict[str, Any]:
     for key in ("degraded", "reason", "writable", "records", "rejected_writes",
                 "overwrote_prior"):
         row[key] = reading.get(key)
+    if reading.get("unsaved"):
+        row["unsaved"] = str(reading["unsaved"])
 
     degraded = row.get("degraded")
     writable = row.get("writable")
@@ -488,6 +490,7 @@ def read_store_write_health(store: Any) -> Dict[str, Any]:
     sick: list = []
     silent: list = []
     healthy: list = []
+    unsaved: list = []
     primary_answered = False
     rejected_total: Optional[int] = None
 
@@ -530,6 +533,8 @@ def read_store_write_health(store: Any) -> Dict[str, Any]:
         if row.get("sick"):
             sick.append("%s is not accepting writes: %s"
                         % (label, row.get("reason") or "no reason given"))
+        elif row.get("unsaved"):
+            unsaved.append("%s: %s" % (label, row["unsaved"]))
         else:
             healthy.append(label)
 
@@ -541,6 +546,11 @@ def read_store_write_health(store: Any) -> Dict[str, Any]:
         return {"status": "degraded", "accepting_writes": False,
                 "reason": reason, "rejected_writes": rejected_total,
                 "sources": sources}
+
+    if unsaved:
+        return {"status": "degraded", "accepting_writes": True,
+                "reason": "memory has changes that are not saved yet -- " + "; ".join(unsaved),
+                "rejected_writes": rejected_total, "sources": sources}
 
     if not primary_answered:
         reason = ("could not determine whether memory is accepting writes -- "

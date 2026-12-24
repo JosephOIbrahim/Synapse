@@ -25,6 +25,8 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from synapse.core.patient_write import patiently
+
 WRITE_REPORT_SCHEMA: Dict[str, Any] = {
     "description": (
         "Write a UTF-8 text (or base64 binary) report/file to a confined local reports "
@@ -92,8 +94,8 @@ def _rotate_backups(target: Path, keep: int) -> str:
     for i in range(keep - 1, 0, -1):
         src, dst = bak(i), bak(i + 1)
         if src.exists():
-            os.replace(str(src), str(dst))
-    shutil.copy2(str(target), str(bak(1)))
+            patiently(lambda src=src, dst=dst: os.replace(str(src), str(dst)))
+    patiently(lambda: shutil.copy2(str(target), str(bak(1))))
     return str(bak(1))
 
 
@@ -160,7 +162,7 @@ def write_report(
                 if fsync:
                     os.fsync(fh.fileno())
             bytes_written = len(content.encode("utf-8"))
-        os.replace(tmp, target)
+        patiently(lambda: os.replace(tmp, target))
     except BaseException:
         try:
             os.unlink(tmp)
