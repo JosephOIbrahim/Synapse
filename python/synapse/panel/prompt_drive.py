@@ -505,6 +505,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return held(panel, values)
     if action == "subnet":
         return subnet(panel, values, line)
+    if action == "sim_setup":
+        return simulation(panel, values["which"], line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
@@ -627,6 +629,26 @@ def held(panel, values: dict) -> bool:
     where = "removed" if tool == "houdini_delete_node" else "changed"
     return _edit(panel, lambda: call(tool, given), words, "Yes, change it anyway: %s" % values["line"],
                  {where: [decision_hold.node_of(given)]})
+
+
+def simulation(panel, which: str, line: str) -> bool:
+    """Build one of the small simulations. It writes nothing; caching it asks first."""
+    from synapse.sims import setups
+
+    def words(made, error):
+        if error:
+            return "", "The simulation was not built. %s" % error
+        return setups.words(which, made), ""
+
+    def build():
+        import hou
+        from synapse.server.main_thread import run_on_main
+        try:
+            return run_on_main(lambda: setups.make(which, hou), timeout=60.0, label="sim_setup:" + which), None
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("the simulation %s was not built", which)
+            return None, str(exc) or type(exc).__name__
+    return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
 
 
 def subnet(panel, values: dict, line: str) -> bool:

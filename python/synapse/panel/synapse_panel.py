@@ -4485,17 +4485,17 @@ class SynapsePanel(QtWidgets.QWidget):
         turns are drawn, the line saying how many of how many. Clears the
         view first. Returns the number of rows drawn."""
         from synapse.panel import capability_view as cv
-        rows, shown, total = cv.history_for_view(messages)
+        rows, shown, total = cv.history_for_view(messages, named=True)
         chat = self._chat
         chat.clear()
         line = cv.history_cut_line(shown, total)
         if line:
             chat.append_system_message(line)
-        for who, text in rows:
+        for who, text, model in rows:
             if who == "user":
                 chat.append_user_message(text)
             else:
-                chat.append_synapse_message(text)
+                chat.append_synapse_message(text, signed=model)
         return len(rows)
 
     def _announce_reattached(self):

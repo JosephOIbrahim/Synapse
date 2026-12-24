@@ -278,6 +278,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <li><a href="#t-report">Scene report</a></li>
       <li><a href="#t-shader">Shader repair</a></li>
       <li><a href="#t-subnet">Put nodes in a subnet</a></li>
+      <li><a href="#t-sim">Two small simulations</a></li>
       <li><a href="#t-cache">Simulation caches</a></li>
       <li><a href="#reads">Reads at any depth</a></li>
       <li><a href="#held">Saved decisions are protected</a></li>
@@ -550,6 +551,17 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
 
   <h3 class="group">Write files</h3>
+
+  <div class="row" id="t-sim">
+    <div><h4>Two small simulations</h4><p class="where">No model &middot; one undo step</p></div>
+    <div>
+      <span class="well" data-does="sim_setup">make a sand pile</span>
+      <span class="well" data-does="sim_setup">make a soft-body drop</span>
+      <p>Each is built in its own object under <code>/obj</code>, with about 1,000 points and 24 frames.
+      It is a start, not a final look.</p>
+      <p>Nothing is written to disk until you say “cache the sim” and then yes.</p>
+    </div>
+  </div>
 
   <div class="row" id="t-cache">
     <div><h4>Simulation caches</h4><p class="where">For a File Cache node</p></div>

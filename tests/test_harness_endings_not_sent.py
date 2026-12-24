@@ -118,7 +118,9 @@ def test_the_next_requests_are_sent_the_neutral_line(claude_worker_module, monke
     first = [{"role": "user", "content": "Build the light rig."}]
     stored, _, shown = _turn(cw, monkeypatch, first, _stop_script(kind, cw, monkeypatch), window)
 
-    closing = stored[-1]["content"][-1]["text"]
+    # The turn's change list follows the ending, and is not sent either.
+    closing, changes = [block["text"] for block in stored[-1]["content"][-2:]]
+    assert changes.startswith("### Changes this turn")
     assert stored[-1]["role"] == "assistant" and closing.startswith("I stopped ")
     assert closing in shown                                     # the artist reads all of it
     if kind != "cap":
@@ -137,6 +139,7 @@ def test_the_next_requests_are_sent_the_neutral_line(claude_worker_module, monke
         _assert_valid(sent)
         text = json.dumps(sent)
         assert "I stopped" not in text and "What I tried" not in text
+        assert "Changes this turn" not in text
         assert hv.ENDING_KEY not in text                        # no provider sees the mark
         blocks = sent[place]["content"]
         assert blocks[0]["text"].startswith("Trying step")      # the model's own words stay

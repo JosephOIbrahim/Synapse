@@ -537,7 +537,14 @@ def _assistant_text(message):
                        and str(b.get("text") or "").strip())
 
 
-def history_for_view(messages, max_turns=REPLAY_TURNS):
+def model_of(message):
+    """The model that wrote a stored reply, or None for one saved without a name."""
+    from synapse.panel.history_view import MODEL_KEY
+    name = message.get(MODEL_KEY) if isinstance(message, dict) else None
+    return name if isinstance(name, str) and name else None
+
+
+def history_for_view(messages, max_turns=REPLAY_TURNS, named=False):
     """What the chat view shows of a stored conversation, as
     ``(rows, shown, total)``: ``rows`` are ``("user" | "synapse", text)`` in
     order; ``shown`` is how many stored messages the rows cover (from the cut
@@ -545,7 +552,8 @@ def history_for_view(messages, max_turns=REPLAY_TURNS):
     messages and SYNAPSE's text are shown; tool calls, tool results and status
     lines SYNAPSE wrote for the model are not (they never were). With more
     than ``max_turns`` typed messages, the view starts at the
-    ``max_turns``-th last one, and the caller must say so."""
+    ``max_turns``-th last one, and the caller must say so. ``named`` adds a third
+    value to each row: the model that wrote it, or None."""
     from synapse.panel.history_view import _is_typed, _typed_text
     stored = [m for m in (messages or ()) if isinstance(m, dict)]
     total = len(stored)
@@ -556,11 +564,11 @@ def history_for_view(messages, max_turns=REPLAY_TURNS):
         if _is_typed(message):
             text = _CONTEXT_PREFIX.sub("", _typed_text(message)).strip()
             if text:
-                rows.append(("user", text))
+                rows.append(("user", text) + ((None,) if named else ()))
         elif message.get("role") == "assistant":
             text = _assistant_text(message)
             if text:
-                rows.append(("synapse", text))
+                rows.append(("synapse", text) + ((model_of(message),) if named else ()))
     return rows, total - start, total
 
 

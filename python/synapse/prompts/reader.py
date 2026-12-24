@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands, evidence, loose, saved, seen, subnet, words
+from . import commands, evidence, loose, saved, seen, simulation, subnet, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -875,6 +875,9 @@ def _read(line: str, world: World) -> Reading:
     nodes = subnet.read(line, world) if world.read else None
     if nodes is not None:
         return Reading(ACT, "subnet", nodes)
+    which = simulation.read(line)
+    if which:
+        return Reading(ACT, "sim_setup", {"which": which})
     if (world.running or world.cache_news) and _HOW_IS_IT.fullmatch(commands.plain(line)):
         return Reading(ACT, "cache_status")
     sight = seen.read(line)
@@ -1054,7 +1057,7 @@ def might(line: str) -> bool:
     """Whether reading the scene for this line could matter. Cheap, and errs to yes."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or
+        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or
         _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 

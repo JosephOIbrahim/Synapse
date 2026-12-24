@@ -105,6 +105,8 @@ WITHHELD_PREFIX = "The model's reply was left out: "
 #: The key on a stored ending's text block: ``{"nodes": [paths left in the
 #: scene]}``. Never sent: ``neutral_endings`` rebuilds the block.
 ENDING_KEY = "_synapse_ending"
+#: The key on a stored reply that names the model that wrote it. Never sent.
+MODEL_KEY = "_synapse_model"
 #: What the model is sent in an ending's place.
 ENDED_TEXT = "[SYNAPSE ended this turn here. The request above is unfinished.]"
 #: What the model is sent in the place of a recipe's receipt, which closed the
@@ -149,6 +151,21 @@ def receipt_block(text, outcome):
     return {"type": "text", "text": text, ENDING_KEY: {"nodes": [], "receipt": outcome}}
 
 
+def name_the_model(messages, start, model):
+    """Store which model wrote each reply from ``start`` on. A reply that holds only
+    SYNAPSE's own text gets no name, and neither does one that has a name already."""
+    if not (isinstance(model, str) and model):
+        return
+    for i in range(start, len(messages)):
+        message = messages[i]
+        if not isinstance(message, dict) or message.get("role") != "assistant" or MODEL_KEY in message:
+            continue
+        content = message.get("content")
+        if isinstance(content, list) and all(isinstance(b, dict) and ENDING_KEY in b for b in content):
+            continue
+        messages[i] = dict(message, **{MODEL_KEY: model})
+
+
 def keep_turn_receipt(messages, text):
     """Store a turn's change list at the end of the reply it followed."""
     block = receipt_block(text, "turn")
@@ -189,9 +206,11 @@ def _neutral_text(text, mark=None):
 
 
 def _neutral_message(message):
-    """``message`` with each SYNAPSE-written ending replaced, or itself."""
+    """``message`` with each SYNAPSE-written ending replaced and no model name, or itself."""
     if not (isinstance(message, dict) and message.get("role") == "assistant"):
         return message
+    if MODEL_KEY in message:
+        message = {k: v for k, v in message.items() if k != MODEL_KEY}
     content = message.get("content")
     if isinstance(content, str):
         text = _neutral_text(content)
@@ -211,7 +230,7 @@ def _neutral_message(message):
 
 def neutral_endings(messages):
     """``messages`` as a model is sent them: every ending SYNAPSE wrote becomes
-    ``ENDED_TEXT``. The worker applies this to every request, last, whatever
+    ``ENDED_TEXT``, and no reply carries its model's name. The worker applies this to every request, last, whatever
     the provider or window. The same list when there is none; the replacement
     depends only on the stored block, so it is the same on every request."""
     sent = [_neutral_message(m) for m in messages]

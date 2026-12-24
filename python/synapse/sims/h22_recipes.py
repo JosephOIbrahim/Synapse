@@ -32,11 +32,14 @@ H22-only. ``hou`` is imported lazily, or passed in as ``hou_module`` (tests use 
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from . import cache_job as _cache_job
+
+logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------- errors
 
@@ -191,7 +194,8 @@ def _is_deprecated(node_type) -> bool:
     fn = getattr(node_type, "deprecated", None)
     try:
         return bool(fn()) if callable(fn) else False
-    except Exception:  # noqa: BLE001 -- a type that cannot answer is treated as current
+    except Exception as exc:  # noqa: BLE001 -- a type that cannot answer is treated as current
+        logger.debug("not known whether %r is deprecated: %s", node_type, exc)
         return False
 
 
@@ -235,8 +239,8 @@ def _enum_name(value) -> str:
     if callable(fn):
         try:
             return str(fn())
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001 -- the text of the value is used instead
+            logger.debug("%r has no name: %s", value, exc)
     return str(value).rsplit(".", 1)[-1]
 
 

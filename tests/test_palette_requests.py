@@ -142,10 +142,10 @@ def test_the_panel_sends_the_whole_request(monkeypatch):
     assert sends["VEX fit"] == "Explain fit in VEX, with a short example."
 
 
-def test_only_the_light_rig_row_is_read_as_a_typed_action(rows):
-    """The other rows ask the model. SYNAPSE must not take them for its own actions."""
+def test_only_the_light_rig_and_the_simulations_are_typed_actions(rows):
+    """SYNAPSE builds these itself. The other rows ask the model, and must not be taken."""
     from synapse.prompts import reader
     from synapse.prompts.world import World
     taken = [(e.label, got.action) for e in rows
              for got in [reader.read(e.request, World())] if got.route in (reader.ACT, reader.ASK)]
-    assert taken == [("3-Point Light Rig", "light_rig")]
+    assert taken == [("3-Point Light Rig", "light_rig"), ("Sand pile", "sim_setup"), ("Soft-body drop", "sim_setup")]

@@ -199,7 +199,7 @@ def test_the_panel_carries_flow_between_identify_and_render():
     from synapse.panel.synapse_panel import SynapsePanel
     panel = SynapsePanel()
     try:
-        assert [b.text() for b in panel._inset_footer.grid.tail_controls] == ["Identify", "Flow ▾", "Render"]
+        assert [b.text() for b in panel._inset_footer.grid.tail_controls] == ["Identify", "Flow ▾", "Build", "Render"]
         assert panel._flow_btn.accessibleName()
     finally:
         for timer in panel.findChildren(QtCore.QTimer):

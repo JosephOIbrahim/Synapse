@@ -453,6 +453,13 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
     except (ImportError, AttributeError):
         pass
 
+    # -- b3) Simulations SYNAPSE builds without a model (sims/setups.py) --
+    from synapse.sims.setups import SETUPS
+    for title, _build, says in SETUPS.values():
+        request = "make a %s" % title.lower()
+        entries.append(PaletteEntry(label=title, command=request, category="recipe",
+                                    description=says, request=request))
+
     # -- c) APEX recipes from apex_recipes.APEX_RECIPES -------------------
     try:
         from synapse.panel.apex_recipes import APEX_RECIPES

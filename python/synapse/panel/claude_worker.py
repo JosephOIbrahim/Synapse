@@ -235,6 +235,7 @@ class ClaudeWorker(QThread):
     ) -> None:
         super().__init__(parent)
         self._messages: list[dict] = copy.deepcopy(messages)
+        self._wrote_from = len(self._messages)      # what this turn adds starts here
         self._terminal_lock = threading.Lock()
         self._terminal_messages = None
         self._system: str = system_prompt
@@ -578,6 +579,12 @@ class ClaudeWorker(QThread):
         with self._terminal_lock:
             return copy.deepcopy(self._terminal_messages)
 
+    def _name_replies(self):
+        """Keep the model's name with each reply of this turn (panel/history_view.py)."""
+        from synapse.panel.history_view import name_the_model
+        name_the_model(self._messages, getattr(self, "_wrote_from", len(self._messages)),
+                       getattr(self._provider, "model_identity", None))
+
     def _publish_terminal_messages(self, outcome):
         """Finish history before Qt can deliver a terminal signal to the panel."""
         with self._terminal_lock:
@@ -597,6 +604,7 @@ class ClaudeWorker(QThread):
                         " unfinished plan unless the artist asks again. Follow the next user request."
                     ),
                 })
+            self._name_replies()
             self._terminal_messages = copy.deepcopy(self._messages)
             view = getattr(self, "_history_view", None)
             if view is not None:
@@ -888,6 +896,9 @@ class ClaudeWorker(QThread):
                 fit_history = getattr(self, "_messages_for_send", None)
                 refit = getattr(self, "_refit_after_overflow", None)
                 overflow_tries = 0
+                name_replies = getattr(self, "_name_replies", None)
+                if callable(name_replies):
+                    name_replies()      # before a compaction takes this turn's messages in
                 while True:
                     to_send = fit_history(system) if callable(fit_history) else self._messages
                     # The one place every request passes, whatever the provider or

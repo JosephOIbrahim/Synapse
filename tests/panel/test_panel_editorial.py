@@ -668,10 +668,10 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
     grid = [box(widget, panel) for widget in footer.grid_controls]
     # Amended for Flow: it joins the last row between Identify and Render (it too
     # acts on the scene with no conversation turn).
-    tail = (panel._identify_btn, panel._flow_btn, panel._render_btn)
+    tail = (panel._identify_btn, panel._flow_btn, panel._build_btn, panel._render_btn)
     assert footer.tail_controls == tail
     assert not hasattr(panel, "_spatial_btn")
-    assert [widget.text() for widget in tail] == ["Identify", "Flow ▾", "Render"]
+    assert [widget.text() for widget in tail] == ["Identify", "Flow ▾", "Build", "Render"]
     assert all(widget.isVisible() for widget in tail)
     tail_boxes = [box(widget, panel) for widget in tail]
     left_edge, right_edge = min(b.left() for b in grid), max(b.right() for b in grid)
@@ -871,9 +871,9 @@ def test_inset_footer_reflows_live_labels_without_resizing(make_panel, scale, wi
         controls = panel._inset_footer.controls
         grid = panel._inset_footer.grid.grid_controls
         # Amended for Flow: it joins the tail between Identify and Render.
-        tail = (panel._identify_btn, panel._flow_btn, panel._render_btn)
+        tail = (panel._identify_btn, panel._flow_btn, panel._build_btn, panel._render_btn)
         assert len(grid) == 6 and controls[:6] == grid and controls[6:] == tail
-        assert [widget.text() for widget in tail] == ["Identify", "Flow ▾", "Render"]
+        assert [widget.text() for widget in tail] == ["Identify", "Flow ▾", "Build", "Render"]
         boxes = [box(widget, panel) for widget in controls]
         assert panel.width() == original_width
         assert len({bounds.width() for bounds in boxes[:6]}) == 1
@@ -947,7 +947,8 @@ def test_install_insets_preserves_open_panel_objects_and_connections(make_panel,
     assert not panel._identify_btn.isEnabled()
     assert calls == ["_open_palette", "_open_saved_recipes", "_open_notifications",
                      "_open_connections", "_open_render_workspace"]
-    assert panel._inset_footer.controls[-3:] == (panel._identify_btn, panel._flow_btn, panel._render_btn)  # Flow joined the tail
+    assert panel._inset_footer.controls[-4:] == (
+        panel._identify_btn, panel._flow_btn, panel._build_btn, panel._render_btn)  # Flow joined the tail
     assert not box(panel._attach_btn, panel).intersects(box(panel._send_btn, panel))
 
 

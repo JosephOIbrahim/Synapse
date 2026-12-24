@@ -38,6 +38,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     _recipe("sop_import", "SOP import", ("source", "prim_path"), ("source",)),
     _recipe("scatter_copies", "Scatter copies", ("object", "surface", "count", "upright"), ("object", "surface")),
     Action("subnet", "Put in a subnet", CHANGE, ("nodes", "name")),
+    Action("sim_setup", "Simulation", CHANGE, ("which",), ("which",)),
     Action("repair_shader", "Shader repair", CHANGE, ("node",), ("node",)),
     Action("scene_report", "Scene report", LOOK),
     Action("spatial_read", "Camera path", LOOK),

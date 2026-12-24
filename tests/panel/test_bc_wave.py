@@ -504,7 +504,7 @@ def _assert_rows_fit(lst, name):
         assert words and not missing, (name, it.text(), missing, plain)
 
 
-def test_palette_rows_never_cut_at_340():
+def test_palette_rows_never_cut_at_340(monkeypatch):
     """CRUX repair (2026-09-05, 'palette rows cut mid-word' - the wave's own
     item 3, blocker F1's class): as the panel opens it at 340 the slash
     palette takes the dock's width - not the 256px sizeHint adjustSize()
@@ -512,7 +512,12 @@ def test_palette_rows_never_cut_at_340():
     mid-word behind a horizontal scrollbar: a row wider than the view elides
     right with its whole title on the tooltip. The Ctrl+K palette is under
     the same rule."""
-    from synapse.panel.command_palette import CommandPaletteWidget
+    from synapse.panel import command_palette
+    from synapse.panel.command_palette import CommandPaletteWidget, PaletteEntry
+    # The shipped rows all fit now, so one that doesn't is added.
+    long = PaletteEntry("A row far too long for a panel that is only 340 pixels wide", "x", "recipe", "Long.")
+    rows = [*command_palette.build_palette_entries(), long]
+    monkeypatch.setattr(command_palette, "build_palette_entries", lambda **kw: list(rows))
     for profile in PROFILES:
         p = _panel(profile)
         try:

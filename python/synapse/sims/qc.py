@@ -9,10 +9,13 @@ duck-typed (it calls the HOM methods by name and nothing else).
 """
 from __future__ import annotations
 
+import logging
 import math
 import os
 import re
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+logger = logging.getLogger(__name__)
 
 Vec3 = Tuple[float, float, float]
 Check = Dict[str, Any]
@@ -244,8 +247,8 @@ def geometry_sample(geo, want_detail: Sequence[str] = ("substepcount",)) -> Dict
         if name in detail_names:
             try:
                 sample["detail"][name] = geo.attribValue(name)
-            except Exception:  # noqa: BLE001 -- a detail we cannot read is just absent
-                pass
+            except Exception as exc:  # noqa: BLE001 -- a detail we cannot read is just absent
+                logger.debug("detail %s not read: %s", name, exc)
     return sample
 
 
