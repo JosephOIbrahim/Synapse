@@ -266,7 +266,7 @@ def _lights_line(shot, names, most) -> str:
              ([l for l in plain if l.aims], "pointing at an object",
               lambda l: "%s points at %s" % (names[l.path], names[l.aims])),
              ([l for l in plain if l.directed and not l.aims], "whose center line meets no object",
-              lambda l: "%s's center line meets no object" % names[l.path]),
+              lambda l: "the center line of %s meets no object" % names[l.path]),
              ([l for l in on if l.kind == "DistantLight"], "shining one way across the whole scene",
               lambda l: "%s shines one way across the whole scene" % names[l.path]))
     says = []
@@ -279,7 +279,8 @@ def _lights_line(shot, names, most) -> str:
 
 
 def _names(paths) -> dict:
-    """The last part of each path, or more of it where two would read the same."""
+    """The last part of each path, or more of it where two would read the same, in quotes:
+    a prim can be named "nothing" or "and"."""
     paths, out = list(dict.fromkeys(paths)), {}
     split = {path: path.strip("/").split("/") for path in paths}
     same = {}                      # how many paths end the same way
@@ -288,7 +289,7 @@ def _names(paths) -> dict:
             end = tuple(parts[-size:])
             same[end] = same.get(end, 0) + 1
     for path, parts in split.items():
-        size = len(parts) if parts[-1].lower() in ("and", "more") else next((n for n in range(1, len(parts)) if same[tuple(parts[-n:])] == 1), len(parts))
+        size = next((n for n in range(1, len(parts)) if same[tuple(parts[-n:])] == 1), len(parts))
         name = "/".join(parts[-size:])
         if len(name) > ROOM and size > 1:      # the first part shown is what tells them apart
             first = parts[-size]
@@ -297,7 +298,7 @@ def _names(paths) -> dict:
     seen = {}
     for name in out.values():
         seen[name] = seen.get(name, 0) + 1
-    return {path: name if seen[name] == 1 else _one_line(path) for path, name in out.items()}
+    return {path: '"%s"' % (name if seen[name] == 1 else _one_line(path)) for path, name in out.items()}
 
 
 def _some(names, most=3, join=", ") -> str:

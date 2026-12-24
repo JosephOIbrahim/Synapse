@@ -88,6 +88,7 @@ writes it.
 - Every object: with a material, without one, or with one that has no shader.
 - What the camera sees, what is out of view, what clipping cuts, and what it removes whole.
 - Where each light points, and which face away from every object.
+- Object names are in quotes, because an object can be called "nothing".
 - What is shown by a stand-in: a box, a proxy, or a payload that is not loaded. All of them count as objects; the line also says how many could be checked.
 
 These are facts, not faults: an object out of view may be meant. One short line of it

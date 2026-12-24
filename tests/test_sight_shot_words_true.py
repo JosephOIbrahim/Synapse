@@ -100,7 +100,7 @@ def test_light_in_the_gap_between_two_pieces_is_not_said_to_stand_in_front():
     card.CreateWidthAttr(.3)
     card.CreateHeightAttr(.3)
     card.CreateIntensityAttr(3)
-    assert "card stands in front of pair" not in text(s)
+    assert '"card" stands in front of "pair"' not in text(s)
 
 
 def test_light_at_zero_brightness_is_said_to_be_off():
@@ -118,21 +118,21 @@ def test_material_whose_shader_is_gone_is_said_not_to_work():
     bad.CreateSurfaceOutput().GetAttr().SetConnections(["/mat/bad/gone.outputs:surface"])
     s.bind(s.crate, bad)
     lines, headline = said(s)
-    assert lines[0] == "1 object. A material that does not work on crate."
+    assert lines[0] == '1 object. A material that does not work on "crate".'
     assert "1 without a working material" in headline
 
 
 def test_same_leaf_name_in_two_branches_is_told_apart():
     s = Scene()
     s.box("/props/crate", x=.8, size=.3, material=False)
-    assert said(s)[0][0] == "2 objects. No material on props/crate."
+    assert said(s)[0][0] == '2 objects. No material on "props/crate".'
 
 
 def test_object_wholly_past_near_clipping_is_not_counted_as_seen():
     s = Scene()
     s.camera.CreateClippingRangeAttr((20, 1000))
     lines, headline = said(s)
-    assert lines[1] == "/cam/main sees 0 of 1. Removed whole by near clipping: crate."
+    assert lines[1] == '/cam/main sees 0 of 1. Removed whole by near clipping: "crate".'
     assert "0 in view, 1 removed by clipping" in headline
 
 
@@ -140,11 +140,11 @@ def test_light_aimed_backwards_is_told():
     s = Scene()
     put(s.lamp, y=6, turn=(90, 0, 0))
     lines, headline = said(s)
-    assert lines[2] == "1 light: top faces away from every object."
+    assert lines[2] == '1 light: "top" faces away from every object.'
     assert "1 light facing away" in headline
 
 
 def test_object_behind_the_camera_is_out_of_view():
     s = Scene()
     s.box("/set/chair", z=20)
-    assert said(s)[0][1] == "/cam/main sees 1 of 2. Out of view: chair."
+    assert said(s)[0][1] == '/cam/main sees 1 of 2. Out of view: "chair".'

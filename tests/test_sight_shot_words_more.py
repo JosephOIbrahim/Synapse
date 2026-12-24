@@ -50,7 +50,7 @@ def test_light_rolled_45_does_not_stand_before_what_is_only_in_its_bounding_box(
     strip.CreateWidthAttr(1.6)     # a thin bar from top left to bottom right
     strip.CreateHeightAttr(.05)
     strip.CreateIntensityAttr(3)
-    assert "strip stands in front" not in said(s)[1][2]
+    assert '"strip" stands in front' not in said(s)[1][2]
 
 
 def test_disk_light_does_not_stand_before_what_is_in_the_corner_of_its_square():
@@ -60,7 +60,7 @@ def test_disk_light_does_not_stand_before_what_is_in_the_corner_of_its_square():
     disk = put(UsdLux.DiskLight.Define(s.stage, "/lights/disk"), z=2.5)
     disk.CreateRadiusAttr(.5)      # projected radius at the mug: 1.0; the mug is at 1.13
     disk.CreateIntensityAttr(3)
-    assert "disk stands in front" not in said(s)[1][2]
+    assert '"disk" stands in front' not in said(s)[1][2]
 
 
 def test_fully_bound_skel_character_is_not_called_partly_bare():
@@ -196,7 +196,7 @@ def test_orthographic_light_beside_and_before():
     card = put(UsdLux.RectLight.Define(s.stage, "/lights/card"), z=2)
     card.CreateWidthAttr(.3)
     card.CreateHeightAttr(.3)
-    assert "card stands in front of crate" in said(s)[1][2]
+    assert '"card" stands in front of "crate"' in said(s)[1][2]
     put(card, x=1.0, z=2)
     assert "card stands" not in said(s)[1][2]
     put(card, z=-2)
@@ -225,19 +225,22 @@ def test_an_object_wholly_past_far_clipping_is_not_called_cut():
     s.box("/set/fence", x=.5, z=-20, size=2)
     s.camera.CreateClippingRangeAttr((.1, 25))
     _, lines, head = said(s)
-    assert "Removed whole by far clipping: hill. Cut by far clipping: fence." in lines[1]
+    assert 'Removed whole by far clipping: "hill". Cut by far clipping: "fence".' in lines[1]
     assert "1 removed by clipping, 1 cut by clipping" in head
 
 
-def test_a_prim_named_and_does_not_break_the_list():
+def test_a_prim_named_like_a_word_cannot_be_read_as_one():
     s = Scene()
     s.box("/set/and", x=.5, size=.2, material=False)
-    s.box("/set/bench", x=-.5, size=.2, material=False)
-    assert "set/and" in said(s)[1][0]
+    s.box("/set/no", x=-.5, size=.2, material=False)
+    UsdLux.DistantLight.Define(s.stage, "/lights/nothing")
+    _, lines, _ = said(s)
+    assert 'No material on "and", "no".' in lines[0]
+    assert '"nothing" shines one way across the whole scene' in lines[2]
 
 
 def test_a_distant_light_says_why_it_has_no_aim():
     s = Scene()
     sun = UsdLux.DistantLight.Define(s.stage, "/lights/sun")
     sun.CreateIntensityAttr(2)
-    assert "sun shines one way across the whole scene" in said(s)[1][2]
+    assert '"sun" shines one way across the whole scene' in said(s)[1][2]
