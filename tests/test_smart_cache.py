@@ -499,3 +499,15 @@ def test_the_machine_facts_are_measured_or_none(g, monkeypatch):
     m = S.machine(g)
     assert m["scene"] == "sh010_sand" and m["model_server_up"] is False
     assert m["threads"] and (m["free_ram"] is None or m["free_ram"] > 0)
+
+
+def test_the_high_end_holds_a_noisy_growing_sim():
+    import random
+    rng = random.Random(3)
+    rows = [{"frame": f, "bytes": 100, "startup": f == 1,
+             "seconds": 5.0 if f == 1 else 0.4 + 0.02 * f + rng.random() * 0.05}
+            for f in range(1, 97)]
+    actual = sum(r["seconds"] for r in rows)
+    for k in (24, 48, 72):
+        fc = S.forecast(rows[:k], list(range(1, 97)))
+        assert fc["time_low"] <= actual <= fc["time_high"], k
