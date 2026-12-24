@@ -83,7 +83,8 @@ def _wanted(node, names: Iterable[str]) -> Dict[str, Tuple[Any, set]]:
     blocks = _blocks(node)
     for name in missing:
         hit = _entry(blocks, name)
-        if hit:
+        if hit and not 0 <= hit[1] - hit[0].multiParmStartOffset() < hit[0].multiParmInstancesCount():
+            # A number that is there already means the name is wrong, not the count.
             found.setdefault(hit[0].name(), (hit[0], set()))[1].add(hit[1])
     return found
 
@@ -96,8 +97,11 @@ def room(node, entries: List[Tuple[str, Any]]) -> List[Tuple[Any, int]]:
         out = []
         for name, (count, numbers) in _wanted(node, given).items():
             first, held = count.multiParmStartOffset(), count.multiParmInstancesCount()
-            new = _whole(given[name]) if name in given else None
-            if name not in given:
+            if name in given:
+                new = _whole(given[name])
+                if new is not None and max(numbers) >= first + new:
+                    return []       # one would still be missing: refuse with the count as it is
+            else:
                 need = set(range(first + held, max(numbers) + 1))
                 new = held + len(need) if need and need == numbers else None
             if new is not None and held < new <= held + MOST_NEW:

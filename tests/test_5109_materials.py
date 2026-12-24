@@ -108,6 +108,24 @@ def test_a_call_that_fails_puts_the_count_back(dress):
     assert parms["nummaterials"].eval() == 1 and "primpattern2" not in parms
 
 
+def test_a_wrong_name_never_leads_to_fewer_entries(dress):
+    from synapse.core.errors import ParameterError
+    handlers, parms, _groups = dress(held=3)
+    for name in ("primpattern2x", "primpattern2"):
+        assert multiparm.hint(handlers.hou.node("/stage/dress"), [name]) == ""
+    with pytest.raises(ParameterError):
+        _set(handlers, parms={"primpattern2x": "/set/b"})
+    assert parms["nummaterials"].eval() == 3
+
+
+def test_a_count_too_low_for_its_entries_is_refused_as_the_scene_is(dress):
+    from synapse.core.errors import ParameterError
+    handlers, parms, _groups = dress()
+    with pytest.raises(ParameterError) as err:
+        _set(handlers, parms={"nummaterials": 2, "primpattern4": "/set/d"})
+    assert "ummaterials is 1" in str(err.value) and parms["nummaterials"].eval() == 1
+
+
 def test_a_list_that_starts_at_zero(dress):
     handlers, parms, _groups = dress(held=1, first=0)
     _set(handlers, parms={"primpattern1": "/set/b"})
@@ -181,11 +199,13 @@ def test_the_model_is_told_an_input_can_be_a_name():
 
 def test_the_count_of_a_list_is_in_the_lookup():
     from synapse.routing.knowledge_compact import _count_names, _parm_line, _visible_parms
-    parms = [{"name": "folder0", "type": "Folder", "data_type": "Int", "label": "Materials"},
+    parms = [{"name": "custom_volume", "type": "Folder", "data_type": "Int", "default": 0, "label": "Fog Volume"},
+             {"name": "noise#", "type": "Float", "label": "Noise", "folder": ["Fog Volume"]},       # a tab
+             {"name": "folder0", "type": "Folder", "data_type": "Int", "label": "Materials"},
              {"name": "nummaterials", "type": "Folder", "data_type": "Int", "label": "Number of Materials"},
              {"name": "enable#", "type": "Toggle", "label": "Enable", "folder": ["Number of Materials"]},
              {"name": "primpattern#", "type": "String", "label": "Primitives", "folder": ["Number of Materials"]}]
     assert _count_names(parms) == {"nummaterials": "primpattern#"}
     shown = {p["name"]: p for p in _visible_parms(parms)[0]}
     assert "folder0" not in shown
-    assert "how many there are; set it in the same call as primpattern2" in _parm_line(shown["nummaterials"], "", False, False, 0)
+    assert "how many there are; set it in the same call as its entries, primpattern#" in _parm_line(shown["nummaterials"], "", False, False, 0)

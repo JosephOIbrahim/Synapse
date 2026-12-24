@@ -22,38 +22,48 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 MOST_NODES, MOST_LINES = 40, 4
 
 _PATH = r"/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)+"
-_NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?(?![\w%./-]*[A-Za-z%/])"
-_NUMBERS = r"[(\[{]?\s*%s(?:(?:\s*,\s*|\s+)%s)*\s*[)\]}]?" % (_NUM, _NUM)
+_NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?(?![\w%^*-]|\.\w)"
+_NUMBERS = r"(?:[(\[{]\s*)?%s(?:(?:\s*,\s*|\s+)%s)*(?:\s*[)\]}])?" % (_NUM, _NUM)
 _VALUE = r"""(?P<quoted>"[^"\n]*"|'[^'\n]*')|(?P<numbers>%s)|(?P<path>/[\w./$*-]*\w)|(?P<word>[A-Za-z_]\w*)""" % _NUMBERS
-# Looked ahead, not taken: in "use rows 40", "use rows" must not hide "rows 40".
-_PAIR = re.compile(r"(?<![\w/.@$-])(?=(?P<name>[A-Za-z_]\w*)(?:\s+to\s+|\s*[=:]\s*|\s+)(?:%s))" % _VALUE)
-#: "Set timescale on /obj/a/solver to 0.5", "Set the Exposure of /stage/key to 4.5"
-_PLACED = re.compile(
-    r"\b(?:the\s+|its\s+|and\s+|set\s+|change\s+)(?P<name>[A-Za-z_]\w*)\s+(?:param(?:eter)?\s+|parm\s+|value\s+)?(?:on|of|for)\s+(?:the\s+)?"
-    r"(?P<node>%s|[A-Za-z_]\w*)\s+to\s+(?:%s)" % (_PATH, _VALUE), re.I)
+_NAME = r"(?P<name>[A-Za-z_]\w*)"
+_PAIR = re.compile(r"%s(?:\s+to\s+|\s*[=:]\s*|\s+)(?:%s)" % (_NAME, _VALUE))
+#: What may stand between two settings. Any other word ends the list: it may turn to another node.
+_GLUE = re.compile(
+    r"(?:[\s,:(]+|(?:and|also|with|use|using|set|change|make|its|the|these|this|values?|param(?:eter)?s?)\b"
+    r"|wired\s+(?:in\s+)?(?:after|before|into)\s+[\w/.]*\w)*", re.I)
+#: What may follow a value. "85 mm", "1 0 0 relative to it" and "10^2" are not the value as typed.
+_ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|(?:and|on|for|of|in)\b|(?=[A-Za-z_]\w*\s+(?:[-+.\d/\"']|to\s)))", re.I)
+_LEAD = re.compile(r"\W*(?:(?:please|now|also|next|finally|then|and|(?:can|could|would|will)\s+you)[\s,]+)*", re.I)
+_ORDER = re.compile(r"(?:set|change|use|make|give\s+it|with)\b", re.I)
+_POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?\W*$", re.I)
 #: Code in the request: "r = 0.5" there is a line of VEX.
-_CODE = re.compile(r"[@{};]|==|\w\(|\bsnippet\b", re.I)
-#: A sentence that measures from somewhere else, gives a choice or says what not to do.
+_CODE = re.compile(r"[@{}]|;\s*\S|==|\w\((?!\s)|\bsnippet\b", re.I)
+#: The artist takes something back, so an earlier value may not be the wanted one.
+_CORRECTED = re.compile(
+    r"\b(?:actually|undo|revert|scratch\s+that|go\s+back|put\s+it\s+back|make\s+(?:that|it)\s+[-\d]|"
+    r"no,|wait\b|sorry|i\s+mean|correction|never\s?mind|on\s+second\s+thought)", re.I)
+#: A clause that measures from somewhere else, gives a choice, or says what may come later.
 _NOT_EXACT = re.compile(
     r"\b(?:not|no|never|without|if|unless|maybe|perhaps|about|around|roughly|approximately|between|at (?:least|most)|"
-    r"up to|more|less|times|percent|half|double|twice|instead|rather|or|by|except|was|were|currently|default)\b|n't\b|\?", re.I)
-_ORDER = re.compile(r"^\W*(?:(?:please|then|and|now|also|next|finally|can you|could you)[\s,]+)*(?:set|change|use|make|put|give|turn)\b", re.I)
-_CALLED = re.compile(r"\b(?:called|named)\s+[\"']?([A-Za-z_]\w*)")
+    r"up to|more|less|times|percent|half|double|twice|instead|rather|or|by|except|was|were|currently|default|relative|"
+    r"same|how|would|should|could|may|might|later|until|respectively|what|whatever)\b|n't\b|\?", re.I)
+_CALLED = re.compile(r"\b(?:called|named)\s+[\"']?([A-Za-z_]\w*)[\"']?(?P<more>(?:\s*,\s*\w+)*,?\s+and\s+\w+\s*(?:[.,;]|$))?")
+_NEW = re.compile(r"\b(?:(?:create|add|make|build|place|drop|insert)\s+(?:a|an|another|one|two|three|four|the|some)\b"
+                  r"|(?:a|an|another)\s+(?:\w+\s+){0,2}(?:node|light|camera|object|material)\b)", re.I)
+_ON_WORD = re.compile(r"\b(?:on|for)\s+(?:the\s+)?(?:node\s+)?([A-Za-z_]\w*)", re.I)
+_WIRES = re.compile(r"\b(?:connect|wire|plug|feed)\b", re.I)
 _ORDINAL = {"first": 0, "second": 1, "third": 2, "fourth": 3}
 _INTO = re.compile(
     r"\bconnect\s+(?:the\s+)?(?:(?P<out>\w+)\s+output\s+of\s+)?(?P<source>%s|[A-Za-z_]\w*)\s+(?:in)?to\s+"
     r"(?:(?:the\s+|its\s+)?(?P<name>[A-Za-z_]\w*)\s+input|(?:the\s+)?input\s+(?P<number>\d+))"
     r"(?:\s+of\s+(?P<target>%s|[A-Za-z_]\w*))" % (_PATH, _PATH), re.I)
+#: Something goes between or comes off again, so a wire typed earlier may rightly be gone.
+_REWIRED = re.compile(r"\b(?:between|insert|disconnect|unplug|unwire|replace|swap|delete|remove|bypass)\b", re.I)
 
 
-_NEW = re.compile(r"\b(?:(?:create|add|make|build|place|drop|insert)\s+(?:a|an|another|one|two|three|four|the|some)\b"
-                  r"|(?:a|an|another)\s+(?:\w+\s+){0,2}(?:node|light|camera|object|material)\b)", re.I)
-_ON_WORD = re.compile(r"\b[Oo]n\s+(?:the\s+)?(?:node\s+)?([A-Za-z_]\w*)(?:\s+node)?(?:\s*,|\s+(?=(?:set|use|change|make)\b))")
-_SAME_NODE = {"it", "that", "this", "them", "both", "each", "all", "there"}
-
-
-def _sentences(text: str) -> List[str]:
-    return [s for s in re.split(r"(?<=[.!?;])\s+|\n+", text or "") if s.strip()]
+def _clauses(text: str) -> List[str]:
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text or "")
+    return [c for s in sentences for c in re.split(r"(?:\s*[,;]\s*|\s+)(?:and\s+)?then\b[\s,]*", s) if c.strip()]
 
 
 def _path_of(name: str, names: Dict[str, str]) -> Optional[tuple]:
@@ -61,30 +71,36 @@ def _path_of(name: str, names: Dict[str, str]) -> Optional[tuple]:
     return (path,) if path else None
 
 
-def _owners(sentence: str, names: Dict[str, str]) -> List[Tuple[int, int, Optional[tuple]]]:
-    """``[(start, end, paths)]``: where the words turn to a node, and which.
-    ``None`` for the paths means they turn to a node that isn't known."""
-    found: List[Tuple[int, int, Optional[tuple]]] = []
+def _several(names: Dict[str, str]) -> Tuple[str, str]:
+    """Patterns for one node and for a list of them, by path or by a known name."""
     known = "|".join(sorted(map(re.escape, names), key=len, reverse=True)) or r"(?!)"
-    for m in _CALLED.finditer(sentence):
-        found.append((m.start(), m.end(), _path_of(m.group(1), names)))
-    one = r"(?:%s|(?:%s)(?![\w/]))" % (_PATH, known)
-    several = re.compile(r"\b(?:on|for|of)\s+(?:the\s+|these\s+|both\s+|all\s+)?(?:(?:\w+\s+){0,3}?(?:nodes?|lights?|cameras?)\s*,?\s+)?"
-                         r"(?P<all>%s(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)%s)*)" % (one, one), re.I)
-    for m in several.finditer(sentence):
-        paths = [_path_of(p, names) for p in re.findall(one, m.group("all"))]
-        found.append((m.start(), m.end(), None if None in paths else tuple(p[0] for p in paths)))
+    one = r"(?:%s|(?<![\w/])(?:%s)(?![\w/]))" % (_PATH, known)
+    kind = r"(?:(?:the|these|both|all|my)\s+)*(?:(?:\w+\s+){0,3}?(?:nodes?|lights?|cameras?|materials?)\s*,?\s+)?"
+    return one, r"%s(?P<all>%s(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)%s)*)(?:\s+(?:node|light|camera|material)\b)?" % (kind, one, one)
+
+
+def _listed(found: str, one: str, names: Dict[str, str]) -> Optional[tuple]:
+    paths = [_path_of(p, names) for p in re.findall(one, found)]
+    return None if None in paths else tuple(p[0] for p in paths)
+
+
+def _owners(clause: str, names: Dict[str, str]) -> List[Tuple[int, int, Optional[tuple], bool]]:
+    """``[(start, end, paths, on)]``: where the words turn to a node, and which.
+    ``None`` for the paths means a node that isn't known. ``on``: "on ball"."""
+    found: List[Tuple[int, int, Optional[tuple], bool]] = []
+    one, several = _several(names)
+    for m in _CALLED.finditer(clause):
+        found.append((m.start(), m.end(1), None if m.group("more") else _path_of(m.group(1), names), False))
+    for m in re.finditer(r"\b(?:on|for|of)\s+" + several, clause, re.I):
+        found.append((m.start(), m.end(), _listed(m.group("all"), one, names), True))
     # "sand (soppath /obj/a, pathprefix /fx/sand)", also when no node has that name
-    for m in re.finditer(r"(?<![\w/])([A-Za-z_]\w*)\s*\(|(?<![\w/])(%s)\s*:" % known, sentence):
-        found.append((m.start(), m.end(), _path_of(m.group(1) or m.group(2), names)))
+    for m in re.finditer(r"(?<![\w/])([A-Za-z_]\w*)\s*(?:\((?!\s*[-+.\d])|:)", clause):
+        if clause[m.end() - 1] == "(" or m.group(1) in names:
+            found.append((m.start(), m.end(), _path_of(m.group(1), names), False))
     # A new node without a name, or a name no node has: what follows isn't about the node before.
-    for m in _NEW.finditer(sentence):
-        found.append((m.start(), m.end(), None))
-    for m in _ON_WORD.finditer(sentence):
-        if m.group(1) not in names and m.group(1).lower() not in _SAME_NODE:
-            found.append((m.start(), m.end(), None))
-    for m in re.finditer(r"\b(?:inside|in|under)\s+(?:%s|it\b)" % _PATH, sentence, re.I):
-        found.append((m.start(), m.end(), None))
+    found += [(m.start(), m.end(), None, False) for m in _NEW.finditer(clause)]
+    taken = [f[0] for f in found]
+    found += [(m.start(), m.end(), None, True) for m in _ON_WORD.finditer(clause) if m.start() not in taken]
     return sorted(found, key=lambda f: f[:2])
 
 
@@ -92,40 +108,84 @@ def _kind(m) -> str:
     return next(k for k in ("quoted", "numbers", "path", "word") if m.group(k))
 
 
+def _run(clause: str, start: int, stop: int) -> Tuple[List[Dict[str, Any]], int]:
+    """The settings listed from ``start``, up to the first word that is neither a
+    setting nor glue, and where the list ended."""
+    out: List[Dict[str, Any]] = []
+    while True:
+        start = _GLUE.match(clause, start, stop).end()
+        m = _PAIR.match(clause, start, stop)
+        if not m or not _ENDS.match(clause, m.end()):
+            return out, start
+        out.append({"name": m.group("name"), "kind": _kind(m), "value": m.group(_kind(m))})
+        start = m.end()
+
+
 def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
     """``[{"nodes": (path, ...), "name", "kind", "value"}]`` in the order typed.
     ``names`` is ``{"ball": "/obj/sand/ball"}`` for the nodes that may be meant."""
+    if _CORRECTED.search(text or ""):
+        return []
     out: List[Dict[str, Any]] = []
+    one, several = _several(names)
+    param = r"\s+(?:param(?:eter)?\s+|parm\s+|value\s+)?"
+    # "Set timescale on /obj/a/solver to 0.5", "Set the Exposure of /stage/key to 4.5", "Set ball's rows to 40"
+    placed = re.compile(r"(?:the\s+|its\s+)*(?:%s%s(?:on|of|for)\s+%s|(?P<whose>%s)'s\s+(?P<its>[A-Za-z_]\w*))"
+                        r"\s+(?:from\s+%s\s+)?to\s+(?:%s)" % (_NAME, param, several, one, _NUM, _VALUE), re.I)
     owner: Optional[tuple] = None
-    for sentence in _sentences(text):
-        if _CODE.search(sentence):
-            owner = None
+    for clause in _clauses(text):
+        before, owner = owner, None
+        if _CODE.search(clause):
             continue
-        turns = _owners(sentence, names)
-        exact = not _NOT_EXACT.search(sentence)
-        # "Set rows 96 and cols 192 on ball": the node comes last.
-        last = turns[-1] if turns else None
-        after = last is not None and _ORDER.match(sentence) and not _PAIR_NEAR.search(sentence[last[1]:])
-        if after and len(turns) == 1:
-            owner = last[2]
-        for m in _PLACED.finditer(sentence) if exact else ():
-            node = names.get(m.group("node"), m.group("node"))
-            if node.startswith("/"):
-                kind = _kind(m)
-                out.append({"nodes": (node,), "name": m.group("name"), "kind": kind, "value": m.group(kind), "placed": True})
-        for m in _PAIR.finditer(sentence):
-            passed = [t for t in turns if t[1] <= m.start()]
-            now = passed[-1][2] if passed else owner
-            if exact and now and not any(t[0] <= m.start() < t[1] for t in turns):
-                kind = _kind(m)
-                out.append({"nodes": now, "name": m.group("name"), "kind": kind, "value": m.group(kind)})
-        if turns:
+        exact = not _NOT_EXACT.search(clause.replace("?", "") if _POLITE.match(clause) else clause)
+        start = _LEAD.match(clause).end()
+        order = _ORDER.match(clause, start)
+        turns = _owners(clause, names)
+        if order:
+            at, first = order.end(), True
+            while True:
+                m = placed.match(clause, re.compile(r"(?:[\s,]|and\b)*").match(clause, at).end())
+                if not m or not _ENDS.match(clause, m.end()):
+                    break
+                first, at = False, m.end()
+                owner = _listed(m.group("all") or m.group("whose"), one, names)
+                if owner and exact:
+                    out.append({"nodes": owner, "name": m.group("name") or m.group("its"), "kind": _kind(m),
+                                "value": m.group(_kind(m)), "placed": True})
+            if not first:
+                later = [t for t in turns if t[0] >= at]
+                run, _end = _run(clause, at, later[0][0] if later else len(clause))
+                if exact and owner and not later:
+                    out += [dict(p, nodes=owner) for p in run]
+                elif later:
+                    owner = None
+                continue
+        if not turns:
+            # "... called ball. Set rows 96, cols 192.": still about the ball.
+            if order and before:
+                run, end = _run(clause, start, len(clause))
+                if run and not clause[end:].strip(" .!)"):
+                    owner = before
+                    out += [dict(p, nodes=owner) for p in run] if exact else []
+            continue
+        if order and turns[0][3]:
+            # "Set rows 96 and cols 192 on ball, and rows 4 on cube": each node comes last.
+            at = start
+            for t in turns:
+                run, end = _run(clause, at, t[0]) if t[3] else ([], -1)
+                if exact and t[2] and end == t[0]:
+                    out += [dict(p, nodes=t[2]) for p in run]
+                at = t[1]
+            owner = turns[-1][2] if not clause[at:].strip(" .!)") else None
+        else:
+            for i, t in enumerate(turns):
+                if exact and t[2]:
+                    run, _end = _run(clause, t[1], turns[i + 1][0] if i + 1 < len(turns) else len(clause))
+                    out += [dict(p, nodes=t[2]) for p in run]
             owner = turns[-1][2]
+        if _WIRES.search(clause):
+            owner = None
     return out
-
-
-#: Something that reads like another setting after the node's name.
-_PAIR_NEAR = re.compile(r"[A-Za-z_]\w*\s+(?:to\s+)?[-+]?\d|\bto\s+\S")
 
 
 def _plain(number: float) -> str:
@@ -242,16 +302,21 @@ def missed(hou, request: str, touched: Iterable[str]) -> List[str]:
         if real:
             lines.append("%s %s not on %s yet, so %s not set" % (
                 ", ".join(real), "is" if len(real) == 1 else "are", path, "it was" if len(real) == 1 else "they were"))
-    for sentence in _sentences(request):
-        if not _NOT_EXACT.search(sentence):
-            lines += [_wire_miss(hou, m, names) or "" for m in _INTO.finditer(sentence)]
+    if not _CORRECTED.search(request) and not _REWIRED.search(request):
+        wires: Dict[tuple, Any] = {}
+        for clause in _clauses(request):
+            for m in _INTO.finditer(clause) if not _NOT_EXACT.search(clause) else ():
+                # One input holds one wire: the last one typed counts.
+                wires[(m.group("target"), (m.group("number") or m.group("name")).lower())] = m
+        lines += [_wire_miss(hou, m, names) or "" for m in wires.values()]
     return list(dict.fromkeys(line for line in lines if line))
 
 
 def note(request: str, touched: List[str]) -> str:
     """The lines to show under the reply, or "". Reads the scene on the main thread."""
-    from synapse.panel.change_claims import request_kind
-    if not request or not touched or request_kind(request) != "edit":
+    from synapse.panel.change_claims import _CONTEXT
+    request = _CONTEXT.sub("", (request or "").replace("\u2019", "'")).strip()
+    if not request or not touched or request.startswith("[SYNAPSE "):
         return ""
     import hou
     from synapse.server.main_thread import run_on_main

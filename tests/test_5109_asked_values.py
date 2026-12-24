@@ -158,6 +158,43 @@ def test_a_good_or_unclear_request_gets_no_line(request_text):
     assert said(request_text) == []
 
 
+@pytest.mark.parametrize("request_text", [
+    # Found by a tester who hadn't seen the code. Every value here is in the scene.
+    "Set rows 2, cols 2 on base, then set rows 96 on knob.",
+    "Set rows 2 on base and rows 96 on knob.",
+    "Set rows on base to 50. Actually, 2.",
+    "Set rows on base to 40. Undo that and go back to 2.",
+    "Set rows 2 on base, and on the second one rows 30.",
+    "Set t 0 1 0 on lamp. Its partner gets t 0 -1 0.",
+    "On lamp set t 0 1 0. The fill light: t 1 1 1.",
+    "On base set rows 2 and cols 2, then make cap with the same rows and cols 40.",
+    "On base set rows 2. Later shots may want rows 40.",
+    "Set rows 2 on base. For knob, rows 30 would be overkill, keep it.",
+    "Set t on lamp to 0 5 0 relative to where it is now.",
+    "Set rows on knob to 10^2.",
+    "Set timescale on solver to 85 mm.",
+    "Create two nodes called knob and base. Set rows 30.",
+    "Set rows on knob and base to 96 and 2 respectively.",
+    "Connect knob into input 0 of surface. Then connect ramp into input 0 of surface.",
+    "Connect ramp into the diffuseColor input of surface. Then insert a blur between them.",
+])
+def test_a_line_is_never_about_the_wrong_node_or_an_old_value(request_text):
+    assert said(request_text) == []
+
+
+@pytest.mark.parametrize("request_text, line", [
+    ("Set rows on knob and base to 2.", "rows on /obj/prop/knob is 96. You asked for 2"),
+    ("Set base's rows to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
+    ("Can you set rows on base to 40?", "rows on /obj/prop/base is 2. You asked for 40"),
+    ("Set the Exposure on the lamp light to 4.5", "Exposure on /stage/lamp is 0. You asked for 4.5"),
+    ("Set rows on base from 10 to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
+    ("Create a grid called base. Set rows 40, cols 2.", "rows on /obj/prop/base is 2. You asked for 40"),
+    ("Set cols 2 on base and rows 30 on knob.", "rows on /obj/prop/knob is 96. You asked for 30"),
+])
+def test_other_ways_to_say_it(request_text, line):
+    assert said(request_text) == [line]
+
+
 def test_said_twice_the_last_one_counts():
     assert said("On /obj/prop/base, use rows 40. On /obj/prop/base, use rows 2.") == []
 

@@ -272,6 +272,10 @@ def _settable_name(name: str) -> str:
 #: Names Houdini gives a tab by itself. A list's count has a name of its own.
 _TAB_NAME = re.compile(r"(?:folder|stdswitcher|sepparm)[\d_]*", re.I)
 
+#: The catalogue doesn't tell a count from a tab with a name of its own ("custom_volume"),
+#: so only one that says it counts, or starts above zero, is called a count.
+_SAYS_COUNT = re.compile(r"\bnumber of\b|\bcount\b|^#|^(?:num|n_)|_?count$", re.I)
+
 
 def _count_names(parms: List[dict]) -> Dict[str, str]:
     """``{"nummaterials": "primpattern#"}``: each parm that says how many numbered
@@ -281,7 +285,8 @@ def _count_names(parms: List[dict]) -> Dict[str, str]:
     folders: Dict[str, List[str]] = {}
     for p in parms:
         name = str(p.get("name") or "")
-        if p.get("type") == "Folder" and p.get("data_type") == "Int" and "#" not in name:
+        if p.get("type") == "Folder" and p.get("data_type") == "Int" and "#" not in name and (
+                p.get("default") or _SAYS_COUNT.search(name) or _SAYS_COUNT.search(str(p.get("label") or ""))):
             folders.setdefault(str(p.get("label") or ""), []).append(name)
     toggles = {str(p.get("name") or ""): p.get("type") == "Toggle" for p in parms}
     out: Dict[str, str] = {}
@@ -410,7 +415,7 @@ def _parm_line(p: dict, note: str, with_type: bool, with_note: bool,
     if "#" in name:
         line += " (multiparm, 1 = first)"
     if p.get("counts"):
-        line += " (how many there are; set it in the same call as %s and up)" % p["counts"].replace("#", "2")
+        line += " (how many there are; set it in the same call as its entries, %s)" % p["counts"]
     if with_type:
         line += " [%s]" % (p.get("type") or p.get("data_type") or "?")
     tokens = list(p.get("menu_tokens") or [])
