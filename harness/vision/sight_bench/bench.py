@@ -1,4 +1,4 @@
-"""Time sight's picture comparison on the CPU and the graphics card, part by part.
+"""Time sight's picture comparison and picture checks on the CPU and the graphics card, part by part.
 
     python bench.py [--frames DIR] [--out FILE] [--repeat N] [--accuracy N]
 
@@ -29,11 +29,11 @@ import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
 import scenes  # noqa: E402
-from retina import change_cuda, change_scan  # noqa: E402
+from retina import change_cuda, change_scan, picture_checks, picture_cuda  # noqa: E402
 from retina.backend_cuda import cuda_status  # noqa: E402
 from retina.frame_reader import read_frame  # noqa: E402
 
-SIZES = ((960, 540), (1920, 1080), (3840, 2160))
+SIZES = ((960, 540), (1920, 1080), (2560, 1440), (3840, 2160), (7680, 4320))
 
 # One whole worker run in a new process, split where it matters. ``first`` holds what
 # starting CUDA costs, which a warm loop hides.
@@ -54,6 +54,24 @@ print(json.dumps({"load": 1000*(t1-t0), "read": 1000*(t2-t1), "first": 1000*(t3-
 """
 
 
+# The same for the checks on one picture.
+_COLD_CHECK = r"""
+import json, sys, time
+t0 = time.perf_counter()
+sys.path.insert(0, sys.argv[1])
+import cv2, numpy as np, OpenImageIO
+from retina import picture_checks, picture_cuda
+from retina.frame_reader import read_frame
+picture_cuda.MIN_PIXELS = 1
+t1 = time.perf_counter()
+a = read_frame(sys.argv[3])[0]
+t2 = time.perf_counter()
+r = picture_checks.look(a, mode="render", backend=sys.argv[4])
+t3 = time.perf_counter()
+print(json.dumps({"load": 1000*(t1-t0), "read": 1000*(t2-t1), "first": 1000*(t3-t2), "ran_on": r["ran_on"], "why_cpu": r["why_cpu"]}))
+"""
+
+
 def ms(fn, repeat):
     times = []
     for _ in range(repeat):
@@ -63,11 +81,11 @@ def ms(fn, repeat):
     return round(statistics.median(times), 1)
 
 
-def cold(before, after, backend, repeat):
+def cold(before, after, backend, repeat, code=_COLD):
     rows = []
     for _ in range(repeat):
         started = time.perf_counter()
-        done = subprocess.run([sys.executable, "-E", "-s", "-B", "-c", _COLD, str(ROOT), before, after, backend],
+        done = subprocess.run([sys.executable, "-E", "-s", "-B", "-c", code, str(ROOT), before, after, backend],
                               capture_output=True, text=True, timeout=300)
         whole = (time.perf_counter() - started) * 1000
         if done.returncode:
@@ -112,6 +130,23 @@ def measure(name, before_path, after_path, gpu, repeat):
                           "warm_compare": ms(lambda: change_scan.compare([before], [after], mode="render"), repeat + 2)}
         except Exception as exc:  # noqa: BLE001 - the CPU numbers still count
             row["gpu_error"] = f"{type(exc).__name__}: {exc}"
+    return row
+
+
+def measure_check(name, path, gpu, repeat):
+    """The picture checks, in the same columns; ``warm_compare`` is the whole check, warm."""
+    picture = read_frame(path)[0]
+    h, w = picture.shape[:2]
+    row = {"name": name, "width": w, "height": h, "pixels": w * h, "gpu": None}
+    warm = lambda backend: ms(lambda: picture_checks.look(picture, mode="render", backend=backend), repeat + 2)  # noqa: E731
+    row["cpu"] = {**cold("", path, "cpu", repeat, _COLD_CHECK), "warm_compare": warm("cpu")}
+    if gpu:
+        got = picture_checks.look(picture, mode="render")                  # warm up
+        if got["ran_on"] != "gpu":
+            return {**row, "gpu_error": got["why_cpu"]}
+        same = [c["answer"] for c in got["checks"]] == [
+            c["answer"] for c in picture_checks.look(picture, mode="render", backend="cpu")["checks"]]
+        row["gpu"] = {**cold("", path, "auto", repeat, _COLD_CHECK), "warm_compare": warm("auto"), "same_answers": same}
     return row
 
 
@@ -215,24 +250,33 @@ def main(argv=None):
     gpu, why = cuda_status()
     # The bench has to see both sides of the line it is there to place.
     line, change_cuda.MIN_PIXELS = change_cuda.MIN_PIXELS, 1
+    check_line, picture_cuda.MIN_PIXELS = picture_cuda.MIN_PIXELS, 1
     with tempfile.TemporaryDirectory(prefix="sight-bench-") as scratch:
-        pairs = from_folder(args.frames) if args.frames else generated(Path(scratch))
+        pairs = list(from_folder(args.frames) if args.frames else generated(Path(scratch)))
         rows = [measure(name, a, b, gpu, max(1, args.repeat)) for name, a, b in pairs]
+        checks = [measure_check(name, b, gpu, max(1, args.repeat)) for name, _, b in pairs]
     result = {
-        "schema": "sight-bench/1", "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "schema": "sight-bench/2", "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "opencv": cv2.__version__, "numpy": np.__version__, "python": platform.python_version(),
         "platform": platform.platform(terse=True), "processors": os.cpu_count(), "gpu": gpu, "gpu_note": why,
         "pictures": "real" if args.frames else "generated", "line_in_use": line, "rows": rows,
-        "crossover_total": crossover(rows, "total"), "crossover_warm": crossover(rows, "warm_compare")}
-    print(table(rows))
-    if gpu:
+        "checks": checks, "checks_line_in_use": check_line,
+        "crossover_total": crossover(rows, "total"), "crossover_warm": crossover(rows, "warm_compare"),
+        "checks_crossover_total": crossover(checks, "total"), "checks_crossover_warm": crossover(checks, "warm_compare")}
+    for title, got, prefix, limit in (("Comparing two pictures", rows, "", line),
+                                      ("Checking one picture", checks, "checks_", check_line)):
+        print(f"\n{title}\n{table(got)}")
+        if not gpu:
+            continue
         for key, label in (("crossover_total", "a whole worker run"), ("crossover_warm", "a worker that stays open")):
-            at = result[key]
+            at = result[prefix + key]
             print(f"The card is faster for {label} " + (
                 "at no size measured." if at is None else "at every size measured." if at == 0
                 else f"from about {at:,} pixels."))
-        print(f"The line in use is {line:,} pixels.")
-    else:
+        print(f"The line in use is {limit:,} pixels.")
+        if any(r["gpu"] and r["gpu"].get("same_answers") is False for r in got):
+            print("WARNING: the card and the CPU gave different answers. Do not move the line.")
+    if not gpu:
         print(f"No card was timed: {why}")
     if args.accuracy:
         result["accuracy"] = accuracy(args.accuracy)

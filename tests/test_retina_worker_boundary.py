@@ -50,8 +50,8 @@ _HOST_PAYLOAD_RETINA_FILES = frozenset({
     # The render check, run by its own Python outside Houdini (ADR-0002, 2026-12-22).
     "retina/worker_entrypoint.py", "retina/firefly_scan.py", "retina/frame_reader.py",
     "retina/fireflies_cuda.py", "retina/backend_cuda.py",
-    # Sight's picture comparison, run by the same Python (docs/SIGHT.md).
-    "retina/change_scan.py", "retina/change_cuda.py",
+    # Sight's picture comparison and checks, run by the same Python (docs/SIGHT.md).
+    "retina/change_scan.py", "retina/change_cuda.py", "retina/picture_checks.py", "retina/picture_cuda.py",
 })
 
 _STDLIB = frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names)

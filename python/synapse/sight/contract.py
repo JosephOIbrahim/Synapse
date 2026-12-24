@@ -83,3 +83,21 @@ class SightNote:
     lines: tuple = ()
     picture: str = ""
     timing: dict = field(default_factory=dict)
+
+
+# -- checks on one picture, and on the scene it shows ------------------------------
+
+OK = "ok"
+FAULT = "fault"
+UNSURE = "unsure"            # could not tell, or it may be meant. Never read as OK
+ANSWERS = (OK, FAULT, UNSURE)
+
+
+@dataclass(frozen=True)
+class Check:
+    """One question about a picture or its scene. ``facts`` holds the numbers and scene
+    names its line is written from; ``words.check_lines`` writes it."""
+
+    name: str                         # retina.picture_checks.CHECKS, or framing.CHECKS
+    answer: str
+    facts: dict = field(default_factory=dict)

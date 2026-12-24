@@ -216,7 +216,7 @@ def folder(tmp_path):
 
 
 def test_the_worker_runs_these_ops_and_no_others():
-    assert we.ALLOWED_OPS | we.SIGHT_OPS == {"fireflies", "change", "hello"}
+    assert we.ALLOWED_OPS | we.SIGHT_OPS == {"fireflies", "change", "check", "hello"}
     assert we.CHECK_NAMES == rw.CHECK_NAMES and set(we.CHECK_NAMES) == we.ALLOWED_OPS | we.SIGHT_OPS
 
 
@@ -274,7 +274,41 @@ def test_the_picture_cannot_be_a_hard_link_a_folder_or_an_input(folder):
 def test_the_worker_loads_the_comparison_only_when_asked():
     tree = ast.parse((ROOT / "retina" / "worker_entrypoint.py").read_bytes())
     top = {n.module for n in tree.body if isinstance(n, ast.ImportFrom)}
-    assert not {"retina.change_scan", "retina.change_cuda"} & top
+    assert not {"retina.change_scan", "retina.change_cuda", "retina.picture_checks"} & top
+
+
+@pytest.mark.parametrize("fields, code", [
+    ({"look_at": "a.exr"}, "bad_request"), ({"look_at": None}, "bad_request"), ({"mode": "film"}, "bad_request"),
+    ({"subject": [0, 0, 1]}, "bad_request"), ({"subject": [0, 0, 2, 1]}, "bad_request"),
+    ({"subject": [.5, 0, .4, 1]}, "bad_request"), ({"subject": [True, 0, 1, 1]}, "bad_request"), ({"roots": []}, "bad_request"),
+])
+def test_bad_check_requests_are_refused(folder, fields, code):
+    inside = {"op": "check", "look_at": str(folder / "in" / "a.exr"), "mode": "render", "subject": None}
+    got = request(folder, **{**inside, **fields})
+    assert (got["status"], got["code"], got["pass"]) == ("refused", code, None) and "look" not in got
+    dots = str(folder / "in" / ".." / "out" / "a.exr")
+    assert request(folder, **{**inside, "look_at": dots})["code"] == "outside_roots"
+
+
+LOOK = {"why": "", "ran_on": "cpu", "checks": [{"name": "dark", "answer": "ok", "top": .5}]}
+
+
+@pytest.mark.parametrize("look", [
+    None, {**LOOK, "checks": []}, {**LOOK, "why": "x"}, {**LOOK, "ran_on": "tpu"},
+    {**LOOK, "checks": [{"name": "taste", "answer": "ok"}]}, {**LOOK, "checks": [{"name": "dark", "answer": "fine"}]},
+    {**LOOK, "checks": [{"name": "bright", "answer": "fault"}]},
+    {**LOOK, "checks": [{"name": "dark", "answer": "ok", "top": "<b>"}]},
+])
+def test_a_damaged_look_is_not_used(look):
+    assert rw._bad_look(LOOK) is None and rw._bad_look(look)
+
+
+def test_a_check_without_a_worker_says_so(monkeypatch, tmp_path):
+    monkeypatch.delenv(ENV, raising=False)
+    (check,) = off_main(rw.run_check, str(tmp_path / "a.exr"), roots=[str(tmp_path)], mode="render")
+    assert (check.name, check.answer) == ("picture", contract.UNSURE) and "OpenCV" in check.facts["why"]
+    with pytest.raises(rw.MainThreadRefused):
+        rw.run_check("a.exr", roots=["."], mode="render")
 
 
 # ------------------------------------------------------------------ the real worker
@@ -399,3 +433,16 @@ def test_hello_from_a_python_without_opencv_says_what_is_missing(stand_in, tmp_p
         pytest.skip("this Python has OpenCV")
     got = off_main(rw.run_hello, exe_for(sys.executable, tmp_path), 60)
     assert got["ok"] is False and "OpenCV" in got["why"]
+
+
+@real
+def test_the_real_worker_checks_one_picture(pictures, monkeypatch):
+    monkeypatch.setenv(ENV, _REAL)
+    look = lambda name, mode, **k: {c.name: c for c in off_main(  # noqa: E731
+        rw.run_check, str(pictures / name), roots=[str(pictures)], mode=mode, timeout=60, **k)}
+    got = look("b.png", "viewport", subject=(.7, .1, .9, .3))
+    assert {n: c.answer for n, c in got.items()} == dict.fromkeys(("empty", "dark", "bright", "subject"), "ok")
+    assert look("b.png", "viewport", subject=(.3, .7, .6, .95))["subject"].answer == "fault"
+    assert "noise" in look("b_crop.exr", "render")
+    (gone,) = look("none.png", "viewport").values()
+    assert gone.name == "picture" and "no longer there" in gone.facts["why"]

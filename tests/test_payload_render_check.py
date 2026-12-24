@@ -27,6 +27,7 @@ RENDER_CHECK = {
     "retina/worker_entrypoint.py", "retina/firefly_scan.py", "retina/frame_reader.py",
     "retina/fireflies_cuda.py", "retina/backend_cuda.py",
     "retina/change_scan.py", "retina/change_cuda.py",
+    "retina/picture_checks.py", "retina/picture_cuda.py",
 }
 # A path part that belongs to OpenCV, OpenImageIO, NVIDIA or a model runtime.
 _PACKAGE = re.compile(

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 
-from .contract import CHANGED, NOT_LOOKED, RECEIPT_LINES, UNCHANGED, Finding
+from .contract import CHANGED, FAULT, NOT_LOOKED, OK, RECEIPT_LINES, UNCHANGED, Finding
 
 VIEWPORT = "In the viewport, not a render"
 MAY_NOT_SHOW = "The viewer may not show what was changed."
@@ -119,3 +119,132 @@ def _why(finding) -> str:
 def _one_line(text) -> str:
     text = " ".join(str(text or "").split())
     return text if len(text) <= CLIP else text[:CLIP - 1] + "…"
+
+
+# -- checks on one picture and its scene -------------------------------------------
+
+LINE = 160
+#: A fault first, then what could not be told; within each, the most useful first.
+_ORDER = ("camera", "picture", "clipping", "in_view", "empty", "subject", "dark", "bright", "noise", "materials", "lights")
+
+
+def check_lines(checks, *, where: str = "the picture", limit: int = RECEIPT_LINES) -> tuple:
+    """One line per ``Check`` that is not OK, most useful first; one line that says what
+    was checked when all are. () for none. ``where`` is "the render" or "the viewport"."""
+    checks = tuple(checks)
+    bad = [c for c in checks if c.answer != OK]
+    if not bad:
+        return ("Checked %s: %s." % (where, _all_well(checks)),) if checks else ()
+    names = {c.name for c in bad if c.answer == FAULT}
+    # One cause, one line: a picture with nothing in it is not also dark and bare.
+    if names & {"clipping", "in_view", "empty"}:
+        bad = [c for c in bad if c.name != "subject"]
+    if "empty" in names and "dark" in names:
+        bad = [c for c in bad if c.name != "empty"]
+    bad.sort(key=lambda c: (c.answer != FAULT, _ORDER.index(c.name) if c.name in _ORDER else len(_ORDER)))
+    lines = [_fit(_check_line(c, where)) for c in bad]
+    if len(lines) > limit:
+        left = len(lines) - limit + 1
+        lines = lines[:limit - 1] + ["%d more things to look at in %s." % (left, where)]
+    return tuple(lines)
+
+
+def _all_well(checks) -> str:
+    names = {c.name for c in checks}
+    says = []
+    seen = next((c.facts.get("object") for c in checks if c.name in ("in_view", "clipping")), "")
+    if "in_view" in names:
+        says.append("%s is in the camera's view" % (_short(seen) if seen else "the camera sees something"))
+    if "in_view" in names and not seen:
+        says[-1] = "the camera sees something"
+    if "empty" in names:
+        says.append("it is not empty")
+    if {"dark", "bright"} <= names:
+        says.append("not too dark or blown out")
+    if "noise" in names:
+        says.append("not noisy")
+    return ", ".join(says) or "nothing stood out"
+
+
+def _check_line(check, where) -> str:
+    facts, sure = check.facts, check.answer == FAULT
+    why = _one_line(facts.get("why"))
+    if check.name == "picture":
+        return "%s was not checked: %s." % (_capital(where), why.rstrip(". ") or "no reason was given")
+    if why:
+        return "Could not tell what the camera sees: %s." % why
+    camera, thing = _short(facts.get("camera")), _short(facts.get("object"))
+    if check.name == "camera":
+        return "There is no camera at %s." % camera if facts.get("camera") else "No camera is set."
+    if check.name in ("in_view", "clipping"):
+        return _view_line(facts, sure, camera, thing)
+    if check.name == "empty":
+        return ("Nothing can be seen in %s but a plain background." if sure
+                else "Could not tell if %s shows anything but background.") % where
+    if check.name == "subject":
+        return ("Nothing stands out in %s where the subject should be." if sure
+                else "Could not tell if the subject shows in %s.") % where
+    if check.name == "dark":
+        return ("%s is too dark to make anything out." if sure
+                else "%s is very dark. That may be meant.") % _capital(where)
+    if check.name == "bright":
+        return "%s of %s is blown out to white%s." % (_capital(_share(facts["share"])), where,
+                                                      "" if sure else ", which may be meant")
+    if check.name == "noise":
+        if sure:
+            return "%s is noisy over %s of its lit parts." % (_capital(where), _share(facts["share"]))
+        return "Could not tell if %s is noisy%s." % (where, " or has a fine texture" if facts["share"] else
+                                                     ": too little of it is lit")
+    if check.name == "lights":
+        if not facts["count"]:
+            return "There is no light in the scene."
+        return "%s still at default brightness, which may be meant." % (
+            "The light is" if facts["count"] == 1 else "All %d lights are" % facts["count"])
+    if check.name == "materials":
+        if sure:
+            return "%s material." % ("The only object has no" if facts["count"] == 1
+                                        else "None of the %d objects has a" % facts["count"])
+        return "%d of %d objects have no material, such as %s." % (facts["bare"], facts["count"], thing)
+    return "Something may be wrong with %s: %s." % (where, check.name)
+
+
+def _view_line(facts, sure, camera, thing) -> str:
+    where = facts.get("where")
+    if where is None:
+        return ("There is nothing in the scene for %s to see." % camera if not facts["count"]
+                else "%s sees none of the %d objects in the scene." % (camera, facts["count"]))
+    if where == "nothing":
+        return "%s has nothing in it that %s could see." % (thing, camera)
+    also = " %d more too." % facts["more"] if facts.get("more") else ""
+    part = "" if where in ("too_near", "too_far") else "part of " if sure else "maybe part of "
+    if where in ("too_near", "cut_near", "too_far", "cut_far"):
+        near = where.endswith("near")
+        return "%s cuts away %s%s: it is %s to %s away and %s clipping is at %s.%s" % (
+            camera, part, thing, _number(facts["nearest"]), _number(facts["farthest"]),
+            "near" if near else "far", _number(facts["near" if near else "far"]), also)
+    if where == "behind":
+        return "%s is behind %s." % (thing, camera)
+    sides = " and ".join(facts.get("sides") or ()) or "side"
+    if where == "outside":
+        return "%s is out of view of %s, past the %s edge." % (thing, camera, sides)
+    if len(facts.get("sides") or ()) == 4:
+        return "%s fills more than the whole view of %s." % (thing, camera)
+    return "%s %s cut off at the %s of the view of %s." % (thing, "is" if sure else "may be", sides, camera)
+
+
+def _number(value) -> str:
+    return "%.3g" % value
+
+
+def _capital(text) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _short(path, room: int = 44) -> str:
+    """A scene path that fits a line: its end is what tells two apart."""
+    text = _one_line(path)
+    return text if len(text) <= room else "…" + text[-(room - 1):]
+
+
+def _fit(line) -> str:
+    return line if len(line) <= LINE else line[:LINE - 1] + "…"

@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
+from synapse.sight import contract  # noqa: E402
 from synapse.sight.contract import (  # noqa: E402
     CHANGED, NOT_LOOKED, RECEIPT_LINES, UNCHANGED, UNCLEAR, Finding, Region)
 from synapse.sight.words import position, render_lines, viewport_lines  # noqa: E402
@@ -107,3 +108,23 @@ def test_positions():
 
 def test_a_name_with_a_line_break_stays_on_its_line():
     assert "\n" not in viewport_lines(changed(region(name="/World/a\n### b")))[0]
+
+
+def _check(name, answer="fault", **facts):
+    return contract.Check(name, answer, facts)
+
+
+def test_checks_become_one_plain_line_each():
+    from synapse.sight.words import LINE, check_lines
+
+    assert check_lines(()) == ()
+    (fine,) = check_lines([_check(n, "ok") for n in ("empty", "dark", "bright", "noise")], where="the render")
+    assert fine == "Checked the render: it is not empty, not too dark or blown out, not noisy."
+    assert check_lines([_check("picture", "unsure", why="the picture is too large")]) == (
+        "The picture was not checked: the picture is too large.",)
+    dark = check_lines([_check("empty"), _check("dark"), _check("subject")], where="the render")
+    assert dark == ("The render is too dark to make anything out.",)
+    many = check_lines([_check("camera"), _check("dark"), _check("bright", share=.4), _check("noise", share=.5),
+                        _check("lights", count=0)], limit=3)
+    assert len(many) == 3 and many[0] == "No camera is set." and many[-1].startswith("3 more")
+    assert all(len(line) <= LINE and "\n" not in line for line in many)

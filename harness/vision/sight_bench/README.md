@@ -1,9 +1,9 @@
 # Sight bench
 
-Times the picture comparison (docs/SIGHT.md) on the CPU and on the graphics card.
+Times the picture comparison and the picture checks (docs/SIGHT.md) on the CPU and on the graphics card.
 
 ```
-python bench.py                       # generated pictures: 960x540, 1920x1080, 3840x2160
+python bench.py                       # generated pictures: 960x540 up to 7680x4320
 python bench.py --frames D:/renders   # your own EXRs, paired by size
 python bench.py --accuracy 100        # also: known changes, and 100 noise-only pairs of each kind
 ```
@@ -28,8 +28,11 @@ All times are milliseconds, the median of `--repeat` runs (3).
 
 `first` on the card less `warm_compare` on the card is about what CUDA costs to start.
 
-The crossover on `total` is where `MIN_PIXELS` in `retina/change_cuda.py` belongs. It is
-2,000,000 now, which is an estimate.
+The crossover on `total` is where `MIN_PIXELS` belongs: in `retina/change_cuda.py` for the
+comparison (2,000,000 now) and in `retina/picture_cuda.py` for the checks (8,000,000 now).
+Both are estimates. If the card is faster at no size, it stays off for that job.
+
+In the table of the checks, `warm_compare` is the whole check, warm.
 
 ## Not measured yet
 

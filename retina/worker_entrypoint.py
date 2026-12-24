@@ -42,7 +42,7 @@ Rules:
   request that cannot be parsed still gets a result, because the result path comes
   from argv, not from the request. Exit status 0 means a result was written.
 
-Sight's two ops (docs/SIGHT.md) use the same envelope with other request fields:
+Sight's three ops (docs/SIGHT.md) use the same envelope with other request fields:
 
 * ``change`` compares pictures. Request: ``{"before": [<abs path>, ...], "after":
   [...], "mode": "viewport"|"render", "picture": <abs .png path or "">, "roots"}``;
@@ -52,10 +52,14 @@ Sight's two ops (docs/SIGHT.md) use the same envelope with other request fields:
   mask's link checks, all before any picture is read. The result carries ``finding``,
   the fields of ``synapse.sight.contract.Finding`` plus ``why_cpu``, ``noise`` and
   ``excluded_pixels``.
+* ``check`` looks at one picture. Request: ``{"look_at": <abs path>, "mode":
+  "viewport"|"render", "subject": [x0, y0, x1, y1] or null, "roots"}``; it writes no
+  file. The result carries ``look``, what ``retina.picture_checks.look`` returns.
 * ``hello`` takes no path. It loads OpenCV, NumPy and OpenImageIO and the result
   carries ``hello``: their versions, and whether a graphics card can be used.
 
-Their ``pass`` is True when the op could answer, else None. Neither judges quality.
+Their ``pass`` is True when the op could answer, else None. None of them passes or fails
+a picture: ``look`` holds one answer per question, for the artist to weigh.
 
 Imports nothing from ``synapse`` and never ``hou``. The frame reader and the scan
 (which need OpenImageIO, numpy and cv2) are imported inside the operation, so a
@@ -82,16 +86,18 @@ PROTOCOL = "synapse.retina.worker/1"
 ALLOWED_OPS = frozenset({"fireflies"})
 
 #: Sight's operations (docs/SIGHT.md): they compare or report, and judge nothing.
-SIGHT_OPS = frozenset({"change", "hello"})
+SIGHT_OPS = frozenset({"change", "check", "hello"})
 
 #: Mask policies a request may name. The path itself is always computed here.
 MASK_POLICIES = frozenset({"beside_frame", "none"})
 
 #: Name of the check each op produces (``retina.firefly_scan.firefly_check``'s).
-CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "hello": "worker_hello"}
+CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "check": "picture_check",
+               "hello": "worker_hello"}
 
 #: What an op's event says it is about.
-_CLAIMS = {"change": "comparison of two pictures", "hello": "check of the worker's Python"}
+_CLAIMS = {"change": "comparison of two pictures", "check": "check of one picture",
+           "hello": "check of the worker's Python"}
 
 #: Most pictures per end of a ``change`` request.
 MAX_PICTURES = 4
@@ -296,6 +302,27 @@ def _run_fireflies(product: str, subimage: int, mask: str) -> Tuple[Dict[str, An
     return firefly_check(result), result.get("mask_path")
 
 
+def _validate_check(req: Dict[str, Any]) -> Tuple[str, str, Optional[List[float]]]:
+    """Check a ``check`` request; return ``(picture, mode, subject box)``."""
+    norm_roots = _roots(req)
+    path = req.get("look_at")
+    if not isinstance(path, str) or not os.path.isabs(path) or not path.lower().endswith((".exr", ".png")):
+        raise Refusal("bad_request", f"picture {path!r} is not an absolute .exr or .png path")
+    real = os.path.realpath(path)
+    if not any(_inside(os.path.normcase(real), r) for r in norm_roots):
+        raise Refusal("outside_roots", f"picture {path!r} resolves to {real!r}, outside the declared roots")
+    mode = req.get("mode")
+    if not isinstance(mode, str) or mode not in CHANGE_MODES:
+        raise Refusal("bad_request", f"mode {mode!r} is not one of {sorted(CHANGE_MODES)}")
+    box = req.get("subject")
+    if box is not None and not (
+            isinstance(box, list) and len(box) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in box)
+            and box[0] <= box[2] and box[1] <= box[3]):
+        raise Refusal("bad_request", f"subject {box!r} is not a box of fractions")
+    return real, mode, box
+
+
 def _validate_change(req: Dict[str, Any]) -> Tuple[List[str], List[str], str, str]:
     """Check a ``change`` request; return ``(before, after, mode, picture)``, the paths
     resolved. Everything is judged before any picture is read."""
@@ -462,6 +489,18 @@ def _run_change(before: List[str], after: List[str], mode: str, picture: str) ->
     return finding
 
 
+def _run_check(path: str, mode: str, subject: Optional[List[float]]) -> Dict[str, Any]:
+    from retina.firefly_scan import require_cv2, require_numpy
+    from retina.picture_checks import look
+
+    np, cv2 = require_numpy(), require_cv2()
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
+    png = path.lower().endswith(".png")
+    picture = _read_png(np, cv2, path) if png else _read_exr(np, path)
+    return look(picture, mode=mode, subject=subject, display=png or mode == "viewport")
+
+
 def _device_name(cv2: Any) -> str:
     """The card's name, or "". Python's cv2 has no call for it; OpenCV prints it, so the
     print is caught."""
@@ -510,6 +549,11 @@ def _handle_sight(req: Dict[str, Any]) -> Dict[str, Any]:
         hello = _run_hello()
         check = make_check(CHECK_NAMES[op], True, "OpenCV, NumPy and OpenImageIO load")
         return {**_envelope(req, "ok", None, check, None, None), "hello": hello}
+    if op == "check":
+        look = _run_check(*_validate_check(req))
+        check = make_check(CHECK_NAMES[op], None if look["why"] else True,
+                           f"inconclusive: {look['why']}" if look["why"] else f"answered {len(look['checks'])} questions")
+        return {**_envelope(req, "ok", None, check, None, None), "look": look}
     finding = _run_change(*_validate_change(req))
     clear = finding["status"] != "unclear"
     check = make_check(CHECK_NAMES[op], True if clear else None,
@@ -608,6 +652,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                                f"inconclusive: result not serialisable: {exc}")
             result.pop("finding", None)
             result.pop("hello", None)
+            result.pop("look", None)
             write_result({**result, "status": "error", "code": "exception", "pass": None,
                           "reason": check["detail"], "check": check, "mask_path": None,
                           "event": make_event(tier=1, claim=result["event"]["claim"],

@@ -46,8 +46,8 @@ Returned dict (also the shape of an adapter-side inconclusive)::
      "mask_path": <str or None>,
      "worker": {"python", "returncode", "elapsed_s", "stderr_tail"}}
 
-Sight's two ops (docs/SIGHT.md) have their own functions: :func:`run_change` returns a
-``synapse.sight.contract.Finding`` and :func:`run_hello` a small dict. Every problem
+Sight's three ops (docs/SIGHT.md) have their own functions: :func:`run_change` returns a
+``synapse.sight.contract.Finding``, :func:`run_check` a tuple of its ``Check`` and :func:`run_hello` a small dict. Every problem
 with the worker, its result or the arguments becomes an answer in plain words there;
 only a call on the main thread raises.
 
@@ -89,7 +89,8 @@ CHANGE_TIMEOUT_S = 10.0
 HELLO_TIMEOUT_S = 20.0
 
 #: Check names per op; must match the worker's ``CHECK_NAMES``.
-CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "hello": "worker_hello"}
+CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "check": "picture_check",
+               "hello": "worker_hello"}
 
 _STDOUT_LIMIT = 64 * 1024
 _STDERR_LIMIT = 64 * 1024
@@ -281,6 +282,23 @@ def _bad_finding(finding: Any, picture: str) -> Optional[str]:
     return None
 
 
+def _bad_look(look: Any) -> Optional[str]:
+    if not isinstance(look, dict) or not isinstance(look.get("why"), str) or look.get("ran_on") not in ("cpu", "gpu"):
+        return "result has no usable look"
+    checks = look.get("checks")
+    if not isinstance(checks, list) or len(checks) > 8 or bool(checks) == bool(look["why"]):
+        return "look has answers exactly when it has no reason, and this one does not"
+    for check in checks:
+        if not isinstance(check, dict) or check.get("answer") not in ("ok", "fault", "unsure") \
+                or check.get("name") not in ("empty", "dark", "bright", "noise", "subject"):
+            return "look has an answer this host does not know"
+        if not all(_number(v, 0, 1e9) for k, v in check.items() if k not in ("name", "answer")):
+            return f"look has a bad number for {check['name']}"
+        if check["name"] in ("bright", "noise") and not _number(check.get("share"), 0, 1):
+            return f"look has no share for {check['name']}"
+    return None
+
+
 def _bad_hello(hello: Any) -> Optional[str]:
     if not isinstance(hello, dict):
         return "result has no hello"
@@ -457,11 +475,13 @@ def _exchange(op: str, fields: Dict[str, Any], python: str, timeout: float,
             why = _bad_finding(raw.get("finding"), fields.get("picture", ""))
         if why is None and op == "hello" and raw["status"] == "ok":
             why = _bad_hello(raw.get("hello"))
+        if why is None and op == "check" and raw["status"] == "ok":
+            why = _bad_look(raw.get("look"))
         if why is not None:
             return done(_inconclusive(request_id, op, "bad_result", why, worker))
         result = {key: raw[key] for key in _RESULT_KEYS}
-        for extra in ("finding", "hello"):
-            if op in ("change", "hello") and extra in raw:
+        for extra in ("finding", "hello", "look"):
+            if op in ("change", "hello", "check") and extra in raw:
                 result[extra] = raw[extra]
         result["worker"] = worker
         return done(result)
@@ -512,18 +532,18 @@ def run_fireflies(product: str, *, roots: Sequence[str], subimage: int = 0,
 #: in front. The exact cause goes to the log.
 _PLAIN = {
     "not_configured": "no Python with OpenCV is set up, or its python.exe is not where it was",
-    "entrypoint_missing": "a SYNAPSE file is missing, so the pictures could not be compared",
+    "entrypoint_missing": "a SYNAPSE file is missing, so pictures cannot be looked at",
     "request_failed": "SYNAPSE could not write to its temporary folder",
     "launch_failed": "the Python with OpenCV did not start",
-    "timeout": "comparing the pictures took too long, so it was stopped",
-    "unavailable": "OpenCV, NumPy or OpenImageIO is missing from the Python that compares pictures",
+    "timeout": "looking at the picture took too long, so it was stopped",
+    "unavailable": "OpenCV, NumPy or OpenImageIO is missing from the Python that looks at pictures",
     "not_found": "one of the pictures is no longer there",
     "unreadable": "one of the pictures could not be read",
-    "too_large": "the picture is too large to compare",
+    "too_large": "the picture is too large",
     "outside_roots": "a picture was outside the folders SYNAPSE may read",
     "unsafe_picture_path": "the comparison picture could not be saved safely",
 }
-_PLAIN_OTHER = "the comparison stopped because of a problem"
+_PLAIN_OTHER = "looking at the picture stopped because of a problem"
 
 
 def _plain(result: Dict[str, Any]) -> str:
@@ -574,6 +594,41 @@ def run_change(before: Sequence[str], after: Sequence[str], *, roots: Sequence[s
         return Finding(UNCLEAR, _PLAIN_OTHER)
 
 
+def run_check(picture: str, *, roots: Sequence[str], mode: str, subject: Optional[Sequence[float]] = None,
+              timeout: float = CHANGE_TIMEOUT_S) -> tuple:
+    """Check one picture in the worker; return a tuple of ``synapse.sight.contract.Check``.
+
+    ``picture`` is a .png or .exr inside ``roots``. ``subject`` is where the scene says the
+    subject is (``synapse.sight.framing.subject_box``), or None. Any problem gives one
+    unsure Check named "picture" with the reason in plain words. Raises only
+    :class:`MainThreadRefused`, on the main thread."""
+    _refuse_main_thread()
+    from synapse.sight.contract import UNSURE, Check
+
+    def unsure(why: str) -> tuple:
+        return (Check("picture", UNSURE, {"why": why}),)
+
+    try:
+        if not _number(timeout, 1e-3, 3600):
+            raise ValueError(f"timeout {timeout!r}")
+        if isinstance(roots, (str, bytes)):
+            raise TypeError("roots is a list")
+        fields = {"look_at": os.path.abspath(os.fspath(picture)), "mode": mode,
+                  "roots": [os.path.abspath(os.fspath(r)) for r in roots],
+                  "subject": [float(v) for v in subject] if subject is not None else None}
+        result = _exchange("check", fields, configured_python(), float(timeout))
+        if result["status"] != "ok":
+            return unsure(_plain(result))
+        look = result["look"]
+        if look["why"]:
+            return unsure(look["why"])
+        return tuple(Check(c["name"], c["answer"], {k: v for k, v in c.items() if k not in ("name", "answer")})
+                     for c in look["checks"])
+    except Exception:  # noqa: BLE001 - sight never raises into its caller
+        logger.warning("sight could not check the picture", exc_info=True)
+        return unsure("the check stopped because of a problem")
+
+
 def run_hello(python: str, timeout: float = HELLO_TIMEOUT_S) -> Dict[str, Any]:
     """Start ``python`` once and ask what it has: ``{"ok", "why", "opencv", "gpu", "gpu_name"}``.
 
@@ -611,5 +666,6 @@ __all__ = [
     "run_fireflies",
     "configured_python",
     "run_change",
+    "run_check",
     "run_hello",
 ]
