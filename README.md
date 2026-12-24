@@ -137,6 +137,8 @@ flowchart TD
     accDescr: You type a line. SYNAPSE reads it first. A request it knows, such as a scene report, it does itself, and asks you first when it is unsure or risky. Anything else goes to the model, and SYNAPSE checks each tool the model picks. A permitted tool builds nodes in your scene. A refused tool does not run, and you see the reason. You inspect and edit the result in Houdini.
     U["You type"] --> R["SYNAPSE<br/>reads it"]
     R -->|"a request it knows"| T["Done in<br/>your scene"]
+    R -->|"unsure or risky"| Q["Asks you<br/>first"]
+    Q -->|"your yes"| T
     R -->|"anything else"| M["Model picks<br/>a tool"]
     M --> P["SYNAPSE<br/>checks"]
     P -->|"allowed"| T
@@ -144,7 +146,7 @@ flowchart TD
     T --> I["You edit"]
     classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
     classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
-    class R,P,T,X synapse
+    class R,P,Q,T,X synapse
     linkStyle default stroke:#808080,stroke-width:2px
 ```
 
