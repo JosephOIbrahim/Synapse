@@ -297,7 +297,7 @@ def test_the_library_is_read_when_the_question_is_asked_from_inside(read, tmp_pa
 
 
 def test_a_sound_material_raises_nothing_but_is_not_called_right(read, tmp_path):
-    tex = tmp_path / "c.exr"
+    tex = tmp_path / "c.png"
     tex.write_bytes(b"x")
     img = vop("img", "mtlximage", parms={"file": str(tex), "filecolorspace": "srgb_texture"})
     raw = vop("raw", "mtlximage", parms={"file": str(tex), "filecolorspace": "Raw"})
@@ -443,7 +443,7 @@ def test_inspecting_the_material_node_itself_gives_its_wiring_and_faults(read, t
 
 
 def _sound(tmp_path):
-    tex = tmp_path / "c.exr"
+    tex = tmp_path / "c.png"
     tex.write_bytes(b"x")
     img = vop("img", "mtlximage", parms={"file": str(tex), "filecolorspace": "srgb_texture"})
     std = vop("std", "mtlxstandard_surface", material=True).wire("base_color", img)
@@ -480,3 +480,23 @@ def test_inspecting_the_library_names_the_faults_in_its_materials(read, tmp_path
     assert any(line.startswith("copper/nrm_tex: wired straight into") for line in seen["shader_checks"])
     assert seen["shader_note"].startswith("Read 2 of 2 materials inside for faults: 4 found.")
     assert not any(line.startswith("m/") for line in seen["shader_checks"])
+
+
+def test_the_wiring_leaves_out_the_version_of_a_node_type(read):
+    """The local model read "mtlxnormalmap::2.0" as a normal map at scale 2."""
+    assert shader_read.node_lines([vop("nrm_map", "mtlxnormalmap::2.0")]) == ["nrm_map [mtlxnormalmap]"]
+    assert shader_read.node_lines([vop("a", "studio::skin::1.3.1")]) == ["a [studio::skin]"]
+
+
+@pytest.mark.parametrize("name,space,told", [
+    ("col.exr", "srgb_texture", True), ("sky.hdr", "srgb_texture", True),
+    ("col.png", "srgb_texture", False), ("col.exr", "Raw", False), ("col.exr", "", False)])
+def test_an_exr_read_as_srgb_is_worth_a_look_and_never_changed_unasked(name, space, told):
+    facts = _colour_facts("mtlximage", {"file": name, "filecolorspace": space}, "base_color")
+    assert bool(facts) is told
+    assert not any(shader_read.repairable(fact) for fact in facts)
+
+
+def test_a_healthy_material_low_in_a_printed_tree_is_said_to_be_checked(read, tmp_path):
+    result = read(scene(_sound(tmp_path)), root="/stage", max_depth=5)
+    assert shader_read.SOUND in result["search_note"]

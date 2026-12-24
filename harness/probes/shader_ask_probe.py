@@ -49,7 +49,7 @@ def build(fault):
 
     def texture(name):
         """A file of its own for each map: one file for all of them is a fault in itself."""
-        path = os.path.join(SCRATCH, "copper_%s.exr" % name).replace("\\", "/")
+        path = os.path.join(SCRATCH, "copper_%s.%s" % (name, "png" if name == "color" else "exr")).replace("\\", "/")
         open(path, "wb").close()
         return path
     library = hou.node("/stage").createNode("materiallibrary", "materiallibrary1")

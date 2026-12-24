@@ -110,7 +110,8 @@ def test_a_check_that_fails_after_the_change_does_not_hide_the_change(repair, mo
 
 @pytest.mark.parametrize("make,words", [
     (lambda: material("Raw"), "nothing wrong"),
-    (lambda: material(into="base_color"), "nothing wrong"),
+    (lambda: material(into="base_color"), "no single safe fix"),     # an .exr read as sRGB
+    (lambda: material("Raw", into="base_color"), "nothing wrong"),
     (lambda: material("Raw", into="normal"), "no single safe fix"),
     (lambda: material("`chs('../cs')`"), "nothing wrong"),
     (lambda: material(menu=("srgb_texture",)), "no setting"),

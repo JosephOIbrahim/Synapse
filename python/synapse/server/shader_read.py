@@ -52,6 +52,9 @@ _DISPLAY_ENCODED = re.compile(r"^(srgb$|srgb_|g22_|g18_|rec709_display)", re.IGN
 #: said about them; a float or vector signature is not converted.
 _COLOUR_READER = re.compile(
     r"^mtlx(image|tiledimage|hextiledimage|latlongimage|gltf_colorimage|triplanarprojection)$")
+#: Files that usually hold linear color. An sRGB reading of one is worth a look, not surely wrong.
+_LINEAR_FILE = re.compile(r"\.(exr|hdr)$", re.IGNORECASE)
+_VERSION = re.compile(r"::\d+(\.\d+)*$")
 _EIGHT_BIT = re.compile(r"\.(png|jpe?g|tga|bmp|gif)$", re.IGNORECASE)
 _COLOUR_SIGNATURE = ("", "default", "color3", "color4")
 
@@ -270,6 +273,16 @@ def not_raw(node: Any, ends_in: Iterable[str]) -> Tuple[List[str], str]:
     return [], ""
 
 
+def linear_file_read_as_srgb(node: Any) -> str:
+    """What was seen when an .exr or .hdr is read as display-encoded color, else ""."""
+    space = next((s for s in colour_spaces(node).values() if _DISPLAY_ENCODED.match(s)), "")
+    path = next((t for t in texture_paths(node) if _LINEAR_FILE.search(t)), "")
+    if not (space and path):
+        return ""
+    return "read as %s, but %s files usually hold linear color. Right only if it was saved as sRGB" % (
+        space, path[path.rindex("."):].lower())
+
+
 def repairable(fact: str) -> bool:
     """A fault with one safe fix (shader_repair)."""
     return fact == BYPASSED or fact.endswith(_SHOULD_BE_RAW)
@@ -314,6 +327,7 @@ def checks(children: Iterable[Any], disk: Optional[Disk]) -> List[Tuple[Any, str
             continue
         ends_in = _final_inputs(path, feeds)
         _parms, wrong = not_raw(node, ends_in)
+        wrong = wrong or linear_file_read_as_srgb(node)
         if wrong:
             found.append((node, wrong))
         if "normal" not in _type(node):
@@ -392,7 +406,8 @@ def node_lines(children: Iterable[Any]) -> List[str]:
 
 
 def _line(node: Any) -> str:
-    text = "%s [%s]" % (node.name(), node.type().name())
+    # Without the version: a small model reads "mtlxnormalmap::2.0" as a normal map at scale 2.
+    text = "%s [%s]" % (node.name(), _VERSION.sub("", str(node.type().name())))
     wires = ["%s: %s%s" % (name, source.name(), "" if out in ("out", "") else "." + out)
              for name, source, out in inputs(node)]
     if wires:

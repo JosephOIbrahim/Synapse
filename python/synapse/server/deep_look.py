@@ -192,7 +192,7 @@ class Look:
         """The reply's keys for this look, {} when the tree already shows all
         there was to read. ``search_note`` is written for the model to pass on;
         panel/model_reply.py never drops a key containing "note"."""
-        if not (self.deeper or self.stopped or self.find or self.checked or self.library
+        if not (self.deeper or self.stopped or self.find or self.checked or self.library or self.materials
                 or self.outside_filter or self._disk.unchecked or not listed_all):
             return {}
         if self.stopped or not listed_all:

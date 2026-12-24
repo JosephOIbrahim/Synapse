@@ -32,7 +32,7 @@ has run on stand-in scenes only. The draft release note is [docs/releases/v5.107
   it did not reach.
 - **Materials.** With a material open, SYNAPSE gets its wiring: which node feeds which input. It also reports
   faults Houdini does not flag: a missing texture file, a data map read as sRGB (or left on automatic
-  in an 8-bit file), a normal map with no normal
+  in an 8-bit file), an .exr or .hdr read as sRGB, a normal map with no normal
   map node, a bypassed node in the chain, and nodes that never reach the output. Reading the library is enough
   to learn that a material in it is broken, and a material with no fault found is said to have none.
 - **Fix it.** Ask for the fix and SYNAPSE sets a data map to that node's raw setting, or switches a bypassed
