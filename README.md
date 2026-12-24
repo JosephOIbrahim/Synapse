@@ -288,13 +288,13 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **It reads every level.** Networks inside networks are read, locked assets included. With a material open, SYNAPSE sees its wiring and names faults such as a data map read as sRGB.
 
-**Put these in a subnet.** Select nodes and ask. They move in one undo step, without the model, and every wire is checked. A material's own nodes stay out, because Houdini would drop the material.
+**Put these in a subnet.** Select nodes and ask. They move in one undo step, without the model, and every wire is checked. If a material comes from one of them, nothing moves, because Houdini would drop the material. Leave that node out and ask again; its images and math nodes can move.
 
 **It holds before undoing a decision.** When a model's change goes against something you saved, SYNAPSE shows what was decided and why, and waits for your yes.
 
 **It can still misread new wording.** In our last unread test it understood 85 of 120 requests, short of our target of 102.
 
-**A local model can say it made a change when it didn't.** SYNAPSE puts a "Check:" line under the reply. Trust that line and your scene. [All limits](docs/releases/v5.107.0.md#limits).
+**A local model can say it made a change when it didn't.** SYNAPSE puts a "Check:" line under most such replies, but not all of them. Look at your scene before you rely on a reply. [All limits](docs/releases/v5.107.0.md#limits).
 
 [What's new](docs/releases/v5.107.0.md) · [Earlier releases](docs/whats-new.md)
 
