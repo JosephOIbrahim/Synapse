@@ -829,7 +829,7 @@ def test_short_pane_keeps_a_reply_readable_under_a_receipt(make_panel, scale, wi
     line = panel._chat.fontMetrics().height()
     preferred, at_rest = panel._input._user_h, panel._input.height()
     panel._receipt_stamp.setText("1 made")
-    panel._receipt_source.setText("Checked against this turn's calls and the scene")
+    panel._receipt_source.setText("Edits read back from the scene, not the reply's words")
     panel._receipt_stamp.show()
     panel._receipt_source.show()
     panel._show_turn_receipt(1)

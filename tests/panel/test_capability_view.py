@@ -129,9 +129,9 @@ def test_readback_budget_never_calls_unreached_work_a_difference():
 def test_turn_row_by_state_and_never_verified():
     text, tone, _ = cv.turn_row(_record(made=["/stage/key"], changed=["/stage/key", "/stage/fill"]),
                                 {"missing": [], "differs": [], "not_compared": 0})
-    assert text == "1 made, 1 changed · Checked against this turn's calls and the scene" and tone == "ok"
+    assert text == "1 made, 1 changed · Edits read back from the scene, not the reply's words" and tone == "ok"
     text, tone, _ = cv.turn_row(_record(state="unchanged"))
-    assert text == "SYNAPSE made no changes this turn · Checked against this turn's calls"
+    assert text == "SYNAPSE made no changes this turn · Counted from the tool calls, not the reply's words"
     assert tone == "muted"
     text, tone, rows = cv.turn_row(_record(state="failed", failed=[
         {"tool": "houdini_create_node", "node": "/stage", "why": "unknown node type 'lite'"},
@@ -140,7 +140,7 @@ def test_turn_row_by_state_and_never_verified():
     assert rows == [("/stage/key", "Setting parameters on /stage/key failed: no parm 'energy'")]
     text, tone, _ = cv.turn_row(_record(state="stopped", stop_reason="rounds_cap", made=["/a"]))
     assert text == ("Stopped at the round limit · 1 made before the stop · the request is "
-                    "not finished · Checked against this turn's calls") and tone == "warn"
+                    "not finished · Counted from the tool calls, not the reply's words") and tone == "warn"
     assert cv.turn_row(_record(state="stopped", stop_reason="artist"))[0].startswith(
         "Stopped by you · the request is not finished")
     assert cv.turn_row(_record(state="stopped", stop_reason="zzz"))[0].startswith("Stopped ·")
@@ -175,11 +175,11 @@ def test_a_made_and_removed_turn_never_reads_no_changes():
     text, tone, rows = cv.turn_row(rec, {"missing": [], "differs": [], "not_compared": 0},
                                    credit=credit)
     assert text == ("SYNAPSE made and removed 1 node; the scene is as it was · "
-                    "Checked against this turn's calls and the scene")
+                    "Edits read back from the scene, not the reply's words")
     assert tone == "muted" and "no changes" not in text and rows == []
     assert cv.net_changes(rec) == 0
     # No calls given: the old line, unchanged.
-    assert cv.turn_row(rec)[0] == "SYNAPSE made no changes this turn · Checked against this turn's calls"
+    assert cv.turn_row(rec)[0] == "SYNAPSE made no changes this turn · Counted from the tool calls, not the reply's words"
 
 
 def test_an_unchanged_record_with_calls_it_does_not_follow_never_reads_no_changes():
@@ -188,7 +188,7 @@ def test_an_unchanged_record_with_calls_it_does_not_follow_never_reads_no_change
     text, tone, _ = cv.turn_row(_record(state="unchanged"),
                                 credit=_calls(("houdini_delete_node", '{"node": "/obj/old"}')))
     assert text == ("SYNAPSE ran 1 scene-changing call the check does not follow · "
-                    "Checked against this turn's calls") and tone == "muted"
+                    "Counted from the tool calls, not the reply's words") and tone == "muted"
     # Creates and deletes that do not pair up are not "made and removed".
     text, _, _ = cv.turn_row(_record(state="unchanged"), credit=_calls(
         ("houdini_create_node", '{"parent": "/obj", "name": "a"}'),
@@ -250,12 +250,12 @@ def test_a_parm_tried_twice_is_one_row_and_one_count():
     # Both sources speak of rows: one row, the scene's wording.
     assert rows == [("/obj/geo/sphere1", "rows set to 1, reads 3")]
     assert text == ("SYNAPSE's changes did not land as asked · 1 value not as set · "
-                    "Checked against this turn's calls and the scene") and tone == "warn"
+                    "Edits read back from the scene, not the reply's words") and tone == "warn"
     # Calls only (the scene half did not run): one row, the calls' wording.
     text, tone, rows = cv.turn_row(rec)
     assert rows == [("/obj/geo/sphere1", "rows asked 1, landed 3")]
     assert text == ("SYNAPSE's changes did not land as asked · 1 value landed differently · "
-                    "Checked against this turn's calls")
+                    "Counted from the tool calls, not the reply's words")
 
 
 def test_readback_compares_the_last_set_of_a_parm_only():
@@ -412,13 +412,13 @@ def test_receipt_carries_the_turn_check(monkeypatch):
         # what it was checked against sits on its own line.
         assert p._receipt_badge.text() == "1 CHANGE" and p._receipt_badge.isHidden()
         assert p._receipt_stamp.text() == "1 made"
-        assert p._receipt_source.text() == "Checked against this turn's calls and the scene"
+        assert p._receipt_source.text() == "Edits read back from the scene, not the reply's words"
         assert not p._receipt_source.isHidden()
         # The scene half failing falls back to the calls-only line.
         monkeypatch.setattr(hou, "node", lambda _p: 1 / 0, raising=False)
         p._fill_turn_receipt(credit, rec)
         assert p._receipt_stamp.text() == "1 made"
-        assert p._receipt_source.text() == "Checked against this turn's calls"
+        assert p._receipt_source.text() == "Counted from the tool calls, not the reply's words"
         # No check from the worker: dispatch log only.
         p._fill_turn_receipt([], None)
         assert not p._turn_receipt.isHidden() and p._receipt_badge.isHidden()
@@ -463,7 +463,7 @@ def test_a_net_zero_turn_shows_no_badge_and_keeps_the_history_note(monkeypatch):
         p._fill_turn_receipt(credit, _record(made=["/obj/a", "/obj/b"]))
         assert p._receipt_badge.isHidden()
         assert p._receipt_stamp.text() == "2 made"
-        assert p._receipt_source.text() == "Checked against this turn's calls and the scene"
+        assert p._receipt_source.text() == "Edits read back from the scene, not the reply's words"
         # No check from the worker: the call count, with no claim of a check.
         p._fill_turn_receipt(credit, None)
         assert p._receipt_badge.isHidden()
@@ -658,7 +658,7 @@ def test_the_worker_record_drives_the_row_end_to_end():
     assert cv.turn_check(rec) is rec
     same = _Hou({"/stage/key": _Node({"exposure": _Parm(2.0)})})
     text, tone, rows = cv.turn_row(rec, cv.scene_readback(rec, same))
-    assert text == "1 changed · Checked against this turn's calls and the scene" and tone == "ok"
+    assert text == "1 changed · Edits read back from the scene, not the reply's words" and tone == "ok"
     moved = _Hou({"/stage/key": _Node({"exposure": _Parm(0.5)})})
     text, tone, rows = cv.turn_row(rec, cv.scene_readback(rec, moved))
     assert "1 value not as set" in text and tone == "warn"
@@ -684,7 +684,7 @@ def test_calls_that_ran_with_problems_are_on_the_checked_row():
     check; the panel passes its dispatch-log count and the row says so."""
     text, tone, _ = cv.turn_row(_record(made=["/stage/key"]), warned=2)
     assert text == ("1 made · 2 calls reported problems · "
-                    "Checked against this turn's calls") and tone == "warn"
+                    "Counted from the tool calls, not the reply's words") and tone == "warn"
     assert "reported problems" not in cv.turn_row(_record(made=["/a"]))[0]
 
 

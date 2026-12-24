@@ -210,7 +210,7 @@ def test_lost_write_is_uncertain_and_preserves_the_transport_receipt():
         for readback in (None, {}):
             text, tone, rows = cv.turn_row(record, readback)
             assert tone == "warn" and text.startswith("Edit unconfirmed.")
-            assert "failed" not in text and "Checked against" not in text and "no changes" not in text
+            assert "failed" not in text and "not the reply's words" not in text and "no changes" not in text
             assert rows[0][0] == "/stage/key" and "unconfirmed" in rows[0][1]
             assert ("Stopped by you" in text) == (outcome == "stopped")
     assert json.dumps(messages) == original
@@ -334,7 +334,7 @@ def test_stopped_retry_preserves_unconfirmed_write_and_genuine_refusals():
         record = turn_check.build_turn_check(msgs, [], {}, text)
         line, tone, rows = cv.turn_row(record, {})
         assert "Retry blocked" in line and "failed" not in line and "no changes" not in line
-        assert "Checked against" not in line
+        assert "not the reply's words" not in line
         assert tone == "warn" and "failed" not in C.reply_note(text, msgs)
         assert record.get("retry_blocked") is True and not record["changed"]
         if len(calls) == 2:

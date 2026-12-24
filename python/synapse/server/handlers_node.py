@@ -349,6 +349,11 @@ class NodeHandlerMixin:
                 **display,
                 **undo_receipt("synapse_node_connect"),
             }
+            if "replaced" in result and "target_input" not in payload:
+                # The caller named no input. Say what that cost.
+                result["warning"] = (
+                    "No target_input was given, so input %d was used, and it was taken: %s no longer feeds %s "
+                    "there. To keep both, wire each into its own input." % (index, replaced, target_path))
             if notes or (plan is not None and plan.changed):
                 wired_in = network.path() if network is not None else ""
                 resolution = {"source_used": source_node.path(),

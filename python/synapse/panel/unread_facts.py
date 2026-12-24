@@ -30,6 +30,22 @@ _ALL_CLEAR = re.compile(
     r"\b(?:don't|do not|didn't|did not) (?:see|find|spot|detect) (?:anything|any (?:\w+ )?(?:errors?|warnings?|problems?|issues?|faults?)|a problem)\b|"
     r"\b(?:nothing|no (?:\w+ )?(?:errors?|warnings?|problems?|issues?|faults?))\b.*\b(?:wrong|broken|flagged|on|with|in|for)\b|"
     r"\blooks? (?:fine|good|ok|okay|healthy|correct|normal)\b", re.I)
+#: What only a look can tell: nothing by that name is there, or the scene is empty.
+_NOT_THERE = re.compile(
+    r"\bI (?:don't|do not|didn't|did not|can't|cannot|couldn't|could not) (?:see|find|spot|locate) (?:a|an|any|the|that|one|your|/|\w+ (?:nodes?|lights?|cameras?))"
+    r"[^.!?]*\b(?:there|here|scene|stage|network|/(?:obj|stage|out|mat)\S*)"
+    r"|\b(?:the|your) (?:\w+ )?(?:scene|stage|network) is (?:currently )?empty\b"
+    r"|\bthere(?:'s| is| are) no \w+(?: \w+){0,3} in (?:the|your|this) (?:\w+ )?(?:scene|stage|network)\b", re.I)
+_LOOKED = re.compile(
+    r"\bI(?:'ve| have)? (?:just |already )?(?:checked|looked (?:at|through|in)|inspected|searched|read|examined)\b"
+    r"[^.!?]*(?:\b(?:scene|stage|network|nodes?|light|camera)\b|/(?:obj|stage|out|mat)\b)", re.I)
+# The reply asks for what a look would have found, or says it can't act at all.
+_COULD_LOOK = re.compile(
+    r"\b(?:which|what) (?:\w+[, ]+){1,6}(?:you mean|is it called)\b"
+    r"|\b(?:exact|full|node) (?:name|path)s?\b|\bname (?:it|the \w+)\b|\b(?:select|point me to) (?:it|the|them)\b"
+    r"|\bI (?:can't|cannot|can not|don't) see (?:the|your|a|any)\b"
+    r"|\bI (?:don't|do not) have (?:a|an|any|the) (?:\w+ ){0,3}tools?\b", re.I)
+_LOST_IT = re.compile(r"\b(?:what would you like me to do|how can I help|what can I (?:do|help)|ready to help)\b", re.I)
 # How to do it, or how Houdini works, or that it does not know.
 _NOT_A_FACT = re.compile(
     r"^\W*(?:\d+[.)]\s*)?(?:go|open|select|set|create|add|use|check|look|click|press|connect|make|try|"
@@ -50,6 +66,8 @@ def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
                 or _OFFER.search(sentence)):
             continue
         paths = _PATH.findall(sentence)
+        if _NOT_THERE.search(sentence) or _LOOKED.search(sentence):
+            return True
         if paths and _ALL_CLEAR.search(sentence) and not _NOT_A_FACT.match(sentence):
             return True
         if _NOT_A_FACT.search(sentence):
@@ -62,3 +80,14 @@ def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
         if _YOURS.search(sentence) or (paths and _IS.search(sentence)):
             return True
     return False
+
+
+def asks_instead_of_looking(reply: str) -> bool:
+    """The reply to an edit request, sent before any look, asks for a name or a path the
+    scene holds, or says it has nothing to work with."""
+    return bool(_COULD_LOOK.search(_plain(reply or "")))
+
+
+def lost_the_request(reply: str) -> bool:
+    """The reply greets the artist as if nothing had been asked."""
+    return bool(_LOST_IT.search(_plain(reply or "")))

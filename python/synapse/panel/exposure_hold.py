@@ -8,6 +8,9 @@ Intensity may not stand in for it. The rest of a build goes on.
 A light this request made is different (5.108): it has no brightness the artist
 chose, so it gets a starting one, and :func:`starting_note` says which when the
 reply doesn't. The request record names what this request made.
+
+"You choose the brightness" and "use the numbers you suggested" leave the value to
+SYNAPSE, so it may set one, and the same line says which.
 """
 import re
 import unicodedata
@@ -44,6 +47,14 @@ _REPEAT = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
     r"(?:retry|repeat|resend|reapply|again|once more|redo|do it|do that|try (?:that |it )?again)"
     r"(?: (?:that|it|this|my|the|last|same|previous|edit|change|request|please|again|one more time))*[.!?]*$")
+# The artist leaves the value to SYNAPSE.
+_LEAVES_IT = re.compile(
+    r"\byou (?:choose|pick|decide)\b|\b(?:your (?:call|choice|pick)|up to you|whatever you (?:think|like|suggest\w*))\b"
+    r"|\b(?:choose|pick|find) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposure|exposures|level|levels|value|values)\b"
+    r"|\b(?:use|set|try|apply|take|go with)\b[^.!?]*\b(?:you|your) (?:just )?(?:suggest\w*|recommend\w*|propos\w*|gave|mentioned|said)\b"
+    r"|\byour (?:suggest\w+|recommend\w+|proposed) (?:number|value|exposure|level|brightness)s?\b")
+_NOT_LEFT = re.compile(r"\b(?:don't|do not|never|not|before|if)\b[^.!?]*$")
+_BRIGHTNESS = re.compile(r"\b(?:exposures?|brightness|bright|brighter|dark|darker|dim|dimmer)\b")
 _FOLLOW = re.compile(r"\b(?:it|its|that|this|same|another|them|their|one more)\b")
 # A graph proposal can be applied later. Only explicit, observational tools
 # may run in the held turn, even if a mode would also allow proposals.
@@ -89,9 +100,14 @@ def _stated_value(text):
                 (_SET.search(text) and _BARE_NUMBER.search(text)))
 
 
+def _left_to_synapse(text):
+    left = _LEAVES_IT.search(text)
+    return bool(left and _BRIGHTNESS.search(text) and not _NOT_LEFT.search(text[:left.start()]))
+
+
 def refuse_request(panel, request):
     text = _text(request)
-    if not _related(panel, text) or _question(text) or _stated_value(text):
+    if not _related(panel, text) or _question(text) or _stated_value(text) or _left_to_synapse(text):
         return False
     panel._exposure_deferred = True
     return True
@@ -106,7 +122,9 @@ def accepted(panel, request):
 def bind(worker, request, panel=None):
     text = _text(request)
     related = _related(panel, text)
-    worker._exposure_value_turn = related and not _question(text) and _stated_value(text)
+    worker._exposure_left = _left_to_synapse(text) and not _question(text)
+    worker._exposure_value_turn = worker._exposure_left or (
+        related and not _question(text) and _stated_value(text))
     worker._exposure_refused = None
     worker._exposure_read_only = related and not worker._exposure_value_turn
 

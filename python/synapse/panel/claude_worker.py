@@ -1302,6 +1302,16 @@ class ClaudeWorker(QThread):
                         _line = _started(completed)
                         if _line:
                             _emit_token(_line)
+                    _look = getattr(self, "_say_not_looked", None)
+                    if callable(_look):
+                        _line = _look(completed)
+                        if _line:
+                            _emit_token(_line)
+                    _picture = getattr(self, "_say_no_render", None)
+                    if callable(_picture):
+                        _line = _picture(completed)
+                        if _line:
+                            _emit_token(_line)
                     # L9: record the sequential-turn count (the dominant latency
                     # term) so an imperative build (many turns) vs a one-shot
                     # declarative call (1 turn) is measurable on disk.
@@ -1795,18 +1805,46 @@ class ClaudeWorker(QThread):
         return None
 
     def _check_claimed_entries(self, completed):
-        """The line for a reply that names a menu entry the node isn't on
-        (panel/menu_claims.py), or "". Never raises."""
+        """The lines for a reply that names a menu entry the node isn't on
+        (panel/menu_claims.py), and for changed nodes the picture can't show
+        (panel/off_display.py), or "". Never raises."""
         try:
-            from synapse.panel.menu_claims import note
+            from synapse.panel import menu_claims, off_display
             scope = getattr(self, "_request_scope", None)
             paths = list(scope.created()) if scope is not None else []
             paths += [e.get("node") for e in getattr(self, "_turn_edits", None) or ()]
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
-            return note(text, [p for p in dict.fromkeys(paths) if isinstance(p, str)])
+            paths = [p for p in dict.fromkeys(paths) if isinstance(p, str)]
+            return menu_claims.note(text, paths) + off_display.note(text, paths)
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.warning("the reply's menu settings were not checked", exc_info=True)
+            return ""
+
+    def _say_not_looked(self, completed):
+        """The lines for a warning the reply leaves out, and for words about the picture
+        when nobody looked at one (panel/unlooked.py), or "". Never raises."""
+        try:
+            from synapse.panel.claim_check import request_calls
+            from synapse.panel.unlooked import note
+            text = "\n".join(str(b.get("text") or "") for b in completed or ()
+                             if isinstance(b, dict) and b.get("type") == "text")
+            return note(text, request_calls(self._messages))
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.debug("the reply's words about the picture were not checked", exc_info=True)
+            return ""
+
+    def _say_no_render(self, completed):
+        """The line for a request that asks for a picture (panel/render_note.py), or ""."""
+        try:
+            from synapse.panel.claim_check import _message_text, _request_start
+            from synapse.panel.render_note import note
+            messages = [m for m in self._messages if isinstance(m, dict)]
+            text = "\n".join(str(b.get("text") or "") for b in completed or ()
+                             if isinstance(b, dict) and b.get("type") == "text")
+            return note(_message_text(messages[_request_start(messages)]), text) if messages else ""
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.debug("the render line was not added", exc_info=True)
             return ""
 
     def _starting_brightness(self, completed):
@@ -1816,11 +1854,13 @@ class ClaudeWorker(QThread):
             from .claim_check import request_calls
             from .exposure_hold import starting_note
             scope = getattr(self, "_request_scope", None)
-            if scope is None or getattr(self, "_exposure_value_turn", False) is True:
+            left = getattr(self, "_exposure_left", False) is True
+            if scope is None or (getattr(self, "_exposure_value_turn", False) is True and not left):
                 return ""
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
-            return starting_note(text, request_calls(self._messages), scope.covers)
+            return starting_note(text, request_calls(self._messages),
+                                 (lambda node: bool(node)) if left else scope.covers)
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("starting brightness not checked", exc_info=True)
             return ""

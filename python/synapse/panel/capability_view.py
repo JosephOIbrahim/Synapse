@@ -43,8 +43,8 @@ _STOP_WORDS = {
     "error": "Stopped on an error",
 }
 
-CHECKED_CALLS = "Checked against this turn's calls"
-CHECKED_SCENE = "Checked against this turn's calls and the scene"
+CHECKED_CALLS = "Counted from the tool calls, not the reply's words"
+CHECKED_SCENE = "Edits read back from the scene, not the reply's words"
 
 # Read-back budget: the row is drawn on the UI thread, so the scene half
 # stops early (what it did not reach is "not compared", never a verdict).

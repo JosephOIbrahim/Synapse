@@ -1866,7 +1866,7 @@ class SynapsePanel(QtWidgets.QWidget):
             words = stamp[0] if stamp else (
                 "%d change%s" % (badge_count, "" if badge_count == 1 else "s") if count else "")
             head, sep, tail = words.rpartition(" \u00b7 ")
-            source = tail if sep and tail.startswith("Checked") else ""
+            source = tail if sep and tail in (cv.CHECKED_CALLS, cv.CHECKED_SCENE) else ""
             words = head if source else words
             label.setText(words[:1].upper() + words[1:])
             source_label = getattr(self, "_receipt_source", None)

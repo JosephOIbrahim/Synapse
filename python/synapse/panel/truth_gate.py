@@ -13,8 +13,8 @@ were already on screen. This works before they get there:
    words are on screen they can't be taken back, so then it is not asked again.
 3. If it says so again, SYNAPSE writes the reply from what the calls returned.
 
-A small-window model that describes the scene without looking is asked once to
-look first. ``open_scene`` goes further for "what's broken?": SYNAPSE reads the
+A small-window model that describes the scene without looking, or answers an edit
+request by asking for a name the scene holds, is asked once to look first. ``open_scene`` goes further for "what's broken?": SYNAPSE reads the
 scene itself before the model is asked, as ``saved_reasons`` does for "why".
 
 What counts as a claim is decided by ``claim_check``. No Qt, no hou.
@@ -52,6 +52,9 @@ _AGAIN = {
                 "in this request read it. Read it with a tool now, then make the change if it is needed."),
     "unread": ("[SYNAPSE check] Your last reply was not shown. It described the scene, but nothing in this "
                "request read the scene. Read it with a tool now, then answer from what the tool returns."),
+    "asked": ("[SYNAPSE check] Your last reply was not shown. The artist asked for a change, and the reply "
+              "neither made it nor looked for the node. Read the artist's last message again and find the node "
+              "with synapse_inspect_scene. If one node fits, make the change. If several fit, name them and ask which. If no tool you have can do it, say so."),
 }
 
 
@@ -131,13 +134,14 @@ class TruthGate:
         if problem is None:
             self._show(len(self._pending))
             return "show"
-        most = 1 if problem == "unread" else RETRIES
+        look = problem in ("unread", "asked")
+        most = 1 if look else RETRIES
         if can_retry and not self._shown and self.retries < most and getattr(self._worker, "_tools", None):
             self.retries += 1
-            self._looked = self._looked or problem == "unread"
+            self._looked = self._looked or look
             self.note = _AGAIN[problem]
             return "again"
-        if problem in ("unread", "already") or self._request_kind() == "read":
+        if problem in ("unread", "asked", "already") or self._request_kind() == "read":
             # Labelled by _check_claimed_actions. An answer to a question may be
             # about an earlier turn, so its words stay.
             self._show(len(self._pending))
@@ -172,10 +176,13 @@ class TruthGate:
                     and not any(claim_check._changes_scene(c.get("name")) for c in claim_check.request_calls(messages))):
                 return "promised"
             if getattr(self._worker, "_compact_inspect", False) is True and not self._looked:
-                from synapse.panel.unread_facts import states_unread_facts
+                from synapse.panel.unread_facts import asks_instead_of_looking, lost_the_request, states_unread_facts
                 seen = "%s\n%s" % (getattr(self._worker, "_system", ""),
                                    getattr(self._worker, "_scene_note", ""))
-                if states_unread_facts(text, seen) and not claim_check.request_calls(messages):
+                called = claim_check.request_calls(messages)
+                if kind == "edit" and (lost_the_request(text) if called else asks_instead_of_looking(text)):
+                    return "asked"
+                if not called and states_unread_facts(text, seen):
                     return "unread"
         except Exception:  # noqa: BLE001 -- the label after the reply still applies
             logger.warning("the reply could not be checked before it was shown", exc_info=True)

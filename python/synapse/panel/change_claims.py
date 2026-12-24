@@ -199,7 +199,7 @@ _REPORTS_WORK = re.compile(
     r"\b(?:I|we)(?:'ve| have)?\s+(?:(?:also|now|then|just|successfully|gone ahead and|went ahead and)\s+)*" + _PAST_VERB + r"\b"
     r"|\b(?:has|have)\s+(?:(?:now|also|just|both|all)\s+)*been\s+(?:\w+ly\s+)?" + _PAST_VERB + r"\b"
     r"|\b(?:was|were)\s+(?:(?:now|also|just)\s+)*(?:\w+ly\s+)?" + _PAST_VERB + r"\b"
-    r"|^\W*(?:(?:now|also|just|successfully)\s+)?(?!(?:set|reset|put|cut|split|spread)\b)" + _PAST_VERB + r"\s+(?:the|a|an|it|its|your|all|both|these|those|this|that|/\S|\d)"
+    r"|^\W*(?:(?:now|also|just|successfully)\s+)?(?!(?:set|reset|put|cut|split|spread)\b)" + _PAST_VERB + r"\s+(?:(?:the|a|an|it|its|your|all|both|these|those|this|that)\b|/\S|\d)"
     r"|^\W*(?:[\w'/.-]+\s+){1,6}" + _PAST_VERB + r"\W*$"
     r"|\b(?:in place|good to go|all set|all done|there(?:'s| is| are) now|(?:is|are) (?:ready|live|done|complete))\b"
     r"|\bnow\s+(?:has|have|is|are|sits?|reads?|shows?|uses?|looks?|faces?|points?|feeds?|contains?|includes?)\b"
@@ -207,7 +207,7 @@ _REPORTS_WORK = re.compile(
     r"|\b(?:is|are|looks?)\s+(?:\w+er|more \w+|less \w+)\s*(?:$|[.!,])"
     r"|\bthere you (?:go|have it)\b|\bhere(?:'s| is| are) (?:the|your) (?:new|updated|finished|changed)\b"
     r"|\bwent through\b|[\u2713\u2714\u2705]"
-    r"|^\W*(?:done|finished|completed?|fixed|sorted)\b", re.I)
+    r"|^\W*(?:done|fixed|sorted)\b|^\W*(?:finished|completed?)\W*(?:$|[.,!:;])", re.I)
 _PLEASANTRY = re.compile(r"^\W*(?:no\s+(?:problem|worries)|not\s+a\s+problem)\b\W*|\W*\bno\s+(?:errors?|problems?|issues?|warnings?)\W*$", re.I)
 _SAYS_NOT = re.compile(r"\b(?:no|not|nothing|never|none|cannot|unable|without|already|still|unchanged|fail\w*)\b|n't\b", re.I)
 _INTENDS = re.compile(r"\b(?:I'll|I will|let me|I'm going to|I am going to|I'm about to)\b(?!\s+know)"

@@ -1,0 +1,100 @@
+"""What the reply leaves open: a tool's warning, and how the picture looks.
+
+``claim_check`` compares a reply with the calls behind it, and an edit that ran backs
+"I changed it". Two things it can't see. A call can succeed and still warn that it had no
+effect. And no call shows what the camera sees or which way a light faces, so "the lamp is
+in frame" is a guess, however many edits ran (unaided test, Dec 24: 12 such replies, no line
+under any of them). The words here say what was not checked; they don't say it is wrong.
+
+Text only: no tools, no Qt, no hou.
+"""
+from __future__ import annotations
+
+import re
+
+from synapse.panel.change_claims import _OFFER, _plain
+from synapse.panel.claim_check import _ADMITS_RE, _changes_scene
+
+#: Tools that return a picture or measure one.
+_LOOKS = ("capture", "render", "viewport", "picture", "sight")
+_WARNING_CHARS = 220
+
+# What is seen: in frame, visible, "you should see", "looks like glass".
+_SEEN = re.compile(
+    r"\byou(?:'ll| will| should| can)?\s+(?:now\s+)?(?:be able to\s+)?see\b(?!\s+(?:it|this|that|them|the \w+)\s+in the (?:network|parameter))"
+    r"|\b(?:in|inside|within|out of|outside|fills?|filling|centered in|cut off by)\s+(?:the\s+|your\s+)?(?:\w+(?:'s)?\s+)?(?:frame|shot|view|picture|field of view)\b"
+    r"|\b(?:fully|clearly|entirely|completely|now|is|are|be|stays?|whole \w+)\s+visible\b"
+    r"|\blooks?\s+(?!(?:at|for|up|into|in|through|over)\b)\w+"
+    r"|\bshould\s+(?:now\s+|all\s+|both\s+)?(?:look|appear|show|read as)\b"
+    r"|\bshould\s+(?:now|all|both)\s+(?:be|have|sit)\b"
+    # "The wall should be matte green": what the edit is hoped to give. A number is advice.
+    r"|\b(?:the|your)\s+\w+\s+should\s+be\s+(?!(?:able|enough|fine|ok(?:ay)?|careful|set|used|kept|done|between|close|low|high|a|an|the|in|on|at)\b)[^.\d]*$", re.I)
+# Which way it points. "points to /materials/x" is a path, not a direction.
+_AIMED = re.compile(
+    r"\b(?:faces?|facing|aims?|aimed|aiming|points?|pointing|pointed|angled|tilted|shines?|shining|directed)\s+"
+    r"(?:(?:straight|directly|back|right|slightly)\s+)?"
+    r"(?:(?:at|to|towards?|onto|into|down|up|in|inwards?|downwards?|upwards?|outwards?|away)\b(?!\s+(?:the\s+)?[`'\"]?(?:/|(?:\w+\s+)?(?:material|prim|path|file|node|input|layer)\b))"
+    r"|(?:the|your)\s+\w+)", re.I)
+_LIGHTS = re.compile(r"\b(?:washes|lights up|illuminates|wraps around)\s+(?:the|your)\b", re.I)
+_HEDGED = re.compile(r"\b(?:if|when|once|unless|would|could|might|may|to (?:see|make|check|face|aim|point)|so (?:that )?you can|"
+                     r"have(?:n't| not)|did(?:n't| not)|can(?:'t|not)|not (?:checked|looked|sure))\b", re.I)
+_INSTRUCTS = re.compile(r"^\W*(?:\d+[.)]\s*)?(?:look|check|open|switch|go|select|press|click|set|use|try|ask|make sure)\b", re.I)
+
+
+def about_the_picture(reply: str):
+    """``(seen, aimed)``: the reply says what is seen, and which way something points."""
+    seen = aimed = False
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")):
+        sentence = sentence.strip().rstrip(".!")
+        if (not sentence or sentence.endswith("?") or _INSTRUCTS.match(sentence)
+                or _HEDGED.search(sentence) or _OFFER.search(sentence)):
+            continue
+        seen = seen or bool(_SEEN.search(sentence))
+        aimed = aimed or bool(_AIMED.search(sentence) or _LIGHTS.search(sentence))
+    return seen, aimed
+
+
+def _warnings(result):
+    if not isinstance(result, dict):
+        return []
+    found = [result.get("warning")] + list(result.get("warnings") or ()
+                                           if isinstance(result.get("warnings"), (list, tuple)) else ())
+    return [" ".join(w.split()) for w in found if isinstance(w, str) and w.strip()]
+
+
+def open_warning(calls) -> str:
+    """The last warning of a change that went through, unless the same tool then ran again
+    without one, or the node it was about is gone."""
+    last, gone = {}, set()
+    for call in calls or ():
+        name, result = call.get("name"), call.get("result")
+        if call.get("is_error") is not False or not _changes_scene(name):
+            continue
+        if isinstance(result, dict) and result.get("deleted"):
+            gone.add(result["deleted"])
+        said = _warnings(result)
+        last.pop(name, None)
+        if said:
+            node = next((result.get(k) for k in ("node_path", "node", "path", "target") if result.get(k)), "")
+            last[name] = (said[0], node)
+    kept = [text for text, node in last.values() if node not in gone]
+    return kept[-1] if kept else ""
+
+
+def note(reply: str, calls) -> str:
+    """The lines under ``reply``, or ""."""
+    lines = []
+    warning = open_warning(calls)
+    if warning and not _ADMITS_RE.search(reply or "") and "warn" not in (reply or "").lower():
+        if len(warning) > _WARNING_CHARS:
+            warning = warning[:_WARNING_CHARS].rsplit(" ", 1)[0] + " ..."
+        lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
+    if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(
+            c.get("is_error") is False and any(part in str(c.get("name")) for part in _LOOKS)
+            and "settings" not in str(c.get("name")) for c in calls):
+        seen, aimed = about_the_picture(reply)
+        if seen or aimed:
+            what = " and ".join(["what you see"] * seen + ["which way things point"] * aimed)
+            lines.append("Not checked: SYNAPSE did not look at a picture for this reply. "
+                         "Look through the camera before relying on what it says about %s." % what)
+    return ("\n\n" + "\n".join(lines)) if lines else ""
