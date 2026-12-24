@@ -4,7 +4,7 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
-## 5.108.0 (not released yet)
+## 5.108.0
 
 **"Done" is held back until something was done.** The Solaris setups and the tidy step are now on from the first start.
 

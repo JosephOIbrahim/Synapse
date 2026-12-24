@@ -2,6 +2,29 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.108.0 - "Done" means it happened
+
+Evidence and limits: [docs/releases/v5.108.0.md](docs/releases/v5.108.0.md).
+
+- **Replies.** A sentence that claims a change is checked before you see it. With no edit behind it, the model is
+  asked again, and if it repeats the claim SYNAPSE writes what did happen. Lines under a reply name a menu entry
+  the node isn't on, a warning the reply left out, nodes that are not on display, a picture nobody looked at, and
+  the brightness SYNAPSE chose. Wrong words above a "Check:" line stay.
+- **"What's broken?"** On a small local model, SYNAPSE reads the scene before the model answers.
+- **On from the first start.** The Solaris setups, for an artist who picks or types one, and tidying after each
+  build. `SYNAPSE_SCENE_RECIPES=0` turns the setups off. The "/" list was checked against Houdini 22.0.508.
+- **Building.** New geometry goes on display in the same undo step. A stated light value counts. A locked Karma
+  size opens when a size is asked for. Materials keep the given name, and a new library is empty. A wrong menu
+  word is refused with the entries it could have been. An assignment that binds nothing leaves the view alone.
+- **Requests.** Asking for one light no longer offers a rig of three, and setting values on named nodes no longer
+  starts a setup.
+- **Reading.** A scene read adds no step to Undo. A short read of a wrangle always says what it runs over.
+- **Saved decisions.** They hold after a rename, and against a wire that would cut the decided node off.
+- **Simulations.** "Make a sand pile" and "make a soft-body drop" build a small network with a File Cache after it.
+- **Memory.** A save that Windows refuses is tried again, also at the next save and when Houdini closes, without
+  dropping what another Houdini saved in between.
+- **Help.** The page that opens from the panel is rewritten for this version.
+
 ## v5.107.0 - Type what you want, and reads that reach every level
 
 Material reading, typed setups, caches and scatter passed in Houdini 22.0.508 and 22.0.429, without a window.

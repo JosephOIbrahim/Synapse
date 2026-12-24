@@ -12,7 +12,9 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.107.0 publishes a Setup. Its installer returns a failure code when the install step
+v5.108.0 publishes a Setup and changes no installer code
+([5.108.0 notes](../docs/releases/v5.108.0.md)).
+v5.107.0 also published a Setup. Its installer returns a failure code when the install step
 fails, and the payload gains two picture check files ([5.107.0 notes](../docs/releases/v5.107.0.md)).
 v5.106.0 published a Setup and changed no installer code.
 v5.105.9 also published a Setup and changed installer code: discovery accepts Houdini 22.0.508
