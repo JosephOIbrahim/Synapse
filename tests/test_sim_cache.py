@@ -101,7 +101,7 @@ class Node:
     def __init__(self, hou, category, type_name, name, parent):
         self.hou, self.category, self.type_name = hou, category, type_name
         self._name, self._parent, self.kids, self.wires = name, parent, [], []
-        self.parms, self.tuples = {}, {}
+        self.parms, self.tuples, self.data = {}, {}, {}
         for spec in _types(category)[type_name]["parms"]:
             pname, size, default = spec["name"], spec["num_components"], spec.get("default")
             if size > 1:
@@ -147,6 +147,12 @@ class Node:
             kid.tuples["range"].values, kid.tuples["range"].driven = [1.0, 240.0, 1.0], {0, 1}
         self.kids.append(kid)
         return kid
+
+    def userData(self, key):
+        return self.data.get(key)
+
+    def setUserData(self, key, value):
+        self.data[key] = value
 
     def parmTemplateGroup(self):
         return []
@@ -720,3 +726,108 @@ def test_a_cache_that_ended_is_news_until_somebody_is_told(scene):
     assert C.writing() == () and C.news()                      # looking is not telling
     C.status()
     assert not C.news()
+
+
+# ------------------------------------------------------------------ smart cache: pre-cook, check
+
+
+@pytest.fixture()
+def smart(scene, monkeypatch):
+    """The fingerprint itself is tested in test_smart_cache.py; here it is a switch."""
+    from synapse.sims import smart_cache as S
+    hou, cache = scene
+    upstream = {"value": 1, "blind": []}
+    monkeypatch.setattr(S, "fingerprint", lambda node, hou, frames=None: {
+        "nodes": {"0": {"path": "/obj/crate/src", "type": "Sop/x", "parms": {"v": upstream["value"]}}},
+        "blind": list(upstream["blind"]), "own": {}, "houdini": "22.0.508", "cut_off": False})
+    monkeypatch.setattr(S, "log_path", lambda hou: None)
+    cache.tuples["f"].values = [1.0, 10.0, 1.0]
+    return hou, cache, upstream
+
+
+def _precook_done(hou, frames=(1, 2, 3)):
+    _write(hou, 1, frames, size=500)
+    _finish(hou)
+    return C.status(PATH, hou_module=hou)
+
+
+def test_a_precook_asks_first_and_then_writes_only_its_frames(smart):
+    hou, cache, _up = smart
+    out = C.precook(PATH, hou_module=hou)
+    assert out["state"] == "needs_yes" and "frames 1 to 3" in out["says"] and hou.cooks == []
+    out = C.precook(PATH, confirmed=True, hou_module=hou)
+    assert out["state"] == "running" and hou.cooks[-1]["range"] == (1.0, 3.0, 1.0)
+    out = _precook_done(hou)
+    assert out["state"] == "complete" and "Measured: 3 frames" in out["says"]
+    assert "Forecast for all 10 frames" in out["says"]
+    rec = json.loads(cache.data["synapse_cache_records"])[-1]
+    assert rec["kind"] == "precook" and rec["ended"] == "complete"
+    assert len(rec["actual"]["frames"]) == 3 and rec["actual"]["peak_memory"] is None
+
+
+def test_a_cache_after_an_unchanged_precook_keeps_its_frames_and_writes_the_rest(smart):
+    hou, _cache, _up = smart
+    C.precook(PATH, hou_module=hou)
+    C.precook(PATH, confirmed=True, hou_module=hou)
+    _precook_done(hou)
+    out = C.start(PATH, hou_module=hou)
+    assert out["state"] == "needs_yes" and out["version"] == 1 and out["first"] == 4
+    assert "3 frames the pre-cook already wrote" in out["says"] and "cooks those 3" in out["says"]
+    assert "Measured" in out["says"]
+    out = C.start(PATH, confirmed=True, hou_module=hou)
+    assert out["state"] == "running", out["says"]
+    assert hou.cooks[-1]["range"] == (4.0, 10.0, 1.0)
+
+
+def test_a_change_upstream_after_the_precook_writes_a_new_version(smart):
+    hou, _cache, up = smart
+    C.precook(PATH, hou_module=hou)
+    C.precook(PATH, confirmed=True, hou_module=hou)
+    _precook_done(hou)
+    up["value"] = 2
+    out = C.start(PATH, hou_module=hou)
+    assert out["version"] == 2 and out["first"] == 1
+    assert os.path.isdir(Path(hou.folder, "geo", "shot.fall_cache", "v1"))      # never deleted
+
+
+def test_a_short_range_is_not_precooked(smart):
+    hou, cache, _up = smart
+    cache.tuples["f"].values = [1.0, 3.0, 1.0]
+    assert C.precook(PATH, hou_module=hou)["state"] == "refused"
+
+
+def test_check_says_up_to_date_out_of_date_or_cant_tell(smart):
+    hou, cache, up = smart
+    assert C.check(PATH, hou_module=hou)["state"] == "not_cached"
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, confirmed=True, hou_module=hou)
+    _write(hou, 1, range(1, 11))
+    _finish(hou)
+    assert C.status(PATH, hou_module=hou)["state"] == "complete"
+    assert C.check(PATH, hou_module=hou)["state"] == "up_to_date"
+    up["blind"] = [{"path": "/obj/crate/w", "why": "its snippet code reads data from outside"}]
+    out = C.check(PATH, hou_module=hou)
+    assert out["state"] == "cant_tell" and "/obj/crate/w" in out["says"]
+    up["value"] = 5
+    out = C.check(PATH, hou_module=hou)
+    assert out["state"] == "out_of_date" and "/obj/crate/src v 1 → 5" in out["says"]
+
+
+def test_a_running_cache_reports_measured_frames_and_warns_before_a_limit(smart):
+    hou, cache, _up = smart
+    C.set_time_limit(PATH, 0.001, hou_module=hou)
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, confirmed=True, hou_module=hou)
+    _write(hou, 1, (1, 2), size=500)
+    out = C.status(PATH, hou_module=hou)
+    assert out["state"] == "running" and "Measured: 2 frames" in out["says"]
+    assert out["forecast"]["label"] == "forecast"
+    assert "time limit" in " ".join(out["warnings"]) and "Say stop" in out["says"]
+
+
+def test_go_live_and_back_is_one_undoable_switch(smart):
+    hou, cache, _up = smart
+    assert C.go_live(PATH, True, hou_module=hou)["state"] == "live"
+    assert cache.parms["loadfromdisk"].value == 0
+    assert C.go_live(PATH, False, hou_module=hou)["state"] == "cached"
+    assert cache.parms["loadfromdisk"].value == 1
