@@ -38,7 +38,13 @@ RECORD_SCHEMA = "synapse.smart_cache_record/v1"
 USER_DATA_KEY = "synapse_cache_records"
 LIMIT_KEY = "synapse_cache_time_limit"
 KEEP_RECORDS = 12                        # per node, newest kept
-MIN_FRACTION_FOR_UPPER = 0.10            # no upper time bound before this share is measured
+MIN_FRACTION_FOR_UPPER = 0.25            # no upper bound before this share is measured
+WARMUP_FACTOR = 2.0                      # a leading frame this much slower is still warming up
+# Extra room on the high end for a sim that slows or grows faster later than it did so far.
+# Fitted on one scene family (MPM sand, 5 grain sizes, 72 frames, Dec 24 2026); the
+# replay against unseen sizes is in dops-groundwork/smart-cache/FORECAST_ERROR.md.
+TIME_MARGIN = 0.25
+DISK_MARGIN = 0.10
 MAX_NODES = 2000                         # a walk this big is cut off and says so
 MAX_SEQUENCE_STATS = 1000                # input-sequence frames stat'ed per file parm
 
@@ -547,44 +553,66 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
                    why="Nothing was measured, so there is no forecast.")
         return out
     remaining = [f for f in frames if f > done[-1]["frame"]]
-    timed = [m for m in done if not m.get("startup")] or done
-    rates = sorted(m["seconds"] for m in timed)
-    median = rates[len(rates) // 2]
+    steady = _steady(done)
+    rates = sorted(m["seconds"] for m in steady)
     elapsed = sum(m["seconds"] for m in done)
     written = sum(m["bytes"] for m in done)
-    sizes = [m["bytes"] for m in done]
-    out["time_low"] = elapsed + median * len(remaining)
-    out["disk_low"] = written + min(sizes) * len(remaining)
+    # Low ends: the cheapest steady frame for every frame left. Start-up and warm-up frames
+    # (slow, and the first file often small) are left out of the rates.
+    out["time_low"] = elapsed + rates[0] * len(remaining)
+    out["disk_low"] = written + min(m["bytes"] for m in steady) * len(remaining)
     out["disk_written"] = written
-    xs = [float(m["frame"]) for m in timed]
-    prev = {m["frame"]: m for m in (previous or ()) if not m.get("startup")}
-    ratios = sorted(m["seconds"] / prev[m["frame"]]["seconds"] for m in timed
+    out["disk_high"] = None
+    xs = [float(m["frame"]) for m in steady]
+    prev = {m["frame"]: m for m in _steady(previous or ())}
+    ratios = sorted(m["seconds"] / prev[m["frame"]]["seconds"] for m in steady
                     if m["frame"] in prev and prev[m["frame"]]["seconds"] > 0)
+    sizes = sorted(m["bytes"] / prev[m["frame"]]["bytes"] for m in steady
+                   if m["frame"] in prev and prev[m["frame"]]["bytes"] > 0)
     if ratios and all(f in prev for f in remaining):
-        lo, hi = ratios[0], ratios[-1]
-        out["time_low"] = elapsed + lo * sum(prev[f]["seconds"] for f in remaining)
-        out["time_high"] = elapsed + hi * sum(prev[f]["seconds"] for f in remaining)
-        out["why"] = (f"The previous version's own per-frame times, scaled by how this run "
-                      f"compares on the {len(ratios)} frames measured so far.")
-    elif len(done) / total >= MIN_FRACTION_FOR_UPPER and len(timed) >= 2:
-        ys = [m["seconds"] for m in timed]
+        rest_t = sum(prev[f]["seconds"] for f in remaining)
+        rest_b = sum(prev[f]["bytes"] for f in remaining)
+        mid_t = sum(ratios) / len(ratios)
+        out["time_likely"] = elapsed + mid_t * rest_t
+        out["time_high"] = elapsed + ratios[-1] * (1 + TIME_MARGIN) * rest_t
+        if sizes:
+            out["disk_likely"] = written + sum(sizes) / len(sizes) * rest_b
+            out["disk_high"] = written + sizes[-1] * (1 + DISK_MARGIN) * rest_b
+        out["why"] = (f"At least the cheapest steady frame for the rest. Likely and at most: the "
+                      f"previous version's own per-frame times and sizes, scaled by how this run "
+                      f"compares on the {len(ratios)} steady frames measured so far, with room "
+                      f"for a later slowdown.")
+    elif len(done) / total >= MIN_FRACTION_FOR_UPPER and len(steady) >= 2:
+        ys = [m["seconds"] for m in steady]
+        bs = [float(m["bytes"]) for m in steady]
         # The trend is a middle line, so half the frames sit above it. The high end adds the
         # worst measured frame's excess over the trend, so it is an envelope, not the middle.
         excess = max(0.0, max(y - _trend_at(xs, ys, x, floor=False) for x, y in zip(xs, ys)))
-        out["time_high"] = elapsed + sum(max(median, _trend_at(xs, ys, float(f)) + excess)
-                                         for f in remaining)
-        out["why"] = (f"From {len(done)} of {total} frames: at least the measured rate for the "
-                      f"rest; at most the measured trend carried to frame {frames[-1]} plus the "
-                      f"worst frame's excess over it, if the trend holds.")
+        out["time_high"] = elapsed + (1 + TIME_MARGIN) * sum(
+            max(rates[-1], _trend_at(xs, ys, float(f)) + excess) for f in remaining)
+        b_ex = max(0.0, max(y - _trend_at(xs, bs, x, floor=False) for x, y in zip(xs, bs)))
+        out["disk_high"] = written + (1 + DISK_MARGIN) * sum(
+            max(max(bs), _trend_at(xs, bs, float(f)) + b_ex) for f in remaining)
+        out["why"] = (f"From {len(done)} of {total} frames: at least the cheapest steady frame "
+                      f"for the rest; at most the measured trend carried to frame {frames[-1]} "
+                      f"plus the worst frame's excess over it, if the trend holds.")
     else:
         out["time_high"] = None
-        out["why"] = (f"Only {len(done)} of {total} frames measured. The first frames of a "
-                      f"simulation are often the cheapest (contact and spreading come later), "
-                      f"so this is a lower bound and there is no upper bound yet.")
-    fx = [float(m["frame"]) for m in done]
-    out["disk_high"] = written + sum(max(max(sizes), _trend_at(fx, sizes, float(f)))
-                                     for f in remaining)
+        out["why"] = (f"Only {len(done)} of {total} frames measured. A simulation usually gets "
+                      f"slower and bigger as it goes (measured: sand 1.5 to 3.5 times slower "
+                      f"per frame by the end), so these are lower bounds; the range comes once "
+                      f"{MIN_FRACTION_FOR_UPPER:.0%} of the frames are measured, or from a "
+                      f"previous version.")
     return out
+
+
+def _steady(measured: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
+    """The measured frames past start-up and warm-up: the first frame, and any leading frame
+    more than twice as slow as the slowest frame after it."""
+    ms = [m for m in measured if not m.get("startup")]
+    while len(ms) > 1 and ms[0]["seconds"] > WARMUP_FACTOR * max(m["seconds"] for m in ms[1:]):
+        ms = ms[1:]
+    return ms or list(measured)
 
 
 def warnings(fc: Mapping[str, Any], *, free_bytes: Optional[int] = None,
@@ -618,7 +646,8 @@ def describe(fc: Mapping[str, Any], human_bytes) -> str:
     t_low = _duration(fc["time_low"])
     time_text = (f"{t_low} to {_duration(fc['time_high'])}" if fc.get("time_high") is not None
                  else f"at least {t_low}")
-    disk = f"{human_bytes(fc['disk_low'])} to {human_bytes(fc['disk_high'])}"
+    disk = (f"{human_bytes(fc['disk_low'])} to {human_bytes(fc['disk_high'])}"
+            if fc.get("disk_high") is not None else f"at least {human_bytes(fc['disk_low'])}")
     return (f"{measured} Forecast for all {fc['frames_total']} frames: {time_text}, "
             f"{disk} on disk. {fc['why']}")
 
