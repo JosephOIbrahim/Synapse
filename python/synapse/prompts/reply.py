@@ -2,6 +2,10 @@
 
 A yes is the only reading that lets anything run, so it is the narrowest: every
 word must be a yes word. One word that is not makes it something else.
+
+Where the yes is a consent (Local only off, a cache, a render, a delete, a held
+change) yes words are not enough: "I'm good" is made of them and means no. There
+the whole line must be yes phrases, one of them a plain yes (``_PLAIN_YES``).
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ from .words import Text
 from .world import World
 
 CONFIRM, CANCEL, AMEND, ANSWER, OTHER = "confirm", "cancel", "amend", "answer", "other"
+UNCLEAR = "not a plain yes"
 
 
 @dataclass(frozen=True)
@@ -167,6 +172,9 @@ def _loose(text: Text, things) -> list:
     return []
 
 
+#: "ok, leave it off" repeats the value too, and is not a yes to a consent question.
+_HOLDS_BACK = re.compile(r"\b(?:no|not|never|\w+n't|leave|keep|stay|stays|rest|but|instead|rather|than|other|think|guess|actually|sorry|"
+                         r"wait|stop|prefer|as)\b")
 _ORDERS = re.compile(r"\W*(?:add|build|make|create|render|cache|open|show|turn|switch|delete|move|scatter|insert|find|put|give|"
                      r"change|assign|import|set up)\b")
 
@@ -281,11 +289,36 @@ def _all_yes(low: str) -> bool:
     return bool(said) and bool(_YES_CORE.search(low)) and all(w in _YES or w in _YES_FILL for w in said)
 
 
+#: A plain yes to a consent question. "good", "fine", "cool", "right" and "great" are not
+#: here: alone they also decline, or answer nothing.
+_PLAIN = (r"(?:yes|yeah|yep|yup|yea|ye|ya|aye|y|sure(?: thing)?|ok|okay|okey|okie|k|kk|absolutely|definitely|certainly|of course|"
+          r"confirm(?:ed)?|approved?|affirmative|agreed|correct|proceed|continue|go(?: ahead(?: (?:and|with) (?:do )?(?:it|that))?| for it)?|"
+          r"(?:please )?do (?:it|that|this|so)|please do|by all means|carry on|lgtm|(?:sounds|looks) (?:good|great|right|fine|perfect|ok|okay)|"
+          r"that's (?:right|correct)|(?:build|make|run|start|send|apply|create|write|add|ship|place) (?:it|that|this))")
+#: May stand beside a plain yes, and never makes one.
+_BESIDE = (r"(?:please|pls|plz|thanks|thank you|thx|ty|cheers|right now|now|then|i'm sure|i am sure|mate|man|buddy|synapse|for me|"
+           r"good|great|fine|perfect|cool|nice|excellent|alright|all right)")
+_PLAIN_YES = re.compile(r"\W*(?:(?:oh|well|just|%s)\W+)*%s(?:\W+(?:(?:and|just)\W+)?(?:%s|%s))*\W*" % (_BESIDE, _PLAIN, _PLAIN, _BESIDE))
+#: No thanks, in words that are all yes words.
+_DECLINES = re.compile(
+    r"\W*(?:(?:oh|ok|okay|yeah|no|nah|well|thanks|cool|great)\W+)*(?:"
+    r"(?:i'm|im|i am|we're|we are|we) (?:all )?(?:good|fine|ok|okay|alright|set)\b.*|"
+    r"(?:it's|its|it is|that's|that is|everything's|all) (?:good|fine|ok|okay|great|perfect) (?:as|the way|how|where|like) .*|"
+    r"(?:good|fine|ok|okay|all good) (?:for now|as is|as it is|the way it is)\b.*|"
+    r"(?:go|run) away\b.*|cool it\b.*)")
+#: A question that has lost its question mark.
+_OPENS_A_QUESTION = re.compile(
+    r"\W*(?:(?:ok|okay|yes|yeah|so|and|but|wait|oh|well|sure|right|cool|good|great|fine|hm+|um+)\W+)*"
+    r"(?:is|are|am|was|were|does|did|should|shall|can|could|will|would|has|have|do|isn't|aren't|doesn't|won't|can't|wouldn't|shouldn't)"
+    r" (?:it|its|it's|this|that|that's|these|those|they|there|the|we|you|i|all)\b(?! (?:please|now|then)\b)")
+
+
 def read(line: str, waiting, world: World) -> Reply:
     """``waiting`` is a ``conversation.Question``, or None when nothing waits."""
     text = Text(line)
     low = text.low
-    for saying, means in _SAYINGS:
+    consent = waiting is not None and waiting.consent
+    for saying, means in () if consent else _SAYINGS:
         low = re.sub(saying, means, low)
     low = " ".join(low.split())
     if waiting is not None and waiting.action == "cache_stop":
@@ -294,12 +327,17 @@ def read(line: str, waiting, world: World) -> Reply:
         return Reply(OTHER)
     if waiting.asks is None and low.strip(" .!\U0001f44d\u2705") == "" and re.search("[\U0001f44d\u2705]", low):
         return Reply(CONFIRM)
-    if "?" in low or _ASKS.search(low) and not _all_yes(low):
+    plain = bool(_PLAIN_YES.fullmatch(low))
+    if "?" in low or not plain and (_OPENS_A_QUESTION.match(low) or _ASKS.search(low) and (consent or not _all_yes(low))):
         return Reply(OTHER, why="a question")
     if re.search(r"['\"].+\s.+['\"]", low) and re.search(r"\b(?:said|says|told)\b", low):
         return Reply(OTHER, why="it quotes someone")
-    if waiting.asks is None and _all_yes(low):
+    if waiting.asks is None and not plain and _DECLINES.fullmatch(low):
+        return Reply(CANCEL)
+    if waiting.asks is None and (plain or not consent and _all_yes(low)):
         return Reply(CONFIRM)
+    if waiting.asks is None and _all_yes(low):
+        return Reply(CANCEL, why=UNCLEAR)
     low = re.sub(r"^(\W*(?:yes|yeah|yep|sure|ok|okay|good|fine|perfect)\b[ ,]*)(?:except|but only)\b", r"\1", low)
     if _IF.search(low):
         return Reply(OTHER, why="it has a condition")
@@ -328,7 +366,8 @@ def read(line: str, waiting, world: World) -> Reply:
         return Reply(ANSWER if waiting.asks else AMEND, changed, options, "several things fit")
     if not changed:
         # "Yes, turn it on": it repeats what the question already said.
-        if same and waiting.asks is None and re.match(r"\W*(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it)\b", low):
+        if same and waiting.asks is None and re.match(r"\W*(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it)\b", low) and not (
+                consent and _HOLDS_BACK.search(low)):
             return Reply(CONFIRM)
         return Reply(OTHER)
     if waiting.asks:

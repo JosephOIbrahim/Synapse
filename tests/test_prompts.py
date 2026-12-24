@@ -319,3 +319,47 @@ def test_percent_and_dozens_are_worked_out():
     assert reader.read("scatter 2 dozen crates on the ground", _YARD).values["count"] == 24
     assert "count" not in reader.read("scatter a few hundred crates on the ground", _YARD).values
     assert "source" not in reader.read("import /obj/geo1 and /obj/geo2 to the stage", _YARD).values
+
+
+_CONSENT_QUESTIONS = (("local_only", {"on": False}), ("cache_start", {"node": "/obj/sim/filecache1"}),
+                      ("render_start", {"request_id": "r", "digest": "d"}), ("held_edit", {"tool": "houdini_delete_node"}))
+_NOT_A_YES = """I'm good|im good|we're good|we good|all good|good for now|fine for now|go away|run away|cool it|it is fine as is|
+    it's fine as it is|it's good as is|is that right|is it ok|is this fine|yeah right|don't worry|stop asking|great, that's all|good one|
+    I am fine|I'm fine thanks|cool thanks|right now|ok so|ok wait|ok no|yeah nah|maybe|ok later|fine, forget it|go ahead and cancel|yes stop|
+    ok?|thanks|nice|I\u2019m good|ok I'm good|ok is that right|will it overwrite|does that send my scene|do we have to|ok leave it off|
+    yes keep it off|good|fine|cool|right|great|perfect|why not|not bad|no problem|do it later|do it yourself|yes and no|yes and|
+    ok, oh well|sure it is|start over|ok all good|yes i'm good"""
+_A_YES = """yes|ok|go ahead|do it|sure|yep|yes please|ok do it|go for it|sure thing|yes, go ahead|confirm|great, do it|sounds good|start it|
+    yes, start it|Yes. I'm sure.|YES!|do it right now|yes thanks"""
+
+
+@pytest.mark.parametrize("action, values", _CONSENT_QUESTIONS, ids=[a for a, _ in _CONSENT_QUESTIONS])
+def test_only_a_plain_yes_answers_a_consent_question(action, values):
+    question = Question(action, values)
+    assert question.consent
+    empty = World((), "/stage")
+
+    def confirmed(lines):
+        return [line for line in map(str.strip, lines.split("|")) if reply.read(line, question, empty).kind == reply.CONFIRM]
+    assert confirmed(_NOT_A_YES) == []
+    assert confirmed(_A_YES) == [line.strip() for line in _A_YES.split("|")]
+
+
+def test_an_answer_that_is_not_a_plain_yes_drops_the_question_and_says_so():
+    talk = Conversation()
+    talk.ask(Question("local_only", {"on": False}))
+    step = talk.take("perfect", World((), "/stage"))
+    assert step.kind == SAY and "nothing was changed" in step.text
+    assert talk.waiting is None and talk.take("yes", World((), "/stage")).text == NOTHING_WAITS
+
+
+@pytest.mark.parametrize("line", ["I'm good", "we're good", "it's fine as it is", "is that right", "is this fine"])
+def test_a_decline_or_a_question_starts_no_build_either(line):
+    assert reply.read(line, Question("light_rig", {}), World((), "/stage")).kind != reply.CONFIRM
+
+
+@pytest.mark.parametrize("line, action", [("camera", "camera"), ("the chair needs a material", "material")])
+def test_a_short_line_with_no_order_word_builds_on_purpose(line, action):
+    chair = Known("/world/chair", "Mesh", "prim")
+    got = reader.read(line, World((chair,), "/stage"))
+    assert (got.route, got.action) == (reader.ACT, action)

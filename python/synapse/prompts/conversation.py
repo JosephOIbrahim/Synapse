@@ -21,6 +21,7 @@ from .world import World
 RUN, SHOW, SAY, MODEL = "run", "show", "say", "model"
 NOTHING_WAITS = "Nothing is waiting for an answer. Say what you would like."
 DROPPED = "Dropped. Nothing was changed."
+NOT_A_YES = "That wasn't a plain yes, so nothing was changed. To go ahead, ask again and answer yes."
 _IDS = itertools.count(1)
 
 
@@ -80,7 +81,7 @@ class Conversation:
             if said.kind == reply.CONFIRM:
                 return self.confirm(waiting.id)
             if said.kind == reply.CANCEL:
-                return Step(SAY, text=DROPPED, dropped=self.drop())
+                return Step(SAY, text=NOT_A_YES if said.why == reply.UNCLEAR else DROPPED, dropped=self.drop())
             if said.kind in (reply.AMEND, reply.ANSWER):
                 return self._changed(waiting, said)
         elif bare_answer(line) and not model_asked:
