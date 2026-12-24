@@ -166,6 +166,24 @@ def test_wires_are_followed_through_a_shader_subnets_own_nodes(geo, create, monk
     assert result["wires_checked"] == 5 and "wire_errors" not in result and "note" not in result
 
 
+@pytest.mark.parametrize("named, unread, wrong", [("mask", 0, 0), ("noise", 0, 1), ("_input1_obj_", 1, 0)])
+def test_an_object_subnet_names_its_output_in_a_setting(geo, create, monkeypatch, named, unread, wrong):
+    # Houdini 22.0.508: an object subnet has no output nodes and no display node.
+    geo.node("merge").ins.pop(1)
+    real = Net.collapseIntoSubnet
+
+    def as_objects(self, nodes, subnet_name=None):
+        subnet = real(self, nodes, subnet_name)
+        del subnet.kids["output0"]
+        subnet.type = lambda: SimpleNamespace(name=lambda: "subnet", category=lambda: SimpleNamespace(name=lambda: "Object"))
+        subnet.parm = lambda name: SimpleNamespace(evalAsString=lambda: named) if name == "outputobj" else None
+        return subnet
+    monkeypatch.setattr(Net, "collapseIntoSubnet", as_objects)
+    result = create(contents=["noise", "mask"], name="rig")
+    assert result["wires_checked"] == 4 - unread
+    assert len(result.get("wire_errors", ())) == wrong
+
+
 def test_a_way_through_it_does_not_know_is_unconfirmed_not_lost(geo, create, monkeypatch):
     _shader_style(geo, monkeypatch, "subnetconnector")
     result = create(contents=["noise", "mask"])

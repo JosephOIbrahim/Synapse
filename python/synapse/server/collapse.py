@@ -105,6 +105,14 @@ def _source_of(target: Any, index: int, subnet: Any, moved: Any) -> Optional[Tup
         ends = list(subnet.subnetOutputs())
         if output < len(ends):
             return _source_of(ends[output], 0, subnet, moved)
+        chosen = subnet.parm("outputobj") if subnet.type().category().name() == "Object" else None
+        if chosen is not None and output == 0:
+            # An object subnet names its output node in a setting (22.0.508). When
+            # an input goes straight through it reads "_input1_obj_": not followed.
+            inside = subnet.node(chosen.evalAsString())
+            if inside is None:
+                raise LookupError("unknown object subnet output")
+            return inside.path(), 0
         shown = subnet.displayNode() if not ends and output == 0 else None
         if shown is None:
             raise LookupError("unknown subnet output")

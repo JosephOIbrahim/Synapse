@@ -27,6 +27,8 @@ class Worker:
 
 @pytest.fixture
 def panel(monkeypatch):
+    if not _HAVE_QT:        # two other files borrow this fixture without this file's skip
+        pytest.skip("PySide unavailable")
     from synapse.panel import prompt_drive, synapse_panel
     monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "1")
     monkeypatch.delenv("SYNAPSE_PROMPTS", raising=False)
