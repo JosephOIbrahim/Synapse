@@ -209,6 +209,13 @@ _DISK_WRITING_TOOLS = frozenset({
     "synapse_sim_cache",  # an automatic run writes cache frames
 })
 
+# Actions of a disk-writing tool that write nothing. Stopping a sim cache keeps the
+# frames already written, so it must act at once: asking first lets the job keep writing
+# while the question waits (measured on the sand scene, Dec 24 2026).
+_NO_WRITE_ACTIONS: dict[str, frozenset] = {
+    "synapse_sim_cache": frozenset({"stop", "status", "estimate"}),
+}
+
 # ── Tools that always build inside a named LOP stage ─────────────
 # R-025: the compose-tier handlers resolve their stage from payload["stage"]
 # with a "/stage" default (handlers_solaris_compose). That key is not one of
@@ -477,6 +484,11 @@ def execute_through_bridge(
 
     # Determine operation type and agent
     op_type = _TOOL_TO_OPERATION.get(tool_name, "set_parameter")
+    cmd_payload = getattr(command, "payload", None)
+    no_write = (tool_name in _NO_WRITE_ACTIONS and isinstance(cmd_payload, dict)
+                and cmd_payload.get("action") in _NO_WRITE_ACTIONS[tool_name])
+    if no_write:
+        op_type = "set_parameter"
     agent_str = routing_agent or _TOOL_AGENT_MAP.get(tool_name, "HANDS")
 
     try:
@@ -530,7 +542,7 @@ def execute_through_bridge(
 
     op_kwargs = {"node_path": node_path} if node_path else {}
     # R4: disk-writing tools carry touches_disk so the gate elevates to APPROVE.
-    if tool_name in _DISK_WRITING_TOOLS:
+    if tool_name in _DISK_WRITING_TOOLS and not no_write:
         op_kwargs["touches_disk"] = True
 
     # The summary names the undo step: the bridge opens its group as
