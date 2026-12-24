@@ -127,7 +127,19 @@ def _question(p: J.Plan) -> Dict[str, Any]:
 
 def _running(path: str) -> Optional[J.CacheJob]:
     job = _JOBS.get(path)
-    return job if job is not None and job.poll() == "running" else None
+    if job is None:
+        return None
+    if job.poll() == "running":
+        return job
+    _settle(job)
+    return None
+
+
+def _settle(job: J.CacheJob) -> None:
+    """Write an ended job's record, whether or not anyone asked how it went."""
+    if job.poll() != "running" and getattr(job, "record", None) is not None \
+            and not job.record["ended"]:
+        _finish_record(job, job.poll(), _measured_forecast(job))
 
 
 def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
@@ -135,8 +147,7 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
     count = f"{done} of {total} frames"
     job.told = job.told or state != "running"
     fc = _measured_forecast(job)
-    if state != "running" and getattr(job, "record", None) is not None and not job.record["ended"]:
-        _finish_record(job, state, fc)
+    _settle(job)
     says = {
         "running": f"{job.node_path} is caching: {count} written to {where}.",
         "complete": f"{job.node_path} is cached: {count} in {where}. "
@@ -181,6 +192,8 @@ def _frames_on_disk(folder: str, basename: str = "", explicit=None, frames=None)
         m = _FRAME_IN_NAME.search(n)
         if m:
             out[int(m.group(1))] = os.path.join(folder, n)
+        elif frames is not None and len(frames) == 1 and basename and n.startswith(basename):
+            out.setdefault(frames[0], os.path.join(folder, n))   # a static cache: no frame number
     return out
 
 
@@ -190,7 +203,9 @@ def _measured_forecast(job: J.CacheJob) -> Optional[Dict[str, Any]]:
         return None
     p = job.plan
     files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames)
-    mine = {f: path for f, path in files.items() if f in set(p.frames)}
+    before = getattr(job, "before_stamps", {})
+    mine = {f: path for f, path in files.items() if f in set(p.frames)
+            and before.get(f) != S._file_stamp(path)}
     measured = S.measure(mine, started)
     earlier = getattr(job, "earlier_measured", [])
     frames = getattr(job, "full_frames", None) or p.frames
@@ -216,7 +231,9 @@ def _finish_record(job: J.CacheJob, state: str, fc: Optional[Dict[str, Any]]) ->
     p = job.plan
     files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames)
     want = range(rec["frames"][0], rec["frames"][1] + 1) if rec.get("frames") else ()
-    rec["files"] = {str(f): S._file_stamp(files[f]) for f in want if f in files}
+    before, ours = getattr(job, "before_stamps", {}), set(p.frames)
+    rec["files"] = {str(f): S._file_stamp(files[f]) for f in want if f in files
+                    and (f not in ours or before.get(f) != S._file_stamp(files[f]))}
     measured = fc["measured"] if fc else []
     rec["ended_frame"] = measured[-1]["frame"] if measured else None
     rec["startup_seconds"] = measured[0]["seconds"] if measured and measured[0].get("startup") else None
@@ -269,6 +286,11 @@ def _begin(node, p: J.Plan, hou, kind: str = "cache", full_frames=None,
     except Exception:  # noqa: BLE001
         _log.debug("cache_control: skipped at line 265", exc_info=True)
         job.record["machine"] = None
+    old = _JOBS.get(p.node_path)
+    if old is not None:
+        _settle(old)
+    job.before_stamps = {f: S._file_stamp(path) for f, path in
+                         _frames_on_disk(p.folder, p.basename, p.explicit, p.frames).items()}
     job.start()
     job.started_wall = time.time()
     _JOBS[p.node_path] = job
@@ -330,10 +352,13 @@ def run_automatic(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         job = _running(node.path())
         if job is not None:
             return _job_reply(job)
-        p = J.plan(node, hou)
+        p, pre = _plan_for(node, hou)
         if _mode(node) != "auto" or p.overwrites or not p.bytes or p.bytes > AUTO_MAX_BYTES:
             return _question(p)
-        return _begin(node, p, hou)
+        if pre is None:
+            return _begin(node, p, hou)
+        return _begin(node, p, hou, full_frames=_full_frames(node, hou),
+                      earlier=pre["actual"]["frames"])
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
 
@@ -355,11 +380,15 @@ def status(node_path: Optional[str] = None, *, hou_module=None) -> Dict[str, Any
 
 def writing() -> tuple:
     """The nodes whose cache is being written now."""
+    for job in _JOBS.values():
+        _settle(job)
     return tuple(job.node_path for job in _JOBS.values() if job.poll() == "running")
 
 
 def news() -> bool:
     """A cache is being written, or one has ended and no reply has said so yet."""
+    for job in _JOBS.values():
+        _settle(job)
     return any(job.poll() == "running" or not job.told for job in _JOBS.values())
 
 
@@ -404,7 +433,7 @@ def _plan_for(node, hou):
     p.frames = [f for f in p.frames if f > pre["frames"][1]]
     p.overwrites = len([f for f in _frames_on_disk(p.folder, p.basename) if f in set(p.frames)])
     measured = pre["actual"]["frames"]
-    full = list(range(pre["frames"][0], pre["frames"][1] + 1)) + list(p.frames)
+    full = [f for f in J._frames(node, hou)[0] if f <= pre["frames"][1]] + list(p.frames)
     fc = S.forecast(measured, full)
     if fc["disk_low"] is not None:
         rest = fc["disk_low"] - sum(m["bytes"] for m in fc["measured"])
@@ -428,8 +457,12 @@ def _usable_precook(node, hou, frames) -> Optional[Dict[str, Any]]:
     if first != frames[0] or last >= frames[-1] or pre.get("version") is None:
         return None
     on_disk = _frames_on_disk(pre["folder"])
-    if any(f not in on_disk for f in range(first, last + 1)):
+    span = [f for f in frames if first <= f <= last]
+    if any(f not in on_disk for f in span):
         return None
+    stamps = pre.get("files")
+    if stamps is not None and any(stamps.get(str(f)) != S._file_stamp(on_disk[f]) for f in span):
+        return None                     # a pre-cook frame was replaced after it was written
     if any(f in on_disk for f in frames if f > last):
         return None
     now = S.fingerprint(node, hou, frames)
@@ -458,13 +491,22 @@ def precook(node_path: str, confirmed: bool = False, *, frames: int = PRECOOK_FR
             return _refused(f"{node.path()} has only {len(full)} frames. Cache it instead: a "
                             f"pre-cook would be the whole thing.", node.path())
         p.frames = full[:frames]
+        p.overwrites = len([f for f in _frames_on_disk(p.folder, p.basename, p.explicit[:frames]
+                                                        if p.explicit else None, p.frames)
+                            if f in set(p.frames)])
+        if p.explicit:
+            p.explicit = p.explicit[:frames]
         key = "precook:" + p.node_path
-        if confirmed is not True or _ASKED.get(key) not in (None, p.signature()):
+        asked = _ASKED.get(key)
+        if confirmed is not True or (p.overwrites and asked is None) \
+                or (asked is not None and asked != p.signature()):
             _ASKED[key] = p.signature()
+            old = (f" This replaces {p.overwrites} cache file{'s' if p.overwrites != 1 else ''} "
+                   f"already there." if p.overwrites else "")
             return _reply("needs_yes", f"Pre-cook {p.node_path}? It writes frames {p.frames[0]} "
                                        f"to {p.frames[-1]} to {p.shown_folder} and measures each "
-                                       f"one's time and size. The files stay there. Start it?",
-                          **_facts(p))
+                                       f"one's time and size.{old} The files stay there. "
+                                       f"Start it?", **_facts(p))
         return _begin(node, p, hou, kind="precook", full_frames=full)
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
@@ -478,10 +520,19 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         frames = _full_frames(node, hou)
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
-    version = int(node.parm("version").eval()) if node.parm("enableversion").eval() else None
     basename = node.parm("basename").evalAsString()
-    out = S.state(node, hou, frames=frames, current_version=version,
-                  folder_files=lambda v: _frames_on_disk(_version_folder(node, v), basename))
+    if node.parm("filemethod").evalAsString() == "explicit":
+        version = None
+        paths = [node.parm("file").evalAsStringAtFrame(f) for f in frames]
+
+        def files(v):
+            return _frames_on_disk("", explicit=paths, frames=frames)
+    else:
+        version = int(node.parm("version").eval()) if node.parm("enableversion").eval() else None
+
+        def files(v):
+            return _frames_on_disk(_version_folder(node, v), basename, frames=frames)
+    out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
 

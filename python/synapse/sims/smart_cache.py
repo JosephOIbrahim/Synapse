@@ -40,6 +40,7 @@ LIMIT_KEY = "synapse_cache_time_limit"
 KEEP_RECORDS = 12                        # per node, newest kept
 MIN_FRACTION_FOR_UPPER = 0.10            # no upper time bound before this share is measured
 MAX_NODES = 2000                         # a walk this big is cut off and says so
+MAX_SEQUENCE_STATS = 1000                # input-sequence frames stat'ed per file parm
 
 # Houdini's own frame and scene variables: not the environment.
 _HOUDINI_VARS = {"F", "FF", "F2", "F3", "F4", "F5", "F6", "T", "ST", "FSTART", "FEND", "FPS",
@@ -89,7 +90,15 @@ def _keys(parm) -> Optional[List[Tuple[float, str]]]:
         except Exception:  # noqa: BLE001
             _log.debug("smart_cache: skipped at line 83", exc_info=True)
             value = None
-        out.append((float(k.frame()), f"{expr}|{value}"))
+        shape = []
+        for name in ("slope", "inSlope", "accel", "inAccel"):
+            fn = getattr(k, name, None)
+            try:
+                shape.append(fn() if callable(fn) else None)
+            except Exception:  # noqa: BLE001 -- a key without that handle
+                _log.debug("smart_cache: key has no %s", name, exc_info=True)
+                shape.append(None)
+        out.append((float(k.frame()), f"{expr}|{value}|{shape}"))
     return sorted(out)
 
 
@@ -216,7 +225,17 @@ def _references(node) -> list:
     except Exception:  # noqa: BLE001
         _log.debug("smart_cache: skipped at line 198", exc_info=True)
         return []
-    return sorted(refs, key=lambda n: n.path())
+    return sorted(refs, key=_content_key)
+
+
+def _content_key(node) -> str:
+    """Order references by what they are, so renaming one doesn't reorder them."""
+    try:
+        parms = sorted((p.name(), json.dumps(_raw(p), default=str)) for p in node.parms())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: reference parms unread", exc_info=True)
+        parms = []
+    return json.dumps([_type_id(node), parms])
 
 
 def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict[str, Any]:
@@ -270,7 +289,11 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
                 if _VAR.search(raw) and any(v in raw for v in ("$F", "${F", "$T")):
                     # a sequence: stat the frames the cache covers
                     stamps = {}
-                    for f in (frames or ())[:1] + (frames or ())[-1:]:
+                    seq = list(frames or ())
+                    if len(seq) > MAX_SEQUENCE_STATS:   # evenly spaced, first and last kept
+                        step = (len(seq) - 1) / (MAX_SEQUENCE_STATS - 1)
+                        seq = [seq[round(i * step)] for i in range(MAX_SEQUENCE_STATS)]
+                    for f in seq:
                         try:
                             p = parm.evalAsStringAtFrame(f)
                         except Exception:  # noqa: BLE001
@@ -532,6 +555,7 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
     sizes = [m["bytes"] for m in done]
     out["time_low"] = elapsed + median * len(remaining)
     out["disk_low"] = written + min(sizes) * len(remaining)
+    out["disk_written"] = written
     xs = [float(m["frame"]) for m in timed]
     prev = {m["frame"]: m for m in (previous or ()) if not m.get("startup")}
     ratios = sorted(m["seconds"] / prev[m["frame"]]["seconds"] for m in timed
@@ -568,10 +592,11 @@ def warnings(fc: Mapping[str, Any], *, free_bytes: Optional[int] = None,
     """Limits the forecast will pass ("will") or may pass ("may")."""
     out = []
     if free_bytes is not None and fc.get("disk_low") is not None:
-        room = free_bytes / headroom
-        if fc["disk_low"] > room:
+        room = free_bytes / headroom           # free space counts only what is still to come
+        done = fc.get("disk_written") or 0
+        if fc["disk_low"] - done > room:
             out.append("will run out of disk space")
-        elif fc.get("disk_high") is not None and fc["disk_high"] > room:
+        elif fc.get("disk_high") is not None and fc["disk_high"] - done > room:
             out.append("may run out of disk space")
     if time_limit and fc.get("time_low") is not None:
         if fc["time_low"] > time_limit:
@@ -617,7 +642,7 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     ``folder_files(version)`` returns {frame: path} for the files of that version on disk.
     """
     records = [r for r in read_records(node) if r.get("version") == current_version
-               and r.get("kind") == "cache"]
+               and r.get("kind") in ("cache", "precook")]
     on_disk = folder_files(current_version)
     if not records:
         if on_disk:
@@ -628,9 +653,13 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     rec = records[-1]
     now = fingerprint(node, hou, frames)
     diff = compare(rec["fingerprint"], now)
-    missing = [f for f in range(rec["frames"][0], rec["frames"][1] + 1) if f not in on_disk] \
-        if rec.get("frames") else []
     stamps = rec.get("files") or {}
+    span = [f for f in frames if rec["frames"][0] <= f <= rec["frames"][1]] \
+        if rec.get("frames") else []
+    # A file counts only if this version wrote it: an old file left in an unversioned folder
+    # by an earlier run is not this cache's frame.
+    written = {int(f) for f in stamps} if "files" in rec else set(on_disk)
+    missing = [f for f in span if f not in on_disk or f not in written]
     replaced = sorted(int(f) for f, st in stamps.items()
                       if int(f) in on_disk and _file_stamp(on_disk[int(f)]) != st)
     if replaced:
@@ -653,9 +682,17 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     if now.get("cut_off"):
         return {"state": "cant_tell", "reasons": ["too many nodes upstream to read"],
                 "says": f"Can't tell: more than {MAX_NODES} nodes feed this cache."}
+    if rec.get("kind") == "precook":
+        return {"state": "incomplete", "reasons": [], "missing": [f for f in frames if f not in written],
+                "says": f"Only the pre-cook is written ({len(span)} of {len(frames)} frames). "
+                        f"Nothing upstream changed since, so a full cache can keep those frames."}
     if missing or rec.get("ended") not in ("complete", None):
+        ended = {"stopped": "was stopped", "failed": "failed"}.get(rec.get("ended"), "ended early")
         return {"state": "incomplete", "reasons": [], "missing": missing,
-                "says": f"Up to date with the scene, but {len(missing)} frames are missing."}
+                "says": f"Not usable as a whole: the cache {ended} and {len(missing)} of "
+                        f"{len(span)} frames were not written by it. Nothing upstream changed."
+                if missing else f"Not usable as a whole: the cache {ended}. Nothing upstream "
+                                f"changed."}
     return {"state": "up_to_date", "reasons": [],
             "says": f"Up to date: nothing that feeds it changed since version {current_version} "
                     f"was written."}
