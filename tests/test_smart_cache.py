@@ -418,8 +418,8 @@ def test_an_early_forecast_is_a_lower_bound_only_and_says_why(tmp_path):
     m = S.measure(_timed(tmp_path, [5, 1, 2], [100, 100, 100]), 1000.0)
     fc = S.forecast(m, list(range(1, 241)))
     assert fc["label"] == "forecast" and fc["time_high"] is None
-    assert fc["time_low"] == pytest.approx(8 + 2 * 237)       # median of frames 2-3 = 2
-    assert "cheapest" in fc["why"] and "lower bound" in fc["why"]
+    assert fc["time_low"] == pytest.approx(8 + 1 * 237)       # cheapest steady frame = 1
+    assert fc["disk_high"] is None and "lower bound" in fc["why"]
     assert "at least" in S.describe(fc, J.human_bytes)
 
 
@@ -489,7 +489,8 @@ def test_the_previous_versions_curve_shapes_the_forecast(tmp_path):
     now = S.measure(_timed(tmp_path, [4, 2, 2], [100, 100, 100]), 1000.0)   # twice as slow
     fc = S.forecast(now, list(range(1, 101)), prev)
     rest = sum(p["seconds"] for p in prev[3:])
-    assert fc["time_low"] == pytest.approx(8 + 2 * rest) == fc["time_high"]
+    assert fc["time_likely"] == pytest.approx(8 + 2 * rest)
+    assert fc["time_low"] <= fc["time_likely"] <= fc["time_high"]
     assert "previous version" in fc["why"]
 
 

@@ -831,3 +831,17 @@ def test_go_live_and_back_is_one_undoable_switch(smart):
     assert cache.parms["loadfromdisk"].value == 0
     assert C.go_live(PATH, False, hou_module=hou)["state"] == "cached"
     assert cache.parms["loadfromdisk"].value == 1
+
+
+def test_after_an_input_change_the_old_average_size_is_not_trusted(smart, monkeypatch):
+    hou, cache, upstream = smart
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, range(1, 11), size=500)
+    _finish(hou)
+    C.status(PATH)
+    assert "the last cache" in C.estimate(PATH, hou_module=hou)["says"]
+    upstream["value"] = 2                                     # e.g. a new grain size upstream
+    monkeypatch.setattr(C.J, "_geometry_bytes", lambda src, hou: 5000)
+    out = C.estimate(PATH, hou_module=hou)
+    assert "inputs changed" in out["says"] and out["bytes"] == int(5000 * C.J.SIZE_SAFETY * 10)

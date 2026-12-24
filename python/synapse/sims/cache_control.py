@@ -310,7 +310,7 @@ def estimate(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     hou = _hou(hou_module)
     try:
         node = _node(node_path, hou)
-        p = J.plan(node, hou)
+        p = _plan(node, hou)
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
     return _reply("estimated", f"Caching {p.node_path}: {_describe(p)}", mode=_mode(node),
@@ -408,6 +408,40 @@ def stop(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     return _job_reply(job)
 
 
+def _plan(node, hou) -> J.Plan:
+    """J.plan, without trusting the last cache's average size once the inputs changed.
+
+    Measured on sand: after a grain change the old average said 22 MB and the cache wrote
+    170 MB, which can defeat the disk check.
+    """
+    p = J.plan(node, hou)
+    if p.bytes_basis != "the last cache":
+        return p
+    try:
+        recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")
+                and r.get("ended") == "complete"]
+        if not recs:
+            return p
+        now = S.fingerprint(node, hou, _full_frames(node, hou))
+        if not (S.compare(recs[-1]["fingerprint"], now)["changed"] or now["blind"]):
+            return p
+    except Exception:  # noqa: BLE001 -- unreadable: say the size is unknown below
+        _log.debug("cache_control: last cache's inputs unread", exc_info=True)
+    per_frame = J._geometry_bytes(node.inputs()[0], hou) if node.inputs() else None
+    if per_frame:
+        p.bytes = int(per_frame * J.SIZE_SAFETY * len(p.frames))
+        p.bytes_basis = ("the frame that is cooked now, not the last cache, because the inputs "
+                         "changed since (this usually over-estimates; a pre-cook measures it)")
+        free = _free(p.folder)
+        if free is not None and free < p.bytes * J.DISK_HEADROOM:
+            raise J.CacheRefusal(f"Not enough disk space. This needs about "
+                                 f"{J.human_bytes(p.bytes)} and {J.human_bytes(free)} is free "
+                                 f"at {p.shown_folder}.")
+    else:
+        p.bytes, p.bytes_basis = None, ""
+    return p
+
+
 def _full_frames(node, hou) -> List[int]:
     return J._frames(node, hou)[0]
 
@@ -423,7 +457,7 @@ def _plan_for(node, hou):
     """The plan for a full cache. When a pre-cook of this node finished, nothing upstream
     changed since, and its files are still there, the plan writes the rest into that
     pre-cook's version folder."""
-    p = J.plan(node, hou)
+    p = _plan(node, hou)
     pre = _usable_precook(node, hou, p.frames)
     if pre is None:
         return p, None
@@ -485,7 +519,7 @@ def precook(node_path: str, confirmed: bool = False, *, frames: int = PRECOOK_FR
         job = _running(node.path())
         if job is not None:
             return _job_reply(job)
-        p = J.plan(node, hou)
+        p = _plan(node, hou)
         full = list(p.frames)
         if len(full) <= frames:
             return _refused(f"{node.path()} has only {len(full)} frames. Cache it instead: a "
