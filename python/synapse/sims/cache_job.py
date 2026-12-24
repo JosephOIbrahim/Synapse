@@ -33,9 +33,9 @@ logger = logging.getLogger(__name__)
 
 SIZE_SAFETY = 2.0            # a sim grows after the frame we can measure
 DISK_HEADROOM = 1.2          # free disk must be at least estimate x this
-#: Houdini's cook is still closing for up to a second after the last item reports done. A
-#: wedge generated in that gap makes Houdini 22.0.508 hang when the network holding both is
-#: deleted, so a job isn't over until the cook is. After this long it is over regardless.
+#: Houdini's cook is still closing for up to a second after the last item reports done. Make a
+#: wedge in that gap, and also delete their network, clear the scene or quit in it, and Houdini
+#: 22.0.508 hangs. So a job isn't over until the cook is, or until this long has passed.
 SETTLE_SECONDS = 30.0
 IDLE_GRACE_SECONDS = 60.0    # a cook that is not running and has no result after this failed
 WRITE_FILES_LABEL = "Write Files"

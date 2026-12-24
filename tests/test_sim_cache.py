@@ -513,7 +513,7 @@ def test_stop_cancels_and_keeps_what_was_written(scene):
 
 @pytest.mark.parametrize("how,state", [("CookedSuccess", "complete"), ("CookedFail", "failed")])
 def test_a_job_is_not_over_until_the_cook_has_closed(scene, monkeypatch, how, state):
-    """Items report done before Houdini's cook does. In between, a new wedge can hang it."""
+    """Items report done before Houdini's cook does. A new wedge and a delete in between can hang it."""
     hou, _cache = scene
     C.start(PATH, True, hou_module=hou)
     _write(hou, 1)
