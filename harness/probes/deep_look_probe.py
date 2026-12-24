@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "python"))
 
 import hou  # noqa: E402
+from pxr import UsdGeom  # noqa: E402
 
 from synapse.server import introspection, shader_read  # noqa: E402
 
@@ -188,19 +189,47 @@ def main():
         shader = material(library, "collapse", folder)
         inner = [shader.node("remap1"), shader.node("metal_tex")]     # wires in and out
         create = NodeHandlerMixin()._handle_create_node
+        lops = hou.node("/obj").createNode("lopnet", "collapse_stage")
+        cube, move, turn, layers = (lops.createNode(kind) for kind in ("cube", "xform", "xform", "merge"))
+        move.setInput(0, cube)
+        turn.setInput(0, move)
+        layers.setInput(0, turn)
+        layers.setInput(1, move)
+        layers.setDisplayFlag(True)
+        move.parm("tx").set(3)
+
+        def staged():
+            return [(str(p.GetPath()), str(UsdGeom.XformCache().GetLocalToWorldTransform(p)))
+                    for p in lops.displayNode().stage().Traverse()]
+        prims = staged()
+        objects = hou.node("/obj").createNode("subnet", "collapse_rig")
+        top, middle, last = (objects.createNode("null", name) for name in ("top", "middle", "last"))
+        middle.setInput(0, top)
+        last.setInput(0, middle)
+        top.parm("tx").set(2)
+        middle.parm("ry").set(30)
+        last.parm("tz").set(1)
+        world = last.worldTransform()
         rows, undone = {}, {}
-        for label, parent, nodes in (("sop", geo, [noise, mask]), ("material", shader, inner)):
+        for label, parent, nodes in (("sop", geo, [noise, mask]), ("material", shader, inner),
+                                     ("lop", lops, [move, turn]), ("lop_end", lops, [turn, layers]),
+                                     ("object", objects, [middle])):
             before = sorted(n.path() for n in parent.children())
             rows[label] = create({"parent": parent.path(), "type": "subnet", "name": "packed",
                                   "contents": [n.path() for n in nodes]})
             if label == "sop":
                 rows["same_points"] = len(merge.geometry().points()) == points
+            elif parent is lops:
+                rows["same_stage_" + label] = bool(prims) and staged() == prims
+            elif parent is objects:
+                rows["same_place"] = last.worldTransform().isAlmostEqual(world)
             hou.undos.performUndo()      # this scratch session only
             undone[label] = sorted(n.path() for n in parent.children()) == before
-        clean = all("wire_errors" not in rows[k] and "note" not in rows[k] for k in ("sop", "material"))
-        return {"pass": clean and rows["same_points"] and all(undone.values()),
+        clean = all("wire_errors" not in rows[k] and "note" not in rows[k] for k in undone)
+        same = all(rows[k] for k in ("same_points", "same_stage_lop", "same_stage_lop_end", "same_place"))
+        return {"pass": clean and same and all(undone.values()),
                 "rows": rows, "one_undo_restores": undone}
-    ask("collapsing keeps every wire, in geometry and in a material, and undoes in one step", subnet)
+    ask("collapsing keeps every wire, in geometry, a material, Solaris and objects, and undoes in one step", subnet)
 
     def repair():
         from synapse.server.handlers import SynapseHandler
