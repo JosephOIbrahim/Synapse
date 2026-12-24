@@ -293,12 +293,12 @@ SMALL_WINDOW_TEXT.update({
     ),
     "houdini_delete_node": (
         "Delete a node. Only a node created in this same request can be deleted; "
-        "any other is refused: name it for the artist to delete.",
+        "any other is refused: name it for the artist.",
         None, {},
     ),
     "houdini_connect_nodes": (
-        "Wire source's output to target's input.", None,
-        {"source_output": "Default 0", "target_input": "Default 0"},
+        "Wire source to target.", None,
+        {"source_output": "Default 0", "target_input": "Number or name"},
     ),
     "houdini_get_parm": (
         "Read a parameter. A string with variables also returns `raw`; a "
@@ -306,7 +306,7 @@ SMALL_WINDOW_TEXT.update({
         None, {},
     ),
     "houdini_set_parm": (
-        "Set a parameter, or several on one node with `parms` {name: value} "
+        "Set a parameter, or several on a node with `parms` {name: value} "
         "(all or nothing). USD/Solaris names are encoded "
         "(xn__inputsexposure_vya): read them first. The reply's `observed` is the "
         "value after the write, `mismatch` when it did not take. An animated or "

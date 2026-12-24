@@ -1,0 +1,191 @@
+"""Materials land from one request: numbered entries are made, inputs go by name."""
+from types import SimpleNamespace
+
+import pytest
+
+from test_node_undo_grouping import _MockNode, env  # noqa: F401 -- a fixture
+from test_set_parm_batch import _P, _install, _set, _writes
+
+from synapse.server import multiparm, wiring
+
+
+class Folder:
+    """A parameter template that holds others."""
+
+    def __init__(self, name, *children):
+        self._name, self._children = name, children
+
+    def name(self):
+        return self._name
+
+    def parmTemplates(self):
+        return self._children
+
+
+def leaf(name):
+    return SimpleNamespace(name=lambda: name)
+
+
+class Count(_P):
+    """The parameter that says how many entries there are. Setting it makes or removes them."""
+
+    def __init__(self, parms, held=1, first=1):
+        super().__init__("nummaterials", held)
+        self._parms, self._held, self._first = parms, 0, first
+        self.set(held)
+
+    def isMultiParmParent(self):
+        return True
+
+    def multiParmInstancesCount(self):
+        return self._held
+
+    def multiParmStartOffset(self):
+        return self._first
+
+    def eval(self):
+        return self._held
+
+    def path(self):
+        return "/stage/dress/nummaterials"
+
+    def set(self, value, *args, **kwargs):
+        value = int(value)
+        for number in range(self._first, self._first + max(self._held, value)):
+            for base in ("primpattern", "matspecpath"):
+                name = "%s%d" % (base, number)
+                if number >= self._first + value:
+                    self._parms.pop(name, None)
+                else:
+                    self._parms.setdefault(name, _P(name, ""))
+        self._held = value
+
+
+@pytest.fixture
+def dress(monkeypatch):
+    def make(held=1, first=1):
+        parms = {"purpose": _P("purpose", "")}
+        parms["nummaterials"] = Count(parms, held, first)
+        handlers, groups = _install(monkeypatch, parms, node_type="assignmaterial")
+        node = handlers.hou.node("/stage/dress")
+        node.parmTemplateGroup = lambda: SimpleNamespace(entries=lambda: (
+            leaf("purpose"), Folder("tab", Folder("nummaterials", leaf("primpattern#"), leaf("matspecpath#")))))
+        return handlers, parms, groups
+    return make
+
+
+FOUR = {"%s%d" % (base, n): "/%s/%d" % (base, n) for n in range(1, 5) for base in ("primpattern", "matspecpath")}
+
+
+def test_four_materials_in_one_call_make_room_for_themselves(dress):
+    handlers, parms, groups = dress()
+    out = _set(handlers, parms=dict(FOUR))
+    assert parms["nummaterials"].eval() == 4 and out["also_set"]["nummaterials"] == 4
+    assert {n: v for n, v in _writes(parms).items() if n in FOUR} == {n: [v] for n, v in FOUR.items()}
+    assert set(groups) == {"synapse_set_parm"}
+
+
+def test_the_count_can_come_in_the_same_call(dress):
+    handlers, parms, _groups = dress()
+    _set(handlers, parms={"primpattern3": "/set/c", "nummaterials": 3})
+    assert parms["nummaterials"].eval() == 3 and _writes(parms)["primpattern3"] == ["/set/c"]
+
+
+def test_a_gap_is_refused_and_says_what_to_send(dress):
+    from synapse.core.errors import ParameterError
+    handlers, parms, _groups = dress()
+    with pytest.raises(ParameterError) as err:
+        _set(handlers, parms={"primpattern1": "/set/a", "primpattern4": "/set/d"})
+    assert "send nummaterials 4 in the same `parms`" in str(err.value)
+    assert parms["nummaterials"].eval() == 1 and _writes(parms).get("primpattern1") is None
+
+
+def test_a_call_that_fails_puts_the_count_back(dress):
+    from synapse.core.errors import ParameterError
+    handlers, parms, _groups = dress()
+    with pytest.raises(ParameterError):
+        _set(handlers, parms={"primpattern2": "/set/b", "nosuch": 1})
+    assert parms["nummaterials"].eval() == 1 and "primpattern2" not in parms
+
+
+def test_a_list_that_starts_at_zero(dress):
+    handlers, parms, _groups = dress(held=1, first=0)
+    _set(handlers, parms={"primpattern1": "/set/b"})
+    assert parms["nummaterials"].eval() == 2
+
+
+def test_a_count_is_never_lowered_or_raised_without_end(dress):
+    handlers, _parms, _groups = dress(held=3)
+    node = handlers.hou.node("/stage/dress")
+    assert multiparm.room(node, [("nummaterials", 1), ("primpattern2", "/a")]) == []
+    assert multiparm.room(node, [("nummaterials", 5000), ("primpattern4", "/a")]) == []
+
+
+# -- wires ---------------------------------------------------------------------------------
+
+def shader(path, inputs=(), outputs=(), category="Vop"):
+    return SimpleNamespace(
+        path=lambda: path, inputNames=lambda: tuple(inputs), inputLabels=lambda: tuple(i.title() for i in inputs),
+        outputNames=lambda: tuple(outputs), outputLabels=lambda: tuple(o.title() for o in outputs),
+        type=lambda: SimpleNamespace(category=lambda: SimpleNamespace(name=lambda: category)))
+
+
+def test_an_output_goes_by_name_number_or_label():
+    image = shader("/mat/a/image", outputs=("resultF", "resultRGB"))
+    assert [wiring.output_index(image, w) for w in ("resultRGB", "1", 1, "resultrgb")] == [1, 1, 1, 1]
+    with pytest.raises(ValueError, match="no output called 'color'. Its outputs: "):
+        wiring.output_index(image, "color")
+
+
+def test_only_a_shader_with_several_inputs_gets_the_note():
+    assert "input 0, inputMaterial" in wiring.unnamed_input_note(shader("/m/s", ("inputMaterial", "diffuseColor")))
+    assert wiring.unnamed_input_note(shader("/m/o", ("shader",))) == ""
+    assert wiring.unnamed_input_note(shader("/obj/m", ("a", "b"), category="Sop")) == ""
+
+
+def _pair(environment):
+    handler, hou, rec = environment
+    nodes = {p: _MockNode(rec, p, p.rsplit("/", 1)[-1]) for p in ("/mat/a/image", "/mat/a/surface")}
+    made = []
+    image, surface = nodes.values()
+    image.outputNames = lambda: ("resultF", "resultRGB")
+    image.outputLabels = image.outputNames
+    surface.inputNames = lambda: ("inputMaterial", "diffuseGain", "diffuseColor")
+    surface.inputLabels = surface.inputNames
+    surface.type = lambda: SimpleNamespace(name=lambda: "pxrsurface", category=lambda: SimpleNamespace(name=lambda: "Vop"))
+    surface.setInput = lambda index, source, out=0: made.append((index, out))
+    hou.node = nodes.get
+    return handler, made
+
+
+def test_a_wire_goes_to_the_named_input(env):  # noqa: F811
+    handler, made = _pair(env)
+    out = handler._handle_connect_nodes({"source": "/mat/a/image", "target": "/mat/a/surface",
+                                         "source_output": "resultRGB", "target_input": "diffuseColor"})
+    assert made == [(2, 1)] and (out["target_input"], out["source_output"]) == (2, 1) and "warning" not in out
+
+
+def test_a_wire_without_an_input_says_where_it_went(env):  # noqa: F811
+    handler, made = _pair(env)
+    out = handler._handle_connect_nodes({"source": "/mat/a/image", "target": "/mat/a/surface"})
+    assert made == [(0, 0)] and "input 0, inputMaterial" in out["warning"]
+
+
+def test_the_model_is_told_an_input_can_be_a_name():
+    from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
+    wire = next(t for t in get_anthropic_tools_for_worker() if t["name"] == "houdini_connect_nodes")["input_schema"]["properties"]
+    assert wire["target_input"]["type"] == wire["source_output"]["type"] == ["integer", "string"]
+
+
+# -- the lookup ------------------------------------------------------------------------------
+
+def test_the_count_of_a_list_is_in_the_lookup():
+    from synapse.routing.knowledge_compact import _count_names, _parm_line, _visible_parms
+    parms = [{"name": "folder0", "type": "Folder", "data_type": "Int", "label": "Materials"},
+             {"name": "nummaterials", "type": "Folder", "data_type": "Int", "label": "Number of Materials"},
+             {"name": "enable#", "type": "Toggle", "label": "Enable", "folder": ["Number of Materials"]},
+             {"name": "primpattern#", "type": "String", "label": "Primitives", "folder": ["Number of Materials"]}]
+    assert _count_names(parms) == {"nummaterials": "primpattern#"}
+    shown = {p["name"]: p for p in _visible_parms(parms)[0]}
+    assert "folder0" not in shown
+    assert "how many there are; set it in the same call as primpattern2" in _parm_line(shown["nummaterials"], "", False, False, 0)

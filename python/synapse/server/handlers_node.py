@@ -341,12 +341,13 @@ class NodeHandlerMixin:
             with hou.undos.group("synapse_node_connect"),                     (plan.relock_on_failure() if plan is not None
                      else contextlib.nullcontext()):
                 index = wiring.input_index(target_node, target_input)
+                out_index = wiring.output_index(source_node, source_output)
                 replaced = wiring.source_at(target_node, index)
                 on_display = wiring.watch(target_node)
                 if plan is not None:
                     plan.apply()
                 try:
-                    target_node.setInput(index, source_node, int(source_output))
+                    target_node.setInput(index, source_node, out_index)
                 except Exception as exc:
                     # setInput failed: nothing was wired, so an asset this
                     # call unlocked is re-locked on the way out.
@@ -363,7 +364,7 @@ class NodeHandlerMixin:
             result = {
                 "source": source_path,
                 "target": target_path,
-                "source_output": source_output,
+                "source_output": out_index,
                 "target_input": index,
                 **wiring.input_facts(target_node, index),
                 **({"replaced": replaced}
@@ -378,6 +379,10 @@ class NodeHandlerMixin:
                 result["warning"] = (
                     "No target_input was given, so input %d was used, and it was taken: %s no longer feeds %s "
                     "there. To keep both, wire each into its own input." % (index, replaced, target_path))
+            elif resolve_param(payload, "target_input", required=False) is None:
+                unnamed = wiring.unnamed_input_note(target_node)
+                if unnamed:
+                    result["warning"] = unnamed
             if notes or (plan is not None and plan.changed):
                 wired_in = network.path() if network is not None else ""
                 resolution = {"source_used": source_node.path(),

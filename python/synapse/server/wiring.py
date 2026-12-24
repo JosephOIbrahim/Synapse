@@ -139,6 +139,36 @@ def input_index(target, wanted) -> int:
                      % (target.path(), wanted, listing(names) or "not named"))
 
 
+def output_index(source, wanted) -> int:
+    """``wanted`` as an output number: a number, or an output's name or label."""
+    if not isinstance(wanted, str) or wanted.strip().lstrip("-").isdigit():
+        return int(wanted)
+    names, labels = _names(source, "outputNames"), _names(source, "outputLabels")
+    for listed in (names, labels):
+        folded = [str(n).casefold() for n in listed]
+        if folded.count(wanted.strip().casefold()) == 1:
+            return folded.index(wanted.strip().casefold())
+    raise ValueError("Nothing was wired. %s has no output called %r. Its outputs: %s."
+                     % (source.path(), wanted, listing(names) or "not named"))
+
+
+def unnamed_input_note(target) -> str:
+    """What to say when a shader got a wire and the caller named no input, or "".
+
+    A Pxr Surface has over a hundred inputs. A wire meant for its color went into the
+    first one, and the sand rendered grey with no message (2026-12-24)."""
+    names = _names(target, "inputNames")
+    try:
+        shader = target.type().category().name() == "Vop"
+    except Exception as exc:  # noqa: BLE001 -- a stand-in, or a node just replaced
+        _log.debug("node category unavailable: %s", exc)
+        return ""
+    if not shader or len(names) < 2:
+        return ""
+    return ("No target_input was given, so the wire went into input 0, %s. If the artist named another "
+            "input, connect again with target_input set to that name." % names[0])
+
+
 def listing(names, limit: int = 12) -> str:
     text = ", ".join("%d %s" % pair for pair in enumerate(names[:limit]))
     return text + (", ... %d more" % (len(names) - limit) if len(names) > limit else "")

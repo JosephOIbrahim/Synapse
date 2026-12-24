@@ -2043,7 +2043,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     )
 
         from .main_thread import run_on_main
-        from . import parm_write
+        from . import multiparm, parm_write
         from .parm_authored import (
             WRITE_MODES, ParmWriteRefused, validate_expect, write_refusal,
         )
@@ -2221,6 +2221,10 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         _log.debug("Lighting Law check skipped: %s", e)
                 return result
 
+            more = multiparm.hint(node, [parm_name])
+            if more:
+                raise ParameterError(node_path, parm_name, message=(
+                    f"Couldn't find parameter '{parm_name}' on {node_path}: {more}. Nothing was written."))
             hint = _suggest_parms(node, parm_name)
             raise ParameterError(node_path, parm_name, suggestion=hint.strip() if hint else "")
 
@@ -2271,7 +2275,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         A queued write (`queued`/`expect`) is per parameter and is refused here.
         """
         from .main_thread import run_on_main
-        from . import parm_write
+        from . import multiparm, parm_write
         from .parm_authored import WRITE_MODES, write_refusal
 
         node_path = resolve_param(payload, "node")
@@ -2353,16 +2357,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 return name, list(tup), values, requested
             return None
 
-        def _on_main():
-            request_context["observed_session"] = getattr(self, "_session_id", None)
-            try:
-                request_context["observed_frame"] = hou.frame()
-            except (RuntimeError, AttributeError, TypeError) as exc:
-                _log.debug("observed frame unavailable for the receipt: %s", exc)
-                request_context["observed_frame"] = None
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
+        def _write(node):
+            """Resolve every name, then write them all: ``(resolved, receipt)``."""
             resolved, missing = [], []
             for name, value in entries:
                 found = _target(node, name, value)
@@ -2378,10 +2374,12 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     if hint.startswith("Similar parameters: "):
                         hint = "similar: " + hint[len("Similar parameters: "):]
                     named.append(f"{name} ({hint})" if hint else name)
+                more = multiparm.hint(node, missing)
                 noun = "parameter" if len(missing) == 1 else "parameters"
                 raise ParameterError(
                     node_path, ", ".join(missing),
                     message=(f"Couldn't find {noun} on {node_path}: " + "; ".join(named)
+                             + (f". {more[0].upper()}{more[1:]}" if more else "")
                              + ". Nothing was written."))
             parms, values, owner = [], [], {}
             for (_name, ps, vs, _req), (given, _v) in zip(resolved, entries):
@@ -2402,6 +2400,32 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             with hou.undos.group("synapse_set_parm"):
                 applied = parm_write.write(node, parms, values, mode, request=request_context,
                                            frame=frame)
+            return resolved, applied
+
+        def _on_main():
+            request_context["observed_session"] = getattr(self, "_session_id", None)
+            try:
+                request_context["observed_frame"] = hou.frame()
+            except (RuntimeError, AttributeError, TypeError) as exc:
+                _log.debug("observed frame unavailable for the receipt: %s", exc)
+                request_context["observed_frame"] = None
+            node = hou.node(node_path)
+            if node is None:
+                raise NodeNotFoundError(node_path)
+            room = multiparm.room(node, entries)
+            raised = []
+            with hou.undos.group("synapse_set_parm") if room else contextlib.nullcontext():
+                try:
+                    for count, new in room:
+                        before = count.multiParmInstancesCount()
+                        parm_write.write(node, [count], [new], request=request_context)
+                        raised.append((count, before))
+                    resolved, applied = _write(node)
+                except Exception:
+                    multiparm.put_back(raised)
+                    raise
+            if raised:
+                applied.setdefault("also_set", {}).update({c.name(): c.eval() for c, _before in raised})
             result = {"node": node_path, "parm": [r[0] for r in resolved],
                       "parms": {r[0]: v for r, (_n, v) in zip(resolved, entries)},
                       **applied, **undo_receipt("synapse_set_parm")}

@@ -269,6 +269,38 @@ def _settable_name(name: str) -> str:
     return name.replace("#", "1")
 
 
+#: Names Houdini gives a tab by itself. A list's count has a name of its own.
+_TAB_NAME = re.compile(r"(?:folder|stdswitcher|sepparm)[\d_]*", re.I)
+
+
+def _count_names(parms: List[dict]) -> Dict[str, str]:
+    """``{"nummaterials": "primpattern#"}``: each parm that says how many numbered
+    entries a node has, with one of them. The catalogue files these as folders,
+    like tabs, so they were left out, and a model told the artist that ``nummaterials``
+    doesn't exist. The entries sit in the folder that carries the count's label."""
+    folders: Dict[str, List[str]] = {}
+    for p in parms:
+        name = str(p.get("name") or "")
+        if p.get("type") == "Folder" and p.get("data_type") == "Int" and "#" not in name:
+            folders.setdefault(str(p.get("label") or ""), []).append(name)
+    toggles = {str(p.get("name") or ""): p.get("type") == "Toggle" for p in parms}
+    out: Dict[str, str] = {}
+    for p in parms:
+        name = str(p.get("name") or "")
+        if name.count("#") != 1 or p.get("type") in ("Folder", "FolderSet", "Separator", "Label"):
+            continue
+        # The innermost folder that isn't itself numbered.
+        for label in reversed(p.get("folder") or []):
+            named = folders.get(str(label))
+            if named:
+                if len(named) == 1 and not _TAB_NAME.fullmatch(named[0]):
+                    held = out.setdefault(named[0], name)
+                    if toggles.get(held) and not toggles.get(name):
+                        out[named[0]] = name        # "enable#" says less than "primpattern#"
+                break
+    return out
+
+
 def _visible_parms(parms: List[dict]) -> Tuple[List[dict], int]:
     """Parms worth naming: no folders, no USD ``_control`` companions whose
     value parm shares their label. Returns (parms, companions_skipped)."""
@@ -277,8 +309,12 @@ def _visible_parms(parms: List[dict]) -> Tuple[List[dict], int]:
         if not _CONTROL_RE.search(str(p.get("name") or "")):
             value_labels.setdefault(str(p.get("label") or ""), True)
     out, skipped = [], 0
+    counts = _count_names(parms)
     for p in parms:
         ptype = str(p.get("type") or "")
+        if p.get("name") in counts:
+            out.append(dict(p, type="Count", counts=counts[p["name"]]))
+            continue
         if ptype in ("Folder", "FolderSet", "Separator", "Label"):
             continue
         name = str(p.get("name") or "")
@@ -373,6 +409,8 @@ def _parm_line(p: dict, note: str, with_type: bool, with_note: bool,
     line = "%s -> %s" % (p.get("label") or "(no label)", _settable_name(name))
     if "#" in name:
         line += " (multiparm, 1 = first)"
+    if p.get("counts"):
+        line += " (how many there are; set it in the same call as %s and up)" % p["counts"].replace("#", "2")
     if with_type:
         line += " [%s]" % (p.get("type") or p.get("data_type") or "?")
     tokens = list(p.get("menu_tokens") or [])

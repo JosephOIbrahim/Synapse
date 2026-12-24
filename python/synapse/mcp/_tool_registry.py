@@ -217,8 +217,8 @@ TOOL_DEFS: list[tuple] = [
      {"type": "object", "properties": {
          "source": {"type": "string", "description": "Source node path (output from)"},
          "target": {"type": "string", "description": "Target node path (input to)"},
-         "source_output": {"type": "integer", "description": "Source output index (default: 0)"},
-         "target_input": {"type": "integer", "description": "Target input index (default: 0)"},
+         "source_output": {"type": ["integer", "string"], "description": "Source output: its number, or its name such as resultRGB (default: 0)"},
+         "target_input": {"type": ["integer", "string"], "description": "Target input: its number, or its name such as diffuseColor (default: 0)"},
      }, "required": ["source", "target"]},
      False, True, False),
 
