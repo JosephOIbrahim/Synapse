@@ -76,30 +76,49 @@ def hold(panel, call: dict) -> None:
     ask(panel, Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"]))
 
 
-#: Said after a no. It only brings the question back, so it may be read widely.
+#: Said to a reply that refused the change. It only brings the question back.
 _AFTER_ALL = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|y|ok|okay|sure|please|then|just|now|actually|go|go ahead|do it|do that|confirm|proceed|anyway|"
                         r"override(?: it| that| the decision)?|(?:change|set) it)\W*)+", re.I)
 
 
+_REFUSED = re.compile(r"\b(?:can't|cannot|can not|won't|unable|held|hold|not (?:made|changed|set|allowed)|conflicts?|goes against|blocked)\b")
+_THE_DECISION = re.compile(r"\bdecisions?\b|\boverrid\w*")
+
+
+def _about_the_refusal(reply: str, old: dict) -> bool:
+    """The reply says this very change was refused for the decision, and does not end by asking something else."""
+    names = [str(old["input"].get("node") or "").rstrip("/").rsplit("/", 1)[-1], *(str(c.get("parm") or "") for c in old["found"])]
+    # "cuspangle" is written "cusp angle". Short names such as "tx" only count as they are.
+    ours = [r"[\s_]?".join(map(re.escape, n)) if len(n) > 3 else re.escape(n) for n in (n.lower() for n in names) if n]
+    named = re.compile(r"(?<![\w])(?:%s)(?!\w)" % "|".join(ours)) if ours else None
+    said = reply.lower().replace("\u2019", "'").strip(" *_)\"'\n")
+    if named is None or not (named.search(said) and _REFUSED.search(said) and _THE_DECISION.search(said)):
+        return False
+    last = re.split(r"(?<=[.!?])\s+", said)[-1]
+    return not last.endswith("?") or bool(named.search(last) or _THE_DECISION.search(last) or "anyway" in last)
+
+
 def _held_again(panel, line: str) -> "Question | None":
     """The held change the artist said no to, when this line asks for it after all: the same
-    request again, or a yes to a reply about it. The model tends to answer that one itself."""
-    old = getattr(panel, "_prompt_declined", None)
-    if not old:
+    request again, or a yes to a reply that refused it. The model tends to answer that one itself."""
+    if not getattr(panel, "_prompt_declined", None):
         return None
+    old, last = panel._prompt_declined
     from synapse.panel import decision_hold
     from synapse.prompts import words
-    own = str(old["input"].get("node", "")).rsplit("/", 1)[-1].lower()
+    own = str(old["input"].get("node") or "").rstrip("/").rsplit("/", 1)[-1].lower()
 
     def low(text):
         return words.norm(text).lower().strip(" .!?")
     if low(line) == low(old["line"]):
-        asked = bool(own) and own in low(line)          # "make this brighter" may mean another node by now
+        if not own or own not in low(line):             # "make this brighter" may mean another node by now
+            return None
     else:
-        said = _last_reply(panel).lower()
-        asked = bool(_AFTER_ALL.fullmatch(line)) and (own in said or "decision" in said or "overrid" in said)
-    if not asked:
-        return None
+        about = _about_the_refusal(_last_reply(panel), old)
+        if not about and _last_message(panel) is not last:
+            panel._prompt_declined = None               # the talk has moved on
+        if not about or not _AFTER_ALL.fullmatch(line):
+            return None
     found = decision_hold.conflicts(old["tool"], old["input"])
     if not found:                                       # the decision changed, so nothing stands against it
         panel._prompt_declined = None
@@ -149,8 +168,12 @@ _OFFERS = re.compile(r"\b(?:let me know|say (?:yes|so|the word)|(?:type|reply|an
                      r"if you(?:'d| would)? (?:like|want|prefer)|shall i|should i|tell me (?:if|to|and|when))\b", re.I)
 
 
+def _last_message(panel) -> "dict | None":
+    return (getattr(panel, "_messages", None) or [None])[-1]
+
+
 def _last_reply(panel) -> str:
-    last = (getattr(panel, "_messages", None) or [{}])[-1]
+    last = _last_message(panel) or {}
     content = last.get("content")
     if isinstance(content, list):
         from synapse.panel.history_view import ENDING_KEY  # a receipt is not the model's words
@@ -200,7 +223,7 @@ def take(panel, line: str) -> "bool | None":
         return None
     step = conversation.take(line, _world(panel, line), model_asked=_model_asked(panel))
     if step.dropped is not None and step.dropped.action == "held_edit":
-        panel._prompt_declined = dict(step.dropped.values)
+        panel._prompt_declined = (dict(step.dropped.values), _last_message(panel))
     if step.kind not in (RUN, SHOW, SAY):
         if step.dropped is not None:
             say(panel, T.set_aside(step.dropped))

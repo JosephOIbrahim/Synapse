@@ -45,6 +45,7 @@ def test_a_scene_fact_is_found(reply):
     "The node is the render node (e.g., /stage/render1) at the end of the chain.",
     "This setup is a common three-point rig.",
     "I don't see anything wrong with that plan.",
+    "Set /obj/geo1/tx to 3 and nothing else in the file.",
     "If there are no errors on /stage/key, render it.",
 ])
 def test_help_and_small_talk_are_left_alone(reply):

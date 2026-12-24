@@ -50,7 +50,7 @@ def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
                 or _OFFER.search(sentence)):
             continue
         paths = _PATH.findall(sentence)
-        if paths and _ALL_CLEAR.search(sentence):
+        if paths and _ALL_CLEAR.search(sentence) and not _NOT_A_FACT.match(sentence):
             return True
         if _NOT_A_FACT.search(sentence):
             continue
