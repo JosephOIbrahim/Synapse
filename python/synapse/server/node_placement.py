@@ -192,6 +192,11 @@ def drawn_rect(node):
     return _rect(node) or (0.0, 0.0, *TILE)
 
 
+def sideways(node) -> bool:
+    """Whether the node's wires enter on its left and leave on its right."""
+    return _read(lambda: node.type().category().name(), None) in _HANGING
+
+
 def staying_rects(parent, moving):
     """Drawn rects of what an arrangement of the *moving* nodes must step around:
     the other nodes, and boxes and notes that hold or annotate none of them."""

@@ -5,6 +5,10 @@ nodes SYNAPSE made when nothing is selected. It never creates, renames,
 rewires, colours, boxes or annotates anything. A network box whose whole
 contents were arranged is refitted around them; any other box is left alone.
 
+Where wires would cross or pass behind a node, the order and the places are chosen to
+have fewer of both (``flow_untangle``). A network with no such wire, or with too many wires to count,
+keeps the plain layout.
+
 Smooth wires are Houdini's own rounded wire style, the one Shift+S switches in the
 network editor. Houdini keeps one style per network, so it covers every wire there.
 
@@ -19,9 +23,11 @@ from __future__ import annotations
 
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
+from .flow_untangle import MAX_WIRES, cost, least_tangled
 from .handler_helpers import HORIZONTAL_SPACING, VERTICAL_SPACING
 from .network_layout import _ordered
-from .node_placement import TILE, arranged_positions, drawn_rect, position_at, staying_rects
+from .node_placement import (
+    TILE, arranged_positions, drawn_rect, position_at, sideways, staying_rects)
 
 #: Every Flow click is one undo group named with this. It is the artist's own
 #: click, so undo_scope.ARTIST_STARTED_PREFIXES keeps agents from undoing it.
@@ -113,15 +119,18 @@ def clear_shift(rects, occupied, horizontal):
 
 
 def stack_sections(sections, order, connections, sizes, direction, origin, *,
-                   spacing=_SPACING[False], gap=SECTION_GAP):
+                   spacing=_SPACING[False], gap=SECTION_GAP, untangle=None):
     """{path: lower-left (x, y)}: each section (a list of paths) laid out on its
-    own, one after another in *direction* from the *origin* (top left)."""
+    own, one after another in *direction* from the *origin* (top left). *untangle* is a
+    function that may improve one section's layout."""
     horizontal = direction == "horizontal"
     steps, margin = spacing
     corners, cursor = {}, 0.0
     for members in sections:
         edges = _edges_within(set(members), order, connections)
         local = arranged_positions(members, edges, sizes, direction, spacing=steps, margin=margin)
+        if untangle is not None:
+            local = untangle(local, members, edges)
         left = min(x for x, _ in local.values())
         right = max(x + sizes[p][0] for p, (x, _) in local.items())
         low = min(y for _, y in local.values())
@@ -131,6 +140,35 @@ def stack_sections(sections, order, connections, sizes, direction, origin, *,
                              origin[1] + y - top - (0.0 if horizontal else cursor))
         cursor += (right - left if horizontal else top - low) + gap
     return corners
+
+
+def _untangler(sizes, direction, spacing, sideways_wires, total):
+    """What `stack_sections` calls to untangle one section. Nodes with no wire keep
+    their own column (or row) beside the wired ones."""
+    horizontal = direction == "horizontal"
+    across = 1 if horizontal else 0
+
+    def ends(corners, axis):
+        return (min(c[axis] for c in corners.values()),
+                max(c[axis] + sizes[p][axis] for p, c in corners.items()))
+
+    def untangle(local, members, edges):
+        wired = {e["from"] for e in edges} | {e["to"] for e in edges}
+        today = {p: local[p] for p in members if p in wired}
+        best = least_tangled(today, list(today), edges, sizes, direction, spacing=spacing[0],
+                             margin=spacing[1], sideways=sideways_wires, total=total)
+        loose = {p: local[p] for p in members if p not in wired}
+        if best is today or not loose:
+            return best if not loose else local
+        clear = spacing[1][across]
+        if horizontal:                      # below the wired ones, from the same left edge
+            shift = (ends(best, 0)[0] - ends(loose, 0)[0],
+                     ends(best, 1)[0] - clear - ends(loose, 1)[1])
+        else:                               # right of them, from the same top
+            shift = (ends(best, 0)[1] + clear - ends(loose, 0)[0],
+                     ends(best, 1)[1] - ends(loose, 1)[1])
+        return {**best, **{p: (x + shift[0], y + shift[1]) for p, (x, y) in loose.items()}}
+    return untangle
 
 
 def step_aside(corners, sizes, occupied, direction) -> dict:
@@ -147,14 +185,15 @@ def top_left(rects):
 
 
 def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin=(0.0, 0.0),
-              occupied=(), sizes=None) -> dict:
+              occupied=(), sizes=None, sideways_wires=False) -> dict:
     """{path: lower-left (x, y)}, wired nodes in *direction* from the *origin*
     (top left).
 
     *sizes* are the drawn (width, height) of the nodes. *groups* are sets of paths
     that share a network box; each keeps a stretch of its own so boxes do not
     overlap. *occupied* holds the drawn rects of nodes that stay put; the whole
-    arrangement steps aside when it would land on one.
+    arrangement steps aside when it would land on one. *sideways_wires* is for nodes
+    that take wires on the left and give them on the right.
     """
     if direction not in DIRECTIONS:
         raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
@@ -164,8 +203,19 @@ def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin
     stretches = {}
     for path in order:
         stretches.setdefault(group_of.get(path), []).append(path)
-    corners = stack_sections(stretches.values(), order, connections, sizes, direction, origin,
-                             spacing=_SPACING[bool(compact)])
+    spacing = _SPACING[bool(compact)]
+
+    def stacked(untangle=None):
+        return stack_sections(stretches.values(), order, connections, sizes, direction, origin,
+                              spacing=spacing, untangle=untangle)
+    corners = plain = stacked()
+    if len(connections) <= MAX_WIRES:
+        corners = stacked(_untangler(sizes, direction, spacing, sideways_wires,
+                                     len(connections)))
+    if corners != plain and len(stretches) > 1:     # wires between boxes count too
+        if (cost(plain, sizes, connections, sideways_wires)
+                <= cost(corners, sizes, connections, sideways_wires)):
+            corners = plain
     return step_aside(corners, sizes, occupied, direction)
 
 
@@ -222,7 +272,8 @@ def apply_flow(native, parent_path, node_paths, direction, *, compact=False, smo
     try:
         plan = plan_flow(nodes, connections, direction, compact=compact, groups=groups,
                          origin=top_left(rects.values()), occupied=occupied,
-                         sizes={path: rect[2:] for path, rect in rects.items()})
+                         sizes={path: rect[2:] for path, rect in rects.items()},
+                         sideways_wires=all(map(sideways, nodes.values())))
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
     plan = {path: position_at(nodes[path], corner) for path, corner in plan.items()}

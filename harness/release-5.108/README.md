@@ -12,6 +12,7 @@ Set `HOUDINI_TEMP_DIR` to a new empty folder before each script. An unsaved scen
 | `decision_probe.py out.json` | item 8, on real nodes | 10 of 10 held, at most 1 of 12 harmless |
 | `scene_probe.py out.json` | tidy after ten builds, both simulations built, a 5,000-node read | all 13 pass |
 | `wires_probe.py out.json` | Flow's smooth wires and their undo | all 5 pass |
+| `tangle_probe.py out.json` | Flow's untangled layout on real node sizes | both pass |
 | `render_probe.py out.json cpu` | the Karma setup, one frame | passes, and the picture looks right |
 
 ## Graphics card
