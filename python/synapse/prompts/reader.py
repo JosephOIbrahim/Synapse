@@ -784,10 +784,16 @@ _WRONG_FOR = {
               r"viewport|follow|track\w*|projection)\b",
     "karma_settings": r"\b(?:samples?|noise|denois\w*|aovs?|passes|motion blur|dof|bounces|fireflies)\b",
     "material": r"\b(?:textures?|maps?|uvs?|glass|hdri?|displace\w*|bump|normal|transparent|emissi\w*|glow\w*|subsurface|sss|skin|velvet|"
-                r"fabric|wood|marble|kicker|behind|next to|beside|in front|above|below|clear ?coat|variants?|lights?|every|all|each|both|per)\b",
+                r"fabric|wood|marble|kicker|behind|next to|beside|in front|above|below|clear ?coat|variants?|lights?|every|all|each|both|per)\b"
+                r"|\b(?:add|put|drop|append|insert) (?:a|an|another) (?!material |shader |materialx )\w+ node\b",
     "sop_import": r"\b(?:sdf|vdb|fbx|abc|alembic|file|download|asset|library|reference|sublayer|megascans?|copies|each|every|all)\b",
     "scatter_copies": r"\b(?:physics|simulat\w*|to points|in here|points?|density|grow\w*|hair|grass blades|animated?|per)\b",
 }
+
+
+#: "set the camera's focal length to 85" changes a camera, it doesn't build one.
+_THEIR_CAMERA = re.compile(r"\b(?:the|my|our|this|that|its) (?:\w+ )?(?:cam|camera|lens|focal length)\b")
+_A_CAMERA = re.compile(r"\b(?:a|an|another|new|second|third|one more|extra)\b(?: [\w-]+){0,3} (?:cam|camera|shot)\b")
 
 
 def _change(text: Text, world: World) -> Reading:
@@ -829,6 +835,8 @@ def _change(text: Text, world: World) -> Reading:
             return _pass("no camera was named")
         if re.search(r"\bcam(?:era)?\b|\bcam_", text.low) is None and not {"focal_length", "look_at"} <= set(values):
             return _pass("no camera was named")
+        if world.cameras and _THEIR_CAMERA.search(request) and not _A_CAMERA.search(request):
+            return _pass("it is about the camera the stage has")
         used = [p for p in world.cameras if re.search(r"\b%s\b" % re.escape(p.rsplit("/", 1)[-1].lower()), request)]
         if used:
             return _pass("it names a camera the stage has")
