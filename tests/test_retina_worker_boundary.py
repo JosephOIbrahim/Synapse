@@ -52,6 +52,7 @@ _HOST_PAYLOAD_RETINA_FILES = frozenset({
     "retina/fireflies_cuda.py", "retina/backend_cuda.py",
     # Sight's picture comparison and checks, run by the same Python (docs/SIGHT.md).
     "retina/change_scan.py", "retina/change_cuda.py", "retina/picture_checks.py", "retina/picture_cuda.py",
+    "retina/sequence.py",
 })
 
 _STDLIB = frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names)

@@ -90,7 +90,7 @@ HELLO_TIMEOUT_S = 20.0
 
 #: Check names per op; must match the worker's ``CHECK_NAMES``.
 CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "check": "picture_check",
-               "hello": "worker_hello"}
+               "sequence": "picture_sequence", "hello": "worker_hello"}
 
 _STDOUT_LIMIT = 64 * 1024
 _STDERR_LIMIT = 64 * 1024
@@ -299,6 +299,34 @@ def _bad_look(look: Any) -> Optional[str]:
     return None
 
 
+def _bad_sequence(run: Any, asked: Dict[str, Any]) -> Optional[str]:
+    if not isinstance(run, dict) or run.get("ran_on") not in ("", "cpu", "gpu", "both") \
+            or not isinstance(run.get("why_cpu"), str):
+        return "result has no usable sequence"
+    rows = run.get("frames")
+    if not isinstance(rows, list) or [r.get("frame") if isinstance(r, dict) else None for r in rows] \
+            != list(range(asked["first"], asked["last"] + 1)):
+        return "sequence does not have the frames asked for"
+    known = {"change": ("changed", "unchanged"), "fireflies": ("clean", "fireflies")}[asked["job"]]
+    for row in rows:
+        if row.get("status") not in (*known, "unclear", "missing", "unread"):
+            return f"frame {row['frame']} has a status this host does not know"
+        if row["status"] == "fireflies" and not _number(row.get("count"), 1, 1e9):
+            return f"frame {row['frame']} has no count"
+        if row["status"] in ("unclear", "missing", "unread") and not isinstance(row.get("why"), str):
+            return f"frame {row['frame']} has no reason"
+        if row["status"] == "changed":
+            if not _number(row.get("share"), 0, 1) or not isinstance(row.get("regions"), list) \
+                    or not (row["regions"] or row.get("whole_picture") is True):
+                return f"frame {row['frame']} says changed without saying where"
+            for region in row["regions"]:
+                box = region.get("box") if isinstance(region, dict) else None
+                if not isinstance(box, list) or len(box) != 4 or not all(_number(v, 0, 1) for v in box) \
+                        or region.get("kind") not in ("brighter", "darker", "color", "shape"):
+                    return f"frame {row['frame']} has a damaged area"
+    return None
+
+
 def _bad_hello(hello: Any) -> Optional[str]:
     if not isinstance(hello, dict):
         return "result has no hello"
@@ -477,11 +505,13 @@ def _exchange(op: str, fields: Dict[str, Any], python: str, timeout: float,
             why = _bad_hello(raw.get("hello"))
         if why is None and op == "check" and raw["status"] == "ok":
             why = _bad_look(raw.get("look"))
+        if why is None and op == "sequence" and raw["status"] == "ok":
+            why = _bad_sequence(raw.get("sequence"), fields)
         if why is not None:
             return done(_inconclusive(request_id, op, "bad_result", why, worker))
         result = {key: raw[key] for key in _RESULT_KEYS}
-        for extra in ("finding", "hello", "look"):
-            if op in ("change", "hello", "check") and extra in raw:
+        for extra in ("finding", "hello", "look", "sequence"):
+            if op in ("change", "hello", "check", "sequence") and extra in raw:
                 result[extra] = raw[extra]
         result["worker"] = worker
         return done(result)
@@ -629,6 +659,34 @@ def run_check(picture: str, *, roots: Sequence[str], mode: str, subject: Optiona
         return unsure("the check stopped because of a problem")
 
 
+def run_sequence(job: str, patterns: Sequence[str], first: int, last: int, *, roots: Sequence[str],
+                 mode: str = "render", workers: int = 0, timeout: Optional[float] = None) -> Any:
+    """One job over a run of frames in one worker; return a ``synapse.sight.contract.Frames``.
+
+    ``job`` is "change", with ``patterns`` before and after, or "fireflies", with one. A
+    pattern is a full path with one $F4 in the file name. Without ``timeout`` it may take
+    a minute and 20 s for each frame. Any problem gives Frames with a plain ``why``.
+    Raises only :class:`MainThreadRefused`, on the main thread."""
+    _refuse_main_thread()
+    from synapse.sight.contract import Frames
+
+    try:
+        if isinstance(patterns, (str, bytes)) or isinstance(roots, (str, bytes)):
+            raise TypeError("patterns and roots are lists")
+        timeout = float(timeout or 60 + 20 * (last - first + 1))
+        fields = {"job": job, "patterns": [os.path.abspath(os.fspath(p)) for p in patterns], "first": first,
+                  "last": last, "mode": mode, "workers": workers, "roots": [os.path.abspath(os.fspath(r)) for r in roots]}
+        result = _exchange("sequence", fields, configured_python(), timeout)
+        took = result["worker"]["elapsed_s"] * 1000.0
+        if result["status"] != "ok":
+            return Frames(job, why=_plain(result), took_ms=took)
+        got = result["sequence"]
+        return Frames(job, tuple(got["frames"]), "", got["ran_on"], got["why_cpu"], took)
+    except Exception:  # noqa: BLE001 - sight never raises into its caller
+        logger.warning("sight could not run the sequence", exc_info=True)
+        return Frames(job, why="the check stopped because of a problem")
+
+
 def run_hello(python: str, timeout: float = HELLO_TIMEOUT_S) -> Dict[str, Any]:
     """Start ``python`` once and ask what it has: ``{"ok", "why", "opencv", "gpu", "gpu_name"}``.
 
@@ -667,5 +725,6 @@ __all__ = [
     "configured_python",
     "run_change",
     "run_check",
+    "run_sequence",
     "run_hello",
 ]

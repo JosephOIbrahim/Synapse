@@ -33,7 +33,7 @@ import struct
 from typing import Any, Dict, List, Tuple
 
 from . import firefly_scan as _scan
-from .backend_cuda import CudaUnavailable, cuda_status
+from .backend_cuda import CARD, CudaUnavailable, cuda_status
 
 __all__ = ["MIN_PIXELS", "noise_step"]
 
@@ -181,8 +181,8 @@ def noise_step(np: Any, cv2: Any, lum: Any, local: Any, threshold_sigma: float) 
         if free < need:
             raise CudaUnavailable(
                 f"the card has {free // 2**20} MB free and this frame needs {need // 2**20} MB")
-        card = _Card(np, cv2, gpu_mat, height, width)
-        step = _run(card, lum, local, threshold_sigma, darkest, brightest)
+        with CARD:
+            step = _run(_Card(np, cv2, gpu_mat, height, width), lum, local, threshold_sigma, darkest, brightest)
     except cv2.error as exc:
         raise CudaUnavailable(f"a cv2.cuda call failed: {exc}") from exc
     _verify(np, step, n_lit)

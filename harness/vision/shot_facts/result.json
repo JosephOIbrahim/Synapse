@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "counts": {
+    "false_reply": {
+      "right": 10
+    },
+    "planted": {
+      "right": 20
+    },
+    "good": {
+      "right": 20
+    },
+    "standin": {
+      "right": 10
+    },
+    "large": {
+      "right": 1
+    }
+  },
+  "wrong": [],
+  "could_not_tell": [],
+  "slowest": [
+    1689.8973419997674,
+    "sc61"
+  ]
+}

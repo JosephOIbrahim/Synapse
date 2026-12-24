@@ -86,17 +86,18 @@ PROTOCOL = "synapse.retina.worker/1"
 ALLOWED_OPS = frozenset({"fireflies"})
 
 #: Sight's operations (docs/SIGHT.md): they compare or report, and judge nothing.
-SIGHT_OPS = frozenset({"change", "check", "hello"})
+SIGHT_OPS = frozenset({"change", "check", "sequence", "hello"})
 
 #: Mask policies a request may name. The path itself is always computed here.
 MASK_POLICIES = frozenset({"beside_frame", "none"})
 
 #: Name of the check each op produces (``retina.firefly_scan.firefly_check``'s).
 CHECK_NAMES = {"fireflies": "firefly_scan", "change": "picture_change", "check": "picture_check",
-               "hello": "worker_hello"}
+               "sequence": "picture_sequence", "hello": "worker_hello"}
 
 #: What an op's event says it is about.
 _CLAIMS = {"change": "comparison of two pictures", "check": "check of one picture",
+           "sequence": "one job over a run of frames",
            "hello": "check of the worker's Python"}
 
 #: Most pictures per end of a ``change`` request.
@@ -323,6 +324,37 @@ def _validate_check(req: Dict[str, Any]) -> Tuple[str, str, Optional[List[float]
     return real, mode, box
 
 
+def _validate_sequence(req: Dict[str, Any]) -> Dict[str, Any]:
+    """Check a ``sequence`` request; return the arguments of ``retina.sequence.run``.
+    Every frame's path is resolved and held to the roots before any is read."""
+    from retina.sequence import JOBS, MAX_FRAMES, MAX_WORKERS, frame_path
+
+    norm_roots = _roots(req)
+    job, mode, patterns = req.get("job"), req.get("mode"), req.get("patterns")
+    if not isinstance(job, str) or job not in JOBS:
+        raise Refusal("bad_request", f"job {job!r} is not one of {JOBS}")
+    if not isinstance(mode, str) or mode not in CHANGE_MODES:
+        raise Refusal("bad_request", f"mode {mode!r} is not one of {sorted(CHANGE_MODES)}")
+    first, last, workers = req.get("first"), req.get("last"), req.get("workers", 0)
+    if any(not isinstance(v, int) or isinstance(v, bool) for v in (first, last, workers)) \
+            or not 0 <= last - first < MAX_FRAMES or not 0 <= workers <= MAX_WORKERS or abs(first) > 10**7:
+        raise Refusal("bad_request", f"frames {first!r} to {last!r} with {workers!r} workers can't be run")
+    if not isinstance(patterns, list) or len(patterns) != (2 if job == "change" else 1):
+        raise Refusal("bad_request", f"{job} needs {2 if job == 'change' else 1} sequence paths")
+    for pattern in patterns:
+        if not isinstance(pattern, str) or not os.path.isabs(pattern) or not pattern.lower().endswith((".exr", ".png")):
+            raise Refusal("bad_request", f"sequence {pattern!r} is not an absolute .exr or .png path")
+        for frame in range(first, last + 1):
+            try:
+                path = frame_path(pattern, frame)
+            except ValueError as exc:
+                raise Refusal("bad_request", str(exc)) from None
+            real = os.path.realpath(path)
+            if not any(_inside(os.path.normcase(real), r) for r in norm_roots):
+                raise Refusal("outside_roots", f"frame {path!r} resolves to {real!r}, outside the declared roots")
+    return {"job": job, "patterns": patterns, "first": first, "last": last, "mode": mode, "workers": workers}
+
+
 def _validate_change(req: Dict[str, Any]) -> Tuple[List[str], List[str], str, str]:
     """Check a ``change`` request; return ``(before, after, mode, picture)``, the paths
     resolved. Everything is judged before any picture is read."""
@@ -501,6 +533,16 @@ def _run_check(path: str, mode: str, subject: Optional[List[float]]) -> Dict[str
     return look(picture, mode=mode, subject=subject, display=png or mode == "viewport")
 
 
+def _run_sequence(asked: Dict[str, Any]) -> Dict[str, Any]:
+    from retina.firefly_scan import require_cv2, require_numpy
+    from retina.sequence import run
+
+    np, cv2 = require_numpy(), require_cv2()
+    return run(asked["job"], asked["patterns"], asked["first"], asked["last"], mode=asked["mode"],
+               workers=asked["workers"], read=lambda path: (
+                   _read_exr(np, path) if path.lower().endswith(".exr") else _read_png(np, cv2, path)))
+
+
 def _device_name(cv2: Any) -> str:
     """The card's name, or "". Python's cv2 has no call for it; OpenCV prints it, so the
     print is caught."""
@@ -554,6 +596,12 @@ def _handle_sight(req: Dict[str, Any]) -> Dict[str, Any]:
         check = make_check(CHECK_NAMES[op], None if look["why"] else True,
                            f"inconclusive: {look['why']}" if look["why"] else f"answered {len(look['checks'])} questions")
         return {**_envelope(req, "ok", None, check, None, None), "look": look}
+    if op == "sequence":
+        run = _run_sequence(_validate_sequence(req))
+        told = sum(row["status"] not in ("missing", "unread", "unclear") for row in run["frames"])
+        check = make_check(CHECK_NAMES[op], True if told else None,
+                           f"{told} of {len(run['frames'])} frames judged" if told else "inconclusive: no frame could be judged")
+        return {**_envelope(req, "ok", None, check, None, None), "sequence": run}
     finding = _run_change(*_validate_change(req))
     clear = finding["status"] != "unclear"
     check = make_check(CHECK_NAMES[op], True if clear else None,

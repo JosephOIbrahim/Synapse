@@ -216,7 +216,7 @@ def folder(tmp_path):
 
 
 def test_the_worker_runs_these_ops_and_no_others():
-    assert we.ALLOWED_OPS | we.SIGHT_OPS == {"fireflies", "change", "check", "hello"}
+    assert we.ALLOWED_OPS | we.SIGHT_OPS == {"fireflies", "change", "check", "sequence", "hello"}
     assert we.CHECK_NAMES == rw.CHECK_NAMES and set(we.CHECK_NAMES) == we.ALLOWED_OPS | we.SIGHT_OPS
 
 

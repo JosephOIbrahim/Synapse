@@ -18,7 +18,7 @@ import math
 from typing import Any, Dict
 
 from . import picture_checks as _checks
-from .backend_cuda import CudaUnavailable, cuda_status
+from .backend_cuda import CARD, CudaUnavailable, cuda_status
 from .change_scan import REC709, TOE
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "measure_cuda"]
@@ -129,7 +129,8 @@ def measure_cuda(np: Any, cv2: Any, rgb: Any, cell: int, over: float) -> Dict[st
         if free < need:
             raise CudaUnavailable(
                 f"the card has {free // 2**20} MB free and this picture needs {need // 2**20} MB")
-        got = _run(np, cv2, gpu_mat, rgb, cell, over)
+        with CARD:
+            got = _run(np, cv2, gpu_mat, rgb, cell, over)
     except cv2.error as exc:
         raise CudaUnavailable(f"a cv2.cuda call failed: {exc}") from exc
     _verify(np, cv2, rgb, cell, over, got)

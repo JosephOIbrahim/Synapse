@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import operator
 import sys
+import threading
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import t1 as _t1
@@ -96,6 +97,10 @@ _BUILD_LINE_PREFIXES: Tuple[str, ...] = ("NVIDIA CUDA", "NVIDIA GPU arch", "NVID
 # Rebound at the top of every change_mask_cuda call. Each entry is written by the code
 # path that issued that operation, after its cv2.cuda call returned.
 _dispatched: Dict[str, str] = {}
+
+#: Held for one picture's work on the card. A sequence runs frames in threads, and
+#: OpenCV's default stream and its memory are not made for two at once.
+CARD = threading.Lock()
 
 
 class CudaUnavailable(_t1.T1Unavailable):

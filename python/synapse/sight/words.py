@@ -121,6 +121,66 @@ def _one_line(text) -> str:
     return text if len(text) <= CLIP else text[:CLIP - 1] + "…"
 
 
+# -- a run of frames -----------------------------------------------------------------
+
+def sequence_lines(frames, *, name: str = "", limit: int = RECEIPT_LINES) -> tuple:
+    """A ``Frames`` in a few lines: when it starts to differ, where most, and which
+    frames nobody could judge. ``name`` says what the frames are, such as "the sand"."""
+    what = _one_line(name) or "the frames"
+    if frames.why or not frames.rows:
+        return (_fit("%s were not checked: %s." % (
+            _capital(what) if not name else "Frames of " + what,
+            _one_line(frames.why).rstrip(". ") or "there were none")),)
+    rows = frames.rows
+    by = {}
+    for row in rows:
+        by.setdefault(row["status"], []).append(row)
+    ran = {"gpu": " On the GPU.", "cpu": " On the CPU.", "both": " On the GPU and the CPU."}.get(frames.ran_on, "")
+    judged = len(rows) - sum(len(by.get(s, ())) for s in ("missing", "unread", "unclear"))
+    lines = []
+    if frames.job == "fireflies":
+        hit = by.get("fireflies", ())
+        if hit:
+            worst = max(hit, key=lambda r: r["count"])
+            lines.append("Fireflies in %d of %d frames of %s. Most in frame %d: %d.%s" % (
+                len(hit), judged, what, worst["frame"], worst["count"], ran))
+        elif judged:
+            lines.append("No fireflies in %d frames of %s.%s" % (judged, what, ran))
+    else:
+        hit = by.get(CHANGED, ())
+        if hit:
+            most = max(hit, key=lambda r: r["share"])
+            first = hit[0]["frame"]
+            lines.append("%s differ%s from frame %d on: %d of %d frames.%s" % (
+                _capital(what), "s" if name else "", first, len(hit), judged, ran) if len(hit) > 1 else
+                "Only frame %d of %s differs, of %d.%s" % (first, what, judged, ran))
+            area = max(most["regions"], key=lambda r: r["share"], default=None)
+            says = _KINDS.get(area["kind"], "different") if area else "different"
+            where = "across the picture" if most.get("whole_picture") or area is None else position(area["box"])
+            lines.append("Most in frame %d: %s, %s (%s of it)." % (most["frame"], says, where, _share(most["share"])))
+        elif judged:
+            lines.append("No visible change in %d frames of %s.%s" % (judged, what, ran))
+    for status, says in (("missing", "missing"), ("unread", "could not be read"), ("unclear", "could not be judged")):
+        if status in by:
+            lines.append("%s: %s." % (says.capitalize(), _runs([r["frame"] for r in by[status]])))
+    return tuple(_fit(line) for line in lines[:limit])
+
+
+def _runs(numbers) -> str:
+    """[1, 2, 3, 7] as "frames 1 to 3 and 7"."""
+    runs = []
+    for n in numbers:
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    says = [str(a) if a == b else "%d to %d" % (a, b) for a, b in runs]
+    if len(says) > 5:
+        says = says[:4] + ["%d more" % (len(numbers) - sum(b - a + 1 for a, b in runs[:4]))]
+    text = says[0] if len(says) == 1 else ", ".join(says[:-1]) + " and " + says[-1]
+    return ("frame " if len(numbers) == 1 else "frames ") + text
+
+
 # -- checks on one picture and its scene -------------------------------------------
 
 LINE = 160

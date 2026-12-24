@@ -29,7 +29,7 @@ import math
 from typing import Any, Dict
 
 from . import change_scan as _scan
-from .backend_cuda import CudaUnavailable, cuda_status
+from .backend_cuda import CARD, CudaUnavailable, cuda_status
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "pixel_step_cuda"]
 
@@ -146,7 +146,8 @@ def pixel_step_cuda(np: Any, cv2: Any, before: Any, after: Any, cell: int) -> Di
         if free < need:
             raise CudaUnavailable(
                 f"the card has {free // 2**20} MB free and this picture needs {need // 2**20} MB")
-        got = _run(np, cv2, gpu_mat, before, after, cell)
+        with CARD:
+            got = _run(np, cv2, gpu_mat, before, after, cell)
     except cv2.error as exc:
         raise CudaUnavailable(f"a cv2.cuda call failed: {exc}") from exc
     _verify(np, cv2, before, after, cell, got)
