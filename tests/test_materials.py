@@ -118,7 +118,7 @@ class TestCreateMaterial:
         matlib.cook.assert_any_call(force=True)
 
         # Verify shader was created inside matlib
-        matlib.createNode.assert_called_once_with("mtlxstandard_surface", "material_shader")
+        matlib.createNode.assert_called_once_with("mtlxstandard_surface", "material")
 
     def test_custom_name_and_shader_type(self, handler):
         """Create with custom name and shader type."""
@@ -142,7 +142,7 @@ class TestCreateMaterial:
         assert result["name"] == "chrome"
         assert result["material_usd_path"] == "/materials/chrome"
         parent.createNode.assert_called_once_with("materiallibrary", "chrome")
-        matlib.createNode.assert_called_once_with("mtlxstandard_surface", "chrome_shader")
+        matlib.createNode.assert_called_once_with("mtlxstandard_surface", "chrome")
 
     def test_base_color_set(self, handler):
         """Setting base_color writes to shader parm channels."""

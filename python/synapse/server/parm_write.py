@@ -1,0 +1,143 @@
+"""One parameter write for the set_parm handlers: open a locked render size,
+write, and say which menu entry the parameter ended up on.
+
+Two things a model could not see before:
+
+- **A menu value is a bare number.** ``eval()`` on a menu gives a position, so
+  0 on a wrangle's Run Over read as a number like any other. :func:`choice`
+  names the entry: ``"detail (Detail (only once))"``.
+- **A locked parameter only said "permission error".** Karma's height is
+  computed from the camera and stays locked until the resolution menu is on
+  Set Width and Height *and its callback has run* (22.0.508; a plain set runs
+  no callback). Asking for a size is asking for that, so the write does both
+  and the receipt names the menu. Any other locked parameter is refused before
+  anything is written, by name.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, List, Optional
+
+_log = logging.getLogger(__name__)
+
+#: Menu entries a read lists before it says how many more there are.
+MAX_CHOICES = 12
+
+#: node type -> (menu, the entry that frees them, the parameters it locks).
+_SIZE_LOCKS = {
+    "karmarendersettings": ("res_mode", "manual", ("resolutionx", "resolutiony")),
+}
+
+_ERRORS = (RuntimeError, AttributeError, TypeError, ValueError, LookupError)
+
+
+def _menu(parm) -> List[tuple]:
+    """[(token, label)] of a menu or string-with-menu parameter, else [].
+
+    Int parameters that carry a menu are left out: their value can be a token
+    or a position, and naming the wrong entry is worse than naming none."""
+    template = parm.parmTemplate()
+    kind = template.type()
+    kind = kind.name() if hasattr(kind, "name") else ""
+    if kind not in ("Menu", "String") or not hasattr(template, "menuItems"):
+        return []
+    tokens, labels = list(template.menuItems()), list(template.menuLabels())
+    if not tokens and kind == "Menu":     # a menu built by a script
+        tokens, labels = list(parm.menuItems()), list(parm.menuLabels())
+    if not all(isinstance(t, str) for t in tokens):
+        return []
+    labels += [""] * (len(tokens) - len(labels))
+    return list(zip(tokens, labels))
+
+
+def _entry(token: str, label: str) -> str:
+    return "%s (%s)" % (token, label) if label and label != token else token
+
+
+def choice(parm, listed: bool = False) -> Dict[str, Any]:
+    """``{"choice": "token (Label)"}`` for a menu parameter, ``{}`` otherwise.
+    With ``listed``, ``choices`` holds the entries too."""
+    try:
+        menu = _menu(parm)
+        held = parm.evalAsString() if menu else None
+    except Exception as exc:  # noqa: BLE001 -- the value itself still stands
+        _log.debug("menu choice unavailable: %s", exc)
+        return {}
+    out: Dict[str, Any] = {}
+    for token, label in menu:
+        if token == held:
+            out["choice"] = _entry(token, label)
+            break
+    if listed and out:
+        out["choices"] = [_entry(*pair) for pair in menu[:MAX_CHOICES]]
+        if len(menu) > MAX_CHOICES:
+            out["choices"].append("... %d more" % (len(menu) - MAX_CHOICES))
+    return out
+
+
+def _locked(parms) -> List[Any]:
+    return [p for p in parms if getattr(p, "isLocked", lambda: False)() is True]
+
+
+def _open_size(node, parms, values) -> Optional[Dict[str, Any]]:
+    """Free a locked render size. Returns what was changed, or None."""
+    try:
+        kind = node.type().name().split("::")[0]
+    except _ERRORS:
+        return None
+    menu_name, entry, sizes = _SIZE_LOCKS.get(kind, (None, None, ()))
+    menu = node.parm(menu_name) if menu_name else None
+    if menu is None or not all(p.name() in sizes for p in _locked(parms)):
+        return None
+    for parm, value in zip(parms, values):
+        if parm.name() == menu_name and value != entry:
+            return None         # the same call asks for another mode
+    before = menu.evalAsString()
+    menu.set(entry)
+    menu.pressButton()
+    return {"menu": menu, "before": before, "entry": entry}
+
+
+def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]:
+    """``author_parm_write`` with the two additions above. Call it inside the
+    undo group: the menu change belongs to the same step as the size."""
+    from .parm_authored import author_parm_write, write_refusal
+
+    opened = None
+    if _locked(parms):
+        opened = _open_size(node, parms, values)
+        still = [p.name() for p in _locked(parms)]
+        if still:
+            _put_back(opened)
+            lock = _SIZE_LOCKS.get(node.type().name().split("::")[0])
+            first = (" Set %s to %s first." % lock[:2] if lock and set(still) <= set(lock[2])
+                     else " Another setting on the node, or whoever locked it, decides its value.")
+            raise write_refusal(
+                "%s on %s is locked.%s Nothing was written." % (" and ".join(still), node.path(), first),
+                code="parm.locked", request=kwargs.get("request"), mode=mode, values=values,
+                frame=kwargs.get("frame"), queued=bool(kwargs.get("queued")),
+                expect=kwargs.get("expect"))
+    try:
+        applied = author_parm_write(parms, values, mode, **kwargs)
+    except Exception:
+        _put_back(opened)
+        raise
+    if opened is not None and opened["before"] != opened["entry"]:
+        applied["also_set"] = {opened["menu"].name(): choice(opened["menu"]).get("choice", opened["entry"])}
+    named = {p.name(): c["choice"] for p, c in ((p, choice(p)) for p in parms) if c}
+    if len(parms) == 1 and named:
+        applied["choice"] = next(iter(named.values()))
+    elif named:
+        applied["choice"] = named
+    return applied
+
+
+def _put_back(opened) -> None:
+    if opened is None or opened["before"] == opened["entry"]:
+        return
+    try:
+        opened["menu"].set(opened["before"])
+        opened["menu"].pressButton()
+    except Exception as exc:  # noqa: BLE001 -- the write's own failure is the one to report
+        _log.warning("could not put %s back: %s", opened["menu"].name(), exc)

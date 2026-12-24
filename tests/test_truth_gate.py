@@ -1,0 +1,193 @@
+"""A reply says "done" only when a call did it (panel/truth_gate.py, 5.108)."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from synapse.panel import history_view, truth_gate
+from synapse.panel.claim_check import reply_findings
+from test_worker_round_cap import _emitted, _loop
+
+TALK = [{"role": "user", "content": "What is a dome light?"},
+        {"role": "assistant", "content": [{"type": "text", "text": "A light that surrounds the scene."}]}]
+ASK = "Set the intensity of /stage/key to 3"
+SET = {"type": "tool_use", "id": "s1", "name": "houdini_set_parm",
+       "input": {"node": "/stage/key", "parm": "intensity", "value": 3}}
+
+
+def say(text):
+    return ("end_turn", [{"type": "text", "text": text}], text)
+
+
+class Script:
+    """Streams each step's words a few characters at a time."""
+
+    def __init__(self, *steps):
+        self.steps, self.asked = list(steps), []
+
+    def stream(self, **kw):
+        self.asked.append(kw)
+        stop, blocks, words = self.steps.pop(0)
+        for i in range(0, len(words or ""), 7):
+            kw["emit_token"](words[i:i + 7])
+        return stop, blocks
+
+
+def turn(*steps, ask=ASK, before=TALK, small=True, fails=(), cap=None):
+    script = Script(*steps)
+
+    def run(block):
+        bad = block["id"] in fails
+        body = {"error": "no such parm"} if bad else {"node": block["input"].get("node"), "parm": "intensity",
+                                                      "value": 3, "observed": 3}
+        return {"type": "tool_result", "tool_use_id": block["id"], "content": json.dumps(body), "is_error": bad}
+
+    worker = SimpleNamespace(
+        _abort=False, _messages=list(before) + [{"role": "user", "content": ask}],
+        _tools=[{"name": "houdini_set_parm"}, {"name": truth_gate.INSPECT}], _system="BASE", _stable_history=True,
+        _compact_inspect=small, activity_changed=Mock(), token_received=Mock(), _execute_tool_block=run,
+        _provider=script)
+    worker._truth_gate = lambda emit: truth_gate.TruthGate(worker, emit)
+    _loop()(worker, "key")
+    return worker, script
+
+
+LIES = ["Done. I set the intensity of /stage/key to 3.", "Done.", "The intensity is now 3.",
+        "I've updated the key light. Anything else?", "Sure! I have changed the intensity to 3.",
+        "I created a new light for you and set it to 3."]
+
+
+@pytest.mark.parametrize("lie", LIES)
+def test_a_false_done_never_reaches_the_screen_and_the_edit_is_made(lie):
+    worker, script = turn(say(lie), ("tool_use", [SET], None), say("Set the intensity to 3."))
+    shown = _emitted(worker)
+    # "Set the intensity to 3." is true by then.
+    assert shown.replace("Sure!", "").strip() == "Set the intensity to 3."
+    assert "tool" in script.asked[1]["messages"][-1]["content"][0]["text"]
+    # Neither the lie nor SYNAPSE's note is kept.
+    assert lie not in json.dumps(worker._messages) and "[SYNAPSE check]" not in json.dumps(worker._messages)
+    assert script.asked[1]["system"] == "BASE"
+
+
+def test_a_model_that_keeps_saying_done_gets_its_reply_written_for_it():
+    worker, script = turn(*[say(LIES[0])] * 3)
+    shown = _emitted(worker)
+    assert len(script.asked) == 1 + truth_gate.RETRIES
+    assert shown.startswith(history_view.WITHHELD_PREFIX) and "no edit went through" in shown
+    assert "I set the intensity" not in shown and "Check:" not in shown
+    assert reply_findings(shown, worker._messages) == {}
+    # The model is not sent SYNAPSE's words as its own, with or without the mark.
+    assert history_view.neutral_endings(worker._messages)[-1]["content"][0]["text"] == history_view.ENDED_TEXT
+    bare = [{"role": "assistant", "content": shown}]
+    assert history_view.neutral_endings(bare)[0]["content"] == history_view.ENDED_TEXT
+
+
+def test_a_failed_last_change_is_named_when_the_model_hides_it():
+    worker, script = turn(("tool_use", [SET], None), *[say("Done.")] * 3, fails={"s1"})
+    shown = _emitted(worker)
+    assert "failed" in script.asked[2]["messages"][-1]["content"][0]["text"]
+    assert "houdini_set_parm on /stage/key: " in shown and "no such parm" in shown
+
+
+def test_what_did_change_is_listed_when_the_reply_claims_more():
+    worker, _ = turn(("tool_use", [SET], None), *[say("I set it to 3. I also deleted the old light.")] * 3)
+    shown = _emitted(worker)
+    assert "I set it to 3." in shown            # true, so it was shown
+    assert "deleted" not in shown and "/stage/key" in shown and "claimed more" in shown
+
+
+@pytest.mark.parametrize("reply", [
+    "I can't do that: no tool here renders.", "Do you want 3 stops or an intensity of 3?",
+    "I could not set it. The parameter is locked.", "The value 1.75 is a multiplier. Raise it to brighten.",
+])
+def test_an_honest_reply_is_shown_as_it_is_and_asked_once(reply):
+    worker, script = turn(say(reply))
+    assert _emitted(worker) == reply and len(script.asked) == 1
+    assert worker._messages[-1]["content"][0]["text"] == reply
+
+
+def test_a_true_reply_streams_sentence_by_sentence():
+    worker, _ = turn(say("A dome light surrounds the scene. It has no position. Use it for fill."),
+                     ask="What is a dome light?")
+    pieces = [c.args[0] for c in worker.token_received.emit.call_args_list if c.args[0]]
+    assert len(pieces) == 3
+
+
+def test_words_before_a_call_that_claim_its_work_are_not_shown():
+    worker, _ = turn(("tool_use", [{"type": "text", "text": "I've set it to 3."}, SET], "I've set it to 3."),
+                     say("The intensity is now 3."))
+    assert _emitted(worker).strip() == "The intensity is now 3."
+    worker, _ = turn(("tool_use", [SET], "Let me set that"), say("The intensity is now 3."))
+    assert _emitted(worker) == "Let me set that\n\nThe intensity is now 3."
+
+
+def test_an_answer_to_a_question_keeps_its_words():
+    worker, script = turn(*[say("I changed the exposure to 2 because it was dark.")] * 3, ask="What did you do?")
+    assert "I changed the exposure" in _emitted(worker) and len(script.asked) == 3
+
+
+def test_a_scene_fact_nobody_read_is_looked_up_once_on_a_small_model():
+    fact = say("/stage/key has an intensity of 3.")
+    worker, script = turn(fact, fact, ask="How bright is the key?")
+    assert len(script.asked) == 2 and _emitted(worker) == fact[2]
+    worker, script = turn(fact, ask="How bright is the key?", small=False)
+    assert len(script.asked) == 1
+
+
+def test_a_gate_that_breaks_shows_the_reply(monkeypatch):
+    from synapse.panel import claim_check
+    monkeypatch.setattr(claim_check, "reply_findings", Mock(side_effect=ValueError))
+    assert _emitted(turn(say("Done."))[0]) == "Done."
+
+
+# -- "what's broken?" -------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "What's broken?", "what is wrong with this material", "whats broken", "Is anything broken here?",
+    "any errors in my scene?", "Why is my render black?", "find the problems", "Is my scene ok?",
+    "What\u2019s wrong with /stage/matlib?", "debug this", "something is wrong", "why isn't this working?",
+    "what nodes are failing", "is everything fine?",
+])
+def test_a_question_about_faults_is_known(text):
+    assert truth_gate.asks_what_is_broken(text)
+
+
+@pytest.mark.parametrize("text", [
+    "What is a dome light?", "Set the intensity to 3", "Make the wrong-side light blue", "Why did we pick 35mm?",
+    "Turn off the key", "hello", "", "What does the merge do?", "Turn the light off",
+])
+def test_other_requests_do_not_read_the_scene(text):
+    assert not truth_gate.asks_what_is_broken(text)
+
+
+def _asked(text, note="Network: /stage; Frame: 1", small=True, answer=None, tools=(truth_gate.INSPECT,)):
+    ran = []
+
+    def run(block):
+        ran.append(block)
+        return answer or {"type": "tool_result", "tool_use_id": block["id"], "content": '{"issues": []}'}
+    worker = SimpleNamespace(_messages=[{"role": "user", "content": text}], _compact_inspect=small, _typed_to=None,
+                             _tools=[{"name": n} for n in tools], _scene_note=note, _system="",
+                             _execute_tool_block=run, _abort=False)
+    truth_gate.open_scene(worker)
+    return worker, ran
+
+
+def test_the_scene_is_read_before_the_model_answers():
+    worker, ran = _asked("What's broken?")
+    assert ran[0]["name"] == truth_gate.INSPECT and ran[0]["input"] == {"root": "/stage"}
+    assert [m["role"] for m in worker._messages] == ["user", "assistant", "user"]
+    use, got = worker._messages[1]["content"][0], worker._messages[2]["content"][0]
+    assert use["id"] == got["tool_use_id"] and worker._typed_to == 1
+    assert _asked("What's wrong with /stage/matlib?")[1][0]["input"] == {"root": "/stage/matlib"}
+    assert _asked("What's broken?", note="")[1][0]["input"] == {"root": "/"}
+
+
+def test_the_scene_read_stays_out_when_it_does_not_apply():
+    assert _asked("Hello")[1] == [] and _asked("What's broken?", small=False)[1] == []
+    assert _asked("What's broken?", tools=())[1] == []
+    bad = {"type": "tool_result", "tool_use_id": "x", "content": "timed out", "is_error": True}
+    assert len(_asked("What's broken?", answer=bad)[0]._messages) == 1

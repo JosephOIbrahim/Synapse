@@ -348,7 +348,7 @@ class TestMaterialLibraryAutoPopulate:
         assert result["uv_reader_path"] == "/stage/matlib1/uv_reader"
 
         # Verify the shader was created inside the matlib
-        matlib.createNode.assert_any_call("mtlxstandard_surface", "matlib1_shader")
+        matlib.createNode.assert_any_call("mtlxstandard_surface", "matlib1")
         matlib.createNode.assert_any_call("mtlxgeompropvalue", "uv_reader")
 
     def test_non_materiallibrary_no_auto_populate(self, mock_env):

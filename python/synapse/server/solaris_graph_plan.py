@@ -144,6 +144,10 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
         else:
             node_type = hou.preferredNodeType(parent.childTypeCategory().name() + "/" + spec["type"], parent)
             path = parent.path().rstrip("/") + "/" + name
+        if node_type is None:
+            raise SynapseUserError("Node '%s': there is no node type '%s' in %s"
+                                   % (nid, spec.get("type"), parent.path()),
+                                   suggestion="Give a type that this network can hold. Nothing was changed.")
         if path in claimed_paths:
             raise SynapseUserError("Multiple graph IDs resolve to %s" % path,
                                    suggestion="Use one graph ID per node. Nothing was changed.")

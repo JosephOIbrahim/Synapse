@@ -359,6 +359,9 @@ def test_the_worker_sets_last_turn_check_and_the_ledger_row_carries_it(
                                ("end_turn", [{"type": "text",
                                               "text": "I deleted the old light. Intensity is 2."}])]),
                 request_text="set the intensity")
+    # The gate would send this false "deleted" back to the model
+    # (tests/test_truth_gate.py). Off here, so the finding itself is recorded.
+    w._truth_gate = None
     w._request_scope = RS.begin("test")
     try:
         w._request_scope.record(["/stage/key_made"])

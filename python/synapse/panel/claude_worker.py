@@ -631,6 +631,8 @@ class ClaudeWorker(QThread):
                     self._tools, self._fit_roster_to_window(self._tools)))
                 from synapse.panel.saved_reasons import open_records
                 open_records(self)
+                from synapse.panel.truth_gate import open_scene
+                open_scene(self)
                 self._conversation_loop(api_key)
                 outcome = "completed"
 
@@ -787,14 +789,29 @@ class ClaudeWorker(QThread):
                        ", so that last step did not run" if narrated
                        else " before I could answer"))
 
-        def _emit_token(text):
+        def _note_first_token(text):
             if text and ledger["worker_first_token_ms"] is None and _worker_t0 is not None:
                 ledger["worker_first_token_ms"] = round((_perf() - _worker_t0) * 1000., 3)
+
+        def _emit_token(text):
+            _note_first_token(text)
             if text and not _narration["this_turn"]:
                 if _narration["any"]:
                     self.token_received.emit("\n\n")
                 _narration["any"] = _narration["this_turn"] = True
             self.token_received.emit(text)
+
+        # 5.108: a sentence that claims a change no call made is held before it is
+        # shown (panel/truth_gate.py). None for a stand-in worker without one.
+        _open_gate = getattr(self, "_truth_gate", None)
+        gate = _open_gate(_emit_token) if callable(_open_gate) else None
+
+        def _stream_token(text):
+            if gate is None:
+                _emit_token(text)
+                return
+            _note_first_token(text)
+            gate.feed(text)
 
         # 5.106: recipes and receipts. None unless SYNAPSE_SCENE_RECIPES is on.
         _open_watch = getattr(self, "_turn_watch", None)
@@ -849,13 +866,18 @@ class ClaudeWorker(QThread):
 
                 system = self._system
                 tail_note = None
-                if last_round and isinstance(system, str):
+                directives = [_last_round_directive] if last_round else []
+                if gate is not None:
+                    if gate.note:
+                        directives.insert(0, gate.note)
+                    gate.begin_round()
+                if directives and isinstance(system, str):
                     if getattr(self, "_stable_history", False):
                         # L3: the system prompt stays byte-identical; the
                         # directive rides after the history, in this request only.
-                        tail_note = _last_round_directive
+                        tail_note = "\n\n".join(directives)
                     else:
-                        system = (system + "\n\n" if system else "") + _last_round_directive
+                        system = "\n\n".join(([system] if system else []) + directives)
 
                 self.activity_changed.emit("Waiting for model response…")
                 # Fitted to the model's window for this request; the stored
@@ -884,7 +906,7 @@ class ClaudeWorker(QThread):
                                 tools=self._tools,
                                 system=system,
                                 api_key=api_key,
-                                emit_token=_emit_token,
+                                emit_token=_stream_token,
                                 should_abort=lambda: self._abort,
                             )
                         finally:
@@ -946,6 +968,8 @@ class ClaudeWorker(QThread):
                 cut_by_id = getattr(self._provider, "last_cut", None)
                 if not isinstance(cut_by_id, dict):
                     cut_by_id = {}
+                if gate is not None and (self._abort or stop_reason == "tool_use"):
+                    gate.settle()
                 if self._abort:
                     return "stopped"
 
@@ -1194,6 +1218,26 @@ class ClaudeWorker(QThread):
                     # not executed, so do not replay an unpaired call next time.
                     completed = [block for block in content_blocks
                                  if block.get("type") != "tool_use"]
+                    verdict = gate.finish(not last_round, " ".join(
+                        str(b.get("text") or "") for b in completed
+                        if b.get("type") == "text")) if gate is not None else "show"
+                    if verdict == "again":
+                        # The reply claimed work no call did. It is neither shown
+                        # nor kept; the next round carries gate.note.
+                        ledger["truth_retries"] = gate.retries
+                        self.activity_changed.emit("Checking the reply against the scene…")
+                        continue
+                    if verdict == "replace":
+                        closing, left = gate.replacement()
+                        _emit_token(("\n\n" if _narration["this_turn"] else "") + closing)
+                        from synapse.panel.history_view import ending_block as _ending_block
+                        self._messages.append({
+                            "role": "assistant", "content": [_ending_block(closing, left)]})
+                        ledger["reply_withheld"] = True
+                        if last_round:
+                            ledger["wrap_up"] = "answered"
+                            return "cap_hit"
+                        return "completed"
                     if completed:
                         self._messages.append({
                             "role": "assistant",
@@ -1232,6 +1276,11 @@ class ClaudeWorker(QThread):
                         _note = _claims(completed, ledger)
                         if _note:
                             _emit_token(_note)
+                    _started = getattr(self, "_starting_brightness", None)
+                    if callable(_started):
+                        _line = _started(completed)
+                        if _line:
+                            _emit_token(_line)
                     # L9: record the sequential-turn count (the dominant latency
                     # term) so an imperative build (many turns) vs a one-shot
                     # declarative call (1 turn) is measurable on disk.
@@ -1686,6 +1735,10 @@ class ClaudeWorker(QThread):
         "\n\nNot checked: the check that compares this reply with what SYNAPSE did "
         "could not run. Look at the network before relying on it.")
 
+    def _truth_gate(self, emit):
+        from synapse.panel.truth_gate import TruthGate
+        return TruthGate(self, emit)
+
     def _check_claimed_actions(self, completed, ledger):
         """The note to show when the final text claims a delete, create or
         connect that no successful tool call in this request backs, says how the
@@ -1719,6 +1772,22 @@ class ClaudeWorker(QThread):
             ledger["claim_check_failed"] = True
             return self._CLAIM_CHECK_FAILED
         return None
+
+    def _starting_brightness(self, completed):
+        """The line that names a new light's starting Exposure when the reply
+        leaves it out (panel/exposure_hold.py), or "". Never raises."""
+        try:
+            from .claim_check import request_calls
+            from .exposure_hold import starting_note
+            scope = getattr(self, "_request_scope", None)
+            if scope is None or getattr(self, "_exposure_value_turn", False) is True:
+                return ""
+            text = " ".join(str(b.get("text") or "") for b in completed or ()
+                            if isinstance(b, dict) and b.get("type") == "text")
+            return starting_note(text, request_calls(self._messages), scope.covers)
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.debug("starting brightness not checked", exc_info=True)
+            return ""
 
     def _record_turn_check(self, ledger):
         """Build the turn's self-check record from the ledger row as the turn
@@ -2051,6 +2120,8 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
             worker._tools, worker._fit_roster_to_window(worker._tools)))
         from synapse.panel.saved_reasons import open_records
         open_records(worker)
+        from synapse.panel.truth_gate import open_scene
+        open_scene(worker)
         worker._conversation_loop(api_key)
     finally:
         timer.cancel()

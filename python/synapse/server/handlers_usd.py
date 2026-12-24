@@ -302,7 +302,13 @@ class UsdHandlerMixin:
                     if hasattr(n, 'stage'):
                         node = n
                         break
+                if node is None:
+                    # Nothing selected: the stage the artist is looking at.
+                    shot = hou.node("/stage")
+                    node = shot.displayNode() if hasattr(shot, "displayNode") else None
 
+            if node is not None and not hasattr(node, "stage") and hasattr(node, "displayNode"):
+                node = node.displayNode()    # a LOP network: what it shows
             if node is None or not hasattr(node, 'stage'):
                 raise ValueError(
                     "No USD stage found -- select a LOP node or pass "

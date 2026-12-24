@@ -1,0 +1,169 @@
+"""What a wire changes besides the wire: the display, and what to call it.
+
+**The display follows the chain.** In a SOP or LOP network a node SYNAPSE makes
+and wires after the node on display is the new result, but Houdini leaves the
+display where it was, so the artist saw the old geometry and a reply that said
+the work was done. :func:`follow` moves the display (and the SOP render flag,
+when the same node held it) to the end of what was just wired. It moves only
+when the wire put the target downstream of the display, and only onto nodes
+SYNAPSE made for this request; a wire between the artist's own nodes leaves
+their view alone. The caller's undo group holds the wire and the move, so one
+undo puts both back.
+
+**An input has a name.** ``target_input: 1`` says nothing about a Copy to
+Points. :func:`input_facts` gives the number, the name and the label, and
+:func:`input_index` takes a name as well as a number.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Callable, Dict, Optional
+
+_log = logging.getLogger(__name__)
+
+#: Nodes walked upstream before the display is left alone.
+_WALK = 4000
+_NETWORKS = ("Sop", "Lop")
+
+
+def _display_node(target):
+    """(network, the node on display) for a SOP or LOP target, else (None, None)."""
+    network = target.parent()
+    if network is None or network.childTypeCategory().name() not in _NETWORKS:
+        return None, None
+    current = network.displayNode()
+    if current is None or not isinstance(current.path(), str):
+        return None, None
+    return network, current
+
+
+def _is_upstream(node, of) -> bool:
+    wanted, seen, todo = node.path(), set(), [of]
+    while todo and len(seen) < _WALK:
+        here = todo.pop()
+        for source in here.inputs() or ():
+            if source is None or source.path() in seen:
+                continue
+            if source.path() == wanted:
+                return True
+            seen.add(source.path())
+            todo.append(source)
+    return False
+
+
+def _end_of_chain(node, ours: Callable[[Any], bool]):
+    """The last of our nodes on the single line of wires that leaves ``node``."""
+    seen = {node.path()}
+    while True:
+        after = [n for n in node.outputs() or () if n is not None]
+        if len(after) != 1 or after[0].path() in seen or not ours(after[0]):
+            return node
+        node = after[0]
+        seen.add(node.path())
+
+
+def watch(target):
+    """Call before the wire: the node on display if ``target`` isn't downstream
+    of it yet, else None. Pass the answer to :func:`follow`."""
+    try:
+        _network, current = _display_node(target)
+        if current is None or current.path() == target.path() or _is_upstream(current, target):
+            return None
+        return current
+    except Exception as exc:  # noqa: BLE001 -- the wire is what was asked for
+        _log.debug("display not watched: %s", exc)
+        return None
+
+
+def follow(before, target, ours: Callable[[Any], bool]) -> Dict[str, Any]:
+    """Call after the wire, in the same undo group. Returns receipt keys."""
+    if before is None:
+        return {}
+    try:
+        network, current = _display_node(target)
+        if (current is None or current.path() != before.path()
+                or not ours(target) or not _is_upstream(current, target)):
+            return {}
+        tip = _end_of_chain(target, ours)
+        if tip.type().maxNumOutputs() == 0:
+            return {}           # a render node: nothing comes out of it to look at
+        rendered = getattr(network, "renderNode", lambda: None)()
+        tip.setDisplayFlag(True)
+        if rendered is not None and rendered.path() == before.path() and hasattr(tip, "setRenderFlag"):
+            tip.setRenderFlag(True)
+        if tip.isDisplayFlagSet():
+            return {"display": "set", "display_node": tip.path(), "display_was": before.path()}
+        return _not_shown(before.path())
+    except Exception as exc:  # noqa: BLE001 -- the wire landed; say the view did not follow
+        _log.debug("display did not follow: %s", exc)
+        return _not_shown(before.path())
+
+
+def _not_shown(shown: str) -> Dict[str, Any]:
+    return {"display": "not_set", "display_node": shown}
+
+
+def not_in_view(node) -> Dict[str, Any]:
+    """For a new SOP while another node is on display: where the view is."""
+    try:
+        network, current = _display_node(node)
+        if (current is None or current.path() == node.path()
+                or network.childTypeCategory().name() != "Sop"):
+            return {}
+        return dict(_not_shown(current.path()), display_note=(
+            "Not in view yet. Wire it after display_node, or set flags {\"display\": true} on it."))
+    except Exception as exc:  # noqa: BLE001 -- the node was made; the view is extra
+        _log.debug("display not read: %s", exc)
+        return {}
+
+
+def _names(node, getter: str) -> list:
+    try:
+        return [n for n in (getattr(node, getter)() or ())]
+    except Exception as exc:  # noqa: BLE001 -- a node without named inputs
+        _log.debug("%s unavailable: %s", getter, exc)
+        return []
+
+
+def input_index(target, wanted) -> int:
+    """``wanted`` as an input number: a number, or an input's name or label."""
+    if not isinstance(wanted, str) or wanted.strip().lstrip("-").isdigit():
+        return int(wanted)
+    names, labels = _names(target, "inputNames"), _names(target, "inputLabels")
+    for listed in (names, labels):
+        folded = [str(n).casefold() for n in listed]
+        if folded.count(wanted.strip().casefold()) == 1:
+            return folded.index(wanted.strip().casefold())
+    raise ValueError("Nothing was wired. %s has no input called %r. Its inputs: %s."
+                     % (target.path(), wanted, listing(names) or "not named"))
+
+
+def listing(names, limit: int = 12) -> str:
+    text = ", ".join("%d %s" % pair for pair in enumerate(names[:limit]))
+    return text + (", ... %d more" % (len(names) - limit) if len(names) > limit else "")
+
+
+def input_facts(target, index: int) -> Dict[str, Any]:
+    """``{"input": "1 b (Second geometry)"}``, or ``{}`` when it has no name."""
+    def at(getter) -> Optional[str]:
+        listed = _names(target, getter)
+        value = listed[index] if 0 <= index < len(listed) else None
+        return value if isinstance(value, str) and value else None
+
+    name, label = at("inputNames"), at("inputLabels")
+    if not name and not label:
+        return {}
+    text = "%d %s" % (index, name or label)
+    return {"input": text + (" (%s)" % label if name and label and label != name else "")}
+
+
+def source_at(target, index: int) -> Optional[str]:
+    """The path of the node on that input now, or None."""
+    try:
+        wired = target.inputs() or ()
+        path = wired[index].path() if 0 <= index < len(wired) and wired[index] is not None else None
+        return path if isinstance(path, str) else None
+    except Exception as exc:  # noqa: BLE001 -- extra detail for the receipt
+        _log.debug("inputs unavailable: %s", exc)
+        return None

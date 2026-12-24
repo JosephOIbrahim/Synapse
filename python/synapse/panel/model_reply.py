@@ -199,7 +199,7 @@ _PRIORITY_KEYS = (
     "synapse_reported_misses", "error", "success", "status", "outcome", "name",
     "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
     "noop_warning", "orphaned_upstream", "mismatch", "issues", "found", "shader_nodes", "connections",
-    "bypass", "display_node", "display_kept",
+    "bypass", "display_node", "display_kept", "display", "display_was", "input", "choice", "also_set",
 )
 _PRIORITY_WORDS = ("miss", "error", "warn", "hint", "similar", "suggest", "closest",
                    "note", "orphan", "flag")
@@ -298,12 +298,47 @@ def _slim_scene(data: Any) -> Any:
     return out
 
 
+#: Prims under a material: read them on the shader nodes, not as stage paths.
+_SHADING = frozenset({"Shader", "NodeGraph", "GeomSubset"})
+
+
+def _slim_stage(data: Any, limit: int) -> Any:
+    """A stage_info reply for a small window: one line per prim, the shading
+    prims counted instead of listed, and no counter that says nothing. A big
+    stage keeps its top levels, where an asset's own prim is."""
+    if not (isinstance(data, dict) and isinstance(data.get("prims"), list)):
+        return data
+    listed = [p for p in data["prims"] if isinstance(p, dict) and p.get("type") not in _SHADING]
+    out = {k: v for k, v in data.items()
+           if v not in (0, False, [], None)
+           and k not in ("limit", "prim_count", "inspected_prim_count")
+           and not (k.endswith("_total") and k != "prim_total")}
+    lines = [("%s %s" % (p.get("path"), p.get("type") or "")).rstrip() for p in listed]
+    if len(json.dumps(dict(out, prims=lines), default=str)) > limit:
+        lines.sort(key=lambda line: line.count("/"))       # stable: tree order within a level
+        room = limit - len(json.dumps(dict(out, prims=[], deeper_prims_not_listed=0), default=str)) - 40
+        kept = 0
+        for line in lines:
+            room -= len(json.dumps(line)) + 2
+            if room < 0:
+                break
+            kept += 1
+        out["deeper_prims_not_listed"] = len(lines) - kept
+        lines = lines[:kept]
+    out["prims"] = lines
+    if len(listed) < len(data["prims"]):
+        out["shading_prims_not_listed"] = len(data["prims"]) - len(listed)
+    return out
+
+
 def budget_value(data: Any, name: Optional[str] = None,
                  limit: int = REPLY_BUDGET_CHARS) -> Any:
     """``data`` (a decoded reply) within ``limit`` characters as JSON, or
     ``data`` itself when it fits."""
     if name == "synapse_inspect_scene":
         data = _slim_scene(data)
+    elif name == "houdini_stage_info":
+        data = _slim_stage(data, limit)
     total = len(json.dumps(data, default=str))
     if total <= limit:
         return data

@@ -447,7 +447,7 @@ def test_the_request_is_the_panels(builder):
     from synapse.panel.worker_policy import COMPACT_WORKER_TOOLS
     talk = builder.conversation(CASES["sop_import-03-plain"], "baseline")
     body = talk.body()
-    assert {t["function"]["name"] for t in body["tools"]} == set(COMPACT_WORKER_TOOLS) and len(body["tools"]) == 16
+    assert {t["function"]["name"] for t in body["tools"]} == set(COMPACT_WORKER_TOOLS) and len(body["tools"]) == 17
     system, artist = body["messages"]
     assert system["content"].startswith(build_small_system_prompt())
     assert "Scene Context" not in system["content"]
@@ -464,7 +464,7 @@ def test_the_arms_differ_only_in_their_tools(builder):
     older = ["houdini_create_material", "synapse_light_by_role"]
     changed = lambda arm: [x["function"]["name"] for x, y in zip(arm, base["tools"]) if x != y]  # noqa: E731
     own = [t for t in b["tools"] if t["function"]["name"] != common.RECIPE_TOOL]
-    assert len(own) == len(a["tools"]) == 16 and len(b["tools"]) == 17
+    assert len(own) == len(a["tools"]) == 17 and len(b["tools"]) == 18
     assert changed(own) == older and changed(a["tools"]) == [wire.BUILD_TOOL, *older]
 
 

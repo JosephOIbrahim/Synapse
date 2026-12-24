@@ -230,9 +230,9 @@ flowchart LR
 ```mermaid
 flowchart LR
     accTitle: How a request is sent to a small model's window
-    accDescr: The panel learns the model's window from the service or SYNAPSE's model table. A window of 16,384 tokens or fewer gets the short tool list and a small system prompt, and 8,192 or fewer gets that list less three tools. The conversation is sent append-only (also for windows up to 32,768 tokens, not drawn): what was already sent stays the same, and each request adds what is new. When the history nears its room, or the service refuses a request for size, one compaction replaces the oldest part with a short fixed note. A larger window gets the full list.
+    accDescr: The panel learns the model's window from the service or SYNAPSE's model table. A window of 16,384 tokens or fewer gets the short tool list and a small system prompt, and 8,192 or fewer gets that list less four tools. The conversation is sent append-only (also for windows up to 32,768 tokens, not drawn): what was already sent stays the same, and each request adds what is new. When the history nears its room, or the service refuses a request for size, one compaction replaces the oldest part with a short fixed note. A larger window gets the full list.
     W["Model window<br/>reported or known"] --> R{"16,384 tokens<br/>or fewer?"}
-    R -->|"yes"| S["Short tool list, 16 tools<br/>13 at 8,192; small prompt"]
+    R -->|"yes"| S["Short tool list, 17 tools<br/>13 at 8,192; small prompt"]
     R -->|"no"| F["Full tool list"]
     S --> C["Send append-only<br/>history"]
     C --> A{"Near its room, or<br/>refused for size?"}

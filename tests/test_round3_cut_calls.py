@@ -338,8 +338,8 @@ def _graph_handler(monkeypatch):
 
 
 @pytest.mark.parametrize("payload,error", [
-    ({"nodes": None}, "list of objects"),
-    ({"nodes": [None]}, "list of objects"),
+    ({"nodes": None}, "must be lists; nodes is None"),
+    ({"nodes": [None]}, "Node 1 in the list is None, not an object"),
     ({"nodes": [], "display_node": []}, "display_node"),
     ({"nodes": [], "connections": [{"from": "a", "to": "b"}]}, "Connections require"),
 ])

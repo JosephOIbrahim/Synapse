@@ -1,0 +1,266 @@
+"""Hold a reply that says a change was made until a call stands behind it.
+
+The local model answers an edit request in words. After replies that only held
+text it said it had made a change it had not made 10 times in 12 (5.107.0 window
+check). ``claim_check`` put a "Check:" line under each one, but the false words
+were already on screen. This works before they get there:
+
+1. The reply is shown sentence by sentence. The first sentence that claims a
+   change no call made is held, and so is all that follows it.
+2. The model is asked again, told that nothing ran. The false reply is not kept:
+   a chat full of text-only "done" replies is what produces the next one.
+3. If it says so again, SYNAPSE writes the reply from what the calls returned.
+
+A small-window model that describes the scene without looking is asked once to
+look first. ``open_scene`` goes further for "what's broken?": SYNAPSE reads the
+scene itself before the model is asked, as ``saved_reasons`` does for "why".
+
+What counts as a claim is decided by ``claim_check``. No Qt, no hou.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from typing import Optional
+
+from synapse.panel.history_view import WITHHELD_PREFIX
+
+logger = logging.getLogger(__name__)
+
+#: Times the model is asked again before SYNAPSE writes the reply.
+RETRIES = 2
+
+_BOUNDARY = re.compile(r"[.!?;](?=\s)|\n")
+
+_AGAIN = {
+    "claim": ("[SYNAPSE check] Your last reply was not shown. It said something was done, but no tool "
+              "call in this request did it, so the scene does not have that change. If the artist asked "
+              "for a change, call the tool that makes it now. If no tool you have can make it, say in one "
+              "sentence that nothing was changed and why."),
+    "failed": ("[SYNAPSE check] Your last reply was not shown. It said the work is done, but the last "
+               "change failed. Read that tool result, fix the call and send it again, or say plainly what "
+               "failed."),
+    "already": ("[SYNAPSE check] Your last reply was not shown. It said the value was already so, but nothing "
+                "in this request read it. Read it with a tool now, then make the change if it is needed."),
+    "unread": ("[SYNAPSE check] Your last reply was not shown. It described the scene, but nothing in this "
+               "request read the scene. Read it with a tool now, then answer from what the tool returns."),
+}
+
+
+class TruthGate:
+    """One turn's gate. ``emit`` shows text to the artist."""
+
+    def __init__(self, worker, emit):
+        self._worker, self._emit = worker, emit
+        self.note: Optional[str] = None     # what the next request to the model carries
+        self.retries = 0
+        self._looked = False
+        self.begin_round()
+
+    def begin_round(self) -> None:
+        self._shown = self._pending = ""
+        self._held = False
+
+    # -- while the reply arrives --------------------------------------------
+
+    def feed(self, text) -> None:
+        if not isinstance(text, str) or not text:
+            return
+        self._pending += text
+        if self._held:
+            return
+        ends = [m.end() for m in _BOUNDARY.finditer(self._pending)]
+        if not ends:
+            return
+        # The longest run of whole sentences that claims nothing. A later
+        # sentence can excuse an earlier one ("... but it failed"), never accuse it.
+        if self.problem(self._shown + self._pending[:ends[-1]]) is None:
+            self._show(ends[-1])
+            return
+        self._held = True
+        for end in reversed(ends[:-1]):
+            if self.problem(self._shown + self._pending[:end]) is None:
+                self._show(end)
+                return
+
+    def _show(self, end) -> None:
+        text, self._pending = self._pending[:end], self._pending[end:]
+        self._shown += text
+        if text:
+            self._emit(text)
+
+    def settle(self) -> None:
+        """The round did not end the turn (it calls tools, or was stopped): show
+        what is left, unless it claims a change ahead of the call that makes it."""
+        if self._pending and self.problem(self._shown + self._pending) is None:
+            self._show(len(self._pending))
+        self._pending = ""
+
+    # -- when the reply is whole --------------------------------------------
+
+    def finish(self, can_retry: bool, reply: str = "") -> str:
+        """``"show"``: the reply stands and is on screen. ``"again"``: ask the
+        model again with ``note``. ``"replace"``: show ``replacement()``."""
+        self.note = None
+        whole = self._shown + self._pending or reply    # a provider may not stream
+        problem = self.problem(whole)
+        if problem is None:
+            self._show(len(self._pending))
+            return "show"
+        most = 1 if problem == "unread" else RETRIES
+        if can_retry and self.retries < most and getattr(self._worker, "_tools", None):
+            self.retries += 1
+            self._looked = self._looked or problem == "unread"
+            self.note = _AGAIN[problem]
+            return "again"
+        if problem in ("unread", "already") or self._request_kind() == "read":
+            # Labelled by _check_claimed_actions. An answer to a question may be
+            # about an earlier turn, so its words stay.
+            self._show(len(self._pending))
+            return "show"
+        self._pending = ""
+        return "replace"
+
+    def problem(self, text) -> Optional[str]:
+        """Why ``text`` can't be shown yet, a key of ``_AGAIN``, or None. A check
+        that fails shows the text: ``_check_claimed_actions`` then labels it."""
+        try:
+            from synapse.panel import claim_check, change_claims
+            messages = getattr(self._worker, "_messages", None)
+            if (claim_check._claimed(text) or claim_check._DONE_RE.search(text)
+                    or change_claims.change_claims(text) or change_claims.already_claims(text)
+                    or _RENDERED.search(text)):
+                found = claim_check.reply_findings(text, messages)
+                if found.get("unbacked"):
+                    return "claim"
+                if found.get("done_after_error"):
+                    return "failed"
+                if found.get("already_unread"):
+                    return "already"
+            if getattr(self._worker, "_compact_inspect", False) is True and not self._looked:
+                from synapse.panel.unread_facts import states_unread_facts
+                seen = "%s\n%s" % (getattr(self._worker, "_system", ""),
+                                   getattr(self._worker, "_scene_note", ""))
+                if states_unread_facts(text, seen) and not claim_check.request_calls(messages):
+                    return "unread"
+        except Exception:  # noqa: BLE001 -- the label after the reply still applies
+            logger.warning("the reply could not be checked before it was shown", exc_info=True)
+        return None
+
+    def _request_kind(self) -> str:
+        from synapse.panel import claim_check
+        from synapse.panel.change_claims import request_kind
+        messages = [m for m in getattr(self._worker, "_messages", None) or () if isinstance(m, dict)]
+        if not messages:
+            return "other"
+        start = claim_check._request_start(messages)
+        before = next((claim_check._message_text(m) for m in reversed(messages[:start])
+                       if m.get("role") == "assistant"), "")
+        return request_kind(claim_check._message_text(messages[start]), before)
+
+    # -- the reply SYNAPSE writes -------------------------------------------
+
+    def replacement(self):
+        """``(text, nodes)``: what the calls of this request show, in words."""
+        from synapse.panel.turn_check import build_turn_check
+        scope = getattr(self._worker, "_request_scope", None)
+        made = list(scope.created()) if scope is not None else []
+        record = build_turn_check(getattr(self._worker, "_messages", None) or [], made,
+                                  {"outcome": "completed"}, "")
+        touched = list(dict.fromkeys(record["made"] + record["changed"]))
+        failed = record["failed"][-1] if record["failed"] else None
+        lines = []
+        if touched:
+            lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE did.")
+            lines.append("Nodes this request did touch: %s." % _listed(touched))
+        else:
+            lines.append(WITHHELD_PREFIX + "it claimed a change, and no edit went through. "
+                         "The scene is as it was before this request.")
+        if failed:
+            where = " on %s" % failed["node"] if failed.get("node") else ""
+            why = str(failed.get("why") or "").strip().rstrip(".")
+            lines.append("The last failed step was %s%s%s." % (failed.get("tool"), where, ": " + why if why else ""))
+        lines.append("Send the request again. Naming the node and the value helps.")
+        return "\n\n".join(lines), touched
+
+
+_RENDERED = re.compile(r"\brender(?:ed|s)?\b", re.I)
+
+
+def _listed(paths, most=6) -> str:
+    more = " and %d more" % (len(paths) - most) if len(paths) > most else ""
+    return ", ".join(paths[:most]) + more
+
+
+# ---------------------------------------------------------------------------
+# "What's broken?": SYNAPSE reads the scene before the model is asked
+# ---------------------------------------------------------------------------
+
+INSPECT = "synapse_inspect_scene"
+CALL_ID = "toolu_synapse_scene_read"
+
+_BAD = (r"(?:broken|wrong|failing|failed|erroring|red|not\s+(?:working|cooking|rendering|right)|"
+        r"off|missing|bugged|messed\s+up|busted)")
+_FAULTS = r"(?:errors?|warnings?|problems?|issues?|faults?|bugs?|mistakes?)"
+_BROKEN = re.compile(
+    r"\bwhat(?:'s|\s+is|\s+are|s|\s+looks|\s+went)?\s+(?:\w+\s+){0,2}?" + _BAD + r"\b"
+    r"|\b(?:anything|something|everything|nothing)\s+(?:is\s+|look(?:s|ing)?\s+)?(?:\w+\s+)?(?:" + _BAD + r"|ok(?:ay)?|fine)\b"
+    r"|\b(?:any|the|which|what|find|check\s+for|look\s+for|see|list|got)\s+(?:\w+\s+){0,2}?" + _FAULTS + r"\b"
+    r"|\bis\s+(?:this|my|the|it|everything)\s+(?:\w+\s+){0,3}?(?:broken|ok(?:ay)?|fine|healthy|working|wrong)\b"
+    r"|\bwhy\s+(?:is|are|does|do|did|won't|can't|isn't|aren't|doesn't|don't)\b[^?]*\b(?:broken|break\w*|"
+    r"fail\w*|error\w*|red|black|empty|work\w*|cook\w*|render\w*|show\w*|missing|pink|nothing)\b"
+    r"|\b(?:diagnose|debug|troubleshoot)\b", re.I)
+_ABOUT_EARLIER = re.compile(r"\b(?:last\s+(?:time|week|month)|yesterday|did\s+(?:we|you|I)\s+(?:fix|decide))\b", re.I)
+_LONGEST = 240
+_NETWORK = re.compile(r"(?:^|[;\n])\s*(?:-\s*)?Network:\s*(/[^\s;,()]*)")
+_NAMED = re.compile(r"(?<![\w/.:])/(?:stage|obj|mat|out|img|shop|tasks|ch)\b(?:/[\w.-]*\w)*")
+
+
+def asks_what_is_broken(text: str) -> bool:
+    text = re.sub(r"\A\[Context: [^\n]*\]\n", "", (text or "").replace("\u2019", "'")).strip()
+    return bool(text and len(text) <= _LONGEST and "\n" not in text
+                and _BROKEN.search(text) and not _ABOUT_EARLIER.search(text))
+
+
+def open_scene(worker) -> None:
+    """Read the scene before the model answers "what's broken?".
+
+    The read goes into the conversation as the call the model should have made.
+    For a small window only, where the call was measured to be skipped (4 times
+    in 6). A read that fails adds nothing: the model can still look for itself.
+    Never raises."""
+    try:
+        if getattr(worker, "_typed_to", None) is not None:
+            return      # saved_reasons already answered for this request
+        if not getattr(worker, "_compact_inspect", False) or INSPECT not in {
+                t.get("name") for t in worker._tools or ()}:
+            return
+        last = worker._messages[-1] if worker._messages else {}
+        content = last.get("content")
+        if isinstance(content, list):
+            if any(b.get("type") == "tool_result" for b in content if isinstance(b, dict)):
+                return
+            content = "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+        if last.get("role") != "user" or not isinstance(content, str) or not asks_what_is_broken(content):
+            return
+        named = _NAMED.search(content)
+        here = _NETWORK.search("%s\n%s" % (getattr(worker, "_scene_note", None) or "",
+                                           getattr(worker, "_system", None) or ""))
+        root = named.group(0) if named else here.group(1) if here else "/"
+        call = {"type": "tool_use", "id": "%s_%d" % (CALL_ID, len(worker._messages)),
+                "name": INSPECT, "input": {"root": root}}
+        answer = worker._execute_tool_block(call)
+        if not isinstance(answer, dict) or answer.get("is_error") or getattr(worker, "_abort", False):
+            return
+        found = json.loads(answer["content"]) if isinstance(answer.get("content"), str) else None
+        if not isinstance(found, dict) or found.get("error"):
+            return
+        from synapse.core.tool_results import cap_tool_results
+        from synapse.panel.model_reply import shape_tool_results
+        worker._typed_to = len(worker._messages)        # the scene lines belong to that message
+        worker._messages += [{"role": "assistant", "content": [call]},
+                             {"role": "user", "content": cap_tool_results(
+                                 shape_tool_results([answer], calls=[call]))}]
+    except Exception:  # noqa: BLE001 -- the model can still look for itself
+        logger.warning("the scene was not read first", exc_info=True)

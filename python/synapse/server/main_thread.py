@@ -11,6 +11,7 @@ or rendering, which in turn blocks all subsequent WebSocket messages
 (including pings) behind the stuck handler.
 """
 
+import contextlib
 import threading
 import time
 import logging
@@ -458,6 +459,15 @@ def _record_success():
     global _consecutive_timeouts
     with _stall_lock:
         _consecutive_timeouts = 0
+
+
+def quiet_history(hou):
+    """A context in which a read records no step in Houdini's undo list.
+
+    For reads only: an edit made inside it could not be undone. A no-op where
+    ``hou.undos.disabler`` is missing."""
+    disabler = getattr(getattr(hou, "undos", None), "disabler", None)
+    return disabler() if callable(disabler) else contextlib.nullcontext()
 
 
 def run_on_main(fn, timeout=_DEFAULT_TIMEOUT, record_stall=True, record_wait=True,

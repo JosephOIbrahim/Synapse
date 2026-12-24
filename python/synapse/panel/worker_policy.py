@@ -160,6 +160,9 @@ COMPACT_WORKER_TOOLS = (
     "houdini_get_parm",
     "houdini_create_material",
     "houdini_assign_material",
+    # 2026-12-24 (5.108): without it a small model had no way to find a prim,
+    # and "move the chair" and "hide the rail" never found theirs (0 of 5).
+    "houdini_stage_info",
 )
 
 # A window this small cannot hold the short roster, the system prompt and an
@@ -183,6 +186,7 @@ TINY_WINDOW_DROPS = (
     "synapse_solaris_build_graph",
     "houdini_layout_network",
     "houdini_create_material",
+    "houdini_stage_info",
 )
 
 
@@ -267,22 +271,21 @@ SMALL_WINDOW_TEXT = {
         }, "required": ["query"]},
     ),
     "houdini_layout_network": (
-        "Tidy named existing nodes (positions, boxes, labels) without rebuilding, "
-        "rewiring or changing parms; one Undo reverses it. Inspect first. "
-        "style: plain, focus, or assets (needs groups).",
+        "Tidy named existing nodes (positions, boxes, labels); one Undo reverses it. "
+        "Inspect first. style: plain, focus, or assets (needs groups).",
         None,
         {"parent": "Network, default /stage", "nodes": "Absolute paths of existing children",
          "groups": "Asset sections; required for assets"},
     ),
 }
-# 2026-12-09 (prompt diet): the rest of the short roster, so the 16 tools are
+# 2026-12-09 (prompt diet): the rest of the short roster, so the short list is
 # about 10,800 characters and a 16,384 window keeps over 20,000 characters of
 # history room. A third item gives the parameter docs: a property not named
 # there (path "a.b" for a nested one) is sent without a description. Every
 # property, type, enum and required list is kept; only the words change.
 SMALL_WINDOW_TEXT.update({
     "houdini_create_node": (
-        "Create a node. A SOP Create (or other locked compound LOP) as parent "
+        "Create a node. A SOP Create (or locked LOP) as parent "
         "builds in its editable network; parent_resolution says where.",
         None,
         {"parent": "Parent network path", "type": "Node type in that context",
@@ -319,23 +322,22 @@ SMALL_WINDOW_TEXT.update({
         "(no nodes/connections). Or give nodes and connections. Insert between "
         "existing A->B: reference A and B with existing:true, wire A->new->B, mark "
         "the last wire insert:true; no template, no display_node. "
-        "Each wire into a merge needs its own input index. "
-        "recipe=scatter_instances builds the Scatter recipe. Checks nodes and "
-        "wires, not the rendered look.",
+        "recipe=scatter_instances builds the Scatter recipe. "
+        "Each wire into a merge needs its own input index.",
         None,
-        {"parent": "LOP network, default /stage", "nodes": "Nodes to build, or existing:true references",
+        {"parent": "LOP network, default /stage", "nodes": "New nodes, or existing:true",
          "nodes.id": "Graph id for connections", "nodes.type": "LOP node type",
          "nodes.parms": "Parm values", "nodes.existing": "Artist node, wiring only",
-         "connections.input": "Target input; one per wire into a merge, higher is stronger",
+         "connections.input": "Target input; on a merge, higher is stronger",
          "connections.insert": "Splice into this occupied input",
          "connections.replace": "Rewire an occupied input",
          "display_node": "Node id to display (auto if omitted)",
          "dry_run": "Preview only"},
     ),
     "houdini_create_material": (
-        "Create a MaterialX material in the LOP network. Presets: glass, mirror, "
-        "rough_metal, polished_metal, skin, cloth, plastic, ceramic, wax, rubber; "
-        "explicit values override them. Colors [r, g, b] and weights 0-1.",
+        "Create a MaterialX material. Presets: glass, mirror, "
+        "rough_metal, polished_metal, skin, cloth, plastic, ceramic, wax, rubber. "
+        "Colors [r, g, b] and weights 0-1.",
         None,
         {"node": "LOP node to wire after", "category": "Puts it in /materials/<category>/",
          "ior": "Glass 1.5, water 1.33"},
@@ -358,24 +360,28 @@ SMALL_WINDOW_TEXT.update({
     ),
     "synapse_light_by_role": (
         "Light a subject by role in one step: set lights that skip it, hero lights "
-        "that light only it, a fill dome, checked light links and a Karma render "
-        "tail; the rule is stored for recall. One undo. Use when the artist says "
-        "which lights skip or light only a subject.",
+        "that light only it, a fill dome and a Karma render tail. Use when the artist "
+        "says which lights skip or light only a subject.",
         None,
-        {"subject": "Prim name or path, e.g. TEAPOT", "rule": "The artist's sentence, word for word",
+        {"subject": "Prim name or path", "rule": "The artist's sentence, word for word",
          "node": "Node to build after (default: display node)"},
+    ),
+    "houdini_stage_info": (
+        "The USD stage's prim paths, types, cameras and lights. Find a prim here "
+        "before editing it.",
+        None, {"node": "LOP; default: the displayed one"},
     ),
     "synapse_search": ("Search project memory.", None, {"scope": "Default all"}),
     "synapse_recall": (
         "The stored reason for a past decision. Call it first when the artist asks "
         "why something was added, changed or chosen.",
         None,
-        {"query": "The subject in plain words, e.g. 'explode control'; not a node path or name",
+        {"query": "The subject in plain words, not a node path",
          "scope": "Leave unset unless the artist names one"},
     ),
     "synapse_decide": (
         "Record a decision and why. scope=scene (default) or project when the "
-        "artist says it is project-wide. Reports the scope and storage used.",
+        "artist says it is project-wide.",
         None, {"decision": "The decision", "reasoning": "Why"},
     ),
 })

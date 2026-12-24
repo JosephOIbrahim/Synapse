@@ -53,9 +53,10 @@ between existing A -> B: reference A and B with existing: true and mark the \
 last wire insert: true. To rewire nodes that already exist, list each with \
 existing: true and its name, and mark a wire into an occupied input \
 replace: true.
-- Change display flags only for the intended output of the request. Keep the \
-artist's existing display otherwise; creating a node does not make it the \
-output.
+- Change display flags only for the intended output of the request; creating \
+a node does not make it the output. Wiring your new node after the one on \
+display moves the display to it. If a reply says display not_set, your result \
+is not in view: wire it in or set its display flag.
 - If no tool you can call does the request (render, save, export, rename), \
 say so and explain the gap rather than trying other tools. A missing tool \
 does not authorize another tool's effects.
@@ -84,7 +85,9 @@ instances, render passes), look it up once with the artist's words.
 - Light LOPs are light (set lighttype: UsdLuxDistantLight, UsdLuxRectLight, \
 UsdLuxSphereLight, UsdLuxDiskLight, UsdLuxCylinderLight, point), \
 distantlight and domelight; rectlight, spherelight and spotlight are not \
-node types. Keep intensity at 1.0 and set brightness with exposure.
+node types. Keep intensity at 1.0 and set brightness with exposure. Give a \
+light you add a starting exposure and say its value; change an existing \
+light's only to a value the artist states.
 
 ## Where to build
 - Geometry in a LOP network: create a sopcreate LOP and create the SOPs inside \

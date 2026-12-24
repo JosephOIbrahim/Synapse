@@ -4,13 +4,18 @@ Questions are observation-only. A stated value applies to the whole turn.
 On unrelated turns the graph builder can still set Exposure, until a write was
 refused: then it may not carry that value in either, and the refused light's
 Intensity may not stand in for it. The rest of a build goes on.
+
+A light this request made is different (5.108): it has no brightness the artist
+chose, so it gets a starting one, and :func:`starting_note` says which when the
+reply doesn't. The request record names what this request made.
 """
 import re
 import unicodedata
 
-WRITE_STOP = ("I only set a light's Exposure to a value you state, so its brightness was left "
-              "as it is. The rest of this request can go on. Do not send this value another "
-              "way; say at the end that Exposure still needs a value.")
+WRITE_STOP = ("This request did not make that light, and I only set an existing light's Exposure "
+              "to a value you state, so its brightness was left as it is. The rest of this "
+              "request can go on. Do not send this value another way; say at the end that "
+              "Exposure still needs a value.")
 STOP = ("I only set a light's Exposure to a value you state. Tell me the value, "
         "for example: set the key Exposure to 2. Or ask me what it is now. "
         "I did not send this edit.")
@@ -131,6 +136,44 @@ def _stands_in(arguments, refused):
             and (not refused or not named or bool(named & refused)))
 
 
+def _on_a_new_node(worker, arguments):
+    """The set_parm call writes on a node this request made, and nowhere else: a
+    parameter name with a "/" in it can reach another node."""
+    covers = getattr(getattr(worker, "_request_scope", None), "covers", None)
+    if not callable(covers) or not isinstance(arguments, dict):
+        return False
+    batch = arguments.get("parms")
+    names = [arguments.get("parm") or "", *(batch if isinstance(batch, dict) else ())]
+    return covers(arguments.get("node")) is True and not any("/" in str(n) for n in names)
+
+
+def starting_note(text, calls, made):
+    """The line that names a new light's starting Exposure when ``text`` doesn't
+    give the number, or "". ``calls`` are the request's (claim_check.request_calls);
+    ``made`` answers whether this request made a node."""
+    start = {}
+    for call in calls or ():
+        given, result = call.get("input"), call.get("result")
+        if (call.get("name") != "houdini_set_parm" or call.get("is_error") is not False
+                or not isinstance(given, dict) or not isinstance(result, dict)
+                or result.get("mismatch") or not made(given.get("node"))):
+            continue
+        pairs = dict(given.get("parms") or {}) if isinstance(given.get("parms"), dict) else {}
+        if given.get("parm") is not None:
+            pairs[str(given["parm"])] = given.get("value")
+        for parm, value in pairs.items():
+            if (_has_field(str(parm)) and isinstance(value, (int, float))
+                    and not isinstance(value, bool)):
+                start[given["node"]] = value
+    said = {float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", text or "")}
+    left = {node: value for node, value in start.items()
+            if "exposure" not in _text(text) or float(value) not in said}
+    if not left:
+        return ""
+    return "\n\nStarting brightness, yours to change: %s." % ", ".join(
+        "%s Exposure %g" % (node.rsplit("/", 1)[-1], value) for node, value in left.items())
+
+
 def blocks(worker, name, arguments):
     if name in _OBSERVE:
         return False  # normal worker policy still applies
@@ -142,6 +185,8 @@ def blocks(worker, name, arguments):
     if not _has_field(arguments):
         return refused is not None and _stands_in(arguments, refused)
     if name == "synapse_solaris_build_graph" and refused is None:
+        return False
+    if name == "houdini_set_parm" and _on_a_new_node(worker, arguments):
         return False
     worker._exposure_refused = (refused or set()) | _nodes(arguments)
     return True

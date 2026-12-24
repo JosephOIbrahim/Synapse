@@ -369,8 +369,9 @@ class MaterialHandlerMixin:
                 # Cook the matlib so its internal network is ready for child creation
                 matlib.cook(force=True)
 
-                # Create shader node inside the materiallibrary
-                shader = matlib.createNode(shader_type, name + "_shader")
+                # The library names the material after this node, so it carries the
+                # name that was asked for, with nothing added.
+                shader = matlib.createNode(shader_type, name)
                 if shader is None:
                     raise RuntimeError(
                         f"Couldn't create a '{shader_type}' shader inside the material library "
@@ -638,7 +639,7 @@ class MaterialHandlerMixin:
                 matlib.cook(force=True)
 
                 # Create the main shader
-                shader = matlib.createNode(MTLX_STANDARD_SURFACE, name + "_shader")
+                shader = matlib.createNode(MTLX_STANDARD_SURFACE, name)
                 if shader is None:
                     raise RuntimeError(
                         f"Couldn't create {MTLX_STANDARD_SURFACE} shader -- "

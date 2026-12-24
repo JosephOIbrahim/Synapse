@@ -22,8 +22,10 @@ except ImportError:
 
 try:
     from .parm_authored import raw_string
+    from .parm_write import choice
 except ImportError:  # loaded by file path, outside the package (tests do)
     from synapse.server.parm_authored import raw_string
+    from synapse.server.parm_write import choice
 
 try:
     from . import apex_graph as _apex_graph
@@ -1127,6 +1129,8 @@ def inspect_node_detail(
             raw = raw_string(parm, value)
             if raw is not None:
                 parm_info["raw"] = raw
+            # A menu's value is a position: say which entry that is.
+            parm_info.update(choice(parm))
 
             # Expression detection
             if include_expressions:

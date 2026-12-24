@@ -23,8 +23,8 @@ from ..core.mtlx_types import MTLX_STANDARD_SURFACE, MTLX_GEOMPROPVALUE
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
 from ..core import request_scope
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
-from . import locked_hda
-from .node_placement import arrange_children, place_node, replace_after_connect
+from . import locked_hda, wiring
+from .node_placement import arrange_children, place_node, placed_here, replace_after_connect
 
 _log = logging.getLogger(__name__)
 
@@ -204,7 +204,7 @@ class NodeHandlerMixin:
                         new_node.cook(force=True)
                         mat_name = new_node.name()
                         shader = new_node.createNode(
-                            MTLX_STANDARD_SURFACE, mat_name + "_shader"
+                            MTLX_STANDARD_SURFACE, mat_name
                         )
                         if shader is not None:
                             # Create UV coordinate reader (shared across textures)
@@ -238,6 +238,7 @@ class NodeHandlerMixin:
                     if session:
                         session.nodes_created.append(new_node.path())
 
+            result.update(wiring.not_in_view(new_node))
             # TRUST-2: the receipt names the group above; it never opens one.
             result.update(undo_receipt("synapse_node_create"))
             return result
@@ -347,10 +348,13 @@ class NodeHandlerMixin:
             # it. Grouping only, not rollback (see create handler).
             with hou.undos.group("synapse_node_connect"),                     (plan.relock_on_failure() if plan is not None
                      else contextlib.nullcontext()):
+                index = wiring.input_index(target_node, target_input)
+                replaced = wiring.source_at(target_node, index)
+                on_display = wiring.watch(target_node)
                 if plan is not None:
                     plan.apply()
                 try:
-                    target_node.setInput(int(target_input), source_node, int(source_output))
+                    target_node.setInput(index, source_node, int(source_output))
                 except Exception as exc:
                     # setInput failed: nothing was wired, so an asset this
                     # call unlocked is re-locked on the way out.
@@ -358,12 +362,20 @@ class NodeHandlerMixin:
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     raise
                 replace_after_connect(source_node, target_node)
+                scope = request_scope.from_payload(payload)
+                display = wiring.follow(
+                    on_display, target_node,
+                    (lambda n: scope.covers(n.path())) if scope is not None else placed_here)
 
             result = {
                 "source": source_path,
                 "target": target_path,
                 "source_output": source_output,
-                "target_input": target_input,
+                "target_input": index,
+                **wiring.input_facts(target_node, index),
+                **({"replaced": replaced}
+                   if replaced not in (None, source_node.path()) else {}),
+                **display,
                 **undo_receipt("synapse_node_connect"),
             }
             if notes or (plan is not None and plan.changed):

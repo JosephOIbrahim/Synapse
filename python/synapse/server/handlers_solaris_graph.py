@@ -744,13 +744,17 @@ def _inline_splice_layout(anchor_pos, target_pos, local_positions, downstream,
 # ── Validation (pure Python, no hou) ─────────────────────────────────────
 
 
+_NOT_BUILT = "Nothing was built. Fix each problem named above, then send the whole graph again"
+
+
 def _live_refs(nodes, connections) -> List[str]:
     """The node references whose existence changes what a refusal may say: the
     path of a spec with no type, and wire ends no spec lists."""
     if not isinstance(nodes, list) or not isinstance(connections, list):
         return []
     specs = [n for n in nodes if isinstance(n, dict)]
-    refs = [n.get("path") for n in specs if not n.get("existing") and not n.get("type")]
+    refs = [n.get("path") or n.get("name") or n.get("id") for n in specs
+            if not n.get("existing") and not n.get("type")]
     listed = {n["id"] for n in specs if isinstance(n.get("id"), str)}
     ends = [c.get(end) for c in connections if isinstance(c, dict) for end in ("from", "to")]
     refs += [e for e in ends if isinstance(e, str) and e not in listed and "/" not in e]
@@ -762,6 +766,11 @@ def _needs_type_error(spec, live) -> str:
     is none, only when ``live`` holds the answer."""
     path = spec.get("path")
     exists = live.get(path) if isinstance(path, str) else None
+    name = spec.get("name") or spec["id"]
+    if not path and isinstance(name, str) and live.get(name):
+        return ("Node '%s' needs a node type. A live node has that name; to wire it, send "
+                '{"id": "%s", "existing": true, "name": "%s"}; to make a new one, give '
+                "another name and a type" % (spec["id"], spec["id"], name))
     if exists:
         return ("Node '%s' needs a node type, or existing: true to reference the "
                 "live node at %s" % (spec["id"], path))
@@ -772,12 +781,59 @@ def _needs_type_error(spec, live) -> str:
             "a node that is already in the network" % spec["id"])
 
 
+def _name_the_step(exc, step):
+    """Houdini's own errors ("The attempted operation failed.") and a bare
+    Python slip name no node. Say which node the build was on. An error that
+    already explains itself is returned as it came."""
+    try:
+        houdini = isinstance(exc, hou.Error)
+    except (AttributeError, TypeError):   # no hou, or a stand-in without Error
+        houdini = False
+    if not houdini and not isinstance(exc, (AttributeError, TypeError, KeyError, IndexError)):
+        return exc
+    try:
+        detail = exc.instanceMessage() if houdini else str(exc)
+    except Exception:  # noqa: BLE001 -- the wording is a bonus
+        detail = str(exc)
+    return SynapseUserError("The build stopped while %s: %s"
+                            % (step, detail or type(exc).__name__))
+
+
 def _unknown_end_error(end, ref, live) -> str:
     text = f"Connection references unknown {end} id: '{ref}'"
     if live.get(ref):
         text += (". A live node has that name; to wire it, add "
                  '{"id": "%s", "existing": true, "name": "%s"} to nodes' % (ref, ref))
     return text
+
+
+def _node_without_id(spec, position) -> str:
+    """Name a node entry that has no usable id by its place and what it holds."""
+    if not isinstance(spec, dict):
+        return ("Node %d in the list is %s, not an object. Send it as "
+                '{"id": "name", "type": "node type"}' % (position, _short(spec)))
+    known = ", ".join("%s %s" % (key, _short(spec[key]))
+                      for key in ("name", "type", "path") if spec.get(key))
+    return ('Node %d in the list%s needs an "id": a short text name the connections can use'
+            % (position, " (%s)" % known if known else ""))
+
+
+def _short(value) -> str:
+    return repr(value)[:60]
+
+
+def _wire_name(conn, position) -> str:
+    return "Connection %d (%s -> %s)" % (
+        position, *(_short(conn[end]) if end in conn else "nothing" for end in ("from", "to")))
+
+
+def _shape_errors(nodes, connections) -> List[str]:
+    """What is wrong with the lists themselves, before anything reads an entry."""
+    for name, value in (("nodes", nodes), ("connections", connections)):
+        if not isinstance(value, list):
+            return ["nodes and connections must be lists; %s is %s" % (name, _short(value))]
+    return [_node_without_id(spec, position) for position, spec in enumerate(nodes, 1)
+            if not isinstance(spec, dict)]
 
 
 def validate_graph(
@@ -803,14 +859,15 @@ def validate_graph(
     if display_node is not None and not isinstance(display_node, str):
         return False, ["display_node must be a string node id or None"], warnings
 
-    if not isinstance(nodes, list) or not isinstance(connections, list):
-        return False, ["nodes and connections must be lists"], warnings
+    errors = _shape_errors(nodes, connections)
+    if errors:
+        return False, errors, warnings
     if not nodes:
         return (not connections), (["Connections require graph nodes"] if connections else []), warnings
     names = set()
-    for spec in nodes:
-        if not isinstance(spec, dict) or not isinstance(spec.get("id"), str) or not spec["id"]:
-            errors.append("Every node needs a nonempty string id")
+    for position, spec in enumerate(nodes, 1):
+        if not isinstance(spec.get("id"), str) or not spec["id"]:
+            errors.append(_node_without_id(spec, position))
             continue
         if "existing" in spec and not isinstance(spec["existing"], bool):
             # One error, not two: a bad existing flag must not also read as
@@ -819,7 +876,8 @@ def validate_graph(
             continue
         if not spec.get("existing"):
             if "parms" in spec and not isinstance(spec["parms"], dict):
-                errors.append("Node '%s': parms must be an object" % spec["id"])
+                errors.append('Node \'%s\': parms must be an object such as {"tx": 1}, not %s'
+                              % (spec["id"], _short(spec["parms"])))
             if not isinstance(spec.get("type"), str) or not spec["type"]:
                 errors.append(_needs_type_error(spec, live))
             name = spec.get("name") or spec["id"]
@@ -853,14 +911,21 @@ def validate_graph(
     # Check connection references
     claimed_slots = set()
     existing_ids = {n["id"] for n in nodes if n.get("existing")}
-    for conn in connections:
+    for position, conn in enumerate(connections, 1):
         if not isinstance(conn, dict):
-            errors.append("Each connection must be an object")
+            errors.append('Connection %d is %s, not an object. Send it as '
+                          '{"from": "node id", "to": "node id"}' % (position, _short(conn)))
+            continue
+        wire = _wire_name(conn, position)
+        missing = [end for end in ("from", "to") if not conn.get(end)]
+        if missing:
+            errors.append("%s is missing %s: give the node id" % (
+                wire, " and ".join('"%s"' % end for end in missing)))
             continue
         from_id = conn.get("from", "")
         to_id = conn.get("to", "")
         if not isinstance(from_id, str) or not isinstance(to_id, str):
-            errors.append("Connection source and target IDs must be strings")
+            errors.append("%s: from and to must be node ids in quotes" % wire)
             continue
         if from_id not in node_id_set:
             errors.append(_unknown_end_error("source", from_id, live))
@@ -870,11 +935,12 @@ def validate_graph(
             errors.append(f"Self-loop on node '{from_id}'")
         for field in ("input", "output"):
             if field in conn and (type(conn[field]) is not int or conn[field] < 0):
-                errors.append("Connection %s must be a nonnegative integer" % field)
+                errors.append("%s: %s must be a whole number from 0, not %s"
+                              % (wire, field, _short(conn[field])))
         if "insert" in conn and not isinstance(conn["insert"], bool):
-            errors.append("Connection insert must be a boolean")
+            errors.append("%s: insert must be a boolean" % wire)
         if "replace" in conn and not isinstance(conn["replace"], bool):
-            errors.append("Connection replace must be a boolean")
+            errors.append("%s: replace must be a boolean" % wire)
         if conn.get("replace") is True and conn.get("insert") is True:
             errors.append("Connection %s -> %s: use insert or replace, not both"
                           % (from_id, to_id))
@@ -928,7 +994,15 @@ def _detect_cycle(node_ids: set, connections: List[Dict[str, Any]]) -> Optional[
                 queue.append(neighbor)
 
     if visited != len(node_ids):
-        return "Graph contains a cycle — Solaris DAGs must be acyclic"
+        # What is left with an upstream inside the loop; drop what only hangs below it.
+        left = {nid for nid in node_ids if in_degree[nid] > 0}
+        while True:
+            tail = {nid for nid in left if not left.intersection(adjacency[nid])}
+            if not tail:
+                break
+            left -= tail
+        return ("Graph contains a cycle through %s — Solaris DAGs must be acyclic, so remove "
+                "one of the wires between them" % ", ".join("'%s'" % nid for nid in sorted(left)))
     return None
 
 
@@ -1217,12 +1291,25 @@ class SolarisGraphMixin:
 
         # ── Template expansion ──
         if template_name:
-            template_result = expand_template(
-                template_name,
-                params=template_params,
-                overlay_nodes=raw_nodes if raw_nodes else None,
-                overlay_connections=raw_connections if raw_connections else None,
-            )
+            shape = _shape_errors(raw_nodes or [], raw_connections or [])
+            if shape:
+                raise SynapseUserError("Invalid graph: " + "; ".join(shape),
+                                       suggestion=_NOT_BUILT)
+            if template_params is not None and not isinstance(template_params, dict):
+                raise SynapseUserError("template_params must be an object, not %s"
+                                       % _short(template_params), suggestion=_NOT_BUILT)
+            try:
+                template_result = expand_template(
+                    template_name,
+                    params=template_params,
+                    overlay_nodes=raw_nodes if raw_nodes else None,
+                    overlay_connections=raw_connections if raw_connections else None,
+                )
+            except (KeyError, TypeError) as error:
+                raise SynapseUserError(
+                    "Template '%s' could not use its template_params or the nodes and "
+                    "connections sent with it: %s" % (template_name, error),
+                    suggestion=_NOT_BUILT) from error
             raw_nodes = template_result["nodes"]
             raw_connections = template_result["connections"]
             if display_node_id is None:
@@ -1231,6 +1318,10 @@ class SolarisGraphMixin:
         # ── Validation ──
         from ..routing.solaris_recipes import (
             enforce_scatter_parameters, is_recipe_scatter, scatter_fixed_parameters)
+        shape = _shape_errors(raw_nodes, raw_connections)
+        if shape:
+            raise SynapseUserError("Invalid graph: " + "; ".join(shape),
+                                   suggestion=_NOT_BUILT)
         try:
             raw_nodes, scatter_corrections = enforce_scatter_parameters(raw_nodes)
         except ValueError as error:
@@ -1246,7 +1337,7 @@ class SolarisGraphMixin:
                                               display_node_id, live)
             raise SynapseUserError(
                 f"Invalid graph: {'; '.join(errors)}",
-                suggestion="Nothing was built. Fix each problem named above, then send the whole graph again",
+                suggestion=_NOT_BUILT,
             )
 
         if not raw_nodes and not dry_run:
@@ -1384,6 +1475,7 @@ class SolarisGraphMixin:
             badge_report = {"enabled": badge_check, "checked": False,
                             "warnings": [], "errors_on_reused": [], "inherited_errors": []}
             from ..core.created_nodes import warn_partial
+            step = "opening the network"
             try:
                 undo_enabled = hou.undos.areEnabled()
             except Exception:
@@ -1419,6 +1511,7 @@ class SolarisGraphMixin:
                                 continue
                             node_type = spec["type"]
                             node_name = spec.get("name", nid) or nid
+                            step = "creating node '%s' (type '%s')" % (nid, node_type)
                             node, created = _ensure_node(
                                 parent_node, node_type, node_name)
                             id_to_hou[nid] = node
@@ -1436,6 +1529,7 @@ class SolarisGraphMixin:
                             spec = node_map[nid]
                             parms = spec.get("parms", {})
                             node = id_to_hou[nid]
+                            step = "setting parameters on node '%s'" % nid
                             for parm_name, parm_value in parms.items():
                                 # M4: this was a bare `if p is not None` -- an
                                 # unresolvable name was dropped and success still
@@ -1498,6 +1592,8 @@ class SolarisGraphMixin:
                             source = id_to_hou[link["from_id"]]
                             target = id_to_hou[link["to_id"]]
                             desired = (source.path(), link["output"])
+                            step = "connecting '%s' to input %d of '%s'" % (
+                                link["from_id"], link["input"], link["to_id"])
                             prior = observed_inputs(target).get(link["input"])
                             if prior != desired:
                                 target.setInput(link["input"], source, link["output"])
@@ -1522,6 +1618,7 @@ class SolarisGraphMixin:
                                 warnings.append("%s now feeds nothing (replace:true rewired %s input %d)"
                                                 % (old, link["to"], link["input"]))
 
+                        step = "laying out and displaying the new nodes"
                         # Preserve the artist's comments and positions on reused nodes.
                         created_ids = {entry["id"] for entry in nodes_created}
                         managed = {nid: node for nid, node in id_to_hou.items() if nid not in existing_nids}
@@ -1698,8 +1795,11 @@ class SolarisGraphMixin:
             except Exception as build_exc:
                 if isinstance(build_exc, _BadgeFailure):
                     raise _badge_failure_error(str(build_exc), False, undo_enabled) from None
-                warn_partial(build_exc, "Inspect the partial graph, including any reused nodes.")
-                raise
+                named = _name_the_step(build_exc, step)
+                warn_partial(named, "Inspect the partial graph, including any reused nodes.")
+                if named is build_exc:
+                    raise
+                raise named from build_exc
 
             # B4: a rebuild that reused everything is not a "created" -- saying
             # so is the same lie the duplicate network told, pointed the other

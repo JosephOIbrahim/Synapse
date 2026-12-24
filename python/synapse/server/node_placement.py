@@ -266,6 +266,16 @@ def _move(node, corner):
         logger.debug("placed node not remembered", exc_info=True)
 
 
+def placed_here(node) -> bool:
+    """True for a node SYNAPSE made in this session, wherever it is now."""
+    try:
+        entry = _placed.get(_key(node))
+        return (entry is not None and entry[0].path() == _key(node)
+                and entry[1] == node.sessionId())
+    except Exception:  # noqa: BLE001 -- the kept node is gone: not ours
+        return False
+
+
 def _untouched(node):
     """True only for a node placed here and still exactly where it was put."""
     entry = _placed.get(_key(node))

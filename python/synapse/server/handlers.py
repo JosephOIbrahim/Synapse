@@ -1940,6 +1940,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         from .main_thread import run_on_main
         from .parm_authored import authored_fields, authored_tuple_fields
+        from .parm_write import choice
         repaired: List[str] = []
 
         def _on_main():
@@ -1996,6 +1997,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 # The string as written, or the expression that drives the
                 # parm, when it differs from the evaluated value (BP12 15).
                 **authored_fields(parm, value),
+                # A menu's value is a position; name the entry and the others.
+                **choice(parm, listed=True),
             }
 
         return _with_parm_repair_note(run_on_main(_on_main, label="handlers:_handle_get_parm"),
@@ -2039,9 +2042,9 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     )
 
         from .main_thread import run_on_main
+        from . import parm_write
         from .parm_authored import (
-            WRITE_MODES, ParmWriteRefused, author_parm_write, validate_expect,
-            write_refusal,
+            WRITE_MODES, ParmWriteRefused, validate_expect, write_refusal,
         )
 
         # How a write meets an animated or referenced parm. Refusing is the
@@ -2159,16 +2162,16 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     parm_tuple = node.parmTuple(parm_name)
                     if parm_tuple is not None and len(parm_tuple) > 1:
                         with hou.undos.group("synapse_set_parm"):
-                            applied = author_parm_write(
-                                list(parm_tuple), list(value), mode,
+                            applied = parm_write.write(
+                                node, list(parm_tuple), list(value), mode,
                                 parm_tuple=parm_tuple,
                                 request=request_context, frame=frame,
                                 queued=queued, expect=expect)
                         return {"node": node_path, "parm": parm_name,
                                 **applied, **undo_receipt("synapse_set_parm")}
                 with hou.undos.group("synapse_set_parm"):
-                    applied = author_parm_write(
-                        [parm], [value], mode, request=request_context,
+                    applied = parm_write.write(
+                        node, [parm], [value], mode, request=request_context,
                         frame=frame, queued=queued, expect=expect)
                 result = {"node": node_path, "parm": parm_name,
                           **applied, **undo_receipt("synapse_set_parm")}
@@ -2198,8 +2201,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 values = (list(value) if isinstance(value, (list, tuple))
                           else [value] * len(parm_tuple))
                 with hou.undos.group("synapse_set_parm"):
-                    applied = author_parm_write(
-                        list(parm_tuple), values, mode, parm_tuple=parm_tuple,
+                    applied = parm_write.write(
+                        node, list(parm_tuple), values, mode, parm_tuple=parm_tuple,
                         request=request_context, frame=frame, queued=queued,
                         expect=expect)
                 result = {"node": node_path, "parm": parm_name,
@@ -2267,7 +2270,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         A queued write (`queued`/`expect`) is per parameter and is refused here.
         """
         from .main_thread import run_on_main
-        from .parm_authored import WRITE_MODES, author_parm_write, write_refusal
+        from . import parm_write
+        from .parm_authored import WRITE_MODES, write_refusal
 
         node_path = resolve_param(payload, "node")
         raw = payload.get("parms")
@@ -2395,8 +2399,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 values += vs
             request_context["parm"] = [r[0] for r in resolved]
             with hou.undos.group("synapse_set_parm"):
-                applied = author_parm_write(parms, values, mode, request=request_context,
-                                            frame=frame)
+                applied = parm_write.write(node, parms, values, mode, request=request_context,
+                                           frame=frame)
             result = {"node": node_path, "parm": [r[0] for r in resolved],
                       "parms": {r[0]: v for r, (_n, v) in zip(resolved, entries)},
                       **applied, **undo_receipt("synapse_set_parm")}
@@ -2816,7 +2820,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         if not HOU_AVAILABLE:
             raise RuntimeError(_HOUDINI_UNAVAILABLE)
         from .introspection import inspect_scene
-        from .main_thread import run_on_main
+        from .main_thread import quiet_history, run_on_main
         root = resolve_param_with_default(payload, "root", "/")
         max_depth = resolve_param_with_default(payload, "max_depth", 3)
         context_filter = resolve_param_with_default(payload, "context_filter", None)
@@ -2828,12 +2832,14 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         # table so marshal and transport stay aligned (a big stage walk is
         # exactly the command class that false-fails at 10s, and on timeout
         # the C4 abandoned flag still no-ops the late payload).
-        return run_on_main(lambda: inspect_scene(
-            root=root,
-            max_depth=int(max_depth),
-            context_filter=context_filter,
-            find=find,
-        ), timeout=timeout_for("inspect_scene"), label="handlers:_handle_inspect_scene")
+        def _read():
+            # Reading a scene can make Houdini record a "Change Display Flag"
+            # step by itself (22.0.508). A read is not a step to undo.
+            with quiet_history(hou):
+                return inspect_scene(root=root, max_depth=int(max_depth),
+                                     context_filter=context_filter, find=find)
+
+        return run_on_main(_read, timeout=timeout_for("inspect_scene"), label="handlers:_handle_inspect_scene")
 
     def _handle_inspect_node(self, payload: Dict) -> Dict:
         """Deep single-node dump: all parms, expressions, code, geometry, HDA info."""

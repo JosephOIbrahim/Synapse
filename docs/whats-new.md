@@ -57,7 +57,7 @@ Lost edit replies stay unconfirmed, even if a later read finds the requested val
 
 **5.105.7 is faster on a small local model, and the panel's model touches only what it made.** On the same 36 requests it was about 2.2x faster than 5.105.6 (median 30 s against 67 s, one run). It did not cut false "done" claims: 27 of 36 requests against 26.
 
-- **Small local models:** an append-only history, a small system prompt, a 16-tool list, and a compact lookup. See [02.7](workflows.md#027-small-local-models).
+- **Small local models:** an append-only history, a small system prompt, a 17-tool list, and a compact lookup. See [02.7](workflows.md#027-small-local-models).
 - **Any model:** a turn that has tried a write and then gets nowhere stops with a note.
 - **Your nodes:** it can delete nodes, and unlock a locked asset to build inside it, only when the same request made them. See [02.9](workflows.md#029-build-inside-assets-touch-only-what-it-made).
 - **Handed to you:** the panel's model no longer runs cooks, wedges, asset installs and edits, renders, farm jobs, file writes or Python nodes. It says so and offers what it can do instead.

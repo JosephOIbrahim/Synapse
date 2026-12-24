@@ -525,11 +525,16 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
     ever = None
     uncertain = False
     for strength, earlier, numbers in claims:
-        if strength != "said" and kind != "edit":
+        if strength != "said" and kind != "edit" and not (
+                kind == "other" and strength == "state" and numbers):
             continue    # an answer to a question, or small talk
         if strength == "done" and (not bare_done or any(_lost(c) for c in now)):
             continue
         reads = [c for c in now if c.get("is_error") is False]
+        if kind == "other" and strength == "state":
+            # "radius 1.75 please" reads as neither: judge "it is now 1.75" by
+            # everything this conversation read or changed.
+            reads = [c for c in map(_receipt_call, _calls_in(messages)) if c.get("is_error") is False]
         if strength == "reading" and reads:
             continue
         if strength == "state" and any(_shows(c, numbers) for c in reads):

@@ -99,6 +99,9 @@ GENERATED_PREFIXES = ("[SYNAPSE task status]", NOTE_PREFIX)
 #: was copied by the model, which ended later requests with it.
 STOP_PREFIX = "I stopped without finishing this request: "
 CAP_PREFIX = "I stopped here: this request "
+#: Begins a reply SYNAPSE wrote in place of one that claimed work nothing did
+#: (truth_gate.replacement).
+WITHHELD_PREFIX = "The model's reply was left out: "
 #: The key on a stored ending's text block: ``{"nodes": [paths left in the
 #: scene]}``. Never sent: ``neutral_endings`` rebuilds the block.
 ENDING_KEY = "_synapse_ending"
@@ -176,7 +179,7 @@ def _neutral_text(text, mark=None):
         return (RECEIPT_TEXT if receipt.group(1).startswith("Built") else
                 NOT_BUILT_TEXT if receipt.group(1).startswith("Not built") else RECEIPT_FAILED_TEXT)
     if not isinstance(mark, dict) and not (
-            isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX))):
+            isinstance(text, str) and text.lstrip().startswith((STOP_PREFIX, CAP_PREFIX, WITHHELD_PREFIX))):
         return None
     nodes = [str(n) for n in (mark.get("nodes") or ())] if isinstance(mark, dict) else []
     if not nodes:

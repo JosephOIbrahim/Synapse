@@ -276,7 +276,8 @@ def test_turns_of_narration_get_a_paragraph_break(claude_worker_module, monkeypa
 def test_single_turn_text_is_untouched(claude_worker_module, monkeypatch, tmp_path):
     monkeypatch.setenv("SYNAPSE_USAGE_LEDGER", str(tmp_path / "turns.jsonl"))
     out = _emitted(claude_worker_module, [("end_turn", [], ["Good, ", "done."])], monkeypatch)
-    assert out == ["Good, ", "done."]
+    # Shown a sentence at a time since 5.108 (panel/truth_gate.py), same words.
+    assert "".join(out) == "Good, done."
 
 
 # ── R4: prompt rules ────────────────────────────────────────────────────
