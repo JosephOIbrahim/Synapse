@@ -1,0 +1,122 @@
+"""Finds the nodes a saved decision is about after they were renamed or rewired.
+
+A decision records node paths. When one is saved, each of its nodes also gets a
+small note in its user data holding the path it was recorded under. The note
+travels with the node: through a rename, a rename of the network above it, a
+save and a load. So an edit to ``/stage/hero`` can be matched with a decision
+that was about ``/stage/key``.
+
+A wire that already exists is compared too. :func:`resolve` turns "connect B to
+the merge's first input" into what it takes away: every node that fed the merge
+through that input and no longer would. Inserting a node into a wire takes
+nothing away.
+
+Runs on Houdini's main thread. Only :func:`mark` writes.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Dict, Iterable, List
+
+from . import wiring
+
+logger = logging.getLogger(__name__)
+
+KEY = "synapse_decided_as"
+#: Nodes looked at below a deleted network, and above a replaced wire.
+_WALK = 2000
+
+
+def _names(node) -> List[str]:
+    raw = node.userData(KEY)
+    if not isinstance(raw, str) or not raw:
+        return []
+    try:
+        names = json.loads(raw)
+    except ValueError:
+        return []
+    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
+def names(hou, node) -> List[str]:
+    """The node's path, then every path a decision may know it by. A copy of a
+    decided node carries the note as well; it isn't the decided node while the
+    original is still in place."""
+    path = node.path()
+    out = [path]
+    for name in _names(node):
+        holder = hou.node(name) if name != path else None
+        if name not in out and (holder is None or name not in _names(holder)):
+            out.append(name)
+    return out
+
+
+def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
+    """Leave the note on the nodes of a new decision. Adds no step to the undo list."""
+    from .main_thread import quiet_history
+    for path in dict.fromkeys(t["node"] for t in targets if isinstance(t.get("node"), str)):
+        try:
+            node = hou.node(path)
+            if node is None or path in _names(node):
+                continue
+            with quiet_history(hou):
+                node.setUserData(KEY, json.dumps(_names(node) + [path]))
+        except Exception as exc:  # noqa: BLE001 -- the decision itself is saved
+            logger.warning("%s can't be followed through a rename: %s", path, exc)
+
+
+def _above(node, skip_input=None) -> Dict[str, Any]:
+    """{path: node} for everything that feeds ``node``, nearest first."""
+    found: Dict[str, Any] = {}
+    todo = [n for i, n in enumerate(node.inputs() or ()) if n is not None and i != skip_input]
+    while todo and len(found) < _WALK:
+        here = todo.pop(0)
+        if here.path() not in found:
+            found[here.path()] = here
+            todo.extend(n for n in here.inputs() or () if n is not None)
+    return found
+
+
+def _rewired(hou, edit) -> List[Dict[str, Any]]:
+    target, new = hou.node(edit["node"]), str(edit.get("source") or "")
+    feeds = [n for n in map(hou.node, edit.get("feeds") or [new]) if n is not None]
+    if target is None or (not feeds and "feeds" not in edit):
+        return []
+    index = wiring.input_index(target, edit.get("input", 0))
+    inputs = list(target.inputs() or ())
+    before = inputs[index] if index < len(inputs) else None
+    if before is None or before.path() == new:
+        return []
+    kept = {new, *_above(target, skip_input=index)}
+    for node in feeds:
+        kept.update((node.path(), *_above(node)))
+    gone = {before.path(): before, **_above(before)}
+    source = hou.node(new)
+    wire = {"op": "rewire", "on": target.path(), "value": new}
+    return [{**wire, "node": target.path(), "names": names(hou, target), "parm": "input %d" % index,
+             "values": names(hou, source) if source is not None else [new]}] + [
+        {**wire, "node": path, "names": names(hou, node)} for path, node in gone.items() if path not in kept]
+
+
+def resolve(hou, edits: Any) -> List[Dict[str, Any]]:
+    """The same edits, each with every name a decision may know its node by."""
+    out: List[Dict[str, Any]] = []
+    for edit in edits if isinstance(edits, (list, tuple)) else ():
+        if not isinstance(edit, dict) or not isinstance(edit.get("node"), str):
+            continue
+        try:
+            if edit.get("op") == "rewire":
+                out.extend(_rewired(hou, edit))
+                continue
+            node = hou.node(edit["node"])
+            if node is not None:
+                edit = {**edit, "names": names(hou, node)}
+                if edit.get("op") == "delete" and node.isNetwork():
+                    inside = node.allSubChildren(recurse_in_locked_nodes=False)[:_WALK]
+                    edit["names"] += [name for child in inside if _names(child) for name in names(hou, child)[1:]]
+        except Exception as exc:  # noqa: BLE001 -- a node that can't be read is checked by its path
+            logger.warning("%s was checked by its path only: %s", edit["node"], exc)
+        if edit.get("op") != "rewire":
+            out.append(edit)
+    return out

@@ -436,8 +436,10 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>If the model wants to change something you saved a decision about, SYNAPSE holds that change.
       It shows what was decided and why, then asks <span class="says">Change it anyway?</span></p>
       <p>A typed yes makes that one change. After a no, nothing changes.</p>
-      <p>It covers parameter changes, bypass and delete, <b>not rewiring</b>. The decision has to name
-      the node or the value, and it has to be saved in 5.107.0 or later.</p>
+      <p>It covers parameter changes, bypass, delete, and a new wire that stops the decided node from
+      feeding what it fed.</p>
+      <p>The hold follows a node you rename, if the decision was saved in 5.108.0 or later. The decision has
+      to name the node or the value, and one saved before 5.107.0 holds nothing.</p>
     </div>
   </div>
 

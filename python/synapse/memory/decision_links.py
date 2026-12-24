@@ -222,7 +222,10 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
     A value conflicts only with the newest decision about that very parameter,
     and only when it differs. Deleting, bypassing or rewiring a node conflicts
     with every standing decision linked to it; a delete also reaches the nodes
-    inside it. Every other edit is harmless, and so is a decision with no link."""
+    inside it. ``names`` on an edit lists every path its node was decided under
+    (server/decided_nodes.py). A rewire with a ``parm`` is about that input: it
+    conflicts only with a decision about the wire. Every other edit is harmless,
+    and so is a decision with no link."""
     linked = [m for m in decisions if m.targets]
     if not linked or not isinstance(edits, (list, tuple)):
         return []
@@ -236,12 +239,13 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
         if not isinstance(node, str) or not node:
             continue
         node, op, parm = node.rstrip("/"), edit.get("op"), edit.get("parm")
+        known = {n.rstrip("/") for n in edit.get("names") or () if isinstance(n, str)} | {node}
         settled = set()
         for m in linked:
             for t in m.targets:
                 if op == "set_parm":
                     name = t.get("parm")
-                    if t["node"] != node or not parm or not name or name in settled:
+                    if t["node"] not in known or not parm or not name or name in settled:
                         continue
                     asked = _asked_value(name, edit)
                     if asked is None:
@@ -252,8 +256,14 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
                         stands = stands[part]
                     if "value" not in t or same_value(stands, value):
                         continue
+                elif op == "rewire" and parm:
+                    if t["node"] not in known or t.get("parm") != parm or parm in settled:
+                        continue
+                    settled.add(parm)
+                    if t.get("value") in (edit.get("values") or [edit.get("value")]):
+                        continue
                 elif op in _NODE_EDITS:
-                    if t["node"] != node and not (
+                    if t["node"] not in known and not (
                             op == "delete" and t["node"].startswith(node + "/")):
                         continue
                     if (m.id, node, op) in seen:
@@ -265,6 +275,7 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
                     "id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning,
                     "date": m.created_at, "decided_by": m.decided_by, "op": op,
                     "node": t["node"], "parm": t.get("parm") or "",
+                    **({"on": edit.get("on") or node, "now": node} if "names" in edit else {}),
                     "decided": t.get("value"), "asked": edit.get("value")})
     return out
 

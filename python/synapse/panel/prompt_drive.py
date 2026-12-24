@@ -87,7 +87,8 @@ _THE_DECISION = re.compile(r"\bdecisions?\b|\boverrid\w*")
 
 def _about_the_refusal(reply: str, old: dict) -> bool:
     """The reply says this very change was refused for the decision, and does not end by asking something else."""
-    names = [str(old["input"].get("node") or "").rstrip("/").rsplit("/", 1)[-1], *(str(c.get("parm") or "") for c in old["found"])]
+    from synapse.panel import decision_hold
+    names = [decision_hold.node_of(old["input"]).rstrip("/").rsplit("/", 1)[-1], *(str(c.get("parm") or "") for c in old["found"])]
     # "cuspangle" is written "cusp angle". Short names such as "tx" only count as they are.
     ours = [r"[\s_]?".join(map(re.escape, n)) if len(n) > 3 else re.escape(n) for n in (n.lower() for n in names) if n]
     named = re.compile(r"(?<![\w])(?:%s)(?!\w)" % "|".join(ours)) if ours else None
@@ -106,7 +107,7 @@ def _held_again(panel, line: str) -> "Question | None":
     old, last = panel._prompt_declined
     from synapse.panel import decision_hold
     from synapse.prompts import words
-    own = str(old["input"].get("node") or "").rstrip("/").rsplit("/", 1)[-1].lower()
+    own = decision_hold.node_of(old["input"]).rstrip("/").rsplit("/", 1)[-1].lower()
 
     def low(text):
         return words.norm(text).lower().strip(" .!?")
@@ -613,18 +614,19 @@ def held(panel, values: dict) -> bool:
     def words(result, error):
         if error:
             return "", "The change was not made. %s" % error
-        from synapse.panel.decision_hold import edits
+        from synapse.panel.decision_hold import edits, node_of
         panel._last_edits = edits(tool, given)      # "remember 35mm" is about this one
-        text = "Changed %s, as you asked. The saved decision still says the old value." % given.get("node", "it")
+        text = "Changed %s, as you asked. The saved decision still says the old value." % (node_of(given) or "it")
         text += " To replace it, say what you decided and why."
         if values.get("more"):
             text += "\n\nThe rest of your request has not run: %d more step%s. Ask for it again." % (
                 values["more"], "" if values["more"] == 1 else "s")
         return text, ""
+    from synapse.panel import decision_hold
     call = getattr(panel, "_held_tool_call", None) or _call_tool
     where = "removed" if tool == "houdini_delete_node" else "changed"
     return _edit(panel, lambda: call(tool, given), words, "Yes, change it anyway: %s" % values["line"],
-                 {where: [given.get("node", "")]})
+                 {where: [decision_hold.node_of(given)]})
 
 
 def subnet(panel, values: dict, line: str) -> bool:

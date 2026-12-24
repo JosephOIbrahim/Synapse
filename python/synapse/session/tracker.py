@@ -602,6 +602,13 @@ class SynapseBridge:
                     "scope": scope, "storage_dir": str(self._synapse.storage_dir)}
 
         warnings = []
+        if memory.targets and HOU_AVAILABLE:
+            from ..memory.store import _read_on_main
+            from ..server.decided_nodes import mark
+            try:
+                _read_on_main(lambda: mark(hou, memory.targets), label="memory:decision_nodes")
+            except Exception as exc:  # noqa: BLE001 -- the decision is saved
+                logger.warning("The decision's nodes can't be followed through a rename: %s", exc)
 
         # Sync to markdown
         if self._markdown_sync:
@@ -655,13 +662,18 @@ class SynapseBridge:
         """The saved decisions that edits about to run would go against.
 
         ``payload``: {"edits": [{"op": "set_parm", "node", "parm", "value"} or
-        {"op": "delete" | "bypass" | "rewire", "node"}]}. Reads only, never
+        {"op": "delete" | "bypass", "node"} or
+        {"op": "rewire", "node", "input", "source"}]}. Reads only, never
         blocks an edit and never raises: with no answer it reports no conflict
         and says why under ``error``."""
         if not self._synapse:
             return {"conflicts": [], "error": "Memory not available"}
         try:
-            found = self._synapse.decision_conflicts(payload.get("edits"))
+            edits = payload.get("edits")
+            if HOU_AVAILABLE:
+                from ..server.decided_nodes import resolve
+                edits = resolve(hou, edits)
+            found = self._synapse.decision_conflicts(edits)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Decision check failed: %s", exc)
             return {"conflicts": [], "error": f"Decision check failed: {exc}"}

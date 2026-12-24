@@ -1,7 +1,8 @@
 """Ask before a change that goes against a saved decision.
 
 The model asks for a change. Before it runs, the edit is compared in code with what was
-decided about that node (``handle_decision_check``, session/tracker.py). When it differs,
+decided about that node (``handle_decision_check``, session/tracker.py), also after a
+rename, and also when a new wire would take that node out of the chain. When it differs,
 the call is held, the turn ends, and the artist is asked. Only a typed yes runs it, and
 it runs exactly the held call. A decision that names no node never holds anything.
 
@@ -25,6 +26,13 @@ def edits(tool: str, given) -> list[dict]:
     """What a call would do to nodes that exist, in the shape the check reads."""
     if not isinstance(given, dict):
         return []
+    if tool == "houdini_connect_nodes":
+        target, source = given.get("target"), given.get("source")
+        if not all(isinstance(p, str) and p.startswith("/") for p in (target, source)):
+            return []
+        return [{"op": "rewire", "node": target, "input": given.get("target_input") or 0, "source": source}]
+    if tool == "synapse_solaris_build_graph":
+        return _replaced(given)
     node = given.get("node")
     if not isinstance(node, str) or not node.startswith("/"):
         return []
@@ -39,6 +47,39 @@ def edits(tool: str, given) -> list[dict]:
     if isinstance(given.get("parm"), str) and "value" in given:
         parms = {**parms, given["parm"]: given["value"]}
     return [{"op": "set_parm", "node": node, "parm": name, "value": value} for name, value in parms.items()]
+
+
+def _replaced(given: dict) -> list[dict]:
+    """The wires a graph takes over (``replace``). ``feeds`` is what still reaches each
+    one through the new nodes. An ``insert`` keeps the old source, so it isn't here."""
+    parent = str(given.get("parent") or "/stage").rstrip("/")
+    paths = {}
+    for n in given.get("nodes") or ():
+        if isinstance(n, dict) and n.get("id"):
+            path = str(n.get("path") or n.get("name") or n["id"])
+            paths[n["id"]] = path if path.startswith("/") else "%s/%s" % (parent, path)
+    links = [c for c in given.get("connections") or () if isinstance(c, dict)
+             and c.get("from") in paths and c.get("to") in paths]
+    out = []
+    for link in links:
+        if link.get("replace") is not True:
+            continue
+        feeds, todo = [], [link["from"]]
+        while todo:
+            here = todo.pop()
+            if here not in feeds:
+                feeds.append(here)
+                todo.extend(c["from"] for c in links if c["to"] == here)
+        out.append({"op": "rewire", "node": paths[link["to"]], "input": link.get("input") or 0,
+                    "source": paths[link["from"]], "feeds": [paths[n] for n in feeds]})
+    return out
+
+
+def node_of(given) -> str:
+    """The node a held call changes: a wire changes the node it goes into."""
+    if given.get("connections"):
+        return next((e["node"] for e in _replaced(given)), "")
+    return str(given.get("node") or given.get("target") or "")
 
 
 def _check(wanted: list[dict]) -> list[dict]:
@@ -64,6 +105,8 @@ def conflicts(tool: str, given) -> list[dict]:
         return []
     for c in found:                 # deleting a network takes the decided node inside it along
         c.setdefault("op", "set_parm")
+        if c.get("on"):
+            continue
         c["on"] = next((e["node"] for e in wanted if e["op"] == c["op"]
                         and str(c.get("node", "")).startswith(e["node"].rstrip("/") + "/")), c.get("node"))
     return found
@@ -75,10 +118,25 @@ def _line(text) -> str:
 
 
 def _change(c: dict) -> str:
+    now = c.get("now") or c.get("node")
+    if c["op"] == "rewire":
+        if c.get("parm", "").startswith("input ") and now == c.get("on"):
+            return "This would wire %s into %s of %s. The decision was %s." % (
+                c.get("asked"), c["parm"], now, _line(c.get("decided")))
+        return "This would wire %s into %s in its place, so %s would no longer feed it." % (
+            c.get("asked"), c.get("on"), now)
+    if c["op"] == "set_parm" and now != c.get("node"):
+        c = {**c, "node": now}
     where = "%s.%s" % (c.get("node"), c["parm"]) if c.get("parm") else str(c.get("node"))
     if c["op"] != "set_parm":
-        inside = "" if c.get("on", c.get("node")) == c.get("node") else ", and %s is inside it" % c.get("node")
-        return "This would %s %s%s." % (c["op"], c.get("on", c.get("node")), inside)
+        on = c.get("on", c.get("node"))
+        if on == c.get("node"):
+            about = ""
+        elif str(c.get("node", "")).startswith(on.rstrip("/") + "/"):
+            about = ", and %s is inside it" % c.get("node")
+        else:
+            about = ". The decision was made about %s, its name back then" % c.get("node")
+        return "This would %s %s%s." % (c["op"], on, about)
     if c.get("decided") is None:
         return "This would set %s to %s." % (where, _line(c.get("asked")))
     return "This would set %s to %s. The decision was %s." % (where, _line(c.get("asked")), _line(c["decided"]))
@@ -117,4 +175,18 @@ def targets(decision, done: list[dict]) -> list[dict]:
     """The edits a decision is about, newest value of each parameter. Only ones its words name."""
     text = str(decision or "").lower()
     newest = {(e["node"], e.get("parm")): e for e in done if e.get("op") == "set_parm"}
-    return [{k: e[k] for k in ("node", "parm", "value")} for e in newest.values() if _says(text, e)]
+    wires = {(e["node"], e["input"]): e for e in done if e.get("op") == "rewire"
+             and str(e["input"]).isdigit()}
+    return [{k: e[k] for k in ("node", "parm", "value")} for e in newest.values() if _says(text, e)] + [
+        {"node": e["node"], "parm": "input %s" % e["input"], "value": e["source"]}
+        for e in wires.values() if _says_wire(text, e)]
+
+
+_WIRE_WORDS = re.compile(r"\b(?:wire[ds]?|wiring|input|connect(?:s|ed)?|feeds?|into|after|before|order|goes)\b")
+
+
+def _says_wire(text: str, edit: dict) -> bool:
+    """The decision names both ends of the wire and says something about order or wiring."""
+    return bool(_WIRE_WORDS.search(text)) and all(
+        re.search(r"(?<!\w)%s(?!\w)" % re.escape(p.rsplit("/", 1)[-1].lower()), text)
+        for p in (edit["node"], edit["source"]))
