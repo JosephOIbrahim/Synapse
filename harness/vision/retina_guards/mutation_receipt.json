@@ -3,13 +3,13 @@
   "node": "NR-VG-RETINA-GUARDS",
   "spec": "docs/reviews/opencv51-gpu-g0-receipt-2026-11-07.md, section 11, Slice 1",
   "guard_file": "tests/test_retina_worker_boundary.py",
-  "guard_sha256": "3a53eb6b95b48b9a3a00b7c9511df97db23589d49699ee78a8d8bb5d09949b4a",
+  "guard_sha256": "bc0989e57211d2980c398d594216306d144bb6db0ebad09f2f0edae09bf8e553",
   "guard_tests": [
     "test_in_host_retina_modules_cannot_reach_a_backend",
     "test_retina_worker_tree_imports_no_hou",
     "test_host_payload_ships_no_new_retina_module"
   ],
-  "exported_commit": "945eec290dcb7c79aea1dcb09dda4f106fa241a4",
+  "exported_commit": "742d3c81978bcd96f09b91463c8dd6b3e124bf8d",
   "interpreter": {
     "implementation": "CPython",
     "version": "3.12.3",
