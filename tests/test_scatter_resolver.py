@@ -291,5 +291,5 @@ def test_generic_build_preview_enforces_without_resolver(handler_env, monkeypatc
 @pytest.mark.parametrize('nodes', [[None], [1], None, {}])
 def test_malformed_nodes_have_structured_error(handler_env, nodes):
     from synapse.core.errors import SynapseUserError
-    with pytest.raises(SynapseUserError, match='list of objects'):
+    with pytest.raises(SynapseUserError, match='not an object|must be lists'):
         handler_env.SolarisGraphMixin()._handle_solaris_build_graph({'nodes': nodes})
