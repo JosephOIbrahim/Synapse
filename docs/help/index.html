@@ -1137,8 +1137,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><p>Houdini 22.0.508 can lock up if you generate a wedge within about a second of a background
     cache's last frame, then delete their network or open another scene. It happens without SYNAPSE
     too. Save first.</p>
-    <p>Another program, such as a virus scanner, can block a memory save. SYNAPSE tells you when a decision
-    was not recorded. A note can go missing without a message.</p></div>
+    <p>Another program, such as a virus scanner, can block a memory save. SYNAPSE keeps the change and tries
+    again, and once more when Houdini closes. If every try is refused, that change is lost.</p></div>
   </div>
   <div class="row">
     <div><h4>Undo is not a time machine</h4></div>

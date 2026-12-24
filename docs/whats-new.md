@@ -4,6 +4,21 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.108.0 (not released yet)
+
+**"Done" is held back until something was done.** The Solaris setups and the tidy step are now on from the first start.
+
+- **Replies:** a sentence that claims a change is checked before you see it. With no edit behind it, the model is asked again. If it says so again, SYNAPSE writes what did happen.
+- **"What's broken?":** SYNAPSE reads the scene first, then the model answers.
+- **Builds:** new geometry goes on display. A locked Karma size opens when you ask for a size. A refused graph names the entry that is wrong. A new material library is empty, and a material has the name you gave.
+- **Setups and tidy:** on from the start, with nothing to edit. `SYNAPSE_SCENE_RECIPES=0` turns the setups off.
+- **Saved decisions:** they hold after a node is renamed, and against a new wire.
+- **Simulations:** "make a sand pile" or "make a soft-body drop" builds a small one. Nothing is written until you say "cache the sim" and confirm.
+- **Memory:** a save that Windows refuses is tried again.
+- **Also:** each saved reply keeps the name of the model that wrote it, and a scene read no longer adds a step to Undo.
+
+**Limits.** None of this has run in Houdini or with a local model yet.
+
 ## 5.107.0
 
 **A typed line does what a button does, and scene reads reach every level.** The Solaris setups and the picture check are off until you turn them on.
