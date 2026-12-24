@@ -32,7 +32,7 @@ _GLUE = re.compile(
     r"(?:[\s,:(]+|(?:and|also|with|use|using|set|change|make|its|the|these|this|values?|param(?:eter)?s?)\b"
     r"|wired\s+(?:in\s+)?(?:after|before|into)\s+[\w/.]*\w)*", re.I)
 #: What may follow a value. "85 mm", "1 0 0 relative to it" and "10^2" are not the value as typed.
-_ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|and\b(?!\s*[-+.\d])|(?:on|for|of|in)\b|(?!(?:and|plus|minus|times|over|x|by)\s)(?=[A-Za-z_]\w*\s+(?:[-+.\d/\"']|to\s)))", re.I)
+_ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|and\b(?!\s*[-+.\d])|(?:on|for|of|in)\b|(?!(?:to|and|plus|minus|times|over|x|by)\s)(?=[A-Za-z_]\w*\s+(?:[-+.\d/\"']|to\s)))", re.I)
 _LEAD = re.compile(r"\W*(?:(?:please|now|also|next|finally|then|and|(?:can|could|would|will)\s+you)[\s,]+)*", re.I)
 _ORDER = re.compile(r"(?:set|change|use|make|give\s+it|with)\b", re.I)
 _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?\W*$", re.I)
@@ -45,6 +45,11 @@ _CORRECTED = re.compile(
     r"(?:double|halve|triple|swap|multiply|divide|bump|nudge|subtract)\b|"
     r"(?:set|make|take|bring|turn|move|push|pull|drop|get|change|raise|lower|scale|increase|decrease|reduce|offset|"
     r"flip|invert|reverse)\s+(?:it|that|them|those|these|this|both)\b)", re.I)
+#: "crank it up", "tweak it until it looks right"; but "put the display flag on it".
+_PRONOUN = re.compile(r"\b(?:it|them|that|those|both)\b", re.I)
+_HARMLESS = re.compile(r"\b(?:flags?|cook|render|cache|save|rename|tell|show|select|frame)\b", re.I)
+#: "sphere gets sizex 3" turns to the sphere.
+_VERBS = {"gets", "get", "has", "have", "is", "are", "needs", "takes", "wants", "goes"}
 #: A number in a clause that wasn't understood ("add 5 more") may change a value given before it.
 _LOOSE_NUMBER = re.compile(r"(?<![\w./])\d")
 #: A clause that measures from somewhere else, gives a choice, or says what may come later.
@@ -63,7 +68,7 @@ _INTO = re.compile(
     r"(?:(?:the\s+|its\s+)?(?P<name>[A-Za-z_]\w*)\s+input|(?:the\s+)?input\s+(?P<number>\d+))"
     r"(?:\s+of\s+(?P<target>%s|[A-Za-z_]\w*))" % (_PATH, _PATH), re.I)
 #: Something goes between or comes off again, so a wire typed earlier may rightly be gone.
-_REWIRED = re.compile(r"\b(?:between|after|before|through|via|in\s+front|insert|disconnect|unplug|unwire|replace|swap|delete|remove|bypass)\b", re.I)
+_REWIRED = re.compile(r"\b(?:between|after|before|through|via|in\s+front|insert|disconnect|unplug|unwire|replace|swap|delete|remove|bypass|move)\b", re.I)
 
 
 def _clauses(text: str) -> List[str]:
@@ -120,7 +125,7 @@ def _run(clause: str, start: int, stop: int) -> Tuple[List[Dict[str, Any]], int]
     while True:
         start = _GLUE.match(clause, start, stop).end()
         m = _PAIR.match(clause, start, stop)
-        if not m or not _ENDS.match(clause, m.end()):
+        if not m or not _ENDS.match(clause, m.end()) or (m.group("word") or "").lower() in _VERBS:
             return out, start
         out.append({"name": m.group("name"), "kind": _kind(m), "value": m.group(_kind(m))})
         start = m.end()
@@ -133,8 +138,12 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
         return []
     out: List[Dict[str, Any]] = []
     for clause, found in _read(text, names):
-        if not found and _LOOSE_NUMBER.search(clause) and not _NEW.search(clause) and not _WIRES.search(clause):
-            out.clear()
+        if not found and not _NEW.search(clause) and not _WIRES.search(clause):
+            # Not understood, and after the settings: it may change what they gave.
+            if _LOOSE_NUMBER.search(clause) or (_PRONOUN.search(clause) and not _HARMLESS.search(clause)):
+                out.clear()
+            said = set(re.findall(r"\w+", clause))
+            out = [p for p in out if p["name"] not in said]
         out += found
     return out
 

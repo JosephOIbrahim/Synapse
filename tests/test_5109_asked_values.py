@@ -176,6 +176,13 @@ def test_a_good_or_unclear_request_gets_no_line(request_text):
     "Create two nodes called knob and base. Set rows 30.",
     "Set rows on knob and base to 96 and 2 respectively.",
     "Connect knob into input 0 of surface. Then connect ramp into input 0 of surface.",
+    "On /stage/rim change expo 3 to 2.",
+    "Change rows 10 to 2 on base.",
+    "Set expo 3 on lamp. Then crank it up until the face reads.",
+    "Set rows 10 on base and then increase rows until the bend is smooth.",
+    "Set rows 10 on base. Tweak it until it looks right.",
+    "On knob set rows 96, base gets rows 2.",
+    "Connect ramp into input 1 of surface. Move ramp to the first input.",
     "Set timescale on solver to 0.5, then double it.",
     "Set timescale on solver to 4. Halve it.",
     "Set timescale on solver to 3, then lower it by 2.",
@@ -201,6 +208,7 @@ def test_a_line_is_never_about_the_wrong_node_or_an_old_value(request_text):
     ("Set rows on base from 10 to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
     ("Create a grid called base. Set rows 40, cols 2.", "rows on /obj/prop/base is 2. You asked for 40"),
     ("Set cols on base to 2; also set rows on base to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
+    ("On base use rows 40. Put the display flag on it.", "rows on /obj/prop/base is 2. You asked for 40"),
     ("Set cols 2 on base and rows 30 on knob.", "rows on /obj/prop/knob is 96. You asked for 30"),
 ])
 def test_other_ways_to_say_it(request_text, line):
