@@ -186,6 +186,7 @@ def test_a_bare_value_after_an_edit_request_gets_the_line_that_none_ran():
     ("Your pick of texture for the dim hallway.", False),
     ("Brighten the key, you pick how much.", True), ("The room is too dark, up to you", True),
     ("Set the key exposure to what you suggested", True), ("Pick a brightness for the lamp", True),
+    ("You decide the exposure for the fill.", True),
 ])
 def test_only_a_brightness_left_in_words_is_left(ask, left):
     worker = types.SimpleNamespace()

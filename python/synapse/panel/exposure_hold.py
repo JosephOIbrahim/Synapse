@@ -107,8 +107,8 @@ _NUMBERS = re.compile(r"\b(?:values?|numbers?|levels?|stops|amounts?)\b")
 # What "you choose" is followed by: nothing, or how much.
 _WHAT_IS_LEFT = re.compile(r"^\W*(?:(?:yourself|for me|please|then|it)\W*)*$"
                            r"|^\W*(?:the |a |an |what |which |its |their )?(?:\w+ ){0,3}?"
-                           r"(?:brightness|exposures?|how (?:much|bright|dark|dim|strong|far)|amounts?|levels?|values?|numbers?|stops)\b"
-                           r"(?! of\b| (?:is|are|stays?|looks?|for)\b)")
+                           r"(?:(?:brightness|exposures?|how (?:much|bright|dark|dim|strong|far))\b(?! (?:is|are|stays?|looks?)\b)"
+                           r"|(?:amounts?|levels?|values?|numbers?|stops)\b(?! (?:of|for|is|are|stays?|looks?)\b))")
 _KEEPS = re.compile(r"\b(?:keep|leave|don't touch|do not touch|don't change|do not change|without changing)\b"
                     r"[^.!?]*\b(?:exposures?|brightness|bright|dark|lights?|lighting|it|alone|as (?:it is|is))\b")
 _STAYS = re.compile(r"\b(?:exposures?|brightness)\b[^.!?;]*\b(?:stays?|staying|remains?|perfect|fine|good|as (?:it is|is))\b")
