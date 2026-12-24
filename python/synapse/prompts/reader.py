@@ -1029,7 +1029,7 @@ def read(line: str, world: World) -> Reading:
         return _pass("it asks for one light")
     if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
         return _pass("it asks for more than that shows")
-    if got.action in _SETUPS and _edits_a_parameter(words.norm(line).lower()):
+    if (got.action is None or got.action in _SETUPS) and _edits_a_parameter(words.norm(line).lower()):
         return _pass("it sets a parameter on a node it names")
     several = tuple(dict.fromkeys(re.findall(r"(?<![\w/])/obj/[\w./-]*\w", line or ""))) if got.action == "sop_import" else ()
     if len(several) > 1 and got.route == ASK:
@@ -1079,14 +1079,14 @@ _VALUE_AT = re.compile(r"\b%s PATH(?:'s)?,? [a-z_]\w* (?:to |= ?)?-?\.?\d|\bPATH
 _NAME_AND_NUMBER = re.compile(r"PATH(?:'s)?,? (?!(?:in|into|to|on|onto|at|with|by|for|from|and|a|an|the)\b)[a-z_]\w* (?:to |= ?)?-?\.?\d")
 
 
-#: "on PATH, PATH and PATH, set visibility to 0"
-_VALUE_ON_ALL = re.compile(r"\bPATH,? (?:please )?%s (?:the |its |their )?[a-z_]\w* to\b" % _CHANGE)
+#: "on PATH, PATH and PATH, set visibility to 0", "on PATH, set primpattern PATH and ..."
+_VALUE_ON_ALL = re.compile(r"\bPATH,? (?:please )?%s (?:the |its |their )?[a-z_]\w* (?:to\b|PATH|/\w|=|\"|-?\.?\d)" % _CHANGE)
 _LIGHT_KIND = r"(?:key|fill|rim|back|top|side|dome|overhead|strip|kicker|glow|bounce|accent|area|rect|spot|sphere|disk|distant)"
 _LIGHT = r"(?:%s |[\w'.-]+ ){0,5}?(?:light(?! (?:rig|setup|kit)s?\b)|soft ?box|spotlight|kicker|(?:key|fill|rim)(?= (?:light\b(?! (?:rig|setup|kit))|for|on|at|from|behind|above|near)\b|[:,.]|$))\b" % _LIGHT_KIND
 _A_LIGHT = re.compile(r"\b(?:a|an|one|another|single|new|the) (?!light(?:ing)? (?:rig|setup|kit)\b)%s" % _LIGHT)
-_AN_ORDER_FOR_IT = re.compile(r"\b(?:add|make|build|create|put|place|drop|give|need|want|set ?up|get|insert|use|light (?:the|this|it|my))\b")
+_AN_ORDER_FOR_IT = re.compile(r"\b(?:add|make|build|create|put|place|drop|give|need|want|set ?up|get|insert|use|light(?= (?:the|this|it|my)\b[^.;,]* with (?:just |only )?(?:a|an|one)\b))\b")
 _A_WHOLE_RIG = re.compile(r"\b(?:rigs?|lighting|kit|light setup|(?:three|3|two|2)[- ]?(?:point|pt|light)s?|lights)\b")
-_AND_MORE = re.compile(r"(?:,| and| plus| with|&|/) ?(?:(?:a|an|the|one|another|some) )?(?:[\w-]+ )?(?:key|fill|rim|dome|kicker|back ?light|top ?light)\b")
+_AND_MORE = re.compile(r"(?:,| and| plus|&|/) ?(?:(?:a|an|the|one|another|some) )?(?:[\w-]+ )?(?:key|fill|rim|dome|kicker|back ?light|top ?light)\b")
 
 
 def _wants_one_light(low: str) -> bool:

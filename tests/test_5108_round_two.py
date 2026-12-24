@@ -222,14 +222,21 @@ def test_one_named_light_is_never_offered_a_rig(line):
         assert got.route == PASS and not second.worth(got, line)
 
 
-def test_values_for_several_named_lights_are_left_to_the_model():
+def test_values_for_named_nodes_are_left_to_the_model():
     from synapse.prompts import second
+    from synapse.scene_recipes.names import NODE, Known
     from synapse.prompts.reader import PASS, read
     from synapse.prompts.world import World
     for line in ('On these four lights, /stage/key, /stage/overhead, /stage/strip and /stage/glow, set visibility_control to "set" and visibility to 0.',
-                 "For the lights /stage/key and /stage/fill, set exposure to 4"):
-        got = read(line, World(read=False))
-        assert got.route == PASS and not second.worth(got, line)
+                 "For the lights /stage/key and /stage/fill, set exposure to 4",
+                 "Set the t of /obj/sand_pile/source_geo to 0.03 0.75 0, and its r to 12 25 8.",
+                 "Set the f parameter of /obj/sand_pile/cache to 1 72 1.",
+                 "On the node /stage/looks/sand/grain, set varname to displayColor. On the node /stage/looks/sand/surface, set roughness 0.35.",
+                 "On /stage/dress, set primpattern1 /fx/sand and matspecpath1 /materials/sand, primpattern2 /set/ball and matspecpath2 /materials/brass"):
+        for world in (World(read=False), World(read=True, network="/stage", things=(
+                Known("/obj/sand_pile", kind=NODE, type="geo"), Known("/stage/dress", kind=NODE, type="assignmaterial")))):
+            got = read(line, world)
+            assert got.route == PASS and not second.worth(got, line)
 
 
 @pytest.mark.parametrize("line", [
