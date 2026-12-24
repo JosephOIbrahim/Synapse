@@ -493,15 +493,16 @@ def measure(paths_by_frame: Mapping[int, str], started: float) -> List[Dict[str,
     return out
 
 
-def _trend_at(xs: Sequence[float], ys: Sequence[float], x: float) -> float:
-    """Least-squares line through (xs, ys), read at x; never below the last y."""
+def _trend_at(xs: Sequence[float], ys: Sequence[float], x: float, floor: bool = True) -> float:
+    """Least-squares line through (xs, ys), read at x; never below the last y unless floor=False."""
     n = len(xs)
     if n < 2:
         return ys[-1]
     mx, my = sum(xs) / n, sum(ys) / n
     sxx = sum((a - mx) ** 2 for a in xs)
     slope = sum((a - mx) * (b - my) for a, b in zip(xs, ys)) / sxx if sxx else 0.0
-    return max(ys[-1], my + slope * (x - mx))
+    line = my + slope * (x - mx)
+    return max(ys[-1], line) if floor else line
 
 
 def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
@@ -543,9 +544,14 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
                       f"compares on the {len(ratios)} frames measured so far.")
     elif len(done) / total >= MIN_FRACTION_FOR_UPPER and len(timed) >= 2:
         ys = [m["seconds"] for m in timed]
-        out["time_high"] = elapsed + sum(max(median, _trend_at(xs, ys, float(f))) for f in remaining)
+        # The trend is a middle line, so half the frames sit above it. The high end adds the
+        # worst measured frame's excess over the trend, so it is an envelope, not the middle.
+        excess = max(0.0, max(y - _trend_at(xs, ys, x, floor=False) for x, y in zip(xs, ys)))
+        out["time_high"] = elapsed + sum(max(median, _trend_at(xs, ys, float(f)) + excess)
+                                         for f in remaining)
         out["why"] = (f"From {len(done)} of {total} frames: at least the measured rate for the "
-                      f"rest, at most the measured trend carried to frame {frames[-1]}.")
+                      f"rest; at most the measured trend carried to frame {frames[-1]} plus the "
+                      f"worst frame's excess over it, if the trend holds.")
     else:
         out["time_high"] = None
         out["why"] = (f"Only {len(done)} of {total} frames measured. The first frames of a "
