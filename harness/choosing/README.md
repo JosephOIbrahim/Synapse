@@ -2,9 +2,11 @@
 
 **Question:** will the artist's small local model pick the right scene recipe, with the right values, from what an artist types? And does it leave recipes alone when none is wanted?
 
-**Outcome:** the artist picks from a list in the panel; the model does not start recipes. After the first run came one round of clearer wording, tried on 30 practice cases (2f8d852b, Dec 23 2026). Each shape got 10 of 15 requests right where the same bar asks for 13, got none of the 3 materials, and built 2 of 15 near misses where 1 is allowed. That was far enough short that the second scored run was not done, so the scored cases have been used once. A better model can take the test again.
+**Outcome:** the artist picks from a list in the panel; the model does not start recipes. After the first run came one round of clearer wording, tried on 30 practice cases (2f8d852b, Dec 23 2026). Each shape got 10 of 15 requests right where the same bar asks for 13, got none of the 3 materials, and built 2 of 15 near misses where 1 is allowed. The second scored run came with 5.107 (below) and missed the same limits, so by the test's own rule the list stays. The scored cases have now been used twice. A better model can take the test again.
 
-**Status:** run once, Dec 23 2026, on qwen4-houdini22-rd-v001 with the wording at 7c50a391. Neither shape passed.
+**Status:** run twice on qwen4-houdini22-rd-v001. Neither shape passed either time.
+
+First run, Dec 23 2026, with the wording at 7c50a391:
 
 | | Limit | `baseline` | `shape_a` | `shape_b` |
 |---|---|---|---|---|
@@ -12,7 +14,15 @@
 | Near misses built, of 60 | 1 or fewer | 0 | 8 | 7 |
 | Other wrong changes on near misses | 3 over baseline | 3 | 1 | 1 |
 
-The one round of better names and descriptions came after it. Its text follows the rules below, and the older material and role-lighting tools now point to the recipe. The scored misses had been read by then, in summary; it is tuned on the dev cases only.
+Second run, Dec 23 2026, with 5.107's wording at 884df19c. More requests right, but it still built setups nobody asked for:
+
+| | Limit | `baseline` | `shape_a` | `shape_b` |
+|---|---|---|---|---|
+| Requests right, of 120 | 102 or more | 0 | 95 | 99 |
+| Near misses built, of 60 | 1 or fewer | 0 | 7 | 6 |
+| Other wrong changes on near misses | 3 over baseline | 3 | 2 | 2 |
+
+The one round of better names and descriptions came after the first run. Its text follows the rules below, and the older material and role-lighting tools now point to the recipe. The scored misses had been read by then, in summary; it is tuned on the dev cases only.
 
 It sends the panel's own request (small system prompt, 16-tool roster, scene lines) to the local model, 180 cases in three arms, and reads the first call that would change the scene. No tool runs. Houdini can stay closed. Like the panel, it leaves temperature and seed to the server unless `SYNAPSE_CUSTOM_TEMPERATURE` or `SYNAPSE_CUSTOM_SEED` is set, so two runs can differ by a few cases.
 
