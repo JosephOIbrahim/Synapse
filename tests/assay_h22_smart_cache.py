@@ -278,18 +278,22 @@ def main():
         full = next((r for r in reversed(S.read_records(cache)) if r["kind"] == "cache"
                      and r["version"] == pre["version"]), None)
         fc = S.forecast(pre["actual"]["frames"], frames)
-        actual_t = full and full["actual"]["total_seconds"]
-        actual_b = full and full["actual"]["total_bytes"]
-        detail = {"forecast": {k: fc[k] for k in ("time_low", "time_high", "disk_low",
-                                                    "disk_high", "why")},
+        # the full cache wrote only the frames after the pre-cook, so the real totals are both
+        pa = pre["actual"]
+        actual_t = full and (full["actual"]["total_seconds"] or 0) + (pa["total_seconds"] or 0)
+        actual_b = full and (full["actual"]["total_bytes"] or 0) + (pa["total_bytes"] or 0)
+        detail = {"forecast": {k: fc.get(k) for k in ("time_low", "time_high", "disk_low",
+                                                        "disk_high", "why")},
                   "actual_seconds": actual_t, "actual_bytes": actual_b,
-                  "per_frame": full and full["actual"]["frames"]}
+                  "per_frame": full and pa["frames"] + full["actual"]["frames"]}
         if actual_b and fc["disk_low"]:
-            mid = (fc["disk_low"] + fc["disk_high"]) / 2
-            detail["disk_error"] = abs(mid - actual_b) / actual_b
+            detail["disk_low_error"] = (fc["disk_low"] - actual_b) / actual_b
         if actual_t and fc["time_low"]:
             detail["time_low_error"] = (fc["time_low"] - actual_t) / actual_t
-        ok = detail.get("disk_error") is not None and detail["disk_error"] <= 0.25
+        # pass: both low ends really are lower bounds, and disk is within 25% of the truth
+        ok = (detail.get("disk_low_error") is not None
+              and -0.25 <= detail["disk_low_error"] <= 0
+              and detail.get("time_low_error") is not None and detail["time_low_error"] <= 0)
         (it.passed if ok else it.failed)(detail)
         save()
 
