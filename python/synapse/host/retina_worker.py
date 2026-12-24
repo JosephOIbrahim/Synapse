@@ -309,7 +309,7 @@ def _bad_sequence(run: Any, asked: Dict[str, Any]) -> Optional[str]:
         return "sequence does not have the frames asked for"
     known = {"change": ("changed", "unchanged"), "fireflies": ("clean", "fireflies")}[asked["job"]]
     for row in rows:
-        if row.get("status") not in (*known, "unclear", "missing", "unread"):
+        if row.get("status") not in (*known, "broken", "unclear", "missing", "unread"):
             return f"frame {row['frame']} has a status this host does not know"
         if row["status"] == "fireflies" and not _number(row.get("count"), 1, 1e9):
             return f"frame {row['frame']} has no count"

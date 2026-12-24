@@ -138,11 +138,11 @@ def shot_lines(shot) -> tuple:
 
 def _fitting(line, shot, names) -> str:
     """The line with as many names as fit, so that what it says is never cut off."""
-    for most in (3, 2):
+    for most in (3, 2, 1):
         text = line(shot, names, most)
         if len(text) <= LINE:
             return text
-    return line(shot, names, 1)
+    return line(shot, names, 0)
 
 
 def shot_headline(shot) -> str:
@@ -150,7 +150,7 @@ def shot_headline(shot) -> str:
     if shot.why:
         return "The shot was not read: %s" % _one_line(shot.why).rstrip(". ")
     if not shot.things:
-        return "In the scene now: " + (_count(len(shot.stand_ins), "stand-in") + " and nothing else" if shot.stand_ins
+        return "In the scene now: " + (_count(len(shot.stand_ins), "stand-in") + " and no real objects" if shot.stand_ins
                                        else "no objects to see")
     total, says = len(shot.things), []
     bare = sum(t.material in ("bare", "broken") for t in shot.things)
@@ -159,8 +159,9 @@ def shot_headline(shot) -> str:
                 else "materials not all known" if any(not t.material for t in shot.things) else "with a material" if total == 1 else "all with a material")
     if shot.camera:
         says.append("%d in view" % sum(map(_in_view, shot.things)))
-        cut = sum(t.view == "clipped" for t in shot.things)
+        cut, maybe = (sum(t.view == "clipped" and t.sure == sure for t in shot.things) for sure in (True, False))
         says += ["%d cut by clipping" % cut] if cut else []
+        says += ["%d maybe cut by clipping" % maybe] if maybe else []
     else:
         says.append("no camera" if not shot.cameras else "camera missing" if shot.lost_camera else "no camera chosen")
     astray = sum(l.misses and not l.off for l in shot.lights)
@@ -194,7 +195,7 @@ def _in_view(thing) -> bool:
 
 def _camera_line(shot, names, most) -> str:
     if shot.lost_camera:
-        return "The camera to look through, %s, is not in the scene." % _short(shot.lost_camera)
+        return "The camera to look through, %s, is missing or is not a camera." % _short(shot.lost_camera)
     if not shot.camera:
         return ("There is no camera." if not shot.cameras else
                 "%d cameras, and the render settings name none of them." % len(shot.cameras))
@@ -214,29 +215,28 @@ def _camera_line(shot, names, most) -> str:
 
 
 def _lights_line(shot, names, most) -> str:
-    if not shot.lights:
+    lights = shot.lights
+    if not lights:
         return "There is no light, or it is hidden."
+    on = [l for l in lights if not l.off]
+    plain = [l for l in on if not l.misses]
+    # What an artist has to act on comes first.
+    kinds = (([l for l in lights if l.off], "off", lambda l: "%s is off, at intensity 0" % names[l.path]),
+             ([l for l in on if l.misses], "facing away from every object",
+              lambda l: "%s faces away from every object" % names[l.path]),
+             ([l for l in lights if l.in_front], "standing in front of an object", lambda l: "%s stands in front of %s" % (
+                 names[l.path], _some([names[p] for p in l.in_front], most))),
+             ([l for l in plain if l.aims], "pointing at an object",
+              lambda l: "%s points at %s" % (names[l.path], names[l.aims])),
+             ([l for l in plain if l.directed and not l.aims], "whose center line meets no object",
+              lambda l: "%s's center line meets no object" % names[l.path]))
     says = []
-    for light in shot.lights:
-        name = names[light.path]
-        if light.off:
-            says.append("%s is off, at intensity 0" % name)
-        elif light.misses:
-            says.append("%s faces away from every object" % name)
-        elif light.aims:
-            says.append("%s points at %s" % (name, names[light.aims]))
-        elif light.directed:
-            says.append("%s's center line meets no object" % name)
-    astray = [s for s in says if s.endswith(("every object", "intensity 0"))]
-    says = astray + [s for s in says if s not in astray]
-    front = ["%s stands in front of %s" % (names[l.path], _some([names[p] for p in l.in_front], most))
-             for l in shot.lights if l.in_front]
-    same = sum(l.untouched for l in shot.lights)
+    for some, what, line in kinds:
+        says += list(map(line, some)) if len(some) <= most else ["%d %s" % (len(some), what)]
+    same = sum(l.untouched for l in lights)
     if same:
-        front.append("%s at default brightness" % ("all" if same == len(shot.lights) > 1 else
-                                                    "it is" if len(shot.lights) == 1 else "%d" % same))
-    return "%s: %s." % (_count(len(shot.lights), "light"), "; ".join([_some(says, most, "; ")] * bool(says) + front)) \
-        if says or front else "%s." % _count(len(shot.lights), "light")
+        says.append("%s at default brightness" % ("all" if same == len(lights) > 1 else "it is" if len(lights) == 1 else same))
+    return _count(len(lights), "light") + (": " + "; ".join(says) if says else "") + "."
 
 
 def _names(paths) -> dict:
@@ -262,7 +262,10 @@ def _names(paths) -> dict:
 
 
 def _some(names, most=3, join=", ") -> str:
+    """``most`` names and how many more; with 0, how many objects."""
     names = list(names)
+    if not most:
+        return _count(len(names), "object")
     return join.join(names if len(names) <= most else names[:most] + ["and %d more" % (len(names) - most)])
 
 
@@ -293,25 +296,29 @@ def sequence_lines(frames, *, name: str = "", limit: int = RECEIPT_LINES) -> tup
             worst = max(hit, key=lambda r: r["count"])
             lines.append("Fireflies in %d of %d frames of %s. Most in frame %d: %d.%s" % (
                 len(hit), judged, what, worst["frame"], worst["count"], ran))
-        elif judged:
-            lines.append("No fireflies in %d frames of %s.%s" % (judged, what, ran))
+        elif "clean" in by:
+            lines.append("No fireflies in %s of %s.%s" % (_count(len(by["clean"]), "frame"), what, ran))
     else:
         hit = by.get(CHANGED, ())
         if hit:
             most = max(hit, key=lambda r: r["share"])
             first = hit[0]["frame"]
-            lines.append("%s differ%s from frame %d on: %d of %d frames.%s" % (
-                _capital(what), "s" if name else "", first, len(hit), judged, ran) if len(hit) > 1 else
+            lasts = not any(r["frame"] > first for s in (UNCHANGED, "broken") for r in by.get(s, ()))
+            when = "from frame %d on" % first if lasts else "in " + _runs([r["frame"] for r in hit])
+            lines.append("%s differ%s %s: %d of %d frames.%s" % (
+                _capital(what), "s" if name else "", when, len(hit), judged, ran) if len(hit) > 1 else
                 "Only frame %d of %s differs, of %d.%s" % (first, what, judged, ran))
             area = max(most["regions"], key=lambda r: r["share"], default=None)
             says = _KINDS.get(area["kind"], "different") if area else "different"
             where = "across the picture" if most.get("whole_picture") or area is None else position(area["box"])
             lines.append("Most in frame %d: %s, %s (%s of it)." % (most["frame"], says, where, _share(most["share"])))
-        elif judged:
-            lines.append("No visible change in %d frames of %s.%s" % (judged, what, ran))
-    for status, says in (("missing", "missing"), ("unread", "could not be read"), ("unclear", "could not be judged")):
-        if status in by:
-            lines.append("%s: %s." % (says.capitalize(), _runs([r["frame"] for r in by[status]])))
+        elif UNCHANGED in by:
+            lines.append("No visible change in %s of %s.%s" % (_count(len(by[UNCHANGED]), "frame"), what, ran))
+    rest = ["%s: %s." % (says, _runs([r["frame"] for r in by[status]])) for status, says in (
+        ("broken", "Broken pixels, which hold no number"), ("missing", "Missing"), ("unread", "Could not be read"),
+        ("unclear", "Could not be judged")) if status in by]
+    room = max(1, limit - len(lines))
+    lines += rest if len(rest) <= room else rest[:room - 1] + [" ".join(rest[room - 1:])]
     return tuple(_fit(line) for line in lines[:limit])
 
 

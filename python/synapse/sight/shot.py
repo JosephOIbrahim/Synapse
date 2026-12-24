@@ -13,14 +13,14 @@ in a file, else the shape itself. ``pxr`` and NumPy load when a stage is read.
 
 Known limits: whether another object hides one from the camera is not looked at. A shape
 without faces of its own (curves, volumes, copies) is judged by its box and answers "may
-be". A light's aim is its axis, whatever its spread. A plain box modeled as geometry
+be", and so is a character moved by a skeleton. A light's aim is its axis, whatever its spread. A plain box modeled as geometry
 carries no mark, so it is not known to be a stand-in.
 """
 from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 from .contract import FAULT, OK, UNSURE, Check
 from .framing import _fallback, _lens
@@ -141,6 +141,7 @@ class _Part:
     prim: object
     faces: object = None       # triangles in the world, (n, 3, 3), once asked for
     own: bool = True
+    posed: bool = False        # by a skeleton, which is not worked out here
 
 
 @dataclass
@@ -190,12 +191,12 @@ class _Reader:
 
     def walk(self):
         """One pass over what is active. Hidden branches are left out whole."""
-        from pxr import Usd, UsdGeom, UsdLux, UsdRender
+        from pxr import Usd, UsdGeom, UsdLux, UsdRender, UsdSkel
 
         tokens = UsdGeom.Tokens
         live = Usd.PrimIsActive & Usd.PrimIsDefined & ~Usd.PrimIsAbstract
         objects, lights, cameras, stand_ins = {}, [], [], []
-        proxies, settings = {}, []
+        proxies, settings, skeleton = {}, [], None
         walk = iter(Usd.PrimRange.Stage(self.stage, Usd.TraverseInstanceProxies(live)))
         for count, prim in enumerate(walk):
             if not count % 256:
@@ -221,6 +222,7 @@ class _Reader:
                 path = str(prim.GetPath())
                 stand_ins.append((path, BOX))
                 objects[path] = _Object(path, prim, [_Part(prim)], True)
+                cameras += self.cameras_in(prim)
                 walk.PruneChildren()
                 continue
             if prim.HasAPI(UsdLux.LightAPI):
@@ -228,6 +230,9 @@ class _Reader:
                 continue
             if prim.IsA(UsdGeom.Camera):
                 cameras.append(str(prim.GetPath()))
+                continue
+            if prim.IsA(UsdSkel.Root):         # holds shapes, and is none itself
+                skeleton = prim.GetPath()
                 continue
             if not prim.IsA(UsdGeom.Boundable):
                 continue
@@ -241,7 +246,8 @@ class _Reader:
             if purpose == tokens.proxy:
                 proxies[path] = None
                 continue
-            objects.setdefault(path, _Object(path, root)).parts.append(_Part(prim))
+            objects.setdefault(path, _Object(path, root)).parts.append(
+                _Part(prim, posed=skeleton is not None and prim.GetPath().HasPrefix(skeleton)))
         stand_ins += [(path, PROXY) for path in proxies if path not in objects]
         return list(objects.values()), lights, cameras, stand_ins, self.render_camera(settings)
 
@@ -264,7 +270,7 @@ class _Reader:
         for prim in ([chosen.GetPrim()] if chosen else []) + settings:
             made = UsdRender.Settings(prim)
             products = [self.stage.GetPrimAtPath(p) for p in made.GetProductsRel().GetForwardedTargets()]
-            for owner in [made] + [UsdRender.Product(p) for p in products if p]:
+            for owner in [UsdRender.Product(p) for p in products if p] + [made]:    # a product has the last word
                 named = owner.GetCameraRel().GetForwardedTargets()
                 if named:
                     return str(named[0])
@@ -318,7 +324,7 @@ class _Reader:
         prims, owner = [], []
         for thing in objects:
             for part in thing.parts:
-                many = (self.shapes(part.prim) if thing.boxed else self.prototypes(part.prim)
+                many = (self.shapes(part.prim, True) if thing.boxed else self.prototypes(part.prim)
                         if part.prim.IsA(UsdGeom.PointInstancer) else [part.prim])
                 prims += many
                 owner += [thing.path] * len(many)
@@ -374,18 +380,26 @@ class _Reader:
         return [p for root in roots if root for p in self.shapes(root)]
 
     @staticmethod
-    def shapes(root) -> list:
-        """What renders at or below ``root``."""
+    def shapes(root, seen=False) -> list:
+        """What renders at or below ``root``. ``seen`` leaves out what is hidden; prototypes
+        are often hidden where they stand."""
         from pxr import Usd, UsdGeom
 
         return [p for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies())
-                if p.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(p).ComputePurpose() in ("default", "render")]
+                if p.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(p).ComputePurpose() in ("default", "render")
+                and not (seen and UsdGeom.Imageable(p).ComputeVisibility() == UsdGeom.Tokens.invisible)]
 
     # -- where things are
 
     def corners(self, thing):
         """The object's box in the world, 8 points, or None when it has no size."""
         box = self.boxes.ComputeWorldBound(thing.root)
+        if box.GetRange().IsEmpty():           # such as a skeleton's root nobody gave a size
+            from pxr import Gf
+            both = Gf.Range3d()
+            for part in thing.parts:
+                both.UnionWith(self.boxes.ComputeWorldBound(part.prim).ComputeAlignedRange())
+            box = Gf.BBox3d(both)
         if box.GetRange().IsEmpty():
             return None
         m = box.GetMatrix()
@@ -394,12 +408,13 @@ class _Reader:
     def thing(self, thing, material, lens) -> Thing:
         answer, why = material
         if lens is None or thing.corners is None:
-            return Thing(thing.path, len(thing.parts), answer, why, OUT if lens else "")
+            return Thing(thing.path, len(thing.parts), answer, why, OUT if lens else "", False)
         np = self.np
         eye = self.to_camera(thing.corners, lens)
         depth = (float(eye[:, 2].min()), float(eye[:, 2].max()))
-        def told(view, **more):  # noqa: E306
-            return Thing(thing.path, len(thing.parts), answer, why, view, depth=depth, **more)
+        posed = any(p.posed for p in thing.parts)
+        def told(view, sure=True, **more):  # noqa: E306
+            return Thing(thing.path, len(thing.parts), answer, why, view, sure and not posed, depth=depth, **more)
 
         sides = self.sides(eye, lens)
         if (sides < 0).all(axis=0).any() or depth[1] <= 0:
@@ -433,8 +448,9 @@ class _Reader:
         d = self.np.ones_like(d) if lens.flat else d
         return self.np.stack([x - lens.left * d, lens.right * d - x, lens.top * d - y, y - lens.bottom * d], axis=-1)
 
-    def touches(self, tris, lens, near, far) -> bool:
-        """Whether any triangle has a part in the frame between two depths. Exact."""
+    def touches(self, tris, lens, near, far, behind=None) -> bool:
+        """Whether any triangle has a part in the frame between two depths, and inside
+        the outline ``behind`` when there is one. Exact."""
         np = self.np
         if not len(tris) or near >= far:
             return False
@@ -442,6 +458,9 @@ class _Reader:
         walls = [self.sides(tris, lens), (d - near)[..., None]]
         if np.isfinite(far):
             walls.append((far - d)[..., None])
+        if behind is not None:
+            x, y = tris[..., 0], tris[..., 1]
+            walls.append(np.stack([a * x + b * y + c * (1.0 if lens.flat else d) for a, b, c in behind], axis=-1))
         walls = np.concatenate(walls, axis=-1)          # (n, 3, planes)
         if (walls > 0).all(axis=2).any():
             return True
@@ -557,36 +576,32 @@ class _Reader:
             value = attr.Get(self.when) if attr else None
             return rest if value is None else float(value)
 
+        turn = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        ring = np.stack([np.cos(turn), np.sin(turn), 0 * turn], axis=1)
         if prim.GetAttribute("inputs:width"):
-            x, y, z = size("width", 1) / 2, size("height", 1) / 2, 0.0
+            shape = np.array([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)]) * (size("width", 1) / 2, size("height", 1) / 2, 0)
         elif prim.GetAttribute("inputs:length"):
-            x, y, z = size("length", 1) / 2, size("radius", .5), size("radius", .5)
+            tube = ring[:, [2, 0, 1]] * size("radius", .5)
+            shape = np.concatenate([tube + (end * size("length", 1) / 2, 0, 0) for end in (-1, 1)])
+        elif "Disk" in str(prim.GetTypeName()):
+            shape = ring * size("radius", .5)
         else:
-            x = y = size("radius", .5)
-            z = 0.0 if "Disk" in str(prim.GetTypeName()) else x
-        corners = np.array([(i * x, j * y, k * z) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], float)
-        eye = self.to_camera(corners @ m[:3, :3] + m[3, :3], lens)
-        mine = self.in_frame(eye, lens)
-        if mine is None or eye[:, 2].min() < lens.near:
+            shape = _round(np).reshape(-1, 3) * size("radius", .5)
+        eye = self.to_camera(shape @ m[:3, :3] + m[3, :3], lens)
+        if eye[:, 2].min() < lens.near or self.in_frame(eye, lens) is None:
             return ()
-        wide, tall = lens.right - lens.left, lens.top - lens.bottom
-        window = replace(lens, left=lens.left + mine[0] * wide, right=lens.left + mine[2] * wide,
-                         bottom=lens.bottom + mine[1] * tall, top=lens.bottom + mine[3] * tall)
+        outline = _outline(eye[:, :2] if lens.flat else eye[:, :2] / eye[:, 2:])
+        if len(outline) < 3:
+            return ()                  # seen from the side
         found = []
         by_path = {t.path: t for t in things}
         for thing, box in boxed:
-            if not _seen(by_path[thing.path]):
+            if not _seen(by_path[thing.path]) or self.to_camera(box, lens)[:, 2].max() <= eye[:, 2].max():
                 continue
-            theirs = self.to_camera(box, lens)
-            frame = self.in_frame(theirs, lens)
-            if frame is None or theirs[:, 2].min() <= eye[:, 2].max():
-                continue
-            if min(mine[2], frame[2]) <= max(mine[0], frame[0]) or min(mine[3], frame[3]) <= max(mine[1], frame[1]):
-                continue
-            self.tick()                # the boxes meet, so ask the faces behind the light
+            self.tick()
             faces, own = self.faces(thing)
-            if own and self.touches(self.to_camera(faces.reshape(-1, 3), lens).reshape(-1, 3, 3), window,
-                                    float(eye[:, 2].max()), lens.far):
+            if own and self.touches(self.to_camera(faces.reshape(-1, 3), lens).reshape(-1, 3, 3), lens,
+                                    float(eye[:, 2].max()), lens.far, outline):
                 found.append(thing.path)
         return tuple(found)
 
@@ -601,6 +616,21 @@ class _Reader:
         y = (eye[:, 1] / d - lens.bottom) / (lens.top - lens.bottom)
         box = max(0, x.min()), max(0, y.min()), min(1, x.max()), min(1, y.max())
         return box if box[0] < box[2] and box[1] < box[3] else None
+
+
+def _outline(points) -> list:
+    """The convex outline of 2D points as (a, b, c) for each side: a*x + b*y + c is above 0 inside."""
+    rows = sorted(set(map(tuple, points.round(9).tolist())))
+    def half(rows):  # noqa: E306
+        kept = []
+        for p in rows:
+            while len(kept) > 1 and ((kept[-1][0] - kept[-2][0]) * (p[1] - kept[-2][1])
+                                     - (kept[-1][1] - kept[-2][1]) * (p[0] - kept[-2][0])) <= 1e-12:
+                kept.pop()
+            kept.append(p)
+        return kept[:-1]
+    ring = half(rows) + half(rows[::-1])
+    return [(p[1] - q[1], q[0] - p[0], p[0] * q[1] - p[1] * q[0]) for p, q in zip(ring, ring[1:] + ring[:1])]
 
 
 def _box_faces(np):

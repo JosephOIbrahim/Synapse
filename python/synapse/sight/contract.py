@@ -107,8 +107,9 @@ class Check:
 class Frames:
     """One job over a run of frames. ``rows`` has one dict for every frame asked for, in
     order: "frame", "status" and what the job says. A "change" row's status is one of
-    CHANGED, UNCHANGED, UNCLEAR, "missing" (its "why" names the end) or "unread"; a
-    "fireflies" row's is "clean", "fireflies" (with "count"), or the last three."""
+    CHANGED, UNCHANGED, "broken" (new pixels that hold no number, and nothing else),
+    UNCLEAR, "missing" (its "why" names the end) or "unread"; a "fireflies" row's is
+    "clean", "fireflies" (with "count"), or the last four."""
 
     job: str                          # "change" or "fireflies"
     rows: tuple = ()
