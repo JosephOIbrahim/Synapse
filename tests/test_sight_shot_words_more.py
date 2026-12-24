@@ -110,8 +110,9 @@ def test_camera_line_with_many_names_keeps_every_category():
         s.box("/set/dining_chair_back_%03d" % i, z=-995, size=1)         # cut far
         s.box("/set/dining_chair_edge_%03d" % i, x=1.05, size=.3)        # partly
     _, lines, _ = said(s)
-    low = lines[1].lower()
-    assert all(w in low for w in ("near clipping", "far clipping", "out of view", "partly in view")), lines[1]
+    low = " ".join(lines[1:3]).lower()
+    assert all(w in low for w in ("near clipping", "far clipping", "out of view", "partly in view")), lines[1:3]
+    assert "…" not in low
 
 
 def test_material_line_with_colliding_long_names_keeps_every_category():
@@ -200,3 +201,43 @@ def test_orthographic_light_beside_and_before():
     assert "card stands" not in said(s)[1][2]
     put(card, z=-2)
     assert "card stands" not in said(s)[1][2]
+
+
+def test_every_stand_in_is_in_the_object_count():
+    s = Scene()                    # a crate, and beside it:
+    layer = Sdf.Layer.CreateAnonymous(".usda")
+    layer.ImportFromString('#usda 1.0\ndef Cube "x" {}\n')
+    s.stage.DefinePrim("/set/piano", "Xform").GetPayloads().AddPayload(layer.identifier, "/x")
+    s.stage.Unload("/set/piano")
+    UsdGeom.Imageable(s.box("/set/lamp", x=.5, size=.2)).CreatePurposeAttr("proxy")
+    sofa = component(s.stage, "/set/sofa")
+    s.box("/set/sofa/geo", x=-.6, size=.2)
+    boxed(sofa)
+    _, lines, head = said(s)
+    assert lines[0] == "4 objects, 2 checked: all with a material."
+    assert lines[1] == "/cam/main sees 2 of the 2 checked."
+    assert head == "In the scene now: 4 objects, 2 checked: all with a material, 2 in view, 3 stand-ins"
+
+
+def test_an_object_wholly_past_far_clipping_is_not_called_cut():
+    s = Scene()
+    s.box("/set/hill", z=-40, size=2)
+    s.box("/set/fence", x=.5, z=-20, size=2)
+    s.camera.CreateClippingRangeAttr((.1, 25))
+    _, lines, head = said(s)
+    assert "Removed whole by far clipping: hill. Cut by far clipping: fence." in lines[1]
+    assert "1 removed by clipping, 1 cut by clipping" in head
+
+
+def test_a_prim_named_and_does_not_break_the_list():
+    s = Scene()
+    s.box("/set/and", x=.5, size=.2, material=False)
+    s.box("/set/bench", x=-.5, size=.2, material=False)
+    assert "set/and" in said(s)[1][0]
+
+
+def test_a_distant_light_says_why_it_has_no_aim():
+    s = Scene()
+    sun = UsdLux.DistantLight.Define(s.stage, "/lights/sun")
+    sun.CreateIntensityAttr(2)
+    assert "sun shines one way across the whole scene" in said(s)[1][2]

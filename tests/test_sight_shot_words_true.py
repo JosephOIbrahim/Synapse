@@ -132,8 +132,8 @@ def test_object_wholly_past_near_clipping_is_not_counted_as_seen():
     s = Scene()
     s.camera.CreateClippingRangeAttr((20, 1000))
     lines, headline = said(s)
-    assert lines[1] == "/cam/main sees 0 of 1. Cut by near clipping: crate."
-    assert "0 in view, 1 cut by clipping" in headline
+    assert lines[1] == "/cam/main sees 0 of 1. Removed whole by near clipping: crate."
+    assert "0 in view, 1 removed by clipping" in headline
 
 
 def test_light_aimed_backwards_is_told():

@@ -129,7 +129,11 @@ def shot_lines(shot) -> tuple:
     if shot.why:
         return ("The shot was not read: %s." % _one_line(shot.why).rstrip(". "),)
     names = _names([t.path for t in shot.things] + [l.path for l in shot.lights] + [p for p, _ in shot.stand_ins])
-    lines = [_fitting(line, shot, names) for line in (_materials_line, _camera_line, _lights_line)]
+    camera = [_camera_line(shot, names, 3)]
+    if len(camera[0]) > LINE:          # two lines before any name is lost
+        camera = [_fitting(lambda *how: _sentences([_sees(shot)] + _clipping(*how)), shot, names),
+                  _fitting(lambda *how: _sentences(map(_capital, _out_of_view(*how))), shot, names)]
+    lines = [_fitting(_materials_line, shot, names), *camera, _fitting(_lights_line, shot, names)]
     how = {"box": "as a box", "unloaded": "not loaded", "proxy": "only a proxy"}
     if shot.stand_ins:
         lines.append("Not the real asset: %s." % _some(["%s (%s)" % (names[p], how[h]) for p, h in shot.stand_ins]))
@@ -159,8 +163,10 @@ def shot_headline(shot) -> str:
                 else "materials not all known" if any(not t.material for t in shot.things) else "with a material" if total == 1 else "all with a material")
     if shot.camera:
         says.append("%d in view" % sum(map(_in_view, shot.things)))
+        gone = sum(t.view == "clipped" and t.sure and t.whole for t in shot.things)
         cut, maybe = (sum(t.view == "clipped" and t.sure == sure for t in shot.things) for sure in (True, False))
-        says += ["%d cut by clipping" % cut] if cut else []
+        says += ["%d removed by clipping" % gone] if gone else []
+        says += ["%d cut by clipping" % (cut - gone)] if cut > gone else []
         says += ["%d maybe cut by clipping" % maybe] if maybe else []
     else:
         says.append("no camera" if not shot.cameras else "camera missing" if shot.lost_camera else "no camera chosen")
@@ -169,7 +175,9 @@ def shot_headline(shot) -> str:
     says += ["no light"] if not shot.lights else ["%s off" % _count(off, "light")] if off else []
     says += ["%s facing away" % _count(astray, "light")] if astray else []
     says += ["%s" % _count(len(shot.stand_ins), "stand-in")] if shot.stand_ins else []
-    return _fit("In the scene now: %s, %s" % (_count(total, "object"), ", ".join(says)))
+    left = _unchecked(shot)
+    return _fit("In the scene now: %s%s %s" % (_count(total + left, "object"), ", %d checked:" % total if left else ",",
+                                               ", ".join(says)))
 
 
 def _materials_line(shot, names, most) -> str:
@@ -180,13 +188,23 @@ def _materials_line(shot, names, most) -> str:
     by = {}
     for t in shot.things:
         by.setdefault(t.material, []).append(names[t.path])
-    head = _count(total, "object")
+    left = _unchecked(shot)
+    head = _count(total + left, "object")
+    if left:
+        head += ", %d checked" % total
     if len(by.get("bound", ())) == total:
-        return head + (", with a material." if total == 1 else ", all with a material.")
+        good = "with a material" if total == 1 else "all with a material"
+        return "%s%s %s." % (head, ":" if left else ",", good)
     says = ["%s %s" % (what, _some(by[key], most)) for key, what in (
         ("bare", "no material on"), ("broken", "a material that does not work on"),
         ("some", "a material on some parts only:"), ("", "could not tell the material of")) if key in by]
     return "%s. %s." % (head, _capital("; ".join(says)))
+
+
+def _unchecked(shot) -> int:
+    """Stand-ins with nothing to look at: not loaded, or only a proxy. A box is an object."""
+    seen = {t.path for t in shot.things}
+    return len({path for path, _ in shot.stand_ins} - seen)
 
 
 def _in_view(thing) -> bool:
@@ -201,17 +219,36 @@ def _camera_line(shot, names, most) -> str:
                 "%d cameras, and the render settings name none of them." % len(shot.cameras))
     if not shot.things:
         return ""
-    line = "%s sees %d of %d" % (_short(shot.camera), sum(map(_in_view, shot.things)), len(shot.things))
+    return _sentences([_sees(shot)] + _clipping(shot, names, most) + _out_of_view(shot, names, most))
+
+
+def _sees(shot) -> str:
+    seen, total = sum(map(_in_view, shot.things)), len(shot.things)
+    return "%s sees %d of %s" % (_short(shot.camera), seen, "the %d checked" % total if _unchecked(shot) else total)
+
+
+def _sentences(says) -> str:
+    return "".join(_capital(s) + ". " if i else s + ". " for i, s in enumerate(says)).rstrip()
+
+
+def _clipping(shot, names, most) -> list:
     says = []
-    for want, sure, what in (("near", True, "cut by near clipping"), ("far", True, "cut by far clipping"),
-                             ("near", False, "maybe cut by near clipping"), ("far", False, "maybe cut by far clipping")):
-        hit = [names[t.path] for t in shot.things if t.view == "clipped" and t.cut == want and t.sure == sure]
-        says += ["%s: %s" % (what, _some(hit, most))] if hit else []
+    for sure in (True, False):
+        for whole, what in ((True, "removed whole"), (False, "cut")):
+            for cut in ("near", "far"):
+                hit = [names[t.path] for t in shot.things
+                       if t.view == "clipped" and (t.cut, t.sure, t.whole) == (cut, sure, whole)]
+                says += ["%s%s by %s clipping: %s" % ("" if sure else "maybe ", what, cut, _some(hit, most))] if hit else []
+    return says
+
+
+def _out_of_view(shot, names, most) -> list:
+    says = []
     for view, sure, what in (("out", True, "out of view"), ("out", False, "maybe out of view"), ("partly", True, "partly in view"),
                              ("partly", False, "maybe partly in view")):
         hit = [names[t.path] for t in shot.things if t.view == view and t.sure == sure]
         says += ["%s: %s" % (what, _some(hit, most))] if hit else []
-    return line + "".join(". " + _capital(s) for s in says) + "."
+    return says
 
 
 def _lights_line(shot, names, most) -> str:
@@ -229,7 +266,9 @@ def _lights_line(shot, names, most) -> str:
              ([l for l in plain if l.aims], "pointing at an object",
               lambda l: "%s points at %s" % (names[l.path], names[l.aims])),
              ([l for l in plain if l.directed and not l.aims], "whose center line meets no object",
-              lambda l: "%s's center line meets no object" % names[l.path]))
+              lambda l: "%s's center line meets no object" % names[l.path]),
+             ([l for l in on if l.kind == "DistantLight"], "shining one way across the whole scene",
+              lambda l: "%s shines one way across the whole scene" % names[l.path]))
     says = []
     for some, what, line in kinds:
         says += list(map(line, some)) if len(some) <= most else ["%d %s" % (len(some), what)]
@@ -249,7 +288,7 @@ def _names(paths) -> dict:
             end = tuple(parts[-size:])
             same[end] = same.get(end, 0) + 1
     for path, parts in split.items():
-        size = next((n for n in range(1, len(parts)) if same[tuple(parts[-n:])] == 1), len(parts))
+        size = len(parts) if parts[-1].lower() in ("and", "more") else next((n for n in range(1, len(parts)) if same[tuple(parts[-n:])] == 1), len(parts))
         name = "/".join(parts[-size:])
         if len(name) > ROOM and size > 1:      # the first part shown is what tells them apart
             first = parts[-size]

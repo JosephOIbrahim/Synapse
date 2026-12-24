@@ -33,11 +33,11 @@ FULL = Shot(
 
 def test_the_lines_state_what_the_scene_holds():
     assert words.shot_lines(FULL) == (
-        "5 objects. No material on chair; a material that does not work on a/door/geo.",
-        "/cameras/hero sees 4 of 5. Cut by near clipping: crate. Out of view: lamp.",
+        "6 objects, 5 checked. No material on chair; a material that does not work on a/door/geo.",
+        "/cameras/hero sees 4 of the 5 checked. Cut by near clipping: crate. Out of view: lamp.",
         "3 lights: rim faces away from every object; key points at chair; 1 at default brightness.",
         "Not the real asset: lamp (as a box), tree (not loaded).")
-    assert words.shot_headline(FULL) == ("In the scene now: 5 objects, 2 without a working material, 4 in view, "
+    assert words.shot_headline(FULL) == ("In the scene now: 6 objects, 5 checked: 2 without a working material, 4 in view, "
                                          "1 cut by clipping, 1 light facing away, 2 stand-ins")
 
 
@@ -53,7 +53,7 @@ def test_a_good_shot_is_short_and_an_empty_one_says_so():
 def test_what_could_not_be_told_is_never_said_as_known():
     unsure = Shot((thing("/chair", view="out", sure=False), thing("/crate", view="clipped", cut="far", sure=False, whole=True)),
                   (), (), "/cam", ("/cam",))
-    assert words.shot_lines(unsure)[1] == "/cam sees 0 of 2. Maybe cut by far clipping: crate. Maybe out of view: chair."
+    assert words.shot_lines(unsure)[1] == "/cam sees 0 of 2. Maybe removed whole by far clipping: crate. Maybe out of view: chair."
     assert words.shot_lines(Shot(why="it took too long.")) == ("The shot was not read: it took too long.",)
     assert "not read" in words.shot_headline(Shot(why="x"))
 
@@ -141,7 +141,7 @@ def test_two_slow_reads_end_it_for_the_session(scene, monkeypatch):
 def test_the_block_and_the_one_line(monkeypatch):
     monkeypatch.setattr(live, "read", lambda paths: FULL)
     text, line = look.shot(["/stage/x"])
-    assert text.startswith("### In the scene now\n- 5 objects") and line == words.shot_headline(FULL)
+    assert text.startswith("### In the scene now\n- 6 objects") and line == words.shot_headline(FULL)
     assert re.search("a/door/geo", text)
     monkeypatch.setattr(live, "read", lambda paths: None)
     assert look.shot() == ("", "")

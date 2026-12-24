@@ -86,9 +86,9 @@ switch: `sight/live.py` finds the stage, `sight/shot.py` reads it, `words.shot_l
 writes it.
 
 - Every object: with a material, without one, or with one that has no shader.
-- What the camera sees, what is out of view and what clipping cuts away.
+- What the camera sees, what is out of view, what clipping cuts, and what it removes whole.
 - Where each light points, and which face away from every object.
-- What is shown by a stand-in: a box, a proxy, or a payload that is not loaded.
+- What is shown by a stand-in: a box, a proxy, or a payload that is not loaded. All of them count as objects; the line also says how many could be checked.
 
 These are facts, not faults: an object out of view may be meant. One short line of it
 stands under the turn's count of changes. The model is not told.
