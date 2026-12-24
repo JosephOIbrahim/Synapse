@@ -59,9 +59,12 @@ def simulation(which):
         out = {"made": made, "sim_type": sim.type().name(), "would_write": files,
                "wrote": bool(files) and os.path.exists(files),
                "missing_inputs": [i for i, n in enumerate(sim.inputs()) if n is None]}
+        out["errors"] = {n.path(): list(n.errors()) for n in (sim, cache) if n.errors()}
+        fed = bool(sim.inputs()) and sim.inputs()[0] is not None and bool(cache.inputs()) and cache.inputs()[0] is not None
+        out["fed"] = fed
         hou.undos.performUndo()
         out["one_undo_removes"] = [n.path() for n in hou.node("/obj").children()] == before
-        out["pass"] = out["one_undo_removes"] and not out["wrote"]
+        out["pass"] = (out["one_undo_removes"] and not out["wrote"] and bool(files) and fed and not out["errors"])
         return out
     return run
 

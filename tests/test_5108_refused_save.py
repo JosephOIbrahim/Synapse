@@ -305,6 +305,20 @@ def test_a_refused_decision_is_not_called_unrecorded(tmp_path, scanner, impatien
     assert on_disk(tmp_path) == ["Key light stays warm"]
 
 
+def test_a_real_refused_decision_says_it_is_waiting(tmp_path, scanner, impatient, monkeypatch):
+    from synapse.memory.store import NotOnDiskYet, SynapseMemory
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "jsonl")
+    memory = SynapseMemory(project_path=str(tmp_path))
+    memory.store._flusher_running = False
+    scanner.left = 99
+    with pytest.raises(NotOnDiskYet) as told:
+        memory.decision(decision="Key light stays warm", reasoning="", alternatives=[], tags=[])
+    assert memory.store.get(told.value.memory.id) is not None
+    scanner.left = 0
+    memory.store._shutdown_flush()
+    assert len(memory.store.all()) == 1 and "unsaved" not in memory.store.health()
+
+
 def test_a_decision_the_store_did_not_keep_is_an_error(tmp_path):
     memory = _memory(tmp_path)
     assert not memory._kept_for_later(note("never got in"))
