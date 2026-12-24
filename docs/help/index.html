@@ -46,7 +46,7 @@ b{font-weight:600;color:var(--bright)}
 p{margin:0 0 1rem;text-wrap:pretty}
 p:last-child{margin-bottom:0}
 
-/* ---- the bar: the mark, the word, and five doors ---- */
+/* ---- the bar: the mark, the word, and six doors ---- */
 .bar{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
 .id{display:flex;align-items:center;gap:.75rem;padding:1.5rem 0 .75rem;line-height:1.4}
 .ring{width:.875rem;height:.875rem;flex:none;border:2px solid var(--warm);border-radius:50%;
@@ -189,6 +189,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <nav class="doors" id="doors" aria-label="Help sections">
     <a href="#start" aria-current="true">Start</a>
     <a href="#ask">Ask</a>
+    <a href="#type">Type it</a>
     <a href="#panel">The panel</a>
     <a href="#stuck">Stuck</a>
     <a href="#limits">Limits</a>
@@ -209,8 +210,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div>
       <ol class="steps">
         <li><div><h5 class="t">Open the pane</h5>
-          <p>In Houdini, choose <b>New Pane Tab &rarr; Synapse</b>.</p>
-          <p>The pane opens with a short welcome, and the prompt below it.</p></div></li>
+          <p>The first time Houdini starts after an install, the pane opens by itself. After that,
+          choose <b>New Pane Tab &rarr; Synapse</b>.</p>
+          <p>It opens with a short welcome, and the prompt below it.</p></div></li>
         <li><div><h5 class="t">Choose a model</h5>
           <p>Click <b>Connect models</b>, below the prompt. Pick a service and a model, and add
           its key if it needs one.</p>
@@ -269,6 +271,21 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="new">
+    <div><h4>New in 5.107</h4><p class="where">If you used an earlier version</p></div>
+    <div><ul class="more">
+      <li><a href="#type">Type what a button does</a></li>
+      <li><a href="#t-report">Scene report</a></li>
+      <li><a href="#t-shader">Shader repair</a></li>
+      <li><a href="#t-subnet">Put nodes in a subnet</a></li>
+      <li><a href="#t-cache">Simulation caches</a></li>
+      <li><a href="#reads">Reads at any depth</a></li>
+      <li><a href="#held">Saved decisions are protected</a></li>
+      <li><a href="#t-setups">Solaris setups, off at first</a></li>
+      <li><a href="#t-sight">Picture check, off at first</a></li>
+    </ul></div>
+  </div>
+
   <div class="row" id="undo">
     <div><h4>Undo</h4><p class="where">Before a large request</p></div>
     <div>
@@ -320,12 +337,43 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="notes">
+    <div><h4>Lines under a reply</h4><p class="where">Added by SYNAPSE, not by the model</p></div>
+    <div>
+      <p>SYNAPSE compares some replies with what it really did. When they do not match, it adds a line.</p>
+      <dl class="terms">
+        <dt><span class="says">Check:</span></dt>
+        <dd>The reply says something was done, and SYNAPSE found nothing that did it.</dd>
+        <dt><span class="says">Not checked</span></dt>
+        <dd>The reply talks about your scene or your saved decisions, and nobody looked at them for it.</dd>
+        <dt><span class="says">Not in your records</span></dt>
+        <dd>SYNAPSE looked in the saved decisions and found no match. Do not take the reason as yours.</dd>
+      </dl>
+      <p class="note">Trust the scene and these lines, not the word &ldquo;done&rdquo;. No line is not proof:
+      the check can miss a claim.</p>
+    </div>
+  </div>
+
+  <div class="row" id="reads">
+    <div><h4>What it reads</h4><p class="where">Every level of the scene</p></div>
+    <div>
+      <p>SYNAPSE reads networks inside networks, locked assets included. It can find a node by name or
+      type at any depth.</p>
+      <p>With a material open, it reads which node feeds which input.</p>
+      <p>With two network editors open, it uses the one on screen that holds your selection.</p>
+      <p>A very large or busy scene can be read only in part. The reply then says so.</p>
+    </div>
+  </div>
+
   <div class="row" id="allowed">
     <div><h4>What the model may do</h4><p class="where">In this panel</p></div>
     <div>
       <p>In the panel, the model works only through permitted tools.</p>
-      <p>The normal panel worker blocks node deletion, arbitrary Python and VEX, rendering,
-      exporting and PDG cooking.</p>
+      <p>It can delete a node only if it made that node in the same request. Your own nodes are
+      yours to delete.</p>
+      <p>In the normal mode it cannot run its own Python or VEX, render, export, cook TOPs or
+      create a digital asset.</p>
+      <p>You can still start a render or a cache yourself, by <a href="#type">typing it</a>.</p>
       <p><a href="https://github.com/JosephOIbrahim/Synapse/blob/master/docs/architecture/overview.md#permission-and-undo-boundaries">Tool policy and boundaries</a></p>
     </div>
   </div>
@@ -341,6 +389,13 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       Houdini exits.</p>
       <p><b>Revoke session model permissions</b>, in the lightning menu, takes it back.</p>
       <p>Saved memory stays on this computer. What is recalled from it may be sent.</p>
+      <p>To keep project content on this computer, turn on <b>Local only</b> in the lightning menu,
+      or type it.</p>
+      <span class="well" data-does="local_only">local only on</span>
+      <p>SYNAPSE then sends project content only to a model it has checked as running here. It is a
+      SYNAPSE rule, not a firewall.</p>
+      <p>A line that looks like a key or password is not sent or saved. The check knows common
+      shapes, not all of them.</p>
     </div>
   </div>
 
@@ -364,11 +419,25 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="row" id="memory">
     <div><h4>Memory</h4><p class="where">Scene and project notes</p></div>
     <div>
-      <p>Ask in plain words what SYNAPSE remembers about this scene.</p>
-      <p>It reads the scene's saved notes first. It tells you the answer is recalled, not
-      measured again.</p>
-      <p>Only what you ask it to remember is stored.</p>
+      <p>Tell SYNAPSE what you decided and why, and ask it to remember. Later, ask for the reason.</p>
+      <span class="well">Remember: we chose 35mm so the room feels close.</span>
+      <span class="well">Why did we choose 35mm?</span>
+      <p>You can ask by day (&ldquo;on October 14&rdquo;), by order (&ldquo;the first&rdquo;) or by
+      shot (&ldquo;shot 10&rdquo;).</p>
+      <p>When no decision matches, SYNAPSE says it found none. That does not prove there never was one.</p>
+      <p>Lighting a subject by role also saves the rule you gave, as a decision.</p>
       <p>A recalled note is advice. It does not authorize a change to your scene.</p>
+    </div>
+  </div>
+
+  <div class="row" id="held">
+    <div><h4>A held change</h4><p class="where">When it goes against a saved decision</p></div>
+    <div>
+      <p>If the model wants to change something you saved a decision about, SYNAPSE holds that change.
+      It shows what was decided and why, then asks <span class="says">Change it anyway?</span></p>
+      <p>A typed yes makes that one change. After a no, nothing changes.</p>
+      <p>It covers parameter changes, bypass and delete, <b>not rewiring</b>. The decision has to name
+      the node or the value, and it has to be saved in 5.107.0 or later.</p>
     </div>
   </div>
 
@@ -395,6 +464,205 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>Saving a key keeps it in memory until Houdini closes. It does not turn JEV on, verify
       the key or grant permission.</p>
       <p><a href="https://github.com/JosephOIbrahim/Synapse/blob/master/docs/getting-started/jev-setup.md">JEV key setup</a></p>
+    </div>
+  </div>
+
+  <div class="row next">
+    <div><p class="where">Next</p></div>
+    <div><a href="#type">Type it<span aria-hidden="true">&rarr;</span></a></div>
+  </div>
+</div></section>
+
+<!-- ============================= TYPE IT ============================= -->
+<!-- data-does names the action a line starts. tests/test_help_page_honest.py reads each
+     line with the panel's own reader, so an example that stops working fails there. -->
+<section id="type"><div class="wrap inner">
+  <h2 class="hero"><span>Type it, instead of</span><span>finding the button.</span></h2>
+  <p class="sub"><span>SYNAPSE reads these lines itself, before any model does.</span>
+  <span>Anything it does not recognize goes to your model, as usual.</span></p>
+
+  <div class="row" id="t-how">
+    <div><h4>How it works</h4><p class="where">In the prompt</p></div>
+    <div>
+      <p>Type one short request to a line. You do not need the exact words shown here.</p>
+      <p>A clear request runs at once. An unsure one gets one question first.</p>
+      <p>Answer the question with yes, no, or a change such as &ldquo;make it 35mm&rdquo;.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-yes">
+    <div><h4>What always asks</h4><p class="where">It needs a plain yes</p></div>
+    <div>
+      <p>SYNAPSE always asks before it turns <b>Local only</b> off, writes a cache, renders, or saves
+      or inserts a network. A File Cache you set to automatic is the one exception.</p>
+      <p>Say &ldquo;yes&rdquo;, &ldquo;ok&rdquo; or &ldquo;go ahead&rdquo;. &ldquo;I'm good&rdquo; or
+      &ldquo;fine&rdquo; changes nothing.</p>
+    </div>
+  </div>
+
+  <h3 class="group">Look at the scene</h3>
+
+  <div class="row" id="t-report">
+    <div><h4>Scene report</h4><p class="where">No model &middot; changes nothing</p></div>
+    <div>
+      <span class="well" data-does="scene_report">scene report</span>
+      <p>It lists what is in the scene, what is broken and where, and what was not read.</p>
+      <p>The full page is saved in <code>.synapse/reports</code> in your home folder. You can also
+      send <code>/report</code>.</p>
+      <p>Houdini may pause for up to 10 seconds while it reads.</p>
+      <p class="note">This is the best first step when something looks wrong. No model writes it.</p>
+    </div>
+  </div>
+
+  <h3 class="group">Change the scene</h3>
+
+  <div class="row" id="t-shader">
+    <div><h4>Shader repair</h4><p class="where">No model &middot; one undo step</p></div>
+    <div>
+      <span class="well" data-does="repair_shader">fix the shader</span>
+      <p>It sets a data map to its raw setting, or turns a bypassed node back on. Then it checks again.</p>
+      <p>SYNAPSE also reports faults that Houdini does not flag, for you to fix. Examples are a missing
+      texture file, and a normal map with no normal map node.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-subnet">
+    <div><h4>Put nodes in a subnet</h4><p class="where">No model &middot; one undo step</p></div>
+    <div>
+      <p>Select the nodes first.</p>
+      <span class="well" data-does="subnet">put these in a subnet called legs</span>
+      <p>SYNAPSE reads the wires before and after. If one no longer arrives, it names it.</p>
+      <p>It refuses for a material's own nodes, because Houdini would drop the material from the stage.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-flow">
+    <div><h4>Tidy a network</h4><p class="where">No model &middot; one undo step</p></div>
+    <div>
+      <span class="well" data-does="flow">tidy this network</span>
+      <p>It does what <a href="#c-flow">Flow</a> does: it lays out the nodes you have
+      selected. With nothing selected, it moves only nodes SYNAPSE made.</p>
+      <p>Add &ldquo;left to right&rdquo; or &ldquo;top to bottom&rdquo; to choose the direction. SYNAPSE
+      remembers it.</p>
+    </div>
+  </div>
+
+  <h3 class="group">Write files</h3>
+
+  <div class="row" id="t-cache">
+    <div><h4>Simulation caches</h4><p class="where">For a File Cache node</p></div>
+    <div>
+      <span class="well" data-does="cache_start">cache the sim</span>
+      <p>SYNAPSE tells you the frames, the folder and any files it would replace. Then it waits for
+      your yes.</p>
+      <dl class="terms">
+        <dt><code data-does="cache_status">how is the cache going?</code></dt><dd>Shows the progress.</dd>
+        <dt><code data-does="cache_stop">stop the cache</code></dt><dd>Asks, then stops it. Files already written stay.</dd>
+        <dt><code data-does="cache_mode">set the cache to automatic</code></dt>
+        <dd>SYNAPSE can then start that cache without asking. It still asks before it replaces files,
+        above 20 GB, or when it cannot tell the size.</dd>
+      </dl>
+      <p class="note">Every File Cache node starts on manual.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-render">
+    <div><h4>Render</h4><p class="where">Asks twice</p></div>
+    <div>
+      <p>Save your scene first.</p>
+      <span class="well" data-does="render">render frames 1 to 24</span>
+      <p>The first yes prepares the render and checks the scene. The second yes starts it.</p>
+      <dl class="terms">
+        <dt><code data-does="render_status">how is the render going?</code></dt><dd>Shows the progress.</dd>
+        <dt><code data-does="render_cancel">cancel the render</code></dt><dd>Cancels it, with no question. If
+        several are running, it asks which one.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="row" id="t-saved">
+    <div><h4>Saved networks</h4><p class="where">Solaris &middot; stays on this workstation</p></div>
+    <div>
+      <p>Select the nodes, then save them under a name.</p>
+      <span class="well" data-does="network_save">save this network as hero lights</span>
+      <span class="well" data-does="network_find">find saved networks with lights</span>
+      <span class="well" data-does="network_insert">insert the saved network hero lights</span>
+    </div>
+  </div>
+
+  <h3 class="group">Work the panel</h3>
+
+  <div class="row" id="t-panel">
+    <div><h4>Settings and windows</h4><p class="where">A few to start with</p></div>
+    <div>
+      <dl class="terms">
+        <dt><code>stop</code></dt><dd>Stops the running task, like the <b>STOP</b> button.</dd>
+        <dt><code data-does="run_doctor">doctor</code></dt><dd>Opens Doctor.</dd>
+        <dt><code data-does="open_updates">open updates</code></dt><dd>Opens any window by its name. This one opens Updates.</dd>
+        <dt><code data-does="open_model_picker">switch the model</code></dt><dd>Opens the model list.</dd>
+        <dt><code data-does="see_connection_details">where does my work go?</code></dt><dd>Shows where the current model runs.</dd>
+        <dt><code data-does="alerts_quiet">quiet updates</code></dt><dd>Keeps the updates without alerts.</dd>
+        <dt><code data-does="text_larger">bigger text</code></dt><dd>Makes the text larger.</dd>
+        <dt><code data-does="open_help">help</code></dt><dd>Opens this page.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <h3 class="group">Off until you turn it on</h3>
+
+  <div class="row" id="t-setups">
+    <div><h4>Solaris setups</h4><p class="where">Built by SYNAPSE, not by the model</p></div>
+    <div>
+      <p>There are six ready-made setups. SYNAPSE builds one, reads the scene back, and lists what it
+      made and what it checked.</p>
+      <ol class="steps">
+        <li><div><h5 class="t">Turn them on</h5>
+          <p>Add this line to <code>houdini.env</code>, in your Houdini preference folder. Then restart
+          Houdini.</p>
+          <span class="well">SYNAPSE_SCENE_RECIPES=1</span></div></li>
+        <li><div><h5 class="t">Ask for one</h5>
+          <p>Type it, as below. Or click <b>Build</b>, at the bottom of the panel, and fill in the
+          fields you care about.</p></div></li>
+      </ol>
+      <dl class="terms">
+        <dt>Light rig</dt><dd><code data-does="light_rig">light the chair</code></dd>
+        <dt>Camera</dt><dd><code data-does="camera">add a 35mm camera</code></dd>
+        <dt>Karma render settings</dt><dd><code data-does="karma_settings">set up karma render settings</code></dd>
+        <dt>Material</dt><dd><code data-does="material">make a blue material for the chair</code></dd>
+        <dt>SOP import</dt><dd><code data-does="sop_import">bring the rock into solaris</code></dd>
+        <dt>Scatter copies</dt><dd><code data-does="scatter_copies">scatter 200 crates on the ground</code>
+          <p>Both must already be on the stage, and the ground must be a mesh. The original stays. Copies can overlap or land on walls.</p></dd>
+      </dl>
+      <p class="note">With the setups on, a short line builds at once. &ldquo;camera&rdquo; is enough. One
+      undo step takes it back.</p>
+      <p>A setup only adds nodes, in <code>/stage</code>. It does not edit, rename or rewire yours.</p>
+      <p>The same switch adds a list of what changed after a chat request that changes the scene.
+      The list is read from the scene, and it holds your own edits too.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-sight">
+    <div><h4>Picture check</h4><p class="where">Compares the viewport</p></div>
+    <div>
+      <p>SYNAPSE compares the viewport before and after a change. It says what looks different and
+      where, that nothing visible changed, or that it cannot tell.</p>
+      <p>It needs a separate Python that has OpenCV, NumPy and OpenImageIO. Give its full path.</p>
+      <span class="well" data-does="sight_on">turn on the picture check with C:\path\python.exe</span>
+      <p>It looks at the viewport, not a render. The pictures stay on this computer and no model gets
+      one. One line about the result goes with your next message.</p>
+      <p>To stop it, type <code data-does="sight_off">turn off the picture check</code>.</p>
+      <p><a href="https://github.com/JosephOIbrahim/Synapse/blob/master/docs/SIGHT.md">How the picture check works</a></p>
+    </div>
+  </div>
+
+  <h3 class="group">If you would rather not</h3>
+
+  <div class="row" id="t-off">
+    <div><h4>Turn typed requests off</h4><p class="where">One setting</p></div>
+    <div>
+      <p>Add <code>SYNAPSE_PROMPTS=0</code> to <code>houdini.env</code> and restart Houdini. Every line then
+      goes to your model, except <code>/</code> commands.</p>
+      <p>This also turns off <a href="#held">the hold on saved decisions</a>.</p>
     </div>
   </div>
 
@@ -488,11 +756,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           <p>Lines divide the menu into four groups. This list follows them, in the same order.</p>
           <dl class="terms">
             <dt>Copy conversation</dt><dd>Copies the conversation as text.</dd>
+            <dt>Local only</dt><dd>Sends project content only to a model checked as running on this computer.</dd>
             <dt>Revoke session model permissions</dt><dd>Takes back a permission you gave for the session.</dd>
             <dt>Organise after each build</dt><dd><p>Off until you turn it on. When a task made nodes, it arranges them, colours them by
               department, boxes each department and adds a note with the start of your request.</p>
               <p>It is one undo step. The notes stay in your scene, and the model can read them.</p></dd>
-            <dt>Build HDA&hellip;</dt><dd>Turns a working network into a digital asset.</dd>
+            <dt>Build HDA&hellip;</dt><dd><p>Opens a form that asks the model for a digital asset. In the normal mode
+              the model may not create asset files, so the request is refused.</p>
+              <p>In Houdini, put the nodes in a subnetwork, then use
+              <b>Assets &rarr; New Digital Asset From Selection</b>.</p></dd>
+            <dt>Build a Solaris setup&hellip;</dt><dd>Opens <a href="#t-setups">the setup list</a>. It is here only when the setups are on.</dd>
             <dt>Saved lookdev suggestion&hellip;</dt><dd><p>Looks up a checked lookdev setup.</p>
               <p><b>Use in prompt</b> adds editable text to your draft. It does not send it.</p></dd>
             <dt>Selected network&hellip;</dt><dd>Inspects the nodes you have selected, and can suggest actions.</dd>
@@ -540,6 +813,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div>
           <p>Type here. <kbd>Enter</kbd> sends. <kbd>Shift</kbd> + <kbd>Enter</kbd> starts a new line.</p>
           <p>Type <code>/</code> in an empty prompt to browse commands.</p>
+          <p>Many buttons also have <a href="#type">a line you can type</a>.</p>
         </div>
       </div>
 
@@ -654,12 +928,12 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       </div>
 
       <div class="row" id="c-spatial">
-        <div><h4>Spatial</h4><p class="where">Third row &middot; no model</p></div>
+        <div><h4>Camera path</h4><p class="where">No button &middot; no model</p></div>
         <div>
           <p>It reads how the shot's camera moves through the scene, and draws its path in the
           viewport.</p>
-          <p>It uses no model, and it is one undo step.</p>
-          <p>You can also send <code>/spatial</code>.</p>
+          <p>Send <code>/spatial</code>, or type
+          <code data-does="spatial_read">show the camera path</code>. It is one undo step.</p>
         </div>
       </div>
 
@@ -676,8 +950,20 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
             <li><div><p>Click the render button. It names the frame count, such as <b>Render 24 frames</b>.</p></div></li>
           </ol>
           <p><b>Recent renders</b> brings an earlier job back.</p>
-          <p>You can also send <code>/render</code>.</p>
+          <p>You can also send <code>/render</code>, or <a href="#t-render">type the render you want</a>.</p>
+          <p>These renders run in Houdini 22.0.508 only. A scene saved in another build is refused, and so
+          is one that uses SideFX Labs or your other add-ons.</p>
           <p class="note">Scroll with the pointer over a label. The wheel changes a number field under it.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-build">
+        <div><h4>Build</h4><p class="where">Beside Render, when the setups are on</p></div>
+        <div>
+          <p>It opens the list of Solaris setups. Pick one, fill in the fields you care about, and
+          click <b>Build</b>. An empty field uses what its gray text says.</p>
+          <p>If it refuses, the form stays open with the reason and nothing is written.</p>
+          <p>You will not see this button until you <a href="#t-setups">turn the setups on</a>.</p>
         </div>
       </div>
     </div>
@@ -714,12 +1000,35 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><p>Open <b>Connect models</b> and run <b>Check connection</b> on the selected service.</p></div>
   </div>
   <div class="row">
+    <div><h4>It says &ldquo;done&rdquo;, but nothing changed</h4></div>
+    <div><p>Look for a line that starts with <span class="says">Check:</span> under the reply. Then look
+    at the node itself.</p><p>Ask again and name the node and the value. A new conversation can help.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>It answers without looking</h4></div>
+    <div><p>Type <code data-does="scene_report">scene report</code>. No model writes that list.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>I typed a request and it did something else</h4></div>
+    <div><p>Use Houdini's Undo if the scene changed. Then say it more plainly, or use the button.</p>
+    <p>If SYNAPSE is asking a question, answer no.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>I said yes and nothing ran</h4></div>
+    <div><p>Some requests need a plain &ldquo;yes&rdquo;, &ldquo;ok&rdquo; or &ldquo;go ahead&rdquo;. Ask again
+    and answer with one of those.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>There is no Build button</h4></div>
+    <div><p>The Solaris setups are off. <a href="#t-setups">Turn them on</a>, then restart Houdini.</p></div>
+  </div>
+  <div class="row">
     <div><h4>Ollama models are missing</h4></div>
     <div><p>Start Ollama. Then reopen <b>Connect models</b> and run <b>Check connection</b>.</p></div>
   </div>
   <div class="row">
     <div><h4>A build is running away</h4></div>
-    <div><p>Click <b>STOP</b>. If Houdini keeps cooking, use <b>Cancel cook</b> or
+    <div><p>Click <b>STOP</b>, or type <code>stop</code>. If Houdini keeps cooking, use <b>Cancel cook</b> or
     <b>Emergency halt&hellip;</b> in the lightning menu.</p><p>Then inspect the scene.</p></div>
   </div>
   <div class="row">
@@ -794,6 +1103,34 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><h4>It can be confidently wrong</h4></div>
     <div><p>This is the failure to expect: plausible output, described as if it were correct.</p>
     <p>The answer is cheap and it never changes. Read the network, not the summary.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>A local model can say it did it</h4></div>
+    <div><p>In our test on 5.107.0, a local model claimed an edit it had not made 10 times in 12. That was in
+    chats that held only text replies so far.</p>
+    <p>SYNAPSE put a <span class="says">Check:</span> line under every one.</p>
+    <p>Asked &ldquo;what's broken?&rdquo;, the same model answered without looking 4 times in 6.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>Typed requests are not perfect</h4></div>
+    <div><p>On wording it had not seen, 5.107.0 understood 85 of 120 requests, 41 of them after asking
+    first. Our target was 102.</p>
+    <p>Most of the rest went to the model, as an ordinary message does. 10 were read wrongly, and 1 of
+    those would have built at once.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>New parts have had little use</h4></div>
+    <div><p>5.107.0 was checked once in an open window, on Houdini 22.0.508 with one local model.
+    22.0.429 was checked without a window only.</p>
+    <p>The picture check has been tested on stand-in pictures, not on a real viewport.</p></div>
+  </div>
+  <div class="row">
+    <div><h4>Two rare faults to know</h4></div>
+    <div><p>Houdini 22.0.508 can lock up if you generate a wedge within about a second of a background
+    cache's last frame, then delete their network or open another scene. It happens without SYNAPSE
+    too. Save first.</p>
+    <p>Another program, such as a virus scanner, can block a memory save. SYNAPSE tells you when a decision
+    was not recorded. A note can go missing without a message.</p></div>
   </div>
   <div class="row">
     <div><h4>Undo is not a time machine</h4></div>

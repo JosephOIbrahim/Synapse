@@ -87,6 +87,9 @@ build can leave partial nodes behind. Press the Connect button if the
 panel says it can't reach Houdini, and use the "/" command palette to
 browse the built-in tools.
 
+You can also type what a button does, such as "scene report" or "put these
+in a subnet". Type "help" in the panel for the full guide.
+
 The panel code lives in synapse.panel; this file just loads it.]]></help>
   </interface>
 </pythonPanelDocument>
