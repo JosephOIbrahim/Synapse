@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .contract import FAULT, OK, UNSURE, Check
 from .framing import _fallback, _lens
@@ -32,7 +32,7 @@ MAX_FACES = 400_000        # of one shape; more and its box stands in for it
 MANY_CLIPS = 20_000        # faces that need cutting one by one, for one question
 
 # Material of an object.
-BOUND, SOME, BARE, BROKEN = "bound", "some", "bare", "broken"
+BOUND, SOME, BARE, BROKEN = "bound", "some", "bare", "broken"      # "" when it has no shape to ask
 # Object against the camera.
 IN, PARTLY, OUT, CLIPPED = "in", "partly", "out", "clipped"
 # Stand-ins.
@@ -62,6 +62,7 @@ class Light:
     at_camera: bool = False
     in_front: tuple = ()       # objects it stands in front of, in the picture
     untouched: bool = False    # brightness never set
+    off: bool = False          # intensity 0
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ class Shot:
     stand_ins: tuple = ()      # (path, how)
     camera: str = ""
     cameras: tuple = ()
+    lost_camera: str = ""      # the one to look through, which is not a camera here
     near: float = 0.0
     far: float = 0.0
     why: str = ""              # could not be read, or not in time
@@ -170,21 +172,21 @@ class _Reader:
     def shot(self, camera, start) -> Shot:
         objects, lights, cameras, stand_ins, render_camera = self.walk()
         camera = camera or render_camera or (cameras[0] if len(cameras) == 1 else "")
-        lens = None
+        lens, lost = None, ""
         if camera:
             from pxr import UsdGeom
             prim = self.stage.GetPrimAtPath(camera)
             if prim and prim.IsActive() and prim.IsA(UsdGeom.Camera):
                 lens = _lens(prim, self.when, 0.0, "")
             else:
-                camera = ""
+                camera, lost = "", camera
         materials = self.materials(objects)
         for thing in objects:
             self.tick()
             thing.corners = self.corners(thing)
         things = tuple(self.thing(o, materials[o.path], lens) for o in objects)
         return Shot(things, tuple(self.light(p, objects, things, lens) for p in lights), tuple(stand_ins), camera,
-                    tuple(cameras), lens.near if lens else 0.0, lens.far if lens else 0.0, "", _ms(start))
+                    tuple(cameras), lost, lens.near if lens else 0.0, lens.far if lens else 0.0, "", _ms(start))
 
     def walk(self):
         """One pass over what is active. Hidden branches are left out whole."""
@@ -192,19 +194,19 @@ class _Reader:
 
         tokens = UsdGeom.Tokens
         live = Usd.PrimIsActive & Usd.PrimIsDefined & ~Usd.PrimIsAbstract
-        objects, lights, cameras, stand_ins, render_camera = {}, [], [], [], ""
-        proxies, rendered = {}, set()
+        objects, lights, cameras, stand_ins = {}, [], [], []
+        proxies, settings = {}, []
         walk = iter(Usd.PrimRange.Stage(self.stage, Usd.TraverseInstanceProxies(live)))
         for count, prim in enumerate(walk):
             if not count % 256:
                 self.tick()
             if prim.IsA(UsdRender.Settings):
-                named = UsdRender.Settings(prim).GetCameraRel().GetForwardedTargets()
-                render_camera = render_camera or (str(named[0]) if named else "")
+                settings.append(prim)
                 continue
             if prim.IsA(UsdGeom.Imageable):
                 shown = prim.GetAttribute("visibility")
                 if shown.HasAuthoredValue() and shown.Get(self.when) == tokens.invisible:
+                    cameras += self.cameras_in(prim)       # a hidden camera still works
                     walk.PruneChildren()
                     continue
             elif prim.GetTypeName():
@@ -239,11 +241,34 @@ class _Reader:
             if purpose == tokens.proxy:
                 proxies[path] = None
                 continue
-            if purpose == tokens.render:
-                rendered.add(path)
             objects.setdefault(path, _Object(path, root)).parts.append(_Part(prim))
-        stand_ins += [(path, PROXY) for path in proxies if path not in rendered]
-        return list(objects.values()), lights, cameras, stand_ins, render_camera
+        stand_ins += [(path, PROXY) for path in proxies if path not in objects]
+        return list(objects.values()), lights, cameras, stand_ins, self.render_camera(settings)
+
+    def cameras_in(self, prim) -> list:
+        from pxr import Usd, UsdGeom
+
+        found = []
+        for count, p in enumerate(Usd.PrimRange(prim, Usd.TraverseInstanceProxies())):
+            if not count % 256:
+                self.tick()
+            if p.IsA(UsdGeom.Camera):
+                found.append(str(p.GetPath()))
+        return found
+
+    def render_camera(self, settings) -> str:
+        """The camera of the render settings the stage names, else of the first that has one."""
+        from pxr import UsdRender
+
+        chosen = UsdRender.Settings.GetStageRenderSettings(self.stage)
+        for prim in ([chosen.GetPrim()] if chosen else []) + settings:
+            made = UsdRender.Settings(prim)
+            products = [self.stage.GetPrimAtPath(p) for p in made.GetProductsRel().GetForwardedTargets()]
+            for owner in [made] + [UsdRender.Product(p) for p in products if p]:
+                named = owner.GetCameraRel().GetForwardedTargets()
+                if named:
+                    return str(named[0])
+        return ""
 
     def drawn_as_box(self, prim) -> bool:
         from pxr import UsdGeom
@@ -292,8 +317,9 @@ class _Reader:
         api = UsdShade.MaterialBindingAPI
         prims, owner = [], []
         for thing in objects:
-            for part in () if thing.boxed else thing.parts:
-                many = self.prototypes(part.prim) if part.prim.IsA(UsdGeom.PointInstancer) else [part.prim]
+            for part in thing.parts:
+                many = (self.shapes(part.prim) if thing.boxed else self.prototypes(part.prim)
+                        if part.prim.IsA(UsdGeom.PointInstancer) else [part.prim])
                 prims += many
                 owner += [thing.path] * len(many)
         self.tick()
@@ -307,7 +333,7 @@ class _Reader:
             have = answers[thing.path]
             broken = next((why for a, why in have if a == BROKEN), "")
             bare = sum(a == BARE for a, _ in have)
-            out[thing.path] = ((BROKEN, broken) if broken else (BOUND, "") if not bare or thing.boxed
+            out[thing.path] = (("", "") if not have else (BROKEN, broken) if broken else (BOUND, "") if not bare
                                else (BARE, "") if bare == len(have) else (SOME, ""))
         return out
 
@@ -342,15 +368,18 @@ class _Reader:
                    if not output.GetBaseName().endswith("displacement"))
 
     def prototypes(self, prim) -> list:
+        from pxr import UsdGeom
+
+        roots = map(self.stage.GetPrimAtPath, UsdGeom.PointInstancer(prim).GetPrototypesRel().GetForwardedTargets())
+        return [p for root in roots if root for p in self.shapes(root)]
+
+    @staticmethod
+    def shapes(root) -> list:
+        """What renders at or below ``root``."""
         from pxr import Usd, UsdGeom
 
-        found = []
-        for path in UsdGeom.PointInstancer(prim).GetPrototypesRel().GetForwardedTargets():
-            root = self.stage.GetPrimAtPath(path)
-            for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies()) if root else ():
-                if p.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(p).ComputePurpose() in ("default", "render"):
-                    found.append(p)
-        return found
+        return [p for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies())
+                if p.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(p).ComputePurpose() in ("default", "render")]
 
     # -- where things are
 
@@ -487,8 +516,9 @@ class _Reader:
         at = [a for a in (prim.GetAttribute("inputs:intensity") or api.GetIntensityAttr(), api.GetExposureAttr()) if a]
         path, kind = str(prim.GetPath()), str(prim.GetTypeName())
         untouched = all(_fallback(prim, a, self.when) for a in at)
+        off = bool(at) and at[0].Get(self.when) == 0
         if prim.IsA(UsdLux.DomeLight) or kind.startswith("DomeLight") or prim.IsA(UsdLux.DistantLight):
-            return Light(path, kind, untouched=untouched)
+            return Light(path, kind, untouched=untouched, off=off)
         cone = prim.GetAttribute("inputs:shaping:cone:angle")
         spot = bool(cone and cone.HasAuthoredValue() and cone.Get(self.when) < 90)
         directed = prim.IsA(UsdLux.RectLight) or prim.IsA(UsdLux.DiskLight) or spot
@@ -504,7 +534,7 @@ class _Reader:
                 eye = np.linalg.inv(np.array(lens.world).reshape(4, 4))[3, :3] - origin
                 at_camera = float(eye @ axis) > .9 * float(np.linalg.norm(eye))
         front = self.in_front(prim, m, boxed, things, lens) if lens is not None else ()
-        return Light(path, kind, directed, aims, misses, at_camera, front, untouched)
+        return Light(path, kind, directed, aims, misses, at_camera, front, untouched, off)
 
     def first_hit(self, origin, axis, boxed) -> str:
         np = self.np
@@ -539,6 +569,9 @@ class _Reader:
         mine = self.in_frame(eye, lens)
         if mine is None or eye[:, 2].min() < lens.near:
             return ()
+        wide, tall = lens.right - lens.left, lens.top - lens.bottom
+        window = replace(lens, left=lens.left + mine[0] * wide, right=lens.left + mine[2] * wide,
+                         bottom=lens.bottom + mine[1] * tall, top=lens.bottom + mine[3] * tall)
         found = []
         by_path = {t.path: t for t in things}
         for thing, box in boxed:
@@ -548,7 +581,12 @@ class _Reader:
             frame = self.in_frame(theirs, lens)
             if frame is None or theirs[:, 2].min() <= eye[:, 2].max():
                 continue
-            if min(mine[2], frame[2]) > max(mine[0], frame[0]) and min(mine[3], frame[3]) > max(mine[1], frame[1]):
+            if min(mine[2], frame[2]) <= max(mine[0], frame[0]) or min(mine[3], frame[3]) <= max(mine[1], frame[1]):
+                continue
+            self.tick()                # the boxes meet, so ask the faces behind the light
+            faces, own = self.faces(thing)
+            if own and self.touches(self.to_camera(faces.reshape(-1, 3), lens).reshape(-1, 3, 3), window,
+                                    float(eye[:, 2].max()), lens.far):
                 found.append(thing.path)
         return tuple(found)
 

@@ -45,7 +45,7 @@ def test_a_good_shot_is_short_and_an_empty_one_says_so():
     good = Shot((thing("/chair"),), (Light("/key", "RectLight", True, aims="/chair"),), (), "/cam", ("/cam",))
     assert words.shot_lines(good) == ("1 object, with a material.", "/cam sees 1 of 1.", "1 light: key points at chair.")
     assert words.shot_headline(good) == "In the scene now: 1 object, with a material, 1 in view"
-    assert words.shot_lines(Shot()) == ("There are no objects in the scene.", "There is no camera.", "There is no light.")
+    assert words.shot_lines(Shot()) == ("There are no objects in the scene, or they are hidden.", "There is no camera.", "There is no light, or it is hidden.")
     two = Shot((thing("/chair", view=""),), (), (), "", ("/a", "/b"))
     assert "render settings name none" in words.shot_lines(two)[1] and "no camera chosen" in words.shot_headline(two)
 
