@@ -39,6 +39,7 @@ def hou(monkeypatch):
     ("make a sand pile", "sand_pile"), ("Build me a small MPM sand pile sim", "sand_pile"),
     ("simulate a pile of sand", "sand_pile"), ("make a soft-body drop", "jello_drop"),
     ("create a jello drop simulation", "jello_drop"), ("drop a soft body", "jello_drop"),
+    ("I want a sand pile sim", "sand_pile"), ("I want to make a soft-body drop", "jello_drop"),
 ])
 def test_a_request_is_read(line, which):
     got = reader.read(line, World())
@@ -47,6 +48,7 @@ def test_a_request_is_read(line, which):
 
 @pytest.mark.parametrize("line", [
     "how do I make a sand pile?", "make a sand pile material", "don't make a sand pile", "make the sand pile taller",
+    "i want jelly", "I need a sand pile", "give me jello", "jelly", "sand pile",
     "I made a sand pile yesterday", "delete the sand pile", "make a sand pile and render it", "drop the box",
     "what is a soft body drop?", "make a sand castle",
 ])

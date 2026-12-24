@@ -106,6 +106,33 @@ def test_what_did_change_is_listed_when_the_reply_claims_more():
     assert "deleted" not in shown and "/stage/key" in shown and "claimed more" in shown
 
 
+MAKE = {"type": "tool_use", "id": "m1", "name": "houdini_create_node",
+        "input": {"parent": "/obj/prop", "type": "sphere", "name": "sphere1"}}
+THROUGH = {"type": "tool_use", "id": "m1", "name": "synapse_call_tool",
+           "input": {"name": "houdini_create_node", "arguments": MAKE["input"]}}
+
+
+@pytest.mark.parametrize("call", [MAKE, THROUGH])
+@pytest.mark.parametrize("reply", [
+    "I created the sphere and I also deleted the old box.", "I created the sphere, and I set its radius to 0.4 as well.",
+    "I created the sphere. I also rendered the frame.", "The radius was already 0.4.", "I'll delete the old box now.",
+])
+def test_a_request_is_never_asked_again_once_an_edit_ran(call, reply):
+    """Asked again, a model repeats its call: two spheres, and a clean reply."""
+    again = ("tool_use", [dict(call, id="m2")], None)
+    worker, script = turn(("tool_use", [call], None), say(reply), again, say("Done."), ask="Add a sphere")
+    assert len(script.asked) == 2
+    shown = _emitted(worker)
+    assert "deleted the old box" not in shown and "as it was before" not in shown and "no edit" not in shown
+
+
+def test_a_hidden_failure_after_an_edit_that_ran_is_not_asked_again():
+    worker, script = turn(("tool_use", [MAKE], None), ("tool_use", [SET], None), say("Done."),
+                          ("tool_use", [dict(MAKE, id="m2")], None), say("Done."), ask="Add a sphere", fails={"s1"})
+    assert len(script.asked) == 3
+    assert "The last failed step was houdini_set_parm" in _emitted(worker)
+
+
 @pytest.mark.parametrize("reply", [
     "I can't do that: no tool here renders.", "Do you want 3 stops or an intensity of 3?",
     "I could not set it. The parameter is locked.", "The value 1.75 is a multiplier. Raise it to brighten.",

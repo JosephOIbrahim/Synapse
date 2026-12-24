@@ -181,6 +181,8 @@ def test_a_bare_value_after_an_edit_request_gets_the_line_that_none_ran():
     ("Set the dark floor roughness to what you suggested.", False),
     ("Try the camera angle you suggested so the dark side shows.", False),
     ("Up to you where the lamp goes, its brightness is perfect.", False),
+    ("The exposure is ok, you choose.", False), ("Brightness looks totally right. Your call.", False),
+    ("The exposure isn't right, you choose.", True),
     ("Your call on the colour; brightness is staying put.", False),
     ("Whatever you think for the camera, the lights are too bright already.", False),
     ("Your pick of texture for the dim hallway.", False),

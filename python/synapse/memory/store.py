@@ -836,9 +836,13 @@ class MemoryStore:
                 self._write_buffer.clear()
 
             try:
+                before = self._file_state()
                 with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
                     f.write("".join(lines))
-                self._last_seen = self._file_state()
+                # Lines another Houdini added are still unread. Then the old state stays,
+                # so the next background rewrite takes them in.
+                if self._last_seen is None or before == self._last_seen:
+                    self._last_seen = self._file_state()
                 self._note_saved()
             except Exception as e:
                 self._log_unsaved(e)

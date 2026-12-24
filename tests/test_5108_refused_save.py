@@ -322,3 +322,22 @@ def test_a_real_refused_decision_says_it_is_waiting(tmp_path, scanner, impatient
 def test_a_decision_the_store_did_not_keep_is_an_error(tmp_path):
     memory = _memory(tmp_path)
     assert not memory._kept_for_later(note("never got in"))
+
+
+def test_an_append_does_not_hide_what_another_session_appended(tmp_path):
+    """Both append, then this one rewrites the file: the other's line is still there."""
+    first = quiet_store(tmp_path)
+    old = note("old")
+    first.add(old)
+    first.save()
+    other = quiet_store(tmp_path)
+    other.add(note("theirs"))
+    other.flush()
+    first.add(note("ours"))
+    first.flush()
+    changed = first.get(old.id)
+    changed.tags = ["x"]
+    first.update(changed)
+    first.flush()
+    assert on_disk(tmp_path) == ["old", "ours", "theirs"]
+    assert quiet_store(tmp_path).get(old.id).tags == ["x"]

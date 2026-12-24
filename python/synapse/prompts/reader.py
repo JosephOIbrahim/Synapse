@@ -1027,13 +1027,60 @@ def read(line: str, world: World) -> Reading:
     got = _reading(line, world)
     if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
         return _pass("it asks for more than that shows")
+    if got.action in _SETUPS and _edits_a_parameter(words.norm(line).lower()):
+        return _pass("it sets a parameter on a node it names")
     several = tuple(dict.fromkeys(re.findall(r"(?<![\w/])/obj/[\w./-]*\w", line or ""))) if got.action == "sop_import" else ()
     if len(several) > 1 and got.route == ASK:
         rest = {k: v for k, v in got.values.items() if k != "source"}
         return Reading(ASK, "sop_import", rest, "source", several, (), "one at a time")
+    if got.route == ACT and got.action in _SETUPS and _only_mentions(words.norm(line).lower(), got):
+        return Reading(ASK, got.action, got.values, None, (), (), "it was mentioned, not asked for")
     if got.action in _NEEDS_AN_ORDER and not commands.match(line) and _no_order(words.norm(line).lower()):
         return _pass("nobody asked for it")
     return got
+
+
+#: "looks like it needs a light rig" is an impression, although "it needs a light rig" asks for one.
+_IMPRESSION = re.compile(r"\b(?:(?:looks?|seems?|feels?|sounds?) (?:like|as if|as though|to)|i (?:guess|suppose|think)|apparently|probably)\b")
+
+
+def _only_mentions(low: str, got: Reading) -> bool:
+    """The line names a setup without an order: "there's no camera", or only "karma". The setups
+    are on from the start (5.108), so that much must not build one. "35mm camera on the crate"
+    says what to make, and stays an order."""
+    for start, end in _sentences(low):
+        part = low[start:end]
+        if _IMPRESSION.search(part):
+            continue
+        if _WANTS.search(_NOUNS.sub(" ", _LACKS.sub(" ", part))) or _POLITE.search(part):
+            return False
+        if got.values and not _LACKS.search(part) and not _STATES.search(part):
+            return False
+    return True
+
+
+_PATH = re.compile(r"(?<![\w/.$])/(?:obj|stage|mat|out|tasks|img|shop|ch|materials?|world)(?:/[\w.-]*\w)+")
+_CHANGE = r"(?:set(?! up\b)|change|adjust|tweak|switch|raise|lower|increase|decrease|reduce|reset|edit|modify|update)"
+#: "set dressing is asking" opens with a thing, not an order.
+_SETS = re.compile(r"(?:^|[,.;:!?] |\b(?:and|then|please|just|you|to|now|also|PATH) )%s\b(?! dressing\b)[^.;!?]*?(?:\b(?:to|parm|parameter|value)\b|=)|"
+                   r"\b(?:turn|switch) (?:[\w']+ ){0,3}?(?:on|off)\b[^.;!?]*PATH|\b(?:turn|switch) PATH (?:on|off)\b" % _CHANGE)
+_NEW_OR_MOVED = re.compile(r"\b(?:add|build|create|import|bring|scatter|load|get|pull|assign|new|a|an)\b|\binto\b")
+_A_SETUP_NOUN = r"(?:lights?|lighting|rig|camera|cam|materials?|shader|look|karma|render settings|copies)"
+_A_SETUP = re.compile(r"\b%s\b(?! (?:parm|parameter)\b)" % _A_SETUP_NOUN)
+#: "set the shader's roughness on PATH to", "set scatter count of PATH to": the last word is the parameter.
+_VALUE_OF = re.compile(r"\b%s (?:the )?(?!(?:the|a|an|new)\b)(?:[\w']+ ){0,3}?(?!%s\b)[\w']+ (?:of|on|for|in) (?:the )?PATH (?:to|=)" % (_CHANGE, _A_SETUP_NOUN))
+_NAME_AND_NUMBER = re.compile(r"PATH(?:'s)?,? (?!(?:in|into|to|on|onto|at|with|by|for|from|and|a|an|the)\b)[a-z_]\w* (?:to |= ?)?-?\.?\d")
+
+
+def _edits_a_parameter(low: str) -> bool:
+    """ "set the f parameter of /obj/sim/cache to 1 72 1": a value for a node that exists,
+    whatever its path or its parameter is called, so no setup."""
+    plain = _PATH.sub("PATH", low)
+    if _VALUE_OF.search(plain):
+        return True
+    if "PATH" not in plain or _NEW_OR_MOVED.search(plain) or _A_SETUP.search(plain):
+        return False
+    return bool(_NAME_AND_NUMBER.search(plain) or _SETS.search(plain))
 
 
 _NEEDS_AN_ORDER = ("local_only", "build_hda", "cache_start", "cache_stop", "cache_mode", "render")

@@ -8,7 +8,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 **"Done" is held back until something was done.** The Solaris setups and the tidy step are now on from the first start.
 
-- **Replies:** a sentence that claims a change is checked before you see it. With no edit behind it, the model is asked again. If it says so again, SYNAPSE writes what did happen.
+- **Replies:** a sentence that claims a change is checked before you see it. If nothing was edited, the model is asked again. If it says so again, or an edit had already run, SYNAPSE writes what did happen.
 - **Lines under a reply:** SYNAPSE says when a warning was left out, when new nodes are not on display, when nobody looked at the picture, and which brightness it chose.
 - **"What's broken?":** on a small local model, SYNAPSE reads the scene first, then the model answers.
 - **Builds:** new geometry goes on display. A locked Karma size opens when you ask for a size. A refused graph names the entry that is wrong. A new material library is empty, and a material has the name you gave.

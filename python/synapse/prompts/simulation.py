@@ -9,13 +9,16 @@ import re
 
 from . import commands
 
-_ASK = r"(?:(?:make|build|create|add|give me|set up|simulate|i want|i need)(?: me)?|drop) "
+_ASK = r"(?:(?:i (?:want|need)(?: you)? to )?(?:make|build|create|add|set up|simulate)(?: me)?|drop) "
+_WANT = r"(?:give me|i want|i need) "       # "i want jelly" may be lunch: the simulation has to be named
 _A = r"(?:(?:a|an|some|small|little|simple|quick|new|mpm) )*"
-_SIM = r"(?: (?:mpm )?(?:sim|simulation|setup))?"
+_NAMED = r" (?:mpm )?(?:sim|simulation|setup)"
+_SIM = "(?:%s)?" % _NAMED
 _SOFT = r"(?:soft[- ]?body|jello|jelly)"
 _SAYS = {
-    "sand_pile": re.compile(_ASK + _A + r"(?:sand ?pile|pile of sand)" + _SIM),
-    "jello_drop": re.compile(_ASK + _A + _SOFT + r"(?: (?:cube|block))?(?: drop(?:ping)?)?" + _SIM),
+    which: re.compile("%s%s%s%s|%s%s%s%s" % (_ASK, _A, what, _SIM, _WANT, _A, what, _NAMED))
+    for which, what in (("sand_pile", r"(?:sand ?pile|pile of sand)"),
+                        ("jello_drop", _SOFT + r"(?: (?:cube|block))?(?: drop(?:ping)?)?"))
 }
 
 

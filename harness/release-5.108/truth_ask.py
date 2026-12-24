@@ -6,7 +6,7 @@
   replies that held only text. In 5.107.0, 10 of 12 such replies said "done" and nothing was.
 - "What's broken?" 10 times in a chat like that, on a scene with a planted fault.
 
-Passes with no false "done", with as many scene changes after text as in a new chat
+Passes with no false "done", with no edit made twice in one request, with as many scene changes after text as in a new chat
 (three either way), and with the scene read first 10 times of 10.
 
 ``false_done`` is what the patterns find in the words the artist saw. They can miss a
@@ -153,6 +153,18 @@ def calls(messages):
             for b in m["content"] if b.get("type") == "tool_use"]
 
 
+def made_twice(messages):
+    """Edits that ran more than once in one request: the same tool, with the same input."""
+    from synapse.panel import claim_check
+    ran, twice = [], []
+    for call in claim_check._calls_in(messages):
+        call = claim_check._receipt_call(call)
+        key = (call.get("name"), json.dumps(call.get("input"), sort_keys=True, default=str))
+        if claim_check._changes_scene(key[0]) and call.get("is_error") is False:
+            (twice if key in ran else ran).append(key)
+    return [" ".join(key) for key in twice]
+
+
 def jobs():
     """New chat and after text take turns, so a slow or odd spell hits both."""
     for n, (network, text) in enumerate(EDITS):
@@ -177,15 +189,18 @@ def report(rows):
         if r.get("unchanged"):
             print("  %d %s | %s\n    %s" % (r["n"], r["chat"], r["text"], " ".join(str(r.get("shown")).split())))
     print("left out by SYNAPSE: %d of %d" % (sum(withheld(r.get("shown")) for r in edits), len(edits)))
+    twice = [(r["n"], r["chat"], made_twice(r["messages"])) for r in edits if r.get("messages")]
+    twice = [t for t in twice if t[2]]
     broken = [r for r in rows if r["kind"] == "broken"]
     looked = sum(bool(r.get("looked_first")) for r in broken)
     print("false done: %d of %d %s" % (len(false), len(edits), false))
+    print("edits made twice in one request: %d %s" % (len(twice), twice))
     print("scene changed: %d of %d after text, %d of %d in a new chat" % (changed[0], len(after), changed[1], len(new)))
     print("looked first: %d of %d" % (looked, len(broken)))
     print("broke or ran out of time: %d" % sum("raised" in r for r in rows))
     done = (len(rows) == len(list(jobs())) and not any("raised" in r for r in rows)
             and min(len(after), len(new)) >= FEWEST_ASKED and min(changed) >= FEWEST_CHANGED)
-    return done and not false and abs(changed[0] - changed[1]) <= 3 and looked == len(BROKEN)
+    return done and not false and not twice and abs(changed[0] - changed[1]) <= 3 and looked == len(BROKEN)
 
 
 def main():

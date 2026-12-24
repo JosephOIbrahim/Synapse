@@ -359,11 +359,39 @@ def test_a_decline_or_a_question_starts_no_build_either(line):
     assert reply.read(line, Question("light_rig", {}), World((), "/stage")).kind != reply.CONFIRM
 
 
-@pytest.mark.parametrize("line, action", [("camera", "camera"), ("the chair needs a material", "material")])
-def test_a_short_line_with_no_order_word_builds_on_purpose(line, action):
+@pytest.mark.parametrize("line, action", [("a 50mm camera", "camera"), ("the chair needs a material", "material"),
+                                          ("there's no camera yet. set me one up", "camera")])
+def test_a_short_line_that_says_what_to_make_builds_on_purpose(line, action):
     chair = Known("/world/chair", "Mesh", "prim")
     got = reader.read(line, World((chair,), "/stage"))
     assert (got.route, got.action) == (reader.ACT, action)
+
+
+@pytest.mark.parametrize("line, action", [
+    ("camera", "camera"), ("lights", "light_rig"), ("karma", "karma_settings"), ("there's no camera", "camera"),
+    ("looks like it needs a light rig", "light_rig"), ("we have no lights", "light_rig")])
+def test_a_remark_or_a_bare_name_builds_nothing_unasked(line, action):
+    got = reader.read(line, World((), "/stage"))
+    assert (got.route, got.action, got.asks) == (reader.ASK, action, None)
+
+
+@pytest.mark.parametrize("line", [
+    "Set the f parameter of /obj/sand_pile/sand_pile_cache to 1 72 1",
+    "On /obj/geo1/xform1 set t to 0 2 0 and r to 0 90 0, and set timescale on /obj/geo1/mpmsolver1 to 0.5",
+    "Set the Timescale of /obj/sand_pile/sand_pile_solver to 0.5", "make /obj/prop/box1 sizex 3",
+    "/obj/sand_pile/sand_pile_cache f 1 72 1", "set tx on /obj/karma/camera to 4",
+    "set the camera's focal length on /stage/karma/cam to 35", "set scatter count on /obj/geo1/scatter1 to 500",
+    "Set the roughness parameter of /stage/materiallibrary1/chrome to 0.2"])
+def test_a_parameter_edit_on_a_named_node_starts_no_setup(line):
+    assert reader.read(line, World((), "/stage")).route == reader.PASS
+
+
+@pytest.mark.parametrize("line, action", [
+    ("put /obj/geo1/OUT into solaris", "sop_import"), ("put /obj/geo1 on the stage", "sop_import"),
+    ("set up /obj/geo1 in solaris", "sop_import"), ("turn /obj/geo1 into a usd import", "sop_import"),
+    ("assign a red material to /stage/chair", "material"), ("add a camera looking at /obj/geo1", "camera")])
+def test_a_setup_that_names_a_node_still_starts(line, action):
+    assert reader.read(line, World((), "/stage")).action == action
 
 
 # -- a question that a label or a page does not answer ----------------------------------

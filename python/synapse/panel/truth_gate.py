@@ -12,7 +12,9 @@ were already on screen. This works before they get there:
    removed.") are asked about once and then shown, with a line that says no edit ran. The false reply is not kept:
    a chat full of text-only "done" replies is what produces the next one. Once
    words are on screen they can't be taken back, so then it is not asked again.
-3. If it says so again, SYNAPSE writes the reply from what the calls returned.
+3. If it says so again, SYNAPSE writes the reply from what the calls returned. It does
+   that at once when a change of this request already ran: asked again, a model repeats
+   the whole request, and the change would run twice.
 
 A small-window model that describes the scene without looking, or answers an edit
 request by asking for a name the scene holds, is asked once to look first. ``open_scene`` goes further for "what's broken?": SYNAPSE reads the
@@ -140,7 +142,8 @@ class TruthGate:
             return "show"
         look = problem in ("unread", "asked")
         most = 1 if look or problem == "loose" else RETRIES
-        if can_retry and not self._shown and self.retries < most and getattr(self._worker, "_tools", None):
+        if (can_retry and not self._shown and self.retries < most and getattr(self._worker, "_tools", None)
+                and not self._ran()):
             self.retries += 1
             self._looked = self._looked or look
             self.note = _AGAIN[problem]
@@ -195,6 +198,14 @@ class TruthGate:
             logger.warning("the reply could not be checked before it was shown", exc_info=True)
         return None
 
+    def _ran(self) -> list:
+        """The calls of this request that changed something, or may have."""
+        from synapse.panel import claim_check
+        calls = map(claim_check._receipt_call,
+                    claim_check.request_calls(getattr(self._worker, "_messages", None)))
+        return [c for c in calls if claim_check._may_have_changed(c)
+                or (claim_check._lost(c) and claim_check._changes_scene(c.get("name")))]
+
     @staticmethod
     def _changed_before(messages) -> bool:
         from synapse.panel import claim_check
@@ -229,9 +240,7 @@ class TruthGate:
                                   {"outcome": "completed"}, "")
         touched = list(dict.fromkeys(record["made"] + record["changed"]))
         failed = record["failed"][-1] if record["failed"] else None
-        ran = list(dict.fromkeys(
-            str(c.get("name")) for c in claim_check.request_calls(getattr(self._worker, "_messages", None))
-            if claim_check._may_have_changed(c) or (claim_check._lost(c) and claim_check._changes_scene(c.get("name")))))
+        ran = list(dict.fromkeys(str(c.get("name")) for c in self._ran()))
         lines = []
         if touched:
             lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE did.")
