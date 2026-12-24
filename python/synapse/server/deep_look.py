@@ -67,6 +67,7 @@ class Look:
         self.stopped: Optional[str] = None
         self.unread: List[str] = []
         self.uncooked = 0
+        self.materials = 0               # networks the shader checks could judge
         self.outside_filter = 0          # problems a context_filter hid
         self.found: List[Dict[str, Any]] = []
         self.found_count = 0
@@ -121,6 +122,7 @@ class Look:
             self._locked.extend((kid, path, troubled, editable) for kid in kids)
             return out
         if kids and shader_read.is_vop(kids[0]):
+            self.materials += bool(shader_read.outputs_of(kids))
             for at, fact in shader_read.checks(kids, self._disk):
                 self.checked += 1
                 if shader_read.repairable(fact) and at.path() not in self.repairable:
@@ -207,6 +209,8 @@ class Look:
             lines.append("SYNAPSE's own shader checks found %d." % self.checked)
         if not self.houdini and not self.checked:
             lines.append("That does not show the values or the look are right.")
+            if self.materials and not self.stopped and listed_all and not self._disk.unchecked:
+                lines.append(shader_read.SOUND)
         if self.uncooked:
             lines.append("%d have not cooked, so a problem there may not show yet." % self.uncooked)
         if self._disk.unchecked:

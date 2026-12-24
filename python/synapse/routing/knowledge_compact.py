@@ -428,8 +428,8 @@ def _reply(answer: str, found: bool, cap: int = COMPACT_CAP) -> Dict[str, Any]:
 def node_answer(root: Path, category: str, ntype: str, others: List[str],
                 words: str, corpus_entry: Optional[dict], build: str,
                 running: Optional[str] = None,
-                notes_build: Optional[str] = None) -> Dict[str, Any]:
-    """The compact answer for one resolved node type. ``build`` is where the names
+                notes_build: Optional[str] = None, lead_in: str = "") -> Dict[str, Any]:
+    """The compact answer for one resolved node type, after ``lead_in``. ``build`` is where the names
     come from, ``notes_build`` where the explanations do."""
     parms = _signature(root, category, ntype) or []
     ctx = _CATEGORY_TO_CTX.get(category, category.lower())
@@ -437,7 +437,7 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
     label = _type_label(root, category, ntype)
     basis = ("%s names; this is %s, check on the node" % (build, running)
              if running else "%s, verified names (catalogue)" % build)
-    head = "%s/%s%s, Houdini %s." % (ctx, ntype, (" (%s)" % label) if label else "", basis)
+    head = lead_in + "%s/%s%s, Houdini %s." % (ctx, ntype, (" (%s)" % label) if label else "", basis)
     header = [head]
     if others:
         header.append("Also: %s. A new node gets %s." % (", ".join(others), ntype))
@@ -542,6 +542,7 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         except Exception as exc:  # noqa: BLE001 - the recipe check is advisory
             logger.debug("compact lookup: recipe match skipped: %s", exc)
     rest: List[str] = []
+    elsewhere = ""
     if root is not None and root.is_dir():
         index = _type_index(root)
         if ctx is None:
@@ -558,6 +559,12 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                 rest = [t for j, t in enumerate(tokens) if j != i]
                 break
 
+        if resolved is None and ctx is not None and len(tokens) == 1:
+            # The type exists, in another context than the one asked about.
+            resolved = _resolve(index, tokens[0].strip("?!.,;'\""), None)
+            if resolved is not None:
+                elsewhere = "Not a %s node. " % ctx
+
     if isinstance(resolved, list):
         return _reply("'%s' is a node type in: %s. Ask again with context=<one of "
                       "these>." % (query, ", ".join(resolved)), True)
@@ -571,7 +578,7 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         nodes = getattr(index_obj, "_h22_nodes", None) or {}
         entry = nodes.get((ctx_id, ntype))
         return node_answer(root, category, ntype, others, words, entry, build,
-                               running, notes_build)
+                           running, notes_build, elsewhere)
 
     # Not a node type in the catalogue: the ordinary lookup, cut to the cap.
     if index_obj is None:

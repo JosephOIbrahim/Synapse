@@ -650,6 +650,12 @@ def _wanted_category(context_filter: Any) -> str:
     return _CTX_TO_CATEGORY.get(_CONTEXT_WORDS.get(text, ""), text).casefold()
 
 
+#: Materials whose faults an inspect of their library reads.
+MATERIALS_READ_CAP = 200
+#: A compact inspect names the parameters it left out when there are this few.
+NAMED_DEFAULTS_CAP = 16
+
+
 def _holds_shaders(node: Any) -> bool:
     """True for a material, or a network with shader nodes right inside it."""
     return any(_shader_read.is_vop(kid) and not kid.children() for kid in node.children())
@@ -659,11 +665,15 @@ def _shader_facts(node: Any, info: Dict[str, Any]) -> None:
     """What inspect_scene says about a material, for the same question asked of one node:
     a material gets its wiring and every fault in it, a shader node gets its own faults."""
     material = _holds_shaders(node)
+    if not material and not _shader_read.is_vop(node):
+        _materials_inside(node, info)
+        return
     network = node if material else node.parent() if _shader_read.is_vop(node) else None
     if network is None:
         return
     inside = []
-    for at, fact in _shader_read.checks(network.children(), _shader_read.Disk()):
+    disk = _shader_read.Disk()
+    for at, fact in _shader_read.checks(network.children(), disk):
         if at.path() == node.path():
             info["issues"]["warnings"].append(_shader_read.CHECK + fact)
         elif material:
@@ -671,6 +681,25 @@ def _shader_facts(node: Any, info: Dict[str, Any]) -> None:
     if material:
         info["shader_checks"] = inside
         info["shader_nodes"] = _shader_read.node_lines(node.children())
+        # With no material output the checks can judge nothing, so nothing is claimed.
+        if not inside and not disk.unchecked and _shader_read.outputs_of(node.children()):
+            info["shader_note"] = _shader_read.SOUND
+
+
+def _materials_inside(node: Any, info: Dict[str, Any]) -> None:
+    """The faults in the materials a library holds, so that reading the library is enough
+    to learn that one of them is broken."""
+    materials = [kid for kid in node.children() if _shader_read.is_vop(kid) and _holds_shaders(kid)]
+    if not materials:
+        return
+    disk = _shader_read.Disk()
+    found = ["%s/%s: %s" % (material.name(), at.name(), fact)
+             for material in materials[:MATERIALS_READ_CAP]
+             for at, fact in _shader_read.checks(material.children(), disk)]
+    info["shader_checks"] = found
+    info["shader_note"] = "Read %d of %d materials inside for faults: %d found.%s" % (
+        min(len(materials), MATERIALS_READ_CAP), len(materials), len(found),
+        " %d texture paths were not checked." % disk.unchecked if disk.unchecked else "")
 
 
 def _filter_miss(context_filter: Any, seen: Dict[str, int], depth_limited: bool,
@@ -785,7 +814,9 @@ def inspect_scene(
 
     def _report_issue(node, node_issues):
         nonlocal issues_omitted
-        if wanted and node.type().category().name().casefold() != wanted:
+        # A material is part of the network that holds it, so its faults pass any filter.
+        if (wanted and node.type().category().name().casefold() != wanted
+                and not _shader_read.is_vop(node)):
             look.outside_filter += 1
             return
         if len(issues) >= SCENE_ISSUE_CAP:
@@ -1074,11 +1105,11 @@ def inspect_node_detail(
     keyframed: List[Dict[str, Any]] = []
     spare_parms: List[str] = []
 
-    omitted_defaults = 0
+    omitted_defaults: List[str] = []
     for parm in node.parms():
         try:
             if compact and _at_default_and_static(parm):
-                omitted_defaults += 1
+                omitted_defaults.append(parm.name())
                 continue
             tmpl = parm.parmTemplate()
             # containingFolders() lives on the parm, not the template
@@ -1142,7 +1173,10 @@ def inspect_node_detail(
     info["spare_parms"] = spare_parms
 
     if compact:
-        info["compact"] = {"omitted_default_parms": omitted_defaults}
+        info["compact"] = {"omitted_default_parms": len(omitted_defaults)}
+        if 0 < len(omitted_defaults) <= NAMED_DEFAULTS_CAP:
+            # Left with a count only, a small model guesses the names.
+            info["note_defaults"] = "At their default: " + ", ".join(omitted_defaults)
 
     # ── Code extraction ──
     if include_code:

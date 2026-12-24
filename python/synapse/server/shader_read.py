@@ -22,6 +22,11 @@ from synapse.server.locked_hda import core_type_name
 _log = logging.getLogger(__name__)
 
 CHECK = "SYNAPSE check: "
+#: Said when the checks ran and found nothing. Without it a small model, asked "what's broken?",
+#: names a default value as the fault.
+SOUND = ("SYNAPSE checked the material's wiring, bypassed nodes, color spaces and texture paths and "
+         "found no fault. A default value, or one a texture overrides, is not a fault. If nothing "
+         "else shows one, say no fault was found and ask what looks wrong.")
 BYPASSED = "bypassed, and it is in the chain that reaches the output"
 _SHOULD_BE_RAW = "which should be Raw"
 

@@ -145,10 +145,24 @@ def build(line, action, look, up="Y", camera=False, moved=None, ground="up"):
     return row
 
 
+def scatter_points():
+    """Where the Scatter node put its copies, as plain numbers; [] when no such node was built."""
+    node = next((n for n in STAGE.children() if n.type().name() == "scatterinstances"), None)
+    if node is None:
+        return []
+    return [tuple(p) for prim in node.stage().Traverse() if prim.IsA(UsdGeom.PointInstancer)
+            for p in UsdGeom.PointInstancer(prim).GetPositionsAttr().Get()]
+
+
 def copies(count, up):
     """The number of copies drawn, whether the original shows, and whether each copy stands on its
     point: base on the ground, as tall as the original, and over the point it was given."""
     def look(stage):
+        # The points the Scatter node chose. The wrangle after it moves the copies on purpose, so
+        # its own positions are not where a copy should stand. Asking that node for its stage
+        # rewinds the stage already in hand, so its points are copied out before the final one is read.
+        points = scatter_points()
+        stage = STAGE.displayNode().stage()
         placed, stands, worst = [], [], []
         u = 1 if up == "Y" else 2
         cache = UsdGeom.BBoxCache(0, [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
@@ -157,11 +171,6 @@ def copies(count, up):
             if prim.IsA(UsdGeom.PointInstancer):
                 xforms = UsdGeom.PointInstancer(prim).ComputeInstanceTransformsAtTime(0, 0)
                 placed += list(xforms)
-                # The points the Scatter node chose. The wrangle after it moves the copies on
-                # purpose, so its own positions are not where a copy should stand.
-                scatter = next(n for n in STAGE.children() if n.type().name() == "scatterinstances")
-                points = UsdGeom.PointInstancer(
-                    scatter.stage().GetPrimAtPath(prim.GetPath())).GetPositionsAttr().Get()
                 for i, point in enumerate(points):
                     box = cache.ComputePointInstanceWorldBound(UsdGeom.PointInstancer(prim), i).ComputeAlignedRange()
                     middle = box.GetMidpoint()

@@ -193,7 +193,7 @@ def test_find_reaches_every_level(read, tmp_path):
 
 
 def test_a_context_filter_does_not_hide_that_there_are_problems(read):
-    result = read(scene(vop("mat", "subnet", children=[vop("bad", "x", errors=["e"])])),
+    result = read(scene(Node("geo", "sopnet", "Lop", children=[Node("bad", "x", "Sop", errors=["e"])])),
                   context_filter="Lop")
     assert result["issues"] == []
     assert "context_filter hid 1 problems" in result["search_note"]
@@ -440,3 +440,43 @@ def test_inspecting_the_material_node_itself_gives_its_wiring_and_faults(read, t
     assert one["issues"]["warnings"] == ["SYNAPSE check: bypassed, and it is in the chain that reaches the output"]
     assert "shader_nodes" not in one
     assert "shader_checks" not in introspection.inspect_node_detail("/stage", compact=True)
+
+
+def _sound(tmp_path):
+    tex = tmp_path / "c.exr"
+    tex.write_bytes(b"x")
+    img = vop("img", "mtlximage", parms={"file": str(tex), "filecolorspace": "srgb_texture"})
+    std = vop("std", "mtlxstandard_surface", material=True).wire("base_color", img)
+    return vop("m", "subnet", children=[img, std])
+
+
+def test_a_sound_material_is_said_to_have_no_fault_found(read, tmp_path):
+    """Asked "what's broken?" of a healthy material, the local model blamed a default value each time."""
+    top = scene(_sound(tmp_path))
+    result = read(top, root="/stage/materiallibrary1/m")
+    assert shader_read.SOUND in budget_value(result, "synapse_inspect_scene")["search_note"]
+    detail = introspection.inspect_node_detail("/stage/materiallibrary1/m", compact=True)
+    seen = budget_value(detail, "synapse_inspect_node")
+    assert seen["shader_note"] == shader_read.SOUND and seen["shader_checks"] == []
+
+
+def test_no_fault_found_is_never_said_when_the_checks_could_not_judge(read, tmp_path):
+    loose = scene(vop("net", "subnet", children=[vop("a", "mtlxconstant")]))
+    assert shader_read.SOUND not in read(loose, root="/stage/materiallibrary1/net")["search_note"]
+    assert "shader_note" not in introspection.inspect_node_detail("/stage/materiallibrary1/net", compact=True)
+    assert shader_read.SOUND not in read(scene(copper(tmp_path)))["search_note"]
+
+
+def test_a_filter_for_the_library_keeps_the_faults_in_its_materials(read, tmp_path):
+    result = read(scene(copper(tmp_path)), context_filter="lop")
+    assert ("nrm_tex", "SYNAPSE check: wired straight into std1.normal with no normal map node between") in facts(result)
+    assert "hid" not in result["search_note"]
+
+
+def test_inspecting_the_library_names_the_faults_in_its_materials(read, tmp_path):
+    read(scene(copper(tmp_path), _sound(tmp_path)))
+    detail = introspection.inspect_node_detail("/stage/materiallibrary1", compact=True)
+    seen = budget_value(detail, "synapse_inspect_node")
+    assert any(line.startswith("copper/nrm_tex: wired straight into") for line in seen["shader_checks"])
+    assert seen["shader_note"].startswith("Read 2 of 2 materials inside for faults: 4 found.")
+    assert not any(line.startswith("m/") for line in seen["shader_checks"])

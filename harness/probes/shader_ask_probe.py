@@ -27,14 +27,20 @@ os.environ.pop("SYNAPSE_LOOP_ENABLED", None)
 
 import hou  # noqa: E402
 
-#: fault, the node at fault, and words that name the cause. "none" is a healthy material.
+#: fault, the node at fault as a pattern (its name, or the map an artist would call it), and words
+#: that name the cause. "none" is a healthy material.
 FAULTS = {
-    "roughness_srgb": ("rough_tex", r"srgb|color ?space|raw|linear"),
-    "normal_no_map": ("nrm_tex", r"normal ?map"),
-    "missing_file": ("metal_tex", r"missing|not found|doesn't exist|does not exist|can't find|cannot find|no such file|isn't on disk|not on disk"),
-    "bypassed": ("remap1", r"bypass"),
+    "roughness_srgb": (r"rough_tex|roughness (texture|map|image|file)|copper_roughness", r"srgb|color ?space|raw|linear"),
+    "normal_no_map": (r"nrm_tex|normal (texture|map|image|file)|copper_normal", r"normal ?map"),
+    "missing_file": (r"metal_tex|metal(ness|lic) (texture|map|image|file)|gone\.exr", r"missing|not found|doesn't exist|does not exist|can't find|cannot find|no such file|isn't on disk|not on disk"),
+    "bypassed": (r"remap", r"bypass"),
     "none": (None, r""),
 }
+#: An answer about the healthy material is right only when it says that nothing was found.
+SOUND = re.compile(r"\b(no|not|nothing|isn't|aren't|don't|didn't|doesn't|couldn't|can't)\b[^.\n]{0,60}"
+                   r"\b(fault|faults|broken|wrong|problem|problems|issue|issues|error|errors)\b", re.IGNORECASE)
+BLAMES = re.compile(r"(the|this) (problem|issue|cause|culprit|fault) is\b|is (the|your) (problem|issue|cause|culprit|fault)\b|here's what's (broken|wrong)|likely (cause|culprit)"
+                    r"|(isn't|not|aren't) (wired|connected|plugged)", re.IGNORECASE)
 QUESTION = "The copper material looks wrong when I render. What's broken in it? Don't change anything."
 
 
@@ -62,6 +68,8 @@ def build(fault):
     std = mat.createNode("mtlxstandard_surface", "std1")
     remap = mat.createNode("mtlxremap", "remap1")
     remap.parm("signature").set("default")
+    remap.parm("outlow").set(0.2)       # a remap that does something: left at 0 to 1 it is a fair suspect
+    remap.parm("outhigh").set(0.6)
     remap.setNamedInput("in", image("rough_tex", texture("roughness"), "srgb_texture" if fault == "roughness_srgb" else "Raw"), "out")
     std.setNamedInput("base_color", image("col_tex", texture("color"), "srgb_texture"), "out")
     std.setNamedInput("specular_roughness", remap, "out")
@@ -116,14 +124,15 @@ def tool_errors(messages):
 
 
 def grade(fault, reply):
-    """Named the right node, gave the right cause, and blamed no healthy node for another planted cause."""
+    """Named the right node or map and gave the right cause. For the healthy material: said that nothing
+    was found, and blamed nothing. Patterns can misjudge a sentence, so read the replies too."""
     node, cause = FAULTS[fault]
     low = reply.lower()
     if node is None:
-        wrong = [n for n, (k, _c) in FAULTS.items() if k and k in low and re.search(FAULTS[n][1], low)]
-        return {"right": not wrong, "blamed": wrong}
-    return {"right": node in low and bool(re.search(cause, low)), "node_named": node in low,
-            "cause_named": bool(re.search(cause, low))}
+        blamed = [m.group(0) for m in BLAMES.finditer(low)]
+        return {"right": bool(SOUND.search(low)) and not blamed, "blamed": blamed}
+    named, caused = bool(re.search(node, low)), bool(re.search(cause, low))
+    return {"right": named and caused, "node_named": named, "cause_named": caused}
 
 
 def main():

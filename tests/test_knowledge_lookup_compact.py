@@ -144,6 +144,12 @@ def test_a_recipe_is_whole_and_not_a_node_answer(index):
     assert "cut to fit" not in reply["answer"]
 
 
+def test_a_type_asked_for_in_the_wrong_context_is_still_found(index):
+    """The local model asked for a shader node as a lop, was told it is not in the list, and guessed names."""
+    answer = _ask(index, "mtlxremap", context="lop")["answer"]
+    assert answer.startswith("Not a lop node. vop/mtlxremap") and "inlow" in answer
+
+
 def test_unknown_words_are_honest_not_found(index):
     reply = _ask(index, "qqqzzz notanode")
     assert reply["found"] is False
