@@ -126,6 +126,8 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
                     f"Turn on Load from Disk on the node to play it back.",
         "stopped": f"Stopped caching {job.node_path}. {count} were written and stay in {where}.",
     }.get(state, f"Caching {job.node_path} did not finish: {count} written to {where}. {job.error}")
+    if state == "running" and job.stopping:
+        says = f"Stopping the cache on {job.node_path}. {count} are written and stay in {where}."
     return _reply(state, says, ok=state in ("running", "complete", "stopped"),
                   node=job.node_path, frames_written=done, frames=total, folder=where,
                   version=job.plan.version)

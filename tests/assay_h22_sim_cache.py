@@ -43,6 +43,11 @@ def wait(path, seconds=240):
     return C.status(path)
 
 
+def cooking(path):
+    context = hou.node(path + "_synapse_cache/write_cache").getPDGGraphContext()
+    return bool(context is not None and context.cooking)
+
+
 def run(folder):
     scene = os.path.join(folder, "crate.hip").replace("\\", "/")
     hou.hipFile.save(scene)
@@ -69,6 +74,7 @@ def run(folder):
           and first["frames_written"] == 6, first)
     target = os.path.dirname(cache.parm("sopoutput").eval())
     names = sorted(os.listdir(target)) if os.path.isdir(target) else []
+    check("done means the cook has closed", not cooking(path))
     check("six files in the scene's own folder", len(names) == 6, names)
     backup = os.path.join(folder, "backup")
     left = os.listdir(backup) if os.path.isdir(backup) else []
@@ -103,7 +109,10 @@ def run(folder):
     C.start(path, True)
     time.sleep(8)
     out = C.stop(path)
-    check("stop is taken", out["state"] == "stopped", out)
+    check("stop is taken", out["ok"] and (out["state"] == "stopped" or "Stopping" in out["says"]), out)
+    out = wait(path)
+    check("a stopped job ends as stopped", out["state"] == "stopped", out)
+    check("stopped means the cook has closed", not cooking(path))
     count = C.status(path)["frames_written"]
     time.sleep(5)
     stamp = len(C._JOBS[path].plan.files())

@@ -266,12 +266,14 @@ class Hou:
         self.folder = folder
         self.context = Named("c", cooking=True, cancelled=0)
         self.context.cancelCook = self._cancel
+        self.slow_to_close = False
         self.hipFile = HipFile(self, folder)
         self.text = Named("t", expandString=self.expand)
         self.primType = Named("p", VDB="vdb", Volume="volume")
 
     def _cancel(self):
         self.context.cancelled += 1
+        self.context.cooking = self.slow_to_close
 
     def frame(self):
         return float(self.now)
@@ -311,6 +313,7 @@ def _write(hou, version=1, frames=(1, 2, 3, 4), size=1000):
 
 def _finish(hou, state="CookedSuccess"):
     hou.items = _items("CookedSuccess", state)
+    hou.context.cooking = False
 
 
 # ------------------------------------------------------------------ ask first
@@ -506,6 +509,45 @@ def test_stop_cancels_and_keeps_what_was_written(scene):
     assert out["state"] == "stopped" and "3 of 4 frames were written" in out["says"]
     assert hou.context.cancelled == 1
     assert "already ended" in C.stop(PATH)["says"] and hou.context.cancelled == 1
+
+
+@pytest.mark.parametrize("how,state", [("CookedSuccess", "complete"), ("CookedFail", "failed")])
+def test_a_job_is_not_over_until_the_cook_has_closed(scene, monkeypatch, how, state):
+    """Items report done before Houdini's cook does. In between, a new wedge can hang it."""
+    hou, _cache = scene
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1)
+    _finish(hou, how)
+    hou.context.cooking = True
+    assert C.status(PATH)["state"] == "running"
+    assert len(os.listdir(f"{hou.folder}/backup")) == 1
+    hou.context.cooking = False
+    assert C.status(PATH)["state"] == state
+    assert os.listdir(f"{hou.folder}/backup") == []
+
+
+def test_a_cook_that_never_closes_does_not_hold_the_job_for_good(scene, monkeypatch):
+    hou, _cache = scene
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1)
+    _finish(hou)
+    hou.context.cooking = True
+    assert C.status(PATH)["state"] == "running"
+    monkeypatch.setattr(C._JOBS[PATH], "_settling", -10 ** 9)
+    assert C.status(PATH)["state"] == "complete"
+
+
+def test_a_stop_says_stopping_until_the_cook_has_closed(scene):
+    hou, _cache = scene
+    hou.slow_to_close = True
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, frames=(1,))
+    out = C.stop(PATH)
+    assert out["ok"] and out["state"] == "running" and out["says"].startswith("Stopping")
+    assert C.stop(PATH)["says"].startswith("Stopping") and hou.context.cancelled == 1
+    assert C.start(PATH, True, hou_module=hou)["says"].startswith("Stopping") and len(hou.cooks) == 1
+    hou.context.cooking = False
+    assert C.status(PATH)["state"] == "stopped"
 
 
 def test_a_stop_that_fails_is_not_reported_as_stopped(scene, monkeypatch):

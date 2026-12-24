@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 
 SIZE_SAFETY = 2.0            # a sim grows after the frame we can measure
 DISK_HEADROOM = 1.2          # free disk must be at least estimate x this
+#: Houdini's cook is still closing for up to a second after the last item reports done. A
+#: wedge generated in that gap makes Houdini 22.0.508 hang when the network holding both is
+#: deleted, so a job isn't over until the cook is. After this long it is over regardless.
+SETTLE_SECONDS = 30.0
 IDLE_GRACE_SECONDS = 60.0    # a cook that is not running and has no result after this failed
 WRITE_FILES_LABEL = "Write Files"
 _ATTR_BYTES = {"float": 4, "int": 4, "string": 16, "dict": 64}
@@ -287,6 +291,8 @@ class CacheJob:
         self._fetch = None
         self._copy: Optional[str] = None
         self._t0 = 0.0
+        self.stopping = False
+        self._settling: Optional[float] = None
 
     # -- start
 
@@ -428,11 +434,17 @@ class CacheJob:
             if type(exc).__name__ == "ObjectWasDeleted":
                 self._end("lost", "The cache's TOP network was deleted, so I can't follow it.")
             return self.state               # anything else: try again on the next look
+        done = bool(states) and all(s in ("CookedSuccess", "CookedCache") for s in states)
+        if cooking and (done or self.stopping or "CookedFail" in states or "CookedCancel" in states):
+            if self._settling is None:
+                self._settling = self._clock()
+            if self._clock() - self._settling < SETTLE_SECONDS:
+                return self.state           # see SETTLE_SECONDS
         if "CookedFail" in states:
             self._end("failed", "The background job reported an error.")
-        elif "CookedCancel" in states:
+        elif "CookedCancel" in states or (self.stopping and not done):
             self._end("stopped")
-        elif states and all(s in ("CookedSuccess", "CookedCache") for s in states):
+        elif done:
             if self.written() >= self.expected:
                 self._end("complete")
             else:
@@ -442,8 +454,9 @@ class CacheJob:
         return self.state
 
     def stop(self) -> bool:
-        """Cancel the cook. False when Houdini did not take the cancel."""
-        if self.poll() != "running":
+        """Cancel the cook. False when Houdini did not take the cancel. The job stays
+        "running", with ``stopping`` set, until the cook has closed."""
+        if self.poll() != "running" or self.stopping:
             return True
         try:
             context = self._fetch.getPDGGraphContext()
@@ -452,7 +465,8 @@ class CacheJob:
             logger.warning("cache job on %s: stop failed", self.node_path, exc_info=True)
             self.error = f"Houdini did not take the stop ({type(exc).__name__})."
             return False
-        self._end("stopped")
+        self.stopping = True
+        self.poll()
         return True
 
     def _end(self, state: str, error: str = "") -> None:
