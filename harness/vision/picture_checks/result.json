@@ -1,0 +1,109 @@
+{
+  "exam": 1000,
+  "passed": true,
+  "marks": {
+    "planted faults caught": [
+      0.99609375,
+      ">=",
+      0.9
+    ],
+    "planted faults that look fine": [
+      0.0,
+      "<=",
+      0.02
+    ],
+    "clean with a false fault": [
+      0.0,
+      "<=",
+      0.02
+    ],
+    "clean with a could not tell": [
+      0.06666666666666667,
+      "<=",
+      0.1
+    ]
+  },
+  "by_kind": {
+    "empty": {
+      "caught": 48
+    },
+    "clean": {
+      "fine": 112,
+      "unsure": 8
+    },
+    "dark": {
+      "caught": 80
+    },
+    "bright": {
+      "caught": 63,
+      "other or unsure": 1
+    },
+    "noise": {
+      "caught": 40
+    },
+    "subject|empty": {
+      "caught": 24
+    }
+  },
+  "wrong": [
+    "clean seamless viewport 1000: [] ['bright']",
+    "bright seamless converged 1000: [] ['bright']",
+    "clean seamless viewport 1001: [] ['bright']",
+    "clean seamless viewport 1002: [] ['bright']",
+    "clean seamless viewport 1003: [] ['bright']",
+    "clean seamless viewport 1004: [] ['bright']",
+    "clean seamless viewport 1005: [] ['bright']",
+    "clean seamless viewport 1006: [] ['bright']",
+    "clean seamless viewport 1007: [] ['bright']"
+  ],
+  "real": [
+    {
+      "picture": "a finished studio still",
+      "size": "full",
+      "want": "clean",
+      "good": true,
+      "got": {
+        "empty": "ok",
+        "dark": "ok",
+        "bright": "ok",
+        "noise": "ok"
+      }
+    },
+    {
+      "picture": "a finished studio still",
+      "size": "half",
+      "want": "clean",
+      "good": true,
+      "got": {
+        "empty": "ok",
+        "dark": "ok",
+        "bright": "ok",
+        "noise": "ok"
+      }
+    },
+    {
+      "picture": "empty_view.png",
+      "size": "full",
+      "want": "empty",
+      "good": true,
+      "got": {
+        "empty": "fault",
+        "dark": "ok",
+        "bright": "ok",
+        "noise": "ok"
+      }
+    },
+    {
+      "picture": "empty_view.png",
+      "size": "half",
+      "want": "empty",
+      "good": true,
+      "got": {
+        "empty": "fault",
+        "dark": "ok",
+        "bright": "ok",
+        "noise": "ok"
+      }
+    }
+  ]
+}

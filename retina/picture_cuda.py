@@ -24,7 +24,7 @@ from .change_scan import REC709, TOE
 __all__ = ["MIN_PIXELS", "TOLERANCE", "measure_cuda"]
 
 #: Smaller pictures stay on the CPU. An estimate, set high because this is less work than
-#: a comparison, until harness/vision/picture_checks/bench.py has run on a card.
+#: a comparison, until harness/vision/sight_bench/bench.py has run on a card.
 MIN_PIXELS = 8_000_000
 #: Largest accepted relative difference from the CPU (absolute below 1.0).
 TOLERANCE = 1e-3

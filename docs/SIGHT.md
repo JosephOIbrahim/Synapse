@@ -57,11 +57,33 @@ The line is dropped when a later turn changed the scene and nobody could look, w
 
 Whether it helps a small model or makes it repeat the line as its own claim has not been tested.
 
+## Checking one picture
+
+Comparing says what changed. These checks say whether a picture is any good to look at. **They are built and tested, and nothing in the panel calls them yet.**
+
+| Asked of | Check | A fault when |
+|---|---|---|
+| The scene | camera, in view | The camera is missing, or the subject is behind it, outside the frame or cut off |
+| The scene | clipping | Near or far clipping cuts the subject away. The line gives both distances |
+| The scene | lights, materials | Nothing has a material. Lights still at default brightness are "may be meant" |
+| The picture | empty | Only a plain background shows |
+| The picture | dark, blown out | Nothing can be made out, or most of it is white |
+| The picture | noise | Renders only: grain over much of the lit parts |
+| The picture | subject | Nothing stands out where the scene says the subject is |
+
+- The scene is asked first, because it knows why. `framing.see(stage, camera, subject=...)` needs no OpenCV and reads a stage the caller already has.
+- The picture checks run in the worker, op `check`: `retina_worker.run_check(picture, roots=..., mode=...)`. `framing.subject_box` tells it where to look.
+- Every answer is ok, fault or could not tell. `words.check_lines` writes one plain line for each that isn't ok.
+- They measure. They don't know what a bottle is, or whether a shot looks good.
+- Limits: another object in front of the subject is not noticed, a subject missing from a busy background is only found through the scene, and a subject on pure white always gets "may be meant" for its white.
+- The pass mark was written first: `harness/vision/picture_checks/PASS_MARK.md`. Its one run is in `result.json`. The same author wrote the test pictures and the checks, so real renders have the last word.
+
 ## CPU and GPU
 
 - **Viewport pictures are compared on the CPU.** They are about half a million pixels, and starting CUDA costs more than comparing them.
 - **Renders use the GPU** from about 2 million pixels, when the worker's OpenCV is a CUDA build and the card has room, else the CPU. The answer says which.
-- `harness/vision/sight_bench/` measures both, uploads and start-up included, to confirm or move that line.
+- **The checks on one picture** use the CPU below 8 million pixels, a guess until the bench has run on a card.
+- `harness/vision/sight_bench/` measures all of it, uploads and start-up included, to confirm or move that line.
 - One worker run per comparison, so nothing stays on the card between prompts.
 - No OpenCV or NVIDIA file is in the repo or in Setup. OpenCV never loads inside Houdini.
 
@@ -90,7 +112,9 @@ Pictures stay on this computer, in a private temp folder. Only the last comparis
 | `sight/renders.py` | Keeps the last renders and pairs them |
 | `sight/settings.py` | On, off, and which Python |
 | `retina/change_scan.py`, `retina/change_cuda.py` | The comparison, CPU and GPU. Worker only |
-| `host/retina_worker.py`, `retina/worker_entrypoint.py` | The process around it: ops `change` and `hello` |
+| `sight/framing.py` | What a camera can see, asked of the stage |
+| `retina/picture_checks.py`, `retina/picture_cuda.py` | The checks on one picture, CPU and GPU. Worker only |
+| `host/retina_worker.py`, `retina/worker_entrypoint.py` | The process around it: ops `change`, `check` and `hello` |
 
 Signatures the parts share:
 
@@ -99,6 +123,7 @@ Signatures the parts share:
 def configured_python() -> str                       # env var, else sight.settings.saved_python(), else ""
 def run_change(before: list[str], after: list[str], *, roots, mode: "viewport" | "render",
                picture: str = "", timeout=10.0) -> Finding   # never raises except on the main thread
+def run_check(picture: str, *, roots, mode, subject=None, timeout=10.0) -> tuple[Check, ...]
 def run_hello(python: str, timeout=20.0) -> dict     # {"ok", "why", "opencv", "gpu": bool, "gpu_name"}
 # sight/viewport.py  (all marshal to the main thread themselves; never raise)
 def take(folder: str, tag: str) -> Shot
@@ -112,6 +137,8 @@ class TurnSight:
 # sight/last.py
 def last_note() -> dict                              # "says", "status", "lines", "picture"
 def context_line() -> str                            # "" when nothing was measured
+# sight/framing.py
+def see(stage, camera, *, frame=None, subject="", aspect=0.0, policy=...) -> tuple[Check, ...]
 # sight/settings.py: one JSON file, <repo>/.synapse/sight.json {"on": bool, "python": str}
 # status(), turn_on(python="") and turn_off() return a dict with a plain-words "says"
 ```
