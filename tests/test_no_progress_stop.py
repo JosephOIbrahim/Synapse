@@ -332,6 +332,35 @@ def test_a_headless_turn_fits_the_models_window_as_the_panel_does(claude_worker_
     assert sent[16384][1] < sent[200000][1]
 
 
+def test_a_why_question_reaches_the_model_with_the_record_and_the_scene(claude_worker_module, ledger_path,
+                                                                         monkeypatch):
+    from synapse.panel.system_prompt import build_system_prompt
+    cw, sent, ran = claude_worker_module, [], []
+    found = json.dumps({"found": True, "count": 1, "matches": [{"id": "d", "summary": "Second key added", "content": "x", "date": "2026-11-10"}]})
+
+    def run(self, block):
+        ran.append(block["name"])
+        return {"type": "tool_result", "tool_use_id": block["id"], "content": found, "is_error": False}
+    monkeypatch.setattr(cw.ClaudeWorker, "_execute_tool_block", run)
+
+    class _Small(_Provider):
+        def context_window(self):
+            return 16384
+
+        def context_window_source(self):
+            return "llama.cpp /props"
+
+        def stream(self, **kw):
+            sent.append(json.dumps(kw["messages"]))
+            return super().stream(**kw)
+    done = cw.run_turn_blocking(
+        "Why did we add a second key light?", timeout=30, provider=_Small([_ANSWER]),
+        system_prompt=build_system_prompt({"network": "/stage/lookdev", "selection": [], "frame": 1, "hip": "a.hip"}))
+    assert ran == ["synapse_recall"] and len(sent) == 1
+    assert "Second key added" in sent[0] and "/stage/lookdev" in sent[0]
+    assert [m["role"] for m in done] == ["user", "assistant", "user", "assistant"]
+
+
 def test_a_build_that_opens_with_reads_gets_its_first_write(claude_worker_module, ledger_path,
                                                             monkeypatch):
     cw = claude_worker_module

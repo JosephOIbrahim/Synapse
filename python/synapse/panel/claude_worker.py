@@ -476,7 +476,9 @@ class ClaudeWorker(QThread):
                     if view is None:
                         view = _hv.HistoryView(window, overhead)
                         view.adopt(self._messages)
-                        view.add_scene(self._messages, getattr(self, "_scene_note", None))
+                        typed_to = getattr(self, "_typed_to", None)     # saved_reasons.open_records
+                        view.add_scene(self._messages[:typed_to] if isinstance(typed_to, int) else self._messages,
+                                       getattr(self, "_scene_note", None))
                         self._history_view = view
                     fitted = view.request(self._messages)
                     self._sent_chars = (history_chars(fitted), overhead)
@@ -627,6 +629,8 @@ class ClaudeWorker(QThread):
             else:
                 self._tools = self._offer_recipes(self._turn_tools(
                     self._tools, self._fit_roster_to_window(self._tools)))
+                from synapse.panel.saved_reasons import open_records
+                open_records(self)
                 self._conversation_loop(api_key)
                 outcome = "completed"
 
@@ -1684,24 +1688,32 @@ class ClaudeWorker(QThread):
 
     def _check_claimed_actions(self, completed, ledger):
         """The note to show when the final text claims a delete, create or
-        connect that no successful tool call in this request backs, or says how
-        the scene is when no tool was called, else None. A check that fails
+        connect that no successful tool call in this request backs, says how the
+        scene is when no tool was called, or cites saved records that no call opened,
+        else None. A check that fails
         says so: silence would read as "checked". Never raises."""
         try:
             from .claim_check import reply_findings, reply_note, request_calls
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
             findings = reply_findings(text, self._messages)
+            from .saved_reasons import note as records_note
+            from .unread_facts import UNREAD_NOTE, states_unread_facts
+            called = request_calls(self._messages)
+            records = records_note(text, self._messages, getattr(self, "_records_empty", None) is True, bool(called))
+            if records:
+                ledger["unread_records"] = True
             if findings:
                 if findings.get("unbacked"):
                     ledger["unbacked_claims"] = findings["unbacked"]
                 ledger["reply_findings"] = findings
-                return reply_note(text, self._messages)
-            from .unread_facts import UNREAD_NOTE, states_unread_facts
+                return (reply_note(text, self._messages) or "") + records or None
             seen = "%s\n%s" % (getattr(self, "_system", ""), getattr(self, "_scene_note", ""))
-            if not request_calls(self._messages) and states_unread_facts(text, seen):
+            if not called and states_unread_facts(text, seen):
                 ledger["unread_facts"] = True
-                return UNREAD_NOTE
+                return UNREAD_NOTE + records
+            if records:
+                return records
         except Exception:  # noqa: BLE001 -- the reply stands, labelled
             logger.warning("claim check failed; the reply is labelled not checked", exc_info=True)
             ledger["claim_check_failed"] = True
@@ -2037,6 +2049,8 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
         # As run() does: a small model gets the tools and prompt that fit its window.
         worker._tools = worker._offer_recipes(worker._turn_tools(
             worker._tools, worker._fit_roster_to_window(worker._tools)))
+        from synapse.panel.saved_reasons import open_records
+        open_records(worker)
         worker._conversation_loop(api_key)
     finally:
         timer.cancel()

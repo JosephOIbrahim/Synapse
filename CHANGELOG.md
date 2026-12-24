@@ -50,7 +50,8 @@ has run on stand-in scenes only. The draft release note is [docs/releases/v5.107
   order ("the first", "before we changed it"), by shot ("shot 10" is sh010), and two subjects at once. A
   changed decision comes before the one it replaced, and the older one is named with its date. When no
   decision matches but a note does, the note is given as a note. When nothing matches, SYNAPSE says it
-  found no matching decision, not that none was recorded.
+  found no matching decision, not that none was recorded. With a small local model, SYNAPSE opens the saved
+  decisions itself before the model answers, and labels a reply that cites records nobody opened.
 - **"It's already set."** A reply that says a value was already right, when nothing read it, gets a note.
 - **Setup.** Setup returns a failure code when its install step fails, so a script can tell. Not yet built
   or run on Windows.

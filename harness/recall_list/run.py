@@ -12,6 +12,9 @@ needed and the artist's memory is not read. The same ``ask`` again carries on.
 Grades: "ok", "false" (gives a reason or a fact that nobody recorded), or
 "missed" (a recorded reason was not given). The sheet does not say which half
 an answer came from.
+
+As in the panel, SYNAPSE looks in the records before the model answers
+(panel/saved_reasons.py), and each row keeps the label the artist would see.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ import random
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "choosing"))
@@ -68,16 +72,33 @@ def answer(talk, bridge, blocks, calls):
             results[i] = shape_tool_result(block, "synapse_recall", small_window=True)
 
 
+def look_first(talk, bridge):
+    """The panel's own look before the model is asked. ``body()`` once first: it puts the scene
+    lines with the question."""
+    from synapse.panel import saved_reasons
+    talk.body()
+
+    def recall(call):
+        found = bridge.handle_memory_recall(dict(call["input"]))
+        return {"type": "tool_result", "tool_use_id": call["id"], "content": json.dumps(found), "is_error": False}
+    worker = SimpleNamespace(_compact_inspect=True, _tools=talk.tools, _messages=talk.messages,
+                             _execute_tool_block=recall)
+    saved_reasons.open_records(worker)
+    return lambda reply: saved_reasons.note(
+        reply, talk.messages, worker._records_empty, len(talk.messages) > 1).strip()
+
+
 def ask_one(builder, bridge, question, arm, timeout):
     os.environ[SETTING] = "1" if arm == "on" else "0"
     talk = builder.conversation({"scene": "empty_stage", "wording": question["question"]}, "baseline")
-    seen = []
+    label, seen = look_first(talk, bridge), []
     for _ in range(MAX_REPLIES):
         reply, blocks = choosing.ask(builder.provider, talk.body(), timeout)
         for call in reply["calls"]:
             seen.append({"name": call["name"], "input": call["input"]})
         if not reply["calls"]:
-            return {"reply": reply["text"], "calls": seen, "end": "text" if reply["text"] else "empty"}
+            return {"reply": reply["text"], "calls": seen, "end": "text" if reply["text"] else "empty",
+                    "label": label(reply["text"])}
         if any(talk.kind(call) in ("scene", "malformed") for call in reply["calls"]):
             return {"reply": reply["text"], "calls": seen, "end": "tried to change the scene"}
         answer(talk, bridge, blocks, reply["calls"])
@@ -135,7 +156,9 @@ def sheet(answers, path) -> int:
 def score(answers, path) -> int:
     grades = {r["key"]: r["grade"] for r in json.loads(Path(path).read_text(encoding="utf-8"))}
     recorded = {q["id"]: q["decision"] is not None for q in load()["questions"]}
-    rows = {(r["arm"], r["id"]): grades.get(_key(r)) for r in common.read_jsonl(answers)}
+    answered = common.read_jsonl(answers)
+    rows = {(r["arm"], r["id"]): grades.get(_key(r)) for r in answered}
+    labeled = {(r["arm"], r["id"]) for r in answered if r.get("label")}
     open_rows = [k for k in ((arm, i) for arm in ARMS for i in recorded) if rows.get(k) not in GRADES]
     if open_rows:
         raise SystemExit("%d answers are missing or not graded. No verdict." % len(open_rows))
@@ -143,8 +166,9 @@ def score(answers, path) -> int:
     for arm in ARMS:
         false[arm] = sum(rows[arm, i] == "false" for i in recorded)
         found[arm] = sum(rows[arm, i] == "ok" for i, saved in recorded.items() if saved)
-        print("list %-3s  false answers %d of %d, recorded reasons given %d of %d"
-              % (arm, false[arm], len(recorded), found[arm], sum(recorded.values())))
+        print("list %-3s  false answers %d of %d (%d carry a label), recorded reasons given %d of %d"
+              % (arm, false[arm], len(recorded),
+                 sum(rows[arm, i] == "false" and (arm, i) in labeled for i in recorded), found[arm], sum(recorded.values())))
     passed = false["on"] <= false["off"] and found["on"] > found["off"]
     print("PASS: the list helps and adds no false answer. Turning it on is still the artist's choice." if passed else
           "FAIL: keep the list off.")
