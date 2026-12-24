@@ -79,14 +79,14 @@ RECIPES = {
             "difficulty": "intermediate",
             "nodes": [
                 {"type": "grid", "name": "grid1", "parms": {"rows": 50, "cols": 50, "sizex": 10, "sizey": 10}},
-                {"type": "attribpaint", "name": "paint_density", "parms": {"attribname": "density", "attribtype": 2}},
+                {"type": "attribpaint", "name": "paint_density", "parms": {"numattribs": 1, "attribname1": "density", "attribtype1": "flt"}},
                 {"type": "scatter", "name": "scatter1", "parms": {"npts": 5000, "densityattrib": "density", "usedensityattrib": 1}},
             ],
             "connections": [
                 ["grid1", "paint_density", 0],
                 ["paint_density", "scatter1", 0],
             ],
-            "key_parms": ["npts", "densityattrib", "attribname"],
+            "key_parms": ["npts", "densityattrib", "export_attribute"],
             "explanation": (
                 "Paints a density attribute onto a grid, then uses it to control "
                 "scatter distribution. Areas with higher density values receive more "
@@ -128,7 +128,7 @@ RECIPES = {
             "nodes": [
                 {"type": "grid", "name": "grid1", "parms": {"rows": 50, "cols": 50, "sizex": 10, "sizey": 10}},
                 {"type": "texture", "name": "texture1", "parms": {}},
-                {"type": "attribfrommap", "name": "attribfrommap1", "parms": {"attribname": "density"}},
+                {"type": "attribfrommap", "name": "attribfrommap1", "parms": {"export_attribute": "density"}},
                 {"type": "scatter", "name": "scatter1", "parms": {"npts": 5000, "densityattrib": "density", "usedensityattrib": 1}},
             ],
             "connections": [
@@ -136,7 +136,7 @@ RECIPES = {
                 ["texture1", "attribfrommap1", 0],
                 ["attribfrommap1", "scatter1", 0],
             ],
-            "key_parms": ["npts", "densityattrib", "attribname"],
+            "key_parms": ["npts", "densityattrib", "export_attribute"],
             "explanation": (
                 "Applies UV coordinates, samples a texture map into a density "
                 "attribute, then scatters points weighted by that density. White "
@@ -211,7 +211,7 @@ RECIPES = {
             "difficulty": "intermediate",
             "nodes": [
                 {"type": "sphere", "name": "sphere1", "parms": {"rad": [2, 1, 2], "type": 2}},
-                {"type": "vdbfrompolygons", "name": "vdbfrompolygons1", "parms": {"voxelsize": 0.05, "fog": 1}},
+                {"type": "vdbfrompolygons", "name": "vdbfrompolygons1", "parms": {"voxelsize": 0.05, "buildfog": 1}},
                 {"type": "cloudnoise", "name": "cloudnoise1", "parms": {}},
             ],
             "connections": [

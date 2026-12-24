@@ -272,7 +272,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
 
   <div class="row" id="new">
-    <div><h4>New in 5.107</h4><p class="where">If you used an earlier version</p></div>
+    <div><h4>New in 5.107 and 5.108</h4><p class="where">If you used an earlier version</p></div>
     <div><ul class="more">
       <li><a href="#type">Type what a button does</a></li>
       <li><a href="#t-report">Scene report</a></li>
@@ -281,7 +281,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <li><a href="#t-cache">Simulation caches</a></li>
       <li><a href="#reads">Reads at any depth</a></li>
       <li><a href="#held">Saved decisions are protected</a></li>
-      <li><a href="#t-setups">Solaris setups, off at first</a></li>
+      <li><a href="#t-setups">Solaris setups, now on from the start</a></li>
       <li><a href="#t-sight">Picture check, off at first</a></li>
     </ul></div>
   </div>
@@ -608,22 +608,13 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
-  <h3 class="group">Off until you turn it on</h3>
-
   <div class="row" id="t-setups">
     <div><h4>Solaris setups</h4><p class="where">Built by SYNAPSE, not by the model</p></div>
     <div>
       <p>There are six ready-made setups. SYNAPSE builds one, reads the scene back, and lists what it
       made and what it checked.</p>
-      <ol class="steps">
-        <li><div><h5 class="t">Turn them on</h5>
-          <p>Add this line to <code>houdini.env</code>, in your Houdini preference folder. Then restart
-          Houdini.</p>
-          <span class="well">SYNAPSE_SCENE_RECIPES=1</span></div></li>
-        <li><div><h5 class="t">Ask for one</h5>
-          <p>Type it, as below. Or click <b>Build</b>, at the bottom of the panel, and fill in the
-          fields you care about.</p></div></li>
-      </ol>
+      <p>Type one, as below. Or click <b>Build</b>, at the bottom of the panel, and fill in the fields
+      you care about. A model can't start one by itself.</p>
       <dl class="terms">
         <dt>Light rig</dt><dd><code data-does="light_rig">light the chair</code></dd>
         <dt>Camera</dt><dd><code data-does="camera">add a 35mm camera</code></dd>
@@ -640,6 +631,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       The list is read from the scene, and it holds your own edits too.</p>
     </div>
   </div>
+
+  <h3 class="group">Off until you turn it on</h3>
 
   <div class="row" id="t-sight">
     <div><h4>Picture check</h4><p class="where">Compares the viewport</p></div>
@@ -758,14 +751,14 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
             <dt>Copy conversation</dt><dd>Copies the conversation as text.</dd>
             <dt>Local only</dt><dd>Sends project content only to a model checked as running on this computer.</dd>
             <dt>Revoke session model permissions</dt><dd>Takes back a permission you gave for the session.</dd>
-            <dt>Organise after each build</dt><dd><p>Off until you turn it on. When a task made nodes, it arranges them, colours them by
+            <dt>Organise after each build</dt><dd><p>On until you turn it off. When a task made nodes, it arranges those nodes only, colours them by
               department, boxes each department and adds a note with the start of your request.</p>
               <p>It is one undo step. The notes stay in your scene, and the model can read them.</p></dd>
             <dt>Build HDA&hellip;</dt><dd><p>Opens a form that asks the model for a digital asset. In the normal mode
               the model may not create asset files, so the request is refused.</p>
               <p>In Houdini, put the nodes in a subnetwork, then use
               <b>Assets &rarr; New Digital Asset From Selection</b>.</p></dd>
-            <dt>Build a Solaris setup&hellip;</dt><dd>Opens <a href="#t-setups">the setup list</a>. It is here only when the setups are on.</dd>
+            <dt>Build a Solaris setup&hellip;</dt><dd>Opens <a href="#t-setups">the setup list</a>.</dd>
             <dt>Saved lookdev suggestion&hellip;</dt><dd><p>Looks up a checked lookdev setup.</p>
               <p><b>Use in prompt</b> adds editable text to your draft. It does not send it.</p></dd>
             <dt>Selected network&hellip;</dt><dd>Inspects the nodes you have selected, and can suggest actions.</dd>
@@ -1020,7 +1013,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
   <div class="row">
     <div><h4>There is no Build button</h4></div>
-    <div><p>The Solaris setups are off. <a href="#t-setups">Turn them on</a>, then restart Houdini.</p></div>
+    <div><p>Someone switched the <a href="#t-setups">Solaris setups</a> off. Remove
+    <code>SYNAPSE_SCENE_RECIPES=0</code> from <code>houdini.env</code>, then restart Houdini.</p></div>
   </div>
   <div class="row">
     <div><h4>Ollama models are missing</h4></div>

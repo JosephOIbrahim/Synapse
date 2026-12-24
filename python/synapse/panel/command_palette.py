@@ -79,6 +79,9 @@ class PaletteEntry:
     context: Optional[str] = None  # two-axis (Mile 6): where they are
     # PNL-L3A: True when the PANEL answers this pick locally (no model turn).
     panel_answered: bool = False
+    # What a pick sends, whole. Empty: tool_palette builds it from the
+    # description. The description is cut to fit its row, so it can't be sent.
+    request: str = ""
 
 
 # ===================================================================
@@ -269,52 +272,101 @@ DROPPED_COMMANDS: dict[str, str] = {
 _cached_entries: Optional[list[PaletteEntry]] = None
 
 
-def _trigger_to_phrase(triggers, fallback: str) -> str:
-    """Turn a recipe's trigger REGEX into the sentence an artist would type.
+# 5.108: the rows for the saved recipes in routing/recipes. Nothing runs those
+# recipes any more: a pick sends the request to the model, in words. So a row
+# is worth showing only when what it asks for can be built in Houdini 22.0.508.
+# Titles used to be worked out from each recipe's trigger pattern, which gave
+# rows like "set up a threes-point lighting".
+RECIPE_TITLES: dict[str, str] = {
+    "scatter_copy": "Scatter copies onto geometry",
+    "solaris_scatter_instances": "Set dressing with instances",
+    "null_controller": "Null controller",
+    "color_correction_setup": "Color correction chain",
+    "vex_debug_wrangle": "Debug a wrangle",
+    "material_assign": "Assign a material",
+    "vex_noise_deformer": "Noise deformer",
+    "dome_light_environment": "Dome light with a texture",
+    "turntable_render": "Turntable",
+    "lookdev_scene": "Lookdev scene",
+    "render_preview": "Quick preview render",
+    "render_sequence": "Render a frame range",
+    "render_validate_frame": "Render a frame and check it",
+    "setup_render_farm": "Prepare render farm settings",
+    "spotlight_rig": "Spot light",
+    "distant_light_sun": "Sun light",
+    "area_light_panel": "Area light",
+    "mesh_light_emission": "Mesh light",
+    "safe_render": "Check, then render",
+    "render_progressively": "Render in three passes",
+    "pyro_source_setup": "Pyro source",
+    "vellum_cloth_sim": "Vellum cloth simulation",
+    "pyro_fire_sim": "Pyro fire simulation",
+    "vellum_wire_sim": "Vellum wire simulation",
+    "dop_network_setup": "DOP network",
+    "edit_transform": "Move a prim",
+    "file_cache": "Cache geometry to disk",
+    "multi_shot_render": "Render several shots",
+    "copernicus_procedural_texture": "Copernicus noise texture",
+    "copernicus_pixel_sort": "Copernicus pixel sort",
+    "copernicus_reaction_diffusion": "Copernicus reaction-diffusion",
+    "copernicus_growth": "Copernicus growth",
+    "copernicus_stylize": "Copernicus stylized look",
+    "copernicus_wetmap": "Copernicus wet map",
+    "copernicus_bake_textures": "Copernicus texture bake",
+    "copernicus_stamp_scatter": "Copernicus stamp scatter",
+    "copernicus_batch_process": "Cook several Copernicus nodes",
+    "camera_match_real": "Match a real camera",
+    "tops_parameter_sweep": "Sweep a parameter with TOPs",
+    "tops_quick_cook": "Cook a TOP node and check it",
+    "tops_diagnose_recipe": "Find out why a TOP node failed",
+    "resume_failed_tops_cook": "Cook failed TOP items again",
+    "tops_monitored_render": "Render a range with TOPs",
+}
+_STALE = "its saved recipe sets nodes or parameters Houdini 22.0.508 doesn't have"
+_SETUP = "'Build a Solaris setup' builds this without a model"
+_NO_HDA = "the panel doesn't let a model create asset files"
+#: Not on the list, and why. tests/test_palette_requests.py checks that every
+#: saved recipe is in one table or the other, and that no row left on the list
+#: rests on a node type or parameter 22.0.508 lacks.
+DROPPED_RECIPES: dict[str, str] = {
+    "render_turntable_production": _STALE,
+    "destruction_sequence": _STALE,
+    "camera_match_turntable": _STALE,
+    "multi_shot_composition": _STALE,
+    "terrain_environment": _STALE,
+    "rbd_destruction": _STALE,
+    "ocean_setup": _STALE,
+    "character_cloth_setup": _STALE,
+    "copernicus_render_comp": _STALE,
+    "lop_hda_scaffold": _STALE,
+    "karma_quality_hda": _STALE,
+    "hda_scaffold": _NO_HDA,
+    "hda_generate": _NO_HDA,
+    "three_point_lighting": _SETUP,
+    "camera_rig": _SETUP,
+    "karma_render_setup": _SETUP,
+    "material_quick_setup": _SETUP,
+    "sopimport_chain": _SETUP,
+    "verify_installation": "a check of SYNAPSE's own files, which Setup does",
+}
+_VERBS = frozenset("add apply assign batch-process configure cook create debug diagnose dirty "
+                   "generate render scatter set".split())
 
-    S3-F3. Registry recipes fire on a regex matched against free text, so the
-    capability was reachable and undiscoverable — nothing told you the words.
-    This recovers them:
 
-        ^scatter\\s+(?P<source>[\\w\\-./]+)\\s+(?:on(?:to)?|over)\\s+(?P<target>...)
-        -> "scatter <source> onto <target>"
+def _recipe_request(title: str, recipe) -> str:
+    """The whole sentence a saved recipe's row sends."""
+    says = " ".join((getattr(recipe, "description", "") or title).split())
+    if says.split()[0].lower() not in _VERBS:
+        says = "%s: %s" % (title, says)
+    if not says.endswith("."):
+        says += "."
+    if getattr(recipe, "parameters", None):
+        says += " Use what I have selected, and ask me for anything missing before you change the scene."
+    return says
 
-    Named groups become <placeholders> so the phrase reads as a template. If a
-    trigger cannot be reduced to something readable, the recipe NAME is used
-    rather than a mangled regex — an unreadable entry is worse than a plain one.
-    """
-    import re as _re
 
-    pat = None
-    if isinstance(triggers, (list, tuple)) and triggers:
-        pat = str(triggers[0])
-    elif isinstance(triggers, str):
-        pat = triggers
-    if not pat:
-        return fallback.replace("_", " ")
-
-    s = pat.lstrip("^").rstrip("$")
-    s = _re.sub(r"\(\?P<(\w+)>[^)]*\)", r"<\1>", s)     # named group -> <name>
-
-    # Reduce non-capturing groups INNERMOST-FIRST, taking the first alternative.
-    # (?:on(?:to)?|over) must become "onto", not "on:toover" - which is what a
-    # single outer pass produces, and what shipped in the first attempt at this.
-    for _ in range(6):
-        new = _re.sub(r"\(\?:([^()|]*)(?:\|[^()]*)?\)\??", r"\1", s)
-        if new == s:
-            break
-        s = new
-
-    s = s.replace("\\s+", " ").replace("\\s*", " ").replace("\\b", "")
-    s = s.replace("\\.", ".").replace("\\-", "-").replace("\\/", "/")
-    s = _re.sub(r"[\\\[\]{}+*?()|^$]", "", s)
-    s = _re.sub(r"\s{2,}", " ", s).strip()
-
-    # A phrase that still carries regex debris is not a phrase. A leftover ':'
-    # is the tell - it is what a half-reduced (?: leaves behind.
-    if not s or len(s) > 60 or ":" in s or any(c in s for c in "\\[]{}|"):
-        return fallback.replace("_", " ")
-    return s
+def _short(text: str) -> str:
+    return text[:77] + "..." if len(text) > 80 else text
 
 
 def _recipes_on() -> bool:
@@ -372,38 +424,31 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
                 # Truncate long descriptions
                 if len(desc) > 80:
                     desc = desc[:77] + "..."
+                request = "Build this network recipe — %s: %s" % (title, recipe_data.get("description", title))
                 entries.append(PaletteEntry(
-                    label=f"/recipes build {category_name} {recipe_name}",
-                    command=f"/recipes build {category_name} {recipe_name}",
+                    label=title,
+                    command=request,
                     category="recipe",
-                    description=f"{title} -- {desc}" if desc else title,
+                    description=desc or title,
+                    request=request,
                 ))
     except (ImportError, AttributeError):
         pass
 
-    # -- b2) Registry recipes from routing.recipes.RecipeRegistry ---------
-    # S3-F3: the palette showed 21 recipes from recipe_book while the registry
-    # holds 62. The other 41 were not unreachable - they fire on a TRIGGER
-    # REGEX matched against what the artist types. So the capability existed and
-    # nothing anywhere told you the words. Function without affordance.
-    #
-    # These entries surface the phrasing. The command is a readable template
-    # derived from the trigger, with named groups shown as <placeholders>, so
-    # the palette teaches the sentence rather than hiding it.
+    # -- b2) Saved recipes from routing.recipes ---------------------------
     try:
         from synapse.routing.recipes import RecipeRegistry
-        for rec in RecipeRegistry()._recipes:
-            phrase = _trigger_to_phrase(getattr(rec, "triggers", None),
-                                        getattr(rec, "name", "?"))
-            desc = (getattr(rec, "description", "") or "")
-            if len(desc) > 80:
-                desc = desc[:77] + "..."
-            cat = getattr(rec, "category", "") or ""
+        for rec in RecipeRegistry().recipes:
+            title = RECIPE_TITLES.get(rec.name)
+            if title is None:
+                continue
+            request = _recipe_request(title, rec)
             entries.append(PaletteEntry(
-                label=phrase,
-                command=phrase,
+                label=title,
+                command=request,
                 category="recipe",
-                description=f"{cat} -- {desc}" if cat and desc else (desc or cat),
+                description=_short(rec.description or title),
+                request=request,
             ))
     except (ImportError, AttributeError):
         pass
@@ -416,11 +461,13 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
             desc = recipe_data.get("description", "")
             if len(desc) > 80:
                 desc = desc[:77] + "..."
+            request = "Build this APEX rig — %s: %s" % (title, recipe_data.get("description", title))
             entries.append(PaletteEntry(
-                label=f"/apex build {recipe_name}",
-                command=f"/apex build {recipe_name}",
+                label=title,
+                command=request,
                 category="apex",
-                description=f"{title} -- {desc}" if desc else title,
+                description=desc or title,
+                request=request,
             ))
     except (ImportError, AttributeError):
         pass
@@ -433,12 +480,13 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
             if len(desc) > 80:
                 desc = desc[:77] + "..."
             category_tag = func_data.get("category", "")
-            label = f"/vex help {func_name}"
+            request = "Explain %s in VEX, with a short example." % func_name
             entries.append(PaletteEntry(
-                label=label,
-                command=label,
+                label=f"VEX {func_name}",
+                command=request,
                 category="vex",
                 description=f"[{category_tag}] {desc}" if category_tag else desc,
+                request=request,
             ))
     except (ImportError, AttributeError):
         pass

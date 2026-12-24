@@ -363,10 +363,13 @@ def test_side_doors_are_closed(extra):
     assert isinstance(surface.parse_call(surface.BUILD_TOOL, {"recipe": "camera", **extra}), Refusal)
 
 
-def test_recipes_are_off_unless_switched_on(monkeypatch):
+def test_recipes_are_on_from_the_first_start_and_a_model_still_cannot_start_one(monkeypatch):
     monkeypatch.delenv(surface.ENV_VAR, raising=False)
-    assert not surface.enabled()
-    for value, on in (("0", False), ("no", False), ("1", True), ("True", True), ("on", True)):
+    monkeypatch.delenv(surface.MODEL_ENV_VAR, raising=False)
+    assert surface.enabled() and not surface.by_model()
+    assert not surface.admitted({"recipe": "camera"})
+    for value, on in (("", True), ("1", True), ("on", True), ("0", False), ("Off", False), ("false", False),
+                      ("no", False)):
         monkeypatch.setenv(surface.ENV_VAR, value)
         assert surface.enabled() is on
 

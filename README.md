@@ -286,7 +286,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ### New in 5.107.0
 
-**Type it instead of clicking it.** A typed line now does what a button, form or menu does. Try "scene report", "cache the sim" or "fix the shader". Code reads the line, not the model. Setups such as "add a camera" need `SYNAPSE_SCENE_RECIPES=1` first; until then they go to the model. Anything risky asks first and needs a plain yes.
+**Type it instead of clicking it.** A typed line now does what a button, form or menu does. Try "scene report", "cache the sim" or "fix the shader". Code reads the line, not the model. Setups such as "add a camera" are built and checked by SYNAPSE itself. Anything risky asks first and needs a plain yes.
 
 **It reads every level.** Networks inside networks are read, locked assets included. With a material open, SYNAPSE sees its wiring and names faults such as a data map read as sRGB.
 

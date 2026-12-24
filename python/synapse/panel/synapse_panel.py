@@ -4338,8 +4338,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._open_recipes()
                 return True
             self._chat.append_system_message(
-                "Solaris setups are switched off. Set SYNAPSE_SCENE_RECIPES=1 before starting "
-                "Houdini to turn them on.")
+                "Solaris setups are switched off here: SYNAPSE_SCENE_RECIPES is set to 0. Remove "
+                "that and restart Houdini to turn them on.")
             return False
         if getattr(self, "_recipe_running", False):
             from synapse.panel import recipe_action
@@ -5010,8 +5010,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 logger.warning("Conversation did not follow the scene change: %s", exc)
 
     def _organise_after_turn(self):
-        """Colour, box and note the nodes this turn made, when the artist turned
-        that on (no model call). Never raises into the completion path."""
+        """Colour, box and note the nodes this turn made, unless the artist
+        turned that off (no model call). Never raises into the completion path."""
         try:
             from synapse.panel import settings as _pset
             if not _pset.organise_builds():

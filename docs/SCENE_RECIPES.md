@@ -2,9 +2,9 @@
 
 The artist picks a recipe from a list in the panel and fills in its fields. SYNAPSE checks the scene, builds the network, reads it back, and writes the closing message itself.
 
-**Status:** five of the six recipes build and undo in Houdini 22.0.508, run without its window. The list's own path, from its Build button's call to the receipt, passes there too. It was clicked through on screen as well: build, refusal, Pick, Use selected, Ctrl+Z, a short pane, and File > Quit with the panel open. The sixth, scatter copies, builds and undoes there without the window too, from a typed prompt; it has not been clicked through on screen. Off unless `SYNAPSE_SCENE_RECIPES=1`.
+**Status:** five of the six recipes build and undo in Houdini 22.0.508, run without its window. The list's own path, from its Build button's call to the receipt, passes there too. It was clicked through on screen as well: build, refusal, Pick, Use selected, Ctrl+Z, a short pane, and File > Quit with the panel open. The sixth, scatter copies, builds and undoes there without the window too, from a typed prompt; it has not been clicked through on screen. On from the first start since 5.108; `SYNAPSE_SCENE_RECIPES=0` turns the list and the receipts off.
 
-**Why a list.** The local model was to pick the recipe. It failed the [choosing test](../harness/choosing/README.md), and fell short again on practice cases after clearer wording: too few right, and it built setups nobody asked for. Letting a model start recipes needs `SYNAPSE_RECIPES_BY_MODEL=1` as well.
+**Why a list.** The local model was to pick the recipe. It failed the [choosing test](../harness/choosing/README.md), and fell short again on practice cases after clearer wording: too few right, and it built setups nobody asked for. Letting a model start recipes needs `SYNAPSE_RECIPES_BY_MODEL=1`.
 
 ## Who owns what
 

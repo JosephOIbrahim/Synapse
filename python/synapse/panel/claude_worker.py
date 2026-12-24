@@ -424,7 +424,7 @@ class ClaudeWorker(QThread):
         return offer(tools)
 
     def _turn_watch(self):
-        """This turn's recipe and receipt watch; None unless the switch is on."""
+        """This turn's recipe and receipt watch; None when setups are switched off."""
         from synapse.scene_recipes.surface import enabled
         if not enabled():
             return None

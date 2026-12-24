@@ -191,7 +191,7 @@ def _load_entries():
     try:
         from synapse.panel.command_palette import build_palette_entries
         for e in build_palette_entries():
-            send = (e.command if e.category == "command" else
+            send = (e.command if e.category == "command" else getattr(e, "request", "") or
                     (_CATEGORY_PREFIX.get(e.category, "") + (e.description or e.label)).strip())
             answered = bool(getattr(e, "panel_answered", False))
             if answered:

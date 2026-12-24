@@ -793,7 +793,8 @@ def _name_the_step(exc, step):
         return exc
     try:
         detail = exc.instanceMessage() if houdini else str(exc)
-    except Exception:  # noqa: BLE001 -- the wording is a bonus
+    except Exception as unreadable:  # noqa: BLE001 -- the wording is a bonus
+        logger.debug("Houdini's message could not be read: %s", unreadable)
         detail = str(exc)
     return SynapseUserError("The build stopped while %s: %s"
                             % (step, detail or type(exc).__name__))

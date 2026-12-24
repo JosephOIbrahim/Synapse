@@ -93,8 +93,8 @@ def test_a_refusal_writes_nothing_and_leaves_the_turn_open(hou):
     assert hou.state() == before
 
 
-def test_off_by_default(hou, monkeypatch):
-    monkeypatch.delenv("SYNAPSE_SCENE_RECIPES")
+def test_nothing_is_built_while_switched_off(hou, monkeypatch):
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "0")
     before = hou.state()
     with pytest.raises(Exception, match="overrides"):
         hou.call(recipe="camera", recipe_values={})

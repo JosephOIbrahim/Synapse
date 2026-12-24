@@ -184,11 +184,9 @@ def test_a_question_gets_no_receipt(panel):
     assert panel.shown == "It is a sphere."
 
 
-@pytest.mark.parametrize("value", [None, "", "0"])
+@pytest.mark.parametrize("value", ["0", "off"])
 def test_nothing_changes_when_the_switch_is_off(panel, monkeypatch, value):
-    monkeypatch.delenv("SYNAPSE_SCENE_RECIPES")
-    if value is not None:
-        monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", value)
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", value)
     monkeypatch.setattr(panel_turn, "_read_scene", lambda: pytest.fail("the scene was read"))
     panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})),
                ("end_turn", [{"type": "text", "text": "Added a null."}]))

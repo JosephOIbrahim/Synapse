@@ -272,7 +272,8 @@ def placed_here(node) -> bool:
         entry = _placed.get(_key(node))
         return (entry is not None and entry[0].path() == _key(node)
                 and entry[1] == node.sessionId())
-    except Exception:  # noqa: BLE001 -- the kept node is gone: not ours
+    except Exception as exc:  # noqa: BLE001 -- the kept node is gone: not ours
+        logger.debug("placed node could not be read: %s", exc)
         return False
 
 

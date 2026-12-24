@@ -809,7 +809,7 @@ class MemoryStore:
             try:
                 self.save()
             except Exception as e:
-                logger.debug("Full rewrite flush error: %s", e)     # _note_unsaved logged it
+                logger.debug("Full rewrite flush error: %s", e)     # _log_unsaved logged it
             return
 
         with self._append_lock:
@@ -824,12 +824,12 @@ class MemoryStore:
                     f.write("".join(lines))
                 self._note_saved()
             except Exception as e:
-                self._note_unsaved(e)
+                self._log_unsaved(e)
                 with self._write_lock:
                     # Prepend failed lines back (they're older than anything new)
                     self._write_buffer[0:0] = lines
 
-    def _note_unsaved(self, exc: Exception) -> None:
+    def _log_unsaved(self, exc: Exception) -> None:
         """Remember, and log once per cause, that memory is ahead of the disk."""
         reason = ("the last save did not reach the disk (%s: %s); it is kept in memory and "
                   "tried again at the next save and when Houdini closes" % (type(exc).__name__, exc))
@@ -1157,7 +1157,7 @@ class MemoryStore:
                     # The buffer is drained and every record is in _memories, so
                     # only a full rewrite can still land them.
                     self._needs_rewrite = True
-                    self._note_unsaved(exc)
+                    self._log_unsaved(exc)
                 raise
             self._note_saved()
 

@@ -2,7 +2,7 @@
 
 The artist picks a recipe from the panel's list. The local model failed the
 choosing test (harness/choosing/README.md), so it is offered recipes only when
-``SYNAPSE_RECIPES_BY_MODEL`` is set as well. The text for that, in the two
+``SYNAPSE_RECIPES_BY_MODEL`` is set. The text for that, in the two
 shapes the test compares, is written from ``library.FOR_MODEL``. Keep it short:
 the seat model has a 16k-token window.
 """
@@ -41,7 +41,8 @@ def _on(value: str) -> bool:
 
 
 def enabled() -> bool:
-    return _on(os.environ.get(ENV_VAR, ""))
+    """On unless the switch says off. The artist starts a setup; a model needs ``by_model``."""
+    return os.environ.get(ENV_VAR, "").strip().lower() not in ("0", "false", "off", "no")
 
 
 def by_model() -> bool:

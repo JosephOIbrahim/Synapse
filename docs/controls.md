@@ -16,7 +16,7 @@
 | Put nodes in a subnet | Select them, then type "put these in a subnet called legs". One undo step, no model call. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
 | Lay out my nodes | Select them, then Flow at the bottom of the panel. The arrow on the button sets top to bottom or left to right. Positions only, one undo step. |
-| Tidy each build | Organise after each build, in More. Off until you turn it on. It adds notes to your scene, and the model can read them. |
+| Tidy each build | On from the start. After a task makes nodes, SYNAPSE lines up those nodes only, as one undo step. It adds notes to your scene, and the model can read them. Turn it off with Organise after each build, in More. |
 | Read what a button does | Press and hold it. Holding does not click, except on Stop. |
 | Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
 | Get a written report on the scene | Send `/report`. It lists what is broken and where, and what was not read, and saves a page you can open or print. No model call; nothing in the scene changes. |

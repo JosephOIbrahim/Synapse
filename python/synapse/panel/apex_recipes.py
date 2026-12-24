@@ -57,9 +57,9 @@ APEX_RECIPES = {
         "prereqs": "A curve or skeleton input. If starting from scratch, a line SOP works.",
         "nodes": [
             {
-                "type": "bonegenerator",
+                "type": "skeleton",
                 "name": "skeleton1",
-                "parms": {"length": 5, "bones": 5},
+                "parms": {},
             },
             {
                 "type": "kinefx::rigdoctor",
@@ -76,9 +76,9 @@ APEX_RECIPES = {
             ["skeleton1", "rig_doctor1", 0],
             ["rig_doctor1", "fk_full1", 0],
         ],
-        "key_parms": ["length", "bones"],
+        "key_parms": [],
         "explanation": (
-            "Creates a skeleton using bonegenerator, validates it with kinefx::rigdoctor "
+            "Draws a skeleton in the skeleton node, validates it with kinefx::rigdoctor "
             "to ensure joint hierarchy and naming are correct, then applies a full "
             "FK setup via apex::buildfkgraph. The FK node generates rotation controls "
             "for each joint in the chain, allowing direct rotational animation. "
@@ -86,7 +86,7 @@ APEX_RECIPES = {
             "complex configurations."
         ),
         "workflow": [
-            "Create the network and set bone count/length on bonegenerator",
+            "Create the network and draw the joints in the skeleton node",
             "Check kinefx::rigdoctor output for warnings about skeleton issues",
             "Enter the APEX rig viewer to see FK controls",
             "Rotate individual joint controls to pose the chain",
@@ -189,7 +189,7 @@ APEX_RECIPES = {
             {
                 "type": "kinefx::blendtransforms",
                 "name": "blend1",
-                "parms": {"blend": 0.0},
+                "parms": {},
             },
         ],
         "connections": [
@@ -198,7 +198,7 @@ APEX_RECIPES = {
             ["fk_full1", "blend1", 0],
             ["ik_full1", "blend1", 1],
         ],
-        "key_parms": ["blend", "rootjoint", "tipjoint"],
+        "key_parms": ["rootjoint", "tipjoint"],
         "caveat": (
             "kinefx::twoboneik / kinefx::blendtransforms are Vop nodes that "
             "live INSIDE the APEX graph (apex.Graph.addNode) -- not "
@@ -243,7 +243,7 @@ APEX_RECIPES = {
         ),
         "nodes": [
             {
-                "type": "bonegenerator",
+                "type": "skeleton",
                 "name": "skeleton1",
                 "parms": {},
             },
@@ -362,7 +362,7 @@ APEX_RECIPES = {
             {
                 "type": "apex::configurecontrols",
                 "name": "control_shapes1",
-                "parms": {"shape": "circle"},
+                "parms": {},
             },
             {
                 "type": "apex::buildfkgraph",
@@ -374,7 +374,7 @@ APEX_RECIPES = {
             ["skeleton1", "control_shapes1", 0],
             ["control_shapes1", "fk_full1", 0],
         ],
-        "key_parms": ["shape", "scale", "color"],
+        "key_parms": ["controls"],
         "caveat": (
             "apex::configurecontrols is catalog-verified; role-fit for shape "
             "assignment UNVERIFIED"

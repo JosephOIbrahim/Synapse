@@ -117,23 +117,23 @@ def test_a_write_failure_is_reported():
     assert "partly tidied" in out[0]["reason"]
 
 
-def test_the_setting_is_off_until_the_artist_turns_it_on(tmp_path):
+def test_the_setting_is_on_until_the_artist_turns_it_off(tmp_path):
     path = tmp_path / "s.json"
-    assert pset.ORGANISE_BUILDS_DEFAULT is False
-    assert pset.organise_builds(pset.load_settings(path)) is False
-    path.write_text('{"organise_builds": "yes"}')
-    assert pset.organise_builds(pset.load_settings(path)) is False
-    st = pset.load_settings(path)
-    st["organise_builds"] = True
-    assert pset.save_settings(st, path)
+    assert pset.ORGANISE_BUILDS_DEFAULT is True
     assert pset.organise_builds(pset.load_settings(path)) is True
+    path.write_text('{"organise_builds": "no"}')
+    assert pset.organise_builds(pset.load_settings(path)) is True
+    st = pset.load_settings(path)
+    st["organise_builds"] = False
+    assert pset.save_settings(st, path)
+    assert pset.organise_builds(pset.load_settings(path)) is False
 
 
 def test_the_one_constant_reaches_an_artist_who_never_chose(tmp_path, monkeypatch):
     path = tmp_path / "s.json"
     assert pset.save_settings(pset.load_settings(path), path)      # an unrelated save
-    monkeypatch.setattr(pset, "ORGANISE_BUILDS_DEFAULT", True)
-    assert pset.organise_builds(pset.load_settings(path)) is True
+    monkeypatch.setattr(pset, "ORGANISE_BUILDS_DEFAULT", False)
+    assert pset.organise_builds(pset.load_settings(path)) is False
 
 
 def test_the_panel_runs_nothing_while_the_setting_is_off():
@@ -167,7 +167,7 @@ def test_the_panel_says_a_partial_pass_and_survives_any_error():
     assert len(posted) == 1
 
 
-def test_overflow_switch_is_unchecked_says_what_it_does_and_persists(tmp_path, monkeypatch):
+def test_overflow_switch_is_checked_says_what_it_does_and_persists(tmp_path, monkeypatch):
     pytest.importorskip("PySide6.QtWidgets")
     from PySide6 import QtWidgets
     monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "panel_settings.json"))
@@ -181,14 +181,14 @@ def test_overflow_switch_is_unchecked_says_what_it_does_and_persists(tmp_path, m
         return act
     try:
         act = action()
-        assert act.isCheckable() and not act.isChecked()
+        assert act.isCheckable() and act.isChecked()
         assert "notes with your request" in act.text()
         for said in ("colour them by department", "box each department", "start of your request",
                      "One undo step", "the model can read them"):
             assert said in act.toolTip()
-        act.setChecked(True)
-        assert pset.organise_builds() is True
-        assert action().isChecked()
+        act.setChecked(False)
+        assert pset.organise_builds() is False
+        assert not action().isChecked()
     finally:
         p.close()
         app.processEvents()

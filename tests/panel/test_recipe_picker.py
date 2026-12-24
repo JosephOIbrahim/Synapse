@@ -164,7 +164,7 @@ def test_the_model_is_not_offered_recipes_unless_asked(scene, monkeypatch):
 
 
 def test_the_list_is_absent_while_the_switch_is_off(make_panel, monkeypatch):  # noqa: F811
-    monkeypatch.delenv("SYNAPSE_SCENE_RECIPES", raising=False)
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "0")
     panel = make_panel()
     assert panel._build_btn is None
     assert not any("Solaris setup" in a.text() for a in panel._build_overflow_menu().actions())
@@ -286,7 +286,7 @@ def test_save_as_during_a_build_keeps_the_receipt(make_panel, scene, tmp_path): 
 
 
 def test_build_typed_with_setups_off_is_answered_here(make_panel, monkeypatch):  # noqa: F811
-    monkeypatch.delenv("SYNAPSE_SCENE_RECIPES", raising=False)
+    monkeypatch.setenv("SYNAPSE_SCENE_RECIPES", "0")
     panel = make_panel()
     assert panel._send("/build") is False and panel._worker is None
-    assert "SYNAPSE_SCENE_RECIPES=1" in panel._chat.toPlainText()
+    assert "SYNAPSE_SCENE_RECIPES is set to 0" in panel._chat.toPlainText()
