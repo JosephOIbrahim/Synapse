@@ -264,6 +264,8 @@ def _run_all():
                         # A fresh Wedge TOP has no attribute rows, so name1/values1/... only
                         # exist once the multiparm has one instance, as the recipe makes it.
                         R.set_parm(node, "wedgeattributes", 1)
+                        # floatvalue1_1 is a row of the nested values1 list (22.0.508).
+                        R.set_parm(node, "values1", 1)
                     parms = [_parm_record(p) for p in node.parms()]
                     names = {p["name"] for p in parms}
                     tuples = {pt.name() for pt in node.parmTuples()}
