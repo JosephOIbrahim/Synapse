@@ -707,3 +707,16 @@ def test_every_houdini_name_used_is_in_the_508_symbol_table():
 def test_artist_text_is_plain():
     source = (REPO / "python/synapse/sims/cache_control.py").read_text(encoding="utf-8")
     assert "\u2014" not in source and "\u2013" not in source
+
+
+def test_a_cache_that_ended_is_news_until_somebody_is_told(scene):
+    hou, _cache = scene
+    assert not C.news() and C.writing() == ()
+    C.start(PATH, True, hou_module=hou)
+    C.status(PATH)
+    assert C.news() and C.writing() == (PATH,)
+    _write(hou, 1)
+    _finish(hou, "CookedSuccess")
+    assert C.writing() == () and C.news()                      # looking is not telling
+    C.status()
+    assert not C.news()

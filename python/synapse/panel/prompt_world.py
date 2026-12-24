@@ -91,7 +91,7 @@ def _faults(hou, nodes, selection) -> dict:
 
 def _caches():
     from synapse.sims import cache_control
-    return tuple(job["node"] for job in cache_control.status().get("jobs", ()) if job["state"] == "running")
+    return cache_control.writing(), cache_control.news()
 
 
 def _saved() -> dict:
@@ -113,7 +113,7 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
     models = models or {}
     if hou is None:
         return World(read=False, recipes=recipes, models=models)
-    whole, nodes, prims, selection, bound, faults, caches, running = True, [], (), (), {}, {}, (), ()
+    whole, nodes, prims, selection, bound, faults, caches, running, news = True, [], (), (), {}, {}, (), (), False
     try:
         nodes, whole = _nodes(hou)
         selection = tuple(n.path() for n in hou.selectedNodes())
@@ -131,7 +131,7 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
     try:
         from synapse.sims.cache_job import is_file_cache
         caches = tuple(n.path() for n in nodes if is_file_cache(n))
-        running = _caches()
+        running, news = _caches()
     except Exception:  # noqa: BLE001
         logger.warning("caches not read for a prompt", exc_info=True)
     if _FAULT_WORDS.search(line):
@@ -152,4 +152,4 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
         tuple(p.path for p in prims if p.type == "Camera"),
         tuple(p.path for p in prims if p.type.endswith("Light")), bound,
         any(p.type in ("RenderSettings", "KarmaRenderSettings") for p in prims),
-        caches, running, faults, whole, recipes, saved, models)
+        caches, running, faults, whole, recipes, saved, models, news)

@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands, evidence, loose, saved, seen, words
+from . import commands, evidence, loose, saved, seen, subnet, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -169,6 +169,12 @@ _PROGRESS = re.compile(
     r"\bhow (?:far|long|much|many|is|are|'s)\b|\bhow's\b|\b(?:progress|status|percent|eta|remaining|left)\b|"
     r"\b(?:is|are|has|did)\b.*\b(?:done|finished|finish|complete|running|going|writing|through)\b|\bstill (?:going|running|writing|caching)\b|"
     r"\b(?:done|finished) (?:yet|caching)\b|\bwhere (?:is|are|'s)\b|\bcheck (?:on )?|\bwhat frame\b")
+#: No cache is named. It means the cache only while there is something to tell about one.
+_HOW_IS_IT = re.compile(
+    r"how(?:'s| is|s) (?:it|that|this|everything|things) (?:going|coming(?: along| on)?|doing|looking|progressing)(?: so far)?|how(?:'s| is|s) it|"
+    r"how are (?:we|things) (?:doing|going|looking)|how far(?: along)?(?: (?:is it|are we|did it get|has it got(?:ten)?))?|"
+    r"(?:is (?:it|that|this)|are we) (?:done|finished|ready|there|still (?:going|running|writing))(?: yet)?|(?:has|did) it finish(?:ed)?(?: yet)?|"
+    r"(?:done|finished) yet|(?:any |what's the |show (?:me )?(?:the )?)?(?:progress|status|eta)|how (?:long|much|many)(?: \w+)?(?: is| are)? (?:left|to go|remaining)")
 _MAKES_ONE = re.compile(r"\b(?:make|animate|smooth|change|fix|add|create|build|delete|remove|slow|speed|save|keyframe|edit|"
                         r"adjust|shorten|extend|write|clear|turn off|mute|quiet|hide|close|rename|move|start a|new)\b")
 
@@ -866,6 +872,11 @@ def _read(line: str, world: World) -> Reading:
     if kept:
         action, values, asks, options = kept
         return Reading(ACT if ACTIONS[action].risk == LOOK else ASK, action, values, asks, options)
+    nodes = subnet.read(line, world) if world.read else None
+    if nodes is not None:
+        return Reading(ACT, "subnet", nodes)
+    if (world.running or world.cache_news) and _HOW_IS_IT.fullmatch(commands.plain(line)):
+        return Reading(ACT, "cache_status")
     sight = seen.read(line)
     if sight:
         action, values = sight
@@ -1043,7 +1054,8 @@ def might(line: str) -> bool:
     """Whether reading the scene for this line could matter. Cheap, and errs to yes."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or seen.MIGHT.search(low) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

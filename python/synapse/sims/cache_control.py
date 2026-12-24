@@ -120,6 +120,7 @@ def _running(path: str) -> Optional[J.CacheJob]:
 def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
     state, done, total, where = job.poll(), job.written(), job.expected, job.plan.shown_folder
     count = f"{done} of {total} frames"
+    job.told = job.told or state != "running"
     says = {
         "running": f"{job.node_path} is caching: {count} written to {where}.",
         "complete": f"{job.node_path} is cached: {count} in {where}. "
@@ -204,6 +205,16 @@ def status(node_path: Optional[str] = None, *, hou_module=None) -> Dict[str, Any
     jobs = [_job_reply(job) for job in _JOBS.values()]
     active = any(j["state"] == "running" for j in jobs)
     return _reply("running" if active else "idle", "\n".join(j["says"] for j in jobs), jobs=jobs)
+
+
+def writing() -> tuple:
+    """The nodes whose cache is being written now."""
+    return tuple(job.node_path for job in _JOBS.values() if job.poll() == "running")
+
+
+def news() -> bool:
+    """A cache is being written, or one has ended and no reply has said so yet."""
+    return any(job.poll() == "running" or not job.told for job in _JOBS.values())
 
 
 def stop(node_path: str, *, hou_module=None) -> Dict[str, Any]:

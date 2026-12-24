@@ -25,6 +25,7 @@ class World:
     recipes: bool = True                        # the setups are switched on
     saved: Mapping[str, tuple[str, int]] = field(default_factory=dict)     # saved network -> (id, newest version)
     models: Mapping[str, tuple[str, str]] = field(default_factory=dict)    # name shown -> (provider, id)
+    cache_news: bool = False                    # one is writing, or ended and nobody was told
 
     @property
     def on_stage(self) -> bool:

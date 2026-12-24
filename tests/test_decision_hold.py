@@ -191,6 +191,48 @@ def test_no_changes_nothing(asked):
     assert asked.calls == []
 
 
+REFUSED = "I can't set the exposure on key to 5: a saved decision keeps it at 3. Let me know to override the decision."
+
+
+def test_the_same_request_after_a_no_asks_again(asked, bridge):
+    from synapse.panel import prompt_drive
+    line = "set the exposure on /stage/key to 5"
+    asked._last_request_text = line
+    prompt_drive.hold(asked, {"tool": "houdini_set_parm", "input": {"node": KEY, "parm": "exposure", "value": 5},
+                              "found": [{**FOUND, "op": "set_parm"}], "more": 0})
+    asked._send("it's fine as it is")
+    assert asked._send(line + ".") is True
+    assert asked.calls == [] and "Change it anyway?" in asked.said[-1]
+    asked._send("yes")
+    assert asked.calls == [("houdini_set_parm", {"node": KEY, "parm": "exposure", "value": 5})]
+
+
+def test_a_yes_to_a_reply_about_the_held_change_asks_and_does_not_run_it(asked, bridge):
+    asked._send("no")
+    asked._messages[:] = [{"role": "user", "content": "brighter key"}, {"role": "assistant", "content": REFUSED}]
+    asked._send("yes, override it")
+    assert asked.calls == [] and "Change it anyway?" in asked.said[-1]
+    asked._send("yes")
+    assert len(asked.calls) == 1
+    asked._send("yes")
+    assert len(asked.calls) == 1
+
+
+def test_a_yes_about_something_else_does_not_bring_the_held_change_back(asked, bridge):
+    asked._send("no")
+    asked._messages[:] = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "The dome light is on."}]
+    asked._send("yes")
+    assert asked.calls == [] and "Nothing is waiting" in asked.said[-1]
+
+
+def test_a_decision_that_no_longer_stands_is_not_asked_about(asked, bridge, monkeypatch):
+    asked._send("no")
+    monkeypatch.setattr(bridge, "LINKS", {})
+    asked._messages[:] = [{"role": "user", "content": "x"}, {"role": "assistant", "content": REFUSED}]
+    asked._send("yes")
+    assert asked.calls == [] and "Change it anyway?" not in asked.said[-1]
+
+
 def test_a_failed_change_is_not_called_done(asked):
     asked._held_tool_call = lambda tool, given: (None, "The node is locked.")
     asked._send("yes")

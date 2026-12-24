@@ -287,7 +287,7 @@ def test_every_action_is_wired(panel):
     elsewhere = {"scene_report", "spatial_read", "local_only", "pick_model", "repair_shader", "build_hda",
                  "cache_start", "cache_stop", "cache_mode", "cache_status",
                  "render", "render_start", "render_cancel", "render_status",
-                 "network_find", "network_save", "network_insert", "held_edit", "sight_on"}
+                 "network_find", "network_save", "network_insert", "held_edit", "sight_on", "subnet"}
     recipes = {a.id for a in ACTIONS.values() if a.recipe}
     assert set(ACTIONS) == elsewhere | recipes | set(prompt_drive._DO)
 
@@ -433,3 +433,46 @@ def test_the_last_turns_receipt_does_not_stay_under_a_new_line(panel, line):
     assert "no changes this turn" in panel._receipt_stamp.text() and not panel._turn_receipt.isHidden()
     panel._send(line)
     assert panel._turn_receipt.isHidden() and not panel._receipt_stamp.text()
+
+
+# -- nodes into a subnet -------------------------------------------------------------------
+
+@pytest.fixture
+def props(panel, monkeypatch):
+    from dataclasses import replace
+    panel.world = replace(STAGE, network="/obj/props", selection=("/obj/props/a", "/obj/props/b"))
+    panel.calls, panel.result = [], ({"subnet": "/obj/props/legs", "contains": ["a", "b"], "wires_checked": 3}, None)
+    panel._subnet_call = lambda given: panel.calls.append(given) or panel.result
+    panel._spatial_launch = lambda work: work()
+    panel._spatial_run_on_main = lambda fn: fn()
+    monkeypatch.setattr(panel, "_show_turn_receipt", lambda *a, **k: None)
+    return panel
+
+
+def test_the_selected_nodes_go_into_a_subnet_without_the_model(props):
+    assert props._send("put these in a subnet called legs") is True
+    assert props.calls == [{"parent": "/obj/props", "type": "subnet", "name": "legs",
+                            "contents": ["/obj/props/a", "/obj/props/b"]}]
+    assert "Put 2 nodes in /obj/props/legs, as one undo step: a, b. Every wire" in props.said[-1]
+    assert [m["role"] for m in props._messages] == ["user", "assistant"]        # the model hears of it
+
+
+def test_a_subnet_with_nothing_selected_a_refusal_and_a_lost_wire_all_say_so(props):
+    from dataclasses import replace
+    from synapse.panel import prompt_drive
+    props.result = (None, "Nothing was changed. The name 'legs' is taken in /obj/props; pick another.")
+    props._send("put these in a subnet called legs")
+    assert props.said[-1].startswith("The subnet was not made.") and "is taken" in props.said[-1]
+    props.result = ({"subnet": "/obj/props/s", "contains": ["a"], "wire_errors": ["/obj/props/a to /obj/props/c input 0"]}, None)
+    props._send("put these in a subnet")
+    assert "no longer arrive: /obj/props/a to /obj/props/c input 0" in props.said[-1]
+    props.world = replace(props.world, selection=())
+    props._send("put these in a subnet")
+    assert props.said[-1] == prompt_drive.NO_SELECTION and len(props.calls) == 2
+
+
+def test_a_yes_to_an_offer_is_for_the_model(panel):
+    panel._messages[:] = [{"role": "user", "content": "x"},
+                          {"role": "assistant", "content": "I can lower it. Let me know if you want that."}]
+    panel._send("yes")
+    assert panel.said == [NO_MODEL]

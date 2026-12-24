@@ -25,6 +25,11 @@ _YOURS = re.compile(
     r"(?:(?:currently|now|already)\s+)?(?:has|contains|holds|uses|is|includes)\b"
     r"|\bthere(?:'s| is| are)\s+(?:currently\s+)?(?:\w+\s+){1,4}(?:in|on)\s+(?:your|the current|this)\s+"
     r"(?:scene|stage|network)\b", re.I)
+#: "Nothing is wrong with /obj/box" is a finding, and only a look can give it.
+_ALL_CLEAR = re.compile(
+    r"\b(?:don't|do not|didn't|did not) (?:see|find|spot|detect) (?:anything|any (?:\w+ )?(?:errors?|warnings?|problems?|issues?|faults?)|a problem)\b|"
+    r"\b(?:nothing|no (?:\w+ )?(?:errors?|warnings?|problems?|issues?|faults?))\b.*\b(?:wrong|broken|flagged|on|with|in|for)\b|"
+    r"\blooks? (?:fine|good|ok|okay|healthy|correct|normal)\b", re.I)
 # How to do it, or how Houdini works, or that it does not know.
 _NOT_A_FACT = re.compile(
     r"^\W*(?:\d+[.)]\s*)?(?:go|open|select|set|create|add|use|check|look|click|press|connect|make|try|"
@@ -42,9 +47,13 @@ def states_unread_facts(reply: str, scene_lines: str = "") -> bool:
     for sentence in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")):
         sentence = sentence.strip()
         if (not sentence or sentence.endswith("?") or _HYPOTHETICAL.search(sentence)
-                or _NOT_A_FACT.search(sentence) or _OFFER.search(sentence)):
+                or _OFFER.search(sentence)):
             continue
         paths = _PATH.findall(sentence)
+        if paths and _ALL_CLEAR.search(sentence):
+            return True
+        if _NOT_A_FACT.search(sentence):
+            continue
         rest = _PATH.sub(" ", sentence)
         if paths and set(paths) <= known and set(_NUMBER.findall(rest)) <= numbers and re.search(
                 r"\b(?:selected|selection|current (?:network|node)|viewing|open|(?:LOP|SOP|object) network|you(?:'re| are) (?:in|at|inside))\b",

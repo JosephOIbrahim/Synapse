@@ -1,4 +1,5 @@
 """Typed lines, read by code: the practice files, and what a yes may start. No Qt, no hou."""
+from dataclasses import replace
 import importlib.util
 import json
 from collections import Counter
@@ -399,3 +400,47 @@ def test_a_question_a_label_does_not_answer_goes_to_the_model(line):
 def test_a_question_it_does_answer_still_opens_it(line, action):
     got = reader.read(line, World((), selection=("/obj/props/normal1",)))
     assert (got.route, got.action) == (reader.ACT, action)
+
+
+# -- nodes into a subnet, and "how is it going" -------------------------------------------
+
+PROPS = World((*(Known("/obj/props/" + n, "x", "node") for n in ("box1", "Normal1", "copy1")),
+               Known("/obj/other/box1", "x", "node")),
+              "/obj/props", selection=("/obj/props/box1", "/obj/props/Normal1"))
+
+
+@pytest.mark.parametrize("line, name", [
+    ("put these in a subnet", None),
+    ("Put these nodes into a subnet called LegRig please", "LegRig"),
+    ("can you collapse the selected nodes to a subnetwork?", None),
+    ("group these three nodes in a new subnet named legs", "legs"),
+    ("make a subnet from the selection", None),
+    ("make these a subnet", None),
+    ("wrap this in a subnet and call it wheel", "wheel"),
+    ("put box1 and normal1 in a subnet", None),
+])
+def test_putting_nodes_in_a_subnet_needs_no_model(line, name):
+    got = reader.read(line, PROPS)
+    assert reader.might(line) and (got.route, got.action) == (reader.ACT, "subnet")
+    assert got.values["nodes"] == PROPS.selection and got.values.get("name") == name
+
+
+@pytest.mark.parametrize("line", [
+    "put box1 and chair9 in a subnet", "create a subnet", "don't put these in a subnet",
+    "how do i put these in a subnet?", "why are these in a subnet?", "put these in a subnet and lay it out",
+    "put these in subnet1", "put a box and a sphere in a subnet", "add a sphere to the subnet",
+    "what's in this subnet?", "move these out of the subnet", "make a subnet for the lights",
+])
+def test_other_lines_about_a_subnet_go_to_the_model(line):
+    assert reader.read(line, PROPS).route == reader.PASS
+
+
+@pytest.mark.parametrize("line", ["how's it going?", "how is it going", "is it done yet?", "how far along is it?", "progress?"])
+def test_how_it_is_going_is_the_cache_only_while_there_is_news(line):
+    writing = replace(PROPS, caches=("/obj/props/copy1",), running=("/obj/props/copy1",), cache_news=True)
+    ended = replace(writing, running=())
+    for world in (writing, ended):
+        got = reader.read(line, world)
+        assert reader.might(line) and (got.route, got.action) == (reader.ACT, "cache_status")
+    assert reader.read(line, replace(ended, cache_news=False)).route == reader.PASS
+    assert reader.read("how's it going with the lighting?", writing).route == reader.PASS

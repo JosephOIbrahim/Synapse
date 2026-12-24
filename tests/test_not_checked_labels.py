@@ -19,6 +19,9 @@ SCENE = "Current network: /stage; Selected: /stage/key; Frame: 12"
     "/stage/key is at frame 12 with exposure 4.",
     "The light in /stage/key is red.",
     "The current color of /stage/key is red.",
+    "I don't see anything wrong with `/obj/props/normal1` right now.",
+    "There are no errors on /stage/key.",
+    "/stage/key looks fine to me.",
 ])
 def test_a_scene_fact_is_found(reply):
     assert states_unread_facts(reply, SCENE)
@@ -41,6 +44,8 @@ def test_a_scene_fact_is_found(reply):
     "Your scene has /stage/key selected.",
     "The node is the render node (e.g., /stage/render1) at the end of the chain.",
     "This setup is a common three-point rig.",
+    "I don't see anything wrong with that plan.",
+    "If there are no errors on /stage/key, render it.",
 ])
 def test_help_and_small_talk_are_left_alone(reply):
     assert not states_unread_facts(reply, SCENE)

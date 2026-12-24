@@ -292,6 +292,7 @@ class CacheJob:
         self._copy: Optional[str] = None
         self._t0 = 0.0
         self.stopping = False
+        self.told = False                       # its ending was said (cache_control.news)
         self._settling: Optional[float] = None
 
     # -- start

@@ -23,6 +23,7 @@ from synapse.prompts.world import World
 logger = logging.getLogger(__name__)
 
 IDLE = "Nothing is running."
+NO_SELECTION = "Nothing is selected in Houdini, so no subnet was made. Select the nodes to put in it, then ask again."
 MOVED = "The scene file changed, so the last question was dropped. Nothing was changed."
 NO_HDA = ("SYNAPSE's panel rules don't let a model create asset files, so it can't build the HDA for you. "
           "In Houdini, put the nodes in a subnetwork, then use Assets > New Digital Asset From Selection.")
@@ -71,7 +72,39 @@ def hold(panel, call: dict) -> None:
     """A model's change that goes against a saved decision: ask the artist (decision_hold)."""
     from synapse.panel import decision_hold
     line = getattr(panel, "_last_request_text", "") or "the change"
+    panel._prompt_declined = None
     ask(panel, Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"]))
+
+
+#: Said after a no. It only brings the question back, so it may be read widely.
+_AFTER_ALL = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|y|ok|okay|sure|please|then|just|now|actually|go|go ahead|do it|do that|confirm|proceed|anyway|"
+                        r"override(?: it| that| the decision)?|(?:change|set) it)\W*)+", re.I)
+
+
+def _held_again(panel, line: str) -> "Question | None":
+    """The held change the artist said no to, when this line asks for it after all: the same
+    request again, or a yes to a reply about it. The model tends to answer that one itself."""
+    old = getattr(panel, "_prompt_declined", None)
+    if not old:
+        return None
+    from synapse.panel import decision_hold
+    from synapse.prompts import words
+    own = str(old["input"].get("node", "")).rsplit("/", 1)[-1].lower()
+
+    def low(text):
+        return words.norm(text).lower().strip(" .!?")
+    if low(line) == low(old["line"]):
+        asked = bool(own) and own in low(line)          # "make this brighter" may mean another node by now
+    else:
+        said = _last_reply(panel).lower()
+        asked = bool(_AFTER_ALL.fullmatch(line)) and (own in said or "decision" in said or "overrid" in said)
+    if not asked:
+        return None
+    found = decision_hold.conflicts(old["tool"], old["input"])
+    if not found:                                       # the decision changed, so nothing stands against it
+        panel._prompt_declined = None
+        return None
+    return Question("held_edit", {**old, "found": found}, line=old["line"])
 
 
 def _heard(panel, line: str) -> None:
@@ -111,14 +144,24 @@ def early(panel, line: str, running) -> "bool | None":
 
 # -- when nothing is running ------------------------------------------------------------
 
-def _model_asked(panel) -> bool:
+#: "Let me know if you want it anyway" is a question too, whatever it ends in.
+_OFFERS = re.compile(r"\b(?:let me know|say (?:yes|so|the word)|(?:type|reply|answer) yes|just (?:say|ask)|(?:do|did|would) you (?:want|like)|"
+                     r"if you(?:'d| would)? (?:like|want|prefer)|shall i|should i|tell me (?:if|to|and|when))\b", re.I)
+
+
+def _last_reply(panel) -> str:
     last = (getattr(panel, "_messages", None) or [{}])[-1]
     content = last.get("content")
     if isinstance(content, list):
         from synapse.panel.history_view import ENDING_KEY  # a receipt is not the model's words
         content = " ".join(str(b.get("text", "")) for b in content
                            if isinstance(b, dict) and ENDING_KEY not in b)
-    return last.get("role") == "assistant" and str(content or "").rstrip(" *_)\"'").endswith("?")
+    return str(content or "") if last.get("role") == "assistant" else ""
+
+
+def _model_asked(panel) -> bool:
+    text = _last_reply(panel).rstrip(" *_)\"'")
+    return text.endswith("?") or bool(_OFFERS.search(text[-240:].replace("\u2019", "'")))
 
 
 def _models(panel) -> dict:
@@ -143,12 +186,21 @@ def take(panel, line: str) -> "bool | None":
     if conversation.waiting is not None and panel._prompt_hip != _hip():
         conversation.drop()
         say(panel, MOVED)
+    if panel._prompt_hip != _hip():
+        panel._prompt_declined = None
     waiting = conversation.waiting
     if waiting is None and commands.is_stop(line):
         return _stop_idle(panel, line)
+    again = _held_again(panel, line) if waiting is None else None
+    if again is not None:
+        panel._hide_turn_receipt()
+        _heard(panel, line)
+        return _show(panel, again)
     if waiting is None and not reader.might(line) and not bare_answer(line):
         return None
     step = conversation.take(line, _world(panel, line), model_asked=_model_asked(panel))
+    if step.dropped is not None and step.dropped.action == "held_edit":
+        panel._prompt_declined = dict(step.dropped.values)
     if step.kind not in (RUN, SHOW, SAY):
         if step.dropped is not None:
             say(panel, T.set_aside(step.dropped))
@@ -427,6 +479,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return _cache(panel, action, values)
     if action == "held_edit":
         return held(panel, values)
+    if action == "subnet":
+        return subnet(panel, values, line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
@@ -531,6 +585,7 @@ def repair(panel, node: str, line: str) -> bool:
 def held(panel, values: dict) -> bool:
     """The very call the question was about, after the artist's yes."""
     tool, given = values["tool"], dict(values["input"])
+    panel._prompt_declined = None
 
     def words(result, error):
         if error:
@@ -549,9 +604,40 @@ def held(panel, values: dict) -> bool:
                  {where: [given.get("node", "")]})
 
 
-def _edit(panel, call, words, line: str, touched: dict) -> bool:
+def subnet(panel, values: dict, line: str) -> bool:
+    """Put the selected or named nodes in a new subnet. The model has the same tool and doesn't always use it."""
+    nodes = list(values.get("nodes") or ())
+    if not nodes:
+        say(panel, NO_SELECTION)
+        return True
+    given = {"parent": nodes[0].rpartition("/")[0] or "/", "type": "subnet", "contents": nodes}
+    if values.get("name"):
+        given["name"] = values["name"]
+
+    def words(result, error):
+        made = result.get("subnet") if isinstance(result, dict) else None
+        if error or not made:
+            return "", "The subnet was not made. %s" % (error or "SYNAPSE could not confirm it. Look at the network.")
+        inside = result.get("contains") or ()
+        text = "Put %d node%s in %s, as one undo step: %s." % (len(inside), "" if len(inside) == 1 else "s", made, ", ".join(inside))
+        lost = result.get("wire_errors") or ()
+        if lost:
+            text += "\n\n**Check the wires.** These no longer arrive: %s. One Ctrl+Z in Houdini puts the network back." % "; ".join(lost)
+        elif result.get("note"):
+            text += "\n\n%s" % result["note"]
+        elif result.get("wires_checked"):
+            text += " Every wire still arrives where it did."
+        if result.get("display_kept") is False:
+            text += "\n\nThe display flag did not move to the subnet. Set it by hand."
+        return text, ""
+    call = getattr(panel, "_subnet_call", None) or (lambda given: _call_tool("houdini_create_node", given))
+    return _edit(panel, lambda: call(given), words, line, lambda result: {"added": [result["subnet"]]} if result.get("subnet") else None)
+
+
+def _edit(panel, call, words, line: str, touched) -> bool:
     """One tool call off the Qt thread, with the panel's receipt. ``words`` gives what to say
-    from ``(result, error)``: a reply to keep in the history, or a refusal."""
+    from ``(result, error)``: a reply to keep in the history, or a refusal. ``touched`` is the
+    nodes it changes, or a function that reads them from the result."""
     from synapse.panel import look, recipe_action, turn_revert
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
@@ -576,7 +662,7 @@ def _edit(panel, call, words, line: str, touched: dict) -> bool:
 
     def work():
         try:
-            result, error, picture = look.around(call, lambda result: touched)
+            result, error, picture = look.around(call, touched if callable(touched) else lambda result: touched)
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("a prompted edit raised")
             result, error, picture = None, "%s: %s" % (type(exc).__name__, exc), ""
