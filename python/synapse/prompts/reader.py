@@ -60,7 +60,7 @@ _ASKS = re.compile(
     r"(?:what|what's|whats|which|how|how's|why|who|who's|whose|when(?! you)|when's|where|where's|is|isn't|are|aren't|"
     r"am|was|were|do|does|did|didn't|doesn't|don't (?:you|we)|has|have (?:we|you|i)|had|should(?! (?:be|read|look|see|get)\b)|shouldn't|"
     r"would(?! you mind)|can|could|will|any idea|anyone|explain|tell me|wondering|curious|i wonder|remind me|"
-    r"show me how|teach|describe)\b")
+    r"show me how|teach|describe|(?:talk|walk) me through|help me (?:understand|see why)|give me (?:a|the) reason)\b")
 _LATER = re.compile(
     r"\b(?:tomorrow|tonight|overnight|later|tbd|next (?:week|time|month|shot)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|soon|"
     r"eventually|someday|not yet|for now|hold off|wait (?:for|until|till)|until|till|unless|"
@@ -311,6 +311,8 @@ def _consent(text: Text, world: World) -> Reading | None:
     if negated or not orders(low) and len(low.split()) > 5:
         return None
     if re.search(r"\b(?:stop|cancel|kill|abort|halt|quit|end|interrupt|pull the plug)\b", low):
+        if re.search(r"\b(?:at|after|on) frame \d", low):
+            return None                                     # the card stops it now
         if not world.running:
             return Reading(ACT, "cache_status", {}) if world.caches else None       # it says nothing is writing
         near = _cache_near(text, world, world.running)
@@ -785,7 +787,7 @@ def _which(low: str, told: str, text: Text, world: World) -> str | None:
 
 _WRONG_FOR = {
     "light_rig": r"\b(?:soft ?box|spot ?lights?|area lights?|sun|sky|hdri?s?|ibl|portal|neon|practical|volumetric|god ?rays|gobo|mesh light|"
-                 r"(?<!3 )(?<!three )(?<!3-)point light|distant|exposure|intensity|color|temperature|shadows?|one light|single light|link\w*)\b",
+                 r"(?<!3 )(?<!three )(?<!3-)(?<!three-)point light|distant|exposure|intensity|color|temperature|shadows?|one light|single light|link\w*)\b",
     "camera": r"\b(?:obj(?:ect)? level|in obj|cameras|cams|dolly|animated?|orbit\w*|handheld|frames? \d|crane|zoom|rack|turntable|stereo|\d+ ?fps|aperture|f/?\d|"
               r"viewport|follow|track\w*|projection)\b",
     "karma_settings": r"\b(?:samples?|noise|denois\w*|aovs?|passes|motion blur|dof|bounces|fireflies)\b",
@@ -878,6 +880,9 @@ def _change(text: Text, world: World) -> Reading:
     if action == "scatter_copies" and values.get("object") == values.get("surface") and "object" in values:
         values.pop("object")
         asks = "object"
+    pointed = {"light_rig": "subject", "camera": "look_at"}.get(action)
+    if pointed and not asks and pointed not in values and _POINTS.search(request):
+        return Reading(ASK, action, values, pointed, (), left, "it points at something")
     if asks:
         if left and not values:
             return _pass("nothing in the scene fits")
@@ -958,6 +963,13 @@ _TELL_ME = re.compile(r"\W*(?:(?:can|could|would|will) (?:you|we) )?(?:please )?
                       r"(?: (?:to )?(?:me|us))? (?:why|what|how|which|where|when|who|if|whether)\b")
 
 
+#: An unread word the artist would miss if it were dropped. Shorthand ("krma", "uhd", "4 the") is not one.
+_ASKS_FOR_MORE = re.compile(
+    r"^(?!4$)-?(?:\d+(?:\.\d+)?[a-z]{0,3}(?<!st)(?<!nd)(?<!rd)(?<!th))$|^-\d|^\.\d|[a-z]/\d|\d[:/x-]|\d_|_|\s\S*\d|"
+    r"^(?:(?!black$)(?:%s)|dark|pale|deep|warm|cool|soft|hard|bright|twice|half|double|slightly|very|shiny|glossy|"
+    r"gold|silver|copper|brass|bronze|low|high|left|down)$" % "|".join(words.COLORS))
+
+
 def _by_evidence(first: Reading, line: str, world: World) -> Reading:
     """What the line holds, when its wording was not understood or left something out."""
     if first.route == PASS and (first.why.startswith(_STAYS) or _TELL_ME.match(words.norm(line).lower())):
@@ -970,7 +982,21 @@ def _by_evidence(first: Reading, line: str, world: World) -> Reading:
         return first
     if first.action and (first.action != again.action or len(again.values) < len(first.values) or again.asks):
         return first
-    return Reading(ASK, again.action, again.values, again.asks, again.options, again.left, "it was put another way")
+    if first.asks and again.values.get(first.asks) is None:
+        return first                                    # it would drop "which one?" and build over everything
+    left = again.left
+    if first.why.startswith("the setup does not cover: "):
+        left = (*left, first.why.partition(": ")[2])
+    if first.action == again.action:                    # the rewrite drops words. A number or a look stays unused
+        held = " ".join(str(v).lower() for k, v in again.values.items() if first.values.get(k) != v)
+        left = (*left, *(w for w in first.left if _ASKS_FOR_MORE.search(w) and (not held or w.strip("./-") not in held)))
+    return Reading(ASK, again.action, again.values, again.asks, again.options, tuple(dict.fromkeys(left)),
+                   "it was put another way")
+
+
+#: "light this", "a camera on that": it points at something, and no prim is selectable.
+_POINTS = re.compile(r"\blight (?:this|that|these|those)\b(?! (?:whole|entire|stage|scene|set|room|shot|up)\b)|"
+                     r"\b(?:on|at|see|of) (?:this|that|these|those|it)\b(?! (?:whole|entire|stage|scene|set|room|shot|one|time|point)\b)")
 
 
 #: "no camera yet please" wants nothing at all.
@@ -1027,6 +1053,8 @@ def read(line: str, world: World) -> Reading:
     got = _reading(line, world)
     if got.action in (None, "light_rig") and _wants_one_light(words.norm(line or "").lower()):
         return _pass("it asks for one light")
+    if got.route != PASS and risk(got) != LOOK and not commands.match(line) and _two_jobs(line, world):
+        return _pass("two jobs in one line")
     if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
         return _pass("it asks for more than that shows")
     if (got.action is None or got.action in _SETUPS) and _edits_a_parameter(words.norm(line).lower()):
@@ -1133,6 +1161,22 @@ def _no_order(low: str) -> bool:
 _HIS_CALL = ("around it, or on it?", "something is already at")
 
 
+def _only_questions(low: str) -> bool:
+    if re.search(r"\b(?:any|a) (?:chance|way)\b", low):
+        return False                        # "is there any chance ..." is a request
+    return all(is_question(low[a:b]) for a, b in _sentences(low))
+
+
+def _two_jobs(line: str, world: World) -> bool:
+    """"cache the sim and then render": each half is its own job, and one card would drop the other."""
+    jobs = set()
+    for clause in re.split(r"\band then\b|\bthen\b|\band\b", words.norm(line), flags=re.I):
+        got = _read(clause, world) if clause.strip() else None
+        if got and got.action and risk(got) != LOOK:
+            jobs.add(got.action)
+    return len(jobs) > 1
+
+
 def _reading(line: str, world: World) -> Reading:
     first = _read(line, world)
     if first.route == ASK and first.why.startswith(_HIS_CALL):
@@ -1142,6 +1186,8 @@ def _reading(line: str, world: World) -> Reading:
         return _by_evidence(first, line, world) if first.asks or first.left else first
     if first.route != PASS or first.why in _FINAL[:3]:
         return first
+    if first.why == "nothing was asked for" and _only_questions(words.norm(line).lower()):
+        return first                        # what was asked about is not read again as an order
     plain = loose.plainer(line, world) if first.why not in _FINAL else None
     again = _read(plain, world) if plain else first
     if again.route != PASS and risk(again) == LOOK:

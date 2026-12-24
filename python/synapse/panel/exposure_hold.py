@@ -24,13 +24,23 @@ STOP = ("I only set a light's Exposure to a value you state. Tell me the value, 
         "I did not send this edit.")
 _READ = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
-    r"(?:read|show|check|verify|inspect|describe|report|tell|which|what|where|how|is|does)\b")
+    r"(?:read|show|check|verify|inspect|describe|report|tell|which|what|where|why|how|is|does)\b")
 _LIGHT = re.compile(r"\b(?:light|lights|lighting|key|fill|rim|backlight|lamp|brighter|darker|brighten|darken)\b")
 _CHANGE = re.compile(
     r"\b(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|"
     r"reduce|apply|repeat|retry|bump|boost|turn|push|pull|reset|write|keyframe)\b")
 _COMPARATIVE = re.compile(r"\b(?:brighter|darker|brighten|darken)\b")
-_STOPS = re.compile(r"\bstops?\b")
+_STOPS = re.compile(r"(?<!\bf-)(?<!\bf )\bstops?\b")
+# What a bare "brighter" can be about: a light, the picture as a whole, or whatever "it" is.
+_LIT = re.compile(r"\b(?:lights?|lighting|key|fill|rim|backlight|lamp|dome|hdri|sun|sky|kicker|soft ?box|spot|bounce|it|this|that|them|these|those|one|everything|scene|shot|render|image|picture)\b")
+_PADDING = re.compile(r"\b(?:brighter|darker|brighten|darken|up|down|a|bit|little|slightly|touch|much|more|lot|even|still|please|pls|now|just|and|so|ok|okay|"
+                      r"can|could|would|you|we|make|go|get|way|too|overall|again|than|before|by|side|left|right)\b|[^a-z]+")
+
+
+def _how_bright(text):
+    """A comparative about how bright a light is, not "make the chair darker"."""
+    plain = _A_COLOUR.sub("", text)
+    return bool(_COMPARATIVE.search(plain)) and bool(_LIT.search(plain) or not _PADDING.sub("", plain))
 _DIRECTION = re.compile(r"\b(?:up|down)\b")
 _RELATIVE = re.compile(r"\b(?:by|double|triple|twice|half|times)\b|\d[x%]|(?<!\w)[x%]-?\d")
 # Keep a decimal together so neither half of a stop count can become a value.
@@ -72,7 +82,7 @@ def _text(value):
 
 
 def _related(panel, text):
-    if "exposure" in text or _COMPARATIVE.search(text):
+    if "exposure" in text or _how_bright(text):
         return True
     stops = _STOPS.search(text)
     if stops and (_LIGHT.search(text) or _CHANGE.search(text) or _DIRECTION.search(text)):
@@ -168,7 +178,9 @@ def bind(worker, request, panel=None):
     worker._exposure_left = _left_to_synapse(text) and not _question(text)
     worker._exposure_value_turn = worker._exposure_left or (
         related and not _question(text) and _stated_value(text))
-    worker._exposure_refused = None
+    # "make the chair darker" is the model's to do, but not by dimming a light: no
+    # brightness is written on a light that was there.
+    worker._exposure_refused = set() if _COMPARATIVE.search(text) and not _how_bright(text) and not related else None
     worker._exposure_read_only = related and not worker._exposure_value_turn
 
 

@@ -12,22 +12,29 @@ from typing import Any, Iterable, List, Tuple
 
 #: Nodes followed from one changed node before the answer is "can't tell".
 _FOLLOWED = 300
+#: Changed nodes looked at after one request (as menu_claims): Houdini waits while they are read.
+_LOOKED_AT = 40
 _NAMED = 3
 _SAYS_SO = re.compile(r"\bside branch\b|\bnot (?:yet )?(?:connected|wired|on display|displayed|in the chain)\b"
                       r"|\b(?:isn't|aren't|won't|doesn't) (?:\w+ )?(?:connected|wired|show|displayed|on display|appear)\b", re.I)
 
 
-def _reaches(node: Any, shown: Any) -> bool:
-    """``node`` feeds ``shown`` by a wire or a reference, comes after it, or that can't
-    be told: something in another network reads it (an Object Merge, a SOP Import)."""
+def _after(shown: Any) -> set:
+    """The nodes below the node on display."""
     after, pending = set(), [shown]
     while pending and len(after) <= _FOLLOWED:
         current = pending.pop()
-        if current.path() == node.path():
-            return True     # below the node on display: the artist's flag, not a loose node
         if current.path() not in after:
             after.add(current.path())
             pending.extend(n for n in current.outputs() if n is not None)
+    return after | {n.path() for n in pending}
+
+
+def _reaches(node: Any, shown: Any, after: set) -> bool:
+    """``node`` feeds ``shown`` by a wire or a reference, comes after it, or that can't
+    be told: something in another network reads it (an Object Merge, a SOP Import)."""
+    if node.path() in after:
+        return True         # below the node on display: the artist's flag, not a loose node
     seen, pending = set(), [node]
     while pending:
         current = pending.pop()
@@ -61,13 +68,18 @@ def _in_a_chain(node: Any) -> Any:
 def read(hou: Any, paths: Iterable[str]) -> List[Tuple[str, str]]:
     """``(node, node on display)`` for each node that doesn't reach it. Main thread."""
     out: List[Tuple[str, str]] = []
-    for path in paths:
+    after: dict = {}
+    for path in list(paths)[:_LOOKED_AT]:
         node = _in_a_chain(hou.node(path))
         if node is None or node.isInsideLockedHDA():
             continue
         shown = node.parent().displayNode()
         # A render node sits after the node on display and shows nothing itself.
-        if shown is None or "render" in node.type().name().lower() or _reaches(node, shown):
+        if shown is None or "render" in node.type().name().lower():
+            continue
+        if shown.path() not in after:
+            after[shown.path()] = _after(shown)
+        if _reaches(node, shown, after[shown.path()]):
             continue
         if (node.path(), shown.path()) not in out:
             out.append((node.path(), shown.path()))

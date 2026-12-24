@@ -267,6 +267,7 @@ class Sticky:
     def position(self): return self._pos
     def setPosition(self, v): _w(self.parent); self._pos = tuple(v)
     def setSize(self, v): self._size = tuple(v)
+    def size(self): return self._size
     def destroy(self): self.parent._notes.remove(self)
 
 
@@ -618,3 +619,13 @@ def test_seat_notes_moves_a_note_back_above_its_box_without_rewriting_text():
     assert note.position() == (40.0, -7.0 + box.size()[1] + 0.3)
     assert note.text() == text and note.writes_text == writes
     assert mine.position() == (0.0, 0.0)
+
+
+def test_an_artists_backdrop_box_does_not_throw_the_note_away():
+    hou, paths = scene()
+    org.apply_organise(hou, "/stage", paths, "horizontal", STUDIO, RECEIPT)
+    before = [tuple(n.position()) for n in hou.stage.stickyNotes()]
+    backdrop = hou.stage.createNetworkBox("backdrop")
+    backdrop._pos, backdrop._size = (-5.0, -40.0), (60.0, 80.0)
+    org.seat_notes(hou, hou.stage)
+    assert [tuple(n.position()) for n in hou.stage.stickyNotes()] == before

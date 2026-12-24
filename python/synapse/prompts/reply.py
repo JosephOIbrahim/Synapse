@@ -254,9 +254,17 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
     if waiting.asks in ("roughness", "metalness"):
         number = waiting.asks
     if number and number not in out:
-        amount = words.count(text) if number == "count" else None
+        aside = text.search(r"\b(?:at |on |from )?(?:frame|shot|version|take)s? \d+\b")
+        if aside and number == "count":
+            text.odd = aside.group()
+        amount = words.count(text) if number == "count" and not aside else None
         if number != "count":
-            found = text.take(words._NUM)
+            found = text.search(words._NUM)
+            if found and (re.search(r"\b(?:frames?|shot|version|take)\s*$", text.low[:found.start()]) or
+                          re.match(r"\s*(?:frames?|fps|units?|meters?|metres?|lights?|degrees?)\b", text.low[found.end():])):
+                found = None                            # it numbers something else: left over, so not an answer
+            if found:
+                text.mark(*found.span())
             amount = float(found.group(1)) if found else None
         if amount is not None:
             out[number] = amount
@@ -275,7 +283,7 @@ _NTH = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "four
 
 def _nth(low: str, options: tuple[str, ...]) -> str | None:
     """"2", "the second one": a place in the numbered list on screen."""
-    said = re.fullmatch(r"\W*(?:(?:number|option|the|no\.?|#) ?)*(\d|first|1st|second|2nd|third|3rd|fourth|4th|last)(?: one| option)?"
+    said = re.fullmatch(r"\W*(?:(?:no|yes|ok|okay)[,.]? (?=use|the|take|pick|number|option))?(?:(?:use|take|pick) )?(?:(?:number|option|the|no\.?|#) ?)*(\d|first|1st|second|2nd|third|3rd|fourth|4th|last)(?: one| option)?"
                         r"(?: please| pls)?\W*", low)
     if not said or not options:
         return None
@@ -356,6 +364,9 @@ def read(line: str, waiting, world: World) -> Reply:
     changed, options = _values(text, waiting, world)
     same = {k for k, v in changed.items() if waiting.values.get(k) == v}
     changed = {k: v for k, v in changed.items() if waiting.values.get(k) != v or k == waiting.asks}
+    if re.search(r"\b(?:too|as well)\b", low) and any(
+            waiting.values.get(k) and kinds_of[k] in ("prim_path", "node_path") for kinds_of in (_slots(waiting.action),) for k in changed):
+        return Reply(OTHER, why="it asks for one more")
     lead = _LEADS.match(text.low)
     if lead:
         text.mark(*lead.span())

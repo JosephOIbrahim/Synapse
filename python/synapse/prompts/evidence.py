@@ -58,16 +58,16 @@ def _written_out(line: str, world: World) -> str:
 def _number(low: str) -> "str | None":
     if re.search(r"\b(?:few|couple(?: of)?|several) (?:%s)" % "|".join(words.NUMBER_WORDS), low):
         return None
-    many = re.search(r"(?<![\w./])(\d+) (dozen|hundred|thousand)\b", low)
+    many = re.search(r"(?<![\w./-])(\d+) (dozen|hundred|thousand)\b", low)
     if many:
         return str(int(many.group(1)) * words.NUMBER_WORDS[many.group(2)])
-    found = [m.group().replace(",", "") for m in re.finditer(r"(?<![\w./])\d[\d,]*(?![\w/]|\.\d| ?(?:mm|x ?\d))", low)]
+    found = [m.group().replace(",", "") for m in re.finditer(r"(?<![\w./-])\d[\d,]*(?![\w/]|\.\d| ?(?:mm|x ?\d))", low)]
     if not found:
         found = [str(words.NUMBER_WORDS[m.group(1)]) for m in re.finditer(r"\b(%s)\b" % "|".join(words.NUMBER_WORDS), low)]
     return found[0] if len(found) == 1 else None
 
 
-_LENS = r"(?<![\w.])(\d{2,3}(?:\.\d)?) ?(?:mm|mil)\b"
+_LENS = r"(?<![\w.-])(\d{2,3}(?:\.\d)?) ?(?:mm|mil)\b"
 
 
 def _camera(said: str, low: str, hits, world: World) -> "str | None":
@@ -131,8 +131,8 @@ def _scatter(low: str, hits, stage) -> "str | None":
 def _import(said: str, low: str, world: World) -> "str | None":
     path = re.search(r"/obj/[\w/.]*\w", said)
     spots = [m.group() for m in re.finditer(r"(?<![\w/])/(?!obj\b|stage\b)[A-Za-z]\w*(?:/\w+)+", said)]
-    there = re.search(r"\b(?:stage|solaris|lops?|sops?|in here|import|sop ?im\w*|object land|modell?ing|geometry)\b|/obj\b", low)
-    if not path and not there and not (spots and world.selection):
+    there = re.search(r"\b(?:stage|solaris|lops?|sops|in here|import|sop ?im\w*|object land|modell?ing|bring|pull|load|push|send)\b", low)
+    if not there and not (spots and (path or world.selection)) and not (path and re.fullmatch(r"\W*(?:/obj/\S+|->|to|at|as|[\s,])+", low)):
         return None
     if re.search(r"\b(?:lights?|lighting|dome|camera|karma|material|shader|scatter\w*|copies)\b", low):
         return None
@@ -190,6 +190,8 @@ def _lights(low: str, hits, world: World) -> "str | None":
     named = re.search(r"\b(?:lights|lighting|lit|light (?:it|this|that|the)|(?:studio|light\w*|lookdev|3|three)[- ](?:setup|rig|pt|point)|a (?:proper |decent )?rig)\b", low)
     if len(parts - {"rim"}) < 2 and not named:
         return None
+    if re.search(r"\b(?:no|without|minus|skip)(?: (?:a|the|any))? (?:dome|key|fill)\b", low):
+        return None                             # the rig has all three
     if re.search(r"\b(?:single|one|just|only|no lights?)\b(?! more)", low) and len(parts) < 2:
         return None
     prims = tuple(dict.fromkeys(p for a, _, p in hits if p not in world.cameras))
@@ -257,7 +259,7 @@ _CACHES = re.compile(r"\b(?:cach\w*|filecache\w*|writ(?:e|es|ing)|on disk|to dis
 
 def _cache(low: str, world: World) -> "str | None":
     """Which of the four cache jobs. A cache has to be there."""
-    if not _CACHES.search(low) or not world.caches or re.search(r"\b(?:how (?:do|does|big)|disk space|size|delete|clear|last week|yesterday|took|might|maybe|if i|last time|should i|(?:we|i)'ll|going to|gonna|tonight|overnight|tomorrow|later|corrupt\w*|which|what)\b", low):
+    if not _CACHES.search(low) or not world.caches or re.search(r"\b(?:how (?:do|does|big)|disk space|size|delete|clear|last week|yesterday|took|might|maybe|if i|last time|should i|(?:we|i)'ll|going to|gonna|tonight|overnight|tomorrow|later|corrupt\w*|which|what|why|up[ -]to[ -]date|stale|outdated|current|still (?:valid|good))\b", low):
         return None
     node = [p for p in world.caches if any(w in low.split() for w in re.split(r"[_/\d]+", p.lower()) if len(w) > 3 and w not in ("cache", "filecache", "stage"))]
     name = node[0] if len(node) == 1 else world.caches[0] if len(world.caches) == 1 else "the cache"
@@ -268,7 +270,7 @@ def _cache(low: str, world: World) -> "str | None":
     if re.search(r"\b(?:done|finished|progress|percent|far|long|left|status|eta|still|going|%)\b|%", low) and not re.search(r"\b(?:start|stop|kill)\b", low):
         return "cache status" if world.running or re.search(r"\bcach", low) else None
     if re.search(r"\b(?:stop|kill|cancel|abort|halt|enough|quit|end|pause|hold|freeze|suspend)\b", low):
-        if "?" in low or re.search(r"\b(?:pause|hold|freeze|suspend)\b", low):
+        if "?" in low or re.search(r"\b(?:pause|hold|freeze|suspend)\b|\b(?:at|after|on) frame \d", low):
             return None
         return "stop the cache" if world.running else "cache status"      # which says nothing is writing
     if re.search(r"\b(?:start|write|bake|cache|kick|get|need|want|put)\b", low) and "?" not in low and not re.search(r"\b(?:don't|not|no|until|till|after|once|leave)\b", low):

@@ -4515,22 +4515,34 @@ class SynapsePanel(QtWidgets.QWidget):
                 chat.append_synapse_message(text, signed=model)
         return len(rows)
 
-    def _keep_panel_line(self, text):
+    def _keep_panel_line(self, text, by="panel"):
         """Store a line of the panel's own that a reopened chat must show too: a render's
         findings, a question about a held change. It goes under the newest message; no
         model is sent it."""
         messages = getattr(self, "_messages", None)
         worker = getattr(self, "_worker", None)
-        if not messages or (worker is not None and worker.isRunning()):
-            return              # the running task hands back its own copy of the chat
+        if worker is not None and worker.isRunning():
+            # The running task hands back its own copy of the chat: stored when it ends.
+            self._lines_to_keep = getattr(self, "_lines_to_keep", []) + [(text, by)]
+            return
+        if not messages:
+            return
         try:
             from synapse.panel.history_view import keep_line
             from synapse.server import session_store as _session_store
-            keep_line(messages, text, by="panel")
+            keep_line(messages, text, by=by)
             _session_store.save_conversation_pinned(
                 messages, getattr(self, "_conversation_path", None))
         except Exception as exc:  # noqa: BLE001 -- persistence is best-effort, as in _on_done
             logger.debug("line not saved: %s", exc)
+
+    def _store_kept_lines(self):
+        """Lines that came up while the task ran, now that its copy of the chat is here.
+        The caller saves the chat."""
+        from synapse.panel.history_view import keep_line
+        lines, self._lines_to_keep = getattr(self, "_lines_to_keep", []), []
+        for text, by in lines:
+            keep_line(self._messages, text, by=by)
 
     def _announce_reattached(self):
         """Say that this panel opened onto a stored conversation, drawn in the
@@ -4677,6 +4689,7 @@ class SynapsePanel(QtWidgets.QWidget):
             _session_store.save_conversation_pinned(self._messages, old)
         from synapse.sight.last import remember as _remember_look
         _remember_look(None)        # it was about the other scene's picture
+        self._render_check_latest, self._lines_to_keep = None, []       # and so is a check still running
         messages, scope = _session_store.load_conversation_scoped(path=new)
         from synapse.core.tool_results import cap_history as _cap_history
         self._messages = _cap_history(messages)
@@ -4992,6 +5005,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 messages = self._worker.get_terminal_messages()
                 if messages is not None:
                     self._messages = messages
+                    getattr(self, "_store_kept_lines", lambda: None)()
             except Exception:
                 pass
         # Session survival (R.2): persist the completed transcript so a reopen —
@@ -5139,6 +5153,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 messages = worker.get_terminal_messages()
                 if messages is not None:
                     self._messages = messages
+                    getattr(self, "_store_kept_lines", lambda: None)()
                     from synapse.server import session_store as _session_store
                     _session_store.save_conversation_pinned(
                         self._messages, getattr(self, "_conversation_path", None))

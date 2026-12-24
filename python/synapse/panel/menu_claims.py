@@ -78,6 +78,11 @@ def _claimed(sentence: str, menu) -> List[tuple]:
     return []
 
 
+def _names(path: str) -> List[str]:
+    name = path.rsplit("/", 1)[-1]
+    return [n for n in {name, name.rstrip("0123456789_")} if n]
+
+
 def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
     """One sentence for each menu entry the reply names and the node isn't on."""
     from synapse.panel.change_claims import _plain
@@ -86,7 +91,8 @@ def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
         if raw.rstrip().endswith("?") or _NOT_STATED.search(raw):
             continue
         sentence = _words(raw)
-        named = [m for m in menus if re.search(r"\b%s\b" % re.escape(_words(m["node"].rsplit("/", 1)[-1])), sentence)]
+        # "the sphere" is how a reply says sphere1.
+        named = [m for m in menus if any(re.search(r"\b%s\b" % re.escape(_words(n)), sentence) for n in _names(m["node"]))]
         if not named and re.search(r"(?<![\w/])/(?:obj|stage|mat|out)/\w", raw):
             continue        # about a node this request didn't touch
         for menu in named or menus:
@@ -97,6 +103,9 @@ def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
             held = next((e for e in menu["entries"] if e[0] == menu["held"]), None)
             if not said or held is None or held in said:
                 continue
+            if not named and any(_claimed(sentence, m) and m["held"] in [e[0] for e in _claimed(sentence, m)]
+                                 for m in menus if m is not menu):
+                continue        # true of another node this request touched
             line = "%s on %s is %s, not %s" % (menu["label"], menu["node"], held[1] or held[0], said[0][1] or said[0][0])
             if line not in out:
                 out.append(line)

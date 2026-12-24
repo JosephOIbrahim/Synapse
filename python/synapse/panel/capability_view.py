@@ -570,16 +570,16 @@ def history_for_view(messages, max_turns=REPLAY_TURNS, named=False):
             text = _CONTEXT_PREFIX.sub("", _typed_text(message)).strip()
             if text:
                 rows.append(("user", text) + ((None,) if named else ()))
-        elif message.get("role") == "assistant":
+        if not _is_typed(message) and message.get("role") == "assistant":
             text = "\n\n".join(filter(None, [_assistant_text(message)] + [
-                line["text"].strip() for line in lines_of(message) if line.get("by") != "panel"]))
+                line["text"].strip() for line in lines_of(message) if line.get("by") not in ("panel", "ask")]))
             if text:
                 rows.append(("synapse", text) + ((model_of(message),) if named else ()))
         else:       # nothing was said before the line
             rows.extend(("synapse", line["text"].strip()) + ((None,) if named else ())
-                        for line in lines_of(message) if line.get("by") != "panel")
-        rows.extend(("panel", line["text"].strip()) + ((None,) if named else ())
-                    for line in lines_of(message) if line.get("by") == "panel")
+                        for line in lines_of(message) if line.get("by") not in ("panel", "ask"))
+        rows.extend(("panel" if line["by"] == "panel" else "synapse", line["text"].strip()) + ((None,) if named else ())
+                    for line in lines_of(message) if line.get("by") in ("panel", "ask"))
     return rows, total - start, total
 
 

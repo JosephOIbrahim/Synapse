@@ -6,6 +6,8 @@ import json
 import types
 from unittest.mock import Mock
 
+import pytest
+
 from synapse.panel import capability_view, claude_worker, history_view, truth_gate, unlooked
 from synapse.panel.claim_check import failed_edits
 from synapse.panel.turn_check import build_turn_check
@@ -170,3 +172,138 @@ def test_only_a_node_named_by_its_path_is_judged():
     assert "touched" not in unlooked.note("I set /stage/dome to 3.", calls, earlier=[_set("/stage/dome")])
     ran = {"name": "houdini_execute_python", "input": {"code": "x"}, "is_error": False, "result": {}}
     assert "touched" not in unlooked.note("I set /stage/dome to 3.", calls + [ran])
+
+
+# -- added by the checker --------------------------------------------------------------
+
+def _panel(tmp_path, messages, running=False):
+    from test_first_session_panel import panel_methods
+    panel = types.SimpleNamespace(
+        _messages=messages, _conversation_path=str(tmp_path / "conversation.json"), _chat=Mock(),
+        _worker=types.SimpleNamespace(isRunning=lambda: True) if running else None,
+        _render_check_latest={"product": "a", "render": 1}, _review_face=None)
+    for name, fn in panel_methods("_keep_panel_line", "_replay_history", "_on_render_check_done",
+                                  "_spatial_remember").items():
+        setattr(panel, name, types.MethodType(fn, panel))
+    return panel
+
+
+def _chat():
+    return [{"role": "user", "content": "render it"}, {"role": "assistant", "content": "Ready."}]
+
+
+def test_render_findings_are_saved_and_drawn_again(tmp_path):
+    panel = _panel(tmp_path, _chat())
+    panel._on_render_check_done({"product": "a", "render": 1, "text": "Firefly check: 2 fireflies",
+                                 "sight": ["Darker than the last one."]})
+    stored = session_store.load_conversation(panel._conversation_path)
+    panel._chat.reset_mock()
+    panel._replay_history(stored)
+    drawn = [c.args[0] for c in panel._chat.append_system_message.call_args_list]
+    assert drawn == ["Firefly check: 2 fireflies.", "Darker than the last one."]
+    assert "firefl" not in json.dumps(history_view.neutral_endings(stored)).lower()
+
+
+def test_a_panel_line_never_writes_over_a_running_task(tmp_path):
+    panel = _panel(tmp_path, _chat(), running=True)
+    panel._keep_panel_line("a line")
+    assert history_view.lines_of(panel._messages[-1]) == []
+
+
+def test_a_click_is_recorded_after_a_stopped_task(tmp_path, monkeypatch):
+    monkeypatch.setattr(session_store, "save_conversation_pinned", lambda *a: True)
+    panel = _panel(tmp_path, [{"role": "user", "content": "[SYNAPSE task status] The artist stopped."}])
+    panel._spatial_remember("Done that.", ask="Clicked.")
+    assert [m["content"] for m in panel._messages[1:]] == ["Clicked.", "Done that."]
+
+
+def test_damaged_line_records_are_ignored():
+    message = {"role": "assistant", "content": "Hi.", history_view.LINES_KEY: [1, {"text": "  "}, {"text": 2}]}
+    assert history_view.lines_of(message) == []
+    assert capability_view.history_for_view([message])[0] == [("synapse", "Hi.")]
+
+
+def test_a_held_change_beside_a_real_one_is_said():
+    messages = _held_messages(("ok", "houdini_set_parm", {"node": "/stage/z"}, False, {"node": "/stage/z"}))
+    record = build_turn_check(messages, [], {"outcome": "completed"}, "")
+    assert "one change waits for your answer" in capability_view.turn_row(record)[0]
+
+
+def test_one_axis_and_a_full_tuple_are_not_a_wrong_value():
+    from synapse.panel.claim_check import tuple_mismatches
+    calls = [{"name": "houdini_set_parm", "input": {}, "is_error": False,
+              "result": {"tuple_values": [{"tuple": "size", "value": [2, 3, 4]}]}}]
+    assert tuple_mismatches("The size is now 2, 3, 4.", calls) == []
+    assert tuple_mismatches("I set size x to 2.", calls) == []
+    color = [{"name": "houdini_set_parm", "input": {}, "is_error": False,
+              "result": {"tuple_values": [{"tuple": "color", "value": [1, 0, 0]}]}}]
+    assert tuple_mismatches("I set the color to 1, 0, 0.", color) == []
+    assert tuple_mismatches("The color is now 1, 1, 1.", color)
+
+
+def test_a_budget_ending_is_not_sent_after_a_reload(tmp_path):
+    worker = _turn("hello", ("max_tokens", [], None))
+    path = str(tmp_path / "conversation.json")
+    session_store.save_conversation(worker._messages, path)
+    assert "response budget" not in json.dumps(history_view.neutral_endings(session_store.load_conversation(path)))
+
+
+def test_a_line_under_an_empty_reply_is_drawn(tmp_path):
+    worker = _turn("render me a picture of it", ("end_turn", [], None))
+    assert len(_reopened(worker._messages, tmp_path)) > 1
+
+
+def test_a_failed_create_between_two_that_worked_is_named():
+    def made(name, ok=True):
+        return {"name": "houdini_create_node", "input": {"parent": "/stage", "type": "light", "name": name},
+                "is_error": not ok, "result": {} if ok else {"error": "locked"}}
+    assert failed_edits([made("key"), made("fill", False), made("rim")])
+
+
+def test_a_similar_node_name_does_not_stand_for_the_failed_one():
+    assert failed_edits([_set("/stage/light1", "locked"), _set("/stage/light10")])
+
+
+@pytest.mark.parametrize("reply", ["All lights are at 3 with no errors.", "All lights are at 3; there's no noise."])
+def test_saying_there_is_no_problem_is_not_an_admission(reply):
+    from synapse.panel.claim_check import done_after_error
+    calls = [_set(KEY), _set(FILL, "locked")]
+    assert done_after_error("Done. " + reply, calls)
+
+
+def test_the_color_a_value_of_is_not_the_alpha_axis():
+    from synapse.panel.claim_check import tuple_mismatches
+    calls = [{"name": "houdini_set_parm", "input": {}, "is_error": False,
+              "result": {"tuple_values": [{"tuple": "color", "value": [1, 0, 0]}]}}]
+    assert tuple_mismatches("I gave the color a value of 1, 1, 1.", calls)
+
+
+def test_a_line_that_comes_up_while_a_task_runs_is_stored_when_it_ends(tmp_path):
+    from test_first_session_panel import panel_methods
+    panel = _panel(tmp_path, _chat(), running=True)
+    panel._store_kept_lines = types.MethodType(panel_methods("_store_kept_lines")["_store_kept_lines"], panel)
+    panel._keep_panel_line("Firefly check: clean.")
+    panel._messages = _chat() + [{"role": "user", "content": "next"}, {"role": "assistant", "content": "Done."}]
+    panel._store_kept_lines()
+    assert history_view.lines_of(panel._messages[-1]) == [{"text": "Firefly check: clean.", "by": "panel"}]
+    panel._store_kept_lines()
+    assert len(history_view.lines_of(panel._messages[-1])) == 1
+
+
+def test_a_held_question_is_drawn_as_synapses_own_words(tmp_path):
+    messages = _chat()
+    history_view.keep_line(messages, "**Change it?** Type yes or no.", by="ask")
+    assert _reopened(messages, tmp_path)[-1] == ("synapse", "**Change it?** Type yes or no.")
+
+
+def test_a_deletion_is_not_excused_by_an_earlier_one_of_something_else():
+    from synapse.panel.claim_check import reply_findings
+    before = [{"role": "user", "content": "delete the box"},
+              {"role": "assistant", "content": [_call("a", "houdini_delete_node", node="/obj/box1")]},
+              {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "content": '{"deleted": "/obj/box1"}'}]},
+              {"role": "assistant", "content": "Gone."}, {"role": "user", "content": "set the key to 3"},
+              {"role": "assistant", "content": [_call("b", "houdini_set_parm", **LIGHT)]},
+              {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "b", "content": json.dumps(LIGHT)}]}]
+    assert "delete" in reply_findings("I deleted the sphere you made earlier.", before)["unbacked"]
+    assert "delete" in reply_findings("Earlier I deleted the sphere.", before)["unbacked"]
+    assert not reply_findings("Earlier I deleted the box.", before).get("unbacked")

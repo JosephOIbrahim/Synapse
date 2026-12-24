@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 
-from synapse.panel.change_claims import (_DID, _EARLIER, _HYPOTHETICAL, _OFFER, _plain, change_claims,
+from synapse.panel.change_claims import (_DID, _EARLIER, _HYPOTHETICAL, _NO_FAILURE, _OFFER, _plain, change_claims,
                                          reports_work)
 from synapse.panel.claim_check import (_ADMITS_RE, _changes_scene, _claimed, _may_have_changed, _receipt_call,
                                        done_after_error, failed_edits)
@@ -84,7 +84,7 @@ def open_warning(calls) -> str:
         if call.get("is_error") is not False or not _changes_scene(name):
             continue
         if isinstance(result, dict) and result.get("deleted"):
-            gone.add(result["deleted"])
+            gone.update(result["deleted"] if isinstance(result["deleted"], (list, tuple)) else [str(result["deleted"])])
         said = _warnings(result)
         node = next((result[k] for k in ("node_path", "node", "path", "target") if isinstance(result.get(k), str)),
                     "") if isinstance(result, dict) else ""
@@ -103,6 +103,10 @@ def _looked(call) -> bool:
             and not any(said in str(call.get("result")) for said in _NOT_SENT))
 
 
+#: Other ways a reply owns up to what is not done. Only for the line about it: beside a plain
+#: "Done" they are not enough to let the reply stand.
+_OWNS_UP = re.compile(r"\b(?:stayed|still (?:at|on|has|reads)|unchanged|left (?:alone|as)|read[ -]only|reject\w*|unlock\w*|"
+                      r"(?:one|two|three|[1-9]) (?:out )?of (?:the )?(?:two|three|four|five|six|[2-9]))\b", re.I)
 _ROOT = r"/(?:obj|stage|mat|out|img|shop|tasks|ch)/[\w/.-]*\w"
 _CHANGED = r"(?:%s|deleted|removed|added|created|built|connected|wired|made)" % _DID
 #: Words between the verb and the node that keep the node its object: "set the exposure on".
@@ -153,7 +157,8 @@ def note(reply: str, calls, earlier=()) -> str:
             warning = warning[:_WARNING_CHARS].rsplit(" ", 1)[0] + " ..."
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
     failed = failed_edits(calls)
-    if (failed and not _ADMITS_RE.search(reply or "") and _claims_work(reply) and not done_after_error(reply, calls)
+    said = _NO_FAILURE.sub("", reply or "")
+    if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and _claims_work(reply) and not done_after_error(reply, calls)
             and any(_may_have_changed(_receipt_call(c)) for c in calls)):
         lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
     named = untouched_nodes(reply, calls, earlier)

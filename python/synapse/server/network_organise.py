@@ -382,10 +382,13 @@ def _note_corner(note, box, parent):
     bx, by = box.position()
     bw, bh = box.size()
     inside = _items(box, "items")
+
+    def holds(r):       # an artist's box around the whole graph is no obstacle
+        return r[0] <= bx and r[1] <= by and r[0] + r[2] >= bx + bw and r[1] + r[3] >= by + bh
     around = [r for getter, own in (("children", None), ("networkBoxes", box.name()), ("stickyNotes", note.name()))
               for i in _items(parent, getter)
               if i not in inside and (own is None or i.name() != own)
-              for r in [_rect(i)] if r is not None]
+              for r in [_rect(i)] if r is not None and not (getter == "networkBoxes" and holds(r))]
 
     def covered(y):
         return [r for r in around if r[0] < bx + bw and bx < r[0] + r[2]
@@ -402,9 +405,10 @@ def _note_corner(note, box, parent):
 def _seat_note(native, note, box, parent):
     """Keep a SYNAPSE note sitting by its box. Never touches its text."""
     corner = _note_corner(note, box, parent)
-    if tuple(note.position()) != corner:
+    size = (box.size()[0], _NOTE_HEIGHT)
+    if tuple(note.position()) != corner or tuple(note.size()) != size:
         note.setPosition(native.Vector2(corner))
-        note.setSize(native.Vector2((box.size()[0], _NOTE_HEIGHT)))
+        note.setSize(native.Vector2(size))
 
 
 def seat_notes(native, parent):

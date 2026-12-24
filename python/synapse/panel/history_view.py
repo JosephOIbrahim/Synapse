@@ -111,7 +111,7 @@ ENDING_KEY = "_synapse_ending"
 MODEL_KEY = "_synapse_model"
 #: The key on a stored message for the lines SYNAPSE showed under it ("Check: ...", "We hit
 #: a snag: ..."): ``[{"text", "by"}]``, ``by`` being "reply" for a line that ended the reply
-#: itself and "panel" for one of its own. A reopened chat draws them. Never sent.
+#: itself, "panel" for one of its own and "ask" for a question SYNAPSE put to the artist. A reopened chat draws them. Never sent.
 LINES_KEY = "_synapse_lines"
 _PRIVATE_KEYS = (MODEL_KEY, LINES_KEY)
 #: What the panel says when a task stops or fails. The worker stores the same words.

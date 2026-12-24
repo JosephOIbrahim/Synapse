@@ -1279,8 +1279,8 @@ class ClaudeWorker(QThread):
                                    or "I ran out of response budget before answering -- "
                                       "please send that again.")
                         _emit_token(closing)
-                        from synapse.panel.history_view import keep_ending as _keep_ending
-                        _keep_ending(self._messages, closing, bool(completed))
+                        from synapse.panel.history_view import keep_line as _keep_line
+                        _keep_line(self._messages, closing)
                         return "truncated"
                     # PUX-05: text was shown ("Building the network now...") but the
                     # tool call after it was cut off and dropped above. Ending as

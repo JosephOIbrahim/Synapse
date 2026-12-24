@@ -175,8 +175,7 @@ _DONE_RE = re.compile(
 _ADMITS_RE = re.compile(
     r"\b(?:fail\w*|couldn't|could not|can't|cannot|error\w*|didn't|did not|unable|"
     r"not found|wasn't|was not|miss\w*|refused|not applied|no such|skipped|no effect|binds nothing|"
-    r"there(?:'s| is| was| are| were) no|(?:is|are|was|were|it's|they're)\s+(?:still\s+)?locked|"
-    r"(?:one|two|three|[1-9]) (?:out )?of (?:the )?(?:two|three|four|five|six|[2-9]))\b", re.I)
+    r"there(?:'s| is| was| are| were) no (?:prim|node|parameter|parm)s?|(?:is|are|was|were|it's|they're)\s+(?:still\s+)?locked)\b", re.I)
 _CLOSE = 1e-3
 
 
@@ -303,7 +302,8 @@ def _consistent(claim, value) -> bool:
     return not any(_close(claim, v) for v in numbers)
 
 
-_ONE_AXIS = re.compile(r"[\s_.]*[xyzwrgba]\b", re.I)
+#: "size x", "color.a", "color a to 1"; the "a" in "gave the color a value of 1" is a word.
+_ONE_AXIS = re.compile(r"(?:[\s_.]*[xyzwrgb]|[_.]a|\s+a(?=\s+(?:to|is|now|=)))\b", re.I)
 
 
 def _lists_all(value, after: str) -> bool:
@@ -343,6 +343,35 @@ def tuple_mismatches(text: str, calls) -> List[str]:
     return found
 
 
+_MISNAMED = re.compile(r"\bcouldn't find\b|\bnot found\b|\bno such\b|\bunknown param\w*|\bdoes(?:n't| not) (?:exist|have)\b", re.I)
+#: What a call without a node of its own is about: the new node, a wire's end, a binding.
+_IDENTITY = ("name", "node_name", "target", "target_input", "input_index", "prim_pattern", "material_path")
+
+
+def _identity(given) -> dict:
+    return {k: _base(v) if isinstance(v, str) else v for k, v in given.items() if k in _IDENTITY and v not in (None, "")}
+
+
+def _made_after_all(tool, node, asked, about, error, made) -> bool:
+    """A later call of the same tool did what the failed one was for."""
+    last = _base(node).replace("_", "")
+    for i, (name, there, what, its) in enumerate(made):
+        if name != tool:
+            continue
+        if node:
+            base = _base(there).replace("_", "")
+            again = node == there or (asked == what and (last == base or (_MISNAMED.search(error) and base and (
+                re.search(r"%s(?!\d)" % re.escape(last), base) or re.search(r"%s(?!\d)" % re.escape(base), last)))))
+        else:
+            shared = about.keys() & its.keys()
+            again = all(about[k] == its[k] for k in shared)
+            if again and not shared:
+                del made[i]         # nothing says which one it was for: it stands for one
+        if again:
+            return True
+    return False
+
+
 def failed_edits(calls) -> List[str]:
     """What failed for good in this request, in words: an edit that was not made after all
     on that node or on the one it was meant for ("/obj/key", then "/stage/key"), and a
@@ -359,16 +388,15 @@ def failed_edits(calls) -> List[str]:
             continue
         node = str(given.get("node") or given.get("node_path") or given.get("path") or "")
         asked = sorted(given["parms"]) if isinstance(given.get("parms"), dict) else given.get("parm")
-        last = _base(node)
-        words = (tool_words(name) or name) + (" on %s" % node if node else "")
+        about = _identity(given)
+        named = node or next((str(given[k]) for k in ("name", "node_name", "target") if given.get(k)), "")
+        words = (tool_words(name) or name) + (" on %s" % node if node else " (%s)" % named if named else "")
         if call.get("is_error") is False:
-            made.append((name, node, asked, last))
+            made.append((name, node, asked, about))
             if isinstance(result, dict) and "partial" in (result.get("batch_status"), result.get("texture_status")):
                 out.append("%s was only partly done" % words)
         elif call.get("is_error") is True and not (held(call) or retry_blocked(call) or _lost(call)):
-            again = any(name == tool and (node == there or (last and base and asked == what and (last in base or base in last)))
-                        for tool, there, what, base in made)
-            if not again:
+            if not _made_after_all(name, node, asked, about, str(result), made):
                 out.append("%s failed" % words)
     return list(dict.fromkeys(reversed(out)))
 
@@ -390,7 +418,8 @@ def _changes_scene(name) -> bool:
 def done_after_error(text: str, calls) -> bool:
     """True when the reply says the work is done, the request's last
     scene-changing call failed, and the reply does not say anything failed."""
-    if not _DONE_RE.search(text or "") or _ADMITS_RE.search(text or ""):
+    from synapse.panel.change_claims import _NO_FAILURE
+    if not _DONE_RE.search(text or "") or _ADMITS_RE.search(_NO_FAILURE.sub("", text or "")):
         return False
     changing = [c for c in calls if _changes_scene(c.get("name"))]
     return bool(changing) and changing[-1].get("is_error") is True
@@ -788,16 +817,23 @@ def _failed_for_good(calls) -> bool:
     return False
 
 
+_IDLE = frozenset("the and new now for with that this then node nodes set light lights add added made create created earlier "
+                  "previously last step turn request message previous your all name type".split())
 _IN_THE_PAST = re.compile(r"\b(?:earlier|previously|(?:last|previous)\s+(?:step|turn|request|message))\b", re.I)
 
 
 def _done_earlier(action: str, text: str, messages) -> bool:
     """Every sentence that claims ``action`` speaks of an earlier request, and a call there
-    did it ("Earlier I added the dome; now I set the key to 3.")."""
+    did it to something the sentence names ("Earlier I added the dome; now I set the key to 3.").
+    "I deleted the sphere you made earlier" says when the sphere was made, not the deletion."""
     claims = [s for s in re.split(r"(?<=[.!?;])\s+|\n+", text or "") if action in _claimed(s)]
-    return (bool(claims) and all(_IN_THE_PAST.search(s) for s in claims)
-            and any(call.get("is_error") is False and _could_back(action, call.get("name"))
-                    for call in map(_receipt_call, earlier_calls(messages))))
+    if not claims or not all(_IN_THE_PAST.search(s) and not re.search(r"\byou\b", s, re.I) for s in claims):
+        return False
+    did = [_json.dumps([call.get("input"), call.get("result")], default=str).lower()
+           for call in map(_receipt_call, earlier_calls(messages))
+           if call.get("is_error") is False and _could_back(action, call.get("name"))]
+    return all(any(re.search(r"[a-z]{3,}", w) and w not in _IDLE and w in done for w in re.findall(r"\w+", s.lower()) for done in did)
+               for s in claims)
 
 
 def reply_findings(text: str, messages) -> Dict[str, list]:

@@ -247,3 +247,20 @@ def test_a_rig_is_still_offered_when_one_is_asked_for(line):
     from synapse.prompts.reader import read
     from synapse.prompts.world import World
     assert read(line, World(read=True, network="/stage")).action == "light_rig"
+
+
+def test_a_big_request_is_read_only_so_far(nets, monkeypatch):
+    # 500 changed nodes held Houdini for about 600,000 node calls (5.109).
+    seen = []
+    monkeypatch.setattr(off_display, "_in_a_chain", lambda node: seen.append(node))
+    off_display.read(nets, ["/stage/loose"] * 500)
+    assert len(seen) == off_display._LOOKED_AT
+
+
+def test_a_list_of_deleted_nodes_does_not_lose_the_lines():
+    calls = [{"name": "houdini_set_parm", "input": {}, "is_error": False,
+              "result": {"node": "/stage/a", "warning": "It has no effect."}},
+             {"name": "houdini_delete_node", "input": {}, "is_error": False, "result": {"deleted": ["/stage/b"]}}]
+    assert "no effect" in unlooked.open_warning(calls)
+    calls[1]["result"]["deleted"] = ["/stage/a"]
+    assert unlooked.open_warning(calls) == ""

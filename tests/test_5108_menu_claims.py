@@ -53,3 +53,13 @@ def test_the_longer_name_wins():
     assert wrong("The cap is polygon soup type.", tube("cap", "polysoup")) == []
     assert wrong("The cap is polygon soup type.", tube("cap", "poly")) == [
         "Primitive Type on /obj/prop/cap is Polygon, not Polygon Soup"]
+
+
+def test_a_sentence_about_one_kind_of_node_is_not_held_against_another():
+    # 5.109: "The sphere is polygon type." got a line about the tube.
+    ball = [("poly", "Polygon"), ("prim", "Primitive"), ("bez", "Bezier")]
+    scene = [*tube("tube1"), {"node": "/obj/prop/sphere1", "label": "Primitive Type", "entries": ball, "held": "poly"}]
+    assert wrong("The sphere is polygon type.", scene) == []
+    assert wrong("It is polygon type.", scene) == []
+    assert len(wrong("The tube is polygon type.", scene)) == 1
+    assert len(wrong("The sphere is bezier type.", scene)) == 1

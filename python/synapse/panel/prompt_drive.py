@@ -77,7 +77,7 @@ def hold(panel, call: dict) -> None:
     ask(panel, question, plan)
     keep = getattr(panel, "_keep_panel_line", None)     # a reopened chat shows what was asked
     if callable(keep):
-        keep(T.question(question, plan))
+        keep(T.question(question, plan), by="ask")
 
 
 #: Said to a reply that refused the change. It only brings the question back.
@@ -226,6 +226,9 @@ def take(panel, line: str) -> "bool | None":
         return _show(panel, again)
     if waiting is None and not reader.might(line) and not bare_answer(line):
         return None
+    declined, panel._prompt_no_setup = getattr(panel, "_prompt_no_setup", None), None
+    if waiting is None and declined == (line.strip().lower(), _hip()):
+        return None                                 # said no to that card, and typed it again: the model's
     step = conversation.take(line, _world(panel, line), model_asked=_model_asked(panel))
     if step.dropped is not None and step.dropped.action == "held_edit":
         panel._prompt_declined = (dict(step.dropped.values), _last_message(panel))
@@ -236,6 +239,9 @@ def take(panel, line: str) -> "bool | None":
     panel._hide_turn_receipt()                      # it speaks for the turn before this line
     _heard(panel, line)
     if step.kind == SAY:
+        no = step.dropped
+        if no is not None and ACTIONS[no.action].recipe:
+            panel._prompt_no_setup = (no.line.strip().lower(), _hip())
         say(panel, step.text)
         return True
     if step.dropped is not None and step.dropped.action != (step.action or step.question.action):

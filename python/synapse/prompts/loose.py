@@ -169,12 +169,12 @@ def _setups(out: str, remark: str, world: World) -> str:
         if what:
             return "import %s to the stage%s" % (what, " at " + spot.group() if spot else "")
     if re.search(r"\bcam(?:era)?\b", low) and not re.search(r"\d ?(?:mm|mil)", low):
-        lens = re.findall(r"(?<![\w./])\d{2,3}(?![\w./]|\.\d)", low)
+        lens = re.findall(r"(?<![\w./-])(?<!shot )(?<!frame )(?<!version )\d{2,3}(?![\w./-]|\.\d| ?(?:units?|met(?:er|re)s?|frames?|fps|degrees?|samples?|%))", low)
         if len(lens) == 1:
             out = re.sub(r"(?<![\w./])%s(?![\w./])" % lens[0], lens[0] + "mm", out)
     if re.search(r"\brig\b", low) and re.search(r"\b(?:rim|key|fill|dome|lookdev|light\w*|dark)\b", whole) and not re.search(r"\blight(?:s|ing)? rig\b", low):
         return re.sub(r"\brig\b", "light rig", out, count=1)
-    number = re.search(r"(?<![\w./])\d(?:[\d,]*\d)?(?![\w./]*\w)", low)
+    number = re.search(r"(?<![\w./-])\d(?:[\d,]*\d)?(?![\w./]*\w)", low)
     many = number.group() + " " if number else ""
     up = " upright" if "upright" in low else ""
     had = re.search(r"\b(?:if )?(?:the |that )?(\w+) (?:had|has|have|with|gets) (?:some |a few |a lot of )?(\w+) (?:scattered|strewn|spread(?: out)?|sprinkled|all) (?:over|around|across|on)(?: (?:it|there|top))?\b", low)
@@ -194,7 +194,7 @@ def _setups(out: str, remark: str, world: World) -> str:
         return "scatter %s %s copies on the %s" % (spread[3], spread[1], spread[2])
     cover = re.search(r"\bcover (?:the )?(\w+) (?:in|with) (\w+)\b", low)
     over = re.search(r"\b(?:have |had |with |needs )?([\w ]*?\w+?)s? (?:scattered|strewn|spread(?: out)?|sprinkled|all) (?:over|around|across|on|all over)\b", low)
-    number = re.search(r"(?<![\w./])\d[\d,]*(?![\w./])", low)
+    number = re.search(r"(?<![\w./-])\d[\d,]*(?![\w./])", low)
     if cover:
         return "scatter %s%s on the %s%s" % (number.group() + " " if number else "", cover[2], cover[1], " upright" if "upright" in low else "")
     if over or re.search(r"\brandom\b", low):

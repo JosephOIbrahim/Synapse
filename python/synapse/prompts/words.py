@@ -18,14 +18,14 @@ SIZES = {"720p": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "216
 NUMBER_WORDS = {"dozen": 12, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
                 "hundred": 100, "thousand": 1000}
 NUMBER = r"(?:\d+(?:\.\d+)?|\.\d+)"
-_NUM = r"(?<![\w./])(%s)(?![\w]|\.\d)" % NUMBER
+_NUM = r"(?<![\w./-])(%s)(?![\w]|\.\d)" % NUMBER
 
 #: Words that carry no instruction of their own.
 FILLER = frozenset("""
     a about across actually add aim all alright also am an and another any apply around as assign at back be bit
     bring build but by call called can cheers could create d did do done dont drop easy em ever everything
     exactly fine first for from get give go going gonna good got great guys have here hey hi hiya hit how i
-    id ill im in is it its ive just kind kindly know left lets like look looking looks ll lot m make making
+    id ill im in is it its ive just kind kindly know lets like look looking looks ll lot m make making
     may maybe me might mind more much my n name named need needs new nice normal now of off ok okay on one
     onto or our out over own perfect please plz pls place point pop possible put quick quickly re read ready
     really right s same see set setup should simple so some something somewhere sort spin standard stick sure
@@ -106,7 +106,7 @@ class Text:
 # -- values --------------------------------------------------------------------
 
 def focal(text: Text):
-    found = text.take(r"(?<![\w.])(%s)\s*-?\s*(?:mm|mil|mils|millimet(?:er|re)s?)\b(?: (?:lens|focal(?: length)?))?" % NUMBER)
+    found = text.take(r"(?<![\w.-])(%s)\s*-?\s*(?:mm|mil|mils|millimet(?:er|re)s?)\b(?: (?:lens|focal(?: length)?))?" % NUMBER)
     found = found or text.take(r"\bfocal(?: length)?(?: of| at| is| to|:|=)? ?" + _NUM)
     found = found or text.take(_NUM + r"(?= lens\b)") or text.take(r"\blens(?: of| at| is|:)? ?" + _NUM)
     return float(found.group(1)) if found else None
@@ -178,10 +178,10 @@ def count(text: Text):
     if some:
         text.odd = some.group()
         return None
-    many = text.take(r"(?<![\w./])(\d+) (dozen|hundred|thousand)\b(?: copies(?: of)?| of)?")
+    many = text.take(r"(?<![\w./-])(\d+) (dozen|hundred|thousand)\b(?: copies(?: of)?| of)?")
     if many:
         return int(many.group(1)) * NUMBER_WORDS[many.group(2)]
-    found = text.take(r"(?<![\w./])(\d{1,3}(?:,\d{3})+|\d+)(?![\w./]|,\d)(?: copies(?: of)?| of)?")
+    found = text.take(r"(?<![\w./-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w./]|,\d)(?: copies(?: of)?| of)?")
     if found:
         return int(found.group(1).replace(",", ""))
     found = text.take(r"\b(?:a |one )?(%s)\b(?: copies(?: of)?| of)?" % "|".join(NUMBER_WORDS))
@@ -202,7 +202,8 @@ def loose_name(text: Text, taken: Iterable[str] = ()):
     """A name typed bare: it has an underscore and nothing in the scene is called that."""
     taken = {t.lower() for t in taken}
     for found in re.finditer(r"(?<![\w/.-])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w/.-]*/|\w)", text.low):
-        if text.free(*found.span()) and found.group(1) not in taken:
+        pointed = re.search(r"\b(?:on|onto|at|to|of|for|over|frame|see|light)\s+(?:(?:the|this|that|my)\s+)?$", text.low[:found.start()])
+        if text.free(*found.span()) and found.group(1) not in taken and not pointed:
             text.mark(*found.span())
             return text.said[found.start(1):found.end(1)]
     return None
