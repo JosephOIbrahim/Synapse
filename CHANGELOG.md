@@ -2,12 +2,12 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## Unreleased - Reads every level
+## v5.107.0 - Type what you want, and reads that reach every level
 
-Reading materials, writing caches and scattering copies passed in Houdini 22.0.508, without its window. The rest
-has run on stand-in scenes only. The draft release note is [docs/releases/v5.107.0.md](docs/releases/v5.107.0.md).
+Material reading, typed setups, caches and scatter passed in Houdini 22.0.508 and 22.0.429, without a window.
+Checked once in an open Houdini 22.0.508 window with one local model. Evidence and limits: [docs/releases/v5.107.0.md](docs/releases/v5.107.0.md).
 
-- **Ask for it.** A typed line now does what a button, form or menu does: the six setups, Stop, Local only,
+- **Ask for it.** A typed line now does what a button, form or menu does: the six setups (once switched on), Stop, Local only,
   scene report, simulation caches, shader repair, renders, saved networks, layout, alerts, models and the
   panel's windows. Code reads the line against the scene. A clear request runs at once; anything unsure gets
   one question, answered with yes, no or a change ("make it 35mm"). A model never answers it. Turning a
@@ -44,7 +44,8 @@ has run on stand-in scenes only. The draft release note is [docs/releases/v5.107
 - **Scatter copies.** A sixth setup in the list (`SYNAPSE_SCENE_RECIPES=1`): many copies of one object over a
   mesh. The original stays, and the receipt says how many copies really arrived.
 - **Find.** A node can be found by name or type at any depth.
-- **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step. Every
+- **Put these in a subnet.** Nodes you already have can be moved into a new subnet, in one undo step, without
+  the model. A material's own nodes are refused, because Houdini would drop the material. Every
   wire is read before and after, and one that no longer arrives, or cannot be confirmed, is named.
 - **Why did we do that.** Memory finds more decisions from an ordinary question: by day ("on October 14"), by
   order ("the first", "before we changed it"), by shot ("shot 10" is sh010), and two subjects at once. A

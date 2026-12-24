@@ -4,6 +4,20 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.107.0
+
+**A typed line does what a button does, and scene reads reach every level.** The Solaris setups and the picture check are off until you turn them on.
+
+- **Typed requests:** "scene report", "cache the sim", "fix the shader". Code reads the line, not the model. "Add a camera" and the other setups need the switch. A clear request runs at once, an unsure one gets one question, and anything risky needs a plain yes.
+- **Any depth:** networks inside networks are read. An open material shows its wiring and the faults Houdini does not flag. Ask, and SYNAPSE fixes two kinds of them.
+- **Subnets:** move nodes you already have into a subnet, in one undo step.
+- **Saved decisions:** a model's change that goes against one is held until you say yes.
+- **Also:** a written scene report, simulation caches by request, a scatter setup, and better answers to "why did we do that".
+
+**Limits.** The last unread test understood 85 of 120 requests, short of our target of 102. The open-window check was short: one Houdini build, one local model. A local model can say it made a change when it did not, so read the "Check:" line under its reply. Houdini itself can lock up if you make a wedge and delete the network within a second of a background cache ending.
+
+[Full notes and limits](releases/v5.107.0.md).
+
 ## 5.106.0
 
 **The panel fills its pane, and SYNAPSE can build five Solaris setups from a list.** The list is off until you set `SYNAPSE_SCENE_RECIPES=1`.

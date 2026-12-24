@@ -11,9 +11,9 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 <br>
 
-<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.106.0/SYNAPSE-5.106.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
+<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.107.0/SYNAPSE-5.107.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
 
-<sub>v5.106.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.106.0 is Latest</sub>
+<sub>v5.107.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.107.0 is Latest</sub>
 
 <br>
 
@@ -44,15 +44,15 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 **1. Download and check**
 
-Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.106.0/SYNAPSE-5.106.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
+Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.107.0/SYNAPSE-5.107.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
 
 ```powershell
-Get-FileHash -LiteralPath ".\SYNAPSE-5.106.0-Setup.exe"
+Get-FileHash -LiteralPath ".\SYNAPSE-5.107.0-Setup.exe"
 ```
 
-If your browser saved it under another name, such as `SYNAPSE-5.106.0-Setup (1).exe`, use that name.
+If your browser saved it under another name, such as `SYNAPSE-5.107.0-Setup (1).exe`, use that name.
 
-Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.106.0/SHA256SUMS.txt). Stop if they don't match.
+Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.107.0/SHA256SUMS.txt). Stop if they don't match.
 
 <br>
 
@@ -94,13 +94,13 @@ Follow [source installation](docs/getting-started/installation.md#source-install
 ```shell
 git clone https://github.com/JosephOIbrahim/Synapse
 cd Synapse
-git checkout v5.106.0
+git checkout v5.107.0
 ```
 
 To see which commit the tag points at:
 
 ```shell
-git rev-parse 'v5.106.0^{commit}'
+git rev-parse 'v5.107.0^{commit}'
 ```
 
 </details>
@@ -110,7 +110,7 @@ git rev-parse 'v5.106.0^{commit}'
 
 <br>
 
-**The panel.** Setup includes the panel as of v5.106.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
+**The panel.** Setup includes the panel as of v5.107.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
 
 **A key.** In the default local mode SYNAPSE listens on this machine only.
 
@@ -268,15 +268,19 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ## 05 Reference
 
-### New in 5.106.0
+### New in 5.107.0
 
-**The panel fills its pane,** and its margins follow Houdini's UI size.
+**Type it instead of clicking it.** A typed line now does what a button, form or menu does. Try "scene report", "cache the sim" or "fix the shader". Code reads the line, not the model. Setups such as "add a camera" need `SYNAPSE_SCENE_RECIPES=1` first; until then they go to the model. Anything risky asks first and needs a plain yes.
 
-**Portrait Karma shots keep their height.** Earlier versions could build them landscape on 22.0.508.
+**It reads every level.** Networks inside networks are read, locked assets included. With a material open, SYNAPSE sees its wiring and names faults such as a data map read as sRGB.
 
-**Solaris setups from a list, off until you turn it on.** Pick a light rig, camera, Karma settings, material or SOP import. SYNAPSE builds it and tells you what it made. [How to turn it on](docs/releases/v5.106.0.md#solaris-setups-from-a-list-off-by-default).
+**Put these in a subnet.** Nodes you already have move into a new subnet in one undo step, and every wire is checked.
 
-[What's new](docs/releases/v5.106.0.md) · [Earlier releases](docs/whats-new.md)
+**It holds before undoing a decision.** When a model's change goes against something you saved, SYNAPSE shows what was decided and why, and waits for your yes.
+
+**It can still misread new wording.** In our last unread test it understood 85 of 120 requests, short of our target of 102. [All limits](docs/releases/v5.107.0.md#limits).
+
+[What's new](docs/releases/v5.107.0.md) · [Earlier releases](docs/whats-new.md)
 
 <br>
 
@@ -285,7 +289,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 | Page | What it holds |
 |:---|:---|
 | **[Current limits](docs/status.md)** | What works and what needs checking (reviewed for v5.99.0) |
-| **[Latest release notes](docs/releases/v5.106.0.md)** | Every change and limit in this version |
+| **[Latest release notes](docs/releases/v5.107.0.md)** | Every change and limit in this version |
 | **[Versions and tags](TAGS.md)** | Which build is which |
 | **[SideFX help library](docs/studio/SIDEFX_LIBRARY.md)** | Connect Houdini's own help |
 | **[Project memory](docs/architecture/overview.md#project-and-scene-memory)** | What SYNAPSE remembers, and what it doesn't |
@@ -298,7 +302,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **142 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
 
-CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.106.0.md) before relying on it.
+CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.107.0.md) before relying on it.
 
 [Architecture, checks and memory](docs/developers.md) · [MCP setup](docs/mcp/SETUP.md) · [Contributing](CONTRIBUTING.md) · [CI runs](https://github.com/JosephOIbrahim/Synapse/actions/workflows/ci.yml)
 

@@ -56,7 +56,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](releases/v5.106.0.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](releases/v5.107.0.md) before relying on it.
 
 ## How SYNAPSE remembers
 

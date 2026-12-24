@@ -1,4 +1,4 @@
-# Start using SYNAPSE 5.106.0
+# Start using SYNAPSE 5.107.0
 
 These instructions describe what to check for each published version.
 
@@ -6,7 +6,7 @@ These instructions describe what to check for each published version.
 
 ## 1. 📦 Choose one install path
 
-Save your scene and close Houdini before installing. 5.106.0 targets Windows x64 with Houdini 22.0.508 (Python 3.13.17) and 22.0.429 (Python 3.13.10). Houdini 22.0.400 is retired; its last tested version is 5.105.8. The optional Moneta native module requires separate checks on 22.0.508. Setup never closes Houdini for you.
+Save your scene and close Houdini before installing. 5.107.0 targets Windows x64 with Houdini 22.0.508 (Python 3.13.17) and 22.0.429 (Python 3.13.10). Houdini 22.0.400 is retired; its last tested version is 5.105.8. The optional Moneta native module requires separate checks on 22.0.508. Setup never closes Houdini for you.
 
 | I want… | Use… |
 |---|---|
@@ -41,6 +41,6 @@ In a scratch scene, send `make a box`. Inspect the nodes, change a parameter and
 
 Fresh installations receive ON only on the exact supported host after the same execution checks. Without an explicit ON choice, missing native artifacts or unsupported fresh hosts keep native mode OFF and report the reason. An explicit inherited ON choice requires qualification and refuses installation if unavailable. These checks use disposable data/keys and do not qualify every artist store, scene or future configuration.
 
-[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.106.0.md) · [Current status](docs/status.md).
+[Installer flow, as first published in 5.99.0](docs/architecture/overview.md#published-5990-installation) · [Release tests and limits](docs/releases/v5.107.0.md) · [Current status](docs/status.md).
 
 Earlier releases are listed in [Versions and tags](TAGS.md).
