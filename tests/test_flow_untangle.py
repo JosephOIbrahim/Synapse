@@ -4,7 +4,7 @@ import random
 import pytest
 
 from synapse.server import network_flow as flow
-from synapse.server.flow_untangle import MAX_WIRES, cost, tangle
+from synapse.server.flow_untangle import MAX_WIRES, cost, stepped, tangle
 from test_network_flow import Box, Hou, _empty_record, paths  # noqa: F401
 
 BOTH = pytest.mark.parametrize("direction", ["vertical", "horizontal"])
@@ -79,10 +79,11 @@ def test_a_tangled_network_gets_less_tangled_and_keeps_its_direction(text, direc
         assert ay > by if direction == "vertical" else ax < bx
 
 
-def test_a_merge_with_many_inputs_has_no_crossing_left():
+@BOTH
+def test_a_merge_with_many_inputs_has_no_crossing_left(direction):
     connections = wires(MERGE)
     sizes = tiles(connections)
-    assert tangle(flow.plan_flow(list(sizes), connections, "vertical", sizes=sizes),
+    assert tangle(flow.plan_flow(list(sizes), connections, direction, sizes=sizes),
                   sizes, connections) == (0, 0)
 
 
@@ -118,6 +119,15 @@ def test_nodes_with_no_wire_stay_beside_the_untangled_ones(direction):
     wired = [c[axis] for n, c in after.items() if not n.startswith("loose")]
     loose = [c[axis] for n, c in after.items() if n.startswith("loose")]
     assert max(loose) < min(wired) if axis else min(loose) > max(wired)
+
+
+def test_steps_are_not_used_where_a_wire_would_run_back():
+    def steps(text):
+        connections = wires(text)
+        order = sorted(tiles(connections))      # the names below run upstream first
+        return stepped(order, connections, tiles(connections), spacing=(1.2, 3.5), margin=(0.4, 0.6))
+    assert steps("a>c b>c c>d")
+    assert steps("a>c b>c c>d a>e") is None     # c's stretch holds a, and e starts at the left
 
 
 def test_a_material_is_judged_by_wires_on_its_sides(monkeypatch):

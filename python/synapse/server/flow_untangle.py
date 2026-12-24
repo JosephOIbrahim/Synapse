@@ -308,6 +308,52 @@ def untangled(order, connections, sizes, direction, *, spacing, margin, sideways
     return corners
 
 
+def stepped(order, connections, sizes, *, spacing, margin):
+    """{node: lower-left (x, y)}, left to right in steps, or None where a wire would run
+    back to the left. A node with several inputs sits below them all, the last input
+    highest and furthest right.
+
+    For tiles with inputs on top and outputs below: each wire drops clear of the inputs
+    under it, where a plain column of inputs sends it behind them."""
+    out, _into = _ports(sizes, connections, False)
+    parents = defaultdict(list)
+    for edge in sorted(connections, key=lambda e: (e["to"], e.get("input", 0))):
+        if edge["from"] not in parents[edge["to"]]:
+            parents[edge["to"]].append(edge["from"])
+
+    def left(block): return min(x for x, _ in block.values())
+    def right(block): return max(x + sizes[n][0] for n, (x, _) in block.items())
+    def low(block): return min(y for _, y in block.values())
+    def top(block): return max(y + sizes[n][1] for n, (_, y) in block.items())
+    def moved(block, dx, dy): return {n: (x + dx, y + dy) for n, (x, y) in block.items()}
+
+    blocks = {}                 # last node -> what is laid out behind it so far
+    for node in order:
+        free = [p for p in parents[node] if p in blocks]
+        block = {}
+        for parent in free:     # going up, each output clear of all below it
+            above = blocks.pop(parent)
+            if block:
+                clear = right(block) + margin[0] / 2 - above[parent][0] - out(parent)[0]
+                above = moved(above, max(0.0, clear), top(block) + margin[1] - low(above))
+            block.update(above)
+        if block:
+            fed = {p: block[p] for p in parents[node] if p in block}
+            x = max(right(fed) + margin[0], max(at[0] for at in fed.values()) + spacing[1])
+            y = (block[free[0]][1] if len(parents[node]) == 1 else
+                 low(block) - margin[1] - sizes[node][1])
+            block[node] = (x, y)
+        else:
+            block[node] = (0.0, 0.0)
+        blocks[node] = block
+    whole = {}
+    for block in blocks.values():
+        down = low(whole) - margin[1] - top(block) if whole else 0.0
+        whole.update(moved(block, -left(block), down))
+    forward = all(whole[e["from"]][0] < whole[e["to"]][0] for e in connections)
+    return whole if forward else None
+
+
 # -- the best of a few --------------------------------------------------------------
 
 def cost(corners, sizes, connections, sideways=False) -> int:
@@ -403,14 +449,19 @@ def least_tangled(today, order, connections, sizes, direction, *, spacing, margi
     best, tries = today, 72000 // (
         (len(connections) + 10) * ((total or len(connections)) + 10))
     gap = margin[1 if direction == "horizontal" else 0]
-    ways = [(late, other) for other in ((False, True) if direction == "horizontal" else (False,))
-            for late in (True, False)]
-    for late, other in ways:
-        found = untangled(order, connections, sizes, direction, spacing=spacing, margin=margin,
-                          sideways=sideways, late=late, last_input_first=other)
+    layouts = [untangled(order, connections, sizes, direction, spacing=spacing, margin=margin,
+                         sideways=sideways, late=late, last_input_first=other)
+               for other in ((False, True) if direction == "horizontal" else (False,))
+               for late in (True, False)]
+    if direction == "horizontal" and not sideways:
+        layouts.append(stepped(order, connections, sizes, spacing=spacing, margin=margin))
+    layouts = sorted(filter(None, layouts), key=lambda c: cost(c, sizes, connections, sideways))
+    for found in layouts:
         found, now = _nudged(found, sizes, connections, direction, gap, sideways, tries)
         if now < least:
             best, least = found, now
+        if not least:
+            break
     if best is today:
         return today
     return _straightened(best, least, sizes, connections, direction, gap, sideways, tries)
