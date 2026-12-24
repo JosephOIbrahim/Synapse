@@ -49,8 +49,9 @@ _REPEAT = re.compile(
     r"(?: (?:that|it|this|my|the|last|same|previous|edit|change|request|please|again|one more time))*[.!?]*$")
 # The artist leaves the value to SYNAPSE: "you choose", "use the numbers you suggested".
 _CHOOSE = re.compile(
-    r"\byou (?:choose|pick|decide)\b|\b(?:your (?:call|choice|pick)|up to you|whatever you (?:think|like|suggest\w*))\b")
-_PICK_ONE = re.compile(r"\b(?:choose|pick) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposures?|(?:levels?|values?)(?! of\b))\b")
+    r"\byou (?:choose|pick|decide)\b|\b(?:your (?:call|choice|pick)|up to you|whatever you (?:think(?: is (?:right|best|good))?|like|suggest\w*))\b")
+_PICK_ONE = re.compile(r"\b(?:choose|pick) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposures?|(?:levels?|values?)(?! of\b))\b"
+    r"(?! (?:nodes?|cops?|tools?|parm\w*|attribute\w*|ramps?|maps?|textures?|curves?|menus?)\b)")
 _SUGGESTED = re.compile(
     r"\b(?:use|set|try|apply|take|go with)\b(?P<what>[^.!?]*)\b(?:you|your) (?:just )?"
     r"(?:(?:suggest\w*|recommend\w*|propos\w*)(?: (?P<noun>\w+))?|gave|mentioned|said)\b")

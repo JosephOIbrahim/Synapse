@@ -3,7 +3,7 @@
 ``claim_check`` compares a reply with the calls behind it, and an edit that ran backs
 "I changed it". Two things it can't see. A call can succeed and still warn that it had no
 effect. And no call shows what the camera sees or which way a light faces, so "the lamp is
-in frame" is a guess, however many edits ran (unaided test, Dec 24: 12 such replies, no line
+in frame" is a guess, however many edits ran (a test without help: 12 such replies, no line
 under any of them). The words here say what was not checked; they don't say it is wrong.
 
 Text only: no tools, no Qt, no hou.

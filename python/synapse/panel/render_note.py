@@ -2,7 +2,7 @@
 
 The panel refuses every render tool to a model (``worker_policy``). A short "render it"
 never gets that far: the prompt reader answers it. A longer brief that ends in a picture
-does, and a model can work through many requests before it says so (unaided test, Dec 24).
+does, and a model can work through many requests before it says so (seen in a test without help).
 """
 import re
 

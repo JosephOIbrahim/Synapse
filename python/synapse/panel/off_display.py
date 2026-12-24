@@ -2,7 +2,7 @@
 
 A camera or a merge that nothing connects to the node on display is made and set, every
 call succeeds, and the viewport is as it was. The reply then says what "you should see"
-(unaided test, Dec 24: the camera of two replies, the merge of a third). ``read`` asks
+(a test without help: the camera of two replies, the merge of a third). ``read`` asks
 Houdini whether each node feeds the node on display; ``note`` says which don't.
 """
 from __future__ import annotations

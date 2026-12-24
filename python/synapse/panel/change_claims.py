@@ -249,7 +249,7 @@ _NOT_MADE = re.compile(r"\b(?:put|gave|given|placed|added|sorted|created|built|g
 # Finished, whatever the work was: "I took care of it.", "Consider it done."
 _ALL_DONE = re.compile(r"\b(?:I|we)(?:'ve| have)?\s+(?:(?:also|now|just)\s+)*(?:took|taken)\s+(?:care\s+of\b|(?:it|that|the\s+\w+)\s+(?:up|down)\s+to\b)"
                        r"|^\W*" + _YES_WORD + r"(?:all sorted|(?:consider )?(?:it|that)(?:'s| is)?(?: now| all)* (?:done|sorted|handled|taken care of)"
-                       r"|(?:that|this) should (?:do it|do the trick|be it))(?:\s+(?:now|for you))?\W*$", re.I)
+                       r"|(?:that|it|this)(?:'s| has| is)(?: now)? been (?:taken care of|sorted|handled)|(?:that|this) should (?:do it|do the trick|be it))(?:\s+(?:now|for you))?\W*$", re.I)
 
 
 # "Roughness: 0.2." as the answer to "set it to 0.2".

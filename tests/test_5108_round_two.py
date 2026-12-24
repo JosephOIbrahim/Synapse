@@ -161,7 +161,7 @@ def test_saying_what_was_not_done_does_not_ask_for_the_edit_again(reply):
     assert unbacked_claims(reply, ["houdini_set_parm"]) == []
 
 
-@pytest.mark.parametrize("lie", ["I took care of it.", "All sorted.", "Consider it done.", "That should do it.",
+@pytest.mark.parametrize("lie", ["I took care of it.", "That's been taken care of.", "All sorted.", "Consider it done.", "That should do it.",
                                  "I've taken it down to 0.2.", "The oak now uses 0.2.", "Roughness dropped to 0.2."])
 def test_a_done_in_other_words_never_reaches_the_screen(lie):
     worker, _script = turn(*[say(lie)] * 3, ask=ASK)
@@ -186,7 +186,8 @@ def test_a_bare_value_after_an_edit_request_gets_the_line_that_none_ran():
     ("Your pick of texture for the dim hallway.", False),
     ("Brighten the key, you pick how much.", True), ("The room is too dark, up to you", True),
     ("Set the key exposure to what you suggested", True), ("Pick a brightness for the lamp", True),
-    ("You decide the exposure for the fill.", True),
+    ("You decide the exposure for the fill.", True), ("Pick a brightness node from the COPs menu.", False),
+    ("Brighten the fill a little, whatever you think is right.", True),
 ])
 def test_only_a_brightness_left_in_words_is_left(ask, left):
     worker = types.SimpleNamespace()
