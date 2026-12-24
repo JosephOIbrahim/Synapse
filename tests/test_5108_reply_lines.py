@@ -195,3 +195,30 @@ def test_it_is_asked_once_and_the_second_answer_stands(monkeypatch):
     w._compact_inspect = True
     _loop()(w, "key")
     assert _emitted(w).count("Which chair do you mean?") == 1
+
+
+def ran(name, **result):
+    return {"name": name, "is_error": False, "result": result}
+
+
+def test_a_value_without_effect_is_said_whatever_node_is_set_next():
+    from synapse.server import stage_noop
+    said = stage_noop.warning("same", "same", [])
+    warned = ran("houdini_set_parm", node="/stage/key", noop_warning=said)
+    other, again = ran("houdini_set_parm", node="/stage/fill"), ran("houdini_set_parm", node="/stage/key")
+    for calls in ([warned], [warned, other]):
+        assert "may not have changed the stage" in unlooked.note("Done. The key is at exposure 4.", calls)
+    assert unlooked.note("Done. The key is at exposure 4.", [warned, again]) == ""
+
+
+@pytest.mark.parametrize("name, result", [
+    ("synapse_assess_render_ready", "ready"), ("synapse_render_farm_status", "idle"), ("synapse_render_processes", "none"),
+    ("houdini_capture_viewport", "/tmp/a.png [qwen is not vision-capable \u2014 the capture was NOT sent]")])
+def test_a_call_that_showed_no_picture_is_not_a_look(name, result):
+    look = {"name": name, "is_error": False, "result": result}
+    assert "did not look at a picture" in unlooked.note("The chair is in frame.", [EDIT, look])
+
+
+def test_the_list_offers_no_asset_row_the_panel_refuses():
+    from synapse.panel import command_palette
+    assert "/hda" in command_palette.DROPPED_COMMANDS

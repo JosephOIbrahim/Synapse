@@ -341,3 +341,32 @@ def test_an_append_does_not_hide_what_another_session_appended(tmp_path):
     first.flush()
     assert on_disk(tmp_path) == ["old", "ours", "theirs"]
     assert quiet_store(tmp_path).get(old.id).tags == ["x"]
+
+
+def test_a_durable_save_keeps_what_another_session_appended(tmp_path):
+    first, other = quiet_store(tmp_path), quiet_store(tmp_path)
+    other.add(note("theirs"))
+    other.flush()
+    first.add_durable_if_absent(note("a decision", MemoryType.DECISION))
+    assert on_disk(tmp_path) == ["a decision", "theirs"]
+
+
+def test_a_line_added_during_an_append_is_kept(tmp_path, monkeypatch):
+    first, other = quiet_store(tmp_path), quiet_store(tmp_path)
+    old = note("old")
+    first.add_durable_if_absent(old)
+    other.add(note("theirs"))
+    first.add(note("ours"))
+    real, calls = first._file_state, []
+
+    def state():
+        got = real()
+        calls.append(1)
+        if len(calls) == 1:         # just after this one looked, before it writes
+            other.flush()
+        return got
+    monkeypatch.setattr(first, "_file_state", state)
+    first.flush()
+    first.delete(old.id)
+    first.flush()
+    assert on_disk(tmp_path) == ["ours", "theirs"]

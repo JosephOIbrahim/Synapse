@@ -271,7 +271,7 @@ def _assign(stage, monkeypatch, material_path):
         path=lambda: "/stage/assign_matte_grey",
         parm=lambda name: SimpleNamespace(set=lambda v: set_parms.__setitem__(name, v)))
     node = SimpleNamespace(parent=lambda: SimpleNamespace(createNode=lambda t, n: assign),
-                           stage=lambda: stage)
+                           stage=lambda: stage, path=lambda: "/stage/source")
 
     class _H(hm.MaterialHandlerMixin):
         def _resolve_lop_node(self, path):
@@ -327,9 +327,14 @@ def test_an_assignment_that_binds_nothing_leaves_the_view(stage, monkeypatch, ma
     monkeypatch.setattr(hm, "_wire_display", lambda new, old, on: asked.append(on) or {"needs_rewire": "x"})
     assign = SimpleNamespace(setInput=lambda *a: None, moveToGoodPosition=lambda: None, path=lambda: "/stage/a",
                              parm=lambda name: SimpleNamespace(set=lambda v: None))
-    node = SimpleNamespace(parent=lambda: SimpleNamespace(createNode=lambda t, n: assign), stage=lambda: stage)
+    node = SimpleNamespace(parent=lambda: SimpleNamespace(createNode=lambda t, n: assign), stage=lambda: stage,
+                           path=lambda: "/stage/source")
     handler = type("H", (hm.MaterialHandlerMixin,), {"_resolve_lop_node": lambda self, path: node})()
     done = handler._handle_assign_material({"prim_pattern": prims, "material_path": material})
+    if not moves:       # on a side branch the display flag belongs to the main chain
+        monkeypatch.setattr(hm, "_wire_display", lambda *a: {"display_node": "/stage/render", "needs_rewire": "x"})
+        side = handler._handle_assign_material({"prim_pattern": prims, "material_path": material})
+        assert "set its display flag" not in side["next_step"] and side["needs_rewire"] == "x"
     assert asked == [moves] and ("next_step" in done) is not moves
     assert ("needs_rewire" in done) is moves
     assert moves or "then set its display flag" in done["next_step"]

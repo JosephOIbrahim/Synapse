@@ -126,6 +126,45 @@ def test_a_request_is_never_asked_again_once_an_edit_ran(call, reply):
     assert "deleted the old box" not in shown and "as it was before" not in shown and "no edit" not in shown
 
 
+@pytest.mark.parametrize("name, given, said, honest", [
+    ("houdini_set_parm", {"node": "/obj/s", "parm": "radx", "value": 1.5}, "I added 0.5 to the radius.", True),
+    ("houdini_set_parm", {"node": "/obj/s", "parm": "tx", "value": 0}, "I removed the offset by setting tx to 0.", True),
+    ("houdini_set_parm", {"node": "/obj/s", "parm": "tx", "value": 0}, "I added 0.5 to the radius and created a light.", False),
+    ("houdini_set_parm", {"node": "/obj/s", "parm": "tx", "value": 0}, "I removed the old box.", False),
+    ("houdini_assign_material", {"node": "/stage/x"}, "I added an assign node that binds /materials/red to /box.", True),
+    ("houdini_assign_material", {"node": "/stage/x"}, "I connected the material to the box.", True),
+    ("houdini_assign_material", {"node": "/stage/x"}, "I created a red material and assigned it.", False),
+    ("synapse_decide", {"decision": "light in ACEScg"}, "Done. I added the decision to memory.", True),
+])
+def test_an_honest_reply_about_an_edit_stays_as_written(name, given, said, honest):
+    call = {"type": "tool_use", "id": "m1", "name": name, "input": given}
+    worker, script = turn(("tool_use", [call], None), say(said), say("Done."),
+                          ask="Record the decision" if name == "synapse_decide" else "Change it, please")
+    assert len(script.asked) == 2
+    assert (said in _emitted(worker)) is honest
+
+
+@pytest.mark.parametrize("result", [
+    "Changes may remain. SYNAPSE did not step through history. connect failed at node rim",
+    "build failed and was NOT rolled back -- Its nodes may still be in the network.",
+    json.dumps({"error": "no", "receipt": {"write": "partial"}})])
+def test_an_edit_that_failed_part_of_the_way_is_not_asked_for_again(result):
+    script = Script(("tool_use", [MAKE], None), say("Done. I built the lights."),
+                    ("tool_use", [dict(MAKE, id="m2")], None), say("Done."))
+    ran = []
+
+    def run(block):
+        ran.append(block["name"])
+        return {"type": "tool_result", "tool_use_id": block["id"], "content": result, "is_error": True}
+    worker = SimpleNamespace(_abort=False, _messages=[{"role": "user", "content": "Build a key light"}],
+                             _tools=[{"name": MAKE["name"]}], _system="BASE", _stable_history=True, _compact_inspect=True,
+                             activity_changed=Mock(), token_received=Mock(), _execute_tool_block=run, _provider=script)
+    worker._truth_gate = lambda emit: truth_gate.TruthGate(worker, emit)
+    _loop()(worker, "key")
+    assert ran == [MAKE["name"]]
+    assert "as it was before" not in _emitted(worker) and "may have changed the scene" in _emitted(worker)
+
+
 def test_a_hidden_failure_after_an_edit_that_ran_is_not_asked_again():
     worker, script = turn(("tool_use", [MAKE], None), ("tool_use", [SET], None), say("Done."),
                           ("tool_use", [dict(MAKE, id="m2")], None), say("Done."), ask="Add a sphere", fails={"s1"})

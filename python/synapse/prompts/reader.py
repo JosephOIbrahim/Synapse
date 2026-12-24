@@ -1044,13 +1044,16 @@ def read(line: str, world: World) -> Reading:
 _IMPRESSION = re.compile(r"\b(?:(?:looks?|seems?|feels?|sounds?) (?:like|as if|as though|to)|i (?:guess|suppose|think)|apparently|probably)\b")
 
 
+_ORDERS_ONE = re.compile(r"(?:^\W*|[,;:] |\b(?:please|then|and|just|guess|you) )(?:add|make|build|create|put|set up|give me|do)\b")
+
+
 def _only_mentions(low: str, got: Reading) -> bool:
     """The line names a setup without an order: "there's no camera", or only "karma". The setups
     are on from the start (5.108), so that much must not build one. "35mm camera on the crate"
     says what to make, and stays an order."""
     for start, end in _sentences(low):
         part = low[start:end]
-        if _IMPRESSION.search(part):
+        if _IMPRESSION.search(part) and not _ORDERS_ONE.search(part):
             continue
         if _WANTS.search(_NOUNS.sub(" ", _LACKS.sub(" ", part))) or _POLITE.search(part):
             return False
@@ -1069,6 +1072,8 @@ _A_SETUP_NOUN = r"(?:lights?|lighting|rig|camera|cam|materials?|shader|look|karm
 _A_SETUP = re.compile(r"\b%s\b(?! (?:parm|parameter)\b)" % _A_SETUP_NOUN)
 #: "set the shader's roughness on PATH to", "set scatter count of PATH to": the last word is the parameter.
 _VALUE_OF = re.compile(r"\b%s (?:the )?(?!(?:the|a|an|new)\b)(?:[\w']+ ){0,3}?(?!%s\b)[\w']+ (?:of|on|for|in) (?:the )?PATH (?:to|=)" % (_CHANGE, _A_SETUP_NOUN))
+#: "set PATH focalLength to 35 for a tighter shot", "on PATH set f to 1 72 1"
+_VALUE_AT = re.compile(r"\b%s PATH(?:'s)?,? [a-z_]\w* (?:to |= ?)?-?\.?\d|\bPATH,? (?:please )?%s (?:the |its )?[a-z_]\w* (?:to |= ?)?-?\.?\d" % (_CHANGE, _CHANGE))
 _NAME_AND_NUMBER = re.compile(r"PATH(?:'s)?,? (?!(?:in|into|to|on|onto|at|with|by|for|from|and|a|an|the)\b)[a-z_]\w* (?:to |= ?)?-?\.?\d")
 
 
@@ -1076,7 +1081,7 @@ def _edits_a_parameter(low: str) -> bool:
     """ "set the f parameter of /obj/sim/cache to 1 72 1": a value for a node that exists,
     whatever its path or its parameter is called, so no setup."""
     plain = _PATH.sub("PATH", low)
-    if _VALUE_OF.search(plain):
+    if _VALUE_OF.search(plain) or _VALUE_AT.search(plain):
         return True
     if "PATH" not in plain or _NEW_OR_MOVED.search(plain) or _A_SETUP.search(plain):
         return False

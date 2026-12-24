@@ -814,11 +814,6 @@ class MemoryStore:
                 logger.error("Memory not saved: %s changed after this copy was closed, so its "
                              "unsaved changes were dropped", self.memory_file)
                 return
-            try:
-                self._take_in_what_others_wrote()
-            except Exception as e:
-                self._log_unsaved(e)        # writing the file whole now could erase their records
-                return
             # save() also drains the append buffer (those adds are already in
             # _memories). A refused one keeps _needs_rewrite set, so the next
             # flush and the exit handler write everything again.
@@ -840,9 +835,12 @@ class MemoryStore:
                 with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
                     f.write("".join(lines))
                 # Lines another Houdini added are still unread. Then the old state stays,
-                # so the next background rewrite takes them in.
-                if self._last_seen is None or before == self._last_seen:
-                    self._last_seen = self._file_state()
+                # so the next whole save takes them in. A size that doesn't add up means one
+                # was added during this append.
+                after = self._file_state()
+                size = (before[1] if before else 0) + len("".join(lines).replace("\n", os.linesep).encode("utf-8"))
+                if self._last_seen is None or (before == self._last_seen and after and after[1] == size):
+                    self._last_seen = after
                 self._note_saved()
             except Exception as e:
                 self._log_unsaved(e)
@@ -851,23 +849,22 @@ class MemoryStore:
                     self._write_buffer[0:0] = lines
 
     def _take_in_what_others_wrote(self) -> None:
-        """Before the file is written whole in the background: add the records another
-        Houdini put in it since this store last read or wrote it. Raises when a line
-        can't be read, and then nothing is written."""
+        """Before the file is written whole: add the records another Houdini put in it since
+        this store last read or wrote it. Raises when a line can't be read, and then nothing
+        is written. The caller holds _append_lock."""
         if self._last_seen is None or self._file_state() in ((), self._last_seen):
             return
         crypto = _get_crypto()
-        with self._append_lock:
-            before = self._file_state()
-            with open(self.memory_file, encoding="utf-8") as f:
-                lines = [line.strip() for line in f if line.strip()]
-            theirs = [Memory.from_dict(json.loads(crypto.decrypt_line(line) if crypto else line)) for line in lines]
-            with self._lock.write_lock():
-                new = [m for m in theirs if m.id not in self._memories and m.id not in self._deleted]
-                for memory in new:
-                    self._memories[memory.id] = memory
-                    self._index_memory(memory)
-            self._last_seen = before
+        before = self._file_state()
+        with open(self.memory_file, encoding="utf-8") as f:
+            lines = [line.strip() for line in f if line.strip()]
+        theirs = [Memory.from_dict(json.loads(crypto.decrypt_line(line) if crypto else line)) for line in lines]
+        with self._lock.write_lock():
+            new = [m for m in theirs if m.id not in self._memories and m.id not in self._deleted]
+            for memory in new:
+                self._memories[memory.id] = memory
+                self._index_memory(memory)
+        self._last_seen = before
         if new:
             logger.warning("%d records another session saved in %s were kept", len(new), self.memory_file)
 
@@ -1227,6 +1224,7 @@ class MemoryStore:
 
     def _save_unlocked(self):
         self._require_writable_load()
+        self._take_in_what_others_wrote()
         crypto = _get_crypto()
         # C2: atomic, backed-up writes. Lazy import keeps store.py's import order
         # unchanged (this module loads very early; write_report is zero-`hou`, and

@@ -114,7 +114,7 @@ _KEEPS = re.compile(r"\b(?:keep|leave|don't touch|do not touch|don't change|do n
                     r"[^.!?]*\b(?:exposures?|brightness|bright|dark|lights?|lighting|it|alone|as (?:it is|is))\b")
 _STAYS = re.compile(r"\b(?:exposures?|brightness)\b[^.!?;]*\b(?:stays?|staying|remains?|perfect|fine|good|as (?:it is|is))\b"
                     r"|\b(?:exposures?|brightness)\b(?:'s| (?:is|are|looks?|feels?|seems?)) (?:(?!not\b|never\b)\w+ )?"
-                    r"(?:ok|okay|alright|all right|great|nice|right|correct)\b")
+                    r"(?:ok|okay|alright|all right|great|nice|right|correct)\b(?!-|\s+(?:to|up|off|if)\b)")
 # "dark grey", "a bright red wall": a colour, not a light level.
 _A_COLOUR = re.compile(r"\b(?:dark|darker|bright|brighter|dim)\s+(?:\w+ish\s+)?(?:gr[ae]y|red|green|blue|brown|black|"
                        r"yellow|orange|purple|pink|white|teal|navy|colou?r\w*|wood|oak|walnut|metal|stone)\b")

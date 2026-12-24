@@ -64,6 +64,11 @@ _AGAIN = {
 }
 
 
+#: What a failed edit says when part of it may still be in the scene.
+_LEFT_SOMETHING = re.compile(r"\bmay (?:still )?(?:remain|be in the network)\b|\bstill in the network\b"
+                             r"|['\"]write['\"]: ['\"](?:partial|unknown)", re.I)
+
+
 class TruthGate:
     """One turn's gate. ``emit`` shows text to the artist."""
 
@@ -199,12 +204,15 @@ class TruthGate:
         return None
 
     def _ran(self) -> list:
-        """The calls of this request that changed something, or may have."""
+        """The calls of this request that changed something, or may have: a recorded decision
+        and an edit that failed part of the way too."""
         from synapse.panel import claim_check
         calls = map(claim_check._receipt_call,
                     claim_check.request_calls(getattr(self._worker, "_messages", None)))
         return [c for c in calls if claim_check._may_have_changed(c)
-                or (claim_check._lost(c) and claim_check._changes_scene(c.get("name")))]
+                or (c.get("name") == "synapse_decide" and c.get("is_error") is not True)
+                or (claim_check._changes_scene(c.get("name"))
+                    and (claim_check._lost(c) or _LEFT_SOMETHING.search(str(c.get("result")))))]
 
     @staticmethod
     def _changed_before(messages) -> bool:
@@ -240,7 +248,8 @@ class TruthGate:
                                   {"outcome": "completed"}, "")
         touched = list(dict.fromkeys(record["made"] + record["changed"]))
         failed = record["failed"][-1] if record["failed"] else None
-        ran = list(dict.fromkeys(str(c.get("name")) for c in self._ran()))
+        ran = list(dict.fromkeys(str(c.get("name")) for c in self._ran()
+                                 if c.get("name") != "synapse_decide"))
         lines = []
         if touched:
             lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE did.")

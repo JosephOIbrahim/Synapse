@@ -15,8 +15,12 @@ import re
 from synapse.panel.change_claims import _OFFER, _plain
 from synapse.panel.claim_check import _ADMITS_RE, _changes_scene
 
-#: Tools that return a picture or measure one.
+#: Tools that return a picture or measure one. The others only talk about rendering.
 _LOOKS = ("capture", "render", "viewport", "picture", "sight")
+_NO_PICTURE = ("settings", "assess_render", "render_farm", "render_processes", "render_stop", "render_ready",
+               "render_passes")
+#: vision_attach's note under a capture that a model never got.
+_NOT_SENT = ("the capture was NOT sent", "capture not attached:")
 _WARNING_CHARS = 220
 
 # What is seen: in frame, visible, "you should see", "looks like glass".
@@ -61,14 +65,16 @@ def about_the_picture(reply: str):
 def _warnings(result):
     if not isinstance(result, dict):
         return []
-    found = [result.get("warning")] + list(result.get("warnings") or ()
+    # set_parm says "no effect" under a key of its own (stage_noop.warning).
+    noop = result.get("noop_warning")
+    found = [result.get("warning"), noop.get("note") if isinstance(noop, dict) else noop] + list(result.get("warnings") or ()
                                            if isinstance(result.get("warnings"), (list, tuple)) else ())
     return [" ".join(w.split()) for w in found if isinstance(w, str) and w.strip()]
 
 
 def open_warning(calls) -> str:
     """The last warning of a change that went through, unless the same tool then ran again
-    without one, or the node it was about is gone."""
+    without one, or the node is gone. A value set on one node says nothing about another."""
     last, gone = {}, set()
     for call in calls or ():
         name, result = call.get("name"), call.get("result")
@@ -77,12 +83,21 @@ def open_warning(calls) -> str:
         if isinstance(result, dict) and result.get("deleted"):
             gone.add(result["deleted"])
         said = _warnings(result)
-        last.pop(name, None)
+        node = next((result[k] for k in ("node_path", "node", "path", "target") if isinstance(result.get(k), str)),
+                    "") if isinstance(result, dict) else ""
+        key = (name, node if name in ("houdini_set_parm", "houdini_set_keyframe") else "")
+        last.pop(key, None)
         if said:
-            node = next((result.get(k) for k in ("node_path", "node", "path", "target") if result.get(k)), "")
-            last[name] = (said[0], node)
+            last[key] = (said[0], node)
     kept = [text for text, node in last.values() if node not in gone]
     return kept[-1] if kept else ""
+
+
+def _looked(call) -> bool:
+    name = str(call.get("name"))
+    return (call.get("is_error") is False and any(part in name for part in _LOOKS)
+            and not any(part in name for part in _NO_PICTURE)
+            and not any(said in str(call.get("result")) for said in _NOT_SENT))
 
 
 def note(reply: str, calls) -> str:
@@ -93,9 +108,7 @@ def note(reply: str, calls) -> str:
         if len(warning) > _WARNING_CHARS:
             warning = warning[:_WARNING_CHARS].rsplit(" ", 1)[0] + " ..."
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
-    if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(
-            c.get("is_error") is False and any(part in str(c.get("name")) for part in _LOOKS)
-            and "settings" not in str(c.get("name")) for c in calls):
+    if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(map(_looked, calls)):
         seen, aimed = about_the_picture(reply)
         if seen or aimed:
             what = " and ".join(["what you see"] * seen + ["which way things point"] * aimed)

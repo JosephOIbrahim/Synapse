@@ -260,6 +260,8 @@ DROPPED_COMMANDS: dict[str, str] = {
             "the reachable form and they stay",
     "/recipes": "the RECIPES group is the browse surface; the bare row "
                 "opened nothing",
+    "/hda": "the panel's policy refuses a model the tool that writes an asset "
+            "file, so the row could not finish",
     "/login": "shot login / context setup was never implemented anywhere -- "
               "a dead row, not a prompt",
     "/apex": "bare overview, superseded by the 'How APEX rigging works' row",
