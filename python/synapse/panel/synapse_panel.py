@@ -1870,6 +1870,10 @@ class SynapsePanel(QtWidgets.QWidget):
             head, sep, tail = words.rpartition(" \u00b7 ")
             source = tail if sep and tail in (cv.CHECKED_CALLS, cv.CHECKED_SCENE) else ""
             words = head if source else words
+            # What the shot holds says more than how the edits were counted.
+            shot = getattr(getattr(self, "_worker", None), "last_shot", "")
+            if source and isinstance(shot, str) and shot:
+                source = shot
             label.setText(words[:1].upper() + words[1:])
             source_label = getattr(self, "_receipt_source", None)
             if source_label is not None:

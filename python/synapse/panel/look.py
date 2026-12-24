@@ -1,8 +1,9 @@
-"""What a change did to the picture, for work that no model started.
+"""What a change did to the picture and what the shot holds after it.
 
 ``claude_worker`` looks around a whole model turn. A build from the list, a repair or a
-held change runs one call, so the look goes around that call. All of it is off unless the
-artist turned sight on (docs/SIGHT.md), and it must run off Houdini's main thread.
+held change runs one call, so the look goes around that call. The pictures are off unless
+the artist turned sight on (docs/SIGHT.md); the shot is read from the scene and needs no
+picture. All of it must run off Houdini's main thread.
 """
 from __future__ import annotations
 
@@ -30,6 +31,22 @@ def paths(changes) -> dict[str, list[str]]:
     return out
 
 
+def shot(changes=None) -> "tuple[str, str]":
+    """``(the receipt's "In the scene now" part, its one-line form)`` after a change, or
+    ("", "") when there is no Solaris shot to read. ``changes`` are the node paths."""
+    from synapse.scene_recipes.receipt import _safe
+    from synapse.sight import live, words
+    try:
+        found = live.read(changes or ())
+        if found is None:
+            return "", ""
+        return ("### In the scene now\n" + "\n".join("- " + _safe(line) for line in words.shot_lines(found)),
+                words.shot_headline(found))
+    except Exception:  # noqa: BLE001 -- the change itself is done
+        logger.warning("the shot could not be put in words", exc_info=True)
+        return "", ""
+
+
 def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping[str, list]]):
     """``(result, error, block)``. ``call`` returns ``(result, error)``; ``touched`` says which
     nodes a good result changed, or None when it changed nothing."""
@@ -39,7 +56,10 @@ def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping
         sight.before()
         result, error = call()
         where = None if error else touched(result)
-        return result, error, "" if where is None else block(sight.closing(**where))
+        if where is None:
+            return result, error, ""
+        seen = block(sight.closing(**where)), shot([p for some in where.values() for p in some])[0]
+        return result, error, "\n\n".join(part for part in seen if part)
     finally:
         sight.closing(cancelled=True)       # does nothing after the one above
 

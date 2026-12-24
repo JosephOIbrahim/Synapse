@@ -121,6 +121,129 @@ def _one_line(text) -> str:
     return text if len(text) <= CLIP else text[:CLIP - 1] + "…"
 
 
+# -- the shot as it stands ----------------------------------------------------------
+
+def shot_lines(shot) -> tuple:
+    """What the scene holds, in the same order every time: objects and materials, the
+    camera, the lights, stand-ins. Facts only: many are what the artist meant."""
+    if shot.why:
+        return ("The shot was not read: %s." % _one_line(shot.why).rstrip(". "),)
+    names = _names([t.path for t in shot.things] + [l.path for l in shot.lights] + [p for p, _ in shot.stand_ins])
+    lines = [_materials_line(shot, names), _camera_line(shot, names), _lights_line(shot, names)]
+    how = {"box": "as a box", "unloaded": "not loaded", "proxy": "only a proxy"}
+    if shot.stand_ins:
+        lines.append("Not the real asset: %s." % _some(["%s (%s)" % (names[p], how[h]) for p, h in shot.stand_ins]))
+    return tuple(_fit(line) for line in lines if line)
+
+
+def shot_headline(shot) -> str:
+    """One short line for under the turn's change count: what stands out, or the counts."""
+    if shot.why:
+        return "The shot was not read: %s" % _one_line(shot.why).rstrip(". ")
+    if not shot.things:
+        return "In the scene now: no objects"
+    total, says = len(shot.things), []
+    bare = sum(t.material in ("bare", "broken") for t in shot.things)
+    says.append("%d without a working material" % bare if bare else
+                "some parts without a material" if any(t.material == "some" for t in shot.things) else "with a material" if total == 1 else "all with a material")
+    if shot.camera:
+        says.append("%d in view" % sum(map(_in_view, shot.things)))
+        cut = sum(t.view == "clipped" for t in shot.things)
+        says += ["%d cut by clipping" % cut] if cut else []
+    else:
+        says.append("no camera" if not shot.cameras else "no camera chosen")
+    astray = sum(l.misses for l in shot.lights)
+    says += ["no light"] if not shot.lights else ["%s facing away" % _count(astray, "light")] if astray else []
+    says += ["%s" % _count(len(shot.stand_ins), "stand-in")] if shot.stand_ins else []
+    return _fit("In the scene now: %s, %s" % (_count(total, "object"), ", ".join(says)))
+
+
+def _materials_line(shot, names) -> str:
+    total = len(shot.things)
+    if not total:
+        return "There are no objects in the scene."
+    by = {}
+    for t in shot.things:
+        by.setdefault(t.material, []).append(names[t.path])
+    good = len(by.get("bound", ()))
+    says = ["1 object" if total == 1 else "%d objects" % total]
+    if good == total:
+        return says[0] + (", with a material." if total == 1 else ", all with a material.")
+    for key, what in (("bare", "no material"), ("broken", "a material that does not work"),
+                      ("some", "a material on some parts only")):
+        if key in by:
+            says.append("%s on %s" % (what, _some(by[key])) if key != "some" else "%s: %s" % (what, _some(by[key])))
+    return ". ".join((says[0], _capital("; ".join(says[1:])))) + "."
+
+
+def _in_view(thing) -> bool:
+    return thing.view in ("in", "partly") or thing.view == "clipped" and not thing.whole
+
+
+def _camera_line(shot, names) -> str:
+    if not shot.camera:
+        return ("There is no camera." if not shot.cameras else
+                "%d cameras, and the render settings name none of them." % len(shot.cameras))
+    if not shot.things:
+        return ""
+    line = "%s sees %d of %d" % (_short(shot.camera), sum(map(_in_view, shot.things)), len(shot.things))
+    says = []
+    for want, sure, what in (("near", True, "cut by near clipping"), ("far", True, "cut by far clipping"),
+                             ("near", False, "maybe cut by near clipping"), ("far", False, "maybe cut by far clipping")):
+        hit = [names[t.path] for t in shot.things if t.view == "clipped" and t.cut == want and t.sure == sure]
+        says += ["%s: %s" % (what, _some(hit))] if hit else []
+    for view, sure, what in (("out", True, "out of view"), ("out", False, "maybe out of view"), ("partly", True, "partly in view"),
+                             ("partly", False, "maybe partly in view")):
+        hit = [names[t.path] for t in shot.things if t.view == view and t.sure == sure]
+        says += ["%s: %s" % (what, _some(hit))] if hit else []
+    return line + "".join(". " + _capital(s) for s in says) + "."
+
+
+def _lights_line(shot, names) -> str:
+    if not shot.lights:
+        return "There is no light."
+    says = []
+    for light in shot.lights:
+        name = names[light.path]
+        if light.misses:
+            says.append("%s faces away from every object" % name)
+        elif light.aims:
+            says.append("%s points at %s" % (name, names[light.aims]))
+        elif light.directed:
+            says.append("%s's center line meets no object" % name)
+    astray = [s for s in says if s.endswith("every object")]
+    says = astray + [s for s in says if s not in astray]
+    front = ["%s stands in front of %s" % (names[l.path], _some([names[p] for p in l.in_front]))
+             for l in shot.lights if l.in_front]
+    same = sum(l.untouched for l in shot.lights)
+    if same:
+        front.append("%s at default brightness" % ("all" if same == len(shot.lights) > 1 else
+                                                    "it is" if len(shot.lights) == 1 else "%d" % same))
+    return "%s: %s." % (_count(len(shot.lights), "light"), "; ".join([_some(says, "; ")] * bool(says) + front)) \
+        if says or front else "%s." % _count(len(shot.lights), "light")
+
+
+def _names(paths) -> dict:
+    """The last part of each path, or more of it where two would read the same."""
+    out = {}
+    for path in dict.fromkeys(paths):
+        parts, size = path.strip("/").split("/"), 1
+        while size < len(parts) and any(
+                other != path and other.strip("/").split("/")[-size:] == parts[-size:] for other in paths):
+            size += 1
+        out[path] = _short("/".join(parts[-size:]), 32)
+    return out
+
+
+def _some(names, join=", ") -> str:
+    names = list(names)
+    return join.join(names if len(names) <= 3 else names[:3] + ["and %d more" % (len(names) - 3)])
+
+
+def _count(n, word) -> str:
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
 # -- a run of frames -----------------------------------------------------------------
 
 def sequence_lines(frames, *, name: str = "", limit: int = RECEIPT_LINES) -> tuple:

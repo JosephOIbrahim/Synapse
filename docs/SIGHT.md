@@ -78,6 +78,35 @@ Comparing says what changed. These checks say whether a picture is any good to l
 - Limits: another object in front of the subject is not noticed, a subject missing from a busy background is only found through the scene, and a subject on pure white always gets "may be meant" for its white.
 - The pass mark was written first: `harness/vision/picture_checks/PASS_MARK.md`. Its one run is in `result.json`. The same author wrote the test pictures and the checks, so real renders have the last word.
 
+## The shot, read from the scene
+
+After a change in Solaris, by the model or typed, the receipt says what the scene now
+holds. It reads the USD stage on display, so it needs no picture, no OpenCV and no
+switch: `sight/live.py` finds the stage, `sight/shot.py` reads it, `words.shot_lines`
+writes it.
+
+- Every object: with a material, without one, or with one that has no shader.
+- What the camera sees, what is out of view and what clipping cuts away.
+- Where each light points, and which face away from every object.
+- What is shown by a stand-in: a box, a proxy, or a payload that is not loaded.
+
+These are facts, not faults: an object out of view may be meant. One short line of it
+stands under the turn's count of changes. The model is not told.
+
+It is not read while Houdini is on manual update, or when the displayed node has an
+error. One read stops after 2 seconds and then says it could not tell; after two reads
+over a second it stops for the session. Whether one object hides another is not looked at.
+
+## A run of frames
+
+`run_sequence` in `host/retina_worker.py` does one job over up to a whole sequence in one
+worker: `change` compares each frame with the same frame from before, `fireflies` counts
+them. Frames that are missing or can't be read are named. The words say from which frame
+on the pictures differ, and where most. Nothing in the panel starts it yet.
+
+`harness/vision/sight_bench/sequence_bench.py` times the card against the processor on 48
+frames at 3840x2160, loading included. The card has to be 1.5 times faster to be used.
+
 ## CPU and GPU
 
 - **Viewport pictures are compared on the CPU.** They are about half a million pixels, and starting CUDA costs more than comparing them.

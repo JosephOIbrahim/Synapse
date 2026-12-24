@@ -244,6 +244,7 @@ class ClaudeWorker(QThread):
     #: The turn's self-check record (panel/turn_check.py). None until a turn
     #: has ended; set beside the ledger row by _record_turn_check.
     last_turn_check = None
+    last_shot = ""             # one line on the shot, from _shot_after
 
     def __init__(
         self,
@@ -454,6 +455,17 @@ class ClaudeWorker(QThread):
             from synapse.scene_recipes.panel_turn import TurnWatch
             self._recipe_watch = TurnWatch()
         return self._recipe_watch
+
+    def _shot_after(self, watch):
+        """What the scene holds after a turn that could change it, or None. Shown to the
+        artist only. The panel puts ``last_shot`` under its count of changes."""
+        self.last_shot = ""
+        if watch is None or not watch.changing or self._abort:
+            return None
+        from synapse.panel import look
+        text, self.last_shot = look.shot(
+            [p for some in look.paths(watch.changes).values() for p in some])
+        return text or None
 
     # -- sight: what the turn changed in the picture (synapse/sight/turn.py) --
 
@@ -1423,6 +1435,11 @@ class ClaudeWorker(QThread):
                     ledger["scene_receipt"] = True
                     from synapse.panel.history_view import keep_turn_receipt
                     keep_turn_receipt(self._messages, _receipt)
+            _shot_after = getattr(self, "_shot_after", None)
+            _shot = _shot_after(recipe_watch) if callable(_shot_after) else None
+            if _shot and not self._abort:       # stopped during the read
+                _emit_token("\n\n" + _shot)
+                ledger["shot_facts"] = True
             _look_after = getattr(self, "_look_after", None)
             _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None
             if _seen:
