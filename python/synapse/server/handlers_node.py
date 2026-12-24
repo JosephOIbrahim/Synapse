@@ -349,7 +349,9 @@ class NodeHandlerMixin:
                 **display,
                 **undo_receipt("synapse_node_connect"),
             }
-            if "replaced" in result and "target_input" not in payload:
+            upstream = getattr(source_node, "inputAncestors", None)
+            inserted = callable(upstream) and result.get("replaced") in [n.path() for n in upstream()]
+            if "replaced" in result and "target_input" not in payload and not inserted:
                 # The caller named no input. Say what that cost.
                 result["warning"] = (
                     "No target_input was given, so input %d was used, and it was taken: %s no longer feeds %s "

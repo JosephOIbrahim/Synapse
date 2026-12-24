@@ -18,7 +18,16 @@ _SAYS_SO = re.compile(r"\bside branch\b|\bnot (?:yet )?(?:connected|wired|on dis
 
 
 def _reaches(node: Any, shown: Any) -> bool:
-    """``node`` feeds ``shown`` by a wire or a reference, or that can't be told."""
+    """``node`` feeds ``shown`` by a wire or a reference, comes after it, or that can't
+    be told: something in another network reads it (an Object Merge, a SOP Import)."""
+    after, pending = set(), [shown]
+    while pending and len(after) <= _FOLLOWED:
+        current = pending.pop()
+        if current.path() == node.path():
+            return True     # below the node on display: the artist's flag, not a loose node
+        if current.path() not in after:
+            after.add(current.path())
+            pending.extend(n for n in current.outputs() if n is not None)
     seen, pending = set(), [node]
     while pending:
         current = pending.pop()
@@ -31,7 +40,10 @@ def _reaches(node: Any, shown: Any) -> bool:
         if len(seen) > _FOLLOWED:
             return True
         pending.extend(n for n in current.outputs() if n is not None)
-        pending.extend(n for n in current.dependents() if n is not None)
+        readers = [n for n in current.dependents() if n is not None]
+        if any(n.path().rsplit("/", 1)[0] != current.path().rsplit("/", 1)[0] for n in readers):
+            return True
+        pending.extend(readers)
     return False
 
 

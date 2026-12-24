@@ -131,12 +131,21 @@ _IS_SET = re.compile(r"\b(?:is|are|was|were)\s+" + _DID + r"\b", re.I)
 # Says how it came to be, or how it is by nature: a description, not a claim.
 _DESCRIBES = re.compile(r"\b(?:by|when|default|currently|loaded|in\s+houdini)\b", re.I)
 _EXPLAINS = re.compile(r"\bbecause\b|\b(?:which|that)(?: is|'s) why\b", re.I)
+_YES_WORD = (r"(?:(?:ok(?:ay)?|sure(?: thing)?|great|yes|yep|yeah|absolutely|certainly|definitely|of course|"
+             r"perfect|alright|got it|no problem|all good|there you go)\b\W+)*")
 _BARE_DONE = re.compile(
-    r"^\W*(?:(?:ok(?:ay)?|sure|great)\W+)?(?:(?:it's|that's|this is|it is|that is|all)\s+)?"
+    r"^\W*" + _YES_WORD + r"(?:(?:it's|that's|this is|it is|that is|all)\s+(?:now\s+|all\s+)?)?"
     r"(?:done|finished|completed?|all set|(?:the\s+|your\s+)?(?:task|changes?|edits?|updates?)\s+"
     r"(?:(?:is|are|has been|have been)\s+)?(?:now\s+)?(?:done|completed?|finished|made|applied)|"
-    + _DID + r")\W*$"
-    r"|^\W*(?:done|all set)\s*[,:;\u2013\u2014-]", re.I)
+    + _DID + r")(?:\s+now|\s+for you)?\W*$"
+    r"|^\W*" + _YES_WORD + r"(?:done|all set)\s*[,:;\u2013\u2014-]", re.I)
+# "... and nothing else changed" says the edit went no further, not that there was none.
+_NOTHING_ELSE = re.compile(
+    r"[,;]?\s*(?:\b(?:and|but)\s+)?\b(?:nothing\s+else(?:\s+(?:in\s+the\s+\w+\s+)?(?:was\s+|has\s+been\s+|has\s+)?"
+    r"(?:changed|touched|moved|affected))?|(?:everything\s+else|the\s+rest)\s+(?:is|was|stays?|remains?)\s+(?:\w+\s+)?"
+    r"(?:the\s+same|unchanged|as\s+(?:it\s+was|is)|untouched))\b", re.I)
+# Where the words about the edit end and its reason or its limits begin.
+_CLAUSE_END = re.compile(r"[,;:]|\s(?:so|because|since|which|and|but|without|while)\b", re.I)
 
 _HYPOTHETICAL = re.compile(
     r"\b(?:if|when|whenever|once|until|unless|whether|would|could|should|can|may|might|will|"
@@ -189,37 +198,68 @@ def already_claims(reply: str) -> List[tuple]:
 # -- an edit was asked for and no call made one -------------------------------------------
 #
 # The patterns above know the wordings they were written for. When nothing at all ran, "I
-# scattered 200 points", "The null is in place" and "Normals added." are false whatever the
-# verb, so any sentence that reports finished work counts.
+# scattered 200 points", "The null is in place" and "Normals added." are most likely false,
+# so any sentence that reports finished work counts. "That node was removed." can be true too,
+# so these only get the model asked again (``truth_gate``). ``did_the_work`` finds the ones
+# with no other reading.
 
 _IRREGULAR = (r"set|reset|put|made|built|rebuilt|gave|given|did|done|split|cut|took|taken|ran|hid|hidden|"
               r"wrote|written|drew|drawn|bent|spun|laid|shrunk|spread|undid|undone|redid|redone|found and \w+")
-_PAST_VERB = r"(?:(?!(?:need|want|look|check|tri|assum|notic|understand|recommend|suggest|expect|mention)\w*)\w{2,}ed|" + _IRREGULAR + ")"
+_PAST_VERB = (r"(?:(?!(?:need|want|look|check|tri|assum|notic|understand|recommend|suggest|expect|mention|search|scann?|"
+              r"review|inspect|examin|compar|skip|stopp?|paus|block|refus|reject|wait|follow|lock|mut|allow|protect)\w*)"
+              r"\w{2,}ed|" + _IRREGULAR + ")")
 _REPORTS_WORK = re.compile(
     r"\b(?:I|we)(?:'ve| have)?\s+(?:(?:also|now|then|just|successfully|gone ahead and|went ahead and)\s+)*" + _PAST_VERB + r"\b"
     r"|\b(?:has|have)\s+(?:(?:now|also|just|both|all)\s+)*been\s+(?:\w+ly\s+)?" + _PAST_VERB + r"\b"
     r"|\b(?:was|were)\s+(?:(?:now|also|just)\s+)*(?:\w+ly\s+)?" + _PAST_VERB + r"\b"
     r"|^\W*(?:(?:now|also|just|successfully)\s+)?(?!(?:set|reset|put|cut|split|spread)\b)" + _PAST_VERB + r"\s+(?:(?:the|a|an|it|its|your|all|both|these|those|this|that)\b|/\S|\d)"
-    r"|^\W*(?:[\w'/.-]+\s+){1,6}" + _PAST_VERB + r"\W*$"
+    r"|^\W*(?:(?!(?:is|are|was|were|be|isn't|aren't)\b)[\w'/.-]+\s+){1,6}" + _PAST_VERB + r"\W*$"
     r"|\b(?:in place|good to go|all set|all done|there(?:'s| is| are) now|(?:is|are) (?:ready|live|done|complete))\b"
     r"|\bnow\s+(?:has|have|is|are|sits?|reads?|shows?|uses?|looks?|faces?|points?|feeds?|contains?|includes?)\b"
     r"|\b(?:is|are|has|have)\s+now\b|\b(?:is|are|at)\s+(?:\S+\s+){1,3}now\b"
-    r"|\b(?:is|are|looks?)\s+(?:\w+er|more \w+|less \w+)\s*(?:$|[.!,])"
     r"|\bthere you (?:go|have it)\b|\bhere(?:'s| is| are) (?:the|your) (?:new|updated|finished|changed)\b"
     r"|\bwent through\b|[\u2713\u2714\u2705]"
     r"|^\W*(?:done|fixed|sorted)\b|^\W*(?:finished|completed?)\W*(?:$|[.,!:;])", re.I)
 _PLEASANTRY = re.compile(r"^\W*(?:no\s+(?:problem|worries)|not\s+a\s+problem)\b\W*|\W*\bno\s+(?:errors?|problems?|issues?|warnings?)\W*$", re.I)
 _SAYS_NOT = re.compile(r"\b(?:no|not|nothing|never|none|cannot|unable|without|already|still|unchanged|fail\w*)\b|n't\b", re.I)
 _INTENDS = re.compile(r"\b(?:I'll|I will|let me|I'm going to|I am going to|I'm about to)\b(?!\s+know)"
-                      r"|^\W*(?:now\s+)?(?!(?:nothing|something|anything|everything)\b)\w+ing\s+(?:the|a|an|it|your|/\S).*", re.I)
+                      # "Setting the intensity to 3 now.", not "Raising the exposure is the usual way."
+                      r"|^\W*(?:now\s+)(?!(?:nothing|something|anything|everything)\b)\w+ing\s+(?:the|a|an|it|your|/\S).*"
+                      r"|^\W*(?!(?:nothing|something|anything|everything)\b)\w+ing\s+(?:the|a|an|it|your|/\S)"
+                      r"(?!.*\b(?:is|are|will|would|can|makes?|gives?|helps?)\b)"
+                      r"[^.]*(?:\bnow\b|\u2026|\.\.\.|\bto\s+\S+\W*$)", re.I)
 _WAITS = re.compile(r"\b(?:if|once|when|after|unless|which|tell me|let me know|say)\b|\?", re.I)
+
+
+# Verbs that make or move something, said of oneself: nothing else can be meant.
+_I_MADE = re.compile(
+    r"\b(?:I|we)(?:'ve| have)?\s+(?:(?:also|now|then|just|successfully|gone ahead and|went ahead and)\s+)*"
+    r"(?:placed|put|gave|given|scattered|subdivided|copied|duplicated|mirrored|extruded|merged|bevel(?:l)?ed|"
+    r"smoothed|inserted|attached|parented|fixed|rebuilt|wrapped|keyed|instanced|stacked|arranged|grouped|"
+    r"textured|tilted|aimed|pointed|undid|undone|reverted|restored|sorted|added|created|built|deleted|removed|"
+    r"connected|wired)\s+(?:back\s+)?(?:the|a|an|it|its|your|all|both|these|those|this|that|one|two|\d|/)", re.I)
+_NOT_MADE = re.compile(r"\b(?:put|gave|given|placed|added|sorted|created|built)\s+(?:\w+\s+){0,3}?(?:list|steps?|"
+                       r"options?|answers?|notes?|plan|name|names|details?|summary|example|request|question)\b", re.I)
+
+
+def did_the_work(reply: str) -> bool:
+    """The reply says in the first person that SYNAPSE made or moved something."""
+    text = _NOTHING_ELSE.sub("", _plain(reply or ""))
+    if _FAILED.search(_NO_FAILURE.sub("", text)):
+        return False
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text):
+        said = _I_MADE.search(sentence)
+        if (said and not sentence.rstrip().endswith("?") and not _HYPOTHETICAL.search(sentence[:said.start()])
+                and not _NOT_MADE.search(sentence) and not _EARLIER.search(sentence)):
+            return True
+    return False
 
 
 def reports_work(reply: str) -> List[Tuple[bool, tuple]]:
     """``(earlier, numbers)`` of each sentence that says work is finished. Read only when an
     edit was asked for and no call changed anything, where every such sentence is false."""
     out = []
-    text = _plain(reply or "")
+    text = _NOTHING_ELSE.sub("", _plain(reply or ""))
     if (_FAILED.search(_NO_FAILURE.sub("", text)) or _ALREADY_SO.search(text)
             or any(s.rstrip().endswith("?") and not _MORE.search(s) for s in re.split(r"(?<=[.!?])\s+|\n", text))):
         return out      # it says what failed, what was so before, or asks the artist something
@@ -240,12 +280,21 @@ def only_promises(reply: str) -> bool:
                 and not _WAITS.search(text) and not _SAYS_NOT.search(_PLEASANTRY.sub("", text)))
 
 
+def _until_clause_end(sentence: str, claim: str) -> str:
+    """The sentence up to the end of the clause that holds the claim's verb."""
+    head = re.match(r"\W*(?:\S+\s+){0,4}?" + _ADVERB + r"(?:" + _DID + r"|made)\b", claim, re.I)
+    at = sentence.find(claim) + (head.end() if head else 0) if claim in sentence else 0
+    end = _CLAUSE_END.search(sentence, max(at, 0))
+    return sentence[:end.start()] if end else sentence
+
+
 def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
     """The changes ``reply`` claims: ``(strength, earlier, numbers)`` each,
     where ``earlier`` marks a claim about an earlier turn ("in the last step")."""
     text = _plain(reply or "")
     if _FAILED.search(_NO_FAILURE.sub("", text)):
         return []       # it says something did not work: the artist is told
+    text = _NOTHING_ELSE.sub("", text)
     found: List[Tuple[str, bool, tuple]] = []
     has_code = "```" in (reply or "")
     advice = bool(_ADVICE.search(text))
@@ -270,7 +319,8 @@ def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
         if said is not None:
             if (not _HYPOTHETICAL.search(sentence[:said.start("rest")])
                     and not _NOT_THE_SCENE.match(said.group("rest"))
-                    and not re.search(r"\b(?:no|not|nothing)\b", _PLEASANTRY.sub("", sentence), re.I)):
+                    and not re.search(r"\b(?:no|not|nothing)\b", _until_clause_end(
+                        _PLEASANTRY.sub("", sentence), said.group(0)), re.I)):
                 found.append((strength, earlier, numbers))
             continue
         if same or offers:

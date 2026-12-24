@@ -538,8 +538,8 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
             # "radius 1.75 please" reads as neither: judge "it is now 1.75" by
             # everything this conversation read or changed.
             reads = [c for c in map(_receipt_call, _calls_in(messages)) if c.get("is_error") is False]
-        if strength == "reading" and reads:
-            continue
+        if strength == "reading" and (reads or not numbers):
+            continue    # "The parameter is locked." may be why nothing was done
         if strength == "state" and any(_shows(c, numbers) for c in reads):
             continue    # it read that: true, whoever set it
         calls = now
@@ -561,8 +561,9 @@ def reports_work_nothing_did(text: str, messages) -> bool:
     """An edit was asked for, no call of this request can have changed anything, and the
     reply still reports finished work, whatever its verb. Looser than ``change_claim``:
     truth_gate uses it to ask the model again, never to label a reply."""
-    from synapse.panel.change_claims import reports_work
-    finished = reports_work(text)
+    from synapse.panel.change_claims import change_claims, reports_work
+    finished = reports_work(text) + [(earlier, numbers) for strength, earlier, numbers in change_claims(text)
+                                     if strength == "reading" and not numbers]
     if not finished:
         return False
     messages = [m for m in messages or () if isinstance(m, dict)]

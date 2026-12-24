@@ -1796,6 +1796,10 @@ class ClaudeWorker(QThread):
             if not called and states_unread_facts(text, seen):
                 ledger["unread_facts"] = True
                 return UNREAD_NOTE + records
+            from .truth_gate import NO_EDIT_RAN, nothing_ran
+            if nothing_ran(self, text):
+                ledger["nothing_ran"] = True
+                return NO_EDIT_RAN + records
             if records:
                 return records
         except Exception:  # noqa: BLE001 -- the reply stands, labelled
@@ -1860,7 +1864,8 @@ class ClaudeWorker(QThread):
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
             return starting_note(text, request_calls(self._messages),
-                                 (lambda node: bool(node)) if left else scope.covers)
+                                 (lambda node: bool(node)) if left else scope.covers,
+                                 *([scope.covers] if left else []))
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("starting brightness not checked", exc_info=True)
             return ""

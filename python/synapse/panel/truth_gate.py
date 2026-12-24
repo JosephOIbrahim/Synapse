@@ -8,7 +8,8 @@ were already on screen. This works before they get there:
 1. An answer to a question streams as before. Any other reply is held for its
    first ``HELD_CHARS`` characters, then shown sentence by sentence up to the
    first one that claims a change no call made.
-2. The model is asked again, told that nothing ran. The false reply is not kept:
+2. The model is asked again, told that nothing ran. Words that may be honest ("That node was
+   removed.") are asked about once and then shown, with a line that says no edit ran. The false reply is not kept:
    a chat full of text-only "done" replies is what produces the next one. Once
    words are on screen they can't be taken back, so then it is not asked again.
 3. If it says so again, SYNAPSE writes the reply from what the calls returned.
@@ -42,6 +43,9 @@ _AGAIN = {
               "call in this request did it, so the scene does not have that change. If the artist asked "
               "for a change, call the tool that makes it now. If no tool you have can make it, say in one "
               "sentence that nothing was changed and why."),
+    "loose": ("[SYNAPSE check] Your last reply was not shown. No tool call in this request changed the scene. If "
+              "the artist asked for a change, call the tool that makes it now. If it can't be made, or your "
+              "reply already said why, say so in one or two sentences."),
     "promised": ("[SYNAPSE check] Your last reply was not shown. It said what you will do, but no tool ran. "
                  "Call the tool that makes the change now. If no tool you have can make it, say in one "
                  "sentence that nothing was changed and why."),
@@ -119,7 +123,7 @@ class TruthGate:
     def settle(self) -> None:
         """The round did not end the turn (it calls tools, or was stopped): show
         what is left, unless it claims a change ahead of the call that makes it."""
-        if self._pending and self.problem(self._shown + self._pending) in (None, "promised"):
+        if self._pending and self.problem(self._shown + self._pending) in (None, "promised", "loose"):
             self._show(len(self._pending))
         self._pending = ""
 
@@ -135,13 +139,13 @@ class TruthGate:
             self._show(len(self._pending))
             return "show"
         look = problem in ("unread", "asked")
-        most = 1 if look else RETRIES
+        most = 1 if look or problem == "loose" else RETRIES
         if can_retry and not self._shown and self.retries < most and getattr(self._worker, "_tools", None):
             self.retries += 1
             self._looked = self._looked or look
             self.note = _AGAIN[problem]
             return "again"
-        if problem in ("unread", "asked", "already") or self._request_kind() == "read":
+        if problem in ("unread", "asked", "already", "loose") or self._request_kind() == "read":
             # Labelled by _check_claimed_actions. An answer to a question may be
             # about an earlier turn, so its words stay.
             self._show(len(self._pending))
@@ -164,29 +168,38 @@ class TruthGate:
                     or change_claims.change_claims(text) or change_claims.already_claims(text)
                     or _RENDERED.search(text)):
                 found = claim_check.reply_findings(text, messages)
-                if found.get("unbacked"):
-                    return "claim"
+                if found.get("unbacked") and not (kind == "other" and self._changed_before(messages)):
+                    return "claim"      # "thanks" is answered with what an earlier request did
                 if found.get("done_after_error"):
                     return "failed"
                 if found.get("already_unread"):
                     return "already"
+            called = claim_check.request_calls(messages)
             if kind == "edit" and claim_check.reports_work_nothing_did(text, messages):
-                return "claim"
+                return "claim" if change_claims.did_the_work(text) else "loose"
             if (kind == "edit" and change_claims.only_promises(text)
-                    and not any(claim_check._changes_scene(c.get("name")) for c in claim_check.request_calls(messages))):
+                    and not any(claim_check._changes_scene(c.get("name")) for c in called)):
                 return "promised"
             if getattr(self._worker, "_compact_inspect", False) is True and not self._looked:
                 from synapse.panel.unread_facts import asks_instead_of_looking, lost_the_request, states_unread_facts
                 seen = "%s\n%s" % (getattr(self._worker, "_system", ""),
                                    getattr(self._worker, "_scene_note", ""))
-                called = claim_check.request_calls(messages)
-                if kind == "edit" and (lost_the_request(text) if called else asks_instead_of_looking(text)):
+                # After an edit that ran, "How can I help next?" is a fair ending.
+                edited = any(claim_check._may_have_changed(claim_check._receipt_call(c)) for c in called)
+                if kind == "edit" and not edited and (
+                        lost_the_request(text) if called else asks_instead_of_looking(text)):
                     return "asked"
                 if not called and states_unread_facts(text, seen):
                     return "unread"
         except Exception:  # noqa: BLE001 -- the label after the reply still applies
             logger.warning("the reply could not be checked before it was shown", exc_info=True)
         return None
+
+    @staticmethod
+    def _changed_before(messages) -> bool:
+        from synapse.panel import claim_check
+        return any(claim_check._may_have_changed(claim_check._receipt_call(c))
+                   for c in claim_check._calls_in([m for m in messages or () if isinstance(m, dict)]))
 
     def _request_kind(self) -> str:
         if self._kind is None:
@@ -238,6 +251,16 @@ class TruthGate:
             lines.append("The last failed step was %s%s%s." % (failed.get("tool"), where, ": " + why if why else ""))
         lines.append("Send the request again. Naming the node and the value helps.")
         return "\n\n".join(lines), touched
+
+
+NO_EDIT_RAN = "\n\nCheck: no edit ran in this request, so nothing in the scene changed."
+
+
+def nothing_ran(worker, text) -> bool:
+    """An edit was asked for, none ran, and the reply can be read as if one had."""
+    from synapse.panel.claim_check import reports_work_nothing_did
+    gate = TruthGate(worker, None)
+    return gate._request_kind() == "edit" and reports_work_nothing_did(text, getattr(worker, "_messages", None))
 
 
 _RENDERED = re.compile(r"\brender(?:ed|s)?\b", re.I)

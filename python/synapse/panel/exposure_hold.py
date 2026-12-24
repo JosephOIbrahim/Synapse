@@ -50,7 +50,7 @@ _REPEAT = re.compile(
 # The artist leaves the value to SYNAPSE.
 _LEAVES_IT = re.compile(
     r"\byou (?:choose|pick|decide)\b|\b(?:your (?:call|choice|pick)|up to you|whatever you (?:think|like|suggest\w*))\b"
-    r"|\b(?:choose|pick|find) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposure|exposures|level|levels|value|values)\b"
+    r"|\b(?:choose|pick) (?:a|an|the|some) (?:\w+ )?(?:brightness|exposure|exposures|level|levels|value|values)\b"
     r"|\b(?:use|set|try|apply|take|go with)\b[^.!?]*\b(?:you|your) (?:just )?(?:suggest\w*|recommend\w*|propos\w*|gave|mentioned|said)\b"
     r"|\byour (?:suggest\w+|recommend\w+|proposed) (?:number|value|exposure|level|brightness)s?\b")
 _NOT_LEFT = re.compile(r"\b(?:don't|do not|never|not|before|if)\b[^.!?]*$")
@@ -100,9 +100,28 @@ def _stated_value(text):
                 (_SET.search(text) and _BARE_NUMBER.search(text)))
 
 
+# "You choose the colour" leaves the colour. Nothing after the verb, or the brightness, leaves that.
+_WHAT_IS_LEFT = re.compile(
+    r"^\W*(?:(?:yourself|for me|please|then|it)\W*)*(?:$|[,;.!?]|(?:and|but|then)\b"
+    r"|how (?:bright|dark|dim|much|strong|far)\b"
+    r"|(?:the|a|an|its|their|what|which)?\s*(?:\w+\s+){0,3}?(?:brightness|exposures?|levels?|values?|numbers?|amounts?|stops)\b)")
+_KEEPS = re.compile(r"\b(?:keep|leave|don't touch|do not touch|don't change|do not change|without changing)\b"
+                    r"[^.!?]*\b(?:exposures?|brightness|bright|dark|lights?|lighting|it|alone|as (?:it is|is))\b")
+# "dark grey", "a bright red wall": a colour, not a light level.
+_A_COLOUR = re.compile(r"\b(?:dark|darker|bright|brighter|dim)\s+(?:\w+ish\s+)?(?:gr[ae]y|red|green|blue|brown|black|"
+                       r"yellow|orange|purple|pink|white|teal|navy|colou?r\w*|wood|oak|walnut|metal|stone)\b")
+
+
 def _left_to_synapse(text):
-    left = _LEAVES_IT.search(text)
-    return bool(left and _BRIGHTNESS.search(text) and not _NOT_LEFT.search(text[:left.start()]))
+    """The artist leaves a light's brightness, and not something else, to SYNAPSE."""
+    for left in _LEAVES_IT.finditer(text):
+        if (_NOT_LEFT.search(text[:left.start()]) or re.search(r"\bnot\b", left.group(0)) or _KEEPS.search(text)
+                or not _BRIGHTNESS.search(_A_COLOUR.sub("", text))):
+            continue
+        if re.match(r"you (?:choose|pick|decide)", left.group(0)) and not _WHAT_IS_LEFT.search(text[left.end():]):
+            continue
+        return True
+    return False
 
 
 def refuse_request(panel, request):
@@ -172,11 +191,11 @@ def _on_a_new_node(worker, arguments):
     return covers(arguments.get("node")) is True and not any("/" in str(n) for n in names)
 
 
-def starting_note(text, calls, made):
+def starting_note(text, calls, made, new=None):
     """The line that names a new light's starting Exposure when ``text`` doesn't
     give the number, or "". ``calls`` are the request's (claim_check.request_calls);
     ``made`` answers whether this request made a node."""
-    start = {}
+    start = {}      # ``new`` tells a light this request made from one that was there
     for call in calls or ():
         given, result = call.get("input"), call.get("result")
         if (call.get("name") != "houdini_set_parm" or call.get("is_error") is not False
@@ -195,8 +214,9 @@ def starting_note(text, calls, made):
             if "exposure" not in _text(text) or float(value) not in said}
     if not left:
         return ""
-    return "\n\nStarting brightness, yours to change: %s." % ", ".join(
-        "%s Exposure %g" % (node.rsplit("/", 1)[-1], value) for node, value in left.items())
+    what = "Starting brightness" if new is None or all(map(new, left)) else "Brightness SYNAPSE chose"
+    return "\n\n%s, yours to change: %s." % (what, ", ".join(
+        "%s Exposure %g" % (node.rsplit("/", 1)[-1], value) for node, value in left.items()))
 
 
 def blocks(worker, name, arguments):

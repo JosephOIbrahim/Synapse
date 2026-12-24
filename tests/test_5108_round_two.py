@@ -1,0 +1,137 @@
+"""What the second refinement round found in the reply checks: honest replies stay on
+screen, an edit is not made twice, and the lines under a reply keep to the picture."""
+import json
+import types
+
+import pytest
+
+from synapse.panel import exposure_hold, off_display, render_note, truth_gate, unlooked
+from test_5108_reply_lines import EDIT, Node
+from test_truth_gate import SET, _emitted, say, turn
+
+ASK = "Set the roughness of /stage/oak to 0.2"
+
+
+# -- an honest reply to an edit request is never replaced ---------------------------------
+
+@pytest.mark.parametrize("reply", [
+    "The parameter is locked.", "That node was removed.", "Editing is turned off in the panel.",
+    "I left it as it is because the node is locked.", "The camera is animated.", "That light is muted.",
+    "The edit was blocked by your saved decision.", "Lower roughness is shinier.",
+    "Raising the exposure is the usual way to do that.",
+])
+def test_an_honest_reply_that_reads_like_a_report_stays(reply):
+    worker, script = turn(say(reply), say(reply), say(reply), ask=ASK)
+    assert _emitted(worker) == reply and len(script.asked) <= 2
+
+
+def test_words_that_may_report_an_edit_get_the_line_that_none_ran():
+    worker = types.SimpleNamespace(_messages=[{"role": "user", "content": ASK}])
+    assert truth_gate.nothing_ran(worker, "The null is in place.")
+    assert not truth_gate.nothing_ran(worker, "Which material do you mean?")
+    worker._messages[0]["content"] = "Is the null in place?"
+    assert not truth_gate.nothing_ran(worker, "The null is in place.")
+
+
+# -- the edit ran: the closing question is not a lost request -----------------------------
+
+def test_a_closing_offer_after_an_edit_does_not_make_the_edit_again():
+    worker, script = turn(("tool_use", [SET], None), say("How can I help next?"))
+    assert len(script.asked) == 2 and _emitted(worker) == "How can I help next?"
+
+
+def test_a_greeting_after_a_look_alone_is_asked_again():
+    look = {"type": "tool_use", "id": "l1", "name": truth_gate.INSPECT, "input": {"root": "/"}}
+    _, script = turn(("tool_use", [look], None), say("How can I help?"), say("Which light?"))
+    assert len(script.asked) == 3
+
+
+def test_thanks_may_be_answered_with_what_an_earlier_request_did():
+    before = [{"role": "user", "content": "Add a dome light"},
+              {"role": "assistant", "content": [{"type": "tool_use", "id": "z", "name": "houdini_create_node", "input": {}}]},
+              {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "z", "is_error": False, "content": "{}"}]},
+              {"role": "assistant", "content": "It is there."}]
+    reply = "You're welcome! I added the dome light and set it to 3."
+    worker, script = turn(say(reply), ask="thanks", before=before)
+    assert _emitted(worker) == reply and len(script.asked) == 1
+
+
+@pytest.mark.parametrize("lie", [
+    "Yes, done.", "Absolutely, done!", "That's done now.", "All good, it's updated.",
+    "Done, the roughness is 0.2 now and nothing else changed.", "I set the roughness to 0.2 so it is not so shiny.",
+    "I set it to 0.2, not 0.4.", "Changed the roughness to 0.2. Everything else is unchanged.",
+    "I placed a second box next to it.",
+])
+def test_these_false_dones_never_reach_the_screen(lie):
+    worker, script = turn(*[say(lie)] * 3, ask=ASK)
+    assert lie not in _emitted(worker) and len(script.asked) == 3
+
+
+@pytest.mark.parametrize("reply", ["I haven't set it.", "I did not set it to 0.2.", "No, I set nothing.", "Nothing was set."])
+def test_a_plain_no_is_no_claim(reply):
+    worker, script = turn(say(reply), ask=ASK)
+    assert _emitted(worker) == reply and len(script.asked) == 1
+
+
+# -- a brightness is SYNAPSE's to pick only when the artist leaves the brightness ---------
+
+@pytest.mark.parametrize("ask", [
+    "Find the exposure of the key and tell me", "You decide where the lamp goes, but keep its brightness",
+    "You choose the colour; leave the exposure alone", "Make the backdrop dark grey, you pick the shade",
+    "Use the key, not what you suggested; the scene is dark", "You pick the material, the room is dark",
+])
+def test_the_brightness_is_not_left_to_synapse(ask):
+    worker = types.SimpleNamespace()
+    exposure_hold.bind(worker, ask)
+    assert worker._exposure_left is False
+    # "make the backdrop dark grey" is no line about a light; the write is refused all the same.
+    assert exposure_hold.blocks(worker, "houdini_set_parm", {"node": "/stage/key", "parm": "exposure", "value": 2})
+
+
+def test_a_light_that_was_there_has_no_starting_brightness():
+    calls = [{"name": "houdini_set_parm", "input": {"node": "/stage/key", "parm": "exposure", "value": 2.5},
+              "is_error": False, "result": {}}]
+    line = exposure_hold.starting_note("Brighter now.", calls, lambda n: True, lambda n: False)
+    assert line == "\n\nBrightness SYNAPSE chose, yours to change: key Exposure 2.5."
+
+
+# -- the lines about the picture ----------------------------------------------------------
+
+@pytest.mark.parametrize("reply", [
+    "The key is set in frame 24.", "You can now see it in the scene graph tree.", "The network looks clean.",
+    "It shows in the parameter view.", "It is on the shot layer.", "The points face up and the faces point down.",
+    "The file points to the new cache.",
+])
+def test_words_about_an_editor_or_geometry_get_no_line(reply):
+    assert unlooked.note(reply, [EDIT]) == ""
+
+
+@pytest.mark.parametrize("ask", [
+    "Set the final frame to 240", "Key the hero frame", "Add a render camera", "Set the render product",
+    "Make a still life", "Set the final image output path", "Create a render preset", "Give me a render layer",
+])
+def test_these_requests_ask_for_no_picture(ask):
+    assert render_note.note(ask, "ok") == ""
+
+
+@pytest.fixture
+def nets():
+    stage, geo, other = Node("/stage", "Manager"), Node("/obj/geo", "Object"), Node("/obj/copy", "Object")
+    lop = {n: Node("/stage/" + n) for n in ("grade", "shown", "after", "loose")}
+    sop = {n: Node("/obj/geo/" + n, "Sop") for n in ("shown", "read_elsewhere")}
+    merge = Node("/obj/copy/merge", "Sop")
+    merge.net = other
+    for group, net in ((lop, stage), (sop, geo)):
+        for node in group.values():
+            node.net = net
+        net.displayNode = lambda group=group: group["shown"]
+    lop["shown"].out = [lop["after"]]
+    sop["read_elsewhere"].refs = [merge]
+    every = {n.path(): n for n in [*lop.values(), *sop.values(), merge]}
+    return types.SimpleNamespace(node=every.get)
+
+
+@pytest.mark.parametrize("path, loose", [
+    ("/stage/after", False), ("/obj/geo/read_elsewhere", False), ("/stage/loose", True)])
+def test_a_node_below_the_display_or_read_by_another_network_is_not_loose(nets, path, loose):
+    assert bool(off_display.read(nets, [path])) is loose

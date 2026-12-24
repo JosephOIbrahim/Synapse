@@ -22,7 +22,7 @@ _WARNING_CHARS = 220
 # What is seen: in frame, visible, "you should see", "looks like glass".
 _SEEN = re.compile(
     r"\byou(?:'ll| will| should| can)?\s+(?:now\s+)?(?:be able to\s+)?see\b(?!\s+(?:it|this|that|them|the \w+)\s+in the (?:network|parameter))"
-    r"|\b(?:in|inside|within|out of|outside|fills?|filling|centered in|cut off by)\s+(?:the\s+|your\s+)?(?:\w+(?:'s)?\s+)?(?:frame|shot|view|picture|field of view)\b"
+    r"|\b(?:in|inside|within|out of|outside|fills?|filling|centered in|cut off by)\s+(?:the\s+|your\s+)?(?:\w+(?:'s)?\s+)?(?:frame|shot|view|picture|field of view)\b(?!\s+(?:\d|layer|file|name|path|range|number|rate|node|menu))"
     r"|\b(?:fully|clearly|entirely|completely|now|is|are|be|stays?|whole \w+)\s+visible\b"
     r"|\blooks?\s+(?!(?:at|for|up|into|in|through|over)\b)\w+"
     r"|\bshould\s+(?:now\s+|all\s+|both\s+)?(?:look|appear|show|read as)\b"
@@ -35,6 +35,10 @@ _AIMED = re.compile(
     r"(?:(?:straight|directly|back|right|slightly)\s+)?"
     r"(?:(?:at|to|towards?|onto|into|down|up|in|inwards?|downwards?|upwards?|outwards?|away)\b(?!\s+(?:the\s+)?[`'\"]?(?:/|(?:\w+\s+)?(?:material|prim|path|file|node|input|layer)\b))"
     r"|(?:the|your)\s+\w+)", re.I)
+# Seen in an editor, not in the picture: "in the parameter view", "the network looks clean".
+_IN_AN_EDITOR = re.compile(r"\b(?:parameters?|networks?|scene graph|graph|tree|spreadsheet|pane|panel|editor|list|console|"
+                           r"tab|menu|wir(?:es?|ing)|chain|layout|nodes?|expression|code|file|frame range|timeline)\b", re.I)
+_CAN_POINT = re.compile(r"\b(?:cam(?:era)?s?|\w*lights?|lamps?|sun|spots?|spotlight|keys?|rims?|fills?|beams?|lens)\b", re.I)
 _LIGHTS = re.compile(r"\b(?:washes|lights up|illuminates|wraps around)\s+(?:the|your)\b", re.I)
 _HEDGED = re.compile(r"\b(?:if|when|once|unless|would|could|might|may|to (?:see|make|check|face|aim|point)|so (?:that )?you can|"
                      r"have(?:n't| not)|did(?:n't| not)|can(?:'t|not)|not (?:checked|looked|sure))\b", re.I)
@@ -49,8 +53,8 @@ def about_the_picture(reply: str):
         if (not sentence or sentence.endswith("?") or _INSTRUCTS.match(sentence)
                 or _HEDGED.search(sentence) or _OFFER.search(sentence)):
             continue
-        seen = seen or bool(_SEEN.search(sentence))
-        aimed = aimed or bool(_AIMED.search(sentence) or _LIGHTS.search(sentence))
+        seen = seen or bool(_SEEN.search(sentence) and not _IN_AN_EDITOR.search(sentence))
+        aimed = aimed or bool((_AIMED.search(sentence) and _CAN_POINT.search(sentence)) or _LIGHTS.search(sentence))
     return seen, aimed
 
 

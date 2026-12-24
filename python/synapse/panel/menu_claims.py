@@ -87,6 +87,8 @@ def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
             continue
         sentence = _words(raw)
         named = [m for m in menus if re.search(r"\b%s\b" % re.escape(_words(m["node"].rsplit("/", 1)[-1])), sentence)]
+        if not named and re.search(r"(?<![\w/])/(?:obj|stage|mat|out)/\w", raw):
+            continue        # about a node this request didn't touch
         for menu in named or menus:
             # Without a name the sentence has to fit one node only.
             if not named and sum(m["entries"] == menu["entries"] for m in menus) > 1:
