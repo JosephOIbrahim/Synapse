@@ -1,0 +1,29 @@
+{
+  "version": "5.107.0",
+  "review": "Gate C code review in four reads: the change up to b13a5667, the window-check fixes up to fdbd4f79, the fix it asked for in efb41979, then the version and release text up to 7c4fb1055b28ed79e907e86904ba1845031bde17, which is the commit the Setup is built from",
+  "reviewer": "Claude, project coordinator",
+  "reviewed_date": "2026-12-24",
+  "verdict": "no blocker",
+  "passed": true,
+  "commit_range": "ecbecc984480a100f4b60dd4fda7d937a5dad8ca..7c4fb1055b28ed79e907e86904ba1845031bde17",
+  "coverage": {
+    "read": "the code of the typed requests, the yes and no reader, the cache control, the decision hold, subnets, shader repair and saved reasons, with probes; then every product change after it, and the diff of the release text",
+    "not_reviewed": "the build PC's raw logs, whose reported results were read; every line of docs/status.md",
+    "independence": "Claude did the work and Claude reviewed it, in separate sessions"
+  },
+  "found_and_fixed": [
+    "Lines such as \"I'm good\" or \"go away\" counted as a yes to a consent question. Fixed before b13a5667",
+    "After a no to a held change, a yes to an unrelated reply brought that question back. Fixed in efb41979"
+  ],
+  "known_items": [
+    "A text refusal of a different change on the same node or parameter can bring the declined question back. The question names the exact change, and nothing runs without a new yes",
+    "mtlxvolumematerial alone inside a wrapped material is not refused when moved to a subnet. The material stayed published; its effect on a render was not tested",
+    "Two tests can fail by timing: test_gather_is_producer_and_result_marshalled_to_main, and collection in parallel parts while tests/test_recipe_render_job.py removes its folder. Neither comes from this release's last fixes"
+  ],
+  "evidence_outside_this_review": {
+    "suites": "on efb41979 plus release text: Windows build PC 18,666 passed, 794 skipped, 2 failed; cloud 18,939 passed, 50 failed, all 50 known from before. On 7c4fb105, GitHub's commands on Linux: no failures on Python 3.11 and 3.14",
+    "houdini": "in 22.0.508 and 22.0.429 without a window: live tests 317 passed, 16 skipped, 3 failed on each, the same three as before. One check in an open 22.0.508 window on b13a5667 found five faults; the fixes were tried again there. The subnet rule for materials and the last change to the declined question were checked without a window only",
+    "setup": "SYNAPSE-5.107.0-Setup.exe, sha256 eac57dbd53d4d7345eab8d38b3db423f6abf590c7fa27433783415abff4099de, unsigned. Install, upgrade from 5.106.0, repair, failed install and uninstall pass on both builds with a test twin that carries the same payload. The published file itself was not started",
+    "not_checked": "macOS before GitHub's own run; 22.0.429 in an open window; the finished Setup in an open Houdini window; the interactive wizard by hand"
+  }
+}
