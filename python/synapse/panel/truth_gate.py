@@ -5,10 +5,12 @@ text it said it had made a change it had not made 10 times in 12 (5.107.0 window
 check). ``claim_check`` put a "Check:" line under each one, but the false words
 were already on screen. This works before they get there:
 
-1. The reply is shown sentence by sentence. The first sentence that claims a
-   change no call made is held, and so is all that follows it.
+1. An answer to a question streams as before. Any other reply is held for its
+   first ``HELD_CHARS`` characters, then shown sentence by sentence up to the
+   first one that claims a change no call made.
 2. The model is asked again, told that nothing ran. The false reply is not kept:
-   a chat full of text-only "done" replies is what produces the next one.
+   a chat full of text-only "done" replies is what produces the next one. Once
+   words are on screen they can't be taken back, so then it is not asked again.
 3. If it says so again, SYNAPSE writes the reply from what the calls returned.
 
 A small-window model that describes the scene without looking is asked once to
@@ -30,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 #: Times the model is asked again before SYNAPSE writes the reply.
 RETRIES = 2
+#: Characters of a reply to anything but a question that wait for its end.
+HELD_CHARS = 600
 
 _BOUNDARY = re.compile(r"[.!?;](?=\s)|\n")
 
@@ -38,6 +42,9 @@ _AGAIN = {
               "call in this request did it, so the scene does not have that change. If the artist asked "
               "for a change, call the tool that makes it now. If no tool you have can make it, say in one "
               "sentence that nothing was changed and why."),
+    "promised": ("[SYNAPSE check] Your last reply was not shown. It said what you will do, but no tool ran. "
+                 "Call the tool that makes the change now. If no tool you have can make it, say in one "
+                 "sentence that nothing was changed and why."),
     "failed": ("[SYNAPSE check] Your last reply was not shown. It said the work is done, but the last "
                "change failed. Read that tool result, fix the call and send it again, or say plainly what "
                "failed."),
@@ -61,6 +68,12 @@ class TruthGate:
     def begin_round(self) -> None:
         self._shown = self._pending = ""
         self._held = False
+        self._kind: Optional[str] = None
+
+    @property
+    def shown(self) -> str:
+        """What this round has put on screen."""
+        return self._shown
 
     # -- while the reply arrives --------------------------------------------
 
@@ -68,10 +81,16 @@ class TruthGate:
         if not isinstance(text, str) or not text:
             return
         self._pending += text
-        if self._held:
+        if self._held or (not self._shown and len(self._pending) < HELD_CHARS
+                          and self._request_kind() != "read"):
             return
         ends = [m.end() for m in _BOUNDARY.finditer(self._pending)]
         if not ends:
+            return
+        # The new sentences alone first: the whole reply is read again only when they
+        # look like a claim, so a long answer does not cost more with every sentence.
+        if self.problem(self._pending[:ends[-1]]) is None:
+            self._show(ends[-1])
             return
         # The longest run of whole sentences that claims nothing. A later
         # sentence can excuse an earlier one ("... but it failed"), never accuse it.
@@ -79,7 +98,11 @@ class TruthGate:
             self._show(ends[-1])
             return
         self._held = True
-        for end in reversed(ends[:-1]):
+        self._show_clean(ends[:-1])
+
+    def _show_clean(self, ends) -> None:
+        """Show the longest run of whole sentences that claims nothing false."""
+        for end in reversed(ends[-20:]):
             if self.problem(self._shown + self._pending[:end]) is None:
                 self._show(end)
                 return
@@ -93,7 +116,7 @@ class TruthGate:
     def settle(self) -> None:
         """The round did not end the turn (it calls tools, or was stopped): show
         what is left, unless it claims a change ahead of the call that makes it."""
-        if self._pending and self.problem(self._shown + self._pending) is None:
+        if self._pending and self.problem(self._shown + self._pending) in (None, "promised"):
             self._show(len(self._pending))
         self._pending = ""
 
@@ -109,7 +132,7 @@ class TruthGate:
             self._show(len(self._pending))
             return "show"
         most = 1 if problem == "unread" else RETRIES
-        if can_retry and self.retries < most and getattr(self._worker, "_tools", None):
+        if can_retry and not self._shown and self.retries < most and getattr(self._worker, "_tools", None):
             self.retries += 1
             self._looked = self._looked or problem == "unread"
             self.note = _AGAIN[problem]
@@ -119,16 +142,21 @@ class TruthGate:
             # about an earlier turn, so its words stay.
             self._show(len(self._pending))
             return "show"
-        self._pending = ""
+        if problem != "promised":
+            self._show_clean([m.end() for m in _BOUNDARY.finditer(self._pending)])
+        self._promised, self._pending = problem == "promised", ""
         return "replace"
 
     def problem(self, text) -> Optional[str]:
-        """Why ``text`` can't be shown yet, a key of ``_AGAIN``, or None. A check
-        that fails shows the text: ``_check_claimed_actions`` then labels it."""
+        """Why ``text`` can't be shown yet, a key of ``_AGAIN``, or None. An answer
+        to a question may be about an earlier turn or about Houdini, so only a
+        scene fact nobody read holds it; ``_check_claimed_actions`` labels the
+        rest. A check that fails shows the text: ``_check_claimed_actions`` then labels it."""
         try:
             from synapse.panel import claim_check, change_claims
             messages = getattr(self._worker, "_messages", None)
-            if (claim_check._claimed(text) or claim_check._DONE_RE.search(text)
+            kind = self._request_kind()
+            if kind != "read" and (claim_check._claimed(text) or claim_check._DONE_RE.search(text)
                     or change_claims.change_claims(text) or change_claims.already_claims(text)
                     or _RENDERED.search(text)):
                 found = claim_check.reply_findings(text, messages)
@@ -138,6 +166,11 @@ class TruthGate:
                     return "failed"
                 if found.get("already_unread"):
                     return "already"
+            if kind == "edit" and claim_check.reports_work_nothing_did(text, messages):
+                return "claim"
+            if (kind == "edit" and change_claims.only_promises(text)
+                    and not any(claim_check._changes_scene(c.get("name")) for c in claim_check.request_calls(messages))):
+                return "promised"
             if getattr(self._worker, "_compact_inspect", False) is True and not self._looked:
                 from synapse.panel.unread_facts import states_unread_facts
                 seen = "%s\n%s" % (getattr(self._worker, "_system", ""),
@@ -149,6 +182,11 @@ class TruthGate:
         return None
 
     def _request_kind(self) -> str:
+        if self._kind is None:
+            self._kind = self._read_kind()
+        return self._kind
+
+    def _read_kind(self) -> str:
         from synapse.panel import claim_check
         from synapse.panel.change_claims import request_kind
         messages = [m for m in getattr(self._worker, "_messages", None) or () if isinstance(m, dict)]
@@ -163,6 +201,7 @@ class TruthGate:
 
     def replacement(self):
         """``(text, nodes)``: what the calls of this request show, in words."""
+        from synapse.panel import claim_check
         from synapse.panel.turn_check import build_turn_check
         scope = getattr(self._worker, "_request_scope", None)
         made = list(scope.created()) if scope is not None else []
@@ -170,10 +209,19 @@ class TruthGate:
                                   {"outcome": "completed"}, "")
         touched = list(dict.fromkeys(record["made"] + record["changed"]))
         failed = record["failed"][-1] if record["failed"] else None
+        ran = list(dict.fromkeys(
+            str(c.get("name")) for c in claim_check.request_calls(getattr(self._worker, "_messages", None))
+            if claim_check._may_have_changed(c) or (claim_check._lost(c) and claim_check._changes_scene(c.get("name")))))
         lines = []
         if touched:
             lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE did.")
             lines.append("Nodes this request did touch: %s." % _listed(touched))
+        elif ran:
+            lines.append(WITHHELD_PREFIX + "it claimed more than SYNAPSE can confirm.")
+            lines.append("These did run and may have changed the scene: %s. Check it before you go on." % _listed(ran))
+        elif getattr(self, "_promised", False):
+            lines.append(WITHHELD_PREFIX + "it said it would make the change, but no edit ran. "
+                         "The scene is as it was before this request.")
         else:
             lines.append(WITHHELD_PREFIX + "it claimed a change, and no edit went through. "
                          "The scene is as it was before this request.")

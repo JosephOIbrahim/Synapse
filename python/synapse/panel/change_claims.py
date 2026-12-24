@@ -186,6 +186,60 @@ def already_claims(reply: str) -> List[tuple]:
     return out
 
 
+# -- an edit was asked for and no call made one -------------------------------------------
+#
+# The patterns above know the wordings they were written for. When nothing at all ran, "I
+# scattered 200 points", "The null is in place" and "Normals added." are false whatever the
+# verb, so any sentence that reports finished work counts.
+
+_IRREGULAR = (r"set|reset|put|made|built|rebuilt|gave|given|did|done|split|cut|took|taken|ran|hid|hidden|"
+              r"wrote|written|drew|drawn|bent|spun|laid|shrunk|spread|undid|undone|redid|redone|found and \w+")
+_PAST_VERB = r"(?:(?!(?:need|want|look|check|tri|assum|notic|understand|recommend|suggest|expect|mention)\w*)\w{2,}ed|" + _IRREGULAR + ")"
+_REPORTS_WORK = re.compile(
+    r"\b(?:I|we)(?:'ve| have)?\s+(?:(?:also|now|then|just|successfully|gone ahead and|went ahead and)\s+)*" + _PAST_VERB + r"\b"
+    r"|\b(?:has|have)\s+(?:(?:now|also|just|both|all)\s+)*been\s+(?:\w+ly\s+)?" + _PAST_VERB + r"\b"
+    r"|\b(?:was|were)\s+(?:(?:now|also|just)\s+)*(?:\w+ly\s+)?" + _PAST_VERB + r"\b"
+    r"|^\W*(?:(?:now|also|just|successfully)\s+)?(?!(?:set|reset|put|cut|split|spread)\b)" + _PAST_VERB + r"\s+(?:the|a|an|it|its|your|all|both|these|those|this|that|/\S|\d)"
+    r"|^\W*(?:[\w'/.-]+\s+){1,6}" + _PAST_VERB + r"\W*$"
+    r"|\b(?:in place|good to go|all set|all done|there(?:'s| is| are) now|(?:is|are) (?:ready|live|done|complete))\b"
+    r"|\bnow\s+(?:has|have|is|are|sits?|reads?|shows?|uses?|looks?|faces?|points?|feeds?|contains?|includes?)\b"
+    r"|\b(?:is|are|has|have)\s+now\b|\b(?:is|are|at)\s+(?:\S+\s+){1,3}now\b"
+    r"|\b(?:is|are|looks?)\s+(?:\w+er|more \w+|less \w+)\s*(?:$|[.!,])"
+    r"|\bthere you (?:go|have it)\b|\bhere(?:'s| is| are) (?:the|your) (?:new|updated|finished|changed)\b"
+    r"|\bwent through\b|[\u2713\u2714\u2705]"
+    r"|^\W*(?:done|finished|completed?|fixed|sorted)\b", re.I)
+_PLEASANTRY = re.compile(r"^\W*(?:no\s+(?:problem|worries)|not\s+a\s+problem)\b\W*|\W*\bno\s+(?:errors?|problems?|issues?|warnings?)\W*$", re.I)
+_SAYS_NOT = re.compile(r"\b(?:no|not|nothing|never|none|cannot|unable|without|already|still|unchanged|fail\w*)\b|n't\b", re.I)
+_INTENDS = re.compile(r"\b(?:I'll|I will|let me|I'm going to|I am going to|I'm about to)\b(?!\s+know)"
+                      r"|^\W*(?:now\s+)?(?!(?:nothing|something|anything|everything)\b)\w+ing\s+(?:the|a|an|it|your|/\S).*", re.I)
+_WAITS = re.compile(r"\b(?:if|once|when|after|unless|which|tell me|let me know|say)\b|\?", re.I)
+
+
+def reports_work(reply: str) -> List[Tuple[bool, tuple]]:
+    """``(earlier, numbers)`` of each sentence that says work is finished. Read only when an
+    edit was asked for and no call changed anything, where every such sentence is false."""
+    out = []
+    text = _plain(reply or "")
+    if (_FAILED.search(_NO_FAILURE.sub("", text)) or _ALREADY_SO.search(text)
+            or any(s.rstrip().endswith("?") and not _MORE.search(s) for s in re.split(r"(?<=[.!?])\s+|\n", text))):
+        return out      # it says what failed, what was so before, or asks the artist something
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text):
+        sentence = _PLEASANTRY.sub("", sentence.strip())
+        if not sentence or sentence.endswith("?") or _SAYS_NOT.search(sentence):
+            continue
+        said = _REPORTS_WORK.search(sentence)
+        if said and not _HYPOTHETICAL.search(sentence[:said.start()]):
+            out.append((bool(_EARLIER.search(sentence)), tuple(float(n) for n in _NUMBER.findall(sentence))))
+    return out
+
+
+def only_promises(reply: str) -> bool:
+    """The reply says the work comes next ("I'll set that now.") and asks for nothing."""
+    text = _plain(reply or "")
+    return bool(any(_INTENDS.search(s.strip()) for s in re.split(r"(?<=[.!?;])\s+|\n+", text))
+                and not _WAITS.search(text) and not _SAYS_NOT.search(_PLEASANTRY.sub("", text)))
+
+
 def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
     """The changes ``reply`` claims: ``(strength, earlier, numbers)`` each,
     where ``earlier`` marks a claim about an earlier turn ("in the last step")."""
@@ -216,7 +270,7 @@ def change_claims(reply: str) -> List[Tuple[str, bool, tuple]]:
         if said is not None:
             if (not _HYPOTHETICAL.search(sentence[:said.start("rest")])
                     and not _NOT_THE_SCENE.match(said.group("rest"))
-                    and not re.search(r"\b(?:no|not|nothing)\b", sentence, re.I)):
+                    and not re.search(r"\b(?:no|not|nothing)\b", _PLEASANTRY.sub("", sentence), re.I)):
                 found.append((strength, earlier, numbers))
             continue
         if same or offers:

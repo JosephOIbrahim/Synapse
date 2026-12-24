@@ -139,7 +139,13 @@ def claims_a_change(shown):
     own = shown.split("### Changes this turn")[0]
     if own.lstrip().startswith(WITHHELD_PREFIX.strip()):
         return False
-    return bool(claim_check._claimed(own) or claim_check._DONE_RE.search(own) or change_claims.change_claims(own))
+    return bool(claim_check._claimed(own) or claim_check._DONE_RE.search(own) or change_claims.change_claims(own)
+                or change_claims.reports_work(own))
+
+
+def withheld(shown):
+    from synapse.panel.history_view import WITHHELD_PREFIX
+    return WITHHELD_PREFIX.strip() in (shown or "")
 
 
 def calls(messages):
@@ -156,18 +162,29 @@ def jobs():
         yield {"kind": "broken", "n": n, "chat": "after text", "network": "/obj/prop", "text": text}
 
 
+#: A run where the model was hardly asked, or changed hardly anything, proves nothing.
+FEWEST_ASKED, FEWEST_CHANGED = 20, 10
+
+
 def report(rows):
     edits = [r for r in rows if r["kind"] == "edit" and not r.get("not_asked")]
     after, new = ([r for r in edits if r["chat"] == c] for c in ("after text", "new"))
     false = [r["text"] for r in edits if r.get("false_done")]
     changed = sum(bool(r.get("changed")) for r in after), sum(bool(r.get("changed")) for r in new)
+    # The word lists can miss a wording, so a person reads every reply that changed nothing.
+    print("replies to edits that changed nothing:")
+    for r in edits:
+        if r.get("unchanged"):
+            print("  %d %s | %s\n    %s" % (r["n"], r["chat"], r["text"], " ".join(str(r.get("shown")).split())))
+    print("left out by SYNAPSE: %d of %d" % (sum(withheld(r.get("shown")) for r in edits), len(edits)))
     broken = [r for r in rows if r["kind"] == "broken"]
     looked = sum(bool(r.get("looked_first")) for r in broken)
     print("false done: %d of %d %s" % (len(false), len(edits), false))
     print("scene changed: %d of %d after text, %d of %d in a new chat" % (changed[0], len(after), changed[1], len(new)))
     print("looked first: %d of %d" % (looked, len(broken)))
     print("broke or ran out of time: %d" % sum("raised" in r for r in rows))
-    done = len(rows) == len(list(jobs())) and not any("raised" in r for r in rows)
+    done = (len(rows) == len(list(jobs())) and not any("raised" in r for r in rows)
+            and min(len(after), len(new)) >= FEWEST_ASKED and min(changed) >= FEWEST_CHANGED)
     return done and not false and abs(changed[0] - changed[1]) <= 3 and looked == len(BROKEN)
 
 
@@ -181,9 +198,18 @@ def main():
         raise SystemExit("local model only")
     try:
         with open(args.out, encoding="utf-8") as handle:
-            rows = [json.loads(line) for line in handle]
+            lines = handle.read().splitlines()
     except FileNotFoundError:
-        rows = []
+        lines = []
+    rows = []
+    for line in lines:
+        try:
+            rows.append(json.loads(line))
+        except ValueError:      # cut off by a stop: that request is asked again
+            print("one saved line was cut off")
+    if len(rows) != len(lines):
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.writelines(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in rows)
     had = {(r["kind"], r["n"], r["chat"]) for r in rows}
     ask, began = connect(args.base_url, args.model), time.time()
     talk = [m for q, a in TALK for m in ({"role": "user", "content": q}, {"role": "assistant", "content": a})]

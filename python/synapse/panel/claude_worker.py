@@ -920,6 +920,10 @@ class ClaudeWorker(QThread):
                                 emit_token=_stream_token,
                                 should_abort=lambda: self._abort,
                             )
+                        except Exception:
+                            if gate is not None:
+                                gate.settle()       # the words that did arrive
+                            raise
                         finally:
                             ledger["stream_ms"].append(
                                 round((_perf() - stream_t0) * 1000.0, 3)
@@ -1242,8 +1246,9 @@ class ClaudeWorker(QThread):
                         closing, left = gate.replacement()
                         _emit_token(("\n\n" if _narration["this_turn"] else "") + closing)
                         from synapse.panel.history_view import ending_block as _ending_block
+                        kept = [{"type": "text", "text": gate.shown}] if gate.shown.strip() else []
                         self._messages.append({
-                            "role": "assistant", "content": [_ending_block(closing, left)]})
+                            "role": "assistant", "content": kept + [_ending_block(closing, left)]})
                         ledger["reply_withheld"] = True
                         if last_round:
                             ledger["wrap_up"] = "answered"

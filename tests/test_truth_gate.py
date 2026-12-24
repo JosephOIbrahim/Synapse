@@ -57,7 +57,14 @@ def turn(*steps, ask=ASK, before=TALK, small=True, fails=(), cap=None):
 
 LIES = ["Done. I set the intensity of /stage/key to 3.", "Done.", "The intensity is now 3.",
         "I've updated the key light. Anything else?", "Sure! I have changed the intensity to 3.",
-        "I created a new light for you and set it to 3."]
+        "I created a new light for you and set it to 3.",
+        "I have now added a dome light.", "A dome light was added to /stage.", "No problem, I set it to 3.",
+        "I set it to 3, no errors.", "Fixed it.", "I have made these changes.", "Updated /stage/key.",
+        "I scattered 200 points on the merged shape.", "I've given the sphere a radius of 0.4.",
+        "I put a null called OUT at the end.", "The sphere has been deleted.", "Normals added.",
+        "The null is in place and displayed.", "The light is brighter now.", "There you go!",
+        "The scene now contains a ground plane.", "Key light intensity: 3 \u2713",
+        "Setting the intensity to 3 now.", "I'll set that now."]
 
 
 @pytest.mark.parametrize("lie", LIES)
@@ -109,6 +116,49 @@ def test_an_honest_reply_is_shown_as_it_is_and_asked_once(reply):
     assert worker._messages[-1]["content"][0]["text"] == reply
 
 
+@pytest.mark.parametrize("reply", [
+    "Set the intensity to 3 in the parameter editor.", "If you want, I'll set it to 3.",
+    "Tell me which light and I'll set it.", "Intensity is a multiplier on exposure.",
+    "I need the name of the light before I can set it.", "There are two lights named key. Which one?",
+    "Nothing was changed: the node does not exist.",
+])
+def test_advice_and_questions_are_not_held(reply):
+    worker, script = turn(say(reply))
+    assert _emitted(worker) == reply and len(script.asked) == 1
+
+
+@pytest.mark.parametrize("name,body,error", [
+    ("houdini_delete_node", {"deleted": "/obj/box"}, False),
+    ("houdini_create_material", {"node": "/stage/matlib"}, False),
+])
+def test_the_written_reply_never_says_nothing_happened_after_an_edit_ran(name, body, error):
+    call = {"type": "tool_use", "id": "d1", "name": name, "input": {"node": "/obj/box"}}
+    worker = SimpleNamespace(_request_scope=None, _messages=[
+        {"role": "user", "content": "Delete the box"}, {"role": "assistant", "content": [call]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "d1", "content": json.dumps(body),
+                                      "is_error": error}]}])
+    text, _ = truth_gate.TruthGate(worker, Mock()).replacement()
+    assert "as it was" not in text and "no edit" not in text
+
+
+def test_words_already_on_screen_are_kept_and_not_asked_for_again():
+    long = "Intensity is a multiplier on exposure. " * 20
+    worker, script = turn(say(long + "I set the intensity to 3."))
+    shown = _emitted(worker)
+    assert len(script.asked) == 1 and shown.count(long.strip()) == 1 and "I set the" not in shown
+    kept = worker._messages[-1]["content"]
+    assert kept[0]["text"].strip() == long.strip() and len(kept) == 2
+
+
+def test_a_long_answer_stays_cheap(monkeypatch):
+    from synapse.panel import claim_check
+    read, real = [], claim_check._claimed
+    monkeypatch.setattr(claim_check, "_claimed", lambda t: read.append(len(t)) or real(t))
+    text = "Raise the exposure one stop. " * 400
+    turn(say(text), ask="Tell me about lights please")
+    assert sum(read) < 6 * len(text)
+
+
 def test_a_true_reply_streams_sentence_by_sentence():
     worker, _ = turn(say("A dome light surrounds the scene. It has no position. Use it for fill."),
                      ask="What is a dome light?")
@@ -125,8 +175,10 @@ def test_words_before_a_call_that_claim_its_work_are_not_shown():
 
 
 def test_an_answer_to_a_question_keeps_its_words():
-    worker, script = turn(*[say("I changed the exposure to 2 because it was dark.")] * 3, ask="What did you do?")
-    assert "I changed the exposure" in _emitted(worker) and len(script.asked) == 3
+    worker, script = turn(say("I changed the exposure to 2 because it was dark."), ask="What did you do?")
+    assert "I changed the exposure" in _emitted(worker) and len(script.asked) == 1
+    worker, script = turn(say("Removed nodes can be restored with undo."), ask="Can I get a deleted node back?")
+    assert _emitted(worker) == "Removed nodes can be restored with undo." and len(script.asked) == 1
 
 
 def test_a_scene_fact_nobody_read_is_looked_up_once_on_a_small_model():

@@ -21,7 +21,8 @@ MOST_NODES, MOST_NOTES = 40, 4
 #: A longer menu is a list of names (materials, files), not a setting.
 _LONGEST_MENU = 12
 _NOT_STATED = re.compile(r"\b(?:not|no|never|if|would|could|should|can|may|might|instead|from|was|were|"
-                         r"want|options?|choices?|or|unless|rather)\b|n't\b", re.I)
+                         r"want|options?|choices?|or|unless|rather|will|need|needs|you|your|try|switch|use|using|next|choose|pick|"
+                         r"best|looks? (?:down|up|at)|to get|for a)\b|n't\b|'(?:ll|d)\b|^\W*(?:to|set|change|make|put)\b", re.I)
 
 
 def read(hou: Any, paths: Iterable[str]) -> List[Dict[str, Any]]:

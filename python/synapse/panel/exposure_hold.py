@@ -35,7 +35,7 @@ _NUMBER = r"(?<![\w.+-])-?\d+(?:\.\d+)?(?!\w|\.\d|[ -]+stops?\b)"
 _TO_VALUE = re.compile(r"\b(?:to|at) " + _NUMBER)
 _BARE_NUMBER = re.compile(_NUMBER)
 # "a key light, exposure 3.5": a value, unless the sentence moves the light from where it is.
-_EXPOSURE_IS = re.compile(r"\bexposure(?:\s*[:=]|\s+(?:of|is|value))?\s*" + _NUMBER
+_EXPOSURE_IS = re.compile(r"\bexposure(?:\s*[:=]|\s+of)?\s*" + _NUMBER
                           + r"(?!\s+(?:up|down|more|less|higher|lower)\b)")
 _MOVES = re.compile(r"\b(?:raise|lower|increase|decrease|reduce|bump|boost|turn|push|pull|adjust|change|"
                     r"double|triple|twice|half|times)\b|\bby " + _NUMBER)

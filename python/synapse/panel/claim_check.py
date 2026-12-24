@@ -58,18 +58,21 @@ NARROW_TOOLS = frozenset({"houdini_set_parm", "houdini_set_keyframe",
 # First-person claims only: "I deleted", "I've wired", or a sentence or
 # bullet that starts with the verb ("Deleted the old nodes."). "the box you
 # created" is not a claim, and neither is "I could not delete it".
-_LEAD = (r"(?:\bI(?:'ve| have)?\s+(?:also\s+|then\s+|just\s+)?"
+_LEAD = (r"(?:\bI(?:'ve| have)?\s+(?:(?:also|then|just|now)\s+)*"
          r"|(?:^|[.!?:]\s+|^\s*[-*]\s+))")
+# "Removed nodes can be restored", "Added in Houdini 19": about nodes, not about an edit.
+_OF_NODES = r"(?!\s+(?:in\s+Houdini|by\b|(?:\w+\s+){1,2}(?:can|could|are|is|will|stays?|remains?|go|gets?)\b))"
 _CLAIMS = {
-    "delete": re.compile(_LEAD + r"(?:deleted|removed)\b", re.I | re.M),
-    "create": re.compile(_LEAD + r"(?:created|added|built)\b", re.I | re.M),
-    "connect": re.compile(_LEAD + r"(?:connected|wired)\b", re.I | re.M),
+    "delete": re.compile(_LEAD + r"(?:deleted|removed)\b" + _OF_NODES, re.I | re.M),
+    "create": re.compile(_LEAD + r"(?:created|added|built)\b" + _OF_NODES, re.I | re.M),
+    "connect": re.compile(_LEAD + r"(?:connected|wired)\b" + _OF_NODES, re.I | re.M),
 }
 
 
 def _claimed(text: str) -> List[str]:
-    return [action for action, pattern in _CLAIMS.items()
-            if pattern.search(text or "")]
+    from synapse.panel.change_claims import _plain
+    text = _plain(text or "")
+    return [action for action, pattern in _CLAIMS.items() if pattern.search(text)]
 
 
 def _could_back(action: str, tool: str) -> bool:
@@ -552,6 +555,24 @@ def change_claim(text: str, messages, bare_done: bool = True) -> Optional[str]:
             continue
         return "unbacked"
     return "uncertain" if uncertain else None
+
+
+def reports_work_nothing_did(text: str, messages) -> bool:
+    """An edit was asked for, no call of this request can have changed anything, and the
+    reply still reports finished work, whatever its verb. Looser than ``change_claim``:
+    truth_gate uses it to ask the model again, never to label a reply."""
+    from synapse.panel.change_claims import reports_work
+    finished = reports_work(text)
+    if not finished:
+        return False
+    messages = [m for m in messages or () if isinstance(m, dict)]
+    now = [_receipt_call(c) for c in _calls_in(messages[_request_start(messages):])]
+    if any(_may_have_changed(c) or _lost(c) or retry_blocked(c) for c in now):
+        return False
+    reads = [c for c in now if c.get("is_error") is False]
+    ever = any(_may_have_changed(_receipt_call(c)) for c in _calls_in(messages))
+    return any(not (earlier and ever) and not any(_shows(c, numbers) for c in reads)
+               for earlier, numbers in finished)
 
 
 def unread_already(text: str, messages) -> bool:
