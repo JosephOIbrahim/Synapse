@@ -67,6 +67,8 @@ _AGAIN["own"] = _AGAIN["loose"]
 
 #: What a failed edit says when part of it may still be in the scene.
 _LEFT_SOMETHING = re.compile(r"\bmay (?:still )?(?:remain|be in the network)\b|\bstill in the network\b"
+                             r"|\b(?:may|might|could) (?:still |have |already )*(?:be (?:running|changing|executing|mutating)|finished|completed|landed|started)\b"
+                             r"|\bdo not (?:retry|send (?:it|this) again)\b|\bcheck the scene before (?:re)?try"
                              r"|['\"]write['\"]: ['\"](?:partial|unknown)", re.I)
 _CHANGED_NOTHING = re.compile(r"\bnothing was (?:changed|created|written|built|wired|authored|applied|inserted|left in the network)\b", re.I)
 #: One write each, so a plain error means it did not happen.

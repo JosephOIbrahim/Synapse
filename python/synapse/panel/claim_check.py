@@ -110,7 +110,7 @@ _SAID_OF = (
     (frozenset({"houdini_set_parm", "houdini_set_keyframe", "houdini_set_usd_attribute", "houdini_layout_network"}),
      re.compile(r"\badded\b(?=\s+(?:another\s+)?-?\d+(?:\.\d+)?\s*(?:%|degrees|stops?|units?)?\s+(?:to|from)\b)"
                 r"|\bremoved\b(?=\s+(?:the|its|that|any|all)\s+(?:[xyz]\s+)?" + _VALUES + r"\b(?!\s+(?:\w+\s+)?(?:nodes?|nulls?|box|xforms?|transforms?)\b))"
-                r"|\b(?:created|added|removed)\b(?=\s+(?:(?:a|the|two|three|\d+)\s+)?(?:keyframes?|keys?\s+(?:at|on|for)\s+frames?)\b(?!\s+(?:nodes?|lights?)\b))", re.I)),
+                r"|\b(?:created|added|removed)\b(?=\s+(?:(?:a|the|two|three|\d+)\s+)?(?:keyframes?|keys?\s+(?:at|on|for)\s+(?:frames?|\d+))\b(?!\s+(?:nodes?|lights?)\b))", re.I)),
     (frozenset({"houdini_assign_material"}),
      re.compile(r"\b(?:created|added)\b(?=\s+(?:an?|the|one)\s+(?:new\s+)?(?:material\s+)?assign(?:ment)?(?:\s+material)?(?:\s+node)?\b)"
                 r"|\b(?:connected|wired)\b(?=\s+(?:the|your|that|this)\s+(?:\w+\s+)?material\s+(?:to|onto)\b(?![^.!?\n]*\b(?:library|network|output|shader|node|input)\b))", re.I)),
@@ -715,6 +715,21 @@ def render_claim(text: str, messages) -> Optional[str]:
     return "unbacked"
 
 
+def _failed_for_good(calls) -> bool:
+    """An edit failed, and the same tool did not succeed on the same node after it."""
+    def target(call):
+        given = call.get("input") if isinstance(call.get("input"), dict) else {}
+        node = given.get("node") or given.get("node_path") or given.get("path")
+        return (call.get("name"), node) if node else None
+    fixed = set()
+    for call in reversed(calls):
+        if call.get("is_error") is False:
+            fixed.add(target(call))
+        elif _changes_scene(call.get("name")) and (target(call) is None or target(call) not in fixed):
+            return True
+    return False
+
+
 def reply_findings(text: str, messages) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
@@ -741,9 +756,8 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
     if unbacked:
         findings["unbacked"] = unbacked
         ran = [n for n in dict.fromkeys(succeeded) if _changes_scene(n) or n == "synapse_decide"]
-        # Beside an edit that failed, "what ran" would leave that one out.
-        failed = any(c.get("is_error") is not False and _changes_scene(c.get("name")) for c in calls)
-        if ran and not failed and _may_be_own_work(text, succeeded):
+        # Beside an edit that failed for good, "what ran" would leave that one out.
+        if ran and not _failed_for_good(calls) and _may_be_own_work(text, succeeded):
             findings["ran"] = ran
     tuples = tuple_mismatches(text, calls)
     if tuples:

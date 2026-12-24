@@ -117,6 +117,8 @@ BUILD = {"type": "tool_use", "id": "m1", "name": "synapse_solaris_build_graph", 
 
 @pytest.mark.parametrize("name, result, clean", [
     ("houdini_create_node", "Invalid node type name", True), ("houdini_set_parm", {"error": "no such parm"}, True),
+    ("houdini_set_parm", "Timed out. The call may STILL be running inside Houdini or may have finished. Do not retry.", False),
+    ("houdini_connect_nodes", "The call may still be running; check the scene before trying again.", False),
     ("houdini_create_node", "/obj/a was made. Changes may remain. no room", False),
     ("houdini_assign_material", "invalid parm", False),
     ("houdini_assign_material", "Couldn't find a node at /stage/nope -- double-check the path exists", True),
@@ -157,6 +159,8 @@ def test_a_request_is_never_asked_again_once_an_edit_ran(call, reply):
     ("houdini_set_parm", {"node": "/stage/x"}, "I removed the offset null.", False),
     ("houdini_assign_material", {"node": "/stage/x"}, "I added the chrome material to the library.", False),
     ("houdini_set_keyframe", {"node": "/stage/x"}, "I added two keyframes, at 1 and 24.", True),
+    ("houdini_set_keyframe", {"node": "/stage/x"}, "I added keys at 1 and 24.", True),
+    ("houdini_set_keyframe", {"node": "/stage/x"}, "I added key lights at 1 and 24.", False),
     ("houdini_layout_network", {"path": "/stage"}, "I removed the overlaps.", True),
     ("synapse_decide", {"decision": "light in ACEScg"}, "Done. I added the decision to memory.", True),
 ])
@@ -214,6 +218,15 @@ def test_what_ran_is_not_listed_beside_an_edit_that_failed():
             {"type": "tool_result", "tool_use_id": call["id"], "content": "Changes may remain." if error else "{}", "is_error": error}]}]
     assert "ran" not in reply_findings("I removed the offset.", messages)
     assert "ran" in reply_findings("I removed the offset.", messages[:3])
+
+
+@pytest.mark.parametrize("second, fixed", [("/obj/a", True), ("/obj/b", False)])
+def test_a_failed_edit_that_was_sent_again_and_ran_is_not_held_against_the_reply(second, fixed):
+    key = lambda n, node: {"type": "tool_use", "id": n, "name": "houdini_set_keyframe", "input": {"node": node}}
+    worker, script = turn(("tool_use", [key("s1", "/obj/a")], None), ("tool_use", [key("k2", second)], None),
+                          say("I added a keyframe at frame 1."), say("Done."), ask="Add a keyframe at frame 1, please", fails={"s1"})
+    assert len(script.asked) == 3
+    assert ("I added a keyframe" in _emitted(worker)) is fixed
 
 
 def test_a_hidden_failure_after_an_edit_that_ran_is_not_asked_again():
