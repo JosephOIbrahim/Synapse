@@ -12,6 +12,8 @@
 | Add my JEV / TypeSafe key | Connect models, then JEV / TypeSafe key setup, then Save session key. [Setup guide](getting-started/jev-setup.md). |
 | Make more room for my prompt | Drag Resize above the input box. |
 | Find an action | Commands below the input box. |
+| Do it by typing instead | Type it in plain words, such as "scene report", "local only on" or "cache the sim". SYNAPSE reads the line before any model does. An unsure or risky one asks first. [What it understands](releases/v5.107.0.md#ask-for-it-on-by-default). |
+| Put nodes in a subnet | Select them, then type "put these in a subnet called legs". One undo step, no model call. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
 | Lay out my nodes | Select them, then Flow at the bottom of the panel. The arrow on the button sets top to bottom or left to right. Positions only, one undo step. |
 | Tidy each build | Organise after each build, in More. Off until you turn it on. It adds notes to your scene, and the model can read them. |

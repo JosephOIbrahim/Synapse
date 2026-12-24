@@ -134,18 +134,31 @@ git rev-parse 'v5.107.0^{commit}'
 ```mermaid
 flowchart TD
     accTitle: From a prompt to an inspected result
-    accDescr: You describe a task. SYNAPSE checks each tool the model picks. A permitted tool builds nodes in your scene. A refused tool does not run, and you see the reason. You inspect and edit the result in Houdini.
-    U["You ask"] --> P["SYNAPSE<br/>checks"]
-    P -->|"allowed"| T["Nodes<br/>built"]
+    accDescr: You type a line. SYNAPSE reads it first. A request it knows, such as a scene report, it does itself, and asks you first when it is unsure or risky. Anything else goes to the model, and SYNAPSE checks each tool the model picks. A permitted tool builds nodes in your scene. A refused tool does not run, and you see the reason. You inspect and edit the result in Houdini.
+    U["You type"] --> R["SYNAPSE<br/>reads it"]
+    R -->|"a request it knows"| T["Done in<br/>your scene"]
+    R -->|"anything else"| M["Model picks<br/>a tool"]
+    M --> P["SYNAPSE<br/>checks"]
+    P -->|"allowed"| T
     P -->|"refused"| X["Reason<br/>shown"]
     T --> I["You edit"]
     classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
     classDef synapse fill:#FF7759,stroke:#0A0A0A,stroke-width:2.5px,color:#0A0A0A
-    class P,T,X synapse
+    class R,P,T,X synapse
     linkStyle default stroke:#808080,stroke-width:2px
 ```
 
-<sub>Orange is SYNAPSE. Gray is you.</sub>
+<sub>Orange is SYNAPSE. Gray is you and your model.</sub>
+
+<br>
+
+**Three lines to try**
+
+| Type | What happens |
+|:---|:---|
+| `scene report` | A written list of what is in the scene and what is broken |
+| `put these in a subnet called legs` | Your selected nodes move into one, in one undo step |
+| `cache the sim` | It shows the frames and the folder, then waits for your yes |
 
 <br>
 
@@ -164,7 +177,7 @@ It can inspect the scene, create nodes and materials, set parameters and connect
 
 - It refuses direct Python and VEX execution, Python nodes and Python code parameters. Supported VEX wrangles and their snippet parameters remain available.
 - It refuses explicit TOP cooks (`tops_cook_node`), wedges (`houdini_wedge`) and HDA creation (`houdini_hda_create`).
-- It refuses renders, exports, memory pruning and unknown tools.
+- It refuses renders, exports, memory pruning and unknown tools. A render you type yourself still runs, after two yeses.
 
 Other connected clients can have broader access. Only connect clients you trust.
 
@@ -233,6 +246,7 @@ Each one has a short page with a diagram, something to try, and its limits.
 | Keep requests on this computer | **Local only**, in More |
 | See what nodes do | Select them, then **Identify** |
 | Lay out nodes | Select them, then **Flow** |
+| Do any of this by typing | Type it, such as "local only on". [What it understands](docs/releases/v5.107.0.md#ask-for-it-on-by-default) |
 | Learn what a button does | Press and hold it. Stop is the exception: it always acts |
 | Check a connection | **Connect**, then **Doctor** |
 
@@ -274,11 +288,13 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **It reads every level.** Networks inside networks are read, locked assets included. With a material open, SYNAPSE sees its wiring and names faults such as a data map read as sRGB.
 
-**Put these in a subnet.** Nodes you already have move into a new subnet in one undo step, and every wire is checked.
+**Put these in a subnet.** Select nodes and ask. They move in one undo step, without the model, and every wire is checked. A material's own nodes stay out, because Houdini would drop the material.
 
 **It holds before undoing a decision.** When a model's change goes against something you saved, SYNAPSE shows what was decided and why, and waits for your yes.
 
-**It can still misread new wording.** In our last unread test it understood 85 of 120 requests, short of our target of 102. [All limits](docs/releases/v5.107.0.md#limits).
+**It can still misread new wording.** In our last unread test it understood 85 of 120 requests, short of our target of 102.
+
+**A local model can say it made a change when it didn't.** SYNAPSE puts a "Check:" line under the reply. Trust that line and your scene. [All limits](docs/releases/v5.107.0.md#limits).
 
 [What's new](docs/releases/v5.107.0.md) · [Earlier releases](docs/whats-new.md)
 
