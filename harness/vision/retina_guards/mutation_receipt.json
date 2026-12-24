@@ -9,7 +9,7 @@
     "test_retina_worker_tree_imports_no_hou",
     "test_host_payload_ships_no_new_retina_module"
   ],
-  "exported_commit": "d7f6bb48c835a4051587af3575ebb4c35362b7e3",
+  "exported_commit": "ea724406fb8a2b4ed7d6422a01a6e3414dae49bc",
   "interpreter": {
     "implementation": "CPython",
     "version": "3.12.3",
