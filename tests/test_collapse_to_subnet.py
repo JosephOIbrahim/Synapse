@@ -245,3 +245,43 @@ def test_without_contents_a_subnet_is_created_as_before(geo, create, monkeypatch
     monkeypatch.setattr(handlers_node, "place_node", lambda _n: None)
     monkeypatch.setattr(handlers_node.NodeHandlerMixin, "_get_bridge", lambda self: None, raising=False)
     assert create()["path"] == "/obj/geo1/empty"
+
+
+def _as_vop(node, kind, flag):
+    node.type = lambda: SimpleNamespace(name=lambda: kind, category=lambda: SimpleNamespace(name=lambda: "Vop"))
+    node.isMaterialFlagSet = lambda: flag
+
+
+@pytest.mark.parametrize("kind, flag", [
+    ("mtlxstandard_surface", True), ("mtlxstandard_surface", False), ("mtlxsurfacematerial", False),
+    ("mtlxdisplacement", False), ("subnet", True)])
+def test_a_node_a_material_comes_from_stays_out(geo, create, kind, flag):
+    _as_vop(geo.node("noise"), "mtlximage", False)
+    _as_vop(geo.node("mask"), kind, flag)
+    before = sorted(geo.kids)
+    with pytest.raises(Exception, match="A material comes from mask"):
+        create(contents=["noise", "mask"])
+    assert sorted(geo.kids) == before and create.groups == []
+
+
+def test_the_textures_that_feed_a_material_can_go_in(geo, create):
+    _as_vop(geo.node("noise"), "mtlximage", False)
+    _as_vop(geo.node("grid"), "mtlxmultiply", False)
+    assert create(contents=["noise", "grid"])["contains"] == ["noise", "grid"]
+
+
+def test_an_error_after_the_nodes_moved_is_not_called_nothing_done(geo, create, monkeypatch):
+    real = Net.collapseIntoSubnet
+
+    def halfway(self, nodes, subnet_name=None):
+        real(self, nodes, subnet_name)
+        raise RuntimeError("Paste error")
+    monkeypatch.setattr(Net, "collapseIntoSubnet", halfway)
+    with pytest.raises(Exception, match="partly done.*Paste error.*New: /obj/geo1/subnet1.*in place: /obj/geo1/noise"):
+        create(contents=["noise"])
+
+    def at_once(self, nodes, subnet_name=None):
+        raise RuntimeError("Permission error")
+    monkeypatch.setattr(Net, "collapseIntoSubnet", at_once)
+    with pytest.raises(RuntimeError, match="^Permission error$"):
+        create(contents=["mask"])

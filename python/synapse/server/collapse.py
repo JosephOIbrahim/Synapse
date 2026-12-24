@@ -21,6 +21,8 @@ from ..core.errors import SynapseUserError
 
 _log = logging.getLogger(__name__)
 
+PARTLY = "The subnet is only partly done"
+
 #: One wire: (source path, its output index, target path, its input index).
 Wire = Tuple[str, int, str, int]
 
@@ -56,6 +58,34 @@ def resolve(find: Any, parent: Any, contents: Any, selected: Any = None) -> List
             "Nothing was changed. A subnet can only take nodes from one network, and these are in %s."
             % ", ".join(homes))
     return nodes
+
+
+def refuse_materials(nodes: Sequence[Any]) -> None:
+    """Refuse, before anything changes, to move a node that a material comes from.
+
+    Houdini's new subnet has its material flag off, so the material leaves the stage with
+    no error (22.0.508). Turning the flag on brings it back under the subnet's name, which
+    breaks what was bound to the old one. Collapsing a whole material network can also stop
+    halfway. The textures and math nodes that feed the shader can move."""
+    kept = [node.name() for node in nodes if _makes_material(node)]
+    if kept:
+        raise SynapseUserError(
+            "Nothing was changed. A material comes from %s, and it can drop off the stage or change if "
+            "that goes in a subnet. Leave %s out: the texture and math nodes that feed it can go in one."
+            % (", ".join(kept), "it" if len(kept) == 1 else "them"))
+
+
+def _makes_material(node: Any) -> bool:
+    if node.type().category().name() != "Vop":
+        return False
+    kind = next((p for p in node.type().name().split("::") if p.startswith("mtlx")), "")
+    if kind.endswith("_surface") or kind in ("mtlxsurfacematerial", "mtlxdisplacement"):
+        return True                         # inside a wrapped material their own flag is off
+    try:
+        return node.isMaterialFlagSet() is True
+    except Exception as exc:  # noqa: BLE001 -- this kind of node has no material flag
+        _log.debug("collapse: no material flag: %s", exc)
+        return False
 
 
 def _wires(nodes: Sequence[Any]) -> List[Wire]:
@@ -135,8 +165,20 @@ def collapse(nodes: Sequence[Any], name: Optional[str], find: Any) -> Dict[str, 
     old_paths = [node.path() for node in nodes]
     displayed = any(_displayed(node) for node in nodes)
 
-    subnet = (parent.collapseIntoSubnet(tuple(nodes), subnet_name=name) if name
-              else parent.collapseIntoSubnet(tuple(nodes)))
+    there = {child.path() for child in parent.children()}
+    try:
+        subnet = (parent.collapseIntoSubnet(tuple(nodes), subnet_name=name) if name
+                  else parent.collapseIntoSubnet(tuple(nodes)))
+    except Exception as exc:
+        # Houdini can raise after it moved the nodes (22.0.508), so look before saying nothing happened.
+        made = sorted({child.path() for child in parent.children()} - there)
+        gone = [path for path in old_paths if find(path) is None]
+        if not made and not gone:
+            raise
+        raise SynapseUserError(
+            "%s: Houdini reported an error (%s), but the network changed. New: %s. No longer in place: %s. "
+            "One Ctrl+Z in Houdini puts it back." % (PARTLY, exc, ", ".join(made) or "nothing",
+                                                      ", ".join(gone) or "nothing")) from exc
 
     base = subnet.path()
     moved = {old: "%s/%s" % (base, own) for old, own in zip(old_paths, names)}

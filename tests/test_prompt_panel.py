@@ -476,3 +476,10 @@ def test_a_yes_to_an_offer_is_for_the_model(panel):
                           {"role": "assistant", "content": "I can lower it. Let me know if you want that."}]
     panel._send("yes")
     assert panel.said == [NO_MODEL]
+
+
+def test_a_half_done_subnet_is_not_called_not_made(props):
+    from synapse.server.collapse import PARTLY
+    props.result = (None, "Bridge: %s: Houdini reported an error." % PARTLY)
+    props._send("put these in a subnet")
+    assert props.said[-1] == PARTLY + ": Houdini reported an error."

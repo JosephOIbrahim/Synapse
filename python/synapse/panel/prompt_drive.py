@@ -606,6 +606,7 @@ def held(panel, values: dict) -> bool:
 
 def subnet(panel, values: dict, line: str) -> bool:
     """Put the selected or named nodes in a new subnet. The model has the same tool and doesn't always use it."""
+    from synapse.server.collapse import PARTLY
     nodes = list(values.get("nodes") or ())
     if not nodes:
         say(panel, NO_SELECTION)
@@ -616,6 +617,8 @@ def subnet(panel, values: dict, line: str) -> bool:
 
     def words(result, error):
         made = result.get("subnet") if isinstance(result, dict) else None
+        if error and PARTLY in error:
+            return "", error[error.index(PARTLY):]
         if error or not made:
             return "", "The subnet was not made. %s" % (error or "SYNAPSE could not confirm it. Look at the network.")
         inside = result.get("contains") or ()

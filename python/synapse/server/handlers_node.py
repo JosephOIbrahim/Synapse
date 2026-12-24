@@ -251,6 +251,7 @@ class NodeHandlerMixin:
             raise ValueError("Nothing was changed. contents only works with type 'subnet', not %r."
                              % node_type)
         nodes = collapse.resolve(hou.node, parent_node, contents, hou.selectedNodes)
+        collapse.refuse_materials(nodes)
         home = nodes[0].parent()
         scope = request_scope.from_payload(payload)
         if name:
