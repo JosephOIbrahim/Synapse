@@ -4,6 +4,8 @@ A click arranges in the remembered direction (``synapse.core.layout_direction``:
 vertical unless the artist chose horizontal). The ▾ on the button, a right-click,
 or the Menu / Down key opens the menu: Vertical and Horizontal set and apply the
 remembered direction, Compact is a one-time tighter layout that remembers nothing.
+Smooth wires, on unless the artist turns it off, is remembered too: each use of Flow
+sets the network to Houdini's rounded wire style, the one Shift+S switches.
 
 Targets: the selected nodes of the network on screen; with none selected there,
 only the nodes SYNAPSE made (``network_flow.owned_nodes``). The layout itself is
@@ -14,7 +16,8 @@ from __future__ import annotations
 import logging
 from functools import partial
 
-from synapse.core.layout_direction import DIRECTIONS, current_direction, set_direction
+from synapse.core.layout_direction import (
+    DIRECTIONS, current_direction, set_direction, set_smooth_wires, smooth_wires)
 from synapse.panel.designsystem import components as c, submenus, tokens as t
 from synapse.server import network_flow
 
@@ -33,8 +36,8 @@ NO_TARGET_MESSAGE = ("Flow has nothing to arrange here. Select nodes in this net
 
 def tip_text(direction):
     return ("Lay out the selected nodes %s. With nothing selected, only nodes SYNAPSE made "
-            "since Houdini started are moved. Positions only, one undo step. "
-            "%s on the button changes the direction." % (WAYS[direction], CARET))
+            "since Houdini started are moved. One undo step. "
+            "%s on the button changes the direction and the wires." % (WAYS[direction], CARET))
 
 
 def resolve_targets(selected_paths, network_path, owned_paths):
@@ -137,7 +140,7 @@ class FlowController(QtCore.QObject):
 
     # -- menu ----------------------------------------------------------
     def build_menu(self):
-        menu = c.ModelMenu(self._button, title="Flow direction", scale=self._scale)
+        menu = c.ModelMenu(self._button, title="Flow", scale=self._scale)
         group = QtGui.QActionGroup(menu)
         now = current_direction()
         for direction in DIRECTIONS:
@@ -152,6 +155,14 @@ class FlowController(QtCore.QObject):
         compact = menu.addAction("Compact, this time only")
         compact.setToolTip("The same direction with less space between nodes. Nothing is remembered.")
         compact.triggered.connect(self.compact)
+        menu.addSeparator()
+        wires = menu.addAction("Smooth wires")
+        wires.setCheckable(True)
+        wires.setChecked(smooth_wires())
+        wires.setToolTip("Draw every wire in this network as a smooth curve, now and each time Flow "
+                         "runs. Turned off, this network goes straight and Flow leaves wires alone. "
+                         "Shift+S in the network editor is the same setting.")
+        wires.triggered.connect(self.wires)
         submenus.prepare_menu(menu, self._scale)
         return menu
 
@@ -175,6 +186,23 @@ class FlowController(QtCore.QObject):
     def compact(self, _checked=False):
         return self._arrange(current_direction(), compact=True)
 
+    def wires(self, smooth):
+        """Smooth or straight wires in the network on screen, and what Flow does from now on."""
+        if not set_smooth_wires(smooth):
+            self._say("Flow could not save that choice, so the wires were left as they are.")
+            return None
+        hou = self._hou or _houdini()
+        saved = ("From now on Flow draws smooth wires. " if smooth
+                 else "From now on Flow leaves wires as they are. ")
+        if hou is None:
+            self._say(saved + "Changing them here needs Houdini.")
+            return None
+        try:
+            return network_flow.set_wires(hou, current_network_path(hou), smooth)
+        except _errors(hou) as exc:
+            self._say("%sThe wires here were not changed: %s." % (saved, str(exc).rstrip(".")))
+            return None
+
     def _arrange(self, direction, saved="", compact=False):
         hou = self._hou or _houdini()
         if hou is None:
@@ -187,9 +215,10 @@ class FlowController(QtCore.QObject):
             if not targets:
                 self._say(saved + NO_TARGET_MESSAGE)
                 return None
-            result = network_flow.apply_flow(hou, network, targets, direction, compact=compact)
+            result = network_flow.apply_flow(hou, network, targets, direction, compact=compact,
+                                             smooth=smooth_wires())
         except _errors(hou) as exc:
-            self._say("%sFlow stopped: %s. If nodes moved, it is one step in Houdini's Undo history."
+            self._say("%sFlow stopped: %s. If anything changed, it is one step in Houdini's Undo history."
                       % (saved, str(exc).rstrip(".")))
             return None
         self._flash("Compact" if compact else direction.title())

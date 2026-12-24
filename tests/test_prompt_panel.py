@@ -398,6 +398,10 @@ class Flow:
         self.asked.append("compact")
         return self.got
 
+    def wires(self, smooth):
+        self.asked.append(smooth)
+        return self.got
+
     def choose(self, way):
         self.asked.append(way)
         return self.got
@@ -418,6 +422,23 @@ def test_a_typed_layout_that_moves_nothing_says_so(panel):
     panel._flow = Flow({"status": "unchanged", "moved": []})
     panel._send("tidy this network")
     assert panel.said[-1].startswith("Nothing moved")
+
+
+def test_a_typed_layout_says_when_only_the_wires_changed(panel):
+    panel._flow = Flow({"status": "updated", "moved": [], "smoothed": True})
+    panel._send("tidy this network")
+    assert "Nothing moved" in panel.said[-1] and "wires are now smooth" in panel.said[-1]
+
+
+@pytest.mark.parametrize("line,asked,status,words", [
+    ("smooth wires", True, "updated", "The wires in /obj are now smooth. From now on Flow draws smooth wires."),
+    ("smooth wires", True, "unchanged", "The wires in /obj are already smooth."),
+    ("straight wires", False, "updated", "The wires in /obj are now straight. From now on Flow leaves wires as they are."),
+])
+def test_the_wire_style_by_prompt(panel, line, asked, status, words):
+    panel._flow = Flow({"status": status, "network": "/obj"})
+    assert panel._send(line) is True
+    assert panel._flow.asked == [asked] and words in panel.said[-1]
 
 
 def test_a_layout_that_stops_leaves_the_words_to_flow(panel):

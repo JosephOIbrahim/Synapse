@@ -559,6 +559,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       selected. With nothing selected, it moves only nodes SYNAPSE made.</p>
       <p>Add &ldquo;left to right&rdquo; or &ldquo;top to bottom&rdquo; to choose the direction. SYNAPSE
       remembers it.</p>
+      <span class="well" data-does="wires_smooth">smooth wires</span>
+      <p>It draws every wire in the open network as a smooth curve, and moves nothing.</p>
     </div>
   </div>
 
@@ -943,7 +945,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           <p>Click the <b>&#9662;</b> on the button to choose <b>Vertical</b> or <b>Horizontal</b>. SYNAPSE
           remembers your choice and uses it in every network until you change it.</p>
           <p><b>Compact, this time only</b> leaves less space between nodes. It is not remembered.</p>
-          <p>Flow changes positions only, and each use is one undo step.</p>
+          <p>Flow also draws every wire in that network as a smooth curve. It is Houdini's own wire
+          style, the one <kbd>Shift</kbd>+<kbd>S</kbd> switches in the network editor. To keep straight
+          wires, turn off <b>Smooth wires</b> in the same menu, or type
+          <code data-does="wires_straight">straight wires</code>. SYNAPSE remembers that too.</p>
+          <p>Each use is one undo step.</p>
         </div>
       </div>
 

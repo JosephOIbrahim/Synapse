@@ -395,11 +395,25 @@ def _flow(way: str = "", compact: bool = False):
         moved = len(got["moved"])
         laid = WAYS[current_direction()]
         kept = " From now on Flow lays out %s." % laid if way else ""
+        smooth = " This network's wires are now smooth." if got.get("smoothed") else ""
         if not moved:
             return ("Nothing moved: these nodes are already in place. Flow arranges the selected nodes or, "
-                    "with none selected, only the nodes SYNAPSE made." + kept)
-        return "Laid out %s%s: %d node%s moved, as one undo step.%s" % (
-            laid, ", closer together" if compact else "", moved, "" if moved == 1 else "s", kept)
+                    "with none selected, only the nodes SYNAPSE made." + smooth + kept)
+        return "Laid out %s%s: %d node%s moved, as one undo step.%s%s" % (
+            laid, ", closer together" if compact else "", moved, "" if moved == 1 else "s", smooth, kept)
+    return change
+
+
+def _wires(smooth: bool):
+    """Flow's Smooth wires choice. It speaks only when it stops."""
+    def change(panel):
+        got = panel._flow.wires(smooth)
+        if got is None:
+            return None                             # Flow said why
+        style = "smooth" if smooth else "straight"
+        return "The wires in %s are %s %s. From now on Flow %s." % (
+            got["network"], "now" if got["status"] == "updated" else "already", style,
+            "draws smooth wires" if smooth else "leaves wires as they are")
     return change
 
 
@@ -468,6 +482,8 @@ _DO = {
     "flow_across": _flow("horizontal"),
     "flow_down": _flow("vertical"),
     "flow_compact": _flow(compact=True),
+    "wires_smooth": _wires(True),
+    "wires_straight": _wires(False),
     "watch_selected": _watch,
     "stop_watching": _unwatch,
 }

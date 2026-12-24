@@ -39,6 +39,19 @@ def _switch(name, to):
 _NET = r"(?:(?:this|the|my|these|those|all the|all|selected|current) )*(?:network|nodes|graph|selection|selected|layout|it|this|node graph|tree)"
 _LAY = r"(?:lay out|layout|tidy(?: up)?|clean up|organi[sz]e|arrange|straighten(?: out| up)?|neaten(?: up)?|flow)"
 
+_WIRES = r"(?:(?:the|my|all|these|those|this|network|node|flow) )*(?:wires?|wiring)"
+_WIRED = r"(?: (?:between|in|for|on) (?:(?:the|my|all|these|those|this|selected) )*(?:nodes|network|graph|flow))?"
+
+
+def _wires(style: str) -> str:
+    """Asks for one wire style: "smooth wires", "make the wires smooth", "turn on smooth wires"."""
+    named = r"(?:the |my )?(?:%s) (?:wires?|wiring)(?: style)?" % style
+    return (r"(?:(?:(?:use|draw|set|give me|show|switch to|change to|make) )?%s|(?:make|draw|turn|set|switch|change) %s (?:to )?(?:%s)|%s)%s"
+            % (named, _WIRES, style, _switch(named, True), _WIRED))
+
+
+_SMOOTH, _STRAIGHT = r"smooth(?:er|ed)?|round(?:ed)?|curved|curvy", r"straight"
+
 COMMANDS: tuple[Command, ...] = (
     Command("open_commands", "Commands", LOOK, _window("commands?(?: palette)?")),
     Command("run_doctor", "Doctor", LOOK, _window("doctor") + r"|(?:run |start )?(?:the )?doctor|"
@@ -80,6 +93,9 @@ COMMANDS: tuple[Command, ...] = (
     Command("flow_down", "Lay out down", CHANGE, _LAY + " " + _NET + r" (?:down|downwards?|top to bottom|vertically)"),
     Command("flow_compact", "Compact layout", CHANGE, _LAY + " " + _NET + r" (?:compact(?:ly)?|tight(?:ly)?)|compact (?:layout|" + _NET + ")"),
     Command("flow", "Lay out the network", CHANGE, _LAY + " " + _NET),
+    Command("wires_smooth", "Smooth wires", CHANGE, _wires(_SMOOTH) + r"|(?:smooth(?: out)?|round|curve) " + _WIRES + _WIRED),
+    Command("wires_straight", "Straight wires", CHANGE, _wires(_STRAIGHT) + r"|straighten(?: out)? " + _WIRES + _WIRED +
+            "|" + _switch(r"(?:the |my )?(?:%s) (?:wires?|wiring)" % _SMOOTH, False)),
     Command("connect_bridge", "Connect", CHANGE, r"(?:connect|start) (?:the )?(?:synapse|bridge|server|synapse server)(?: to houdini)?"),
 )
 #: Read while a task runs. A stop has to be the whole line.

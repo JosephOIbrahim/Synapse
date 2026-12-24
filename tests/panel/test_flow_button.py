@@ -29,13 +29,21 @@ def _hou(selected=(), network="/stage"):
 def rig(tmp_path, monkeypatch):
     """rig.make(...) builds a fresh button, as a new Houdini session would."""
     monkeypatch.setenv(layout_direction.PATH_ENV, str(tmp_path / "direction.json"))
-    out = SimpleNamespace(calls=[], said=[], owned=list(OWNED), fail=None, buttons=[])
+    out = SimpleNamespace(calls=[], said=[], owned=list(OWNED), fail=None, buttons=[], wires=[], smooth=[])
 
-    def apply(hou, network, paths, direction, *, compact=False):
+    def apply(hou, network, paths, direction, *, compact=False, smooth=True):
         if out.fail:
             raise out.fail
         out.calls.append((network, list(paths), direction, compact))
+        out.smooth.append(smooth)
         return {"status": "updated"}
+
+    def set_wires(hou, network, smooth):
+        if out.fail:
+            raise out.fail
+        out.wires.append((network, smooth))
+        return {"status": "updated", "network": network}
+    monkeypatch.setattr(fb.network_flow, "set_wires", set_wires)
     monkeypatch.setattr(fb.network_flow, "apply_flow", apply)
     monkeypatch.setattr(fb.network_flow, "owned_nodes", lambda hou, network: list(out.owned))
 
@@ -79,7 +87,7 @@ def test_horizontal_is_chosen_applied_and_remembered_across_a_restart(rig):
     _pick(rig.make(), "Horizontal")
     assert rig.calls == [("/stage", OWNED, "horizontal", False)]
     later = rig.make(network="/obj/geo1")
-    assert _checked(later) == ["Horizontal, left to right"]
+    assert _checked(later) == ["Horizontal, left to right", "Smooth wires"]
     later.click()
     assert rig.calls[-1][2] == "horizontal" and "left to right" in later.toolTip()
 
@@ -90,7 +98,7 @@ def test_going_back_to_vertical(rig):
     _pick(button, "Vertical")
     button.click()
     assert [c[2] for c in rig.calls] == ["horizontal", "vertical", "vertical"]
-    assert _checked(button) == ["Vertical, top to bottom"] and "top to bottom" in button.toolTip()
+    assert _checked(button) == ["Vertical, top to bottom", "Smooth wires"] and "top to bottom" in button.toolTip()
 
 
 def test_compact_is_once_and_keeps_the_direction(rig):
@@ -107,6 +115,38 @@ def test_a_choice_the_disk_refuses_is_said_and_moves_nothing(rig, monkeypatch):
     button = rig.make()
     _pick(button, "Horizontal")
     assert rig.calls == [] and "could not save" in rig.said[0] and "top to bottom" in rig.said[0]
+
+
+def test_flow_draws_smooth_wires_until_told_not_to_and_remembers(rig):
+    button = rig.make(network="/obj/geo1")
+    button.click()
+    _pick(button, "Smooth wires")                       # it was on, so this turns it off
+    later = rig.make()
+    assert _checked(later) == ["Vertical, top to bottom"]
+    later.click()
+    _pick(later, "Smooth wires")
+    later.click()
+    assert rig.smooth == [True, False, True]
+    assert rig.wires == [("/obj/geo1", False), ("/stage", True)] and rig.said == []
+
+
+def test_the_wire_choice_needs_no_nodes_and_keeps_the_direction(rig):
+    rig.owned = []
+    button = rig.make()
+    _pick(button, "Horizontal")
+    rig.said.clear()
+    _pick(button, "Smooth wires")
+    assert rig.wires == [("/stage", False)] and rig.said == [] and rig.calls == []
+    assert layout_direction.current_direction() == "horizontal"
+
+
+def test_a_wire_choice_that_fails_is_said(rig, monkeypatch):
+    button = rig.make()
+    rig.fail = RuntimeError("this network is locked")
+    assert button.flow.wires(True) is None and "were not changed: this network is locked." in rig.said[0]
+    rig.fail = None
+    monkeypatch.setattr(fb, "set_smooth_wires", lambda smooth: False)
+    assert button.flow.wires(False) is None and "could not save" in rig.said[1] and rig.wires == []
 
 
 def test_a_selection_in_this_network_is_what_moves(rig):

@@ -31,6 +31,20 @@ def test_damaged_file_reads_vertical(store, raw):
     assert ld.current_direction() == "vertical"
 
 
+def test_wires_are_smooth_until_turned_off_and_neither_choice_loses_the_other(store):
+    assert ld.smooth_wires() is True
+    assert ld.set_direction("horizontal") and ld.set_smooth_wires(False)
+    assert (ld.current_direction(), ld.smooth_wires()) == ("horizontal", False)
+    assert ld.set_direction("vertical") and ld.smooth_wires() is False
+    assert ld.set_smooth_wires(True) and ld.smooth_wires() is True
+
+
+def test_a_file_from_an_older_version_means_smooth(store):
+    store.parent.mkdir()
+    store.write_bytes(b'{"direction": "horizontal"}')
+    assert (ld.current_direction(), ld.smooth_wires()) == ("horizontal", True)
+
+
 def test_unknown_direction_is_refused(store):
     with pytest.raises(ValueError):
         ld.set_direction("diagonal")

@@ -1,9 +1,12 @@
-"""Flow: arrange existing nodes top to bottom or left to right. Positions only.
+"""Flow: arrange existing nodes top to bottom or left to right, with smooth wires.
 
 The panel's Flow button calls this with the artist's selection, or with the
 nodes SYNAPSE made when nothing is selected. It never creates, renames,
 rewires, colours, boxes or annotates anything. A network box whose whole
 contents were arranged is refitted around them; any other box is left alone.
+
+Smooth wires are Houdini's own rounded wire style, the one Shift+S switches in the
+network editor. Houdini keeps one style per network, so it covers every wire there.
 
 ``note_made`` / ``owned_nodes`` are the record of which nodes are SYNAPSE's. It
 lives in this Houdini process only and is strict: a node counts while its path,
@@ -166,16 +169,34 @@ def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin
     return step_aside(corners, sizes, occupied, direction)
 
 
-def apply_flow(native, parent_path, node_paths, direction, *, compact=False) -> dict:
-    """Move the named direct children of the network. One undo group, or none
-    when every node is already in place."""
+def _editable_network(native, parent_path, doing):
     parent = native.node(parent_path)
     if parent is None:
         raise NodeNotFoundError(parent_path)
     if not parent.isNetwork() or not parent.isEditable():
         raise SynapseUserError("this network is locked")
     if not native.undos.areEnabled():
-        raise SynapseUserError("Houdini's undo is off, so the move could not be taken back")
+        raise SynapseUserError("Houdini's undo is off, so the %s could not be taken back" % doing)
+    return parent
+
+
+def set_wires(native, parent_path, smooth) -> dict:
+    """Draw every wire in the network smooth or straight. One undo group, or none
+    when they already are."""
+    parent = _editable_network(native, parent_path, "wire change")
+    styles = native.nodeConnectionDrawStyle
+    style = styles.Rounded if smooth else styles.Straight
+    if parent.connectionDrawStyle() == style:
+        return {"status": "unchanged", "network": parent_path}
+    with native.undos.group(UNDO_PREFIX + ("Smooth wires" if smooth else "Straight wires")):
+        parent.setConnectionDrawStyle(style)
+    return {"status": "updated", "network": parent_path}
+
+
+def apply_flow(native, parent_path, node_paths, direction, *, compact=False, smooth=True) -> dict:
+    """Move the named direct children of the network, and draw its wires smooth when
+    *smooth*. One undo group, or none when nothing changes."""
+    parent = _editable_network(native, parent_path, "move")
     nodes = {}
     for path in node_paths:
         node = native.node(path)
@@ -207,16 +228,21 @@ def apply_flow(native, parent_path, node_paths, direction, *, compact=False) -> 
     plan = {path: position_at(nodes[path], corner) for path, corner in plan.items()}
     moved = sorted(path for path, (x, y) in plan.items()
                    if abs(before[path][0] - x) > 1e-3 or abs(before[path][1] - y) > 1e-3)
-    if not moved:
+    rounded = native.nodeConnectionDrawStyle.Rounded
+    smoothed = smooth and parent.connectionDrawStyle() != rounded
+    if not moved and not smoothed:
         return {"status": "unchanged", "moved": []}
     with native.undos.group(UNDO_PREFIX + ("Compact" if compact else direction.title())):
-        for path in moved:
-            nodes[path].setPosition(native.Vector2(plan[path]))
-        for box in boxes:
-            box.fitAroundContents()
-        if boxes:
-            _seat_organiser_notes(native, parent)
-    return {"status": "updated", "moved": moved}
+        if smoothed:
+            parent.setConnectionDrawStyle(rounded)
+        if moved:
+            for path in moved:
+                nodes[path].setPosition(native.Vector2(plan[path]))
+            for box in boxes:
+                box.fitAroundContents()
+            if boxes:
+                _seat_organiser_notes(native, parent)
+    return {"status": "updated", "moved": moved, "smoothed": smoothed}
 
 
 def _seat_organiser_notes(native, parent):

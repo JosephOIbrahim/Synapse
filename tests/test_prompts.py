@@ -166,6 +166,25 @@ def test_panel_buttons_by_name(line, command):
     assert commands.match(line).id == command
 
 
+@pytest.mark.parametrize("line,command", [
+    ("smooth wires", "wires_smooth"), ("use smooth wires", "wires_smooth"), ("make the wires smooth", "wires_smooth"),
+    ("can you smooth out the wires between the nodes?", "wires_smooth"), ("turn on smooth wires please", "wires_smooth"),
+    ("make these wires curved", "wires_smooth"), ("use rounded wires in this network", "wires_smooth"),
+    ("switch to smooth wiring", "wires_smooth"), ("straight wires", "wires_straight"),
+    ("make the wires straight again", "wires_straight"), ("straighten the wires", "wires_straight"),
+    ("turn off smooth wires", "wires_straight"), ("turn smooth wires off", "wires_straight")])
+def test_the_wire_style_by_name(line, command):
+    got = reader.read(line, World())
+    assert (got.route, got.action) == (reader.ACT, command) and reader.might(line)
+
+
+@pytest.mark.parametrize("line", [
+    "smooth the wire mesh", "don't use smooth wires", "make a smooth wire", "add a curved wire to the lamp",
+    "why are the wires straight?", "smooth the geometry", "wires", "delete the wires", "round the edges of the wires"])
+def test_these_do_not_change_the_wire_style(line):
+    assert reader.read(line, World()).action not in ("wires_smooth", "wires_straight")
+
+
 @pytest.mark.parametrize("line", [
     "help me light this", "what does doctor do", "tidy up the shader on the chair", "clear the stage",
     "don't open doctor", "the text is bigger now", "add a key light"])

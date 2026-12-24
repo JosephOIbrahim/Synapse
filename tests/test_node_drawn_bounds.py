@@ -32,6 +32,7 @@ class Net:
     def isEditable(self): return True
     def networkBoxes(self): return ()
     def stickyNotes(self): return ()
+    def connectionDrawStyle(self): return "rounded"
 
 
 class Node:
@@ -82,7 +83,8 @@ def host(net):
     return SimpleNamespace(
         node=lambda path: net if path == "/net" else next(
             (n for n in net.kids if n.path() == path), None),
-        Vector2=tuple, undos=SimpleNamespace(areEnabled=lambda: True, group=lambda label: Group()))
+        Vector2=tuple, undos=SimpleNamespace(areEnabled=lambda: True, group=lambda label: Group()),
+        nodeConnectionDrawStyle=SimpleNamespace(Rounded="rounded"))
 
 
 @pytest.fixture

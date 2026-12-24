@@ -33,7 +33,7 @@ class Node:
 
     def __init__(self, hou, path, pos=(0.0, 0.0), kind="null"):
         self.hou, self._path, self.pos, self.kind = hou, path, pos, kind
-        self.sid, self.sources, self.editable = next(self.ids), [], True
+        self.sid, self.sources, self.editable, self.wires = next(self.ids), [], True, "straight"
 
     def path(self): return self._path
     def parent(self): return self.hou.node(self._path.rpartition("/")[0])
@@ -46,6 +46,11 @@ class Node:
     def networkBoxes(self): return self.hou.boxes
     def stickyNotes(self): return []
     def userData(self, key): return None
+    def connectionDrawStyle(self): return self.wires
+
+    def setConnectionDrawStyle(self, style):
+        assert self.hou.undos.depth == 1, "wires changed outside the undo group"
+        self.wires = style
 
     def setPosition(self, value):
         assert self.hou.undos.depth == 1, "moved outside the undo group"
@@ -67,6 +72,7 @@ class Box:
 
 class Hou:
     Vector2 = staticmethod(tuple)
+    nodeConnectionDrawStyle = SimpleNamespace(Rounded="rounded", Straight="straight")
 
     def __init__(self):
         self.nodes, self.boxes, self.undos = {}, [], Undos()
@@ -196,6 +202,55 @@ def test_refusals_move_nothing(scene):
     with pytest.raises(SynapseUserError, match="locked"):
         flow.apply_flow(hou, "/stage", paths(chain), "vertical")
     assert {n.pos for n in chain} == {(0.0, 0.0)} and hou.undos.labels == []
+
+
+def test_flow_rounds_the_wires_of_its_own_network_in_the_same_undo_step(scene):
+    hou, chain = scene
+    other = hou.add("/obj")
+    out = flow.apply_flow(hou, "/stage", paths(chain), "vertical")
+    assert out["smoothed"] is True and hou.node("/stage").wires == "rounded"
+    assert other.wires == "straight" and hou.undos.labels == ["SYNAPSE: Flow · Vertical"]
+
+
+def test_wires_the_artist_made_straight_go_smooth_though_nothing_moves(scene):
+    hou, chain = scene
+    flow.apply_flow(hou, "/stage", paths(chain), "vertical")
+    hou.node("/stage").wires = "straight"           # Shift+S
+    out = flow.apply_flow(hou, "/stage", paths(chain), "vertical")
+    assert out == {"status": "updated", "moved": [], "smoothed": True}
+    assert hou.node("/stage").wires == "rounded" and len(hou.undos.labels) == 2
+
+
+@pytest.mark.parametrize("style", ["straight", "rounded"])
+def test_with_smooth_off_flow_leaves_the_wires_alone(scene, style):
+    hou, chain = scene
+    hou.node("/stage").wires = style
+    out = flow.apply_flow(hou, "/stage", paths(chain), "vertical", smooth=False)
+    assert out["moved"] and not out["smoothed"] and hou.node("/stage").wires == style
+
+
+def test_the_wires_change_alone_and_back_each_in_one_undo_step(scene):
+    hou, chain = scene
+    assert flow.set_wires(hou, "/stage", True) == {"status": "updated", "network": "/stage"}
+    assert flow.set_wires(hou, "/stage", True)["status"] == "unchanged"
+    assert flow.set_wires(hou, "/stage", False)["status"] == "updated"
+    assert hou.node("/stage").wires == "straight" and {n.pos for n in chain} == {(0.0, 0.0)}
+    assert hou.undos.labels == ["SYNAPSE: Flow · Smooth wires", "SYNAPSE: Flow · Straight wires"]
+    assert not any(is_agent_label(label) for label in hou.undos.labels)
+
+
+def test_wires_are_not_changed_where_flow_may_not_work(scene):
+    hou, _chain = scene
+    with pytest.raises(NodeNotFoundError):
+        flow.set_wires(hou, "/nope", True)
+    hou.undos.enabled = False
+    with pytest.raises(SynapseUserError, match="wire change could not be taken back"):
+        flow.set_wires(hou, "/stage", True)
+    hou.undos.enabled = True
+    hou.node("/stage").editable = False
+    with pytest.raises(SynapseUserError, match="locked"):
+        flow.set_wires(hou, "/stage", True)
+    assert hou.node("/stage").wires == "straight" and hou.undos.labels == []
 
 
 def test_owned_nodes_are_exactly_the_recorded_ones(scene):
