@@ -423,7 +423,12 @@ def _changes_scene(name) -> bool:
 def last_failure_told(told, calls) -> bool:
     """The last change failed, and what it was for has a line of its own."""
     from synapse.panel.asked_values import covers_call
-    last = next((c for c in reversed(calls or ()) if _changes_scene(c.get("name"))), {})
+    from synapse.panel.progress_watch import effective_call
+    last = next((c for c in reversed(calls or ()) if _changes_scene(c.get("name"))), None)
+    if last is None:
+        return False
+    if last.get("name") == "synapse_call_tool":
+        return covers_call(told, *effective_call(last))
     return covers_call(told, last.get("name"), last.get("input"))
 
 

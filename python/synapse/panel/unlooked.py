@@ -151,7 +151,7 @@ def _told_there(reply, node, told) -> bool:
     named = {n.lower() for path, said in told or () if path == node for n in said}
     about = [s for s in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")) if node in s]
     return bool(named and about) and all(
-        not re.search(r",|\band\b", s) and any(re.search(r"(?<![\w.])%s(?!\w)" % re.escape(n), s.replace(node, "", 1), re.I)
+        not re.search(r",|\b(?:and|with|plus|while|also)\b", s, re.I) and any(re.search(r"(?<!\w)%s(?!\w)" % re.escape(n), s.replace(node, "", 1), re.I)
                                               for n in named) for s in about)
 
 

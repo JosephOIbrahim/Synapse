@@ -51,10 +51,11 @@ _HARMLESS = re.compile(
     r"\b(?:cook|render|cache|save|name|tell|show|select|frame|check|verify|confirm|report|reply|answer|explain|describe|"
     r"print|list|read|flags?|(?:that|this|it)(?:'ll|\s+will)?\s+(?:gives?|should)|"
     r"(?:do\s+not|don't)\s+(?:change|touch|add|edit|move|create|make|do|render|connect|wire|set)|"
-    r"(?:nothing|no)\s+(?:else|other)|only|looks?\s+(?:good|right|fine)|thanks?|thank\s+you)\b", re.I)
+    r"(?:nothing|no)\s+(?:else|other)|let\s+me\s+know|screenshot|snapshot|looks?\s+(?:good|right|fine)|thanks?|thank\s+you)\b", re.I)
 _MAY_CHANGE = re.compile(
     r"\b(?:back|resets?|restore|return|previous|default|until|settle|lower|raise|match|align|zero|clear|old|original|"
-    r"but|unless|except|if|adjust|fix|tweak|correct)\b", re.I)
+    r"but|unless|except|if|adjust|fix|tweak|correct|shrink|grow|"
+    r"zero|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|hundred)\b", re.I)
 #: "sphere gets sizex 3" turns to the sphere.
 _VERBS = {"gets", "get", "has", "have", "is", "are", "needs", "takes", "wants", "goes"}
 #: A number in a clause that wasn't understood ("add 5 more") may change a value given before it.
@@ -145,11 +146,11 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
         return []
     out: List[Dict[str, Any]] = []
     for clause, found in _read(text, names):
-        if not found and not _WIRES.search(clause):
+        if not found:
             # Not understood, and after the settings: it may change what they gave.
             if _MAY_CHANGE.search(clause):
                 out.clear()
-            elif not _NEW.search(clause):
+            elif not _NEW.search(clause) and not _WIRES.search(clause):
                 if _LOOSE_NUMBER.search(clause) or (re.search(r"\w", clause) and not _HARMLESS.search(clause)):
                     out.clear()
                 said = set(re.findall(r"\w+", clause))
@@ -326,8 +327,8 @@ def covers_call(told, name, given) -> bool:
     if not told or not isinstance(given, dict):
         return False
     if name == "houdini_connect_nodes":
-        into = next((given[k] for k in ("target_input", "input_index") if given.get(k) is not None), None)
-        return covers(told, given.get("target"), [given.get("source"), *([] if into is None else ["input %s" % into])])
+        into = next((given[k] for k in ("target_input", "input_index") if given.get(k) is not None), 0)
+        return covers(told, given.get("target"), [given.get("source"), "input %s" % into])
     if name != "houdini_set_parm":
         return False
     parms = given.get("parms")

@@ -317,6 +317,8 @@ def test_a_wire_that_failed_gets_one_line():
     assert failed_edits([call]) and not failed_edits([call], told)
     assert failed_edits([dict(call, input=dict(call["input"], source="/mat/clay/other"))], told)
     assert failed_edits([dict(call, input=dict(call["input"], target_input=1))], told)      # another input
+    no_input = {k: v for k, v in call["input"].items() if k != "target_input"}
+    assert failed_edits([dict(call, input=no_input)], told)                                 # that is the first input
 
 
 BASE = "/obj/prop/base"
@@ -338,6 +340,13 @@ def test_another_failure_on_the_same_setting_is_still_named(call):
     assert failed_edits([call], TOLD) == failed_edits([call]) != []
 
 
+def test_a_failed_call_through_the_gateway_is_covered_too():
+    from synapse.panel.claim_check import last_failure_told
+    call = {"name": "synapse_call_tool", "is_error": True, "result": "Unknown parameter",
+            "input": {"name": "houdini_set_parm", "args": {"node": BASE, "parm": "rows", "value": 40}}}
+    assert last_failure_told(TOLD, [call]) and not last_failure_told([], [call])
+
+
 def test_an_earlier_failure_is_named_when_the_last_one_has_its_line():
     from synapse.panel import unlooked
     fine = {"name": "houdini_set_parm", "is_error": False, "result": {}, "input": {"node": BASE, "parm": "cols", "value": 2}}
@@ -352,7 +361,9 @@ def test_another_claim_about_the_same_node_is_still_named():
     fine = [{"name": "houdini_set_parm", "is_error": False, "result": {}, "input": {"node": BASE, "parm": "cols", "value": 2}}]
     told = [("/obj/prop/solver", frozenset(["timescale"]))]
     assert "touched /obj/prop/solver" in unlooked.note("I set /obj/prop/solver.substeps to 8.", fine, told=told)
+    assert "touched" in unlooked.note("I set the substeps on /obj/prop/solver to 8 with timescale at 1.", fine, told=told)
     assert "touched" not in unlooked.note("I set the timescale on /obj/prop/solver to 0.5.", fine, told=told)
+    assert "touched" not in unlooked.note("I set /obj/prop/solver.timescale to 0.5.", fine, told=told)
 
 
 def test_a_wrong_size_is_dropped_only_for_the_node_that_has_its_line():
@@ -368,6 +379,8 @@ def test_a_wrong_size_is_dropped_only_for_the_node_that_has_its_line():
 @pytest.mark.parametrize("after", [
     "Too heavy. Back to the old one.", "Drop the resolution back afterwards.", "Restore the previous value.",
     "After testing, return to two.", "Then reset the node.", "Then match it to the cols.", "Make it lighter.",
+    "Show me, and after that shrink them down to two.", "Only two are needed though.",
+    "Name it floor and connect nothing, keep two.", "Add a note and go to two.",
 ])
 def test_words_that_may_change_the_value_later_mean_no_line(after):
     assert said("Set rows on /obj/prop/base to 40. " + after) == []
@@ -376,7 +389,7 @@ def test_words_that_may_change_the_value_later_mean_no_line(after):
 
 @pytest.mark.parametrize("after", [
     "Then check that it looks right.", "That will give me enough bend.", "Then save it.", "Don't change anything else.",
-    "Tell me what you set.",
+    "Tell me what you set.", "Let me know when it's done.", "Take a screenshot.",
 ])
 def test_words_that_leave_the_value_alone_keep_the_line(after):
     assert len(said("Set rows on /obj/prop/base to 40. " + after)) == 1
