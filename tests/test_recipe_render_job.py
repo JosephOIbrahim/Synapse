@@ -66,8 +66,8 @@ class Renderer:
 
 class RenderJobTests(unittest.TestCase):
     def setUp(self):
-        # Test artifacts stay inside this worktree and are removed on completion.
-        self.temp = tempfile.TemporaryDirectory(prefix="test_recipe_render_job_", dir=Path(__file__).parent)
+        # Not inside tests/: another run that collects there can trip over the folder.
+        self.temp = tempfile.TemporaryDirectory(prefix="test_recipe_render_job_")
         self.addCleanup(self.temp.cleanup)
         self.scene = Scene()
         self.instance = self.scene.committed()
