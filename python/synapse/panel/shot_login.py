@@ -18,6 +18,8 @@ import os
 import time
 from typing import Dict, Optional
 
+from synapse.core.file_lock import locked
+
 logger = logging.getLogger("synapse.shot_login")
 
 # Houdini API -- optional for testing outside Houdini
@@ -328,8 +330,11 @@ def init_scene_memory(claude_dir: str, hip_name: str) -> None:
         "\n---\n\n"
     )
 
-    with open(md_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    with locked(md_path):
+        if os.path.exists(md_path):     # another Houdini made it first, and may have added to it
+            return
+        with open(md_path, "w", encoding="utf-8") as f:
+            f.write(content)
 
     logger.info("Initialized scene memory: %s", md_path)
 
@@ -414,8 +419,11 @@ def _init_project_memory(claude_dir: str, project_dir: str) -> None:
         "## Notes\n"
     )
 
-    with open(md_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    with locked(md_path):
+        if os.path.exists(md_path):     # another Houdini made it first, and may have added to it
+            return
+        with open(md_path, "w", encoding="utf-8") as f:
+            f.write(content)
 
     logger.info("Initialized project memory: %s", md_path)
 

@@ -176,7 +176,7 @@ def test_a_plain_save_moves_nothing(scenes):
     assert panel._conversation_path == pin
     assert scenes.store("A").read_bytes() == before
     assert sorted(p.name for p in scenes.store("A").parent.iterdir()) == [
-        "conversation.json", "conversation.json.owner.json"]
+        "conversation.json", "conversation.json.lock", "conversation.json.owner.json"]
 
 
 def test_save_as_into_a_folder_with_a_chat_parks_it_instead_of_overwriting(scenes):

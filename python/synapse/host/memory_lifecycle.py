@@ -466,6 +466,12 @@ def scene_hip_paths(owner, hip_path=None):
 
 
 def _save_lineage(owner, hip_path, sources):
+    from synapse.core.file_lock import locked
+    with locked(os.path.join(str(owner.storage_dir), "scene_lineage.json")):
+        _add_lineage(owner, hip_path, sources)
+
+
+def _add_lineage(owner, hip_path, sources):
     from synapse.cognitive.tools.write_report import write_report
     value = _lineage(owner)
     key = _key(hip_path)

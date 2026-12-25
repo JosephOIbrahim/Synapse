@@ -21,6 +21,7 @@ from typing import Optional, List, Dict, Any, Callable, Tuple
 from enum import Enum
 
 from .determinism import deterministic_uuid
+from .file_lock import append
 from .audit import audit_log, AuditLevel, AuditCategory
 
 logger = logging.getLogger(__name__)
@@ -570,8 +571,7 @@ class HumanGate:
             if crypto:
                 line = crypto.encrypt_line(line)
 
-            with open(file_path, 'a', encoding='utf-8') as f:
-                f.write(line + '\n')
+            append(file_path, line + "\n")
         except Exception as e:
             logger.error("Failed to persist gate proposal %s: %s", proposal.operation, e)
 

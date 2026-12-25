@@ -890,9 +890,7 @@ class TestProcessFileLock:
         assert len(lines) == 20
 
     def test_filelock_creates_lockfile(self, tmp_path):
-        """When filelock is available, a .lock file is created."""
-        if not sm._FILELOCK_AVAILABLE:
-            pytest.skip("filelock not installed")
+        """A .lock file is created: other programs wait on it."""
         p = str(tmp_path / "test.md")
         open(p, "w").close()
         lock = sm._get_file_lock(p)

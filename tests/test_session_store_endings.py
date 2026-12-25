@@ -135,7 +135,7 @@ def test_save_then_load_carries_no_mark_and_writes_no_sidecar(tmp_path):
     chat = _chat()
     assert ss.save_conversation(chat, path, token="boot-A")
     assert sorted(os.listdir(str(tmp_path))) == sorted(
-        ["conversation.json", "conversation.json" + ss._OWNER_SUFFIX])
+        ["conversation.json", "conversation.json.lock", "conversation.json" + ss._OWNER_SUFFIX])
     assert not os.path.exists(str(tmp_path / "conversation.endings.json"))
     loaded = ss.load_conversation(path)
     assert loaded == _without_marks(chat)

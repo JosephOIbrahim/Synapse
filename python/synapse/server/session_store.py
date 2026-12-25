@@ -39,6 +39,8 @@ is only consulted, guarded, to resolve the HIP directory.
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import json
 import logging
 import os
@@ -48,6 +50,7 @@ import tempfile
 import threading
 from typing import List, Optional
 
+from ..core.file_lock import PATIENCE, locked
 from ..core.patient_write import patiently
 
 logger = logging.getLogger("synapse.session_store")
@@ -67,6 +70,40 @@ _CONVERSATION_FILENAME = "conversation.json"
 #: pinned equal by test). Never written into a chat file: see _stored_form.
 ENDING_KEY = "_synapse_ending"
 _lock = threading.Lock()
+
+
+_refused_at = float("-inf")     # when a turn was last waited for in vain
+
+
+class _NoTurn(PermissionError):
+    """Another program or thread kept its turn for too long."""
+
+
+@contextlib.contextmanager
+def _turn(*targets: str):
+    """One reader-and-writer at a time on these chats, over every thread and every
+    Houdini. Raises ``_NoTurn`` after 2 s in all. What the panel does right after such
+    a wait (Save As moves, then saves) waits only a moment, so it never adds up."""
+    global _refused_at
+    now = time.monotonic()
+    until = now + (0.2 if now - _refused_at < 5 else PATIENCE)
+    if not _lock.acquire(timeout=until - now):
+        _refused_at = time.monotonic()
+        raise _NoTurn(errno.EACCES, "this chat is still being saved")
+    try:
+        with contextlib.ExitStack() as stack:
+            try:
+                # Always in one order, so that two moves can't wait for each other.
+                for _, target in sorted({os.path.normcase(os.path.abspath(t)): t for t in targets}.items()):
+                    stack.enter_context(locked(target, max(0.05, until - time.monotonic())))
+            except PermissionError as exc:
+                _refused_at = time.monotonic()
+                raise _NoTurn(*exc.args) from exc
+            yield
+    finally:
+        _lock.release()
+
+
 #: Said in the chat when this store could not do its job.
 CHAT_NOT_SAVED = ("This conversation was not saved to disk (the file is in use, or the disk "
                   "is full or read-only). It is still open here, and is saved again after the next reply.")
@@ -135,41 +172,61 @@ def save_conversation(messages: List[dict], path: Optional[str] = None,
         return False
     target = conversation_path(path)
     tmp = "%s.%d.tmp" % (target, os.getpid())     # two Houdinis must not share one
-    with _lock:
-        try:
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as fh:
-                # default=str is the safety net for any exotic block; the
-                # Anthropic format is JSON-native so it is rarely exercised.
-                json.dump(_stored_form(messages), fh, ensure_ascii=False, default=str)
-            _keep_what_is_not_ours(target, token)
-            patiently(lambda: os.replace(tmp, target))
-            _write_owner(target, token)
-            return True
-        except Exception as exc:
-            logger.warning("session store: save failed (%s): %s", target, exc)
-            # Clean up a partial temp file so it can't masquerade as state.
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with _turn(target):
             try:
-                if os.path.exists(tmp):
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    # default=str is the safety net for any exotic block; the
+                    # Anthropic format is JSON-native so it is rarely exercised.
+                    json.dump(_stored_form(messages), fh, ensure_ascii=False, default=str)
+                _keep_what_is_not_ours(target, token)
+                # Stamped first: under another's stamp this chat would be the other's to write over.
+                if _read_owner(target) != _boot_token(token):
+                    _write_owner(target, token)
+                patiently(lambda: os.replace(tmp, target))
+            finally:
+                # A partial temp file must not masquerade as state.
+                with contextlib.suppress(OSError):
                     os.remove(tmp)
-            except OSError:
-                pass
-            return False
+        return True
+    except Exception as exc:
+        logger.warning("session store: save failed (%s): %s", target, exc)
+        return False
 
 
 def _keep_what_is_not_ours(target: str, token: Optional[str]) -> None:
-    """Before *target* is replaced: move aside a chat that could not be read, or one
-    another Houdini saved there. A refusal raises, and then nothing is replaced."""
+    """Before *target* is replaced: move aside a chat that could not be read, one whose
+    owner is not known, or one another Houdini saved there. A refusal raises, and then
+    nothing is replaced. Caller has the turn."""
     if target in _unread:
-        patiently(lambda: _keep_aside(target))
+        _keep_aside(target)
         _unread.discard(target)
         return
     owner = _read_owner(target)
-    if (owner and owner != _boot_token(token) and owner not in _stamped()
-            and _holds_a_chat(target)):
-        # One file per other Houdini, holding its latest.
-        kept = target[:-len(".json")] + ".other-" + str(owner)[:8] + ".json"
-        patiently(lambda: os.replace(target, kept))
+    if owner == _boot_token(token) or owner in _stamped() or not _holds_a_chat(target):
+        return
+    if not owner:
+        _keep_aside(target)
+        return
+    # One file per other Houdini, holding its latest. An earlier state of the same chat is
+    # written over; another chat of that Houdini (it opened the scene again) is kept too.
+    kept = target[:-len(".json")] + ".other-" + str(owner)[:8] + ".json"
+    if not _goes_on_from(target, kept):
+        _keep_aside(kept)
+    patiently(lambda: os.replace(target, kept))
+
+
+def _goes_on_from(newer: str, older: str) -> bool:
+    """Does the chat in *newer* begin with all of the chat in *older*?"""
+    try:
+        chats = []
+        for path in (older, newer):
+            with open(path, "r", encoding="utf-8") as fh:
+                chats.append(json.load(fh))
+        return isinstance(chats[1], list) and chats[1][:len(chats[0])] == chats[0]
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def _stamped() -> set:
@@ -252,7 +309,7 @@ def _carry(src: str, dst: str) -> bool:
     if not os.path.exists(src):
         return False
     try:
-        os.replace(src, dst)
+        patiently(lambda: os.replace(src, dst))
     except OSError:
         shutil.move(src, dst)  # Save As to another drive
     return True
@@ -277,11 +334,11 @@ def move_conversation(src_path: str, dst_path: str) -> bool:
     src_prev, dst_prev = previous_path(src_path), previous_path(dst_path)
     src_key, dst_key = _store_key(src_path), _store_key(dst_path)
     moved = False
-    with _lock:
-        if _carried.get(src_key) == dst_key and not os.path.exists(src_path):
-            return False
-        try:
-            os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+    try:
+        os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+        with _turn(src_path, dst_path):
+            if _carried.get(src_key) == dst_key and not os.path.exists(src_path):
+                return False
             parked = os.path.exists(dst_path)
             if parked:
                 _keep_aside(dst_prev)       # never overwrite a parked chat
@@ -300,9 +357,9 @@ def move_conversation(src_path: str, dst_path: str) -> bool:
             if src_path in _unread:     # still unread where it is now
                 _unread.discard(src_path)
                 _unread.add(dst_path)
-        except OSError as exc:
-            logger.warning("session store: move %s -> %s failed: %s",
-                           src_path, dst_path, exc)
+    except OSError as exc:
+        logger.warning("session store: move %s -> %s failed: %s",
+                       src_path, dst_path, exc)
     return moved
 
 
@@ -313,28 +370,31 @@ def load_conversation(path: Optional[str] = None) -> List[dict]:
     non-list file returns ``[]`` and warns — a damaged store degrades to a
     fresh session rather than crashing the panel on reopen.
     """
-    target = conversation_path(path)
+    with _lock:
+        return _load(conversation_path(path))
 
+
+def _load(target: str) -> List[dict]:
+    """``load_conversation`` for a caller that holds ``_lock``."""
     def read():
         with open(target, "r", encoding="utf-8") as fh:
             return json.load(fh)
-    with _lock:
-        try:
-            data = patiently(read)
-        except FileNotFoundError:
-            _unread.discard(target)
-            return []
-        except (ValueError, OSError) as exc:     # ValueError: bad JSON or bad bytes
-            _unread.add(target)
-            logger.warning("session store: load failed (%s): %s — starting fresh",
-                           target, exc)
-            return []
-        if not isinstance(data, list):
-            _unread.add(target)
-            logger.warning("session store: stored conversation is %s, not a list — "
-                           "starting fresh", type(data).__name__)
-            return []
+    try:
+        data = patiently(read)
+    except FileNotFoundError:
         _unread.discard(target)
+        return []
+    except (ValueError, OSError) as exc:     # ValueError: bad JSON or bad bytes
+        _unread.add(target)
+        logger.warning("session store: load failed (%s): %s — starting fresh",
+                       target, exc)
+        return []
+    if not isinstance(data, list):
+        _unread.add(target)
+        logger.warning("session store: stored conversation is %s, not a list — "
+                       "starting fresh", type(data).__name__)
+        return []
+    _unread.discard(target)
     return data
 
 
@@ -347,15 +407,15 @@ def clear_conversation(path: Optional[str] = None) -> bool:
     """Delete the persisted conversation. Returns ``True`` if a file was
     removed, ``False`` if there was nothing to remove. Best-effort."""
     target = conversation_path(path)
-    with _lock:
-        try:
+    try:
+        with _turn(target):
             os.remove(target)
-            return True
-        except FileNotFoundError:
-            return False
-        except OSError as exc:
-            logger.warning("session store: clear failed (%s): %s", target, exc)
-            return False
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        logger.warning("session store: clear failed (%s): %s", target, exc)
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -408,27 +468,27 @@ def previous_path(path: Optional[str] = None) -> str:
 
 
 def _write_owner(target: str, token: Optional[str] = None) -> None:
-    """Stamp *target*'s owner sidecar with the current boot token. Best-effort:
-    a failed stamp degrades to 'unowned' (parked on next boot), never a crash."""
-    try:
-        opath = _owner_path(target)
-        tmp = "%s.%d.tmp" % (opath, os.getpid())
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"boot": _boot_token(token)}, fh)
-        patiently(lambda: os.replace(tmp, opath))
-        if token is None:       # this process's own, not one a caller named
-            _stamped().add(_boot_token())
-    except Exception as exc:
-        logger.warning("session store: owner stamp failed (%s): %s", target, exc)
+    """Stamp *target*'s owner sidecar with the current boot token. A refusal raises."""
+    opath = _owner_path(target)
+    tmp = "%s.%d.tmp" % (opath, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"boot": _boot_token(token)}, fh)
+    patiently(lambda: os.replace(tmp, opath))
+    if token is None:       # this process's own, not one a caller named
+        _stamped().add(_boot_token())
 
 
 def _read_owner(target: str) -> Optional[str]:
-    try:
+    """The boot token on *target*, or None when there is none or it makes no sense.
+    A stamp that is there but held raises: whose chat it is must not be guessed."""
+    def read():
         with open(_owner_path(target), "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data.get("boot") if isinstance(data, dict) else None
-    except Exception:
+            return json.load(fh)
+    try:
+        data = patiently(read)
+    except (FileNotFoundError, ValueError):
         return None
+    return data.get("boot") if isinstance(data, dict) else None
 
 
 def load_conversation_scoped(path: Optional[str] = None,
@@ -442,26 +502,39 @@ def load_conversation_scoped(path: Optional[str] = None,
     name, never overwritten."""
     target = conversation_path(path)
     _carried.pop(_store_key(target), None)  # bound afresh: no longer a follower
-    messages = load_conversation(path)
-    if not messages:
-        return [], ("unreadable" if target in _unread else "empty")
-    if _read_owner(target) == _boot_token(token):
-        return messages, "same_boot"
+    if not os.path.exists(target):
+        _unread.discard(target)
+        return [], "empty"
+    messages: List[dict] = []
     prev = previous_path(path)
-    with _lock:
-        try:
+    try:
+        with _turn(target):
+            messages = _load(target)
+            if not messages:
+                return [], ("unreadable" if target in _unread else "empty")
+            if _read_owner(target) == _boot_token(token):
+                return messages, "same_boot"
             # An older parked conversation is kept beside the slot under a
             # timestamped name, never overwritten.
             _keep_aside(prev)
-            os.replace(target, prev)
+            patiently(lambda: os.replace(target, prev))
             try:
                 os.replace(_owner_path(target), _owner_path(prev))
             except OSError:
                 pass
-        except OSError as exc:
-            logger.warning("session store: park failed (%s): %s - loading as-is",
-                           target, exc)
-            return messages, "same_boot"
+    except _NoTurn as exc:
+        logger.warning("session store: open got no turn (%s): %s", target, exc)
+        with contextlib.suppress(OSError):
+            if _read_owner(target) == _boot_token(token):
+                messages = load_conversation(path)
+        # Somebody else's chat is not taken for this panel's own.
+        return messages, "same_boot" if messages else "unreadable"
+    except OSError as exc:
+        logger.warning("session store: park failed (%s): %s - loading as-is",
+                       target, exc)
+        messages = messages or load_conversation(path)
+        return messages, ("same_boot" if messages else
+                          "unreadable" if target in _unread else "empty")
     return [], "previous_parked"
 
 
@@ -470,21 +543,21 @@ def has_previous_conversation(path: Optional[str] = None) -> bool:
     return os.path.exists(previous_path(path))
 
 
-def _keep_aside(prev: str, stamp: Optional[str] = None) -> Optional[str]:
+def _keep_aside(prev: str, stem: Optional[str] = None) -> Optional[str]:
     """Move an occupied parked slot (and its owner sidecar) to a timestamped
     name beside it, so the slot can take a newer conversation without ever
-    overwriting one. Returns the kept path, or ``None`` when the slot was
+    overwriting one. *stem* names it after another file. Returns the kept path, or ``None`` when the slot was
     empty. Caller holds ``_lock``; an ``OSError`` propagates."""
     if not os.path.exists(prev):
         return None
-    tag = stamp or time.strftime("%Y%m%dT%H%M%S")
-    base = prev[:-len(".json")]
+    tag = time.strftime("%Y%m%dT%H%M%S")
+    base = (stem or prev)[:-len(".json")]
     keep = base + "." + tag + ".json"
     n = 1
     while os.path.exists(keep):
         keep = base + ".%s-%d.json" % (tag, n)
         n += 1
-    os.replace(prev, keep)
+    patiently(lambda: os.replace(prev, keep))
     try:
         if os.path.exists(_owner_path(prev)):
             os.replace(_owner_path(prev), _owner_path(keep))
@@ -503,39 +576,54 @@ def restore_previous_conversation(path: Optional[str] = None,
     error midway, whatever moved is put back and ``[]`` is returned."""
     prev = previous_path(path)
     target = conversation_path(path)
-    with _lock:
-        if not os.path.exists(prev):
-            return []
-        # A parked file that does not read as a conversation stays where it
-        # is: moved into the active slot, the next save would overwrite it.
+    if not os.path.exists(prev):
+        return []
+    try:
+        with _turn(target):
+            return _swap_in(prev, target, token)
+    except OSError as exc:
+        logger.warning("session store: restore failed (%s): %s", prev, exc)
+        return []
+
+
+def _swap_in(prev: str, target: str, token: Optional[str]) -> List[dict]:
+    """``restore_previous_conversation`` for a caller that has the turn."""
+    # A parked file that does not read as a conversation stays where it
+    # is: moved into the active slot, the next save would overwrite it.
+    try:
+        with open(prev, "r", encoding="utf-8") as fh:
+            parked = json.load(fh)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as exc:
+        logger.warning("session store: parked conversation unreadable (%s): %s",
+                       prev, exc)
+        return []
+    if not isinstance(parked, list) or not parked:
+        logger.warning("session store: parked conversation is empty or not a "
+                       "list (%s); left in place", prev)
+        return []
+    # No stamp while the two change places: a chat whose owner is not known is kept
+    # aside by the next save, where a wrong stamp would let it be written over.
+    with contextlib.suppress(FileNotFoundError):
+        patiently(lambda: os.remove(_owner_path(target)))
+    # Whatever stops this halfway, a chat is under a name that is kept, never a spare one.
+    aside = _keep_aside(target, stem=prev)
+    try:
+        patiently(lambda: os.replace(prev, target))
+    except OSError:
+        if aside:
+            with contextlib.suppress(OSError):
+                patiently(lambda: os.replace(aside, target))
+        raise
+    if aside:
         try:
-            with open(prev, "r", encoding="utf-8") as fh:
-                parked = json.load(fh)
-        except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
-            logger.warning("session store: parked conversation unreadable (%s): %s",
-                           prev, exc)
-            return []
-        if not isinstance(parked, list) or not parked:
-            logger.warning("session store: parked conversation is empty or not a "
-                           "list (%s); left in place", prev)
-            return []
-        swap = None
-        try:
-            if os.path.exists(target):
-                swap = target + ".swap"
-                os.replace(target, swap)
-            os.replace(prev, target)
-            if swap is not None:
-                os.replace(swap, prev)
+            patiently(lambda: os.replace(aside, prev))
         except OSError as exc:
-            logger.warning("session store: restore failed (%s): %s", prev, exc)
-            try:
-                if swap is not None and os.path.exists(swap):
-                    if os.path.exists(target) and not os.path.exists(prev):
-                        os.replace(target, prev)
-                    os.replace(swap, target)
-            except OSError:
-                pass
-            return []
-    _write_owner(target, token)
-    return load_conversation(path)
+            logger.warning("session store: the chat before Restore stays in %s: %s", aside, exc)
+    _unread.discard(target)
+    try:
+        _write_owner(target, token)
+    except OSError as exc:
+        logger.warning("session store: owner stamp failed (%s): %s", target, exc)
+    return parked

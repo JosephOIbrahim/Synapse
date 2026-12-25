@@ -1449,8 +1449,8 @@ class ClaudeWorker(QThread):
                 row["usage"] = usage
                 path = _usage_ledger_path()
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(row, default=str) + "\n")
+                from synapse.core.file_lock import append
+                append(path, json.dumps(row, default=str) + "\n")
             except Exception:
                 pass  # the ledger never reaches the artist
 

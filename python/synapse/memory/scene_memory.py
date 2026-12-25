@@ -15,6 +15,7 @@ import threading
 import time
 from typing import Dict, List, Optional, Any
 
+from ..core.file_lock import PATIENCE, append, locked
 from .models import Memory, MemoryType
 
 try:
@@ -30,13 +31,6 @@ logger = logging.getLogger("synapse.scene_memory")
 SCHEMA_VERSION = "0.1.0"
 
 # Process-safe file locking for concurrent writes
-# Uses filelock (cross-platform) when available, falls back to threading.Lock
-try:
-    from filelock import FileLock as _FileLock
-    _FILELOCK_AVAILABLE = True
-except ImportError:
-    _FILELOCK_AVAILABLE = False
-
 _thread_locks: Dict[str, threading.Lock] = {}
 _thread_locks_lock = threading.Lock()
 
@@ -44,30 +38,23 @@ _thread_locks_lock = threading.Lock()
 class _ProcessFileLock:
     """Context manager that combines process-level and thread-level locking.
 
-    Process lock: filelock.FileLock on ``path + '.lock'``
+    Process lock: ``core.file_lock.locked`` on ``path + '.lock'``
     Thread lock: threading.Lock per path (for in-process concurrency)
-
-    Falls back to thread-only if filelock is unavailable.
     """
 
-    def __init__(self, path: str, timeout: float = 10.0):
+    def __init__(self, path: str):
         self._path = path
-        self._timeout = timeout
         # Thread lock
         with _thread_locks_lock:
             if path not in _thread_locks:
                 _thread_locks[path] = threading.Lock()
             self._thread_lock = _thread_locks[path]
-        # Process lock (optional)
-        self._file_lock = None
-        if _FILELOCK_AVAILABLE:
-            self._file_lock = _FileLock(path + ".lock", timeout=timeout)
+        self._file_lock = locked(path)
 
     def __enter__(self):
         self._thread_lock.acquire()
         try:
-            if self._file_lock is not None:
-                self._file_lock.acquire()
+            self._file_lock.__enter__()
         except Exception:
             self._thread_lock.release()
             raise
@@ -75,8 +62,7 @@ class _ProcessFileLock:
 
     def __exit__(self, *exc):
         try:
-            if self._file_lock is not None:
-                self._file_lock.release()
+            self._file_lock.__exit__(None, None, None)
         finally:
             self._thread_lock.release()
         return False
@@ -420,6 +406,8 @@ def seed_project_md(path: str, job_name: str, fps: float = 24.0) -> None:
     )
     lock = _get_file_lock(path)
     with lock:
+        if os.path.exists(path):        # another Houdini made it first, and may have added to it
+            return
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
     logger.info("Seeded project.md: %s", path)
@@ -437,6 +425,8 @@ def seed_scene_md(path: str, scene_name: str, project_name: str) -> None:
     )
     lock = _get_file_lock(path)
     with lock:
+        if os.path.exists(path):        # another Houdini made it first, and may have added to it
+            return
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
     logger.info("Seeded memory.md: %s", path)
@@ -533,8 +523,7 @@ def write_session_start(scene_dir: str, goal: str = "") -> None:
         lines.append(f"**Goal:** {goal}\n")
     lines.append("")
 
-    with open(md_path, "a", encoding="utf-8") as f:
-        f.write("\n".join(lines))
+    _append_to_md(md_path, "\n".join(lines))
     logger.info("Session start written to %s", md_path)
 
 
@@ -653,6 +642,13 @@ def compact_memory(scene_dir: str, dry_run: bool = True, backup: bool = True) ->
                        bytes_before, bytes_after, changed, dry_run, backup_path}.
     """
     path = os.path.join(scene_dir, "memory.md")
+    if dry_run or not os.path.exists(path):
+        return _compact(path, dry_run, backup)
+    with _get_file_lock(path):      # read and write in one turn: a line added between is kept
+        return _compact(path, dry_run, backup)
+
+
+def _compact(path: str, dry_run: bool, backup: bool) -> Dict[str, Any]:
     report: Dict[str, Any] = {
         "path": path, "exists": False, "stubs_before": 0, "stubs_after": 0,
         "removed": 0, "bytes_before": 0, "bytes_after": 0,
@@ -713,9 +709,8 @@ def compact_memory(scene_dir: str, dry_run: bool = True, backup: bool = True) ->
             backup_path = path + ".compact.bak"
             shutil.copy2(path, backup_path)
             report["backup_path"] = backup_path
-        with _get_file_lock(path):
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(new_content)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new_content)
 
     return report
 
@@ -1114,10 +1109,7 @@ def _append_to_md(md_path: str, text: str) -> None:
     if not os.path.exists(md_path):
         logger.warning("Cannot append to missing file: %s", md_path)
         return
-    lock = _get_file_lock(md_path)
-    with lock:
-        with open(md_path, "a", encoding="utf-8") as f:
-            f.write(text)
+    append(md_path, text, PATIENCE)
 
 
 def _write_generic_entry(scene_dir: str, title: str, entry: Dict[str, Any]) -> None:

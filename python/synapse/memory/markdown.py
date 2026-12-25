@@ -240,27 +240,14 @@ class MarkdownSync:
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         timestamp = time.strftime("%Y-%m-%d %H:%M")
 
-        if not self.context_file.exists():
-            self.context_file.write_text(
-                CONTEXT_TEMPLATE.format(timestamp=timestamp),
-                encoding='utf-8'
-            )
-
-        if not self.tasks_file.exists():
-            self.tasks_file.write_text(
-                TASKS_TEMPLATE.format(timestamp=timestamp),
-                encoding='utf-8'
-            )
-
-        if not self.decisions_file.exists():
-            # Another Houdini may make the file and add to it first: look again in turn.
-            from ..core.file_lock import locked
-            with locked(self.decisions_file):
-                if not self.decisions_file.exists():
-                    self.decisions_file.write_text(
-                        DECISIONS_TEMPLATE.format(timestamp=timestamp),
-                        encoding='utf-8'
-                    )
+        from ..core.file_lock import locked
+        for file, template in ((self.context_file, CONTEXT_TEMPLATE), (self.tasks_file, TASKS_TEMPLATE),
+                               (self.decisions_file, DECISIONS_TEMPLATE)):
+            if not file.exists():
+                # Another Houdini may make the file and add to it first: look again in turn.
+                with locked(file):
+                    if not file.exists():
+                        file.write_text(template.format(timestamp=timestamp), encoding='utf-8')
 
     def _get_crypto(self):
         """Get crypto engine if available."""

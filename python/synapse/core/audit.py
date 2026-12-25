@@ -22,6 +22,7 @@ from typing import Optional, List, Dict, Any, Callable, Tuple
 from enum import Enum
 
 from .determinism import deterministic_uuid
+from .file_lock import append
 
 logger = logging.getLogger(__name__)
 
@@ -353,8 +354,7 @@ class AuditLog:
             if crypto:
                 line = crypto.encrypt_line(line)
 
-            with open(log_file, 'a', encoding='utf-8') as f:
-                f.write(line + '\n')
+            append(log_file, line + "\n")
         except Exception as e:
             logger.error("Failed to persist audit entry %s: %s", entry.operation, e)
 

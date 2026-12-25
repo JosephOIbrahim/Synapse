@@ -117,9 +117,10 @@ def test_a_chat_that_could_not_be_read_is_not_written_over(tmp_path, monkeypatch
 
 def test_another_houdinis_chat_is_kept(tmp_path):
     path = str(tmp_path / "conversation.json")
+    chats = {"aaaaaaaa": [], "bbbbbbbb": []}
     for turn, who in enumerate(["bbbbbbbb", "aaaaaaaa", "bbbbbbbb", "aaaaaaaa"]):
-        session_store.save_conversation([{"role": "user", "content": "%s-%d" % (who, turn)}],
-                                        path=path, token=who)
+        chats[who].append({"role": "user", "content": "%s-%d" % (who, turn)})
+        session_store.save_conversation(chats[who], path=path, token=who)
     assert "bbbbbbbb-2" in said(tmp_path) and "aaaaaaaa-3" in said(tmp_path)
     assert len(list(tmp_path.glob("conversation.other-*.json"))) == 2
 

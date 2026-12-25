@@ -98,10 +98,17 @@ class CryptoEngine:
         if key_file.exists():
             return key_file.read_bytes().strip()
 
-        # 3. Auto-generate
-        key = Fernet.generate_key()
+        # 3. Auto-generate. In turn: a second Houdini starting at the same moment must
+        # read this key, not lay its own over it (what the first one saved is then lost).
+        from .file_lock import locked
         key_dir.mkdir(parents=True, exist_ok=True)
-        key_file.write_bytes(key)
+        with locked(key_file):
+            if key_file.exists():
+                return key_file.read_bytes().strip()
+            key = Fernet.generate_key()
+            fresh = key_dir / ("encryption.key.%d" % os.getpid())
+            fresh.write_bytes(key)
+            os.replace(fresh, key_file)     # whole, for a reader that takes no turn
 
         # Escrow: write a side copy so a single deleted/lost key file isn't a total,
         # unrecoverable loss of every encrypted store. Best-effort; never fatal.

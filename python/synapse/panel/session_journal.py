@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 
+from synapse.core.file_lock import append
 from synapse.panel.designsystem import tokens as _ds
 from html import escape as html_escape
 from typing import Any, Dict, List, Optional
@@ -204,8 +205,7 @@ class SessionJournal:
         """Thread-safe append of a single line to the journal file."""
         with self._lock:
             try:
-                with open(self._log_path, "a", encoding="utf-8") as fh:
-                    fh.write(line + "\n")
+                append(self._log_path, line + "\n")
             except OSError as exc:
                 logger.warning("journal write error: %s", exc)
 
