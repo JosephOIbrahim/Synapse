@@ -83,6 +83,17 @@ def capture_real_qt(modules):
     }
 
 
+def need_real_qt():
+    """Skip the calling test unless PySide6 is installed.
+
+    ``pytest.importorskip`` alone also accepts a stub another test file left in ``sys.modules``.
+    """
+    import pytest
+    pytest.importorskip("PySide6")
+    if not capture_real_qt(sys.modules):
+        pytest.skip("another test file left a stand-in for PySide6; this test needs the real one")
+
+
 class _AutoMockModule(types.ModuleType):
     """Module whose missing attributes resolve to a fresh ``MagicMock``.
 

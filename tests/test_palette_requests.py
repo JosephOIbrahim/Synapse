@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from qt_stub_window import need_real_qt
 from synapse.panel import command_palette as palette
 from synapse.routing.recipes import RecipeRegistry
 
@@ -135,7 +136,7 @@ def test_a_row_that_needs_a_value_says_to_ask_for_it(rows):
 
 
 def test_the_panel_sends_the_whole_request(monkeypatch):
-    pytest.importorskip("PySide6")
+    need_real_qt()
     from synapse.panel import tool_palette
     sends = {row["title"]: row["send"] for row in tool_palette._load_entries()}
     assert "Quick preview render" not in sends      # the panel lets no model render

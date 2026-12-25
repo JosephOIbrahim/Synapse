@@ -1,6 +1,7 @@
 """5.108 review: which lines about lights and cameras SYNAPSE builds from, and which rows may be shown."""
 import pytest
 
+from qt_stub_window import need_real_qt
 from synapse.prompts import reader
 from synapse.prompts.world import World
 from synapse.scene_recipes.names import PRIM, Known
@@ -34,7 +35,7 @@ def test_a_remark_an_idea_or_a_question_builds_nothing(line):
 
 
 def test_every_tool_row_names_a_tool_the_panel_gives_a_model():
-    pytest.importorskip("PySide6")
+    need_real_qt()
     from synapse.panel import tool_palette
     from synapse.panel.worker_policy import is_tool_advertised_for_worker
     named = [r["send"].split("`")[1] for r in tool_palette._load_entries() if r["send"].startswith("Use the `")]
@@ -45,7 +46,7 @@ def test_every_tool_row_names_a_tool_the_panel_gives_a_model():
     ("/updates", False), ("Render the current scene at draft quality (render_progressively).", False),
     ("make a sand pile", False), ("Use the `houdini_stage_info` tool.", True)])
 def test_a_render_row_stays_with_the_panel(prompt, to_model):
-    pytest.importorskip("PySide6")
+    need_real_qt()
     from types import SimpleNamespace
     from synapse.panel import tool_palette
     from synapse.panel.synapse_panel import SynapsePanel
