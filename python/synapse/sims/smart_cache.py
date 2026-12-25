@@ -1053,6 +1053,12 @@ def _authored_links(node, hou, blind: Optional[list] = None, skip: Sequence[str]
 _OBJECT_SPACE = {("Sop", "dopimport"): "keepworldspacepos"}
 
 
+# A fresh mpmsolver's inner DOP Imports name their network as `stamps("..", "DOPNET",
+# "../..")`: the default, ../.., is the mpmsolver inside the same object (PC run 6).
+_STAMPS_DEFAULT = re.compile(r'^\s*`\s*stamps\(\s*"[^"`]*"\s*,\s*"[^"`]*"\s*,'
+                             r'\s*"([^"`]*)"\s*\)\s*`\s*$')
+
+
 def _uses_object_transform(node) -> bool:
     """Whether the object's transform reaches what ``node`` makes. A DOP Import whose DOP
     network sits in its own object (a SOP-level solver, as MPM's) works in that object's
@@ -1064,6 +1070,9 @@ def _uses_object_transform(node) -> bool:
     try:
         p = node.parm("doppath")
         text = p.unexpandedString() if p is not None and not p.keyframes() else ""
+        m = _STAMPS_DEFAULT.match(text)
+        if m:
+            text = m.group(1)       # outside a copy stamp, stamps() gives its default
         net = node.node(text) if text and "`" not in text and not _VAR.search(text) else None
     except Exception:  # noqa: BLE001 -- unreadable: assume the transform reaches it
         _log.debug("smart_cache: doppath unread", exc_info=True)

@@ -300,3 +300,14 @@ def test_a_dop_import_of_a_network_in_its_own_object_doesnt_read_the_object(g, t
     assert obj.path() not in {e["path"] for e in before["nodes"].values()}
     obj.ps["tx"].value = 5.0
     assert not S.compare(before, fp(g))["changed"]
+
+
+def test_a_dop_import_named_by_a_stamps_default_in_its_own_object(g, tmp_path):
+    """PC run 6: mpmsolver's inner dop_geometry has doppath `stamps("..", "DOPNET", "../..")`."""
+    obj = _with_import(g, tmp_path, doppath='`stamps("..", "DOPNET", "../dopnet1")`')
+    assert obj.path() not in {e["path"] for e in fp(g)["nodes"].values()}
+
+
+def test_a_dop_import_named_by_another_expression_still_reads_the_object(g, tmp_path):
+    obj = _with_import(g, tmp_path, doppath='`chs("../netpath")`')
+    assert obj.path() in {e["path"] for e in fp(g)["nodes"].values()}
