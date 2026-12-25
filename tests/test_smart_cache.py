@@ -122,13 +122,21 @@ class Node:
         raise AssertionError("references() depends on cook state")
 
     def children(self):
-        return list(self.kids)
+        # A delayed definition (a nested locked asset not loaded yet) lists nothing until
+        # it is synced, whatever else is called on it (PC run 4, 22.0.508).
+        return [] if getattr(self, "delayed", False) else list(self.kids)
+
+    def isDelayedDefinition(self):
+        return getattr(self, "delayed", False)
+
+    def syncDelayedDefinition(self):
+        self.delayed = False
+        self.g.syncs = getattr(self.g, "syncs", 0) + 1
 
     def allSubChildren(self):
-        out = []
-        for k in self.kids:
-            out += [k] + k.allSubChildren()
-        return out
+        # As on 22.0.508 right after a load (PC run 4): only part of a locked asset's
+        # contents. Walking children() level by level lists them all.
+        return [k for k in self.kids if not getattr(self, "delayed", False)]
 
     def parent(self):
         return self.g.nodes.get(self._path.rsplit("/", 1)[0])

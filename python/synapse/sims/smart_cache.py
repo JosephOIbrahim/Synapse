@@ -617,13 +617,83 @@ def _file_reads(node, parm, raw: str, frames, hou):
         return {"sequence": len(found), "sha256": digest}, None
     p = expand(raw) if callable(expand) else raw
     if p and not os.path.isabs(p) and not p.startswith("op:"):
-        return None, f"its file {name} is a relative path, read from wherever Houdini runs"
+        found = _on_houdini_path(p, hou)
+        if found is None:
+            return None, f"its file {name} is a relative path, read from wherever Houdini runs"
+        if _under_hfs(found):
+            return {"ships_with_houdini": p.replace("\\", "/")}, None   # the build covers it
+        return {"found": found.replace("\\", "/"), "stamp": _file_stamp(found)}, None
     return _file_stamp(p), None
+
+
+# Where Houdini looks up a relative file by kind, under each folder of its path: OpenCL
+# kernels (gasopencl kernelfile "sim/mpm.cl"), pictures (scatter "default.pic"), VEX
+# includes (snippet "spherepack.h"). Found on 22.0.508 in houdini/ocl, houdini/pic and
+# houdini/vex/include; hou.findFile() doesn't find them by the bare name (PC run 4).
+_SEARCH_DIRS = ("", "ocl/", "pic/", "vex/include/", "vex/")
+
+
+def _on_houdini_path(rel: str, hou) -> Optional[str]:
+    rel = rel.replace("\\", "/").lstrip("./") if not rel.startswith("../") else rel
+    if rel.startswith("../"):
+        return None
+    find = getattr(hou, "findFile", None)
+    hfs = os.environ.get("HFS") or ""
+    for sub in _SEARCH_DIRS:
+        cand = sub + rel
+        if callable(find):
+            try:
+                hit = find(cand)
+                if hit:
+                    return str(hit)
+            except Exception:  # noqa: BLE001 -- hou.OperationFailed: not on the path
+                _log.debug("smart_cache: %s not on Houdini's path", cand, exc_info=True)
+        if hfs:
+            full = os.path.join(hfs, "houdini", *cand.split("/"))
+            if os.path.isfile(full):
+                return full
+    return None
 
 
 def _contains(outer, node) -> bool:
     """Whether ``node`` sits somewhere inside ``outer``."""
     return node.path().startswith(outer.path().rstrip("/") + "/")
+
+
+def _contents(asset, hou) -> Optional[list]:
+    """Every node inside a locked asset, walked level by level, syncing each delayed
+    definition (a nested locked asset Houdini hasn't loaded yet) before listing its children.
+
+    On 22.0.508, right after a load, children(), allSubChildren() (also with
+    recurse_in_locked_nodes) and reading definitions or parms left the MPM solver at 135
+    nodes and the source at 0; syncing every delayed node on the way gave 535 and 744
+    (152 syncs, 0.28 s), the same on every later reading, with no cooks or undo entries
+    (PC run 4). Undo is off while syncing."""
+    out, todo, seen = [], [asset], set()
+    disabler = getattr(getattr(hou, "undos", None), "disabler", None)
+    try:
+        while todo:
+            n = todo.pop()
+            if n.path() in seen:
+                continue
+            seen.add(n.path())
+            delayed = getattr(n, "isDelayedDefinition", None)
+            try:
+                if callable(delayed) and delayed():
+                    if callable(disabler):
+                        with disabler():
+                            n.syncDelayedDefinition()
+                    else:
+                        n.syncDelayedDefinition()
+            except Exception:  # noqa: BLE001 -- the walk below still lists what it can
+                _log.debug("smart_cache: delayed definition not synced", exc_info=True)
+            kids = list(n.children())
+            out += kids
+            todo += kids
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: asset contents unread", exc_info=True)
+        return None
+    return sorted(out, key=lambda n: n.path())
 
 
 def _add_object_space(node, key, seen, todo, xform_keys, entry) -> None:
@@ -651,10 +721,8 @@ def _read_inside(asset, frames, hou, blind, todo, key, xform_keys=None) -> Dict[
     files: Dict[str, Any] = {}
     settled: List[str] = []
     space: List[str] = []
-    try:
-        subs = sorted(asset.allSubChildren(), key=lambda n: n.path())
-    except Exception:  # noqa: BLE001
-        _log.debug("smart_cache: asset contents unread", exc_info=True)
+    subs = _contents(asset, hou)
+    if subs is None:
         return {"read": False}
     for sub in subs:
         rel = sub.path()[len(base):]
@@ -838,7 +906,7 @@ _CH_FUNCS = (r"ch|chs|chf|chi|chv|chp|chsraw|chexpr|chexprf|chexprt|chramp|chram
              r"chsop|chsoplist|chexist|cht")
 _CH_LITERAL = re.compile(r"\b(?:" + _CH_FUNCS + r")\s*\(\s*([\"'])([^\"']*)\1")
 # Any other quoted text that reads as a node path.
-_PATH_LITERAL = re.compile(r"([\"'])((?:op:)?(?:/|\.\./|\./)[^\"'\s]*)\1")
+_PATH_LITERAL = re.compile(r"([\"'])((?:op:)?(?:/[A-Za-z_]|\.\./|\./)[^\"'\s]*)\1")
 # A node lookup whose path is worked out when it runs: it can't be followed by reading.
 _DYNAMIC_HSCRIPT = re.compile(
     r"\b(?:" + _CH_FUNCS + r"|point|prim|detail|vertex|npoints|nprims|npointsgroup|"
@@ -905,8 +973,8 @@ def _resolve(node, text: str):
         return None
 
 
-def _authored_links(node, hou, blind: Optional[list] = None,
-                    skip: Sequence[str] = ()) -> Tuple[List[Any], List[str]]:
+def _authored_links(node, hou, blind: Optional[list] = None, skip: Sequence[str] = (),
+                    patterns: bool = True) -> Tuple[List[Any], List[str]]:
     """(the nodes ``node``'s parameters name, the paths named that don't exist now).
 
     With ``blind`` given, a lookup whose node path is only known when it runs, or a node
@@ -969,7 +1037,7 @@ def _authored_links(node, hou, blind: Optional[list] = None,
         kind = _string_type(parm, hou)
         if kind in ("NodeReference", "NodeReferenceList"):
             if "`" in text or any(c in text for c in "*?[@^") or _VAR.search(text):
-                if not _base_type(node)[1].startswith("dopimport"):
+                if patterns and not _base_type(node)[1].startswith("dopimport"):
                     why(f"its {name} names nodes by a pattern or an expression")
                 continue
             for token in (text.split() if kind == "NodeReferenceList" else [text]):
@@ -1069,7 +1137,8 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
                 if up.path() not in seen:
                     xform_keys.add(k)
                     todo.append((up, k))
-            links, missing = _authored_links(node, hou, blind)
+            # Its light masks and other patterns don't move it: only its transform is read.
+            links, missing = _authored_links(node, hou, blind, patterns=False)
             entry["links"] = []
             for j, ref in enumerate(links):
                 k = seen.get(ref.path(), f"{key}>r{j}")
