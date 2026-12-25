@@ -317,8 +317,10 @@ class TruthGate:
         astray = getattr(self._worker, "_last_astray", None)
         if astray:
             lines.append("You named %s, and an edit to %s was stopped." % (astray["named"], astray["node"]))
-        lines.append("Send the request again%s" % (", or start a new chat for it." if astray else
-                                                   ". Naming the node and the value helps."))
+            from synapse.panel.named_node import way_on
+            lines.append(way_on(astray))
+        else:
+            lines.append("Send the request again. Naming the node and the value helps.")
         return "\n\n".join(lines), touched
 
 
