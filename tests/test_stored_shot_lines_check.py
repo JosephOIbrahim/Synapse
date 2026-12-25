@@ -211,7 +211,7 @@ def test_10_a_picture_of_another_scene_is_not_shown_either(scene, monkeypatch, t
 
 def test_held_an_ordinary_turn_stores_the_block_once_under_its_reply_and_sends_none(scene, tmp_path):
     worker = _model_turn(scene, [_use("a", "/stage/key"), _say()], _ran)
-    assert [HEADING in x["text"] for x in history_view.lines_of(worker._messages[-1])] == [True]
+    assert str(worker._messages[-1]).count(HEADING) == 1       # in the receipt, ahead of its last sentence
     assert _reopened(worker._messages, tmp_path).count(HEADING) == 1
     assert HEADING not in str(history_view.neutral_endings(worker._messages))
 

@@ -4159,7 +4159,7 @@ class SynapsePanel(QtWidgets.QWidget):
         call = getattr(self, "_recipe_call", None) or recipe_action.call_recipe
         run_on_main = getattr(self, "_recipe_run_on_main", None) or _identify_run_on_main_default
         try:
-            result, error, picture = look.around(lambda: call(recipe_id, given, parent), look.built)
+            result, error, picture = look.around(lambda: call(recipe_id, given, parent), look.built, unread=False)
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("Recipe: the build call raised")
             result, error, picture = None, "%s: %s" % (type(exc).__name__, exc), ""

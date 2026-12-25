@@ -456,9 +456,10 @@ class ClaudeWorker(QThread):
             self._recipe_watch = TurnWatch()
         return self._recipe_watch
 
-    def _shot_after(self, watch):
+    def _shot_after(self, watch, unread=True):
         """What the scene holds after a turn that could change it, or None. Shown to the
-        artist only. The panel puts ``last_shot`` under its count of changes."""
+        artist only. The panel puts ``last_shot`` under its count of changes. Without
+        ``unread``, None too when the shot could not be read."""
         self.last_shot = ""
         if watch is None or not watch.changing or self._abort:
             return None
@@ -467,7 +468,7 @@ class ClaudeWorker(QThread):
             return None
         from synapse.panel import look
         text, self.last_shot = look.shot(
-            [p for some in look.paths(watch.changes).values() for p in some], scene)
+            [p for some in look.paths(watch.changes).values() for p in some], scene, unread)
         return text or None
 
     # -- sight: what the turn changed in the picture (synapse/sight/turn.py) --
@@ -1304,6 +1305,12 @@ class ClaudeWorker(QThread):
                     if recipe_end is not None:
                         # 5.106: SYNAPSE built it and read it back. The receipt is
                         # the closing message; the model adds nothing after it.
+                        _shot_after = getattr(self, "_shot_after", None)
+                        if recipe_end["outcome"] != "held" and callable(_shot_after):
+                            from synapse.scene_recipes.panel_turn import with_shot as _with_shot
+                            _shot = _shot_after(recipe_watch, unread=False)
+                            recipe_end["text"] = _with_shot(recipe_end["text"], _shot)
+                            ledger["shot_facts"] = bool(_shot)
                         _emit_token(("\n\n" if _narration["this_turn"] else "") + recipe_end["text"])
                         from synapse.panel.history_view import receipt_block as _receipt_block
                         self._messages.append({
@@ -1430,20 +1437,28 @@ class ClaudeWorker(QThread):
             ledger["outcome"] = _run_turns()
             # Not after a stop: the artist ended the task, and a call may still
             # be finishing.
+            _receipt = None
             if (recipe_watch is not None and not self._abort
                     and "recipe_outcome" not in ledger):
                 _receipt = recipe_watch.closing()
-                if _receipt and not self._abort:    # stopped during the read
-                    _emit_token("\n\n" + _receipt)
-                    ledger["scene_receipt"] = True
-                    from synapse.panel.history_view import keep_turn_receipt
-                    keep_turn_receipt(self._messages, _receipt)
+                if self._abort:                     # stopped during the read
+                    _receipt = None
             _shot_after = getattr(self, "_shot_after", None)
-            _shot = _shot_after(recipe_watch) if callable(_shot_after) else None
-            if _shot and not self._abort:       # stopped during the read
+            _shot = _shot_after(recipe_watch) if callable(_shot_after) and "shot_facts" not in ledger else None
+            if self._abort:                         # the same
+                _shot = None
+            if _receipt:
+                from synapse.scene_recipes.panel_turn import with_shot as _with_shot
+                _receipt = _with_shot(_receipt, _shot)
+                _emit_token("\n\n" + _receipt)
+                ledger["scene_receipt"] = True
+                from synapse.panel.history_view import keep_turn_receipt
+                keep_turn_receipt(self._messages, _receipt)
+            elif _shot:
                 _emit_token("\n\n" + _shot)
                 from synapse.panel.history_view import keep_line as _keep_line
                 _keep_line(self._messages, _shot)
+            if _shot:
                 ledger["shot_facts"] = True
             _look_after = getattr(self, "_look_after", None)
             _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None

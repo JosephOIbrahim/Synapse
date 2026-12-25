@@ -235,6 +235,9 @@ class Node:
     def outputs(self):
         return tuple(n for n in self._parent.children() if any(s is self for s, _ in n._inputs.values()))
 
+    def dependents(self):
+        return self.outputs()        # nothing here reads a node by reference
+
     def outputConnections(self):
         return tuple(c for n in self.outputs() for c in n.inputConnections() if c.inputNode() is self)
 

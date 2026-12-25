@@ -176,6 +176,26 @@ def test_an_earlier_step_is_named_as_unchecked_on_a_recipe_receipt(panel):
     panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"}),
                    (BUILD, RIG)))
     assert panel.shown.endswith(panel_turn.EARLIER)
+    assert "The shot was not read" not in panel.shown       # the build's own receipt is what counts
+
+
+@pytest.mark.parametrize("ends", ["reply", "build"])
+def test_what_the_shot_holds_stands_before_what_was_not_checked(panel, monkeypatch, ends):
+    from synapse.panel.capability_view import history_for_view
+    from synapse.panel.history_view import neutral_endings
+    from synapse.sight import live, shot
+    monkeypatch.setattr(live, "read", lambda paths, scene="": shot.Shot(things=(shot.Thing("/ball", 1, shot.BOUND),)))
+    made = ("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})
+    if ends == "reply":
+        panel.turn(use(made), ANSWER)
+    else:
+        panel.turn(use(made, (BUILD, RIG)))
+    last = panel_turn.NOT_CHECKED if ends == "reply" else panel_turn.EARLIER
+    assert panel.shown.count("### In the scene when this finished") == 1 and panel.shown.endswith(last)
+    assert panel.row["shot_facts"] is True
+    # A reopened chat shows the same, and no model is sent it.
+    assert str(history_for_view(panel.messages)).count("In the scene when this finished") == 1
+    assert "In the scene when this finished" not in str(neutral_endings(panel.messages))
 
 
 def test_a_question_gets_no_receipt(panel):
@@ -190,7 +210,7 @@ def test_nothing_changes_when_the_switch_is_off(panel, monkeypatch, value):
     monkeypatch.setattr(panel_turn, "_read_scene", lambda: pytest.fail("the scene was read"))
     panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})),
                ("end_turn", [{"type": "text", "text": "Added a null."}]))
-    assert not offered(panel) and panel.shown == "Added a null."
+    assert not offered(panel) and panel.shown.startswith("Added a null.") and "### " not in panel.shown
     assert "scene_receipt" not in panel.row
 
 

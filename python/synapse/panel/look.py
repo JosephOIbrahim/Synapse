@@ -31,15 +31,16 @@ def paths(changes) -> dict[str, list[str]]:
     return out
 
 
-def shot(changes=None, scene="") -> "tuple[str, str]":
+def shot(changes=None, scene="", unread=True) -> "tuple[str, str]":
     """``(the receipt's "In the scene when this finished" part, its one-line form)`` after a change, or
     ("", "") when there is no Solaris shot to read. ``changes`` are the node paths.
-    ``scene`` is the file they were in: another one that is open by now is not read."""
+    ``scene`` is the file they were in: another one that is open by now is not read.
+    Without ``unread``, a shot that could not be read gives ("", "") too."""
     from synapse.scene_recipes.receipt import _safe
     from synapse.sight import live, words
     try:
         found = live.read(changes or (), scene)
-        if found is None:
+        if found is None or found.why and not unread:
             return "", ""
         return ("### In the scene when this finished\n" + "\n".join("- " + _safe(line) for line in words.shot_lines(found)),
                 words.shot_headline(found))
@@ -48,9 +49,9 @@ def shot(changes=None, scene="") -> "tuple[str, str]":
         return "", ""
 
 
-def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping[str, list]]):
+def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping[str, list]], unread=True):
     """``(result, error, block)``. ``call`` returns ``(result, error)``; ``touched`` says which
-    nodes a good result changed, or None when it changed nothing."""
+    nodes a good result changed, or None when it changed nothing. ``unread`` as in ``shot``."""
     from synapse.sight import live
     from synapse.sight.turn import TurnSight
     sight = TurnSight()
@@ -65,7 +66,7 @@ def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping
         picture = block(sight.closing(**where))
         if picture and live.scene() != scene:
             picture = ""                    # of another scene's view, opened meanwhile
-        seen = picture, "" if scene is None else shot(paths_, scene)[0]
+        seen = picture, "" if scene is None else shot(paths_, scene, unread)[0]
         return result, error, "\n\n".join(part for part in seen if part)
     finally:
         sight.closing(cancelled=True)       # does nothing after the one above

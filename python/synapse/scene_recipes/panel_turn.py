@@ -40,6 +40,18 @@ def offer(tools):
         return tools
 
 
+def with_shot(text: str, shot: str | None) -> str:
+    """The receipt with what the shot holds in it. The sentence that says what was not
+    checked stays last: it is the one an artist must not miss."""
+    if not shot:
+        return text
+    for last in (EARLIER, NOT_CHECKED):
+        head, found, rest = text.rpartition("\n\n" + last)
+        if found:
+            return "%s\n\n%s%s%s" % (head, shot, found, rest)
+    return "%s\n\n%s" % (text, shot)
+
+
 class TurnWatch:
     """One turn of the panel: how a recipe closes it, and what else changed.
     ``read`` is swapped in tests."""
