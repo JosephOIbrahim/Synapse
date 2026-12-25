@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 SECONDS = 2.0              # Houdini waits this long at most. 3,000 assets took about that
 MAX_FACES = 400_000        # of one shape; more and its box stands in for it
 MANY_CLIPS = 20_000        # faces that need cutting one by one, for one question
+SAME_SPACE = .25           # how far a proxy's box may be off its asset's, as a part of its size
+MOST_BESIDE = 64           # things under one parent; with more it is a group, not one asset
 
 # Material of an object.
 BOUND, SOME, BARE, BROKEN = "bound", "some", "bare", "broken"      # "" when it has no shape to ask
@@ -162,6 +164,7 @@ class _Reader:
 
         self.np, self.stage, self.deadline, self.loaded = numpy, stage, deadline, loaded
         self.when = Usd.TimeCode.EarliestTime() if frame is None else Usd.TimeCode(float(frame))
+        self.proxy_boxes = None
         self.boxes = UsdGeom.BBoxCache(
             self.when, [UsdGeom.Tokens.default_, UsdGeom.Tokens.render], useExtentsHint=True)
         self.places = UsdGeom.XformCache(self.when)
@@ -255,16 +258,55 @@ class _Reader:
                 top = prim                 # as high as it is still the proxy
                 while UsdGeom.Imageable(top.GetParent()) and UsdGeom.Imageable(top.GetParent()).ComputePurpose() == purpose:
                     top = top.GetParent()
-                proxies.setdefault(path, top.GetPath().GetParentPath())
+                proxies.setdefault(path, top)
                 continue
-            if purpose == tokens.render:
-                real.append(prim.GetPath())
+            real.append((prim.GetPath(), purpose == tokens.render))
             objects.setdefault(path, _Object(path, root)).parts.append(
                 _Part(prim, posed=skeleton is not None and prim.GetPath().HasPrefix(skeleton)))
         # What renders often stands beside its proxy, under a parent that says nothing of it.
-        stand_ins += [(path, PROXY) for path, place in proxies.items() if path not in objects and not (
-            place.pathElementCount and any(r.HasPrefix(place) for r in real))]
+        alone = {path: top for path, top in proxies.items() if path not in objects}
+        beside = self.beside(real) if alone else None
+        stand_ins += [(path, PROXY) for path, top in alone.items() if not self.has_real(top, *beside)]
         return list(objects.values()), lights, cameras, stand_ins, self.render_camera(settings)
+
+    def beside(self, real) -> tuple:
+        """Where the real shapes are: every place above one made only for renders, and
+        ``{place: the children that hold a shape}``."""
+        renders, holds = set(), {}
+        for count, (path, render) in enumerate(real):
+            if not count % 256:
+                self.tick()
+            while path.pathElementCount:
+                child, path = path, path.GetParentPath()
+                if render and path.pathElementCount:
+                    renders.add(path)
+                holds.setdefault(path, set()).add(child)
+        return renders, holds
+
+    def has_real(self, top, renders, holds) -> bool:
+        """True when what a proxy stands for is beside it. A shape for every purpose says
+        nothing about that, so it has to fill the same space: the next chair doesn't."""
+        from pxr import UsdGeom
+
+        place = top.GetPath().GetParentPath()
+        if place in renders:
+            return True
+        near = holds.get(place, ())
+        if not near or len(near) > MOST_BESIDE:
+            return False
+        self.tick()
+        if self.proxy_boxes is None:
+            self.proxy_boxes = UsdGeom.BBoxCache(self.when, [UsdGeom.Tokens.proxy], useExtentsHint=True)
+        own = self.proxy_boxes.ComputeWorldBound(top).ComputeAlignedRange()
+        if own.IsEmpty():
+            return False
+        slack = SAME_SPACE * own.GetSize().GetLength()
+        for path in list(near) + ([place] if place.pathElementCount else []):       # or in several pieces
+            box = self.boxes.ComputeWorldBound(self.stage.GetPrimAtPath(path)).ComputeAlignedRange()
+            if not box.IsEmpty() and all(abs(a - b) <= slack for a, b in zip(
+                    (*box.GetMin(), *box.GetMax()), (*own.GetMin(), *own.GetMax()))):
+                return True
+        return False
 
     def cameras_in(self, prim) -> list:
         from pxr import Usd, UsdGeom

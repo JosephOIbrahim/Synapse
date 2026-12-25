@@ -251,3 +251,35 @@ def test_25_a_scatter_with_every_copy_hidden_is_not_an_object():
     s.box("/set/scatter/kinds/one", size=.3)
     copies(s, "/set/scatter/kinds/one").CreateInvisibleIdsAttr([0])
     assert said(s)[0].startswith("1 object, with a material.")
+
+
+def test_a_proxy_beside_what_it_stands_for_when_that_has_every_purpose():
+    s = fresh()
+    UsdGeom.Xform.Define(s.stage, "/set/chair")
+    s.box("/set/chair/geo", size=.5)
+    s.box("/set/chair/proxy", size=.45).CreatePurposeAttr("proxy")
+    lines, head = said(s)
+    assert "Not the real asset" not in lines and "stand-in" not in head
+
+
+def test_a_proxy_beside_the_pieces_of_what_it_stands_for():
+    s = fresh()
+    UsdGeom.Xform.Define(s.stage, "/set/chair")
+    s.box("/set/chair/left", x=-.3, size=.4)
+    s.box("/set/chair/right", x=.3, size=.4)
+    UsdGeom.Imageable(s.sheet("/set/chair/proxy", [(-.5, -.2, 0), (.5, -.2, 0), (.5, .2, 0), (-.5, .2, 0)])).CreatePurposeAttr("proxy")
+    assert "Not the real asset" not in said(s)[0]
+
+
+def test_a_proxy_at_the_top_of_the_scene_beside_its_render_shape():
+    s = fresh()
+    s.box("/render", size=.5).CreatePurposeAttr("render")
+    s.box("/proxy", size=.5).CreatePurposeAttr("proxy")
+    assert "Not the real asset" not in said(s)[0]
+
+
+def test_another_object_beside_a_proxy_does_not_make_it_real():
+    s = Scene()
+    s.box("/set/sofa", x=1.2).CreatePurposeAttr("proxy")       # as big as the crate, next to it
+    s.box("/lamp", x=-1.2, size=.3).CreatePurposeAttr("proxy")
+    assert said(s)[0].count("only a proxy") == 2 and "2 stand-ins" in said(s)[1]
