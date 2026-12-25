@@ -131,13 +131,16 @@ def _run(clause: str, start: int, stop: int) -> Tuple[List[Dict[str, Any]], int]
     """The settings listed from ``start``, up to the first word that is neither a
     setting nor glue, and where the list ended."""
     out: List[Dict[str, Any]] = []
-    while True:
+    # "called knob: ..." is found twice and the two overlap, so the next turn can begin
+    # before this one ends. From Python 3.14.11 on a match on such a range is None.
+    while start <= stop:
         start = _GLUE.match(clause, start, stop).end()
         m = _PAIR.match(clause, start, stop)
         if not m or not _ENDS.match(clause, m.end()) or (m.group("word") or "").lower() in _VERBS:
             return out, start
         out.append({"name": m.group("name"), "kind": _kind(m), "value": m.group(_kind(m))})
         start = m.end()
+    return out, start
 
 
 def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
