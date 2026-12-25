@@ -596,15 +596,19 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
     basename = node.parm("basename").evalAsString()
-    if node.parm("filemethod").evalAsString() == "explicit":
-        version = None
+    explicit = node.parm("filemethod").evalAsString() == "explicit"
+    version = None
+    if not explicit and node.parm("enableversion").eval():
+        version = int(node.parm("version").eval())
+    if not node.parm("timedependent").eval():
+        # One file for every frame: judge it as the frame it was written at.
+        frames = _written_frame(node, version) or frames
+    if explicit:
         paths = [node.parm("file").evalAsStringAtFrame(f) for f in frames]
 
         def files(v):
             return _frames_on_disk("", explicit=paths, frames=frames)
     else:
-        version = int(node.parm("version").eval()) if node.parm("enableversion").eval() else None
-
         def files(v):
             return _frames_on_disk(_version_folder(node, v), basename, frames=frames)
     out = None
@@ -616,6 +620,15 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
+
+
+def _written_frame(node, version: Optional[int]) -> Optional[List[int]]:
+    """[the frame] the newest single-frame cache of this version was written at."""
+    for rec in reversed(S.read_records(node)):
+        if rec.get("version") == version and rec.get("kind") == "cache":
+            frames = rec.get("frames") or []
+            return [frames[0]] if len(frames) == 2 and frames[0] == frames[1] else None
+    return None
 
 
 def _version_said(rec) -> str:
