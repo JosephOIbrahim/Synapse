@@ -131,7 +131,7 @@ def test_a_count_too_low_for_its_entries_is_refused_as_the_scene_is(dress):
     handlers, parms, _groups = dress()
     with pytest.raises(ParameterError) as err:
         _set(handlers, parms={"nummaterials": 2, "primpattern4": "/set/d"})
-    assert "ummaterials is 1" in str(err.value) and parms["nummaterials"].eval() == 1
+    assert "; nummaterials is 1, so" in str(err.value) and parms["nummaterials"].eval() == 1
 
 
 def test_a_list_that_starts_at_zero(dress):

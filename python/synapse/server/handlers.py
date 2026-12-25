@@ -2379,7 +2379,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 raise ParameterError(
                     node_path, ", ".join(missing),
                     message=(f"Couldn't find {noun} on {node_path}: " + "; ".join(named)
-                             + (f". {more[0].upper()}{more[1:]}" if more else "")
+                             + (f"; {more}" if more else "")
                              + ". Nothing was written."))
             parms, values, owner = [], [], {}
             for (_name, ps, vs, _req), (given, _v) in zip(resolved, entries):
