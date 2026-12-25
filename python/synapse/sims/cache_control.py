@@ -601,8 +601,12 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     if not explicit and node.parm("enableversion").eval():
         version = int(node.parm("version").eval())
     if not node.parm("timedependent").eval():
-        # One file for every frame: judge it as the frame it was written at.
-        frames = _written_frame(node, version) or frames
+        # One file for every frame: judge it as the frame it was written at. An explicit path
+        # with $F in it still asks for another file on another frame.
+        wrote = _written_frame(node, version)
+        if wrote and (not explicit or node.parm("file").evalAsStringAtFrame(wrote[0])
+                      == node.parm("file").evalAsStringAtFrame(frames[0])):
+            frames = wrote
     if explicit:
         paths = [node.parm("file").evalAsStringAtFrame(f) for f in frames]
 
@@ -614,8 +618,8 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     out = None
     if not files(version):
         # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
-        # (a $HIPNAME path after Save As), say so before judging anything else.
-        out = _moved_cache(node, frames)
+        # (another version, or a $HIPNAME path after Save As), say so first.
+        out = _moved_cache(node, frames, version, hou)
     if out is None:
         out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
@@ -664,38 +668,63 @@ def check_each(node_paths, *, hou_module=None, clock=time.monotonic) -> Dict[str
     return _reply("checked", "\n".join(lines), caches=replies, not_checked=left or None)
 
 
-def _moved_cache(node, frames) -> Optional[Dict[str, Any]]:
-    """The node's path finds nothing, but SYNAPSE wrote a cache for it elsewhere: typically a
-    path built from $HIPNAME after the scene was saved under a new name."""
+def _own_files(rec, frames) -> list:
+    """The files of ``rec`` that are still in its folder, whatever they are called now."""
+    folder = rec.get("folder") or ""
+    stamps = [st for st in (rec.get("files") or {}).values() if st]
+    try:
+        names = [os.path.join(folder, n) for n in os.listdir(folder)] if stamps else []
+    except OSError:
+        names = []
+    own = [n for n in names if S._file_stamp(n) in stamps]
+    return own or list(_frames_on_disk(folder, frames=frames).values())
+
+
+def _moved_cache(node, frames, version, hou) -> Optional[Dict[str, Any]]:
+    """The node's path finds nothing, but SYNAPSE wrote a cache for it elsewhere: under another
+    version, or a path built from $HIPNAME before the scene was saved under a new name."""
     try:
         recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")]
     except Exception:  # noqa: BLE001
         _log.debug("cache_control: records unread", exc_info=True)
         return None
     for rec in reversed(recs):
-        found = _frames_on_disk(rec.get("folder") or "", frames=frames)
+        found = _own_files(rec, frames)
         if found:
-            raw = " ".join(node.parm(n).unexpandedString() for n in ("cachedir", "basename",
-                                                                         "basedir", "file")
-                           if node.parm(n) is not None)
-            if "HIPNAME" in raw:
-                try:
-                    name = node.parm("basename").evalAsString() if node.parm("basename") else ""
-                    now_dir = node.parm("cachedir").evalAsString() if node.parm("cachedir") else ""
-                except Exception:  # noqa: BLE001 -- the reply still says what moved
-                    _log.debug("cache_control: new path unread", exc_info=True)
-                    name, now_dir = "", ""
-                why = (" Its path uses $HIPNAME, and the scene was saved under a new name"
-                       + (f", so it now points at {now_dir}" if now_dir else "")
-                       + (f" (name {name})" if name and not now_dir else "") + ".")
-            else:
-                why = " The cache path changed since."
-            return {"state": "moved", "reasons": [why.strip()], "folder": rec["folder"],
-                    "says": f"Nothing at the path it points to now, but SYNAPSE's last cache for "
-                            f"it ({_version_said(rec)}{len(found)} files) is in "
-                            f"{rec['folder']}.{why} Nothing was changed; point the node there, "
-                            f"or cache it again under the new name."}
+            why, way = _why_moved(node, rec, found, version, hou)
+            return {"state": "moved", "reasons": [why], "folder": rec["folder"],
+                    "says": f"Nothing at the path it points to now, but a cache SYNAPSE wrote for "
+                            f"it ({_version_said(rec)}{len(found)} file{'' if len(found) == 1 else 's'}) "
+                            f"is in {rec['folder']}. {why} Nothing was changed; {way}."}
     return None
+
+
+def _why_moved(node, rec, found, version, hou) -> tuple:
+    """(the cause, what to do). A cause is named only when it is the one difference seen."""
+    def text(name, how="evalAsString"):
+        try:
+            return str(getattr(node.parm(name), how)())
+        except Exception:  # noqa: BLE001 -- a parameter this type lacks, or one not readable
+            _log.debug("cache_control: %s unread", name, exc_info=True)
+            return ""
+    then = rec.get("version")
+    here = text("file") if text("filemethod") == "explicit" else text("cachedir")
+    raw = " ".join(text(n, "unexpandedString") for n in ("cachedir", "basename", "basedir", "file"))
+    try:
+        scene = str(hou.text.expandString("$HIPNAME"))
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: scene name unread", exc_info=True)
+        scene = ""
+    if "HIPNAME" in raw and scene and not any(scene in p for p in (rec["folder"], *map(os.path.basename, found))):
+        return (f"Its path uses $HIPNAME, and the scene was saved under a new name, so it now points at {here}.",
+                "point the node there, or cache it again under the new name")
+    if version is not None and then is not None and version != then \
+            and os.path.dirname(here.rstrip("/\\")) == os.path.dirname(rec["folder"].rstrip("/\\")):
+        return f"The node is set to version {version} now.", f"set it back to version {then}, or cache it again"
+    if os.path.normcase(os.path.normpath(here or ".")) == os.path.normcase(os.path.normpath(rec["folder"] or ".")):
+        return "The node looks for other file names in that folder now.", "set the node back, or cache it again"
+    uses = " (its path uses $HIPNAME, the scene's name)" if "HIPNAME" in raw else ""
+    return f"The node now points at {here}{uses}.", "point the node there, or cache it again"
 
 
 def go_live(node_path: str, live: bool = True, *, hou_module=None) -> Dict[str, Any]:

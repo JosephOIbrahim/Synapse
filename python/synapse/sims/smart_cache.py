@@ -1756,6 +1756,10 @@ def _duration(seconds: float) -> str:
 # ------------------------------------------------------------------ state
 
 
+def _wrote(rec, frame) -> bool:
+    return bool(rec.get("frames")) and rec["frames"][0] <= frame <= rec["frames"][1]
+
+
 def _files(count: int) -> str:
     return "1 cache file is" if count == 1 else f"{count} cache files are"
 
@@ -1781,7 +1785,9 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                             f"{'it was' if len(on_disk) == 1 else 'they were'} made, so it can't "
                             f"tell whether {'it matches' if len(on_disk) == 1 else 'they match'}."}
         return {"state": "not_cached", "reasons": [], "says": "Not cached yet."}
-    rec = records[-1]
+    # Without versions every cache of the node lands in one folder: the newest one that has a
+    # frame the node asks for is the one it plays.
+    rec = next((r for r in reversed(records) if any(_wrote(r, f) for f in frames)), records[-1])
     if (rec.get("fingerprint") or {}).get("schema") != FINGERPRINT_SCHEMA \
             and not (rec.get("fingerprint") or {}).get("unread"):
         return {"state": "cant_tell", "reasons": ["recorded by an earlier SYNAPSE build"],
@@ -1802,8 +1808,7 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                         f"above it ({why})."}
     diff = compare(rec["fingerprint"], now)
     stamps = rec.get("files") or {}
-    span = [f for f in frames if rec["frames"][0] <= f <= rec["frames"][1]] \
-        if rec.get("frames") else []
+    span = [f for f in frames if _wrote(rec, f)]
     # A file counts only if this version wrote it: an old file left in an unversioned folder
     # by an earlier run is not this cache's frame.
     written = {int(f) for f in stamps} if "files" in rec else set(on_disk)
@@ -1836,7 +1841,7 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
         first, last = rec["frames"]
         wrote = f"frame {first}" if first == last else f"frames {first} to {last}"
         asks = f"frame {frames[0]}" if len(frames) == 1 else f"frames {frames[0]} to {frames[-1]}"
-        return {"state": "incomplete", "reasons": [], "missing": list(frames),
+        return {"state": "other_frames", "reasons": [], "missing": list(frames),
                 "says": f"Not usable here: SYNAPSE wrote {wrote}, and the node asks for {asks} "
                         f"now. Nothing upstream changed."}
     if rec.get("kind") == "precook":
@@ -1856,7 +1861,9 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
         ended = {"stopped": "was stopped", "failed": "failed"}.get(rec.get("ended"), "ended early")
         return {"state": "incomplete", "reasons": [], "missing": missing,
                 "says": f"Not usable as a whole: the cache {ended} and {len(missing)} of "
-                        f"{len(span)} frames were not written by it. Nothing upstream changed."
+                        f"{len(span)} frame{'' if len(span) == 1 else 's'} "
+                        f"{'was' if len(missing) == 1 else 'were'} not written by it. Nothing "
+                        f"upstream changed."
                 if missing else f"Not usable as a whole: the cache {ended}. Nothing upstream "
                                 f"changed."}
     return {"state": "up_to_date", "reasons": [],
