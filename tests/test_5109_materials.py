@@ -346,3 +346,43 @@ def test_a_ramp_that_took_its_point_count_is_not_a_mismatch(dress, many):
     assert out["mismatch"] is False and "went from 5 to 2" in str(out)
     parms["remap"].set = lambda *a, **k: None               # one that didn't take it still is
     assert _set(handlers, parm="remap", value=4)["mismatch"] is True
+
+
+@pytest.fixture
+def remap(dress, monkeypatch):
+    """As on a real node: the node's own layout lists the ramp too ("remap#pos")."""
+    def make(**kw):
+        handlers, parms, _ = dress(**kw)
+        parms["remap"] = Ramp("remap", (0.0, .2, .5, .8, 1.0))
+        parms["remap1pos"] = _P("remap1pos", 0.0)
+        node = handlers.hou.node("/stage/dress")
+        listed = node.parmTemplateGroup().entries()
+        node.parmTemplateGroup = lambda: SimpleNamespace(entries=lambda: (
+            Folder("remap", leaf("remap#pos"), leaf("remap#value")), *listed))
+        return handlers, parms
+    monkeypatch.setattr(Ramp, "multiParmStartOffset", lambda self: 1, raising=False)
+    return make
+
+
+@pytest.mark.parametrize("sent", [{"remap": 2}, {"remap": 2, "remap1pos": .5}])
+def test_a_listed_ramp_that_loses_points_is_told_and_not_refused(remap, sent):
+    handlers, _parms = remap()
+    out = _set(handlers, parms=sent) if len(sent) > 1 else _set(handlers, parm="remap", value=2)
+    assert "remap went from 5 to 2, which removed 3 of its entries." in str(out)
+
+
+def test_a_ramp_does_not_end_the_guard_of_the_list_after_it(remap):
+    handlers, parms = remap(held=4)
+    with pytest.raises(Exception, match="nummaterials is 4, and setting it to 2 would remove 2"):
+        _set(handlers, parms={"remap": 2, "nummaterials": 2, "primpattern1": "/set/a"})
+    assert parms["nummaterials"].eval() == 4 and _writes(parms).get("remap") is None
+
+
+def test_a_parameter_that_cannot_be_read_does_not_end_it_either(remap):
+    _handlers, parms = remap(held=4)
+    handlers = _handlers
+    parms["remap"].eval = lambda: 1 / 0
+    parms["remap"].multiParmStartOffset = lambda: 1 / 0
+    node = handlers.hou.node("/stage/dress")
+    lost = multiparm.cut(node, [parms["remap"], parms["nummaterials"]], [2, 2])
+    assert [(one["count"], one["had"], one["new"]) for one in lost] == [("nummaterials", 4, 2)]

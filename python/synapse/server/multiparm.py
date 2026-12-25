@@ -166,6 +166,30 @@ def _length(parm) -> int:
         return 0
 
 
+def _shortened(node, parm, value, lists, parms) -> Optional[Dict[str, Any]]:
+    """What ``cut`` tells of one parameter, or None when no list gets shorter."""
+    try:
+        new = max(0, int(float(value)))
+    except (TypeError, ValueError, OverflowError):
+        return None                 # not a number: the write itself refuses it
+    count, names = lists.get(parm.name(), (None, ()))
+    if count is None or hasattr(count.eval(), "keys"):      # a node's layout lists its ramps too
+        had = _length(parm)
+        return {"count": parm.name(), "had": had, "new": new, "gone": {}, "named": []} if new < had else None
+    had = held(count)
+    if new >= had:
+        return None
+    first = count.multiParmStartOffset()
+    gone = {}
+    for number in range(first + new, first + had):
+        for name in names:
+            if name.count("#") == 1:
+                gone.update(_values(node, name.replace("#", str(number))))
+    entry = re.compile("|".join(r"\d+".join(map(re.escape, n.split("#"))) + "[xyzwrgba]?" for n in names) or "(?!)")
+    return {"count": parm.name(), "had": had, "new": new, "gone": gone,
+            "named": [p.name() for p in parms if entry.fullmatch(p.name())]}
+
+
 def cut(node, parms, values) -> List[Dict[str, Any]]:
     """The lists this write would shorten: ``{"count", "had", "new", "named", "gone"}``.
     ``named`` are the call's own parameters that belong to the list; ``gone`` is what the
@@ -178,27 +202,13 @@ def cut(node, parms, values) -> List[Dict[str, Any]]:
             return out
         lists = {count.name(): (count, names) for count, names in _blocks(node, inner=True)}
         for parm, value in zip(parms, values):
-            count, names = lists.get(parm.name(), (None, ()))
-            had = held(count) if count is not None else _length(parm)
             try:
-                new = max(0, int(float(value)))
-            except (TypeError, ValueError, OverflowError):
-                continue            # not a number: the write itself refuses it
-            if new >= had:
+                lost = _shortened(node, parm, value, lists, parms)
+            except _ERRORS as exc:      # one that can't be read doesn't end the guard of the others
+                _log.debug("a shortened list not read: %s", exc)
                 continue
-            if count is None:
-                out.append({"count": parm.name(), "had": had, "new": new, "gone": {}, "named": []})
-                continue
-            first = count.multiParmStartOffset()
-            gone = {}
-            for number in range(first + new, first + had):
-                for name in names:
-                    if name.count("#") == 1:
-                        name = name.replace("#", str(number))
-                        gone.update(_values(node, name))
-            entry = re.compile("|".join(r"\d+".join(map(re.escape, n.split("#"))) + "[xyzwrgba]?" for n in names) or "(?!)")
-            out.append({"count": parm.name(), "had": had, "new": new, "gone": gone,
-                        "named": [p.name() for p in parms if entry.fullmatch(p.name())]})
+            if lost:
+                out.append(lost)
     except _ERRORS as exc:
         _log.debug("shortened lists not read: %s", exc)
     return out
