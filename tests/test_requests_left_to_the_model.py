@@ -20,11 +20,18 @@ RUNNING = World(PRIMS + NODES, "/stage", caches=("/obj/mpm/mpm_cache",), running
     "/obj/rock_geo needs normals", "add a mountain sop to /obj/rock_geo",
     "how would you light the chair", "talk me through lighting the chair", "help me understand the three point setup",
     "explain the difference between a light rig and a dome light", "wait, what will that do to my existing lights?",
-    "light the crate without a dome", "why did the last cache take so long", "is the cache still up to date",
+    "light the crate without a dome", "why did the last cache take so long",
     "cache mpm_cache then start the render", "new cam 35mm and karma xpu settings", "add lights and a camera",
 ])
 def test_the_model_gets_it(line):
     assert reader.read(line, SCENE).route == reader.PASS, reader.read(line, SCENE)
+
+
+def test_whether_a_cache_is_up_to_date_is_not_its_progress():
+    """It was the model's until SYNAPSE could check it. It never means "how far is it"."""
+    for scene in (SCENE, RUNNING):
+        got = reader.read("is the cache still up to date", scene)
+        assert (got.action, got.values["nodes"]) == ("cache_check", ("/obj/mpm/mpm_cache",))
 
 
 def test_a_stop_at_a_frame_is_not_a_stop_now():
