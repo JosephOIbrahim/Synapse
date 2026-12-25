@@ -336,6 +336,18 @@ def split_scene(system):
     return rest, "; ".join(lines)
 
 
+def with_scene_line(system, line):
+    """``system`` with one more line at the end of its scene block; unchanged without a block."""
+    if not line or not isinstance(system, str) or _SCENE_HEADING not in system:
+        return system
+    body = system.index(_SCENE_HEADING) + len(_SCENE_HEADING)
+    while system.startswith("\n", body):
+        body += 1
+    end = system.find("\n\n", body)
+    end = len(system.rstrip("\n")) if end < 0 else end
+    return "%s\n- %s%s" % (system[:end], line, system[end:])
+
+
 def reset():
     """Forget every record (tests)."""
     with _lock:
