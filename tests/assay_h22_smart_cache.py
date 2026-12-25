@@ -309,15 +309,22 @@ def main():
         it = new("forecast against actual: the pre-cook's forecast, the real totals, per-frame times")
         full = next((r for r in reversed(S.read_records(cache)) if r["kind"] == "cache"
                      and r["version"] == pre["version"]), None)
-        fc = S.forecast(pre["actual"]["frames"], frames)
-        # the full cache wrote only the frames after the pre-cook, so the real totals are both
+        fc = S.forecast(pre["actual"]["frames"], frames, restart=True)
+        # The full cache's record already holds the kept pre-cook frames (run 5: 48 frames,
+        # 1-3 first), so its totals are the real ones. Add the pre-cook only if they aren't.
         pa = pre["actual"]
-        actual_t = full and (full["actual"]["total_seconds"] or 0) + (pa["total_seconds"] or 0)
-        actual_b = full and (full["actual"]["total_bytes"] or 0) + (pa["total_bytes"] or 0)
+        kept = full and {m["frame"] for m in pa["frames"]} <= \
+            {m["frame"] for m in full["actual"]["frames"]}
+        actual_t = full and ((full["actual"]["total_seconds"] or 0)
+                             + (0 if kept else (pa["total_seconds"] or 0)))
+        actual_b = full and ((full["actual"]["total_bytes"] or 0)
+                             + (0 if kept else (pa["total_bytes"] or 0)))
         detail = {"forecast": {k: fc.get(k) for k in ("time_low", "time_high", "disk_low",
-                                                        "disk_high", "why")},
+                                                        "disk_high", "restart_seconds", "why")},
                   "actual_seconds": actual_t, "actual_bytes": actual_b,
-                  "per_frame": full and pa["frames"] + full["actual"]["frames"]}
+                  "pre_cook_frames_in_the_cache_record": kept,
+                  "per_frame": full and (full["actual"]["frames"] if kept
+                                         else pa["frames"] + full["actual"]["frames"])}
         if actual_b and fc["disk_low"]:
             detail["disk_low_error"] = (fc["disk_low"] - actual_b) / actual_b
         if actual_t and fc["time_low"]:
