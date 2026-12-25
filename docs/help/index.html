@@ -184,7 +184,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="id">
     <span class="ring" aria-hidden="true"></span>
     <span class="word">SYNAPSE</span>
-    <span class="ver"><span>Help</span><span>v5.108.0</span><span>Houdini 22.0.508 and 22.0.429</span></span>
+    <span class="ver"><span>Help</span><span>v5.109.0</span><span>Houdini 22.0.508 and 22.0.429</span></span>
   </div>
   <nav class="doors" id="doors" aria-label="Help sections">
     <a href="#start" aria-current="true">Start</a>
@@ -272,18 +272,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
 
   <div class="row" id="new">
-    <div><h4>New in 5.107 and 5.108</h4><p class="where">If you used an earlier version</p></div>
+    <div><h4>New in 5.108 and 5.109</h4><p class="where">If you used an earlier version</p></div>
     <div><ul class="more">
-      <li><a href="#type">Type what a button does</a></li>
-      <li><a href="#t-report">Scene report</a></li>
-      <li><a href="#t-shader">Shader repair</a></li>
-      <li><a href="#t-subnet">Put nodes in a subnet</a></li>
+      <li><a href="#notes">Values that weren't set are named</a></li>
+      <li><a href="#shot">What the shot holds, after a Solaris change</a></li>
+      <li><a href="#c-flow">Flow with smooth wires and fewer crossings</a></li>
+      <li><a href="#two">Two Houdinis on one scene</a></li>
+      <li><a href="#t-setups">Solaris setups, on from the start</a></li>
       <li><a href="#t-sim">Two small simulations</a></li>
-      <li><a href="#t-cache">Simulation caches</a></li>
-      <li><a href="#reads">Reads at any depth</a></li>
       <li><a href="#held">Saved decisions are protected</a></li>
-      <li><a href="#t-setups">Solaris setups, now on from the start</a></li>
-      <li><a href="#t-sight">Picture check, off at first</a></li>
+      <li><a href="#type">Type what a button does</a></li>
     </ul></div>
   </div>
 
@@ -345,8 +343,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <dl class="terms">
         <dt><span class="says">Check:</span></dt>
         <dd>The reply says something was done, and SYNAPSE found nothing that did it. Or it names a menu
-        entry, and the node is on another one. It also stands under a reply that leaves out a warning, and
-        when new nodes are not connected to the node on display.</dd>
+        entry, and the node is on another one. It also names a value you typed that the scene does not have,
+        a step that failed, a warning the reply left out, and new nodes that are not connected to the node
+        on display.</dd>
         <dt><span class="says">no edit ran in this request</span></dt>
         <dd>The model talks as if it worked on the scene. Nothing in the scene changed.</dd>
         <dt><span class="says">The model's reply was left out:</span></dt>
@@ -363,7 +362,27 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <dd>You asked for a picture. The model can build the scene, and you start the render yourself.</dd>
       </dl>
       <p class="note">Trust the scene and these lines, not the word &ldquo;done&rdquo;. No line is not proof:
-      the check can miss a claim.</p>
+      the check can miss a claim. Values are compared only when you give the exact setting and word the
+      request plainly.</p>
+      <p class="note">The lines are saved with the chat, so they are there when you open it again.</p>
+    </div>
+  </div>
+
+  <div class="row" id="shot">
+    <div><h4>What the shot holds</h4><p class="where">After a change in Solaris</p></div>
+    <div>
+      <p>Under <span class="says">In the scene when this finished</span>, SYNAPSE lists the shot as it is now:</p>
+      <ul>
+        <li>which objects have a material, and which have none</li>
+        <li>what the camera sees, and what is out of view or cut by clipping</li>
+        <li>where each light points</li>
+        <li>which objects are shown by a box, a proxy or a payload that is not loaded</li>
+      </ul>
+      <p>It reads the scene, not a picture. These are facts, not faults: an object out of view may be what
+      you want. It does not notice one object hiding another.</p>
+      <p>It is left out while Houdini is on manual update. If reading takes more than a second twice, it
+      stops until you restart Houdini. The model is not told. To turn it off, set
+      <code>SYNAPSE_SHOT_FACTS=0</code> in Houdini&rsquo;s environment.</p>
     </div>
   </div>
 
@@ -453,6 +472,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       feeding what it fed.</p>
       <p>The hold follows a node you rename, if the decision was saved in 5.108.0 or later. The decision has
       to name the node or the value, and one saved before 5.107.0 holds nothing.</p>
+    </div>
+  </div>
+
+  <div class="row" id="two">
+    <div><h4>Two Houdinis, one scene</h4><p class="where">Both need 5.109.0 or later</p></div>
+    <div>
+      <p>They take turns saving the scene's chat and memory, so one does not write over the other.</p>
+      <p>The scene keeps one chat. The other one is kept beside it, as a file whose name starts with
+      <code>conversation.other-</code>. The panel cannot open that file yet.</p>
+      <p>If a chat could not be saved or read, the panel says so.</p>
     </div>
   </div>
 

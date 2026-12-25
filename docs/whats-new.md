@@ -4,6 +4,22 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.109.0
+
+**SYNAPSE says what a reply left out, and what your shot holds.** There is nothing to turn on.
+
+- **Values that weren't set:** if you type an exact setting and the scene doesn't have it, a "Check:" line says so. Every failed step is named too.
+- **The shot:** after a change in Solaris, the receipt says which objects have a material, what the camera sees, where the lights point and what is only a stand-in.
+- **Materials:** one request can fill in a Material Library's list and wire inputs by name.
+- **Flow:** fewer crossed wires, and Houdini's smooth wires in the whole network. Type `straight wires` to go back.
+- **Chats:** a reopened chat keeps its "Check:" lines, stops and errors. A held change says it waits for you.
+- **Typed requests:** a setup's card names every value it couldn't use. "Light this" asks which one.
+- **Two Houdinis:** they take turns saving a scene's chat and memory, so one no longer writes over the other.
+
+**Limits.** Values are compared only when every word of the request is plain, so no line is not proof. In a set of 71 false replies, 20 still got no line. Both Houdinis need 5.109.0 to take turns.
+
+[Full notes and limits](releases/v5.109.0.md).
+
 ## 5.108.0
 
 **"Done" is held back until something was done.** The Solaris setups and the tidy step are now on from the first start.
@@ -19,6 +35,8 @@ Newest first. Each block is the short version. The linked note has the detail an
 - **Also:** each saved reply keeps the name of the model that wrote it, and a scene read no longer adds a step to Undo.
 
 **Limits.** With one local model, 25 of 30 requests changed the scene after earlier chat, and 28 of 30 in a new one. No reply claimed a change that wasn't made, in one run of 60. Wrong words can stay above a "Check:" line, and a reopened chat doesn't show those lines.
+
+[Full notes and limits](releases/v5.108.0.md).
 
 ## 5.107.0
 

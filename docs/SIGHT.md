@@ -81,8 +81,8 @@ Comparing says what changed. These checks say whether a picture is any good to l
 ## The shot, read from the scene
 
 After a change in Solaris, by the model or typed, the receipt says what the scene now
-holds. It reads the USD stage on display, so it needs no picture, no OpenCV and no
-switch: `sight/live.py` finds the stage, `sight/shot.py` reads it, `words.shot_lines`
+holds. It reads the USD stage on display, so it needs no picture and no OpenCV, and it is
+on from the start. `SYNAPSE_SHOT_FACTS=0` turns it off. `sight/live.py` finds the stage, `sight/shot.py` reads it, `words.shot_lines`
 writes it.
 
 - Every object: with a material, without one, or with one that has no shader.
@@ -95,8 +95,9 @@ These are facts, not faults: an object out of view may be meant. One short line 
 stands under the turn's count of changes. The model is not told.
 
 It is not read while Houdini is on manual update, or when the displayed node has an
-error. One read stops after 2 seconds and then says it could not tell; after two reads
-over a second it stops for the session. Whether one object hides another is not looked at.
+error. Reading the facts stops after 2 seconds and then says it could not tell. Asking
+Houdini for the stage can make it cook, and that has no limit, but it counts: after two
+reads over a second in all, it stops for the session. Whether one object hides another is not looked at.
 
 ## A run of frames
 

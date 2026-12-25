@@ -2,7 +2,7 @@
 
 [Back to README](../../README.md) · [First session](quickstart.md)
 
-**You need Windows x64 with Houdini 22.0.508 or 22.0.429.** These are the validation targets for 5.108.0, using Houdini's bundled Python 3.13.
+**You need Windows x64 with Houdini 22.0.508 or 22.0.429.** These are the validation targets for 5.109.0, using Houdini's bundled Python 3.13.
 
 Houdini 22.0.400 is retired. Its last tested version is 5.105.8.
 
@@ -16,19 +16,19 @@ Houdini 22.0.400 is retired. Its last tested version is 5.105.8.
 
 **1. Download**
 
-Get **[Windows Setup v5.108.0](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.108.0/SYNAPSE-5.108.0-Setup.exe)**.
+Get **[Windows Setup v5.109.0](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.109.0/SYNAPSE-5.109.0-Setup.exe)**.
 
 **2. Check the file**
 
-Setup is unsigned, so Windows may show an unknown publisher. Compare the installer's SHA-256 with the one in that same release's [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.108.0/SHA256SUMS.txt).
+Setup is unsigned, so Windows may show an unknown publisher. Compare the installer's SHA-256 with the one in that same release's [SHA-256 checksums](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.109.0/SHA256SUMS.txt).
 
 In the folder you saved Setup to, open PowerShell and run:
 
 ```powershell
-Get-FileHash -LiteralPath ".\SYNAPSE-5.108.0-Setup.exe"
+Get-FileHash -LiteralPath ".\SYNAPSE-5.109.0-Setup.exe"
 ```
 
-If your browser saved it under another name, such as `SYNAPSE-5.108.0-Setup (1).exe`, use that name.
+If your browser saved it under another name, such as `SYNAPSE-5.109.0-Setup (1).exe`, use that name.
 
 **Stop if you cannot verify it.**
 
@@ -68,7 +68,7 @@ flowchart LR
 
 <br>
 
-Setup packages the v5.108.0 source and the pinned Moneta 1.3.0 Python backend. It includes the panel as of v5.108.0 with `/spatial`, the Render footer row and the scene-reading Scatter recipe.
+Setup packages the v5.109.0 source and the pinned Moneta 1.3.0 Python backend. It includes the panel as of v5.109.0 with `/spatial`, the Render footer row and the scene-reading Scatter recipe.
 
 It includes the required Python dependencies and the separately licensed Moneta bundle. It needs no terminal, Git or system Python. Model credentials and optional external services are separate.
 
@@ -109,13 +109,13 @@ Explicit OFF and existing default-OFF registrations remain OFF. An existing ON s
 
 <br>
 
-Setup refuses direct downgrades. To go back to 5.107.0, uninstall 5.108.0, then install the verified 5.107.0 package. See the [release limits](../releases/v5.108.0.md#limits).
+Setup refuses direct downgrades. To go back to 5.108.0, uninstall 5.109.0, then install the verified 5.108.0 package. See the [release limits](../releases/v5.109.0.md#limits).
 
-**Read the downloaded installer's own validation record.** The [5.108.0 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.108.0/installer-verification.json) covers that installer only.
+**Read the downloaded installer's own validation record.** The [5.109.0 verification asset](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.109.0/installer-verification.json) covers that installer only.
 
 Extraction and isolated execution of its embedded maintenance engine are distinct from the interactive Windows wizard, registry/shortcut integration and clean-machine qualification.
 
-[Release notes and validation limits](../releases/v5.108.0.md)
+[Release notes and validation limits](../releases/v5.109.0.md)
 
 </details>
 
@@ -133,14 +133,14 @@ Python does not replace Houdini's own runtime.
 ### 1. Keep a copy of the repository
 
 Check out the
-[v5.108.0 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.108.0) into a
+[v5.109.0 tag](https://github.com/JosephOIbrahim/Synapse/tree/v5.109.0) into a
 permanent folder. Open a terminal in
 the folder containing `install.py`.
 
 If you use Git instead:
 
 ```shell
-git clone --branch v5.108.0 https://github.com/JosephOIbrahim/Synapse.git
+git clone --branch v5.109.0 https://github.com/JosephOIbrahim/Synapse.git
 cd Synapse
 ```
 

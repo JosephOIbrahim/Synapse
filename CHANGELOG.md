@@ -2,6 +2,25 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.109.0 - It tells you what it left out
+
+Evidence and limits: [docs/releases/v5.109.0.md](docs/releases/v5.109.0.md).
+
+- **Replies.** A "Check:" line names each value you typed that the scene doesn't have, and every failed step when
+  several fail. A reopened chat keeps its lines. A held change says it waits for an answer.
+- **The shot.** After a Solaris change, the receipt says what the scene holds: objects and materials, what the
+  camera sees, where the lights point, and what a stand-in shows. It is read from the USD stage, with no picture.
+  `SYNAPSE_SHOT_FACTS=0` turns it off.
+- **Building.** A numbered list gets the entries a request needs, so one request can finish a material. Wires go to an
+  input by name. A call that shortens a list while it changes entries in it is refused. A call that adds something isn't sent again in the same request after its answer was lost.
+- **Flow.** Fewer crossed wires, Houdini's smooth wires, merges in steps left to right, and a yellow note that
+  stays off your nodes. "Smooth wires" and "straight wires" can be typed.
+- **Requests.** A setup's card names the values it couldn't use. Minus signs, frames, shot numbers and distances
+  are no longer lenses or counts. Two jobs in one line go to the model.
+- **Two Houdinis.** Chats, memory, decisions, scene notes and the memory key are saved in turns.
+- **Errors.** About 40 messages say what went wrong, whether the scene changed, and what to do.
+- **Not in the panel yet.** Checks on one picture, and comparing or searching a run of frames.
+
 ## v5.108.0 - "Done" means it happened
 
 Evidence and limits: [docs/releases/v5.108.0.md](docs/releases/v5.108.0.md).
