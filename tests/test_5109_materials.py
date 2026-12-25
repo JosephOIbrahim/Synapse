@@ -180,6 +180,36 @@ def test_a_count_is_never_lowered_or_raised_without_end(dress):
     assert multiparm.room(node, [("nummaterials", 5000), ("primpattern4", "/a")]) == []
 
 
+def test_a_shorter_list_is_refused_while_the_call_names_its_entries(dress):
+    handlers, parms, _groups = dress(held=4)
+    for more in ({"matspecpath2": "/m/gold"}, {"primpattern1": "/a", "primpattern4": "/d"}):
+        with pytest.raises(Exception) as err:
+            _set(handlers, parms={"nummaterials": 2, **more})
+        assert "would remove 2 of its entries" in str(err.value) and "Nothing was written" in str(err.value)
+    assert parms["nummaterials"].eval() == 4 and not _writes(parms).get("matspecpath2")
+    _set(handlers, parms={"nummaterials": 4, "matspecpath2": "/m/gold"})       # the same count is no cut
+    assert _writes(parms)["matspecpath2"] == ["/m/gold"]
+
+
+@pytest.mark.parametrize("call", [{"parm": "nummaterials", "value": 2}, {"parms": {"nummaterials": "2", "purpose": "x"}}])
+def test_a_shorter_list_on_its_own_says_what_went(dress, call):
+    handlers, parms, _groups = dress(held=4)
+    parms["matspecpath3"].eval = lambda: "/m/oak"
+    out = _set(handlers, **call)
+    assert parms["nummaterials"].eval() == 2
+    assert out["warning"] == ("nummaterials went from 4 to 2, which removed 2 of its entries: matspecpath3 was /m/oak.")
+
+
+def test_entries_of_a_list_inside_the_shorter_one_count_as_named(dress):
+    handlers, parms, _groups = dress(held=3)
+    node = handlers.hou.node("/stage/dress")
+    node.parmTemplateGroup = lambda: SimpleNamespace(entries=lambda: (
+        Folder("nummaterials", leaf("primpattern#"), Folder("numvalues#", leaf("value#_#"))),))
+    parms["value3_1"] = _P("value3_1", 1)
+    assert multiparm.cut(node, [parms["nummaterials"], parms["value3_1"]], [1, 5])[0]["named"] == ["value3_1"]
+    assert multiparm.cut(node, [parms["nummaterials"]], ["later"]) == []
+
+
 # -- wires ---------------------------------------------------------------------------------
 
 def shader(path, inputs=(), outputs=(), category="Vop"):

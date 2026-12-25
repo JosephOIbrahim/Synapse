@@ -10,7 +10,8 @@ may name the new entries: the count is raised first, in the same undo step, when
   could be a slip, so nothing is written).
 
 If anything after that fails, the count goes back, so a refused call still changes nothing.
-The count is never lowered here. Lists inside lists ("values1_2") are left alone.
+The count is never lowered here, and ``cut`` finds a call that would: Houdini drops the
+entries past the new count without a word. Lists inside lists ("values1_2") are left alone.
 """
 from __future__ import annotations
 
@@ -22,11 +23,14 @@ _log = logging.getLogger(__name__)
 
 #: A call can't add more entries than this; past it the number is more likely a slip.
 MOST_NEW = 64
+#: Values of removed entries a receipt names.
+MOST_SAID = 12
 _ERRORS = (RuntimeError, AttributeError, TypeError, ValueError, LookupError)
 
 
-def _blocks(node) -> List[Tuple[Any, List[str]]]:
-    """``[(count parm, ["primpattern#", ...])]`` for each list on the node."""
+def _blocks(node, inner=False) -> List[Tuple[Any, List[str]]]:
+    """``[(count parm, ["primpattern#", ...])]`` for each list on the node. With *inner*,
+    also the names in lists inside it ("value#_#")."""
     out: List[Tuple[Any, List[str]]] = []
 
     def names(templates) -> Iterable[str]:
@@ -41,7 +45,7 @@ def _blocks(node) -> List[Tuple[Any, List[str]]]:
                 continue
             count = node.parm(template.name())
             if count is not None and count.isMultiParmParent() is True:
-                out.append((count, [n for n in names(template.parmTemplates()) if n.count("#") == 1]))
+                out.append((count, [n for n in names(template.parmTemplates()) if n.count("#") == 1 or inner and "#" in n]))
             else:
                 walk(template.parmTemplates())
     walk(node.parmTemplateGroup().entries())
@@ -133,6 +137,55 @@ def hint(node, names: Iterable[str]) -> str:
     except _ERRORS as exc:
         _log.debug("numbered parameters not read: %s", exc)
         return ""
+
+
+def cut(node, parms, values) -> List[Dict[str, Any]]:
+    """The lists this write would shorten: ``{"count", "had", "new", "named", "gone"}``.
+    ``named`` are the call's own parameters that belong to the list; ``gone`` is what the
+    removed entries hold now, ``{name: value}``, blank ones left out."""
+    out = []
+    try:
+        lists = {count.name(): (count, names) for count, names in _blocks(node, inner=True)}
+        for parm, value in zip(parms, values):
+            count, names = lists.get(parm.name(), (None, ()))
+            had = held(count) if count is not None else 0
+            try:
+                new = max(0, int(float(value)))
+            except (TypeError, ValueError, OverflowError):
+                continue            # not a number: the write itself refuses it
+            if new >= had:
+                continue
+            first = count.multiParmStartOffset()
+            gone = {}
+            for number in range(first + new, first + had):
+                for name in names:
+                    if name.count("#") == 1:
+                        name = name.replace("#", str(number))
+                        parts = [node.parm(name)] if node.parm(name) is not None else node.parmTuple(name) or ()
+                        gone.update({p.name(): p.eval() for p in parts if p.eval() not in ("", None)})
+            entry = re.compile("|".join(r"\d+".join(map(re.escape, n.split("#"))) + "[xyzwrgba]?" for n in names) or "(?!)")
+            out.append({"count": parm.name(), "had": had, "new": new, "gone": gone,
+                        "named": [p.name() for p in parms if entry.fullmatch(p.name())]})
+    except _ERRORS as exc:
+        _log.debug("shortened lists not read: %s", exc)
+    return out
+
+
+def cut_refusal(lost) -> str:
+    """Why a call that shortens a list and names entries in it is refused."""
+    return ("%s is %d, and setting it to %d would remove %d of its entries. To change %s, leave %s out. "
+            "To remove entries, send %s on its own." % (
+                lost["count"], lost["had"], lost["new"], lost["had"] - lost["new"],
+                ", ".join(lost["named"][:4]), lost["count"], lost["count"]))
+
+
+def cut_note(lost) -> str:
+    """What a shorter list no longer holds, for the receipt."""
+    gone = ["%s was %s" % item for item in lost["gone"].items()]
+    return "%s went from %d to %d, which removed %d of its entries%s." % (
+        lost["count"], lost["had"], lost["new"], lost["had"] - lost["new"],
+        ": " + ", ".join(gone[:MOST_SAID]) + (", and %d more" % (len(gone) - MOST_SAID) if len(gone) > MOST_SAID else "")
+        if gone else "")
 
 
 def put_back(raised: List[Tuple[Any, int]]) -> None:

@@ -2170,12 +2170,15 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                                 queued=queued, expect=expect)
                         return {"node": node_path, "parm": parm_name,
                                 **applied, **undo_receipt("synapse_set_parm")}
+                shorter = multiparm.cut(node, [parm], [value])
                 with hou.undos.group("synapse_set_parm"):
                     applied = parm_write.write(
                         node, [parm], [value], mode, request=request_context,
                         frame=frame, queued=queued, expect=expect)
                 result = {"node": node_path, "parm": parm_name,
                           **applied, **undo_receipt("synapse_set_parm")}
+                if shorter:
+                    result["warning"] = " ".join(map(multiparm.cut_note, shorter))
                 # Lighting Law: soft warning when intensity > 1.0 on light nodes
                 if ("intensity" in parm_name.lower()
                         and isinstance(value, (int, float)) and value > 1.0):
@@ -2396,11 +2399,15 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     owner[key] = given
                 parms += ps
                 values += vs
+            shorter = multiparm.cut(node, parms, values)
+            for lost in shorter:
+                if lost["named"]:
+                    raise refuse(multiparm.cut_refusal(lost), "parm.list_shortened")
             request_context["parm"] = [r[0] for r in resolved]
             with hou.undos.group("synapse_set_parm"):
                 applied = parm_write.write(node, parms, values, mode, request=request_context,
                                            frame=frame)
-            return resolved, applied
+            return resolved, applied, shorter
 
         def _on_main():
             request_context["observed_session"] = getattr(self, "_session_id", None)
@@ -2420,7 +2427,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         before = multiparm.held(count)
                         parm_write.write(node, [count], [new], request=request_context)
                         raised.append((count, before))
-                    resolved, applied = _write(node)
+                    resolved, applied, shorter = _write(node)
                 except Exception:
                     multiparm.put_back(raised)
                     raise
@@ -2429,6 +2436,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             result = {"node": node_path, "parm": [r[0] for r in resolved],
                       "parms": {r[0]: v for r, (_n, v) in zip(resolved, entries)},
                       **applied, **undo_receipt("synapse_set_parm")}
+            if shorter:
+                result["warning"] = " ".join(map(multiparm.cut_note, shorter))
             notes = [(req, name) for name, _p, _v, req in resolved if req]
             if notes:
                 from ..core.parm_repair import resolution_note
@@ -2438,7 +2447,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 if ("intensity" in name.lower() and isinstance(value, (int, float))
                         and not isinstance(value, bool) and value > 1.0):
                     try:
-                        if "light" in node.type().name().lower():
+                        if "light" in node.type().name().lower() and not shorter:
                             result["warning"] = (
                                 "Intensity is usually 1.0 — consider using "
                                 "exposure for brightness control (Lighting Law)")
