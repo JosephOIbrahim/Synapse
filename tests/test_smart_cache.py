@@ -556,3 +556,13 @@ def test_the_high_end_holds_a_noisy_growing_sim():
     for k in (24, 48, 72):
         fc = S.forecast(rows[:k], list(range(1, 97)))
         assert fc["time_low"] <= actual <= fc["time_high"], k
+
+
+def test_a_cache_without_a_version_is_not_called_version_none(g, tmp_path):
+    folder, frames = str(tmp_path / "plain"), list(range(1, 25))
+    _files(folder, frames)
+    rec = S.new_record("cache", g.cache.path(), None, folder, frames, fp(g))
+    rec["ended"] = "complete"
+    S.write_record(g.cache, rec)
+    out = S.state(g.cache, g, folder_files=lambda v: C._frames_on_disk(folder), current_version=None, frames=frames)
+    assert out["state"] == "up_to_date" and "None" not in out["says"] and "since it was written" in out["says"]

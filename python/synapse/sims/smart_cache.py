@@ -1825,6 +1825,13 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                 "says": f"Only the pre-cook is written ({len(span)} of {len(frames)} frames). "
                         f"Nothing upstream changed since, so a full cache can keep those frames."}
     if missing or rec.get("ended") not in ("complete", None):
+        if rec.get("ended") in ("complete", None):          # it did finish: files went, or are not its own
+            gone = len([f for f in missing if f not in on_disk])
+            why = [f"{gone} of {len(span)} frames are not on disk any more"] if gone else []
+            if len(missing) > gone:
+                why.append(f"{len(missing) - gone} of {len(span)} frames were not written by it")
+            return {"state": "incomplete", "reasons": [], "missing": missing,
+                    "says": f"Not usable as a whole: {' and '.join(why)}. Nothing upstream changed."}
         ended = {"stopped": "was stopped", "failed": "failed"}.get(rec.get("ended"), "ended early")
         return {"state": "incomplete", "reasons": [], "missing": missing,
                 "says": f"Not usable as a whole: the cache {ended} and {len(missing)} of "
@@ -1832,8 +1839,9 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                 if missing else f"Not usable as a whole: the cache {ended}. Nothing upstream "
                                 f"changed."}
     return {"state": "up_to_date", "reasons": [],
-            "says": f"Up to date: nothing that feeds it changed since version {current_version} "
-                    f"was written."}
+            "says": f"Up to date: nothing that feeds it changed since "
+                    + (f"version {current_version}" if current_version is not None else "it")
+                    + " was written."}
 
 
 # ------------------------------------------------------------------ the machine, for the record

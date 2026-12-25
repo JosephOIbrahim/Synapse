@@ -28,6 +28,7 @@ def asked(line, world):
     "can you check whether the cache is out of date?", "please tell me if the cache is still up to date",
     "cache up to date?", "are my caches up to date?", "are all the caches up to date?", "are any of my caches stale?",
     "which caches are out of date?", "which of the caches are stale?", "is the cache up to date with the scene?",
+    "is the cache current?", "is my cache uptodate?", "is the cache upto date?",
 ])
 def test_each_plain_wording_checks_every_cache_when_none_is_named(line):
     assert asked(line, SOLO) == (ONE,)
@@ -37,6 +38,7 @@ def test_each_plain_wording_checks_every_cache_when_none_is_named(line):
 @pytest.mark.parametrize("line, nodes", [
     ("is pebbles up to date?", (TWO,)), ("is the Pebbles cache stale?", (TWO,)),
     ("is /obj/water/filecache1 up to date?", (THREE,)), ("is the cache on /obj/sand/Pebbles still valid?", (TWO,)),
+    ("is the cache for pebbles up to date?", (TWO,)),
     ("is filecache1 out of date?", (ONE, THREE)),              # two have that name: both, never one of them
     ("/obj/sand/filecache1 up to date?", (ONE,)), ("does Pebbles still match the scene?", (TWO,)),
 ])
@@ -50,6 +52,9 @@ def test_this_cache_is_the_selected_one_and_the_cache_is_not():
     assert asked("is the selected cache stale?", picked) == (TWO,)
     assert asked("is the cache up to date?", picked) == (ONE, TWO, THREE)
     assert asked("is this cache up to date?", MANY) == (ONE, TWO, THREE)
+    assert asked("is that cache up to date?", picked) == (ONE, TWO, THREE)      # "that" may be one just talked about
+    for world in (SOLO, MANY, replace(MANY, selection=("/obj/sand/grid1",))):
+        assert asked("is the selected cache up to date?", world) is None
 
 
 @pytest.mark.parametrize("line", [
@@ -63,6 +68,7 @@ def test_this_cache_is_the_selected_one_and_the_cache_is_not():
     "is the cache up to date for frame 40?", "is the cache not up to date?", "are pebbles and filecache1 up to date?",
     "he asked \"is the cache up to date?\"", "don't check if the cache is up to date", "is the cache good?",
     "does the cache match the scene scale?", "what does up to date mean?", "was the cache up to date yesterday?",
+    "let me know if the cache is out of date",
 ])
 @pytest.mark.parametrize("world", [SOLO, MANY])
 def test_a_line_that_only_looks_like_it_is_not_answered(line, world):
@@ -76,7 +82,8 @@ def test_no_cache_in_the_scene_goes_to_the_model():
 def test_a_scene_not_read_whole_is_said():
     got = reader.read("is the cache up to date?", replace(MANY, read=False))
     assert got.route == reader.ACT and got.values["partly"] is True
-    assert "partly" not in reader.read("is pebbles up to date?", replace(MANY, read=False)).values
+    assert reader.read("is pebbles up to date?", replace(MANY, read=False)).values["partly"] is True
+    assert "partly" not in reader.read("is /obj/sand/Pebbles up to date?", replace(MANY, read=False)).values
 
 
 # -- the reply -------------------------------------------------------------------------------
