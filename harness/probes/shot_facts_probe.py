@@ -81,7 +81,7 @@ def in_houdini():
         last.parm("python").set("CASE = %r\n%s" % (case, BASE))
         last.setDisplayFlag(True)
         started = time.perf_counter()
-        got = live._read(hou, (last.path(),))
+        got = live._read(hou, (last.path(),), "")
         took = 1000 * (time.perf_counter() - started)
         try:
             ok = got is not None and not got.why and bool(right(got))
@@ -93,10 +93,10 @@ def in_houdini():
         if not ok:
             print("     what was read: %r" % (got,))
     # A change outside Solaris is not read, and neither is anything in manual update.
-    outside = live._read(hou, ("/obj",)) is None
+    outside = live._read(hou, ("/obj",), "") is None
     was = hou.updateModeSetting()
     hou.setUpdateMode(hou.updateMode.Manual)
-    held = live._read(hou, ("/stage",))
+    held = live._read(hou, ("/stage",), "")
     hou.setUpdateMode(was)
     manual = held is not None and held.why == live.MANUAL
     print(("PASS" if outside else "FAIL") + " outside Solaris\n" + ("PASS" if manual else "FAIL") + " manual update")
@@ -127,7 +127,7 @@ def main():
         if args.frame is not None:
             hou.setFrame(args.frame)
         started = time.perf_counter()
-        told(live._read(hou, ("/stage",)), 1000 * (time.perf_counter() - started))
+        told(live._read(hou, ("/stage",), ""), 1000 * (time.perf_counter() - started))
         return 0
     return in_houdini()
 
