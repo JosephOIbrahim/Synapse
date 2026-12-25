@@ -169,10 +169,10 @@ def shot_headline(shot) -> str:
         says += ["%d cut by clipping" % (cut - gone)] if cut > gone else []
         says += ["%d maybe cut by clipping" % maybe] if maybe else []
     else:
-        says.append("no camera" if not shot.cameras else "camera missing" if shot.lost_camera else "no camera chosen")
+        says.append(("no camera loaded" if _unloaded(shot) else "no camera") if not shot.cameras else "camera missing" if shot.lost_camera else "no camera chosen")
     astray = sum(l.misses and not l.off for l in shot.lights)
     off = sum(l.off for l in shot.lights)
-    says += ["lights only inside copies" if shot.copied_lights else "no light"] if not shot.lights else ["%s off" % _count(off, "light")] if off else []
+    says += ["lights only inside copies" if shot.copied_lights else "no light loaded" if _unloaded(shot) else "no light"] if not shot.lights else ["%s off" % _count(off, "light")] if off else []
     says += ["%s facing away" % _count(astray, "light")] if astray else []
     says += ["%s" % _count(len(shot.stand_ins), "stand-in")] if shot.stand_ins else []
     left = _unchecked(shot)
@@ -207,15 +207,22 @@ def _unchecked(shot) -> int:
     return len({path for path, _ in shot.stand_ins} - seen)
 
 
+def _unloaded(shot, path="") -> bool:
+    """Some asset isn't loaded (and holds ``path``), so what it brings can't be seen."""
+    return any(how == "unloaded" and (path + "/").startswith(at + "/" if path else "") for at, how in shot.stand_ins)
+
+
 def _in_view(thing) -> bool:
     return thing.view in ("in", "partly") or thing.view == "clipped" and not thing.whole
 
 
 def _camera_line(shot, names, most) -> str:
+    if shot.lost_camera and _unloaded(shot, shot.lost_camera):
+        return "The camera to look through, %s, is in an asset that is not loaded." % _short(shot.lost_camera)
     if shot.lost_camera:
         return "The camera to look through, %s, is missing or is not a camera." % _short(shot.lost_camera)
     if not shot.camera:
-        return ("There is no camera." if not shot.cameras else
+        return ("There is no camera%s." % (" in what is loaded" if _unloaded(shot) else "") if not shot.cameras else
                 "%d cameras, and no render settings name one." % len(shot.cameras))
     if not shot.things:
         return ""
@@ -262,6 +269,7 @@ def _lights_line(shot, names, most) -> str:
     lights = shot.lights
     if not lights:
         return ("The only lights are inside copies, which were not looked at." if shot.copied_lights else
+                "There is no light in what is loaded, or it is hidden." if _unloaded(shot) else
                 "There is no light, or it is hidden.")
     # Stand-ins with nothing to look at may be right in front of the light.
     every, no = ("every checked object", "no checked object") if _unchecked(shot) else ("every object", "no object")

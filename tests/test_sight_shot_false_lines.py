@@ -283,3 +283,29 @@ def test_another_object_beside_a_proxy_does_not_make_it_real():
     s.box("/set/sofa", x=1.2).CreatePurposeAttr("proxy")       # as big as the crate, next to it
     s.box("/lamp", x=-1.2, size=.3).CreatePurposeAttr("proxy")
     assert said(s)[0].count("only a proxy") == 2 and "2 stand-ins" in said(s)[1]
+
+
+def unloaded(s, path):
+    s.stage.DefinePrim(path, "Xform").GetPayloads().AddPayload("no-such-file.usda")
+    s.stage.Unload(path)
+
+
+def test_no_camera_or_light_is_said_only_of_what_is_loaded():
+    s = Scene()
+    for path in ("/cam/main", "/lights/top"):
+        s.stage.RemovePrim(path)
+    unloaded(s, "/set/shot")
+    lines, head = said(s)
+    assert "There is no camera in what is loaded." in lines and "no camera loaded" in head
+    assert "There is no light in what is loaded, or it is hidden." in lines and "no light loaded" in head
+
+
+def test_the_camera_to_look_through_may_be_in_what_is_not_loaded():
+    s = Scene()
+    unloaded(s, "/set/shot")
+    settings = UsdRender.Settings.Define(s.stage, "/Render/s")
+    settings.CreateCameraRel().SetTargets(["/set/shot/cam"])
+    lines, head = said(s)
+    assert "/set/shot/cam, is in an asset that is not loaded." in lines and "is missing" not in lines
+    settings.GetCameraRel().SetTargets(["/set/shot2/cam"])
+    assert "/set/shot2/cam, is missing" in said(s)[0]
