@@ -19,6 +19,7 @@ import math
 import os
 import time
 
+from . import settings as switch
 from .contract import Shot, View
 
 logger = logging.getLogger(__name__)
@@ -102,8 +103,13 @@ class _No(Exception):
 def take(folder: str, tag: str, *, like: View | None = None) -> Shot:
     """One picture of the viewer. ``like`` asks for the viewer of an earlier one."""
     spent = [0.0]
+    offs = switch.asked_at()
 
     def on_main():
+        # Asked again here: this job may have waited behind the click that switched
+        # sight off. A counter in memory, so the main thread reads no file.
+        if switch.off_count() != offs:
+            raise _No("Sight was switched off.")
         started = time.perf_counter()
         try:
             return _take(folder, tag, like)

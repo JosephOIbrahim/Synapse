@@ -65,6 +65,7 @@ class TurnWatch:
         self.scene = None           # the scene file read after the turn, None until then
         self.left = False           # another scene was open by the end
         self.whole = False          # both readings were complete, so no changes means none
+        self.after = None           # the snapshot read after the turn, for sight/progress.py
 
     def before(self, name: str, tool_input: Any) -> None:
         """Call before each call that can change the scene. Reads once. A recipe
@@ -130,6 +131,7 @@ class TurnWatch:
                 return OTHER_SCENE
             self.scene, self.whole = after.scene, self._before.complete and after.complete
             self.changes = reader.diff(self._before, after)
+            self.after = after
             done = receipt.for_turn(self.changes, self.whole)
             return receipt.render_text(done) + "\n\n" + NOT_CHECKED
         except Exception:  # noqa: BLE001 -- say it was not checked rather than nothing

@@ -11,6 +11,7 @@ import logging
 import os
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..core.file_lock import locked
@@ -27,6 +28,8 @@ HOW = ("Sight compares pictures with OpenCV, in a Python of its own so nothing e
 
 _lock = threading.Lock()
 _paused = False
+_offs = 0               # times sight was switched off in this Houdini
+_asked = threading.local()   # .offs: the count this thread's work was asked for under
 
 
 def settings_path() -> Path:
@@ -53,6 +56,35 @@ def is_on() -> bool:
 def paused() -> bool:
     """True once viewport pictures proved too slow in this Houdini session."""
     return _paused
+
+
+def off_count() -> int:
+    """Goes up each time sight is switched off here. A look that began under an
+    earlier count is dropped, also when sight was switched on again since."""
+    return _offs
+
+
+@contextmanager
+def looking(offs: int):
+    """Work on this thread that was asked for when ``off_count()`` read ``offs``."""
+    was = getattr(_asked, "offs", None)
+    _asked.offs = offs
+    try:
+        yield
+    finally:
+        _asked.offs = was
+
+
+def asked_at() -> int:
+    """The count of the work this thread is doing, else the count now."""
+    offs = getattr(_asked, "offs", None)
+    return _offs if offs is None else offs
+
+
+def called_off() -> bool:
+    """Inside ``looking``: sight was switched off or paused since. False elsewhere."""
+    offs = getattr(_asked, "offs", None)
+    return offs is not None and (_offs != offs or _paused or not is_on())
 
 
 def pause_for_session() -> None:
@@ -92,6 +124,7 @@ def turn_on(python: str = "") -> dict:
     some seconds: call this off the main thread. A bad one changes nothing."""
     global _paused
     from ..host.retina_worker import ENV_VAR
+    offs = _offs
     named = str(python or "").strip().strip("\"'").strip()
     use = named or python_path()
     if not use:
@@ -110,7 +143,10 @@ def turn_on(python: str = "") -> dict:
     change = {"on": True, "checked": checked}
     if named:
         change["python"] = named
-    if not _update(**change):
+    saved = _update(since=offs, **change)
+    if saved is None:           # switched off since this began; the Off stands
+        return {**status(), "ok": False, "says": "Sight stays off. It was switched off during the check."}
+    if not saved:
         return {**status(), "ok": False, "says": "Sight was not changed. The setting could not be saved in %s."
                 % settings_path()}
     _paused = False
@@ -125,6 +161,8 @@ def turn_on(python: str = "") -> dict:
 
 def turn_off() -> dict:
     """Turn sight off. The Python stays saved, and the firefly check still uses it."""
+    global _offs
+    _offs += 1              # first: a look in flight is dropped even if the save fails
     if not _update(on=False):
         return {**status(), "ok": False, "says": "Sight was not changed. The setting could not be saved in %s."
                 % settings_path()}
@@ -165,14 +203,18 @@ def _read() -> dict:
     return out
 
 
-def _update(**change) -> bool:
+def _update(since: int | None = None, **change) -> bool | None:
     """Read, change, and replace the file in one turn: another Houdini may be changing
-    it too. False when it was not saved, also after 2 s without a turn."""
+    it too. False when it was not saved, also after 2 s without a turn. None when
+    ``since`` is given and sight was switched off here after that count: compared
+    under the same lock as the save, so that Off is never written over."""
     target, tmp = settings_path(), None
     with _lock:
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             with locked(target):
+                if since is not None and _offs != since:
+                    return None
                 if target.exists():     # held, not damaged: saving over it would lose the Python
                     patiently(lambda: target.open("rb").close())
                 data = {**_read(), **change}

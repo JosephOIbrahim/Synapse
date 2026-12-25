@@ -139,19 +139,19 @@ def test_two_slow_reads_end_it_for_the_session(scene, monkeypatch):
 # -- the receipt --------------------------------------------------------------------
 
 def test_the_block_and_the_one_line(monkeypatch):
-    monkeypatch.setattr(live, "read", lambda paths, scene="": FULL)
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: FULL)
     text, line = look.shot(["/stage/x"])
     assert text.startswith("### In the scene when this finished\n- 6 objects") and line == words.shot_headline(FULL)
     assert re.search("a/door/geo", text)
-    monkeypatch.setattr(live, "read", lambda paths, scene="": None)
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: None)
     assert look.shot() == ("", "")
-    monkeypatch.setattr(live, "read", lambda paths, scene="": 1 / 0)
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: 1 / 0)
     assert look.shot() == ("", "")
 
 
 def test_a_typed_change_gets_it_too_and_a_failed_one_does_not(monkeypatch):
     asked = []
-    monkeypatch.setattr(live, "read", lambda paths, scene="": asked.append(list(paths)) or FULL)
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: asked.append(list(paths)) or FULL)
     where = {"added": ["/stage/x"], "removed": [], "changed": []}
     assert look.around(lambda: ("done", None), lambda _r: where)[2].startswith("### In the scene when this finished")
     assert look.around(lambda: (None, "no"), lambda _r: where)[2] == "" and look.around(lambda: ("n", None), lambda _r: None)[2] == ""
@@ -159,7 +159,7 @@ def test_a_typed_change_gets_it_too_and_a_failed_one_does_not(monkeypatch):
 
 
 def test_the_worker_reads_only_after_a_turn_that_could_change_something(claude_worker_module, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(live, "read", lambda paths, scene="": FULL)
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: FULL)
     after = claude_worker_module.ClaudeWorker._shot_after
     me = NS(_abort=False)
     assert after(me, None) is None and after(me, NS(changing=False, changes=())) is None and me.last_shot == ""
@@ -188,7 +188,7 @@ def test_a_hold_nobody_waited_for_still_counts(scene, monkeypatch):
 
     def gave_up(fn, **_):
         fn()
-        raise RuntimeError("Houdini did not answer in time")
+        raise main_thread.MainThreadTimeout("Houdini did not answer in time")
     monkeypatch.setattr(main_thread, "run_on_main", gave_up)
     _clock(monkeypatch, 0, 12, 20, 32)
     assert "busy" in live.read().why and "busy" in live.read().why

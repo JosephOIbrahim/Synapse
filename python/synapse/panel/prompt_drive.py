@@ -551,10 +551,47 @@ def _seen_last(panel):
     return look.last()
 
 
+def _coming_along(panel):
+    """The answer is read off the Qt thread and said when it is ready."""
+    from synapse.panel import look, recipe_action
+    from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
+    if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
+        return recipe_action.BUSY
+    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+
+    panel._spatial_running = True                   # the one flag every panel action checks
+
+    def done(words):
+        panel._spatial_running = False
+        say(panel, words)
+
+    def work():
+        try:
+            words = look.coming_along()
+            on_main(lambda: done(words))
+        except Exception:  # noqa: BLE001 -- the Qt thread never got it
+            panel._spatial_running = False
+            logger.exception("the network's progress could not be shown")
+    try:
+        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+    except Exception:
+        panel._spatial_running = False
+        raise
+
+
+def _sight_shown(panel):
+    """The footer's Sight button follows the typed switch."""
+    refresh = getattr(panel, "_refresh_sight", None)
+    if refresh is not None:
+        refresh()
+
+
 def _sight(change: str):
     def ask_sight(panel):
         from synapse.sight import settings
-        return getattr(settings, change)()["says"]
+        says = getattr(settings, change)()["says"]
+        _sight_shown(panel)
+        return says
     return ask_sight
 
 
@@ -591,6 +628,7 @@ _WINDOWS = {
 #: The rest, each the function its button calls. A returned text is shown.
 _DO = {
     **_WINDOWS,
+    "network_progress": _coming_along,
     "open_setup_list": _setups,
     "open_hda_form": lambda p: p._set_direct_view("hda"),
     "open_selected_network": lambda p: p._open_selection_inspector(),
@@ -688,7 +726,7 @@ def _sight_on(panel, python: str) -> bool:
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("the picture check could not be turned on")
             says = "The picture check was not turned on. %s: %s" % (type(exc).__name__, exc)
-        on_main(lambda: say(panel, says))
+        on_main(lambda: (say(panel, says), _sight_shown(panel)))
     if python:
         say(panel, "Checking that Python.")
     (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
@@ -873,6 +911,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
 
     def done(result, error, picture=""):
         panel._spatial_running = False
+        _sight_shown(panel)                 # this edit's look can pause Sight
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         # A timeout speaks for itself: "was not made" would not be known.
         text, refused = ("", error) if error in (LOST, TOO_BUSY) else words(result, error)

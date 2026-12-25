@@ -18,7 +18,7 @@ import math
 from typing import Any, Dict
 
 from . import picture_checks as _checks
-from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room
+from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room, still_room
 from .change_scan import REC709, TOE
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "measure_cuda"]
@@ -30,8 +30,9 @@ MIN_PIXELS = 22_500_000
 #: Largest accepted relative difference from the CPU (absolute below 1.0).
 TOLERANCE = 1e-3
 
-#: One 3-channel upload and 7 single planes, float32.
-_BYTES_PER_PIXEL = 4 * (3 + 7)
+#: One 3-channel upload, 7 single planes and the image inside each of three filters, float32.
+_FILTERS = 3
+_BYTES_PER_PIXEL = 4 * (3 + 7 + _FILTERS)
 #: Kept free on top, for the CUDA context, row padding and what the filters allocate.
 _MEMORY_MARGIN = 512 * 1024 * 1024
 
@@ -48,6 +49,10 @@ def _run(np: Any, cv2: Any, gpu_mat: Any, rgb: Any, cell: int, over: float) -> D
     h, w = rgb.shape[:2]
     planes = [gpu_mat(h, w, f32) for _ in range(3)]
     luma, code, tmp, tmp2 = (gpu_mat(h, w, f32) for _ in range(4))
+    smalls = {side: gpu_mat(h // side, w // side, f32) for side in {cell, _checks.NOISE_BLOCK} - {1}}
+    whole = gpu_mat(h, w, cv2.CV_32FC3)
+    whole.upload(rgb)
+    still_room(4 * _FILTERS * h * w)        # the images are on the card; the filters' are to come
 
     def linear(row: Any, col: Any, **where: Any) -> Any:
         return cuda.createSeparableLinearFilter(f32, f32, np.asarray(row, np.float32), np.asarray(col, np.float32),
@@ -61,14 +66,11 @@ def _run(np: Any, cv2: Any, gpu_mat: Any, rgb: Any, cell: int, over: float) -> D
         nearest-neighbour scaling by a whole number keeps."""
         if side == 1:
             return plane.download()
-        size = (w // side, h // side)
-        small = gpu_mat(size[1], size[0], f32)
+        small = smalls[side]
         boxes[side].apply(plane, tmp2)
-        cuda.resize(tmp2, size, small, 0, 0, cv2.INTER_NEAREST)
+        cuda.resize(tmp2, (w // side, h // side), small, 0, 0, cv2.INTER_NEAREST)
         return small.download() / np.float32(side * side)
 
-    whole = gpu_mat(h, w, cv2.CV_32FC3)
-    whole.upload(rgb)
     cuda.split(whole, planes)
     out = {"mean": np.dstack([average(p, cell) for p in planes])}
     cuda.addWeighted(planes[0], REC709[0], planes[1], REC709[1], 0.0, tmp)

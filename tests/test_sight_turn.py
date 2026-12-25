@@ -255,3 +255,56 @@ def test_the_line_keeps_whole_lines_and_its_limit():
     assert "a" * 100 in last.context_line() and "b" not in last.context_line().split(": ", 1)[1]
     last.remember(turn.SightNote(CHANGED, ("c" * 400,)))
     assert len(last.context_line()) == last.LIMIT
+
+
+# -- switched off while a turn is looking ------------------------------------
+
+@pytest.mark.parametrize("when,taken,compared", [
+    ("between the first pictures", ["before1"], 0),
+    ("before the change ends", ["before1", "before2"], 0),
+    ("while the worker runs", ["before1", "before2", "after1", "after2"], 1),
+    ("off and on again", ["before1", "before2"], 0),
+])
+def test_switched_off_during_a_turn_nothing_more_happens(monkeypatch, tmp_path, when, taken, compared):
+    monkeypatch.setenv(settings.PATH_ENV, str(tmp_path / "sight.json"))
+    monkeypatch.delenv(settings.ON_ENV, raising=False)
+    (tmp_path / "sight.json").write_text('{"on": true}', encoding="utf-8")
+    viewer, ran = Viewer(), []
+
+    def click(_seconds=None):
+        settings.turn_off()
+
+    def compare(before, after, **how):
+        ran.append(how)
+        if when == "while the worker runs":
+            click()
+        Path(how["picture"]).write_bytes(b"side by side")
+        return Finding(**{**BRIGHTER.__dict__, "picture": how["picture"]})
+
+    def work():
+        sight = turn.TurnSight(viewer, compare, click if when == "between the first pictures" else lambda _s: None)
+        sight.before()
+        if when == "before the change ends":
+            click()
+        if when == "off and on again":
+            click()
+            (tmp_path / "sight.json").write_text('{"on": true}', encoding="utf-8")
+        return sight.closing(changed=("/stage/light",))
+
+    assert off_main(work) is None
+    assert [c[1] for c in viewer.log if c[0] == "take"] == taken and len(ran) == compared
+    assert last.last_note()["says"] == last.NOTHING and os.listdir(turn._root) == []
+
+
+def test_a_render_is_not_compared_once_sight_is_off(monkeypatch, tmp_path):
+    from synapse.panel import render_check
+    from synapse.sight import renders
+    monkeypatch.setenv(settings.PATH_ENV, str(tmp_path / "sight.json"))
+    monkeypatch.delenv(settings.ON_ENV, raising=False)
+    looked = []
+    monkeypatch.setattr(renders, "look", lambda known: looked.append(known) or ("a line",))
+    assert render_check._look({}) == () and looked == []
+    (tmp_path / "sight.json").write_text('{"on": true}', encoding="utf-8")
+    assert render_check._look({}) == ("a line",)
+    monkeypatch.setattr(renders, "look", lambda known: settings.turn_off() and ("late",))
+    assert render_check._look({}) == ()

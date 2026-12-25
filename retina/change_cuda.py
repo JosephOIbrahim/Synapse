@@ -29,7 +29,7 @@ import math
 from typing import Any, Dict
 
 from . import change_scan as _scan
-from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room
+from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room, still_room
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "pixel_step_cuda"]
 
@@ -42,8 +42,10 @@ MIN_PIXELS = 13_000_000
 #: Largest accepted relative difference from the CPU (absolute below 1.0).
 TOLERANCE = 1e-3
 
-#: Working images on the card: two 3-channel uploads and 13 single planes, float32.
-_BYTES_PER_PIXEL = 4 * (2 * 3 + 13)
+#: Working images on the card: two 3-channel uploads, 10 single planes and the image
+#: inside each of three filters, float32.
+_FILTERS = 3
+_BYTES_PER_PIXEL = 4 * (2 * 3 + 10 + _FILTERS)
 #: Kept free on top, for the CUDA context, row padding and what the filters allocate.
 _MEMORY_MARGIN = 512 * 1024 * 1024
 #: Rows of cells the CPU recomputes to check the card's answer.
@@ -65,6 +67,10 @@ def _run(np: Any, cv2: Any, gpu_mat: Any, before: Any, after: Any, cell: int) ->
     planes = {name: [gpu_mat(h, w, f32) for _ in range(3)] for name in ("before", "after")}
     ratio, gap, tmp, tmp2 = (gpu_mat(h, w, f32) for _ in range(4))
     little = gpu_mat(small[1], small[0], f32)
+    wholes = {name: gpu_mat(h, w, cv2.CV_32FC3) for name in ("before", "after")}
+    for name, picture in (("before", before), ("after", after)):
+        wholes[name].upload(picture)
+    still_room(4 * _FILTERS * h * w)        # the images are on the card; the filters' are to come
 
     if cell > 1:
         ones = np.ones(cell, np.float32)
@@ -86,9 +92,7 @@ def _run(np: Any, cv2: Any, gpu_mat: Any, before: Any, after: Any, cell: int) ->
         return out / np.float32(cell * cell) if how == "average" else out
 
     out: Dict[str, Any] = {}
-    for name, picture in (("before", before), ("after", after)):
-        whole = gpu_mat(h, w, cv2.CV_32FC3)
-        whole.upload(picture)
+    for name, whole in wholes.items():
         cuda.split(whole, planes[name])
         out[name] = np.dstack([reduced(p, "average") for p in planes[name]])
         for p in planes[name]:

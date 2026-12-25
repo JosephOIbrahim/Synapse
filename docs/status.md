@@ -89,7 +89,7 @@ Sources: [worker policy](../python/synapse/panel/worker_policy.py), [bridge adap
 | Cancel cook | Targets one known cooking node. |
 | Emergency halt | Cancels cooking TOP networks under `/tasks`, `/obj`, `/stage`, `/out` and captures a report. Background renders are reported, not killed. |
 
-The render workspace opens from **Render**, in the last row of the panel footer beside **Identify** and **Spatial**, or from Commands and `/render`. Validate the resulting frames: a file's existence alone does not prove a complete render.
+The render workspace opens from **Render** at the bottom of the panel, or from Commands and `/render`. The buttons there are, in order, **Sight**, **Render**, **Identify**, **Flow** and **Build**, then **Saved networks**, **Updates**, **Commands**, **Connect models**, the connection state button and **World Labs**. Validate the resulting frames: a file's existence alone does not prove a complete render.
 
 [Stop controls](../README.md#three-ways-to-stop) · [Render operator guide](render-freeze-operator-card.md) · [Farm implementation](../python/synapse/farm)
 

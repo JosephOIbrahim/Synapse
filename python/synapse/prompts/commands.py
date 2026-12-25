@@ -53,6 +53,11 @@ def _wires(style: str) -> str:
 _SMOOTH, _STRAIGHT = r"smooth(?:er|ed)?|round(?:ed)?|curved|curvy", r"straight"
 
 COMMANDS: tuple[Command, ...] = (
+    Command("network_progress", "Network progress", LOOK,
+            r"how(?:'s| is|s) (?:the |my |this )?(?:network|node network|node graph|node tree|graph)"
+            r"(?: (?:coming(?: along| on| together)?|going|doing|looking|progressing|shaping up))(?: so far)?|"
+            r"how far (?:along )?is (?:the |my |this )?(?:network|node graph)|"
+            r"(?:(?:show me |what's |what is )?(?:the )?)?(?:network progress|progress (?:on|of) (?:the |my |this )?(?:network|node graph))"),
     Command("open_commands", "Commands", LOOK, _window("commands?(?: palette)?")),
     Command("run_doctor", "Doctor", LOOK, _window("doctor") + r"|(?:run |start )?(?:the )?doctor|"
             r"(?:check|verify|diagnose) (?:the |my |this )?(?:synapse )?(?:install|installation|setup of synapse)"),

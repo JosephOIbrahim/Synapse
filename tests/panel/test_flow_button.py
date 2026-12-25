@@ -235,11 +235,14 @@ def test_a_finished_turn_records_what_it_made(monkeypatch):
     assert seen == [check]
 
 
-def test_the_panel_carries_flow_between_identify_and_render():
+def test_the_panel_carries_flow_between_identify_and_build(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNAPSE_SIGHT_SETTINGS", str(tmp_path / "sight.json"))
+    monkeypatch.delenv("SYNAPSE_SIGHT", raising=False)
+    monkeypatch.delenv("SYNAPSE_RETINA_WORKER_PYTHON", raising=False)
     from synapse.panel.synapse_panel import SynapsePanel
     panel = SynapsePanel()
     try:
-        assert [b.text() for b in panel._inset_footer.grid.tail_controls] == ["Identify", "Flow ▾", "Build", "Render"]
+        assert [b.text() for b in panel._inset_footer.grid.tail_controls] == ["Sight off", "Render", "Identify", "Flow ▾", "Build"]
         assert panel._flow_btn.accessibleName()
     finally:
         for timer in panel.findChildren(QtCore.QTimer):

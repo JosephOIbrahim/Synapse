@@ -140,7 +140,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
 .map .field{margin-top:.5rem;background:var(--ground);border:1px solid var(--line);border-radius:4px}
 .map .field .acts{display:flex;justify-content:space-between;margin-top:1.5rem}
 .map .field .acts a:last-child{color:var(--warm)}
-.map .cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.75rem}
+.map .cells{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:.5rem;margin-top:.75rem}
+.map .cells a{grid-column:span 5}
+.map .cells a:nth-child(-n+5){grid-column:span 3}
 .map .cells a{text-align:center;border-color:var(--line);overflow:hidden;text-overflow:ellipsis}
 .map .cells a:hover,.map .cells a.on{border-color:var(--warm)}
 .map figcaption{margin-top:1rem;color:var(--quiet)}
@@ -164,7 +166,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   .doors{gap:1.5rem}
   .ver span:last-child{display:none}
   .map{padding:1rem}
-  .map .cells a{display:flex;align-items:center;justify-content:center;white-space:normal}
+  .map .cells{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .map .cells a,.map .cells a:nth-child(-n+5){grid-column:auto;display:flex;align-items:center;justify-content:center;white-space:normal}
 }
 @media print{
   body{background:#fff;color:#111}
@@ -750,10 +753,10 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div class="acts"><a href="#c-attach">Attach</a><a href="#c-send">Send</a></div>
       </div>
       <div class="cells">
-        <a href="#c-commands">Commands</a><a href="#c-saved">Saved networks</a><a href="#c-updates">Updates</a>
-        <a href="#c-where">Cloud relay</a><a href="#c-world">World Labs</a><a href="#c-models">Connect models</a>
-        <a href="#c-identify">Identify</a><a href="#c-flow">Flow &#9662;</a><a href="#c-render">Render</a>
-        <a href="#c-build">Build</a>
+        <a href="#c-sight">Sight</a><a href="#c-render">Render</a><a href="#c-identify">Identify</a>
+        <a href="#c-flow">Flow &#9662;</a><a href="#c-build">Build</a><a href="#c-saved">Saved networks</a>
+        <a href="#c-updates">Updates</a><a href="#c-commands">Commands</a><a href="#c-models">Connect models</a>
+        <a href="#c-where">Cloud relay</a><a href="#c-world">World Labs</a>
       </div>
       <figcaption>The panel, drawn as a map. &ldquo;Cloud relay&rdquo; is one of five words that cell can show.
       In the panel, hold any button for half a second to read what it does. Letting go then does not click it, except <b>Stop</b>, which always stops.</figcaption>
@@ -886,119 +889,28 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         </div>
       </div>
 
-      <h3 class="group">Three rows</h3>
+      <h3 class="group">Along the bottom</h3>
 
-      <div class="row" id="c-commands">
-        <div><h4>Commands</h4><p class="where">First row</p></div>
+      <div class="row" id="c-sight">
+        <div><h4>Sight</h4><p class="where">Bottom of the panel</p></div>
         <div>
-          <p>It opens the command list. <kbd>Ctrl</kbd> + <kbd>K</kbd> does the same, and
-          <kbd>Esc</kbd> closes it.</p>
-          <p>Search by a word you know, or narrow the list with <b>DO</b> and <b>WHERE</b>.</p>
-          <p>Some commands are answered by the panel itself, with no model. They open parts of
-          the panel, such as the render workspace and the saved networks.</p>
-          <p>The others send a full sentence to your model. Two examples are <b>Check the scene
-          for problems</b> and <b>Summarize the scene</b>.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-saved">
-        <div><h4>Saved networks</h4><p class="where">First row</p></div>
-        <div>
-          <p>It keeps useful Solaris networks on this workstation. No model is involved.</p>
-          <p>Select sibling nodes, choose <b>Save selection</b>, and name what is worth keeping.</p>
-          <p><b>Insert a copy</b> brings one back as a new subnet. File assets are not embedded,
-          and outside wires are not reconnected.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-updates">
-        <div><h4>Updates</h4><p class="where">First row</p></div>
-        <div>
-          <p>It lists recent work and connection events for this Houdini session. A number
-          beside the name counts the unread ones.</p>
-          <p>To follow a render output, a File Cache or a TOP node, select it and choose
-          <b>Watch selected</b>. Watching does not start a cook or a render.</p>
-          <p><span class="says">Finished</span> means the source reported that it completed. It
-          does not certify the image or the cache.</p>
-          <p><span class="says">Needs attention</span> means SYNAPSE saw the work end and could
-          not confirm the outcome. It does not mean the work failed.</p>
-          <p><b>Quiet</b> keeps the history without new alerts.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-where">
-        <div><h4>Location</h4><p class="where">Second row, left</p></div>
-        <div>
-          <p>This cell shows where the current model runs: <span class="says">Local</span>,
-          <span class="says">Cloud</span>, <span class="says">Cloud relay</span>,
-          <span class="says">Remote</span> or <span class="says">Unverified</span>.</p>
-          <p>Click it to read the evidence behind that word.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-world">
-        <div><h4>World Labs</h4><p class="where">Second row</p></div>
-        <div>
-          <p>It imports a finished World Labs Atlas splat scene, or a Gaussian <code>.spz</code> or <code>.ply</code> file.</p>
-          <p>An Atlas key, or a <code>worldlabs auth login</code> sign-in, lets you import from your account. It only
-          reads: Atlas tasks are run with the worldlabs CLI or the World Labs app. Local files need no key.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-models">
-        <div><h4>Connect models</h4><p class="where">Second row, right</p></div>
-        <div>
-          <p>This is where you choose the service and the model, and tell SYNAPSE what the task
-          needs from it.</p>
-          <p>It also shows where your work will go, and it holds the JEV key setup.</p>
-          <p><b>Check connection</b> reads the service's model list. <b>Use this model</b> makes
-          it the one that answers.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-identify">
-        <div><h4>Identify</h4><p class="where">Third row &middot; no model</p></div>
-        <div>
-          <p>Select one or more nodes first. A short bubble appears beside each one.</p>
-          <p>Each bubble says what the node does, which parameters you changed, and whether it
-          has an error, a warning or a bypass.</p>
-          <p>No model runs and nothing leaves your machine. The bubbles are drawn over the editor,
-          so nothing is written to your scene.</p>
-          <p>Click <b>Identify</b> again to clear them. Each click shows up to 60 bubbles.</p>
-          <p>You can also send <code>/identify</code> and <code>/identify off</code>.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-flow">
-        <div><h4>Flow</h4><p class="where">Third row &middot; no model</p></div>
-        <div>
-          <p>It lays out the nodes you have selected, top to bottom. With nothing selected, it moves
-          only nodes SYNAPSE made since Houdini started, never yours.</p>
-          <p>Click the <b>&#9662;</b> on the button to choose <b>Vertical</b> or <b>Horizontal</b>. SYNAPSE
-          remembers your choice and uses it in every network until you change it.</p>
-          <p><b>Compact, this time only</b> leaves less space between nodes. It is not remembered.</p>
-          <p>It places nodes so that fewer wires cross or run behind other nodes. Above 120 wires at
-          once it uses a simpler layout, so Houdini doesn't have to wait.</p>
-          <p>Flow also draws every wire in that network as a smooth curve. It is Houdini's own wire
-          style, the one <kbd>Shift</kbd>+<kbd>S</kbd> switches in the network editor. To keep straight
-          wires, turn off <b>Smooth wires</b> in the same menu, or type
-          <code data-does="wires_straight">straight wires</code>. SYNAPSE remembers that too.</p>
-          <p>Each use is one undo step.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-spatial">
-        <div><h4>Camera path</h4><p class="where">No button &middot; no model</p></div>
-        <div>
-          <p>It reads how the shot's camera moves through the scene, and draws its path in the
-          viewport.</p>
-          <p>Send <code>/spatial</code>, or type
-          <code data-does="spatial_read">show the camera path</code>. It is one undo step.</p>
+          <p>It looks at the viewport before and after a model request that changes the scene, when the viewport can be captured, and says what
+          changed in the picture. Inserting a saved network and drawing the camera path are not looked at.</p>
+          <p>It is off until you switch it on. The button reads <span class="says">Sight off</span> or
+          <span class="says">Sight on</span>, and hovering says why.</p>
+          <p>It needs a Python with OpenCV, NumPy and OpenImageIO, named once. Click the button before
+          one is named and it says how.</p>
+          <p>Viewport pictures are checked on the processor. The graphics card is used for large
+          finished renders.</p>
+          <p>If pictures are slow twice, it stops for the rest of the session and reads off. A click
+          starts it again.</p>
+          <p>Off takes no picture and starts no worker for Sight. The firefly check on finished renders
+          is separate: once a Python is named, it stays on.</p>
         </div>
       </div>
 
       <div class="row" id="c-render">
-        <div><h4>Render</h4><p class="where">Third row &middot; no model</p></div>
+        <div><h4>Render</h4><p class="where">Bottom of the panel &middot; no model</p></div>
         <div>
           <p>It opens the render workspace. The workspace prepares a saved scene, renders with
           TOPs and keeps your recent jobs.</p>
@@ -1017,13 +929,122 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         </div>
       </div>
 
+      <div class="row" id="c-identify">
+        <div><h4>Identify</h4><p class="where">Bottom of the panel &middot; no model</p></div>
+        <div>
+          <p>Select one or more nodes first. A short bubble appears beside each one.</p>
+          <p>Each bubble says what the node does, which parameters you changed, and whether it
+          has an error, a warning or a bypass.</p>
+          <p>No model runs and nothing leaves your machine. The bubbles are drawn over the editor,
+          so nothing is written to your scene.</p>
+          <p>Click <b>Identify</b> again to clear them. Each click shows up to 60 bubbles.</p>
+          <p>You can also send <code>/identify</code> and <code>/identify off</code>.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-flow">
+        <div><h4>Flow</h4><p class="where">Bottom of the panel &middot; no model</p></div>
+        <div>
+          <p>It lays out the nodes you have selected, top to bottom. With nothing selected, it moves
+          only nodes SYNAPSE made since Houdini started, never yours.</p>
+          <p>Click the <b>&#9662;</b> on the button to choose <b>Vertical</b> or <b>Horizontal</b>. SYNAPSE
+          remembers your choice and uses it in every network until you change it.</p>
+          <p><b>Compact, this time only</b> leaves less space between nodes. It is not remembered.</p>
+          <p>It places nodes so that fewer wires cross or run behind other nodes. Above 120 wires at
+          once it uses a simpler layout, so Houdini doesn't have to wait.</p>
+          <p>Flow also draws every wire in that network as a smooth curve. It is Houdini's own wire
+          style, the one <kbd>Shift</kbd>+<kbd>S</kbd> switches in the network editor. To keep straight
+          wires, turn off <b>Smooth wires</b> in the same menu, or type
+          <code data-does="wires_straight">straight wires</code>. SYNAPSE remembers that too.</p>
+          <p>Each use is one undo step.</p>
+        </div>
+      </div>
+
       <div class="row" id="c-build">
-        <div><h4>Build</h4><p class="where">Beside Render</p></div>
+        <div><h4>Build</h4><p class="where">Bottom of the panel</p></div>
         <div>
           <p>It opens the list of Solaris setups. Pick one, fill in the fields you care about, and
           click <b>Build</b>. An empty field uses what its gray text says.</p>
           <p>If it refuses, the form stays open with the reason and nothing is written.</p>
           <p>It is there from the first start. If it is missing, the <a href="#t-setups">setups are switched off</a>.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-spatial">
+        <div><h4>Camera path</h4><p class="where">No button &middot; no model</p></div>
+        <div>
+          <p>It reads how the shot's camera moves through the scene, and draws its path in the
+          viewport.</p>
+          <p>Send <code>/spatial</code>, or type
+          <code data-does="spatial_read">show the camera path</code>. It is one undo step.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-saved">
+        <div><h4>Saved networks</h4><p class="where">Bottom of the panel</p></div>
+        <div>
+          <p>It keeps useful Solaris networks on this workstation. No model is involved.</p>
+          <p>Select sibling nodes, choose <b>Save selection</b>, and name what is worth keeping.</p>
+          <p><b>Insert a copy</b> brings one back as a new subnet. File assets are not embedded,
+          and outside wires are not reconnected.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-updates">
+        <div><h4>Updates</h4><p class="where">Bottom of the panel</p></div>
+        <div>
+          <p>It lists recent work and connection events for this Houdini session. A number
+          beside the name counts the unread ones.</p>
+          <p>To follow a render output, a File Cache or a TOP node, select it and choose
+          <b>Watch selected</b>. Watching does not start a cook or a render.</p>
+          <p><span class="says">Finished</span> means the source reported that it completed. It
+          does not certify the image or the cache.</p>
+          <p><span class="says">Needs attention</span> means SYNAPSE saw the work end and could
+          not confirm the outcome. It does not mean the work failed.</p>
+          <p><b>Quiet</b> keeps the history without new alerts.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-commands">
+        <div><h4>Commands</h4><p class="where">Bottom of the panel</p></div>
+        <div>
+          <p>It opens the command list. <kbd>Ctrl</kbd> + <kbd>K</kbd> does the same, and
+          <kbd>Esc</kbd> closes it.</p>
+          <p>Search by a word you know, or narrow the list with <b>DO</b> and <b>WHERE</b>.</p>
+          <p>Some commands are answered by the panel itself, with no model. They open parts of
+          the panel, such as the render workspace and the saved networks.</p>
+          <p>The others send a full sentence to your model. Two examples are <b>Check the scene
+          for problems</b> and <b>Summarize the scene</b>.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-models">
+        <div><h4>Connect models</h4><p class="where">Bottom of the panel</p></div>
+        <div>
+          <p>This is where you choose the service and the model, and tell SYNAPSE what the task
+          needs from it.</p>
+          <p>It also shows where your work will go, and it holds the JEV key setup.</p>
+          <p><b>Check connection</b> reads the service's model list. <b>Use this model</b> makes
+          it the one that answers.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-where">
+        <div><h4>Location</h4><p class="where">Bottom of the panel</p></div>
+        <div>
+          <p>This cell shows where the current model runs: <span class="says">Local</span>,
+          <span class="says">Cloud</span>, <span class="says">Cloud relay</span>,
+          <span class="says">Remote</span> or <span class="says">Unverified</span>.</p>
+          <p>Click it to read the evidence behind that word.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-world">
+        <div><h4>World Labs</h4><p class="where">Bottom of the panel</p></div>
+        <div>
+          <p>It imports a finished World Labs Atlas splat scene, or a Gaussian <code>.spz</code> or <code>.ply</code> file.</p>
+          <p>An Atlas key, or a <code>worldlabs auth login</code> sign-in, lets you import from your account. It only
+          reads: Atlas tasks are run with the worldlabs CLI or the World Labs app. Local files need no key.</p>
         </div>
       </div>
     </div>

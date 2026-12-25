@@ -125,9 +125,20 @@ def _scan(product: str) -> Dict[str, Any]:
 
 
 def _look(known: Dict[str, Any]) -> Tuple[str, ...]:
-    from synapse.sight import renders
+    """The comparison with the last render like this one. Sight switched off since
+    the render finished: no worker starts, and a late answer is dropped. Paused reads
+    off on the button, so nothing is compared then either."""
+    from synapse.sight import last, renders, settings
 
-    return renders.look(known)
+    offs = settings.off_count()
+    if settings.paused() or not settings.is_on():
+        return ()
+    with settings.looking(offs):
+        lines = renders.look(known)
+    if settings.off_count() != offs or not settings.is_on():
+        last.remember(None)
+        return ()
+    return lines
 
 
 class RenderChecker:

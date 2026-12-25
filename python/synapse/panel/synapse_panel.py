@@ -2403,8 +2403,15 @@ class SynapsePanel(QtWidgets.QWidget):
             self._composer_hints.fit_width(available)
             self._connection_row.fit_width(available)
 
+    def _refresh_sight(self):
+        """The Sight button shows the saved switch, however it was changed."""
+        switch = getattr(self, "_sight_switch", None)
+        if switch is not None:
+            switch.refresh()
+
     def showEvent(self, e):
         super().showEvent(e)
+        self._refresh_sight()
         self._fit_panel_chrome()
         self._settle_composer_height()
         self._fit_composer_to_pane()
@@ -3222,7 +3229,9 @@ class SynapsePanel(QtWidgets.QWidget):
         c.apply_font_role(self._connection_status, "body", self._chrome_scale)
         self._connection_status.clicked.connect(self._open_connections)
         # Joe, 10/2: the footer's last row is the verbs that act on the scene
-        # with no conversation turn, one cell each. Joe, 2026-12-06: Spatial
+        # with no conversation turn, one cell each. Order by a CG supervisor's
+        # use (owner's call, 2026-12-25): that row is now the footer's first
+        # (panel/inset_footer.py holds the order). Joe, 2026-12-06: Spatial
         # left the row ("seems unnecessary"); /spatial and the model's own
         # trail tool still run it (_on_spatial, _run_spatial).
         #
@@ -3242,6 +3251,13 @@ class SynapsePanel(QtWidgets.QWidget):
         self._flow = FlowController(
             self._flow_btn, lambda text: self._chat.append_system_message(text),
             scale=self._chrome_scale)
+        # Sight switches the viewport look on and off (panel/sight_button.py).
+        from synapse.panel.sight_button import SightButton, SightController
+        self._sight_btn = SightButton(scale=self._chrome_scale)
+        self._sight_switch = SightController(
+            self._sight_btn, lambda text: self._chat.append_system_message(text),
+            launch=lambda work: (getattr(self, "_spatial_launch", None) or _spatial_launch_default)(work),
+            on_main=lambda fn: (getattr(self, "_spatial_run_on_main", None) or _identify_run_on_main_default)(fn))
         # Render (Joe, 9/30) opens the same render workspace as Commands ->
         # Open the render workspace.
         self._render_btn = c.Button("Render", variant="ghost")
@@ -4173,7 +4189,9 @@ class SynapsePanel(QtWidgets.QWidget):
     def _recipe_done(self, recipe_id, given, parent, result, error, picture=""):
         from synapse.panel import recipe_action, turn_revert
         from synapse.panel.history_view import receipt_block
+        from synapse.panel.prompt_drive import _sight_shown
         self._recipe_running = False
+        _sight_shown(self)                  # its look can pause Sight
         _ACTIVE_PANEL_WORKERS.release_reservation(getattr(self, "_recipe_admission", None))
         self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         prompted = getattr(self, "_recipe_prompted", False)
@@ -5291,6 +5309,7 @@ class SynapsePanel(QtWidgets.QWidget):
         else:
             self._turn_state = "idle"
         self._was_busy = busy
+        self._refresh_sight()             # a turn can pause Sight
         self._render_state()
 
     def _render_state(self):

@@ -6,14 +6,33 @@ never inside Houdini, because it needs ``cv2``. docs/SIGHT.md has the design.
 Four questions, five with a subject. Each gets "ok", "fault" or "unsure":
 
 ``empty``    Is there anything but a smooth background and a straight edge across it?
-``dark``     Can anything be made out?
+``dark``     Is there anything brighter than a dark gray?
 ``bright``   How much is far over white?
 ``noise``    How grainy are the smooth parts? Renders only.
 ``subject``  Does anything stand out where the scene says the subject is?
 
+What ``empty`` cannot see: a straight edge that spans the picture is not counted, so a
+full-height pillar, a beam, a ground plane or a horizon can read as nothing there; a soft
+edge (fog, blur) is no edge, so a plainly visible soft shape can read the same; and it
+cannot tell a viewport that has not finished drawing from a finished one. For that reason
+the panel does not say its answer about a closing picture (``synapse.sight.words``).
+
+Every pixel is read: a picture whose sides are not multiples of :data:`NOISE_BLOCK` is
+mirrored out to the next one, and the share of pixels over white is counted on the
+picture as it came.
+
 It measures and does not understand. It cannot tell a chair from a crate, whether a
 picture is good, or whether darkness was meant. That a subject is out of the camera's
 view is for ``synapse.sight.framing``, which asks the scene. Tuned on generated pictures.
+
+Darkness is judged from the brightest color channel of any one pixel, not from a
+percentile. A small lit window in a night picture covers far less than a hundredth of it,
+and a percentile reads such a picture as black. The brightest pixel supports a sentence
+that is true by construction ("no part is brighter than this"), where "nothing can be made
+out" would be a claim about eyes that pixels cannot back: a dark crate on a darker wall may
+well be seen. So there are three answers: nothing above a very dark gray ("fault"), nothing
+above a dark gray ("unsure": could not tell whether things can be made out), and "ok". One
+stray bright pixel makes it "ok", which only means nothing is said.
 
 The per-pixel part (:func:`measure`) is what ``retina.picture_cuda`` can run on a card.
 """
@@ -47,8 +66,8 @@ PLAIN_BOX = 0.03           # edge cells over the subject's outline; with less no
 SOME_BOX = 0.15
 
 # --- light
-DARK_TOP = 0.02            # the brightest hundredth of the picture is under this: too dark
-DIM_TOP = 0.05             # under this it may be meant
+DARK_TOP = 0.02            # no channel of any pixel is above this (39 of 255 on screen)
+DIM_TOP = 0.05             # nor above this (63 of 255): could not tell if things can be made out
 OVER_LINEAR = 4.0          # two stops over white: gone in most views of a float picture
 OVER_DISPLAY = 0.955       # 250 of 255: at the top of an 8-bit or viewport picture
 BLOWN = 0.25               # of the picture
@@ -159,11 +178,11 @@ def _empty(np: Any, cv2: Any, code: Any, edge: Any, lined: bool, bar: float) -> 
     return _answer("empty", FAULT, **numbers)
 
 
-def _light(np: Any, cv2: Any, m: Dict[str, Any], over: float) -> List[Dict[str, Any]]:
+def _light(np: Any, m: Dict[str, Any], over: float, top: float, share: float) -> List[Dict[str, Any]]:
+    """``top`` is the brightest channel of any pixel of the whole picture, ``share`` the
+    part of its pixels over ``over``."""
     luma = m["mean"] @ np.asarray(REC709, np.float32)
-    top = float(np.percentile(luma, 99))
-    dark = _answer("dark", FAULT if top < DARK_TOP else UNSURE if top < DIM_TOP else OK, top=_r(top, 5))
-    share = float(m["over"].mean())
+    dark = _answer("dark", FAULT if top <= DARK_TOP else UNSURE if top <= DIM_TOP else OK, top=_r(top, 5))
     answer = OK
     if share >= SOME_BLOWN:
         answer = UNSURE
@@ -232,10 +251,14 @@ def look(picture: Any, *, mode: str, display: Optional[bool] = None, subject: Op
         if min(rgb.shape[:2]) < 2 * NOISE_BLOCK:
             raise _Unclear("the picture is too small to check")
         h, w = rgb.shape[:2]
-        high, wide = h - h % NOISE_BLOCK, w - w % NOISE_BLOCK      # whole blocks only
-        rgb = np.ascontiguousarray(rgb[:high, :wide])
         (rgb,), _ = _clean(np, cv2, [rgb.astype(np.float32, copy=False)])
+        top = float(rgb.max())              # of the whole picture: a lamp may sit at its very edge
         over = OVER_DISPLAY if (mode == "viewport" if display is None else display) else OVER_LINEAR
+        share = float(np.count_nonzero(cv2.transform(rgb, np.asarray([REC709], np.float32)) > over)) / (h * w)
+        # Out to whole blocks, so that the last rows and columns are read too.
+        rgb = np.ascontiguousarray(cv2.copyMakeBorder(rgb, 0, -h % NOISE_BLOCK, 0, -w % NOISE_BLOCK,
+                                                      cv2.BORDER_REFLECT))
+        high, wide = rgb.shape[:2]
         cell = min(NOISE_BLOCK, 2 ** max(0, round(math.log2(max(high, wide) / LONG_SIDE))))
         m, out["ran_on"], out["why_cpu"] = _measured(np, cv2, rgb, cell, over, backend)
         noise, lit = _grain(np, m)
@@ -243,7 +266,7 @@ def look(picture: Any, *, mode: str, display: Optional[bool] = None, subject: Op
         bar = max(EDGE, EDGE_NOISE * grain / cell)
         code = _encode(np, cv2, np.ascontiguousarray(m["mean"]))
         edge, lined = _edges(np, cv2, code, bar)
-        checks = [_empty(np, cv2, code, edge, lined, bar), *_light(np, cv2, m, over)]
+        checks = [_empty(np, cv2, code, edge, lined, bar), *_light(np, m, over, top, share)]
         if mode == "render":
             checks.append(_noise(np, noise, lit))
         if subject is not None:

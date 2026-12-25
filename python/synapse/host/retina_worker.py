@@ -582,14 +582,31 @@ def _plain(result: Dict[str, Any]) -> str:
     return _PLAIN.get(str(result.get("code")), _PLAIN_OTHER)
 
 
+def _checks(look: Any) -> tuple:
+    """A worker's ``look`` as a tuple of ``Check``: () when it is not one this host can use."""
+    from synapse.sight.contract import UNSURE, Check
+
+    if _bad_look(look):
+        logger.warning("sight worker: unusable look: %s", _bad_look(look))
+        return ()
+    if look["why"]:
+        return (Check("picture", UNSURE, {"why": look["why"]}),)
+    return tuple(Check(c["name"], c["answer"], {k: v for k, v in c.items() if k not in ("name", "answer")})
+                 for c in look["checks"])
+
+
 def run_change(before: Sequence[str], after: Sequence[str], *, roots: Sequence[str], mode: str,
-               picture: str = "", timeout: float = CHANGE_TIMEOUT_S) -> Any:
+               picture: str = "", timeout: float = CHANGE_TIMEOUT_S, look: bool = False) -> Any:
     """Compare pictures in the worker; return a ``synapse.sight.contract.Finding``.
 
     ``before`` and ``after`` are .png or .exr paths, oldest first, inside ``roots``.
     ``mode`` is "viewport" or "render". ``picture`` is where to save before, after and
     the marked areas side by side: a .png path inside ``roots``, or "" for none; the
     Finding's ``picture`` is "" when it was not saved.
+
+    With ``look`` the same worker run also checks the last ``after`` picture by itself,
+    and the Finding's ``checks`` holds the answers. A damaged answer to that is left out;
+    the comparison still stands.
 
     Any problem gives an unclear Finding that says why in plain words. Raises only
     :class:`MainThreadRefused`, on the main thread."""
@@ -607,6 +624,8 @@ def run_change(before: Sequence[str], after: Sequence[str], *, roots: Sequence[s
 
         fields = {"before": full(before), "after": full(after), "roots": full(roots), "mode": mode,
                   "picture": os.path.abspath(os.fspath(picture)) if picture else ""}
+        if look:
+            fields["look"] = True
         result = _exchange("change", fields, configured_python(), float(timeout))
         if result["status"] != "ok":
             return Finding(UNCLEAR, _plain(result), took_ms=result["worker"]["elapsed_s"] * 1000.0)
@@ -618,7 +637,8 @@ def run_change(before: Sequence[str], after: Sequence[str], *, roots: Sequence[s
         return Finding(status=got["status"], why=got["why"], share=float(got["share"]), regions=regions,
                        more_regions=got["more_regions"], whole_picture=got["whole_picture"], tiny=got["tiny"],
                        picture=got.get("picture") or "", ran_on=got["ran_on"],
-                       took_ms=result["worker"]["elapsed_s"] * 1000.0)
+                       took_ms=result["worker"]["elapsed_s"] * 1000.0,
+                       checks=_checks(result.get("look")) if look else ())
     except Exception:  # noqa: BLE001 - sight never raises into its caller
         logger.warning("sight could not compare the pictures", exc_info=True)
         return Finding(UNCLEAR, _PLAIN_OTHER)
@@ -649,11 +669,7 @@ def run_check(picture: str, *, roots: Sequence[str], mode: str, subject: Optiona
         result = _exchange("check", fields, configured_python(), float(timeout))
         if result["status"] != "ok":
             return unsure(_plain(result))
-        look = result["look"]
-        if look["why"]:
-            return unsure(look["why"])
-        return tuple(Check(c["name"], c["answer"], {k: v for k, v in c.items() if k not in ("name", "answer")})
-                     for c in look["checks"])
+        return _checks(result["look"])
     except Exception:  # noqa: BLE001 - sight never raises into its caller
         logger.warning("sight could not check the picture", exc_info=True)
         return unsure("the check stopped because of a problem")

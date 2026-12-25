@@ -1,0 +1,75 @@
+{
+  "exam": 3000,
+  "passed": true,
+  "marks": {
+    "planted faults caught": [
+      0.94140625,
+      ">=",
+      0.9
+    ],
+    "planted faults that look fine": [
+      0.0,
+      "<=",
+      0.02
+    ],
+    "clean with a false fault": [
+      0.0,
+      "<=",
+      0.02
+    ],
+    "clean with a could not tell": [
+      0.06666666666666667,
+      "<=",
+      0.1
+    ]
+  },
+  "by_kind": {
+    "empty": {
+      "caught": 48
+    },
+    "clean": {
+      "fine": 112,
+      "unsure": 8
+    },
+    "dark": {
+      "caught": 66,
+      "other or unsure": 14
+    },
+    "bright": {
+      "caught": 63,
+      "other or unsure": 1
+    },
+    "noise": {
+      "caught": 40
+    },
+    "subject|empty": {
+      "caught": 24
+    }
+  },
+  "wrong": [
+    "clean seamless viewport 3000: [] ['bright']",
+    "dark night viewport 3000: [] ['dark']",
+    "dark night converged 3000: [] ['dark']",
+    "bright shelves converged 3000: [] ['bright']",
+    "clean seamless viewport 3001: [] ['bright']",
+    "dark night viewport 3001: [] ['dark']",
+    "dark night converged 3001: [] ['dark', 'noise']",
+    "clean seamless viewport 3002: [] ['bright']",
+    "dark seamless converged 3002: [] ['dark']",
+    "dark night viewport 3002: [] ['dark']",
+    "dark night converged 3002: [] ['dark']",
+    "clean seamless viewport 3003: [] ['bright']",
+    "clean seamless viewport 3004: [] ['bright']",
+    "dark night converged 3004: [] ['dark']",
+    "clean seamless viewport 3005: [] ['bright']",
+    "dark night converged 3005: [] ['dark']",
+    "clean seamless viewport 3006: [] ['bright']",
+    "dark night viewport 3006: [] ['dark']",
+    "dark night converged 3006: [] ['dark']",
+    "clean seamless viewport 3007: [] ['bright']",
+    "dark seamless converged 3007: [] ['dark']",
+    "dark night viewport 3007: [] ['dark']",
+    "dark night converged 3007: [] ['dark']"
+  ],
+  "real": []
+}

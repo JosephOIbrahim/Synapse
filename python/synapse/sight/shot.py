@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .contract import FAULT, OK, UNSURE, Check
 from .framing import _fallback, _lens
@@ -52,6 +52,7 @@ class Thing:
     cut: str = ""              # CLIPPED: "near" or "far"
     whole: bool = False        # CLIPPED: nothing of it is left in the picture
     depth: tuple = (0.0, 0.0)
+    instancer: bool = False    # every shape of it is a point instancer
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,9 @@ class Shot:
     copied_lights: bool = False    # some light is inside what is copied, and not in ``lights``
     why: str = ""              # could not be read, or not in time
     took_ms: float = 0.0
+    copies: int = 0                # shown copies of all instancers
+    hidden: tuple = ()             # (path, "hidden" or "off"), the top of each branch left out
+    guides: tuple = ()             # shapes set to guide purpose, which are not listed
 
 
 class _TooLong(Exception):
@@ -170,6 +174,8 @@ class _Reader:
         self.places = UsdGeom.XformCache(self.when)
         self._owners = {}
         self.copied_lights = False
+        self.hidden = []
+        self.guides = []
         self.working = {}      # material path -> whether it has a shader
 
     def tick(self):
@@ -196,22 +202,30 @@ class _Reader:
         for thing in objects:
             self.tick()
             thing.corners = self.corners(thing)
-        things = tuple(self.thing(o, materials[o.path], lens) for o in objects)
+        things = tuple(replace(self.thing(o, materials[o.path], lens), instancer=bool(o.parts) and all(
+            p.prim.IsA(UsdGeom.PointInstancer) for p in o.parts)) for o in objects)
+        copies = sum(self.shown_copies(p.prim) for o in objects for p in o.parts
+                     if p.prim.IsA(UsdGeom.PointInstancer))
         return Shot(things, tuple(self.light(p, objects, things, lens) for p in lights), tuple(stand_ins), camera,
-                    tuple(cameras), lost, lens.near if lens else 0.0, lens.far if lens else 0.0, self.copied_lights, "", _ms(start))
+                    tuple(cameras), lost, lens.near if lens else 0.0, lens.far if lens else 0.0, self.copied_lights, "", _ms(start),
+                    copies, tuple(self.hidden), tuple(self.guides))
 
     def walk(self):
         """One pass over what is active. Hidden branches are left out whole."""
         from pxr import Usd, UsdGeom, UsdLux, UsdRender, UsdSkel
 
         tokens = UsdGeom.Tokens
-        live = Usd.PrimIsActive & Usd.PrimIsDefined & ~Usd.PrimIsAbstract
+        live = Usd.PrimIsDefined & ~Usd.PrimIsAbstract
         objects, lights, cameras, stand_ins = {}, [], [], []
         proxies, real, settings, skeleton = {}, [], [], None
         walk = iter(Usd.PrimRange.Stage(self.stage, Usd.TraverseInstanceProxies(live)))
         for count, prim in enumerate(walk):
             if not count % 256:
                 self.tick()
+            if not prim.IsActive():
+                self.hidden.append((str(prim.GetPath()), "off"))
+                walk.PruneChildren()
+                continue
             if prim.IsA(UsdRender.Settings):
                 settings.append(prim)
                 continue
@@ -219,6 +233,7 @@ class _Reader:
                 shown = prim.GetAttribute("visibility")
                 if shown.HasAuthoredValue() and shown.Get(self.when) == tokens.invisible:
                     cameras += self.cameras_in(prim)       # a hidden camera still works
+                    self.hidden.append((str(prim.GetPath()), "hidden"))
                     walk.PruneChildren()
                     continue
             elif prim.GetTypeName():
@@ -251,6 +266,7 @@ class _Reader:
                 walk.PruneChildren()       # its prototypes are asked about with it
             purpose = UsdGeom.Imageable(prim).ComputePurpose()
             if purpose == tokens.guide:
+                self.guides.append(str(prim.GetPath()))
                 continue
             root = self.owner(prim)
             path = str(root.GetPath())
@@ -462,6 +478,14 @@ class _Reader:
         kinds = {k for i, k in enumerate(kinds) if not shown or shown[i]}
         roots = [self.stage.GetPrimAtPath(path) for path in copies.GetPrototypesRel().GetForwardedTargets()]
         return [root for i, root in enumerate(roots) if root and i in kinds]
+
+    def shown_copies(self, prim) -> int:
+        from pxr import UsdGeom
+
+        copies = UsdGeom.PointInstancer(prim)
+        kinds = copies.GetProtoIndicesAttr().Get(self.when) or ()
+        shown = copies.ComputeMaskAtTime(self.when)        # empty when every copy shows
+        return sum(bool(s) for s in shown) if shown else len(kinds)
 
     def prototypes(self, prim) -> list:
         """The shapes of what is copied."""

@@ -51,7 +51,9 @@ Sight's three ops (docs/SIGHT.md) use the same envelope with other request field
   where to look: it must end in .png, have its folder inside a root, and pass the
   mask's link checks, all before any picture is read. The result carries ``finding``,
   the fields of ``synapse.sight.contract.Finding`` plus ``why_cpu``, ``noise`` and
-  ``excluded_pixels``.
+  ``excluded_pixels``. With ``"look": true`` (optional; the protocol tag is unchanged
+  because a request without it is answered as before) the result also carries ``look``,
+  as for ``check``, about the last ``after`` picture, so that one start does both.
 * ``check`` looks at one picture. Request: ``{"look_at": <abs path>, "mode":
   "viewport"|"render", "subject": [x0, y0, x1, y1] or null, "roots"}``; it writes no
   file. The result carries ``look``, what ``retina.picture_checks.look`` returns.
@@ -496,8 +498,24 @@ def _draw(np: Any, cv2: Any, before: Any, after: Any, mask: Any, picture: str) -
         raise
 
 
-def _run_change(before: List[str], after: List[str], mode: str, picture: str) -> Dict[str, Any]:
-    """Read the pictures, compare them, and draw the comparison when one was asked for."""
+def _look_at(picture: Any, mode: str, png: bool) -> Dict[str, Any]:
+    """The single-picture checks on a picture already read. A problem is its ``why``,
+    so that it never costs the comparison."""
+    from retina.picture_checks import look
+
+    try:
+        return look(picture, mode=mode, display=png or mode == "viewport",
+                    backend="cpu" if mode == "viewport" else "auto")
+    except Exception as exc:  # noqa: BLE001 - said in words, the comparison stands
+        sys.stderr.write(f"picture not checked: {type(exc).__name__}: {exc}\n")
+        return {"why": "the check stopped because of a problem", "checks": [], "ran_on": "cpu",
+                "why_cpu": "", "took_ms": 0.0}
+
+
+def _run_change(before: List[str], after: List[str], mode: str, picture: str,
+                looked: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Read the pictures, compare them, and draw the comparison when one was asked for.
+    A ``looked`` dict is filled with the checks on the closing picture."""
     from retina.change_scan import compare_with_mask
     from retina.firefly_scan import require_cv2, require_numpy
 
@@ -511,6 +529,8 @@ def _run_change(before: List[str], after: List[str], mode: str, picture: str) ->
     # compare() uses the last two of each end, so no more are read.
     first, second = ([read(path) for path in end[-2:]] for end in (before, after))
     finding, mask = compare_with_mask(first, second, mode=mode)
+    if looked is not None:
+        looked.update(_look_at(second[-1], mode, after[-1].lower().endswith(".png")))
     finding["picture"] = ""
     if picture and first[-1].shape == second[-1].shape:
         try:
@@ -568,7 +588,7 @@ def _device_name(cv2: Any) -> str:
 
 def _run_hello() -> Dict[str, Any]:
     """Load what the worker needs and say what it found. Raises when something is missing."""
-    from retina.backend_cuda import cuda_status
+    from retina.backend_cuda import CudaUnavailable, cuda_status, require_room
     from retina.firefly_scan import require_cv2, require_numpy
     from retina.frame_reader import _require
 
@@ -576,7 +596,10 @@ def _run_hello() -> Dict[str, Any]:
     gpu, why = cuda_status()
     if gpu:
         try:
+            require_room(512 * 2**20)       # starting CUDA alone takes about 340 MB
             cv2.cuda.GpuMat(16, 16, cv2.CV_32F).setTo((0.0, 0.0, 0.0, 0.0))
+        except CudaUnavailable as exc:
+            gpu, why = False, str(exc)
         except Exception as exc:  # noqa: BLE001 - a card that fails here is not usable
             gpu, why = False, f"the card did not accept an image: {type(exc).__name__}: {exc}"
     return {"opencv": cv2.__version__, "numpy": np.__version__, "openimageio": oiio.__version__,
@@ -602,11 +625,16 @@ def _handle_sight(req: Dict[str, Any]) -> Dict[str, Any]:
         check = make_check(CHECK_NAMES[op], True if told else None,
                            f"{told} of {len(run['frames'])} frames judged" if told else "inconclusive: no frame could be judged")
         return {**_envelope(req, "ok", None, check, None, None), "sequence": run}
-    finding = _run_change(*_validate_change(req))
+    wanted = req.get("look", False)
+    if not isinstance(wanted, bool):
+        raise Refusal("bad_request", f"look {wanted!r} is not true or false")
+    looked: Optional[Dict[str, Any]] = {} if wanted else None
+    finding = _run_change(*_validate_change(req), looked)
     clear = finding["status"] != "unclear"
     check = make_check(CHECK_NAMES[op], True if clear else None,
                        f"compared: {finding['status']}" if clear else f"inconclusive: {finding['why']}")
-    return {**_envelope(req, "ok", None, check, None, None), "finding": finding}
+    result = {**_envelope(req, "ok", None, check, None, None), "finding": finding}
+    return {**result, "look": looked} if wanted else result
 
 
 def _error_code(exc: BaseException) -> str:
