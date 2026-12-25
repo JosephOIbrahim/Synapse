@@ -226,3 +226,35 @@ def test_a_call_that_showed_no_picture_is_not_a_look(name, result):
 def test_the_list_offers_no_asset_row_the_panel_refuses():
     from synapse.panel import command_palette
     assert "/hda" in command_palette.DROPPED_COMMANDS
+
+
+STAGE_SAME = ("the write landed but may not have changed the stage (the node's layer is the same); this parm may be "
+              "inactive in the node's current mode -- check the controlling menu/toggle")
+OFF = ("the write landed, but visibilitycamera is disabled in the node's current mode, so it has no effect until the "
+       "controlling menu/toggle enables it")
+SHORTER = "nummaterials went from 4 to 2, which removed 2 of its entries: primpattern3 was /set/c, primpattern4 was /set/d."
+
+
+@pytest.mark.parametrize("warning, reply", [
+    # The first three are a local model's own replies in a window check of 5.109.0.
+    (OFF, "The writes landed successfully. Note that the camera visibility value parameter is currently disabled in the UI "
+          "mode, so it won't have an effect until the controlling toggle enables it."),
+    (STAGE_SAME, "nummaterials is already 4, so this changed nothing."),
+    (STAGE_SAME, "All four assignments are set on /stage/dress as requested. The values match what was already there, so "
+                 "the stage is unchanged."),
+    (STAGE_SAME, "I set it to 4. The picture doesn\u2019t change, though."),
+    (SHORTER, "nummaterials is now 2. Entries 3 and 4 are gone."),
+    (SHORTER, "Lowered nummaterials from 4 to 2."),
+])
+def test_a_warning_told_in_other_words_is_not_called_left_out(warning, reply):
+    assert "leaves out a warning" not in unlooked.note(reply, [ran("houdini_set_parm", node="/stage/a", warning=warning)])
+
+
+@pytest.mark.parametrize("warning, reply", [
+    (OFF, "Done. The four lights are set."),
+    (STAGE_SAME, "Done. I set varname to displayColor on grain_colour and confirmed the surface parameters."),
+    (STAGE_SAME, "Done. The display flag is now on render_vars."),
+    (SHORTER, "Done. nummaterials is set to 2 on /stage/a."),
+])
+def test_a_warning_nobody_told_still_gets_its_line(warning, reply):
+    assert "leaves out a warning" in unlooked.note(reply, [ran("houdini_set_parm", node="/stage/a", warning=warning)])

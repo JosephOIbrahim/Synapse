@@ -96,6 +96,31 @@ def open_warning(calls) -> str:
     return kept[-1] if kept else ""
 
 
+#: What a warning is about, and the ways a reply passes that on in words of its own.
+_TOLD = (
+    (re.compile(r"\beffect\b|changed the stage|inactive|disabled|hidden", re.I), re.compile(
+        r"\b(?:already|unchanged|disabled|inactive|hidden|greyed|ignored?|same (?:value|as|settings?)|effects?|until|"
+        r"(?:chang\w*|did|does|do) nothing|nothing\b.{0,30}\bchang\w*|"
+        r"(?:no|not|\w+n't|never|without)\b.{0,40}\b(?:chang\w*|affect\w*|visible|active|move\w*|differen\w*))\b", re.I)),
+    (re.compile(r"\bremoved\b", re.I), re.compile(
+        r"\b(?:remov\w*|delet\w*|drop\w*|gone|lost|los(?:es?|ing)|clear\w*|discard\w*|fewer|no longer|"
+        r"(?:shorten|reduc|lower|trimm)\w*|cut|from \d+ (?:down )?to \d+|was \d+)\b", re.I)),
+)
+_PLAIN_WORD = re.compile(r"(?<![\w/.:])[a-z]{5,}(?![\w/:]|\.\w)", re.I)
+
+
+def _passed_on(warning, reply) -> bool:
+    """The reply may well have told the warning, in its own words or the warning's. The
+    line says that something was left out, so any doubt keeps it back."""
+    said = _plain(reply or "").replace("\u2019", "'")
+    if _ADMITS_RE.search(said) or "warn" in said.lower():
+        return True
+    if any(about.search(warning) and told.search(said) for about, told in _TOLD):
+        return True
+    theirs = {w.lower() for w in _PLAIN_WORD.findall(warning)}
+    return len(theirs) > 2 and 2 * len(theirs & {w.lower() for w in _PLAIN_WORD.findall(said)}) >= len(theirs)
+
+
 def _looked(call) -> bool:
     name = str(call.get("name"))
     return (call.get("is_error") is False and any(part in name for part in _LOOKS)
@@ -164,7 +189,7 @@ def note(reply: str, calls, earlier=(), told=()) -> str:
     (asked_values.note)."""
     lines = []
     warning = open_warning(calls)
-    if warning and not _ADMITS_RE.search(reply or "") and "warn" not in (reply or "").lower():
+    if warning and not _passed_on(warning, reply):
         if len(warning) > _WARNING_CHARS:
             warning = warning[:_WARNING_CHARS].rsplit(" ", 1)[0] + " ..."
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
