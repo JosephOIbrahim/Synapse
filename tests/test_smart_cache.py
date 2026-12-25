@@ -119,6 +119,18 @@ class Node:
     def children(self):
         return list(self.kids)
 
+    def allSubChildren(self):
+        out = []
+        for k in self.kids:
+            out += [k] + k.allSubChildren()
+        return out
+
+    def parent(self):
+        return self.g.nodes.get(self._path.rsplit("/", 1)[0])
+
+    def isEditableInsideLockedHDA(self):
+        return getattr(self, "editable", False)
+
     def displayNode(self):
         return self.display
 

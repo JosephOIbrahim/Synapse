@@ -446,7 +446,8 @@ def _plan(node, hou) -> J.Plan:
             return p
         last = recs[-1]
         now = S.fingerprint(node, hou, _full_frames(node, hou))
-        if last.get("ended") == "complete" and not (
+        if last.get("ended") == "complete" \
+                and last["fingerprint"].get("schema") == S.FINGERPRINT_SCHEMA and not (
                 S.compare(last["fingerprint"], now)["changed"] or now["blind"]):
             return p
         # A stopped or partial cache, or one made from other inputs, says nothing reliable
@@ -526,8 +527,9 @@ def _usable_precook(node, hou, frames) -> Optional[Dict[str, Any]]:
         return None                     # a pre-cook frame was replaced after it was written
     if any(f in on_disk for f in frames if f > last):
         return None
-    if (pre.get("fingerprint") or {}).get("unread"):
-        return None                     # the pre-cook never read the scene above it
+    if (pre.get("fingerprint") or {}).get("unread") \
+            or (pre.get("fingerprint") or {}).get("schema") != S.FINGERPRINT_SCHEMA:
+        return None                     # never read, or read by an earlier build
     try:
         now = S.fingerprint(node, hou, frames)
     except Exception:  # noqa: BLE001 -- unreadable now: start over rather than trust the files
@@ -599,11 +601,13 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
 
         def files(v):
             return _frames_on_disk(_version_folder(node, v), basename, frames=frames)
-    out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
-    if out["state"] in ("not_cached", "incomplete") and not files(version):
-        moved = _moved_cache(node, frames)
-        if moved is not None:
-            out = moved
+    out = None
+    if not files(version):
+        # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
+        # (a $HIPNAME path after Save As), say so before judging anything else.
+        out = _moved_cache(node, frames)
+    if out is None:
+        out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
 

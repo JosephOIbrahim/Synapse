@@ -56,9 +56,39 @@ _HOUDINI_VARS = {"F", "FF", "F2", "F3", "F4", "F5", "F6", "T", "ST", "FSTART", "
 _VAR = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?")
 # Code that can read data from outside its inputs: another node, a file, the scene.
 _OUTSIDE = re.compile(r"op:|\bhou\.|\bopen\s*\(|\$HIP|\bloadfile\b|\bfile\w*\s*\(|"
+                      r"#\s*include\b|"
                       r"\b(?:point|prim|detail|vertex|nearpoint|pcopen|intersect|xyzdist)"
-                      r"\s*\(\s*\"[^\"]+\"")
+                      r"\s*\(\s*[\"'][^\"']+[\"']|"
+                      # any quoted node path, wherever it is used (a variable, npoints, ...)
+                      r"[\"'](?:/obj|/stage|/out|/mat|/shop|/img|/ch|/tasks|/vex|/geo)/")
+_ANGLE_INCLUDE = re.compile(r"^\s*#\s*include\s*<[^>]*>", re.M)
 _CODE_PARMS = {"snippet", "vexsnippet", "python", "code", "pythoncode", "vex_code", "script"}
+
+FINGERPRINT_SCHEMA = 2      # 2: JSON-normal, long text hashed, locked assets read by contract
+LONG_TEXT = 200             # longer strings are kept as a hash and their first line
+
+# File parameters a node writes to, never reads, by (type, parameter), checked against the
+# 22.0.508 node catalogue. The value is the toggle that would make the node read them back
+# (DOP checkpoints can resume a simulation), or None when it never does.
+_OUTPUT_FILE_PARMS = {
+    ("mpmsolver", "checkpoint_basedir"): "savecheckpoints",
+    ("mpmsolver", "checkpoint_basename"): "savecheckpoints",
+    ("dopnet", "explicitcachename"): "explicitcache",
+    ("Dop/output", "dopoutput"): None,      # the DOP Output node's .sim path, for the ROP
+}
+
+# Code inside SideFX's locked assets that the code check flags, read and settled one by one.
+# Keyed by (asset type, path inside the asset, parameter, sha256 of the text): any change to
+# the text makes it unsettled again. Read on 22.0.508 (Dec 25, PC run 2).
+_SETTLED_INSIDE = {
+    ("Sop/mpmsource", "force_dirty_cache", "python",
+     "081e3c50249852e006ba3e17c5d1656f7f6f6c166ffb28ed7e748b624a89dd0e"):
+        "reads its own input, the asset's INPUT node and the asset's own parameters, all read "
+        "here; it exists to make the solver notice those changes",
+    ("Sop/mpmsolver", "force_dirty_cache_on_inital_state_change", "python",
+     "e7944522b81048e91a5507da65e9147b4b0950ab6a2045b974a9d022cb6343f7"):
+        "reads the state parameter of its input inside the asset, fixed by the definition",
+}
 
 
 # ------------------------------------------------------------------ fingerprint
@@ -260,6 +290,13 @@ def _locked(node) -> bool:
 
 def _inner_outputs(node) -> list:
     """Where a network's result comes from: its display or output node(s)."""
+    try:
+        outs = [k for k in node.children() if k.type().name() in ("output", "dopoutput")]
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: children unread", exc_info=True)
+        outs = []
+    if outs:                                    # an Output node wins over the display flag
+        return sorted(outs, key=lambda n: n.path())
     found = []
     for getter in ("displayNode", "renderNode"):
         fn = getattr(node, getter, None)
@@ -310,6 +347,286 @@ def _content_key(node) -> str:
     return json.dumps([_type_id(node), parms])
 
 
+def _store(value: Any) -> Any:
+    """What a record keeps of a value: plain JSON, long text as a hash and its first line."""
+    if isinstance(value, float) and value != value:
+        return "nan"                            # NaN never equals itself
+    if isinstance(value, str):
+        if len(value) <= LONG_TEXT:
+            return value
+        first = value.strip().splitlines()[0][:80] if value.strip() else ""
+        return {"text_sha256": hashlib.sha256(value.encode("utf-8")).hexdigest(),
+                "first": first, "length": len(value)}
+    if isinstance(value, (list, tuple)):
+        return [_store(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _store(v) for k, v in value.items()}
+    return value
+
+
+def normal(fp: Any) -> Any:
+    """A fingerprint exactly as it reads back from a saved record: JSON types (lists, not
+    tuples) and long text hashed. Both sides of every comparison go through this."""
+    out = json.loads(json.dumps(fp, default=str))
+    if not isinstance(out, dict):
+        return out
+    for entry in (out.get("nodes") or {}).values():
+        if isinstance(entry, dict) and "parms" in entry:
+            entry["parms"] = _store(entry["parms"])
+    if "own" in out:
+        out["own"] = _store(out["own"])
+    return out
+
+
+_NOT_SETTINGS = {"Folder", "FolderSet", "Button", "Separator", "Label"}
+
+
+def _skip_parm(parm) -> bool:
+    """Parms that are not settings: SYNAPSE's own spare parms, and folder tabs (their value is
+    which tab is open), buttons, separators and labels."""
+    try:
+        if parm.name().startswith("synapse_"):
+            return True
+        kind = parm.parmTemplate().type()
+        return getattr(kind, "name", lambda: str(kind))() in _NOT_SETTINGS
+    except Exception:  # noqa: BLE001 -- unknown template: keep the parm
+        _log.debug("smart_cache: template unread", exc_info=True)
+        return False
+
+
+def _base_type(node) -> Tuple[str, str]:
+    tid = _type_id(node)
+    cat, _, name = tid.rpartition("/")
+    return cat, name.split("::")[0]
+
+
+def _output_gate(node, name: str):
+    """(True, gate) when ``name`` is a path ``node`` writes to; gate is the toggle that would
+    make it read the files back, or None."""
+    cat, base = _base_type(node)
+    for key in ((base, name), (f"{cat}/{base}", name)):
+        if key in _OUTPUT_FILE_PARMS:
+            return True, _OUTPUT_FILE_PARMS[key]
+    return False, None
+
+
+_CH_REF = re.compile(r'^\s*chs?\(\s*["\']((?:\.\./)*)(\w+)["\']\s*\)\s*$')
+
+
+def _followed_text(node, parm, depth: int = 0) -> Optional[str]:
+    """The text a keyed parm takes when its only key is a plain ch("../name") or
+    chs("../name"): the named parm's own text, followed the same way. None for any other
+    expression. Reads text only; evaluates nothing."""
+    try:
+        keys = parm.keyframes()
+        if len(keys) != 1 or not keys[0].isExpressionSet() or depth > 8:
+            return None
+        m = _CH_REF.match(keys[0].expression() or "")
+        if not m:
+            return None
+        target = node
+        for _ in range(len(m.group(1)) // 3):
+            target = target.parent()
+        tp = target.parm(m.group(2))
+        if tp is None:
+            return None
+        if tp.keyframes():
+            return _followed_text(target, tp, depth + 1)
+        return tp.unexpandedString()
+    except Exception:  # noqa: BLE001 -- anything unclear stays an expression
+        _log.debug("smart_cache: reference not followed", exc_info=True)
+        return None
+
+
+def _gate_on(node, gate: Optional[str], depth: int = 0) -> bool:
+    """Whether the toggle is on now, read without evaluating any expression (an expression
+    could cook). A plain ch("../name") is followed to the parm it names; anything else, or
+    anything unreadable, counts as on."""
+    if gate is None:
+        return False
+    try:
+        p = node.parm(gate)
+        if p is None:
+            return False
+        keys = p.keyframes()
+        if not keys:
+            return bool(p.eval())
+        expr = keys[0].expression() if len(keys) == 1 and keys[0].isExpressionSet() else ""
+        m = _CH_REF.match(expr or "")
+        if not m or depth > 8:
+            return True
+        target = node
+        for _ in range(len(m.group(1)) // 3):
+            target = target.parent()
+        return _gate_on(target, m.group(2), depth + 1)
+    except Exception:  # noqa: BLE001 -- unknown: assume the files can be read back
+        _log.debug("smart_cache: gate %s unread", gate, exc_info=True)
+        return True
+
+
+def _is_locked_asset(node) -> bool:
+    try:
+        return node.type().definition() is not None and bool(node.isLockedHDA())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: lock unread", exc_info=True)
+        return False
+
+
+def _editable_inside(node) -> bool:
+    fn = getattr(node, "isEditableInsideLockedHDA", None)
+    try:
+        return bool(fn()) if callable(fn) else False
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: editable flag unread", exc_info=True)
+        return False
+
+
+def _outer_locked(node):
+    """The outermost locked asset ``node`` sits inside, or None."""
+    found, p = None, None
+    try:
+        p = node.parent()
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: parent unread", exc_info=True)
+    while p is not None:
+        if _is_locked_asset(p):
+            found = p
+        try:
+            p = p.parent()
+        except Exception:  # noqa: BLE001
+            _log.debug("smart_cache: parent unread", exc_info=True)
+            p = None
+    return found
+
+
+def _file_reads(node, parm, raw: str, frames, hou):
+    """(stamps or None, blind reason or None) for a file parameter the node reads."""
+    name = parm.name()
+    is_out, gate = _output_gate(node, name)
+    if is_out:
+        if _gate_on(node, gate):
+            return None, (f"it saves checkpoints to {name} ({gate} is on), and a simulation can "
+                          f"resume from them")
+        return None, None                      # written by the node, never read
+    if _VAR.search(raw) and any(v in raw for v in ("$F", "${F", "$T")):
+        stamps = {}
+        seq = list(frames or ())
+        if len(seq) > MAX_SEQUENCE_STATS:      # evenly spaced, first and last kept
+            step = (len(seq) - 1) / (MAX_SEQUENCE_STATS - 1)
+            seq = [seq[round(i * step)] for i in range(MAX_SEQUENCE_STATS)]
+        for f in seq:
+            try:
+                p = parm.evalAsStringAtFrame(f)
+            except Exception:  # noqa: BLE001
+                _log.debug("smart_cache: sequence frame unread", exc_info=True)
+                p = ""
+            stamps[str(f)] = _file_stamp(p) if p else None
+        return stamps, None
+    if "`" in raw:
+        return None, f"its file {name} is made by an expression"
+    if "<UDIM>" in raw or "%(UDIM)" in raw or "<udim>" in raw:
+        return None, f"its file {name} is a set of UDIM tiles, not read one by one here"
+    expand = getattr(getattr(hou, "text", None), "expandString", None)
+    p = expand(raw) if callable(expand) else raw
+    return _file_stamp(p), None
+
+
+def _read_inside(asset, frames, hou, blind, todo, key) -> Dict[str, Any]:
+    """What a locked asset's contents depend on beyond its definition and its own parameters:
+    files its nodes read, code that reads elsewhere (unless settled above), references out of
+    the asset, and nodes the asset leaves editable (read in full)."""
+    base = asset.path().rstrip("/") + "/"
+    cat_type = "/".join(_base_type(asset))
+    files: Dict[str, Any] = {}
+    settled: List[str] = []
+    try:
+        subs = sorted(asset.allSubChildren(), key=lambda n: n.path())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: asset contents unread", exc_info=True)
+        return {"read": False}
+    for sub in subs:
+        rel = sub.path()[len(base):]
+        if _editable_inside(sub):
+            todo.append((sub, f"{key}/e:{rel}"))
+            continue
+        try:
+            sub_parms = sub.parms()
+        except Exception:  # noqa: BLE001
+            _log.debug("smart_cache: inner parms unread", exc_info=True)
+            sub_parms = []
+        for parm in sub_parms:
+            name = parm.name()
+            code = name.lower() in _CODE_PARMS
+            if not code and not _is_file_parm(parm, hou):
+                continue
+            keyed = _keys(parm) is not None
+            raw = None
+            if keyed:
+                raw = _followed_text(sub, parm)    # chs("../snippet"): read that text instead
+                keyed = raw is None
+            else:
+                try:
+                    raw = parm.unexpandedString()
+                except Exception:  # noqa: BLE001 -- not a string parm: not code, not a path
+                    _log.debug("smart_cache: inner parm not a string", exc_info=True)
+                    continue
+            if keyed:
+                is_out, gate = _output_gate(sub, name)
+                if not (is_out and not _gate_on(sub, gate)):
+                    blind.append({"path": sub.path(), "why": f"its {'code' if code else 'file'} "
+                                                             f"{name} is set by an expression"})
+                continue
+            if code:
+                # Inside a locked asset, <header> includes come from Houdini's own VEX
+                # library, which the build in the fingerprint covers.
+                if not _OUTSIDE.search(_ANGLE_INCLUDE.sub("", raw)):
+                    continue
+                digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+                why = _SETTLED_INSIDE.get((cat_type, rel, name, digest))
+                if why:
+                    settled.append(f"{rel} {name}: {why}")
+                else:
+                    blind.append({"path": sub.path(), "why": f"its {name} code reads data from "
+                                                             f"outside its inputs"})
+                continue
+            if not raw.strip():
+                continue
+            stamps, why = _file_reads(sub, parm, raw, frames, hou)
+            if why:
+                blind.append({"path": sub.path(), "why": why})
+            elif stamps is not None or not _output_gate(sub, name)[0]:
+                files[f"{rel}:{name}"] = stamps
+        for ref in _references(sub):
+            if not ref.path().startswith(base) and ref.path() != asset.path():
+                todo.append((ref, f"{key}>i:{rel}"))
+    return {"read": True, "files": files, "settled": sorted(settled), "nodes": len(subs)}
+
+
+def _strings(values):
+    for v in values:
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            yield from _strings(v.values())
+        elif isinstance(v, (list, tuple)):
+            yield from _strings(v)
+
+
+def _scene(hou) -> Dict[str, Any]:
+    """Scene settings a simulation depends on: frames per second and the frame range
+    ($FSTART, $FEND), which expressions such as a start frame read."""
+    out: Dict[str, Any] = {}
+    try:
+        out["fps"] = float(hou.fps())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: fps unread", exc_info=True)
+    try:
+        out["range"] = [float(x) for x in hou.playbar.frameRange()]
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: frame range unread", exc_info=True)
+    return out
+
+
 def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict[str, Any]:
     """Everything that feeds ``cache_node``, by parameters only. Cooks nothing.
 
@@ -330,6 +647,13 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         path = node.path()
         if path in seen:
             continue
+        outer = _outer_locked(node)
+        if outer is not None and not _editable_inside(node):
+            # Inside a locked asset: its definition and _read_inside cover it. Read the asset.
+            seen[path] = key
+            if outer.path() not in seen:
+                todo.append((outer, f"{key}^"))
+            continue
         if len(nodes) >= MAX_NODES:
             cut = True
             break
@@ -338,7 +662,7 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         try:
             entry["bypass"] = bool(node.isBypassed())
         except Exception:  # noqa: BLE001
-            _log.debug("smart_cache: skipped at line 230", exc_info=True)
+            _log.debug("smart_cache: bypass flag unread", exc_info=True)
             entry["bypass"] = False
         parms: Dict[str, Any] = {}
         files: Dict[str, Any] = {}
@@ -346,12 +670,26 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         try:
             all_parms = node.parms()
         except Exception:  # noqa: BLE001
-            _log.debug("smart_cache: skipped at line 237", exc_info=True)
+            _log.debug("smart_cache: parms unread", exc_info=True)
             all_parms = []
         for parm in all_parms:
+            if _skip_parm(parm):
+                continue
             name = parm.name()
             raw = _raw(parm)
             parms[name] = raw
+            if isinstance(raw, dict) and "keys" in raw and _is_file_parm(parm, hou) \
+                    and not _output_gate(node, name)[0]:
+                text = _followed_text(node, parm)
+                if text is None:
+                    blind.append({"path": path, "why": f"its file {name} is set by an "
+                                                       f"expression"})
+                elif text.strip():
+                    stamps, why = _file_reads(node, parm, text, frames, hou)
+                    if why:
+                        blind.append({"path": path, "why": why})
+                    else:
+                        files[name] = stamps
             if is_unread(raw):
                 blind.append({"path": path, "why": f"its {name} could not be read "
                                                    f"({raw[UNREAD]})"})
@@ -361,33 +699,26 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
                 blind.append({"path": path, "why": f"its {name} code reads data from outside "
                                                    f"its inputs"})
             if isinstance(raw, str) and raw.strip() and _is_file_parm(parm, hou):
-                if _VAR.search(raw) and any(v in raw for v in ("$F", "${F", "$T")):
-                    # a sequence: stat the frames the cache covers
-                    stamps = {}
-                    seq = list(frames or ())
-                    if len(seq) > MAX_SEQUENCE_STATS:   # evenly spaced, first and last kept
-                        step = (len(seq) - 1) / (MAX_SEQUENCE_STATS - 1)
-                        seq = [seq[round(i * step)] for i in range(MAX_SEQUENCE_STATS)]
-                    for f in seq:
-                        try:
-                            p = parm.evalAsStringAtFrame(f)
-                        except Exception:  # noqa: BLE001
-                            _log.debug("smart_cache: skipped at line 255", exc_info=True)
-                            p = ""
-                        stamps[str(f)] = _file_stamp(p) if p else None
+                stamps, why = _file_reads(node, parm, raw, frames, hou)
+                if why:
+                    blind.append({"path": path, "why": why})
+                elif stamps is not None or not _output_gate(node, name)[0]:
                     files[name] = stamps
-                elif "`" in raw:
-                    blind.append({"path": path, "why": f"its file {name} is made by an expression"})
-                else:
-                    expand = getattr(getattr(hou, "text", None), "expandString", None)
-                    p = expand(raw) if callable(expand) else raw
-                    files[name] = _file_stamp(p)
         entry["parms"], entry["files"], entry["env"] = parms, files, env
+        if any("$OS" in v or "opname(" in v or "${OS}" in v
+               for v in _strings(parms.values())):
+            entry["name"] = node.name()         # a value made from the node's own name
+        hard = getattr(node, "isHardLocked", None)
+        if callable(hard):
+            try:
+                entry["hard_locked"] = bool(hard())
+            except Exception:  # noqa: BLE001
+                _log.debug("smart_cache: lock flag unread", exc_info=True)
         hda = _hda(node)
         if hda is not None:
             entry["hda"] = hda
         if hda is not None and _locked(node):
-            pass                            # the definition's stamp covers its contents
+            entry["inside"] = _read_inside(node, frames, hou, blind, todo, key)
         else:
             for j, inner in enumerate(_inner_outputs(node)):
                 todo.append((inner, f"{key}/{j}"))
@@ -395,7 +726,7 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         try:
             wires = node.inputs()
         except Exception:  # noqa: BLE001
-            _log.debug("smart_cache: skipped at line 277", exc_info=True)
+            _log.debug("smart_cache: inputs unread", exc_info=True)
             wires = []
         for j, n in enumerate(wires):
             if n is None or not hasattr(n, "path"):
@@ -405,9 +736,10 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             ins.append(k)
             todo.append((n, k))
         entry["inputs"] = ins
+        base = path.rstrip("/") + "/"
         for j, ref in enumerate(_references(node)):
-            if ref.path() == cache_node.path():
-                continue
+            if ref.path() == cache_node.path() or ref.path().startswith(base):
+                continue                        # its own contents are read above
             todo.append((ref, seen.get(ref.path(), f"{key}>r{j}")))
         nodes[key] = entry
     own = {}
@@ -424,13 +756,16 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
     except Exception:  # noqa: BLE001
         _log.debug("smart_cache: skipped at line 300", exc_info=True)
         pass
-    return {"nodes": nodes, "blind": blind, "own": own, "houdini": build, "cut_off": cut}
+    return normal({"schema": FINGERPRINT_SCHEMA, "nodes": nodes, "blind": blind, "own": own,
+                   "scene": _scene(hou), "houdini": build, "cut_off": cut})
 
 
 # ------------------------------------------------------------------ comparing
 
 
 def _short(value: Any, width: int = 40) -> str:
+    if isinstance(value, dict) and "text_sha256" in value:
+        value = f"{value.get('first') or 'text'} ({value.get('length')} characters)"
     text = value if isinstance(value, str) else json.dumps(value)
     return text if len(text) <= width else text[: width - 1] + "…"
 
@@ -450,7 +785,11 @@ def _key_change_frame(old: Any, new: Any) -> Optional[float]:
 
 
 def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str, Any]:
-    """What changed between two fingerprints, in words, and from which frame it matters."""
+    """What changed between two fingerprints, in words, and from which frame it matters.
+
+    Both go through ``normal`` first, so a record read back from disk compares equal to a
+    fresh reading of the same scene."""
+    old, new = normal(old), normal(new)
     reasons: List[str] = []
     keyframe_only = True
     first_frame = math.inf
@@ -461,6 +800,12 @@ def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str, Any]:
         a, b = old.get("own", {}).get(name), new.get("own", {}).get(name)
         if a != b:
             reasons.append(f"the cache's own {name} {_short(a)} → {_short(b)}")
+            keyframe_only = False
+    for name in sorted(set(old.get("scene") or {}) | set(new.get("scene") or {})):
+        a, b = (old.get("scene") or {}).get(name), (new.get("scene") or {}).get(name)
+        if a != b:
+            reasons.append(f"the scene's {'frames per second' if name == 'fps' else 'frame range'}"
+                           f" {_short(a)} → {_short(b)}")
             keyframe_only = False
     on, nn = old.get("nodes", {}), new.get("nodes", {})
     for key in sorted(set(on) | set(nn)):
@@ -477,6 +822,12 @@ def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str, Any]:
         if a["type"] != b["type"]:
             reasons.append(f"{where} is now a {b['type']} (was {a['type']})")
             keyframe_only = False
+        if a.get("name") != b.get("name"):
+            reasons.append(f"{where} was renamed, and a value uses its name")
+            keyframe_only = False
+        if a.get("hard_locked") != b.get("hard_locked"):
+            reasons.append(f"{where} was {'locked' if b.get('hard_locked') else 'unlocked'}")
+            keyframe_only = False
         if a.get("bypass") != b.get("bypass"):
             reasons.append(f"{where} was {'bypassed' if b.get('bypass') else 'un-bypassed'}")
             keyframe_only = False
@@ -485,6 +836,16 @@ def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str, Any]:
             keyframe_only = False
         if a.get("hda") != b.get("hda"):
             reasons.append(f"the asset definition of {where} changed")
+            keyframe_only = False
+        ai, bi = a.get("inside") or {}, b.get("inside") or {}
+        if ai != bi:
+            fa, fb = ai.get("files") or {}, bi.get("files") or {}
+            moved = sorted(n for n in set(fa) | set(fb) if fa.get(n) != fb.get(n))
+            if moved:
+                reasons.append(f"a file inside {where} reads ({', '.join(moved[:4])}) changed")
+            if ai.get("settled") != bi.get("settled") or ai.get("read") != bi.get("read") \
+                    or (not moved and ai.get("nodes") != bi.get("nodes")):
+                reasons.append(f"the contents of {where} read differently")
             keyframe_only = False
         if a.get("files") != b.get("files"):
             changed = [n for n in set(a.get("files", {})) | set(b.get("files", {}))
@@ -763,6 +1124,12 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                             f"how they were made, so it can't tell whether they match."}
         return {"state": "not_cached", "reasons": [], "says": "Not cached yet."}
     rec = records[-1]
+    if (rec.get("fingerprint") or {}).get("schema") != FINGERPRINT_SCHEMA \
+            and not (rec.get("fingerprint") or {}).get("unread"):
+        return {"state": "cant_tell", "reasons": ["recorded by an earlier SYNAPSE build"],
+                "says": "Can't tell whether it is up to date: this cache was recorded by an "
+                        "earlier SYNAPSE build that read the scene differently. Caching again "
+                        "makes a fresh record."}
     if (rec.get("fingerprint") or {}).get("unread"):
         return {"state": "cant_tell", "reasons": [rec["fingerprint"]["unread"]],
                 "says": "Can't tell whether it is up to date: when this cache was made, SYNAPSE "
