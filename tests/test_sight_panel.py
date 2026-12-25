@@ -75,7 +75,7 @@ def test_the_artist_sees_it_after_the_reply_and_no_model_is_sent_it():
 
 def test_what_the_shot_holds_is_stored_like_the_picture_line():
     from synapse.panel.history_view import lines_of, neutral_endings
-    said = "### In the scene after this change\n- 3 objects, all with a material."
+    said = "### In the scene when this finished\n- 3 objects, all with a material."
     worker = _turn([("end_turn", [{"type": "text", "text": "Done."}], "Done.")], _shot_after=lambda watch: said)
     _loop()(worker, "key")
     assert _emitted(worker) == "Done.\n\n" + said + "\n\n### In the picture\n- " + LINE

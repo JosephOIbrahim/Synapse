@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 NOT_CHECKED = "Only this receipt was read from the scene. The reply above it is the model's own and was not checked."
 UNREAD = ("### Not checked\nSYNAPSE could not read the scene after this turn, so the reply above is the "
           "model's own and was not checked. Look at the network before relying on it.")
+OTHER_SCENE = ("### Not checked\nAnother scene was opened before this turn ended, so SYNAPSE did not check the "
+               "reply above against the scene.")
 NOT_RUN = "Not run: SYNAPSE ended the turn at the receipt of the call before this one."
 EARLIER = "This receipt covers the build only. Earlier steps in this turn were not checked."
 
@@ -47,6 +49,8 @@ class TurnWatch:
         self._before = None
         self.changing = False       # something other than a recipe may have changed the scene
         self.changes = ()           # what the receipt found, for sight (synapse/sight/turn.py)
+        self.scene = None           # the scene file read after the turn, None until then
+        self.whole = False          # both readings were complete, so no changes means none
 
     def before(self, name: str, tool_input: Any) -> None:
         """Call before each call that can change the scene. Reads once. A recipe
@@ -106,13 +110,23 @@ class TurnWatch:
         if after is None:
             return UNREAD
         try:
+            if reader.another_scene(self._before, after):
+                return OTHER_SCENE
+            self.scene, self.whole = after.scene, self._before.complete and after.complete
             self.changes = reader.diff(self._before, after)
-            done = receipt.for_turn(self.changes,
-                                    self._before.complete and after.complete)
+            done = receipt.for_turn(self.changes, self.whole)
             return receipt.render_text(done) + "\n\n" + NOT_CHECKED
         except Exception:  # noqa: BLE001 -- say it was not checked rather than nothing
             logger.warning("the turn receipt could not be written", exc_info=True)
             return UNREAD
+
+    def shot_scene(self) -> str | None:
+        """The scene file whose shot may be shown as the state after this turn, or None:
+        nothing changed, another scene was opened, or the scene could not be read. A turn
+        that ended on a recipe or a held change has not been compared yet."""
+        if self.scene is None:
+            self.closing()
+        return self.scene if self.changes or not self.whole else None
 
     def _try(self):
         try:

@@ -23,6 +23,7 @@ RUNNING = "Still building the last setup."
 WAIT = "A setup is still being built. Wait for it to finish, then try again."
 OTHER_SCENE = ("The build was in the scene that was open before, not this one, "
                "so it is not saved to this conversation.")
+OTHER_SCENE_EDIT = OTHER_SCENE.replace("The build", "The change", 1)
 
 #: recipe -> value -> (label, what an empty field means).
 FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {

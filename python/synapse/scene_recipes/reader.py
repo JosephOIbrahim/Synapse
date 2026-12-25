@@ -601,6 +601,26 @@ class NodeRow:
 class NetSnapshot:
     nodes: Mapping[str, NodeRow] = field(default_factory=dict)
     complete: bool = False
+    scene: str = ""                                       # the scene file's path
+
+
+def scene_path(hou) -> str:
+    """The open scene file, or "" when Houdini does not say."""
+    try:
+        return str(hou.hipFile.path())
+    except Exception:  # noqa: BLE001 -- not known is an answer
+        logger.debug("scene path", exc_info=True)
+        return ""
+
+
+def another_scene(before: NetSnapshot, after: NetSnapshot) -> bool:
+    """Whether a different scene was opened in between. A Save As changes the path too,
+    but the nodes stay the ones they were."""
+    if before.scene == after.scene:
+        return False
+    stayed = sum(path in after.nodes and (after.nodes[path].ident, after.nodes[path].type) == (row.ident, row.type)
+                 for path, row in before.nodes.items())
+    return 2 * stayed <= len(before.nodes)
 
 
 def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: float = 1.0) -> NetSnapshot:
@@ -611,6 +631,7 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
     """
     from ..server.locked_hda import edit_entry_points, is_locked_hda
     rows: dict = {}
+    scene = scene_path(hou)
     complete, queue, stop = True, deque(), time.monotonic() + seconds
 
     def enter(node):
@@ -626,7 +647,7 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
             complete = False
     while queue:
         if len(rows) >= max_nodes or time.monotonic() > stop:
-            return NetSnapshot(rows, False)
+            return NetSnapshot(rows, False, scene)
         node = queue.popleft()
         try:
             path = node.path()
@@ -638,7 +659,7 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
         except Exception:  # noqa: BLE001 -- a node that went away or cannot be read
             logger.debug("snapshot", exc_info=True)
             complete = False
-    return NetSnapshot(rows, complete)
+    return NetSnapshot(rows, complete, scene)
 
 
 def _row(node) -> NodeRow:

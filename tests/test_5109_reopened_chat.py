@@ -221,7 +221,7 @@ def test_a_click_is_recorded_after_a_stopped_task(tmp_path, monkeypatch):
 def test_what_an_artist_saw_under_a_click_comes_back_and_no_model_is_sent_it(tmp_path, monkeypatch):
     monkeypatch.setattr(session_store, "save_conversation_pinned", lambda *a: True)
     panel = _panel(tmp_path, _chat())
-    seen = "### In the scene after this change\n- 3 objects, all with a material."
+    seen = "### In the scene when this finished\n- 3 objects, all with a material."
     panel._spatial_remember("Done that.", ask="Clicked.", line=seen)
     panel._spatial_remember("And that.", ask="Clicked.")
     assert [[x["text"] for x in history_view.lines_of(m)] for m in panel._messages[-4:]] == [[], [seen], [], []]

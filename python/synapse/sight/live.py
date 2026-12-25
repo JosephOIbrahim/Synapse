@@ -24,10 +24,23 @@ _lock = threading.Lock()
 _slow = 0
 
 
-def read(paths=()) -> "shot.Shot | None":
+def scene() -> "str | None":
+    """The open scene file, or None when Houdini was too busy to say. Never raises."""
+    try:
+        import hou
+
+        from ..scene_recipes.reader import scene_path
+        from ..server.main_thread import run_on_main
+        return run_on_main(lambda: scene_path(hou), timeout=WAIT, record_stall=False, label="shot_scene_read")
+    except Exception:  # noqa: BLE001 -- "could not tell" is the answer
+        logger.warning("the scene's path could not be read", exc_info=True)
+        return None
+
+
+def read(paths=(), scene="") -> "shot.Shot | None":
     """The ``Shot`` around the changed node ``paths``, or None when there is none to read:
     the change was outside Solaris, or nothing is on display there. Without paths, the
-    shot in /stage. Never raises."""
+    shot in /stage. With ``scene``, None too when that is not the open file. Never raises."""
     if _slow > SLOW_READS:
         return None
     if _slow == SLOW_READS:
@@ -37,7 +50,7 @@ def read(paths=()) -> "shot.Shot | None":
         import hou
 
         from ..server.main_thread import run_on_main
-        found = run_on_main(lambda: _read(hou, tuple(paths or ("/stage",))), timeout=WAIT, record_stall=False,
+        found = run_on_main(lambda: _read(hou, tuple(paths or ("/stage",)), scene), timeout=WAIT, record_stall=False,
                             label="shot_facts_read")
     except Exception:  # noqa: BLE001 -- "could not tell" is the answer
         logger.warning("the shot could not be read", exc_info=True)
@@ -52,7 +65,10 @@ def _count(slow) -> None:
         _slow += bool(slow)
 
 
-def _read(hou, paths):
+def _read(hou, paths, scene):
+    from ..scene_recipes.reader import scene_path
+    if scene and scene_path(hou) != scene:
+        return None
     network = next((n for n in (_network(hou, p) for p in paths) if n is not None), None)
     node = network.displayNode() if network is not None else None
     if node is None:

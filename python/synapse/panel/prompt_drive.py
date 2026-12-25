@@ -725,6 +725,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
     panel._turn_undo_after, panel._turn_revert_held = None, False
     panel._spatial_running = True                   # the one flag every panel action checks
     on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+    file, messages = getattr(panel, "_conversation_path", None), getattr(panel, "_messages", None)
 
     def done(result, error, picture=""):
         panel._spatial_running = False
@@ -735,6 +736,10 @@ def _edit(panel, call, words, line: str, touched) -> bool:
             say(panel, refused)
             return
         panel._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
+        # File > Open swaps both, as in _recipe_done. Save As moves only the file.
+        if getattr(panel, "_messages", None) is not messages and getattr(panel, "_conversation_path", None) != file:
+            panel._chat.append_system_message(recipe_action.OTHER_SCENE_EDIT)
+            return
         panel._show_turn_receipt(1)
         panel._spatial_remember(text, ask=line, line=picture)
 

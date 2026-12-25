@@ -462,9 +462,12 @@ class ClaudeWorker(QThread):
         self.last_shot = ""
         if watch is None or not watch.changing or self._abort:
             return None
+        scene = watch.shot_scene()
+        if scene is None:
+            return None
         from synapse.panel import look
         text, self.last_shot = look.shot(
-            [p for some in look.paths(watch.changes).values() for p in some])
+            [p for some in look.paths(watch.changes).values() for p in some], scene)
         return text or None
 
     # -- sight: what the turn changed in the picture (synapse/sight/turn.py) --
