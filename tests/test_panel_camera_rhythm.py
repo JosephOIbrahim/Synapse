@@ -282,10 +282,14 @@ def _assert_lifecycle_method(current, original, name):
     if name in ("showEvent", "_set_busy"):
         # The owner's Sight on/off button (2026-12-25) shows the saved switch again. It
         # reads a setting; it adds no worker or resource lifetime operation.
-        addition = ('        self._refresh_sight()\n' if name == "showEvent" else
-                    '        self._refresh_sight()             # a turn can pause Sight\n')
-        assert current.count(addition) == 1
-        current = current.replace(addition, "", 1)
+        # Each stands in one place only: right after the base showEvent, right before the render.
+        placed, without = (
+            ('        super().showEvent(e)\n        self._refresh_sight()\n',
+             '        super().showEvent(e)\n') if name == "showEvent" else
+            ('        self._refresh_sight()             # a turn can pause Sight\n        self._render_state()',
+             '        self._render_state()'))
+        assert current.count(placed) == 1
+        current = current.replace(placed, without, 1)
     assert current == original
 
 
