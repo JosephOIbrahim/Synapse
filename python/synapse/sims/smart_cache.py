@@ -1820,6 +1820,13 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     if now.get("cut_off"):
         return {"state": "cant_tell", "reasons": ["too many nodes upstream to read"],
                 "says": f"Can't tell: more than {MAX_NODES} nodes feed this cache."}
+    if rec.get("frames") and frames and not span:       # e.g. "current frame", on another frame
+        first, last = rec["frames"]
+        wrote = f"frame {first}" if first == last else f"frames {first} to {last}"
+        asks = f"frame {frames[0]}" if len(frames) == 1 else f"frames {frames[0]} to {frames[-1]}"
+        return {"state": "incomplete", "reasons": [], "missing": list(frames),
+                "says": f"Not usable here: SYNAPSE wrote {wrote}, and the node asks for {asks} "
+                        f"now. Nothing upstream changed."}
     if rec.get("kind") == "precook":
         return {"state": "incomplete", "reasons": [], "missing": [f for f in frames if f not in written],
                 "says": f"Only the pre-cook is written ({len(span)} of {len(frames)} frames). "
