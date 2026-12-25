@@ -618,6 +618,10 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
 
 
+def _version_said(rec) -> str:
+    return "" if rec.get("version") is None else f"version {rec['version']}, "
+
+
 CHECK_SECONDS = 5.0                     # reading what feeds a big sim takes about a second
 
 
@@ -675,7 +679,7 @@ def _moved_cache(node, frames) -> Optional[Dict[str, Any]]:
                 why = " The cache path changed since."
             return {"state": "moved", "reasons": [why.strip()], "folder": rec["folder"],
                     "says": f"Nothing at the path it points to now, but SYNAPSE's last cache for "
-                            f"it (version {rec.get('version')}, {len(found)} files) is in "
+                            f"it ({_version_said(rec)}{len(found)} files) is in "
                             f"{rec['folder']}.{why} Nothing was changed; point the node there, "
                             f"or cache it again under the new name."}
     return None

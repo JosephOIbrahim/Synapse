@@ -811,6 +811,12 @@ def test_a_cache_from_an_earlier_session_is_still_checked(smart):
     C._JOBS.clear()                                     # a new session knows only what the node holds
     assert C.status(PATH, hou_module=hou)["state"] == "none"
     assert "Up to date" in C.check_each((PATH,), hou_module=hou)["says"]
+    for frame in (5, 6):
+        next(Path(hou.folder).rglob(f"*.{frame:04d}.*")).rename(Path(hou.folder) / f"away{frame}")
+    said = C.check_each((PATH,), hou_module=hou)["says"]
+    assert "2 of 10 frames are not on disk any more" in said and "ended early" not in said
+    for frame in (5, 6):
+        _write(hou, 1, [frame])
     up["value"] = 2
     assert "Out of date" in C.check_each((PATH,), hou_module=hou)["says"]
     cache.setUserData(C.S.USER_DATA_KEY, "")            # written by hand, or the record is gone

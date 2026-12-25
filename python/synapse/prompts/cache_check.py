@@ -14,16 +14,16 @@ from .world import World
 ACTION = "cache_check"
 
 _CACHE = r"(?:(?:file|sim|simulation)[ -]?)?caches?"
-_THESE = r"(?:this|that|these|those|(?:the |my )?(?:selected|current))"
-_ALL = r"(?:the |my |our |(?:all|any|each|every)(?: one)?(?: of)?(?: the| my| our| these| those)? )"
-_ABOUT = r"(?:(?P<near>%s %s)|(?P<all>%s?%s)|(?:%s? ?%s (?:on|at|in|from) )?(?:the )?(?P<name>[\w./-]*\w)(?: %s| node)?)" % (
+_THESE = r"(?:this|these|(?:the |my )?(?P<picked>selected))"
+_ALL = r"(?:the |my |our |(?:all|any|each|every)(?: one)?(?: of)?(?: the| my| our| these| those)? |that |those )"
+_ABOUT = r"(?:(?P<near>%s %s)|(?P<all>%s?%s)|(?:%s? ?%s (?:on|at|in|from|for) )?(?:the )?(?P<name>[\w./-]*\w)(?: %s| node)?)" % (
     _THESE, _CACHE, _ALL, _CACHE, _ALL, _CACHE, _CACHE)
-_STATE = r"(?:up[ -]to[ -]date|out[ -]of[ -]date|outdated|stale)"
-_STILL = r"still (?:valid|good|current|ok|okay)"
+_STATE = r"(?:up[ -]?to[ -]?date|out[ -]of[ -]date|outdated|stale|current)"
+_STILL = r"still (?:valid|good|ok|okay)"
 _SCENE = r"(?: with (?:the |my |this )?(?:scene|sim|simulation|network))?"
 _IS = r"(?:(?:still )?%s|%s)(?: still)?%s" % (_STATE, _STILL, _SCENE)
 _MATCH = r"(?:still )?(?:match|matches) (?:the |my |this )?(?:scene|sim|simulation|network)"
-_LEAD = r"(?:(?:check|see|verify|tell me|let me know) (?:if|whether) )"
+_LEAD = r"(?:(?:check|see|verify|tell me) (?:if|whether) )"
 
 _ASKS = tuple(re.compile(says) for says in (
     r"(?:is|are) %s %s" % (_ABOUT, _IS),
@@ -55,10 +55,16 @@ def read(line: str, world: World):
     about = found.groupdict()
     if about.get("name"):
         nodes = _named(about["name"], world.caches)
-        return {"nodes": nodes} if nodes else None
+        if not nodes:
+            return None
+        whole = world.read or "/" in about["name"]      # a path is one node; a name may be on another
+        return {"nodes": nodes} if whole else {"nodes": nodes, "partly": True}
     nodes = world.caches
     if about.get("near"):
-        nodes = tuple(p for p in world.caches if p in world.selection) or nodes
+        nodes = tuple(p for p in world.caches if p in world.selection)
+        if not nodes and about.get("picked"):
+            return None                             # no cache is selected, so none was meant
+        nodes = nodes or world.caches
     values = {"nodes": nodes}
     if not world.read and nodes == world.caches:
         values["partly"] = True                     # there may be caches nobody saw
