@@ -25,7 +25,7 @@ _log = logging.getLogger(__name__)
 MOST_NEW = 64
 #: Values of removed entries a receipt names.
 MOST_SAID = 12
-_ERRORS = (RuntimeError, AttributeError, TypeError, ValueError, LookupError)
+_ERRORS = Exception         # Houdini's own errors (hou.Error) come from nothing narrower
 
 
 def _blocks(node, inner=False) -> List[Tuple[Any, List[str]]]:
@@ -139,12 +139,30 @@ def hint(node, names: Iterable[str]) -> str:
         return ""
 
 
+def _values(node, name) -> Dict[str, Any]:
+    """What ``name`` holds, by component for a tuple. Blank ones, and ones Houdini can't
+    work out (a broken expression), are left out."""
+    out = {}
+    for parm in [node.parm(name)] if node.parm(name) is not None else node.parmTuple(name) or ():
+        try:
+            value = parm.eval()
+        except _ERRORS as exc:
+            _log.debug("a removed value not read: %s", exc)
+            continue
+        if value not in ("", None):
+            out[parm.name()] = value
+    return out
+
+
 def cut(node, parms, values) -> List[Dict[str, Any]]:
     """The lists this write would shorten: ``{"count", "had", "new", "named", "gone"}``.
     ``named`` are the call's own parameters that belong to the list; ``gone`` is what the
     removed entries hold now, ``{name: value}``, blank ones left out."""
     out = []
     try:
+        # Runs before every write, and reading a big asset's whole layout is slow.
+        if not any(parm.isMultiParmParent() is True for parm in parms):
+            return out
         lists = {count.name(): (count, names) for count, names in _blocks(node, inner=True)}
         for parm, value in zip(parms, values):
             count, names = lists.get(parm.name(), (None, ()))
@@ -161,8 +179,7 @@ def cut(node, parms, values) -> List[Dict[str, Any]]:
                 for name in names:
                     if name.count("#") == 1:
                         name = name.replace("#", str(number))
-                        parts = [node.parm(name)] if node.parm(name) is not None else node.parmTuple(name) or ()
-                        gone.update({p.name(): p.eval() for p in parts if p.eval() not in ("", None)})
+                        gone.update(_values(node, name))
             entry = re.compile("|".join(r"\d+".join(map(re.escape, n.split("#"))) + "[xyzwrgba]?" for n in names) or "(?!)")
             out.append({"count": parm.name(), "had": had, "new": new, "gone": gone,
                         "named": [p.name() for p in parms if entry.fullmatch(p.name())]})

@@ -200,6 +200,26 @@ def test_a_shorter_list_on_its_own_says_what_went(dress, call):
     assert out["warning"] == ("nummaterials went from 4 to 2, which removed 2 of its entries: matspecpath3 was /m/oak.")
 
 
+def test_a_removed_value_that_cannot_be_read_does_not_hide_the_rest(dress):
+    class HouError(Exception):
+        """hou.OperationFailed has no narrower built-in parent."""
+
+    def broken():
+        raise HouError("bad expression")
+    handlers, parms, _groups = dress(held=4)
+    parms["matspecpath3"].eval, parms["matspecpath4"].eval = broken, lambda: "/m/oak"
+    with pytest.raises(Exception, match="would remove 2 of its entries"):
+        _set(handlers, parms={"nummaterials": 2, "matspecpath1": "/m/gold"})
+    assert "matspecpath4 was /m/oak." in _set(handlers, parms={"nummaterials": 2})["warning"]
+
+
+def test_a_write_without_a_list_count_does_not_read_the_node_layout(dress):
+    handlers, parms, _groups = dress(held=4)
+    node = handlers.hou.node("/stage/dress")
+    node.parmTemplateGroup = lambda: pytest.fail("read the whole layout")
+    assert multiparm.cut(node, [parms["matspecpath2"], parms["purpose"]], ["/m/gold", "x"]) == []
+
+
 def test_entries_of_a_list_inside_the_shorter_one_count_as_named(dress):
     handlers, parms, _groups = dress(held=3)
     node = handlers.hou.node("/stage/dress")
