@@ -152,3 +152,10 @@ def test_the_worker_passes_the_request_on(monkeypatch):
     worker = type("W", (), {"_messages": [{"role": "user", "content": "Move /stage/four up by 1"}]})()
     claude_worker.ClaudeWorker._say_not_looked(worker, [{"type": "text", "text": "Done."}])
     assert seen and seen[0][-1] == "Move /stage/four up by 1"
+
+
+@pytest.mark.parametrize("reply", ["Removed all lights except `key`.", "Removed all lights except for /stage/key."])
+def test_the_node_that_was_left_out_on_request_is_not_called_changed(reply):
+    from synapse.panel.unlooked import untouched_nodes
+    gone = [{"name": "houdini_delete_node", "input": {"node": "/stage/rim"}, "is_error": False, "result": {}}]
+    assert untouched_nodes(reply, gone, (), "Delete every light except /stage/key") == []

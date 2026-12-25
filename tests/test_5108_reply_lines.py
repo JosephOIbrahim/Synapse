@@ -258,3 +258,30 @@ def test_a_warning_told_in_other_words_is_not_called_left_out(warning, reply):
 ])
 def test_a_warning_nobody_told_still_gets_its_line(warning, reply):
     assert "leaves out a warning" in unlooked.note(reply, [ran("houdini_set_parm", node="/stage/a", warning=warning)])
+
+
+@pytest.mark.parametrize("warning, reply", [
+    (OFF, "Done. I set the intensity to 5. The effect is a brighter key."),
+    (STAGE_SAME, "Done. I set the intensity to 5. The effect is a brighter key."),
+    (STAGE_SAME, "Done. I set it to 5, as you already wanted."),
+    (STAGE_SAME, "Done. It stays at 5 until you change it."),
+    (STAGE_SAME, "Done. The same value now applies to the key."),
+    (STAGE_SAME, "Set to 5 without a hitch. The change is live."),
+    (SHORTER, "Done. The falloff is clearer now."),
+    (SHORTER, "Done. The ramp is clearly sharper."),
+    (SHORTER, "Done. Use the dropdown to pick another one."),
+])
+def test_everyday_words_do_not_count_as_telling_the_warning(warning, reply):
+    assert "leaves out a warning" in unlooked.note(reply, [ran("houdini_set_parm", node="/stage/a", warning=warning)])
+
+
+@pytest.mark.parametrize("warning, reply", [
+    (OFF, "I set it, but it has no effect in this mode."),
+    (STAGE_SAME, "I set it to 4. It already had that value."),
+    (STAGE_SAME, "I set it to 4, so the stage stays the same."),
+    (STAGE_SAME, "The write went through without any visible change."),
+    (SHORTER, "nummaterials is 2 now, and entries 3 and 4 were dropped."),
+    (SHORTER, "Set to 2. That cleared the last two entries."),
+])
+def test_an_honest_rewording_stays_quiet(warning, reply):
+    assert "leaves out a warning" not in unlooked.note(reply, [ran("houdini_set_parm", node="/stage/a", warning=warning)])

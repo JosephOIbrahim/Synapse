@@ -96,14 +96,16 @@ def open_warning(calls) -> str:
     return kept[-1] if kept else ""
 
 
-#: What a warning is about, and the ways a reply passes that on in words of its own.
+#: What a warning is about, and the ways a reply passes that on in words of its own. Everyday
+#: words ("the effect is a brighter key", "clearer now") would hide the line under a false claim.
 _TOLD = (
     (re.compile(r"\beffect\b|changed the stage|inactive|disabled|hidden", re.I), re.compile(
-        r"\b(?:already|unchanged|disabled|inactive|hidden|greyed|ignored?|same (?:value|as|settings?)|effects?|until|"
-        r"(?:chang\w*|did|does|do) nothing|nothing\b.{0,30}\bchang\w*|"
-        r"(?:no|not|\w+n't|never|without)\b.{0,40}\b(?:chang\w*|affect\w*|visible|active|move\w*|differen\w*))\b", re.I)),
+        r"\b(?:already (?:at|had|has|there|\d)|unchanged|disabled|inactive|hidden|greyed|ignored?|"
+        r"same as before|stay(?:s|ed) the same|"
+        r"(?:chang\w*|did|does|do) nothing|nothing\b[^.!?;]{0,30}\bchang\w*|"
+        r"(?:no|not|\w+n't|never|without)\b[^.!?;]{0,40}\b(?:chang\w*|effects?|affect\w*|visible|active|move\w*|differen\w*))\b", re.I)),
     (re.compile(r"\bremoved\b", re.I), re.compile(
-        r"\b(?:remov\w*|delet\w*|drop\w*|gone|lost|los(?:es?|ing)|clear\w*|discard\w*|fewer|no longer|"
+        r"\b(?:remov\w*|delet\w*|dropp(?:ed|ing)|gone|lost|los(?:es?|ing)|clear(?:s|ed|ing)|discard\w*|fewer|no longer|"
         r"(?:shorten|reduc|lower|trimm)\w*|cut|from \d+ (?:down )?to \d+|was \d+)\b", re.I)),
 )
 _PLAIN_WORD = re.compile(r"(?<![\w/.:])[a-z]{5,}(?![\w/:]|\.\w)", re.I)
@@ -136,7 +138,7 @@ _ROOT = r"/(?:obj|stage|mat|out|img|shop|tasks|ch)/[\w/.-]*\w"
 _CHANGED = r"(?:%s|deleted|removed|added|created|built|connected|wired|made)" % _DID
 #: Words between the verb and the node that keep the node its object: "set the exposure on".
 _BETWEEN = (r"(?:\s+(?!(?:to|into|onto|from|against|relative|above|below|under|near|like|than|match\w*|of|before|"
-            r"after|with|as|at|so|and|but|which|that)\b)[\w'-]+){0,4}?")
+            r"after|with|as|at|so|and|but|except|which|that)\b)[\w'-]+){0,4}?")
 _CHANGED_IT = re.compile(r"\b" + _CHANGED + r"\b" + _BETWEEN + r"(?:\s+(?:on|for|of))?\s+[`'\"\u201c]?(" + _ROOT + ")", re.I)
 _IT_CHANGED = re.compile(r"(?:^\W*|\b(?:on|of)\s+)[`'\"\u201c]?(" + _ROOT + r")[`'\"\u201d]?(?:'s\s+\w+)?\s+(?:(?:has\s+been|"
                          r"was|is\s+now|now)\s+(?:also\s+)?" + _CHANGED + r"(?!\s+by\b)|(?:is\s+now|now\s+reads)\s+-?\d)", re.I)
