@@ -208,7 +208,7 @@ def test_worldlabs_is_adjacent_to_cloud_with_equal_inset_widths(app, width):
 
 
 @pytest.mark.parametrize("width", [330, 640, 1100])
-def test_render_tail_spans_the_grid_on_its_own_last_row(app, width):
+def test_render_tail_spans_the_grid_on_its_own_first_row(app, width):
     titles = ("Commands", "Saved networks", "Updates", "Cloud relay", "World Labs", "Connect models")
     controls = [c.Button(title) for title in titles]
     render = c.Button("Render")
@@ -219,12 +219,12 @@ def test_render_tail_spans_the_grid_on_its_own_last_row(app, width):
     app.processEvents()
     boxes = [button.geometry() for button in controls]
     tail = render.geometry()
-    assert footer.controls == tuple(controls) + (render,)
+    assert footer.controls == (render,) + tuple(controls)
     assert footer.columns_for_width(width) == plain.columns_for_width(width)
     assert footer.heightForWidth(width) == plain.heightForWidth(width) + footer._height + footer._gap
     assert tail.left() == min(box.left() for box in boxes)
     assert tail.right() == max(box.right() for box in boxes)
-    assert tail.top() > max(box.bottom() for box in boxes)
+    assert tail.bottom() < min(box.top() for box in boxes)
     assert tail.height() == boxes[0].height()
     assert footer.rect().contains(tail)
     assert all(not tail.intersects(box) for box in boxes)
@@ -246,7 +246,7 @@ def test_tail_row_of_three_shares_the_grids_span_and_adds_one_row(app, width):
     app.processEvents()
     boxes = [button.geometry() for button in controls]
     cells = [button.geometry() for button in tail]
-    assert footer.controls == tuple(controls) + tuple(tail)
+    assert footer.controls == tuple(tail) + tuple(controls)
     assert footer.tail_controls == tuple(tail)
     # The tail never changes the grid's column count, and three short labels
     # cost no more height than the one full-width Render row did.
@@ -254,7 +254,7 @@ def test_tail_row_of_three_shares_the_grids_span_and_adds_one_row(app, width):
     assert footer.tail_columns_for_width(width) == 3
     assert footer.heightForWidth(width) == single.heightForWidth(width)
     assert len({cell.top() for cell in cells}) == 1
-    assert cells[0].top() > max(box.bottom() for box in boxes)
+    assert cells[0].bottom() < min(box.top() for box in boxes)
     assert cells[0].left() == min(box.left() for box in boxes)
     assert cells[-1].right() == max(box.right() for box in boxes)
     assert len({cell.width() for cell in cells}) == 1
@@ -295,7 +295,7 @@ def test_tail_wraps_only_when_its_own_labels_do_not_fit_one_row(app):
             by_row.setdefault(cell.top(), []).append(cell)
         assert len(by_row) == rows
         for top, row in by_row.items():
-            assert top > max(b.bottom() for b in grid)
+            assert max(c_.bottom() for c_ in row) < min(b.top() for b in grid)
             assert min(c_.left() for c_ in row) == left and max(c_.right() for c_ in row) == right
             assert len({c_.width() for c_ in row}) == 1
         assert footer.rect().contains(cells[-1])

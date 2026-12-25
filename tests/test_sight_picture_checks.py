@@ -92,6 +92,7 @@ def card(monkeypatch):
         monkeypatch.setattr(cv2, "cuda", cuda)
         monkeypatch.setattr(backend_cuda, "free_memory", lambda: cuda.free)
         monkeypatch.setattr(picture_cuda, "MIN_PIXELS", minimum)
+        return cuda
 
     return install
 
@@ -123,6 +124,17 @@ def test_it_declines_with_a_reason_and_the_cpu_answers(card, attrs, why):
     card(**attrs)
     got = picture_checks.look(cases._lamp(np.random.default_rng(1))[0], mode="render")
     assert got["ran_on"] == "cpu" and why in got["why_cpu"] and len(got["checks"]) == 4
+
+
+def test_the_second_look_asks_for_the_filters_too(card, monkeypatch):
+    cuda = card(minimum=1)
+    picture = np.random.default_rng(0).random((256, 320, 3)).astype(np.float32)
+    filters = 4 * 3 * 256 * 320
+    readings = iter([8 * 2**30, backend_cuda.LEAVE_FREE + filters - 1])
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: next(readings))
+    monkeypatch.setattr(cuda, "split", raiser(AssertionError("worked on a card with no room")))
+    got = picture_checks.look(picture, mode="render")
+    assert got["ran_on"] == "cpu" and "1024 MB stay free" in got["why_cpu"], got["why_cpu"]
 
 
 def test_on_a_real_card(monkeypatch):

@@ -303,6 +303,47 @@ def test_auto_falls_back_to_the_cpu_and_says_why(card, attrs, why):
     assert np.array_equal(step["candidates"], reference["candidates"])
 
 
+def test_a_card_that_loses_its_room_meanwhile_is_given_back(card, monkeypatch):
+    """Another program took the room between the look and the images: hand them back."""
+    import gc
+    import weakref
+
+    cv2, made = card(), []
+    readings = iter([8 * 2**30, backend_cuda.LEAVE_FREE - 1])
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: next(readings))
+
+    class Noted(FakeGpuMat):
+        def __init__(self, *args):
+            super().__init__(*args)
+            made.append(weakref.ref(self))
+    cv2.cuda.GpuMat = Noted
+    gc.disable()
+    try:
+        _, ran = _run_step(cv2)
+        assert len(made) == 22 and not any(ref() for ref in made)       # without waiting for a clean-up
+    finally:
+        gc.enable()
+    assert ran["noise"] == "cpu" and "1023 MB free with the picture on it" in ran["reason"]
+
+
+def test_the_second_look_leaves_room_for_the_filters_images(card, monkeypatch):
+    """A filter may make its own image only when it first runs, after the second look."""
+    cv2, lum = card(), _noisy_object()
+    readings = iter([8 * 2**30, backend_cuda.LEAVE_FREE + 4 * 3 * lum.size - 1])
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: next(readings))
+    _, ran = _run_step(cv2, lum=lum)
+    assert ran["noise"] == "cpu" and "are still to come" in ran["reason"]
+
+
+def test_the_room_asked_for_covers_every_image_the_filters_keep(card, monkeypatch):
+    """13 float32, 9 uint8 and one float32 inside each filter _Card makes."""
+    cv2, asked = card(), []
+    monkeypatch.setattr(fireflies_cuda, "require_room", asked.append)
+    lum = _noisy_object()
+    _run_step(cv2, lum=lum)
+    assert asked == [lum.size * (4 * 13 + 9 + 4 * 3) + fireflies_cuda._MEMORY_MARGIN]
+
+
 def test_a_build_without_cuda_falls_back(card):
     cv2 = card()
     del cv2.cuda

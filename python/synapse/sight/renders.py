@@ -20,7 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-from . import last, words
+from . import last, settings as switch, words
 from .contract import UNCLEAR, Finding, SightNote
 
 logger = logging.getLogger(__name__)
@@ -226,7 +226,8 @@ class RenderStore:
             self._kept.append(kept)
             self._trim(spare=(kept, earlier))
             try:
-                if earlier is None:
+                # Asked after the copy, which can take a while: no worker once sight is off.
+                if earlier is None or switch.called_off():
                     return ()
                 finding = self._compare(compare, earlier, kept)
                 lines = words.render_lines(finding, earlier.label)

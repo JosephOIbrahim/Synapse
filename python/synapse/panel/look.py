@@ -31,22 +31,58 @@ def paths(changes) -> dict[str, list[str]]:
     return out
 
 
-def shot(changes=None, scene="", unread=True) -> "tuple[str, str]":
-    """``(the receipt's "In the scene when this finished" part, its one-line form)`` after a change, or
-    ("", "") when there is no Solaris shot to read. ``changes`` are the node paths.
+def shot(changes=None, scene="", unread=True, snapshot=None) -> "tuple[str, str]":
+    """``(the receipt's part, its one-line form)`` after a change, or ("", "") when there is
+    no Solaris shot to read, or nothing to say. ``changes`` are the node paths.
     ``scene`` is the file they were in: another one that is open by now is not read.
-    Without ``unread``, a shot that could not be read gives ("", "") too."""
-    from synapse.scene_recipes.receipt import _safe
-    from synapse.sight import live, words
+    Without ``unread``, a shot that could not be read gives ("", "") too.
+
+    With ``snapshot``, the networks as read after the change, a "Progress" part goes above
+    the facts when there is something to say (sight/progress.py)."""
+    from synapse.sight import live, progress, words
+    context: dict = {}
     try:
-        found = live.read(changes or (), scene)
+        found = live.read(changes or (), scene, context)
         if found is None or found.why and not unread:
-            return "", ""
-        return ("### In the scene when this finished\n" + "\n".join("- " + _safe(line) for line in words.shot_lines(found)),
-                words.shot_headline(found))
+            _drop(context, found)
+            error = progress.error_line(context.get("error")) if found is not None else ""
+            return (_part("Progress", [error]), error) if error else ("", "")
+        now = progress.look(context, found, snapshot)
+        if now is None:
+            said = tuple(filter(None, [progress.error_line(context.get("error"))]))
+            _drop(context, found)
+        else:
+            said = progress.lines(progress.memory.last(now.network), now)
+            progress.memory.keep(now)
+        parts = [_part("Progress", said), _part("In the scene when this finished", words.shot_lines(found))]
+        return "\n\n".join(part for part in parts if part), words.shot_headline(found)
     except Exception:  # noqa: BLE001 -- the change itself is done
         logger.warning("the shot could not be put in words", exc_info=True)
+        progress.memory.forget(context.get("network"))
         return "", ""
+
+
+def _part(heading, lines) -> str:
+    """A part of a receipt, or "" without lines. Scene text is kept from reading as markup."""
+    from synapse.scene_recipes.receipt import _safe
+    return "### %s\n%s" % (heading, "\n".join("- " + _safe(line) for line in lines)) if lines else ""
+
+
+def _drop(context, found) -> None:
+    """A read that was not kept: the look before it is not the last any more."""
+    from synapse.sight import progress
+    if context.get("network") or found is not None:     # else there was no network to look at
+        progress.memory.forget(context.get("network"))
+
+
+def _snapshot():
+    """The networks as they are now, or None. Only while receipts are on."""
+    from synapse.scene_recipes import panel_turn, surface
+    try:
+        return panel_turn._read_scene() if surface.enabled() else None
+    except Exception:  # noqa: BLE001 -- not read: nothing is compared
+        logger.debug("the networks were not read for a look", exc_info=True)
+        return None
 
 
 def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping[str, list]], unread=True):
@@ -66,10 +102,61 @@ def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping
         picture = block(sight.closing(**where))
         if picture and live.scene() != scene:
             picture = ""                    # of another scene's view, opened meanwhile
-        seen = picture, "" if scene is None else shot(paths_, scene, unread)[0]
+        snapshot = None if scene is None else _snapshot()
+        seen = picture, "" if scene is None else shot(paths_, scene, unread, snapshot)[0]
         return result, error, "\n\n".join(part for part in seen if part)
     finally:
         sight.closing(cancelled=True)       # does nothing after the one above
+
+
+def coming_along() -> str:
+    """The answer to "how is the network coming along": the full facts and what moved since
+    the last look. Always says something. Off Houdini's main thread. A read asked for never
+    counts toward stopping the reads of this session."""
+    from synapse.sight import live, progress, words
+    if not live.enabled():
+        return "Reading the scene for this is switched off in this install."
+    context: dict = {}
+    try:
+        scene = live.scene()
+        if scene is None:
+            return "Could not tell how the network is coming along: the scene could not be read."
+        snapshot = _snapshot()
+        network = _editor_network()
+        found = live.read((network, "/stage") if network else (), scene, context, counted=False)
+        if found is None:
+            _drop(context, found)
+            return ("Could not tell how the network is coming along: no Solaris network with a node on "
+                    "display was read.")
+        now = progress.look(context, found, snapshot)
+        if now is not None:
+            said = progress.lines(progress.memory.last(now.network), now, asked=True)
+            progress.memory.keep(now)
+        else:
+            said = tuple(filter(None, [progress.error_line(context.get("error")),
+                                       progress.NOT_WHOLE if snapshot is None else ""]))
+            _drop(context, found)
+        parts = [_part("Progress", said),
+                 _part("In the scene now", [*(["%s is the node on display." % context["display"]]
+                                              if context.get("display") else []), *words.shot_lines(found)])]
+        return "\n\n".join(part for part in parts if part)
+    except Exception:  # noqa: BLE001 -- "could not tell" is an answer
+        logger.warning("the network's progress could not be put in words", exc_info=True)
+        progress.memory.forget(context.get("network"))
+        return "Could not tell how the network is coming along: reading it stopped because of a problem."
+
+
+def _editor_network() -> str:
+    """The network the artist is looking at, or ""."""
+    try:
+        import hou
+
+        from synapse.panel.prompt_world import _network
+        from synapse.server.main_thread import run_on_main
+        return run_on_main(lambda: _network(hou), timeout=5.0, record_stall=False, label="progress_network")
+    except Exception:  # noqa: BLE001 -- /stage then
+        logger.debug("the editor's network was not read", exc_info=True)
+        return ""
 
 
 def built(result) -> "dict | None":

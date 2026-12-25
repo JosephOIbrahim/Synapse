@@ -242,6 +242,50 @@ def test_room_is_left_for_other_programs(monkeypatch):
         backend_cuda.require_room(need)
 
 
+def test_a_card_that_loses_its_room_meanwhile_is_given_back(card, monkeypatch):
+    cuda = card()
+    readings = iter([8 * 2**30, backend_cuda.LEAVE_FREE - 1])
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: next(readings))
+    monkeypatch.setattr(cuda, "split", raiser(AssertionError("worked on a card with no room")))
+    a, b = scenes.scene(1280, 720), scenes.scene(1280, 720, x=0.6)
+    got = change_scan.compare([a], [b], mode="render")
+    assert got["ran_on"] == "cpu" and "1023 MB free with the picture on it" in got["why_cpu"], got["why_cpu"]
+    assert got["status"] == "changed"
+
+
+def test_no_room_for_the_filters_releases_the_images_before_the_cpu_runs(card, monkeypatch):
+    import gc
+    import weakref
+
+    made, asked, alive_at_cpu = [], [], []
+
+    class Noted(FakeMat):
+        def __init__(self, *args):
+            super().__init__(*args)
+            made.append(weakref.ref(self))
+
+    card(GpuMat=Noted)
+    a, b = scenes.scene(1280, 720), scenes.scene(1280, 720, x=0.6)
+    filters = 4 * 3 * 1280 * 720
+    readings = iter([8 * 2**30, backend_cuda.LEAVE_FREE + filters - 1])
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: next(readings))
+    real_step, real_still = change_scan.pixel_step, change_cuda.still_room
+    monkeypatch.setattr(change_cuda, "still_room", lambda to_come: (asked.append(to_come), real_still(to_come)))
+
+    def cpu_step(*args):
+        alive_at_cpu.append(sum(ref() is not None for ref in made))
+        return real_step(*args)
+
+    monkeypatch.setattr(change_scan, "pixel_step", cpu_step)
+    gc.disable()
+    try:
+        got = change_scan.compare([a], [b], mode="render")
+    finally:
+        gc.enable()
+    assert asked == [filters] and len(made) == 13 and alive_at_cpu == [0]
+    assert got["ran_on"] == "cpu" and "are still to come" in got["why_cpu"], got["why_cpu"]
+
+
 @pytest.mark.parametrize("how", ["full before", "runs out"])
 def test_a_card_that_fills_up_during_a_run_of_frames_hands_over_and_says_so(card, monkeypatch, pictures, how):
     cuda, calls = card(), []
@@ -266,3 +310,13 @@ def test_a_card_that_fills_up_during_a_run_of_frames_hands_over_and_says_so(card
     assert got["ran_on"] == "both" and ("MB free" if how == "full before" else "out of memory") in got["why_cpu"], got
     assert [r["status"] for r in got["frames"]] == [r["status"] for r in alone["frames"]] == ["changed"] * 4
 
+
+
+def test_the_first_look_at_a_full_card_puts_nothing_on_it(card, monkeypatch):
+    from retina import frame_reader, worker_entrypoint
+
+    cuda = card(free=2**30)
+    monkeypatch.setattr(frame_reader, "_require", lambda *_: types.SimpleNamespace(__version__="0"))
+    monkeypatch.setattr(cuda, "GpuMat", raiser(AssertionError("started CUDA")), raising=False)
+    got = worker_entrypoint._run_hello()
+    assert got["gpu"] is False and got["gpu_name"] == "" and "1024 MB free" in got["gpu_why"]

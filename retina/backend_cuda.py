@@ -358,6 +358,19 @@ def require_room(need: int) -> None:
                               f"and leaves {LEAVE_FREE // 2**20} MB for other programs")
 
 
+def still_room(to_come: int) -> None:
+    """The second look, taken once a picture's images are on the card. Raise
+    :class:`CudaUnavailable` unless ``to_come`` bytes, still to be allocated for this
+    picture, and :data:`LEAVE_FREE` more are free: another program took memory since
+    :func:`require_room` looked. The caller then gives its images back. A reading that
+    is too high cannot be detected from here."""
+    free = free_memory()
+    if free < to_come + LEAVE_FREE:
+        raise CudaUnavailable(f"the card has only {free // 2**20} MB free with the picture on it; "
+                              f"{to_come // 2**20} MB are still to come and "
+                              f"{LEAVE_FREE // 2**20} MB stay free for other programs")
+
+
 def _device(cv2: Any, cuda: Any) -> Dict[str, Any]:
     """Compute capability and total memory of the current CUDA device."""
     out: Dict[str, Any] = {"index": None, "compute_capability": None, "total_memory": None}

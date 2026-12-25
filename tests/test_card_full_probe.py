@@ -72,13 +72,31 @@ def test_the_other_program_never_takes_more_than_was_free(model):
     card = Card(model)
     start = card.room()
     held, took, lost = probe.fill_up(start, card.take, card.room)
+    assert card.model == model and lost == 0 and took == card.ours <= max(min(start - probe.KEEP, probe.CEILING), 0)
+    assert not held or card.room() >= probe.LEFT
+
+
+@pytest.mark.parametrize("model", [0, 10000, 19349, 21500, 23000])
+def test_with_the_ceiling_raised_it_still_stops_at_the_other_limits(model):
+    card = Card(model)
+    start = card.room()
+    held, took, lost = probe.fill_up(start, card.take, card.room, ceiling=100000)
     assert card.model == model and lost == 0 and took == card.ours <= max(start - probe.KEEP, 0)
     assert not held or probe.LEFT <= card.room() < probe.LEFT + probe.STEP
 
 
+def test_an_idle_card_is_asked_for_2_gib_and_no_more():
+    card = Card(0)
+    _, took, _ = probe.fill_up(card.room(), card.take, card.room)
+    assert probe.CEILING == 2048 and probe.CEILING - probe.STEP < took <= probe.CEILING
+    small = Card(0)
+    _, more, _ = probe.fill_up(small.room(), small.take, small.room, ceiling=512)
+    assert 512 - probe.STEP < more <= 512
+
+
 def test_the_other_program_stops_when_windows_moves_the_model_off_the_card():
     card = Card(19349, moves_at=2500)           # the readings of December 24: 4,651 MB free
-    held, took, lost = probe.fill_up(card.room(), card.take, card.room)
+    held, took, lost = probe.fill_up(card.room(), card.take, card.room, ceiling=100000)
     assert held == [] and took == 0 and lost >= probe.FELL
     assert card.model >= 18349                  # one move, not all the way down
 
@@ -87,8 +105,23 @@ def test_free_reading_high_later_does_not_raise_what_it_may_take():
     card = Card(19349)
     start = card.room()
     card.model = 4000                           # moved off by somebody else before this program began
-    _, took, _ = probe.fill_up(start, card.take, card.room)
+    _, took, _ = probe.fill_up(start, card.take, card.room, ceiling=100000)
     assert took <= start - probe.KEEP
+
+
+def test_a_card_the_ceiling_cannot_fill_is_not_filled_and_not_judged_for_it():
+    assert not probe.can_fill(20000, probe.CEILING) and probe.can_fill(20000, 20000 - probe.NEED + 2 * probe.STEP)
+    assert probe.can_fill(3000, probe.CEILING) and probe.can_fill(1500, probe.CEILING)
+    assert probe.judge(run("cpu"), run("gpu"), None, 20000, (15000,), 20000) == []
+    assert probe.judge(run("cpu"), run("cpu", WHY), None, 20000, (15000,), 20000) != []
+
+
+def test_the_help_names_the_ceiling(monkeypatch, capsys):
+    monkeypatch.setattr(probe.sys, "argv", ["card_full_probe.py", "--help"])
+    with pytest.raises(SystemExit):
+        probe.main()
+    said = " ".join(capsys.readouterr().out.split())
+    assert "--take-up-to MB" in said and "2048" in said and "2 GiB" in said
 
 
 @pytest.mark.parametrize("apps, used, says", [

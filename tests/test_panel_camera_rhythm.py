@@ -279,6 +279,13 @@ def _assert_lifecycle_method(current, original, name):
         addition = '        self._fit_panel_chrome()\n'
         assert current.count(addition) == 1
         current = current.replace(addition, "", 1)
+    if name in ("showEvent", "_set_busy"):
+        # The owner's Sight on/off button (2026-12-25) shows the saved switch again. It
+        # reads a setting; it adds no worker or resource lifetime operation.
+        addition = ('        self._refresh_sight()\n' if name == "showEvent" else
+                    '        self._refresh_sight()             # a turn can pause Sight\n')
+        assert current.count(addition) == 1
+        current = current.replace(addition, "", 1)
     assert current == original
 
 
@@ -312,7 +319,8 @@ def test_connect_stays_visible_and_busy_transitions_keep_their_lifecycle():
     exec(compile(ast.Module(body=[method], type_ignores=[]), "panel-busy", "exec"), namespace)
     panel = SimpleNamespace(
         _send_btn=Mock(), _stop_btn=Mock(), _connect_btn=Mock(), _was_busy=False,
-        _stopping=False, _set_work_substate=Mock(), _populate_review=Mock(), _render_state=Mock())
+        _stopping=False, _set_work_substate=Mock(), _populate_review=Mock(), _render_state=Mock(),
+        _refresh_sight=Mock())
     sequence = (False, True, True, False, False, True, False)
     for busy, expected in zip(sequence, ("idle", "working", "working", "done", "idle", "working", "done")):
         namespace["_set_busy"](panel, busy)
@@ -324,7 +332,7 @@ def test_connect_stays_visible_and_busy_transitions_keep_their_lifecycle():
     assert panel._stop_btn.setEnabled.call_args_list == [call(busy) for busy in sequence]
     assert panel._set_work_substate.call_args_list == [call("cook"), call("done")] * 2
     assert panel._populate_review.call_count == 2
-    assert panel._render_state.call_count == len(sequence)
+    assert panel._render_state.call_count == panel._refresh_sight.call_count == len(sequence)
 
 
 def test_stop_revokes_connections_before_worker_abort():

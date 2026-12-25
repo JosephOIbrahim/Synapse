@@ -37,9 +37,13 @@ _root = ""
 _slow_turns = 0
 
 
+class _CalledOff(Exception):
+    """Sight was switched off while a turn was looking. Nothing more is done."""
+
+
 class TurnSight:
     """``viewport`` has take, comparable, shows and names_at; ``compare`` is
-    ``run_change``. Both are swapped in tests."""
+    ``run_change``. All are swapped in tests."""
 
     def __init__(self, viewport=None, compare=None, sleep=None, clock=None):
         self._viewport, self._compare = viewport, compare
@@ -49,6 +53,7 @@ class TurnSight:
         self._status = NOT_LOOKED
         self._before: list = []
         self._folder = self._clean = None
+        self._offs = 0
         self._shots_ms = {"before_ms": 0.0, "after_ms": 0.0}
 
     def before(self) -> None:
@@ -61,6 +66,7 @@ class TurnSight:
                 last.remember(None)
                 return
             self._active = True
+            self._offs = settings.off_count()
             if _on_main_thread():
                 self._why = MAIN_THREAD
                 return
@@ -68,12 +74,15 @@ class TurnSight:
             # Also runs when the turn is dropped without closing, and on exit.
             self._clean = weakref.finalize(self, shutil.rmtree, self._folder, True)
             self._before = self._pair("before", None)
+        except _CalledOff:
+            self._drop()
         except Exception:  # noqa: BLE001 -- the change itself must go ahead
             logger.warning("sight could not look before the change", exc_info=True)
             self._status, self._why = UNCLEAR, STOPPED
 
     def closing(self, changed=(), removed=(), cancelled=False, added=()) -> SightNote | None:
-        """The turn's note, or None when nothing was looked at or the artist stopped.
+        """The turn's note, or None when nothing was looked at, the artist stopped, or
+        sight was switched off since the look began.
 
         ``changed``, ``removed`` and ``added`` are node paths. With none of them a
         name is only said to be visible now, never to be what changed."""
@@ -81,16 +90,22 @@ class TurnSight:
             return None
         self._active = False
         try:
-            if cancelled:
+            if cancelled or self._called_off():
                 last.remember(None)
                 return None
             started, finding, extra, timing = self._clock(), None, {}, {}
             try:
                 finding, extra = self._look(tuple(changed or ()), tuple(removed or ()), tuple(added or ()), timing)
+            except _CalledOff:
+                raise
             except Exception:  # noqa: BLE001 -- "could not tell" is the answer
                 logger.warning("sight could not compare the viewport", exc_info=True)
                 finding = Finding(UNCLEAR, STOPPED)
+            self._stop_if_off()     # an answer that arrived after the click is not said
             return self._note(finding, extra, {**timing, "closing_ms": self._ms(started)})
+        except _CalledOff:
+            last.remember(None)
+            return None
         except Exception:  # noqa: BLE001
             logger.warning("sight could not write its note", exc_info=True)
             last.remember(None)
@@ -100,6 +115,20 @@ class TurnSight:
                 self._clean()
 
     # -- steps ---------------------------------------------------------------
+
+    def _called_off(self) -> bool:
+        # The file read first: a click that arrives while it runs is still counted.
+        return not settings.is_on() or settings.off_count() != self._offs
+
+    def _stop_if_off(self) -> None:
+        if self._called_off():
+            raise _CalledOff
+
+    def _drop(self) -> None:
+        self._active = False
+        last.remember(None)
+        if self._clean is not None:
+            self._clean()
 
     def _look(self, changed, removed, added, timing) -> tuple:
         if self._why:
@@ -111,9 +140,12 @@ class TurnSight:
             return stop, {}
         view, eyes = self._before[0].view, self._eyes()
         after = self._pair("after", view)
-        stop = _refusal(after) or self._mismatch(view, self._before + after)
+        stop = _refusal(after)
         if stop:
             return stop, {}
+        stop = self._mismatch(view, self._before + after)
+        if stop:
+            return self._alone(stop, after, changed + added, timing), {}
         # The node on show may have moved during the turn. The later one is what is seen.
         view = after[-1].view
         shows = eyes.shows(view, changed + added) if changed or added else None
@@ -125,15 +157,45 @@ class TurnSight:
         if finding.status == UNCLEAR and not finding.tiny and _LOADING.search(finding.why):
             self._sleep(SETTLE_WAIT)
             after = self._pair("again", view)
-            stop = _refusal(after) or self._mismatch(view, after)
+            stop = _refusal(after)
             if stop:
                 return stop, {}
+            stop = self._mismatch(view, after)
+            if stop:
+                return self._alone(stop, after, changed + added, timing), {}
             finding = self._run(after, timing)
+        if finding.status == UNCLEAR and _LOADING.search(finding.why):
+            finding = replace(finding, checks=())     # a picture still loading says nothing yet
         if finding.status == CHANGED:
+            self._stop_if_off()
             started = self._clock()
             finding = self._named(finding, view, removed)
             timing["names_ms"] = self._ms(started)
         return finding, {"now_only": bool(removed or added or not changed), "may_not_show": shows is not True}
+
+    def _alone(self, stop, after, nodes, timing) -> Finding:
+        """No comparison with the before pictures. When the view changed, the closing
+        picture can still be checked by itself, unless the viewer does not show what was
+        changed. The two closing pictures are compared with each other in the same worker
+        run: unless they look the same, the viewport may still have been drawing, and a
+        frame that is only half drawn is partly black, so nothing is said about it."""
+        if not _view_changed(stop.why):
+            return stop
+        if nodes and self._eyes().shows(after[-1].view, nodes) is False:
+            return stop
+        compare = self._compare
+        if compare is None:
+            from ..host.retina_worker import run_change as compare
+        self._stop_if_off()         # no worker starts once sight is off
+        started = self._clock()
+        try:
+            pair = compare([after[0].path], [after[-1].path], roots=[self._folder], mode="viewport", look=True)
+            checks = pair.checks if pair.status == UNCHANGED else ()
+        except Exception:  # noqa: BLE001 -- the reason there is no comparison still stands
+            logger.warning("sight could not check the closing picture", exc_info=True)
+            checks = ()
+        timing["compare_ms"] = timing.get("compare_ms", 0.0) + self._ms(started)
+        return replace(stop, moved=True, checks=checks)
 
     def _eyes(self):
         if self._viewport is None:
@@ -147,8 +209,10 @@ class TurnSight:
         for number in (1, 2):
             if shots:
                 self._sleep(PAIR_WAIT)
-            shot = self._eyes().take(self._folder, "%s%d" % (tag, number), like=like or
-                                     (shots[0].view if shots else None))
+            self._stop_if_off()
+            with settings.looking(self._offs):      # take asks again on the main thread
+                shot = self._eyes().take(self._folder, "%s%d" % (tag, number), like=like or
+                                         (shots[0].view if shots else None))
             self._shots_ms["before_ms" if tag == "before" else "after_ms"] += shot.took_ms
             shots.append(shot)
             if not shot.path:
@@ -166,9 +230,10 @@ class TurnSight:
         compare = self._compare
         if compare is None:
             from ..host.retina_worker import run_change as compare
+        self._stop_if_off()         # no worker starts once sight is off
         started = self._clock()
         finding = compare([s.path for s in self._before], [s.path for s in after], roots=[self._folder],
-                          mode="viewport", picture=os.path.join(self._folder, "comparison.png"))
+                          mode="viewport", picture=os.path.join(self._folder, "comparison.png"), look=True)
         timing["compare_ms"] = timing.get("compare_ms", 0.0) + self._ms(started)
         return finding
 
@@ -194,8 +259,13 @@ class TurnSight:
     def _note(self, finding, extra, timing) -> SightNote:
         timing = {**self._shots_ms, **timing, "ran_on": finding.ran_on}
         slow = _count_slow(sum(self._shots_ms.values()))
-        lines = words.viewport_lines(finding, limit=RECEIPT_LINES - slow, **extra) + (SLOW,) * slow
-        note = SightNote(finding.status, lines, _keep_picture(finding), timing)
+        # A comparison keeps two lines even on the turn that also has to say it was slow.
+        closing = words.closing_lines(finding.checks, limit=words.CLOSING_LINES - slow)
+        if finding.moved:
+            lines = words.moved_lines(finding, closing)
+        else:
+            lines = words.viewport_lines(finding, limit=RECEIPT_LINES - slow - len(closing), **extra) + closing
+        note = SightNote(finding.status, lines + (SLOW,) * slow, _keep_picture(finding), timing, closing)
         last.remember(note)
         return note
 
@@ -212,6 +282,11 @@ def _refusal(shots) -> Finding | None:
         if not shot.path or shot.view is None:
             return Finding(NOT_LOOKED, shot.why or "the picture was not taken")
     return None
+
+
+def _view_changed(why) -> bool:
+    """``comparable`` also answers when it could not read a setting; that is no change."""
+    return not why.startswith(("Houdini did not say", "one of the pictures", "the two views"))
 
 
 def _at_or_below(name, paths) -> bool:

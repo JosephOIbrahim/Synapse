@@ -46,7 +46,8 @@ def context_line() -> str:
     if note is None or note.status not in (CHANGED, UNCHANGED) or not note.lines:
         return ""
     text = LEAD % time.strftime("%I:%M %p", time.localtime(at)).lstrip("0")
-    for line in note.lines:                 # whole lines only, largest area first
+    measured = [line for line in note.lines if line not in note.closing]    # a change, not one picture
+    for line in measured:                   # whole lines only, largest area first
         if len(text) + len(line) + 1 > LIMIT and not text.endswith(": "):
             break
         text += ("" if text.endswith(": ") else " ") + line

@@ -73,6 +73,9 @@ class Finding:
     picture: str = ""                 # before, after and marked areas, side by side
     ran_on: str = ""                  # "cpu" or "gpu"
     took_ms: float = 0.0
+    # Added after the first release; both have defaults, so older callers are as before.
+    checks: tuple = ()                # ``Check`` of the closing picture alone
+    moved: bool = False               # with UNCLEAR: the view changed, so nothing was compared
 
 
 @dataclass(frozen=True)
@@ -83,6 +86,7 @@ class SightNote:
     lines: tuple = ()
     picture: str = ""
     timing: dict = field(default_factory=dict)
+    closing: tuple = ()               # those of ``lines`` about one picture, not a change
 
 
 # -- checks on one picture, and on the scene it shows ------------------------------

@@ -33,16 +33,17 @@ import struct
 from typing import Any, Dict, List, Tuple
 
 from . import firefly_scan as _scan
-from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room
+from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room, still_room
 
 __all__ = ["MIN_PIXELS", "noise_step"]
 
 #: Frames smaller than this stay on the CPU.
 MIN_PIXELS = 2_000_000
 
-#: Working images on the card: 13 float32 and 9 uint8 per pixel.
-_FLOAT_MATS, _BYTE_MATS = 13, 9
-_BYTES_PER_PIXEL = 4 * _FLOAT_MATS + _BYTE_MATS
+#: Working images on the card: 13 float32 and 9 uint8 per pixel, and the float32 image
+#: that OpenCV keeps inside each of the three filters.
+_FLOAT_MATS, _BYTE_MATS, _FILTERS = 13, 9, 3
+_BYTES_PER_PIXEL = 4 * (_FLOAT_MATS + _FILTERS) + _BYTE_MATS
 #: Kept free on top of the working images, for the CUDA context and row padding.
 _MEMORY_MARGIN = 512 * 1024 * 1024
 
@@ -93,6 +94,7 @@ class _Card:
         self.box = self.cuda.createSeparableLinearFilter(
             cv2.CV_32F, cv2.CV_32F, ones, ones,
             rowBorderMode=cv2.BORDER_CONSTANT, columnBorderMode=cv2.BORDER_CONSTANT)
+        still_room(4 * _FILTERS * height * width)     # each filter's own image may come at first use
 
     def _at_most(self, image: Any, value: float) -> int:
         self.cuda.compareWithScalar(image, _s(value), self.cv2.CMP_LE, self.probe)

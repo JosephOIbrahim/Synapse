@@ -45,6 +45,9 @@ def make_panel(monkeypatch, tmp_path):
     original_font = QtGui.QFont(_APP.font())
     monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "panel.json"))
     monkeypatch.setenv("SYNAPSE_REDUCED_MOTION", "1")
+    monkeypatch.setenv("SYNAPSE_SIGHT_SETTINGS", str(tmp_path / "sight.json"))
+    monkeypatch.delenv("SYNAPSE_SIGHT", raising=False)
+    monkeypatch.delenv("SYNAPSE_RETINA_WORKER_PYTHON", raising=False)
     from synapse.server import session_store, telemetry_dump, runtime_beat
     from synapse.core import logfile
     from synapse.panel.synapse_panel import SynapsePanel
@@ -499,8 +502,8 @@ def test_welcome_helper_stays_single_line_and_recovers_after_narrow_resize(make_
     # This helper/hover check intentionally fits a 600px invitation viewport.
     # Leave that much actual room above the responsive seven-control footer;
     # short-dock tests separately verify that optional helper text yields.
-    # The dock grows by exactly the full-width Render row (9/30).
-    panel = make_panel(scale, width, 1800 + render_row(scale))
+    # The last row is two rows where five cells (Sight joined) do not fit in one.
+    panel = make_panel(scale, width, 1800 + 2 * render_row(scale))
     assert panel._chat.viewport().height() >= 600
     invite = panel._chat._empty_state
     sentence = "Describe a network or ask about your scene."
@@ -614,7 +617,10 @@ def test_composer_placeholder_fits_at_enlarged_scale_and_restores(make_panel):
 
 def text_box(widget, root):
     """Native font/style text bounds, not just the widget's outer rectangle."""
-    if isinstance(widget, QtWidgets.QAbstractButton):
+    if hasattr(widget, "parts"):     # Sight draws two lines and its glyph itself
+        glyph, word, state = widget.parts()
+        bounds = glyph.united(word).united(state)
+    elif isinstance(widget, QtWidgets.QAbstractButton):
         option = QtWidgets.QStyleOptionButton()
         widget.initStyleOption(option)
         content = widget.style().subElementRect(QtWidgets.QStyle.SE_PushButtonContents, option, widget)
@@ -659,7 +665,8 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
     for button in links:
         expose_footer(panel, button)
     # The footer's last row is Identify, Render (Spatial left it 2026-12-06,
-    # Joe). It sits below every grid control, ends on the grid's outer edges,
+    # Joe). Order by a CG supervisor's use (owner's call, 2026-12-25): the scene
+    # verbs' row is now first. It sits above every grid control, ends on the grid's outer edges,
     # shows every label whole and stays reachable at every scale. While the
     # labels fit it is ONE row of equal cells; when they do not, it wraps and
     # each row still shares the span equally, so a lone control spans the grid
@@ -668,10 +675,11 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
     grid = [box(widget, panel) for widget in footer.grid_controls]
     # Amended for Flow: it joins the last row between Identify and Render (it too
     # acts on the scene with no conversation turn).
-    tail = (panel._identify_btn, panel._flow_btn, panel._build_btn, panel._render_btn)
+    # Sight joined after Flow: the switch for the viewport look.
+    tail = (panel._sight_btn, panel._render_btn, panel._identify_btn, panel._flow_btn, panel._build_btn)
     assert footer.tail_controls == tail
     assert not hasattr(panel, "_spatial_btn")
-    assert [widget.text() for widget in tail] == ["Identify", "Flow ▾", "Build", "Render"]
+    assert [widget.text() for widget in tail] == ["Sight off", "Render", "Identify", "Flow ▾", "Build"]
     assert all(widget.isVisible() for widget in tail)
     tail_boxes = [box(widget, panel) for widget in tail]
     left_edge, right_edge = min(b.left() for b in grid), max(b.right() for b in grid)
@@ -680,7 +688,7 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
         tail_rows.setdefault(bounds.top(), []).append(bounds)
     assert len(tail_rows) == footer._tail_rows(footer.width())
     for top, cells in tail_rows.items():
-        assert top > max(b.bottom() for b in grid)
+        assert max(b.bottom() for b in cells) < min(b.top() for b in grid)
         assert min(b.left() for b in cells) == left_edge
         assert max(b.right() for b in cells) == right_edge
         assert len({b.width() for b in cells}) == 1
@@ -688,9 +696,10 @@ def test_composer_footer_insets_span_both_field_edges(make_panel, scale, width):
     assert all(b.contains(text_box(w, panel)) for w, b in zip(tail, tail_boxes))
     assert all(not a.intersects(b) for i, a in enumerate(tail_boxes) for b in tail_boxes[i + 1:])
     if footer._columns == 3:
-        # Three columns: the two tail cells share one row, half the grid each
-        # (the edge and equal-width checks above hold them to the grid).
-        assert len(tail_rows) == 1
+        # Three columns: one row, or two where the five cells' labels do not fit
+        # one (the edge and equal-width checks above hold each row to the grid),
+        # and never a single cell left alone on the second.
+        assert len(tail_rows) <= 2 and all(len(cells) >= 2 for cells in tail_rows.values())
     for widget in tail:
         expose_footer(panel, widget)
 
@@ -741,13 +750,17 @@ def test_connection_insets_align_to_actions_and_retain_evidence(make_panel, monk
     first_block, last_block = box(location, panel), box(panel._connection_status, panel)
     commands, updates = box(panel._commands_btn, panel), box(panel._events_btn, panel)
     assert first_block.width() == commands.width() == last_block.width() == updates.width()
+    saved = box(panel._recipes_btn, panel)
     if panel._inset_footer.grid._columns == 2:
-        right_action = box(panel._recipes_btn, panel)
-        assert first_block.center().x() == right_action.center().x()
-        assert last_block.center().x() == right_action.center().x()
-    else:
-        assert first_block.center().x() == commands.center().x()
+        # Saved networks, Updates / Commands, Connect models / state, World Labs
         assert last_block.center().x() == updates.center().x()
+        assert first_block.center().x() == saved.center().x()
+    elif panel._inset_footer.grid._columns == 3:
+        # Saved networks, Updates, Commands / Connect models, state, World Labs
+        assert last_block.center().x() == saved.center().x()
+        assert first_block.center().x() == updates.center().x()
+    else:
+        assert first_block.center().x() == last_block.center().x() == saved.center().x()
     assert first_block.contains(first) and last_block.contains(last)
     assert not first.intersects(last)
     expose_footer(panel, location)
@@ -846,9 +859,9 @@ def test_short_pane_keeps_a_reply_readable_under_a_receipt(make_panel, scale, wi
 
 
 def test_first_run_leaves_reading_room_and_retains_artist_height(make_panel):
-    # The dock grows by exactly the full-width Render row (9/30), which comes out
-    # of the transcript because the starting composer is pinned; the check is unchanged.
-    panel = make_panel(1.25, 720, 1080 + render_row(1.25))
+    # The dock grows by the last row, two rows at this size since Sight joined it, which
+    # comes out of the transcript because the starting composer is pinned; the check is unchanged.
+    panel = make_panel(1.25, 720, 1080 + 2 * render_row(1.25))
     assert panel._input.height() < panel._chat.height() * 0.6
     # A fresh composer must actually expose its two-line draft area above Send.
     assert panel._input.viewport().height() >= 2 * panel._input.fontMetrics().height()
@@ -871,12 +884,13 @@ def test_inset_footer_reflows_live_labels_without_resizing(make_panel, scale, wi
         controls = panel._inset_footer.controls
         grid = panel._inset_footer.grid.grid_controls
         # Amended for Flow: it joins the tail between Identify and Render.
-        tail = (panel._identify_btn, panel._flow_btn, panel._build_btn, panel._render_btn)
-        assert len(grid) == 6 and controls[:6] == grid and controls[6:] == tail
-        assert [widget.text() for widget in tail] == ["Identify", "Flow ▾", "Build", "Render"]
+        tail = (panel._sight_btn, panel._render_btn, panel._identify_btn, panel._flow_btn, panel._build_btn)
+        assert len(grid) == 6 and controls[:5] == tail and controls[5:] == grid
+        assert [widget.text() for widget in tail] == ["Sight off", "Render", "Identify", "Flow ▾", "Build"]
         boxes = [box(widget, panel) for widget in controls]
         assert panel.width() == original_width
-        assert len({bounds.width() for bounds in boxes[:6]}) == 1
+        cells, verbs = boxes[5:], boxes[:5]
+        assert len({bounds.width() for bounds in cells}) == 1
         assert all(widget.isVisible() for widget in controls)
         assert all(bounds.contains(text_box(widget, panel)) for widget, bounds in zip(controls, boxes))
         # With the taller first-run composer, enlarged text in a narrow
@@ -889,15 +903,15 @@ def test_inset_footer_reflows_live_labels_without_resizing(make_panel, scale, wi
             assert all(panel.rect().contains(bounds) for bounds in boxes)
         assert all(not a.intersects(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
         if panel._inset_footer.grid._columns == 3:
-            assert boxes[3].center().x() == boxes[0].center().x()
-            assert boxes[4].center().x() == boxes[1].center().x()
-            assert boxes[5].center().x() == boxes[2].center().x()
-        assert boxes[5].right() == max(bounds.right() for bounds in boxes[:6])
-        # The last row sits below the grid and ends on the grid's outer edges,
+            assert cells[3].center().x() == cells[0].center().x()
+            assert cells[4].center().x() == cells[1].center().x()
+            assert cells[5].center().x() == cells[2].center().x()
+        assert cells[-1].right() == max(bounds.right() for bounds in cells)
+        # The scene verbs sit above the grid and end on the grid's outer edges,
         # whatever the column count.
-        assert min(b.left() for b in boxes[6:]) == min(b.left() for b in boxes[:6])
-        assert max(b.right() for b in boxes[6:]) == boxes[5].right()
-        assert min(b.top() for b in boxes[6:]) > max(b.bottom() for b in boxes[:6])
+        assert min(b.left() for b in verbs) == min(b.left() for b in cells)
+        assert max(b.right() for b in verbs) == max(b.right() for b in cells)
+        assert max(b.bottom() for b in verbs) < min(b.top() for b in cells)
 
 
 def test_install_insets_preserves_open_panel_objects_and_connections(make_panel, monkeypatch):
@@ -945,10 +959,11 @@ def test_install_insets_preserves_open_panel_objects_and_connections(make_panel,
             button.click()
     # Identify is disabled with nothing selected, so its click is not in the list.
     assert not panel._identify_btn.isEnabled()
-    assert calls == ["_open_palette", "_open_saved_recipes", "_open_notifications",
-                     "_open_connections", "_open_render_workspace"]
-    assert panel._inset_footer.controls[-4:] == (
-        panel._identify_btn, panel._flow_btn, panel._build_btn, panel._render_btn)  # Flow joined the tail
+    assert calls == ["_open_render_workspace", "_open_saved_recipes", "_open_notifications",
+                     "_open_palette", "_open_connections"]
+    assert panel._inset_footer.controls[:5] == (
+        panel._sight_btn, panel._render_btn, panel._identify_btn, panel._flow_btn,
+        panel._build_btn)  # Flow, then Sight, joined the verbs' row
     assert not box(panel._attach_btn, panel).intersects(box(panel._send_btn, panel))
 
 
@@ -963,10 +978,10 @@ def test_short_footer_scrolls_keyboard_focus_and_recovers_full_grid(make_panel):
         assert panel._input.viewport().height() >= panel._input.fontMetrics().height()
         # Tabs move focus through every real action; QScrollArea brings the
         # focused button into view automatically without a custom click path.
-        panel._commands_btn.setFocus()
+        panel._render_btn.setFocus()
         settle()
-        for button in (panel._commands_btn, panel._recipes_btn, panel._events_btn,
-                       panel._connection_status, panel._render_btn):
+        for button in (panel._render_btn, panel._recipes_btn, panel._events_btn,
+                       panel._commands_btn, panel._connection_status):
             for _ in range(20):
                 if _APP.focusWidget() is button:
                     break
@@ -978,3 +993,27 @@ def test_short_footer_scrolls_keyboard_focus_and_recovers_full_grid(make_panel):
     settle()
     assert panel._inset_footer.verticalScrollBar().maximum() == 0
     assert panel._input.toPlainText() == "Keep this draft readable"
+
+
+@pytest.mark.parametrize("scale,width", [(1.0, 340), (1.0, 640), (1.25, 480), (2.25, 900)])
+def test_footer_order_follows_a_supervisors_use_and_tab_follows_the_eye(make_panel, scale, width):
+    panel = make_panel(scale, width, 1500)
+    panel._identify_btn.setEnabled(True)     # nothing selected here; Tab skips a disabled cell
+    footer = panel._inset_footer
+    controls = footer.controls
+    names = ("_sight_btn", "_render_btn", "_identify_btn", "_flow_btn", "_build_btn",
+             "_recipes_btn", "_events_btn", "_commands_btn", "_connection_status",
+             "_connection_location")
+    assert controls[:10] == tuple(getattr(panel, name) for name in names)
+    assert controls[10].text() == "World Labs" and len(controls) == 11
+    # Reading order on screen (top to bottom, left to right) is the order above.
+    boxes = [box(widget, panel) for widget in controls]
+    assert sorted(range(11), key=lambda i: (boxes[i].top(), boxes[i].left())) == list(range(11))
+    controls[0].setFocus()
+    settle()
+    walked = [_APP.focusWidget()]
+    for _ in range(10):
+        QtTest.QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key_Tab)
+        settle()
+        walked.append(_APP.focusWidget())
+    assert tuple(walked) == controls

@@ -63,8 +63,8 @@ def test_a_flat_lens_does_not_shrink_with_distance():
     ([Check("lights", UNSURE, {"count": 4, "default": 4})],
      "All 4 lights are still at default brightness, which may be meant."),
     ([Check("camera", FAULT, {"camera": ""})], "No camera is set."),
-    ([Check("empty", FAULT, {})], "Nothing can be seen in the render but a plain background."),
-    ([Check("bright", FAULT, {"share": .6})], "60% of the render is blown out to white."),
+    ([Check("empty", FAULT, {})], "Nothing stands out from the background in the render."),
+    ([Check("bright", FAULT, {"share": .6})], "60% of the render is pure white or close to it."),
     ([Check("empty", OK), Check("dark", OK), Check("bright", OK), Check("noise", OK)],
      "Checked the render: it is not empty, not too dark or blown out, not noisy."),
 ])
@@ -76,7 +76,7 @@ def test_the_most_useful_line_comes_first_and_the_rest_is_counted():
     checks = [Check("lights", UNSURE, {"count": 1}), Check("noise", FAULT, {"share": .7}), Check("dark", UNSURE, {}),
               Check("materials", FAULT, {"count": 2, "bare": 2, "object": "/a"}), Check("empty", FAULT, {})]
     lines = words.check_lines(checks)
-    assert lines[0].startswith("Nothing can be seen") and lines[-1].startswith("2 more things") and len(lines) == 4
+    assert lines[0].startswith("Nothing stands out") and lines[-1].startswith("2 more things") and len(lines) == 4
 
 
 def test_a_long_or_broken_name_stays_on_one_short_line():

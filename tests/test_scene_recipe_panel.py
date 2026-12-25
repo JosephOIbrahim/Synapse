@@ -176,7 +176,7 @@ def test_a_scene_that_cannot_be_read_says_so(panel, monkeypatch):
 def test_no_shot_under_a_receipt_that_says_the_scene_was_not_compared(panel, monkeypatch, after):
     """The shot is read by itself a moment later, so it can work where the receipt didn't."""
     from synapse.sight import live, shot
-    monkeypatch.setattr(live, "read", lambda paths, scene="": shot.Shot(things=(shot.Thing("/ball", 1, shot.BOUND),)))
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: shot.Shot(things=(shot.Thing("/ball", 1, shot.BOUND),)))
     whole, reads = panel_turn._read_scene, []
 
     def read():
@@ -204,7 +204,7 @@ def test_what_the_shot_holds_stands_before_what_was_not_checked(panel, monkeypat
     from synapse.panel.capability_view import history_for_view
     from synapse.panel.history_view import neutral_endings
     from synapse.sight import live, shot
-    monkeypatch.setattr(live, "read", lambda paths, scene="": shot.Shot(things=(shot.Thing("/ball", 1, shot.BOUND),)))
+    monkeypatch.setattr(live, "read", lambda paths, scene="", *more: shot.Shot(things=(shot.Thing("/ball", 1, shot.BOUND),)))
     made = ("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})
     if ends == "reply":
         panel.turn(use(made), ANSWER)

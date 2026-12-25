@@ -12,6 +12,7 @@ from .contract import CHANGED, FAULT, NOT_LOOKED, OK, RECEIPT_LINES, UNCHANGED, 
 VIEWPORT = "In the viewport, not a render"
 MAY_NOT_SHOW = "The viewer may not show what was changed."
 CLIP = 240
+BLACK = 0.0003            # linear; at or under this a pixel shows as 0 of 255
 
 _KINDS = {"brighter": "brighter", "darker": "darker", "color": "a different color",
           "shape": "a different shape or position"}
@@ -119,6 +120,34 @@ def _why(finding) -> str:
 def _one_line(text) -> str:
     text = " ".join(str(text or "").split())
     return text if len(text) <= CLIP else text[:CLIP - 1] + "…"
+
+
+CLOSING = "In the closing picture of the viewport, not a render"
+CLOSING_LINES = 2
+
+
+def closing_lines(checks, *, limit: int = CLOSING_LINES) -> tuple:
+    """What the checks on the closing picture alone found: nothing when all is well.
+
+    The "empty" answer is left out: "nothing stands out" was false too often to say
+    (docs/SIGHT.md, "In the closing picture")."""
+    bad = tuple(c for c in checks if c.answer != OK and c.name != "empty")
+    if not bad:
+        return ()
+    lines = []
+    for i, check in enumerate(_ranked(bad)[:limit]):
+        if check.name == "picture":          # nothing was looked at, so there is nothing to lead with
+            lines.append(_fit(_check_line(check, "the closing picture")))
+            continue
+        says = _check_line(check, "the picture")
+        lead = CLOSING if i == 0 else "Also in" + CLOSING[2:]
+        lines.append(_fit("%s: %s" % (lead, says[:1].lower() + says[1:])))
+    return tuple(lines)
+
+
+def moved_lines(finding: Finding, closing: tuple) -> tuple:
+    """The view changed, so there is no comparison; ``closing`` may still say something."""
+    return ("The view changed, so the pictures were not compared: %s." % _why(finding), *closing)
 
 
 # -- the shot as it stands ----------------------------------------------------------
@@ -411,18 +440,23 @@ def check_lines(checks, *, where: str = "the picture", limit: int = RECEIPT_LINE
     bad = [c for c in checks if c.answer != OK]
     if not bad:
         return ("Checked %s: %s." % (where, _all_well(checks)),) if checks else ()
-    names = {c.name for c in bad if c.answer == FAULT}
-    # One cause, one line: a picture with nothing in it is not also dark and bare.
-    if names & {"clipping", "in_view", "empty"}:
-        bad = [c for c in bad if c.name != "subject"]
-    if "empty" in names and "dark" in names:
-        bad = [c for c in bad if c.name != "empty"]
-    bad.sort(key=lambda c: (c.answer != FAULT, _ORDER.index(c.name) if c.name in _ORDER else len(_ORDER)))
-    lines = [_fit(_check_line(c, where)) for c in bad]
+    lines = [_fit(_check_line(c, where)) for c in _ranked(bad)]
     if len(lines) > limit:
         left = len(lines) - limit + 1
         lines = lines[:limit - 1] + ["%d more things to look at in %s." % (left, where)]
     return tuple(lines)
+
+
+def _ranked(bad) -> list:
+    """One cause, one line, most useful first. ``bad`` are the checks that are not OK."""
+    names = {c.name for c in bad if c.answer == FAULT}
+    # A picture with nothing in it is not also bare where the subject should be.
+    if names & {"clipping", "in_view", "empty"}:
+        bad = [c for c in bad if c.name != "subject"]
+    # In a picture this dark, whether anything stands out is the same question.
+    if "dark" in names:
+        bad = [c for c in bad if c.name != "empty"]
+    return sorted(bad, key=lambda c: (c.answer != FAULT, _ORDER.index(c.name) if c.name in _ORDER else len(_ORDER)))
 
 
 def _all_well(checks) -> str:
@@ -455,17 +489,21 @@ def _check_line(check, where) -> str:
     if check.name in ("in_view", "clipping"):
         return _view_line(facts, sure, camera, thing)
     if check.name == "empty":
-        return ("Nothing can be seen in %s but a plain background." if sure
-                else "Could not tell if %s shows anything but background.") % where
+        return ("Nothing stands out from the background in %s." if sure
+                else "Could not tell if anything stands out from the background in %s.") % where
     if check.name == "subject":
         return ("Nothing stands out in %s where the subject should be." if sure
                 else "Could not tell if the subject shows in %s.") % where
     if check.name == "dark":
-        return ("%s is too dark to make anything out." if sure
-                else "%s is very dark. That may be meant.") % _capital(where)
+        if not sure:
+            return "No part of %s is brighter than a dark gray. Could not tell if things can be made out." % where
+        if facts.get("top", 1.0) <= BLACK:
+            return "%s is all black." % _capital(where)
+        return "No part of %s is brighter than a very dark gray." % where
     if check.name == "bright":
-        return "%s of %s is blown out to white%s." % (_capital(_share(facts["share"])), where,
-                                                      "" if sure else ", which may be meant")
+        if sure:
+            return "%s of %s is pure white or close to it." % (_capital(_share(facts["share"])), where)
+        return "Could not tell if %s is blown out: %s of it is pure white or close to it." % (where, _share(facts["share"]))
     if check.name == "noise":
         if sure:
             return "%s is noisy over %s of its lit parts." % (_capital(where), _share(facts["share"]))
@@ -481,7 +519,7 @@ def _check_line(check, where) -> str:
             return "%s material." % ("The only object has no" if facts["count"] == 1
                                         else "None of the %d objects has a" % facts["count"])
         return "%d of %d objects have no material, such as %s." % (facts["bare"], facts["count"], thing)
-    return "Something may be wrong with %s: %s." % (where, check.name)
+    return "Could not tell what the %s check of %s found." % (check.name, where)
 
 
 def _view_line(facts, sure, camera, thing) -> str:
