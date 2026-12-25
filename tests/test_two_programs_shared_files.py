@@ -351,3 +351,24 @@ def test_a_chat_the_panel_said_it_kept_is_not_written_over(path, tmp_path, monke
     assert session_store.save_conversation(chat("a new chat"), path) and said(path) == "a new chat"
     kept = [json.loads(f.read_text(encoding="utf-8")) for f in tmp_path.glob("conversation.*json") if "owner" not in f.name]
     assert chat("the old chat") in kept
+
+
+@pytest.mark.parametrize("odd", [{"oops": 1}, 3, None, "text"])
+def test_an_odd_file_of_another_houdini_does_not_stop_saving(path, tmp_path, odd):
+    (tmp_path / "conversation.json").write_text(json.dumps(odd), encoding="utf-8")
+    session_store._write_owner(path, "b" * 12)
+    (tmp_path / ("conversation.other-%s.json" % ("b" * 8))).write_text(json.dumps(chat("theirs")), encoding="utf-8")
+    assert session_store.save_conversation(chat("mine"), path, token="a" * 12) and said(path) == "mine"
+
+
+def test_a_chat_that_is_not_a_list_goes_on_from_nothing(tmp_path, monkeypatch):
+    """Python 3.12 and later raise KeyError for a sliced dict, older ones TypeError."""
+    class Sliced(dict):
+        def __getitem__(self, key):
+            raise KeyError(key)
+    files = [str(tmp_path / n) for n in ("new.json", "old.json")]
+    for name in files:
+        open(name, "w").close()
+    answers = iter([chat("theirs"), Sliced(oops=1)])
+    monkeypatch.setattr(session_store.json, "load", lambda _fh: next(answers))
+    assert session_store._goes_on_from(*files) is False

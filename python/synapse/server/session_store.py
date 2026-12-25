@@ -227,7 +227,7 @@ def _goes_on_from(newer: str, older: str) -> bool:
                 chats.append(json.load(fh))
         old, new = chats[0], chats[1][:len(chats[0])]
         return new == old or (len(new) == len(old) and new[:-1] == old[:-1] and _grew_from(new[-1], old[-1]))
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError, LookupError):   # not a list of messages
         return False
 
 
