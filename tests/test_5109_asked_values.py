@@ -299,10 +299,16 @@ def test_a_last_call_that_failed_is_not_named_twice():
     "Make a node on base with rows 40 and cols 40.", "Make a node called crate on base with rows 40.",
     "Set t to 0 5 0 on lamp's camera.", "Set expo to 1 on rim's material.", "Set rows to 40 on base's input.",
     "On the input of base, set rows to 40.", "Set t on knob to 0 1 0 relative to base", 'Set primpath on lamp to "/lights/$OS"',
-    "Set expo to 1 on rim material.",
+    "Set expo to 1 on rim material.", "Use a duplicate called floor of base with rows 40.",
+    "Set rows 40 on base inside /obj/test_geo.", "Set rows to 40 on base in /obj/sandbox.", "In /stage, set rows on base to 40.",
+    "Set primpath on lamp to Default.",
 ])
 def test_a_second_value_or_a_maybe_means_no_line(text):
     assert said(text) == []
+
+
+def test_the_network_of_the_node_may_be_named():
+    assert len(said("In /obj/prop, set rows on base to 40.")) == len(said("Set rows to 40 on base in /obj/prop.")) == 1
 
 
 def test_every_failure_is_named_when_the_reply_says_done():

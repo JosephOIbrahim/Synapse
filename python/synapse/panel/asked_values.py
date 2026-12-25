@@ -36,7 +36,8 @@ _GLUE = re.compile(
     r"|wired\s+(?:in\s+)?(?:after|before|into)\s+[\w/.]*\w)*", re.I)
 #: What may follow a value. "85 mm", "1 0 0 relative to it" and "10^2" are not the value as typed.
 _ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|and\b(?!\s*[-+.\d])|(?:on|for|of|in)\b|(?!(?:to|and|plus|minus|times|over|x|by)\s)(?=[A-Za-z_]\w*\s+(?:[-+.\d/\"']|to\s)))", re.I)
-_LEAD = re.compile(r"\W*(?:(?:please|now|also|next|finally|then|and|(?:can|could|would|will)\s+you)[\s,]+)*", re.I)
+_LEAD = re.compile(r"\W*(?:(?:please|now|also|next|finally|then|and|(?:can|could|would|will)\s+you"
+                   r"|in(?:side)?\s+/(?:obj|stage|mat|out)(?:/[\w.-]*\w)*)[\s,]+)*", re.I)
 _ORDER = re.compile(r"(?:set|change|use|make|give\s+it|with)\b", re.I)
 _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?\W*$", re.I)
 #: A line is given only when every word of the request is one of these, after its settings,
@@ -142,13 +143,28 @@ def _run(clause: str, start: int, stop: int) -> Tuple[List[Dict[str, Any]], int]
 def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
     """``[{"nodes": (path, ...), "name", "kind", "value"}]`` in the order typed.
     ``names`` is ``{"ball": "/obj/sand/ball"}`` for the nodes that may be meant."""
-    found = [pair for _clause, given in _read(text, names) for pair in given]
-    return found if _plain_order(text, names, found) else []
+    read = _read(text, names)
+    return [pair for _clause, given in read for pair in given] if _plain_order(text, names, read) else []
 
 
-def _plain_order(text: str, names: Dict[str, str], found: List[Dict[str, Any]]) -> bool:
+def _elsewhere(read, names: Dict[str, str]) -> bool:
+    """"base in /obj/other": a place that holds none of the nodes, or that nothing is known about."""
+    places = {*names.values()}
+    for clause, given in read:
+        for m in re.finditer(r"\b(in|inside|into|under|within)\s+(?:the\s+)?(%s|/(?:obj|stage|mat|out))(?![\w/])" % _PATH, clause, re.I):
+            inside = [path for pair in given for path in pair["nodes"]]
+            if not all(path.startswith(m.group(2) + "/") for path in inside) or not (inside or any(
+                    p.startswith(m.group(2)) for p in places)):
+                return True
+    return False
+
+
+def _plain_order(text: str, names: Dict[str, str], read) -> bool:
     """Every word of the request is understood, so no other word can change a value; every
     setting in it has a node; and no setting is given two values."""
+    found = [pair for _clause, given in read for pair in given]
+    if _elsewhere(read, names):
+        return False
     if "?" in text and not _POLITE.match(text):
         return False
     known = {*names, *(m.group(1) for m in _CALLED.finditer(text))}
@@ -175,7 +191,7 @@ def _plain_order(text: str, names: Dict[str, str], found: List[Dict[str, Any]]) 
     counted = 0
     for clause in _clauses(text):
         whole = clause = _CLOSING.sub("", clause)
-        if _NEW.search(clause) and on_it.search(clause):
+        if (_NEW.search(clause) or _CALLED.search(clause)) and on_it.search(clause):
             return False        # "a node called crate on base with rows 40": whose rows?
         clause = owned.sub(r"\g<its>", _INTO.sub(" ", clause))
         # "rows on base to 40" isn't rows with the value "on", nor "the f parameter of" a value.
@@ -316,6 +332,8 @@ def _miss(node, pair) -> Optional[str]:
         return "%s is %s. You asked for %s" % (where, " ".join(map(_plain, held_values)), " ".join(map(_plain, asked_numbers)))
     if len(parms) != 1 or not isinstance(parms[0].eval(), str):
         return None
+    if value.strip("\"'").lower() in ("default", "defaults"):
+        return None             # back to what it was
     if kind == "word" and not re.search(r"[A-Z\d_]", value):
         return None             # "name the ...": most likely plain English
     asked_text = value.strip("\"'") if kind == "quoted" else value
@@ -431,8 +449,7 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
                 path, frozenset(real)))
     # A node wired in after another may rightly take over a wire typed earlier, and any
     # other word about inputs may move one: "then use input 0".
-    found = [pair for _clause, given in _read(request, names) for pair in given]
-    if _plain_order(request, names, found) and not _OTHER_WIRES.search(_INTO.sub(" ", request)):
+    if _plain_order(request, names, _read(request, names)) and not _OTHER_WIRES.search(_INTO.sub(" ", request)):
         wires = [_wire(nodes, m, names) for clause in _clauses(request) for m in _INTO.finditer(clause)]
         # Two wires from one node, or into one input: the second may be a move.
         ends = [(w[1], end) for w in wires if w for end in (w[0], w[2])]
