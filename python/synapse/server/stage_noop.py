@@ -28,9 +28,10 @@ Two checks, both observe-only, neither ever fails the call:
    state to compare against, and the before-read would cook it on the main
    thread only for the write to dirty it again. The after-read runs only
    when a before-hash exists. A layer longer than ``MAX_LAYER_CHARS`` skips
-   the check; that test runs after the export, because no cheaper size
-   measure was found (a spec walk is O(prims) in Python, about half the
-   export's time at 425 prims, and blind to array size).
+   the check. :func:`_too_long` finds most of those without the export: it
+   adds up the least each spec and array can take as text and stops at the
+   limit (22.0.508: a scene with 211 MB of points held Houdini for 2.7 s
+   per write before that).
 
 ``SYNAPSE_STAGE_NOOP_CHECK=0`` switches both off. hou-free: every Houdini call
 goes through the node object passed in.
@@ -172,9 +173,48 @@ def capture(node) -> Optional[str]:
         return None
 
 
+def _least_chars(value) -> int:
+    """The fewest characters ``value`` can take in a layer's text. Asking an array for its
+    length copies nothing."""
+    try:
+        count = len(value)
+    except TypeError:
+        return 1
+    if isinstance(value, str) or not count:
+        return count
+    first = value[0] if hasattr(value, "__getitem__") and not isinstance(value, dict) else ""
+    parts = len(first) if hasattr(first, "__len__") and not isinstance(first, str) else 1
+    return count * (3 * parts + 2 if parts > 1 else 3)          # "(0, 0, 0), " and "0, "
+
+
+def _too_long(layer) -> bool:
+    """True when the layer's text is sure to be over ``MAX_LAYER_CHARS``. A layer that
+    can't be measured is not, and the export decides."""
+    least = 0
+
+    def add(path):
+        nonlocal least
+        if least > MAX_LAYER_CHARS:
+            return              # an exception to stop here is slower than going on
+        least += 10
+        attribute = layer.GetAttributeAtPath(path) if path.IsPropertyPath() else None
+        if attribute:
+            least += _least_chars(attribute.default)
+            for time in layer.ListTimeSamplesForPath(path):
+                least += _least_chars(layer.QueryTimeSample(path, time))
+                if least > MAX_LAYER_CHARS:
+                    return
+    try:
+        layer.Traverse(layer.pseudoRoot.path, add)
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("stage_noop: layer not measured: %s", exc)
+        return False
+    return least > MAX_LAYER_CHARS
+
+
 def _layer_hash(lop) -> Optional[str]:
     layer = lop.activeLayer()
-    if layer is None:
+    if layer is None or _too_long(layer):
         return None
     text = layer.ExportToString()
     if not isinstance(text, str) or len(text) > MAX_LAYER_CHARS:
