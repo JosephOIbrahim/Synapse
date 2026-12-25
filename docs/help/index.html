@@ -617,6 +617,10 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       your yes.</p>
       <dl class="terms">
         <dt><code data-does="cache_status">how is the cache going?</code></dt><dd>Shows the progress.</dd>
+        <dt><code data-does="cache_check">is the cache up to date?</code></dt>
+        <dd>Checks each File Cache node in the scene against what feeds it now, and names each one.
+        Say a node’s name to check only that one. If SYNAPSE didn’t write the files, or can’t read
+        something that feeds them, it says it can’t tell.</dd>
         <dt><code data-does="cache_stop">stop the cache</code></dt><dd>Asks, then stops it. Files already written stay.</dd>
         <dt><code data-does="cache_mode">set the cache to automatic</code></dt>
         <dd>SYNAPSE can then start that cache without asking. It still asks before it replaces files,

@@ -801,6 +801,22 @@ def test_a_short_range_is_not_precooked(smart):
     assert C.precook(PATH, hou_module=hou)["state"] == "refused"
 
 
+def test_a_cache_from_an_earlier_session_is_still_checked(smart):
+    hou, cache, up = smart
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, confirmed=True, hou_module=hou)
+    _write(hou, 1, range(1, 11))
+    _finish(hou)
+    C.status(PATH, hou_module=hou)
+    C._JOBS.clear()                                     # a new session knows only what the node holds
+    assert C.status(PATH, hou_module=hou)["state"] == "none"
+    assert "Up to date" in C.check_each((PATH,), hou_module=hou)["says"]
+    up["value"] = 2
+    assert "Out of date" in C.check_each((PATH,), hou_module=hou)["says"]
+    cache.setUserData(C.S.USER_DATA_KEY, "")            # written by hand, or the record is gone
+    assert "can't tell" in C.check_each((PATH,), hou_module=hou)["says"]
+
+
 def test_check_says_up_to_date_out_of_date_or_cant_tell(smart):
     hou, cache, up = smart
     assert C.check(PATH, hou_module=hou)["state"] == "not_cached"

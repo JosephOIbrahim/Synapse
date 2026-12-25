@@ -744,11 +744,18 @@ def _build(panel, recipe_id: str, values: dict) -> bool:
     return bool(panel._run_recipe(recipe_id, given, PARENT, prompted=True))
 
 
+#: Said when the scene was not read whole, so another cache may be there.
+PARTLY = "SYNAPSE did not read the whole scene, so there may be other File Cache nodes."
+
+
 def _cache(panel, action: str, values: dict) -> bool:
     from synapse.sims import cache_control
     node = values.get("node")
     if action == "cache_status":
         say(panel, cache_control.status(node)["says"])
+    elif action == "cache_check":
+        says = cache_control.check_each(values["nodes"])["says"]
+        say(panel, says + "\n" + PARTLY if values.get("partly") else says)
     elif action == "cache_stop":
         say(panel, cache_control.stop(node)["says"])
     elif action == "cache_start":

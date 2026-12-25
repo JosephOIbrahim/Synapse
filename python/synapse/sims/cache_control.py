@@ -618,6 +618,35 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
 
 
+CHECK_SECONDS = 5.0                     # reading what feeds a big sim takes about a second
+
+
+def check_each(node_paths, *, hou_module=None, clock=time.monotonic) -> Dict[str, Any]:
+    """``check`` for several caches, one line each, every one by its path. It holds Houdini
+    while it reads, so after ``CHECK_SECONDS`` the rest are named as not checked."""
+    lines, replies, left = [], [], []
+    began, busy = clock(), set(writing())
+    for path in node_paths:
+        if replies and clock() - began > CHECK_SECONDS:
+            left.append(path)
+            continue
+        if path in busy:
+            out = _reply("running", f"{path}: still being written. " + status(path)["says"], node=path)
+        else:
+            try:
+                out = check(path, hou_module=hou_module)
+            except Exception as exc:  # noqa: BLE001 -- one unread cache must not hide the others
+                logger.warning("cache %s could not be checked", path, exc_info=True)
+                out = _reply("cant_tell", f"{path}: Can't tell whether it is up to date: SYNAPSE could "
+                                          f"not check it ({type(exc).__name__}: {str(exc)[:160]}).",
+                             ok=False, node=path)
+        replies.append(out)
+        lines.append(out["says"] if path in out["says"] else f"{path}: {out['says']}")
+    if left:
+        lines.append("Not checked, to keep Houdini free: " + ", ".join(left) + ". Ask about one by its path.")
+    return _reply("checked", "\n".join(lines), caches=replies, not_checked=left or None)
+
+
 def _moved_cache(node, frames) -> Optional[Dict[str, Any]]:
     """The node's path finds nothing, but SYNAPSE wrote a cache for it elsewhere: typically a
     path built from $HIPNAME after the scene was saved under a new name."""
