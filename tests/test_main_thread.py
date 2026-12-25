@@ -126,6 +126,7 @@ class TestRunOnMain:
             t.join(timeout=5.0)
             assert result_holder[0] is not None
             assert "main thread didn't respond" in str(result_holder[0])
+            assert "a Houdini message may be waiting for an answer" in str(result_holder[0])
         finally:
             # A real host retains accepted wakes. Drain this fake's wakes before
             # replacing it, rather than leaving the shared dispatcher stranded.

@@ -662,7 +662,8 @@ def run_on_main(fn, timeout=_DEFAULT_TIMEOUT, record_stall=True, record_wait=Tru
                 _record_timeout(timeout)
             exc = MainThreadTimeout(
                 "Houdini's main thread didn't respond in time -- "
-                "it may be busy cooking or rendering. "
+                "it may be busy cooking or rendering, or a Houdini message may be "
+                "waiting for an answer on screen. "
                 "The call may still be running; check the scene before trying again."
             )
             exc.started = _started

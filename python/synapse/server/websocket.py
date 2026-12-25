@@ -866,7 +866,8 @@ class SynapseServer:
                         error=(
                             f"Houdini's main thread is unresponsive ({n} consecutive "
                             "timeouts) — a heavy cook, render, or another MCP client "
-                            "may be saturating it; commands will resume when it recovers"
+                            "may be saturating it, or a Houdini message may be waiting "
+                            "for an answer on screen; commands will resume when it recovers"
                         ),
                         data={"retry_after": 5.0},
                         sequence=command.sequence,

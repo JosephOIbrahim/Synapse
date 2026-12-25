@@ -725,8 +725,9 @@ def _render(panel):
 
 #: What a typed edit says when Houdini did not answer in time.
 LOST = ("SYNAPSE lost track of this: Houdini did not answer in time, so it may still finish. "
-        "Check the network before asking again.")
-TOO_BUSY = "Houdini was busy, so nothing was changed. Ask again when it is free."
+        "A Houdini message may be waiting for an answer. Check the network before asking again.")
+TOO_BUSY = ("Houdini was busy, so nothing was changed. It may be cooking, or a Houdini "
+            "message may be waiting for an answer. Ask again when it is free.")
 #: Times the finished edit's reply is offered to a busy Qt thread, 10 s each.
 _DELIVERIES = 30
 

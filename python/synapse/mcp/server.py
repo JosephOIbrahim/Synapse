@@ -775,7 +775,7 @@ class MCPServer:
             message = (
                 "Houdini's main thread is unresponsive ({} consecutive timeouts) "
                 "— a heavy cook, render, or another MCP client may be saturating "
-                "it; commands will resume when it recovers".format(
+                "it, or a Houdini message may be waiting for an answer on screen; commands will resume when it recovers".format(
                     stall_state()["consecutive_timeouts"]
                 )
             )
