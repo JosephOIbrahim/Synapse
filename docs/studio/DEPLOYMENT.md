@@ -217,6 +217,7 @@ Read only by the test suite â€” never by production code:
 | `SYNAPSE_INTEGRATION` | Enables integration tests | `tests/test_e2e_tops.py`, `tests/test_phase1_rungs.py` |
 | `SYNAPSE_LOAD_TEST` | Enables the load test | `tests/test_load.py` |
 | `SYNAPSE_INSPECTOR_LIVE_TRANSPORT_MODULE` | Live Inspector transport for tests | `tests/test_inspect_live.py` |
+| `SYNAPSE_SHOT_FACTS` | `0`/`false`/`off`/`no` turns off the lines about what the shot holds, read from the USD stage after a change in Solaris | on | `sight/live.py` | Houdini: set it in Houdini's environment |
 | `SYNAPSE_SPATIAL_LANE` | BP4-SPATIAL (Mile 2): registers the three read-only spatial query tools (describe / classify / frustum) only when set to `1`; the lane is `ratified:false`, so the default is off and unregistered (rule D-1) | unset (off) | `python/synapse/spatial/__init__.py` | Both: leave unset until the spatial lane is ratified |
 
 #### SYNAPSE_MARSHAL_GUARD: why `warn` is the default
