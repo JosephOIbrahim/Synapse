@@ -34,7 +34,7 @@ MANY_CLIPS = 20_000        # faces that need cutting one by one, for one questio
 # Material of an object.
 BOUND, SOME, BARE, BROKEN = "bound", "some", "bare", "broken"      # "" when it has no shape to ask
 # Object against the camera.
-IN, PARTLY, OUT, CLIPPED = "in", "partly", "out", "clipped"
+IN, PARTLY, OUT, CLIPPED, EMPTY = "in", "partly", "out", "clipped", "empty"      # EMPTY: it has no size
 # Stand-ins.
 BOX, UNLOADED, PROXY = "box", "unloaded", "proxy"
 
@@ -58,6 +58,7 @@ class Light:
     kind: str
     directed: bool = False     # it has a side it does not light
     aims: str = ""             # the first object its axis meets
+    sure: bool = True          # False when the axis only met that object's box
     misses: bool = False       # every object is behind it
     at_camera: bool = False
     in_front: tuple = ()       # objects it stands in front of, in the picture
@@ -75,6 +76,7 @@ class Shot:
     lost_camera: str = ""      # the one to look through, which is not a camera here
     near: float = 0.0
     far: float = 0.0
+    copied_lights: bool = False    # some light is inside what is copied, and not in ``lights``
     why: str = ""              # could not be read, or not in time
     took_ms: float = 0.0
 
@@ -164,6 +166,7 @@ class _Reader:
             self.when, [UsdGeom.Tokens.default_, UsdGeom.Tokens.render], useExtentsHint=True)
         self.places = UsdGeom.XformCache(self.when)
         self._owners = {}
+        self.copied_lights = False
         self.working = {}      # material path -> whether it has a shader
 
     def tick(self):
@@ -172,13 +175,15 @@ class _Reader:
 
     def shot(self, camera, start) -> Shot:
         objects, lights, cameras, stand_ins, render_camera = self.walk()
+        render_camera, aspect, policy = render_camera
         camera = camera or render_camera or (cameras[0] if len(cameras) == 1 else "")
         lens, lost = None, ""
         if camera:
             from pxr import UsdGeom
             prim = self.stage.GetPrimAtPath(camera)
             if prim and prim.IsActive() and prim.IsA(UsdGeom.Camera):
-                lens = _lens(prim, self.when, 0.0, "")
+                # What is rendered is not the lens's own shape when the picture's is another.
+                lens = _lens(prim, self.when, *((aspect, policy) if camera == render_camera else (0.0, "")))
             else:
                 camera, lost = "", camera
         materials = self.materials(objects)
@@ -187,7 +192,7 @@ class _Reader:
             thing.corners = self.corners(thing)
         things = tuple(self.thing(o, materials[o.path], lens) for o in objects)
         return Shot(things, tuple(self.light(p, objects, things, lens) for p in lights), tuple(stand_ins), camera,
-                    tuple(cameras), lost, lens.near if lens else 0.0, lens.far if lens else 0.0, "", _ms(start))
+                    tuple(cameras), lost, lens.near if lens else 0.0, lens.far if lens else 0.0, self.copied_lights, "", _ms(start))
 
     def walk(self):
         """One pass over what is active. Hidden branches are left out whole."""
@@ -262,8 +267,9 @@ class _Reader:
                 found.append(str(p.GetPath()))
         return found
 
-    def render_camera(self, settings) -> str:
-        """The camera of the render settings the stage names, else of the first that has one."""
+    def render_camera(self, settings) -> tuple:
+        """The camera of the render settings the stage names, else of the first that has one,
+        with the shape of the picture (0 when none is set) and how the lens is fitted to it."""
         from pxr import UsdRender
 
         chosen = UsdRender.Settings.GetStageRenderSettings(self.stage)
@@ -273,8 +279,19 @@ class _Reader:
             for owner in [UsdRender.Product(p) for p in products if p] + [made]:    # a product has the last word
                 named = owner.GetCameraRel().GetForwardedTargets()
                 if named:
-                    return str(named[0])
-        return ""
+                    return (str(named[0]), *self.picture(owner, made))
+        return "", 0.0, ""
+
+    def picture(self, *owners) -> tuple:
+        """Width over height, and the fit: from the first of ``owners`` that has its own word."""
+        def told(name):
+            attrs = [a for a in (o.GetPrim().GetAttribute(name) for o in owners) if a]
+            return next((a for a in attrs if a.HasAuthoredValue()), attrs[-1] if attrs else None)
+        size, pixel, fit = map(told, ("resolution", "pixelAspectRatio", "aspectRatioConformPolicy"))
+        size = size.Get(self.when) if size and size.HasAuthoredValue() else None
+        if not size or min(size) <= 0:
+            return 0.0, ""
+        return size[0] * (pixel.Get(self.when) or 1.0) / size[1], str(fit.Get(self.when))
 
     def drawn_as_box(self, prim) -> bool:
         from pxr import UsdGeom
@@ -338,24 +355,32 @@ class _Reader:
         for thing in objects:
             have = answers[thing.path]
             broken = next((why for a, why in have if a == BROKEN), "")
-            bare = sum(a == BARE for a, _ in have)
-            out[thing.path] = (("", "") if not have else (BROKEN, broken) if broken else (BOUND, "") if not bare
-                               else (BARE, "") if bare == len(have) else (SOME, ""))
+            kinds = {a for a, _ in have}
+            out[thing.path] = (("", "") if not have else (BROKEN, broken) if broken
+                               else (kinds.pop(), "") if len(kinds) == 1 else (SOME, ""))
         return out
 
-    def answer(self, prim, material) -> tuple:
-        from pxr import UsdShade
+    def works(self, material) -> tuple:
+        path = str(material.GetPath())
+        if path not in self.working:
+            self.working[path] = self.shades(material)
+        return (BOUND, "") if self.working[path] else (BROKEN, path)
 
-        if material:
-            path = str(material.GetPath())
-            if path not in self.working:
-                self.working[path] = self.shades(material)
-            return (BOUND, "") if self.working[path] else (BROKEN, path)
+    def answer(self, prim, material) -> tuple:
+        from pxr import UsdGeom, UsdShade
+
         subsets = UsdShade.MaterialBindingAPI(prim).GetMaterialBindSubsets() if prim.IsA("Mesh") else ()
         if subsets:
             bound = [UsdShade.MaterialBindingAPI(s.GetPrim()).ComputeBoundMaterial(UsdShade.Tokens.full)[0] for s in subsets]
-            if any(bound):
-                return self.answer(prim, next(m for m in bound if m)) if all(bound) else (SOME, "")
+            broken = next((a for a in (self.works(m) for m in bound if m) if a[0] == BROKEN), None)
+            if broken:
+                return broken
+            if not material and any(bound):
+                left = UsdGeom.Subset.GetUnassignedIndices(
+                    UsdGeom.Imageable(prim), "face", UsdShade.Tokens.materialBind, self.when)
+                return (BOUND, "") if all(bound) and not left else (SOME, "")
+        if material:
+            return self.works(material)
         at = prim
         while at and not at.IsPseudoRoot():
             for purpose in (UsdShade.Tokens.full, UsdShade.Tokens.allPurpose):
@@ -374,9 +399,17 @@ class _Reader:
                    if not output.GetBaseName().endswith("displacement"))
 
     def prototypes(self, prim) -> list:
-        from pxr import UsdGeom
+        """The shapes of what is copied. A prototype no copy uses is not in the scene."""
+        from pxr import Usd, UsdGeom, UsdLux
 
-        roots = map(self.stage.GetPrimAtPath, UsdGeom.PointInstancer(prim).GetPrototypesRel().GetForwardedTargets())
+        copies = UsdGeom.PointInstancer(prim)
+        kinds = copies.GetProtoIndicesAttr().Get(self.when) or ()
+        shown = copies.ComputeMaskAtTime(self.when)        # empty when every copy shows
+        used = {k for i, k in enumerate(kinds) if not shown or shown[i]}
+        roots = [self.stage.GetPrimAtPath(path)
+                 for i, path in enumerate(copies.GetPrototypesRel().GetForwardedTargets()) if i in used]
+        self.copied_lights = self.copied_lights or any(
+            p.HasAPI(UsdLux.LightAPI) for root in roots if root for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies()))
         return [p for root in roots if root for p in self.shapes(root)]
 
     @staticmethod
@@ -407,9 +440,9 @@ class _Reader:
 
     def thing(self, thing, material, lens) -> Thing:
         answer, why = material
-        if lens is None or thing.corners is None:
-            return Thing(thing.path, len(thing.parts), answer, why, OUT if lens else "", False)
         np = self.np
+        if lens is None or thing.corners is None or not np.ptp(thing.corners, axis=0).any():
+            return Thing(thing.path, len(thing.parts), answer, why, EMPTY if lens else "", False)
         eye = self.to_camera(thing.corners, lens)
         depth = (float(eye[:, 2].min()), float(eye[:, 2].max()))
         posed = any(p.posed for p in thing.parts)
@@ -433,6 +466,8 @@ class _Reader:
             return told(CLIPPED, sure=own, cut="near" if near else "far", whole=not shown)
         if not shown:
             return told(OUT, sure=own)
+        # The box can stick out of the frame where the shape doesn't.
+        inside = inside or own and bool((self.sides(eye, lens) >= 0).all())
         return told(IN if inside else PARTLY, sure=own)
 
     def to_camera(self, points, lens):
@@ -545,28 +580,30 @@ class _Reader:
         origin = m[3, :3]
         axis = -m[2, :3] / (np.linalg.norm(m[2, :3]) or 1.0)
         boxed = [(o, o.corners) for o in objects if o.corners is not None]
-        misses, aims, at_camera = False, "", False
+        misses, aims, sure, at_camera = False, "", True, False
         if directed and boxed:
             misses = all(((c - origin) @ axis).max() <= 0 for _, c in boxed)
-            aims = "" if misses else self.first_hit(origin, axis, boxed)
+            aims, sure = ("", True) if misses else self.first_hit(origin, axis, boxed)
             if lens is not None:
                 eye = np.linalg.inv(np.array(lens.world).reshape(4, 4))[3, :3] - origin
                 at_camera = float(eye @ axis) > .9 * float(np.linalg.norm(eye))
         front = self.in_front(prim, m, boxed, things, lens) if lens is not None else ()
-        return Light(path, kind, directed, aims, misses, at_camera, front, untouched, off)
+        return Light(path, kind, directed, aims, sure, misses, at_camera, front, untouched, off)
 
-    def first_hit(self, origin, axis, boxed) -> str:
+    def first_hit(self, origin, axis, boxed) -> tuple:
+        """The first object on the line, and whether its own shape was met, not its box."""
         np = self.np
-        best, name = np.inf, ""
+        best, name, sure = np.inf, "", True
         sides = np.stack([corners for _, corners in boxed])[:, _box_faces(np)]        # (objects, 12, 3, 3)
         meets = np.isfinite(_ray(np, origin, axis, sides.reshape(-1, 3, 3))).reshape(-1, 12).any(axis=1)
         for i in np.flatnonzero(meets):
             self.tick()
             thing = boxed[i][0]
-            hit = _ray(np, origin, axis, self.faces(thing)[0]).min(initial=np.inf)
+            faces, own = self.faces(thing)
+            hit = _ray(np, origin, axis, faces).min(initial=np.inf)
             if hit < best:
-                best, name = hit, thing.path
-        return name
+                best, name, sure = hit, thing.path, own and not any(p.posed for p in thing.parts)
+        return name, sure
 
     def in_front(self, prim, m, boxed, things, lens) -> tuple:
         """The objects the light's own shape stands before, as the camera sees them."""

@@ -89,7 +89,7 @@ def rows(text, **changed):
 
 def test_the_lines_say_when_where_and_what_is_missing():
     lines = sequence_lines(Frames("change", rows("...xxxxm?m"), ran_on="gpu"), name="the sand")
-    assert lines == ("The sand differs from frame 4 on: 4 of 10 frames. On the GPU.",
+    assert lines == ("The sand differs in frames 4 to 7: 4 of 10 frames. On the GPU.",
                      "Most in frame 7: a different shape or position, top left of the picture (14% of it).",
                      "Missing: frames 8 and 10.", "Could not be judged: frame 9.")
     assert sequence_lines(Frames("change", rows("..x.")), name="the sand")[0].startswith("Only frame 3 of the sand differs")
