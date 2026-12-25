@@ -263,7 +263,7 @@ def _finish_record(job: J.CacheJob, state: str, fc: Optional[Dict[str, Any]]) ->
                      "total_bytes": sum(m["bytes"] for m in fc["measured"]) if fc else None,
                      "peak_memory": None}          # not measured yet: the worker isn't watched
     try:
-        S.write_record(job.node, rec, S.log_path(job.hou))
+        S.write_record(job.node, rec, S.log_path(job.hou), hou=job.hou)
     except Exception:  # noqa: BLE001 -- the cache itself is fine; only its memory is lost
         logger.warning("cache record not kept for %s", job.node_path, exc_info=True)
 
