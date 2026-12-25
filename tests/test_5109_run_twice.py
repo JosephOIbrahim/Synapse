@@ -14,9 +14,16 @@ pytest.importorskip("PySide6")
 from synapse.panel import claude_worker as cw
 from synapse.panel import prompt_drive
 from synapse.panel.tool_executor import MCPOutcomeUnknown, ToolExecutor
-from synapse.server.main_thread import MainThreadTimeout
 
 LOST = "The tool reply was invalid after possible execution. Check the scene before trying the command again."
+
+
+def _timeout(said, started):
+    """Taken from the module in use: tests/test_main_thread.py puts a fresh copy in its place."""
+    from synapse.server import main_thread
+    exc = main_thread.MainThreadTimeout(said)
+    exc.started = started
+    return exc
 
 
 def _worker():
@@ -97,9 +104,8 @@ def test_the_fallback_route_reads_a_timeout_the_same_way(monkeypatch, started, a
 
     def off_main(request):
         ran.append(1)
-        exc = MainThreadTimeout("Houdini's main thread didn't respond in time -- "
-                                "The call may still be running; check the scene before trying again.")
-        exc.started = started
+        exc = _timeout("Houdini's main thread didn't respond in time -- "
+                       "The call may still be running; check the scene before trying again.", started)
         request.error, request.failure = "Exception: %s" % exc, exc
         request.done.set()
     worker = _worker()
@@ -128,8 +134,7 @@ def _times_out(monkeypatch, started):
     from synapse.server import main_thread
 
     def run_on_main(fn, **kw):
-        exc = MainThreadTimeout("Houdini's main thread didn't respond in time")
-        exc.started = started
+        exc = _timeout("Houdini's main thread didn't respond in time", started)
         raise exc
     monkeypatch.setattr(main_thread, "run_on_main", run_on_main)
 
@@ -145,8 +150,7 @@ def test_a_simulation_that_outlasts_the_wait_is_not_called_unbuilt(monkeypatch, 
 
 def test_a_subnet_that_outlasts_the_wait_is_not_called_unmade(monkeypatch):
     def execute(self, request):
-        exc = MainThreadTimeout("late")
-        exc.started = True
+        exc = _timeout("late", True)
         request.error, request.failure = "Exception: late", exc
     monkeypatch.setattr(ToolExecutor, "execute_tool_off_main", execute)
     panel = _Panel()
@@ -160,8 +164,7 @@ def test_the_reply_is_offered_again_while_houdini_is_still_cooking():
     def busy_twice(fn):
         tries.append(1)
         if len(tries) < 3:
-            exc = MainThreadTimeout("busy")
-            exc.started = False
+            exc = _timeout("busy", False)
             raise exc
         return fn()
     panel._spatial_run_on_main = busy_twice
