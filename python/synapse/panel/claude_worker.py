@@ -1447,7 +1447,7 @@ class ClaudeWorker(QThread):
                 ledger["shot_facts"] = True
             _look_after = getattr(self, "_look_after", None)
             _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None
-            if _seen:
+            if _seen and not getattr(recipe_watch, "left", False):     # of another scene's view
                 _emit_token("\n\n" + _seen)
                 from synapse.panel.history_view import keep_line as _keep_line
                 _keep_line(self._messages, _seen)

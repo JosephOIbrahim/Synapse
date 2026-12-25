@@ -69,7 +69,7 @@ def _open(hou, name="B"):
     hou.objects, hou.file, hou.tx = ("sofa_of_scene_" + name,), "/work/%s.hip" % name.lower(), 7
 
 
-def _model_turn(hou, rounds, execute, complete=True):
+def _model_turn(hou, rounds, execute, complete=True, **more):
     """A turn through the real loop. ``rounds`` are callables giving (stop_reason, blocks)."""
     watch = TurnWatch(read=lambda: _snapshot(hou, complete))
     worker = NS(_abort=False, _messages=[{"role": "user", "content": "do it"}], _tools=[], _system="",
@@ -78,6 +78,7 @@ def _model_turn(hou, rounds, execute, complete=True):
                 _provider=NS(stream=lambda **_: rounds.pop(0)()))
     worker._shot_after = types.MethodType(claude_worker.ClaudeWorker._shot_after, worker)
     worker._execute_tool_block = lambda block: execute(worker, watch, block)
+    worker.__dict__.update(more)
     _loop()(worker, "key")
     return worker
 
@@ -186,6 +187,24 @@ def test_9_a_scene_too_big_to_compare_whole_still_gets_its_shot(scene, tmp_path)
     worker = _model_turn(scene, [_use("a", "/stage/key"), _say()],
                          lambda w, watch, b: _ran(w, watch, b, error=True), complete=False)
     assert HEADING in _reopened(worker._messages, tmp_path)
+
+
+def test_10_a_picture_of_another_scene_is_not_shown_either(scene, monkeypatch, tmp_path):
+    from synapse.sight import turn
+    note = NS(lines=("In the viewport: brighter.",))
+    monkeypatch.setattr(turn, "TurnSight", lambda: NS(before=lambda: None, closing=lambda **_: note))
+    where = {"added": [], "removed": [], "changed": ["/stage/key"]}
+    assert "brighter" in look.around(lambda: ("done", None), lambda _r: where)[2]
+    assert look.around(lambda: _open(scene) or ("done", None), lambda _r: where)[2] == ""
+    _open(scene, "A")
+
+    def final():
+        _open(scene, "C")
+        return _say()()
+    monkeypatch.setattr(look, "block", lambda _n: "### In the picture\n- brighter")
+    seen = {"_look_after": lambda changes: "### In the picture\n- brighter"}
+    assert "brighter" in _reopened(_model_turn(scene, [_use("a", "/stage/key"), _say()], _ran, **seen)._messages, tmp_path)
+    assert "brighter" not in _reopened(_model_turn(scene, [_use("a", "/stage/key"), final], _ran, **seen)._messages, tmp_path)
 
 
 # -- what held ----------------------------------------------------------------------

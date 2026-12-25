@@ -50,6 +50,7 @@ class TurnWatch:
         self.changing = False       # something other than a recipe may have changed the scene
         self.changes = ()           # what the receipt found, for sight (synapse/sight/turn.py)
         self.scene = None           # the scene file read after the turn, None until then
+        self.left = False           # another scene was open by the end
         self.whole = False          # both readings were complete, so no changes means none
 
     def before(self, name: str, tool_input: Any) -> None:
@@ -111,6 +112,7 @@ class TurnWatch:
             return UNREAD
         try:
             if reader.another_scene(self._before, after):
+                self.left = True
                 return OTHER_SCENE
             self.scene, self.whole = after.scene, self._before.complete and after.complete
             self.changes = reader.diff(self._before, after)

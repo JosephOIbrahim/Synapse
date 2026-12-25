@@ -62,7 +62,10 @@ def around(call: Callable[[], tuple[Any, Any]], touched: Callable[[Any], Mapping
         if where is None:
             return result, error, ""
         paths_ = [p for some in where.values() for p in some]
-        seen = block(sight.closing(**where)), "" if scene is None else shot(paths_, scene)[0]
+        picture = block(sight.closing(**where))
+        if picture and live.scene() != scene:
+            picture = ""                    # of another scene's view, opened meanwhile
+        seen = picture, "" if scene is None else shot(paths_, scene)[0]
         return result, error, "\n\n".join(part for part in seen if part)
     finally:
         sight.closing(cancelled=True)       # does nothing after the one above
