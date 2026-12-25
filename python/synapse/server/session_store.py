@@ -538,6 +538,8 @@ def load_conversation_scoped(path: Optional[str] = None,
         with contextlib.suppress(OSError):
             if _read_owner(target) == _boot_token(token):
                 messages = load_conversation(path)
+        if not messages:
+            _unread.add(target)     # the panel says it is kept: the next save must keep it
         # Somebody else's chat is not taken for this panel's own.
         return messages, "same_boot" if messages else "unreadable"
     except OSError as exc:

@@ -322,3 +322,32 @@ def test_a_changed_last_message_is_another_chat(path, tmp_path):
         session_store.save_conversation(chat("mine"), path=path, token="aaaaaaaa")
     kept = [said(p) for p in tmp_path.glob("conversation.other-bbbbbbbb*.json")]
     assert sorted(kept) == ["first", "other"]
+
+
+def _open_without_a_turn(monkeypatch, path, owner=None):
+    """Open the scene while someone holds the lock too long; *owner* replaces the stamp read."""
+    @contextlib.contextmanager
+    def no_turn(*_targets):
+        raise session_store._NoTurn(errno.EACCES, "held")
+        yield
+    with monkeypatch.context() as held:
+        held.setattr(session_store, "_turn", no_turn)
+        if owner is not None:
+            held.setattr(session_store, "_read_owner", owner)
+        return session_store.load_conversation_scoped(path)
+
+
+@pytest.mark.parametrize("case", ["an older stamp of this Houdini", "a stamp that could not be read"])
+def test_a_chat_the_panel_said_it_kept_is_not_written_over(path, tmp_path, monkeypatch, case):
+    monkeypatch.setattr(session_store, "_unread", set())
+    session_store.save_conversation(chat("the old chat"), path)
+    owner = None
+    if case.startswith("an older"):
+        monkeypatch.setattr(builtins, session_store._BOOT_ATTR, "f" * 32, raising=False)
+    else:
+        def owner(_target):
+            raise PermissionError(errno.EACCES, "held")
+    assert _open_without_a_turn(monkeypatch, path, owner) == ([], "unreadable")
+    assert session_store.save_conversation(chat("a new chat"), path) and said(path) == "a new chat"
+    kept = [json.loads(f.read_text(encoding="utf-8")) for f in tmp_path.glob("conversation.*json") if "owner" not in f.name]
+    assert chat("the old chat") in kept
