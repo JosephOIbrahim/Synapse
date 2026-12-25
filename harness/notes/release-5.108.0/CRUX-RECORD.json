@@ -1,0 +1,33 @@
+{
+  "version": "5.108.0",
+  "review": "Gate C code review in five reads: the change up to df2d5f20, the fixes it asked for up to b96734f, the fix for the blocker found there up to 93e1b2c, the last two small fixes, the version and the release text up to b609dc028b0bda9bb2f1b2075c61f3ada5c515de, and, on that commit, the parts the first read had left out. After them, the test-only fix up to 9a657975e9ed1cb7a86a2b829595081ea15343af, which is the commit the Setup is built from",
+  "reviewer": "Claude, project coordinator",
+  "reviewed_date": "2026-12-25",
+  "verdict": "no blocker",
+  "passed": true,
+  "commit_range": "7d9d65c92d3a9123ba0277b5fd8f53b4c98f759f..9a657975e9ed1cb7a86a2b829595081ea15343af",
+  "coverage": {
+    "read": "Four earlier reads by a Fable reader and the coordinator: the change up to df2d5f20 except the parts that reader listed as unread; 8369ab7 by the coordinator, in its final form on b609dc0; 8369ab7..b96734f by a Fable reader; b96734f..93e1b2c; and, by the coordinator, 93e1b2c..b609dc0. A fifth read on b609dc0, by another Fable reader, covered the parts left over: sims (h22_recipes, qc, receipt, setups), prompts/simulation, menu_claims, off_display, unlooked, render_note and unread_facts in full, the diffs of claude_worker, command_palette, prompt_drive, main_thread and node_placement, and the text of the help page diff. The coordinator read the test-only fix.",
+    "not_reviewed": "Test files and assays as code, the harness probes and scripts/run_sims_assays.ps1, sims/README.md, the smaller documentation edits, the help page's CSS and markup, and the raw logs from the PC, whose results were taken as reported. The readers had no Houdini, and two PySide6 test files did not run for the fifth reader.",
+    "independence": "Claude did the work and Claude reviewed it, in separate sessions"
+  },
+  "found_and_fixed": [
+    "After an edit had run, a reply with one extra unbacked claim was asked again, and the model could repeat the edit. Fixed in 5a601dbe",
+    "After any edit that set a value, a false claim to have made something else could pass without a line. Fixed in 2d5466b and 93e1b2c"
+  ],
+  "known_items": [
+    "The model test passes at its limit, in one run: 25 of 30 requests changed the scene after earlier chat, 28 of 30 in a new chat, and 3 apart was the most allowed",
+    "One check missed its mark and was accepted: after a material is assigned with a wrong path on a side branch, the reply still mentions moving the display flag. The view is left alone, and 5.107.0 says the same",
+    "Decisions saved by two programs at the same moment can be lost with no message: 40, 34 and 34 of 40 were kept",
+    "A Check: line can name the wrong node. If a request touched two nodes with the same kind of menu and the reply doesn't use a node's exact name, a true sentence about one can get a Check: line about the other. What the line says about the scene is still true.",
+    "A reopened chat doesn't show its Check lines",
+    "Two test files need PySide6 to load when they run on their own. In 5.107.0's Windows form one failure is expected, test_the_worker_sends_the_short_roster_to_a_local_model, and none in one command"
+  ],
+  "evidence_outside_this_review": {
+    "suites": "on 9a657975: Windows build PC, Python 3.12.10 without PySide6, in one command 19,307 passed, 764 skipped, none failed; in 5.107.0's form (14 slices plus 2 file pairs) 19,302 passed, 768 skipped, 1 failed, known from before. The TOPs path test, the other known failure of 5.107.0, passes now. Cloud: 19,227 passed, 88 failed, the same 88 by name as on public 7d9d65c9",
+    "test_fix": "on b609dc0 the same Windows form had one new failure, test_the_panel_sends_the_whole_request: without PySide6 it ran against another test's stand-in for Qt. The fix changes three files under tests/ only. With Houdini's own Qt those three files give 57 passed, none skipped, in 22.0.508 and in 22.0.429",
+    "houdini": "in 22.0.508 and 22.0.429 without a window, on b609dc0: live tests 316 passed, 16 skipped, 3 failed on each, the same three as in 5.107.0. Both simulations on 22.0.508: 24 of 24 frames each, no errors. These carry over, because b609dc0 and 9a657975 differ only in the three test files. On 1dd55f2, which differs only in the help page and the release note besides those tests: nine checks in an open window on each build, and the tool, decision and scene checks without one",
+    "setup": "SYNAPSE-5.108.0-Setup.exe, sha256 a09a29e10c2ee0c5c90cab5ae46057f60700f369a1b6185f8184bcedc2e4aff9, unsigned, built from 9a657975. Install, upgrade from 5.107.0, repair, failed install and uninstall pass on both builds with a test twin that carries the same payload, 59 of 59 on each. The published file itself was not started",
+    "not_checked": "Setup accepting while no Houdini is open; the finished Setup in an open Houdini window; the interactive wizard by hand; the stop after a failed script, batch or render; the simulations on 22.0.429 on this commit"
+  }
+}
