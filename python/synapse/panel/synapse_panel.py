@@ -5017,7 +5017,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 messages = self._worker.get_terminal_messages()
                 if messages is not None:
                     self._messages = messages
-                    getattr(self, "_store_kept_lines", lambda: None)()
+                # Without a copy of the chat too, or the next task's reply would get them.
+                getattr(self, "_store_kept_lines", lambda: None)()
             except Exception:
                 pass
         # Session survival (R.2): persist the completed transcript so a reopen —
@@ -5166,7 +5167,9 @@ class SynapsePanel(QtWidgets.QWidget):
                 messages = worker.get_terminal_messages()
                 if messages is not None:
                     self._messages = messages
-                    getattr(self, "_store_kept_lines", lambda: None)()
+                waiting = bool(getattr(self, "_lines_to_keep", None))
+                getattr(self, "_store_kept_lines", lambda: None)()
+                if messages is not None or waiting:
                     from synapse.server import session_store as _session_store
                     if _session_store.save_conversation_pinned(
                             self._messages, getattr(self, "_conversation_path", None)) is False:

@@ -319,3 +319,22 @@ def test_a_deletion_is_not_excused_by_an_earlier_one_of_something_else():
     assert "delete" in reply_findings("I deleted the sphere you made earlier.", before)["unbacked"]
     assert "delete" in reply_findings("Earlier I deleted the sphere.", before)["unbacked"]
     assert not reply_findings("Earlier I deleted the box.", before).get("unbacked")
+
+
+@pytest.mark.parametrize("ending", ["_on_done", "_on_error"])
+def test_a_line_does_not_wait_for_the_next_task_when_this_one_hands_back_no_chat(tmp_path, ending):
+    from unittest.mock import MagicMock
+
+    from test_first_session_panel import panel_methods
+    panel = MagicMock(_messages=_chat(), _conversation_path=str(tmp_path / "conversation.json"), _stream_buf=[],
+                      _lines_to_keep=[("Firefly check: clean.", "panel")], _conversation_rebind_pending=False)
+    panel.sender.return_value = panel._worker
+    panel._worker.get_terminal_messages.return_value = None
+    panel._store_kept_lines = types.MethodType(panel_methods("_store_kept_lines")["_store_kept_lines"], panel)
+    try:
+        panel_methods(ending)[ending](panel, *(("boom",) if ending == "_on_error" else ()))
+    except TypeError:
+        pass                        # what follows the saving needs a whole panel
+    assert panel._lines_to_keep == []
+    stored = session_store.load_conversation(panel._conversation_path)
+    assert history_view.lines_of(stored[-1]) == [{"text": "Firefly check: clean.", "by": "panel"}]
