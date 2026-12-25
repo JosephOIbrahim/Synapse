@@ -18,7 +18,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 - **Memory:** a save that Windows refuses is tried again. A decision that is not on disk yet says so.
 - **Also:** each saved reply keeps the name of the model that wrote it, and a scene read no longer adds a step to Undo.
 
-**Limits.** It has run in Houdini 22.0.508 without a window only, and not with a local model yet.
+**Limits.** With one local model, 25 of 30 requests changed the scene after earlier chat, and 28 of 30 in a new one. No reply claimed a change that wasn't made, in one run of 60. Wrong words can stay above a "Check:" line, and a reopened chat doesn't show those lines.
 
 ## 5.107.0
 
