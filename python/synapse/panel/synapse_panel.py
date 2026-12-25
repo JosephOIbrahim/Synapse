@@ -4525,7 +4525,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 chat.append_synapse_message(text, signed=model)
         return len(rows)
 
-    def _keep_panel_line(self, text, by="panel"):
+    def _keep_panel_line(self, text, by="panel", held=None):
         """Store a line of the panel's own that a reopened chat must show too: a render's
         findings, a question about a held change. It goes under the newest message; no
         model is sent it."""
@@ -4533,14 +4533,14 @@ class SynapsePanel(QtWidgets.QWidget):
         worker = getattr(self, "_worker", None)
         if worker is not None and worker.isRunning():
             # The running task hands back its own copy of the chat: stored when it ends.
-            self._lines_to_keep = getattr(self, "_lines_to_keep", []) + [(text, by)]
+            self._lines_to_keep = getattr(self, "_lines_to_keep", []) + [(text, by, held)]
             return
         if not messages:
             return
         try:
             from synapse.panel.history_view import keep_line
             from synapse.server import session_store as _session_store
-            keep_line(messages, text, by=by)
+            keep_line(messages, text, by=by, held=held)
             _session_store.save_conversation_pinned(
                 messages, getattr(self, "_conversation_path", None))
         except Exception as exc:  # noqa: BLE001 -- persistence is best-effort, as in _on_done
@@ -4551,8 +4551,8 @@ class SynapsePanel(QtWidgets.QWidget):
         The caller saves the chat."""
         from synapse.panel.history_view import keep_line
         lines, self._lines_to_keep = getattr(self, "_lines_to_keep", []), []
-        for text, by in lines:
-            keep_line(self._messages, text, by=by)
+        for text, by, *held in lines:
+            keep_line(self._messages, text, by=by, held=held[0] if held else None)
 
     def _announce_reattached(self):
         """Say that this panel opened onto a stored conversation, drawn in the

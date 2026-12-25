@@ -278,6 +278,103 @@ def test_a_failed_change_is_not_called_done(asked):
     assert asked.said[-1] == "The change was not made. The node is locked."
 
 
+# -- the panel is closed while the question waits -------------------------------------------
+
+@pytest.fixture
+def reopen(asked, bridge, monkeypatch):  # noqa: F811
+    """Ask with a stored chat, then open the panel again from what was stored."""
+    from synapse.panel import prompt_drive
+    from synapse.server import session_store
+    disk = {}
+    monkeypatch.setattr(session_store, "save_conversation_pinned",
+                        lambda messages, path: disk.update(chat=json.dumps(messages)) or True)
+    scene = {"hip": "/shot/a.hip", "id": 7}
+    monkeypatch.setattr(prompt_drive, "_hip", lambda: scene["hip"])
+    monkeypatch.setattr(prompt_drive, "_node_id", lambda given: scene["id"], raising=False)
+    asked._messages[:] = [{"role": "user", "content": "brighter"}, {"role": "assistant", "content": decision_hold.HELD}]
+    given = {"node": KEY, "parm": "exposure", "value": 5}
+    asked._last_request_text = "set the exposure on key to 5"
+    prompt_drive.hold(asked, {"tool": "houdini_set_parm", "input": given, "found": [{**FOUND, "op": "set_parm"}], "more": 0})
+    asked.disk, asked.scene = disk, scene
+
+    def again(restarted=False, **moved):
+        scene.update(moved)
+        if restarted:
+            prompt_drive._WAITING.clear()
+        asked._messages = json.loads(disk["chat"])
+        asked._prompt_talk = asked._prompt_declined = None
+        asked._prompt_hip = ""
+        return asked
+    return again
+
+
+def test_a_yes_after_the_panel_is_reopened_makes_the_change_once(reopen):
+    p = reopen()
+    p._send("yes")
+    assert p.calls == [("houdini_set_parm", {"node": KEY, "parm": "exposure", "value": 5})]
+    p._send("yes")
+    reopen()._send("yes")
+    assert len(p.calls) == 1
+
+
+def test_a_yes_in_two_panels_makes_the_change_once(reopen):
+    p = reopen()
+    first = json.loads(p.disk["chat"])
+    p._send("yes")
+    p._messages, p._prompt_talk = first, None           # the other panel never heard of that
+    p._send("yes")
+    assert len(p.calls) == 1 and "Change it anyway?" in p.said[-1]
+
+
+def test_two_panels_that_both_show_it_run_it_once(reopen):
+    from synapse.panel import prompt_drive
+    p = reopen()
+    question = list(prompt_drive._WAITING.values())[-1][0]
+    prompt_drive._settle(p, question)                   # answered over there
+    prompt_drive.held(p, question.values)
+    assert p.calls == [] and p.said[-1] == prompt_drive.ANSWERED
+
+
+def test_after_a_restart_a_yes_only_asks_again(reopen):
+    p = reopen(restarted=True)
+    p._send("yes")
+    assert p.calls == [] and "Change it anyway?" in p.said[-1] and "was not used" in p.said[-2]
+    p._send("yes")
+    assert len(p.calls) == 1
+    reopen(restarted=True)._send("yes")
+    assert len(p.calls) == 1
+
+
+def test_after_a_restart_the_same_request_asks_again_without_the_model(reopen):
+    p = reopen(restarted=True)
+    p._send("set the exposure on key to 5")
+    assert p.calls == [] and "Change it anyway?" in p.said[-1]
+    p._send("yes")
+    assert len(p.calls) == 1
+
+
+@pytest.mark.parametrize("moved", [{"hip": "/shot/b.hip"}, {"id": 8}])
+def test_a_yes_never_reaches_another_scene(reopen, moved):
+    p = reopen(**moved)
+    p._send("yes")
+    assert p.calls == []
+    assert ("has expired" if "hip" in moved else "Change it anyway?") in p.said[-1]
+
+
+def test_a_no_is_remembered_after_the_panel_is_reopened(reopen):
+    reopen()._send("no")
+    p = reopen()
+    p._send("yes")
+    assert p.calls == [] and "Nothing is waiting" in p.said[-1]
+
+
+def test_the_question_is_not_brought_back_once_the_chat_went_on(reopen):
+    p = reopen()
+    p._messages += [{"role": "user", "content": "x"}, {"role": "assistant", "content": "The dome is on."}]
+    p._send("yes")
+    assert p.calls == [] and "Nothing is waiting" in p.said[-1]
+
+
 # -- with the real saved decisions --------------------------------------------------------
 
 def test_the_real_check_and_the_question_agree(monkeypatch):

@@ -112,6 +112,7 @@ MODEL_KEY = "_synapse_model"
 #: The key on a stored message for the lines SYNAPSE showed under it ("Check: ...", "We hit
 #: a snag: ..."): ``[{"text", "by"}]``, ``by`` being "reply" for a line that ended the reply
 #: itself, "panel" for one of its own and "ask" for a question SYNAPSE put to the artist. A reopened chat draws them. Never sent.
+#: A question about a held change also has "held", the change itself, until it is answered.
 LINES_KEY = "_synapse_lines"
 _PRIVATE_KEYS = (MODEL_KEY, LINES_KEY)
 #: What the panel says when a task stops or fails. The worker stores the same words.
@@ -177,14 +178,34 @@ def name_the_model(messages, start, model):
         messages[i] = dict(message, **{MODEL_KEY: model})
 
 
-def keep_line(messages, text, by="reply"):
+def keep_line(messages, text, by="reply", held=None):
     """Store a line the artist was shown after the newest message, so a reopened chat
     shows it too. Nothing is stored in an empty chat."""
     text = text.strip() if isinstance(text, str) else ""
     if not text or not messages or not isinstance(messages[-1], dict):
         return
     last = messages[-1]
-    messages[-1] = dict(last, **{LINES_KEY: lines_of(last) + [{"text": text, "by": by}]})
+    line = {"text": text, "by": by, **({"held": held} if held else {})}
+    messages[-1] = dict(last, **{LINES_KEY: lines_of(last) + [line]})
+
+
+def held_in(messages):
+    """The change that the chat's newest question is still waiting on, or None. A question
+    with a message after it was passed by."""
+    if not messages:
+        return None
+    held = next((line["held"] for line in reversed(lines_of(messages[-1])) if line.get("held")), None)
+    return held if isinstance(held, dict) and isinstance(held.get("values"), dict) else None
+
+
+def answer_held(messages) -> bool:
+    """The question was answered or dropped: its line stays, and nothing waits on it. True
+    when the chat changed."""
+    if held_in(messages) is None:
+        return False
+    messages[-1] = dict(messages[-1], **{LINES_KEY: [
+        {k: v for k, v in line.items() if k != "held"} for line in lines_of(messages[-1])]})
+    return True
 
 
 def lines_of(message):

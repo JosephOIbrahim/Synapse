@@ -9,9 +9,12 @@ model can't answer a question that SYNAPSE asked.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
+import uuid
+from dataclasses import replace
 
 from synapse.panel import prompt_text as T
 from synapse.prompts import commands, reader
@@ -63,9 +66,15 @@ def say(panel, words: str) -> None:
 
 def ask(panel, question: Question, plan: str = "") -> None:
     """Put one question on screen, bound to this scene file."""
-    talk(panel).ask(question)
+    if question.action == "held_edit":
+        question = _open(question)
+    old = talk(panel).ask(question).dropped
+    if old is not None and old.action == "held_edit":
+        _settle(panel, old)
     panel._prompt_hip = _hip()
     panel._chat.append_synapse_message(T.question(question, plan), signed=T.SIGNED)
+    if question.action == "held_edit":
+        _remember(panel, question, plan)
 
 
 def hold(panel, call: dict) -> None:
@@ -75,9 +84,98 @@ def hold(panel, call: dict) -> None:
     panel._prompt_declined = None
     question, plan = Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"])
     ask(panel, question, plan)
-    keep = getattr(panel, "_keep_panel_line", None)     # a reopened chat shows what was asked
-    if callable(keep):
-        keep(T.question(question, plan), by="ask")
+
+
+# -- a held change, and a panel that is closed while it waits ------------------------------
+
+#: Questions about held changes that this Houdini may still act on: ``{key: (question, scene
+#: file, the node's own id)}``. An entry is used up by the first yes, whichever panel gets it.
+_WAITING: dict = {}
+ANSWERED = "That question was already answered, so nothing was changed now."
+EXPIRED = ("That question has expired, so nothing was changed. Ask for the change again and SYNAPSE will "
+           "ask you once more.")
+ASKED_AGAIN = "That question was from before, so the yes was not used. Here it is again."
+
+
+def _node_id(given: dict):
+    from synapse.panel import decision_hold
+    hou = _hou()
+    try:
+        return hou.node(decision_hold.node_of(given)).sessionId() if hou is not None else None
+    except Exception:  # noqa: BLE001 -- gone, or no scene to ask
+        logger.debug("held node not read", exc_info=True)
+        return None
+
+
+def _open(question: Question) -> Question:
+    """Give the question a key of its own, unless it is the one already waiting."""
+    if question.values.get("key") in _WAITING:
+        return question
+    question = replace(question, values={**question.values, "key": uuid.uuid4().hex})
+    _WAITING[question.values["key"]] = (question, _hip(), _node_id(question.values.get("input") or {}))
+    return question
+
+
+def _remember(panel, question: Question, plan: str) -> None:
+    """Store the question in the chat, so a reopened panel shows it and knows what it was about."""
+    from synapse.panel.history_view import held_in
+    keep, stored = getattr(panel, "_keep_panel_line", None), held_in(getattr(panel, "_messages", None))
+    if not callable(keep) or stored and stored["values"].get("key") == question.values["key"]:
+        return
+    _forget(panel)
+    held = json.loads(json.dumps({"values": dict(question.values), "hip": _hip()}, default=str))
+    keep(T.question(question, plan), by="ask", held=held)
+
+
+def _forget(panel) -> None:
+    """Nothing waits on the stored question any more, also after a restart."""
+    from synapse.panel.history_view import answer_held
+    if not answer_held(getattr(panel, "_messages", None)):
+        return
+    try:
+        from synapse.server import session_store
+        session_store.save_conversation_pinned(panel._messages, getattr(panel, "_conversation_path", None))
+    except Exception:  # noqa: BLE001 -- unsaved, it can only be asked again, never run
+        logger.warning("an answered question was not saved as answered", exc_info=True)
+
+
+def _settle(panel, question: Question) -> bool:
+    """The question is answered or dropped. False when another panel did that first."""
+    from synapse.panel.history_view import held_in
+    key, stored = question.values.get("key"), held_in(getattr(panel, "_messages", None))
+    if stored and stored["values"].get("key") == key:
+        _forget(panel)
+    return key is None or _WAITING.pop(key, None) is not None
+
+
+def _reopened(panel, line: str) -> "str | Question | None":
+    """The chat was opened again while a held change waited. In the same scene of the same
+    Houdini the question simply waits on. After a restart, a yes only gets it asked again.
+    Returns what to say, a question to show, or None."""
+    from synapse.panel import decision_hold
+    from synapse.panel.history_view import held_in
+    from synapse.prompts import words
+    held = held_in(getattr(panel, "_messages", None))
+    if held is None:
+        return None
+    values, now = held["values"], _hip()
+    question, hip, node = _WAITING.get(values.get("key"), (None, None, None))
+    panel._prompt_hip = now
+    if question is not None and hip == now and node == _node_id(question.values.get("input") or {}):
+        talk(panel).waiting = question
+        return None
+    _WAITING.pop(values.get("key"), None)
+    _forget(panel)
+    if not isinstance(values.get("input"), dict) or not values.get("tool") or held.get("hip") != now:
+        return EXPIRED if bare_answer(line) else None
+    old = {k: v for k, v in values.items() if k != "key"}
+    if _AFTER_ALL.fullmatch(line):
+        found = decision_hold.conflicts(old["tool"], old["input"])
+        return Question("held_edit", {**old, "found": found}, line=str(old.get("line") or "")) if found else EXPIRED
+    if bare_answer(line):
+        return DROPPED
+    panel._prompt_declined = ({"line": "", **old}, _last_message(panel))      # the same request asks again
+    return None
 
 
 #: Said to a reply that refused the change. It only brings the question back.
@@ -212,10 +310,22 @@ def take(panel, line: str) -> "bool | None":
         return None                                 # a slash command, or files meant for the model
     conversation = talk(panel)
     if conversation.waiting is not None and panel._prompt_hip != _hip():
-        conversation.drop()
+        gone = conversation.drop()
+        if gone.action == "held_edit":
+            _settle(panel, gone)
         say(panel, MOVED)
     if panel._prompt_hip != _hip():
         panel._prompt_declined = None
+    if conversation.waiting is None:
+        left = _reopened(panel, line)
+        if left is not None:
+            panel._hide_turn_receipt()
+            _heard(panel, line)
+            if isinstance(left, str):
+                say(panel, left)
+                return True
+            say(panel, ASKED_AGAIN)
+            return _show(panel, left)
     waiting = conversation.waiting
     if waiting is None and commands.is_stop(line):
         return _stop_idle(panel, line)
@@ -231,6 +341,7 @@ def take(panel, line: str) -> "bool | None":
         return None                                 # said no to that card, and typed it again: the model's
     step = conversation.take(line, _world(panel, line), model_asked=_model_asked(panel))
     if step.dropped is not None and step.dropped.action == "held_edit":
+        _settle(panel, step.dropped)
         panel._prompt_declined = (dict(step.dropped.values), _last_message(panel))
     if step.kind not in (RUN, SHOW, SAY):
         if step.dropped is not None:
@@ -655,6 +766,9 @@ def held(panel, values: dict) -> bool:
     """The very call the question was about, after the artist's yes."""
     tool, given = values["tool"], dict(values["input"])
     panel._prompt_declined = None
+    if not _settle(panel, Question("held_edit", values)):
+        say(panel, ANSWERED)
+        return True
 
     def words(result, error):
         if error:
