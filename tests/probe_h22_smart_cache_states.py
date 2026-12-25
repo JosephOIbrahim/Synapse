@@ -155,8 +155,14 @@ def main():
             row["note"] = note
         doc["states"].append(row)
         prev["fp"] = fpr
-        it.passed({"upstream": len(row["upstream"]), "blind": len(row["blind"]),
-                   "vs_fresh_load": len(row["vs_fresh_load"])})
+        summary = {"upstream": len(row["upstream"]), "blind": len(row["blind"]),
+                   "vs_fresh_load": len(row["vs_fresh_load"])}
+        # The sim's own object must not be upstream: moving it doesn't move the pile (run 5).
+        own = [u for u in row["upstream"] if u[1] == nodes["container"]]
+        if own:
+            it.failed(dict(summary, own_object_upstream=own))
+        else:
+            it.passed(summary)
         save()
         print(f"[{state}] upstream {len(row['upstream'])}, blind {len(row['blind'])}, "
               f"vs fresh load: {row['vs_fresh_load'] or 'unchanged'}")

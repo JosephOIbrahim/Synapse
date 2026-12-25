@@ -46,7 +46,7 @@ def entries(path):
     while i + 76 <= len(data):
         head = data[i:i + 76]
         if head[:6] != b"070707":
-            out["<not cpio from here>"] = len(data) - i
+            out[f"<not cpio from byte {i}: starts {data[i:i + 8].hex()}>"] = len(data) - i
             break
         namesize = int(head[59:65], 8)
         filesize = int(head[65:76], 8)
