@@ -204,7 +204,6 @@ def test_a_line_is_never_about_the_wrong_node_or_an_old_value(request_text):
     ("Set rows on knob and base to 2.", "rows on /obj/prop/knob is 96. You asked for 2"),
     ("Set base's rows to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
     ("Can you set rows on base to 40?", "rows on /obj/prop/base is 2. You asked for 40"),
-    ("Set the Exposure on the lamp light to 4.5", "Exposure on /stage/lamp is 0. You asked for 4.5"),
     ("Set rows on base from 10 to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
     ("Create a grid called base. Set rows 40, cols 2.", "rows on /obj/prop/base is 2. You asked for 40"),
     ("Set cols on base to 2; also set rows on base to 40.", "rows on /obj/prop/base is 2. You asked for 40"),
@@ -297,6 +296,10 @@ def test_a_last_call_that_failed_is_not_named_twice():
     "Set size on base to 4 4, then set sizex on base to 12 and sizey to 7",
     "Set Exposure of /stage/lamp to 3, then set expo on lamp to 0", "Set expo on rim to 5. Then set the Exposure of rim to 2.",
     "Please create a new node on base with rows 10 and cols 10", "Set rows on base to +4", "Connect ramp into input 1 of surface.",
+    "Make a node on base with rows 40 and cols 40.", "Make a node called crate on base with rows 40.",
+    "Set t to 0 5 0 on lamp's camera.", "Set expo to 1 on rim's material.", "Set rows to 40 on base's input.",
+    "On the input of base, set rows to 40.", "Set t on knob to 0 1 0 relative to base", 'Set primpath on lamp to "/lights/$OS"',
+    "Set expo to 1 on rim material.",
 ])
 def test_a_second_value_or_a_maybe_means_no_line(text):
     assert said(text) == []

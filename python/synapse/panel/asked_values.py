@@ -42,9 +42,8 @@ _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?
 #: A line is given only when every word of the request is one of these, after its settings,
 #: wires, nodes and new nodes are taken out. Lists of words that take a value back never
 #: ended: "back to the old one", "take the rim down to 2", "with cols at 2 before you do".
-_KNOWN = frozenset("""a an and also area camera called change connect into in inside its input it light lights
-    make material named network node nodes object of on output parameter parameters param params parm parms please set setting
-    settings the then these this to use using value values with you your""".split())
+_KNOWN = frozenset("""a an and also called change connect into in inside it its of on parameter parameters param params parm parms
+    please set setting settings the then these this to use using value values with you your""".split())
 _NODE_WORD = r"(?:nodes?|lights?|cameras?|materials?|objects?)"
 _TAKEN_OUT = [re.compile(p, re.I) for p in (
     r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b",
@@ -167,10 +166,18 @@ def _plain_order(text: str, names: Dict[str, str], found: List[Dict[str, Any]]) 
         "|".join(sorted(map(re.escape, given), key=len, reverse=True)) or r"(?!)", _VALUE))
     ends = re.compile(r"(?:\bfrom\s+%s\s+)?\bto\s+(?:%s)(?=\s*(?:$|[,.;!?]|and\b))" % (_NUM, _VALUE))
     placed = {pair["value"] for pair in found if pair.get("placed")}
+    # "the light rim", "rim node", "rim's expo". But "rim's material" and "rim input" are other nodes.
+    one = r"(?:/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)*|%s)" % (
+        "|".join(sorted(map(re.escape, known), key=len, reverse=True)) or r"(?!)")
+    named = re.compile(r"(?:\b%s\s+)?(?<![\w/])%s(?![\w/])(?!'s)(?:\s+nodes?\b)?" % (_NODE_WORD, one))
+    owned = re.compile(r"(?<![\w/])%s's\s+(?P<its>%s)(?!\w)" % (one, "|".join(map(re.escape, given)) or r"(?!)"))
+    on_it = re.compile(r"\b(?:on|for|of)\s+(?:the\s+)?" + named.pattern)
     counted = 0
     for clause in _clauses(text):
         whole = clause = _CLOSING.sub("", clause)
-        clause = _INTO.sub(" ", clause)
+        if _NEW.search(clause) and on_it.search(clause):
+            return False        # "a node called crate on base with rows 40": whose rows?
+        clause = owned.sub(r"\g<its>", _INTO.sub(" ", clause))
         # "rows on base to 40" isn't rows with the value "on", nor "the f parameter of" a value.
         taken = [m for m in settings.finditer(clause)
                  if _ENDS.match(clause, m.end()) and (m.group("word") or "").lower() not in _NO_VALUE]
@@ -180,9 +187,8 @@ def _plain_order(text: str, names: Dict[str, str], found: List[Dict[str, Any]]) 
         counted += len(taken) + len(put)
         for pattern in _TAKEN_OUT:
             clause = pattern.sub(" ", clause)
-        rest = re.sub(r"/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)*(?![\w/])|(?<=\w)'s\b", " ", clause)
-        words = re.findall(r"\w+|[^\w\s,.;:()'!?]", rest)
-        if not all(w.lower() in _KNOWN or w in known or w in given for w in words):
+        words = re.findall(r"\w+|[^\w\s,.;:()!?]", named.sub(" ", clause))
+        if not all(w.lower() in _KNOWN or w in given for w in words):
             return False
         if words and clause == whole:
             return False        # "Then change it.": an order, but not which
@@ -314,7 +320,8 @@ def _miss(node, pair) -> Optional[str]:
         return None             # "name the ...": most likely plain English
     asked_text = value.strip("\"'") if kind == "quoted" else value
     held_text = parms[0].eval()
-    if asked_text in (held_text, parms[0].unexpandedString()) or asked_text.rstrip("/") == held_text.rstrip("/"):
+    if (asked_text in (held_text, parms[0].unexpandedString()) or asked_text.strip("/") == held_text.strip("/")
+            or re.search(r"[$`]", asked_text)):
         return None
     shown = '"%s"' % held_text if held_text else "empty"
     return "%s is %s. You asked for %s" % (where, shown if len(shown) < 90 else shown[:86] + '..."', asked_text)
@@ -412,6 +419,8 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
         if re.search(r"\d", name) and not _parms(node, name):
             absent.setdefault(path, []).append(name)
             continue
+        if not _parms(node, name) and not pair.get("placed"):
+            return []           # "0 1 0 relative to base" isn't a setting called "relative"
         out.append((_miss(node, pair), path, _all_names(node, name)))
     for path, listed in absent.items():
         # Only a number the node could have: "primpattern3" while it holds two.
