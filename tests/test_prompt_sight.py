@@ -80,12 +80,13 @@ def test_a_repair_says_what_it_did_to_the_picture(panel, sight, monkeypatch):  #
     inline(panel)
     kept = []
     monkeypatch.setattr(panel, "_show_turn_receipt", lambda *a: None)
-    monkeypatch.setattr(panel, "_spatial_remember", lambda text, ask=None: kept.append(text))
+    monkeypatch.setattr(panel, "_spatial_remember", lambda text, ask=None, line="": kept.append((text, line)))
     panel._repair_call = lambda node: ({"fault": "read as sRGB", "repair_note": "Set to Raw."}, None)
     prompt_drive.repair(panel, "/stage/mat/tex", "fix it")
     assert sight == ["before", {"changed": ["/stage/mat/tex"]}]
     assert "### In the picture\n- brighter on" in panel.said[-1]
-    assert "In the picture" not in kept[0]                    # a model is not given it as a finding
+    text, line = kept[0]
+    assert "In the picture" not in text and "### In the picture" in line    # stored, not given to a model
 
 
 def test_a_failed_or_raised_change_is_not_looked_at(sight):

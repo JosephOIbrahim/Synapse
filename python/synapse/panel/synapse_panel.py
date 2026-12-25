@@ -4072,10 +4072,11 @@ class SynapsePanel(QtWidgets.QWidget):
         self._chat.append_synapse_message(text, signed=report_action.SIGNED)
         self._spatial_remember(text + report_action.HISTORY_NOTE, ask=report_action.HISTORY_ASK)
 
-    def _spatial_remember(self, text, ask=None):
+    def _spatial_remember(self, text, ask=None, line=""):
         """Give the model's history the click as one ask-and-answer pair, so a
         follow-up question can refer to it, and save it as _on_done saves
         a turn. ``ask`` and ``text`` are kept as given for another panel action.
+        ``line`` is what the artist was shown under it, which no model is sent.
         Skipped when the history ends on a request with no answer: two user
         messages in a row are not a conversation a provider accepts. The status
         line of a stopped or failed task is one, and the next request follows it
@@ -4094,7 +4095,9 @@ class SynapsePanel(QtWidgets.QWidget):
         messages.append({"role": "user", "content": ask})
         messages.append({"role": "assistant", "content": text})
         try:
+            from synapse.panel.history_view import keep_line
             from synapse.server import session_store as _session_store
+            keep_line(messages, line)
             _session_store.save_conversation_pinned(
                 messages, getattr(self, "_conversation_path", None))
         except Exception as exc:  # noqa: BLE001 -- persistence is best-effort, as in _on_done
@@ -4191,7 +4194,8 @@ class SynapsePanel(QtWidgets.QWidget):
             return
         if changed:
             self._show_turn_receipt(1)
-        self._spatial_remember([receipt_block(text, outcome)], ask=recipe_action.asked(recipe_id, given))
+        self._spatial_remember([receipt_block(text, outcome)], ask=recipe_action.asked(recipe_id, given),
+                               line=picture)
 
     def _open_selection_inspector(self):
         from .selection_inspector import SelectionInspectorDialog

@@ -141,7 +141,7 @@ def test_two_slow_reads_end_it_for_the_session(scene, monkeypatch):
 def test_the_block_and_the_one_line(monkeypatch):
     monkeypatch.setattr(live, "read", lambda paths: FULL)
     text, line = look.shot(["/stage/x"])
-    assert text.startswith("### In the scene now\n- 6 objects") and line == words.shot_headline(FULL)
+    assert text.startswith("### In the scene after this change\n- 6 objects") and line == words.shot_headline(FULL)
     assert re.search("a/door/geo", text)
     monkeypatch.setattr(live, "read", lambda paths: None)
     assert look.shot() == ("", "")
@@ -153,7 +153,7 @@ def test_a_typed_change_gets_it_too_and_a_failed_one_does_not(monkeypatch):
     asked = []
     monkeypatch.setattr(live, "read", lambda paths: asked.append(list(paths)) or FULL)
     where = {"added": ["/stage/x"], "removed": [], "changed": []}
-    assert look.around(lambda: ("done", None), lambda _r: where)[2].startswith("### In the scene now")
+    assert look.around(lambda: ("done", None), lambda _r: where)[2].startswith("### In the scene after this change")
     assert look.around(lambda: (None, "no"), lambda _r: where)[2] == "" and look.around(lambda: ("n", None), lambda _r: None)[2] == ""
     assert asked == [["/stage/x"]]
 
@@ -163,6 +163,6 @@ def test_the_worker_reads_only_after_a_turn_that_could_change_something(claude_w
     after = claude_worker_module.ClaudeWorker._shot_after
     me = NS(_abort=False)
     assert after(me, None) is None and after(me, NS(changing=False, changes=())) is None and me.last_shot == ""
-    assert after(me, NS(changing=True, changes=())).startswith("### In the scene now") and me.last_shot
+    assert after(me, NS(changing=True, changes=())).startswith("### In the scene after this change") and me.last_shot
     me._abort = True
     assert after(me, NS(changing=True, changes=())) is None and me.last_shot == ""

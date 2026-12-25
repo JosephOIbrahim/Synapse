@@ -736,7 +736,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
             return
         panel._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
         panel._show_turn_receipt(1)
-        panel._spatial_remember(text, ask=line)
+        panel._spatial_remember(text, ask=line, line=picture)
 
     def work():
         try:

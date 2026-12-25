@@ -73,6 +73,16 @@ def test_the_artist_sees_it_after_the_reply_and_no_model_is_sent_it():
     assert LINE not in str(neutral_endings(worker._messages))
 
 
+def test_what_the_shot_holds_is_stored_like_the_picture_line():
+    from synapse.panel.history_view import lines_of, neutral_endings
+    said = "### In the scene after this change\n- 3 objects, all with a material."
+    worker = _turn([("end_turn", [{"type": "text", "text": "Done."}], "Done.")], _shot_after=lambda watch: said)
+    _loop()(worker, "key")
+    assert _emitted(worker) == "Done.\n\n" + said + "\n\n### In the picture\n- " + LINE
+    assert [line["text"] for line in lines_of(worker._messages[-1])] == [said, "### In the picture\n- " + LINE]
+    assert "3 objects" not in str(neutral_endings(worker._messages))
+
+
 def test_a_turn_that_fails_still_ends_the_look():
     worker = _turn([("tool_use", [_call(0)], None)], _execute_tool_block=Mock(side_effect=RuntimeError("gone")))
     with pytest.raises(RuntimeError):

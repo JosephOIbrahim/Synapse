@@ -1439,6 +1439,8 @@ class ClaudeWorker(QThread):
             _shot = _shot_after(recipe_watch) if callable(_shot_after) else None
             if _shot and not self._abort:       # stopped during the read
                 _emit_token("\n\n" + _shot)
+                from synapse.panel.history_view import keep_line as _keep_line
+                _keep_line(self._messages, _shot)
                 ledger["shot_facts"] = True
             _look_after = getattr(self, "_look_after", None)
             _seen = _look_after(getattr(recipe_watch, "changes", ())) if callable(_look_after) else None

@@ -107,7 +107,8 @@ on the pictures differ, and where most. Nothing in the panel starts it yet.
 
 `harness/vision/sight_bench/sequence_bench.py` times the card against the processor on 48
 frames at 3840x2160, loading included. The card has to be 1.5 times faster to be used.
-On an RTX 4090 it was 3 times faster at fireflies and no faster at comparing.
+On an RTX 4090 it was 3 times faster at fireflies and no faster at comparing. A 4K firefly
+frame needs 2 GB of the card free, half of it left for other programs; below that the CPU does it.
 
 ## CPU and GPU
 

@@ -32,7 +32,7 @@ def paths(changes) -> dict[str, list[str]]:
 
 
 def shot(changes=None) -> "tuple[str, str]":
-    """``(the receipt's "In the scene now" part, its one-line form)`` after a change, or
+    """``(the receipt's "In the scene after this change" part, its one-line form)`` after a change, or
     ("", "") when there is no Solaris shot to read. ``changes`` are the node paths."""
     from synapse.scene_recipes.receipt import _safe
     from synapse.sight import live, words
@@ -40,7 +40,7 @@ def shot(changes=None) -> "tuple[str, str]":
         found = live.read(changes or ())
         if found is None:
             return "", ""
-        return ("### In the scene now\n" + "\n".join("- " + _safe(line) for line in words.shot_lines(found)),
+        return ("### In the scene after this change\n" + "\n".join("- " + _safe(line) for line in words.shot_lines(found)),
                 words.shot_headline(found))
     except Exception:  # noqa: BLE001 -- the change itself is done
         logger.warning("the shot could not be put in words", exc_info=True)

@@ -52,4 +52,17 @@ the CPU and 5.82 s on the card; the comparison 5.40 s and 5.43 s, so it stays on
 8 threads, which is how SYNAPSE runs it, one try each: fireflies 24.92 s and 6.54 s, the
 comparison 9.60 s and 5.88 s.
 
+### With about 3 GB of the card free
+
+That is what the model server left on December 24. The times above were taken before SYNAPSE
+kept 1 GB free, and memory fell to 0.5 GB during them. With that rule, one 4K firefly frame
+needs 2,018 MB free: 994 to work in and 1,024 left alone. By arithmetic, not by a run:
+
+- **One process, as SYNAPSE runs it, still fits.** It works on one frame at a time on the card, so 6.54 s against 24.92 s should hold, 3.8 times.
+- **The 2.99 is not promised.** The card's best setup was two processes, and beside a second one some frames may go to the CPU. One process on the card against the CPU's best setup is 2.7 times (6.54 s and 17.43 s).
+- **Under about 2.4 GB free at the start, or 2,018 MB later on, frames go to the CPU.** The run then takes up to the CPU's time and says why. Answers stay the same.
+
+`harness/probes/card_full_probe.py` checks the last point on a real card: another program
+fills it partway through a run.
+
 Not timed: real renders at these sizes.
