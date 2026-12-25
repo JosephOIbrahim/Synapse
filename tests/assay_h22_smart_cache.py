@@ -210,10 +210,17 @@ def main():
         done = _wait(cache.path(), a.cache_timeout)
         recs = S.read_records(cache)
         pre = next((r for r in reversed(recs) if r["kind"] == "precook"), None)
+        fpr = (pre or {}).get("fingerprint") or {}
         ok = (asked["state"] == "needs_yes" and started["state"] == "running"
+              and started.get("upstream_read") is True
               and done["state"] == "complete" and pre is not None
-              and len(pre["actual"]["frames"]) == 3)
-        (it.passed if ok else it.failed)({"asked": asked["says"], "done": done["says"],
+              and len(pre["actual"]["frames"]) == 3
+              and fpr.get("nodes") and not fpr.get("unread") and not fpr.get("blind"))
+        (it.passed if ok else it.failed)({"asked": asked["says"], "started": started["says"],
+                                          "done": done["says"],
+                                          "fingerprint": {"nodes": len(fpr.get("nodes") or {}),
+                                                          "blind": fpr.get("blind"),
+                                                          "unread": fpr.get("unread")},
                                           "record": pre and {k: pre[k] for k in
                                                              ("frames", "actual", "ended")}})
         save()
@@ -256,15 +263,13 @@ def main():
 
         # --- out of date, named
         it = new("an upstream edit makes it out of date and names the node; undoing it does not")
-        sub = solver.parm("substeprange") or solver.parm("substeps")
+        # 22.0.508 catalogue: mpmsolver's substeprange is a 2-component tuple, so
+        # parm("substeprange") is None there; cflcondition is a plain float on the solver.
+        sub = solver.parm("cflcondition") or solver.parm("globalsubsteps")
         cache.parm("version").set(pre["version"])
-        old = sub.evalAsString() if sub.parmTemplate().type().name() == "Menu" else sub.eval()
+        old = sub.eval()
         with hou.undos.group("assay edit"):
-            if sub.parmTemplate().type().name() == "Menu":
-                items_ = sub.menuItems()
-                sub.set(items_[(list(items_).index(old) + 1) % len(items_)])
-            else:
-                sub.set(old * 2 if isinstance(old, (int, float)) and old else 2)
+            sub.set(old * 0.5 if isinstance(old, float) and old else (old or 0) + 1)
         st_edit = C.check(cache.path())
         hou.undos.performUndo()
         st_back = C.check(cache.path())

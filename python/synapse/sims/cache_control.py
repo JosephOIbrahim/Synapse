@@ -287,13 +287,15 @@ def _begin(node, p: J.Plan, hou, kind: str = "cache", full_frames=None,
     _ASKED.pop("precook:" + p.node_path, None)
     job = J.CacheJob(node, p, hou)
     job.kind, job.full_frames, job.earlier_measured = kind, full_frames, list(earlier or [])
+    unread = None
     try:
         fp = S.fingerprint(node, hou, full_frames or p.frames)
     except Exception as exc:  # noqa: BLE001 -- the cache can still run; its record says so
         logger.warning("upstream of %s not read", p.node_path, exc_info=True)
+        unread = f"{type(exc).__name__}: {str(exc)[:160]}"
         fp = {"nodes": {}, "blind": [{"path": p.node_path, "why": f"upstream could not be read "
-                                                                   f"({type(exc).__name__})"}],
-              "own": {}, "houdini": "", "cut_off": False}
+                                                                   f"({unread})"}],
+              "own": {}, "houdini": "", "cut_off": False, "unread": unread}
     frames = p.frames if kind == "precook" else (full_frames or p.frames)
     job.record = S.new_record(kind, p.node_path, p.version, p.folder, frames, fp, forecast_shown)
     try:
@@ -309,12 +311,18 @@ def _begin(node, p: J.Plan, hou, kind: str = "cache", full_frames=None,
     job.start()
     job.started_wall = time.time()
     _JOBS[p.node_path] = job
+    warn = ""
+    if unread:
+        warn = (f" SYNAPSE could not read the nodes above it ({unread}), so it won't be able "
+                f"to tell later whether these files match the scene.")
     if kind == "precook":
         return _reply("running", f"Pre-cooking {p.node_path} in the background: frames "
                                  f"{p.frames[0]} to {p.frames[-1]} to {p.shown_folder}, to measure "
-                                 f"them. Ask how it is going.", **_facts(p))
-    return _reply("running", f"Caching {p.node_path} in the background. {_describe(p)} "
-                             f"Ask how it is going, or tell me to stop it.", **_facts(p))
+                                 f"them.{warn} Ask how it is going.", upstream_read=not unread,
+                      **_facts(p))
+    return _reply("running", f"Caching {p.node_path} in the background. {_describe(p)}{warn} "
+                             f"Ask how it is going, or tell me to stop it.",
+                  upstream_read=not unread, **_facts(p))
 
 
 # ------------------------------------------------------------------ the API
@@ -518,7 +526,13 @@ def _usable_precook(node, hou, frames) -> Optional[Dict[str, Any]]:
         return None                     # a pre-cook frame was replaced after it was written
     if any(f in on_disk for f in frames if f > last):
         return None
-    now = S.fingerprint(node, hou, frames)
+    if (pre.get("fingerprint") or {}).get("unread"):
+        return None                     # the pre-cook never read the scene above it
+    try:
+        now = S.fingerprint(node, hou, frames)
+    except Exception:  # noqa: BLE001 -- unreadable now: start over rather than trust the files
+        _log.debug("cache_control: upstream unread, pre-cook not reused", exc_info=True)
+        return None
     if S.compare(pre["fingerprint"], now)["changed"] or now["blind"] or now.get("cut_off"):
         return None
     return pre
