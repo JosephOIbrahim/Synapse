@@ -647,6 +647,14 @@ def _menu_match(parm, requested, held) -> bool:
     return want is not None and want == got
 
 
+def _as_asked(value, held):
+    """What the target holds, in the terms it was asked in. A number written to a ramp is
+    its point count, and the ramp reads back as a whole ``hou.Ramp`` (22.0.508)."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and callable(getattr(held, "keys", None)):
+        return len(held.keys())
+    return held
+
+
 def _target_mapping(parms, targets) -> List[Dict[str, Any]]:
     return [
         {"requested": _label(original), "target": _label(target),
@@ -678,6 +686,7 @@ def _readback(targets, values) -> Dict[str, Any]:
             "error": str(exc),
         }
 
+    observed = [_as_asked(value, held) for value, held in zip(requested, observed)] + observed[len(requested):]
     raw = [raw_authored(target) for target, _ in targets]
     authored_domain = (all(isinstance(value, str) for value in requested)
                        and all(text is not None for text in raw))

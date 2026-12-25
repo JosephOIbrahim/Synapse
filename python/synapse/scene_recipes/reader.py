@@ -595,6 +595,7 @@ class NodeRow:
     wires: tuple[tuple[int, str, int], ...] | None
     display: bool | None
     parms: Mapping[str, str] | None                       # raw text, only where not at default
+    flags: Mapping[str, bool] = field(default_factory=dict)       # of ``_FLAGS``, the ones it has
 
 
 @dataclass(frozen=True)
@@ -662,6 +663,22 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
     return NetSnapshot(rows, complete, scene)
 
 
+#: The other flags a request can set, and how a node is asked. Objects lack some of them.
+_FLAGS = {"bypass": "isBypassed", "template": "isTemplateFlagSet", "render": "isRenderFlagSet"}
+
+
+def _flags(node) -> dict:
+    out = {}
+    for name, ask in _FLAGS.items():
+        ask = getattr(node, ask, None)
+        try:
+            if callable(ask):
+                out[name] = bool(ask())
+        except Exception:  # noqa: BLE001 -- not read, so not compared
+            logger.debug("flag", exc_info=True)
+    return out
+
+
 def _row(node) -> NodeRow:
     try:
         wires = tuple((i, path, out) for i, (path, out) in sorted(_inputs(node).items()))
@@ -687,7 +704,7 @@ def _row(node) -> NodeRow:
     except Exception:  # noqa: BLE001
         logger.debug("row", exc_info=True)
         ident = None
-    return NodeRow(_type_name(node), node.type().category().name(), ident, wires, display, parms)
+    return NodeRow(_type_name(node), node.type().category().name(), ident, wires, display, parms, _flags(node))
 
 
 def _authored(parm) -> str | None:
@@ -809,6 +826,14 @@ def _node_changes(path, old, new, moved):
         else:
             yield Change("display", path, "has the display flag now" if new.display
                          else "no longer has the display flag")
+    for name in sorted(set(old.flags) & set(new.flags)):
+        if old.flags[name] == new.flags[name]:
+            continue
+        if name == "bypass":
+            yield Change("flag", path, "is bypassed now" if new.flags[name] else "is no longer bypassed")
+        elif new.flags[name] or name != "render":       # the render flag leaves one node for another
+            yield Change("flag", path, "has the %s flag now" % name if new.flags[name]
+                         else "no longer has the %s flag" % name)
     if old.type == new.type and old.parms is not None and new.parms is not None:
         for name in sorted(set(old.parms) | set(new.parms)):
             was, now = old.parms.get(name), new.parms.get(name)

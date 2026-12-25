@@ -328,3 +328,21 @@ def test_a_shorter_ramp_or_inner_list_is_told_and_never_refused(dress, name, par
     parms[entry] = _P(entry, 0.0)
     out = _set(handlers, parms={name: 2, entry: .5}) if many else _set(handlers, parm=name, value=2)
     assert "%s went from 5 to 2, which removed 3 of its entries." % name in str(out)
+
+
+class RealRamp(Ramp):
+    """As ``remap`` on an attribremap in 22.0.508: a ramp object, also after a number is set."""
+
+    def eval(self):
+        points = _P.eval(self)
+        return SimpleNamespace(keys=lambda: tuple(range(points)))
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_a_ramp_that_took_its_point_count_is_not_a_mismatch(dress, many):
+    handlers, parms, _ = dress()
+    parms["remap"] = RealRamp("remap", 5)
+    out = _set(handlers, parms={"remap": 2, "purpose": "x"}) if many else _set(handlers, parm="remap", value=2)
+    assert out["mismatch"] is False and "went from 5 to 2" in str(out)
+    parms["remap"].set = lambda *a, **k: None               # one that didn't take it still is
+    assert _set(handlers, parm="remap", value=4)["mismatch"] is True

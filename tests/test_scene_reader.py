@@ -304,6 +304,25 @@ def test_diff_catches_each_kind_of_change_and_cooks_nothing(monkeypatch):
     }
 
 
+def test_a_bypassed_node_is_a_change():
+    """5.108.0 and before: "No change found to nodes, wires, flags or parameters"."""
+    hou = _build()
+    key, ball = hou.node(S + "key"), hou.node(S + "ball")
+    on = {"bypass": False, "template": False, "render": True}
+    key.isBypassed, key.isTemplateFlagSet = lambda: on["bypass"], lambda: on["template"]
+    ball.isRenderFlagSet, key.isRenderFlagSet = lambda: on["render"], lambda: not on["render"]
+    before = reader.snapshot(hou)
+    assert reader.diff(before, reader.snapshot(hou)) == ()
+    on.update(bypass=True, template=True, render=False)
+    after = reader.snapshot(hou)
+    assert [(c.kind, c.path, c.detail) for c in reader.diff(before, after)] == [
+        ("flag", S + "key", "is bypassed now"), ("flag", S + "key", "has the render flag now"),
+        ("flag", S + "key", "has the template flag now")]
+    text = receipt.render_text(receipt.for_turn(reader.diff(before, after), True))
+    assert "Flag: /stage/key is bypassed now" in text and "No change found" not in text
+    assert ("flag", "is no longer bypassed") in {(c.kind, c.detail) for c in reader.diff(after, before)}
+
+
 def test_a_rename_is_not_a_removal():
     hou = _build()
     before = reader.snapshot(hou)

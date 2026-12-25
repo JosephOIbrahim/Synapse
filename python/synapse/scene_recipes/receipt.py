@@ -172,14 +172,14 @@ def _result(result: CheckResult) -> str:
 
 
 _VERBS = {"added": "Added", "removed": "Removed", "rewired": "Rewired", "retyped": "Changed type of",
-          "parm": "Parameter on", "display": "Display:"}
+          "parm": "Parameter on", "display": "Display:", "flag": "Flag:"}
 
 
 def _change(change) -> str:
     verb = _VERBS.get(change.kind, "Changed")
     if change.kind == "added" and change.detail.startswith("renamed from "):
         verb = "Renamed"
-    gap = " " if change.kind == "display" else ": "
+    gap = " " if change.kind in ("display", "flag") else ": "
     return "%s %s%s" % (verb, _safe(change.path), gap + _safe(change.detail) if change.detail else "")
 
 
