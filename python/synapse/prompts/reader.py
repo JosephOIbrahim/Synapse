@@ -468,7 +468,7 @@ def _aim(text: Text, things) -> tuple[tuple[str, ...], str]:
         hits = tuple(better) or hits
     lost = text.search(r"\b(?:on|onto|for|at|of|over|around|to|see|light)\s+(?:the|this|my|that)\s+([a-z][a-z0-9_]*)\b")
     word = lost.group(1) if lost else ""
-    if word in words.FILLER or word in ("stage", "scene", "whole", "camera", "render", "surface", "background", "selected"):
+    if word in words.FILLER or word in ("shot", "stage", "scene", "whole", "camera", "render", "surface", "background", "selected"):
         word = ""
     return tuple(dict.fromkeys(p for _, _, p in hits)), word
 
@@ -1162,7 +1162,7 @@ _HIS_CALL = ("around it, or on it?", "something is already at")
 
 
 def _only_questions(low: str) -> bool:
-    if re.search(r"\b(?:any|a) (?:chance|way)\b", low):
+    if re.search(r"\b(?:any|a) (?:chance|way)\b|^\W*(?:would you )?mind \w+ing\b", low):
         return False                        # "is there any chance ..." is a request
     return all(is_question(low[a:b]) for a, b in _sentences(low))
 
@@ -1170,7 +1170,8 @@ def _only_questions(low: str) -> bool:
 def _two_jobs(line: str, world: World) -> bool:
     """"cache the sim and then render": each half is its own job, and one card would drop the other."""
     jobs = set()
-    for clause in re.split(r"\band then\b|\bthen\b|\band\b", words.norm(line), flags=re.I):
+    clauses = re.split(r"\band then\b|\bthen\b|\band\b", words.norm(line), flags=re.I)
+    for clause in clauses if len(clauses) > 1 else ():
         got = _read(clause, world) if clause.strip() else None
         if got and got.action and risk(got) != LOOK:
             jobs.add(got.action)

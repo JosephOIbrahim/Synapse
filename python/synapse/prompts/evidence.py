@@ -61,7 +61,7 @@ def _number(low: str) -> "str | None":
     many = re.search(r"(?<![\w./-])(\d+) (dozen|hundred|thousand)\b", low)
     if many:
         return str(int(many.group(1)) * words.NUMBER_WORDS[many.group(2)])
-    found = [m.group().replace(",", "") for m in re.finditer(r"(?<![\w./-])\d[\d,]*(?![\w/]|\.\d| ?(?:mm|x ?\d))", low)]
+    found = [m.group().replace(",", "") for m in re.finditer(words.NOT_A_COUNT + r"(?<![\w./-])\d[\d,]*(?![\w/]|\.\d| ?(?:mm|x ?\d))" + words.NOT_AN_AMOUNT, low)]
     if not found:
         found = [str(words.NUMBER_WORDS[m.group(1)]) for m in re.finditer(r"\b(%s)\b" % "|".join(words.NUMBER_WORDS), low)]
     return found[0] if len(found) == 1 else None
@@ -132,7 +132,7 @@ def _import(said: str, low: str, world: World) -> "str | None":
     path = re.search(r"/obj/[\w/.]*\w", said)
     spots = [m.group() for m in re.finditer(r"(?<![\w/])/(?!obj\b|stage\b)[A-Za-z]\w*(?:/\w+)+", said)]
     there = re.search(r"\b(?:stage|solaris|lops?|sops|in here|import|sop ?im\w*|object land|modell?ing|bring|pull|load|push|send)\b", low)
-    if not there and not (spots and (path or world.selection)) and not (path and re.fullmatch(r"\W*(?:/obj/\S+|->|to|at|as|[\s,])+", low)):
+    if not there and not (spots and (path or world.selection)) and not (path and re.fullmatch(r"\W*(?:/obj/\S+|->|to|at|as|please|pls|thanks|get|me|grab|sop|from|geo(?:metry)?|[\s,])+", low)):
         return None
     if re.search(r"\b(?:lights?|lighting|dome|camera|karma|material|shader|scatter\w*|copies)\b", low):
         return None

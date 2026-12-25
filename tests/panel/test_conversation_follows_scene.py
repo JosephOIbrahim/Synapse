@@ -346,9 +346,10 @@ def test_every_panel_save_goes_through_the_pin():
     sites = {_enclosing(tree, call) for call in _calls(tree, "save_conversation_pinned")}
     # AMENDED BY DECLARATION (panel UX, 2026-12-12): Restore saves the live
     # conversation before swapping it into the parked slot.
+    # AMENDED BY DECLARATION (5.109): a line of the panel's own is stored with the chat.
     assert sites == {"_spatial_remember", "_on_done", "_on_error", "closeEvent",
                      "_follow_save_as", "_rebind_conversation",
-                     "_restore_previous_session"}
+                     "_restore_previous_session", "_keep_panel_line"}
 
 
 def test_the_panel_pins_at_load_listens_at_init_and_stops_at_close():
@@ -385,3 +386,17 @@ def test_a_panel_that_opens_onto_stored_turns_says_so():
     _panel_methods("_announce_reattached")["_announce_reattached"](panel)
     assert said == ["Continuing this scene's conversation (3 messages). "
                     "The model still has the earlier turns."]
+
+
+def test_opening_a_scene_whose_chat_is_damaged_says_so(scenes):
+    _seed(scenes.store("A"), CHAT_A)
+    _seed(scenes.store("B"), CHAT_B)
+    scenes.store("B").write_text("[{", encoding="utf-8")
+    panel = _panel(CHAT_A)
+    said = []
+    panel._chat.append_system_message = said.append
+
+    scenes.open("B")
+    panel._on_hip_event(EVENTS.AfterLoad)
+
+    assert any("could not be read" in line for line in said), said

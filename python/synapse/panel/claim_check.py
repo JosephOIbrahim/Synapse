@@ -345,7 +345,7 @@ def tuple_mismatches(text: str, calls) -> List[str]:
 
 _MISNAMED = re.compile(r"\bcouldn't find\b|\bnot found\b|\bno such\b|\bunknown param\w*|\bdoes(?:n't| not) (?:exist|have)\b", re.I)
 #: What a call without a node of its own is about: the new node, a wire's end, a binding.
-_IDENTITY = ("name", "node_name", "target", "target_input", "input_index", "prim_pattern", "material_path")
+_IDENTITY = ("name", "node_name", "source", "target", "target_input", "input_index", "prim_pattern", "material_path")
 
 
 def _identity(given) -> dict:
@@ -392,6 +392,9 @@ def failed_edits(calls) -> List[str]:
         named = node or next((str(given[k]) for k in ("name", "node_name", "target") if given.get(k)), "")
         words = (tool_words(name) or name) + (" on %s" % node if node else " (%s)" % named if named else "")
         if call.get("is_error") is False:
+            there = result.get("path") or result.get("node_path") if isinstance(result, dict) else None
+            if not node and not about.get("name") and isinstance(there, str):
+                about = {**about, "name": _base(there)}      # an unnamed node is not the named one that failed
             made.append((name, node, asked, about))
             if isinstance(result, dict) and "partial" in (result.get("batch_status"), result.get("texture_status")):
                 out.append("%s was only partly done" % words)

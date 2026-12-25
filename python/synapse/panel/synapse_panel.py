@@ -810,7 +810,9 @@ class SynapsePanel(QtWidgets.QWidget):
             # W7-SESSCOPE: work from an earlier Houdini boot is parked, never
             # destroyed - a fresh boot starts clean, /restore-session undoes.
             self._parked_previous = (_sess_scope == "previous_parked")
-            if self._parked_previous:
+            if _sess_scope == "unreadable":
+                QTimer.singleShot(0, lambda: self._chat.append_system_message(_session_store.CHAT_NOT_READ))
+            elif self._parked_previous:
                 QTimer.singleShot(0, self._announce_parked)
             elif self._messages:
                 # A new tab in the same Houdini session opens with an empty
@@ -4695,6 +4697,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._messages = _cap_history(messages)
         self._conversation_path = new
         self._parked_previous = (scope == "previous_parked")
+        if scope == "unreadable":
+            self._chat.append_system_message(_session_store.CHAT_NOT_READ)
         try:
             if self._parked_previous:
                 getattr(self._chat, "clear", lambda: None)()   # not this scene's chat
@@ -5014,8 +5018,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # conversation was loaded under (PUX-01).
         try:
             from synapse.server import session_store as _session_store
-            _session_store.save_conversation_pinned(
-                self._messages, getattr(self, "_conversation_path", None))
+            if _session_store.save_conversation_pinned(
+                    self._messages, getattr(self, "_conversation_path", None)) is False:
+                self._chat.append_system_message(_session_store.CHAT_NOT_SAVED)
         except Exception:
             pass
         self._set_busy(False)
@@ -5155,8 +5160,9 @@ class SynapsePanel(QtWidgets.QWidget):
                     self._messages = messages
                     getattr(self, "_store_kept_lines", lambda: None)()
                     from synapse.server import session_store as _session_store
-                    _session_store.save_conversation_pinned(
-                        self._messages, getattr(self, "_conversation_path", None))
+                    if _session_store.save_conversation_pinned(
+                            self._messages, getattr(self, "_conversation_path", None)) is False:
+                        self._chat.append_system_message(_session_store.CHAT_NOT_SAVED)
             except Exception:
                 pass
         self._set_thinking(False)

@@ -20,6 +20,10 @@ NUMBER_WORDS = {"dozen": 12, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40,
 NUMBER = r"(?:\d+(?:\.\d+)?|\.\d+)"
 _NUM = r"(?<![\w./-])(%s)(?![\w]|\.\d)" % NUMBER
 
+#: A number that labels (take 3, seed 7) or measures (2 metres, 45 degrees) is no count.
+NOT_A_COUNT = r"(?<!take )(?<!seed )(?<!frame )(?<!shot )(?<!scene )(?<!spacing )"
+NOT_AN_AMOUNT = r"(?! ?(?:cm|met(?:er|re)s?|feet|ft|units?|degrees?)\b)"
+
 #: Words that carry no instruction of their own.
 FILLER = frozenset("""
     a about across actually add aim all alright also am an and another any apply around as assign at back be bit
@@ -181,7 +185,7 @@ def count(text: Text):
     many = text.take(r"(?<![\w./-])(\d+) (dozen|hundred|thousand)\b(?: copies(?: of)?| of)?")
     if many:
         return int(many.group(1)) * NUMBER_WORDS[many.group(2)]
-    found = text.take(r"(?<![\w./-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w./]|,\d)(?: copies(?: of)?| of)?")
+    found = text.take(NOT_A_COUNT + r"(?<![\w./-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w./]|,\d)" + NOT_AN_AMOUNT + r"(?: copies(?: of)?| of)?")
     if found:
         return int(found.group(1).replace(",", ""))
     found = text.take(r"\b(?:a |one )?(%s)\b(?: copies(?: of)?| of)?" % "|".join(NUMBER_WORDS))

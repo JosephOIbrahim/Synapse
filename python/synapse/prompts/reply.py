@@ -263,6 +263,8 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
             if found and (re.search(r"\b(?:frames?|shot|version|take)\s*$", text.low[:found.start()]) or
                           re.match(r"\s*(?:frames?|fps|units?|meters?|metres?|lights?|degrees?)\b", text.low[found.end():])):
                 found = None                            # it numbers something else: left over, so not an answer
+            if found and number == "focal_length" and float(found.group(1)) < 4:
+                found = None                            # "1" is no lens, nor is "roughness 0.5"
             if found:
                 text.mark(*found.span())
             amount = float(found.group(1)) if found else None
@@ -335,6 +337,8 @@ def read(line: str, waiting, world: World) -> Reply:
         return Reply(OTHER)
     if waiting.asks is None and low.strip(" .!\U0001f44d\u2705") == "" and re.search("[\U0001f44d\u2705]", low):
         return Reply(CONFIRM)
+    if re.search(r"\b(?:brighter|darker|brighten|darken)\b", low):
+        return Reply(OTHER, why="about how it looks")   # "make the chair darker" picks nothing
     plain = bool(_PLAIN_YES.fullmatch(low))
     if "?" in low or not plain and (_OPENS_A_QUESTION.match(low) or _ASKS.search(low) and (consent or not _all_yes(low))):
         return Reply(OTHER, why="a question")

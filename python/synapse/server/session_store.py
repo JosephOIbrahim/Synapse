@@ -48,6 +48,8 @@ import tempfile
 import threading
 from typing import List, Optional
 
+from ..core.patient_write import patiently
+
 logger = logging.getLogger("synapse.session_store")
 
 # ---------------------------------------------------------------------------
@@ -65,6 +67,13 @@ _CONVERSATION_FILENAME = "conversation.json"
 #: pinned equal by test). Never written into a chat file: see _stored_form.
 ENDING_KEY = "_synapse_ending"
 _lock = threading.Lock()
+#: Said in the chat when this store could not do its job.
+CHAT_NOT_SAVED = ("This conversation was not saved to disk (the file is in use, or the disk "
+                  "is full or read-only). It is still open here, and is saved again after the next reply.")
+CHAT_NOT_READ = ("This scene's saved conversation could not be read. It was not deleted: before "
+                 "anything is saved here, it is kept under another name in the scene's claude folder.")
+#: Chat files that were there but could not be read. A save keeps one aside first.
+_unread: set = set()
 
 
 def _resolve_store_dir() -> str:
@@ -125,7 +134,7 @@ def save_conversation(messages: List[dict], path: Optional[str] = None,
                        type(messages).__name__)
         return False
     target = conversation_path(path)
-    tmp = target + ".tmp"
+    tmp = "%s.%d.tmp" % (target, os.getpid())     # two Houdinis must not share one
     with _lock:
         try:
             os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -133,7 +142,8 @@ def save_conversation(messages: List[dict], path: Optional[str] = None,
                 # default=str is the safety net for any exotic block; the
                 # Anthropic format is JSON-native so it is rarely exercised.
                 json.dump(_stored_form(messages), fh, ensure_ascii=False, default=str)
-            os.replace(tmp, target)
+            _keep_what_is_not_ours(target, token)
+            patiently(lambda: os.replace(tmp, target))
             _write_owner(target, token)
             return True
         except Exception as exc:
@@ -145,6 +155,20 @@ def save_conversation(messages: List[dict], path: Optional[str] = None,
             except OSError:
                 pass
             return False
+
+
+def _keep_what_is_not_ours(target: str, token: Optional[str]) -> None:
+    """Before *target* is replaced: move aside a chat that could not be read, or one
+    another Houdini saved there. A refusal raises, and then nothing is replaced."""
+    if target in _unread:
+        patiently(lambda: _keep_aside(target))
+        _unread.discard(target)
+        return
+    owner = _read_owner(target)
+    if owner and owner != _boot_token(token) and os.path.exists(target):
+        # One file per other Houdini, holding its latest.
+        kept = target[:-len(".json")] + ".other-" + str(owner)[:8] + ".json"
+        patiently(lambda: os.replace(target, kept))
 
 
 def _stored_form(messages):
@@ -266,20 +290,27 @@ def load_conversation(path: Optional[str] = None) -> List[dict]:
     fresh session rather than crashing the panel on reopen.
     """
     target = conversation_path(path)
+
+    def read():
+        with open(target, "r", encoding="utf-8") as fh:
+            return json.load(fh)
     with _lock:
         try:
-            with open(target, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
+            data = patiently(read)
         except FileNotFoundError:
+            _unread.discard(target)
             return []
-        except (json.JSONDecodeError, OSError) as exc:
+        except (ValueError, OSError) as exc:     # ValueError: bad JSON or bad bytes
+            _unread.add(target)
             logger.warning("session store: load failed (%s): %s — starting fresh",
                            target, exc)
             return []
-    if not isinstance(data, list):
-        logger.warning("session store: stored conversation is %s, not a list — "
-                       "starting fresh", type(data).__name__)
-        return []
+        if not isinstance(data, list):
+            _unread.add(target)
+            logger.warning("session store: stored conversation is %s, not a list — "
+                           "starting fresh", type(data).__name__)
+            return []
+        _unread.discard(target)
     return data
 
 
@@ -357,7 +388,7 @@ def _write_owner(target: str, token: Optional[str] = None) -> None:
     a failed stamp degrades to 'unowned' (parked on next boot), never a crash."""
     try:
         opath = _owner_path(target)
-        tmp = opath + ".tmp"
+        tmp = "%s.%d.tmp" % (opath, os.getpid())
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump({"boot": _boot_token(token)}, fh)
         os.replace(tmp, opath)
@@ -387,7 +418,7 @@ def load_conversation_scoped(path: Optional[str] = None,
     _carried.pop(_store_key(target), None)  # bound afresh: no longer a follower
     messages = load_conversation(path)
     if not messages:
-        return [], "empty"
+        return [], ("unreadable" if target in _unread else "empty")
     if _read_owner(target) == _boot_token(token):
         return messages, "same_boot"
     prev = previous_path(path)

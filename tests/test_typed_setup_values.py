@@ -60,7 +60,7 @@ def test_a_name_after_on_is_not_the_new_cameras_name():
     assert reader.read("add a camera called chair_02 on the chair", WORLD).values["name"] == "chair_02"
 
 
-@pytest.mark.parametrize("waiting,line", [(CAMERA, "yes but at frame 10"), (CAMERA, "-85"), (CAMERA, "yes, 10 units"),
+@pytest.mark.parametrize("waiting,line", [(CAMERA, "yes but at frame 10"), (CAMERA, "-85"), (CAMERA, "1"), (CAMERA, "set the chair roughness to 0.5"), (CAMERA, "yes, 10 units"),
                                           (SCATTER, "yes at frame 10"), (SCATTER, "-20"),
                                           (CAMERA, "yes but for the table too")])
 def test_a_reply_that_is_not_a_new_value_builds_nothing(waiting, line):

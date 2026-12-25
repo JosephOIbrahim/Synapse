@@ -454,6 +454,9 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
             if not isinstance(name, str):
                 continue
             result = call.get("result")
+            if (isinstance(result, dict) and result.get("dispatched") == "no"
+                    and result.get("outcome") == "unknown_outcome"):
+                continue        # the refused second send: the first one has its row
             if held(call):
                 record.setdefault("held", []).append(
                     {"tool": name, "node": _path(tool_input.get("node")) or _path(tool_input.get("target"))})

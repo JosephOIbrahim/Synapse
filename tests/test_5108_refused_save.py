@@ -367,6 +367,7 @@ def test_a_line_added_during_an_append_is_kept(tmp_path, monkeypatch):
         return got
     monkeypatch.setattr(first, "_file_state", state)
     first.flush()
+    other.flush()       # the other waited its turn; its next try lands
     first.delete(old.id)
     first.flush()
     assert on_disk(tmp_path) == ["ours", "theirs"]
@@ -385,6 +386,7 @@ def test_a_save_that_lands_just_after_this_one_is_kept(tmp_path, monkeypatch):
         return real(name, *a, **k)
     monkeypatch.setattr(report_module, "write_report", write)
     first.add_durable_if_absent(note("ours"))
+    other.flush()       # the other waited its turn; its next try lands
     first.delete(old.id)
     first.flush()
     assert on_disk(tmp_path) == ["ours", "theirs"]

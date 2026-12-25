@@ -103,8 +103,9 @@ def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
             held = next((e for e in menu["entries"] if e[0] == menu["held"]), None)
             if not said or held is None or held in said:
                 continue
-            if not named and any(_claimed(sentence, m) and m["held"] in [e[0] for e in _claimed(sentence, m)]
-                                 for m in menus if m is not menu):
+            by_name = re.search(r"\b%s\b" % re.escape(_words(menu["node"].rsplit("/", 1)[-1])), sentence)
+            if not by_name and any(_claimed(sentence, m) and m["held"] in [e[0] for e in _claimed(sentence, m)]
+                                 for m in (named or menus) if m is not menu):
                 continue        # true of another node this request touched
             line = "%s on %s is %s, not %s" % (menu["label"], menu["node"], held[1] or held[0], said[0][1] or said[0][0])
             if line not in out:

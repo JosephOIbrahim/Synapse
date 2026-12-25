@@ -16,7 +16,7 @@ import re
 from synapse.panel import prompt_text as T
 from synapse.prompts import commands, reader
 from synapse.prompts.actions import ACTIONS
-from synapse.prompts.conversation import RUN, SAY, SHOW, Conversation, Question, bare_answer
+from synapse.prompts.conversation import DROPPED, RUN, SAY, SHOW, Conversation, Question, bare_answer
 from synapse.prompts.kinds import LOOK, TIGHTEN
 from synapse.prompts.world import World
 
@@ -240,7 +240,7 @@ def take(panel, line: str) -> "bool | None":
     _heard(panel, line)
     if step.kind == SAY:
         no = step.dropped
-        if no is not None and ACTIONS[no.action].recipe:
+        if no is not None and step.text == DROPPED and ACTIONS[no.action].recipe:
             panel._prompt_no_setup = (no.line.strip().lower(), _hip())
         say(panel, step.text)
         return True
@@ -596,11 +596,28 @@ def _render(panel):
 
 # -- the shader repair ---------------------------------------------------------------------
 
+#: What a typed edit says when Houdini did not answer in time.
+LOST = ("SYNAPSE lost track of this: Houdini did not answer in time, so it may still finish. "
+        "Check the network before asking again.")
+TOO_BUSY = "Houdini was busy, so nothing was changed. Ask again when it is free."
+#: Times the finished edit's reply is offered to a busy Qt thread, 10 s each.
+_DELIVERIES = 30
+
+
+def _timed_out(exc) -> "str | None":
+    """``LOST`` or ``TOO_BUSY`` for a main-thread timeout, else None."""
+    from synapse.server.main_thread import MainThreadTimeout
+    if not isinstance(exc, MainThreadTimeout):
+        return None
+    return TOO_BUSY if exc.started is False else LOST
+
+
 def _call_tool(name: str, given: dict):
     from synapse.panel.tool_executor import ToolExecutor, ToolRequest
     request = ToolRequest(tool_use_id="panel-prompt", tool_name=name, tool_input=given)
     ToolExecutor().execute_tool_off_main(request)
-    return request.result, str(request.error) if request.error else None
+    error = str(request.error) if request.error else None
+    return request.result, error and (_timed_out(getattr(request, "failure", None)) or error)
 
 
 def _call_repair(node: str):
@@ -656,8 +673,8 @@ def simulation(panel, which: str, line: str) -> bool:
         try:
             return run_on_main(lambda: setups.make(which, hou), timeout=60.0, label="sim_setup:" + which), None
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
-            logger.exception("the simulation %s was not built", which)
-            return None, str(exc) or type(exc).__name__
+            logger.exception("the simulation %s did not report back", which)
+            return None, _timed_out(exc) or str(exc) or type(exc).__name__
     return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
 
 
@@ -712,7 +729,8 @@ def _edit(panel, call, words, line: str, touched) -> bool:
     def done(result, error, picture=""):
         panel._spatial_running = False
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
-        text, refused = words(result, error)
+        # A timeout speaks for itself: "was not made" would not be known.
+        text, refused = ("", error) if error in (LOST, TOO_BUSY) else words(result, error)
         if refused:
             say(panel, refused)
             return
@@ -726,11 +744,17 @@ def _edit(panel, call, words, line: str, touched) -> bool:
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("a prompted edit raised")
             result, error, picture = None, "%s: %s" % (type(exc).__name__, exc), ""
-        try:
-            on_main(lambda: done(result, error, picture))
-        except Exception:  # noqa: BLE001 -- the Qt thread never got the result
-            logger.exception("a prompted edit: the result could not be shown")
-            panel._spatial_running = False
+        for left in reversed(range(_DELIVERIES)):
+            try:
+                on_main(lambda: done(result, error, picture))
+                return
+            except Exception as exc:  # noqa: BLE001 -- the Qt thread never got the result
+                # Only a reply that never began is offered again: still cooking.
+                if left and getattr(exc, "started", None) is False:
+                    continue
+                logger.exception("a prompted edit: the result could not be shown")
+                panel._spatial_running = False
+                return
 
     (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
     return True

@@ -230,6 +230,12 @@ def save_settings(settings: dict, path: Path | None = None, *, _project_selectio
                 lock_fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 break
             except FileExistsError:
+                try:    # left by a crash: a save takes milliseconds
+                    if time.time() - lock.stat().st_mtime > 30:
+                        lock.unlink()
+                        continue
+                except OSError:
+                    pass
                 time.sleep(.01)
         if lock_fd is None:
             return False

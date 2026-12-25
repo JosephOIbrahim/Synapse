@@ -1,0 +1,91 @@
+"""What the checker of pass 2 broke: dimming with a card open or with two lights, lost
+wires, labels read as counts, and good orders the patch had started to ask about."""
+import pytest
+
+from synapse.panel import exposure_hold, menu_claims
+from synapse.panel.claim_check import failed_edits
+from synapse.prompts import reader, reply
+from synapse.prompts.actions import ACTIONS
+from synapse.prompts.conversation import Question
+from synapse.prompts.world import World
+from synapse.scene_recipes.names import PRIM, Known
+
+WORLD = World(tuple(Known(p, "Mesh", PRIM) for p in ("/world/chair", "/world/floor", "/world/rock", "/world/table")),
+              "/stage", (), (), (), {}, False, ())
+
+
+@pytest.mark.parametrize("waiting", [
+    Question("camera", {}, "look_at"), Question("light_rig", {}, "subject"),
+    Question("scatter_copies", {"object": "/world/rock"}, "surface"),
+])
+@pytest.mark.parametrize("line", ["make the chair darker", "make the chair brighter", "darken the floor"])
+def test_dimming_something_does_not_answer_a_card(waiting, line):
+    assert reply.read(line, waiting, WORLD).kind == reply.OTHER
+
+
+class _Scope:
+    def covers(self, node):
+        return node == "/stage/new"
+
+
+class _Worker:
+    _request_scope = _Scope()
+
+
+def _bound(line):
+    worker = _Worker()
+    exposure_hold.bind(worker, line)
+    return worker
+
+
+def test_a_dimming_request_keeps_every_old_light_after_one_refusal():
+    worker = _bound("make the chair darker")
+    assert exposure_hold.blocks(worker, "houdini_set_parm", {"node": "/stage/key", "parm": "exposure", "value": -2})
+    for name, given in (("houdini_set_parm", {"node": "/stage/dome", "parm": "intensity", "value": 0.1}),
+                        ("houdini_set_usd_attribute", {"prim_path": "/lights/key", "attribute": "inputs:intensity"}),
+                        ("synapse_batch", {"operations": [{"node": "/stage/dome", "intensity": 0.1}]})):
+        assert exposure_hold.blocks(worker, name, given)
+    assert not exposure_hold.blocks(worker, "houdini_set_parm", {"node": "/stage/new", "parm": "intensity", "value": 1})
+
+
+@pytest.mark.parametrize("line", ["make the spotlight brighter", "make the keylight darker", "brighten the overhead"])
+def test_a_light_named_in_one_word_is_asked_about_at_once(line):
+    assert _bound(line)._exposure_read_only is True
+
+
+def _call(name, given, error=False):
+    return {"name": name, "input": given, "result": "Invalid" if error else {}, "is_error": error}
+
+
+def test_another_wire_does_not_stand_for_the_lost_one():
+    assert failed_edits([_call("houdini_connect_nodes", {"source": "/stage/a", "target": "/stage/merge1"}, True),
+                         _call("houdini_connect_nodes", {"source": "/stage/b", "target": "/stage/merge1"})])
+
+
+def test_an_unnamed_node_does_not_stand_for_the_named_one():
+    ok = {"name": "houdini_create_node", "input": {"parent": "/stage", "type": "camera"},
+          "result": {"path": "/stage/camera1"}, "is_error": False}
+    assert failed_edits([_call("houdini_create_node", {"parent": "/stage", "type": "domelight", "name": "sky"}, True), ok])
+
+
+def test_a_menu_value_true_of_the_other_sphere_is_left_alone():
+    entries = [("poly", "Polygon"), ("nurbs", "NURBS")]
+    menus = [{"node": "/obj/g/sphere%d" % n, "label": "Primitive Type", "held": held, "entries": entries}
+             for n, held in ((1, "poly"), (2, "nurbs"))]
+    assert menu_claims.wrong("I set the second sphere's Primitive Type to NURBS.", menus) == []
+
+
+@pytest.mark.parametrize("line", ["scatter rocks on the floor, take 3", "scatter rocks on the floor, seed 7",
+                                  "scatter rocks on the floor 2 metres apart", "scatter rocks on the floor at 45 degrees"])
+def test_a_label_or_a_distance_is_no_count(line):
+    assert "count" not in reader.read(line, WORLD).values
+
+
+@pytest.mark.parametrize("line", ["add a camera on the chair, take 75", "add a camera on the chair from 50 feet",
+                                  "add a camera on the chair seq 20"])
+def test_a_label_or_a_distance_is_no_lens(line):
+    assert "focal_length" not in reader.read(line, WORLD).values
+
+
+def test_the_shot_is_not_a_thing_to_ask_about():
+    assert reader.read("light the shot", WORLD).asks != "subject"

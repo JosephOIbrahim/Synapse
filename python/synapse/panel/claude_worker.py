@@ -71,6 +71,21 @@ def _may_mutate(tool_name):
         return True
 
 
+#: Sending one of these a second time with the same input lands the same state.
+#: Anything else may add a second node, wire, layer or render.
+_REPEAT_SAFE = frozenset({
+    "houdini_set_parm", "houdini_set_keyframe", "houdini_render_settings",
+    "houdini_connect_nodes", "houdini_delete_node", "houdini_layout_network",
+    "synapse_spatial_trail", "synapse_emergency_halt", "synapse_render_stop",
+    "tops_cancel_cook", "tops_pause_cook", "tops_dirty_node",
+})
+
+_NOT_SENT_AGAIN = (
+    "Not sent again: this same call may already have run, in part or whole, so sending "
+    "it twice could make everything twice. Read the network to see what is there, tell "
+    "the artist, and do not send this call again in this request.")
+
+
 def _result_content(payload, misses):
     """The tool_result text for a landed call.
 
@@ -1481,6 +1496,13 @@ class ClaudeWorker(QThread):
                 "is_error": True,
             }
 
+        # One lost reply is enough for a call that would add something twice.
+        if cmd_key in getattr(self, "_may_have_run", ()):
+            self.tool_status.emit(tool_name, "error", _NOT_SENT_AGAIN)
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps({"error": _NOT_SENT_AGAIN, "outcome": "unknown_outcome",
+                                           "dispatched": "no"}, sort_keys=True)}
+
         summary = json.dumps(tool_input, default=str)[:120] if tool_input else ""
         self.tool_status.emit(tool_name, "running", summary)
 
@@ -1543,6 +1565,7 @@ class ClaudeWorker(QThread):
                     self.tool_status.emit(
                         tool_name, "error",
                         translate_tool_error(tool_name, err_text)[:120])
+                    self._note_may_have_run(cmd_key, err_text)
                     return {
                         "type": "tool_result", "tool_use_id": tool_use_id,
                         "content": (mcp_result if isinstance(mcp_result, str)
@@ -1631,10 +1654,12 @@ class ClaudeWorker(QThread):
             # The exception can carry the write's machine-readable receipt
             # (tool_executor attaches it). Stringifying it here dropped the
             # evidence at the last hop before the model.
+            detail = failure_detail(exc)
+            self._note_may_have_run(cmd_key, detail)
             return {
                 "type": "tool_result",
                 "tool_use_id": tool_use_id,
-                "content": failure_detail(exc),
+                "content": detail,
                 "is_error": True,
             }
         except Exception:
@@ -1651,6 +1676,7 @@ class ClaudeWorker(QThread):
                 if guard:
                     guard.observe_error(move_path, unknown)
                 content = failure_detail(unknown, _unreadable)
+            self._note_may_have_run(cmd_key, content)
             return {
                 "type": "tool_result", "tool_use_id": tool_use_id,
                 "content": content,
@@ -1702,7 +1728,10 @@ class ClaudeWorker(QThread):
             # The worker's budget may expire before a late write finishes.
             # Keep uncertainty for every possible edit. Only the translation
             # guard decides whether a particular path also needs a retry veto.
-            if not completed and _may_mutate(tool_name):
+            from synapse.server.main_thread import MainThreadTimeout
+            never_began = isinstance(failure, MainThreadTimeout) and failure.started is False
+            timed_out = isinstance(failure, MainThreadTimeout) and not never_began
+            if (not completed or timed_out) and _may_mutate(tool_name):
                 failure = {"outcome": "unknown_outcome"}
             if guard:
                 guard.observe_error(move_path, failure)
@@ -1714,6 +1743,8 @@ class ClaudeWorker(QThread):
             # lives there. Without it the fallback returned a sentence only.
             content_str = failure_detail(failure, request.error)
             is_error = True
+            if not never_began:
+                self._note_may_have_run(cmd_key, content_str)
         else:
             misses = result_misses(request.result)
             self._last_tool_misses = len(misses)
@@ -1969,6 +2000,19 @@ class ClaudeWorker(QThread):
 
     def _note_abandon(self, cmd_key) -> None:
         self._retry_abandons[cmd_key] = self._retry_abandons.get(cmd_key, 0) + 1
+
+    def _note_may_have_run(self, cmd_key, said) -> None:
+        """Remember a failed call that may have run, when a second one would add
+        something. The record is this request's only: the artist can ask again."""
+        from synapse.panel.truth_gate import _LEFT_SOMETHING
+        from synapse.panel.worker_policy import _TOOL_INDEX
+        name = cmd_key[0]
+        if name not in _TOOL_INDEX or name in _REPEAT_SAFE or not _may_mutate(name):
+            return
+        if '"outcome": "unknown_outcome"' in str(said) or _LEFT_SOMETHING.search(str(said)):
+            if getattr(self, "_may_have_run", None) is None:
+                self._may_have_run = set()
+            self._may_have_run.add(cmd_key)
 
     def _check_retry_breaker(self, cmd_key):
         """Return the breaker sentence to stop this re-issue, or None.

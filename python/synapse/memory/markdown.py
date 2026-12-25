@@ -327,6 +327,17 @@ class MarkdownSync:
         """Append a new decision to decisions.md."""
         if not self.decisions_file.exists():
             self.ensure_files()
+        # Read and replace in one turn, and replace whole: a full disk or a second
+        # Houdini must not empty the file or drop a line.
+        from ..core.file_lock import locked
+        with locked(self.storage_dir / "memory.jsonl"):    # the store's own lock
+            self._add_to_decisions(memory)
+
+    def _replace_decisions(self, content: str):
+        from ..cognitive.tools.write_report import write_report
+        write_report(self.decisions_file.name, content, base_dir=str(self.decisions_file.parent))
+
+    def _add_to_decisions(self, memory: Memory):
 
         crypto = self._get_crypto()
         current = self.decisions_file.read_text(encoding='utf-8')
@@ -349,7 +360,7 @@ class MarkdownSync:
                 )
                 if crypto:
                     updated = crypto.encrypt_file_content(updated)
-                self.decisions_file.write_text(updated, encoding='utf-8')
+                self._replace_decisions(updated)
                 return
 
         # Fallback: just append
@@ -358,10 +369,9 @@ class MarkdownSync:
             # Must rewrite entire file when encrypted
             updated = current + fallback_content
             updated = crypto.encrypt_file_content(updated)
-            self.decisions_file.write_text(updated, encoding='utf-8')
+            self._replace_decisions(updated)
         else:
-            with open(self.decisions_file, 'a', encoding='utf-8') as f:
-                f.write(fallback_content)
+            self._replace_decisions(current + fallback_content)
 
 
 # =============================================================================

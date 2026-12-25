@@ -151,6 +151,7 @@ from .models import (
     MemorySearchResult
 )
 from ..core.patient_write import patiently
+from ..core.file_lock import locked
 from . import recall_question
 from .native_panic import is_native_panic
 
@@ -836,16 +837,26 @@ class MemoryStore:
                 self._write_buffer.clear()
 
             try:
-                before = self._file_state()
-                with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
-                    f.write("".join(lines))
-                # Lines another Houdini added are still unread. Then the old state stays,
-                # so the next whole save takes them in. A size that doesn't add up means one
-                # was added during this append.
-                after = self._file_state()
-                size = (before[1] if before else 0) + _size_on_disk("".join(lines))
-                if self._last_seen is None or (before == self._last_seen and after and after[1] == size):
-                    self._last_seen = after
+                with locked(self.memory_file):
+                    before = self._file_state()
+                    try:
+                        with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
+                            f.write("".join(lines))
+                    except Exception:
+                        # A full disk leaves half a line, and one half line stops every
+                        # later write to the store. Put the file back as it was.
+                        if before and self._file_state() != before:
+                            try:
+                                os.truncate(self.memory_file, before[1])
+                            except OSError as exc:
+                                logger.error("Could not remove a half-written line: %s", exc)
+                        raise
+                    # Lines another Houdini added are still unread. Then the old state stays,
+                    # so the next whole save takes them in.
+                    after = self._file_state()
+                    size = (before[1] if before else 0) + _size_on_disk("".join(lines))
+                    if self._last_seen is None or (before == self._last_seen and after and after[1] == size):
+                        self._last_seen = after
                 self._note_saved()
             except Exception as e:
                 self._log_unsaved(e)
@@ -898,7 +909,7 @@ class MemoryStore:
             seen = os.stat(self.memory_file)
         except OSError:
             return ()
-        return seen.st_mtime_ns, seen.st_size
+        return seen.st_mtime_ns, seen.st_size, seen.st_ino
 
     def retire(self) -> None:
         """The owner lets go of this store. What a refused save left is still tried at
@@ -915,6 +926,52 @@ class MemoryStore:
         if self._append_lock.acquire(timeout=5):
             self._append_lock.release()
         self._flush_writes()
+        if self._unsaved and (self._needs_rewrite or self._write_buffer):
+            self._keep_beside()
+
+    def _keep_beside(self) -> None:
+        """The last save at exit was refused. Write what the file does not have into a new
+        file beside it, which the next load reads. A held file does not stop a new one."""
+        try:
+            crypto = _get_crypto()
+
+            def plain(line):
+                return crypto.decrypt_line(line) if crypto else line
+            try:
+                with open(self.memory_file, encoding="utf-8") as f:
+                    there = {plain(line.strip()) for line in f if line.strip()}
+            except (OSError, ValueError):
+                there = set()
+            owed = [m.to_json() for m in list(self._memories.values())]
+            owed = [line for line in owed if line not in there]
+            if not owed:
+                return
+            path = "%s.kept-%d" % (self.memory_file, time.time_ns())
+            with open(path, "x", encoding="utf-8") as f:
+                f.write("".join((crypto.encrypt_line(x) if crypto else x) + "\n" for x in owed))
+            logger.error("Memory not saved to %s. %d records are kept in %s and are read "
+                         "back the next time this project is opened", self.memory_file, len(owed), path)
+        except Exception as exc:  # noqa: BLE001 -- Houdini is closing
+            logger.error("Memory not saved, and no copy could be kept beside it: %s", exc)
+
+    def _read_kept(self, crypto) -> None:
+        """Take in what an earlier exit left beside the file. The files are removed
+        after the next whole save."""
+        for path in sorted(self.storage_dir.glob(self.memory_file.name + ".kept-*")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    kept = [Memory.from_dict(json.loads(crypto.decrypt_line(x.strip()) if crypto else x))
+                            for x in f if x.strip()]
+            except Exception as exc:  # noqa: BLE001 -- left where it is
+                logger.error("Kept records in %s could not be read: %s", path, exc)
+                continue
+            for memory in kept:
+                have = self._memories.get(memory.id)
+                if have is None or memory.updated_at >= have.updated_at:
+                    self._memories[memory.id] = memory
+                    self._index_memory(memory)
+            self._kept_files.append(path)
+            self._needs_rewrite = True
 
     def _ensure_storage_dir(self):
         """Create storage directory if it doesn't exist."""
@@ -961,8 +1018,10 @@ class MemoryStore:
 
     def _load(self):
         """Load memories from disk."""
+        self._kept_files = []
         if not self.memory_file.exists():
             self._last_seen = ()
+            self._read_kept(_get_crypto())
             self._loaded.set()
             return
 
@@ -1043,6 +1102,9 @@ class MemoryStore:
             )
             self._quarantine_store(reason="degraded-load")
 
+        if not degraded_reason:
+            with self._lock.write_lock():
+                self._read_kept(crypto)
         logger.info("Loaded %d memories from %s", len(self._memories), self.storage_dir)
         self._loaded.set()
         # After load completes, replace _wait_loaded with a no-op to skip
@@ -1216,7 +1278,10 @@ class MemoryStore:
         # until the replace is done, so a taken line can neither duplicate nor resurrect.
         with self._append_lock:
             try:
-                self._save_unlocked()
+                # Another Houdini may not write between reading its records and
+                # replacing the file.
+                with locked(self.memory_file):
+                    self._save_unlocked()
             except Exception as exc:
                 if not self._write_refusal_reason():
                     # The buffer is drained and every record is in _memories, so
@@ -1289,6 +1354,12 @@ class MemoryStore:
                     pass
 
             self._dirty = False
+            for path in getattr(self, "_kept_files", ()):
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+            self._kept_files = []
 
     def add_durable_if_absent(self, memory: Memory) -> bool:
         """Checked immutable insertion; a collision never evicts prior data."""

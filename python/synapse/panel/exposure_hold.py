@@ -32,7 +32,7 @@ _CHANGE = re.compile(
 _COMPARATIVE = re.compile(r"\b(?:brighter|darker|brighten|darken)\b")
 _STOPS = re.compile(r"(?<!\bf-)(?<!\bf )\bstops?\b")
 # What a bare "brighter" can be about: a light, the picture as a whole, or whatever "it" is.
-_LIT = re.compile(r"\b(?:lights?|lighting|key|fill|rim|backlight|lamp|dome|hdri|sun|sky|kicker|soft ?box|spot|bounce|it|this|that|them|these|those|one|everything|scene|shot|render|image|picture)\b")
+_LIT = re.compile(r"\b(?:(?:spot|key|fill|rim|back|dome|sky|sun|area|rect|disk|sphere|distant|top|kick)_?lights?\d*|lights?_?\d+|overhead|lights?|lighting|key|fill|rim|backlight|lamp|dome|hdri|sun|sky|kicker|soft ?box|spot|bounce|it|this|that|them|these|those|one|everything|scene|shot|render|image|picture)\b")
 _PADDING = re.compile(r"\b(?:brighter|darker|brighten|darken|up|down|a|bit|little|slightly|touch|much|more|lot|even|still|please|pls|now|just|and|so|ok|okay|"
                       r"can|could|would|you|we|make|go|get|way|too|overall|again|than|before|by|side|left|right)\b|[^a-z]+")
 
@@ -180,7 +180,8 @@ def bind(worker, request, panel=None):
         related and not _question(text) and _stated_value(text))
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
-    worker._exposure_refused = set() if _COMPARATIVE.search(text) and not _how_bright(text) and not related else None
+    worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related
+    worker._exposure_refused = None
     worker._exposure_read_only = related and not worker._exposure_value_turn
 
 
@@ -264,6 +265,11 @@ def blocks(worker, name, arguments):
         return False
     refused = getattr(worker, "_exposure_refused", None)
     if not _has_field(arguments):
+        # A dimming request: no Intensity on a light that was there, whichever light it is.
+        if (getattr(worker, "_exposure_dim", False) is True and _has_field(arguments, word="intensity")
+                and name != "synapse_solaris_build_graph"
+                and not (name == "houdini_set_parm" and _on_a_new_node(worker, arguments))):
+            return True
         return refused is not None and _stands_in(arguments, refused)
     if name == "synapse_solaris_build_graph" and refused is None:
         return False

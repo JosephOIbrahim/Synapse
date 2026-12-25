@@ -169,7 +169,7 @@ def _setups(out: str, remark: str, world: World) -> str:
         if what:
             return "import %s to the stage%s" % (what, " at " + spot.group() if spot else "")
     if re.search(r"\bcam(?:era)?\b", low) and not re.search(r"\d ?(?:mm|mil)", low):
-        lens = re.findall(r"(?<![\w./-])(?<!shot )(?<!frame )(?<!version )\d{2,3}(?![\w./-]|\.\d| ?(?:units?|met(?:er|re)s?|frames?|fps|degrees?|samples?|%))", low)
+        lens = re.findall(r"(?<![\w./-])(?<!shot )(?<!frame )(?<!version )(?<!take )(?<!scene )(?<!seq )(?<!sh )(?<!iso )\d{2,3}(?![\w./-]|\.\d| ?(?:units?|met(?:er|re)s?|cm|feet|ft|frames?|fps|degrees?|samples?|%))", low)
         if len(lens) == 1:
             out = re.sub(r"(?<![\w./])%s(?![\w./])" % lens[0], lens[0] + "mm", out)
     if re.search(r"\brig\b", low) and re.search(r"\b(?:rim|key|fill|dome|lookdev|light\w*|dark)\b", whole) and not re.search(r"\blight(?:s|ing)? rig\b", low):
