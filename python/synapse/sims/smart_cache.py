@@ -1756,6 +1756,15 @@ def _duration(seconds: float) -> str:
 # ------------------------------------------------------------------ state
 
 
+def _files(count: int) -> str:
+    return "1 cache file is" if count == 1 else f"{count} cache files are"
+
+
+def _frames_are(total: int, count: int) -> str:
+    """"10 frames is" reads wrong: the noun follows the total, the verb the count."""
+    return f"{total} frame{'' if total == 1 else 's'} {'is' if count == 1 else 'are'}"
+
+
 def state(node, hou, *, folder_files, current_version: Optional[int],
           frames: Sequence[int]) -> Dict[str, Any]:
     """Whether the cache the node points at matches the scene now. Cooks nothing.
@@ -1768,8 +1777,9 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     if not records:
         if on_disk:
             return {"state": "unknown", "reasons": [],
-                    "says": f"{len(on_disk)} cache files are there, but SYNAPSE has no record of "
-                            f"how they were made, so it can't tell whether they match."}
+                    "says": f"{_files(len(on_disk))} there, but SYNAPSE has no record of how "
+                            f"{'it was' if len(on_disk) == 1 else 'they were'} made, so it can't "
+                            f"tell whether {'it matches' if len(on_disk) == 1 else 'they match'}."}
         return {"state": "not_cached", "reasons": [], "says": "Not cached yet."}
     rec = records[-1]
     if (rec.get("fingerprint") or {}).get("schema") != FINGERPRINT_SCHEMA \
@@ -1802,8 +1812,10 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                       if int(f) in on_disk and _file_stamp(on_disk[int(f)]) != st)
     if replaced:
         diff = dict(diff, changed=True, valid_before=None,
-                    reasons=[f"{len(replaced)} cache files were replaced after SYNAPSE wrote "
-                             f"them (first: frame {replaced[0]})"] + diff["reasons"])
+                    reasons=[f"{len(replaced)} cache {'file was' if len(replaced) == 1 else 'files were'} "
+                             f"replaced after SYNAPSE wrote "
+                             f"{'it (frame' if len(replaced) == 1 else 'them (first: frame'} "
+                             f"{replaced[0]})"] + diff["reasons"])
     if diff["changed"]:
         says = "Out of date: " + "; ".join(diff["reasons"][:6]) + \
                ("; and more." if len(diff["reasons"]) > 6 else ".")
@@ -1834,9 +1846,11 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     if missing or rec.get("ended") not in ("complete", None):
         if rec.get("ended") in ("complete", None):          # it did finish: files went, or are not its own
             gone = len([f for f in missing if f not in on_disk])
-            why = [f"{gone} of {len(span)} frames are not on disk any more"] if gone else []
+            why = [f"{gone} of {_frames_are(len(span), gone)} not on disk any more"] if gone else []
             if len(missing) > gone:
-                why.append(f"{len(missing) - gone} of {len(span)} frames were not written by it")
+                other = len(missing) - gone
+                why.append(f"{other} of {len(span)} frame{'' if len(span) == 1 else 's'} "
+                           f"{'was' if other == 1 else 'were'} not written by it")
             return {"state": "incomplete", "reasons": [], "missing": missing,
                     "says": f"Not usable as a whole: {' and '.join(why)}. Nothing upstream changed."}
         ended = {"stopped": "was stopped", "failed": "failed"}.get(rec.get("ended"), "ended early")
