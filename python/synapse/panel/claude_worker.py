@@ -1961,11 +1961,13 @@ class ClaudeWorker(QThread):
         """The lines for a warning the reply leaves out, and for words about the picture
         when nobody looked at one (panel/unlooked.py), or "". Never raises."""
         try:
-            from synapse.panel.claim_check import earlier_calls, request_calls
+            from synapse.panel.claim_check import _message_text, _request_start, earlier_calls, request_calls
             from synapse.panel.unlooked import note
+            messages = [m for m in self._messages if isinstance(m, dict)]
+            asked = _message_text(messages[_request_start(messages)]) if messages else ""
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
-            return note(text, request_calls(self._messages), earlier_calls(self._messages), told)
+            return note(text, request_calls(self._messages), earlier_calls(self._messages), told, asked)
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the reply's words about the picture were not checked", exc_info=True)
             return ""

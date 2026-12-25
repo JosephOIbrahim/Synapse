@@ -115,3 +115,40 @@ def test_a_parameter_named_after_the_node_is_the_same_node():
 ])
 def test_a_lights_intensity_is_held_in_any_spelling(line, given):
     assert exposure_hold.blocks(_bound(line), "houdini_execute_python" if "code" in given else "houdini_set_parm", given)
+
+
+def _set(node):
+    return [{"name": "houdini_set_parm", "input": {"node": node, "parm": "tx"}, "is_error": False, "result": {}}]
+
+
+@pytest.mark.parametrize("reply", ["Done. I moved /stage/four up by 1.", "Done. I moved `four` up by 1."])
+def test_a_node_the_request_names_is_judged_by_this_requests_edits_alone(reply):
+    """A long chat about /stage/dress had touched /stage/four long before: that edit hid
+    the line when a later request for /stage/four changed /stage/dress."""
+    from synapse.panel.unlooked import untouched_nodes
+    asked = "Move /stage/four up by 1"
+    assert untouched_nodes(reply, _set("/stage/dress"), _set("/stage/four"), asked) == ["/stage/four"]
+    assert untouched_nodes(reply, _set("/stage/four"), _set("/stage/four"), asked) == []
+
+
+def test_an_earlier_script_does_not_hide_it_and_the_panels_own_line_names_nothing():
+    from synapse.panel.unlooked import untouched_nodes
+    script = [{"name": "houdini_execute_python", "input": {"code": "pass"}, "is_error": False, "result": {}}]
+    reply = "Done. I moved /stage/four up by 1."
+    assert untouched_nodes(reply, _set("/stage/dress"), script, "Move /stage/four up by 1") == ["/stage/four"]
+    assert untouched_nodes(reply, _set("/stage/dress"), script, "[Context: /stage/four]\nMove it up by 1") == []
+
+
+def test_a_node_only_the_reply_names_may_have_been_changed_before():
+    from synapse.panel.unlooked import untouched_nodes
+    reply = "I moved /stage/dress. I set /stage/four to 2."
+    assert untouched_nodes(reply, _set("/stage/dress"), _set("/stage/four"), "Move /stage/dress up by 1") == []
+
+
+def test_the_worker_passes_the_request_on(monkeypatch):
+    from synapse.panel import claude_worker, unlooked
+    seen = []
+    monkeypatch.setattr(unlooked, "note", lambda *args, **kw: seen.append(args) or "")
+    worker = type("W", (), {"_messages": [{"role": "user", "content": "Move /stage/four up by 1"}]})()
+    claude_worker.ClaudeWorker._say_not_looked(worker, [{"type": "text", "text": "Done."}])
+    assert seen and seen[0][-1] == "Move /stage/four up by 1"

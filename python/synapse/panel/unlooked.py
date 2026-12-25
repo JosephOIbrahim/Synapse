@@ -145,18 +145,25 @@ _NOT_THIS = re.compile(r"\b(?:no|not|nothing|never|alone|unchanged|you)\b|n't\b"
 _CHANGES_ANYTHING = ("execute", "batch", "recipe", "instantiate", "build_graph", "scene_template", "assemble", "propose")
 
 
-def untouched_nodes(reply, calls, earlier=()):
+def untouched_nodes(reply, calls, earlier=(), asked=""):
     """Nodes the reply names by their whole path as changed, when edits ran and none of
     them, nor an earlier request's, names that node or one above or below it. A bare name
-    is prose too often to judge."""
+    is prose too often to judge. A node that ``asked``, the artist's request, names by its
+    path is what the reply is about: there an earlier request's edit is no excuse, and its
+    name in code quotes counts too."""
+    asked = re.sub(r"\A\[Context: [^\]\n]*\]\n", "", asked or "")       # the panel's own line, not the artist's
+    wanted = {p.rsplit(".", 1)[0] for p in re.findall(_ROOT, asked)}
+    for path in wanted:
+        leaf = path.rsplit("/", 1)[-1]
+        if sum(p.rsplit("/", 1)[-1] == leaf for p in wanted) == 1:
+            reply = re.sub(r"`%s`" % re.escape(leaf), lambda _: "`%s`" % path, reply or "")
     changing = [c for c in map(_receipt_call, calls or ()) if _changes_scene(c.get("name"))]
     if not changing or any(part in str(c.get("name")) for c in changing for part in _CHANGES_ANYTHING):
         return []
+    now = _paths_in(changing)
     changing += [c for c in map(_receipt_call, earlier or ()) if _changes_scene(c.get("name"))]
-    known = set(re.findall(_ROOT, " ".join(json.dumps([c.get("input"), c.get("result")], default=str) for c in changing)))
-    known |= {k.rsplit(".", 1)[0] for k in known}
-    if any(part in str(c.get("name")) for c in changing for part in _CHANGES_ANYTHING):
-        return []
+    known = _paths_in(changing)
+    anything = any(part in str(c.get("name")) for c in changing for part in _CHANGES_ANYTHING)
     out = []
     for sentence in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")):
         if (sentence.rstrip().endswith("?") or _EARLIER.search(sentence) or _HYPOTHETICAL.search(sentence)
@@ -165,10 +172,17 @@ def untouched_nodes(reply, calls, earlier=()):
         for pattern in (_CHANGED_IT, _IT_CHANGED):
             for path in pattern.findall(sentence):
                 path = path.rsplit(".", 1)[0]       # "/stage/fill.intensity"
+                if anything and path not in wanted:
+                    continue
                 if path not in out and not any(k == path or k.startswith(path + "/") or path.startswith(k + "/")
-                                               for k in known):
+                                               for k in (now if path in wanted else known)):
                     out.append(path)
     return out
+
+
+def _paths_in(calls):
+    found = set(re.findall(_ROOT, " ".join(json.dumps([c.get("input"), c.get("result")], default=str) for c in calls)))
+    return found | {k.rsplit(".", 1)[0] for k in found}
 
 
 def _told_there(reply, node, told) -> bool:
@@ -184,9 +198,9 @@ def _claims_work(reply):
     return bool(change_claims(reply) or _claimed(reply) or reports_work(reply))
 
 
-def note(reply: str, calls, earlier=(), told=()) -> str:
+def note(reply: str, calls, earlier=(), told=(), asked="") -> str:
     """The lines under ``reply``, or "". ``told``: values that have a line of their own
-    (asked_values.note)."""
+    (asked_values.note). ``asked``: the artist's request."""
     lines = []
     warning = open_warning(calls)
     if warning and not _passed_on(warning, reply):
@@ -203,7 +217,7 @@ def note(reply: str, calls, earlier=(), told=()) -> str:
     if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and (done or _claims_work(reply))
             and (done or any(_may_have_changed(_receipt_call(c)) for c in calls))):
         lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
-    named = [n for n in untouched_nodes(reply, calls, earlier) if not _told_there(reply, n, told)]
+    named = [n for n in untouched_nodes(reply, calls, earlier, asked) if not _told_there(reply, n, told)]
     if named:
         lines.append("Check: no change in this request touched %s." % ", ".join(named[:3]))
     if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(map(_looked, calls)):
