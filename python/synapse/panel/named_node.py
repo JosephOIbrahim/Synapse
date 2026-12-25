@@ -391,7 +391,8 @@ def way_on(found):
 def stopped(found, changed=()):
     """The ending when the model sends the same wrong edit again. ``changed``: the nodes this
     request did change."""
-    if any(_related(found["named"], str(c)) for c in changed or ()):
+    # The node or something inside it: a change to the network around it is not one to it.
+    if any(str(c) == found["named"] or str(c).startswith(found["named"] + "/") for c in changed or ()):
         said = "I changed %s, and then stopped: I kept trying to change %s too." % (found["named"], found["node"])
     else:
         said = "I stopped: you named %s, and I kept trying to change %s instead." % (found["named"], found["node"])

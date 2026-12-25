@@ -1604,8 +1604,7 @@ class ClaudeWorker(QThread):
             again = (tool_name, json.dumps(tool_input, sort_keys=True, default=str))
             sent, round_ = self.__dict__.setdefault("_astray", {}), len(self._messages)
             if sent.setdefault(again, round_) != round_:        # it was told, and sent it again
-                self._astray_stop = named_node.stopped(
-                    astray, [e.get("node") for e in getattr(self, "_turn_edits", None) or ()])
+                self._astray_stop = named_node.stopped(astray, getattr(self, "_changed_nodes", None))
             self._last_astray = astray
             said = named_node.refusal(astray)
             self.tool_status.emit(tool_name, "error", "Stopped an edit to %s: you named %s." % (
@@ -2096,12 +2095,30 @@ class ClaudeWorker(QThread):
             self.last_turn_check = None   # never a stale record beside a None row
             return None
 
+    def _note_changed_node(self, tool_name, tool_input, result):
+        """The nodes this request changed, whatever the tool: the wrong-node stop
+        says whether the named one is among them. Never raises."""
+        try:
+            from synapse.panel.claim_check import _changes_scene
+            from synapse.panel.named_node import _only_looked
+            from synapse.panel.turn_check import _changed_node
+            call = {"name": tool_name, "input": tool_input, "result": result}
+            if (not _changes_scene(tool_name) or _only_looked(call)
+                    or getattr(self, "_last_tool_noop", False)):
+                return
+            node = _changed_node(tool_name, tool_input or {}, result)
+            if node:
+                self.__dict__.setdefault("_changed_nodes", []).append(node)
+        except Exception:  # noqa: BLE001 -- bookkeeping only
+            logger.debug("the changed node was not kept", exc_info=True)
+
     def _note_request_effects(self, tool_name, tool_input, result):
         """Keep the request record current after a successful call: add the
         nodes it created, drop the nodes it deleted, and keep its edits for a
         decision saved later in the turn. Never raises."""
         from synapse.panel.decision_hold import edits
         self._turn_edits = (getattr(self, "_turn_edits", None) or []) + edits(tool_name, tool_input)
+        self._note_changed_node(tool_name, tool_input, result)
         scope = getattr(self, "_request_scope", None)
         if scope is None:
             return
