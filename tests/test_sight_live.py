@@ -131,7 +131,7 @@ def test_payloads_the_viewport_leaves_out(scene):
 
 
 def test_two_slow_reads_end_it_for_the_session(scene, monkeypatch):
-    monkeypatch.setattr(shot, "read", lambda stage, **how: Shot(took_ms=1500))
+    _clock(monkeypatch, 0, 1.5, 10, 11.5)
     assert not live.read().why and not live.read().why
     assert live.read().why == live.SLOW and live.read() is None
 
@@ -166,3 +166,36 @@ def test_the_worker_reads_only_after_a_turn_that_could_change_something(claude_w
     assert after(me, NS(changing=True, changes=(), shot_scene=lambda: "")).startswith("### In the scene when this finished") and me.last_shot
     me._abort = True
     assert after(me, NS(changing=True, changes=(), shot_scene=lambda: "")) is None and me.last_shot == ""
+
+
+def _clock(monkeypatch, *seconds):
+    """What the timer says at the start and end of each read."""
+    ticks = iter(seconds)
+    monkeypatch.setattr(live, "time", NS(perf_counter=lambda: next(ticks)))
+
+
+def test_two_slow_cooks_of_the_stage_end_it_too(scene, monkeypatch):
+    _clock(monkeypatch, 0, 3, 10, 14)       # the facts themselves are quick
+    scene.shown._errors = ("bad",)
+    assert "error" in live.read().why
+    scene.shown._errors = ()
+    assert live.read() is FULL
+    assert live.read().why == live.SLOW and live.read() is None and scene.shown.asked == 2
+
+
+def test_a_hold_nobody_waited_for_still_counts(scene, monkeypatch):
+    from synapse.server import main_thread
+
+    def gave_up(fn, **_):
+        fn()
+        raise RuntimeError("Houdini did not answer in time")
+    monkeypatch.setattr(main_thread, "run_on_main", gave_up)
+    _clock(monkeypatch, 0, 12, 20, 32)
+    assert "busy" in live.read().why and "busy" in live.read().why
+    assert live.read().why == live.SLOW
+
+
+@pytest.mark.parametrize("value, on", [("0", False), ("off", False), ("", True), ("1", True)])
+def test_the_shot_can_be_switched_off(scene, monkeypatch, value, on):
+    monkeypatch.setenv("SYNAPSE_SHOT_FACTS", value)
+    assert (live.read() is not None) is on and scene.shown.asked == int(on)
