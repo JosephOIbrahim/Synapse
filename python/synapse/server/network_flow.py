@@ -230,12 +230,20 @@ def _editable_network(native, parent_path, doing):
     return parent
 
 
+def _wire_style(native, parent, name):
+    """Houdini's wire style of that name, or None in a build that lacks the call."""
+    if not hasattr(parent, "setConnectionDrawStyle"):
+        return None
+    return getattr(getattr(native, "nodeConnectionDrawStyle", None), name, None)
+
+
 def set_wires(native, parent_path, smooth) -> dict:
     """Draw every wire in the network smooth or straight. One undo group, or none
     when they already are."""
     parent = _editable_network(native, parent_path, "wire change")
-    styles = native.nodeConnectionDrawStyle
-    style = styles.Rounded if smooth else styles.Straight
+    style = _wire_style(native, parent, "Rounded" if smooth else "Straight")
+    if style is None:
+        raise SynapseUserError("this Houdini build can't set a network's wire style from here")
     if parent.connectionDrawStyle() == style:
         return {"status": "unchanged", "network": parent_path}
     with native.undos.group(UNDO_PREFIX + ("Smooth wires" if smooth else "Straight wires")):
@@ -279,8 +287,8 @@ def apply_flow(native, parent_path, node_paths, direction, *, compact=False, smo
     plan = {path: position_at(nodes[path], corner) for path, corner in plan.items()}
     moved = sorted(path for path, (x, y) in plan.items()
                    if abs(before[path][0] - x) > 1e-3 or abs(before[path][1] - y) > 1e-3)
-    rounded = native.nodeConnectionDrawStyle.Rounded
-    smoothed = smooth and parent.connectionDrawStyle() != rounded
+    rounded = _wire_style(native, parent, "Rounded") if smooth else None
+    smoothed = rounded is not None and parent.connectionDrawStyle() != rounded
     if not moved and not smoothed:
         return {"status": "unchanged", "moved": []}
     with native.undos.group(UNDO_PREFIX + ("Compact" if compact else direction.title())):

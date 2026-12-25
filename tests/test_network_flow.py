@@ -264,3 +264,14 @@ def test_owned_nodes_are_exactly_the_recorded_ones(scene):
     b.kind = "xform"                                 # or changed what it is
     del hou.nodes["/stage/c"]
     assert flow.owned_nodes(hou, "/stage") == []
+
+
+@pytest.mark.parametrize("smooth", [True, False])
+def test_a_build_without_wire_styles_still_gets_its_layout(scene, monkeypatch, smooth):
+    hou, chain = scene
+    monkeypatch.delattr(Hou, "nodeConnectionDrawStyle")
+    out = flow.apply_flow(hou, "/stage", paths(chain), "vertical", smooth=smooth)
+    assert out["status"] == "updated" and out["moved"] and out["smoothed"] is False
+    monkeypatch.delattr(Node, "setConnectionDrawStyle")
+    with pytest.raises(flow.SynapseUserError, match="wire style"):
+        flow.set_wires(hou, "/stage", smooth)
