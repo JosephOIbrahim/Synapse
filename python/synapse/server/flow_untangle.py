@@ -310,8 +310,9 @@ def untangled(order, connections, sizes, direction, *, spacing, margin, sideways
 
 def stepped(order, connections, sizes, *, spacing, margin):
     """{node: lower-left (x, y)}, left to right in steps, or None where a wire would run
-    back to the left. A node with several inputs sits below them all, the last input
-    highest and furthest right.
+    back to the left. A node with several inputs sits a full row below them all, the last
+    input highest and furthest right. Any less, and Houdini takes the lowest wire down, up
+    and down again, across the wires above it.
 
     For tiles with inputs on top and outputs below: each wire drops clear of the inputs
     under it, where a plain column of inputs sends it behind them."""
@@ -340,8 +341,8 @@ def stepped(order, connections, sizes, *, spacing, margin):
         if block:
             fed = {p: block[p] for p in parents[node] if p in block}
             x = max(right(fed) + margin[0], max(at[0] for at in fed.values()) + spacing[1])
-            y = (block[free[0]][1] if len(parents[node]) == 1 else
-                 low(block) - margin[1] - sizes[node][1])
+            y = (block[free[0]][1] - sizes[node][1] if len(parents[node]) == 1 else
+                 low(block) - max(spacing[0], sizes[node][1] + margin[1]))
             block[node] = (x, y)
         else:
             block[node] = (0.0, 0.0)
@@ -453,15 +454,18 @@ def least_tangled(today, order, connections, sizes, direction, *, spacing, margi
                          sideways=sideways, late=late, last_input_first=other)
                for other in ((False, True) if direction == "horizontal" else (False,))
                for late in (True, False)]
+    steps = None
     if direction == "horizontal" and not sideways:
-        layouts.append(stepped(order, connections, sizes, spacing=spacing, margin=margin))
+        steps = stepped(order, connections, sizes, spacing=spacing, margin=margin)
+        layouts.append(steps)
+    in_steps = False
     layouts = sorted(filter(None, layouts), key=lambda c: cost(c, sizes, connections, sideways))
-    for found in layouts:
-        found, now = _nudged(found, sizes, connections, direction, gap, sideways, tries)
+    for layout in layouts:
+        found, now = _nudged(layout, sizes, connections, direction, gap, sideways, tries)
         if now < least:
-            best, least = found, now
+            best, least, in_steps = found, now, layout is steps
         if not least:
             break
-    if best is today:
-        return today
+    if best is today or in_steps:       # straightening would lift a merge back up to its inputs
+        return best
     return _straightened(best, least, sizes, connections, direction, gap, sideways, tries)

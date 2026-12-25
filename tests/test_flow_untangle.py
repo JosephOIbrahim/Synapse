@@ -87,6 +87,15 @@ def test_a_merge_with_many_inputs_has_no_crossing_left(direction):
                   sizes, connections) == (0, 0)
 
 
+def test_a_merge_laid_out_left_to_right_sits_a_full_row_below_its_inputs():
+    # Houdini 22.0.508 took the lowest wire down, up and down again when the merge was level with it.
+    connections = wires(MERGE)
+    sizes = tiles(connections)
+    after = flow.plan_flow(list(sizes), connections, "horizontal", sizes=sizes)
+    inputs = [after[e["from"]][1] for e in connections if e["to"] == "all"]
+    assert after["all"][1] + sizes["all"][1] <= min(inputs) - 0.9
+
+
 @BOTH
 @pytest.mark.parametrize("seed", range(6))
 def test_any_graph_is_never_more_tangled_than_the_plain_layout(seed, direction, monkeypatch):
