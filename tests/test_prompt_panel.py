@@ -279,13 +279,28 @@ def test_cancel_stops_the_one_render_and_says_when_there_is_none(panel, farm):
     assert ran(farm)[-1] == "cancel" and "cancelled" in panel.said[-1].lower()
 
 
+def test_is_the_cache_up_to_date_is_answered_without_the_model(panel, monkeypatch):
+    from dataclasses import replace
+    from synapse.sims import cache_control
+    asked = []
+    monkeypatch.setattr(cache_control, "check_each", lambda nodes: asked.append(nodes) or {"says": "/obj/a/fc: Up to date."})
+    panel.world = replace(panel.world, caches=("/obj/a/fc", "/obj/b/fc"))
+    assert panel._send("is the cache up to date?") is True
+    assert asked == [("/obj/a/fc", "/obj/b/fc")] and panel.said[-1] == "/obj/a/fc: Up to date."
+    panel.world = replace(panel.world, read=False)
+    panel._send("is the cache up to date?")
+    assert "did not read the whole scene" in panel.said[-1]
+    panel._send("why is the cache out of date?")
+    assert len(asked) == 2 and NO_MODEL in panel.said
+
+
 # -- every action has somewhere to go --------------------------------------------------------
 
 def test_every_action_is_wired(panel):
     from synapse.panel import prompt_drive
     from synapse.prompts.actions import ACTIONS
     elsewhere = {"scene_report", "spatial_read", "local_only", "pick_model", "repair_shader", "build_hda",
-                 "cache_start", "cache_stop", "cache_mode", "cache_status",
+                 "cache_start", "cache_stop", "cache_mode", "cache_status", "cache_check",
                  "render", "render_start", "render_cancel", "render_status",
                  "network_find", "network_save", "network_insert", "held_edit", "sight_on", "subnet", "sim_setup"}
     recipes = {a.id for a in ACTIONS.values() if a.recipe}

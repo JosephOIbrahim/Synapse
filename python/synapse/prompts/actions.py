@@ -51,6 +51,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("open_updates", "Updates", LOOK),
     Action("restore_session", "Previous conversation", LOOK),
     Action("cache_status", "Cache progress", LOOK, ("node",)),
+    Action("cache_check", "Cache up to date", LOOK, ("nodes", "partly"), ("nodes",)),
     Action("build_hda", "Digital asset", CONSENT, ("name", "description")),
     Action("cache_start", "Write a cache", CONSENT, ("node",), ("node",)),
     Action("cache_stop", "Stop a cache", CONSENT, ("node",), ("node",)),
