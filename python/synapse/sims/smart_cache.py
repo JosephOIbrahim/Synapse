@@ -22,6 +22,7 @@ No Qt. ``hou`` is passed in; tests use a stand-in.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -108,6 +109,72 @@ def _keys(parm) -> Optional[List[Tuple[float, str]]]:
     return sorted(out)
 
 
+UNREAD = "unread"                     # key of the marker for a value the fingerprint can't read
+
+
+def _unread(what: str) -> Dict[str, str]:
+    return {UNREAD: what}
+
+
+def is_unread(value: Any) -> bool:
+    return isinstance(value, dict) and set(value) == {UNREAD}
+
+
+def _jsonable(value: Any, depth: int = 0) -> Any:
+    """``value`` as plain JSON data that changes whenever its content changes.
+
+    Houdini's parm.eval() can return more than numbers and strings: a hou.Ramp for a ramp
+    parameter, a dict or a hou.Geometry for a data parameter, enum values inside those. Each
+    is read by its content. Anything not understood comes back as an unread marker, which
+    the fingerprint lists as blind, so it can never look like "nothing changed".
+    """
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if depth > 8:
+        return _unread("nested too deep")
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v, depth + 1) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v, depth + 1) for k, v in sorted(value.items(), key=lambda kv: str(kv[0]))}
+    if isinstance(value, (bytes, bytearray)):
+        return {"sha256": hashlib.sha256(bytes(value)).hexdigest()}
+    kind = type(value).__name__
+    if all(callable(getattr(value, n, None)) for n in ("basis", "keys", "values")):   # hou.Ramp
+        try:
+            color = getattr(value, "isColor", None)
+            return {"ramp": {"basis": [str(b) for b in value.basis()],
+                             "keys": [float(k) for k in value.keys()],
+                             "values": _jsonable(list(value.values()), depth + 1),
+                             "color": bool(color()) if callable(color) else None,
+                             "color_type": _color_type(value)}}
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("smart_cache: ramp unread", exc_info=True)
+            return _unread(f"{kind} ({type(exc).__name__})")
+    data = getattr(value, "data", None)
+    if callable(data) and callable(getattr(value, "points", None)):                  # hou.Geometry
+        try:
+            return {"geometry_sha256": hashlib.sha256(bytes(data())).hexdigest()}
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("smart_cache: geometry unread", exc_info=True)
+            return _unread(f"{kind} ({type(exc).__name__})")
+    name = getattr(value, "name", None)
+    if kind == "EnumValue" and callable(name):                                     # hou enums
+        try:
+            return {"enum": str(value)}
+        except Exception:  # noqa: BLE001
+            _log.debug("smart_cache: enum unread", exc_info=True)
+    return _unread(kind)
+
+
+def _color_type(ramp) -> Optional[str]:
+    fn = getattr(ramp, "colorType", None)
+    try:
+        return str(fn()) if callable(fn) else None
+    except Exception:  # noqa: BLE001 -- a float ramp has no colour space
+        _log.debug("smart_cache: ramp colour type unread", exc_info=True)
+        return None
+
+
 def _raw(parm) -> Any:
     """The parameter as written, never evaluated through an expression."""
     keys = _keys(parm)
@@ -116,14 +183,13 @@ def _raw(parm) -> Any:
     try:
         return parm.unexpandedString()
     except Exception:  # noqa: BLE001 -- not a string parm
-        _log.debug("smart_cache: skipped at line 96", exc_info=True)
-        pass
+        _log.debug("smart_cache: not a string parm", exc_info=True)
     try:
         value = parm.eval()
     except Exception as exc:  # noqa: BLE001
-        _log.debug("smart_cache: skipped at line 100", exc_info=True)
-        return f"<unread {type(exc).__name__}>"
-    return list(value) if isinstance(value, tuple) else value
+        _log.debug("smart_cache: parm unread", exc_info=True)
+        return _unread(type(exc).__name__)
+    return _jsonable(value)
 
 
 def _env(text: str, hou) -> Dict[str, str]:
@@ -286,6 +352,9 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             name = parm.name()
             raw = _raw(parm)
             parms[name] = raw
+            if is_unread(raw):
+                blind.append({"path": path, "why": f"its {name} could not be read "
+                                                   f"({raw[UNREAD]})"})
             text = raw if isinstance(raw, str) else json.dumps(raw)
             env.update(_env(text, hou))
             if isinstance(raw, str) and name.lower() in _CODE_PARMS and _OUTSIDE.search(raw):
@@ -345,7 +414,10 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
     for name in ("f", "trange", "substeps", "timedependent", "filetype", "cachesim", "initsim"):
         p = cache_node.parm(name) or cache_node.parmTuple(name)
         if p is not None:
-            own[name] = _raw(p) if hasattr(p, "keyframes") else list(p.eval())
+            own[name] = _raw(p) if hasattr(p, "keyframes") else _jsonable(list(p.eval()))
+            if is_unread(own[name]):
+                blind.append({"path": cache_node.path(),
+                              "why": f"its own {name} could not be read ({own[name][UNREAD]})"})
     build = ""
     try:
         build = hou.applicationVersionString()
@@ -559,7 +631,13 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
     written = sum(m["bytes"] for m in done)
     # Low ends: the cheapest steady frame for every frame left. Start-up and warm-up frames
     # (slow, and the first file often small) are left out of the rates.
-    out["time_low"] = elapsed + rates[0] * len(remaining)
+    # One steady frame can't show that warm-up is over: the PC's pre-cook ran 4.2, 1.1 and
+    # 0.1 s while the same scene's later frames ran 0.03 to 0.05 s. Then the rest is priced
+    # at that frame over WARMUP_FACTOR, the most a frame past warm-up can still be falling by
+    # under the warm-up rule. A guess at the size of the fall, kept on the low side.
+    rate = rates[0] if len(steady) >= 2 else rates[0] / WARMUP_FACTOR
+    out["time_low"] = elapsed + rate * len(remaining)
+    out["low_rate_halved"] = len(steady) < 2
     out["disk_low"] = written + min(m["bytes"] for m in steady) * len(remaining)
     out["disk_written"] = written
     out["disk_high"] = None
@@ -607,11 +685,16 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
 
 
 def _steady(measured: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
-    """The measured frames past start-up and warm-up: the first frame, and any leading frame
+    """The measured frames past start-up and warm-up: everything up to the last frame that is
     more than twice as slow as the slowest frame after it."""
     ms = [m for m in measured if not m.get("startup")]
-    while len(ms) > 1 and ms[0]["seconds"] > WARMUP_FACTOR * max(m["seconds"] for m in ms[1:]):
-        ms = ms[1:]
+    # The last frame that is more than twice as slow as every frame after it ends warm-up,
+    # wherever it sits: on 22.0.508 CPU OpenCL a live run went 1.24, 12.9, then 0.03 s.
+    cut = 0
+    for i in range(len(ms) - 1):
+        if ms[i]["seconds"] > WARMUP_FACTOR * max(m["seconds"] for m in ms[i + 1:]):
+            cut = i + 1
+    ms = ms[cut:]
     return ms or list(measured)
 
 
@@ -680,7 +763,18 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                             f"how they were made, so it can't tell whether they match."}
         return {"state": "not_cached", "reasons": [], "says": "Not cached yet."}
     rec = records[-1]
-    now = fingerprint(node, hou, frames)
+    if (rec.get("fingerprint") or {}).get("unread"):
+        return {"state": "cant_tell", "reasons": [rec["fingerprint"]["unread"]],
+                "says": "Can't tell whether it is up to date: when this cache was made, SYNAPSE "
+                        f"could not read the nodes above it ({rec['fingerprint']['unread']})."}
+    try:
+        now = fingerprint(node, hou, frames)
+    except Exception as exc:  # noqa: BLE001 -- never "up to date" on a scene it couldn't read
+        _log.debug("smart_cache: upstream unread", exc_info=True)
+        why = f"{type(exc).__name__}: {str(exc)[:160]}"
+        return {"state": "cant_tell", "reasons": [why],
+                "says": f"Can't tell whether it is up to date: SYNAPSE could not read the nodes "
+                        f"above it ({why})."}
     diff = compare(rec["fingerprint"], now)
     stamps = rec.get("files") or {}
     span = [f for f in frames if rec["frames"][0] <= f <= rec["frames"][1]] \

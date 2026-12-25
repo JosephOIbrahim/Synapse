@@ -884,3 +884,25 @@ def test_a_cache_left_behind_by_a_save_under_a_new_name_is_found(smart):
     out = C.check(PATH, hou_module=hou)
     assert out["state"] == "moved" and "shot.fall_cache" in out["says"], out["says"]
     assert "Nothing was changed" in out["says"]
+
+
+def test_a_precook_that_cannot_read_upstream_says_so_and_is_never_reused(smart, monkeypatch):
+    """Found on 22.0.508: the read failed, the pre-cook logged it and carried on in silence."""
+    hou, cache, _up = smart
+    from synapse.sims import smart_cache as S
+
+    def boom(*a, **k):
+        raise TypeError("Object of type Ramp is not JSON serializable")
+    real = S.fingerprint
+    monkeypatch.setattr(S, "fingerprint", boom)
+    C.precook(PATH, hou_module=hou)
+    out = C.precook(PATH, confirmed=True, hou_module=hou)
+    assert out["state"] == "running" and out["upstream_read"] is False
+    assert "could not read the nodes above it" in out["says"] and "TypeError" in out["says"]
+    _precook_done(hou)
+    rec = json.loads(cache.data["synapse_cache_records"])[-1]
+    assert rec["kind"] == "precook" and "TypeError" in rec["fingerprint"]["unread"]
+    monkeypatch.setattr(S, "fingerprint", real)
+    q = C.start(PATH, hou_module=hou)
+    assert q.get("first") != 4                   # the pre-cook's frames are not trusted
+    assert C.check(PATH, hou_module=hou)["state"] != "up_to_date"
