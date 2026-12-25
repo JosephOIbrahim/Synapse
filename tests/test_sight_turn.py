@@ -94,7 +94,7 @@ def test_a_change_is_seen_named_and_said():
     note, seen = play(viewer, sleeps=sleeps)
     assert note.status == CHANGED and note.lines == (
         "In the viewport, not a render: brighter on /World/chair, left of the picture (12% of it). "
-        "No other visible change.",)
+        "No other clear change, specks aside.",)
     assert [c[1] for c in viewer.log if c[0] == "take"] == ["before1", "before2", "after1", "after2"]
     assert [c[2] for c in viewer.log if c[0] == "take"] == [None, VIEW, VIEW, VIEW]
     assert sleeps == [turn.PAIR_WAIT] * 2

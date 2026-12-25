@@ -68,7 +68,7 @@ def _changed(finding, lead, also, now_only, limit, stops=False) -> tuple:
     if left:
         lines.append("%s: %d smaller area%s." % (also, left, "s"[:left != 1]))
     elif len(shown) == 1:
-        lines[0] += " No other visible change."
+        lines[0] += " No other clear change, specks aside."
     return tuple(lines)
 
 

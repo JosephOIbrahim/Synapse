@@ -179,3 +179,75 @@ def test_17_a_mesh_with_its_own_material_and_a_dead_one_on_a_part():
 
 def test_18_frames_that_all_differ_to_the_end_still_read_from_the_first_on():
     assert "from frame 3 on: 3 of 5" in run((1, UNCHANGED), (2, UNCHANGED), (3, CHANGED), (4, CHANGED), (5, CHANGED))
+
+
+def copies(s, kind):
+    made = UsdGeom.PointInstancer.Define(s.stage, "/set/scatter")
+    made.CreatePrototypesRel().SetTargets([kind])
+    made.CreateProtoIndicesAttr([0])
+    made.CreatePositionsAttr([(0, 0, 0)])
+    return made
+
+
+def test_19_product_resolution_overrides_when_the_camera_is_on_the_settings():
+    s = fresh()
+    s.box("/set/lamp", x=1.5, size=.4)
+    st = UsdRender.Settings.Define(s.stage, "/Render/s")
+    st.CreateCameraRel().SetTargets(["/cam/main"])
+    st.CreateResolutionAttr(Gf.Vec2i(1000, 1000))
+    UsdRender.Product.Define(s.stage, "/Render/p").CreateResolutionAttr(Gf.Vec2i(2400, 1000))
+    st.CreateProductsRel().SetTargets(["/Render/p"])
+    assert 'Out of view: "lamp"' not in said(s)[0]
+
+
+def test_20_spare_prototype_of_a_nested_instancer():
+    s = fresh()
+    base = "/set/scatter/protos/clump"
+    UsdGeom.Xform.Define(s.stage, base)
+    inner = UsdGeom.PointInstancer.Define(s.stage, base + "/inner")
+    s.box(base + "/inner/p/used", size=.3)
+    s.box(base + "/inner/p/spare", size=.3, material=False)
+    inner.CreatePrototypesRel().SetTargets([base + "/inner/p/used", base + "/inner/p/spare"])
+    inner.CreateProtoIndicesAttr([0])
+    inner.CreatePositionsAttr([(0, 0, 0)])
+    copies(s, base)
+    assert "some parts only" not in said(s)[0]
+
+
+def test_21_hidden_part_inside_a_prototype():
+    s = fresh()
+    s.box("/set/scatter/protos/c/body", size=.3)
+    s.box("/set/scatter/protos/c/cage", size=.3, material=False).MakeInvisible()
+    copies(s, "/set/scatter/protos/c")
+    assert "some parts only" not in said(s)[0]
+
+
+def test_22_mesh_binding_that_no_face_uses():
+    s = fresh()
+    table = s.box("/set/table", material=False)
+    s.bind(table, UsdShade.Material.Define(s.stage, "/mat/empty"))
+    for name, faces in (("top", [0, 1, 2]), ("legs", [3, 4, 5])):
+        s.bind(UsdShade.MaterialBindingAPI.Apply(table.GetPrim()).CreateMaterialBindSubset(name, faces))
+    assert "does not work" not in said(s)[0]
+
+
+def test_23_render_proxy_pair_without_a_kind():
+    s = fresh()
+    UsdGeom.Xform.Define(s.stage, "/set/chair")
+    s.box("/set/chair/render", size=.5).CreatePurposeAttr("render")
+    s.box("/set/chair/proxy", size=.5).CreatePurposeAttr("proxy")
+    assert "Not the real asset" not in said(s)[0]
+
+
+def test_24_a_proxy_with_nothing_real_beside_it_is_still_told():
+    s = Scene()
+    UsdGeom.Xform.Define(s.stage, "/set/chair")
+    s.box("/set/chair/proxy", size=.5).CreatePurposeAttr("proxy")
+    assert "(only a proxy)" in said(s)[0]
+
+
+def test_25_a_scatter_with_every_copy_hidden_is_not_an_object():
+    s = Scene()
+    s.box("/set/scatter/kinds/one", size=.3)
+    copies(s, "/set/scatter/kinds/one").CreateInvisibleIdsAttr([0])
+    assert said(s)[0].startswith("1 object, with a material.")

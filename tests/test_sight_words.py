@@ -27,15 +27,15 @@ def changed(*regions, more=0, **extra):
 @pytest.mark.parametrize("finding, options, expected", [
     (changed(region(name="/World/chair")), {},
      "In the viewport, not a render: brighter on /World/chair, left of the picture (12% of it). "
-     "No other visible change."),
+     "No other clear change, specks aside."),
     (changed(region("darker", .004, TOP_RIGHT)), {},
-     "In the viewport, not a render: darker, top right of the picture (under 1% of it). No other visible change."),
+     "In the viewport, not a render: darker, top right of the picture (under 1% of it). No other clear change, specks aside."),
     (changed(region("color", .3, MIDDLE, "/World/lamp")), {"now_only": True},
      "In the viewport, not a render: a different color where /World/lamp is visible now, "
-     "middle of the picture (30% of it). No other visible change."),
+     "middle of the picture (30% of it). No other clear change, specks aside."),
     (changed(region("shape", name="/World/crate")), {},
      "In the viewport, not a render: a different shape or position where /World/crate is visible now, "
-     "left of the picture (12% of it). No other visible change."),
+     "left of the picture (12% of it). No other clear change, specks aside."),
     (changed(region("darker", .97), whole_picture=True), {},
      "In the viewport, not a render: the whole picture is darker (97% of it)."),
     (changed(region("darker", .6), region("color", .3), whole_picture=True), {},
@@ -77,7 +77,7 @@ def test_stops_are_for_renders_only():
     assert "stop" not in viewport_lines(finding)[0]
     assert render_lines(finding, "beauty.0001.exr from 2:32 PM") == (
         "In the render, compared with beauty.0001.exr from 2:32 PM: brighter by about 0.5 stops, "
-        "left of the picture (12% of it). No other visible change. Compared on the GPU.",)
+        "left of the picture (12% of it). No other clear change, specks aside. Compared on the GPU.",)
 
 
 @pytest.mark.parametrize("stops, says", [(-1.0, "by about 1 stop,"), (.03, "by under 0.1 stops"),

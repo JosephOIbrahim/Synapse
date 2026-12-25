@@ -176,16 +176,19 @@ class _Reader:
     def shot(self, camera, start) -> Shot:
         objects, lights, cameras, stand_ins, render_camera = self.walk()
         render_camera, aspect, policy = render_camera
+        from pxr import UsdGeom
         camera = camera or render_camera or (cameras[0] if len(cameras) == 1 else "")
         lens, lost = None, ""
         if camera:
-            from pxr import UsdGeom
             prim = self.stage.GetPrimAtPath(camera)
             if prim and prim.IsActive() and prim.IsA(UsdGeom.Camera):
                 # What is rendered is not the lens's own shape when the picture's is another.
                 lens = _lens(prim, self.when, *((aspect, policy) if camera == render_camera else (0.0, "")))
             else:
                 camera, lost = "", camera
+        # An instancer without a copy that shows holds nothing, as a hidden object does.
+        objects = [o for o in objects if o.boxed or any(
+            not p.prim.IsA(UsdGeom.PointInstancer) or self.used(p.prim) for p in o.parts)]
         materials = self.materials(objects)
         for thing in objects:
             self.tick()
@@ -201,7 +204,7 @@ class _Reader:
         tokens = UsdGeom.Tokens
         live = Usd.PrimIsActive & Usd.PrimIsDefined & ~Usd.PrimIsAbstract
         objects, lights, cameras, stand_ins = {}, [], [], []
-        proxies, settings, skeleton = {}, [], None
+        proxies, real, settings, skeleton = {}, [], [], None
         walk = iter(Usd.PrimRange.Stage(self.stage, Usd.TraverseInstanceProxies(live)))
         for count, prim in enumerate(walk):
             if not count % 256:
@@ -249,11 +252,18 @@ class _Reader:
             root = self.owner(prim)
             path = str(root.GetPath())
             if purpose == tokens.proxy:
-                proxies[path] = None
+                top = prim                 # as high as it is still the proxy
+                while UsdGeom.Imageable(top.GetParent()) and UsdGeom.Imageable(top.GetParent()).ComputePurpose() == purpose:
+                    top = top.GetParent()
+                proxies.setdefault(path, top.GetPath().GetParentPath())
                 continue
+            if purpose == tokens.render:
+                real.append(prim.GetPath())
             objects.setdefault(path, _Object(path, root)).parts.append(
                 _Part(prim, posed=skeleton is not None and prim.GetPath().HasPrefix(skeleton)))
-        stand_ins += [(path, PROXY) for path in proxies if path not in objects]
+        # What renders often stands beside its proxy, under a parent that says nothing of it.
+        stand_ins += [(path, PROXY) for path, place in proxies.items() if path not in objects and not (
+            place.pathElementCount and any(r.HasPrefix(place) for r in real))]
         return list(objects.values()), lights, cameras, stand_ins, self.render_camera(settings)
 
     def cameras_in(self, prim) -> list:
@@ -279,7 +289,9 @@ class _Reader:
             for owner in [UsdRender.Product(p) for p in products if p] + [made]:    # a product has the last word
                 named = owner.GetCameraRel().GetForwardedTargets()
                 if named:
-                    return (str(named[0]), *self.picture(owner, made))
+                    # The camera may be on the settings and the size on what they render.
+                    renders = [owner] if owner is not made else [UsdRender.Product(p) for p in products[:1] if p]
+                    return (str(named[0]), *self.picture(*renders, made))
         return "", 0.0, ""
 
     def picture(self, *owners) -> tuple:
@@ -371,14 +383,14 @@ class _Reader:
 
         subsets = UsdShade.MaterialBindingAPI(prim).GetMaterialBindSubsets() if prim.IsA("Mesh") else ()
         if subsets:
-            bound = [UsdShade.MaterialBindingAPI(s.GetPrim()).ComputeBoundMaterial(UsdShade.Tokens.full)[0] for s in subsets]
-            broken = next((a for a in (self.works(m) for m in bound if m) if a[0] == BROKEN), None)
-            if broken:
-                return broken
-            if not material and any(bound):
-                left = UsdGeom.Subset.GetUnassignedIndices(
-                    UsdGeom.Imageable(prim), "face", UsdShade.Tokens.materialBind, self.when)
-                return (BOUND, "") if all(bound) and not left else (SOME, "")
+            parts = [UsdShade.MaterialBindingAPI(p.GetPrim()).ComputeBoundMaterial(UsdShade.Tokens.full)[0] for p in subsets]
+            if any(parts):
+                if UsdGeom.Subset.GetUnassignedIndices(
+                        UsdGeom.Imageable(prim), "face", UsdShade.Tokens.materialBind, self.when):
+                    parts.append(material)         # the faces in no subset have the mesh's own
+                told = [self.works(m) for m in parts if m]
+                broken = next((a for a in told if a[0] == BROKEN), None)
+                return broken or ((BOUND, "") if len(told) == len(parts) else (SOME, ""))
         if material:
             return self.works(material)
         at = prim
@@ -398,29 +410,42 @@ class _Reader:
         return any(UsdShade.Utils.GetValueProducingAttributes(output, True) for output in material.GetOutputs()
                    if not output.GetBaseName().endswith("displacement"))
 
-    def prototypes(self, prim) -> list:
-        """The shapes of what is copied. A prototype no copy uses is not in the scene."""
-        from pxr import Usd, UsdGeom, UsdLux
+    def used(self, prim) -> list:
+        """The prototypes of an instancer that some shown copy uses."""
+        from pxr import UsdGeom
 
         copies = UsdGeom.PointInstancer(prim)
         kinds = copies.GetProtoIndicesAttr().Get(self.when) or ()
         shown = copies.ComputeMaskAtTime(self.when)        # empty when every copy shows
-        used = {k for i, k in enumerate(kinds) if not shown or shown[i]}
-        roots = [self.stage.GetPrimAtPath(path)
-                 for i, path in enumerate(copies.GetPrototypesRel().GetForwardedTargets()) if i in used]
-        self.copied_lights = self.copied_lights or any(
-            p.HasAPI(UsdLux.LightAPI) for root in roots if root for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies()))
-        return [p for root in roots if root for p in self.shapes(root)]
+        kinds = {k for i, k in enumerate(kinds) if not shown or shown[i]}
+        roots = [self.stage.GetPrimAtPath(path) for path in copies.GetPrototypesRel().GetForwardedTargets()]
+        return [root for i, root in enumerate(roots) if root and i in kinds]
 
-    @staticmethod
-    def shapes(root, seen=False) -> list:
-        """What renders at or below ``root``. ``seen`` leaves out what is hidden; prototypes
-        are often hidden where they stand."""
-        from pxr import Usd, UsdGeom
+    def prototypes(self, prim) -> list:
+        """The shapes of what is copied."""
+        return [p for root in self.used(prim) for p in self.shapes(root)]
 
-        return [p for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies())
-                if p.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(p).ComputePurpose() in ("default", "render")
-                and not (seen and UsdGeom.Imageable(p).ComputeVisibility() == UsdGeom.Tokens.invisible)]
+    def shapes(self, root, seen=False) -> list:
+        """What renders at or below ``root``. ``seen`` says that ``root`` has to show where
+        it stands; a prototype is often hidden there, and only what is hidden in it counts."""
+        from pxr import Usd, UsdGeom, UsdLux
+
+        tokens, found = UsdGeom.Tokens, []
+        if seen and UsdGeom.Imageable(root) and UsdGeom.Imageable(root).ComputeVisibility(self.when) == tokens.invisible:
+            return found
+        walk = iter(Usd.PrimRange(root, Usd.TraverseInstanceProxies()))
+        for p in walk:
+            hidden = p.GetAttribute("visibility")
+            if p != root and hidden and hidden.Get(self.when) == tokens.invisible:
+                walk.PruneChildren()
+            elif p.IsA(UsdGeom.PointInstancer):
+                walk.PruneChildren()
+                found += self.prototypes(p)
+            elif not seen and p.HasAPI(UsdLux.LightAPI):
+                self.copied_lights = True
+            elif p.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(p).ComputePurpose() in ("default", "render"):
+                found.append(p)
+        return found
 
     # -- where things are
 

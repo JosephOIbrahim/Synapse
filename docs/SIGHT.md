@@ -2,7 +2,7 @@
 
 The scene receipt says which nodes and parameters changed. Sight adds what that did to the picture:
 
-> In the viewport, not a render: brighter on /World/chair, left of the picture (12% of it). No other visible change.
+> In the viewport, not a render: brighter on /World/chair, left of the picture (12% of it). No other clear change, specks aside.
 
 and, just as useful, "No visible change in this view", when a prompt edited something that does not show.
 
@@ -97,7 +97,10 @@ stands under the turn's count of changes. The model is not told.
 It is not read while Houdini is on manual update, or when the displayed node has an
 error. Reading the facts stops after 2 seconds and then says it could not tell. Asking
 Houdini for the stage can make it cook, and that has no limit, but it counts: after two
-reads over a second in all, it stops for the session. Whether one object hides another is not looked at.
+reads over a second in all, it stops for the session. Whether one object hides another is
+not looked at, nor are a camera's extra clipping planes, or lights inside copied objects.
+A mesh that is smoothed at render is looked at as it is before smoothing, which is a
+little larger.
 
 ## A run of frames
 
