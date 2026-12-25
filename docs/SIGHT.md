@@ -89,7 +89,8 @@ writes it.
 - What the camera sees, what is out of view, what clipping cuts, and what it removes whole.
 - Where each light points, and which face away from every object.
 - Object names are in quotes, because an object can be called "nothing".
-- What is shown by a stand-in: a box, a proxy, or a payload that is not loaded. All of them count as objects; the line also says how many could be checked.
+- What is shown by a stand-in: a box, a proxy, or a payload that is not loaded. All of them count as objects; the line also says how many could be checked. A proxy with the real shape beside it is not a stand-in: one made for renders, or one that fills about the same space.
+- While a payload is not loaded, "no camera" and "no light" are said only of what is loaded.
 
 These are facts, not faults: an object out of view may be meant. One short line of it
 stands under the turn's count of changes. The model is not told.
