@@ -158,7 +158,10 @@ def main():
         summary = {"upstream": len(row["upstream"]), "blind": len(row["blind"]),
                    "vs_fresh_load": len(row["vs_fresh_load"])}
         # The sim's own object must not be upstream: moving it doesn't move the pile (run 5).
-        own = [u for u in row["upstream"] if u[1] == nodes["container"]]
+        # One exception: the probe's own Object Merge set to Into This Object really does
+        # take the object's transform, under a ">x" key of that merge.
+        own = [u for u in row["upstream"] if u[1] == nodes["container"]
+               and not (nodes.get("merge_key") and u[0].startswith(nodes["merge_key"] + ">x"))]
         if own:
             it.failed(dict(summary, own_object_upstream=own))
         else:
@@ -239,6 +242,10 @@ def main():
         mg.setInput(0, feed)
         mg.setInput(1, om)
         cache.setInput(0, mg)
+        nodes["merge_key"] = None
+        fp_merge = S.fingerprint(hou.node(nodes["cache"]), hou, frames)
+        nodes["merge_key"] = next((k for k, e in fp_merge["nodes"].items()
+                                   if e["path"] == om.path()), None)
         merged = read("merge added")
         mover.parm("tx").set(1.0)
         read("merged object moved", "smart_mover tx 1", base=merged)
@@ -247,6 +254,7 @@ def main():
         cache.setInput(0, feed)
         for n in (mg, om, mover, rig):
             n.destroy()
+        nodes["merge_key"] = None
         read("merge removed")
 
         # --- Save As under a new name
@@ -254,7 +262,10 @@ def main():
         read("Save As", "saved as renamed_states.hip")
         out = C.check(nodes["cache"])
         doc["check_after_save_as"] = {"state": out["state"], "says": out["says"]}
-        save("pass" if all(i.status == "pass" for i in items) else "fail")
+        ok = bool(items) and all(i.status == "pass" for i in items)
+        save("pass" if ok else "fail")
+        if not ok:
+            return 1
     except Exception:  # noqa: BLE001
         doc["error"] = traceback.format_exc()
         save()
