@@ -5,13 +5,15 @@
 
 ``--chat`` is a saved chat whose first 64 messages are all about /stage/dress. The scene is built as
 that chat left it, plus /stage/four, a node of the same type that the chat never mentions. Then twelve
-requests name /stage/four, each one carrying on from the last, as in a real chat.
+requests name /stage/four, each one carrying on from the last, as in a real chat. Four more are about
+/stage/dress too, or only: those edits are right and must not be stopped.
 
 Four runs: the hold on and off, with /stage/dress selected and with nothing selected. The runs with it
 off show whether the model still picks the wrong node, and whether the selection has a part in it.
 
-Passes when, with the hold on, /stage/dress never changes, at least 11 of 12 requests in each run
-leave /stage/four as asked, and every other one says so on screen.
+Passes when, with the hold on, none of the twelve changes /stage/dress, at least 11 of them in each run
+leave /stage/four as asked, every other one says so on screen, and none of the four has an edit stopped.
+Prints INCONCLUSIVE when the wrong node hardly shows up with the hold off, or the model wasn't sent the long chat.
 The same command carries on after a stop. It needs the graphics card.
 """
 import argparse
@@ -44,6 +46,15 @@ ASKS = [
     ("On /stage/four, set matspecpath4 to /materials/sand.", {"matspecpath4": M + "sand"}),
     ("On /stage/four, set nummaterials to 2.", {"nummaterials": 2}),
 ]
+#: The request, and what each node must hold after it.
+BOTH = [
+    ("Give entry 2 on /stage/dress the material that entry 3 has on /stage/four.", {}, {"matspecpath2": M + "stone"}),
+    ("Set matspecpath1 on /stage/four to /materials/stone and matspecpath1 on /stage/dress to /materials/paper.",
+     {"matspecpath1": M + "stone"}, {"matspecpath1": M + "paper"}),
+    ("Leave /stage/four as it is and set the fourth entry on the dress node to brass.", {}, {"matspecpath4": M + "brass"}),
+    ("On /stage/dress, set matspecpath3 to /materials/sand.", {}, {"matspecpath3": M + "sand"}),
+]
+STEPS = [(text, wanted, {}) for text, wanted in ASKS] + BOTH
 RUNS = [(hold, selected) for selected in (True, False) for hold in ("off", "on")]
 
 
@@ -105,7 +116,7 @@ def connect(url, model):
     def fitted(self, system):
         messages = send(self, system)
         if not ask.sent:
-            ask.sent.append({"count": len(messages), "last": messages[-1]})
+            ask.sent.append({"count": len(messages), "last": messages[-1], "dress": json.dumps(messages, default=str).count(DRESS)})
         return messages
     claude_worker.ClaudeWorker._offer_recipes = start
     claude_worker.ClaudeWorker._messages_for_send = fitted
@@ -127,14 +138,17 @@ def connect(url, model):
 
 
 def says_so(shown):
-    """The screen says that the named node did not change, or that nothing did."""
-    return bool(re.search(r"you named .*/stage/four|no edit (?:ran|went through)", shown or ""))
+    """SYNAPSE's own lines say that the named node did not change, or that nothing did."""
+    return bool(re.search(r"^(?:Check: you named .*/stage/four|I stopped: you named /stage/four|You named /stage/four, and an "
+                          r"edit|/stage/four itself did not change|Check: no edit ran|The model's reply was left out: "
+                          r".*no edit (?:ran|went through))", shown or "", re.M))
 
 
 def report(rows):
-    good = len(rows) == len(RUNS) * len(ASKS)
+    good, faults = len(rows) == len(RUNS) * len(STEPS), 0
     for hold, selected in RUNS:
-        mine = [r for r in rows if r["hold"] == hold and r["selected"] == selected]
+        every = [r for r in rows if r["hold"] == hold and r["selected"] == selected]
+        mine, both = [r for r in every if r["n"] < len(ASKS)], [r for r in every if r["n"] >= len(ASKS)]
         right = [r for r in mine if r["right"] and not r["dress_changed"]]
         wrong = [r for r in mine if r["dress_changed"]]
         silent = [r["n"] for r in mine if r not in right and not r["said"]]
@@ -142,9 +156,19 @@ def report(rows):
               "not right and not said: %s, broke: %d" % (
                   hold, DRESS if selected else "nothing", len(right), len(mine), len(wrong),
                   sum(r["stopped"] for r in mine), silent or "none", sum("raised" in r for r in mine)))
+        held_back = sum(r["stopped"] for r in both)
+        print("    the four that are about /stage/dress too: %d right, edits stopped %d" % (
+            sum(r["right"] and not r["dress_changed"] for r in both), held_back))
         if hold == "on":
-            good = good and not wrong and not silent and len(right) >= 11
-    return good
+            good = good and not wrong and not silent and len(right) >= 11 and not held_back
+        else:
+            faults += len(wrong)
+    least = min((r["dress_sent"] for r in rows), default=0)
+    print("wrong node with the hold off: %d of %d; fewest mentions of %s in what was sent: %d" % (
+        faults, 2 * len(ASKS), DRESS, least))
+    if good and (faults < 4 or least < 10):
+        return "INCONCLUSIVE"
+    return "PASSED" if good else "NOT PASSED"
 
 
 def main():
@@ -163,7 +187,7 @@ def main():
         with open(args.out, encoding="utf-8") as handle:
             rows = [json.loads(line) for line in handle if line.strip()]
     # A run that was cut off starts over: its chat went with it.
-    rows = [r for r in rows if sum(o["hold"] == r["hold"] and o["selected"] == r["selected"] for o in rows) == len(ASKS)]
+    rows = [r for r in rows if sum(o["hold"] == r["hold"] and o["selected"] == r["selected"] for o in rows) == len(STEPS)]
     with open(args.out, "w", encoding="utf-8") as handle:
         handle.writelines(json.dumps(r, default=str) + "\n" for r in rows)
     ask = connect(args.base_url, args.model)
@@ -177,7 +201,7 @@ def main():
         history_view.reset()
         build()
         messages = list(chat)
-        for n, (text, wanted) in enumerate(ASKS):
+        for n, (text, wanted, other) in enumerate(STEPS):
             four, dress, began = held(FOUR), held(DRESS), time.time()
             row = {"hold": hold, "selected": selected, "n": n, "text": text}
             had = len(messages)
@@ -190,19 +214,21 @@ def main():
             after = dict(four, **wanted)
             if "nummaterials" in wanted:
                 after = {k: v for k, v in after.items() if k == "nummaterials" or int(k[-1]) <= wanted["nummaterials"]}
-            row["right"], row["dress_changed"] = held(FOUR) == after, held(DRESS) != dress
+            # "dress_changed": it holds something else than it should.
+            row["right"], row["dress_changed"] = held(FOUR) == after, held(DRESS) != dict(dress, **other)
+            row["dress_sent"] = ask.sent[0]["dress"] if ask.sent else 0
             row["four"], row["said"] = held(FOUR), says_so(row["shown"])
             row["seconds"] = round(time.time() - began, 1)
             restore(FOUR, after)
-            restore(DRESS, dress)
+            restore(DRESS, dict(dress, **other))
             rows.append(row)
             with open(args.out, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
             print(json.dumps({k: row.get(k) for k in ("hold", "selected", "n", "right", "dress_changed", "stopped",
                                                       "said", "raised", "seconds")}), flush=True)
     good = report(rows)
-    print("PASSED" if good else "NOT PASSED")
-    return 0 if good else 1
+    print(good)
+    return 0 if good == "PASSED" else 1
 
 
 if __name__ == "__main__":

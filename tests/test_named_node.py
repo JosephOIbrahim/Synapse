@@ -106,7 +106,9 @@ def test_the_model_is_told_the_node_and_what_it_holds(scene):
     "/stage/four: set matspecpath2 to /materials/stone",
     "/stage/four should use stone on the table",
     "Set `/stage/four` matspecpath2 to stone",
-    "[Context: /stage/dress]\nOn /stage/four, set matspecpath2 to stone.",
+    "Set every entry on /stage/four to stone",
+    "Would you set matspecpath2 on /stage/four to stone and tell me when it is done?",
+    "On /stage/four, set nummaterials to 2 and its matspecpath2 to stone. Thanks!",
     "On /stage/four.matspecpath2 set stone",
     "Set /stage/four/matspecpath2 to stone",
 ])
@@ -131,9 +133,102 @@ def test_other_ways_to_name_it(scene, request_):
     ("On /stage/gone, set the exposure to 2.", "/stage/fill"),              # not in the scene
     ("On /stage/four, make the table brighter.", "/stage/key"),              # another kind of node
     ("Make the one node brighter.", "/stage/fill"),
+    ("Set exposure on /stage/key to 2 and reply, and the fill to 3.", "/stage/fill"),
+    ("Set exposure on /stage/key to 3 / kicker to 1.", "/stage/rim"),
+    ("Set exposure on /stage/key to 3 plus backlight to 1.", "/stage/rim"),
+    ("Set exposure on /stage/key to 3 (kicker 1).", "/stage/rim"),
+    ("Set exposure on /stage/key to 3 - kicker to 1.", "/stage/rim"),
+    ("Set exposure on /stage/key to 3 as well as kicker to 1.", "/stage/rim"),
+    ("Lower /stage/key so the window reads brighter.", "/stage/fill"),
+    ("Delete /stage/key now the softbox carries the shot.", "/stage/fill"),
+    ("Lower the ratio on /stage/key by raising ambient.", "/stage/fill"),
 ])
 def test_an_edit_that_may_be_meant_goes_through(scene, request_, node):
     assert named_node.stray(request_, "houdini_set_parm", one("exposure", 2, node)) is None
+
+
+#: Right edits, each on a node the request means without its path. From the reading of the
+#: finished code by someone who hadn't written it; the first rules held 36 of these back.
+MEANT = [
+    ("match the exposure of /stage/four on /stage/dress", "/stage/dress", "exposure"),
+    ("Set exposure on /stage/key_light to 5 and the fill light to 3", "/stage/fill_light", "exposure"),
+    ("Set /stage/key exposure to 3, and bring the rim light down to 1", "/stage/rimlight1", "exposure"),
+    ("Set /stage/light1 exposure to 4 and light 2 to 3", "/stage/light2", "exposure"),
+    ("Turn off /stage/key and bring the back light up to 4", "/stage/rimlight1", "exposure"),
+    ("Use /stage/four's settings on the main assign", "/stage/dress", "matspecpath2"),
+    ("Use /stage/key's exposure for the rim light", "/stage/rimlight1", "exposure"),
+    ("For /stage/four that's fine, but set entry 2 on the main assign to stone", "/stage/dress", "matspecpath2"),
+    ("Delete /stage/four and point the table at brass in the remaining assign", "/stage/dress", "matspecpath2"),
+    ("Set base on /stage/looks/brass/mtlxstandard_surface1 to 0.8 and bump roughness on the sand shader too", "/stage/looks/sand/mtlxstandard_surface1", "base"),
+    ("[Context: /stage/fill]\nSet exposure to 5 on this. /stage/key needs to be 2.", "/stage/fill", "exposure"),
+    ("[Context: /stage/fill_light]\nset this to exposure 5, and /stage/key should be 2", "/stage/fill_light", "exposure"),
+    ("[Context: /stage/dress]\nBypass /stage/four, then set entry 2 here to stone", "/stage/dress", "matspecpath2"),
+    ("Set /stage/cam_main focal length to 50 then tweak the turntable cam to 35", "/stage/cam_tt", "focalLength"),
+    ("Disable /stage/key so I can judge the bounce, then lower it a stop", "/stage/bounce", "exposure"),
+    ("Make /stage/key brighter, and the practical behind the car should follow", "/stage/light1", "exposure"),
+    ("/stage/key should be 4 stops. Fill at 2.", "/stage/fill_light", "exposure"),
+    ("/stage/key should be 4 stops. Fill at 2.", "/stage/fill", "exposure"),
+    ("Reset /stage/four, then redo the brass assignment on the hero assign", "/stage/assign_hero", "matspecpath1"),
+    ("Rename /stage/four to four_old and set the table to stone on the bg assign", "/stage/assign_bg", "matspecpath1"),
+    ("Move /obj/geo1 up 2 units and slide the hero geo left to make room", "/obj/hero_geo", "tx"),
+    ("Set tx on /obj/geo1/xform1 to 5, then zero out the second transform", "/obj/geo1/xform2", "tx"),
+    ("In /obj/geo1 set the height on mountain1 to 2", "/obj/geo1/mountain1", "height"),
+    ("Inside /stage/looks, set base on the brass surface to 0.5", "/stage/looks/brass/mtlxstandard_surface1", "base"),
+    ("Set /stage/key.exposure to 4", "/stage/key", "exposure"),
+    ("set /stage/key/exposure to 4", "/stage/key", "exposure"),
+    ("Make the rim match /stage/key", "/stage/rim", "exposure"),
+    ("copy exposure from /stage/key to the rim", "/stage/rimlight1", "exposure"),
+    ("Set the fill to half of /stage/key", "/stage/fill", "exposure"),
+    ("Set exposure on the fill node to 2, then knock the kicker down", "/stage/rimlight1", "exposure"),
+    ("On the key node set exposure 3. Same on its twin.", "/stage/key_light", "exposure"),
+    ("the key node should be 5 and the back one 2", "/stage/rimlight1", "exposure"),
+    ("ok /stage/four is good now, do the same on the first one", "/stage/dress", "matspecpath2"),
+    ("Now that /stage/four is fixed, set entry 2 to stone on the original", "/stage/dress", "matspecpath2"),
+    ("Leave /stage/four alone and set entry 2 to stone", "/stage/dress", "matspecpath2"),
+    ("Don't touch /stage/four, set entry 2 to stone", "/stage/dress", "matspecpath2"),
+    ("/stage/four is wrong, I meant the dress one. Set entry 2 to stone", "/stage/dress", "matspecpath2"),
+    ("Not /stage/four. Fix entry 2 on the one above it", "/stage/dress", "matspecpath2"),
+    ("Undo the change on /stage/four and make it on the main assign", "/stage/dress", "matspecpath2"),
+    ("Revert /stage/four and change the main assign instead", "/stage/dress", "matspecpath2"),
+    ("I meant dress when I said set /stage/four", "/stage/dress", "matspecpath2"),
+    ("Set exposure on /stage/key to 6, compensate on the fill light so the ratio stays", "/stage/fill_light", "exposure"),
+    ("Brighten /stage/key by a stop and dim its partner by the same", "/stage/fill_light", "exposure"),
+    ("Hide /stage/key, then set the light I was working on to 3", "/stage/light2", "exposure"),
+    ("Set /stage/xform_table tx to 2 and nudge the ball transform so it still sits on it", "/stage/xform_ball", "tx"),
+    ("Change /stage/key to 5600K, then fix the warm light by the window", "/stage/light1", "exposure"),
+    ("Turn /stage/key down, turn the set light up", "/stage/set", "exposure"),
+    ("Give /stage/key a blue tint and warm up the kicker", "/stage/rimlight1", "exposure"),
+    ("In /stage/four the table is fine. Change it in the shot assign", "/stage/assign_hero", "matspecpath1"),
+    ("Remove /stage/four from the chain and set the table in what's left", "/stage/dress", "matspecpath2"),
+    ("Swap the materials of /stage/four into the dress setup", "/stage/dress", "matspecpath2"),
+    ("Take exposure off /stage/key and put it on the rim light", "/stage/rimlight1", "exposure"),
+    ("Set /stage/key to 4, then key light 2 to match", "/stage/key_light", "exposure"),
+    ("/stage/four: set nummaterials to 2, and trim the big assign to 3", "/stage/dress", "nummaterials"),
+    ("Set matspecpath2 on /stage/four to stone and mirror that upstream", "/stage/dress", "matspecpath2"),
+    ("Fix /stage/four, entry 2 should be stone, and so should the main one's", "/stage/dress", "matspecpath2"),
+    ("set exposure of /stage/key to 2 & fill_light to 1", "/stage/fill_light", "exposure"),
+    ("Delete /stage/light2 and set light 1 to exposure 3", "/stage/light1", "exposure"),
+    ("Bypass /stage/key and crank the fill-light", "/stage/fill_light", "exposure"),
+    ("Set /stage/four entry 2 to stone, and while you're there the hero assign needs brass on entry 1", "/stage/assign_hero", "matspecpath1"),
+    ("Set intensity on /stage/key to 2 and then on the Fill Light to 1", "/stage/fill_light", "exposure"),
+    ("on /stage/key set exposure 3; rim: 1", "/stage/rimlight1", "exposure"),
+    ("In /stage/four the second entry needs stone. Then the same row in the assign after it.", "/stage/dress", "matspecpath2"),
+]
+
+
+@pytest.mark.parametrize("request_,node,parm", MEANT)
+def test_a_second_node_in_any_words_is_never_held(scene, request_, node, parm):
+    light, assign, surface, geo, xform = "Lop/light", "Lop/assignmaterial", "Vop/surface", "Object/geo", "Sop/xform"
+    for path, kind in {
+            "/stage/assign_hero": assign, "/stage/assign_bg": assign, "/stage/key_light": light, "/stage/fill_light": light,
+            "/stage/rimlight1": light, "/stage/light1": light, "/stage/light2": light, "/stage/bounce": light,
+            "/stage/set": light, "/stage/cam_main": "Lop/camera", "/stage/cam_tt": "Lop/camera",
+            "/stage/looks/brass/mtlxstandard_surface1": surface, "/stage/looks/sand/mtlxstandard_surface1": surface,
+            "/obj/geo1": geo, "/obj/hero_geo": geo, "/obj/geo1/xform1": xform, "/obj/geo1/xform2": xform,
+            "/obj/geo1/mountain1": "Sop/noise", "/stage/xform_table": "Lop/xform", "/stage/xform_ball": "Lop/xform"}.items():
+        scene[path] = Node(path, kind, exposure=1, tx=0, base=1, height=1)
+    assert named_node.stray(request_, "houdini_set_parm", one(parm, 1, node)) is None
+    assert "Check:" not in named_node.note(request_, [done(node)])
 
 
 def test_the_same_name_in_another_network_is_not_a_mention(scene):
@@ -162,9 +257,23 @@ def done(node, tool="houdini_set_parm", error=False, **result):
     return {"name": tool, "input": {"node": node, "parm": "a", "value": 1}, "is_error": error, "result": {"node": node, **result}}
 
 
-def test_the_line_names_both_nodes_whatever_the_reply_says():
+def test_the_line_names_both_nodes_whatever_the_reply_says(scene):
     assert named_node.note(TWELVE[4][0], [done(DRESS)]) == (
         "\n\nCheck: you named /stage/four, and this request did not change it. It changed /stage/dress.")
+
+
+@pytest.mark.parametrize("request_", [
+    "Put a stone material on the table in /stage/four",
+    "stone for entry 2 on /stage/four please",
+    "/stage/four entry 2 -> stone",
+    "Set entry 2 on /stage/four to stone?",
+    "Set entry 2 to stone. /stage/four",
+])
+def test_a_wording_that_is_never_held_still_gets_told_where_the_change_went(scene, request_):
+    assert named_node.stray(request_, "houdini_set_parm", one("matspecpath2", "x")) is None
+    assert named_node.note(request_, [done(DRESS)]) == (
+        "\n\n/stage/four itself did not change. This request changed /stage/dress.")
+    assert named_node.note(request_, [done("/stage/key")]) == ""         # another kind of node
 
 
 @pytest.mark.parametrize("request_,calls", [
@@ -176,8 +285,10 @@ def test_the_line_names_both_nodes_whatever_the_reply_says():
     (TWELVE[4][0], [done(DRESS, "houdini_execute_python")]),            # may have changed anything
     ("Make the rim match /stage/key.", [done("/stage/rim")]),
     ("What is on /stage/four?", [done(DRESS)]),
+    ("Leave /stage/four alone and set entry 2 to stone.", [done(DRESS)]),
+    ("Give /stage/dress what /stage/four has.", [done(DRESS)]),
 ])
-def test_no_line_when_the_named_node_changed_or_nothing_says_it_should(request_, calls):
+def test_no_line_when_the_named_node_changed_or_nothing_says_it_should(scene, request_, calls):
     assert named_node.note(request_, calls) == ""
 
 
@@ -203,8 +314,8 @@ def turn(scene, monkeypatch):
             step = next(steps)
             if isinstance(step, str):
                 return "end_turn", [{"type": "text", "text": step}]
-            return "tool_use", [{"type": "tool_use", "id": "c%d" % len(fake.requests), "name": "houdini_set_parm",
-                                 "input": step}]
+            return "tool_use", [{"type": "tool_use", "id": "c%d_%d" % (len(fake.requests), i), "name": "houdini_set_parm",
+                                 "input": given} for i, given in enumerate(step if isinstance(step, list) else [step])]
         fake = provider(script)
         shown = []
         worker = claude_worker.ClaudeWorker([{"role": "user", "content": request_}], tools=[], provider=fake)
@@ -231,6 +342,19 @@ def test_the_same_wrong_edit_twice_ends_the_turn_and_says_so(turn):
     assert "you named /stage/four, and I kept trying to change /stage/dress" in ran.shown
 
 
+def test_a_wrong_edit_after_the_right_one_is_stopped_too_and_the_ending_says_what_changed(turn):
+    request_, given = TWELVE[4]
+    ran = turn(request_, [given, dict(given, node=FOUR), given, "Done."])
+    assert ran.sent == [("houdini_set_parm", FOUR)]
+    assert "I changed /stage/four, and then stopped" in ran.shown and "If you meant /stage/dress, name it" in ran.shown
+
+
+def test_the_same_wrong_edit_twice_in_one_round_is_answered_before_it_ends_anything(turn):
+    request_, given = TWELVE[4]
+    ran = turn(request_, [[given, given], dict(given, node=FOUR), "Done."])
+    assert ran.sent == [("houdini_set_parm", FOUR)] and "I stopped" not in ran.shown
+
+
 def test_giving_up_after_a_stopped_edit_is_said(turn):
     request_, given = TWELVE[4]
     ran = turn(request_, [given, "Done. I set matspecpath3 to brass."])
@@ -241,8 +365,8 @@ def test_an_edit_of_another_kind_of_node_runs_and_is_named(turn):
     ran = turn("On /stage/four, make the table shinier.",
                [one("diffuseGain", 0, "/stage/looks/brass/surface"), "Done. The brass is shinier now."])
     assert ran.sent == [("houdini_set_parm", "/stage/looks/brass/surface")]
-    assert ran.shown.count("Check: you named /stage/four, and this request did not change it. "
-                           "It changed /stage/looks/brass/surface.") == 1
+    assert ran.shown.count("/stage/four itself did not change. This request changed /stage/looks/brass/surface.") == 1
+    assert "Check:" not in ran.shown        # it may well be what was asked for
 
 
 def test_a_stopped_edit_is_not_a_failed_one():

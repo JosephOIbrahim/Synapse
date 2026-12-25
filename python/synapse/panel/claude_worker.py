@@ -1415,7 +1415,7 @@ class ClaudeWorker(QThread):
                                   _ask("_check_claimed_entries", completed, _told),
                                   _ask("_starting_brightness", completed),
                                   _other,
-                                  _ask("_say_not_looked", completed, _told, bool(_other)),
+                                  _ask("_say_not_looked", completed, _told, "Check:" in (_other or "")),
                                   _ask("_say_no_render", completed),
                                   _values):
                         if _line:
@@ -1596,10 +1596,10 @@ class ClaudeWorker(QThread):
         astray = named_node.stray(self._asked(), tool_name, tool_input, self._made()) if _may_mutate(tool_name) else None
         if astray is not None:
             again = (tool_name, json.dumps(tool_input, sort_keys=True, default=str))
-            sent = self.__dict__.setdefault("_astray", [])
-            if again in sent:
-                self._astray_stop = named_node.stopped(astray)
-            sent.append(again)
+            sent, round_ = self.__dict__.setdefault("_astray", {}), len(self._messages)
+            if sent.setdefault(again, round_) != round_:        # it was told, and sent it again
+                self._astray_stop = named_node.stopped(
+                    astray, [e.get("node") for e in getattr(self, "_turn_edits", None) or ()])
             self._last_astray = astray
             said = named_node.refusal(astray)
             self.tool_status.emit(tool_name, "error", "Stopped an edit to %s: you named %s." % (
