@@ -2100,14 +2100,18 @@ class ClaudeWorker(QThread):
         says whether the named one is among them. Never raises."""
         try:
             from synapse.panel.claim_check import _changes_scene
-            from synapse.panel.named_node import _only_looked
+            from synapse.panel.named_node import _CHANGES_ANYTHING, _only_looked
             from synapse.panel.turn_check import _changed_node
             call = {"name": tool_name, "input": tool_input, "result": result}
             if (not _changes_scene(tool_name) or _only_looked(call)
                     or getattr(self, "_last_tool_noop", False)):
                 return
+            if any(part in tool_name for part in ("render", "report", "doctor")):
+                return                      # it names a node and leaves it as it was
             node = _changed_node(tool_name, tool_input or {}, result)
-            if node:
+            if not node and "create" in tool_name and isinstance(result, dict):
+                node = str(result.get("path") or "")
+            if node or any(part in tool_name for part in _CHANGES_ANYTHING):
                 self.__dict__.setdefault("_changed_nodes", []).append(node)
         except Exception:  # noqa: BLE001 -- bookkeeping only
             logger.debug("the changed node was not kept", exc_info=True)
