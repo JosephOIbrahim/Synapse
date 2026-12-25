@@ -35,10 +35,16 @@ class Node:
         return self._path
 
     def type(self):
-        return SimpleNamespace(nameWithCategory=lambda: self._kind)
+        return SimpleNamespace(nameWithCategory=lambda: self._kind, name=lambda: self._kind.split("/")[1])
 
     def parm(self, name):
         return Parm(self, name) if name in self.values else None
+
+    def childTypeCategory(self):
+        return "Sop" if self._kind.endswith(("geo", "library", "assignmaterial")) else None
+
+    def isLockedHDA(self):
+        return self._kind.endswith("assignmaterial")
 
 
 @pytest.fixture
@@ -51,7 +57,7 @@ def scene(monkeypatch):
         Node("/stage/rim", "Lop/light", exposure=0),
         Node("/stage/looks/brass/surface", "Vop/pxrsurface", diffuseGain=0),
         Node("/stage/looks/sand/surface", "Vop/pxrsurface", diffuseGain=1),
-        Node("/obj/four", "Object/geo"),
+        Node("/obj/four", "Object/geo"), Node("/stage/looks", "Lop/materiallibrary"),
     )}
 
     def parm(path):
@@ -323,7 +329,7 @@ def turn(scene, monkeypatch):
     monkeypatch.setattr(claude_worker, "is_tool_allowed_for_worker", lambda *a, **k: (True, ""))
     monkeypatch.setenv("SYNAPSE_RECIPES", "0")
 
-    def run(request_, steps):
+    def run(request_, steps, system="", window=None):
         steps = iter(steps)
 
         def script(kwargs):
@@ -334,10 +340,13 @@ def turn(scene, monkeypatch):
                                  "input": given} for i, given in enumerate(step if isinstance(step, list) else [step])]
         fake = provider(script)
         shown = []
-        worker = claude_worker.ClaudeWorker([{"role": "user", "content": request_}], tools=[], provider=fake)
+        fake.context_window = lambda *a, **k: window
+        worker = claude_worker.ClaudeWorker([{"role": "user", "content": request_}], tools=[], provider=fake,
+                                            system_prompt=system)
         worker.token_received.connect(shown.append)
         worker.run()
-        return SimpleNamespace(worker=worker, sent=sent, shown="".join(shown), asked=len(fake.requests))
+        return SimpleNamespace(worker=worker, sent=sent, shown="".join(shown), asked=len(fake.requests),
+                               requests=fake.requests)
     return run
 
 
@@ -394,3 +403,92 @@ def test_a_reply_that_owns_up_after_a_stopped_edit_gets_the_line(turn):
     request_, given = TWELVE[4]
     ran = turn(request_, [given, "I could not make that change."])
     assert ran.sent == [] and "An edit to /stage/dress was stopped." in ran.shown
+
+
+# -- the node the request names is in the scene: told to the model, and to the artist ----
+
+SCENE = "You are SYNAPSE.\n\n## Current Scene Context\n\n- Network: /stage\n- Selected: (none)\n\nLast words."
+IN_SCENE = "In the scene now, named in this request: /stage/four (assignmaterial)"
+NOTHING = "Check: /stage/four is in the scene, and this request changed nothing on it."
+
+
+@pytest.mark.parametrize("request_,found", [
+    (TWELVE[0][0], [(FOUR, "assignmaterial")]),                             # "the four node", in the open network
+    (TWELVE[1][0], [(FOUR, "assignmaterial")]),
+    ("Match /stage/key on /stage/fill.", [("/stage/key", "light"), ("/stage/fill", "light")]),
+    ("What does /stage/four.matspecpath2 hold?", [(FOUR, "assignmaterial")]),
+    ("Create /stage/new_cam and call it that.", []),
+    ("[Context: /stage/dress]\nMake this brighter.", []),
+    ("Make the other node brighter.", []),
+    ("Set the exposure to 2.", []),
+])
+def test_only_nodes_that_are_there_are_named(scene, request_, found):
+    assert named_node.in_scene(request_, "/stage") == found
+
+
+def test_the_line_ends_the_scene_block(scene, monkeypatch):
+    from synapse.panel.history_view import split_scene, with_scene_line
+    line = named_node.scene_line(named_node.in_scene(TWELVE[1][0], "/stage"))
+    assert line == IN_SCENE
+    rest, lines = split_scene(with_scene_line(SCENE, line))
+    assert lines == "Network: /stage; Selected: (none); " + IN_SCENE and rest == "You are SYNAPSE.\n\nLast words."
+    assert with_scene_line(SCENE.replace("\n\nLast words.", "\n"), line).endswith("(none)\n- " + IN_SCENE + "\n")
+    assert with_scene_line(SCENE, "") == SCENE and with_scene_line("Other.", line) == "Other."
+    monkeypatch.setitem(sys.modules, "hou", SimpleNamespace())
+    assert named_node.in_scene(TWELVE[1][0], "/stage") == []
+
+
+@pytest.mark.parametrize("window", [None, 16384])
+def test_the_model_gets_the_line_and_a_denial_gets_the_check(turn, window):
+    ran = turn(TWELVE[4][0], ["There is no node named /stage/four in this scene."], SCENE, window)
+    sent = json.dumps(ran.requests[0]) + ran.worker._system
+    assert sent.count(IN_SCENE) == 1
+    assert (IN_SCENE in ran.requests[0][-1]["content"]) == (window is not None)
+    assert ran.shown.count(NOTHING) == 1
+    assert "In the scene now" not in json.dumps(ran.worker.get_messages())      # the saved chat keeps the typed words
+
+
+@pytest.mark.parametrize("steps", [
+    [dict(TWELVE[4][1], node=FOUR), "Done."],
+    [TWELVE[4][1], "I could not."],                                             # stopped: that has its own line
+])
+def test_no_check_after_an_edit_call(turn, steps):
+    assert NOTHING not in turn(TWELVE[4][0], steps, SCENE).shown
+
+
+@pytest.mark.parametrize("name", ["houdini_connect_nodes", "houdini_delete_node", "synapse_batch", "houdini_execute_python",
+                                  "houdini_set_parm", "synapse_solaris_build_graph", "houdini_undo", "a_tool_nobody_knows"])
+@pytest.mark.parametrize("error", [False, True])
+def test_no_check_after_any_call_that_may_change_something(scene, name, error):
+    """Through a parent, a wire or code, and also when it failed: part of it may have run."""
+    assert named_node.untouched(TWELVE[4][0], [], "/stage") == "\n\n" + NOTHING
+    assert named_node.untouched(TWELVE[4][0], [done("/stage", "synapse_inspect_scene")], "/stage")
+    assert named_node.untouched(TWELVE[4][0], [done("/stage", name, error)], "/stage") == ""
+
+
+@pytest.mark.parametrize("request_,_", TWELVE)
+def test_each_of_the_twelve_gets_the_check_when_nothing_ran(scene, request_, _):
+    assert named_node.untouched(request_, [], "/stage") == "\n\n" + NOTHING
+
+
+@pytest.mark.parametrize("request_", [
+    # Meant to stay as it is.
+    "Leave /stage/key alone.", "Set nothing on /stage/key.", "Keep the exposure on /stage/key at 3.", "Don't change /stage/key.",
+    "Do not set the exposure on /stage/key.", "/stage/key should stay at 3.", "Make sure /stage/key stays as it is.",
+    "No changes on /stage/key.", "Dim everything except /stage/key.",
+    # A question, or how to.
+    "What is on /stage/key?", "Is the exposure on /stage/key set to 3?", "Should I set the exposure on /stage/key to 3?",
+    "How should /stage/key be lit", "Explain how to set the exposure on /stage/key.", "Tell me what /stage/key should be.",
+    "Did you set the exposure on /stage/key?", "Why did you change /stage/key?",
+    # Told, not ordered.
+    "I set the exposure on /stage/key to 3.", "You set the exposure on /stage/key to 3.", "The TD set the exposure on /stage/key to 3.",
+    "The change on /stage/key should be right.", "The last edit on /stage/key should have worked.", "/stage/key needs work.",
+    "Set the exposure on /stage/key to 3 later.",
+    # A network that only says where.
+    "In /obj/four, set the height on mountain to 2.", "Inside /stage/looks, set the base on the brass surface to 0.5.",
+    # Two names, or one that isn't there.
+    "Set /stage/key and /stage/fill to 2.", "Set /stage/key to 4 and dim the fill.", "Match /stage/key on /stage/fill.",
+    "Set /stage/key exposure to 4 and light 2 to 3.", "Set the exposure on /stage/gone to 3.", "Add a light for /stage/key.",
+])
+def test_no_check_when_nothing_may_be_right(scene, request_):
+    assert named_node.untouched(request_, [], "/stage") == ""

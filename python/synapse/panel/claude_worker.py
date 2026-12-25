@@ -411,6 +411,11 @@ class ClaudeWorker(QThread):
         except (TypeError, ValueError, AttributeError) as exc:  # the warning is advice only
             logger.debug("window check skipped: %s", exc)
         try:
+            from synapse.panel.named_node import name_what_is_there
+            name_what_is_there(self)
+        except Exception:  # noqa: BLE001 -- the prompt stays as it was
+            logger.debug("the nodes the request names were not added", exc_info=True)
+        try:
             # L3 (12-09): a reported small window is sent an append-only view
             # of the conversation (panel/history_view.py). The scene lines in
             # the system prompt change between requests and the system prompt
@@ -2001,8 +2006,10 @@ class ClaudeWorker(QThread):
         or "". Never raises."""
         try:
             from synapse.panel.claim_check import request_calls
-            from synapse.panel.named_node import note
-            return note(self._asked(), request_calls(self._messages), getattr(self, "_last_astray", None))
+            from synapse.panel.named_node import note, untouched
+            calls = request_calls(self._messages)
+            return (note(self._asked(), calls, getattr(self, "_last_astray", None))
+                    or ("" if self._made() else untouched(self._asked(), calls, getattr(self, "_open_network", ""))))
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the node the request names was not checked", exc_info=True)
             return ""

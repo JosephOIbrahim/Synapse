@@ -12,6 +12,14 @@ short list of what may stand in such a request, not a list of what may not: a se
 a second node in any words ("and the fill light to 3") or a comparison, and nothing is held.
 The way past a mistaken stop is to name the other node, and the ending says so.
 
+``in_scene`` is for the scene line that goes with the request: which nodes it names are there.
+Without it the model denied a node the artist had added by hand, from the node list an
+earlier look had left in the chat, and never looked (11 of 56 requests on Joe's PC).
+
+``untouched`` is the line under a reply when a plain order about a node that is there led to no
+edit at all. It says nothing where that could be right: a question, a node to leave alone, two
+names, or any call that may have changed something.
+
 ``note`` is the line under a reply when a request named a node and nothing it did touched
 that node, whatever the reply says.
 """
@@ -25,6 +33,8 @@ logger = logging.getLogger(__name__)
 REASON = "request_names_another_node"
 _SHOWN = 4
 _LOOK_SECONDS = 5.0
+_NAMED_SECONDS = 2.0        # before the model is asked: a busy Houdini doesn't hold the request up
+_NAMED_LOOKED_UP, _NAMED_SHOWN = 8, 3
 
 _PATH = r"/(?:obj|stage|mat|out|img|shop|tasks|ch)/[\w/.-]*\w"
 _REF = r"[`'\"\u201c]?(?P<path>" + _PATH + r")(?![\w/])[`'\"\u201d]?"
@@ -69,6 +79,12 @@ _INTRO = re.compile(r"\s*(?:(?:on|in|inside)\s+(?:the\s+)?)?$", re.I)
 _SETTING = re.compile(r"\s*(?:its\s+|the\s+)?([A-Za-z]\w*)(?:\s+(?:to|at|=))?\s+(?!.*\b(?:on|of|for|from)\b)\S", re.I)
 _NOT_A_NAME = frozenset(("a an the this that same new null node every each any other which what right wrong current "
                          "first second third last next previous selected input output display").split())
+# Not an order after all, or one to leave things as they are.
+_NO_ORDER = re.compile(r"\b(?:I|we|you|he|she|they|explain|describe|how|why|what|which|nothing|no|unchanged|untouched|"
+                       r"stays?|remains?|still|alone|later|tomorrow|already|as\s+is|next\s+time|"
+                       r"should\s+have|needs?\s+work|right|correct|fine|good|ok|okay)\b", re.I)
+_STARTS = re.compile(r"\W*(?:(?:please|pls|now|ok|okay|hey|then|next|and)\W+)*(?:" + _VERB + r"\b|/|"
+                     r"(?:on|in|inside)\s+(?:/|the\s+(?:node\s+)?\w+\s+(?:node)?|node\s))", re.I)
 _CONTEXT = re.compile(r"\A\[Context: [^\]\n]*\]\n")
 
 
@@ -233,12 +249,99 @@ def _held(node, parms):
     return said[:_SHOWN]
 
 
-def _look(fn):
+def _look(fn, seconds=None):
     import hou
 
     from synapse.server.main_thread import run_on_main
-    return run_on_main(lambda: fn(hou), timeout=_LOOK_SECONDS, record_stall=False, record_wait=False,
+    return run_on_main(lambda: fn(hou), timeout=seconds or _LOOK_SECONDS, record_stall=False, record_wait=False,
                        label="panel:named_node")
+
+
+def in_scene(request, network=""):
+    """``[(path, type)]`` for the nodes the request names that are in the scene: full paths, and
+    "the four node" where the open network has one. At most three; [] when the look fails."""
+    text = _CONTEXT.sub("", request or "")
+    named = [m.group("path") for m in re.finditer(_REF, text)]
+    if network.startswith("/"):
+        words = [m.group("after") or m.group("name") for m in re.finditer(_BARE, _ANY_PATH.sub(" ", text), re.I)]
+        named += ["%s/%s" % (network.rstrip("/"), w) for w in words if w.lower() not in _NOT_A_NAME]
+    named = list(dict.fromkeys(named))[:_NAMED_LOOKED_UP]
+    if not named:
+        return []
+
+    def look(hou):
+        found = {}
+        for path in named:
+            node = _node_at(hou, path)
+            if node is not None and node.path() != network:
+                found.setdefault(node.path(), node.type().name())
+        return list(found.items())[:_NAMED_SHOWN]
+    try:
+        return _look(look, _NAMED_SECONDS)
+    except Exception:  # noqa: BLE001 -- no look, no line
+        logger.debug("the nodes the request names were not looked up", exc_info=True)
+        return []
+
+
+def scene_line(found):
+    return "In the scene now, named in this request: " + ", ".join("%s (%s)" % f for f in found) if found else ""
+
+
+def name_what_is_there(worker):
+    """Put ``scene_line`` on the scene block of ``worker``'s system prompt, before the first round."""
+    from synapse.panel.history_view import with_scene_line
+    system = getattr(worker, "_system", "")
+    open_in = re.search(r"^- Network: (/\S*)$", system or "", re.M)
+    if open_in is None:
+        return                  # not a prompt of the panel's
+    worker._open_network = open_in.group(1)
+    worker._system = with_scene_line(system, scene_line(in_scene(worker._asked(), worker._open_network)))
+
+
+def _orders_now(request):
+    """A plain request that is certainly an order: it starts with one, or says what the node
+    should be. "I set ...", "explain how to set ..." and "nothing ... on X" aren't."""
+    said = [s for s in _sentences(request) if not _CLOSER.match(s)]
+    for sentence in said:
+        if _ASKS_FOR_IT.match(sentence) or sentence.rstrip().endswith("?"):
+            continue
+        for piece in _PIECE.split(_ANY_PATH.sub(" ", sentence)):
+            if _CLOSER.match(piece):
+                break           # "then tell me what is on /stage/four"
+            if _NO_ORDER.search(piece):
+                return False
+    return any(_STARTS.match(s) or _ASKS_FOR_IT.match(s) or re.search(r"\b(?:should|needs?\s+to|must|has\s+to)\b", s, re.I)
+               for s in said if not _QUESTION.match(s))
+
+
+def _meant_itself(request, path, settings):
+    """The listed settings are this node's, and it isn't a network that "in X" only places the
+    order in ("In /obj/geo1 set the height on mountain1")."""
+    placed = re.search(r"\b(?:in|inside)\s+(?:the\s+)?(?:node\s+)?[`'\"\u201c]?" + _PATH, request, re.I)
+
+    def look(hou):
+        node = hou.node(path)
+        if placed and node.childTypeCategory() is not None and not node.isLockedHDA():
+            return False
+        return all(node.parm(name) is not None for name in settings)
+    try:
+        return _look(look)
+    except Exception:  # noqa: BLE001 -- not sure, no line
+        logger.debug("the node the request names was not looked at", exc_info=True)
+        return False
+
+
+def untouched(request, calls, network=""):
+    """"Check: X is in the scene, and this request changed nothing on it.", or "". Only when
+    every call was a read, so nothing can have changed it through a parent, a wire or code."""
+    from synapse.panel.claim_check import _changes_scene
+    about = plain(request)
+    if about is None or not _orders_now(request) or any(_changes_scene(c.get("name")) for c in calls or ()):
+        return ""
+    found = in_scene(request, network)
+    if len(found) != 1 or not _meant_itself(request, found[0][0], about[2]):
+        return ""
+    return "\n\nCheck: %s is in the scene, and this request changed nothing on it." % found[0][0]
 
 
 def _same_type(one, other):
