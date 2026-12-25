@@ -22,6 +22,7 @@ No Qt. ``hou`` is passed in; tests use a stand-in.
 """
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import logging
@@ -61,11 +62,69 @@ _OUTSIDE = re.compile(r"op:|\bhou\.|\bopen\s*\(|\$HIP|\bloadfile\b|\bfile\w*\s*\
                       r"\s*\(\s*[\"'][^\"']+[\"']|"
                       # any quoted node path, wherever it is used (a variable, npoints, ...)
                       r"[\"'](?:/obj|/stage|/out|/mat|/shop|/img|/ch|/tasks|/vex|/geo)/")
+# Frame and time variables in a file path: $F, $F4, ${F4}, $FF, $T, $SF, $ST.
+_SEQUENCE_VAR = re.compile(r"\$\{?(?:FF|F\d*|SF|ST|T)\}?(?![A-Za-z_])")
 _ANGLE_INCLUDE = re.compile(r"^\s*#\s*include\s*<[^>]*>", re.M)
 _CODE_PARMS = {"snippet", "vexsnippet", "python", "code", "pythoncode", "vex_code", "script"}
+_PYTHON_PARMS = {"python", "pythoncode"}
 
-FINGERPRINT_SCHEMA = 2      # 2: JSON-normal, long text hashed, locked assets read by contract
+
+def _code_only(text: str, name: str) -> str:
+    """Code without its comments, so a comment that mentions another node doesn't count as
+    reading it. VEX-style // and /* */ comments, or # comments for Python parms; text inside
+    quotes is kept. Anything else (an HScript "script") is returned as it is."""
+    lname = name.lower()
+    if lname == "script":
+        return text
+    python = lname in _PYTHON_PARMS
+    out, i, n, quote = [], 0, len(text), ""
+    while i < n:
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            i += 1
+            continue
+        if c in "\"'":
+            quote = c
+            out.append(c)
+            i += 1
+            continue
+        if python and c == "#":
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if not python and text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if not python and text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            out.append(" ")
+            i = n if j < 0 else j + 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _reads_outside(text: str, name: str, inside_asset: bool = False) -> bool:
+    code = _code_only(text, name)
+    if inside_asset:
+        # Inside a locked asset, <header> includes come from Houdini's own VEX library,
+        # which the build in the fingerprint covers.
+        code = _ANGLE_INCLUDE.sub("", code)
+    return bool(_OUTSIDE.search(code))
+
+FINGERPRINT_SCHEMA = 3      # 2: JSON-normal, long text hashed, locked assets read by contract;
+                            # 3: object transforms, whole input sequences, key languages
 LONG_TEXT = 200             # longer strings are kept as a hash and their first line
+SIDEFX_TEXT = 32            # in SideFX's assets and inside locked ones: longer = hash alone
 
 # File parameters a node writes to, never reads, by (type, parameter), checked against the
 # 22.0.508 node catalogue. The value is the toggle that would make the node read them back
@@ -75,6 +134,7 @@ _OUTPUT_FILE_PARMS = {
     ("mpmsolver", "checkpoint_basename"): "savecheckpoints",
     ("dopnet", "explicitcachename"): "explicitcache",
     ("Dop/output", "dopoutput"): None,      # the DOP Output node's .sim path, for the ROP
+    ("Dop/rop_dop", "dopoutput"): None,     # the ROP inside it that writes that path
 }
 
 # Code inside SideFX's locked assets that the code check flags, read and settled one by one.
@@ -135,7 +195,15 @@ def _keys(parm) -> Optional[List[Tuple[float, str]]]:
             except Exception:  # noqa: BLE001 -- a key without that handle
                 _log.debug("smart_cache: key has no %s", name, exc_info=True)
                 shape.append(None)
-        out.append((float(k.frame()), f"{expr}|{value}|{shape}"))
+        lang = ""
+        if expr:
+            fn = getattr(k, "expressionLanguage", None)
+            try:
+                lang = str(fn()) if callable(fn) else "?"
+            except Exception:  # noqa: BLE001 -- unknown language: never equal to a known one
+                _log.debug("smart_cache: expression language unread", exc_info=True)
+                lang = "?"
+        out.append((float(k.frame()), f"{expr}|{value}|{shape}" + (f"|{lang}" if lang else "")))
     return sorted(out)
 
 
@@ -277,7 +345,24 @@ def _hda(node) -> Optional[Dict[str, Any]]:
     except Exception:  # noqa: BLE001
         _log.debug("smart_cache: skipped at line 153", exc_info=True)
         modified = None
-    return {"library": os.path.basename(path), "stamp": stamp, "modified": modified}
+    return {"library": os.path.basename(path), "stamp": stamp, "modified": modified,
+            "sidefx": _under_hfs(path)}
+
+
+def _under_hfs(path: str) -> bool:
+    """Whether an asset library ships with Houdini (under $HFS)."""
+    hfs = os.environ.get("HFS") or ""
+    if not path:
+        return False
+    if not hfs:                                 # no $HFS: the install folder's own name
+        low = path.replace("\\", "/").lower()
+        return "side effects software/" in low and "/houdini/otls/" in low
+    try:
+        a = os.path.normcase(os.path.abspath(path))
+        b = os.path.normcase(os.path.abspath(hfs))
+        return os.path.commonpath([a, b]) == b
+    except ValueError:                          # another drive on Windows
+        return False
 
 
 def _locked(node) -> bool:
@@ -347,20 +432,26 @@ def _content_key(node) -> str:
     return json.dumps([_type_id(node), parms])
 
 
-def _store(value: Any) -> Any:
-    """What a record keeps of a value: plain JSON, long text as a hash and its first line."""
+def _store(value: Any, sidefx: bool = False) -> Any:
+    """What a record keeps of a value: plain JSON, long text as a hash and its first line.
+    With ``sidefx`` (a SideFX asset, or a node inside a locked asset) any text longer than
+    SIDEFX_TEXT is kept as a hash alone, so none of SideFX's own text lands in a record."""
     if isinstance(value, float) and value != value:
         return "nan"                            # NaN never equals itself
     if isinstance(value, str):
-        if len(value) <= LONG_TEXT:
+        if len(value) <= (SIDEFX_TEXT if sidefx else LONG_TEXT):
             return value
+        digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+        if sidefx:
+            return {"text_sha256": digest, "length": len(value)}
         first = value.strip().splitlines()[0][:80] if value.strip() else ""
-        return {"text_sha256": hashlib.sha256(value.encode("utf-8")).hexdigest(),
-                "first": first, "length": len(value)}
+        return {"text_sha256": digest, "first": first, "length": len(value)}
     if isinstance(value, (list, tuple)):
-        return [_store(v) for v in value]
+        return [_store(v, sidefx) for v in value]
     if isinstance(value, dict):
-        return {str(k): _store(v) for k, v in value.items()}
+        if "text_sha256" in value:
+            return dict(value)
+        return {str(k): _store(v, sidefx) for k, v in value.items()}
     return value
 
 
@@ -372,7 +463,7 @@ def normal(fp: Any) -> Any:
         return out
     for entry in (out.get("nodes") or {}).values():
         if isinstance(entry, dict) and "parms" in entry:
-            entry["parms"] = _store(entry["parms"])
+            entry["parms"] = _store(entry["parms"], bool(entry.get("sidefx_text")))
     if "own" in out:
         out["own"] = _store(out["own"])
     return out
@@ -508,30 +599,50 @@ def _file_reads(node, parm, raw: str, frames, hou):
             return None, (f"it saves checkpoints to {name} ({gate} is on), and a simulation can "
                           f"resume from them")
         return None, None                      # written by the node, never read
-    if _VAR.search(raw) and any(v in raw for v in ("$F", "${F", "$T")):
-        stamps = {}
-        seq = list(frames or ())
-        if len(seq) > MAX_SEQUENCE_STATS:      # evenly spaced, first and last kept
-            step = (len(seq) - 1) / (MAX_SEQUENCE_STATS - 1)
-            seq = [seq[round(i * step)] for i in range(MAX_SEQUENCE_STATS)]
-        for f in seq:
-            try:
-                p = parm.evalAsStringAtFrame(f)
-            except Exception:  # noqa: BLE001
-                _log.debug("smart_cache: sequence frame unread", exc_info=True)
-                p = ""
-            stamps[str(f)] = _file_stamp(p) if p else None
-        return stamps, None
     if "`" in raw:
         return None, f"its file {name} is made by an expression"
     if "<UDIM>" in raw or "%(UDIM)" in raw or "<udim>" in raw:
         return None, f"its file {name} is a set of UDIM tiles, not read one by one here"
     expand = getattr(getattr(hou, "text", None), "expandString", None)
+    if _SEQUENCE_VAR.search(raw):
+        # A sequence: a simulation can read frames outside the cache's own range (pre-roll,
+        # a time shift), so every file of the sequence on disk counts.
+        pattern = _SEQUENCE_VAR.sub("*", raw)
+        pattern = expand(pattern) if callable(expand) else pattern
+        if not os.path.isabs(pattern):
+            return None, f"its file {name} is a relative path"
+        found = sorted(glob.glob(pattern))
+        digest = hashlib.sha256(json.dumps([(os.path.basename(f), _file_stamp(f))
+                                            for f in found]).encode("utf-8")).hexdigest()
+        return {"sequence": len(found), "sha256": digest}, None
     p = expand(raw) if callable(expand) else raw
+    if p and not os.path.isabs(p) and not p.startswith("op:"):
+        return None, f"its file {name} is a relative path, read from wherever Houdini runs"
     return _file_stamp(p), None
 
 
-def _read_inside(asset, frames, hou, blind, todo, key) -> Dict[str, Any]:
+def _contains(outer, node) -> bool:
+    """Whether ``node`` sits somewhere inside ``outer``."""
+    return node.path().startswith(outer.path().rstrip("/") + "/")
+
+
+def _add_object_space(node, key, seen, todo, xform_keys, entry) -> None:
+    """``node`` applies its object's world transform: read that object for its transform."""
+    try:
+        obj = _object_of(node.parent())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: object unread", exc_info=True)
+        obj = None
+    if obj is None:
+        return
+    k = seen.get(obj.path(), f"{key}>w")
+    if obj.path() not in seen:
+        xform_keys.add(k)
+        todo.append((obj, k))
+    entry.setdefault("object_space", []).append(k)
+
+
+def _read_inside(asset, frames, hou, blind, todo, key, xform_keys=None) -> Dict[str, Any]:
     """What a locked asset's contents depend on beyond its definition and its own parameters:
     files its nodes read, code that reads elsewhere (unless settled above), references out of
     the asset, and nodes the asset leaves editable (read in full)."""
@@ -539,6 +650,7 @@ def _read_inside(asset, frames, hou, blind, todo, key) -> Dict[str, Any]:
     cat_type = "/".join(_base_type(asset))
     files: Dict[str, Any] = {}
     settled: List[str] = []
+    space: List[str] = []
     try:
         subs = sorted(asset.allSubChildren(), key=lambda n: n.path())
     except Exception:  # noqa: BLE001
@@ -577,9 +689,7 @@ def _read_inside(asset, frames, hou, blind, todo, key) -> Dict[str, Any]:
                                                              f"{name} is set by an expression"})
                 continue
             if code:
-                # Inside a locked asset, <header> includes come from Houdini's own VEX
-                # library, which the build in the fingerprint covers.
-                if not _OUTSIDE.search(_ANGLE_INCLUDE.sub("", raw)):
+                if not _reads_outside(raw, name, inside_asset=True):
                     continue
                 digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
                 why = _SETTLED_INSIDE.get((cat_type, rel, name, digest))
@@ -596,10 +706,297 @@ def _read_inside(asset, frames, hou, blind, todo, key) -> Dict[str, Any]:
                 blind.append({"path": sub.path(), "why": why})
             elif stamps is not None or not _output_gate(sub, name)[0]:
                 files[f"{rel}:{name}"] = stamps
-        for ref in _references(sub):
-            if not ref.path().startswith(base) and ref.path() != asset.path():
-                todo.append((ref, f"{key}>i:{rel}"))
-    return {"read": True, "files": files, "settled": sorted(settled), "nodes": len(subs)}
+        # Paths its definition writes that lead out of the asset. A lookup worked out when it
+        # runs is fixed by the definition and the asset's parameters, both read.
+        links, _missing = _authored_links(sub, hou)
+        for j, ref in enumerate(links):
+            if ref.path().startswith(base) or ref.path() == asset.path():
+                continue
+            k = f"{key}>i:{rel}" + (f"#{j}" if j else "")
+            if xform_keys is not None and _contains(ref, asset):
+                xform_keys.add(k)               # a network the asset sits in: parameters only
+            todo.append((ref, k))
+        if xform_keys is not None and _uses_object_transform(sub):
+            space.append(rel)
+            obj = _object_of(asset)
+            if obj is not None:
+                xform_keys.add(f"{key}>w:{rel}")
+                todo.append((obj, f"{key}>w:{rel}"))
+    out = {"read": True, "files": files, "settled": sorted(settled), "nodes": len(subs)}
+    if space:
+        out["object_space"] = sorted(space)
+    return out
+
+
+def _safe_parms(node) -> list:
+    try:
+        return list(node.parms())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: parms unread", exc_info=True)
+        return []
+
+
+def _safe_inputs(node) -> list:
+    try:
+        return list(node.inputs())
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: inputs unread", exc_info=True)
+        return []
+
+
+def _is_object(node) -> bool:
+    cat = _type_id(node).partition("/")[0]
+    return cat in ("Object", "Obj")
+
+
+def _object_of(node):
+    """The object a node sits in (or the node itself if it is an object), or None."""
+    n = node
+    for _ in range(64):
+        if n is None:
+            return None
+        if _is_object(n):
+            return n
+        try:
+            n = n.parent()
+        except Exception:  # noqa: BLE001
+            _log.debug("smart_cache: parent unread", exc_info=True)
+            return None
+    return None
+
+
+_XFORM_TOKENS = ("none", "local", "object")     # object_merge xformtype, 22.0.508 catalogue
+
+
+def _merge_transforms(node, blind) -> Tuple[List[Any], List[Any]]:
+    """(objects whose transforms an Object Merge applies, the nodes it merges). The objects:
+    each source's object, and with "Into This Object" its own object, with "Into Specified
+    Object" the one named. With "None" only the merged nodes count."""
+    targets: List[Any] = []
+    try:
+        xp = node.parm("xformtype")
+        mode = "object"
+        if xp is not None:
+            raw = _raw(xp)
+            if isinstance(raw, int) and 0 <= raw < len(_XFORM_TOKENS):
+                mode = _XFORM_TOKENS[raw]
+            elif isinstance(raw, str) and raw in _XFORM_TOKENS:
+                mode = raw
+        objs = []
+        for parm in node.parms():
+            name = parm.name()
+            if not re.fullmatch(r"objpath\d+", name):
+                continue
+            text = _raw(parm)
+            if not isinstance(text, str) or not text.strip():
+                if not isinstance(text, str):
+                    blind.append({"path": node.path(), "why": f"its {name} is set by an "
+                                                             f"expression"})
+                continue
+            if any(c in text for c in "*?`[ ") or _VAR.search(text):
+                blind.append({"path": node.path(), "why": f"its {name} names objects by a "
+                                                         f"pattern or an expression"})
+                continue
+            target = node.node(text)
+            if target is None:
+                continue
+            targets.append(target)
+            if mode == "none":
+                continue
+            obj = _object_of(target)
+            if obj is not None:
+                objs.append(obj)
+        if mode == "none":
+            return [], targets
+        dest = _object_of(node) if mode == "local" else None
+        if mode == "object":
+            xpath = node.parm("xformpath")
+            text = _raw(xpath) if xpath is not None else ""
+            if isinstance(text, str) and text.strip():
+                if "`" in text or _VAR.search(text):
+                    blind.append({"path": node.path(), "why": "its xformpath is made by an "
+                                                             "expression"})
+                else:
+                    dest = node.node(text)
+        if dest is not None:
+            objs.append(dest)
+        return objs, targets
+    except Exception:  # noqa: BLE001 -- unreadable: say so rather than skip it
+        _log.debug("smart_cache: object merge unread", exc_info=True)
+        blind.append({"path": node.path(), "why": "its object transforms could not be read"})
+        return [], targets
+
+
+# ------------------------------------------------------------------ authored links
+#
+# What else a node reads, taken from what the artist wrote: node-path parameters, op: paths
+# and the node paths in expressions. Never from node.references(): on 22.0.508 that also
+# lists links Houdini makes while cooking (a DOP Import links to its object after a cook and
+# loses it when a solver parameter changes), so the list would change with no edit.
+
+_CH_FUNCS = (r"ch|chs|chf|chi|chv|chp|chsraw|chexpr|chexprf|chexprt|chramp|chrampderiv|"
+             r"chsop|chsoplist|chexist|cht")
+_CH_LITERAL = re.compile(r"\b(?:" + _CH_FUNCS + r")\s*\(\s*([\"'])([^\"']*)\1")
+# Any other quoted text that reads as a node path.
+_PATH_LITERAL = re.compile(r"([\"'])((?:op:)?(?:/|\.\./|\./)[^\"'\s]*)\1")
+# A node lookup whose path is worked out when it runs: it can't be followed by reading.
+_DYNAMIC_HSCRIPT = re.compile(
+    r"\b(?:" + _CH_FUNCS + r"|point|prim|detail|vertex|npoints|nprims|npointsgroup|"
+    r"nprimsgroup|bbox|centroid|origin|optransform|opexist|opflag|pointavg|"
+    r"detailattrib\w*|pointattrib\w*|primattrib\w*|vertexattrib\w*)"
+    r"\s*\(\s*(?![\"'\d.\-)]|opinputpath\s*\()")
+_PY_NODE = re.compile(r"(?:\bhou|\))\.node\s*\(\s*([\"'])([^\"']*)\1")
+_PY_PARM = re.compile(r"(?:\bhou|\))\.(?:parm|parmTuple|ch|evalParm|evalParmTuple)"
+                      r"\s*\(\s*([\"'])([^\"']*)\1")
+_PY_DYNAMIC = re.compile(r"(?:\bhou\.(?:node|parm|parmTuple|ch|evalParm|evalParmTuple|"
+                         r"nodes|item|items|selectedNodes|nodeBySessionId)|"
+                         r"\.(?:node|parm|parmTuple|evalParm|evalParmTuple|glob|recursiveGlob))"
+                         r"\s*\(\s*(?![\"'])|\.parent\s*\(")
+
+
+def _named_nodes(text: str, node_rx, parm_rx) -> List[str]:
+    """Node paths in ``text``: each node lookup, the node part of each parm lookup
+    ("path/parm"), and any other quoted text that reads as a node path."""
+    out, spans = [], []
+    for rx, parm in ((node_rx, False), (parm_rx, True)):
+        if rx is None:
+            continue
+        for m in rx.finditer(text):
+            ref = m.group(2)
+            spans.append(m.span(2))
+            if not parm:
+                out.append(ref)
+            elif "/" in ref:
+                out.append(ref.rsplit("/", 1)[0] or "/")
+    for m in _PATH_LITERAL.finditer(text):
+        if not any(a <= m.start(2) < b for a, b in spans):
+            out.append(m.group(2))
+    return out
+
+
+def _expression_links(text: str, python: bool) -> Tuple[List[str], bool]:
+    """(node paths an expression names, whether it also looks a node up by a path it works
+    out when it runs)."""
+    if python:
+        return _named_nodes(text, _PY_NODE, _PY_PARM), bool(_PY_DYNAMIC.search(text))
+    return _named_nodes(text, None, _CH_LITERAL), bool(_DYNAMIC_HSCRIPT.search(text))
+
+
+def _string_type(parm, hou) -> str:
+    try:
+        st = parm.parmTemplate().stringType()
+    except Exception:  # noqa: BLE001 -- not a string parm
+        _log.debug("smart_cache: string type unread", exc_info=True)
+        return ""
+    for name in ("NodeReference", "NodeReferenceList", "FileReference"):
+        if st == getattr(getattr(hou, "stringParmType", None), name, object()):
+            return name
+    return ""
+
+
+def _resolve(node, text: str):
+    text = text[3:] if text.startswith("op:") else text
+    if not text or any(c in text for c in "*?[`$@^"):
+        return None
+    try:
+        return node.node(text)
+    except Exception:  # noqa: BLE001 -- not a path after all
+        _log.debug("smart_cache: path %s not resolved", text, exc_info=True)
+        return None
+
+
+def _authored_links(node, hou, blind: Optional[list] = None,
+                    skip: Sequence[str] = ()) -> Tuple[List[Any], List[str]]:
+    """(the nodes ``node``'s parameters name, the paths named that don't exist now).
+
+    With ``blind`` given, a lookup whose node path is only known when it runs, or a node
+    parameter that names nodes by a pattern or an expression, is added to it."""
+    found: Dict[str, Any] = {}
+    missing: List[str] = []
+
+    def add(text: str):
+        target = _resolve(node, text.strip())
+        if target is None:
+            if text.strip() and not any(c in text for c in "*?[`$@^"):
+                missing.append(text.strip())
+            return
+        if target.path() != node.path():
+            found.setdefault(target.path(), target)
+
+    def why(reason: str):
+        if blind is not None:
+            blind.append({"path": node.path(), "why": reason})
+
+    for parm in _safe_parms(node):
+        name = parm.name()
+        if _skip_parm(parm) or name in skip:
+            continue
+        try:
+            keys = parm.keyframes()
+        except Exception:  # noqa: BLE001
+            _log.debug("smart_cache: keys unread", exc_info=True)
+            keys = []
+        if keys:
+            for k in keys:
+                try:
+                    if not k.isExpressionSet():
+                        continue
+                    expr = k.expression() or ""
+                    lang = getattr(k, "expressionLanguage", None)
+                    python = "python" in str(lang() if callable(lang) else "").lower()
+                except Exception:  # noqa: BLE001 -- unreadable key: the parm is stored anyway
+                    _log.debug("smart_cache: key unread", exc_info=True)
+                    continue
+                paths, dynamic = _expression_links(expr, python)
+                for path in paths:
+                    add(path)
+                if dynamic:
+                    why(f"its {name} looks up a node by a path worked out when it runs")
+            continue
+        try:
+            text = parm.unexpandedString()
+        except Exception:  # noqa: BLE001 -- not a string parm: names no node
+            _log.debug("smart_cache: %s is not a string parm", name, exc_info=True)
+            continue
+        if not text.strip():
+            continue
+        for expr in re.findall(r"`([^`]*)`", text):
+            paths, dynamic = _expression_links(expr, False)
+            for path in paths:
+                add(path)
+            if dynamic:
+                why(f"its {name} looks up a node by a path worked out when it runs")
+        kind = _string_type(parm, hou)
+        if kind in ("NodeReference", "NodeReferenceList"):
+            if "`" in text or any(c in text for c in "*?[@^") or _VAR.search(text):
+                if not _base_type(node)[1].startswith("dopimport"):
+                    why(f"its {name} names nodes by a pattern or an expression")
+                continue
+            for token in (text.split() if kind == "NodeReferenceList" else [text]):
+                add(token)
+        elif text.startswith("op:") and "`" not in text:
+            add(text)
+    return [found[p] for p in sorted(found)], sorted(set(missing))
+
+
+# Nodes that apply their object's world transform to what they make, by (type, toggle): the
+# DOP Import puts DOP results back in its object's space ("Preserve World Space Positions",
+# on by default). 22.0.508 catalogue: only dopimport and dopimport::2.0 have this toggle.
+_OBJECT_SPACE = {("Sop", "dopimport"): "keepworldspacepos"}
+
+
+def _uses_object_transform(node) -> bool:
+    gate = _OBJECT_SPACE.get(_base_type(node))
+    return gate is not None and _gate_on(node, gate)
+
+
+def _pretransform(node) -> Optional[List[float]]:
+    fn = getattr(node, "preTransform", None)
+    try:
+        return [float(x) for x in fn().asTuple()] if callable(fn) else None
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: pre-transform unread", exc_info=True)
+        return None
 
 
 def _strings(values):
@@ -638,6 +1035,7 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
     blind: List[Dict[str, str]] = []
     seen: Dict[str, str] = {}               # path -> key it was first read under
     todo: List[Tuple[Any, str]] = []
+    xform_keys: set = set()                 # keys of objects read for their transform only
     first_inputs = [n for n in cache_node.inputs() if n is not None]
     for i, n in enumerate(first_inputs):
         todo.append((n, str(i)))
@@ -646,6 +1044,42 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         node, key = todo.pop(0)
         path = node.path()
         if path in seen:
+            continue
+        if key in xform_keys:
+            # An object read for its transform only: its parameters, its pre-transform, its
+            # parent objects (inputs) and the object subnets around it. Not its contents.
+            seen[path] = key
+            entry = {"path": path, "type": _type_id(node), "transform_only": True,
+                     "parms": {}, "inputs": []}
+            for parm in _safe_parms(node):
+                if not _skip_parm(parm):
+                    entry["parms"][parm.name()] = _raw(parm)
+            entry["pretransform"] = _pretransform(node)
+            ups = [n for n in (_safe_inputs(node)) if n is not None]
+            try:
+                around = node.parent()
+            except Exception:  # noqa: BLE001
+                _log.debug("smart_cache: parent unread", exc_info=True)
+                around = None
+            if around is not None and _is_object(around):
+                ups.append(around)
+            for j, up in enumerate(ups):
+                k = seen.get(up.path(), f"{key}.{j}")
+                entry["inputs"].append(k)
+                if up.path() not in seen:
+                    xform_keys.add(k)
+                    todo.append((up, k))
+            links, missing = _authored_links(node, hou, blind)
+            entry["links"] = []
+            for j, ref in enumerate(links):
+                k = seen.get(ref.path(), f"{key}>r{j}")
+                entry["links"].append(k)
+                if ref.path() not in seen:
+                    if _is_object(ref):
+                        xform_keys.add(k)       # a look-at or path object: its transform
+                    todo.append((ref, k))
+            entry["links"] += ["?" + m for m in missing]
+            nodes[key] = entry
             continue
         outer = _outer_locked(node)
         if outer is not None and not _editable_inside(node):
@@ -695,7 +1129,7 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
                                                    f"({raw[UNREAD]})"})
             text = raw if isinstance(raw, str) else json.dumps(raw)
             env.update(_env(text, hou))
-            if isinstance(raw, str) and name.lower() in _CODE_PARMS and _OUTSIDE.search(raw):
+            if isinstance(raw, str) and name.lower() in _CODE_PARMS and _reads_outside(raw, name):
                 blind.append({"path": path, "why": f"its {name} code reads data from outside "
                                                    f"its inputs"})
             if isinstance(raw, str) and raw.strip() and _is_file_parm(parm, hou):
@@ -717,8 +1151,20 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         hda = _hda(node)
         if hda is not None:
             entry["hda"] = hda
+        if (hda or {}).get("sidefx") or outer is not None or "/e:" in key:
+            entry["sidefx_text"] = True         # SideFX's own text: kept as hashes only
+        if _base_type(node)[1] == "object_merge":
+            objs, merged = _merge_transforms(node, blind)
+            for j, target in enumerate(merged):          # what it merges, read in full
+                todo.append((target, seen.get(target.path(), f"{key}>m{j}")))
+            for j, obj in enumerate(objs):
+                k = seen.get(obj.path(), f"{key}>x{j}")
+                if obj.path() not in seen:
+                    xform_keys.add(k)
+                    todo.append((obj, k))
+                entry.setdefault("transforms", []).append(k)
         if hda is not None and _locked(node):
-            entry["inside"] = _read_inside(node, frames, hou, blind, todo, key)
+            entry["inside"] = _read_inside(node, frames, hou, blind, todo, key, xform_keys)
         else:
             for j, inner in enumerate(_inner_outputs(node)):
                 todo.append((inner, f"{key}/{j}"))
@@ -737,10 +1183,22 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             todo.append((n, k))
         entry["inputs"] = ins
         base = path.rstrip("/") + "/"
-        for j, ref in enumerate(_references(node)):
+        skip = [p.name() for p in _safe_parms(node)
+                if re.fullmatch(r"objpath\d+|xformpath", p.name())] \
+            if _base_type(node)[1] == "object_merge" else []
+        links, missing = _authored_links(node, hou, blind, skip=skip)
+        entry["links"] = []
+        for j, ref in enumerate(links):
             if ref.path() == cache_node.path() or ref.path().startswith(base):
                 continue                        # its own contents are read above
-            todo.append((ref, seen.get(ref.path(), f"{key}>r{j}")))
+            k = seen.get(ref.path(), f"{key}>r{j}")
+            entry["links"].append(k)
+            if ref.path() not in seen and _contains(ref, node):
+                xform_keys.add(k)               # a network it sits in: its parameters only
+            todo.append((ref, k))
+        entry["links"] += ["?" + m for m in missing]
+        if _uses_object_transform(node):
+            _add_object_space(node, key, seen, todo, xform_keys, entry)
         nodes[key] = entry
     own = {}
     for name in ("f", "trange", "substeps", "timedependent", "filetype", "cachesim", "initsim"):
@@ -765,7 +1223,9 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
 
 def _short(value: Any, width: int = 40) -> str:
     if isinstance(value, dict) and "text_sha256" in value:
-        value = f"{value.get('first') or 'text'} ({value.get('length')} characters)"
+        value = (f"{value['first']} ({value.get('length')} characters)" if value.get("first")
+                 else f"text of {value.get('length')} characters, "
+                      f"{value['text_sha256'][:8]}")
     text = value if isinstance(value, str) else json.dumps(value)
     return text if len(text) <= width else text[: width - 1] + "…"
 
@@ -821,6 +1281,18 @@ def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str, Any]:
         where = b["path"]
         if a["type"] != b["type"]:
             reasons.append(f"{where} is now a {b['type']} (was {a['type']})")
+            keyframe_only = False
+        if a.get("pretransform") != b.get("pretransform"):
+            reasons.append(f"the pre-transform of {where} changed")
+            keyframe_only = False
+        if a.get("links") != b.get("links"):
+            reasons.append(f"{where} now names other nodes in its parameters")
+            keyframe_only = False
+        if a.get("object_space") != b.get("object_space"):
+            reasons.append(f"{where} now applies its object's transform differently")
+            keyframe_only = False
+        if a.get("transforms") != b.get("transforms"):
+            reasons.append(f"{where} now takes other objects' transforms")
             keyframe_only = False
         if a.get("name") != b.get("name"):
             reasons.append(f"{where} was renamed, and a value uses its name")

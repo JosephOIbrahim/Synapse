@@ -42,7 +42,6 @@ def _asset(g, tmp_path, code=CODE):
     dop.ps["explicitcache"].keys = [Key(1, 0.0, 'ch("../savecheckpoints")')]
     out = Node(g, "/obj/sand/solver2/output0", "output", {})
     a.kids, out.wires = [py, dop, out], [dop]
-    a.refs = [out, py]                       # what references() gave on 22.0.508
     a.wires = [g.src]
     g.cache.wires = [a]
     return a, py, dop, out
@@ -115,7 +114,9 @@ def test_an_editable_node_inside_a_locked_asset_is_read_in_full(g, tmp_path):
 
 def test_a_reference_from_inside_an_asset_to_outside_is_followed(g, tmp_path):
     a, py, dop, out = _asset(g, tmp_path)
-    py.refs = [g.ctrl]
+    inner = Node(g, "/obj/sand/solver2/scale_in", "null", {"s": Parm("s", 0.0)})
+    inner.ps["s"].keys = [Key(1, 0.0, 'ch("/obj/ctrl/null1/scale")')]
+    a.kids.append(inner)
     before = fp(g)
     g.ctrl.ps["scale"].value = 3.0
     diff = S.compare(before, fp(g))

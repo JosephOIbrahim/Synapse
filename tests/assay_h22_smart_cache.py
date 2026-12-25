@@ -351,6 +351,53 @@ def main():
                            "checkpoints for resuming, and they are off by default"})
         save()
 
+        # --- a merged object that moves
+        it = new("an Object Merge upstream (Into This Object): moving the merged object or "
+                 "its parent makes it out of date and names it; moving it back does not")
+        rig = hou.node("/obj").createNode("null", "smart_rig")
+        mover = hou.node("/obj").createNode("geo", "smart_mover")
+        box = mover.createNode("box", "box1")
+        mover.setFirstInput(rig)
+        om = container.createNode("object_merge", "merge_in")
+        om.parm("objpath1").set(box.path())
+        om.parm("xformtype").set("local")                 # Into This Object, set by token
+        mg = container.createNode("merge", "merge_mover")
+        feed = cache.inputs()[0]
+        mg.setInput(0, feed)
+        mg.setInput(1, om)
+        cache.setInput(0, mg)
+        try:
+            cframes = C._full_frames(cache, hou)
+            base = S.fingerprint(cache, hou, cframes)
+
+            def now():
+                return S.compare(base, S.fingerprint(cache, hou, cframes))
+            mover.parm("tx").set(1.0)
+            moved = now()
+            mover.parm("tx").set(0.0)
+            back = now()
+            rig.parm("ty").set(2.0)
+            parent = now()
+            rig.parm("ty").set(0.0)
+            om.parm("xformtype").set("none")
+            base_none = S.fingerprint(cache, hou, cframes)
+            mover.parm("tx").set(3.0)
+            none_moved = S.compare(base_none, S.fingerprint(cache, hou, cframes))
+            mover.parm("tx").set(0.0)
+            ok = (moved["changed"] and any(mover.path() in r for r in moved["reasons"])
+                  and not back["changed"]
+                  and parent["changed"] and any(rig.path() in r for r in parent["reasons"])
+                  and not none_moved["changed"] and not base["blind"])
+            (it.passed if ok else it.failed)({"moved": moved["reasons"], "back": back["reasons"],
+                                              "parent": parent["reasons"],
+                                              "none_moved": none_moved["reasons"],
+                                              "blind": base["blind"]})
+        finally:
+            cache.setInput(0, feed)
+            for n in (mg, om, mover, rig):
+                n.destroy()
+        save()
+
         # --- CPU against GPU
         if a.compare_with:
             it = new("this device against the other run's live samples (CPU against GPU)")

@@ -62,7 +62,6 @@ def wrangle(g, code):
 
 def test_A_file_parm_set_by_expression_and_file_changes(g):
     g.ctrl.ps["path"] = Parm("path", "$HIP/rock.bgeo")
-    g.src.refs = [g.ctrl]
     g.src.ps["geo"].keys = [Key(1, None, 'chs("/obj/ctrl/null1/path")')]
     g.src.ps["geo"].unexpandedString = lambda: (_ for _ in ()).throw(RuntimeError("expr"))
     st = recorded(g)
@@ -136,18 +135,14 @@ def test_A_playbar_start_changes_sim_start_expression(g):
     expect_stale(st)
 
 
-@pytest.mark.xfail(strict=True, reason="later: expression language isn't read")
 def test_A_expression_language_switched_same_text(g):
     p = g.solver.ps["gravity"]
-    p.keys = [Key(1, None, "7/2")]
-    p.lang = "Hscript"
-    p.expressionLanguage = lambda: p.lang
+    p.keys = [Key(1, None, "7/2")]                  # 3.5 in Python, 3 in old Hscript ints
     st = recorded(g)
-    p.lang = "Python"
+    p.keys = [Key(1, None, "7/2", lang="exprLanguage.Python")]
     expect_stale(st)
 
 
-@pytest.mark.xfail(strict=True, reason="later: only the cache's own frames of an input sequence are stamped")
 def test_A_sequence_frame_before_cache_range_changed(g):
     for f in range(1, 25):
         Path(g.folder, f"in.{f:04d}.bgeo").write_bytes(b"a")
@@ -157,7 +152,6 @@ def test_A_sequence_frame_before_cache_range_changed(g):
     expect_stale(st)
 
 
-@pytest.mark.xfail(strict=True, reason="later: a relative path is stat'ed from the working folder")
 def test_A_relative_file_path(g, tmp_path, monkeypatch):
     other = tmp_path / "cwd"
     other.mkdir()
@@ -184,13 +178,64 @@ def test_A_hard_lock_flag_released(g):
     expect_stale(st)
 
 
-@pytest.mark.xfail(strict=True, reason="later: object transforms of a merged object aren't read")
-def test_A_object_merge_source_object_moved(g):
-    obj = Node(g, "/obj/ctrl", "geo", {"tx": 0.0}, category="Object")
-    g.src.ps["xformtype"] = Parm("xformtype", 1)       # Into This Object
-    g.src.refs = [g.ctrl]
+def _merge(g, xformtype=1, parent=None):
+    """An Object Merge in the sim's network bringing in /obj/mover/box, as in Houdini."""
+    mover = Node(g, "/obj/mover", "geo", {"tx": 0.0, "ty": 0.0}, category="Object")
+    box = Node(g, "/obj/mover/box", "box", {"size": 1.0})
+    mover.kids, mover.display = [box], box
+    if parent is not None:
+        mover.wires = [parent]
+    om = Node(g, "/obj/sand/merge_in", "object_merge",
+              {"xformtype": xformtype, "objpath1": "/obj/mover/box", "xformpath": ""})
+    g.solver.wires = [g.src, om]
+    return mover, box, om
+
+
+@pytest.mark.parametrize("mode", [1, 2])           # Into This Object, Into Specified Object
+def test_A_object_merge_source_object_moved(g, mode):
+    mover, box, om = _merge(g, mode)
     st = recorded(g)
-    obj.ps["tx"].value = 10.0
+    mover.ps["tx"].value = 10.0
+    expect_stale(st)
+    mover.ps["tx"].value = 0.0
+    expect_fresh(st)
+
+
+def test_A_object_merge_parent_object_moved(g):
+    rig = Node(g, "/obj/rig", "null", {"tx": 0.0}, category="Object")
+    mover, box, om = _merge(g, 1, parent=rig)
+    st = recorded(g)
+    rig.ps["tx"].value = 5.0
+    expect_stale(st)
+
+
+def test_A_object_merge_into_this_object_moved(g):
+    sand = Node(g, "/obj/sand", "geo", {"tx": 0.0}, category="Object")
+    mover, box, om = _merge(g, 1)
+    st = recorded(g)
+    sand.ps["tx"].value = 2.0                       # the object it merges into
+    expect_stale(st)
+
+
+def test_A_object_merge_by_pattern_is_cant_tell(g):
+    mover, box, om = _merge(g, 1)
+    om.ps["objpath1"].value = "/obj/mov*/box"
+    assert recorded(g)()["state"] == "cant_tell"
+
+
+def test_B_object_merge_with_no_transform_ignores_moves(g):
+    mover, box, om = _merge(g, 0)
+    st = recorded(g)
+    mover.ps["tx"].value = 10.0
+    expect_fresh(st)
+
+
+def test_A_pretransform_changed(g):
+    mover, box, om = _merge(g, 1)
+    mover.pre = [1.0] * 16
+    mover.preTransform = lambda: type("M", (), {"asTuple": lambda s: tuple(mover.pre)})()
+    st = recorded(g)
+    mover.pre = [2.0] * 16
     expect_stale(st)
 
 
@@ -241,7 +286,6 @@ def test_B_subnet_display_flag_moved_output_node_unchanged(g):
 def test_B_rename_referenced_node_houdini_rewrites_ch_path(g):
     g.src.ps["gravity"] = Parm("gravity", 1.0)
     g.src.ps["gravity"].keys = [Key(1, None, 'ch("/obj/ctrl/null1/scale")')]
-    g.src.refs = [g.ctrl]
     st = recorded(g)
     g.nodes.pop("/obj/ctrl/null1")
     g.ctrl._path = "/obj/ctrl/SCALE"
