@@ -13,6 +13,8 @@ import json
 import logging
 import os
 import re
+import sys
+import types
 import uuid
 from dataclasses import replace
 
@@ -88,9 +90,14 @@ def hold(panel, call: dict) -> None:
 
 # -- a held change, and a panel that is closed while it waits ------------------------------
 
-#: Questions about held changes that this Houdini may still act on: ``{key: (question, scene
-#: file, the node's own id)}``. An entry is used up by the first yes, whichever panel gets it.
-_WAITING: dict = {}
+#: Questions about held changes that this Houdini may still act on: ``{key: {"values", "hip",
+#: "node"}}``, the node by its own id. An entry is used up by the first yes, whichever panel gets
+#: it. Opening a panel drops every synapse.panel module (synapse_panel.pypanel), so this one is
+#: kept outside them, and holds plain values: a class of a dropped module matches nothing later.
+_waiting_candidate = types.ModuleType("_synapse_held_questions_v1")
+_waiting_candidate.waiting = {}
+_WAITING: dict = sys.modules.setdefault(_waiting_candidate.__name__, _waiting_candidate).waiting
+del _waiting_candidate
 ANSWERED = "That question was already answered, so nothing was changed now."
 EXPIRED = ("That question has expired, so nothing was changed. Ask for the change again and SYNAPSE will "
            "ask you once more.")
@@ -107,12 +114,18 @@ def _node_id(given: dict):
         return None
 
 
+def _question(values: dict) -> Question:
+    return Question("held_edit", dict(values), line=str(values.get("line") or ""))
+
+
 def _open(question: Question) -> Question:
     """Give the question a key of its own, unless it is the one already waiting."""
     if question.values.get("key") in _WAITING:
         return question
     question = replace(question, values={**question.values, "key": uuid.uuid4().hex})
-    _WAITING[question.values["key"]] = (question, _hip(), _node_id(question.values.get("input") or {}))
+    _WAITING[question.values["key"]] = {
+        "values": json.loads(json.dumps(dict(question.values), default=str)),
+        "hip": _hip(), "node": _node_id(question.values.get("input") or {})}
     return question
 
 
@@ -159,10 +172,10 @@ def _reopened(panel, line: str) -> "str | Question | None":
     if held is None:
         return None
     values, now = held["values"], _hip()
-    question, hip, node = _WAITING.get(values.get("key"), (None, None, None))
+    waits = _WAITING.get(values.get("key"))
     panel._prompt_hip = now
-    if question is not None and hip == now and node == _node_id(question.values.get("input") or {}):
-        talk(panel).waiting = question
+    if waits is not None and waits["hip"] == now and waits["node"] == _node_id(waits["values"].get("input") or {}):
+        talk(panel).waiting = _question(waits["values"])
         return None
     _WAITING.pop(values.get("key"), None)
     _forget(panel)

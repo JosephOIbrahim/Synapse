@@ -300,7 +300,7 @@ def reopen(asked, bridge, monkeypatch):  # noqa: F811
     def again(restarted=False, **moved):
         scene.update(moved)
         if restarted:
-            prompt_drive._WAITING.clear()
+            __import__("synapse.panel.prompt_drive", fromlist=["x"])._WAITING.clear()
         asked._messages = json.loads(disk["chat"])
         asked._prompt_talk = asked._prompt_declined = None
         asked._prompt_hip = ""
@@ -329,10 +329,73 @@ def test_a_yes_in_two_panels_makes_the_change_once(reopen):
 def test_two_panels_that_both_show_it_run_it_once(reopen):
     from synapse.panel import prompt_drive
     p = reopen()
-    question = list(prompt_drive._WAITING.values())[-1][0]
+    question = prompt_drive._question(list(prompt_drive._WAITING.values())[-1]["values"])
     prompt_drive._settle(p, question)                   # answered over there
     prompt_drive.held(p, question.values)
     assert p.calls == [] and p.said[-1] == prompt_drive.ANSWERED
+
+
+@pytest.fixture
+def new_modules(monkeypatch):
+    """What Houdini does each time a panel opens: the .pypanel's own lines drop the panel's
+    modules, so the next import makes new ones. The old ones come back after the test."""
+    import sys
+    from synapse import panel as package
+    from test_panel_reload_memory_owner import invalidate
+    from synapse.panel import prompt_drive as first
+    modules, names = dict(sys.modules), dict(vars(package))
+    waiting = first._WAITING
+
+    def drop():
+        old = sys.modules["synapse.panel.prompt_drive"]
+        invalidate(sys.modules)
+        from synapse.panel import prompt_drive
+        assert prompt_drive is not old
+        monkeypatch.setattr(prompt_drive, "_hip", old._hip)
+        monkeypatch.setattr(prompt_drive, "_node_id", old._node_id)
+        return prompt_drive
+    yield drop
+    waiting.clear()
+    for name in [n for n in sys.modules if n.startswith("synapse.panel.")]:
+        del sys.modules[name]
+    sys.modules.update({n: m for n, m in modules.items() if n.startswith("synapse.panel.")})
+    vars(package).clear()
+    vars(package).update(names)
+
+
+def test_one_yes_is_enough_after_houdini_made_the_modules_anew(reopen, new_modules):
+    new_modules()
+    p = reopen()
+    p._send("yes")
+    assert p.calls == [("houdini_set_parm", {"node": KEY, "parm": "exposure", "value": 5})]
+    p._send("yes")
+    new_modules()
+    reopen()._send("yes")
+    assert len(p.calls) == 1
+
+
+def test_two_panels_with_modules_of_their_own_run_it_once(reopen, new_modules):
+    from synapse.panel import prompt_drive as first
+    p = reopen()
+    chat = json.loads(p.disk["chat"])
+    second = new_modules()
+    held = list(second._WAITING.values())[-1]["values"]
+    second.held(p, dict(held))
+    p._messages = chat
+    first.held(p, dict(held))
+    assert len(p.calls) == 1 and p.said[-1] == first.ANSWERED
+
+
+def test_another_scene_expires_it_after_new_modules_too(reopen, new_modules):
+    new_modules()
+    p = reopen(hip="/shot/b.hip")
+    p._send("yes")
+    assert p.calls == [] and "has expired" in p.said[-1]
+
+
+def test_what_outlives_the_modules_holds_plain_values_only(reopen):
+    from synapse.panel import prompt_drive
+    assert prompt_drive._WAITING and json.loads(json.dumps(prompt_drive._WAITING)) == prompt_drive._WAITING
 
 
 def test_after_a_restart_a_yes_only_asks_again(reopen):
