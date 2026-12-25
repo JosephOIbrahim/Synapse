@@ -1,14 +1,17 @@
 """Sight on and off, and the Python the artist names."""
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
+from synapse.core.file_lock import locked  # noqa: E402
 from synapse.host import retina_worker  # noqa: E402
 from synapse.sight import settings  # noqa: E402
 
@@ -46,7 +49,7 @@ def test_a_checked_python_is_saved_and_turns_it_on(file, hello):
     assert said["ok"] and settings.is_on() and settings.saved_python() == "C:/tools/python.exe"
     assert said["says"] == ("Sight is on. When last checked, it could use the graphics card "
                             "(Card 16 GB) for large renders.")
-    assert [p.name for p in file.parent.iterdir()] == ["sight.json"]    # no temp file left
+    assert sorted(p.name for p in file.parent.iterdir()) == ["sight.json", "sight.json.lock"]    # no temp file left
     assert settings.turn_off()["ok"] and not settings.is_on()
     assert settings.saved_python() == "C:/tools/python.exe"
     assert settings.turn_on()["ok"] and hello[0] == ["C:/tools/python.exe"]    # not started again
@@ -104,3 +107,45 @@ def test_turning_it_on_again_ends_a_pause(file, hello):
     settings.pause_for_session()
     assert "stopped looking" in settings.status()["says"] and json.loads(file.read_text())["on"] is True
     assert settings.turn_on()["paused"] is False
+
+
+def test_two_houdinis_changing_it_at_once_keep_both_changes(file, monkeypatch):
+    """The other program is a thread; SYNAPSE's own thread lock is taken out of its way."""
+    assert settings._update(on=False, python="C:/old/python.exe")
+    monkeypatch.setattr(settings, "_lock", contextlib.nullcontext())
+    real, runs, saved = settings._read, [], []
+
+    def read():
+        data = real()
+        if not runs:        # the other one starts between this one's read and its write
+            runs.append(threading.Thread(target=lambda: saved.append(settings._update(python="C:/new/python.exe"))))
+            runs[0].start()
+            runs[0].join(0.3)
+        return data
+    monkeypatch.setattr(settings, "_read", read)
+    assert settings._update(on=True)
+    runs[0].join(10)
+    assert saved == [True] and (real()["on"], real()["python"]) == (True, "C:/new/python.exe")
+
+
+def test_a_houdini_that_keeps_its_turn_costs_no_setting(file):
+    assert settings._update(on=True, python="C:/tools/python.exe")
+    before = file.read_bytes()
+    with locked(file):
+        said = settings.turn_off()
+    assert said["ok"] is False and "could not be saved" in said["says"]
+    assert file.read_bytes() == before and not list(file.parent.glob("*.tmp"))
+
+
+def test_a_settings_file_that_is_held_is_not_saved_over(file, monkeypatch):
+    assert settings._update(on=True, python="C:/tools/python.exe")
+    before, real = file.read_bytes(), Path.open
+
+    def held(self, *args, **kwargs):
+        if self == file:
+            raise PermissionError(13, "in use")
+        return real(self, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", held)
+        assert settings._update(on=False) is False
+    assert file.read_bytes() == before

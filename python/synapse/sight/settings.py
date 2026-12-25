@@ -13,6 +13,9 @@ import tempfile
 import threading
 from pathlib import Path
 
+from ..core.file_lock import locked
+from ..core.patient_write import patiently
+
 logger = logging.getLogger(__name__)
 
 PATH_ENV = "SYNAPSE_SIGHT_SETTINGS"      # tests point it at a scratch file
@@ -163,19 +166,23 @@ def _read() -> dict:
 
 
 def _update(**change) -> bool:
-    """Read, change, and replace the file in one step. False when it was not saved."""
+    """Read, change, and replace the file in one turn: another Houdini may be changing
+    it too. False when it was not saved, also after 2 s without a turn."""
     target, tmp = settings_path(), None
     with _lock:
         try:
-            data = {**_read(), **change}
             target.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(prefix=".sight-", suffix=".tmp", dir=target.parent,
-                                             delete=False) as stream:
-                tmp = stream.name
-                stream.write(json.dumps(data, indent=2, sort_keys=True).encode("utf-8"))
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(tmp, target)
+            with locked(target):
+                if target.exists():     # held, not damaged: saving over it would lose the Python
+                    patiently(lambda: target.open("rb").close())
+                data = {**_read(), **change}
+                with tempfile.NamedTemporaryFile(prefix=".sight-", suffix=".tmp", dir=target.parent,
+                                                 delete=False) as stream:
+                    tmp = stream.name
+                    stream.write(json.dumps(data, indent=2, sort_keys=True).encode("utf-8"))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                patiently(lambda: os.replace(tmp, target))
             return True
         except Exception as exc:  # noqa: BLE001 -- a read-only disk is an answer, not a crash
             logger.warning("sight settings were not saved: %s", exc)
