@@ -4,8 +4,11 @@ Run under scripts/run_sims_assays.ps1 -SmartStatesOnly (throwaway prefs, temp $H
 OpenCL). No window, writes only into its temp folder, caches nothing. It builds the same sand
 pile as tests/assay_h22_smart_cache.py and reads the fingerprint in each of these states:
 
-  built, fresh load, cooked, edited, undone, cooked again, reopened, container moved,
-  merged object moved (and moved back), Save As.
+  built, fresh load (read twice), cooked, edited, undone, cooked again, reopened,
+  container moved (and back), merged object moved (and back), Save As.
+
+It also records whether reading a just-loaded scene marks it as changed (the reading syncs
+delayed asset definitions).
 
 For each state it writes the upstream list (key, path, read for its transform only), the
 "can't tell" entries, what compare() says against the fresh load and against the state
@@ -69,10 +72,29 @@ def _raw_links(container):
     return out
 
 
-def _points(node, n=3):
-    geo = node.geometry()
-    pts = geo.points()[:n]
-    return [list(p.position()) for p in pts], len(geo.points())
+def _track(node, at):
+    """P of every point by id, at each frame in ``at``, cooking forward from frame 1."""
+    out = {}
+    for f in range(1, max(at) + 1):
+        hou.setFrame(f)
+        node.cook(force=False)
+        if f in at:
+            geo = node.geometry()
+            ids = geo.pointIntAttribValues("id") if geo.findPointAttrib("id") else \
+                range(len(geo.points()))
+            pos = geo.pointFloatAttribValues("P")
+            out[f] = {i: pos[3 * k:3 * k + 3] for k, i in enumerate(ids)}
+    return out
+
+
+def _change(a, b):
+    out = {}
+    for f in a:
+        same = set(a[f]) == set(b[f])
+        out[f] = {"points": [len(a[f]), len(b[f])], "same_ids": same,
+                  "largest": max((abs(x - y) for i in a[f] if i in b[f]
+                                  for x, y in zip(a[f][i], b[f][i])), default=None)}
+    return out
 
 
 def _cook_to(node, last):
@@ -84,9 +106,13 @@ def _cook_to(node, last):
 def main():
     a = _args(sys.argv[1:])
     doc = {"schema": SCHEMA, "run_id": uuid.uuid4().hex, "platform": platform.platform(),
-           "exit_status": "not_run", "hfs_env": bool(os.environ.get("HFS")), "states": []}
+           "exit_status": "not_run", "hfs_env": bool(os.environ.get("HFS")), "states": [],
+           "items": []}
+    items = []
 
     def save(status="fail"):
+        # finalize() reads "items": one per state read, pass when the reading finished.
+        doc["items"] = [i.to_dict() for i in items]
         doc["exit_status"] = status
         RC.write_receipt(RC.finalize(doc, {"<TMP>": tempfile.gettempdir(), "<REPO>": _REPO,
                                            "<WORK>": a.tmp}), a.out)
@@ -107,7 +133,11 @@ def main():
         cache = hou.node(nodes["cache"])
         t0 = time.perf_counter()
         fpr = S.fingerprint(cache, hou, frames)
+        it = RC.AssayItem(len(items) + 1, f"state: {state}")
+        items.append(it)
         row = {"state": state, "fingerprint_seconds": round(time.perf_counter() - t0, 3),
+               "inside_nodes": {e["path"]: e["inside"].get("nodes")
+                                for e in fpr["nodes"].values() if e.get("inside")},
                "upstream": sorted([k, e["path"], bool(e.get("transform_only"))]
                                   for k, e in fpr["nodes"].items()),
                "blind": fpr["blind"],
@@ -125,6 +155,8 @@ def main():
             row["note"] = note
         doc["states"].append(row)
         prev["fp"] = fpr
+        it.passed({"upstream": len(row["upstream"]), "blind": len(row["blind"]),
+                   "vs_fresh_load": len(row["vs_fresh_load"])})
         save()
         print(f"[{state}] upstream {len(row['upstream'])}, blind {len(row['blind'])}, "
               f"vs fresh load: {row['vs_fresh_load'] or 'unchanged'}")
@@ -148,7 +180,12 @@ def main():
         read("built")
         hou.hipFile.save()
         hou.hipFile.load(hip, suppress_save_prompt=True)
+        dirty_before = hou.hipFile.hasUnsavedChanges()
         first["fp"] = read("fresh load")
+        # Reading syncs delayed asset definitions: does that mark a clean scene as changed?
+        doc["unsaved_changes_after_load"] = {"before_reading": dirty_before,
+                                             "after_reading": hou.hipFile.hasUnsavedChanges()}
+        read("fresh load, read again", "nothing done in between: must equal the first")
         _cook_to(hou.node(nodes["sim"]), 3)
         read("cooked", "frames 1 to 3 cooked live")
         solver = hou.node(nodes["solver"])
@@ -162,20 +199,22 @@ def main():
         read("cooked again")
         hou.hipFile.save()
         hou.hipFile.load(hip, suppress_save_prompt=True)
+        dirty_before = hou.hipFile.hasUnsavedChanges()
         read("reopened", "saved and loaded again, not cooked")
+        doc["unsaved_changes_after_reopen"] = {"before_reading": dirty_before,
+                                               "after_reading": hou.hipFile.hasUnsavedChanges()}
 
         # --- the container object moved: does its transform reach the simulated points?
+        # Every point, matched by id, at frames 4, 8 and 12, moved in x and turned in y.
         container = hou.node(nodes["container"])
         sim = hou.node(nodes["sim"])
-        _cook_to(sim, 3)
-        before, count = _points(sim)
+        before = _track(sim, (4, 8, 12))
         container.parm("tx").set(5.0)
-        _cook_to(sim, 3)
-        after, count_after = _points(sim)
-        diff = max((abs(x - y) for p, q in zip(before, after) for x, y in zip(p, q)),
-                   default=None)
-        read("container moved", {"tx": 5.0, "points_at_frame_3": [count, count_after],
-                                 "largest_change_in_P_of_3_points": diff})
+        container.parm("ry").set(30.0)
+        after = _track(sim, (4, 8, 12))
+        read("container moved", {"tx": 5.0, "ry": 30.0,
+                                 "largest_change_in_P_by_frame": _change(before, after)})
+        container.parm("ry").set(0.0)
         container.parm("tx").set(0.0)
         _cook_to(sim, 3)
         read("container moved back")
@@ -209,7 +248,7 @@ def main():
         read("Save As", "saved as renamed_states.hip")
         out = C.check(nodes["cache"])
         doc["check_after_save_as"] = {"state": out["state"], "says": out["says"]}
-        save("pass")
+        save("pass" if all(i.status == "pass" for i in items) else "fail")
     except Exception:  # noqa: BLE001
         doc["error"] = traceback.format_exc()
         save()

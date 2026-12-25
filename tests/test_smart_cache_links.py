@@ -198,3 +198,71 @@ def test_a_link_to_a_network_the_node_sits_in_reads_its_parameters_only(g):
     assert entry["transform_only"]
     obj.ps["tx"].value = 2.0
     assert S.compare(before, fp(g))["changed"]
+
+
+# ------------------------------------------------------------------ PC run 4
+
+def test_every_node_inside_an_asset_is_read_on_the_first_reading(g, tmp_path):
+    deep = Node(g, "/obj/sand/solver2/dopnet1/inner/trigger", "geometrywrangle",
+                {"snippet": 'float d = detail("/obj/other/out", "x");'}, "Dop")
+    inner = Node(g, "/obj/sand/solver2/dopnet1/inner", "subnet", {}, "Dop")
+    inner.kids = [deep]
+    dop = Node(g, "/obj/sand/solver2/dopnet1", "dopnet", {})
+    dop.kids = [inner]
+    dop.delayed = inner.delayed = True            # nested assets not loaded after a load
+    a = _locked(g, tmp_path, [dop])
+    first = fp(g)
+    entry = [e for e in first["nodes"].values() if e["path"] == a.path()][0]
+    assert entry["inside"]["nodes"] == 3 and g.syncs == 2
+    assert any(b["path"] == deep.path() for b in first["blind"])
+    assert not S.compare(first, fp(g))["changed"]
+
+
+def test_a_quoted_slash_is_not_the_root_network(g):
+    g.src.ps["sep"] = Parm("sep", 0.0)
+    g.src.ps["sep"].keys = [Key(1, 0.0, 'strlen(chs("name")) + find("/", "a/b")')]
+    Node(g, "/", "root", {}, "Director")
+    assert "/" not in {e["path"] for e in fp(g)["nodes"].values()}
+
+
+def test_an_objects_light_masks_dont_make_it_blind(g, tmp_path):
+    obj = _with_import(g, tmp_path)
+    obj.ps["lightmask"] = Parm("lightmask", "*", kind="nodelist")
+    assert not fp(g)["blind"]
+
+
+def _kernel(g, tmp_path, value="sim/made_up.cl"):
+    k = Node(g, "/obj/sand/solver2/gasopencl1", "gasopencl",
+             {"kernelfile": Parm("kernelfile", value, file=True), "usecode": 0}, "Dop")
+    _locked(g, tmp_path, [k])
+    return k
+
+
+def test_a_relative_file_that_ships_with_houdini_is_covered_by_the_build(g, tmp_path,
+                                                                          monkeypatch):
+    hfs = tmp_path / "hfs"
+    (hfs / "houdini" / "ocl" / "sim").mkdir(parents=True)
+    (hfs / "houdini" / "ocl" / "sim" / "made_up.cl").write_text("kernel")
+    monkeypatch.setenv("HFS", str(hfs))
+    _kernel(g, tmp_path)
+    assert not fp(g)["blind"]
+
+
+def test_a_relative_file_found_outside_houdini_is_stamped(g, tmp_path, monkeypatch):
+    monkeypatch.delenv("HFS", raising=False)
+    user = tmp_path / "mine" / "ocl" / "sim"
+    user.mkdir(parents=True)
+    (user / "made_up.cl").write_text("kernel")
+    g.findFile = lambda rel: str(tmp_path / "mine" / rel) if (tmp_path / "mine" / rel).is_file() \
+        else (_ for _ in ()).throw(RuntimeError("not found"))
+    _kernel(g, tmp_path)
+    before = fp(g)
+    assert not before["blind"]
+    (user / "made_up.cl").write_text("kernel changed, longer")
+    assert S.compare(before, fp(g))["changed"]
+
+
+def test_a_relative_file_found_nowhere_cant_be_told(g, tmp_path, monkeypatch):
+    monkeypatch.delenv("HFS", raising=False)
+    _kernel(g, tmp_path)
+    assert any("relative path" in b["why"] for b in fp(g)["blind"])
