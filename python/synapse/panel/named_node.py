@@ -227,6 +227,7 @@ def _held(node, parms):
         try:
             value = str(parm.eval())
         except Exception:  # noqa: BLE001 -- an expression that fails: the name is enough
+            logger.debug("%s could not be read", name, exc_info=True)
             continue
         said.append("%s is %s" % (name, value if len(value) <= 80 else value[:79] + "\u2026"))
     return said[:_SHOWN]
