@@ -283,6 +283,21 @@ def test_a_last_call_that_failed_is_not_named_twice():
     assert "failed" in reply_note("Done.", messages) and "failed" not in (reply_note("Done.", messages, told) or "")
 
 
+@pytest.mark.parametrize("text", [
+    "Set rows on base to 40, then rows 2.", "Set cols on base to 40. Then its cols 2.", "Set rows on base to 40. On it, rows 2.",
+    "Please set cols on base to 40. New value: cols 2.", "Set rows on base to 40. Set rows on base to 2.",
+    "Set rows on base to 40. Set rows on base to 48.", "Set rows on base to 40. Then change it.",
+    "With rows 40 on base, this would change the area.", "Could the light on lamp use expo 4",
+    "Connect ramp into input 1 of surface. Then change it to the first input.",
+    "Connect ramp into input 1 of surface and then use input 0.",
+    "Connect ramp into input 1 of surface, then into the first input.",
+    "Connect ramp into input 2 of surface, then connect it into input 0 of surface.",
+    "Connect ramp into input 2 of surface, then connect ramp into input 0 of surface.",
+])
+def test_a_second_value_or_a_maybe_means_no_line(text):
+    assert said(text) == []
+
+
 def test_every_failure_is_named_when_the_reply_says_done():
     from synapse.panel.unlooked import note
     from test_claim_check_results import _res, _turn, _use

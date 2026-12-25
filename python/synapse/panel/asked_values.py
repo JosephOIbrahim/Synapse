@@ -42,11 +42,12 @@ _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?
 #: A line is given only when every word of the request is one of these, after its settings,
 #: wires, nodes and new nodes are taken out. Lists of words that take a value back never
 #: ended: "back to the old one", "take the rim down to 2", "with cols at 2 before you do".
-_KNOWN = frozenset("""a add an and also area camera can could called change connect create into in inside its input it light lights
+_KNOWN = frozenset("""a add an and also area camera called change connect create into in inside its input it light lights
     make material named network new node nodes object of on output parameter parameters param params parm parms please set setting
-    settings the then these this to use using value values will with would you your""".split())
+    settings the then these this to use using value values with you your""".split())
 _NODE_WORD = r"(?:nodes?|lights?|cameras?|materials?|objects?)"
 _TAKEN_OUT = [re.compile(p, re.I) for p in (
+    r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b",
     r"\b(?:create|add|make|build)\s+(?:a|an|another)\s+(?:new\s+)?(?:\w+\s+){0,3}?(?:called|named)\s+[\"']?\w+[\"']?",
     r"\b(?:a|an)\s+(?:\w+\s+){1,2}?(?:called|named)\s+[\"']?\w+[\"']?",
     r"\b(?:put|set|turn\s+on)\s+(?:the|its)\s+(?:display|render)\s+flag(?:\s+on(?:\s+(?:it|\w+))?)?",
@@ -69,6 +70,8 @@ _NEW = re.compile(r"\b(?:(?:create|add|make|build|place|drop|insert)\s+(?:a|an|a
                   r"|(?:a|an|another)\s+(?:\w+\s+){0,2}(?:node|light|camera|object|material)\b)", re.I)
 _ON_WORD = re.compile(r"\b(?:on|for)\s+(?:the\s+)?(?:node\s+)?([A-Za-z_]\w*)", re.I)
 _WIRES = re.compile(r"\b(?:connect|wire|plug|feed)\b", re.I)
+_NO_VALUE = {"on", "of", "for", "param", "parameter", "parm", "value"}
+_OTHER_WIRES = re.compile(r"\b(?:wired|inputs?|into|connect)\b", re.I)
 _ORDINAL = {"first": 0, "second": 1, "third": 2, "fourth": 3}
 _INTO = re.compile(
     r"\bconnect\s+(?:the\s+)?(?:(?P<out>\w+)\s+output\s+of\s+)?(?P<source>%s|[A-Za-z_]\w*)\s+(?:in)?to\s+"
@@ -143,32 +146,50 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
     return found if _plain_order(text, names, found) else []
 
 
-def _plain_order(text: str, names: Dict[str, str], found: Iterable[Dict[str, Any]]) -> bool:
-    """Every word of the request is understood, so no other word can change a value."""
+def _plain_order(text: str, names: Dict[str, str], found: List[Dict[str, Any]]) -> bool:
+    """Every word of the request is understood, so no other word can change a value; every
+    setting in it has a node; and no setting is given two values."""
     if "?" in text and not _POLITE.match(text):
         return False
     known = {*names, *(m.group(1) for m in _CALLED.finditer(text))}
     given = {pair["name"] for pair in found}
+    # "Change that to 1": read as a setting called "that".
+    if {g.lower() for g in given} & (_KNOWN | {"that", "them", "those", "both", "all"}):
+        return False
+    values: Dict[tuple, str] = {}
+    if any(values.setdefault((path, pair["name"].lower()), pair["value"]) != pair["value"]
+           for pair in found for path in pair["nodes"]):
+        return False
     settings = re.compile(r"(?<![\w/.])(?:%s)(?:\s+to\s+|\s*[=:]\s*|\s+)(?:%s)" % (
         "|".join(sorted(map(re.escape, given), key=len, reverse=True)) or r"(?!)", _VALUE))
-    left: List[str] = []
+    ends = re.compile(r"(?:\bfrom\s+%s\s+)?\bto\s+(?:%s)(?=\s*(?:$|[,.;!?]|and\b))" % (_NUM, _VALUE))
+    placed = {pair["value"] for pair in found if pair.get("placed")}
+    counted = 0
     for clause in _clauses(text):
-        clause = _INTO.sub(" ", _CLOSING.sub("", clause))
-        clause = settings.sub(lambda m, c=clause: " " if _ENDS.match(c, m.end()) else m.group(), clause)
-        clause = re.sub(r"(?:\bfrom\s+%s\s+)?\bto\s+(?:%s)(?=\s*(?:$|[,.;!?]|and\b))" % (_NUM, _VALUE), _asked_for(found), clause)
+        whole = clause = _CLOSING.sub("", clause)
+        clause = _INTO.sub(" ", clause)
+        # "rows on base to 40" isn't rows with the value "on", nor "the f parameter of" a value.
+        taken = [m for m in settings.finditer(clause)
+                 if _ENDS.match(clause, m.end()) and (m.group("word") or "").lower() not in _NO_VALUE]
+        clause = _without(clause, taken)
+        put = [m for m in ends.finditer(clause) if m.group(_kind(m)) in placed]
+        clause = _without(clause, put)
+        counted += len(taken) + len(put)
         for pattern in _TAKEN_OUT:
             clause = pattern.sub(" ", clause)
-        left += re.sub(r"/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)*(?![\w/])|(?<=\w)'s\b", " ", clause).split()
-    words = re.findall(r"\w+|[^\w\s,.;:()'!?]", " ".join(left))
-    # "Change that to 1": read as a setting called "that".
-    return not {g.lower() for g in given} & (_KNOWN | {"that", "them", "those", "both", "all"}) and all(
-        w.lower() in _KNOWN or w in known or w in given for w in words)
+        rest = re.sub(r"/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)*(?![\w/])|(?<=\w)'s\b", " ", clause)
+        words = re.findall(r"\w+|[^\w\s,.;:()'!?]", rest)
+        if not all(w.lower() in _KNOWN or w in known or w in given for w in words):
+            return False
+        if words and clause == whole:
+            return False        # "Then change it.": an order, but not which
+    return counted == len(found)
 
 
-def _asked_for(found):
-    """Takes "to 4.5" out where that is the value of "Set the Exposure of /stage/key to 4.5"."""
-    values = {pair["value"] for pair in found if pair.get("placed")}
-    return lambda m: " " if m.group(_kind(m)) in values else m.group()
+def _without(text: str, matches) -> str:
+    for m in reversed(matches):
+        text = text[:m.start()] + " " + text[m.end():]
+    return text
 
 
 def _read(text: str, names: Dict[str, str]) -> List[Tuple[str, List[Dict[str, Any]]]]:
@@ -296,18 +317,23 @@ def _miss(node, pair) -> Optional[str]:
     return "%s is %s. You asked for %s" % (where, shown if len(shown) < 90 else shown[:86] + '..."', asked_text)
 
 
-def _wire_miss(hou, m, names) -> Optional[str]:
+def _wire(nodes, m, names) -> Optional[tuple]:
+    """``(source path, target path, input number, input as typed)``, or None when one isn't known."""
     from synapse.server import wiring
-    ends = [_path_of(m.group(k), names) for k in ("source", "target")]
-    source, target = (hou.node(path[0]) if path else None for path in ends)
-    if source is None or target is None:
+    source, target = (_path_of(m.group(k), names) for k in ("source", "target"))
+    if not source or not target or source[0] not in nodes or target[0] not in nodes:
         return None
     wanted = m.group("number") or m.group("name")
     try:
         index = _ORDINAL.get(wanted.lower())
-        index = wiring.input_index(target, wanted) if index is None else index
+        index = wiring.input_index(nodes[target[0]], wanted) if index is None else index
     except ValueError:
         return None             # no such input: the tool said so already
+    return source[0], target[0], index, wanted
+
+
+def _wire_miss(source, target, index: int) -> Optional[str]:
+    from synapse.server import wiring
     if wiring.source_at(target, index) == source.path():
         return None
     asked = wiring.input_facts(target, index).get("input") or str(index)
@@ -360,10 +386,14 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
     for path in nodes:
         base = path.rsplit("/", 1)[-1]
         names[base] = path if base not in names else ""     # two nodes with one name: neither
+    for m in _CALLED.finditer(request):
+        # Asked for "rim", and Houdini made "rim1" beside an older rim: which one is meant isn't clear.
+        if any(re.fullmatch(re.escape(m.group(1)) + r"\d+", base) for base in names):
+            names[m.group(1)] = ""
     asked: Dict[tuple, Dict[str, Any]] = {}
     for pair in pairs(request, names):
         for path in pair["nodes"]:
-            asked[(path, pair["name"])] = pair              # said twice: the last one counts
+            asked[(path, pair["name"])] = pair
     out: List[Tuple[Optional[str], str, frozenset]] = []
     absent: Dict[str, List[str]] = {}
     for (path, name), pair in asked.items():
@@ -381,23 +411,17 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
             out.append(("%s %s not on %s yet, so %s not set" % (
                 ", ".join(real), "is" if len(real) == 1 else "are", path, "it was" if len(real) == 1 else "they were"),
                 path, frozenset(real)))
-    # A node wired in after another may rightly take over a wire typed earlier.
+    # A node wired in after another may rightly take over a wire typed earlier, and any
+    # other word about inputs may move one: "then use input 0".
     found = [pair for _clause, given in _read(request, names) for pair in given]
-    if _plain_order(request, names, found) and not re.search(r"\bwired\b", request, re.I):
-        from synapse.server import wiring
-        wires: Dict[tuple, Any] = {}
-        for clause in _clauses(request):
-            for m in _INTO.finditer(clause):
-                # One input holds one wire: the last one typed counts.
-                wires[(m.group("target"), (m.group("number") or m.group("name")).lower())] = m
-        for m in wires.values():
-            source, target = (_path_of(m.group(k), names) for k in ("source", "target"))
-            line = _wire_miss(hou, m, names) if source and target else None
-            if line:
-                wanted = m.group("number") or m.group("name")
-                index = _ORDINAL.get(wanted.lower())
-                index = wiring.input_index(hou.node(target[0]), wanted) if index is None else index
-                out.append((line, target[0], frozenset([source[0], "input %s" % wanted, "input %s" % index])))
+    if _plain_order(request, names, found) and not _OTHER_WIRES.search(_INTO.sub(" ", request)):
+        wires = [_wire(nodes, m, names) for clause in _clauses(request) for m in _INTO.finditer(clause)]
+        # Two wires from one node, or into one input: the second may be a move.
+        ends = [(w[1], end) for w in wires if w for end in (w[0], w[2])]
+        if None not in wires and len(set(ends)) == len(ends):
+            for source, target, index, wanted in wires:
+                out.append((_wire_miss(nodes[source], nodes[target], index), target,
+                            frozenset([source, "input %s" % wanted, "input %s" % index])))
     return [miss for miss in out if miss[0]]
 
 
