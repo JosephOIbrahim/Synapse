@@ -48,6 +48,8 @@ milliseconds, CPU / card, then the same warm:
 | 7680x4320 | 2239 / 1908 | 500 / 305 | 1265 / 1216 | 317 / 139 |
 
 48 frames at 3840x2160 (`sequence_bench.py`), best setup of each side: fireflies 17.43 s on
-the CPU and 5.82 s on the card; the comparison 5.40 s and 5.43 s, so it stays on the CPU.
+the CPU and 5.82 s on the card; the comparison 5.40 s and 5.43 s, so it stays on the CPU. With one process and
+8 threads, which is how SYNAPSE runs it, one try each: fireflies 24.92 s and 6.54 s, the
+comparison 9.60 s and 5.88 s.
 
 Not timed: real renders at these sizes.

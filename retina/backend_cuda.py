@@ -59,6 +59,7 @@ functions, numpy is guarded, and ``retina.t1`` (imported for ``T1Unavailable`` a
 from __future__ import annotations
 
 import operator
+import os
 import sys
 import threading
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -101,6 +102,10 @@ _dispatched: Dict[str, str] = {}
 #: Held for one picture's work on the card. A sequence runs frames in threads, and
 #: OpenCV's default stream and its memory are not made for two at once.
 CARD = threading.Lock()
+
+#: Left free for whatever else is on the card: a render, a viewport, a local model.
+LEAVE_FREE = 1024 * 1024 * 1024
+_nvml: Any = None
 
 
 class CudaUnavailable(_t1.T1Unavailable):
@@ -296,6 +301,61 @@ def _cuda_build_lines(cv2: Any) -> List[str]:
     except Exception:
         return []
     return [line.strip() for line in text.splitlines() if line.strip().startswith(_BUILD_LINE_PREFIXES)]
+
+
+def _load_nvml() -> Any:
+    """NVIDIA's management library, which comes with the driver and is what nvidia-smi
+    asks. Loaded by full path on Windows, so that no other file of that name can be."""
+    import ctypes
+
+    if sys.platform == "win32":
+        lib = ctypes.WinDLL(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "nvml.dll"))
+    else:
+        lib = ctypes.CDLL("libnvidia-ml.so.1")
+    code = lib.nvmlInit_v2()
+    if code:
+        raise OSError(f"nvmlInit_v2 returned {code}")
+    return lib
+
+
+def free_memory() -> int:
+    """Free bytes on the graphics card, counting every program on it. With several cards,
+    the lowest, because which one OpenCV uses is not certain. Raises when it can't be read.
+
+    Not ``cv2.cuda.DeviceInfo().freeMemory()``: on a Windows workstation it said 16 GB
+    were free while nvidia-smi said under 4."""
+    global _nvml
+    import ctypes
+
+    class Memory(ctypes.Structure):
+        _fields_ = [("total", ctypes.c_ulonglong), ("free", ctypes.c_ulonglong), ("used", ctypes.c_ulonglong)]
+
+    if _nvml is None:
+        _nvml = _load_nvml()
+    count, found = ctypes.c_uint(), []
+    codes = [_nvml.nvmlDeviceGetCount_v2(ctypes.byref(count))]
+    for index in range(count.value):
+        handle, memory = ctypes.c_void_p(), Memory()
+        codes.append(_nvml.nvmlDeviceGetHandleByIndex_v2(ctypes.c_uint(index), ctypes.byref(handle)))
+        codes.append(_nvml.nvmlDeviceGetMemoryInfo(handle, ctypes.byref(memory)))
+        found.append(int(memory.free))
+    if any(codes) or not found:
+        raise OSError(f"the driver answered {codes}")
+    return min(found)
+
+
+def require_room(need: int) -> None:
+    """Raise :class:`CudaUnavailable` unless the card has ``need`` bytes free and
+    :data:`LEAVE_FREE` more. Call it holding :data:`CARD`. A reading that fails is not
+    taken for room: on Windows, asking for too much can slow other programs down
+    instead of failing."""
+    try:
+        free = free_memory()
+    except Exception as exc:  # noqa: BLE001 - no reading, whatever the reason
+        raise CudaUnavailable(f"how much of the card is free could not be read: {type(exc).__name__}: {exc}") from exc
+    if free < need + LEAVE_FREE:
+        raise CudaUnavailable(f"the card has {free // 2**20} MB free; this needs {need // 2**20} MB "
+                              f"and leaves {LEAVE_FREE // 2**20} MB for other programs")
 
 
 def _device(cv2: Any, cuda: Any) -> Dict[str, Any]:

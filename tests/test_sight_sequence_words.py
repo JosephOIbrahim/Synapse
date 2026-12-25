@@ -75,6 +75,7 @@ def test_every_kind_of_unjudged_frame_reaches_the_lines():
                  for i, s in enumerate(["changed", "changed", "missing", "unread", "unclear"]))
     lines = sequence_lines(Frames("change", rows), name="the smoke")
     assert "5" in " ".join(lines[1:]) and "judged" in " ".join(lines), lines
+    assert "2 of 5 frames" in lines[0]       # all that were asked for; the rest are named below
 
 
 def test_negative_frames_all_missing_and_more_workers_than_frames(tmp_path):

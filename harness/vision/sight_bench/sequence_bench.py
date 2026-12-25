@@ -33,7 +33,7 @@ import numpy as np  # noqa: E402
 
 import scenes  # noqa: E402
 from retina import sequence  # noqa: E402
-from retina.backend_cuda import cuda_status  # noqa: E402
+from retina.backend_cuda import cuda_status, free_memory  # noqa: E402
 
 MARK = 1.5
 # (processes, threads in each)
@@ -156,7 +156,7 @@ def main():
                   "computer": platform.processor(), "threads": os.cpu_count(), "cv2": cv2.__version__, "numpy": np.__version__,
                   "frames": last - args.first + 1, "source": "real" if args.before else f"made up, {args.size}", "mark": MARK, "jobs": {}}
         if ok:
-            result["card_mb_free"] = int(cv2.cuda.DeviceInfo().freeMemory()) // 2**20
+            result["card_mb_free"] = free_memory() // 2**20
         for job in ("change", "fireflies") if args.job == "both" else (args.job,):
             ends = patterns if job == "change" else patterns[1:]
             print(job, flush=True)

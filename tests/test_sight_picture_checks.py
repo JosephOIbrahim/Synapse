@@ -23,7 +23,7 @@ try:
 finally:
     del sys.path[:2]
 
-from retina import picture_checks, picture_cuda  # noqa: E402
+from retina import backend_cuda, picture_checks, picture_cuda  # noqa: E402
 
 
 def answers(picture, mode="render", **kwargs):
@@ -90,6 +90,7 @@ def card(monkeypatch):
         for name, value in attrs.items():
             setattr(cuda, name, value)
         monkeypatch.setattr(cv2, "cuda", cuda)
+        monkeypatch.setattr(backend_cuda, "free_memory", lambda: cuda.free)
         monkeypatch.setattr(picture_cuda, "MIN_PIXELS", minimum)
 
     return install

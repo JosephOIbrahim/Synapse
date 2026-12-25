@@ -117,6 +117,8 @@ On an RTX 4090 it was 3 times faster at fireflies and no faster at comparing.
 - Both lines were measured on an RTX 4090 with a model loaded, for a worker that starts anew each time, which is how SYNAPSE runs it. Starting CUDA is what costs. A worker that stayed open would gain from under a million pixels, and would hold card memory between prompts.
 - `harness/vision/sight_bench/README.md` has the times, uploads and start-up included.
 - One worker run per comparison, so nothing stays on the card between prompts.
+- **Free memory is read from NVIDIA's driver**, which counts every program on the card, and not from OpenCV, whose number was 16 GB where the driver said under 4. The card is used only when the job fits and 1 GB stays free for a render, the viewport or a local model. A number that can't be read counts as no room. If memory runs out all the same, the CPU does that picture and the answer says so.
+- **Runs of frames:** fireflies go to the card. Comparing stays on the CPU below 13 million pixels: with one process and 8 threads, as SYNAPSE runs it, the card took 5.9 s against 9.6 s for 48 frames at 4K (one try each), but the CPU did it in 5.4 s when split into more processes, so the card's memory buys nothing the CPU can't do.
 - No OpenCV or NVIDIA file is in the repo or in Setup. OpenCV never loads inside Houdini.
 
 ## Limits

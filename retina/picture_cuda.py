@@ -18,7 +18,7 @@ import math
 from typing import Any, Dict
 
 from . import picture_checks as _checks
-from .backend_cuda import CARD, CudaUnavailable, cuda_status
+from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room
 from .change_scan import REC709, TOE
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "measure_cuda"]
@@ -35,7 +35,7 @@ _BYTES_PER_PIXEL = 4 * (3 + 7)
 #: Kept free on top, for the CUDA context, row padding and what the filters allocate.
 _MEMORY_MARGIN = 512 * 1024 * 1024
 
-_REQUIRED = ("DeviceInfo", "addWeighted", "addWithScalar", "createSeparableLinearFilter", "log", "multiply",
+_REQUIRED = ("addWeighted", "addWithScalar", "createSeparableLinearFilter", "log", "multiply",
              "multiplyWithScalar", "resize", "split", "threshold")
 
 
@@ -126,11 +126,8 @@ def measure_cuda(np: Any, cv2: Any, rgb: Any, cell: int, over: float) -> Dict[st
     if missing:
         raise CudaUnavailable(f"this cv2 build lacks cv2.cuda {', '.join(missing)}")
     try:
-        free, need = int(cuda.DeviceInfo().freeMemory()), height * width * _BYTES_PER_PIXEL + _MEMORY_MARGIN
-        if free < need:
-            raise CudaUnavailable(
-                f"the card has {free // 2**20} MB free and this picture needs {need // 2**20} MB")
         with CARD:
+            require_room(height * width * _BYTES_PER_PIXEL + _MEMORY_MARGIN)
             got = _run(np, cv2, gpu_mat, rgb, cell, over)
     except cv2.error as exc:
         raise CudaUnavailable(f"a cv2.cuda call failed: {exc}") from exc

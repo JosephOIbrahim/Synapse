@@ -29,7 +29,7 @@ import math
 from typing import Any, Dict
 
 from . import change_scan as _scan
-from .backend_cuda import CARD, CudaUnavailable, cuda_status
+from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "pixel_step_cuda"]
 
@@ -49,7 +49,7 @@ _MEMORY_MARGIN = 512 * 1024 * 1024
 #: Rows of cells the CPU recomputes to check the card's answer.
 _CHECK_ROWS = 2
 
-_REQUIRED = ("DeviceInfo", "addWithScalar", "createMorphologyFilter", "createSeparableLinearFilter",
+_REQUIRED = ("addWithScalar", "createMorphologyFilter", "createSeparableLinearFilter",
              "divide", "log", "max", "multiplyWithScalar", "resize", "split")
 
 
@@ -143,12 +143,8 @@ def pixel_step_cuda(np: Any, cv2: Any, before: Any, after: Any, cell: int) -> Di
     if missing:
         raise CudaUnavailable(f"this cv2 build lacks cv2.cuda {', '.join(missing)}")
     try:
-        free = int(cuda.DeviceInfo().freeMemory())
-        need = height * width * _BYTES_PER_PIXEL + _MEMORY_MARGIN
-        if free < need:
-            raise CudaUnavailable(
-                f"the card has {free // 2**20} MB free and this picture needs {need // 2**20} MB")
         with CARD:
+            require_room(height * width * _BYTES_PER_PIXEL + _MEMORY_MARGIN)
             got = _run(np, cv2, gpu_mat, before, after, cell)
     except cv2.error as exc:
         raise CudaUnavailable(f"a cv2.cuda call failed: {exc}") from exc

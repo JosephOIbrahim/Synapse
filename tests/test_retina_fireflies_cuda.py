@@ -99,9 +99,6 @@ class FakeCuda:
     def getCudaEnabledDeviceCount(self):
         return self.devices
 
-    def DeviceInfo(self):
-        return types.SimpleNamespace(freeMemory=lambda: self.free)
-
     def createMorphologyFilter(self, op, _kind, _kernel):
         return _Filter(_dilate if op == "dilate" else _erode)
 
@@ -179,6 +176,7 @@ def card(monkeypatch):
 
     def install(**cuda_attrs):
         mod = fake_cv2(**cuda_attrs)
+        monkeypatch.setattr(backend_cuda, "free_memory", lambda: mod.cuda.free)
         monkeypatch.setitem(sys.modules, "cv2", mod)
         return mod
 

@@ -328,14 +328,13 @@ def sequence_lines(frames, *, name: str = "", limit: int = RECEIPT_LINES) -> tup
     for row in rows:
         by.setdefault(row["status"], []).append(row)
     ran = {"gpu": " On the GPU.", "cpu": " On the CPU.", "both": " On the GPU and the CPU."}.get(frames.ran_on, "")
-    judged = len(rows) - sum(len(by.get(s, ())) for s in ("missing", "unread", "unclear"))
     lines = []
     if frames.job == "fireflies":
         hit = by.get("fireflies", ())
         if hit:
             worst = max(hit, key=lambda r: r["count"])
             lines.append("Fireflies in %d of %d frames of %s. Most in frame %d: %d.%s" % (
-                len(hit), judged, what, worst["frame"], worst["count"], ran))
+                len(hit), len(rows), what, worst["frame"], worst["count"], ran))
         elif "clean" in by:
             lines.append("No fireflies in %s of %s.%s" % (_count(len(by["clean"]), "frame"), what, ran))
     else:
@@ -346,8 +345,8 @@ def sequence_lines(frames, *, name: str = "", limit: int = RECEIPT_LINES) -> tup
             lasts = not any(r["frame"] > first for s in (UNCHANGED, "broken") for r in by.get(s, ()))
             when = "from frame %d on" % first if lasts else "in " + _runs([r["frame"] for r in hit])
             lines.append("%s differ%s %s: %d of %d frames.%s" % (
-                _capital(what), "s" if name else "", when, len(hit), judged, ran) if len(hit) > 1 else
-                "Only frame %d of %s differs, of %d.%s" % (first, what, judged, ran))
+                _capital(what), "s" if name else "", when, len(hit), len(rows), ran) if len(hit) > 1 else
+                "Only frame %d of %s differs, of %d.%s" % (first, what, len(rows), ran))
             area = max(most["regions"], key=lambda r: r["share"], default=None)
             says = _KINDS.get(area["kind"], "different") if area else "different"
             where = "across the picture" if most.get("whole_picture") or area is None else position(area["box"])

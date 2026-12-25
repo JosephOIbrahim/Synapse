@@ -33,7 +33,7 @@ import struct
 from typing import Any, Dict, List, Tuple
 
 from . import firefly_scan as _scan
-from .backend_cuda import CARD, CudaUnavailable, cuda_status
+from .backend_cuda import CARD, CudaUnavailable, cuda_status, require_room
 
 __all__ = ["MIN_PIXELS", "noise_step"]
 
@@ -51,7 +51,7 @@ _MEMORY_MARGIN = 512 * 1024 * 1024
 _LARGEST, _SMALLEST_LIT = 2.0**100, 2.0**-100
 
 _REQUIRED = (
-    "DeviceInfo", "absdiffWithScalar", "abs", "bitwise_and", "bitwise_not", "compare",
+    "absdiffWithScalar", "abs", "bitwise_and", "bitwise_not", "compare",
     "compareWithScalar", "countNonZero", "createMorphologyFilter",
     "createSeparableLinearFilter", "divide", "inRange", "max", "maxWithScalar", "min", "minMax",
     "multiply", "multiplyWithScalar", "subtract",
@@ -176,12 +176,8 @@ def noise_step(np: Any, cv2: Any, lum: Any, local: Any, threshold_sigma: float) 
         raise CudaUnavailable(f"this cv2 build lacks cv2.cuda {', '.join(missing)}")
     n_lit, darkest, brightest = _check_range(np, lum, local)
     try:
-        free = int(cuda.DeviceInfo().freeMemory())
-        need = lum.size * _BYTES_PER_PIXEL + _MEMORY_MARGIN
-        if free < need:
-            raise CudaUnavailable(
-                f"the card has {free // 2**20} MB free and this frame needs {need // 2**20} MB")
         with CARD:
+            require_room(lum.size * _BYTES_PER_PIXEL + _MEMORY_MARGIN)
             step = _run(_Card(np, cv2, gpu_mat, height, width), lum, local, threshold_sigma, darkest, brightest)
     except cv2.error as exc:
         raise CudaUnavailable(f"a cv2.cuda call failed: {exc}") from exc

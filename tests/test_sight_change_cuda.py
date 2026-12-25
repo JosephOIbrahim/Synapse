@@ -25,7 +25,7 @@ try:
 finally:
     sys.path.pop(0)
 
-from retina import change_cuda, change_scan  # noqa: E402
+from retina import backend_cuda, change_cuda, change_scan, sequence  # noqa: E402
 from retina.backend_cuda import CudaUnavailable  # noqa: E402
 
 
@@ -59,9 +59,6 @@ class FakeCuda:
 
     def getCudaEnabledDeviceCount(self):
         return self.devices
-
-    def DeviceInfo(self):
-        return types.SimpleNamespace(freeMemory=lambda: self.free)
 
     def createSeparableLinearFilter(self, _s, _d, row, col, anchor, rowBorderMode, columnBorderMode):
         assert rowBorderMode == columnBorderMode == cv2.BORDER_REPLICATE
@@ -100,6 +97,9 @@ class FakeCuda:
         dst.a[...] = src.a[np.ix_(ys, xs)]
 
 
+FREE = backend_cuda.free_memory
+
+
 @pytest.fixture
 def card(monkeypatch):
     def install(minimum=1, **attrs):
@@ -107,6 +107,7 @@ def card(monkeypatch):
         for name, value in attrs.items():
             setattr(cuda, name, value)
         monkeypatch.setattr(cv2, "cuda", cuda)
+        monkeypatch.setattr(backend_cuda, "free_memory", lambda: cuda.free)
         monkeypatch.setattr(change_cuda, "MIN_PIXELS", minimum)
         return cuda
 
@@ -195,3 +196,73 @@ def test_on_a_real_card():
     before, after = scenes.scene(3840, 2160), scenes.scene(3840, 2160, x=0.6)
     got = change_scan.compare([before], [after], mode="render")
     assert got["ran_on"] == "gpu", got["why_cpu"]
+
+
+# -- how full the card is ------------------------------------------------------------
+
+def nvml(*free, code=0):
+    """A stand-in for NVIDIA's library, with one card for each number."""
+    def count(out):
+        out._obj.value = len(free)
+        return code
+
+    def handle(index, out):
+        out._obj.value = index.value + 1
+        return code
+
+    def memory(which, out):
+        out._obj.free = free[which.value - 1]
+        return code
+    return types.SimpleNamespace(nvmlDeviceGetCount_v2=count, nvmlDeviceGetHandleByIndex_v2=handle, nvmlDeviceGetMemoryInfo=memory)
+
+
+def test_free_memory_is_the_drivers_number_and_the_lowest_of_several_cards(monkeypatch):
+    monkeypatch.setattr(backend_cuda, "_nvml", nvml(5 * 2**30))
+    assert backend_cuda.free_memory() == 5 * 2**30
+    monkeypatch.setattr(backend_cuda, "_nvml", nvml(5 * 2**30, 3 * 2**30))
+    assert backend_cuda.free_memory() == 3 * 2**30
+
+
+@pytest.mark.parametrize("library", [nvml(), nvml(9 * 2**30, code=15), None])
+def test_an_unread_card_is_not_taken_for_an_empty_one(card, monkeypatch, pictures, library):
+    card()
+    monkeypatch.setattr(backend_cuda, "free_memory", FREE)
+    monkeypatch.setattr(backend_cuda, "_nvml", library)
+    monkeypatch.setattr(backend_cuda, "_load_nvml", raiser(OSError("no such file")))
+    got = change_scan.compare([pictures[0]], [pictures[1]], mode="render")
+    assert got["ran_on"] == "cpu" and "could not be read" in got["why_cpu"], got["why_cpu"]
+
+
+def test_room_is_left_for_other_programs(monkeypatch):
+    need = 2**30
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: need + backend_cuda.LEAVE_FREE)
+    backend_cuda.require_room(need)
+    monkeypatch.setattr(backend_cuda, "free_memory", lambda: need + backend_cuda.LEAVE_FREE - 1)
+    with pytest.raises(CudaUnavailable, match="1024 MB for other programs"):
+        backend_cuda.require_room(need)
+
+
+@pytest.mark.parametrize("how", ["full before", "runs out"])
+def test_a_card_that_fills_up_during_a_run_of_frames_hands_over_and_says_so(card, monkeypatch, pictures, how):
+    cuda, calls = card(), []
+
+    def third_time():
+        calls.append(1)
+        return len(calls) > 2
+
+    def log(a, dst):
+        if third_time():
+            raise cv2.error("(-217:Gpu API call) out of memory")
+        FakeCuda.log(cuda, a, dst)
+
+    if how == "full before":
+        monkeypatch.setattr(backend_cuda, "free_memory", lambda: 2**29 if third_time() else 8 * 2**30)
+    else:
+        cuda.log = log
+    monkeypatch.setattr(sequence.os.path, "isfile", lambda _p: True)
+    read = lambda path: pictures["b." in path]  # noqa: E731
+    got = sequence.run("change", ["/x/a.$F4.exr", "/x/b.$F4.exr"], 1, 4, read=read, workers=2)
+    alone = sequence.run("change", ["/x/a.$F4.exr", "/x/b.$F4.exr"], 1, 4, read=read, workers=2, backend="cpu")
+    assert got["ran_on"] == "both" and ("MB free" if how == "full before" else "out of memory") in got["why_cpu"], got
+    assert [r["status"] for r in got["frames"]] == [r["status"] for r in alone["frames"]] == ["changed"] * 4
+
