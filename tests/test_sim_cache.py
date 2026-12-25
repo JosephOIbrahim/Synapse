@@ -737,9 +737,14 @@ def smart(scene, monkeypatch):
     from synapse.sims import smart_cache as S
     hou, cache = scene
     upstream = {"value": 1, "blind": []}
-    monkeypatch.setattr(S, "fingerprint", lambda node, hou, frames=None: {
-        "nodes": {"0": {"path": "/obj/crate/src", "type": "Sop/x", "parms": {"v": upstream["value"]}}},
-        "blind": list(upstream["blind"]), "own": {}, "houdini": "22.0.508", "cut_off": False})
+    # Shaped like the real one: schema, tuples (as _keys returns them), and normal() applied.
+    monkeypatch.setattr(S, "fingerprint", lambda node, hou, frames=None: S.normal({
+        "schema": S.FINGERPRINT_SCHEMA,
+        "nodes": {"0": {"path": "/obj/crate/src", "type": "Sop/x",
+                        "parms": {"v": upstream["value"],
+                                  "k": {"keys": [(1.0, 'ch("../x")|1.0|[0.0, None]')]}}}},
+        "blind": list(upstream["blind"]), "own": {"f": (1.0, 10.0, 1.0)}, "houdini": "22.0.508",
+        "cut_off": False}))
     monkeypatch.setattr(S, "log_path", lambda hou: None)
     cache.tuples["f"].values = [1.0, 10.0, 1.0]
     return hou, cache, upstream
