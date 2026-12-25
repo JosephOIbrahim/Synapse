@@ -49,6 +49,18 @@ def _rebind_reloaded_modules():
     pkgbootstrap.rebind_modules(_REBIND_AFTER)
 
 
+@pytest.fixture(autouse=True)
+def _no_flusher_left_behind():
+    """main() starts the telemetry flusher, which imports server modules once a minute.
+
+    Left running, it hit test_undo_redo's reload of the same modules a minute later, and
+    one of the two imports ended in a _DeadlockError.
+    """
+    yield
+    from synapse.server import telemetry_dump
+    telemetry_dump.stop_periodic_flush()
+
+
 def _fake_adapter():
     """A drop-in ``synapse.server.hwebserver_adapter`` whose
     ``start_hwebserver`` is a harmless no-op.
