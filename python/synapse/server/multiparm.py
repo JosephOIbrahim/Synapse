@@ -154,10 +154,23 @@ def _values(node, name) -> Dict[str, Any]:
     return out
 
 
+def _length(parm) -> int:
+    """How long a ramp or a list inside a list is; 0 when it is neither, or can't be read."""
+    try:
+        if parm.isMultiParmParent() is not True:
+            return 0
+        value = parm.eval()
+        return len(value.keys()) if hasattr(value, "keys") else int(value)      # a ramp evaluates to its points
+    except _ERRORS as exc:
+        _log.debug("a list's length not read: %s", exc)
+        return 0
+
+
 def cut(node, parms, values) -> List[Dict[str, Any]]:
     """The lists this write would shorten: ``{"count", "had", "new", "named", "gone"}``.
     ``named`` are the call's own parameters that belong to the list; ``gone`` is what the
-    removed entries hold now, ``{name: value}``, blank ones left out."""
+    removed entries hold now, ``{name: value}``, blank ones left out. Of a ramp or a list
+    inside a list only the numbers are told, so ``named`` and ``gone`` are empty."""
     out = []
     try:
         # Runs before every write, and reading a big asset's whole layout is slow.
@@ -166,12 +179,15 @@ def cut(node, parms, values) -> List[Dict[str, Any]]:
         lists = {count.name(): (count, names) for count, names in _blocks(node, inner=True)}
         for parm, value in zip(parms, values):
             count, names = lists.get(parm.name(), (None, ()))
-            had = held(count) if count is not None else 0
+            had = held(count) if count is not None else _length(parm)
             try:
                 new = max(0, int(float(value)))
             except (TypeError, ValueError, OverflowError):
                 continue            # not a number: the write itself refuses it
             if new >= had:
+                continue
+            if count is None:
+                out.append({"count": parm.name(), "had": had, "new": new, "gone": {}, "named": []})
                 continue
             first = count.multiParmStartOffset()
             gone = {}

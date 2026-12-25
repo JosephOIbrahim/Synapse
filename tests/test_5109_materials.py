@@ -300,3 +300,31 @@ def test_the_count_of_a_list_is_in_the_lookup():
     shown = {p["name"]: p for p in _visible_parms(parms)[0]}
     assert "folder0" not in shown
     assert "how many there are; set it in the same call as its entries, primpattern#" in _parm_line(shown["nummaterials"], "", False, False, 0)
+
+
+class Ramp(_P):
+    """Its count parameter evaluates to the whole ramp, not to a number."""
+
+    def isMultiParmParent(self):
+        return True
+
+    def eval(self):
+        points = super().eval()
+        return points if isinstance(points, int) else SimpleNamespace(keys=lambda: points)
+
+
+class Inner(_P):
+    def isMultiParmParent(self):
+        return True
+
+
+@pytest.mark.parametrize("many", [False, True])
+@pytest.mark.parametrize("name,parm,entry", [
+    ("ramp", Ramp("ramp", (0.0, .2, .5, .8, 1.0)), "ramp1pos"),
+    ("numvals1", Inner("numvals1", 5), "val1_1")])
+def test_a_shorter_ramp_or_inner_list_is_told_and_never_refused(dress, name, parm, entry, many):
+    handlers, parms, _ = dress(held=4)
+    parms[name] = type(parm)(name, _P.eval(parm))
+    parms[entry] = _P(entry, 0.0)
+    out = _set(handlers, parms={name: 2, entry: .5}) if many else _set(handlers, parm=name, value=2)
+    assert "%s went from 5 to 2, which removed 3 of its entries." % name in str(out)
