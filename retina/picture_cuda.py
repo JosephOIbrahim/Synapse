@@ -23,9 +23,10 @@ from .change_scan import REC709, TOE
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "measure_cuda"]
 
-#: Smaller pictures stay on the CPU. An estimate, set high because this is less work than
-#: a comparison, until harness/vision/sight_bench/bench.py has run on a card.
-MIN_PIXELS = 8_000_000
+#: Smaller pictures stay on the CPU, for the reason given in ``change_cuda``. This is less
+#: work than a comparison: 0.74 s against 0.68 s at 3840x2160, 1.22 s against 1.27 s at
+#: 7680x4320, so the card gains little at any size SYNAPSE meets.
+MIN_PIXELS = 22_500_000
 #: Largest accepted relative difference from the CPU (absolute below 1.0).
 TOLERANCE = 1e-3
 
@@ -115,7 +116,7 @@ def measure_cuda(np: Any, cv2: Any, rgb: Any, cell: int, over: float) -> Dict[st
     Raises :class:`CudaUnavailable` when the card cannot or should not do it."""
     height, width = rgb.shape[:2]
     if height * width < MIN_PIXELS:
-        raise CudaUnavailable(f"{width}x{height} is a small picture; the CPU is expected to be as fast")
+        raise CudaUnavailable(f"at {width}x{height} the CPU is as fast")
     ok, reason = cuda_status()
     if not ok:
         raise CudaUnavailable(reason)

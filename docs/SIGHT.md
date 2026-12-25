@@ -6,7 +6,7 @@ The scene receipt says which nodes and parameters changed. Sight adds what that 
 
 and, just as useful, "No visible change in this view", when a prompt edited something that does not show.
 
-**Status:** built, and tested on generated pictures and stand-ins only. Nothing has run in Houdini, on a real render or on a graphics card. `harness/probes/sight_capture_probe.py` and `harness/vision/sight_bench/bench.py` are the two checks for the workstation. Off unless turned on.
+**Status:** built, and tested on generated pictures and stand-ins only. The worker, the two benches and the frame compare have also run on the workstation, with a graphics card and with one pair of rendered sequences. The panel part has not run in Houdini; `harness/probes/sight_capture_probe.py` is the check for that. Off unless turned on.
 
 ## One turn
 
@@ -107,13 +107,15 @@ on the pictures differ, and where most. Nothing in the panel starts it yet.
 
 `harness/vision/sight_bench/sequence_bench.py` times the card against the processor on 48
 frames at 3840x2160, loading included. The card has to be 1.5 times faster to be used.
+On an RTX 4090 it was 3 times faster at fireflies and no faster at comparing.
 
 ## CPU and GPU
 
 - **Viewport pictures are compared on the CPU.** They are about half a million pixels, and starting CUDA costs more than comparing them.
-- **Renders use the GPU** from about 2 million pixels, when the worker's OpenCV is a CUDA build and the card has room, else the CPU. The answer says which.
-- **The checks on one picture** use the CPU below 8 million pixels, a guess until the bench has run on a card.
-- `harness/vision/sight_bench/` measures all of it, uploads and start-up included, to confirm or move that line.
+- **Two renders are compared on the CPU** up to 4K, and on the GPU from about 13 million pixels, when the worker's OpenCV is a CUDA build and the card has room, else the CPU. The answer says which.
+- **The checks on one picture** use the CPU below 22.5 million pixels.
+- Both lines were measured on an RTX 4090 with a model loaded, for a worker that starts anew each time, which is how SYNAPSE runs it. Starting CUDA is what costs. A worker that stayed open would gain from under a million pixels, and would hold card memory between prompts.
+- `harness/vision/sight_bench/README.md` has the times, uploads and start-up included.
 - One worker run per comparison, so nothing stays on the card between prompts.
 - No OpenCV or NVIDIA file is in the repo or in Setup. OpenCV never loads inside Houdini.
 

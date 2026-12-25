@@ -33,9 +33,11 @@ from .backend_cuda import CARD, CudaUnavailable, cuda_status
 
 __all__ = ["MIN_PIXELS", "TOLERANCE", "pixel_step_cuda"]
 
-#: Smaller pictures stay on the CPU: starting CUDA is expected to cost more than it
-#: saves. An estimate until harness/vision/sight_bench has run on a card.
-MIN_PIXELS = 2_000_000
+#: Smaller pictures stay on the CPU. SYNAPSE starts a new worker for each comparison, and
+#: starting CUDA costs more than the card saves below this: on an RTX 4090 with a model
+#: loaded, 0.93 s against 0.86 s at 3840x2160 and 1.91 s against 2.24 s at 7680x4320
+#: (harness/vision/sight_bench). The line lies between the two sizes measured.
+MIN_PIXELS = 13_000_000
 
 #: Largest accepted relative difference from the CPU (absolute below 1.0).
 TOLERANCE = 1e-3
@@ -129,7 +131,7 @@ def pixel_step_cuda(np: Any, cv2: Any, before: Any, after: Any, cell: int) -> Di
     Raises :class:`CudaUnavailable` when the card cannot or should not do it."""
     height, width = before.shape[:2]
     if height * width < MIN_PIXELS:
-        raise CudaUnavailable(f"{width}x{height} is a small picture; the CPU is expected to be as fast")
+        raise CudaUnavailable(f"at {width}x{height} the CPU is as fast")
     ok, reason = cuda_status()
     if not ok:
         raise CudaUnavailable(reason)

@@ -106,7 +106,7 @@ def test_the_card_step_equals_the_cpu_one(card, cell):
 
 
 def test_a_large_picture_uses_the_card_and_answers_the_same(card):
-    card(minimum=picture_cuda.MIN_PIXELS)
+    card(minimum=1)
     big = cases._lamp(np.random.default_rng(1))[0].repeat(4, 0).repeat(4, 1)
     gpu, cpu = (picture_checks.look(big, mode="render", backend=b) for b in ("auto", "cpu"))
     assert (gpu["ran_on"], cpu["ran_on"]) == ("gpu", "cpu"), gpu["why_cpu"]
@@ -114,7 +114,7 @@ def test_a_large_picture_uses_the_card_and_answers_the_same(card):
 
 
 @pytest.mark.parametrize("attrs, why", [
-    ({"minimum": 10**9}, "small picture"), ({"devices": 0}, "no CUDA device"), ({"free": 2**20}, "MB free"),
+    ({"minimum": 10**9}, "the CPU is as fast"), ({"devices": 0}, "no CUDA device"), ({"free": 2**20}, "MB free"),
     ({"multiply": raiser(cv2.error("out of memory"))}, "out of memory"),
     ({"log": lambda a, dst: dst.a.fill(0.0)}, "did not match"), ({"threshold": None, "log": raiser(TypeError("x"))}, "TypeError"),
 ])

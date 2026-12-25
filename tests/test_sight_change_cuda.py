@@ -133,7 +133,7 @@ def test_the_card_step_equals_the_cpu_one(card, pictures, cell):
 
 
 def test_a_large_render_uses_the_card_and_answers_the_same(card, monkeypatch):
-    card(minimum=change_cuda.MIN_PIXELS)
+    card(minimum=1920 * 1080)
     before = scenes.noisy(scenes.scene(1920, 1080), 1)
     after = scenes.noisy(scenes.scene(1920, 1080, x=0.6), 2)
     gpu = change_scan.compare([before], [after], mode="render")
@@ -153,7 +153,7 @@ def raiser(exc):
 
 
 @pytest.mark.parametrize("attrs, why", [
-    ({"minimum": 2_000_000}, "small picture"),
+    ({"minimum": 2_000_000}, "the CPU is as fast"),
     ({"devices": 0}, "no CUDA device"),
     ({"free": 100 * 2**20}, "MB free"),
     ({"divide": raiser(cv2.error("out of memory"))}, "out of memory"),

@@ -43,7 +43,8 @@ CARD = ((1, 2), (1, 4), (1, 8), (2, 4), (4, 2))
 _RUN = r"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from retina import sequence
+from retina import change_cuda, sequence
+change_cuda.MIN_PIXELS = 1       # the bench measures the card where SYNAPSE would not use it
 from retina.firefly_scan import require_numpy
 from retina.worker_entrypoint import _read_exr
 asked = json.loads(sys.argv[2])

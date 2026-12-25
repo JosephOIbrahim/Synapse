@@ -27,11 +27,11 @@ def move(prim, x, y, z, turn=0):
 camera = next(p for p in stage.Traverse() if p.IsA(UsdGeom.Camera))
 light = next(p for p in stage.Traverse() if p.HasAPI(UsdLux.LightAPI))
 cube = next(p for p in stage.Traverse() if p.IsA(UsdGeom.Cube))
-UsdGeom.Camera(camera).CreateClippingRangeAttr().Set(Gf.Vec2f(1.0 if CASE == "clipped" else 0.01, 10000))
+UsdGeom.Camera(camera).CreateClippingRangeAttr().Set(Gf.Vec2f(2.5 if CASE == "clipped" else 0.01, 10000))
 UsdGeom.Cube(cube).CreateSizeAttr(0.2); UsdGeom.Cube(cube).CreateExtentAttr([(-.1, -.1, -.1), (.1, .1, .1)])
 move(cube, 5 if CASE == "aside" else 0, 0, 0)
-move(camera, 0, 0, .85)
-move(light, 0, 0, 2, 180 if CASE == "light away" else 0)
+move(camera, 0, 0, 2)          # nearer than about 1 and the cube overfills the default camera
+move(light, 0, 0, 4, 180 if CASE == "light away" else 0)
 if CASE != "bare":
     m = UsdShade.Material.Define(stage, "/probe/material")
     s = UsdShade.Shader.Define(stage, "/probe/material/surface"); s.CreateIdAttr("UsdPreviewSurface")
@@ -50,6 +50,8 @@ CASES = {
     "clipped": lambda g: _thing(g).view == "clipped" and _thing(g).cut == "near",
     "aside": lambda g: _thing(g).view == "out",
     "light away": lambda g: g.lights[0].misses,
+    # The light LOP makes a point light unless told otherwise. It has no direction to report.
+    "point light": lambda g: not g.lights[0].directed and not g.lights[0].aims and not g.lights[0].misses,
 }
 
 
@@ -74,6 +76,8 @@ def in_houdini():
             if last is not None:
                 node.setInput(0, last)
             last = node
+            if kind == "light" and case != "point light":
+                node.parm("lighttype").set("UsdLuxRectLight")
         last.parm("python").set("CASE = %r\n%s" % (case, BASE))
         last.setDisplayFlag(True)
         started = time.perf_counter()
@@ -86,6 +90,8 @@ def in_houdini():
         good &= ok
         print(("PASS " if ok else "FAIL ") + case)
         told(got, took)
+        if not ok:
+            print("     what was read: %r" % (got,))
     # A change outside Solaris is not read, and neither is anything in manual update.
     outside = live._read(hou, ("/obj",)) is None
     was = hou.updateModeSetting()
@@ -111,7 +117,13 @@ def main():
         return 0
     if args.hip:
         import hou
-        hou.hipFile.load(args.hip, suppress_save_prompt=True, ignore_load_warnings=True)
+        try:
+            hou.hipFile.load(args.hip, suppress_save_prompt=True, ignore_load_warnings=True)
+        except hou.Error as exc:
+            print("The scene did not open: %s" % (exc.instanceMessage() or exc).strip())
+            print("If it uses a plug-in, such as RenderMan, this Houdini has to load it: run pc_run.py again with "
+                  "--packages <the folder that holds only that plug-in's package file>.")
+            return 1
         if args.frame is not None:
             hou.setFrame(args.frame)
         started = time.perf_counter()

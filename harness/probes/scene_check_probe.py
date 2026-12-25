@@ -28,10 +28,10 @@ def move(prim, x, y, z):
     xf = UsdGeom.Xformable(prim); xf.ClearXformOpOrder()
     xf.AddTransformOp(opSuffix="probe").Set(Gf.Matrix4d().SetTranslate(Gf.Vec3d(x, y, z)))
 UsdGeom.Cube(cube).CreateSizeAttr(0.2); UsdGeom.Cube(cube).CreateExtentAttr([(-.1, -.1, -.1), (.1, .1, .1)])
-near = 1.0 if CASE == "near" else 0.01
+near = 2.5 if CASE == "near" else 0.01
 UsdGeom.Camera(camera).CreateClippingRangeAttr().Set(Gf.Vec2f(near, 10000))
 move(cube, 0, 0, 0)
-x, z = {"aside": (5, .85), "behind": (0, -.85), "cut": (.17, .85)}.get(CASE, (0, .85))
+x, z = {"aside": (5, 2), "behind": (0, -2), "cut": (.42, 2)}.get(CASE, (0, 2))
 move(camera, x, 0, z)
 if CASE == "fine":
     m = UsdShade.Material.Define(stage, "/probe_material")
@@ -51,7 +51,8 @@ def in_memory(case):
     from pxr import Usd, UsdGeom, UsdLux
 
     stage = Usd.Stage.CreateInMemory()
-    UsdGeom.Camera.Define(stage, "/cameras/camera1")
+    # The lens Houdini's camera has: 16 by 9, so lower than USD's own default.
+    UsdGeom.Camera.Define(stage, "/cameras/camera1").CreateVerticalApertureAttr(20.955 * 9 / 16)
     UsdGeom.Cube.Define(stage, "/cube1")
     UsdLux.RectLight.Define(stage, "/lights/light1")
     exec(f"CASE = {case!r}\n{EDIT}", {"stage": stage})  # noqa: S102 -- the text above
