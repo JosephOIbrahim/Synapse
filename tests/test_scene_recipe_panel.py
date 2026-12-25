@@ -172,6 +172,26 @@ def test_a_scene_that_cannot_be_read_says_so(panel, monkeypatch):
     assert panel.shown.endswith(panel_turn.UNREAD)
 
 
+@pytest.mark.parametrize("after", ["unreadable", "another scene"])
+def test_no_shot_under_a_receipt_that_says_the_scene_was_not_compared(panel, monkeypatch, after):
+    """The shot is read by itself a moment later, so it can work where the receipt didn't."""
+    from synapse.sight import live, shot
+    monkeypatch.setattr(live, "read", lambda paths, scene="": shot.Shot(things=(shot.Thing("/ball", 1, shot.BOUND),)))
+    whole, reads = panel_turn._read_scene, []
+
+    def read():
+        reads.append(1)
+        if len(reads) == 2 and after == "unreadable":
+            raise RuntimeError("busy")
+        return whole()
+    monkeypatch.setattr(panel_turn, "_read_scene", read)
+    if after == "another scene":
+        monkeypatch.setattr(panel_turn.reader, "another_scene", lambda before, now: True)
+    panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"})), ANSWER)
+    assert panel.shown.endswith(panel_turn.UNREAD if after == "unreadable" else panel_turn.OTHER_SCENE)
+    assert "In the scene when this finished" not in panel.shown and "shot_facts" not in panel.row
+
+
 def test_an_earlier_step_is_named_as_unchecked_on_a_recipe_receipt(panel):
     panel.turn(use(("houdini_create_node", {"parent": "/stage", "type": "null", "name": "extra"}),
                    (BUILD, RIG)))

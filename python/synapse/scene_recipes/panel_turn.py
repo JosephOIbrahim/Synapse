@@ -59,6 +59,7 @@ class TurnWatch:
     def __init__(self, read=None):
         self._read = read or _read_scene
         self._before = None
+        self._unread = False        # the receipt says that the scene was not checked
         self.changing = False       # something other than a recipe may have changed the scene
         self.changes = ()           # what the receipt found, for sight (synapse/sight/turn.py)
         self.scene = None           # the scene file read after the turn, None until then
@@ -120,6 +121,7 @@ class TurnWatch:
         if not self.changing or not surface.enabled():
             return None
         after = self._try() if self._before is not None else None
+        self._unread = after is None
         if after is None:
             return UNREAD
         try:
@@ -132,14 +134,17 @@ class TurnWatch:
             return receipt.render_text(done) + "\n\n" + NOT_CHECKED
         except Exception:  # noqa: BLE001 -- say it was not checked rather than nothing
             logger.warning("the turn receipt could not be written", exc_info=True)
+            self._unread = True
             return UNREAD
 
     def shot_scene(self) -> str | None:
         """The scene file whose shot may be shown as the state after this turn, or None:
         nothing changed, another scene was opened, or the scene could not be read. A turn
         that ended on a recipe or a held change has not been compared yet."""
-        if self.scene is None:
+        if self.scene is None and not self._unread and not self.left:
             self.closing()
+        if self._unread or self.left:       # a second read could work, under a receipt that says it didn't
+            return None
         return self.scene if self.changes or not self.whole else None
 
     def _try(self):
