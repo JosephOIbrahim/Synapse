@@ -6,7 +6,7 @@ their evidence. This one was added with the closing commit, so it isn't in the t
 ## Source
 
 - Public branch baseline `7d9d65c9` (5.107.0, closed).
-- Last commit that changes product code: `2a150dba`. After it come the version, the
+- Last commit that changes product code: `2a150db`. After it come the version, the
   help page, the release text and one fix in three test files.
 - Setup was built from `9a657975`. The tagged commit `9442f69d` adds only the review
   record.
