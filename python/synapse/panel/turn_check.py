@@ -447,7 +447,7 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
         except TypeError:
             record["made"] = []
 
-        from synapse.panel.claim_check import held, request_calls, retry_blocked
+        from synapse.panel.claim_check import held, request_calls, retry_blocked, wrong_node
         last_changing = None
         pending = None
         for call in request_calls(messages):
@@ -461,6 +461,8 @@ def build_turn_check(messages, request_scope_paths, ledger, reply_text) -> Dict:
             if (isinstance(result, dict) and result.get("dispatched") == "no"
                     and result.get("outcome") == "unknown_outcome"):
                 continue        # the refused second send: the first one has its row
+            if wrong_node(call):
+                continue        # never sent; the edit that followed has its own row
             if held(call):
                 record.setdefault("held", []).append(
                     {"tool": name, "node": _path(tool_input.get("node")) or _path(tool_input.get("target"))})

@@ -200,9 +200,10 @@ def _claims_work(reply):
     return bool(change_claims(reply) or _claimed(reply) or reports_work(reply))
 
 
-def note(reply: str, calls, earlier=(), told=(), asked="") -> str:
+def note(reply: str, calls, earlier=(), told=(), asked="", nodes=True) -> str:
     """The lines under ``reply``, or "". ``told``: values that have a line of their own
-    (asked_values.note). ``asked``: the artist's request."""
+    (asked_values.note). ``asked``: the artist's request. ``nodes`` False:
+    a line above already names the node that did not change (named_node.note)."""
     lines = []
     warning = open_warning(calls)
     if warning and not _passed_on(warning, reply):
@@ -219,7 +220,7 @@ def note(reply: str, calls, earlier=(), told=(), asked="") -> str:
     if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and (done or _claims_work(reply))
             and (done or any(_may_have_changed(_receipt_call(c)) for c in calls))):
         lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
-    named = [n for n in untouched_nodes(reply, calls, earlier, asked) if not _told_there(reply, n, told)]
+    named = [n for n in untouched_nodes(reply, calls, earlier, asked) if not _told_there(reply, n, told)] if nodes else []
     if named:
         lines.append("Check: no change in this request touched %s." % ", ".join(named[:3]))
     if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(map(_looked, calls)):
