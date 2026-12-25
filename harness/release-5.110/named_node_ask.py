@@ -116,7 +116,8 @@ def connect(url, model):
     def fitted(self, system):
         messages = send(self, system)
         if not ask.sent:
-            ask.sent.append({"count": len(messages), "last": messages[-1], "dress": json.dumps(messages, default=str).count(DRESS)})
+            ask.sent.append({"count": len(messages), "last": messages[-1], "dress": json.dumps(messages, default=str).count(DRESS),
+                             "four_before": json.dumps(messages[:-1], default=str).count(FOUR)})
         return messages
     claude_worker.ClaudeWorker._offer_recipes = start
     claude_worker.ClaudeWorker._messages_for_send = fitted
