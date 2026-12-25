@@ -865,6 +865,19 @@ def test_a_finished_cache_says_when_the_scene_moved_on(smart):
     assert "/obj/crate/src" in out["says"]
 
 
+def test_a_finished_cache_that_cant_tell_doesnt_say_it_no_longer_matches(smart):
+    """PC run 3: "it no longer matches the scene. Can't tell whether it is up to date"."""
+    hou, cache, up = smart
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, range(1, 11), size=500)
+    _finish(hou)
+    up["blind"] = [{"path": "/obj/crate/w", "why": "its snippet code reads data from outside"}]
+    out = C.status(PATH)
+    assert out["check"] == "cant_tell" and "no longer matches" not in out["says"], out["says"]
+    assert "Can't tell" in out["says"] and "/obj/crate/w" in out["says"]
+
+
 def test_a_stopped_cache_never_feeds_the_next_estimate(smart, monkeypatch):
     hou, cache, upstream = smart
     C.start(PATH, hou_module=hou)
@@ -889,6 +902,23 @@ def test_a_cache_left_behind_by_a_save_under_a_new_name_is_found(smart):
     out = C.check(PATH, hou_module=hou)
     assert out["state"] == "moved" and "shot.fall_cache" in out["says"], out["says"]
     assert "Nothing was changed" in out["says"]
+
+
+def test_after_save_as_the_moved_cache_names_hipname_and_the_new_path(smart, monkeypatch):
+    """PC run 3: the reply said only "The cache path changed since"."""
+    hou, cache, upstream = smart
+    cache.parms["basename"].value = "$HIPNAME.fall_cache"
+    C.start(PATH, hou_module=hou)
+    C.start(PATH, True, hou_module=hou)
+    _write(hou, 1, range(1, 11), size=500)
+    _finish(hou)
+    C.status(PATH)
+    old = type(hou).expand
+    monkeypatch.setattr(type(hou), "expand",
+                        lambda self, raw: old(self, raw.replace("$HIPNAME", "renamed_scene")))
+    out = C.check(PATH, hou_module=hou)
+    assert out["state"] == "moved", out["says"]
+    assert "$HIPNAME" in out["says"] and "renamed_scene.fall_cache" in out["says"], out["says"]
 
 
 def test_a_precook_that_cannot_read_upstream_says_so_and_is_never_reused(smart, monkeypatch):

@@ -17,8 +17,11 @@ from synapse.sims import smart_cache as S
 
 
 class Key:
-    def __init__(self, frame, value, expr=""):
-        self.f, self.v, self.e = frame, value, expr
+    def __init__(self, frame, value, expr="", lang="exprLanguage.Hscript"):
+        self.f, self.v, self.e, self.lang = frame, value, expr, lang
+
+    def expressionLanguage(self):
+        return self.lang
 
     def frame(self):
         return self.f
@@ -34,8 +37,9 @@ class Key:
 
 
 class Parm:
-    def __init__(self, name, value, file=False):
+    def __init__(self, name, value, file=False, kind=None):
         self._name, self.value, self.keys, self.file = name, value, [], file
+        self.kind = kind or ("file" if file else "plain")
 
     def name(self):
         return self._name
@@ -57,7 +61,7 @@ class Parm:
         return str(self.value).replace("$F4", f"{int(frame):04d}")
 
     def parmTemplate(self):
-        kind = "file" if self.file else "plain"
+        kind = self.kind
         return type("T", (), {"stringType": lambda s: kind})()
 
 
@@ -114,7 +118,8 @@ class Node:
         return self.bypassed
 
     def references(self, include_children=False):
-        return list(self.refs)
+        # On 22.0.508 this also lists links made while cooking (PC run 3): never read it.
+        raise AssertionError("references() depends on cook state")
 
     def children(self):
         return list(self.kids)
@@ -127,6 +132,18 @@ class Node:
 
     def parent(self):
         return self.g.nodes.get(self._path.rsplit("/", 1)[0])
+
+    def node(self, rel):
+        """hou.Node.node: an absolute path, or one relative to this node."""
+        if rel.startswith("/"):
+            return self.g.nodes.get(rel)
+        parts = self._path.split("/")
+        for bit in rel.split("/"):
+            if bit == "..":
+                parts.pop()
+            elif bit not in ("", "."):
+                parts.append(bit)
+        return self.g.nodes.get("/".join(parts))
 
     def isEditableInsideLockedHDA(self):
         return getattr(self, "editable", False)
@@ -144,6 +161,12 @@ class Node:
         self.data[key] = value
 
 
+def refer(node, target, parm="scale", name="ref"):
+    """An expression on ``node`` that reads ``target``'s parm, as an artist writes it."""
+    node.ps[name] = Parm(name, 0.0)
+    node.ps[name].keys = [Key(1, 0.0, f'ch("{target.path()}/{parm}")')]
+
+
 class Defn:
     def __init__(self, path, modified):
         self.p, self.m = path, modified
@@ -158,7 +181,8 @@ class Defn:
 class G:
     """The scene: /obj/sand with source -> solver -> cache -> after, and a control null."""
 
-    stringParmType = type("SPT", (), {"FileReference": "file"})
+    stringParmType = type("SPT", (), {"FileReference": "file", "NodeReference": "node",
+                                      "NodeReferenceList": "nodelist"})
 
     def __init__(self, folder):
         self.nodes, self.env, self.build = {}, {"JOB": "/jobs/a"}, "22.0.508"
@@ -236,7 +260,7 @@ CHANGES = {
 
 @pytest.mark.parametrize("case", sorted(CHANGES))
 def test_every_listed_change_is_caught_and_named(g, case):
-    g.src.refs = [g.ctrl]
+    refer(g.src, g.ctrl)
     _dop(g)
     edit, word = CHANGES[case]
     out = changed(g, edit)

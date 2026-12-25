@@ -161,8 +161,12 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
             _log.debug("cache_control: check after a finished cache failed", exc_info=True)
             now = None
         if now is not None and now["state"] in ("out_of_date", "cant_tell", "incomplete"):
-            says = (f"{job.node_path} was cached ({count} in {where}), but it no longer matches "
-                    f"the scene. {now['says'].split(': ', 1)[-1]}")
+            rest = now["says"].split(": ", 1)[-1]
+            if now["state"] == "cant_tell":     # not known to differ: don't say it does
+                says = f"{job.node_path} was cached ({count} in {where}). {rest}"
+            else:
+                says = (f"{job.node_path} was cached ({count} in {where}), but it no longer "
+                        f"matches the scene. {rest}")
             state_note = now["state"]
         else:
             state_note = None
@@ -623,9 +627,21 @@ def _moved_cache(node, frames) -> Optional[Dict[str, Any]]:
     for rec in reversed(recs):
         found = _frames_on_disk(rec.get("folder") or "", frames=frames)
         if found:
-            raw = node.parm("cachedir").unexpandedString() if node.parm("cachedir") else ""
-            why = (" Its path uses $HIPNAME, and the scene now has a different name."
-                   if "HIPNAME" in raw else " The cache path changed since.")
+            raw = " ".join(node.parm(n).unexpandedString() for n in ("cachedir", "basename",
+                                                                         "basedir", "file")
+                           if node.parm(n) is not None)
+            if "HIPNAME" in raw:
+                try:
+                    name = node.parm("basename").evalAsString() if node.parm("basename") else ""
+                    now_dir = node.parm("cachedir").evalAsString() if node.parm("cachedir") else ""
+                except Exception:  # noqa: BLE001 -- the reply still says what moved
+                    _log.debug("cache_control: new path unread", exc_info=True)
+                    name, now_dir = "", ""
+                why = (" Its path uses $HIPNAME, and the scene was saved under a new name"
+                       + (f", so it now points at {now_dir}" if now_dir else "")
+                       + (f" (name {name})" if name and not now_dir else "") + ".")
+            else:
+                why = " The cache path changed since."
             return {"state": "moved", "reasons": [why.strip()], "folder": rec["folder"],
                     "says": f"Nothing at the path it points to now, but SYNAPSE's last cache for "
                             f"it (version {rec.get('version')}, {len(found)} files) is in "

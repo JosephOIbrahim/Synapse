@@ -37,6 +37,11 @@
   kept frames, cached against live, out of date, forecast against actual). Receipt:
   smart_cache_<build>_<device>.json, plus live samples for a CPU/GPU comparison.
 
+.PARAMETER SmartStatesOnly
+  Run only tests\probe_h22_smart_cache_states.py: what the smart cache counts as upstream in
+  each state of one scene (load, cook, edit, undo, reopen, moves, Save As). CPU OpenCL,
+  caches nothing. Receipt: smart_cache_states_<build>.json.
+
 .PARAMETER Device
   With -SmartCacheOnly: CPU (default) or GPU OpenCL. GPU needs the card free.
 
@@ -65,6 +70,7 @@ param(
     [int]$CacheCheckTimeoutSeconds = 1800,
     [switch]$CacheCheckOnly,
     [switch]$SmartCacheOnly,
+    [switch]$SmartStatesOnly,
     [ValidateSet("CPU", "GPU")][string]$Device = "CPU",
     [string]$CompareWith = "",
     [int]$SmartFrames = 48,
@@ -87,6 +93,7 @@ $Probe = Join-Path $RepoRoot "tests\assay_h22_sims_probe.py"
 $Cook = Join-Path $RepoRoot "tests\assay_h22_sims_cook.py"
 $CacheCheck = Join-Path $RepoRoot "tests\assay_h22_sim_cache.py"
 $Smart = Join-Path $RepoRoot "tests\assay_h22_smart_cache.py"
+$States = Join-Path $RepoRoot "tests\probe_h22_smart_cache_states.py"
 if ($CookTimeoutSeconds -le 0) {
     $CookTimeoutSeconds = 2 * $BudgetSeconds + 2 * $CacheTimeoutSeconds + 900
 }
@@ -107,7 +114,13 @@ $CookOut = Join-Path $OutDir "sims_h22_cook_assay_$Build.json"
 $CacheOut = Join-Path $OutDir "sim_cache_$Build.json"
 $SmartOut = Join-Path $OutDir ("smart_cache_{0}_{1}.json" -f $Build, $Device.ToLower())
 $SamplesOut = Join-Path $OutDir ("smart_cache_live_samples_{0}.json" -f $Device.ToLower())
-if ($SmartCacheOnly) {
+$StatesOut = Join-Path $OutDir "smart_cache_states_$Build.json"
+if ($SmartStatesOnly) {
+    $Stubs = [ordered]@{
+        $StatesOut = [ordered]@{ schema = "smart_cache_states_probe/v1"; run_id = $RunId
+                                 exit_status = "not_run"; states = @() }
+    }
+} elseif ($SmartCacheOnly) {
     $Stubs = [ordered]@{
         $SmartOut = [ordered]@{ schema = "smart_cache_h22_assay/v1"; run_id = $RunId
                                 exit_status = "not_run"; items = @() }
@@ -194,7 +207,11 @@ function Invoke-Hython([string[]]$ArgList, [int]$TimeoutSeconds, [string]$Label)
 
 $codes = @{}
 try {
-    if ($SmartCacheOnly) {
+    if ($SmartStatesOnly) {
+        Write-Host "== smart cache states probe (CPU OpenCL, temp `$HIP, caches nothing) =="
+        $codes.states = Invoke-Hython @($States, "--out", $StatesOut, "--tmp", $Work,
+            "--frames", "$SmartFrames") $SmartTimeoutSeconds "states probe"
+    } elseif ($SmartCacheOnly) {
         Write-Host "== smart cache ($Device OpenCL, temp `$HIP) =="
         $smartArgs = @($Smart, "--out", $SmartOut, "--tmp", $Work, "--frames", "$SmartFrames",
             "--device-label", $Device.ToLower(), "--samples-out", $SamplesOut,

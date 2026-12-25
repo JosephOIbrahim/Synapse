@@ -228,14 +228,16 @@ def test_a_changed_middle_frame_of_an_input_sequence_is_caught(g):
     assert S.compare(before, fp(g))["changed"]
 
 
-# 14 --------------------------------------------------------------- rename reorders references
-def test_renaming_a_referenced_node_is_not_a_change(g):
-    from test_smart_cache import Node
+# 14 --------------------------------------------------------------- linked nodes, read twice
+def test_two_linked_nodes_read_the_same_twice(g):
+    from test_smart_cache import Node, refer
     a = Node(g, "/obj/ctrl/a", "null", {"k": 1})
     b = Node(g, "/obj/ctrl/b", "null", {"k": 2})
-    g.src.refs = [a, b]
+    refer(g.src, b, "k", "rb")
+    refer(g.src, a, "k", "ra")
     before = fp(g)
-    g.nodes["/obj/ctrl/z"] = g.nodes.pop("/obj/ctrl/a")
-    a._path = "/obj/ctrl/z"
+    assert {"/obj/ctrl/a", "/obj/ctrl/b"} <= {e["path"] for e in before["nodes"].values()}
     out = S.compare(before, fp(g))
     assert not out["changed"], out["reasons"]
+    a.ps["k"].value = 5
+    assert S.compare(before, fp(g))["changed"]
