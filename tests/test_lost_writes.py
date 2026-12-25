@@ -4,6 +4,8 @@ from __future__ import annotations
 import builtins
 import errno
 import os
+import threading
+from pathlib import Path
 
 import pytest
 
@@ -133,6 +135,25 @@ def test_a_full_disk_does_not_empty_decisions_md(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         mirror.append_decision(note("second"))
     assert mirror.decisions_file.read_bytes() == before
+
+
+def test_a_new_projects_first_decision_survives_a_second_houdini(tmp_path, monkeypatch):
+    """The other Houdini records its first decision just as this one makes decisions.md."""
+    other, write = MarkdownSync(tmp_path), Path.write_text
+    saves = []
+
+    def write_text(path, *args, **kwargs):
+        if path.name == "decisions.md" and not saves:
+            saves.append(threading.Thread(target=other.append_decision, args=(note("from the other"),)))
+            saves[0].start()
+            saves[0].join(0.5)          # done by now, unless it waits its turn
+        return write(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "write_text", write_text)
+    mine = MarkdownSync(tmp_path)
+    mine.append_decision(note("mine"))
+    saves[0].join(10)
+    text = mine.get_context_for_ai()
+    assert "from the other" in text and "mine" in text
 
 
 def test_a_settings_lock_left_by_a_crash_does_not_stop_saving(tmp_path):

@@ -246,17 +246,21 @@ class MarkdownSync:
                 encoding='utf-8'
             )
 
-        if not self.decisions_file.exists():
-            self.decisions_file.write_text(
-                DECISIONS_TEMPLATE.format(timestamp=timestamp),
-                encoding='utf-8'
-            )
-
         if not self.tasks_file.exists():
             self.tasks_file.write_text(
                 TASKS_TEMPLATE.format(timestamp=timestamp),
                 encoding='utf-8'
             )
+
+        if not self.decisions_file.exists():
+            # Another Houdini may make the file and add to it first: look again in turn.
+            from ..core.file_lock import locked
+            with locked(self.decisions_file):
+                if not self.decisions_file.exists():
+                    self.decisions_file.write_text(
+                        DECISIONS_TEMPLATE.format(timestamp=timestamp),
+                        encoding='utf-8'
+                    )
 
     def _get_crypto(self):
         """Get crypto engine if available."""
