@@ -138,6 +138,7 @@ def untouched_nodes(reply, calls, earlier=()):
             continue
         for pattern in (_CHANGED_IT, _IT_CHANGED):
             for path in pattern.findall(sentence):
+                path = path.rsplit(".", 1)[0]       # "/stage/fill.intensity"
                 if path not in out and not any(k == path or k.startswith(path + "/") or path.startswith(k + "/")
                                                for k in known):
                     out.append(path)

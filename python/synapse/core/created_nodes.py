@@ -13,8 +13,13 @@ def warn_partial(exc, detail=""):
 
 def failure_text(exc, message=None):
     text = str(exc) if message is None else message
-    hint = getattr(exc, "synapse_partial", "")
-    return f"{hint} {text}" if isinstance(hint, str) and hint else text
+    # ``synapse_cause`` only explains a refusal; ``synapse_partial`` also marks the
+    # outcome as uncertain (a batch stops there and will not re-run the step).
+    for name in ("synapse_cause", "synapse_partial"):
+        hint = getattr(exc, name, "")
+        if isinstance(hint, str) and hint:
+            text = f"{hint} {text}"
+    return text
 
 
 class CreatedNodes:

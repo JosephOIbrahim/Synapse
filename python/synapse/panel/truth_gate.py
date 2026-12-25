@@ -69,7 +69,11 @@ _AGAIN["own"] = _AGAIN["loose"]
 _LEFT_SOMETHING = re.compile(r"\bmay (?:still )?(?:remain|be in the network)\b|\bstill in the network\b"
                              r"|\b(?:may|might|could) (?:still |have |already )*(?:be (?:running|changing|executing|mutating)|finished|completed|landed|started)\b"
                              r"|\bdo not (?:retry|send (?:it|this) again)\b|\bcheck the scene before (?:re)?try"
-                             r"|['\"]write['\"]: ['\"](?:partial|unknown)", re.I)
+                             r"|['\"]write['\"]: ['\"](?:partial|unknown)"
+                             r"|\bexecution outcome unknown\b", re.I)
+#: SYNAPSE's own words for a call it did not send: cut off, denied, skipped or cancelled.
+_NEVER_SENT = re.compile(r"(?:Not run:|Not executed because|Cancelled before execution|"
+                         r"Tool '[^']*' is not permitted for the panel worker:)")
 _CHANGED_NOTHING = re.compile(r"\bnothing was (?:changed|created|written|built|wired|authored|applied|inserted|left in the network)\b", re.I)
 #: One write each, so a plain error means it did not happen.
 _ONE_STEP = frozenset({"houdini_set_parm", "houdini_set_keyframe", "houdini_delete_node",
@@ -89,6 +93,8 @@ def _left_nothing(call) -> bool:
         call = dict(call, name=effective_call(call)[0])
     name, result = str(call.get("name")), call.get("result")
     if isinstance(result, dict) and (result.get("outcome") == "refused" or result.get("dispatched") == "no"):
+        return True
+    if isinstance(result, str) and _NEVER_SENT.match(result):
         return True
     if (isinstance(result, dict) and result.get("outcome") == "unknown_outcome") or _LEFT_SOMETHING.search(str(result)):
         return False

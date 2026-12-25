@@ -1041,7 +1041,7 @@ def _apply_section_boxes(parent_node, id_to_hou: Dict[str, Any],
 
 #: hou.OperationFailed's own description: names no cause on its own.
 _GENERIC_HOU_FAILURE = "The attempted operation failed."
-_MISSING_NODE = re.compile(r"Couldn't find a node at '?(/[\w./]*\w)'?")
+_MISSING_NODE = re.compile(r"Couldn't find a node at '?(/[\w./-]*\w)'?")
 
 
 def with_near_node(message: str) -> str:

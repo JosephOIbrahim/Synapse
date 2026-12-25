@@ -180,7 +180,7 @@ def bind(worker, request, panel=None):
         related and not _question(text) and _stated_value(text))
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
-    worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related
+    worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and "intensity" not in text
     worker._exposure_refused = None
     worker._exposure_read_only = related and not worker._exposure_value_turn
 
@@ -198,6 +198,18 @@ def _has_field(value, depth=0, word="exposure"):
     if isinstance(value, (tuple, list)):
         return any(_has_field(item, depth + 1, word) for item in value)
     return False
+
+
+_LIGHTS_INTENSITY = re.compile(r"(?:xn)?(?:inputs?:?)?intensity\w{0,4}")
+
+
+def _names_a_lights_intensity(value, depth=0):
+    """A light's own Intensity, in any spelling; not a material's emission_intensity."""
+    if isinstance(value, str):
+        return bool(_LIGHTS_INTENSITY.fullmatch(re.sub(r"[-_\s]+", "", _text(value)).rsplit("/", 1)[-1].rsplit(".", 1)[-1]))
+    items = [*value, *value.values()] if isinstance(value, dict) else value
+    return (depth <= 32 and isinstance(value, (dict, list, tuple))
+            and any(_names_a_lights_intensity(item, depth + 1) for item in items))
 
 
 def _nodes(value, depth=0):
@@ -266,7 +278,7 @@ def blocks(worker, name, arguments):
     refused = getattr(worker, "_exposure_refused", None)
     if not _has_field(arguments):
         # A dimming request: no Intensity on a light that was there, whichever light it is.
-        if (getattr(worker, "_exposure_dim", False) is True and _has_field(arguments, word="intensity")
+        if (getattr(worker, "_exposure_dim", False) is True and _names_a_lights_intensity(arguments)
                 and name != "synapse_solaris_build_graph"
                 and not (name == "houdini_set_parm" and _on_a_new_node(worker, arguments))):
             return True

@@ -89,3 +89,20 @@ def test_a_label_or_a_distance_is_no_lens(line):
 
 def test_the_shot_is_not_a_thing_to_ask_about():
     assert reader.read("light the shot", WORLD).asks != "subject"
+
+
+@pytest.mark.parametrize("line, name, given", [
+    ("make the chair darker and set the intensity on /stage/spot1 to 4", "houdini_set_parm",
+     {"node": "/stage/spot1", "parm": "xn__inputsintensity_i0a", "value": 4}),
+    ("make the wood darker", "houdini_set_parm", {"node": "/stage/mat/wood", "parm": "emission_intensity", "value": 0}),
+    ("make the smoke darker", "houdini_set_parm", {"node": "/stage/mat/smoke", "parm": "density_intensity", "value": 2}),
+])
+def test_the_dimming_hold_is_about_a_light_and_not_what_was_asked(line, name, given):
+    assert not exposure_hold.blocks(_bound(line), name, given)
+
+
+def test_a_parameter_named_after_the_node_is_the_same_node():
+    from synapse.panel.unlooked import untouched_nodes
+    calls = [{"name": "houdini_set_parm", "input": {"node": "/stage/fill", "parm": "intensity"}, "is_error": False, "result": {}}]
+    assert untouched_nodes("I set /stage/fill.intensity to 2.", calls) == []
+    assert untouched_nodes("I set /stage/rim.intensity to 2.", calls) == ["/stage/rim"]

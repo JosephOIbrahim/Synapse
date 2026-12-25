@@ -352,7 +352,7 @@ class NodeHandlerMixin:
                     # call unlocked is re-locked on the way out.
                     if locked_hda.is_locked_asset_error(exc):
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
-                    exc.synapse_partial = _wire_refused(source_node, target_node, index)
+                    exc.synapse_cause = _wire_refused(source_node, target_node, index)
                     raise
                 replace_after_connect(source_node, target_node)
                 scope = request_scope.from_payload(payload)

@@ -146,3 +146,49 @@ def test_a_server_that_never_answers_is_said_to_be_slow(tmp_path, monkeypatch):
             nemo.NemotronProvider(model="m", max_tokens=8).stream(
                 messages=[{"role": "user", "content": "hi"}], tools=[], system="", api_key="not-needed",
                 emit_token=lambda t: None, should_abort=lambda: False)
+
+
+def _said_after(name, is_error, content, given=None):
+    ClaudeWorker = pytest.importorskip("synapse.panel.claude_worker", exc_type=ImportError).ClaudeWorker
+    messages = [{"role": "user", "content": "do it"},
+                {"role": "assistant", "content": [{"type": "tool_use", "id": "c", "name": name,
+                                                   "input": given or {}}]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c",
+                                              "content": content, "is_error": is_error}]}]
+    return ClaudeWorker._scene_after_stop(SimpleNamespace(_messages=messages))
+
+
+@pytest.mark.parametrize("name, is_error, content, given", [
+    ("houdini_execute_python", True,
+     denial_tool_result("c", "houdini_execute_python", "not allowed")["content"], None),
+    ("synapse_solaris_build_graph", True,
+     "Not run: the call was cut off -- its arguments were not valid JSON. Nothing ran in Houdini.", None),
+    ("synapse_call_tool", True, "failed: Couldn't find a node at /obj/x", {"name": "houdini_get_parm"}),
+    ("synapse_call_tool", True, "args must be an object. Nothing was run.",
+     {"name": "houdini_set_parm", "args": "{"}),
+    ("synapse_propose_graph", False, "{}", None),
+    ("synapse_memory_write", False, "{}", None),
+])
+def test_a_call_that_never_touched_the_scene_is_not_called_a_change(name, is_error, content, given):
+    assert _said_after(name, is_error, content, given) == "This request changed nothing in the scene."
+
+
+def test_a_call_with_no_result_may_have_changed_the_scene():
+    assert "may have changed" in _said_after(
+        "houdini_set_parm", True,
+        "Execution outcome unknown: no tool result was received. Inspect the scene before retrying.")
+
+
+def test_a_refused_wire_is_a_plain_failure_not_an_unknown_outcome():
+    from synapse.core.created_nodes import failure_text
+    from synapse.server import handlers
+    exc = RuntimeError("Invalid input.")
+    exc.synapse_cause = "Couldn't wire /obj/a into input 0 of /obj/b. Nothing was wired."
+    assert failure_text(exc).startswith("Couldn't wire /obj/a")
+    assert not handlers._uncertain_batch_error("connect_nodes", exc)
+
+
+def test_a_hyphen_in_a_node_name_is_part_of_the_name(monkeypatch):
+    _network(monkeypatch, "my-box1")
+    assert H.with_near_node("Couldn't find a node at '/obj/geo1/my-box'").endswith(
+        "Close names there: /obj/geo1/my-box1.")

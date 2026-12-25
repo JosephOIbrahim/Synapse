@@ -78,6 +78,7 @@ _REPEAT_SAFE = frozenset({
     "houdini_connect_nodes", "houdini_delete_node", "houdini_layout_network",
     "synapse_spatial_trail", "synapse_emergency_halt", "synapse_render_stop",
     "tops_cancel_cook", "tops_pause_cook", "tops_dirty_node",
+    "synapse_validate_frame", "synapse_render_processes", "synapse_propose_graph",
 })
 
 _NOT_SENT_AGAIN = (
@@ -186,6 +187,11 @@ def _window_too_small(window, source, system, tools):
             "it. Load the model with a larger context, 8,192 tokens or more.").format(
                 window, need)
 
+
+
+#: Counted as work by the reply checks, but they write nothing into the scene.
+_NOT_THE_SCENE = frozenset({"synapse_decide", "synapse_propose_graph",
+                            "synapse_memory_write", "synapse_add_memory"})
 
 
 def cut_call_text(name, cut):
@@ -674,7 +680,10 @@ class ClaudeWorker(QThread):
                 outcome = "stopped"
             _request_scope.end(getattr(self, "_request_scope", None))
             self._request_scope = None   # a call after the turn has no record
-            if outcome == "error" and error_message:
+            if outcome == "error":
+                if not error_message:       # an exception with no words of its own
+                    from synapse.panel.history_view import NO_ERROR_TEXT
+                    error_message = NO_ERROR_TEXT
                 error_message = "%s %s" % (error_message, self._scene_after_stop())
             self._error_text = error_message
             self._publish_terminal_messages(outcome)
@@ -712,7 +721,13 @@ class ClaudeWorker(QThread):
         """One sentence for an error or an empty reply: did this request change the scene?"""
         try:
             from synapse.panel.truth_gate import TruthGate
-            ran = [c for c in TruthGate(self, None)._ran() if c.get("name") != "synapse_decide"]
+            from synapse.panel.claim_check import NO_BACKING_TOOLS, _changes_scene
+            from synapse.panel.progress_watch import effective_call
+            # A failed gateway call is judged by the tool it ran. A proposal or a
+            # saved note is not the scene.
+            ran = [c for c in TruthGate(self, None)._ran()
+                   for name in (effective_call(c)[0],)
+                   if name not in NO_BACKING_TOOLS | _NOT_THE_SCENE and _changes_scene(name)]
         except Exception as exc:  # noqa: BLE001 -- unknown is said, not guessed
             logger.debug("scene-after-stop unavailable: %s", exc)
             return "Check the network before you send it again: the scene may have changed."
