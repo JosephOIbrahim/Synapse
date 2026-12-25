@@ -283,6 +283,20 @@ def test_a_last_call_that_failed_is_not_named_twice():
     assert "failed" in reply_note("Done.", messages) and "failed" not in (reply_note("Done.", messages, told) or "")
 
 
+def test_every_failure_is_named_when_the_reply_says_done():
+    from synapse.panel.unlooked import note
+    from test_claim_check_results import _res, _turn, _use
+    from synapse.panel.claim_check import reply_note, request_calls
+    turn = [(_use(i, "houdini_set_parm", node="/obj/prop/" + n, parm="t", value=1), _res(i, "Unknown parameter", True))
+            for i, n in enumerate(("base", "knob", "solver"))]
+    messages, _answer = _turn(turn, "Done.")
+    both = (reply_note("Done.", messages) or "") + note("Done.", request_calls(messages))
+    assert "the last change" in both and "on /obj/prop/base failed; " in both and "on /obj/prop/knob failed." in both, both
+    assert "/obj/prop/solver failed" not in both
+    messages, _answer = _turn(turn[-1:], "Done.")
+    assert note("Done.", request_calls(messages)) == ""
+
+
 def test_a_failure_the_values_do_not_cover_keeps_its_line(monkeypatch):
     other = ("houdini_set_parm", {"node": "/obj/prop/solver", "parm": "substeps", "value": 4}, True)
     shown, _worker, _chat = _shown(monkeypatch, "Set rows on /obj/prop/base to 40. Set substeps on /obj/prop/solver to 4.",
@@ -388,7 +402,7 @@ def test_words_that_may_change_the_value_later_mean_no_line(after):
 
 
 @pytest.mark.parametrize("after", [
-    "Then check that it looks right.", "That will give me enough bend.", "Then save it.", "Don't change anything else.",
+    "Then check that it looks right.", "Then save it.", "Don't change anything else.",
     "Tell me what you set.", "Let me know when it's done.", "Take a screenshot.",
 ])
 def test_words_that_leave_the_value_alone_keep_the_line(after):

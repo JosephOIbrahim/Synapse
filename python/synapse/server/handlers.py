@@ -2417,7 +2417,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             with hou.undos.group("synapse_set_parm") if room else contextlib.nullcontext():
                 try:
                     for count, new in room:
-                        before = count.multiParmInstancesCount()
+                        before = multiparm.held(count)
                         parm_write.write(node, [count], [new], request=request_context)
                         raised.append((count, before))
                     resolved, applied = _write(node)

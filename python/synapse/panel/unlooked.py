@@ -170,9 +170,13 @@ def note(reply: str, calls, earlier=(), told=()) -> str:
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
     failed = failed_edits(calls, told)
     said = _NO_FAILURE.sub("", reply or "")
-    if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and _claims_work(reply)
-            and (not done_after_error(reply, calls) or last_failure_told(told, calls))
-            and any(_may_have_changed(_receipt_call(c)) for c in calls)):
+    done = done_after_error(reply, calls)
+    if done and not last_failure_told(told, calls):
+        # The last failure has a line of its own (claim_check.reply_note). Any other is named here.
+        last = failed_edits([c for c in calls if _changes_scene(c.get("name"))][-1:], told)
+        failed = [f for f in failed if f not in last]
+    if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and (done or _claims_work(reply))
+            and (done or any(_may_have_changed(_receipt_call(c)) for c in calls))):
         lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
     named = [n for n in untouched_nodes(reply, calls, earlier) if not _told_there(reply, n, told)]
     if named:

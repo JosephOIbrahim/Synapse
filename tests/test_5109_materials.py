@@ -42,8 +42,11 @@ class Count(_P):
     def isMultiParmParent(self):
         return True
 
+    def multiParmInstancesPerItem(self):
+        return 24
+
     def multiParmInstancesCount(self):
-        return self._held
+        return 24 * self._held      # measured in 22.0.508: the parameters of every entry together
 
     def multiParmStartOffset(self):
         return self._first
@@ -135,6 +138,39 @@ def test_a_list_that_starts_at_zero(dress):
     handlers, parms, _groups = dress(held=1, first=0)
     _set(handlers, parms={"primpattern1": "/set/b"})
     assert parms["nummaterials"].eval() == 2
+
+
+def test_a_failed_call_puts_a_longer_list_back(dress):
+    from synapse.core.errors import ParameterError
+    handlers, parms, _groups = dress(held=2, first=0)
+    with pytest.raises(ParameterError):
+        _set(handlers, parms={"primpattern2": "/set/c", "nosuch": 1})
+    assert parms["nummaterials"].eval() == 2 and "primpattern2" not in parms
+
+
+def test_a_list_at_zero_knows_its_last_entry(dress):
+    handlers, _parms, _groups = dress(held=2, first=0)
+    node = handlers.hou.node("/stage/dress")
+    assert multiparm.hint(node, ["primpattern1"]) == ""
+    assert "send nummaterials 4" in multiparm.hint(node, ["primpattern3"])
+    assert [(c.name(), n) for c, n in multiparm.room(node, [("primpattern2", "/a")])] == [("nummaterials", 3)]
+
+
+def test_an_empty_list_gets_its_first_entry(dress):
+    handlers, parms, _groups = dress(held=0)
+    _set(handlers, parms={"primpattern1": "/set/a"})
+    assert parms["nummaterials"].eval() == 1
+
+
+def test_a_list_inside_a_list_is_left_alone(dress):
+    handlers, parms, _groups = dress()
+    node = handlers.hou.node("/stage/dress")
+    node.parmTemplateGroup = lambda: SimpleNamespace(entries=lambda: (
+        Folder("nummaterials", leaf("primpattern#"), Folder("numvalues#", leaf("value#_#"))),))
+    assert multiparm.room(node, [("value1_2", 3)]) == [] and multiparm.hint(node, ["value1_2"]) == ""
+    # The inner count belongs to the outer entry, so naming the next one adds that entry.
+    assert [n for _c, n in multiparm.room(node, [("numvalues2", 3)])] == [2]
+    assert multiparm.room(node, [("numvalues2", 3), ("value2_1", 1)])[0][1] == 2
 
 
 def test_a_count_is_never_lowered_or_raised_without_end(dress):

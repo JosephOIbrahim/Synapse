@@ -8,11 +8,14 @@ node.
 
 A false line costs the artist's trust in the true ones, so a pair counts only when
 
+- the request is a plain order: once its settings, nodes and wires are taken out, only
+  words from a short list are left (``_KNOWN``),
 - the words say which node it belongs to, and that node exists,
 - the node really has a parameter with that exact name, and
 - the value can be compared: numbers, a path, quoted text, or an entry of the menu.
 
-Everything else is passed over without a word. Animated parameters are too.
+One word that isn't on the list keeps the whole request silent, since it may take a value
+back. Animated parameters are passed over too.
 """
 from __future__ import annotations
 
@@ -36,35 +39,31 @@ _ENDS = re.compile(r"\s*(?:$|[,.;:)!?]|and\b(?!\s*[-+.\d])|(?:on|for|of|in)\b|(?
 _LEAD = re.compile(r"\W*(?:(?:please|now|also|next|finally|then|and|(?:can|could|would|will)\s+you)[\s,]+)*", re.I)
 _ORDER = re.compile(r"(?:set|change|use|make|give\s+it|with)\b", re.I)
 _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?\W*$", re.I)
-#: Code in the request: "r = 0.5" there is a line of VEX.
-_CODE = re.compile(r"[@{}]|=[^=;]*;|==|\w\((?!\s)|\bsnippet\b", re.I)
-#: The artist takes something back, so an earlier value may not be the wanted one.
-_CORRECTED = re.compile(
-    r"\b(?:actually|undo|revert|scratch\s+that|go\s+back|put\s+it\s+back|make\s+(?:that|it)\s+[-\d]|"
-    r"no,|wait\b|for\s+now\b|temporar\w+|sorry|i\s+mean|correction|never\s?mind|on\s+second\s+thought|"
-    r"(?:double|halve|triple|swap|multiply|divide|bump|nudge|subtract)\b|"
-    r"(?:set|make|take|bring|turn|move|push|pull|drop|get|change|raise|lower|scale|increase|decrease|reduce|offset|"
-    r"flip|invert|reverse)\s+(?:it|that|them|those|these|this|both)\b)", re.I)
-#: What a sentence after the settings may say and leave them as they are. Any other one may
-#: change them: "back to the old one", "dim the lamp", "reset the solver".
-_HARMLESS = re.compile(
-    r"\b(?:cook|render|cache|save|name|tell|show|select|frame|check|verify|confirm|report|reply|answer|explain|describe|"
-    r"print|list|read|flags?|(?:that|this|it)(?:'ll|\s+will)?\s+(?:gives?|should)|"
-    r"(?:do\s+not|don't)\s+(?:change|touch|add|edit|move|create|make|do|render|connect|wire|set)|"
-    r"(?:nothing|no)\s+(?:else|other)|let\s+me\s+know|screenshot|snapshot|looks?\s+(?:good|right|fine)|thanks?|thank\s+you)\b", re.I)
-_MAY_CHANGE = re.compile(
-    r"\b(?:back|resets?|restore|return|previous|default|until|settle|lower|raise|match|align|zero|clear|old|original|"
-    r"but|unless|except|if|adjust|fix|tweak|correct|shrink|grow|"
-    r"zero|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|hundred)\b", re.I)
+#: A line is given only when every word of the request is one of these, after its settings,
+#: wires, nodes and new nodes are taken out. Lists of words that take a value back never
+#: ended: "back to the old one", "take the rim down to 2", "with cols at 2 before you do".
+_KNOWN = frozenset("""a add an and also area camera can could called change connect create into in inside its input it light lights
+    make material named network new node nodes object of on output parameter parameters param params parm parms please set setting
+    settings the then these this to use using value values will with would you your""".split())
+_NODE_WORD = r"(?:nodes?|lights?|cameras?|materials?|objects?)"
+_TAKEN_OUT = [re.compile(p, re.I) for p in (
+    r"\b(?:create|add|make|build)\s+(?:a|an|another)\s+(?:new\s+)?(?:\w+\s+){0,3}?(?:called|named)\s+[\"']?\w+[\"']?",
+    r"\b(?:a|an)\s+(?:\w+\s+){1,2}?(?:called|named)\s+[\"']?\w+[\"']?",
+    r"\b(?:put|set|turn\s+on)\s+(?:the|its)\s+(?:display|render)\s+flag(?:\s+on(?:\s+(?:it|\w+))?)?",
+    r"\b(?:these|the|both|all)\s+(?:(?:two|three|four|five|six)\s+)?(?:area\s+)?%s" % _NODE_WORD,
+    r"\bwired\s+after\b(?:\s+\w+)?",
+    r"\b(?:connect|and)\s+[A-Za-z_]\w*\s+into\b",
+    r"\b(?:first|second|third|fourth)\s+input\b|\binput\s+\d+\b")]
+#: A whole sentence, or the end of one, that asks for something else and changes no value.
+_CLOSING = re.compile(
+    r"(?:^|[,;]|\b(?:and|then))\s*(?:(?:please|then|and)\s+)*(?:"
+    r"(?:save|render|cook)(?:\s+(?:it|the\s+(?:hip|file|scene)|a\s+(?:quick\s+)?(?:test|frame)))?(?:\s+after(?:wards)?)?"
+    r"|(?:take|grab)\s+a\s+(?:screenshot|snapshot)|show\s+me(?:\s+(?:it|the\s+result))?"
+    r"|(?:let\s+me\s+know|tell\s+me)(?:\s+when\s+(?:it's|it\s+is|you're)\s+done)?|tell\s+me\s+what\s+you\s+(?:set|did|see)"
+    r"|(?:do\s+not|don't)\s+(?:change|touch|move|edit|add)\s+anything\s+else"
+    r"|check\s+(?:that\s+)?it(?:\s+looks\s+(?:right|good|fine))?|thanks|thank\s+you|thx|pls|please)\s*[.!]*\s*$", re.I)
 #: "sphere gets sizex 3" turns to the sphere.
 _VERBS = {"gets", "get", "has", "have", "is", "are", "needs", "takes", "wants", "goes"}
-#: A number in a clause that wasn't understood ("add 5 more") may change a value given before it.
-_LOOSE_NUMBER = re.compile(r"(?<![\w./])\d")
-#: A clause that measures from somewhere else, gives a choice, or says what may come later.
-_NOT_EXACT = re.compile(
-    r"\b(?:not|no|never|without|if|unless|maybe|perhaps|about|around|roughly|approximately|between|at (?:least|most)|"
-    r"up to|more|less|times|percent|half|double|twice|instead|rather|or|by|except|was|were|currently|default|relative|"
-    r"same|how|would|should|could|may|might|later|until|respectively|what|whatever)\b|n't\b|\?", re.I)
 _CALLED = re.compile(r"\b(?:called|named)\s+[\"']?([A-Za-z_]\w*)[\"']?(?P<more>(?:\s*,\s*\w+)*,?\s+and\s+\w+\s*(?:[.,;]|$))?")
 _NEW = re.compile(r"\b(?:(?:create|add|make|build|place|drop|insert)\s+(?:a|an|another|one|two|three|four|the|some)\b"
                   r"|(?:a|an|another)\s+(?:\w+\s+){0,2}(?:node|light|camera|object|material)\b)", re.I)
@@ -75,8 +74,6 @@ _INTO = re.compile(
     r"\bconnect\s+(?:the\s+)?(?:(?P<out>\w+)\s+output\s+of\s+)?(?P<source>%s|[A-Za-z_]\w*)\s+(?:in)?to\s+"
     r"(?:(?:the\s+|its\s+)?(?P<name>[A-Za-z_]\w*)\s+input|(?:the\s+)?input\s+(?P<number>\d+))"
     r"(?:\s+of\s+(?P<target>%s|[A-Za-z_]\w*))" % (_PATH, _PATH), re.I)
-#: Something goes between or comes off again, so a wire typed earlier may rightly be gone.
-_REWIRED = re.compile(r"\b(?:between|after|before|through|via|in\s+front|insert|disconnect|unplug|unwire|replace|swap|delete|remove|bypass|move)\b", re.I)
 
 
 def _clauses(text: str) -> List[str]:
@@ -142,21 +139,36 @@ def _run(clause: str, start: int, stop: int) -> Tuple[List[Dict[str, Any]], int]
 def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
     """``[{"nodes": (path, ...), "name", "kind", "value"}]`` in the order typed.
     ``names`` is ``{"ball": "/obj/sand/ball"}`` for the nodes that may be meant."""
-    if _CORRECTED.search(text or ""):
-        return []
-    out: List[Dict[str, Any]] = []
-    for clause, found in _read(text, names):
-        if not found:
-            # Not understood, and after the settings: it may change what they gave.
-            if _MAY_CHANGE.search(clause):
-                out.clear()
-            elif not _NEW.search(clause) and not _WIRES.search(clause):
-                if _LOOSE_NUMBER.search(clause) or (re.search(r"\w", clause) and not _HARMLESS.search(clause)):
-                    out.clear()
-                said = set(re.findall(r"\w+", clause))
-                out = [p for p in out if p["name"] not in said]
-        out += found
-    return out
+    found = [pair for _clause, given in _read(text, names) for pair in given]
+    return found if _plain_order(text, names, found) else []
+
+
+def _plain_order(text: str, names: Dict[str, str], found: Iterable[Dict[str, Any]]) -> bool:
+    """Every word of the request is understood, so no other word can change a value."""
+    if "?" in text and not _POLITE.match(text):
+        return False
+    known = {*names, *(m.group(1) for m in _CALLED.finditer(text))}
+    given = {pair["name"] for pair in found}
+    settings = re.compile(r"(?<![\w/.])(?:%s)(?:\s+to\s+|\s*[=:]\s*|\s+)(?:%s)" % (
+        "|".join(sorted(map(re.escape, given), key=len, reverse=True)) or r"(?!)", _VALUE))
+    left: List[str] = []
+    for clause in _clauses(text):
+        clause = _INTO.sub(" ", _CLOSING.sub("", clause))
+        clause = settings.sub(lambda m, c=clause: " " if _ENDS.match(c, m.end()) else m.group(), clause)
+        clause = re.sub(r"(?:\bfrom\s+%s\s+)?\bto\s+(?:%s)(?=\s*(?:$|[,.;!?]|and\b))" % (_NUM, _VALUE), _asked_for(found), clause)
+        for pattern in _TAKEN_OUT:
+            clause = pattern.sub(" ", clause)
+        left += re.sub(r"/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)*(?![\w/])|(?<=\w)'s\b", " ", clause).split()
+    words = re.findall(r"\w+|[^\w\s,.;:()'!?]", " ".join(left))
+    # "Change that to 1": read as a setting called "that".
+    return not {g.lower() for g in given} & (_KNOWN | {"that", "them", "those", "both", "all"}) and all(
+        w.lower() in _KNOWN or w in known or w in given for w in words)
+
+
+def _asked_for(found):
+    """Takes "to 4.5" out where that is the value of "Set the Exposure of /stage/key to 4.5"."""
+    values = {pair["value"] for pair in found if pair.get("placed")}
+    return lambda m: " " if m.group(_kind(m)) in values else m.group()
 
 
 def _read(text: str, names: Dict[str, str]) -> List[Tuple[str, List[Dict[str, Any]]]]:
@@ -172,27 +184,24 @@ def _read(text: str, names: Dict[str, str]) -> List[Tuple[str, List[Dict[str, An
         before, owner = owner, None
         out: List[Dict[str, Any]] = []
         read.append((clause, out))
-        if _CODE.search(clause):
-            continue
-        exact = not _NOT_EXACT.search(clause.replace("?", "") if _POLITE.match(clause) else clause)
         start = _LEAD.match(clause).end()
         order = _ORDER.match(clause, start)
         turns = _owners(clause, names)
         if order:
             at, first = order.end(), True
             while True:
-                m = placed.match(clause, re.compile(r"(?:[\s,]|and\b)*").match(clause, at).end())
+                m = placed.match(clause, re.compile(r"(?:[\s,]|(?:and|set|change)\b)*", re.I).match(clause, at).end())
                 if not m or not _ENDS.match(clause, m.end()):
                     break
                 first, at = False, m.end()
                 owner = _listed(m.group("all") or m.group("whose"), one, names)
-                if owner and exact:
+                if owner:
                     out.append({"nodes": owner, "name": m.group("name") or m.group("its"), "kind": _kind(m),
                                 "value": m.group(_kind(m)), "placed": True})
             if not first:
                 later = [t for t in turns if t[0] >= at]
                 run, _end = _run(clause, at, later[0][0] if later else len(clause))
-                if exact and owner and not later:
+                if owner and not later:
                     out += [dict(p, nodes=owner) for p in run]
                 elif later:
                     owner = None
@@ -203,20 +212,20 @@ def _read(text: str, names: Dict[str, str]) -> List[Tuple[str, List[Dict[str, An
                 run, end = _run(clause, start, len(clause))
                 if run and not clause[end:].strip(" .!)"):
                     owner = before
-                    out += [dict(p, nodes=owner) for p in run] if exact else []
+                    out += [dict(p, nodes=owner) for p in run]
             continue
         if order and turns[0][3]:
             # "Set rows 96 and cols 192 on ball, and rows 4 on cube": each node comes last.
             at = start
             for t in turns:
                 run, end = _run(clause, at, t[0]) if t[3] else ([], -1)
-                if exact and t[2] and end == t[0]:
+                if t[2] and end == t[0]:
                     out += [dict(p, nodes=t[2]) for p in run]
                 at = t[1]
             owner = turns[-1][2] if not clause[at:].strip(" .!)") else None
         else:
             for i, t in enumerate(turns):
-                if exact and t[2]:
+                if t[2]:
                     run, _end = _run(clause, t[1], turns[i + 1][0] if i + 1 < len(turns) else len(clause))
                     out += [dict(p, nodes=t[2]) for p in run]
             owner = turns[-1][2]
@@ -372,11 +381,13 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
             out.append(("%s %s not on %s yet, so %s not set" % (
                 ", ".join(real), "is" if len(real) == 1 else "are", path, "it was" if len(real) == 1 else "they were"),
                 path, frozenset(real)))
-    if not _CORRECTED.search(request) and not _REWIRED.search(request):
+    # A node wired in after another may rightly take over a wire typed earlier.
+    found = [pair for _clause, given in _read(request, names) for pair in given]
+    if _plain_order(request, names, found) and not re.search(r"\bwired\b", request, re.I):
         from synapse.server import wiring
         wires: Dict[tuple, Any] = {}
         for clause in _clauses(request):
-            for m in _INTO.finditer(clause) if not _NOT_EXACT.search(clause) else ():
+            for m in _INTO.finditer(clause):
                 # One input holds one wire: the last one typed counts.
                 wires[(m.group("target"), (m.group("number") or m.group("name")).lower())] = m
         for m in wires.values():

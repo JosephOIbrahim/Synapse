@@ -60,6 +60,12 @@ def _entry(blocks, name: str) -> Optional[Tuple[Any, int]]:
     return None
 
 
+def held(count) -> int:
+    """How many entries the list has now. Not ``multiParmInstancesCount()``: that counts
+    the parameters of all entries together (24 for one material in 22.0.508)."""
+    return int(count.eval())
+
+
 def _exists(node, name: str) -> bool:
     return node.parm(name) is not None or node.parmTuple(name) is not None
 
@@ -83,7 +89,7 @@ def _wanted(node, names: Iterable[str]) -> Dict[str, Tuple[Any, set]]:
     blocks = _blocks(node)
     for name in missing:
         hit = _entry(blocks, name)
-        if hit and not 0 <= hit[1] - hit[0].multiParmStartOffset() < hit[0].multiParmInstancesCount():
+        if hit and not 0 <= hit[1] - hit[0].multiParmStartOffset() < held(hit[0]):
             # A number that is there already means the name is wrong, not the count.
             found.setdefault(hit[0].name(), (hit[0], set()))[1].add(hit[1])
     return found
@@ -96,15 +102,15 @@ def room(node, entries: List[Tuple[str, Any]]) -> List[Tuple[Any, int]]:
         given = dict(entries)
         out = []
         for name, (count, numbers) in _wanted(node, given).items():
-            first, held = count.multiParmStartOffset(), count.multiParmInstancesCount()
+            first, now = count.multiParmStartOffset(), held(count)
             if name in given:
                 new = _whole(given[name])
                 if new is not None and max(numbers) >= first + new:
                     return []       # one would still be missing: refuse with the count as it is
             else:
-                need = set(range(first + held, max(numbers) + 1))
-                new = held + len(need) if need and need == numbers else None
-            if new is not None and held < new <= held + MOST_NEW:
+                need = set(range(first + now, max(numbers) + 1))
+                new = now + len(need) if need and need == numbers else None
+            if new is not None and now < new <= now + MOST_NEW:
                 out.append((count, new))
         return out
     except _ERRORS as exc:
@@ -117,12 +123,12 @@ def hint(node, names: Iterable[str]) -> str:
     try:
         said = []
         for name, (count, numbers) in _wanted(node, names).items():
-            first, held = count.multiParmStartOffset(), count.multiParmInstancesCount()
+            first, now = count.multiParmStartOffset(), held(count)
             if min(numbers) < first:
                 said.append("the first entry is number %d" % first)
                 continue
             said.append("%s is %d, so there is no number %d yet: send %s %d in the same `parms` as the new values"
-                        % (name, held, max(numbers), name, max(numbers) - first + 1))
+                        % (name, now, max(numbers), name, max(numbers) - first + 1))
         return "; ".join(said)
     except _ERRORS as exc:
         _log.debug("numbered parameters not read: %s", exc)
