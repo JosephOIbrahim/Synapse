@@ -129,6 +129,7 @@ def untouched_nodes(reply, calls, earlier=()):
         return []
     changing += [c for c in map(_receipt_call, earlier or ()) if _changes_scene(c.get("name"))]
     known = set(re.findall(_ROOT, " ".join(json.dumps([c.get("input"), c.get("result")], default=str) for c in changing)))
+    known |= {k.rsplit(".", 1)[0] for k in known}
     if any(part in str(c.get("name")) for c in changing for part in _CHANGES_ANYTHING):
         return []
     out = []

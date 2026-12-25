@@ -106,3 +106,12 @@ def test_a_parameter_named_after_the_node_is_the_same_node():
     calls = [{"name": "houdini_set_parm", "input": {"node": "/stage/fill", "parm": "intensity"}, "is_error": False, "result": {}}]
     assert untouched_nodes("I set /stage/fill.intensity to 2.", calls) == []
     assert untouched_nodes("I set /stage/rim.intensity to 2.", calls) == ["/stage/rim"]
+
+
+@pytest.mark.parametrize("line, given", [
+    ("make the chair darker", {"code": "hou.node('/stage/key').parm('xn__inputsintensity_i0a').set(0.2)"}),
+    ("make the chair darker", {"node": "/obj/key", "parm": "light_intensity", "value": 0.2}),
+    ("make the chair darker, leave the light intensity alone", {"node": "/stage/key", "parm": "inputs:intensity", "value": 0.2}),
+])
+def test_a_lights_intensity_is_held_in_any_spelling(line, given):
+    assert exposure_hold.blocks(_bound(line), "houdini_execute_python" if "code" in given else "houdini_set_parm", given)

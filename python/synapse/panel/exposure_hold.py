@@ -29,6 +29,7 @@ _LIGHT = re.compile(r"\b(?:light|lights|lighting|key|fill|rim|backlight|lamp|bri
 _CHANGE = re.compile(
     r"\b(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|"
     r"reduce|apply|repeat|retry|bump|boost|turn|push|pull|reset|write|keyframe)\b")
+_INTENSITY_IS = re.compile(r"\bintensity\b[^.!?;\d]{0,30}\d")      # "set the intensity to 4"
 _COMPARATIVE = re.compile(r"\b(?:brighter|darker|brighten|darken)\b")
 _STOPS = re.compile(r"(?<!\bf-)(?<!\bf )\bstops?\b")
 # What a bare "brighter" can be about: a light, the picture as a whole, or whatever "it" is.
@@ -180,7 +181,7 @@ def bind(worker, request, panel=None):
         related and not _question(text) and _stated_value(text))
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
-    worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and "intensity" not in text
+    worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
     worker._exposure_refused = None
     worker._exposure_read_only = related and not worker._exposure_value_turn
 
@@ -200,13 +201,13 @@ def _has_field(value, depth=0, word="exposure"):
     return False
 
 
-_LIGHTS_INTENSITY = re.compile(r"(?:xn)?(?:inputs?:?)?intensity\w{0,4}")
+_LIGHTS_INTENSITY = re.compile(r"(?<![a-z0-9_])(?:light_?intensity|(?:xn__)?(?:inputs[:_]?)?intensity(?:_[a-z0-9]{3,4})?)(?![a-z0-9_])")
 
 
 def _names_a_lights_intensity(value, depth=0):
-    """A light's own Intensity, in any spelling; not a material's emission_intensity."""
+    """A light's own Intensity, in any spelling and inside a script; not a material's emission_intensity."""
     if isinstance(value, str):
-        return bool(_LIGHTS_INTENSITY.fullmatch(re.sub(r"[-_\s]+", "", _text(value)).rsplit("/", 1)[-1].rsplit(".", 1)[-1]))
+        return bool(_LIGHTS_INTENSITY.search(_text(value)))
     items = [*value, *value.values()] if isinstance(value, dict) else value
     return (depth <= 32 and isinstance(value, (dict, list, tuple))
             and any(_names_a_lights_intensity(item, depth + 1) for item in items))
