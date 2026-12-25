@@ -37,7 +37,7 @@ def test_a_deleted_static_cache_is_not_up_to_date_on_another_frame(smart):
     hou.now = 20
     file.unlink()
     said = _said(hou)
-    assert "Up to date" not in said and "not on disk any more" in said
+    assert "Up to date" not in said and "1 of 1 frame is not on disk any more" in said
 
 
 def test_a_replaced_static_cache_is_not_up_to_date_on_another_frame(smart):
@@ -46,7 +46,7 @@ def test_a_replaced_static_cache_is_not_up_to_date_on_another_frame(smart):
     hou.now = 20
     file.write_bytes(b"y" * 333)
     said = _said(hou)
-    assert "Up to date" not in said and "replaced" in said
+    assert "Up to date" not in said and "1 cache file was replaced" in said
 
 
 def test_a_frame_synapse_did_not_write_is_not_up_to_date(smart):
@@ -65,3 +65,10 @@ def test_a_frame_synapse_did_not_write_is_not_up_to_date(smart):
     (folder / "shot.fall_cache_v1.0020.bgeo.sc").write_bytes(b"left by another run")
     said = _said(hou)
     assert "Up to date" not in said and "wrote frame 7, and the node asks for frame 20" in said
+
+
+def test_one_file_with_no_record_is_said_as_one(smart):
+    hou, cache, _up = smart
+    _cached_once(hou, cache)
+    cache.setUserData(C.S.USER_DATA_KEY, "")
+    assert "1 cache file is there" in _said(hou) and "how it was made" in _said(hou)
