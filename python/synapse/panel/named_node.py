@@ -305,6 +305,15 @@ def refused(call):
 _CHANGES_ANYTHING = ("execute", "batch", "recipe", "instantiate", "scene_template", "assemble", "propose")
 
 
+def _only_looked(call):
+    """A sim cache call that changed no node: an estimate, a status, a stop, or a run that
+    came back with a question. Its tool counts as a change, because a run can start a job."""
+    if call.get("name") != "synapse_sim_cache":
+        return False
+    result = call.get("result") if isinstance(call.get("result"), dict) else {}
+    return (call.get("input") or {}).get("action") != "run" or result.get("state") in ("needs_yes", "refused")
+
+
 def note(request, calls, held=None):
     """The line for a request that named a node and never touched it, or "". ``held``: the
     last edit ``stray`` kept back, which also knows a node named without its path."""
@@ -325,7 +334,8 @@ def note(request, calls, held=None):
     if any(_related(p, t) for p in paths for t in touched):
         return ""
     changed = list(dict.fromkeys(filter(None, (
-        _changed_node(c.get("name"), c.get("input") or {}, c.get("result")) for c in ran))))
+        _changed_node(c.get("name"), c.get("input") or {}, c.get("result")) for c in ran
+        if not _only_looked(c)))))
     names, others = " and ".join(paths[:3]), ", ".join(changed[:3])
     if unsure and not _like(paths[0], changed):
         return ""

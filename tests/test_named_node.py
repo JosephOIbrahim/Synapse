@@ -292,6 +292,22 @@ def test_no_line_when_the_named_node_changed_or_nothing_says_it_should(scene, re
     assert named_node.note(request_, calls) == ""
 
 
+def cache(action, state):
+    return {"name": "synapse_sim_cache", "input": {"node": "/obj/pile/sand_cache", "action": action},
+            "is_error": False, "result": {"node": "/obj/pile/sand_cache", "state": state}}
+
+
+@pytest.mark.parametrize("action,state", [
+    ("estimate", "estimated"), ("status", "running"), ("stop", "stopped"), ("run", "needs_yes")])
+def test_a_look_at_a_sim_cache_is_not_told_as_a_change(scene, action, state):
+    assert named_node.note("Update the cache for /obj/solver", [cache(action, state)]) == ""
+
+
+def test_a_sim_cache_that_started_is(scene):
+    assert named_node.note("Update the cache for /obj/solver", [cache("run", "running")]) == (
+        "\n\n/obj/solver itself did not change. This request changed /obj/pile/sand_cache.")
+
+
 # -- a real worker turn ------------------------------------------------------------------
 
 @pytest.fixture
