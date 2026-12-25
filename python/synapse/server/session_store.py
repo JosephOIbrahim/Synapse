@@ -218,15 +218,26 @@ def _keep_what_is_not_ours(target: str, token: Optional[str]) -> None:
 
 
 def _goes_on_from(newer: str, older: str) -> bool:
-    """Does the chat in *newer* begin with all of the chat in *older*?"""
+    """Does the chat in *newer* begin with all of the chat in *older*? The last message may
+    have been added to since: a "Check:" line or an ending is stored in it after a save."""
     try:
         chats = []
         for path in (older, newer):
             with open(path, "r", encoding="utf-8") as fh:
                 chats.append(json.load(fh))
-        return isinstance(chats[1], list) and chats[1][:len(chats[0])] == chats[0]
-    except (OSError, ValueError, TypeError):
+        old, new = chats[0], chats[1][:len(chats[0])]
+        return new == old or (len(new) == len(old) and new[:-1] == old[:-1] and _grew_from(new[-1], old[-1]))
+    except (OSError, ValueError, TypeError, AttributeError):
         return False
+
+
+def _grew_from(new: dict, old: dict) -> bool:
+    """Is all of the message *old* still in *new*, with nothing changed but lists that got longer?"""
+    for key, value in old.items():
+        now = new.get(key)
+        if now != value and not (isinstance(value, list) and isinstance(now, list) and now[:len(value)] == value):
+            return False
+    return True
 
 
 def _stamped() -> set:

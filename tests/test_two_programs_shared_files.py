@@ -296,3 +296,29 @@ def test_two_houdinis_saving_under_new_names_both_keep_their_scene_links(tmp_pat
     life._save_lineage(owner, "/shot/a.hip", ["/shot/old.hip"])
     late.join(10)
     assert sorted(real(owner)) == sorted(map(life._key, ("/shot/a.hip", "/shot/b.hip")))
+
+
+@pytest.mark.parametrize("late", ["a line", "an ending"])
+def test_a_line_added_after_a_save_makes_no_extra_copy(path, tmp_path, late):
+    from synapse.panel import history_view
+    chats = {who: [] for who in ("aaaaaaaa", "bbbbbbbb")}
+    for turn in range(4):
+        for who, messages in chats.items():
+            if messages and late == "a line":
+                history_view.keep_line(messages, "Check: %s %d" % (who, turn))
+            elif messages:
+                messages[-1]["content"].append({"type": "text", "text": "stopped %d" % turn})
+            messages.append({"role": "assistant", "content": [{"type": "text", "text": "%s %d" % (who, turn)}]})
+            assert session_store.save_conversation(messages, path=path, token=who)
+            if turn == 1:       # saved once more with only the line added
+                history_view.keep_line(messages, "Check: at once")
+                assert session_store.save_conversation(messages, path=path, token=who)
+    assert len(list(tmp_path.glob("conversation.other-*.json"))) == 2
+
+
+def test_a_changed_last_message_is_another_chat(path, tmp_path):
+    for text in ("first", "other"):
+        session_store.save_conversation(chat(text), path=path, token="bbbbbbbb")
+        session_store.save_conversation(chat("mine"), path=path, token="aaaaaaaa")
+    kept = [said(p) for p in tmp_path.glob("conversation.other-bbbbbbbb*.json")]
+    assert sorted(kept) == ["first", "other"]
