@@ -232,9 +232,87 @@ def test_a_question_and_an_untouched_scene_get_nothing():
 
 def test_the_line_is_added_under_the_reply(worker_class, monkeypatch):  # noqa: F811
     from test_5108_wiring import run, text
-    monkeypatch.setattr(asked_values, "note", lambda request, touched: "\n\nCheck: %s %s." % (request[:3], touched))
+    monkeypatch.setattr(asked_values, "note", lambda request, touched, told=None: "\n\nCheck: %s %s." % (request[:3], touched))
     edit = ("tool_use", [{"type": "tool_use", "id": "a", "name": "houdini_set_parm",
                           "input": {"node": "/stage/cam", "parm": "tx", "value": 2}}])
     shown, _worker, _model = run(worker_class, "Set tx of /stage/cam to 2.", [edit, text("I set tx to 2.")],
                                  answer={"node": "/stage/cam", "parm": "tx", "value": 2, "changed": True})
     assert "Check: Set " in shown
+
+
+def _shown(monkeypatch, request_text, reply, *calls):
+    """What the artist sees after a turn whose calls are ``(tool, input, failed)``."""
+    import sys
+
+    import test_5109_reopened_chat as chat
+    from synapse.server import main_thread
+    hou, _touched = scene()
+    monkeypatch.setitem(sys.modules, "hou", hou)
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **_kw: fn())
+    results = {str(i): (failed, {"error": "Unknown parameter"} if failed else dict(given))
+               for i, (_tool, given, failed) in enumerate(calls)}
+    script = [("tool_use", [chat._call(str(i), tool, **given)], None) for i, (tool, given, _failed) in enumerate(calls)]
+    worker = chat._turn(request_text, *script, chat.say(reply), tools=results,
+                        edits=[given["node"] for _tool, given, failed in calls if not failed])
+    return chat._emitted(worker), worker, chat
+
+
+ROWS = ("houdini_set_parm", {"node": "/obj/prop/base", "parm": "rows", "value": 40}, True)
+COLS = ("houdini_set_parm", {"node": "/obj/prop/base", "parm": "cols", "value": 2}, False)
+MISS = "Check: rows on /obj/prop/base is 2. You asked for 40."
+
+
+def test_the_line_is_still_there_when_the_chat_is_opened_again(monkeypatch, tmp_path):
+    shown, worker, chat = _shown(monkeypatch, "Set rows on /obj/prop/base to 40, and set cols on /obj/prop/base to 2.",
+                                 "I set cols on /obj/prop/base to 2.", COLS)
+    assert shown.count(MISS) == 1
+    assert chat._reopened(worker._messages, tmp_path)[-1][1].count(MISS) == 1
+
+
+def test_a_failed_call_and_its_missing_value_are_one_line(monkeypatch):
+    shown, _worker, _chat = _shown(monkeypatch, "Set rows on /obj/prop/base to 40, and set cols on /obj/prop/base to 2.",
+                                   "Done. I set the rows and cols on /obj/prop/base.", ROWS, COLS)
+    assert MISS in shown and shown.count("Check:") == 1, shown
+
+
+def test_a_last_call_that_failed_is_not_named_twice():
+    from synapse.panel.claim_check import reply_note
+    from test_claim_check_results import _res, _turn, _use
+    messages, _answer = _turn([(_use(1, ROWS[0], **ROWS[1]), _res(1, "Unknown parameter", True))], "Done.")
+    told = [("/obj/prop/base", frozenset(["rows"]))]
+    assert "failed" in reply_note("Done.", messages) and "failed" not in (reply_note("Done.", messages, told) or "")
+
+
+def test_a_failure_the_values_do_not_cover_keeps_its_line(monkeypatch):
+    other = ("houdini_set_parm", {"node": "/obj/prop/solver", "parm": "substeps", "value": 4}, True)
+    shown, _worker, _chat = _shown(monkeypatch, "Set rows on /obj/prop/base to 40. Raise the substeps on /obj/prop/solver.",
+                                   "I set the rows and the substeps.", other, COLS)
+    assert MISS in shown and "what did not work" in shown, shown
+
+
+def test_a_node_nothing_touched_gets_its_value_line_only(monkeypatch):
+    shown, _worker, _chat = _shown(
+        monkeypatch, "Set cols on /obj/prop/base to 2. Set timescale on /obj/prop/solver to 0.5.",
+        "I set cols on /obj/prop/base to 2. I set the timescale on /obj/prop/solver to 0.5.", COLS)
+    assert "timescale on /obj/prop/solver is 1. You asked for 0.5" in shown and shown.count("Check:") == 1, shown
+
+
+def test_a_menu_the_reply_got_wrong_gets_one_line(monkeypatch):
+    from synapse.panel import menu_claims
+    menus = [{"node": "/obj/prop/knob", "label": "type", "entries": KIND, "held": "prim"}]
+    told = []
+    hou, touched = scene()
+    monkeypatch.setitem(__import__("sys").modules, "hou", hou)
+    monkeypatch.setattr("synapse.server.main_thread.run_on_main", lambda fn, **_kw: fn())
+    assert "type on /obj/prop/knob" in asked_values.note("Set type on /obj/prop/knob to polymesh.", touched, told)
+    reply = "The type is polygon mesh on knob."
+    assert menu_claims.wrong(reply, menus) and not menu_claims.wrong(reply, menus, told)
+
+
+def test_a_wire_that_failed_gets_one_line():
+    from synapse.panel.claim_check import failed_edits
+    told = [("/mat/clay/surface", frozenset(["/mat/clay/ramp"]))]
+    call = {"name": "houdini_connect_nodes", "is_error": True, "result": "no such input",
+            "input": {"source": "/mat/clay/ramp", "target": "/mat/clay/surface", "target_input": 2}}
+    assert failed_edits([call]) and not failed_edits([call], told)
+    assert failed_edits([dict(call, input=dict(call["input"], source="/mat/clay/other"))], told)

@@ -3,6 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
+try:    # before test_set_parm_batch, which brings an empty stand-in for the tests that follow
+    import PySide6.QtWidgets  # noqa: F401
+except ImportError:
+    pass
+
 from test_node_undo_grouping import _MockNode, env  # noqa: F401 -- a fixture
 from test_set_parm_batch import _P, _install, _set, _writes
 

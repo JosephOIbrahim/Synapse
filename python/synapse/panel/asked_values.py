@@ -298,9 +298,37 @@ def _wire_miss(hou, m, names) -> Optional[str]:
         source.path(), wiring.input_facts(target, now[0]).get("input") or now[0], target.path(), asked)
 
 
+def _all_names(node, name: str) -> frozenset:
+    """The ways another line or a call may name this setting: "t", "tx", "Translate"."""
+    parms = _parms(node, name) or _labelled(node, name)
+    return frozenset([name, *(p.name() for p in parms), *(p.parmTemplate().label() for p in parms)])
+
+
+def covers(told, node, names) -> bool:
+    """These settings of this node are all named in lines already shown (``told``)."""
+    known = set().union(*(said for path, said in told or () if path == node))
+    return bool(names) and set(names) <= known
+
+
+def covers_call(told, given) -> bool:
+    """The same, for what a call was to set or wire."""
+    if not told or not isinstance(given, dict):
+        return False
+    if given.get("source"):
+        return covers(told, given.get("target"), [given["source"]])
+    parms = given.get("parms")
+    return covers(told, given.get("node") or given.get("node_path") or given.get("path"),
+                  list(parms) if isinstance(parms, dict) else [given["parm"]] if given.get("parm") else [])
+
+
 def missed(hou, request: str, touched: Iterable[str]) -> List[str]:
     """A sentence for each value or wire the request names that the scene doesn't have.
     Main thread, reads only. ``touched``: the nodes this request made or changed."""
+    return list(dict.fromkeys(line for line, _path, _said in _misses(hou, request, touched)))
+
+
+def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, frozenset]]:
+    """``missed``, each with the node and the names of the settings it is about."""
     from synapse.server import multiparm
     paths = [p for p in dict.fromkeys([*touched, *re.findall(r"(?<![\w/])" + _PATH, request)])][:MOST_NODES]
     nodes = {p: n for p, n in ((p, hou.node(p)) for p in paths) if n is not None}
@@ -312,7 +340,7 @@ def missed(hou, request: str, touched: Iterable[str]) -> List[str]:
     for pair in pairs(request, names):
         for path in pair["nodes"]:
             asked[(path, pair["name"])] = pair              # said twice: the last one counts
-    lines: List[str] = []
+    out: List[Tuple[Optional[str], str, frozenset]] = []
     absent: Dict[str, List[str]] = {}
     for (path, name), pair in asked.items():
         node = nodes.get(path)
@@ -321,32 +349,40 @@ def missed(hou, request: str, touched: Iterable[str]) -> List[str]:
         if re.search(r"\d", name) and not _parms(node, name):
             absent.setdefault(path, []).append(name)
             continue
-        lines.append(_miss(node, pair) or "")
+        out.append((_miss(node, pair), path, _all_names(node, name)))
     for path, listed in absent.items():
         # Only a number the node could have: "primpattern3" while it holds two.
         real = [n for n in listed if multiparm.hint(nodes[path], [n])]
         if real:
-            lines.append("%s %s not on %s yet, so %s not set" % (
-                ", ".join(real), "is" if len(real) == 1 else "are", path, "it was" if len(real) == 1 else "they were"))
+            out.append(("%s %s not on %s yet, so %s not set" % (
+                ", ".join(real), "is" if len(real) == 1 else "are", path, "it was" if len(real) == 1 else "they were"),
+                path, frozenset(real)))
     if not _CORRECTED.search(request) and not _REWIRED.search(request):
         wires: Dict[tuple, Any] = {}
         for clause in _clauses(request):
             for m in _INTO.finditer(clause) if not _NOT_EXACT.search(clause) else ():
                 # One input holds one wire: the last one typed counts.
                 wires[(m.group("target"), (m.group("number") or m.group("name")).lower())] = m
-        lines += [_wire_miss(hou, m, names) or "" for m in wires.values()]
-    return list(dict.fromkeys(line for line in lines if line))
+        for m in wires.values():
+            source, target = (_path_of(m.group(k), names) for k in ("source", "target"))
+            if source and target:
+                out.append((_wire_miss(hou, m, names), target[0], frozenset(source[:1])))
+    return [miss for miss in out if miss[0]]
 
 
-def note(request: str, touched: List[str]) -> str:
-    """The lines to show under the reply, or "". Reads the scene on the main thread."""
+def note(request: str, touched: List[str], told: Optional[list] = None) -> str:
+    """The lines to show under the reply, or "". Reads the scene on the main thread.
+    ``told`` receives what the lines are about, so no other line repeats it."""
     from synapse.panel.change_claims import _CONTEXT
     request = _CONTEXT.sub("", (request or "").replace("\u2019", "'")).strip()
     if not request or not touched or request.startswith("[SYNAPSE "):
         return ""
     import hou
     from synapse.server.main_thread import run_on_main
-    lines = run_on_main(lambda: missed(hou, request, touched), label="panel:asked_values")
+    misses = run_on_main(lambda: _misses(hou, request, touched), label="panel:asked_values")
+    lines = list(dict.fromkeys(line for line, _path, _said in misses))
+    if told is not None:
+        told += [(path, said) for line, path, said in misses if line in lines[:MOST_LINES]]
     more = len(lines) - MOST_LINES
     return "".join("\n\nCheck: %s." % line for line in lines[:MOST_LINES]) + (
         "\n\nCheck: %d more of the values you asked for aren't in the scene." % more if more > 0 else "")

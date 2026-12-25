@@ -83,8 +83,10 @@ def _names(path: str) -> List[str]:
     return [n for n in {name, name.rstrip("0123456789_")} if n]
 
 
-def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
-    """One sentence for each menu entry the reply names and the node isn't on."""
+def wrong(text: str, menus: List[Dict[str, Any]], told=()) -> List[str]:
+    """One sentence for each menu entry the reply names and the node isn't on. A menu in
+    ``told`` has a line already (asked_values.note)."""
+    from synapse.panel.asked_values import covers
     from synapse.panel.change_claims import _plain
     out: List[str] = []
     for raw in re.split(r"(?<=[.!?;])\s+|\n+", _plain(text or "")):
@@ -108,16 +110,16 @@ def wrong(text: str, menus: List[Dict[str, Any]]) -> List[str]:
                                  for m in (named or menus) if m is not menu):
                 continue        # true of another node this request touched
             line = "%s on %s is %s, not %s" % (menu["label"], menu["node"], held[1] or held[0], said[0][1] or said[0][0])
-            if line not in out:
+            if line not in out and not covers(told, menu["node"], [menu["label"]]):
                 out.append(line)
     return out[:MOST_NOTES]
 
 
-def note(text: str, paths: List[str]) -> str:
+def note(text: str, paths: List[str], told=()) -> str:
     """The lines to show under the reply, or "". Reads the scene on the main thread."""
     if not text or not paths:
         return ""
     import hou
     from synapse.server.main_thread import run_on_main
-    lines = wrong(text, run_on_main(lambda: read(hou, paths), label="panel:menu_claims"))
+    lines = wrong(text, run_on_main(lambda: read(hou, paths), label="panel:menu_claims"), told)
     return "".join("\n\nCheck: %s." % line for line in lines)

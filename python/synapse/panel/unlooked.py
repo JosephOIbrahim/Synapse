@@ -150,20 +150,21 @@ def _claims_work(reply):
     return bool(change_claims(reply) or _claimed(reply) or reports_work(reply))
 
 
-def note(reply: str, calls, earlier=()) -> str:
-    """The lines under ``reply``, or ""."""
+def note(reply: str, calls, earlier=(), told=()) -> str:
+    """The lines under ``reply``, or "". ``told``: values that have a line of their own
+    (asked_values.note)."""
     lines = []
     warning = open_warning(calls)
     if warning and not _ADMITS_RE.search(reply or "") and "warn" not in (reply or "").lower():
         if len(warning) > _WARNING_CHARS:
             warning = warning[:_WARNING_CHARS].rsplit(" ", 1)[0] + " ..."
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
-    failed = failed_edits(calls)
+    failed = failed_edits(calls, told)
     said = _NO_FAILURE.sub("", reply or "")
     if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and _claims_work(reply) and not done_after_error(reply, calls)
             and any(_may_have_changed(_receipt_call(c)) for c in calls)):
         lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
-    named = untouched_nodes(reply, calls, earlier)
+    named = [n for n in untouched_nodes(reply, calls, earlier) if n not in {path for path, _said in told or ()}]
     if named:
         lines.append("Check: no change in this request touched %s." % ", ".join(named[:3]))
     if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(map(_looked, calls)):

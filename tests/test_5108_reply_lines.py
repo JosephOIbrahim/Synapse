@@ -30,7 +30,7 @@ def worker(monkeypatch, *steps, ask, made=(), **extra):
 
 def test_a_wrong_menu_entry_gets_its_line_through_the_loop(monkeypatch):
     asked = []
-    monkeypatch.setattr(menu_claims, "note", lambda text, paths: asked.append((text, paths)) or "\n\nCheck: wrong entry.")
+    monkeypatch.setattr(menu_claims, "note", lambda text, paths, _told=(): asked.append((text, paths)) or "\n\nCheck: wrong entry.")
     w, _ = worker(monkeypatch, ("tool_use", [SET], None), say("The cap is polygon type."),
                   ask="Make the cap a polygon", made=["/obj/cap"], _turn_edits=[{"node": "/stage/key"}])
     _loop()(w, "key")

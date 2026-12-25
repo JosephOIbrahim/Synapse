@@ -372,11 +372,13 @@ def _made_after_all(tool, node, asked, about, error, made) -> bool:
     return False
 
 
-def failed_edits(calls) -> List[str]:
+def failed_edits(calls, told=()) -> List[str]:
     """What failed for good in this request, in words: an edit that was not made after all
     on that node or on the one it was meant for ("/obj/key", then "/stage/key"), and a
     batch that did only a part. Four lights set to one value are four edits. An edit
-    held for the artist, a lost reply and a blocked retry have lines of their own."""
+    held for the artist, a lost reply and a blocked retry have lines of their own, and so
+    does a value in ``told`` (asked_values.note)."""
+    from synapse.panel.asked_values import covers_call
     from synapse.panel.capability_view import tool_words
     made, out = [], []
     for call in reversed([_receipt_call(c) for c in calls or ()]):
@@ -399,7 +401,7 @@ def failed_edits(calls) -> List[str]:
             if isinstance(result, dict) and "partial" in (result.get("batch_status"), result.get("texture_status")):
                 out.append("%s was only partly done" % words)
         elif call.get("is_error") is True and not (held(call) or retry_blocked(call) or _lost(call)):
-            if not _made_after_all(name, node, asked, about, str(result), made):
+            if not covers_call(told, given) and not _made_after_all(name, node, asked, about, str(result), made):
                 out.append("%s failed" % words)
     return list(dict.fromkeys(reversed(out)))
 
@@ -416,6 +418,10 @@ def _changes_scene(name) -> bool:
     except ImportError:  # the prefix answer stands
         return True
     return classify_tool(name) != "read_only"
+
+
+def _last_change(messages) -> dict:
+    return next((c for c in reversed(request_calls(messages)) if _changes_scene(c.get("name"))), {})
 
 
 def done_after_error(text: str, calls) -> bool:
@@ -898,9 +904,12 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
     return findings
 
 
-def reply_note(text: str, messages) -> Optional[str]:
-    """The line shown under the answer for any finding, or None."""
+def reply_note(text: str, messages, told=()) -> Optional[str]:
+    """The line shown under the answer for any finding, or None. A value in ``told``
+    (asked_values.note) has a line of its own, with what was asked and what is there."""
+    from synapse.panel.asked_values import covers_call
     findings = reply_findings(text, messages)
+    named = set().union(*(said for _path, said in told or ()))
     lines = []
     unbacked = findings.get("unbacked") or []
     if findings.get("ran") and "change" not in unbacked:
@@ -924,6 +933,8 @@ def reply_note(text: str, messages) -> Optional[str]:
             lines.append("The reply says something was changed. This was not confirmed. "
                          "Check the current value before trying again.")
     for sentence in findings.get("tuples", ()):
+        if any(sentence.startswith("the reply says %s is " % name) for name in named):
+            continue
         lines.append("Check: %s." % sentence)
     for sentence in findings.get("display", ()):
         lines.append("Check: %s. Look at the network before relying on it." % sentence)
@@ -935,7 +946,7 @@ def reply_note(text: str, messages) -> Optional[str]:
                      "Check the current value before trying again.")
     if findings.get("retry_blocked") and not findings.get("done_after_unknown"):
         lines.append("The retry was blocked before dispatch. Check the original move in Houdini.")
-    if findings.get("done_after_error"):
+    if findings.get("done_after_error") and not covers_call(told, _last_change(messages).get("input")):
         lines.append("Check: the reply says it is done, but the last change in this "
                      "request (%s) failed. Look at the node before relying on it."
                      % findings["done_after_error"][0])

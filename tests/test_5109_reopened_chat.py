@@ -15,7 +15,7 @@ from synapse.server import session_store
 from test_truth_gate import Script, _emitted, _loop, say
 
 
-def _turn(ask, *rounds, tools=None, earlier=()):
+def _turn(ask, *rounds, tools=None, earlier=(), edits=()):
     script = Script(*rounds)
     results = tools or {}
     worker = types.SimpleNamespace(
@@ -24,9 +24,10 @@ def _turn(ask, *rounds, tools=None, earlier=()):
         activity_changed=Mock(), token_received=Mock(), _provider=script,
         _execute_tool_block=lambda b: {"type": "tool_result", "tool_use_id": b["id"],
                                        "is_error": results[b["id"]][0], "content": json.dumps(results[b["id"]][1])},
-        _request_scope=types.SimpleNamespace(created=lambda: [], covers=lambda p: False), _CLAIM_CHECK_FAILED="failed")
+        _request_scope=types.SimpleNamespace(created=lambda: [], covers=lambda p: False), _CLAIM_CHECK_FAILED="failed",
+        _turn_edits=[{"node": node} for node in edits])
     for name in ("_check_claimed_actions", "_check_claimed_entries", "_starting_brightness", "_say_not_looked",
-                 "_say_no_render"):
+                 "_say_no_render", "_say_not_set"):
         setattr(worker, name, types.MethodType(getattr(claude_worker.ClaudeWorker, name), worker))
     worker._truth_gate = lambda emit: truth_gate.TruthGate(worker, emit)
     _loop()(worker, "key")

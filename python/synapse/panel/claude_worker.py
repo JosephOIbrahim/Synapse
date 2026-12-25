@@ -1369,17 +1369,23 @@ class ClaudeWorker(QThread):
                     # Claimed-action check: a final answer that says it deleted,
                     # created or wired nodes when no successful call did.
                     # Then menu entries, starting brightness, what nobody looked at,
-                    # who renders, and typed values the scene does not have. Each line is stored with the reply, so a chat that is
-                    # opened again does not show a flagged reply as a clean one.
+                    # who renders, and typed values the scene does not have. Each line is
+                    # stored with the reply, so a chat that is opened again does not show a
+                    # flagged reply as a clean one.
                     from synapse.panel.history_view import keep_line as _keep_line
-                    for _name, _given in (("_check_claimed_actions", (completed, ledger)),
-                                          ("_check_claimed_entries", (completed,)),
-                                          ("_starting_brightness", (completed,)),
-                                          ("_say_not_looked", (completed,)),
-                                          ("_say_no_render", (completed,)),
-                                          ("_say_not_set", ())):
-                        _check = getattr(self, _name, None)
-                        _line = _check(*_given) if callable(_check) else None
+                    # The typed values are read first and shown last: where a value has
+                    # its own line, the lines before it don't say the same miss again.
+                    def _ask(name, *given):
+                        check = getattr(self, name, None)
+                        return check(*given) if callable(check) else None
+                    _told = []
+                    _values = _ask("_say_not_set", _told)
+                    for _line in (_ask("_check_claimed_actions", completed, ledger, _told),
+                                  _ask("_check_claimed_entries", completed, _told),
+                                  _ask("_starting_brightness", completed),
+                                  _ask("_say_not_looked", completed, _told),
+                                  _ask("_say_no_render", completed),
+                                  _values):
                         if _line:
                             _emit_token(_line)
                             _keep_line(self._messages, _line)
@@ -1859,7 +1865,7 @@ class ClaudeWorker(QThread):
         from synapse.panel.truth_gate import TruthGate
         return TruthGate(self, emit)
 
-    def _check_claimed_actions(self, completed, ledger):
+    def _check_claimed_actions(self, completed, ledger, told=()):
         """The note to show when the final text claims a delete, create or
         connect that no successful tool call in this request backs, says how the
         scene is when no tool was called, or cites saved records that no call opened,
@@ -1880,7 +1886,7 @@ class ClaudeWorker(QThread):
                 if findings.get("unbacked"):
                     ledger["unbacked_claims"] = findings["unbacked"]
                 ledger["reply_findings"] = findings
-                return (reply_note(text, self._messages) or "") + records or None
+                return (reply_note(text, self._messages, told) or "") + records or None
             seen = "%s\n%s" % (getattr(self, "_system", ""), getattr(self, "_scene_note", ""))
             if not called and states_unread_facts(text, seen):
                 ledger["unread_facts"] = True
@@ -1897,7 +1903,7 @@ class ClaudeWorker(QThread):
             return self._CLAIM_CHECK_FAILED
         return None
 
-    def _check_claimed_entries(self, completed):
+    def _check_claimed_entries(self, completed, told=()):
         """The lines for a reply that names a menu entry the node isn't on
         (panel/menu_claims.py), and for changed nodes the picture can't show
         (panel/off_display.py), or "". Never raises."""
@@ -1909,12 +1915,12 @@ class ClaudeWorker(QThread):
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
             paths = [p for p in dict.fromkeys(paths) if isinstance(p, str)]
-            return menu_claims.note(text, paths) + off_display.note(text, paths)
+            return menu_claims.note(text, paths, told) + off_display.note(text, paths)
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.warning("the reply's menu settings were not checked", exc_info=True)
             return ""
 
-    def _say_not_looked(self, completed):
+    def _say_not_looked(self, completed, told=()):
         """The lines for a warning the reply leaves out, and for words about the picture
         when nobody looked at one (panel/unlooked.py), or "". Never raises."""
         try:
@@ -1922,7 +1928,7 @@ class ClaudeWorker(QThread):
             from synapse.panel.unlooked import note
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
-            return note(text, request_calls(self._messages), earlier_calls(self._messages))
+            return note(text, request_calls(self._messages), earlier_calls(self._messages), told)
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the reply's words about the picture were not checked", exc_info=True)
             return ""
@@ -1940,7 +1946,7 @@ class ClaudeWorker(QThread):
             logger.debug("the render line was not added", exc_info=True)
             return ""
 
-    def _say_not_set(self):
+    def _say_not_set(self, told=None):
         """A line for each value the artist typed that the scene doesn't have
         (panel/asked_values.py), or "". Never raises."""
         try:
@@ -1951,7 +1957,7 @@ class ClaudeWorker(QThread):
             paths = list(scope.created()) if scope is not None else []
             paths += [e.get("node") for e in getattr(self, "_turn_edits", None) or ()]
             paths = [p for p in dict.fromkeys(paths) if isinstance(p, str)]
-            return note(_message_text(messages[_request_start(messages)]), paths) if messages else ""
+            return note(_message_text(messages[_request_start(messages)]), paths, told) if messages else ""
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the values asked for were not compared", exc_info=True)
             return ""
