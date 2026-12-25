@@ -16,7 +16,7 @@ import re
 from synapse.panel.change_claims import (_DID, _EARLIER, _HYPOTHETICAL, _NO_FAILURE, _OFFER, _plain, change_claims,
                                          reports_work)
 from synapse.panel.claim_check import (_ADMITS_RE, _changes_scene, _claimed, _may_have_changed, _receipt_call,
-                                       done_after_error, failed_edits)
+                                       done_after_error, failed_edits, last_failure_told)
 
 #: Tools that return a picture or measure one. The others only talk about rendering.
 _LOOKS = ("capture", "render", "viewport", "picture", "sight")
@@ -146,6 +146,15 @@ def untouched_nodes(reply, calls, earlier=()):
     return out
 
 
+def _told_there(reply, node, told) -> bool:
+    """Every sentence about ``node`` speaks of one setting, and that one has a line of its own."""
+    named = {n.lower() for path, said in told or () if path == node for n in said}
+    about = [s for s in re.split(r"(?<=[.!?;])\s+|\n+", _plain(reply or "")) if node in s]
+    return bool(named and about) and all(
+        not re.search(r",|\band\b", s) and any(re.search(r"(?<![\w.])%s(?!\w)" % re.escape(n), s.replace(node, "", 1), re.I)
+                                              for n in named) for s in about)
+
+
 def _claims_work(reply):
     return bool(change_claims(reply) or _claimed(reply) or reports_work(reply))
 
@@ -161,10 +170,11 @@ def note(reply: str, calls, earlier=(), told=()) -> str:
         lines.append("Check: the reply leaves out a warning from this request: %s" % warning)
     failed = failed_edits(calls, told)
     said = _NO_FAILURE.sub("", reply or "")
-    if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and _claims_work(reply) and not done_after_error(reply, calls)
+    if (failed and not _ADMITS_RE.search(said) and not _OWNS_UP.search(said) and _claims_work(reply)
+            and (not done_after_error(reply, calls) or last_failure_told(told, calls))
             and any(_may_have_changed(_receipt_call(c)) for c in calls)):
         lines.append("Check: the reply leaves out what did not work: %s." % "; ".join(failed[:3]))
-    named = [n for n in untouched_nodes(reply, calls, earlier) if n not in {path for path, _said in told or ()}]
+    named = [n for n in untouched_nodes(reply, calls, earlier) if not _told_there(reply, n, told)]
     if named:
         lines.append("Check: no change in this request touched %s." % ", ".join(named[:3]))
     if any(_changes_scene(c.get("name")) for c in calls or ()) and not any(map(_looked, calls)):

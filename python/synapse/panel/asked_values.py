@@ -41,13 +41,20 @@ _CODE = re.compile(r"[@{}]|=[^=;]*;|==|\w\((?!\s)|\bsnippet\b", re.I)
 #: The artist takes something back, so an earlier value may not be the wanted one.
 _CORRECTED = re.compile(
     r"\b(?:actually|undo|revert|scratch\s+that|go\s+back|put\s+it\s+back|make\s+(?:that|it)\s+[-\d]|"
-    r"no,|wait\b|sorry|i\s+mean|correction|never\s?mind|on\s+second\s+thought|"
+    r"no,|wait\b|for\s+now\b|temporar\w+|sorry|i\s+mean|correction|never\s?mind|on\s+second\s+thought|"
     r"(?:double|halve|triple|swap|multiply|divide|bump|nudge|subtract)\b|"
     r"(?:set|make|take|bring|turn|move|push|pull|drop|get|change|raise|lower|scale|increase|decrease|reduce|offset|"
     r"flip|invert|reverse)\s+(?:it|that|them|those|these|this|both)\b)", re.I)
-#: "crank it up", "tweak it until it looks right"; but "put the display flag on it".
-_PRONOUN = re.compile(r"\b(?:it|them|that|those|both)\b", re.I)
-_HARMLESS = re.compile(r"\b(?:flags?|cook|render|cache|save|rename|tell|show|select|frame)\b", re.I)
+#: What a sentence after the settings may say and leave them as they are. Any other one may
+#: change them: "back to the old one", "dim the lamp", "reset the solver".
+_HARMLESS = re.compile(
+    r"\b(?:cook|render|cache|save|name|tell|show|select|frame|check|verify|confirm|report|reply|answer|explain|describe|"
+    r"print|list|read|flags?|(?:that|this|it)(?:'ll|\s+will)?\s+(?:gives?|should)|"
+    r"(?:do\s+not|don't)\s+(?:change|touch|add|edit|move|create|make|do|render|connect|wire|set)|"
+    r"(?:nothing|no)\s+(?:else|other)|only|looks?\s+(?:good|right|fine)|thanks?|thank\s+you)\b", re.I)
+_MAY_CHANGE = re.compile(
+    r"\b(?:back|resets?|restore|return|previous|default|until|settle|lower|raise|match|align|zero|clear|old|original|"
+    r"but|unless|except|if|adjust|fix|tweak|correct)\b", re.I)
 #: "sphere gets sizex 3" turns to the sphere.
 _VERBS = {"gets", "get", "has", "have", "is", "are", "needs", "takes", "wants", "goes"}
 #: A number in a clause that wasn't understood ("add 5 more") may change a value given before it.
@@ -138,12 +145,15 @@ def pairs(text: str, names: Dict[str, str]) -> List[Dict[str, Any]]:
         return []
     out: List[Dict[str, Any]] = []
     for clause, found in _read(text, names):
-        if not found and not _NEW.search(clause) and not _WIRES.search(clause):
+        if not found and not _WIRES.search(clause):
             # Not understood, and after the settings: it may change what they gave.
-            if _LOOSE_NUMBER.search(clause) or (_PRONOUN.search(clause) and not _HARMLESS.search(clause)):
+            if _MAY_CHANGE.search(clause):
                 out.clear()
-            said = set(re.findall(r"\w+", clause))
-            out = [p for p in out if p["name"] not in said]
+            elif not _NEW.search(clause):
+                if _LOOSE_NUMBER.search(clause) or (re.search(r"\w", clause) and not _HARMLESS.search(clause)):
+                    out.clear()
+                said = set(re.findall(r"\w+", clause))
+                out = [p for p in out if p["name"] not in said]
         out += found
     return out
 
@@ -307,15 +317,19 @@ def _all_names(node, name: str) -> frozenset:
 def covers(told, node, names) -> bool:
     """These settings of this node are all named in lines already shown (``told``)."""
     known = set().union(*(said for path, said in told or () if path == node))
-    return bool(names) and set(names) <= known
+    return bool(names) and all(isinstance(n, str) and n in known for n in names)
 
 
-def covers_call(told, given) -> bool:
-    """The same, for what a call was to set or wire."""
+def covers_call(told, name, given) -> bool:
+    """The same, for what a call was to set or wire. A keyframe or an expression on the
+    same setting is another matter, and so is a wire into another input."""
     if not told or not isinstance(given, dict):
         return False
-    if given.get("source"):
-        return covers(told, given.get("target"), [given["source"]])
+    if name == "houdini_connect_nodes":
+        into = next((given[k] for k in ("target_input", "input_index") if given.get(k) is not None), None)
+        return covers(told, given.get("target"), [given.get("source"), *([] if into is None else ["input %s" % into])])
+    if name != "houdini_set_parm":
+        return False
     parms = given.get("parms")
     return covers(told, given.get("node") or given.get("node_path") or given.get("path"),
                   list(parms) if isinstance(parms, dict) else [given["parm"]] if given.get("parm") else [])
@@ -358,6 +372,7 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
                 ", ".join(real), "is" if len(real) == 1 else "are", path, "it was" if len(real) == 1 else "they were"),
                 path, frozenset(real)))
     if not _CORRECTED.search(request) and not _REWIRED.search(request):
+        from synapse.server import wiring
         wires: Dict[tuple, Any] = {}
         for clause in _clauses(request):
             for m in _INTO.finditer(clause) if not _NOT_EXACT.search(clause) else ():
@@ -365,8 +380,12 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
                 wires[(m.group("target"), (m.group("number") or m.group("name")).lower())] = m
         for m in wires.values():
             source, target = (_path_of(m.group(k), names) for k in ("source", "target"))
-            if source and target:
-                out.append((_wire_miss(hou, m, names), target[0], frozenset(source[:1])))
+            line = _wire_miss(hou, m, names) if source and target else None
+            if line:
+                wanted = m.group("number") or m.group("name")
+                index = _ORDINAL.get(wanted.lower())
+                index = wiring.input_index(hou.node(target[0]), wanted) if index is None else index
+                out.append((line, target[0], frozenset([source[0], "input %s" % wanted, "input %s" % index])))
     return [miss for miss in out if miss[0]]
 
 

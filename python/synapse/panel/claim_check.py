@@ -401,7 +401,7 @@ def failed_edits(calls, told=()) -> List[str]:
             if isinstance(result, dict) and "partial" in (result.get("batch_status"), result.get("texture_status")):
                 out.append("%s was only partly done" % words)
         elif call.get("is_error") is True and not (held(call) or retry_blocked(call) or _lost(call)):
-            if not covers_call(told, given) and not _made_after_all(name, node, asked, about, str(result), made):
+            if not covers_call(told, name, given) and not _made_after_all(name, node, asked, about, str(result), made):
                 out.append("%s failed" % words)
     return list(dict.fromkeys(reversed(out)))
 
@@ -420,8 +420,24 @@ def _changes_scene(name) -> bool:
     return classify_tool(name) != "read_only"
 
 
-def _last_change(messages) -> dict:
-    return next((c for c in reversed(request_calls(messages)) if _changes_scene(c.get("name"))), {})
+def last_failure_told(told, calls) -> bool:
+    """The last change failed, and what it was for has a line of its own."""
+    from synapse.panel.asked_values import covers_call
+    last = next((c for c in reversed(calls or ()) if _changes_scene(c.get("name"))), {})
+    return covers_call(told, last.get("name"), last.get("input"))
+
+
+def _tuples_read(calls) -> list:
+    """``[(node, entry)]`` for each tuple a call read back. The last call with a name is the
+    one ``tuple_mismatches`` judges, so only that one is kept."""
+    last = {}
+    for call in calls:
+        given, result = call.get("input"), call.get("result")
+        if call.get("is_error") is False and isinstance(given, dict) and isinstance(result, dict):
+            for entry in result.get("tuple_values") or ():
+                if isinstance(entry, dict) and isinstance(entry.get("tuple"), str):
+                    last[entry["tuple"]] = (given.get("node"), entry)
+    return list(last.values())
 
 
 def done_after_error(text: str, calls) -> bool:
@@ -907,9 +923,9 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
 def reply_note(text: str, messages, told=()) -> Optional[str]:
     """The line shown under the answer for any finding, or None. A value in ``told``
     (asked_values.note) has a line of its own, with what was asked and what is there."""
-    from synapse.panel.asked_values import covers_call
+    from synapse.panel.asked_values import covers
     findings = reply_findings(text, messages)
-    named = set().union(*(said for _path, said in told or ()))
+    calls = request_calls(messages) if told else []
     lines = []
     unbacked = findings.get("unbacked") or []
     if findings.get("ran") and "change" not in unbacked:
@@ -933,7 +949,8 @@ def reply_note(text: str, messages, told=()) -> Optional[str]:
             lines.append("The reply says something was changed. This was not confirmed. "
                          "Check the current value before trying again.")
     for sentence in findings.get("tuples", ()):
-        if any(sentence.startswith("the reply says %s is " % name) for name in named):
+        if any(sentence.startswith("the reply says %s is " % entry.get("tuple")) and covers(told, node, [entry.get("tuple")])
+               for node, entry in _tuples_read(calls)):
             continue
         lines.append("Check: %s." % sentence)
     for sentence in findings.get("display", ()):
@@ -946,7 +963,7 @@ def reply_note(text: str, messages, told=()) -> Optional[str]:
                      "Check the current value before trying again.")
     if findings.get("retry_blocked") and not findings.get("done_after_unknown"):
         lines.append("The retry was blocked before dispatch. Check the original move in Houdini.")
-    if findings.get("done_after_error") and not covers_call(told, _last_change(messages).get("input")):
+    if findings.get("done_after_error") and not last_failure_told(told, request_calls(messages)):
         lines.append("Check: the reply says it is done, but the last change in this "
                      "request (%s) failed. Look at the node before relying on it."
                      % findings["done_after_error"][0])
