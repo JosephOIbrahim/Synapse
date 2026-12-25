@@ -376,7 +376,13 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
 _NOTE_GAP, _NOTE_HEIGHT = 0.3, 1.0
 
 
-def _note_corner(note, box, parent):
+def _node_rects(parent):
+    """``(node, drawn rect)`` for every node in the network. Read once by a caller that
+    seats several notes: no node moves between two of them, and it is not kept after."""
+    return [(i, r) for i in _items(parent, "children") for r in [_rect(i)] if r is not None]
+
+
+def _note_corner(note, box, parent, nodes=None):
     """Where the note goes: above its box, else below it, else the first free place
     further up, so it never covers a node, box or note that is not its own."""
     bx, by = box.position()
@@ -385,26 +391,33 @@ def _note_corner(note, box, parent):
 
     def holds(r):       # an artist's box around the whole graph is no obstacle
         return r[0] <= bx and r[1] <= by and r[0] + r[2] >= bx + bw and r[1] + r[3] >= by + bh
-    around = [r for getter, own in (("children", None), ("networkBoxes", box.name()), ("stickyNotes", note.name()))
-              for i in _items(parent, getter)
-              if i not in inside and (own is None or i.name() != own)
-              for r in [_rect(i)] if r is not None and not (getter == "networkBoxes" and holds(r))]
+    around = [r for i, r in (_node_rects(parent) if nodes is None else nodes) if i not in inside]
+    around += [r for getter, own in (("networkBoxes", box.name()), ("stickyNotes", note.name()))
+               for i in _items(parent, getter)
+               if i not in inside and i.name() != own
+               for r in [_rect(i)] if r is not None and not (getter == "networkBoxes" and holds(r))]
+    around = [r for r in around if r[0] < bx + bw and bx < r[0] + r[2]]     # only these can be in the way
 
     def covered(y):
-        return [r for r in around if r[0] < bx + bw and bx < r[0] + r[2]
-                and r[1] < y + _NOTE_HEIGHT and y < r[1] + r[3]]
+        return any(r[1] < y + _NOTE_HEIGHT and y < r[1] + r[3] for r in around)
     above = by + bh + _NOTE_GAP
     below = by - _NOTE_GAP - _NOTE_HEIGHT
     if not covered(above) or covered(below):
-        while covered(above):           # each step clears at least one of them for good
-            above = max(r[1] + r[3] for r in covered(above)) + _NOTE_GAP
-        return bx, above
+        # Lowest first, once through: a long stack above the box is not read again per step.
+        around.sort(key=lambda r: r[1])
+        top, at = above, 0
+        while True:
+            while at < len(around) and around[at][1] < above + _NOTE_HEIGHT:
+                top, at = max(top, around[at][1] + around[at][3]), at + 1
+            if top <= above:
+                return bx, above
+            above = top + _NOTE_GAP
     return bx, below
 
 
-def _seat_note(native, note, box, parent):
+def _seat_note(native, note, box, parent, nodes=None):
     """Keep a SYNAPSE note sitting by its box. Never touches its text."""
-    corner = _note_corner(note, box, parent)
+    corner = _note_corner(note, box, parent, nodes)
     size = (box.size()[0], _NOTE_HEIGHT)
     if tuple(note.position()) != corner or tuple(note.size()) != size:
         note.setPosition(native.Vector2(corner))
@@ -419,12 +432,14 @@ def seat_notes(native, parent):
     except SynapseUserError:
         return
     boxes = {b.name(): b for b in parent.networkBoxes()}
+    rects = None
     for note in parent.stickyNotes():
         box_name = _BOX_PREFIX + note.name()[len(_NOTE_PREFIX):]
         box = boxes.get(box_name)
         if (note.name() in metadata["notes"] and box is not None
                 and metadata["boxes"].get(box_name) == box.comment()):
-            _seat_note(native, note, box, parent)
+            rects = _node_rects(parent) if rects is None else rects
+            _seat_note(native, note, box, parent, rects)
 
 
 def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
@@ -474,6 +489,7 @@ def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
                 metadata["notes"].pop(note_name, None)
         elif name in affected and box.items():
             box.fitAroundContents()
+    rects = None
     for box_name, box in affected.items():
         note_name = _NOTE_PREFIX + box_name[len(_BOX_PREFIX):]
         if note_name in deleted:
@@ -494,4 +510,5 @@ def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
                 note.setText(text)
             metadata["notes"][note_name] = text
         # Owned note (text edited or not): keep it sitting by its box.
-        _seat_note(native, note, box, parent)
+        rects = _node_rects(parent) if rects is None else rects
+        _seat_note(native, note, box, parent, rects)

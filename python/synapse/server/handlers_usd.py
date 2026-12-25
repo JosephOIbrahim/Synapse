@@ -6,6 +6,7 @@ _usd_to_json utility for the SynapseHandler class.
 """
 
 import logging
+from ..core.errors import NodeNotFoundError
 import time
 from typing import Dict, List
 
@@ -295,6 +296,8 @@ class UsdHandlerMixin:
         def _on_main():
             if node_path:
                 node = hou.node(node_path)
+                if node is None:
+                    raise NodeNotFoundError(node_path)
             else:
                 # Try to find the current LOP network
                 node = None

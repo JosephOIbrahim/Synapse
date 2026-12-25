@@ -109,6 +109,7 @@ from . import integrity_envelope as _envelope
 
 from .handler_helpers import _suggest_parms, _HOUDINI_UNAVAILABLE, undo_receipt  # noqa: F401
 from .handler_helpers import snag_detail as _snag_detail
+from .handler_helpers import with_near_node as _with_near_node
 from .handler_helpers import _repair_parm_name
 
 
@@ -1087,7 +1088,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=failure_text(e),
+                error=_with_near_node(failure_text(e)),
                 sequence=command.sequence,
             )
         except ValueError as e:
@@ -1101,7 +1102,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=failure_text(e),
+                error=_with_near_node(failure_text(e)),
                 sequence=command.sequence,
             )
         except SynapseServiceError as e:

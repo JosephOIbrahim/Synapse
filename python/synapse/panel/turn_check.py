@@ -388,7 +388,11 @@ def _why(result) -> str:
         text = result.get("error") or result.get("message") or result
     else:
         text = result
-    return ("" if text is None else str(text))[:WHY_CHARS]
+    # The transport's wrapping is not part of the reason, and would use up the room.
+    text = "" if text is None else str(text)
+    for wrap in ("Hit a snag processing that request: ", " Next: Read the error; it names what failed."):
+        text = text.replace(wrap, "")
+    return text.removeprefix("failed: ")[:WHY_CHARS]
 
 
 def _changes_scene(name) -> bool:

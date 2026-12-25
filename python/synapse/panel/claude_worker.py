@@ -661,6 +661,8 @@ class ClaudeWorker(QThread):
                 open_scene(self)
                 self._conversation_loop(api_key)
                 outcome = "completed"
+                if not self._abort:
+                    self._say_if_silent()
 
         except Exception as exc:
             logger.exception("ClaudeWorker fatal error")
@@ -672,6 +674,8 @@ class ClaudeWorker(QThread):
                 outcome = "stopped"
             _request_scope.end(getattr(self, "_request_scope", None))
             self._request_scope = None   # a call after the turn has no record
+            if outcome == "error" and error_message:
+                error_message = "%s %s" % (error_message, self._scene_after_stop())
             self._error_text = error_message
             self._publish_terminal_messages(outcome)
             self._model_scope.active = False
@@ -683,6 +687,40 @@ class ClaudeWorker(QThread):
         elif outcome == "error":
             from synapse.panel.history_view import NO_ERROR_TEXT
             self.stream_error.emit(error_message or NO_ERROR_TEXT)
+
+    def _say_if_silent(self) -> None:
+        """A finished turn with no text at all would leave the artist waiting."""
+        from synapse.panel.history_view import keep_line, lines_of
+        if self._messages and lines_of(self._messages[-1]):
+            return              # the ending said why ("I ran out of response budget ...")
+        turn = self._messages[getattr(self, "_wrote_from", len(self._messages)):]
+        for message in turn:
+            if message.get("role") != "assistant":
+                continue
+            content = message.get("content")
+            if isinstance(content, str) and content.strip():
+                return
+            if isinstance(content, list) and any(
+                    isinstance(b, dict) and b.get("type") == "text" and str(b.get("text") or "").strip()
+                    for b in content):
+                return
+        line = "The model sent an empty reply. %s" % self._scene_after_stop()
+        self.token_received.emit(line)
+        keep_line(self._messages, line)
+
+    def _scene_after_stop(self) -> str:
+        """One sentence for an error or an empty reply: did this request change the scene?"""
+        try:
+            from synapse.panel.truth_gate import TruthGate
+            ran = [c for c in TruthGate(self, None)._ran() if c.get("name") != "synapse_decide"]
+        except Exception as exc:  # noqa: BLE001 -- unknown is said, not guessed
+            logger.debug("scene-after-stop unavailable: %s", exc)
+            return "Check the network before you send it again: the scene may have changed."
+        if not ran:
+            return "This request changed nothing in the scene."
+        word = "may have" if all(c.get("is_error") for c in ran) else "had already"
+        return ("SYNAPSE %s changed the scene before this. Check the network, or Ctrl+Z, before you "
+                "send it again: sending it again may make things twice." % word)
 
     # ------------------------------------------------------------------
     # Core conversation loop
@@ -1454,7 +1492,7 @@ class ClaudeWorker(QThread):
                 tool_input=tool_input)
             if not allowed:
                 if not history_held:
-                    self.tool_status.emit(tool_name, "error", reason)
+                    self.tool_status.emit(tool_name, "error", translate_tool_error(tool_name, reason))
                     return denial_tool_result(tool_use_id, tool_name, reason)
                 # Preserve the policy refusal without inviting another route.
                 policy_reason = reason

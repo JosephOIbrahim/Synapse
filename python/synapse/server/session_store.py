@@ -165,10 +165,31 @@ def _keep_what_is_not_ours(target: str, token: Optional[str]) -> None:
         _unread.discard(target)
         return
     owner = _read_owner(target)
-    if owner and owner != _boot_token(token) and os.path.exists(target):
+    if (owner and owner != _boot_token(token) and owner not in _stamped()
+            and _holds_a_chat(target)):
         # One file per other Houdini, holding its latest.
         kept = target[:-len(".json")] + ".other-" + str(owner)[:8] + ".json"
         patiently(lambda: os.replace(target, kept))
+
+
+def _stamped() -> set:
+    """Every owner this process has written. Its own chat is never another
+    Houdini's, even if the token it reads now is a newer one."""
+    import builtins
+    return builtins.__dict__.setdefault("__synapse_stamped_tokens__", set())
+
+
+def _holds_a_chat(target: str) -> bool:
+    """False for no file or an empty list: closing an unused panel saves one."""
+    try:
+        if os.path.getsize(target) > 16:
+            return True
+        with open(target, "r", encoding="utf-8") as fh:
+            return fh.read().strip() != "[]"
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
 
 
 def _stored_form(messages):
@@ -276,6 +297,9 @@ def move_conversation(src_path: str, dst_path: str) -> bool:
             # Recorded even when nothing moved: the follow-up save writes this
             # panel's chat here, and a later follower must not park it.
             _carried[src_key] = dst_key
+            if src_path in _unread:     # still unread where it is now
+                _unread.discard(src_path)
+                _unread.add(dst_path)
         except OSError as exc:
             logger.warning("session store: move %s -> %s failed: %s",
                            src_path, dst_path, exc)
@@ -391,7 +415,9 @@ def _write_owner(target: str, token: Optional[str] = None) -> None:
         tmp = "%s.%d.tmp" % (opath, os.getpid())
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump({"boot": _boot_token(token)}, fh)
-        os.replace(tmp, opath)
+        patiently(lambda: os.replace(tmp, opath))
+        if token is None:       # this process's own, not one a caller named
+            _stamped().add(_boot_token())
     except Exception as exc:
         logger.warning("session store: owner stamp failed (%s): %s", target, exc)
 

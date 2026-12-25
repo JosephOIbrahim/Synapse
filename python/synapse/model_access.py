@@ -947,6 +947,9 @@ def guarded_stream(function):
                 raise
             except ModelRequestFailed:
                 raise
+            except TimeoutError:
+                raise ModelRequestFailed("The model request failed: the server did not answer in time. Wait for the model "
+                                         "to finish loading, or restart the server, then send again.") from None
             except Exception:
                 raise ModelRequestFailed("The model request failed. Check the connection, model access, and service limits.") from None
             finally:

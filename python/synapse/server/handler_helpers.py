@@ -5,6 +5,7 @@ Utilities used across multiple handler files (handlers.py, handlers_render.py).
 Extracted to avoid circular imports between handler modules.
 """
 
+import difflib
 import logging
 import os
 import re
@@ -1040,6 +1041,35 @@ def _apply_section_boxes(parent_node, id_to_hou: Dict[str, Any],
 
 #: hou.OperationFailed's own description: names no cause on its own.
 _GENERIC_HOU_FAILURE = "The attempted operation failed."
+_MISSING_NODE = re.compile(r"Couldn't find a node at '?(/[\w./]*\w)'?")
+
+
+def with_near_node(message: str) -> str:
+    """A missing-node error, with the closest real paths beside it so one retry
+    can fix it. Any trouble reading the network leaves the message as it was."""
+    found = _MISSING_NODE.search(message)
+    if not found or "did you mean" in message or "Children at that path" in message:
+        return message
+    parent_path, name = found.group(1).rsplit("/", 1)
+
+    def look():
+        parent = hou.node(parent_path or "/")
+        names = [child.name() for child in parent.children()] if parent is not None else []
+        return difflib.get_close_matches(name, [n for n in names if isinstance(n, str)], 3, 0.6)
+
+    try:
+        from .main_thread import run_on_main
+        near = run_on_main(look, timeout=2.0, record_stall=False, record_wait=False,
+                           label="errors:near-node")
+        near = ["%s/%s" % (parent_path, n) for n in near]
+    except Exception:  # noqa: BLE001 -- a hint is never worth a second error
+        logger.debug("near node names unavailable", exc_info=True)
+        return message
+    if not near:
+        return message
+    return "%s. Close names there: %s." % (message.rstrip(". "), ", ".join(near))
+
+
 _SNAG_ARG_KEYS = ("node", "path", "parm", "source", "target", "parent", "type")
 
 
@@ -1066,7 +1096,14 @@ def snag_detail(exc: BaseException, cmd_type: str = "", payload: Any = None) -> 
     kind = type(exc).__name__
     if specific:
         generic = _GENERIC_HOU_FAILURE in lines
-        return "%s (%s)" % (specific[0], kind) if generic else specific[0]
+        said = "%s (%s)" % (specific[0], kind) if generic else specific[0]
+        if "permission error" in said.lower() and isinstance(payload, dict):
+            where = next((payload[k] for k in ("node", "target", "parent")
+                          if isinstance(payload.get(k), str)), "")
+            if where:
+                said = ("%s is locked or protected (a locked asset, a locked parameter or a take): "
+                        "unlock it, or work outside it. Houdini said: %s" % (where, said))
+        return said
     text = "%s: %s" % (kind, lines[0] if lines else "no message")
     if cmd_type:
         args = []

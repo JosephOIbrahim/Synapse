@@ -4,7 +4,11 @@ import types
 
 import pytest
 
-from synapse.panel import claude_worker, exposure_hold, menu_claims, off_display, render_note, truth_gate, unlooked
+try:    # the worker needs Qt (or the stand-in another test file leaves behind)
+    from synapse.panel import claude_worker
+except ImportError as _missing:
+    pytest.skip("needs PySide6: %s" % _missing, allow_module_level=True)
+from synapse.panel import exposure_hold, menu_claims, off_display, render_note, truth_gate, unlooked
 from test_truth_gate import _emitted, _loop, SET, Script, say
 from unittest.mock import Mock
 

@@ -1121,7 +1121,9 @@ def denial_tool_result(tool_use_id: str, tool_name: str, reason: str) -> dict:
         "tool_use_id": tool_use_id,
         "content": (
             f"Tool '{tool_name}' is not permitted for the panel worker: "
-            f"{reason}. Choose a different, lower-privilege approach."
+            f"{reason.rstrip('.')}. "
+            + ("There is no tool by that name: use one from your tool list."
+               if reason.startswith("unknown tool") else "Choose a different, lower-privilege approach.")
         ),
         "is_error": True,
     }

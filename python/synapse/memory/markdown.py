@@ -330,7 +330,7 @@ class MarkdownSync:
         # Read and replace in one turn, and replace whole: a full disk or a second
         # Houdini must not empty the file or drop a line.
         from ..core.file_lock import locked
-        with locked(self.storage_dir / "memory.jsonl"):    # the store's own lock
+        with locked(self.decisions_file):    # its own: a long store save holds the store's
             self._add_to_decisions(memory)
 
     def _replace_decisions(self, content: str):

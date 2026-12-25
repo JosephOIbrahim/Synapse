@@ -161,6 +161,9 @@ def _context_overflow(response):
         error = body.get("error") if isinstance(body, dict) else None
         if not isinstance(error, dict):
             return None
+        message = error.get("message")
+        if isinstance(message, str) and "does not support tools" in message.lower():
+            response.synapse_no_tools = True    # only the kind leaves; the words are SYNAPSE's
         kinds = (error.get("type"), error.get("code"))
         if not any(isinstance(kind, str) and kind in ("exceed_context_size_error", "context_length_exceeded")
                    for kind in kinds):
@@ -181,12 +184,28 @@ def _overflow_message(over):
             "a new conversation." % size)
 
 
+_NO_TOOLS = ("Model service error %s. This model cannot use tools, so SYNAPSE cannot work with it. "
+             "Choose a model with tool support in Connect models.")
+
+
 def _status_message(status):
     """SYNAPSE's words for a refusal that is not a context overflow. A 404 is a
     model name or address the service does not know, not a service limit."""
     if status == 404:
         return ("Model service error 404. The service did not find this model or address. "
                 "Check the model name and the address in Connect models.")
+    if status == 401:
+        return ("Model service error 401. The service did not accept the key. Enter it again "
+                "in Connect models, then send again.")
+    if status == 403:
+        return ("Model service error 403. This key is not allowed to use this model. Check the key "
+                "and the model in Connect models.")
+    if status == 429:
+        return ("Model service error 429. The service is limiting requests. Wait a minute, then send "
+                "again.")
+    if isinstance(status, int) and status >= 500:
+        return ("Model service error %s. Check model access and service limits. If the model server "
+                "is on this computer, restart it, then send again." % status)
     return "Model service error %s. Check model access and service limits." % status
 
 
@@ -513,7 +532,8 @@ class NemotronProvider(StreamProvider):
                     logger.warning("Model service refused the request: larger than its "
                                    "context window (%s of %s tokens)", over[0], over[1])
                     raise ContextWindowExceeded(_overflow_message(over), over[0], over[1])
-                raise ModelRequestFailed(_status_message(response.status))
+                raise ModelRequestFailed(_NO_TOOLS % response.status if getattr(response, "synapse_no_tools", False) is True
+                                         else _status_message(response.status))
             return self._parse_sse_stream(response, emit_token, should_abort)
         finally:
             conn.close()

@@ -86,16 +86,27 @@ def clear_shift(rects, occupied, horizontal):
         x, y, w, h = rect
         return x, y, x + max(w + _CLEAR_GAP, _CLEAR_X), y + max(h + _CLEAR_GAP, _CLEAR_Y)
 
-    mine, others, shift = [reach(r) for r in rects], [reach(r) for r in occupied], 0.0
+    # A moving rect and a staying one overlap for every shift between two numbers. Taken in
+    # the order they start to overlap, each pair is looked at once: a long row or column
+    # is not read again for every step past it (12 s on 5,000 nodes).
+    mine, shift = [reach(r) for r in rects], 0.0
+    others = sorted((reach(r) for r in occupied), key=lambda b: -b[3] if horizontal else b[0])
+    read = [0] * len(mine)
     while True:
-        dx, dy = (0.0, -shift) if horizontal else (shift, 0.0)
-        past = [(a[3] + dy - b[1]) if horizontal else (b[2] - a[0] - dx)
-                for b in others for a in mine
-                if a[0] + dx < b[2] and b[0] < a[2] + dx
-                and a[1] + dy < b[3] and b[1] < a[3] + dy]
-        if not past:
-            return dx, dy
-        shift += max(past) + 1e-6
+        far = shift
+        for k, a in enumerate(mine):
+            at = read[k]
+            while at < len(others):
+                b = others[at]
+                if ((a[1] - b[3]) if horizontal else (b[0] - a[2])) >= shift:
+                    break
+                if (a[0] < b[2] and b[0] < a[2]) if horizontal else (a[1] < b[3] and b[1] < a[3]):
+                    far = max(far, (a[3] - b[1]) if horizontal else (b[2] - a[0]))
+                at += 1
+            read[k] = at
+        if far <= shift:
+            return (0.0, -shift) if horizontal else (shift, 0.0)
+        shift = far + 1e-6
 
 
 def stack_sections(sections, order, connections, sizes, direction, origin, *,

@@ -384,25 +384,45 @@ def translate_error(error_text: str) -> Optional[dict]:
     return None
 
 
-def translate_tool_error(tool_name: str, error_text: str) -> str:
-    """Wrap translate_error with tool context and coaching tone.
+_OUTCOME_LEAD = re.compile(
+    r"^(failed|refused|retryable|unrecoverable|needs_artist|unknown_outcome):\s*")
+#: Written for the model or a log, not for the artist.
+_WRAPPING = re.compile(
+    r"Hit a snag processing that request: |\bBridge: |\s*Next: Read the error; it names what failed\.|"
+    r"\nHINT:[^\n]*")
+_POLICY = (
+    (re.compile(r"unknown tool \(not in registry\).*"),
+     "There is no tool by that name, so nothing ran."),
+    (re.compile(r"gate '\w+' is outside what the panel worker may do.*", re.S),
+     "The panel isn't allowed to do that, so nothing ran. Do it yourself in Houdini."),
+    (re.compile(r"(?:it )?may only (?:act on|delete) nodes.*", re.S),
+     "SYNAPSE only deletes nodes it made in this request, so nothing was deleted."),
+)
 
-    Returns a formatted plain-English string.  If no pattern matches,
-    returns a generic message preserving the raw error.
+
+def translate_tool_error(tool_name: str, error_text: str) -> str:
+    """The reason a step failed, as the artist reads it.
+
+    The status line already names the step, so this names no tool. It is cut at
+    120 characters, so "it may have run" comes first.
     """
     if not error_text:
-        return f"The {tool_name} tool returned an empty error."
-
-    result = translate_error(error_text)
-
+        return "It failed and gave no reason. Check the network before going on."
+    text = str(error_text).strip()
+    lead = _OUTCOME_LEAD.match(text)
+    kind = lead.group(1) if lead else ""
+    text = _WRAPPING.sub("", text[lead.end():] if lead else text).strip()
+    for pattern, plain in _POLICY:
+        if pattern.match(text):
+            return plain
+    result = translate_error(text)
     if result:
-        return (
-            f"The {tool_name} tool hit a snag: {result['explanation']} "
-            f"{result['suggestion']}"
-        )
-
-    # No pattern matched -- generic fallback with coaching tone
-    return f"The {tool_name} tool returned an error: {error_text}"
+        text = f"{result['explanation']} {result['suggestion']}"
+    elif kind == "retryable":
+        text = re.sub(r"\s*Next: ", " ", text)
+    if kind == "unknown_outcome" or "STILL be running" in str(error_text):
+        return "It may have run: check the scene before trying again. " + text
+    return text
 
 
 # ---------------------------------------------------------------------------

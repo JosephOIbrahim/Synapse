@@ -650,6 +650,13 @@ def _recall_required(n_terms: int) -> int:
 # MEMORY STORE
 # =============================================================================
 
+def _longer_than(path, size: int) -> bool:
+    try:
+        return os.path.getsize(path) > size
+    except OSError:
+        return False
+
+
 def _size_on_disk(text: str) -> int:
     """Bytes ``text`` takes in a file opened in text mode."""
     return len(text.replace("\n", os.linesep).encode("utf-8"))
@@ -839,15 +846,17 @@ class MemoryStore:
             try:
                 with locked(self.memory_file):
                     before = self._file_state()
+                    start = None        # the length before this append, once it is open
                     try:
                         with patiently(lambda: open(self.memory_file, 'a', encoding='utf-8')) as f:
+                            start = os.fstat(f.fileno()).st_size
                             f.write("".join(lines))
                     except Exception:
                         # A full disk leaves half a line, and one half line stops every
                         # later write to the store. Put the file back as it was.
-                        if before and self._file_state() != before:
+                        if start is not None and _longer_than(self.memory_file, start):
                             try:
-                                os.truncate(self.memory_file, before[1])
+                                os.truncate(self.memory_file, start)
                             except OSError as exc:
                                 logger.error("Could not remove a half-written line: %s", exc)
                         raise
@@ -1354,12 +1363,15 @@ class MemoryStore:
                     pass
 
             self._dirty = False
+            held = []       # tried again at the next save: a copy left behind is read again
             for path in getattr(self, "_kept_files", ()):
                 try:
-                    path.unlink()
-                except OSError:
+                    patiently(path.unlink)
+                except FileNotFoundError:
                     pass
-            self._kept_files = []
+                except OSError:
+                    held.append(path)
+            self._kept_files = held
 
     def add_durable_if_absent(self, memory: Memory) -> bool:
         """Checked immutable insertion; a collision never evicts prior data."""

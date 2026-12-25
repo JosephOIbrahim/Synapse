@@ -112,6 +112,22 @@ def _check_request_scope(payload: Dict, node, action: str) -> None:
             % (resolved, action, action))
 
 
+def _wire_refused(source, target, index) -> str:
+    """Put in front of Houdini's "Invalid input": the two nodes and the likely cause."""
+    text = "Couldn't wire %s into input %d of %s." % (source.path(), index, target.path())
+    try:
+        here, there = source.parent().path(), target.parent().path()
+        most = target.type().maxNumInputs()
+        if isinstance(here, str) and isinstance(there, str) and here != there:
+            text += " They are in different networks (%s and %s): a wire joins two nodes in one network." % (here, there)
+        elif isinstance(most, int) and index >= most:
+            text += (" %s takes no inputs." % target.path() if most == 0 else
+                     " %s has inputs 0 to %d." % (target.path(), most - 1))
+    except Exception as err:  # noqa: BLE001 -- the cause is extra; the refusal stands
+        _log.debug("connect: cause unreadable: %s", err)
+    return text + " Nothing was wired."
+
+
 class NodeHandlerMixin:
     """Mixin providing node creation, deletion, and connection handlers."""
 
@@ -336,6 +352,7 @@ class NodeHandlerMixin:
                     # call unlocked is re-locked on the way out.
                     if locked_hda.is_locked_asset_error(exc):
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
+                    exc.synapse_partial = _wire_refused(source_node, target_node, index)
                     raise
                 replace_after_connect(source_node, target_node)
                 scope = request_scope.from_payload(payload)
