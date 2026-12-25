@@ -159,10 +159,12 @@ def test_a_linked_node_that_appears_later_is_a_change(g):
 
 # ------------------------------------------------------------------ the DOP Import
 
-def _with_import(g, tmp_path, keep=1):
+def _with_import(g, tmp_path, keep=1, doppath="/obj/sim/dopnet1"):
     obj = Node(g, "/obj/sand", "geo", {"tx": 0.0, "ty": 0.0}, "Object")
+    Node(g, "/obj/sim", "dopnet", {}, "Object")
+    Node(g, "/obj/sim/dopnet1", "dopnet", {}, "Dop")
     imp = Node(g, "/obj/sand/solver2/import_cfl", "dopimport::2.0",
-               {"doppath": Parm("doppath", "../dopnet1", kind="node"),
+               {"doppath": Parm("doppath", doppath, kind="node"),
                 "keepworldspacepos": keep})
     dop = Node(g, "/obj/sand/solver2/dopnet1", "dopnet", {}, "Sop")
     _locked(g, tmp_path, [imp, dop])
@@ -266,3 +268,35 @@ def test_a_relative_file_found_nowhere_cant_be_told(g, tmp_path, monkeypatch):
     monkeypatch.delenv("HFS", raising=False)
     _kernel(g, tmp_path)
     assert any("relative path" in b["why"] for b in fp(g)["blind"])
+
+
+# ------------------------------------------------------------------ PC run 5
+
+RUN5_PRECOOK = [{"frame": 1, "seconds": 4.30, "bytes": 13185, "startup": True},
+                {"frame": 2, "seconds": 1.25, "bytes": 35636, "startup": False},
+                {"frame": 3, "seconds": 0.07, "bytes": 36018, "startup": False}]
+
+
+def test_the_full_cache_after_a_precook_pays_its_own_start_up():
+    frames = list(range(1, 49))
+    plain = S.forecast(RUN5_PRECOOK, frames)
+    again = S.forecast(RUN5_PRECOOK, frames, restart=True)
+    assert again["restart_seconds"] == pytest.approx(4.30)
+    assert again["time_low"] == pytest.approx(plain["time_low"] + 4.30)
+    assert again["time_low"] <= 13.82                  # the run's actual total, frames 1-48
+    assert "starting again" in S.describe(again, lambda b: f"{b} B")
+
+
+def test_no_restart_is_added_when_nothing_is_left():
+    fc = S.forecast(RUN5_PRECOOK, [1, 2, 3], restart=True)
+    assert fc["restart_seconds"] == 0.0
+
+
+def test_a_dop_import_of_a_network_in_its_own_object_doesnt_read_the_object(g, tmp_path):
+    """PC run 5: the MPM solver's own DOP network; moving and turning the object moved no
+    point."""
+    obj = _with_import(g, tmp_path, doppath="../dopnet1")
+    before = fp(g)
+    assert obj.path() not in {e["path"] for e in before["nodes"].values()}
+    obj.ps["tx"].value = 5.0
+    assert not S.compare(before, fp(g))["changed"]

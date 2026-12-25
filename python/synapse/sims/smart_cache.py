@@ -1047,15 +1047,31 @@ def _authored_links(node, hou, blind: Optional[list] = None, skip: Sequence[str]
     return [found[p] for p in sorted(found)], sorted(set(missing))
 
 
-# Nodes that apply their object's world transform to what they make, by (type, toggle): the
-# DOP Import puts DOP results back in its object's space ("Preserve World Space Positions",
-# on by default). 22.0.508 catalogue: only dopimport and dopimport::2.0 have this toggle.
+# Nodes that can apply their object's world transform to what they make, by (type, toggle):
+# the DOP Import puts DOP results back in its object's space ("Preserve World Space
+# Positions", on by default). 22.0.508 catalogue: only dopimport and dopimport::2.0 have it.
 _OBJECT_SPACE = {("Sop", "dopimport"): "keepworldspacepos"}
 
 
 def _uses_object_transform(node) -> bool:
+    """Whether the object's transform reaches what ``node`` makes. A DOP Import whose DOP
+    network sits in its own object (a SOP-level solver, as MPM's) works in that object's
+    space both ways: on 22.0.508 moving and turning the object changed no point of the
+    sand pile at frames 4, 8 and 12 (PC run 5). Unknown networks count as reaching it."""
     gate = _OBJECT_SPACE.get(_base_type(node))
-    return gate is not None and _gate_on(node, gate)
+    if gate is None or not _gate_on(node, gate):
+        return False
+    try:
+        p = node.parm("doppath")
+        text = p.unexpandedString() if p is not None and not p.keyframes() else ""
+        net = node.node(text) if text and "`" not in text and not _VAR.search(text) else None
+    except Exception:  # noqa: BLE001 -- unreadable: assume the transform reaches it
+        _log.debug("smart_cache: doppath unread", exc_info=True)
+        net = None
+    if net is None:
+        return True
+    mine, theirs = _object_of(node), _object_of(net)
+    return mine is None or theirs is None or mine.path() != theirs.path()
 
 
 def _pretransform(node) -> Optional[List[float]]:
@@ -1509,7 +1525,8 @@ def _trend_at(xs: Sequence[float], ys: Sequence[float], x: float, floor: bool = 
 
 
 def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
-             previous: Optional[Sequence[Mapping[str, Any]]] = None) -> Dict[str, Any]:
+             previous: Optional[Sequence[Mapping[str, Any]]] = None,
+             restart: bool = False) -> Dict[str, Any]:
     """Total time and disk for ``frames`` from the frames measured so far. A forecast.
 
     Time: the low end is what is measured plus the rest at the median measured rate. The
@@ -1517,6 +1534,11 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
     measured, by carrying the trend of the measured frames to the last frame: early frames
     of a simulation are often the cheapest, as contact and spreading come later.
     Disk: the same, by file size.
+
+    ``restart``: the frames left run in a new process (the full cache after a pre-cook), which
+    starts up again and simulates from the first frame again. That is priced at the first
+    measured frame's own time, start-up included: the least a new start can cost. On the
+    PC the new process's first frame took 5.3 s against the pre-cook's 4.2 s (run 5).
     """
     total = len(frames)
     done = [m for m in measured if m["frame"] in set(frames)]
@@ -1538,6 +1560,11 @@ def forecast(measured: Sequence[Mapping[str, Any]], frames: Sequence[int],
     # at that frame over WARMUP_FACTOR, the most a frame past warm-up can still be falling by
     # under the warm-up rule. A guess at the size of the fall, kept on the low side.
     rate = rates[0] if len(steady) >= 2 else rates[0] / WARMUP_FACTOR
+    again = 0.0
+    if restart and remaining and done[0].get("startup"):
+        again = float(done[0]["seconds"])
+    out["restart_seconds"] = again
+    elapsed += again                            # waited through, so counted like measured time
     out["time_low"] = elapsed + rate * len(remaining)
     out["low_rate_halved"] = len(steady) < 2
     out["disk_low"] = written + min(m["bytes"] for m in steady) * len(remaining)
@@ -1633,8 +1660,10 @@ def describe(fc: Mapping[str, Any], human_bytes) -> str:
                  else f"at least {t_low}")
     disk = (f"{human_bytes(fc['disk_low'])} to {human_bytes(fc['disk_high'])}"
             if fc.get("disk_high") is not None else f"at least {human_bytes(fc['disk_low'])}")
+    again = (f" The time includes the full cache starting again, at least "
+             f"{_duration(fc['restart_seconds'])}." if fc.get("restart_seconds") else "")
     return (f"{measured} Forecast for all {fc['frames_total']} frames: {time_text}, "
-            f"{disk} on disk. {fc['why']}")
+            f"{disk} on disk.{again} {fc['why']}")
 
 
 def _duration(seconds: float) -> str:

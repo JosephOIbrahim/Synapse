@@ -186,8 +186,8 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
         elif getattr(job, "kind", "cache") == "precook" and state == "complete":
             full = getattr(job, "full_frames", None) or job.plan.frames
             says = (f"Pre-cook of {job.node_path} done: {count} written to {where}. "
-                    + S.describe(S.forecast(fc["measured"], full, _previous_curve(job.node)),
-                                 J.human_bytes)
+                    + S.describe(S.forecast(fc["measured"], full, _previous_curve(job.node),
+                                            restart=True), J.human_bytes)
                     + " Say \"cache the sim\" to write the rest; these frames are kept if "
                       "nothing upstream changes first.")
     return _reply(state, says, ok=state in ("running", "complete", "stopped"),
@@ -230,7 +230,9 @@ def _measured_forecast(job: J.CacheJob) -> Optional[Dict[str, Any]]:
     frames = getattr(job, "full_frames", None) or p.frames
     if getattr(job, "kind", "cache") == "precook":
         frames = p.frames
-    return S.forecast(list(earlier) + measured, frames, _previous_curve(job.node))
+    # Kept pre-cook frames and nothing of this job's yet: its own start-up is still ahead.
+    return S.forecast(list(earlier) + measured, frames, _previous_curve(job.node),
+                      restart=bool(earlier) and not measured)
 
 
 def _previous_curve(node) -> Optional[List[Dict[str, Any]]]:
@@ -359,7 +361,7 @@ def start(node_path: str, confirmed: bool = False, *, hou_module=None) -> Dict[s
             out = _question(p)
             if pre is not None:
                 fc = S.forecast(pre["actual"]["frames"], _full_frames(node, hou),
-                                _previous_curve(node))
+                                _previous_curve(node), restart=True)
                 out["says"] += " " + S.describe(fc, J.human_bytes)
                 out["forecast"] = fc
             return out
