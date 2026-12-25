@@ -293,6 +293,10 @@ def test_a_last_call_that_failed_is_not_named_twice():
     "Connect ramp into input 1 of surface, then into the first input.",
     "Connect ramp into input 2 of surface, then connect it into input 0 of surface.",
     "Connect ramp into input 2 of surface, then connect ramp into input 0 of surface.",
+    "Set t on lamp to 0 4 0 then set ty on lamp to 1", "Set ty on lamp to 5 then set t on lamp to 0 1 0",
+    "Set size on base to 4 4, then set sizex on base to 12 and sizey to 7",
+    "Set Exposure of /stage/lamp to 3, then set expo on lamp to 0", "Set expo on rim to 5. Then set the Exposure of rim to 2.",
+    "Please create a new node on base with rows 10 and cols 10", "Set rows on base to +4", "Connect ramp into input 1 of surface.",
 ])
 def test_a_second_value_or_a_maybe_means_no_line(text):
     assert said(text) == []

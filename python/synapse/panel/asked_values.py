@@ -42,12 +42,13 @@ _POLITE = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b[^?]*\?
 #: A line is given only when every word of the request is one of these, after its settings,
 #: wires, nodes and new nodes are taken out. Lists of words that take a value back never
 #: ended: "back to the old one", "take the rim down to 2", "with cols at 2 before you do".
-_KNOWN = frozenset("""a add an and also area camera called change connect create into in inside its input it light lights
-    make material named network new node nodes object of on output parameter parameters param params parm parms please set setting
+_KNOWN = frozenset("""a an and also area camera called change connect into in inside its input it light lights
+    make material named network node nodes object of on output parameter parameters param params parm parms please set setting
     settings the then these this to use using value values with you your""".split())
 _NODE_WORD = r"(?:nodes?|lights?|cameras?|materials?|objects?)"
 _TAKEN_OUT = [re.compile(p, re.I) for p in (
     r"^\W*(?:please\s+)?(?:can|could|would|will)\s+you\b",
+    r"\b(?:create|add|make|build)\s+(?:a|an)\s+(?:\w+\s+)?(?:light|camera|material)\s*:(?=\s*(?:a|an)\s)",
     r"\b(?:create|add|make|build)\s+(?:a|an|another)\s+(?:new\s+)?(?:\w+\s+){0,3}?(?:called|named)\s+[\"']?\w+[\"']?",
     r"\b(?:a|an)\s+(?:\w+\s+){1,2}?(?:called|named)\s+[\"']?\w+[\"']?",
     r"\b(?:put|set|turn\s+on)\s+(?:the|its)\s+(?:display|render)\s+flag(?:\s+on(?:\s+(?:it|\w+))?)?",
@@ -153,6 +154,8 @@ def _plain_order(text: str, names: Dict[str, str], found: List[Dict[str, Any]]) 
         return False
     known = {*names, *(m.group(1) for m in _CALLED.finditer(text))}
     given = {pair["name"] for pair in found}
+    if any("+" in re.sub(r"e\+", "e", pair["value"]) for pair in found if pair["kind"] == "numbers"):
+        return False            # "to +1": one more, or 1
     # "Change that to 1": read as a setting called "that".
     if {g.lower() for g in given} & (_KNOWN | {"that", "them", "those", "both", "all"}):
         return False
@@ -332,12 +335,14 @@ def _wire(nodes, m, names) -> Optional[tuple]:
     return source[0], target[0], index, wanted
 
 
-def _wire_miss(source, target, index: int) -> Optional[str]:
+def _wire_miss(source, target, index: int, counted: bool = False) -> Optional[str]:
     from synapse.server import wiring
     if wiring.source_at(target, index) == source.path():
         return None
     asked = wiring.input_facts(target, index).get("input") or str(index)
     now = [i for i, n in enumerate(target.inputs() or ()) if n is not None and n.path() == source.path()]
+    if counted and index - 1 in now:
+        return None             # "input 1" may be the first one
     if not now:
         return "%s isn't wired into %s. You asked for input %s" % (source.path(), target.path(), asked)
     return "%s goes into input %s of %s. You asked for input %s" % (
@@ -396,6 +401,10 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
             asked[(path, pair["name"])] = pair
     out: List[Tuple[Optional[str], str, frozenset]] = []
     absent: Dict[str, List[str]] = {}
+    # "Set t to 0 4 0, then ty to 1", "Exposure to 3, then expo to 0": one parameter, two values.
+    held = [(path, parm.name()) for path, name in asked if path in nodes for parm in _parms(nodes[path], name) or _labelled(nodes[path], name)]
+    if len(set(held)) < len(held):
+        return []
     for (path, name), pair in asked.items():
         node = nodes.get(path)
         if node is None:
@@ -420,7 +429,7 @@ def _misses(hou, request: str, touched: Iterable[str]) -> List[Tuple[str, str, f
         ends = [(w[1], end) for w in wires if w for end in (w[0], w[2])]
         if None not in wires and len(set(ends)) == len(ends):
             for source, target, index, wanted in wires:
-                out.append((_wire_miss(nodes[source], nodes[target], index), target,
+                out.append((_wire_miss(nodes[source], nodes[target], index, wanted.isdigit()), target,
                             frozenset([source, "input %s" % wanted, "input %s" % index])))
     return [miss for miss in out if miss[0]]
 
