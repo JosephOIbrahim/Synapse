@@ -61,9 +61,18 @@ _OUTSIDE = re.compile(r"op:|\bhou\.|\bopen\s*\(|\$HIP|\bloadfile\b|\bfile\w*\s*\
                       r"\b(?:point|prim|detail|vertex|nearpoint|pcopen|intersect|xyzdist)"
                       r"\s*\(\s*[\"'][^\"']+[\"']|"
                       # any quoted node path, wherever it is used (a variable, npoints, ...)
-                      r"[\"'](?:/obj|/stage|/out|/mat|/shop|/img|/ch|/tasks|/vex|/geo)/")
+                      r"[\"'](?:/obj|/stage|/out|/mat|/shop|/img|/ch|/tasks|/vex|/geo)/|"
+                      # any call given a path first: volumesample("/data/wind.vdb"), primuv,
+                      # npoints, ... Unknown calls count, rather than a list of known ones.
+                      r"\b\w+\s*\(\s*[\"'](?:/|\$|op:|[A-Za-z]:[\\/])|"
+                      # any quoted geometry, volume or picture file, relative ones too
+                      r"[\"'][^\"'\n]*\.(?:bgeo|geo|vdb|abc|obj|ply|usd|usda|usdc|usdz|fbx|"
+                      r"pc|rat|exr|pic|tif|tiff|png|jpg|jpeg|hdr)(?:\.sc|\.gz|\.lzma)?[\"']")
 # Frame and time variables in a file path: $F, $F4, ${F4}, $FF, $T, $SF, $ST.
-_SEQUENCE_VAR = re.compile(r"\$\{?(?:FF|F\d*|SF|ST|T)\}?(?![A-Za-z_])")
+# Braced, or bare and not running on into a longer name: Houdini reads $F4_v2 as one
+# variable "F4_v2", so a bare one followed by a letter, digit or _ isn't a frame number.
+_SEQUENCE_VAR = re.compile(r"\$\{(?:FF|F\d*|SF|ST|T)\}|\$(?:FF|F\d*|SF|ST|T)(?![A-Za-z0-9_])")
+_RUN_ON_VAR = re.compile(r"\$(?:FF|F\d*|SF|ST|T)_")
 _ANGLE_INCLUDE = re.compile(r"^\s*#\s*include\s*<[^>]*>", re.M)
 _CODE_PARMS = {"snippet", "vexsnippet", "python", "code", "pythoncode", "vex_code", "script"}
 _PYTHON_PARMS = {"python", "pythoncode"}
@@ -121,8 +130,9 @@ def _reads_outside(text: str, name: str, inside_asset: bool = False) -> bool:
         code = _ANGLE_INCLUDE.sub("", code)
     return bool(_OUTSIDE.search(code))
 
-FINGERPRINT_SCHEMA = 3      # 2: JSON-normal, long text hashed, locked assets read by contract;
-                            # 3: object transforms, whole input sequences, key languages
+FINGERPRINT_SCHEMA = 4      # 2: JSON-normal, long text hashed, locked assets read by contract;
+                            # 3: object transforms, whole input sequences, key languages;
+                            # 4: keys fixed when first named, CHOP exports, merges recorded
 LONG_TEXT = 200             # longer strings are kept as a hash and their first line
 SIDEFX_TEXT = 32            # in SideFX's assets and inside locked ones: longer = hash alone
 
@@ -373,16 +383,22 @@ def _locked(node) -> bool:
         return True
 
 
-def _inner_outputs(node) -> list:
-    """Where a network's result comes from: its display or output node(s)."""
+def _inner_outputs(node, blind: Optional[list] = None) -> list:
+    """Where a network's result comes from: its display or output node(s). In an object
+    both count: which one an Object Merge of the object takes isn't settled here, and reading
+    one too many can only call a cache out of date, never up to date (review, Dec 25)."""
     try:
         outs = [k for k in node.children() if k.type().name() in ("output", "dopoutput")]
+    except AttributeError:                      # not a network at all
+        outs = []
     except Exception:  # noqa: BLE001
         _log.debug("smart_cache: children unread", exc_info=True)
+        if blind is not None:
+            blind.append({"path": node.path(), "why": "its contents could not be read"})
         outs = []
-    if outs:                                    # an Output node wins over the display flag
+    if outs and not _is_object(node):           # an Output node wins over the display flag
         return sorted(outs, key=lambda n: n.path())
-    found = []
+    found = sorted(outs, key=lambda n: n.path())
     for getter in ("displayNode", "renderNode"):
         fn = getattr(node, getter, None)
         if callable(fn):
@@ -604,11 +620,15 @@ def _file_reads(node, parm, raw: str, frames, hou):
     if "<UDIM>" in raw or "%(UDIM)" in raw or "<udim>" in raw:
         return None, f"its file {name} is a set of UDIM tiles, not read one by one here"
     expand = getattr(getattr(hou, "text", None), "expandString", None)
+    if _RUN_ON_VAR.search(raw):
+        return None, (f"its file {name} has a frame variable running on into a name "
+                      f"(write ${{F4}}_ to keep them apart)")
     if _SEQUENCE_VAR.search(raw):
         # A sequence: a simulation can read frames outside the cache's own range (pre-roll,
-        # a time shift), so every file of the sequence on disk counts.
-        pattern = _SEQUENCE_VAR.sub("*", raw)
-        pattern = expand(pattern) if callable(expand) else pattern
+        # a time shift), so every file of the sequence on disk counts. The text around the
+        # frame number is matched as it is, so a folder named "sh[1]" is not a pattern.
+        pieces = [expand(t) if callable(expand) else t for t in _SEQUENCE_VAR.split(raw)]
+        pattern = "*".join(glob.escape(t) for t in pieces)
         if not os.path.isabs(pattern):
             return None, f"its file {name} is a relative path"
         found = sorted(glob.glob(pattern))
@@ -696,7 +716,7 @@ def _contents(asset, hou) -> Optional[list]:
     return sorted(out, key=lambda n: n.path())
 
 
-def _add_object_space(node, key, seen, todo, xform_keys, entry) -> None:
+def _add_object_space(node, key, slot, entry) -> None:
     """``node`` applies its object's world transform: read that object for its transform."""
     try:
         obj = _object_of(node.parent())
@@ -705,11 +725,7 @@ def _add_object_space(node, key, seen, todo, xform_keys, entry) -> None:
         obj = None
     if obj is None:
         return
-    k = seen.get(obj.path(), f"{key}>w")
-    if obj.path() not in seen:
-        xform_keys.add(k)
-        todo.append((obj, k))
-    entry.setdefault("object_space", []).append(k)
+    entry.setdefault("object_space", []).append(slot(obj, f"{key}>w", xform=True))
 
 
 def _read_inside(asset, frames, hou, blind, todo, key, xform_keys=None) -> Dict[str, Any]:
@@ -723,6 +739,7 @@ def _read_inside(asset, frames, hou, blind, todo, key, xform_keys=None) -> Dict[
     space: List[str] = []
     subs = _contents(asset, hou)
     if subs is None:
+        blind.append({"path": asset.path(), "why": "its contents could not be read"})
         return {"read": False}
     for sub in subs:
         rel = sub.path()[len(base):]
@@ -784,6 +801,12 @@ def _read_inside(asset, frames, hou, blind, todo, key, xform_keys=None) -> Dict[
             if xform_keys is not None and _contains(ref, asset):
                 xform_keys.add(k)               # a network the asset sits in: parameters only
             todo.append((ref, k))
+            if xform_keys is not None and _base_type(sub)[1] == "object_merge" \
+                    and not _is_object(ref):
+                theirs, mine = _object_of(ref), _object_of(asset)
+                if theirs is not None and (mine is None or theirs.path() != mine.path()):
+                    xform_keys.add(k + ">w")    # what it merges arrives in its object's space
+                    todo.append((theirs, k + ">w"))
         if xform_keys is not None and _uses_object_transform(sub):
             space.append(rel)
             obj = _object_of(asset)
@@ -794,6 +817,20 @@ def _read_inside(asset, frames, hou, blind, todo, key, xform_keys=None) -> Dict[
     if space:
         out["object_space"] = sorted(space)
     return out
+
+
+def _override_chop(parm):
+    """The CHOP node a parameter's value is exported from, None when it has none, or False
+    when that can't be read."""
+    fn = getattr(parm, "overrideTrack", None)
+    if not callable(fn):
+        return None
+    try:
+        track = fn()
+        return track.chopNode() if track is not None else None
+    except Exception:  # noqa: BLE001
+        _log.debug("smart_cache: override track unread", exc_info=True)
+        return False
 
 
 def _safe_parms(node) -> list:
@@ -903,7 +940,9 @@ def _merge_transforms(node, blind) -> Tuple[List[Any], List[Any]]:
 # loses it when a solver parameter changes), so the list would change with no edit.
 
 _CH_FUNCS = (r"ch|chs|chf|chi|chv|chp|chsraw|chexpr|chexprf|chexprt|chramp|chrampderiv|"
-             r"chsop|chsoplist|chexist|cht")
+             r"chsop|chsoplist|chexist|cht|"
+             # CHOP channels, "/obj/motion/wave1/chan1": the node is the path's parent
+             r"chop\w*")
 _CH_LITERAL = re.compile(r"\b(?:" + _CH_FUNCS + r")\s*\(\s*([\"'])([^\"']*)\1")
 # Any other quoted text that reads as a node path.
 _PATH_LITERAL = re.compile(r"([\"'])((?:op:)?(?:/[A-Za-z_]|\.\./|\./)[^\"'\s]*)\1")
@@ -1044,7 +1083,18 @@ def _authored_links(node, hou, blind: Optional[list] = None, skip: Sequence[str]
                 add(token)
         elif text.startswith("op:") and "`" not in text:
             add(text)
+        elif kind == "" and _PLAIN_NODE_PATH.fullmatch(text.strip()):
+            # A plain text parameter holding a node path, as an asset's "target" that its
+            # inside reads with chs(): followed when it names a node, and never the network
+            # the node sits in (a "/obj" would be every object).
+            target = _resolve(node, text.strip())
+            if target is not None and target.path() != node.path() \
+                    and not _contains(target, node):
+                found.setdefault(target.path(), target)
     return [found[p] for p in sorted(found)], sorted(set(missing))
+
+
+_PLAIN_NODE_PATH = re.compile(r"(?:/[A-Za-z_][\w.\-]*)+|(?:\.\./)+[A-Za-z_][\w./\-]*")
 
 
 # Nodes that can apply their object's world transform to what they make, by (type, toggle):
@@ -1126,9 +1176,21 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
     """
     nodes: Dict[str, Dict[str, Any]] = {}
     blind: List[Dict[str, str]] = []
-    seen: Dict[str, str] = {}               # path -> key it was first read under
+    # Each node gets one key per way it is read (in full, or for its transform only), fixed
+    # the first time anything names it, so a wire or a link always records which node it
+    # leads to, also when that node is still waiting to be read (review, Dec 25).
+    slots: Dict[Tuple[str, bool], str] = {}
+    done: set = set()
     todo: List[Tuple[Any, str]] = []
     xform_keys: set = set()                 # keys of objects read for their transform only
+
+    def slot(target, proposed: str, xform: bool = False) -> str:
+        k = slots.setdefault((target.path(), xform), proposed)
+        if xform:
+            xform_keys.add(k)
+        if k not in done:
+            todo.append((target, k))
+        return k
     first_inputs = [n for n in cache_node.inputs() if n is not None]
     for i, n in enumerate(first_inputs):
         todo.append((n, str(i)))
@@ -1136,12 +1198,14 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
     while todo:
         node, key = todo.pop(0)
         path = node.path()
-        if path in seen:
+        mode = key in xform_keys
+        key = slots.setdefault((path, mode), key)
+        if key in done:
             continue
-        if key in xform_keys:
+        done.add(key)
+        if mode:
             # An object read for its transform only: its parameters, its pre-transform, its
             # parent objects (inputs) and the object subnets around it. Not its contents.
-            seen[path] = key
             entry = {"path": path, "type": _type_id(node), "transform_only": True,
                      "parms": {}, "inputs": []}
             for parm in _safe_parms(node):
@@ -1157,35 +1221,24 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             if around is not None and _is_object(around):
                 ups.append(around)
             for j, up in enumerate(ups):
-                k = seen.get(up.path(), f"{key}.{j}")
-                entry["inputs"].append(k)
-                if up.path() not in seen:
-                    xform_keys.add(k)
-                    todo.append((up, k))
+                entry["inputs"].append(slot(up, f"{key}.{j}", xform=True))
             # Its light masks and other patterns don't move it: only its transform is read.
             links, missing = _authored_links(node, hou, blind, patterns=False)
             entry["links"] = []
             for j, ref in enumerate(links):
-                k = seen.get(ref.path(), f"{key}>r{j}")
-                entry["links"].append(k)
-                if ref.path() not in seen:
-                    if _is_object(ref):
-                        xform_keys.add(k)       # a look-at or path object: its transform
-                    todo.append((ref, k))
+                # a look-at or path object: its transform; anything else in full
+                entry["links"].append(slot(ref, f"{key}>r{j}", xform=_is_object(ref)))
             entry["links"] += ["?" + m for m in missing]
             nodes[key] = entry
             continue
         outer = _outer_locked(node)
         if outer is not None and not _editable_inside(node):
             # Inside a locked asset: its definition and _read_inside cover it. Read the asset.
-            seen[path] = key
-            if outer.path() not in seen:
-                todo.append((outer, f"{key}^"))
+            slot(outer, f"{key}^")
             continue
         if len(nodes) >= MAX_NODES:
             cut = True
             break
-        seen[path] = key
         entry: Dict[str, Any] = {"path": path, "type": _type_id(node)}
         try:
             entry["bypass"] = bool(node.isBypassed())
@@ -1199,6 +1252,7 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             all_parms = node.parms()
         except Exception:  # noqa: BLE001
             _log.debug("smart_cache: parms unread", exc_info=True)
+            blind.append({"path": path, "why": "its parameters could not be read"})
             all_parms = []
         for parm in all_parms:
             if _skip_parm(parm):
@@ -1206,6 +1260,13 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             name = parm.name()
             raw = _raw(parm)
             parms[name] = raw
+            chop = _override_chop(parm)
+            if chop is False:
+                blind.append({"path": path, "why": f"its {name} may be driven by a CHOP "
+                                                   f"that could not be read"})
+            elif chop is not None:
+                # Exported from a CHOP: the value comes from that CHOP, so read it in full.
+                entry.setdefault("chops", {})[name] = slot(chop, f"{key}>c:{name}")
             if isinstance(raw, dict) and "keys" in raw and _is_file_parm(parm, hou) \
                     and not _output_gate(node, name)[0]:
                 text = _followed_text(node, parm)
@@ -1250,49 +1311,48 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
         if _base_type(node)[1] == "object_merge":
             objs, merged = _merge_transforms(node, blind)
             for j, target in enumerate(merged):          # what it merges, read in full
-                todo.append((target, seen.get(target.path(), f"{key}>m{j}")))
+                entry.setdefault("merges", []).append(slot(target, f"{key}>m{j}"))
             for j, obj in enumerate(objs):
-                k = seen.get(obj.path(), f"{key}>x{j}")
-                if obj.path() not in seen:
-                    xform_keys.add(k)
-                    todo.append((obj, k))
-                entry.setdefault("transforms", []).append(k)
+                entry.setdefault("transforms", []).append(slot(obj, f"{key}>x{j}", xform=True))
         if hda is not None and _locked(node):
             entry["inside"] = _read_inside(node, frames, hou, blind, todo, key, xform_keys)
         else:
-            for j, inner in enumerate(_inner_outputs(node)):
+            for j, inner in enumerate(_inner_outputs(node, blind)):
                 todo.append((inner, f"{key}/{j}"))
         ins = []
         try:
             wires = node.inputs()
         except Exception:  # noqa: BLE001
             _log.debug("smart_cache: inputs unread", exc_info=True)
+            blind.append({"path": path, "why": "its inputs could not be read"})
             wires = []
         for j, n in enumerate(wires):
             if n is None or not hasattr(n, "path"):
                 ins.append(None)
                 continue
-            k = seen.get(n.path(), f"{key}.{j}")
-            ins.append(k)
-            todo.append((n, k))
+            ins.append(slot(n, f"{key}.{j}"))
         entry["inputs"] = ins
-        base = path.rstrip("/") + "/"
         skip = [p.name() for p in _safe_parms(node)
                 if re.fullmatch(r"objpath\d+|xformpath", p.name())] \
             if _base_type(node)[1] == "object_merge" else []
         links, missing = _authored_links(node, hou, blind, skip=skip)
         entry["links"] = []
         for j, ref in enumerate(links):
-            if ref.path() == cache_node.path() or ref.path().startswith(base):
-                continue                        # its own contents are read above
-            k = seen.get(ref.path(), f"{key}>r{j}")
-            entry["links"].append(k)
-            if ref.path() not in seen and _contains(ref, node):
-                xform_keys.add(k)               # a network it sits in: its parameters only
-            todo.append((ref, k))
+            if ref.path() == cache_node.path():
+                continue
+            # A network it sits in: its parameters only. Its own contents (a control null
+            # inside an unlocked subnet) are read in full: only its output chain was so far.
+            entry["links"].append(slot(ref, f"{key}>r{j}", xform=_contains(ref, node)))
+            if hda is not None and _locked(node) and not _is_object(ref):
+                # What a locked asset does with a node it is given is out of sight: an Object
+                # Merge inside would apply that node's object transform, so read it too.
+                theirs, mine = _object_of(ref), _object_of(node)
+                if theirs is not None and (mine is None or theirs.path() != mine.path()):
+                    entry.setdefault("link_spaces", []).append(
+                        slot(theirs, f"{key}>rw{j}", xform=True))
         entry["links"] += ["?" + m for m in missing]
         if _uses_object_transform(node):
-            _add_object_space(node, key, seen, todo, xform_keys, entry)
+            _add_object_space(node, key, slot, entry)
         nodes[key] = entry
     own = {}
     for name in ("f", "trange", "substeps", "timedependent", "filetype", "cachesim", "initsim"):
@@ -1459,11 +1519,20 @@ def read_records(node) -> List[Dict[str, Any]]:
     return [r for r in data if isinstance(r, dict) and r.get("schema") == RECORD_SCHEMA]
 
 
-def write_record(node, record: Dict[str, Any], log_path: Optional[str] = None) -> None:
-    """Keep the record on the node (newest ``KEEP_RECORDS``) and add a slim copy to the log."""
+def write_record(node, record: Dict[str, Any], log_path: Optional[str] = None,
+                 hou=None) -> None:
+    """Keep the record on the node (newest ``KEEP_RECORDS``) and add a slim copy to the log.
+    With ``hou`` given, the write stays out of the artist's undo list. It is still saved with
+    the scene, as the File Cache's own version is."""
     records = [r for r in read_records(node) if r.get("id") != record.get("id")]
     records.append(record)
-    node.setUserData(USER_DATA_KEY, json.dumps(records[-KEEP_RECORDS:], separators=(",", ":")))
+    text = json.dumps(records[-KEEP_RECORDS:], separators=(",", ":"))
+    disabler = getattr(getattr(hou, "undos", None), "disabler", None)
+    if callable(disabler):
+        with disabler():
+            node.setUserData(USER_DATA_KEY, text)
+    else:
+        node.setUserData(USER_DATA_KEY, text)
     if log_path:
         slim = {k: v for k, v in record.items() if k != "fingerprint"}
         slim["fingerprint_nodes"] = len(record.get("fingerprint", {}).get("nodes", {}))
