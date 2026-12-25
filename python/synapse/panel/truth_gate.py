@@ -314,7 +314,11 @@ class TruthGate:
             where = " on %s" % failed["node"] if failed.get("node") else ""
             why = str(failed.get("why") or "").strip().rstrip(".")
             lines.append("The last failed step was %s%s%s." % (failed.get("tool"), where, ": " + why if why else ""))
-        lines.append("Send the request again. Naming the node and the value helps.")
+        astray = getattr(self._worker, "_last_astray", None)
+        if astray:
+            lines.append("You named %s, and an edit to %s was stopped." % (astray["named"], astray["node"]))
+        lines.append("Send the request again%s" % (", or start a new chat for it." if astray else
+                                                   ". Naming the node and the value helps."))
         return "\n\n".join(lines), touched
 
 

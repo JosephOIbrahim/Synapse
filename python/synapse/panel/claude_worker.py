@@ -1278,6 +1278,14 @@ class ClaudeWorker(QThread):
                                     "content": _hold.NOT_RUN, "is_error": True,
                                 } for pending in calls[index + 1:])
                                 break
+                            if getattr(self, "_astray_stop", None):
+                                # The same edit to the wrong node again: end here.
+                                recipe_end = {"text": self._astray_stop, "outcome": "held"}
+                                tool_results.extend({
+                                    "type": "tool_result", "tool_use_id": pending.get("id", ""),
+                                    "content": "Not run: the task ended before this call.", "is_error": True,
+                                } for pending in calls[index + 1:])
+                                break
                             if recipe_watch is not None:
                                 recipe_end = recipe_watch.recipe_ending(
                                     block, result_msg, calls[index + 1:])
@@ -1402,10 +1410,12 @@ class ClaudeWorker(QThread):
                         return check(*given) if callable(check) else None
                     _told = []
                     _values = _ask("_say_not_set", _told)
+                    _other = _ask("_say_other_node")
                     for _line in (_ask("_check_claimed_actions", completed, ledger, _told),
                                   _ask("_check_claimed_entries", completed, _told),
                                   _ask("_starting_brightness", completed),
-                                  _ask("_say_not_looked", completed, _told),
+                                  _other,
+                                  _ask("_say_not_looked", completed, _told, bool(_other)),
                                   _ask("_say_no_render", completed),
                                   _values):
                         if _line:
@@ -1580,6 +1590,23 @@ class ClaudeWorker(QThread):
                 and getattr(self, "_compact_inspect", False)
                 and "compact" not in tool_input):
             tool_input = dict(tool_input, compact=True)
+
+        # The request names one node and this edit is for another like it (named_node).
+        from synapse.panel import named_node
+        astray = named_node.stray(self._asked(), tool_name, tool_input, self._made()) if _may_mutate(tool_name) else None
+        if astray is not None:
+            again = (tool_name, json.dumps(tool_input, sort_keys=True, default=str))
+            sent = self.__dict__.setdefault("_astray", [])
+            if again in sent:
+                self._astray_stop = named_node.stopped(astray)
+            sent.append(again)
+            self._last_astray = astray
+            said = named_node.refusal(astray)
+            self.tool_status.emit(tool_name, "error", "Stopped an edit to %s: you named %s." % (
+                astray["node"], astray["named"]))
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps({"error": said, "outcome": "refused", "dispatched": "no",
+                                           "reason": named_node.REASON}, sort_keys=True)}
 
         # --- F2 retry circuit-breaker ---
         cmd_key = (tool_name, json.dumps(tool_input, sort_keys=True, default=str))
@@ -1957,7 +1984,29 @@ class ClaudeWorker(QThread):
             logger.warning("the reply's menu settings were not checked", exc_info=True)
             return ""
 
-    def _say_not_looked(self, completed, told=()):
+    def _asked(self):
+        """The artist's newest message, or ""."""
+        from synapse.panel.claim_check import _message_text, _request_start
+        messages = [m for m in getattr(self, "_messages", None) or () if isinstance(m, dict)]
+        return _message_text(messages[_request_start(messages)]) if messages else ""
+
+    def _made(self):
+        """The nodes this request created."""
+        scope = getattr(self, "_request_scope", None)
+        return list(scope.created()) if scope is not None else []
+
+    def _say_other_node(self):
+        """The line for a request that named a node no edit reached (panel/named_node.py),
+        or "". Never raises."""
+        try:
+            from synapse.panel.claim_check import request_calls
+            from synapse.panel.named_node import note
+            return note(self._asked(), request_calls(self._messages), getattr(self, "_last_astray", None))
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.debug("the node the request names was not checked", exc_info=True)
+            return ""
+
+    def _say_not_looked(self, completed, told=(), other=False):
         """The lines for a warning the reply leaves out, and for words about the picture
         when nobody looked at one (panel/unlooked.py), or "". Never raises."""
         try:
@@ -1967,7 +2016,8 @@ class ClaudeWorker(QThread):
             asked = _message_text(messages[_request_start(messages)]) if messages else ""
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
-            return note(text, request_calls(self._messages), earlier_calls(self._messages), told, asked)
+            return note(text, request_calls(self._messages), earlier_calls(self._messages), told, asked,
+                        nodes=not other)
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the reply's words about the picture were not checked", exc_info=True)
             return ""

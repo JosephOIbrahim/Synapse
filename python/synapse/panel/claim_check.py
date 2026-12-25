@@ -400,7 +400,7 @@ def failed_edits(calls, told=()) -> List[str]:
             made.append((name, node, asked, about))
             if isinstance(result, dict) and "partial" in (result.get("batch_status"), result.get("texture_status")):
                 out.append("%s was only partly done" % words)
-        elif call.get("is_error") is True and not (held(call) or retry_blocked(call) or _lost(call)):
+        elif call.get("is_error") is True and not (held(call) or retry_blocked(call) or _lost(call) or wrong_node(call)):
             if not covers_call(told, name, given) and not _made_after_all(name, node, asked, about, str(result), made):
                 out.append("%s failed" % words)
     return list(dict.fromkeys(reversed(out)))
@@ -585,6 +585,12 @@ def retry_blocked(call):
             and result.get("outcome") == "retry_blocked"
             and result.get("dispatched") == "no"
             and result.get("reason") == "unconfirmed_solaris_translation")
+
+
+def wrong_node(call):
+    """The panel kept this edit back: the request names another node (named_node)."""
+    from synapse.panel.named_node import refused
+    return refused(call)
 
 
 def held(call):
