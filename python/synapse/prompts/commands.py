@@ -79,6 +79,9 @@ COMMANDS: tuple[Command, ...] = (
             r"(?:increase|bump) (?:the )?(?:text|font)(?: size)?|(?:bigger|larger) (?:text|font)"),
     Command("text_default", "Default text", LOOK, r"(?:make (?:the |your )?(?:text|font) (?:smaller|normal)|(?:default|normal|smaller) (?:text|font)(?: size)?|"
             r"reset (?:the )?(?:text|font)(?: size)?)"),
+    Command("new_conversation", "New conversation", LOOK,
+            r"(?:(?:start|open|begin|create|make|give me|i want|let's start|let's have) )?(?:a |an |the )?(?:new|fresh|empty|blank) (?:conversation|chat|session)|"
+            r"(?:clear|reset|start over|restart) (?:the |this |our |my )?(?:conversation|chat)"),
     Command("copy_conversation", "Copy conversation", LOOK, r"copy (?:this|the|our|my) (?:conversation|chat|whole chat)(?: to (?:the |my )?clipboard)?"),
     Command("clear_bubbles", "Clear bubbles", LOOK, r"(?:clear|hide|remove|close) (?:the |all the |those )?bubbles"),
     Command("mark_updates_read", "Mark updates read", LOOK, r"mark (?:all |the |my )*(?:updates|notifications)(?: as)? read"),

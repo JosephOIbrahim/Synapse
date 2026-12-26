@@ -62,6 +62,12 @@ def talk(panel) -> Conversation:
     return panel._prompt_talk
 
 
+def start_over(panel) -> None:
+    """A new conversation: no question or refusal of the one before is taken up in it.
+    A held change stays on record, so its question waits again once that chat is restored."""
+    panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = None
+
+
 def say(panel, words: str) -> None:
     panel._chat.append_system_message(words)
 
@@ -642,6 +648,7 @@ _DO = {
     "open_selected_network": lambda p: p._open_selection_inspector(),
     "open_lookdev_suggestion": lambda p: p._open_lookdev_suggestion(),
     "restore_session": lambda p: p._restore_previous_session(),
+    "new_conversation": lambda p: p._new_conversation(),
     "identify_selected": lambda p: p._run_identify("toggle"),
     "connect_bridge": lambda p: p._on_connect(),
     "clear_updates": _journal("clear_finished", "Finished updates are cleared."),

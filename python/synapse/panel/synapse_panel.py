@@ -3468,6 +3468,7 @@ class SynapsePanel(QtWidgets.QWidget):
         menu = QtWidgets.QMenu(self)
         # A disabled item carries its reason as a tooltip (Local only).
         menu.setToolTipsVisible(True)
+        menu.addAction("New conversation", self._new_conversation)
         menu.addAction("Copy conversation", self._copy_conversation)
         if getattr(self, "_status_compact", False):
             menu.addAction("Doctor", self._open_doctor)
@@ -4414,6 +4415,9 @@ class SynapsePanel(QtWidgets.QWidget):
         if (text or "").strip().lower() in ("/restore-session", "/restore_session"):
             self._restore_previous_session()
             return True
+        if (text or "").strip().lower() in ("/new", "/new-conversation"):
+            self._new_conversation()
+            return True
         # Whatever SYNAPSE can do itself, it does here, with no model turn.
         handled = None if to_model else prompt_drive.take(self, text)
         if handled is not None:
@@ -4584,6 +4588,43 @@ class SynapsePanel(QtWidgets.QWidget):
                 "model still has the earlier turns." % len(self._messages))
         except (RuntimeError, AttributeError, TypeError) as exc:  # the notice is cosmetic
             logger.debug("reattach notice skipped: %s", exc)
+
+    def _new_conversation(self):
+        """Start an empty conversation in this scene. The one on screen is saved, then
+        parked where Restore last session finds it. If either step fails, it stays."""
+        # The worker is let go only once its reply is in the chat: before that, the reply
+        # of the old conversation would land in the new one.
+        if (getattr(self, "_worker", None) is not None or getattr(self, "_spatial_running", False)
+                or getattr(self, "_recipe_running", False)):
+            self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
+            return
+        parked = False
+        if self._messages:
+            try:
+                from synapse.server import session_store as _session_store
+                pinned = getattr(self, "_conversation_path", None)
+                pinned = pinned if isinstance(pinned, str) and pinned else None
+                parked = (_session_store.save_conversation_pinned(self._messages, pinned)
+                          and _session_store.park_current_conversation(path=pinned))
+            except Exception as exc:  # noqa: BLE001 -- said in the chat below
+                logger.warning("New conversation: the current one was not parked: %s", exc)
+            if not parked:
+                self._chat.append_system_message(
+                    "Could not save the current conversation, so no new one was started. "
+                    "It is still open here.")
+                return
+            self._parked_previous = True
+        self._messages = []
+        self._lines_to_keep, self._last_edits = [], []
+        self._render_check_latest = None        # its answer belongs to the conversation before
+        from synapse.panel import prompt_drive
+        prompt_drive.start_over(self)
+        self._hide_turn_receipt()
+        self._chat.clear()
+        self._rest_hints()
+        self._chat.append_system_message(
+            "New conversation. The one before is kept: 'Restore last session' brings it back."
+            if parked else "New conversation.")
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked previous-boot conversation back in as

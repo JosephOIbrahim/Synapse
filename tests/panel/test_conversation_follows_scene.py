@@ -347,9 +347,10 @@ def test_every_panel_save_goes_through_the_pin():
     # AMENDED BY DECLARATION (panel UX, 2026-12-12): Restore saves the live
     # conversation before swapping it into the parked slot.
     # AMENDED BY DECLARATION (5.109): a line of the panel's own is stored with the chat.
+    # AMENDED BY DECLARATION (5.111): New conversation saves the chat before parking it.
     assert sites == {"_spatial_remember", "_on_done", "_on_error", "closeEvent",
                      "_follow_save_as", "_rebind_conversation",
-                     "_restore_previous_session", "_keep_panel_line"}
+                     "_restore_previous_session", "_keep_panel_line", "_new_conversation"}
 
 
 def test_the_panel_pins_at_load_listens_at_init_and_stops_at_close():

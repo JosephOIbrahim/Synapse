@@ -821,6 +821,10 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           <p>This menu holds the tools and settings you do not need every minute.</p>
           <p>Lines divide the menu into four groups. This list follows them, in the same order.</p>
           <dl class="terms">
+            <dt>New conversation</dt><dd><p>Starts an empty conversation in the same scene. The model is sent nothing
+              from the one before.</p>
+              <p>The one before is saved first. <b>Restore last session</b>, in <a href="#c-commands">Commands</a>,
+              brings it back.</p></dd>
             <dt>Copy conversation</dt><dd>Copies the conversation as text.</dd>
             <dt>Local only</dt><dd>Sends project content only to a model checked as running on this computer.</dd>
             <dt>Revoke session model permissions</dt><dd>Takes back a permission you gave for the session.</dd>
@@ -1093,7 +1097,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="row">
     <div><h4>It says &ldquo;done&rdquo;, but nothing changed</h4></div>
     <div><p>Look for a line that starts with <span class="says">Check:</span> under the reply. Then look
-    at the node itself.</p><p>Ask again and name the node and the value. A new conversation can help.</p></div>
+    at the node itself.</p><p>Ask again and name the node and the value. <a href="#c-menu">New conversation</a> can help.</p></div>
   </div>
   <div class="row">
     <div><h4>It answers without looking</h4></div>

@@ -579,6 +579,32 @@ def _keep_aside(prev: str, stem: Optional[str] = None) -> Optional[str]:
     return keep
 
 
+def park_current_conversation(path: Optional[str] = None) -> bool:
+    """Move this boot's saved conversation to the parked slot, for New conversation.
+
+    ``restore_previous_conversation`` brings it back. An older one in the slot is kept
+    beside it under a timestamped name. Returns ``False`` when nothing is saved here.
+    An ``OSError`` means nothing was parked: whatever moved is put back first."""
+    target, prev = conversation_path(path), previous_path(path)
+    with _turn(target):
+        if not _holds_a_chat(target):
+            return False
+        if _read_owner(target) not in _stamped() | {_boot_token()}:
+            raise OSError(errno.EACCES, "another Houdini saved its chat here")
+        aside = _keep_aside(prev)
+        try:
+            patiently(lambda: os.replace(target, prev))
+        except OSError:
+            if aside:
+                with contextlib.suppress(OSError):
+                    _carry(aside, prev)
+                    _carry(_owner_path(aside), _owner_path(prev))
+            raise
+        with contextlib.suppress(OSError):
+            _carry(_owner_path(target), _owner_path(prev))
+    return True
+
+
 def restore_previous_conversation(path: Optional[str] = None,
                                   token: Optional[str] = None) -> List[dict]:
     """Move the parked previous conversation back to the active slot, stamp it
@@ -621,7 +647,8 @@ def _swap_in(prev: str, target: str, token: Optional[str]) -> List[dict]:
     with contextlib.suppress(FileNotFoundError):
         patiently(lambda: os.remove(_owner_path(target)))
     # Whatever stops this halfway, a chat is under a name that is kept, never a spare one.
-    aside = _keep_aside(target, stem=prev)
+    # An empty chat is not one to park: Restore would then find it, and nothing to bring back.
+    aside = _keep_aside(target, stem=prev) if _holds_a_chat(target) else None
     try:
         patiently(lambda: os.replace(prev, target))
     except OSError:
