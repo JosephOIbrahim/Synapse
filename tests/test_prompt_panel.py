@@ -560,3 +560,81 @@ def test_a_half_done_subnet_is_not_called_not_made(props):
     props.result = (None, "Bridge: %s: Houdini reported an error." % PARTLY)
     props._send("put these in a subnet")
     assert props.said[-1] == PARTLY + ": Houdini reported an error."
+
+
+# -- which render, and what is said when the service can't tell ------------------------
+
+def _two(panel, farm):
+    farm.jobs = [record("a" * 32, "rendering", 2), record("b" * 32, "rendering", 2)]
+    real = farm.answer
+
+    def answer(kind, given):
+        if kind == "jobs":
+            return {"jobs": farm.jobs}
+        if kind == "job":
+            return next(job for job in farm.jobs if job["request_id"] == given["request_id"])
+        return real(kind, given)
+    farm.answer = answer
+    panel._send("cancel the render")
+
+
+@pytest.mark.parametrize("now,cancelled", [("complete", []), ("verifying", ["cancel"])])
+def test_the_render_that_was_picked_is_cancelled_or_none(panel, farm, now, cancelled):
+    from synapse.panel import prompt_drive
+    _two(panel, farm)
+    first = prompt_drive.talk(panel).waiting.options[0].rpartition(", ")[2]
+    at = next(i for i, job in enumerate(farm.jobs) if job["request_id"].startswith(first))
+    farm.jobs[at] = record(farm.jobs[at]["request_id"], now, 3)
+    panel._send("1")
+    assert ran(farm) == cancelled
+    if cancelled:
+        assert next(a for t, a in farm.calls if t.endswith("cancel"))["request_id"] == farm.jobs[at]["request_id"]
+    else:
+        assert panel.said[-1] == "That render has ended, so nothing was cancelled."
+
+
+def _failing(farm, kinds):
+    class Failed(Call):
+        def start(self):
+            for fn in self.failed.to:
+                fn("service down")
+            for fn in self.finished.to:
+                fn()
+    real = farm.answer
+    farm.answer = lambda kind, given: Failed(None) if kind in kinds else real(kind, given)
+    made = farm.__class__.__call__
+
+    def call(self, tool, arguments):
+        got = made(self, tool, arguments)
+        return got._answer if isinstance(got._answer, Failed) else got
+    farm.__class__ = type("FailingFarm", (farm.__class__,), {"__call__": call})
+
+
+@pytest.mark.parametrize("line", ["render status", "cancel the render"])
+def test_a_list_that_cannot_be_read_is_not_no_render(panel, farm, line):
+    _failing(farm, ("jobs",))
+    panel._send(line)
+    assert panel.said[-1] == "The list of renders could not be read. service down"
+
+
+def test_a_status_error_is_not_a_changed_render(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    _failing(farm, ("job",))
+    panel._send("render status")
+    panel._send("yes")
+    assert ran(farm) == ["prepare"] and panel.said[-1] == "The render was not started. service down"
+
+
+def test_a_cancel_the_window_refused_leaves_no_wait(panel, farm):
+    """A click in the Render window came first, so the typed cancel is never sent."""
+    from synapse.panel import prompt_render
+    panel._send("render this")
+    panel._send("yes")
+    panel._send("yes")
+    window, render = panel._render_workspace_dialog, panel._prompt_render
+    window._model.pending = "submit"
+    render._stop()
+    window._model.pending = None
+    panel._send("render status")
+    assert panel.said[-1] != prompt_render.WAIT

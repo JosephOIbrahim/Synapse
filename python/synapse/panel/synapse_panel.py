@@ -4641,7 +4641,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._chat.clear()
         self._rest_hints()
         self._chat.append_system_message(
-            "New conversation. The one before is kept: 'Restore last session' brings it back."
+            "New conversation. The one before is kept: 'Restore last session' brings it back, until you start another."
             if parked else "New conversation.")
 
     def _restore_previous_session(self):
@@ -4677,6 +4677,7 @@ class SynapsePanel(QtWidgets.QWidget):
             if restored:
                 self._messages = restored
                 self._parked_previous = swapped
+                self._render_check_latest = None        # its answer belongs to the conversation before
                 # "State the exposure value" belongs to its conversation, so it swaps along.
                 held, parked_hold = (getattr(self, name, False) is True
                                      for name in ("_exposure_deferred", "_parked_exposure_hold"))

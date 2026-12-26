@@ -387,8 +387,8 @@ def take(panel, line: str) -> "bool | None":
     if step.kind == SHOW:
         return _show(panel, step.question)
     done = _run(panel, step.action, dict(step.values), line)
-    if step.question is not None and conversation.waiting is step.question:
-        _show(panel, step.question)                 # a look answered; the same question still waits
+    if step.question is not None and talk(panel) is conversation and conversation.waiting is step.question:
+        _show(panel, step.question)                 # a look answered; the same question still waits in this chat
     return done
 
 
@@ -445,7 +445,8 @@ def _show(panel, q: Question) -> bool:
         plan = decision_hold.plan(q.values["found"])
     elif q.action == "render":
         ready = _render(panel).ready_question()
-        if ready is not None and not q.values:      # "start the render", and one is prepared
+        if ready is not None and not q.values and (     # one is prepared, of this scene or asked for by "start"
+                re.search(r"\bstart\b", q.line, re.I) or not _render(panel).of_another_scene()):
             ask(panel, *ready)
             return True
         plan = _render(panel).plan(q.values)
