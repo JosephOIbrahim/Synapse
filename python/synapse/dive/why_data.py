@@ -257,14 +257,34 @@ def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[D
         reasons.add(ruled_out("pattern", f"The group \"{text}\" on {path} matches something.", parm.path(),
                               "Compared with the groups and counts of its input."))
     elif (same is not None and same.none) or _limits_itself(node):
+        there = any(text.strip() in (_groups(geo, c) or {}) for c in ("point", "prim", "vertex", "edge"))
+        maker = _makes_group(feeds[0].node, text.strip()) if there else None
         reasons.add(found("pattern", f"The group \"{text}\" on {path} matches nothing, so the node works on nothing.",
-                          parm.path(), "No group on its input has that name."
+                          parm.path(), "Its input has that group, and nothing is in it." if there else
+                          "No group on its input has that name."
                           if not text[:1].isdigit() else "Its input has fewer elements than that number.",
+                          f"Look at {maker}: it makes the group and puts nothing in it." if maker else
                           f"Correct {parm.path()}, or empty it to work on everything.",
                           ground=READ if same is not None and same.none else "W10"))
     else:
         reasons.add(lead("pattern", f"The group \"{text}\" on {path} matches nothing, but the node may still "
                          "do something else.", parm.path(), fix=f"Correct {parm.path()}."))
+
+
+def _makes_group(node: Any, name: str) -> str:
+    """The node the group first shows up on, going up the first input. "" when that isn't plain."""
+    def has(n: Any) -> Optional[bool]:
+        geo = held_geometry(n)
+        return None if geo is None else any(name in (_groups(geo, c) or {}) for c in ("point", "prim", "vertex", "edge"))
+    for _ in range(200):
+        feeds = [f.node for f in walk.inputs(node) if f.node is not None]
+        before = [has(n) for n in feeds]
+        if None in before:
+            return ""
+        if not any(before):
+            return node.path()
+        node = feeds[before.index(True)]
+    return ""
 
 
 def _limits_itself(node: Any) -> bool:
@@ -331,6 +351,45 @@ def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
         all(walk.works_alone(p) for p in ask(node, "parmTuple", None, "color") or ())
     whole = not str(ask(node.parm("group"), "evalAsString", "x") or "").strip()
     return "sets every value of Cd to one color" if plain and whole and works_on == cls else ""
+
+
+_DELETES = {"point": "ptdel", "prim": "primdel", "vertex": "vtxdel", "global": "dtldel"}
+
+
+def _would_take(node: Any, key: Tuple[str, str], shown: Any) -> str:
+    """How ``node`` takes the attribute away whatever is in it, read from its settings alone, or ""."""
+    if walk.category(node) != "Sop" or walk.bypassed(node):
+        return ""
+    if walk.type_name(node) == "attribdelete":
+        parm, turned = node.parm(_DELETES[key[0]]), node.parm("negate")
+        if parm is None or not walk.works_alone(parm) or turned is not None and ask(turned, "eval", 1):
+            return ""
+        words = str(ask(parm, "evalAsString", "") or "").split()
+        if any(w.startswith("^") for w in words):
+            return ""
+        return f"deletes {key[1]}" if any(fnmatch.fnmatchcase(key[1], w) for w in words) else ""
+    return _replaces(node, key, shown, shown) if shown is not None and walk.type_name(node) == "color" else ""
+
+
+def taken_later(node: Any, ways: List[Tuple[Any, ...]], meter: walk.Meter) -> List[Tuple[Any, str]]:
+    """[(a later node, how it takes what ``node`` writes)], one for each way to the output. Empty unless every
+    way has one and nothing before it may have used the value."""
+    kind = walk.type_name(node)
+    where = {"detail": "global", "primitive": "prim"}.get(walk.token(node.parm("class")), walk.token(node.parm("class")))
+    if kind != "color" or where not in _CLASSES or not ways:
+        return []
+    key, out = (where, "Cd"), {}
+    for way in ways:
+        for later in way:
+            how = _would_take(later, key, held_geometry(later))
+            if how:
+                out[later.path()] = (later, how)
+                break
+            if not leaves_alone(later, "Cd", meter) and walk.type_name(later) not in ("null", "output", "subnet"):
+                return []
+        else:
+            return []
+    return list(out.values())
 
 
 def _covered(geo: Any, keys: Any) -> Optional[Tuple[str, str]]:
@@ -602,6 +661,7 @@ def _gone_on(node: Any, way: Tuple[Any, ...], keys: list, meter: walk.Meter) -> 
     when all that may have used them is replaced as well."""
     path, left, before = node.path(), set(keys), held_geometry(node)
     doubt: Optional[Check] = None
+    grouped: Optional[Check] = None
     for later in way:
         if walk.category(later) != "Sop":
             return doubt or not_checked("overwritten", f"{later.path()} isn't geometry, so nothing after it was "
@@ -614,7 +674,13 @@ def _gone_on(node: Any, way: Tuple[Any, ...], keys: list, meter: walk.Meter) -> 
         rule = {"color": "W11", "attribwrangle": "W22"}.get(walk.type_name(later), READ)
         if not all(wiped[k] or leaves_alone(later, k[1], meter) for k in left):
             step = compare(before, after, meter)
-            if step.shape or step.unsure or any(c not in _CLASSES for c, _n in step.changed):
+            groups = [k for k in step.changed if k[0] not in _CLASSES]
+            if groups and not step.shape and not step.unsure:       # it only sorts elements into groups
+                step = Difference(tuple(k for k in step.changed if k not in groups))
+                if not (walk.type_name(later) == "groupcreate" and all(n not in ("P", "N") for _c, n in left)):
+                    grouped = grouped or not_checked("overwritten", f"{later.path()} changes the group {groups[0][1]}. Whether it "
+                                                     "looks at the old values for that can't be told by looking.", later.path())
+            if step.shape or step.unsure:
                 return doubt or not_checked("overwritten", f"{later.path()} rebuilds the geometry, so values can't be "
                                             "followed past it.", later.path())
             mixed = [k for k in step.changed if not wiped.get(k)]
@@ -627,9 +693,10 @@ def _gone_on(node: Any, way: Tuple[Any, ...], keys: list, meter: walk.Meter) -> 
         done = sorted(k for k in left if wiped.get(k))
         left -= set(done)
         if not left:
-            return _replaced(node, later, done, wiped, before, after, rule, meter, doubt)
+            return _replaced(node, later, done, wiped, before, after, rule, meter, doubt) if doubt or not grouped else grouped
         before = after
-    return doubt or _at_the_end(node, way, left, before, meter)
+    end = doubt or _at_the_end(node, way, left, before, meter)
+    return grouped if grouped and end.state == FOUND else end
 
 
 def _at_the_end(node: Any, way: Tuple[Any, ...], left: set, shown: Any, meter: walk.Meter) -> Check:

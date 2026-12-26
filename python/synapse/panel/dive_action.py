@@ -365,6 +365,10 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
     if error or stopped:
         drive.say(panel, error or (reply if isinstance(reply, str) else STOPPED))
         return
+    said = _named_already(line, reply)
+    if said:                                        # "the rim is dim on OUT": of rim and spill, rim was named
+        run(panel, action, {**values, "node": said}, line, cook=cook)
+        return
     if reply.choose:
         if reply.says:
             drive.say(panel, reply.says)
@@ -386,6 +390,15 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         foot = view.foot.replace(W.UNTOUCHED, "the scene was marked as unsaved") if MARKED in reply.note or MARKED_COOK in reply.note else view.foot
         view = replace(view, more=" ".join(p for p in (view.more, reply.note) if p), foot=foot)
     _card(panel, view, line, messages)
+
+
+def _named_already(line: str, reply) -> str:
+    """The one option that the line names, when it names exactly one."""
+    if reply.choose != "node" or len(reply.options) < 2:
+        return ""
+    heard = set(dive.re.findall(r"[a-z0-9_]+", line.lower()))
+    fits = [o for o in reply.options if o.rstrip("/").rpartition("/")[2].lower() in heard]
+    return fits[0] if len(fits) == 1 else ""
 
 
 def _card(panel, view, line, messages) -> None:

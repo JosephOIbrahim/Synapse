@@ -547,11 +547,30 @@ def _value(words: str) -> str:
     return _WORDS.get(low) or _KNOWN.get(low, "")
 
 
+#: What only the stage holds. "The hero material" is bound to the prim, whatever /obj/hero is.
+_ON_STAGE = frozenset(("material", "exposure", "intensity", "colorTemperature", "purpose", "visibility"))
+
+
+def _on_the_stage(got: "dive_plain.Plain", world: World) -> "dive_plain.Plain":
+    if got.action != TRACE or got.setting or got.what not in _ON_STAGE or not got.node.startswith("/obj/"):
+        return got
+    kind = next((k.type for k in world.things if k.path == got.node), "")
+    prims = named(_name(got.node), world)[1]
+    if re.match(r"hlight|envlight|cam\b|geo\b", kind) and got.what != "material":
+        return got
+    if len(prims) == 1:
+        return replace(got, node=prims[0])
+    if prims or any(p.startswith("/stage/") for p in world.selection):
+        return replace(got, node="", nodes=(prims or (*world.selection[:4], got.node)))
+    return got
+
+
 def _in_plain_words(line: str, world: World) -> Found | None:
     got = dive_plain.read(line, world, _value)
     if got is None:
         return None
     values: dict = {"what": got.what} if got.what else {}
+    got = _on_the_stage(got, world)
     if got.setting and got.action == TRACE:
         values["setting"] = True
     if got.slider:
@@ -568,7 +587,7 @@ def read(line: str, world: World) -> Found | None:
 
 def might(line: str) -> bool:
     """Whether the words could be one of these questions, before anything in the scene is looked at."""
-    return form(line) is not None or dive_plain.hears(line)
+    return form(line) is not None or dive_plain.hears(line) or dive_plain.hears_model(line)
 
 
 _ANSWER = re.compile(r"(?:(?:the|on|use|it's|its|i mean|i meant|node) )*(?P<at>%s|%s)(?: node| one)?" % (_PATH, _TAILED), re.I)

@@ -341,7 +341,7 @@ def why(answer, stage: bool = False) -> View:
         if pointed is not None and pointed.fix:
             move = Item(short(pointed.fix, known), pointed.path)
     else:
-        headline = "None of the reasons SYNAPSE looked at stops %s." % setting(answer.source)
+        headline = "None of the reasons SYNAPSE looked at holds %s back." % setting(answer.source)
         more = "What was not checked is below. The reason may be there."
         notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
     nodes = [p for p in answer.way if p != answer.source or len(answer.way) == 1 or not _is_setting(p, answer.way)]

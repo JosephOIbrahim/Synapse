@@ -741,6 +741,8 @@ class _Question:
             self._lops(library, None, reader, seen, v, name)
             return
         if not v.known or v.stopped:
+            if kind == "Sop":
+                self._second_stop(v, reader)
             self._not_measured(self._too_early(v))
             return
         if kind == "Sop":
@@ -751,9 +753,22 @@ class _Question:
             return
         self._not_measured(f"{self.node.path()} is not geometry or a stage edit.")
 
+    def _second_stop(self, v: Verdict, reader: Reader) -> None:
+        """The node itself is bypassed: turning it on again shows nothing when a later node takes what it writes."""
+        if not v.stopped or not walk.bypassed(self.node):
+            return
+        ways = self._ways_on(self.node, reader)
+        for later, how in why_data.taken_later(self.node, ways or [], self.meter):
+            name = self.node.name()
+            says = f"{later.path()} comes after {self.node.path()} and {how}, so it would stop the change too."
+            for first in [c for c in self.reasons.all() if c.state == FOUND and c.path == self.node.path() and c.fix]:
+                self.reasons.swap(first, replace(first, fix=f"{first.fix.rstrip('.')}, and see to {later.path()} as well: it {how}."))
+            self.reasons.add(found("overwritten", says, later.path(), f"Read from the settings of {later.path()}.",
+                                   f"Change {later.path()}, or move {name} after it.", ground="W11" if walk.type_name(later) == "color" else MEANS))
+
     @staticmethod
     def _too_early(v: Verdict) -> str:
-        return "The change already stops before that." if v.known else \
+        return "The change already stops before that, so what comes after was only looked at in part." if v.known else \
             "No way to the output was found, so there was nothing to compare."
 
     def _stages(self, reader: Reader):

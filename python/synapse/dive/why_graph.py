@@ -610,8 +610,10 @@ def greyed_out(node: Any, parm: Any, meter: walk.Meter) -> Optional[Check]:
                            f"worked out because that could cook. {path} may not be used.", control.path())
     if choice in ("none", "block"):
         does = "leaves the value alone" if choice == "none" else "blocks the value"
+        rows = dict(zip(ask(control, "menuItems", ()) or (), ask(control, "menuLabels", ()) or ()))
         return found("disabled", f"{path} isn't written: the menu beside it {does}.", control.path(),
-                     f"{control.path()} is \"{choice}\".", f"Set {control.path()} to \"set\".", ground="W05")
+                     f"That menu is at {rows.get(choice, choice)}.",
+                     f"In the menu beside {walk.titled(parm)} on {node.name()}, pick {rows.get('set', 'Set or Create')}.", ground="W05")
     off = walk.greyed(parm, meter.refreshed)
     if off is None:
         return not_checked("disabled", f"Whether {path} is greyed out can't be told before {node.path()} has cooked.",

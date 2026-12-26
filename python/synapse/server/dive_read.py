@@ -74,9 +74,10 @@ def _part(said: str) -> str:
 def settings(node: Any, said: str) -> list:
     """The settings on a node that ``said`` names, by name or by label. One entry for a vector."""
     want, exact, near = _spelled(said), [], []
-    for group in _call(node, "parmTuples", default=()) or ():
+    groups = _call(node, "parmTuples", default=()) or ()
+    for group in groups:
         name = group.name()
-        if name == said:
+        if name == said and not any(_label(g) == want and g.name() != name for g in groups):
             return [group]
         if name.endswith("_control") or "_control_" in name:
             continue                                # the menu beside a USD setting, not the setting
@@ -102,7 +103,22 @@ def settings(node: Any, said: str) -> list:
         for group in _call(node, "parms", default=()) or ():
             if group.name().lower() == said.lower():
                 return [group]
-    return exact or near
+    if exact and near and any(_label(g) != want for g in exact):
+        return _likelier([*exact, *near])           # "scale" is Uniform Scale's name, and the label of another
+    return exact or _likelier(near)
+
+
+def _label(group: Any) -> str:
+    return _spelled(_call(_call(group, "parmTemplate"), "label", default="") or "")
+
+
+def _likelier(groups: list) -> list:
+    """Of settings that share a name, the ones that are no on/off switch, and of those the one that was changed."""
+    if len(groups) < 2:
+        return groups
+    values = [g for g in groups if not str(_call(_call(g, "parmTemplate"), "type", default="")).endswith("Toggle")] or groups
+    moved = [g for g in values if any(_call(p, "isAtDefault", default=True) is False for p in (g if hasattr(g, "__iter__") else (g,)))]
+    return moved if len(moved) == 1 else values
 
 
 def pane(node: Any) -> frozenset:

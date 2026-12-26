@@ -229,3 +229,53 @@ def test_a_clear_answer_still_says_that_nothing_was_found(worlds):
     a = cleared(ask_why(s, tint))
     assert any(n.startswith("Nothing that was looked at stops") for n in a.notes)
     assert not any(n.startswith(W.MAY_BE) for n in a.notes)
+
+
+# -- a second thing in the way, and what a group does --------------------------------------------------
+
+def test_a_bypassed_color_whose_result_is_deleted_later_names_both(worlds):
+    s, g = worlds, worlds.geo()
+    moss = s.node(g, "color", "moss", s.node(g, "box", "box1"), color=(0, 1, 0))
+    moss.bypass(True)
+    clean = s.node(g, "attribdelete", "clean", moss, ptdel="Cd")
+    s.display(s.node(g, "null", "OUT", clean))
+    s.cook_all()
+    a = ask_why(s, moss)
+    assert {"/obj/geo1/moss", "/obj/geo1/clean"} <= {c.path for c in a.found}, [(c.name, c.says) for c in a.found]
+    assert "/obj/geo1/clean" in a.found[0].fix and "deletes Cd" in a.found[0].fix
+
+
+@pytest.mark.parametrize("change", ["on", "other", "bypassed"])
+def test_a_later_delete_is_not_named_when_it_would_not_stop_the_color(worlds, change):
+    s, g = worlds, worlds.geo()
+    moss = s.node(g, "color", "moss", s.node(g, "box", "box1"), color=(0, 1, 0))
+    moss.bypass(change != "on")
+    clean = s.node(g, "attribdelete", "clean", moss, ptdel="uv" if change in ("other", "on") else "Cd")
+    clean.bypass(change == "bypassed")
+    s.display(s.node(g, "null", "OUT", clean))
+    s.cook_all()
+    assert "/obj/geo1/clean" not in {c.path for c in ask_why(s, moss).found}
+
+
+def test_an_empty_group_is_said_to_be_there_and_empty(worlds):
+    s, g = worlds, worlds.geo()
+    tops = s.node(g, "groupcreate", "tops_grp", s.node(g, "box", "box1"), groupname="tops", groupbase=1, basegroup="cap_*")
+    cap = s.node(g, "color", "cap", tops, group="tops", color=(1, 0, 0))
+    s.display(s.node(g, "null", "OUT", cap))
+    s.cook_all()
+    one = of(ask_why(s, cap), "pattern")
+    if one.state == facts.FOUND:
+        assert "nothing is in it" in one.proof and "/obj/geo1/tops_grp" in one.fix, (one.proof, one.fix)
+    else:
+        pytest.fail("%s %s" % (one.state, one.says))
+
+
+def test_a_group_made_later_does_not_rebuild_the_geometry(worlds):
+    s, g = worlds, worlds.geo()
+    board = s.node(g, "color", "board", s.node(g, "box", "box1"), color=(1, 0, 0))
+    pole = s.node(g, "groupcreate", "pole_grp", board, groupname="pole")
+    s.display(s.node(g, "null", "OUT", pole))
+    s.cook_all()
+    a = ask_why(s, board)
+    assert not any("rebuilds" in c.says for c in a.checks), [c.says for c in a.checks]
+    assert not a.found

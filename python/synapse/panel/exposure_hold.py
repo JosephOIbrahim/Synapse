@@ -96,8 +96,24 @@ def _related(panel, text):
     return bool(question and (_LIGHT.search(text) or _FOLLOW.search(text)))
 
 
+# "exposure on key, who's setting it" asks. The change words in it are somebody's, not an order.
+_ASKS = re.compile(r"\b(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come|anything|anyone|something|some node|from where)\b")
+_AMOUNT = re.compile(r"\bby\b (?!what|which|who|a (?:node|script|light)|some)|\b(?:half|one|two|three|a|\d[\d.]*)(?: a| an)?(?: more| less)? stops?\b|\b(?:a (?:bit|touch|little|lot|tad)|slightly|double|twice|halve|triple)\b"
+                     r"|\btoo (?:bright|dark|dim|hot|low|high)\b(?!.*\b(?:who|what|which|where|why)\b)")
+_VERB = (r"(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|reduce|apply|bump|boost|turn|push|pull|reset|write|keyframe|"
+         r"make|bring|give|take|fix|dial|crank|drop|cut|kill|match|balance|double|halve|dim)")
+_ORDERS = re.compile(r"^(?:(?:please|pls|now|then|ok|okay|and|so|just|hey|lets|let's|go|maybe)\W+)*%s\b"
+                     r"|\b(?:please|pls|can you|could you|would you|will you|you (?:should|can|could)|lets|let's|i(?:'d| would)? (?:want|need|like)(?: you)? to|"
+                     r"don't you|and|then|so|just|how about|what about|what if (?:you|we|i))\W+(?:just |also |please |you |we )*%s\b(?! (?:\w+ )?(?:it|this|that)\b.*\b(?:nothing|no)\b)"
+                     r"|[,.;:!?]\s*(?:please |just |then |so |and |now )*%s\b" % (_VERB, _VERB, _VERB))
+
+
+def _asks_about_it(text):
+    return bool(_ASKS.search(text)) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)
+
+
 def _question(text):
-    return bool(re.match(r"^read[ -]only\b", text) or
+    return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) or
                 (text.startswith("if ") and text.endswith("?")) or
                 (_READ.match(text) and not _CHANGE.search(text)))
 

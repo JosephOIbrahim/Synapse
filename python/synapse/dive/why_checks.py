@@ -84,6 +84,9 @@ class Reasons:
         if check not in mine:
             mine.append(check)
 
+    def swap(self, old: Check, new: Check) -> None:
+        self._by_id[old.name] = [new if c is old else c for c in self._by_id[old.name]]
+
     def has(self, name: str) -> bool:
         return name in self._by_id
 

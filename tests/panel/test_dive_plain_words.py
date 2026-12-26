@@ -74,3 +74,63 @@ def test_a_change_to_something_else_is_not_the_selected_node(panel, monkeypatch,
     open_scene(monkeypatch, driven, ["/obj/geo1/color1"])
     panel._send(line)
     assert not cards(panel)
+
+
+def _around(s):
+    """Two nodes with names that an artist drops in passing, and one that is selected."""
+    g = s.geo()
+    mask = s.node(g, "color", "flat_mask", s.node(g, "box", "kettle"), color=(1, 0, 0))
+    paint = s.node(g, "color", "board_paint", mask, color=(0, 1, 0))
+    s.display(s.node(g, "null", "OUT", paint))
+    s.cook_all()
+    s._unsaved = False
+
+
+@pytest.mark.parametrize("line, picked, about", [
+    ("hey where is OUT getting its Cd from flat_mask is bypassed so i'm lost", "flat_mask", "OUT"),
+    ("board_paint colour not showing on the kettle", "OUT", "board_paint"),
+    ("im changing Color on this node and the kettle doesnt change at all, why", "board_paint", "board_paint"),
+    ("Cd on OUT - origin", "kettle", "OUT"),
+])
+def test_the_node_the_line_is_about_is_not_one_named_in_passing(panel, monkeypatch, line, picked, about):   # noqa: F811
+    from synapse.panel import dive_action
+    open_scene(monkeypatch, _around, ["/obj/geo1/" + picked])
+    asked = []
+    monkeypatch.setattr(dive_action, "run", lambda _p, action, values, _line, cook=False: asked.append((action, dict(values))) or True)
+    panel._send(line)
+    assert asked and asked[0][1]["node"] == "/obj/geo1/" + about, asked
+
+
+@pytest.mark.parametrize("line, options, said", [
+    ("the rim is too dim on OUT, where is its exposure from", ("/lights/rim", "/lights/spill"), "/lights/rim"),
+    ("where is the exposure from", ("/lights/rim", "/lights/spill"), ""),
+    ("rim or spill, where is the exposure from", ("/lights/rim", "/lights/spill"), ""),
+])
+def test_an_option_the_line_names_is_not_asked_about(line, options, said):
+    from synapse.panel.dive_action import _named_already
+    from synapse.server.dive_read import Reply
+    assert _named_already(line, Reply("trace", stage=True, choose="node", options=options)) == said
+
+
+class _Group(tuple):
+    """A parameter tuple as far as its name, label, kind and whether it was changed."""
+    def __new__(cls, name, label, kind="Float", parts=1, moved=False):
+        from types import SimpleNamespace as N
+        self = super().__new__(cls, [N(name=lambda: name, isAtDefault=lambda: not moved)] * parts)
+        self.name = lambda: name
+        self.parmTemplate = lambda: N(label=lambda: label, type=lambda: "parmTemplateType." + kind)
+        return self
+
+
+@pytest.mark.parametrize("groups, said, fits", [
+    ([("s", "Scale"), ("scale", "Uniform Scale")], "scale", ["scale", "s"]),            # by name and by label: ask
+    ([("s", "Scale", "Float", 3, True), ("scale", "Uniform Scale")], "scale", ["s"]),   # the one that was changed
+    ([("forcetotal", "Force Total Count", "Toggle", 1, True), ("npts", "Force Total Count", "Int")], "Force Total Count", ["npts"]),
+    ([("scale", "Uniform Scale")], "scale", ["scale"]),
+    ([("a", "Mode", "Toggle")], "mode", ["a"]),
+])
+def test_a_name_that_two_settings_share(groups, said, fits):
+    from types import SimpleNamespace as N
+    from synapse.server import dive_read
+    groups = [_Group(*g) for g in groups]
+    assert [g.name() for g in dive_read.settings(N(parmTuples=lambda: groups), said)] == fits

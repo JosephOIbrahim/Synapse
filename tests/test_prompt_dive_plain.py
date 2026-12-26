@@ -92,3 +92,51 @@ def test_no_line_breaks_the_reader():
     world = scene([row for rows in LISTS.values() for row in rows])
     for _ in range(1500):
         dive.read(" ".join(pick.choices(words, k=pick.randint(1, 12))), world)
+
+
+ML = World(things=(Known("/obj/ml/wilt_score", "onnx", NODE), Known("/obj/ml/predict_lean", "ml_regressioninference", NODE),
+                   Known("/obj/ml/table", "box", NODE)), selection=("/obj/ml/wilt_score",), network="/obj/ml")
+
+
+@pytest.mark.parametrize("line, node, what", [
+    ("does this onnx take what im feeding it", "/obj/ml/wilt_score", ""),
+    ("predict_lean - is the model ok with the data coming in", "/obj/ml/predict_lean", ""),
+    ("wilt_score model - shapes good", "/obj/ml/wilt_score", ""),
+    ("which inputs does this model need", "/obj/ml/wilt_score", "expects"),
+    ("check every onnx in here", "/", "scene"),
+])
+def test_a_model_file_in_plain_words(line, node, what):
+    got = dive.read(line, ML)
+    assert got and got.action == dive.MODEL and got.values["node"] == node and got.values.get("what", "") == what, got
+
+
+@pytest.mark.parametrize("line", ["is the model on the table right", "which model are you", "is the local model running ok", "train a new model",
+                                  "convert this model to onnx", "is this character model right", "switch the model", "make the model fit the node",
+                                  "what's a good input shape for an onnx in general"])
+def test_other_models_are_not_model_files(line):
+    got = dive.read(line, ML)
+    assert got is None or got.action != dive.MODEL, got
+
+
+def test_without_a_node_that_reads_one_a_model_is_a_character():
+    assert dive.read("is the model ok", World(things=(Known("/obj/geo1/box1", "box", NODE),), selection=("/obj/geo1/box1",))) is None
+
+
+@pytest.mark.parametrize("line, action", [
+    ("if i change the Height slider what else moves dont want to break anything", dive.REACH),
+    ("this Height is referenced from where", dive.REACH),
+    ("if I change the Height nothing moves, why", dive.WHY),
+])
+def test_before_a_change_and_after_one(line, action):
+    world = World(things=(Known("/obj/CTRL", "null", NODE),), selection=("/obj/CTRL",), network="/obj", panes={"/obj/CTRL": frozenset({"height"})})
+    got = dive.read(line, world)
+    assert got and got.action == action and got.values["node"] == "/obj/CTRL"
+
+
+def test_the_hero_material_is_the_prims_not_the_objects():
+    from synapse.scene_recipes.names import PRIM
+    things = (Known("/obj/hero", "geo", NODE), Known("/stage/OUT", "null", NODE), Known("/shot/hero", "Mesh", PRIM))
+    got = dive.read("who assigns the hero material", World(things=things, selection=("/stage/OUT",), network="/stage"))
+    assert got and got.values["node"] == "/shot/hero"
+    unread = dive.read("who assigns the hero material", World(things=things[:2], selection=("/stage/OUT",), network="/stage"))
+    assert unread and unread.asks == "node" and set(unread.options) == {"/stage/OUT", "/obj/hero"}

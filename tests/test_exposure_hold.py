@@ -127,3 +127,45 @@ def test_exposure_refusal_asks_for_a_stated_value():
     stale = [p for p in source.rglob("*.py")
              if "Exposure edits are unavailable" in p.read_text(encoding="utf-8")]
     assert not stale
+
+
+@pytest.mark.parametrize("text", [
+    "exposure on key - anything downstream killing it",
+    "my exposure of key light, some node is override it or not",
+    "exposure of the sun I increase but no more light, why is that",
+    "key exposure reads 4.5 here. from where",
+    "exposure of /lights/key, which node give this value",
+    "rim exposure on OUT - whos setting it",
+    "i want know which light node write the exposure of rim on OUT",
+    "exposure on the key - what follows it",
+    "who changed the key exposure",
+    "the rim is way too dim on OUT, where is its exposure even coming from",
+    "i raised the exposure and nothing changed, why"])
+def test_a_question_about_exposure_is_no_edit(text):
+    class Panel:
+        _exposure_deferred = False
+    assert not hold.refuse_request(Panel(), text)
+    assert hold._related(Panel(), hold._text(text)) and not hold._stated_value(hold._text(text))    # so the turn may only read
+
+
+@pytest.mark.parametrize("text", [
+    "bring the key exposure down by one stop",
+    "add half a stop to the key",
+    "raise the exposure on the key",
+    "why don't you raise the key exposure",
+    "why not just bump the exposure on the key",
+    "what if you lower the key exposure a bit",
+    "where is the key exposure set? raise it",
+    "can you find which light is too bright and lower its exposure",
+    "the key exposure is too low",
+    "make the key brighter",
+    "exposure on the key needs to come up",
+    "increase exposure on whichever light is the key",
+    "change the exposure on the light which is behind the car",
+    "the exposure is wrong, fix it",
+    "exposure of the key up please",
+    "the key exposure should be higher, or not"])
+def test_an_edit_with_a_question_word_is_still_held(text):
+    class Panel:
+        _exposure_deferred = False
+    assert hold.refuse_request(Panel(), text)
