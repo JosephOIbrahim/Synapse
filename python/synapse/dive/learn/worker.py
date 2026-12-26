@@ -14,7 +14,6 @@ import hashlib
 import json
 import os
 import time
-import traceback
 from typing import List, Sequence
 
 import numpy as np
@@ -299,6 +298,9 @@ def run_learn(cooker: Cooker, base: Sample, build=None) -> dict:
 def run_job(folder: str, hou, build=None, clock=time.perf_counter) -> dict:
     """The whole job, with the scene copy already open. Always writes ``result.json``."""
     job = store.read_json(os.path.join(folder, "job.json"))
+    # What the artist reads if something nobody foresaw happens; the trace is in worker.log.
+    result = {"state": "failed", "message": "The measurement stopped on an error. "
+                                            "See worker.log in the job folder."}
     try:
         hou.setFrame(float(job["frame"]))
         cooker = Cooker(hou, job, folder, clock)
@@ -316,10 +318,8 @@ def run_job(folder: str, hou, build=None, clock=time.perf_counter) -> dict:
         result = {"state": "needs_yes", "message": str(exc)}
     except Stopped:
         result = {"state": "stopped", "message": "Stopped. Measured settings are kept."}
-    except Exception as exc:  # noqa: BLE001 -- the other process must always say something
-        result = {"state": "failed", "message": f"{type(exc).__name__}: {exc}",
-                  "detail": traceback.format_exc()}
-    store.write_json(os.path.join(folder, "result.json"), result)
+    finally:
+        store.write_json(os.path.join(folder, "result.json"), result)
     return result
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import zipfile
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -62,7 +63,5 @@ def read_sample(path: str, values=None) -> Optional[Sample]:
             return None
         return Sample(meta["values"], None if meta["failed"] else points, meta["topology"],
                       meta["seconds"], meta["error"], meta["attributes"])
-    except (OSError, ValueError, KeyError):
-        return None
-    except Exception:  # noqa: BLE001 -- a half-written zip raises its own types
+    except (OSError, EOFError, ValueError, KeyError, zipfile.BadZipFile):
         return None

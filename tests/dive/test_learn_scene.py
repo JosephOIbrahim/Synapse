@@ -441,3 +441,12 @@ def test_after_a_yes_the_copy_knows_when_the_original_moved_on(scene, builder, t
     assert moved["state"] == "changed" and "seed" in " ".join(moved["reasons"])
     with pytest.raises(network.BuildRefusal, match="changed since"):
         network.build(scene.hou, str(tmp_path))
+
+
+def test_an_unforeseen_error_still_leaves_a_result(scene, tmp_path, monkeypatch):
+    deformer(scene)
+    write_job(tmp_path, "xray")
+    monkeypatch.setattr(worker, "run_xray", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        worker.run_job(str(tmp_path), scene.hou)
+    assert store.read_json(str(tmp_path / "result.json"))["state"] == "failed"
