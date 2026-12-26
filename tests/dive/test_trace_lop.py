@@ -198,7 +198,7 @@ def test_material_transform_and_visibility(worlds):
     a = ask(s, node, "/imp/mesh_0 transform")
     assert told(a) == [("imp", "created"), ("move", "changed")] and a.steps[1].value == "at 0, 5, 0"
     a = ask(s, node, "/imp/mesh_0 visibility")
-    assert told(a) == [("imp", "created"), ("hide", "changed")] and a.steps[1].value == "hidden"
+    assert told(a) == [("imp", "created"), ("hide", "changed")] and a.steps[1].value == "hidden by /imp"
     a = ask(s, node, "/materials/red base color")
     assert told(a) == [("mats", "created")]
     # from Solaris into the geometry

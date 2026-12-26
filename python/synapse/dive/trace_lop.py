@@ -34,6 +34,17 @@ _TO_SOP = {"points": "P", "normals": "N", "primvars:displayColor": "Cd", "primva
            "primvars:displayOpacity": "Alpha", "velocities": "v", "widths": "width"}
 # needsToCook() is always True on a material library, cooked or not (measured, 22.0.508).
 _ALWAYS_DIRTY = {"materiallibrary"}
+# What they give at this frame may be what came in at another one.
+_OTHER_TIME = {"timeshift", "cache", "retimeinstances"}
+# They put prims somewhere else on the stage, or bring in prims from other inputs or stages.
+_MOVERS = {"duplicate", "restructurescenegraph", "modifypaths", "relocate", "graftstages", "graftbranches",
+           "copyproperty", "copytopoints", "pointinstancer", "extractinstances", "splitscene",
+           "layerreplace", "componentmaterial", "componentoutput"}
+# They make prims from geometry or objects.
+_FROM_GEOMETRY = {"sopimport": "the geometry it names", "sopcreate": "the SOPs inside it",
+                  "sopmodify": "the SOPs inside it", "componentgeometry": "the SOPs inside it",
+                  "sceneimport": "the objects under /obj", "sopcrowdimport": "the geometry it names",
+                  "sopimportapexscene": "the geometry it names"}
 
 
 @dataclass(frozen=True)
@@ -137,13 +148,18 @@ def _file_of(layer: Any) -> str:
     return "" if layer.anonymous else (layer.realPath or layer.identifier)
 
 
-def _opinions(prop: Any, time: Any) -> Tuple[Opinion, ...]:
-    """The property's opinions, strongest first, leaving out specs that say nothing."""
+def _opinions(prop: Any, time: Any, wired: bool = False) -> Tuple[Opinion, ...]:
+    """The property's opinions, strongest first, leaving out specs that say nothing. ``wired``: only
+    what the specs say about where the attribute is connected to."""
     from pxr import Sdf  # noqa: PLC0415
 
     found = []
     for spec in prop.GetPropertyStack(time):
-        if isinstance(spec, Sdf.RelationshipSpec):
+        if wired:
+            if not spec.HasInfo("connectionPaths"):
+                continue
+            key, text = _fed(spec.connectionPathList.GetAddedOrExplicitItems())
+        elif isinstance(spec, Sdf.RelationshipSpec):
             if not spec.HasInfo("targetPaths"):
                 continue
             targets = tuple(str(p) for p in spec.targetPathList.GetAddedOrExplicitItems())
@@ -159,6 +175,24 @@ def _opinions(prop: Any, time: Any) -> Tuple[Opinion, ...]:
         found.append(Opinion(key, text, _file_of(spec.layer), str(spec.path),
                              spec.layer.identifier))
     return tuple(found)
+
+
+def _fed(paths: Any) -> Tuple[tuple, str]:
+    names = tuple(str(p) for p in paths)
+    return ("fed", names), "fed by " + ", ".join(names) if names else "not connected"
+
+
+def _hiders(prim: Any, time: Any) -> List[Any]:
+    """The visibility settings that hide this prim, from the top of the stage down to its own."""
+    from pxr import UsdGeom  # noqa: PLC0415
+
+    found = []
+    while prim and not prim.IsPseudoRoot():
+        attr = UsdGeom.Imageable(prim).GetVisibilityAttr() if prim.IsA(UsdGeom.Imageable) else None
+        if attr and attr.Get(time) == "invisible":
+            found.insert(0, attr)
+        prim = prim.GetParent()
+    return found
 
 
 def _transform_text(matrix: Any) -> str:
@@ -193,7 +227,10 @@ def look(stage: Any, ask: Ask, frame: float) -> Seen:
         return Seen(there=True, set=True, key=key, text=_transform_text(matrix))
     if ask.kind == VISIBILITY:
         shown = str(UsdGeom.Imageable(prim).ComputeVisibility(time))
-        return Seen(there=True, set=True, key=shown, text="hidden" if shown == "invisible" else "visible")
+        by = [str(a.GetPrim().GetPath()) for a in _hiders(prim, time)] if shown == "invisible" else []
+        text = "visible" if shown != "invisible" else "hidden" if by in ([], [ask.prim]) else \
+            "hidden by " + " and ".join(by)
+        return Seen(there=True, set=True, key=(shown, *by), text=text)
     if ask.kind == MATERIAL:
         material, rel = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial(UsdShade.Tokens.full)
         if not material:
@@ -209,6 +246,10 @@ def look(stage: Any, ask: Ask, frame: float) -> Seen:
     attr = prim.GetAttribute(ask.name)
     if not attr:
         return Seen(there=True, text="not set")
+    wires = attr.GetConnections()
+    if wires:                           # whatever number stands there too isn't used
+        key, text = _fed(wires)
+        return Seen(there=True, set=True, key=key, text=text, opinions=_opinions(attr, time, wired=True))
     key, text, rows = _key(attr.Get(time))
     opinions = _opinions(attr, time)
     blocked = bool(opinions) and opinions[0].key == "blocked"
@@ -246,16 +287,98 @@ def _property(prim: Any, text: str) -> Tuple[Optional[Ask], List[str]]:
         return Ask(path, kind), []
     names = list(prim.GetPropertyNames())
     wanted = _squash(text)
+    if f"inputs:{text}" in names and _is_light(prim):       # lights read this one, not an older plain "exposure"
+        return Ask(path, ATTR, f"inputs:{text}"), []
     for tries in ([n for n in names if n == text],
                   [n for n in names if n == _FRIENDLY.get(wanted)],
                   [n for n in names if _squash(n) in (wanted, "inputs" + wanted, "primvars" + wanted)],
-                  [n for n in names if _squash(n.rsplit(":", 1)[-1]) == wanted]):
+                  [n for n in names if _squash(n.rsplit(":", 1)[-1]) == wanted],
+                  [n for n in names if wanted == "color" and n == "primvars:displayColor"]):
         if len(tries) == 1:
             kind = ATTR if prim.GetAttribute(tries[0]) else REL
             return Ask(path, kind, tries[0]), []
         if tries:
             return None, tries
     return None, [n for n in names if wanted and wanted in _squash(n)][:8]
+
+
+def _is_light(prim: Any) -> bool:
+    from pxr import UsdLux  # noqa: PLC0415
+
+    return prim.HasAPI(UsdLux.LightAPI)
+
+
+def _inherited(prim: Any, text: str) -> Tuple[Optional[Ask], List[str]]:
+    """A primvar a parent holds for the prims below it, when the prim has no value of its own."""
+    from pxr import UsdGeom  # noqa: PLC0415
+
+    name = "primvars:displayColor" if text.lower() == "color" else _FRIENDLY.get(_squash(text), text)
+    for full in (name, "primvars:" + name):
+        own = prim.GetAttribute(full)
+        if not full.startswith("primvars:") or full == "primvars:" or (own and own.HasAuthoredValue()):
+            continue
+        found = UsdGeom.PrimvarsAPI(prim).FindPrimvarWithInheritance(full)
+        if found and found.HasAuthoredValue():
+            home = str(found.GetAttr().GetPrim().GetPath())
+            return Ask(home, ATTR, full), [f"{prim.GetPath()} has no {full} of its own. It takes the one of "
+                                           f"its parent {home}, so this answer is about that."]
+    return None, []
+
+
+def _everything(stage: Any) -> Any:
+    """All prims, the ones inside instances too."""
+    from pxr import Usd  # noqa: PLC0415
+
+    return stage.Traverse(Usd.TraverseInstanceProxies())
+
+
+def _left_out(stage: Any, path: str) -> List[str]:
+    """What this stage leaves out, and so isn't part of any answer."""
+    found = []
+    muted = walk.ask(stage, "GetMutedLayers", ()) or ()
+    if muted:
+        found.append(f"{len(muted)} layer{'s are' if len(muted) > 1 else ' is'} muted, so nothing in "
+                     f"{'them' if len(muted) > 1 else 'it'} counts: {', '.join(muted[:3])}.")
+    from pxr import Sdf  # noqa: PLC0415
+
+    at = Sdf.Path(path) if path else None
+    while at and at != Sdf.Path.absoluteRootPath:
+        prim = stage.GetPrimAtPath(at)
+        if prim and prim.HasPayload() and not prim.IsLoaded():
+            found.append(f"The payload of {at} is not loaded, so what it holds couldn't be read.")
+        at = at.GetParentPath()
+    return found
+
+
+def _remarks(stage: Any, ask: Ask) -> List[str]:
+    """What the finished stage adds to the answer: where a binding stands, and what the prims below have."""
+    from pxr import Usd, UsdShade  # noqa: PLC0415
+
+    prim = stage.GetPrimAtPath(ask.prim)
+    if not prim:
+        return []
+    if ask.kind == ATTR and _is_light(prim) and ask.name.startswith("inputs:"):
+        plain = prim.GetAttribute(ask.name[7:])
+        if plain and plain.HasAuthoredValue():
+            return [f"{ask.prim} also has a plain {ask.name[7:]}, an older name. This answer is about {ask.name}."]
+    if ask.kind != MATERIAL:
+        return []
+    found = []
+    _material, rel = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial(UsdShade.Tokens.full)
+    home = str(rel.GetPrim().GetPath()) if rel else ask.prim
+    if home != ask.prim:
+        found.append(f"The material is bound on {home}, a parent of {ask.prim}.")
+    own = []
+    for below in Usd.PrimRange(prim, Usd.TraverseInstanceProxies()):
+        if below != prim and any(r.GetName().startswith("material:binding") and r.GetTargets()
+                                 for r in below.GetRelationships()):
+            own.append(str(below.GetPath()))
+            if len(own) > 3:
+                break
+    if own:
+        found.append(f"Some prims below it have a material bound on themselves: {', '.join(own[:3])}"
+                     f"{' ...' if len(own) > 3 else ''}.")
+    return found
 
 
 def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
@@ -266,8 +389,12 @@ def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
         if not prim:
             return None, []
         ask, close = _property(prim, text)
+        if text and (ask is None or ask.kind == ATTR):
+            above, remark = _inherited(prim, ask.name if ask else text)
+            if above is not None:
+                return above, remark
         if ask is None and prim.GetTypeName() == "Material":    # the value sits on a shader inside
-            hits = [a for a in (_property(p, text)[0] for p in stage.Traverse()
+            hits = [a for a in (_property(p, text)[0] for p in _everything(stage)
                                 if str(p.GetPath()).startswith(path + "/")) if a]
             if len(hits) == 1:
                 return hits[0], [f"{hits[0].name} is on {hits[0].prim}."]
@@ -278,7 +405,7 @@ def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
     if not text or _KINDS.get(text.lower()) is not None:
         return None, ["Which prim? Give its path, as /lights/key."]
     hits = []
-    for prim in stage.Traverse():
+    for prim in _everything(stage):
         ask, _ = _property(prim, text)
         if ask is not None and ask.kind in (ATTR, REL):
             hits.append(ask)
@@ -431,7 +558,7 @@ class LopTrace:
             if others:
                 return self._stop(trail, node, here, "it is only on a side input, and how it got here "
                                                      "can't be told", via)
-            return self._sets(node, here, Seen(), ask, trail, via, None)
+            return self._sets(node, here, Seen(), ask, trail, via, None, feeds)
         feed, above = main
         if not above.read:
             return self._stop(trail, node, here, f"input {feed.index + 1} couldn't be read: {above.why}", via)
@@ -446,9 +573,9 @@ class LopTrace:
         if brought:
             return self._stop(trail, node, here, "the value is also on another input, and which one won "
                                                  "can't be told", via)
-        return self._sets(node, here, above, ask, trail, via, feed)
+        return self._sets(node, here, above, ask, trail, via, feed, feeds)
 
-    def _sets(self, node, here, above, ask, trail, via, feed):
+    def _sets(self, node, here, above, ask, trail, via, feed, feeds):
         """The value is different after this node than before it: this node is why."""
         if ask.kind == ATTR and here.opinions and not self._agree(here):
             return self._stop(trail, node, here, "the finished value and USD's strongest opinion don't "
@@ -459,6 +586,13 @@ class LopTrace:
             self._add(trail, node, here, PASSED if steps else CREATED, proof, via, front=True)
             trail.steps += steps[::-1]
             trail.whole = trail.whole and whole
+            return None
+        kind = walk.type_name(node)
+        if kind in _OTHER_TIME and feeds:
+            return self._stop(trail, node, here, "it can give the stage of another frame, and only this frame was "
+                                                 f"read. {_cap(ask)} above it wasn't followed", via, OPAQUE)
+        moved = self._from_another_place(node, here, ask, trail, via, feeds)
+        if moved:
             return None
         fresh = not above.there or (not above.set and ask.kind not in (TRANSFORM, VISIBILITY))
         top = here.opinions[0] if here.opinions else None
@@ -474,9 +608,9 @@ class LopTrace:
         if new and top.file:
             proof += f" The opinion stands in the file {top.file}."
             self.notes.append("What wrote the value into the file is not in this scene.")
-        variant = re.search(r"\{(\w+)=(\w*)\}", top.path) if new else None
+        variant = re.search(r"\{([^={}]+)=([^{}]*)\}", top.path) if new else None
         if variant:
-            proof += f" It sits in the {variant.group(1)} variant {variant.group(2)}, which is picked here."
+            proof += f" It sits in the {variant.group(1)} variant {variant.group(2)}."
         kind_here = here.key[0] if isinstance(here.key, tuple) and here.key else None
         if kind_here == "blocked":
             proof += " This node blocks the value."
@@ -485,9 +619,53 @@ class LopTrace:
         else:
             self._add(trail, node, here, CREATED if fresh else CHANGED, proof, via,
                       before=above.text if not fresh else "", setting=self._setting(node, here, ask))
+            unsure = self._unsure_origin(kind, here, ask, new, feeds, sop is None)
+            if unsure:
+                self.meter.skip(node.path(), unsure)
+                trail.whole = False
         if fresh or feed is None:
             return None
         return feed.node, feed.output, WIRE
+
+    def _from_another_place(self, node, here, ask, trail, via, feeds) -> bool:
+        """The winning opinion stands at another place on the stage, and that place came in on an input:
+        the node put it here, and the way goes on there. Only for the very same layer and place."""
+        if ask.kind != ATTR or not here.opinions or here.opinions[0].file:
+            return False
+        top = here.opinions[0]
+        place = _place(top.path)
+        for feed in feeds:
+            source = Ask(place, ATTR, ask.name)
+            if place == ask.prim and feed.index == 0:
+                continue
+            seen = self.see(feed.node, feed.output, source, True)
+            if not (seen.read and seen.opinions and (seen.opinions[0].layer, seen.opinions[0].path)
+                    == (top.layer, top.path) and seen.key == here.key):
+                continue
+            self._add(trail, node, here, PASSED, f"It brings {place} here as {ask.prim}. The value is set there.", via)
+            above = self.follow(feed.node, feed.output, source)
+            trail.steps += above.steps
+            trail.loses += above.loses
+            trail.passed += above.passed
+            trail.whole = trail.whole and above.whole
+            trail.setter = trail.setter or above.setter
+            return True
+        return False
+
+    def _unsure_origin(self, kind, here, ask, new, feeds, not_from_sops) -> str:
+        """Why a value that is new after this node may still have been set somewhere else, or ""."""
+        if any(f.index for f in feeds):
+            return "it has other inputs too, and what it took from them wasn't followed"
+        if kind in _FROM_GEOMETRY and not_from_sops and ask.kind != PRIM:
+            return f"whether this comes from {_FROM_GEOMETRY[kind]} or from its own settings wasn't followed"
+        if kind in _MOVERS:
+            return "it can bring in prims from another place, and whether the value was set there first wasn't followed"
+        top = here.opinions[0] if here.opinions else None
+        if ask.kind == ATTR and new and not top.file and _place(top.path) != ask.prim and feeds:
+            before = self.see(feeds[0].node, feeds[0].output, Ask(_place(top.path), ATTR, ask.name), True)
+            if before.read and before.set and before.key == here.key:
+                return f"the value stands on {_place(top.path)}, which had it before this node"
+        return ""
 
     @staticmethod
     def _agree(here: Seen) -> bool:
@@ -668,6 +846,11 @@ class LopTrace:
         return ""
 
 
+def _place(spec_path: str) -> str:
+    """The prim an opinion stands on: "/chair" for "/chair{look=red}.size"."""
+    return re.sub(r"\{[^{}]*\}", "", spec_path).split(".", 1)[0]
+
+
 def _close(a: Any, b: Any) -> bool:
     if isinstance(a, str) or isinstance(b, str):
         return str(a) == str(b)
@@ -725,14 +908,21 @@ def trace(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
         if stage is None:
             raise RuntimeError("it gives no stage")
         ask, notes = settle(stage, what)
+        left_out = _left_out(stage, parse(what)[0])
+        if ask is not None:
+            notes = notes + _remarks(stage, ask)
     except Exception as error:  # noqa: BLE001
         meter.skip(node.path(), f"its stage couldn't be read: {error}")
         return _answer(meter, hou, asked, node.path(), UNKNOWN)
     if ask is None:
         path, _ = parse(what)
         lost = _gone(engine, node, Ask(path, PRIM)) if path and not notes else []
-        state = NOT_FOUND if path or not notes or notes[0].startswith("No prim") else UNKNOWN
-        return _answer(meter, hou, asked, node.path(), state, notes=notes + lost)
+        state = UNKNOWN if left_out else \
+            NOT_FOUND if path or not notes or notes[0].startswith("No prim") else UNKNOWN
+        if path and not notes and not lost:
+            notes = [f"{path} is not on the stage."]
+        return _answer(meter, hou, asked, node.path(), state, notes=notes + lost + left_out)
+    notes += left_out
     try:
         here = engine.see(node, 0, ask)
         if here.read and not here.there:
