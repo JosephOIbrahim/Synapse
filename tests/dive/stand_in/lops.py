@@ -5,7 +5,7 @@ import fnmatch
 
 from . import _strict as S
 from . import node as N
-from .sops import CookError, Cook
+from .sops import CookError, Cook, later_output
 
 
 def _pxr():
@@ -298,7 +298,10 @@ def cook(node):
 @S.hou_class("hou.LopNode")
 class LopNode(N.OpNodeBase):
     def stage(self, use_last_cook_context_options=True, context_options=None, frame=None,
-              apply_viewport_overrides=False, ignore_errors=False, apply_post_layers=True):
+              apply_viewport_overrides=False, ignore_errors=False, apply_post_layers=True,
+              output_index=0):
+        if output_index:
+            return later_output(self, output_index).stage(frame=frame)
         if frame is not None:
             return self._scene._at_frame(frame, lambda: self._scene._stage_of(self))
         return self._scene._stage_of(self)

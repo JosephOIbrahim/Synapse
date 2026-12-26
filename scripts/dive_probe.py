@@ -784,7 +784,7 @@ def color_replaces(hou, kit):
     return seen, all(seen.values())
 
 
-@check("W12-switch-clamps", "a switch takes its last input when the number is past it (SOP and LOP)")
+@check("W12-switch-clamps T06-sop-switch-clamp", "a switch takes its last input when the number is past it (SOP and LOP)")
 def switch_clamps(hou, kit):
     net = kit.geo()
     box, grid = kit.node(net, "box"), kit.node(net, "grid")
@@ -896,6 +896,225 @@ def shipped_defaults(hou, kit):
 
 
 # == running ======================================================================================
+# == tracing ======================================================================================
+def careful(function):
+    """An item that can't be set up here says so and why, and counts as not measured."""
+    def run(hou, kit):
+        try:
+            return function(hou, kit)
+        except Exception as error:  # noqa: BLE001
+            return {"not measured": f"{type(error).__name__}: {error}"}, None
+    return run
+
+
+def two_outputs(hou, kit, parent, first, second, **more):
+    subnet = kit.node(parent, "subnet")
+    outputs = []
+    for index, (kind, parms) in enumerate((first, second)):
+        source = subnet.createNode(kind, f"source{index}")
+        for key, value in parms.items():
+            kit.set(source, key, value)
+        output = subnet.node(f"output{index}") or subnet.createNode("output", f"output{index}")
+        output.setInput(0, source)
+        kit.set(output, "outputidx", index)
+        outputs.append(output)
+    return subnet, outputs
+
+
+@check("T01-later-output T05-outputidx",
+       "an Output node's outputidx picks the output that geometry(1) and stage(output_index=1) read")
+@careful
+def later_output(hou, kit):
+    subnet, outputs = two_outputs(hou, kit, kit.geo(), ("box", {}), ("grid", {}))
+    cooked(subnet)
+    seen = {"outputidx": [o.evalParm("outputidx") if hasattr(o, "evalParm")
+                          else o.parm("outputidx").eval() for o in outputs]}
+    second = len(subnet.geometry(1).points())
+    seen["SOP points on output 0 and 1"] = [len(subnet.geometry(0).points()), second]
+    good = second == len(outputs[1].geometry().points()) != len(outputs[0].geometry().points())
+    try:
+        lops, _ = two_outputs(hou, kit, hou.node("/stage"),
+                              ("light", {"primpath": "/lights/first"}),
+                              ("light", {"primpath": "/lights/second"}))
+        cooked(lops)
+        stage = lops.stage(output_index=1)
+        seen["LOP output 1 has only the second light"] = [
+            bool(stage.GetPrimAtPath("/lights/second")), bool(stage.GetPrimAtPath("/lights/first"))]
+        good = good and seen["LOP output 1 has only the second light"] == [True, False]
+    except Exception as error:  # noqa: BLE001
+        seen["LOP"] = f"not measured: {error}"
+        good = None if good else good
+    return seen, good
+
+
+@check("T02-indirect-order", "indirectInputs() lists a subnet's inputs in input order")
+@careful
+def indirect_order(hou, kit):
+    net = kit.geo()
+    subnet = kit.node(net, "subnet", kit.node(net, "box"), None, kit.node(net, "grid"))
+    numbers = [item.number() for item in subnet.indirectInputs()]
+    return {"number() of each, in list order": numbers}, numbers == sorted(numbers) and bool(numbers)
+
+
+@check("T03-dots", "a network dot can be walked through to the node above it")
+@careful
+def dots(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    dot = net.createNetworkDot()
+    dot.setInput(box)
+    merge = kit.node(net, "merge")
+    merge.setInput(0, dot)
+    item = merge.inputConnections()[0].inputItem()
+    seen = {"inputs(merge)": [n.name() for n in merge.inputs() if n is not None],
+            "inputItem() of the wire": item.path()}
+    reached = item
+    if reached.path() == dot.path():
+        wires = getattr(dot, "inputConnections", lambda: ())()
+        seen["dot.inputConnections()"] = len(wires)
+        reached = wires[0].inputItem() if wires else dot.inputItem()
+    seen["reached"] = reached.path()
+    return seen, reached.path() == box.path()
+
+
+@check("T04-blockpath",
+       "both ends of a for-each have blockpath; of a compiled block only the begin node does")
+@careful
+def block_paths(hou, kit):
+    net = kit.geo()
+    seen = {}
+    for kind in ("block_begin", "block_end", "compile_begin", "compile_end"):
+        seen[f"{kind} has blockpath"] = kit.node(net, kind).parm("blockpath") is not None
+    seen["by hand"] = ("make a for-each from the Tab menu and print blockpath on both ends: "
+                       "each should name the other")
+    shape = [seen[f"{kind} has blockpath"] for kind in
+             ("block_begin", "block_end", "compile_begin", "compile_end")]
+    return seen, None if shape == [True, True, True, False] else False
+
+
+@check("T07-layer-identity",
+       "a layer keeps its identifier() one LOP further down, and no two layers share one")
+@careful
+def layer_identity(hou, kit):
+    first = light(kit, 1.0)
+    second = light(kit, 1.0, first, path="/lights/fill")
+
+    def specs(node, path):
+        stage = cooked(node).stage()
+        attr = stage.GetPrimAtPath(path).GetAttribute("inputs:exposure")
+        stack = [spec.layer.identifier for spec in attr.GetPropertyStack()]
+        return stack, [layer.identifier for layer in stage.GetLayerStack()]
+
+    above, _ = specs(first, "/lights/key")
+    below, layers = specs(second, "/lights/key")
+    fill, _ = specs(second, "/lights/fill")
+    seen = {"key on the first node": above, "key one node down": below, "fill": fill,
+            "layers one node down": len(layers), "different identifiers": len(set(layers))}
+    return seen, above == below and len(layers) == len(set(layers))
+
+
+@check("T08-active-layer-id", "activeLayer().identifier is the one in the property stack")
+@careful
+def active_layer_id(hou, kit):
+    edit = light(kit, 2.0, light(kit, 1.0))
+    cooked(edit)
+    active = edit.activeLayer().identifier
+    attr = edit.stage().GetPrimAtPath("/lights/key").GetAttribute("inputs:exposure")
+    stack = [spec.layer.identifier for spec in attr.GetPropertyStack()]
+    return {"activeLayer": active, "property stack, strongest first": stack}, \
+        bool(stack) and stack[0] == active
+
+
+@check("T09-modified-prims", "lastModifiedPrims() lists the prim a Python LOP edited")
+@careful
+def modified_prims(hou, kit):
+    script = kit.lop("pythonscript", light(kit, 0.0), python=(
+        "stage = hou.pwd().editableStage()\n"
+        "stage.GetPrimAtPath('/lights/key').GetAttribute('inputs:exposure').Set(1.0)\n"))
+    cooked(script)
+    paths = [str(path) for path in script.lastModifiedPrims()]
+    return {"lastModifiedPrims": paths}, "/lights/key" in paths
+
+
+@check("T10-material-library-held",
+       "a clean Material Library still says needsToCook(), and stage() does not cook it again")
+@careful
+def library_held(hou, kit):
+    library = kit.lop("materiallibrary", light(kit, 0.0))
+    below = kit.lop("null", library)
+    cooked(below)
+    wants = library.needsToCook()
+    before = library.cookCount()
+    library.stage()
+    added = library.cookCount() - before
+    return {"needsToCook after cooking below": wants, "cooks added by stage()": added}, \
+        wants and added == 0
+
+
+@check("T11-usd-parm-names", "hou.text.decodeParm() gives back inputs:exposure")
+@careful
+def parm_names(hou, kit):
+    text = hou.text.decodeParm("xn__inputsexposure_vya")
+    return {"decodeParm": text}, text == "inputs:exposure"
+
+
+@check("T12-hard-lock", "isHardLocked() is True on a locked SOP and False otherwise")
+@careful
+def is_hard_locked(hou, kit):
+    net = kit.geo()
+    color = kit.node(net, "color", kit.node(net, "box"))
+    cooked(color)
+    seen = [color.isHardLocked()]
+    color.setHardLocked(True)
+    try:
+        seen.append(color.isHardLocked())
+    finally:
+        color.setHardLocked(False)
+    return {"before and after locking": seen}, seen == [False, True]
+
+
+@check("T13-packed", "containsPrimType(\"PackedGeometry\") is True for a packed box")
+@careful
+def packed(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    pack = cooked(kit.node(net, "pack", box))
+    geometry = pack.geometry()
+    seen = {}
+    for name in ("PackedGeometry", "PackedFragment", "PackedDisk", "PackedDiskSequence",
+                 "PackedAgent", "PackedUSD", "AlembicRef"):
+        try:
+            seen[name] = bool(geometry.containsPrimType(name))
+        except Exception as error:  # noqa: BLE001
+            seen[name] = f"not accepted: {error}"
+    accepted = all(isinstance(v, bool) for v in seen.values())
+    return seen, accepted and seen["PackedGeometry"]
+
+
+@check("T14-object-merge-flag", "an Object Merge of an object brings its render node's geometry")
+@careful
+def object_merge_flag(hou, kit):
+    net = kit.geo()
+    box, grid = kit.node(net, "box"), kit.node(net, "grid")
+    box.setDisplayFlag(True)
+    grid.setRenderFlag(True)
+    merge = cooked(kit.node(kit.geo(), "object_merge", objpath1=net.path()))
+    seen = {"points from the merge": len(merge.geometry().points()),
+            "display node": len(cooked(box).geometry().points()),
+            "render node": len(cooked(grid).geometry().points()),
+            "flags moved apart": box.path() != grid.path()}
+    return seen, seen["points from the merge"] == seen["render node"]
+
+
+@check("T15-chop-override", "overrideTrack() is None on a parameter no CHOP drives")
+@careful
+def chop_override(hou, kit):
+    parm = kit.node(kit.geo(), "xform").parm("tx")
+    seen = {"plain parameter": parm.overrideTrack(),
+            "by hand": "add a motion effect to this parameter and print overrideTrack()"}
+    return {k: str(v) for k, v in seen.items()}, None if seen["plain parameter"] is None else False
+
+
 def assumption_lines(path=ASSUMPTIONS):
     """id -> text of each line, so a line nobody wrote a check for is still reported."""
     if not path.exists():

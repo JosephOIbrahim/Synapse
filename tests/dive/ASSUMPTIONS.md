@@ -65,7 +65,7 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1
 - [T02-indirect-order] subnet.indirectInputs() is in input order | walk._slot | wire inputs 1 and 3 of a subnet and print the list
 - [T03-dots] a network dot answers inputConnections() or inputItem() | walk._source | box, dot, merge: inputs(merge)
-- [T04-blockpath] both ends of a block name the other in blockpath | walk.span | for-each from the shelf, compiled block
+- [T04-blockpath] both ends of a for-each name the other in blockpath; in a compiled block only the begin node has one (the catalog gives compile_end no blockpath) | walk.span | for-each from the shelf, compiled block
 - [T05-outputidx] an Output SOP or LOP says its number in outputidx | walk.result | subnet with two Output nodes
 - [T06-sop-switch-clamp] a SOP switch past its last input takes the last | walk.chosen_input; checked against the data | set 9 on a two-input switch
 - [T07-layer-identity] a layer keeps its identifier() from one LOP to the next until a node adds a layer above it. If two different layers shared one, a weaker value with the same number could be named | trace_lop._silent | two light LOPs with the same exposure: print spec.layer.identifier after each

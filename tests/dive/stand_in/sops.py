@@ -234,7 +234,7 @@ def _object_merge(c):
             if target is None:
                 raise CookError(f"invalid source {path.eval()}")
             if target._category == "Object":
-                target = target.displayNode()
+                target = target.renderNode() or target.displayNode()
             found.append(c.scene._output(target))
         number += 1
     return Geo.merge([g for g in found if g is not None])
@@ -353,6 +353,15 @@ def _subnet(c):
     return c.scene._output(chosen).copy()
 
 
+def later_output(node, index):
+    """The Output node inside a subnet that makes output ``index``. Its errors aren't modelled."""
+    found = next((n for n in node._children
+                  if n._type == "output" and n.parm("outputidx").eval() == index), None)
+    if found is None:
+        raise S.OperationFailed(f"{node.path()} has no output {index}")
+    return found
+
+
 def _loop_end(c):
     geo = c.need().copy()
     geo.renumber()           # what comes out of a loop is rebuilt, not passed on
@@ -416,6 +425,8 @@ def cook(node):
 @S.hou_class("hou.SopNode")
 class SopNode(N.OpNodeBase):
     def geometry(self, output_index=0):
+        if output_index:
+            return later_output(self, output_index).geometry()
         geo = self._scene._geometry_of(self)
         return None if geo is None else Geometry(geo, self)
 
