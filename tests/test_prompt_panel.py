@@ -1083,3 +1083,23 @@ def test_the_reason_for_a_refusal_stands_after_the_windows_own_checks(panel, win
     assert window._model.observation_note == said and window._model.job is None
     assert "may still be running" not in window.status.text() and window._model.form["output_root"] == "E:/odd`name"
     window.close()
+
+
+def test_an_answer_that_is_no_yes_keeps_the_request_it_answers(panel):
+    from synapse.panel import prompt_drive
+    from synapse.prompts.conversation import Question
+    asked = Question("material", {"target": "/world/chair"}, line='make the "hero" chair [v2] metal')
+    prompt_drive.ask(panel, asked)
+    answer = "why is my chair so dark?"
+    assert panel._send(answer) is False and any(s.startswith("Set aside: Material") for s in panel.said)
+    left = prompt_drive.left_waiting(panel, answer)
+    assert "make the hero chair v2 metal" in left and "nothing was built" in left
+    assert prompt_drive.left_waiting(panel, answer) == left             # sent again after a connection failed
+    assert prompt_drive.left_waiting(panel, "and what about the lamp?") == ""
+
+
+def test_a_consent_that_was_set_aside_is_not_passed_on(panel):
+    from synapse.panel import prompt_drive
+    panel._send("turn off local only")
+    panel._send("why is my chair so dark?")
+    assert prompt_drive.left_waiting(panel, "why is my chair so dark?") == ""

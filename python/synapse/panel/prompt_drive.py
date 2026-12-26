@@ -73,7 +73,7 @@ def yes_waits(panel) -> bool:
 def start_over(panel) -> None:
     """A new conversation: no question or refusal of the one before is taken up in it.
     A held change stays on record, so its question waits again once that chat is restored."""
-    panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = None
+    panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = panel._prompt_left = None
     panel._exposure_deferred = False        # its "state the value" was about a request in that chat
     panel._dive_plan = None
     from synapse.sight import last
@@ -402,6 +402,8 @@ def take(panel, line: str) -> "bool | None":
     if step.kind not in (RUN, SHOW, SAY):
         if step.dropped is not None:
             say(panel, T.set_aside(step.dropped))
+            if ACTIONS[step.dropped.action].recipe:
+                panel._prompt_left = (step.dropped.line, line)
         return None
     panel._hide_turn_receipt()                      # it speaks for the turn before this line
     _heard(panel, line)
@@ -428,6 +430,18 @@ def take(panel, line: str) -> "bool | None":
     if step.question is not None and talk(panel) is conversation and conversation.waiting is step.question:
         _show(panel, step.question)                 # a look answered; the same question still waits in this chat
     return done
+
+
+def left_waiting(panel, line: str) -> str:
+    """For the model, when ``line`` came instead of a yes to a setup: the request that setup was
+    for. The answer alone ("the grey one, and softer") says nothing about what it answers."""
+    request, answer = getattr(panel, "_prompt_left", None) or ("", "")
+    request = re.sub(r"[\[\]\s\"]+", " ", request).strip()
+    if answer != line or not request or request.lower() == line.strip().lower():
+        return ""
+    return ("the artist asked \"%s\" just before. SYNAPSE offered a ready-made setup for it and asked yes or no. "
+            "The line below came instead, so nothing was built. If it adds to that request, do both together; "
+            "if it is about something else, leave that request" % request)
 
 
 def about_undo(panel, line: str) -> bool:
