@@ -638,3 +638,91 @@ def test_a_cancel_the_window_refused_leaves_no_wait(panel, farm):
     window._model.pending = None
     panel._send("render status")
     assert panel.said[-1] != prompt_render.WAIT
+
+
+class Held:
+    """A service that answers when told to, and fails where told to."""
+
+    def __init__(self, farm):
+        self.farm, self.queue = farm, []
+        farm.__class__ = type("HeldFarm", (farm.__class__,), {"__call__": lambda _farm, tool, given: self.call(tool, given)})
+
+    def call(self, tool, given):
+        self.farm.calls.append((tool, given))
+        call = Call(None)
+        call.start = lambda: self.queue.append((tool.rpartition("_")[2], given, call))
+        return call
+
+    def answer(self, kind, error=None):
+        at = next(i for i, (k, _g, _c) in enumerate(self.queue) if k == kind)
+        kind, given, call = self.queue.pop(at)
+        for fn in call.failed.to if error else call.succeeded.to:
+            fn(error or self.farm.answer(kind, given))
+        for fn in call.finished.to:
+            fn()
+
+
+def test_a_scene_that_could_not_be_read_is_not_prepared_from_an_older_reading(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    farm.calls.clear()
+    held = Held(farm)
+    panel._send("render frames 1-2")
+    panel._send("yes")
+    held.answer("capabilities")
+    held.answer("inspect", error="Houdini is busy")
+    assert ran(farm) == [] and "could not be read" in panel.said[-1]
+
+
+def test_prepare_in_the_render_window_meanwhile_is_not_started_by_the_first_yes(panel, farm):
+    held = Held(farm)
+    panel._send("render this")
+    panel._send("yes")
+    held.answer("capabilities")
+    model = panel._render_workspace_dialog._model
+    model.job = record("c" * 32, "prepared", 3)
+    held.answer("inspect")
+    assert ran(farm) == [] and "Render window was used meanwhile" in panel.said[-1]
+
+
+def test_a_render_chosen_in_recent_is_not_cancelled_for_the_picked_one(panel, farm):
+    _two(panel, farm)
+    held = Held(farm)
+    panel._send("1")
+    held.answer("jobs")
+    model = panel._render_workspace_dialog._model
+    model.select_job(next(i for i in ("a" * 32, "b" * 32) if i != model.job["request_id"]))
+    held.answer("job")
+    assert ran(farm) == [] and "nothing was done" in panel.said[-1]
+
+
+def test_a_render_started_in_the_window_is_not_called_not_started(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    model = panel._render_workspace_dialog._model
+    model.job = dict(model.job, state="rendering")
+    model.observation_note = "timed out"
+    panel._send("yes")
+    assert "not started" not in panel.said[-1] and "timed out" in panel.said[-1]
+
+
+def test_one_scene_file_under_two_spellings_is_one_scene(tmp_path):
+    """The service answers with the resolved path: a mapped drive or a link spells it differently."""
+    from synapse.panel.prompt_render import _same
+    real = tmp_path / "server"
+    real.mkdir()
+    (real / "shot.hiplc").write_bytes(b"x")
+    try:
+        (tmp_path / "drive").symlink_to(real, target_is_directory=True)
+    except OSError:
+        pytest.skip("this account may not make links")
+    assert _same(str(tmp_path / "drive" / "shot.hiplc"), str(real / "shot.hiplc"))
+    assert _same("C:/shots/Shot.hiplc", "c:\\shots\\shot.hiplc")
+    assert not _same("C:/shots/shot_v001.hiplc", "C:/shots/shot_v002.hiplc")
+
+
+def test_a_recipe_the_panel_does_not_list_says_so_to_the_model():
+    from synapse.panel.command_palette import DROPPED_RECIPES
+    from synapse.server.handlers import SynapseHandler
+    listed = {r["name"]: r.get("not_offered") for r in SynapseHandler()._handle_list_recipes({})["recipes"]}
+    assert listed["pyro_fire_sim"] and {n for n, why in listed.items() if why} == set(DROPPED_RECIPES) & set(listed)

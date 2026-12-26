@@ -28,7 +28,7 @@ Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 - **The panel's model, by default:** reads and edits the scene. It is refused arbitrary Python and VEX, rendering, exporting and PDG cooking. It can delete only nodes the same request created. Tools SYNAPSE does not know are refused. Source: [`worker_policy.py`](../python/synapse/panel/worker_policy.py).
 - **A turn ends by itself** after 25 tool rounds, 600 seconds or 3,000,000 input tokens. The time and token limits can be changed.
 - **Outside clients, in `local` mode (the default):** no role is checked. Keep it on one machine.
-- **Outside clients, in a studio mode:** reads and stops only. Artists don't get separate roles. [Security](../SECURITY.md).
+- **Outside clients, in a studio mode:** reads, `emergency_halt` and `render_stop` only. Artists don't get separate roles. [Security](../SECURITY.md).
 
 ## What leaves this computer
 
@@ -38,7 +38,7 @@ It depends on the model you pick, and on features such as World Labs. The full l
 
 - The tables above do not cover Setup. Its results are in the verification file on the release page.
 - Planning a whole brief in one request is not built.
-- The picture checks are scripts only. The panel does not call them. [How they work](SIGHT.md#checking-one-picture).
+- Of the picture checks, the panel runs two when Sight is on: too dark and blown out. The others run from scripts only. [How they work](SIGHT.md#checking-one-picture).
 
 ## Read next
 

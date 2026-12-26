@@ -346,3 +346,12 @@ def test_restore_drops_the_render_check_of_the_chat_before(chat):
     chat._render_check_latest = {"note": "4 frames look black."}
     chat._restore_previous_session()
     assert chat._render_check_latest is None
+
+
+def test_a_new_conversation_sends_no_picture_reading_of_the_one_before(chat, monkeypatch):
+    from synapse.sight import last
+    from synapse.sight.contract import CHANGED, SightNote
+    last.remember(SightNote(CHANGED, ("The chair got brighter.",), ""))
+    assert "chair" in last.context_line()
+    chat._new_conversation()
+    assert last.context_line() == ""

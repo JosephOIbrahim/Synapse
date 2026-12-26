@@ -168,11 +168,14 @@ chooses.
 Also outside, with no address written in the code: `retina/setup_venv.py` runs
 `pip install`, which fetches from the package index pip is set up to use.
 
+A web link in a chat reply opens in the default browser when someone clicks it, and the
+address is the one the model wrote. Local only blocks it. Nothing opens by itself.
+
 ## Payload classes per lane
 
 | Lane | What is sent, per turn |
 |---|---|
-| **Panel worker** (`claude_worker`) | The system prompt (identity + TONE.md + current network path + **selected node paths** + frame + hip basename); the full chat history including drag-and-dropped node paths; the 121 advertised tool schemas (115 registry + 6 group-info) — names + descriptions; and **every tool result serialized in full** — scene inspection output, parameter values, memory recall/search/context content, render metadata. |
+| **Panel worker** (`claude_worker`) | The system prompt (identity + TONE.md + current network path + **selected node paths** + frame + hip basename); the full chat history including drag-and-dropped node paths; the schemas of the tools the panel offers its model (90 of the 142 in 5.111 by default, fewer for a small local model): names, descriptions and inputs; and **every tool result serialized in full** — scene inspection output, parameter values, memory recall/search/context content, render metadata. |
 | **JEV shadow routing** (`jev/adapter.py`) | Latest bounded plain-text request and bounded context plus fixed typed questions; separately permitted, without history or attachments. |
 | **Daemon agent loop** (`agent_loop` / daemon) | The user prompt + registered cognitive tool results (today: `synapse_inspect_stage` stage summaries). |
 | **Routing tiers 2/3** (`router`) | The user query + tier-1 RAG knowledge + up to 3 project-memory search results embedded in the user message. |
@@ -300,9 +303,9 @@ Also outside, with no address written in the code: `retina/setup_venv.py` runs
   comma-separated) caps that set in every mode: the worker denies unlisted
   tools and does not send their schemas to the model. It cannot grant a tool
   the mode denies.
-- Bridge-path consent gates govern `/mcp` operations.
-- The live `/synapse` path runs `execute_python` **ungated** — the
-  documented single-user-localhost posture (CLAUDE.md §1.2 / D1).
+- The bridge records consent for `/mcp` changes but asks nobody: its consent always allows.
+- In `local` mode the live `/synapse` path runs `execute_python` **ungated**; a studio
+  mode refuses it. This is the documented single-user-localhost posture (CLAUDE.md §1.2 / D1).
 - Iteration cap 25 per worker turn; autonomy runs carry a wall-clock
   bound and clamped iterations; **no token/dollar budget exists** (see
   DEPLOYMENT.md "Autonomy & Cost Bounds").

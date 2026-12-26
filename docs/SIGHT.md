@@ -55,7 +55,7 @@ When a render finishes through SYNAPSE's chat, a copy is kept for this Houdini s
 
 "That's too bright, bring it back halfway" needs to know what the last change did. `last.context_line()` gives the newest look, viewport or render, as one line with its time. It says where and which way, and by how many stops for renders. The parameter values to go halfway between come from the conversation and the receipt.
 
-The line is dropped when a later turn changed the scene and nobody could look, when a turn was stopped, and when another scene opens. An answer that measured nothing is never passed on.
+The line is dropped when a later turn changed the scene and nobody could look, when a turn was stopped, when another scene opens, and when a conversation is started or restored. An answer that measured nothing is never passed on.
 
 Whether it helps a small model or makes it repeat the line as its own claim has not been tested.
 

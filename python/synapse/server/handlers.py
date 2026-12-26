@@ -3025,11 +3025,15 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
     def _handle_list_recipes(self, payload: Dict) -> Dict:
         """List all available recipes for artist discovery."""
+        from ..panel.command_palette import DROPPED_RECIPES
         from ..routing.recipes import RecipeRegistry
         registry = RecipeRegistry()
         recipes = []
         for recipe in registry.recipes:
+            # Why the panel doesn't list it, so a model doesn't suggest a row that isn't there.
+            dropped = DROPPED_RECIPES.get(recipe.name)
             recipes.append({
+                **({"not_offered": dropped} if dropped else {}),
                 "name": recipe.name,
                 "description": recipe.description,
                 "category": recipe.category,
