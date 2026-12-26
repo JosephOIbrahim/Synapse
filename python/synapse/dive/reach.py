@@ -247,7 +247,7 @@ class _Search:
         listed, been, late = {node.path()}, set(), []
         self._spread({0: [(node, None, "")]}, listed, been, late)
         rows: dict = {}
-        self._into(node, listed, rows)
+        self._into(node, listed, rows, late)
         for depth, source, hop in late:
             if hop.node.path() not in listed:
                 self._off(True)
@@ -256,7 +256,7 @@ class _Search:
                     (hop.node, hop.output, hop.node.path()))
         self._spread(rows, listed, been, None)
 
-    def _into(self, top: Any, listed: set, rows: dict) -> None:
+    def _into(self, top: Any, listed: set, rows: dict, late: list) -> None:
         """What outside ``top`` is linked to a node inside it: an Object Merge of /obj/geo1/OUT needs geo1 too."""
         row, looked = [top], 0
         while row:
@@ -276,9 +276,11 @@ class _Search:
                     path = hop.node.path()
                     if path in listed or _holds(top, hop.node) or _holds(hop.node, top) or hop.via in (INSIDE, WIRE):
                         continue
-                    self._off(bool(hop.off))
-                    self._list(0, child, hop, hop.off, listed)
-                    rows.setdefault(1, []).append((hop.node, hop.output, path if hop.off else ""))
+                    if hop.off:                     # another of its links may count now
+                        late.append((0, child, hop))
+                        continue
+                    self._list(0, child, hop, "", listed)
+                    rows.setdefault(1, []).append((hop.node, hop.output, ""))
                 row.append(child)
 
     def _list(self, depth: int, source: Any, hop: _Hop, but: str, listed: set) -> None:
