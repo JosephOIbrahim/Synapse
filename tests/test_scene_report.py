@@ -133,28 +133,54 @@ def rows(*texts, level="error"):
     return [{"path": path, "level": level, "text": text} for path, text in texts]
 
 
-def test_errors_of_one_kind_take_one_line_and_a_missing_file_is_always_seen(monkeypatch):
-    looks = [("/", "Unknown node type 'pxr%d' in /stage/looks/m%d, using a stand-in." % (n, n)) for n in range(12)]
-    other = [("/stage/n%s" % word, "%s went wrong" % word) for word in ("one", "two", "three", "four", "five", "six")]
-    gone = [("/obj/geo1/file%d" % n, "Broken, its file isn't on disk: /show/a%d.bgeo.sc" % n) for n in (1, 2)]
+def shown(*texts):
     report = gather(scene(Node("ok", "null")))
-    report["houdini"] = rows(*looks, *other, *gone)
-    lines = [line for line in scene_report.chat_text(report).splitlines() if line.startswith("- ")]
+    report["houdini"] = rows(*texts)
+    return [line for line in scene_report.chat_text(report).splitlines() if line.startswith("- ")]
+
+
+OTHERS = [("/stage/n%s" % word, "%s went wrong" % word) for word in ("one", "two", "three", "four", "five", "six")]
+
+
+def test_errors_of_one_kind_take_one_line_and_a_missing_file_is_always_seen():
+    looks = [("/", "Unknown node type 'pxr%d', using a stand-in." % n) for n in range(12)]
+    gone = [("/obj/geo1/file%d" % n, "Broken, its file isn't on disk: /show/a%d.bgeo.sc" % n) for n in (1, 2)]
+    lines = shown(*looks, *OTHERS, *gone)
     assert lines[0] == ("- /obj/geo1/file1: Broken, its file isn't on disk: /show/a1.bgeo.sc "
-                        "(and 1 more like it, on /obj/geo1/file2)")
-    assert lines[1].startswith("- /: Unknown node type 'pxr0'") and lines[1].endswith("(and 11 more like it)")
+                        "(and 1 more like it: /show/a2.bgeo.sc on /obj/geo1/file2)")
+    assert lines[1] == ("- /: Unknown node type 'pxr0', using a stand-in. (and 11 more like it: 'pxr1'; 'pxr2'; 'pxr3' and 8 more)")
     assert lines[-1] == "- 3 more in the full report"
 
 
-def test_messages_that_differ_in_their_words_stay_apart():
-    kinds = scene_report.by_kind(rows(("/a", "Syntax error in line 3"), ("/b", "Syntax error in line 9"), ("/c", "No geometry")))
-    assert [len(kind) for kind in kinds] == [2, 1]
+@pytest.mark.parametrize("text", ['Unable to read file "/show/tex/wood.rat".', "Cannot open /show/a.bgeo.sc: no such file",
+                                  "Couldn't find file C:/show/a.abc", "Texture wood.rat not found"])
+def test_houdinis_own_words_for_a_missing_file_come_first_too(text):
+    assert shown(*OTHERS, ("/mat/wood", text))[0] == "- /mat/wood: " + text
 
 
-def test_what_houdini_keeps_from_another_scene_is_not_this_ones():
-    top = Node("", errors=["Unknown node type 'pxr1'"])
-    report = {}
-    for new in (True, False):
-        report[new] = scene_report.gather(top, introspection._node_issues, {**HEAD, "new_file": new})
-    assert not report[True]["houdini"] and "Left out: 1 message Houdini still holds" in scene_report.chat_text(report[True])
-    assert report[False]["houdini"] and "Left out" not in scene_report.chat_text(report[False])
+@pytest.mark.parametrize("texts,groups", [
+    (("Syntax error in line 3", "Syntax error in line 9", "No geometry"), [2, 1]),
+    (("Can't find the camera. It can't be rendered.", "Can't open the grid. It can't be rendered."), [1, 1]),
+    (("a" * 700 + "1", "a" * 700 + "2"), [1, 1])])
+def test_messages_that_differ_in_their_words_stay_apart(texts, groups):
+    assert [len(kind) for kind in scene_report.by_kind(rows(*(("/a", t) for t in texts)))] == groups
+
+
+def test_every_name_two_messages_differ_in_is_shown():
+    line, = shown(("/a", 'Missing attribute "Cd" (3, expected 4)'), ("/a", 'Missing attribute "uv" (2, expected 1)'))
+    assert '"Cd"' in line and '"uv", 2, 1' in line
+
+
+def test_a_long_message_is_compared_quickly():
+    import time
+    began = time.perf_counter()
+    scene_report.by_kind(rows(*(("/a", "x.-~$" * 8000 + str(n)) for n in range(50))))
+    assert time.perf_counter() - began < 1
+
+
+def test_what_houdini_may_keep_from_another_scene_is_one_line_that_says_so():
+    top = Node("", errors=["Unknown node type 'pxr1'", "Unknown node type 'pxr2'", "No geometry"])
+    new, saved = (scene_report.gather(top, introspection._node_issues, {**HEAD, "new_file": n}) for n in (True, False))
+    row, = new["houdini"]
+    assert row["level"] == "warning" and "holds 3 messages" in row["text"] and "may be about a scene that was open before" in row["text"]
+    assert "pxr1" in row["text"] and len(saved["houdini"]) == 3

@@ -39,7 +39,6 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
     waiting: List[str] = []
     base = root.path().rstrip("/")
     dropped = 0
-    kept: List[str] = []            # Houdini holds the messages of the last load on "/", also after File > New
 
     def network_of(path: str) -> str:
         first = path[len(base):].strip("/").split("/")[0]
@@ -61,9 +60,11 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
 
     def problem(node: Any, issues: Dict[str, Any]) -> None:
         nonlocal dropped
-        if node.path() == "/" and scene.get("new_file"):
-            kept.extend(map(str, issues["errors"] + issues["warnings"]))
-            return
+        if node.path() == "/" and scene.get("new_file"):        # they stay there after File > New
+            held = [str(text) for text in issues["errors"] + issues["warnings"]]
+            issues = {"errors": [], "warnings": [
+                "Houdini holds %s from loading a file in this session. This scene was never saved, so they may be about "
+                "a scene that was open before. The first: %s" % (_n(len(held), "message"), _one_line(held[0]))]} if held else issues
         networks.setdefault(network_of(node.path()), Counter())["problems"] += 1
         if len(problems) >= PROBLEM_CAP:
             dropped += 1
@@ -86,7 +87,6 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
         "houdini": houdini,
         "checks": checks,
         "problems_dropped": dropped,
-        "kept": kept,
         "unread": {
             "stopped": look.stopped, "from": look.unread,
             "uncooked": look.uncooked, "uncooked_paths": waiting,
@@ -146,9 +146,6 @@ def limits(report: Dict[str, Any]) -> List[str]:
     if report["problems_dropped"]:
         out.append("%s left off this list." % _n(report["problems_dropped"], "more problem was",
                                                  "more problems were"))
-    if report["kept"]:
-        out.append("Left out: %s Houdini still holds from loading a file earlier in this session. This scene was never "
-                   "saved or opened, so they are most likely another scene's." % _n(len(report["kept"]), "message"))
     out.append("USD files the scene refers to were not opened, and nothing was rendered.")
     return out
 
@@ -219,8 +216,14 @@ def chat_text(report: Dict[str, Any], saved_to: str = "") -> str:
     return "\n\n".join(parts)
 
 
-#: What differs between two messages of one kind: a path, a quoted name, a file, a node type, a number.
-_OWN = re.compile(r"""'[^']*'|"[^"]*"|`[^`]*`|(?:[A-Za-z]:)?[\w.$~-]*(?:[/\\]+[\w.$@<>~#%-]+)+[/\\]?|\w+(?:::[\w.]+)+|\b\w+\.\w{2,5}\b|\w*\d[\w.]*""")
+#: What differs between two messages of one kind: a quoted name, a path, a file, a node type, a number.
+_OWN = re.compile(r"""(?<!\w)'[^'\n]{1,200}'(?!\w)|"[^"\n]{1,200}"|`[^`\n]{1,200}`|(?<![\w.$~-])(?:[A-Za-z]:)?[\w.$~-]*(?:[/\\]+[\w.$@<>~#%-]+)+[/\\]?|"""
+                  r"""\w+(?:::[\w.]+)+|\b\w+\.[A-Za-z]\w{1,4}\b|\b\w*\d[\w.]*""")
+_KEYED = 600                    # characters of a message that are compared by kind, the rest letter by letter
+#: A file that can't be read, in Houdini's words or ours. These come first: nothing else may push them out of sight.
+_GONE = re.compile(r"(?:unable|failed) to (?:read|open|find|load) (?:\w+ ){0,3}?(?:file|texture|image|cache|picture)|(?:can(?:'t|not| not)|could(?:n't| not)) (?:open|read|find|load) "
+                   r"(?:\w+ ){0,3}?(?:file|texture|image|cache|picture|[\"'`]?(?:[A-Za-z]:|\$\w+)?[/\\])|no such file|(?:file|directory|texture)\b.{0,200}(?:not found|n't found|does not exist|doesn't exist|missing)|"
+                   r"missing (?:file|texture)", re.I)
 
 
 def by_kind(rows: List[Dict[str, str]]) -> List[List[Dict[str, str]]]:
@@ -228,19 +231,25 @@ def by_kind(rows: List[Dict[str, str]]) -> List[List[Dict[str, str]]]:
     forty load errors of one kind must not push the one file that is gone out of sight."""
     kinds: Dict[Tuple[str, str], List[Dict[str, str]]] = {}
     for row in rows:
-        kinds.setdefault((row["level"], " ".join(_OWN.sub("#", row["text"]).split())), []).append(row)
-    gone = lost_files.SAYS.partition("%")[0]
-    return sorted(kinds.values(), key=lambda kind: not kind[0]["text"].startswith(gone))
+        text = row["text"]
+        kinds.setdefault((row["level"], " ".join(_OWN.sub("#", text[:_KEYED]).split()) + text[_KEYED:]), []).append(row)
+    ours = lost_files.SAYS.partition("%")[0]
+    return sorted(kinds.values(), key=lambda kind: 0 if kind[0]["text"].startswith(ours) else 1 if _GONE.search(kind[0]["text"][:_KEYED]) else 2)
 
 
 def _kind_line(kind: List[Dict[str, str]]) -> str:
+    """The first message, and what the others name in its place: another file, another type, another node."""
     first, rest = kind[0], kind[1:]
     line = "- %s: %s" % (first["path"], _one_line(first["text"]))
     if not rest:
         return line
-    others = [p for p in dict.fromkeys(r["path"] for r in rest) if p != first["path"]]
-    named = ", ".join(others[:KIND_NAMES]) + (" and %d more" % (len(others) - KIND_NAMES) if len(others) > KIND_NAMES else "")
-    return "%s (and %d more like it%s)" % (line, len(rest), ", on " + named if named else "")
+    named, own = [], _OWN.findall(first["text"][:_KEYED])
+    for row in rest:
+        other = [new for old, new in zip(own, _OWN.findall(row["text"][:_KEYED])) if new != old]
+        named.append(" ".join([", ".join(_one_line(o) for o in other[:3]), "on " + row["path"] if row["path"] != first["path"] else ""]).strip())
+    named = [n for n in dict.fromkeys(named) if n]
+    more = " and %d more" % (len(named) - KIND_NAMES) if len(named) > KIND_NAMES else ""
+    return "%s (and %d more like it%s)" % (line, len(rest), ": " + "; ".join(named[:KIND_NAMES]) + more if named else "")
 
 
 def _one_line(text: str, chars: int = 160) -> str:
