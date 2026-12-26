@@ -696,14 +696,37 @@ def test_a_render_chosen_in_recent_is_not_cancelled_for_the_picked_one(panel, fa
     assert ran(farm) == [] and "nothing was done" in panel.said[-1]
 
 
-def test_a_render_started_in_the_window_is_not_called_not_started(panel, farm):
+@pytest.mark.parametrize("note", ["", "timed out"])
+def test_a_render_started_in_the_window_is_not_called_not_started(panel, farm, note):
     panel._send("render this")
     panel._send("yes")
     model = panel._render_workspace_dialog._model
     model.job = dict(model.job, state="rendering")
-    model.observation_note = "timed out"
+    model.observation_note = note
     panel._send("yes")
-    assert "not started" not in panel.said[-1] and "timed out" in panel.said[-1]
+    assert "not started" not in panel.said[-1] and note in panel.said[-1]
+
+
+def test_a_scene_never_saved_is_told_to_save_not_to_try_again(panel, farm):
+    real = farm.answer
+    farm.answer = lambda kind, given: dict(real(kind, given), source_hip="", note="Save the scene first.") if (
+        kind == "inspect") else real(kind, given)
+    panel._send("render this")
+    panel._send("yes")
+    assert ran(farm) == [] and panel.said[-1] == "The render was not prepared. Save the scene first."
+
+
+def test_the_scenes_own_frames_are_not_those_of_the_render_before(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    panel._send("no")
+    real = farm.answer
+    farm.answer = lambda kind, given: dict(real(kind, given), frames=[1, 100, 1]) if kind == "inspect" else real(kind, given)
+    panel._render_workspace_dialog._model.new_render()
+    panel._send("render this")
+    assert "own frame range" in panel.said[-1]
+    panel._send("yes")
+    assert [a["frames"] for t, a in farm.calls if t.endswith("prepare")][-1] == "1-100"
 
 
 def test_one_scene_file_under_two_spellings_is_one_scene(tmp_path):

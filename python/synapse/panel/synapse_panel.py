@@ -4782,13 +4782,14 @@ class SynapsePanel(QtWidgets.QWidget):
             self._conversation_rebind_pending = True
             return
         self._conversation_rebind_pending = False
+        from synapse.sight.last import remember as _remember_look
+        _remember_look(None)        # it was about the other scene's picture
+        self._render_check_latest = None        # and so is a check still running
         if _session_store.same_store(old, new):
             return
         if old:
             _session_store.save_conversation_pinned(self._messages, old)
-        from synapse.sight.last import remember as _remember_look
-        _remember_look(None)        # it was about the other scene's picture
-        self._render_check_latest, self._lines_to_keep = None, []       # and so is a check still running
+        self._lines_to_keep = []
         self._parked_exposure_hold = False
         messages, scope = _session_store.load_conversation_scoped(path=new)
         from synapse.core.tool_results import cap_history as _cap_history
