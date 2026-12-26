@@ -64,7 +64,8 @@ def question(q: Question, plan: str = "") -> str:
 
 
 def set_aside(q: Question) -> str:
-    return "Set aside: %s. Nothing was changed. Ask again if you still want it." % ACTIONS[q.action].title
+    known = ACTIONS.get(q.action)       # said while a task ends, where an error would lose the rest of the ending
+    return "Set aside: %s. Nothing was changed. Ask again if you still want it." % (known.title if known else "the last question")
 
 
 def local_only(on: bool) -> str:
