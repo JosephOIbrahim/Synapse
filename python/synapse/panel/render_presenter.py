@@ -228,7 +228,7 @@ def prepared_summary(job):
         destination = paths.join(job["job_dir"], "outputs")
     return ("%d frame%s: %s\nSource: %s\nDestination: %s\n%s × %s · %s samples · %s" % (
         len(frames), "" if len(frames) == 1 else "s", frame_text(frames),
-        plan.get("source_node", "Unknown"), destination or plan.get("output_root", "Unknown"),
+        plan.get("source_node", "Unknown"), forward_slashes(destination or plan.get("output_root", "Unknown")),
         plan.get("width", 0), plan.get("height", 0), plan.get("samples", "Unknown"),
         "This computer" if plan.get("profile_id") == "local" else plan.get("profile_id", "Unknown")))
 

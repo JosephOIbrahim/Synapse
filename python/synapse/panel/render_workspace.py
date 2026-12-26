@@ -11,6 +11,7 @@ import json
 import ntpath
 import os
 import posixpath
+import re
 import weakref
 
 try:
@@ -61,6 +62,28 @@ class _RenderButton(c.Button):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.fit_label()
+
+
+def _breakable(text):
+    """The same words, with invisible places where a long path may go on to the next line."""
+    text = re.sub(r"([/\\_])", "\\1\u200b", str(text))
+    return re.sub(r"[^\s\u200b]{25,}", lambda run: "\u200b".join(re.findall(".{1,8}", run.group())), text)
+
+
+class _WrapLabel(QtWidgets.QLabel):
+    """A label that a long path can't make wider than the window. Qt breaks lines only at spaces,
+    so one long folder set the page's width, and the buttons were cut with it."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.setText(text)
+
+    def setText(self, text):
+        self._words = str(text)
+        super().setText(_breakable(self._words))
+
+    def text(self):
+        return self._words
 
 
 class FarmToolCall(QtCore.QThread):
@@ -153,7 +176,9 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._refresh_state()
 
     def _label(self, text, role="body"):
-        label = c.label(text, role=role, scale=self._scale)
+        label = _WrapLabel(text)
+        label.setProperty("role", role)
+        c.apply_font_role(label, role, self._scale)
         label.setWordWrap(True)
         label.setTextFormat(QtCore.Qt.PlainText)
         label.setMinimumWidth(0)
