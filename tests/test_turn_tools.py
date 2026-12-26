@@ -111,6 +111,11 @@ def test_each_copernicus_row_shows_synapses_own_build_and_a_network_for_it(full,
     assert "cops_create_network" in names
 
 
+@pytest.mark.parametrize("line", ["stylize the cop's uniform material", "a cop badge with a noise bump", "stamp the cop badge"])
+def test_a_police_cop_is_not_a_copernicus_build(full, line):
+    assert "cops_create_network" not in shown(full, line)
+
+
 def test_a_refused_tool_is_never_shown_by_naming_it(full):
     names = shown(full, "Use the `houdini_execute_python` tool and synapse_safe_render")
     assert not {"houdini_execute_python", "synapse_safe_render"} & set(names)

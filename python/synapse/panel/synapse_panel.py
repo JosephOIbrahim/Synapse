@@ -468,6 +468,17 @@ class _GrowingInput(QtWidgets.QTextEdit):
             return
         super().keyPressEvent(e)
 
+    def focusNextPrevChild(self, forward):
+        """Shift+Tab leaves the prompt; Tab still types a tab. Qt's editor keeps both for
+        itself while it may type tabs, so the keyboard could not get out of here."""
+        if forward:
+            return super().focusNextPrevChild(forward)
+        self.setTabChangesFocus(True)
+        try:
+            return super().focusNextPrevChild(forward)
+        finally:
+            self.setTabChangesFocus(False)
+
     def focusOutEvent(self, e):
         super().focusOutEvent(e)
         self.focus_lost.emit()
@@ -4595,13 +4606,19 @@ class SynapsePanel(QtWidgets.QWidget):
         except (RuntimeError, AttributeError, TypeError) as exc:  # the notice is cosmetic
             logger.debug("reattach notice skipped: %s", exc)
 
+    def _answer_on_its_way(self):
+        """Whether something that isn't a model request will still answer in this chat. A
+        prepared render ends in a question, and a yes in another chat would start it."""
+        from synapse.panel import prompt_drive
+        return (any(getattr(self, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running"))
+                or prompt_drive.render_is_answering(self))
+
     def _new_conversation(self):
         """Start an empty conversation in this scene. The one on screen is saved, then
         parked where Restore last session finds it. If either step fails, it stays."""
         # The worker is let go only once its reply is in the chat: before that, the reply
         # of the old conversation would land in the new one.
-        if (getattr(self, "_worker", None) is not None or getattr(self, "_spatial_running", False)
-                or getattr(self, "_recipe_running", False) or getattr(self, "_report_running", False)):
+        if getattr(self, "_worker", None) is not None or self._answer_on_its_way():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return
         parked = False
@@ -4623,6 +4640,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._messages = []
         self._lines_to_keep, self._last_edits = [], []
         self._render_check_latest = None        # its answer belongs to the conversation before
+        self._parked_exposure_hold = getattr(self, "_exposure_deferred", False) is True
         from synapse.panel import prompt_drive
         prompt_drive.start_over(self)
         self._hide_turn_receipt()
@@ -4637,7 +4655,7 @@ class SynapsePanel(QtWidgets.QWidget):
         the live context, and draw it in the view (_replay_history), so the
         artist sees what the model holds."""
         worker = getattr(self, "_worker", None)
-        if worker is not None and worker.isRunning():
+        if (worker is not None and worker.isRunning()) or self._answer_on_its_way():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return
         swapped = bool(getattr(self, "_messages", None))
@@ -4664,6 +4682,10 @@ class SynapsePanel(QtWidgets.QWidget):
             if restored:
                 self._messages = restored
                 self._parked_previous = swapped
+                # "State the exposure value" belongs to its conversation, so it swaps along.
+                self._exposure_deferred, self._parked_exposure_hold = (
+                    getattr(self, "_parked_exposure_hold", False) is True,
+                    getattr(self, "_exposure_deferred", False) is True)
                 self._rest_hints()
                 self._hide_turn_receipt()
                 try:

@@ -143,6 +143,37 @@ def test_it_waits_for_what_is_running(chat, busy):
     setattr(chat, busy[0], None)
 
 
+@pytest.mark.parametrize("busy", [("_spatial_running", True), ("_recipe_running", True), ("_report_running", True)])
+def test_restore_waits_for_what_is_running_too(chat, busy):
+    chat._new_conversation()
+    setattr(chat, *busy)
+    chat._restore_previous_session()
+    assert chat._messages == [] and chat.said[-1] == RUNNING
+    setattr(chat, busy[0], False)
+    chat._restore_previous_session()
+    assert chat._messages == CHAT
+
+
+@pytest.mark.parametrize("swap", ["_new_conversation", "_restore_previous_session"])
+def test_a_render_still_being_prepared_keeps_its_chat(chat, swap):
+    """Its question would come up in the other chat, and a yes there would start it."""
+    from synapse.panel.prompt_render import PromptedRender
+    chat._prompt_render = PromptedRender(chat)
+    chat._prompt_render._then = lambda: None
+    getattr(chat, swap)()
+    assert chat._messages == CHAT and chat.said[-1] == RUNNING
+    chat._prompt_render._then = None
+    chat._new_conversation()
+    assert chat._messages == []
+
+
+@pytest.mark.parametrize("line", ["new thread", "make a new thread", "start a new thread", "create a thread"])
+def test_a_thread_can_be_a_screws(chat, line):
+    from synapse.prompts import commands
+    assert getattr(commands.match(line), "id", None) != "new_conversation"
+    assert commands.match("start a new chat thread").id == "new_conversation"
+
+
 def test_a_question_of_the_chat_before_takes_no_yes_in_the_new_one(chat):
     chat._send("turn off local only")
     chat._new_conversation()
@@ -157,6 +188,17 @@ def test_a_held_exposure_request_of_the_chat_before_is_over(chat):
     chat._exposure_deferred = True
     chat._new_conversation()
     assert not exposure_hold.refuse_request(chat, "try again")
+
+
+def test_that_hold_comes_back_with_its_chat(chat):
+    chat._exposure_deferred = True
+    chat._new_conversation()
+    assert chat._exposure_deferred is False
+    chat._messages = [{"role": "user", "content": "hello"}]
+    chat._restore_previous_session()
+    assert chat._messages == CHAT and chat._exposure_deferred is True
+    chat._restore_previous_session()                # swaps the other one back in
+    assert chat._messages != CHAT and chat._exposure_deferred is False
 
 
 def test_the_next_request_sends_none_of_the_earlier_messages(chat, monkeypatch):

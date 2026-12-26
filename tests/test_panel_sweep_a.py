@@ -230,6 +230,8 @@ def _outside_ruled_regions(text):
 # Exact local rules stay pinned; unrelated upstream rules remain unchanged.
 # User-requested neutral outlines (d5a2e9e7, 2026-09-24) give footer focus
 # the existing hover fill and shared gray outline, retaining the full-rule pin.
+# 2026-12-26: in Houdini that gray read 1.3 to 1, so the outline takes the light
+# neutral that Send's focus already uses.
 _APPROVED_LOCAL_RULES = (
     'QWidget#DsInsetFooter, QScrollArea#DsInsetFooterScroll {{ background: {t.PANEL}; border: none; }}',
     '''QPushButton#DsFooterLink, QLabel#DsFooterStatus {{
@@ -241,7 +243,7 @@ _APPROVED_LOCAL_RULES = (
 }}''',
     'QPushButton#DsFooterLink:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_PRIMARY}; }}',
     'QPushButton#DsFooterLink:pressed {{ background: {t.FIELD_INSET}; }}',
-    'QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 1px solid {t.CONTROL_OUTLINE}; color: {t.TEXT_PRIMARY}; }}',
+    'QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.TEXT_PRIMARY}; color: {t.TEXT_PRIMARY}; }}',
     'QPushButton#DsFooterLink:disabled {{ color: {t.TEXT_DISABLED}; }}',
 )
 
@@ -613,8 +615,8 @@ if __name__ != "__main__":
          'QTextEdit#DsInput[softEditorial="true"]:focus {{ border-color: {t.CHAT_ASSISTANT}; }}'),
         ('QTextEdit#DsInput:focus, QLineEdit#DsField:focus {{ border-color: {t.CONTROL_OUTLINE}; }}',
          'QTextEdit#DsInput:focus, QLineEdit#DsField:focus {{ border-color: {t.SIGNAL}; }}'),
-        ('QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 1px solid {t.CONTROL_OUTLINE}; color: {t.TEXT_PRIMARY}; }}',
-         'QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 1px solid {t.SIGNAL}; color: {t.TEXT_PRIMARY}; }}'),
+        ('QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.TEXT_PRIMARY}; color: {t.TEXT_PRIMARY}; }}',
+         'QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.SIGNAL}; color: {t.TEXT_PRIMARY}; }}'),
         ('QPushButton#DsSend:focus {{ border-color: {t.TEXT_PRIMARY}; }}',
          'QPushButton#DsSend:focus {{ border-color: {t.WARM}; }}'),
     ])

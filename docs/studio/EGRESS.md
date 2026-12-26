@@ -158,9 +158,9 @@ chooses.
 | `api.typesafe.ai` | JEV routing measurement | Yes, if turned on |
 | `api.atlas.worldlabs.ai` | World Labs import | Yes, see above |
 | `www.sidefx.com`, `sidefx.com` | Documentation downloader; links under either name are accepted and fetched from `www.sidefx.com` | Yes, page requests, when run by hand |
-| `huggingface.co` | The search model behind Scout and **Ground the corpus** | Yes, a file download, only when `sentence-transformers` is installed (Setup leaves it out), the model isn't on this machine yet and Local only is off. Also when `scripts/download_embedder_model.py` is run by hand |
+| `huggingface.co` | The search model behind Scout and **Ground the corpus** | Yes, a file download, only when `sentence-transformers` is installed (Setup leaves it out) and Local only is off. With the model already on this machine the library may still ask the site whether its copy is current. Also when `scripts/download_embedder_model.py`, `scripts/build_semantic_index.py` or `scripts/rewire_assess.py` is run by hand |
 | `www.python.org` | The pinned Python that goes into the installer (`installer/toolchain.lock.json`) | Yes, a file download, only when a maintainer builds the installer |
-| `github.com` | Links on the help page; the pinned Moneta package in `pyproject.toml`; the SideFX Labs clone in `synapse_labs_extraction_kit/`; a printed link in a maintainer script | Only when a link is opened, a package is installed or the clone is run |
+| `github.com` | Links on the help page; the pinned Moneta package in `pyproject.toml`; the SideFX Labs clone in `synapse_labs_extraction_kit/`; a printed link in a maintainer script; the pinned Inno Setup that builds the installer (`installer/toolchain.lock.json`) | Only when a link is opened, a package is installed, the clone is run or a maintainer builds the installer |
 | `platform.claude.com`, `ai.google.dev` | Where the model price and size notes came from (`panel/providers/model_facts.py`) | No |
 | `www.w3.org` | The SVG name space in `design/generate_icons.py` | No |
 | `your-service` | Example text in the Custom connection box | No |
