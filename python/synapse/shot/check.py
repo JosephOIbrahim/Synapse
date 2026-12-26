@@ -63,7 +63,7 @@ class _Shot(sight._Reader):
         self.vague_camera = False
         self.scaled_camera = False
         self.unknown = []               # prims of a type this USD doesn't know, and procedurals without a place
-        self.late = 0                   # objects counted as read that turned out not to be
+        self.seen_through = set()       # cameras: named when unread, but no object
         self.smooth = False
         self.meshes_light = False
         self.everything, self.volumes = [], []
@@ -82,7 +82,7 @@ class _Shot(sight._Reader):
     # -- the whole read -------------------------------------------------------------------
 
     def report(self, camera) -> Report:
-        done, total, stopped, left = 0, 0, False, []
+        done, total, stopped, left = set(), 0, False, []
         steps, no_aim, lens_path = ["where the lights point", "missing files"], [], ""
         try:
             objects, lights, cameras, stand_ins, picture = self.walk()
@@ -106,7 +106,7 @@ class _Shot(sight._Reader):
                         if thing in shown else None
                     left = objects[len(things) + 1:]
                     things.append(seen)
-                    done += seen is not None
+                    done |= {thing.path} if seen is not None else set()
                     total -= seen is None and thing.path not in self.unread
             self.missing_references()
             self.whole_shot(objects, things, lens, lens_path)
@@ -116,11 +116,25 @@ class _Shot(sight._Reader):
             steps.pop(0)
         except _Stopped:
             stopped = True
+        partly, beside = self.not_whole(done)
         rank = (WILL_BITE, UNSURE, STANDS_IN).index
         return Report(lines=tuple(sorted(dict.fromkeys(self.lines), key=lambda x: rank(x.group))), frame=self.when.GetValue(),
-                      camera=lens_path, read=done - self.late, total=total, finished=not stopped,
+                      camera=lens_path, read=len(done - partly), total=total + len(beside), finished=not stopped,
                       unread=(*self.unread.items(), *((p, NOT_REACHED) for p in self.gaps(left if stopped else []))),
                       not_checked=(*NOT_CHECKED, *steps), no_aim=tuple(no_aim), stopped=stopped)
+
+    def not_whole(self, done):
+        """The objects in ``done`` that hold something unread, and what is unread outside of every object."""
+        partly, beside, objects = set(), set(), {o.path for o in self.everything} | set(self.unknown)
+        for path in self.unread:
+            above = path
+            while above and above not in objects:
+                above = above.rpartition("/")[0]
+            if above:
+                partly.add(above)
+            elif path not in self.seen_through:
+                beside.add(path)
+        return partly & done, beside
 
     def gaps(self, left) -> List[str]:
         """The highest prims that hold only objects nobody read: "/set/trees", not each of its trees."""
@@ -139,7 +153,9 @@ class _Shot(sight._Reader):
         return list(tops)
 
     def leave(self, path, why, placed=False):
-        self.unread.setdefault(str(path), why)
+        said = self.unread.setdefault(str(path), why)
+        if not path and why not in said:            # the shot itself, for each layer that doesn't open
+            self.unread[path] = "%s; %s" % (said, why)
         self.faceless = self.faceless or not placed
 
     # -- what there is ---------------------------------------------------------------------
@@ -257,7 +273,6 @@ class _Shot(sight._Reader):
         """The faces of an object that was already counted as read."""
         found = self.safely(thing, self.faces, None)
         if found is None:
-            self.late += 1
             return self.np.zeros((0, 3, 3)), False
         return found
 
@@ -280,6 +295,7 @@ class _Shot(sight._Reader):
         try:
             return path, _lens(prim, self.when, aspect, policy)
         except ValueError:              # a lens without a size
+            self.seen_through.add(path)
             self.leave(path, "its lens has no size, so what it sees isn't checked", placed=True)
             return path, None
 

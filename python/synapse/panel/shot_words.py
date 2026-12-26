@@ -16,6 +16,8 @@ from synapse.shot import report as R
 FOLD_AT = 5
 _GROUPS = ((R.WILL_BITE, "Will bite"), (R.UNSURE, "Unsure"), (R.STANDS_IN, "Stands in for something"))
 NO_MARK = "no mark"
+#: On every card, also when nothing was found.
+MAY_MISS = "SYNAPSE may miss a thing it can't read."
 
 
 def _file(line) -> str:
@@ -142,6 +144,7 @@ def check(report, note: str = "") -> W.View:
     if report.no_aim:
         named = ", ".join(report.no_aim[:4]) + (" and %d more" % (len(report.no_aim) - 4) if len(report.no_aim) > 4 else "")
         items.append(W.Item("Where these lights aim, as they have no aim to check: %s." % named))
+    items.append(W.Item(MAY_MISS))
     unread, folded = _unread(report.unread)
     sections = [*_groups(lines), W.Section("Not checked", (*items, *unread)), *([folded] if folded else [])]
     return W.View("shot", "Check this shot", headline, note, None, (), None, "",
@@ -244,6 +247,7 @@ def compare(diff, note: str = "", now: datetime | None = None) -> W.View:
     left = [W.Item(W.cap("; ".join(diff.not_compared)) + ".")] if diff.not_compared else []
     if n:
         left.append(W.Item("SYNAPSE doesn't know which of these changed the picture."))
+    left.append(W.Item(MAY_MISS))
     sections = [*([W.Section("Changed", tuple(single))] if single else []), *folds,
                 *([W.Section("Not read", tuple(unread))] if unread else []), *([folded] if folded else []),
                 *([W.Section("Not compared", tuple(left))] if left else [])]

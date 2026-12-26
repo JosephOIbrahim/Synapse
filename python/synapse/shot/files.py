@@ -176,9 +176,12 @@ class Files:
             named = re.search(r"(?:asset|sublayer) @+([^@]+)@", said)
             if kind in ("ErrorInvalidAssetPath", "ErrorInvalidSublayerPath") and named:
                 file, prim = named.group(1), self.stage.GetPrimAtPath(path or "/")
-                # A file that is there and doesn't open may be one this build has no reader for.
-                lost.append(Lost("" if path == "/" else path, file, "sublayer" if "Sublayer" in kind else "reference",
-                                 self.state(file) == GONE and not _shades(prim)))
+                state, path = self.state(file), "" if path == "/" else path
+                if state == FOUND:      # damaged, or of a kind that this build has no reader for
+                    unread.append((path, "%s is there, but it can't be opened" % file))
+                    continue
+                lost.append(Lost(path, file, "sublayer" if "Sublayer" in kind else "reference",
+                                 state == GONE and not _shades(prim)))
             elif kind != "ErrorMutedAssetPath" and path:
                 unread.append((path, "what it brings in could not be put together"))
         return lost, unread

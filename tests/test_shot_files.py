@@ -156,10 +156,20 @@ def test_a_missing_layer_belongs_to_the_whole_shot(shot):
     assert (group, path, setting) == (WILL_BITE, "", "sublayer") and target.endswith("anim_v002.usda")
 
 
-def test_a_reference_that_is_there_and_does_not_open_is_unsure(shot, tmp_path):
-    (tmp_path / "broken.usda").write_text("this is no layer")
-    UsdGeom.Xform.Define(shot.stage, "/set/x").GetPrim().GetReferences().AddReference("./broken.usda")
-    assert [(g, p) for g, p, _, _ in files(shot)] == [(UNSURE, "/set/x")]
+@pytest.mark.parametrize("name", ["broken.usda", "scan.vendorcache"])
+@pytest.mark.parametrize("how", ["reference", "payload", "sublayer"])
+def test_a_file_that_is_there_and_does_not_open_is_unread_and_not_missing(shot, tmp_path, name, how):
+    (tmp_path / name).write_text("this is no layer")
+    if how == "sublayer":
+        shot.stage.GetRootLayer().subLayerPaths.append("./" + name)
+    else:
+        prim = UsdGeom.Xform.Define(shot.stage, "/set/x").GetPrim()
+        (prim.GetReferences().AddReference if how == "reference" else prim.GetPayloads().AddPayload)("./" + name)
+    report = check.read(shot.stage, frame=1.0)
+    assert not [x for x in report.lines if x.kind == FILE]
+    (path, why), = report.unread
+    assert path == ("" if how == "sublayer" else "/set/x") and name in why and "can't be opened" in why
+    assert report.finished and report.read < report.total        # listed as unread, so not read in full
 
 
 def test_a_missing_library_of_materials_is_unsure_as_nothing_may_use_it(shot):

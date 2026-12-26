@@ -128,7 +128,7 @@ def test_nothing_found_is_followed_by_what_was_not_checked(panel, reading):
     panel._send("/check")
     got = view(panel)
     assert got.headline == "Nothing found in these checks."
-    assert [s.title for s in got.sections] == ["Not checked"]
+    assert [s.title for s in got.sections] == ["Not checked"] and W.MAY_MISS in [i.text for i in got.sections[0].items]
     words = dive_words.text(got).lower()
     assert "no problem" not in words and "ready" not in words and "all good" not in words
 
@@ -341,7 +341,8 @@ def test_the_changes():
         "/lights/key: exposure 1.5, now 0.5", "/char/coat: material wool_v4, now wool_v5",
         "/cam/main: focal length 50, now 65", "/set/new: added", "/set/old: moved"]
     assert got.sections[-1].title == "Not compared"
-    assert got.sections[-1].items[-1].text == "SYNAPSE doesn't know which of these changed the picture."
+    assert got.sections[-1].items[-1].text == W.MAY_MISS
+    assert got.sections[-1].items[-2].text == "SYNAPSE doesn't know which of these changed the picture."
     words = dive_words.text(got).lower()
     assert "revert" not in words and "because" not in words
 

@@ -732,3 +732,33 @@ def test_a_relative_file_that_houdini_finds_is_not_missing(houdini):
     assert missing() == [UNSURE]                                 # its layer was never saved
     scene.search_path["pic/sky.exr"] = "/houdini/pic/sky.exr"
     assert missing() == []
+
+
+def procedural(s):
+    s.stage.DefinePrim("/fx/fur", "GolaemCrowdProcedural")
+
+
+def procedural_api(s):
+    s.stage.DefinePrim("/fx/fur", "Scope").SetMetadata("apiSchemas", Sdf.TokenListOp.CreateExplicit(["HoudiniProceduralAPI:fur"]))
+
+
+def smoke_alone(s):
+    UsdVol.Volume.Define(s.stage, "/fx/smoke")
+
+
+def smoke_beside_a_mesh(s):
+    crate = s.stage.GetPrimAtPath("/set/crate").GetPath()
+    UsdVol.Volume.Define(s.stage, crate.AppendChild("smoke"))
+
+
+@pytest.mark.parametrize("make", [procedural, procedural_api, smoke_alone, smoke_beside_a_mesh], ids=lambda f: f.__name__)
+def test_what_is_listed_as_unread_is_never_counted_as_read(s, make):
+    make(s)
+    report = read(s)
+    assert report.unread and report.finished and 0 <= report.read < report.total
+
+
+def test_a_camera_that_is_unread_is_no_object(s):
+    s.camera.GetPrim().GetAttribute("focalLength").Set(0.0)
+    report = read(s)
+    assert dict(report.unread) and report.read == report.total == 1
