@@ -47,12 +47,16 @@ class FarmNotReached(FarmResponseError):
 
 def failure_text(exc):
     """A failed call as one string: its message, and how it ended where that is known."""
+    from synapse.core.tool_results import failure_receipt
     outcome = getattr(exc, "outcome", None)
     ended = outcome.get("outcome") if isinstance(outcome, dict) else None
     message = str(exc)[:2000] or "The render service could not be reached."
     if getattr(exc, "outcome_code", None) == "transport.reply_lost":
         ended, message = "unknown_outcome", "No answer came back."      # its own text is for a model
-    return json.dumps({"error": message, "outcome": ended}) if ended else message
+    receipt = failure_receipt(exc)                      # of a write that was refused, for whoever reads it
+    if not ended and receipt is None:
+        return message
+    return json.dumps({"error": message, "outcome": ended, "receipt": receipt}, default=str)
 
 
 def read_failure(text):
@@ -312,6 +316,8 @@ class RenderWorkspaceModel:
         if not all(str(self.form.get(key) or "").strip() for key in ("source_hip", "source_node", "frames", "output_root")):
             raise ValueError("Choose a saved scene, source, frames and destination first.")
         payload = deepcopy(self.form)
+        for key in ("source_hip", "output_root"):
+            payload[key] = forward_slashes(payload[key])
         payload["request_id"] = self._new_id()
         self.pending = "prepare"
         self.observation_note = ""
@@ -420,12 +426,16 @@ class RenderWorkspaceModel:
     def prepare_refused(self, message):
         """The service answered no before it kept anything: there is no render to check or cancel.
         The form stays, so the artist can change it and prepare again."""
+        self.forget("The render was not prepared. %s" % message)
+
+    def forget(self, note):
+        """Drop a render that the service has no record of, and say why."""
         self.pending = None
         self._binding = None
         if self.job:
             self.jobs.pop(self.job.get("request_id"), None)
         self.job = None
-        self.observation_note = "The render was not prepared. %s" % message
+        self.observation_note = note
 
     def select_job(self, request_id):
         if self.pending:

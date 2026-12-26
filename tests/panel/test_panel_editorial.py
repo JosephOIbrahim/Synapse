@@ -1017,3 +1017,91 @@ def test_footer_order_follows_a_supervisors_use_and_tab_follows_the_eye(make_pan
         settle()
         walked.append(_APP.focusWidget())
     assert tuple(walked) == controls
+
+
+@pytest.fixture
+def docked(make_panel):
+    """A dock may be lower than the panel asks for; a window of its own may not, so give it a parent."""
+    hosts = []
+
+    def dock(scale, width, height):
+        panel = make_panel(scale, max(width, 800), 1200)
+        host = QtWidgets.QWidget()
+        hosts.append(host)
+        panel.setParent(host)
+        host.resize(width, height)
+        panel.resize(width, height)
+        host.show()
+        panel.show()
+        settle()
+        return panel
+    yield dock
+    for host in hosts:
+        for child in host.findChildren(QtWidgets.QWidget, "DsRoot"):
+            child.setParent(None)
+        host.close()
+
+
+def send_is_whole(panel):
+    sent = box(panel._send_btn, panel)
+    return panel._send_btn.isVisible() and panel.rect().contains(sent) and panel.rect().contains(box(panel._input, panel))
+
+
+@pytest.mark.parametrize("scale,width,height", [
+    (2.25, 862, 371), (2.25, 862, 445), (2.25, 862, 300), (1.0, 383, 320), (1.0, 383, 240), (1.0, 383, 180), (1.25, 480, 360)])
+def test_send_stays_whole_in_a_low_dock_and_the_footer_is_in_the_more_menu(docked, scale, width, height):
+    panel = docked(scale, width, height)
+    panel._input.setPlainText("Keep this draft")
+    settle()
+    assert panel.height() == height and send_is_whole(panel)
+    footer = panel._inset_footer
+    assert footer.clipped()
+    if not footer.isHidden():                       # the chat went before any button, and rows are whole
+        assert panel.rect().contains(box(footer, panel))
+    else:
+        assert panel._converse_stack.isHidden()
+    offered = {act.text(): act for act in panel._build_overflow_menu().actions()}
+    assert all(offered[b.text()].isEnabled() == b.isEnabled() for b in footer.controls)
+    pressed = []
+    panel._render_btn.clicked.disconnect()
+    panel._render_btn.clicked.connect(lambda *_: pressed.append(1))
+    offered["Render"].trigger()
+    assert pressed == [1]
+    panel.parentWidget().resize(width, 1300)
+    panel.resize(width, 1300)
+    settle()
+    assert not panel._no_room_for and send_is_whole(panel) and not footer.clipped()
+    assert all(w.isVisible() for w in (footer, panel._converse_stack, panel._composer_hints, panel._overflow_btn))
+    assert "Render" not in [act.text() for act in panel._build_overflow_menu().actions()]
+    assert panel._input.toPlainText() == "Keep this draft"
+
+
+def test_the_footer_shows_whole_rows_only(docked):
+    for height in range(420, 1000, 37):
+        panel = docked(2.25, 862, height)
+        footer, grid = panel._inset_footer, panel._inset_footer.grid
+        if not footer.isHidden():
+            assert (footer.height() + grid._gap) % (grid._height + grid._gap) == 0, height
+        assert send_is_whole(panel), height
+
+
+def test_cancel_cook_is_offered_while_a_cook_outlasts_the_answer(make_panel, monkeypatch):
+    panel = make_panel(1.0, 640, 900)
+    context = SimpleNamespace(cooking=True)
+    node = SimpleNamespace(getPDGGraphContext=lambda: context)
+    monkeypatch.setitem(sys.modules, "hou", SimpleNamespace(node=lambda path: node if path == "/obj/topnet1/ropfetch1" else None))
+    sent = []
+    monkeypatch.setattr(panel, "_run_direct_tool", lambda *given, **_k: sent.append(given[:2]))
+
+    def cancel():
+        return next(act for act in panel._build_overflow_menu().actions() if act.text().startswith("Cancel cook"))
+    assert not cancel().isEnabled()
+    panel._on_tool_status("tops_cook_node", "running", '{"node": "/obj/topnet1/ropfetch1"}')
+    panel._on_tool_status("tops_get_work_items", "running", '{"limit": 5}')
+    panel._was_busy = False
+    act = cancel()
+    assert act.isEnabled() and act.text().endswith("/obj/topnet1/ropfetch1")
+    act.trigger()
+    assert sent == [("tops_cancel_cook", {"node": "/obj/topnet1/ropfetch1"})]
+    context.cooking = False
+    assert not cancel().isEnabled()

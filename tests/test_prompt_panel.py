@@ -1028,6 +1028,9 @@ def test_a_render_nobody_confirms_is_given_up_once_and_not_followed_for_ever(pan
         render._look()
     assert len([line for line in panel.said if "could not confirm" in line]) == 1
     assert "could not confirm" in panel.said[-1] and render._following is None
+    windows.jobs = []
+    panel._send("render status")
+    assert panel.said[-1] == "I don't see a render that is running or prepared."
 
 
 def test_a_question_that_lands_while_the_model_answers_cannot_take_the_models_yes(panel, farm, monkeypatch):

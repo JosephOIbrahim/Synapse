@@ -65,8 +65,8 @@ class PromptedRender(QtCore.QObject):
         scene than the request, nor while the model is answering: a yes there would start the render."""
         from synapse.panel import prompt_drive
         asked_here = self._asked_in.get((self._window._model.job or {}).get("request_id")) == self._here()
-        worker = getattr(self._panel, "_worker", None)
-        if not asked_here or (worker is not None and worker.isRunning()) or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+        worker = getattr(self._panel, "_worker", None)      # kept until its last words are on screen
+        if not asked_here or worker is not None or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
             self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
         else:
             prompt_drive.ask(self._panel, question, plan)
@@ -258,8 +258,11 @@ class PromptedRender(QtCore.QObject):
             self._looks += 1
             if job.get("revision") is None and self._looks > self.UNCONFIRMED_LOOKS:
                 self._following = None                  # the service never showed a record of it
-                self._say("SYNAPSE could not confirm that render and has stopped checking. It was never started. "
-                          "Ask for the render again, or type \u201crender status\u201d to look once more.")
+                model.forget("SYNAPSE could not confirm that render and has stopped checking. It was never started. "
+                             "Ask for the render again.")
+                self._window._update_recent()
+                self._window._refresh_state()
+                self._say(model.observation_note)
                 return
             if not model.pending:
                 self._window._call("job", "synapse_farm_job", {"request_id": self._following})

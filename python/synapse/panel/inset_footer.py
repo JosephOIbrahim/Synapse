@@ -217,7 +217,14 @@ class FooterViewport(QtWidgets.QScrollArea):
 
     def heightForWidth(self, width):
         natural = self.grid.heightForWidth(width)
-        return min(natural, self._cap) if self._cap is not None else natural
+        if self._cap is None or natural <= self._cap:
+            return natural
+        row, gap = self.grid._height, self.grid._gap        # whole rows; the rest scrolls
+        return max(1, (self._cap + gap) // (row + gap)) * (row + gap) - gap
+
+    def clipped(self):
+        """Some buttons are out of sight: the dock is too low for every row."""
+        return self.isHidden() or self.verticalScrollBar().maximum() > 0
 
     def least_width(self):
         """One column with every label whole, beside the scroll bar a short dock brings."""

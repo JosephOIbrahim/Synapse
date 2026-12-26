@@ -1768,7 +1768,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # Low floor so the faces stack (Direct = chat + act + input) never forces
         # the panel taller than a short pane and clips the Send row. The chat's
         # stretch keeps it dominant at normal heights.
-        self._faces.setMinimumHeight(160)
+        self._faces.setMinimumHeight(1)     # _make_room takes over below that
         self._region_cache["_build_faces"] = self._faces
         return self._faces
 
@@ -2287,8 +2287,39 @@ class SynapsePanel(QtWidgets.QWidget):
         overflow caps the composer, headroom relaxes the cap. The artist's
         height is preserved for the next tall dock (L6)."""
         inp = getattr(self, "_input", None)
-        if inp is None or not inp._height_settled or inp.parentWidget().isHidden():
+        if inp is None:
             return
+        gone = tuple(getattr(self, "_no_room_for", ()))
+        if gone:
+            self.setUpdatesEnabled(False)       # shown to be measured, not to be seen
+        for part in gone:
+            part.show()
+        self._no_room_for = []
+        try:
+            if inp._height_settled and not inp.parentWidget().isHidden():
+                self._fit_composer(inp, gone)
+        finally:
+            if gone:
+                self.setUpdatesEnabled(True)
+
+    def _make_room(self, overflow, settle):
+        """A dock too low for everything: Send stays whole. What an artist can best do without
+        goes first, the chat before any button. The footer's buttons are then in the More menu."""
+        composer = self._input.parentWidget()
+        grip = composer.findChild(QtWidgets.QWidget, "DsGrip")
+        for part in (getattr(self, "_composer_hints", None), self._converse_stack, grip,
+                     getattr(self, "_inset_footer", None), self._region_cache.get("_build_context_ribbon"),
+                     self._region_cache.get("_build_rail")):
+            if overflow() <= 0:
+                return
+            if part is self._converse_stack and part.currentWidget() is not self._chat:
+                continue                    # a form the artist opened
+            if part is not None and not part.isHidden():
+                part.hide()
+                self._no_room_for.append(part)
+                settle()
+
+    def _fit_composer(self, inp, gone):
         lay = self.layout()
         # Live-found 2026-09-05: the old "relax by the room below the
         # composer" branch could never recover the artist's height, because
@@ -2312,7 +2343,7 @@ class SynapsePanel(QtWidgets.QWidget):
         composer = inp.parentWidget()
         composer.setMinimumHeight(0)
         footer = getattr(self, "_inset_footer", None)
-        before = (inp._cap, footer._cap if footer is not None else None)
+        before = (inp._cap, footer._cap if footer is not None else None, gone)
         if footer is not None:
             footer.cap_height(None)
         if inp._cap is not None:
@@ -2350,10 +2381,11 @@ class SynapsePanel(QtWidgets.QWidget):
         if footer is not None:
             _yield(footer, 0)       # the footer keeps one row itself
         _yield(inp, one_line)
+        self._make_room(lambda: composer.mapTo(self, QtCore.QPoint(0, composer.height())).y() - self.height(), _reserve)
         # Nested layouts converge over event-loop turns, not in one call: a
         # pass that moved the cap schedules one more, until the cap is stable
         # (bounded - never a loop that outlives the resize).
-        after = (inp._cap, footer._cap if footer is not None else None)
+        after = (inp._cap, footer._cap if footer is not None else None, tuple(self._no_room_for))
         if after != before and getattr(self, "_fit_rounds", 0) < 8:
             self._fit_rounds = getattr(self, "_fit_rounds", 0) + 1
             QTimer.singleShot(0, self._fit_composer_to_pane)
@@ -3115,6 +3147,8 @@ class SynapsePanel(QtWidgets.QWidget):
         Build HDA is no longer a top-level face — it lives inside Direct (⌘K too)."""
         if hasattr(self, "_converse_stack"):
             self._converse_stack.setCurrentIndex({"hda": 1, "recipes": 2}.get(view, 0))
+            if getattr(self, "_no_room_for", None):
+                self._fit_composer_to_pane()
         self._set_face("direct")   # the HDA form lives on the Direct surface
 
     # ------------------------------------------------------- tab controller
@@ -3502,7 +3536,14 @@ class SynapsePanel(QtWidgets.QWidget):
         menu.addAction("Copy conversation", self._copy_conversation)
         if getattr(self, "_status_compact", False):
             menu.addAction("Doctor", self._open_doctor)
-        if getattr(self, "_compact_chrome", False):
+        footer = getattr(self, "_inset_footer", None)
+        if footer is not None and footer.clipped():         # the dock is too low to show them all
+            for button in footer.controls:
+                act = menu.addAction(button.text(), button.click)
+                act.setEnabled(button.isEnabled())
+                act.setToolTip(button.toolTip())
+            menu.addSeparator()
+        elif getattr(self, "_compact_chrome", False):
             menu.addAction("Saved networks", self._open_saved_recipes)
             menu.addAction("Updates", self._open_notifications)
         checked, enabled, tip = self._local_only_state()
@@ -3595,14 +3636,14 @@ class SynapsePanel(QtWidgets.QWidget):
         # verbs, three different consequences — never collapsed into one button.
         if DirectToolCall is not None:
             menu.addSeparator()
-            node = getattr(self, "_last_tool_node", None)
+            node = self._node_to_cancel()
 
             # Cancel cook — state-gated exactly like Stop. An always-enabled
             # cancel with nothing to cancel is the same lie as a consent gate
             # that does not gate (R18).
             cook_act = menu.addAction(
                 "Cancel cook  —  %s" % node if node else "Cancel cook")
-            cook_act.setEnabled(bool(node) and bool(self._was_busy))
+            cook_act.setEnabled(bool(node))
             cook_act.triggered.connect(self._on_cancel_cook)
             if not node:
                 cook_act.setToolTip(
@@ -3697,8 +3738,21 @@ class SynapsePanel(QtWidgets.QWidget):
             pass
         self._set_header("done", "Not cancelled")
 
+    def _node_to_cancel(self):
+        """The node "Cancel cook" would stop, or None: a TOP cook that SYNAPSE started and that
+        Houdini says is still going, also after the answer; else the node the request is on."""
+        node = getattr(self, "_cook_node", None)
+        try:
+            import hou
+            context = hou.node(node).getPDGGraphContext() if node else None
+            if context is not None and context.cooking:
+                return node
+        except Exception:
+            pass                            # no Houdini, a deleted node, or no TOP network
+        return getattr(self, "_last_tool_node", None) if self._was_busy else None
+
     def _on_cancel_cook(self):
-        node = getattr(self, "_last_tool_node", None)
+        node = self._node_to_cancel()
         if not node:
             # Refuse rather than guess a target. Cancelling the wrong network
             # is worse than not cancelling.
@@ -5320,6 +5374,8 @@ class SynapsePanel(QtWidgets.QWidget):
                     self._last_tool_node = extract_node_path(_detail)
                 except Exception:
                     self._last_tool_node = None
+                if is_cookish_tool(name) and self._last_tool_node:
+                    self._cook_node = self._last_tool_node      # its cook can outlast the answer
         # TT-2: "warn" is a tool that ran but reported misses (cook_error,
         # parms_missed, ...). It gets the HOT_SOFT dot and no DECISION credit.
         verb = {"running": "running", "done": "ok", "warn": "warn",
