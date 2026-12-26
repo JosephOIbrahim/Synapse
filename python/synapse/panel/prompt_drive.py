@@ -105,7 +105,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
     panel._prompt_hip = _hip()
     from synapse.panel import dive_action
     words = dive_action.question(question, plan) or T.question(question, plan)
-    panel._chat.append_synapse_message(words, signed=T.SIGNED)
+    from synapse.panel import dive_words
+    panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
     if question.action == "held_edit":
         _remember(panel, question, plan)
 

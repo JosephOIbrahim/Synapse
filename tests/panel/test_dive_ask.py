@@ -263,3 +263,13 @@ def test_no_idea_does_not_set_the_name_aside():
     from types import SimpleNamespace as N
     from synapse.panel import dive_action
     assert dive_action._named_already("no idea where the rim exposure comes from", N(choose="node", options=("/s/rim", "/s/key"))) == "/s/rim"
+
+
+def test_a_card_the_model_sorted_does_not_say_no_model_request(sorted_by, monkeypatch):
+    from synapse.panel import dive_card, dive_words
+    signed, add = [], dive_card.Shelf.add
+    monkeypatch.setattr(dive_card.Shelf, "add", lambda self, view, by: (signed.append(by), add(self, view, by))[1])
+    sorted_by.picks.append({"question": "reach", "node": "CTRL", "what": "gain"})
+    sorted_by._send(LINE)
+    sorted_by._send("what drives sizex on box1")
+    assert signed == [dive_words.SORTED, dive_words.SIGNED] and "no model" not in dive_words.SORTED

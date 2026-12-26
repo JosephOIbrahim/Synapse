@@ -55,7 +55,7 @@ def test_the_answer_is_a_card_and_the_model_can_read_it(panel, monkeypatch):
     assert card.view.more.startswith("tint does it, 3 levels down inside hero_look.")
     ask, answer = panel._messages[-2:]
     assert ask == {"role": "user", "content": "where does Cd come from on OUT?"}
-    assert "/obj/geo1/hero_look/shade/paint/tint" in answer["content"] and "no model call" in answer["content"]
+    assert "/obj/geo1/hero_look/shade/paint/tint" in answer["content"] and "by the panel" in answer["content"]
     assert s.fingerprint() == before and TO_MODEL not in panel.said and not panel._dive_running
 
 
@@ -272,3 +272,17 @@ def test_without_the_switch_the_line_is_the_models(panel, monkeypatch):
     open_scene(monkeypatch, S.look_asset, ["/obj/geo1/dim"])
     assert panel._send("learn this node") is False and panel.said[-1] == TO_MODEL
     assert dive.learning() is False
+
+
+def test_a_stopped_server_leaves_the_request_in_the_prompt(panel):
+    from synapse.model_access import server_down_message
+    down = server_down_message("http://127.0.0.1:18442/v1/chat/completions", "custom")
+    panel._last_request_text, panel._last_request_files, panel._pending_context = "make it red", ["/obj/a"], []
+    panel._input.clear()
+    panel._on_error("Something else went wrong.")
+    assert panel._input.toPlainText() == ""
+    panel._on_error(down)
+    assert panel._input.toPlainText() == "make it red" and panel._pending_context == ["/obj/a"]
+    panel._input.setPlainText("typed since")
+    panel._on_error(down)
+    assert panel._input.toPlainText() == "typed since"

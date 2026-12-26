@@ -1004,6 +1004,8 @@ class ClaudeWorker(QThread):
                     if tail_note:
                         to_send = list(to_send) + [{"role": "user", "content": [
                             {"type": "text", "text": tail_note}]}]
+                    from synapse.panel.own_line import Filter as _NoteFilter, without_in as _without_note
+                    words = _NoteFilter(_stream_token)
                     try:
                         stream_t0 = _perf() if _perf is not None else None
                         try:
@@ -1012,10 +1014,14 @@ class ClaudeWorker(QThread):
                                 tools=self._tools,
                                 system=system,
                                 api_key=api_key,
-                                emit_token=_stream_token,
+                                emit_token=words.feed,
                                 should_abort=lambda: self._abort,
                             )
+                            words.settle()
+                            if isinstance(content_blocks, list):
+                                content_blocks = _without_note(content_blocks)
                         except Exception:
+                            words.settle()
                             if gate is not None:
                                 gate.settle()       # the words that did arrive
                             raise

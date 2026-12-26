@@ -4521,6 +4521,7 @@ class SynapsePanel(QtWidgets.QWidget):
             display = text
             self._last_request_text = display
             pending = list(self._pending_context)
+            self._last_request_files = pending
             if self._pending_context:
                 text = "[Context: %s]\n%s" % (", ".join(self._pending_context), text)
                 self._pending_context = []
@@ -5269,6 +5270,19 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
 
+    def _draft_back(self, msg):
+        """The message says to press Send again, so what was sent goes back in the prompt, with its
+        attachments. Something typed since stays as it is."""
+        from synapse.model_access import SEND_AGAIN
+        box, line = getattr(self, "_input", None), getattr(self, "_last_request_text", "")
+        if SEND_AGAIN not in str(msg) or box is None or not line or box.toPlainText().strip():
+            return
+        box.setPlainText(line)
+        files = getattr(self, "_last_request_files", None)
+        if files and not self._pending_context:
+            self._pending_context = list(files)
+            self._sync_attachment_button()
+
     def _on_error(self, msg):
         sender = getattr(self, "sender", lambda: None)()
         if (sender is not None and ClaudeWorker is not None and isinstance(sender, ClaudeWorker)
@@ -5308,6 +5322,7 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
+        self._draft_back(msg)
         # A start that failed before a worker existed has no new receipt.
         receipt = getattr(self, "_show_turn_end_receipt", None)
         if receipt is not None and worker is not None:

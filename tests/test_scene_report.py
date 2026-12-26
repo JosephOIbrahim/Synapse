@@ -27,7 +27,7 @@ def test_it_names_what_is_broken_and_keeps_houdini_apart_from_the_checks(tmp_pat
     assert any(r["path"].endswith("/copper/rough_tex") for r in report["checks"])
     assert not any("SYNAPSE check" in r["text"] for r in report["checks"])
     text = scene_report.chat_text(report, "/r/shot.html")
-    assert text.startswith("**Houdini reports errors on 1 node; SYNAPSE's shader checks found ")
+    assert text.startswith("**Houdini reports errors on 1 node; SYNAPSE's own checks found ")
     assert "every level" in text and "`/r/shot.html`" in text
 
 

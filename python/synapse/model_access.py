@@ -78,6 +78,10 @@ def _host_port(endpoint):
     return "%s:%d" % (host, p.port or (443 if p.scheme == "https" else 80))
 
 
+#: How a message ends that leaves the next step to the Send button. The panel then puts the request back.
+SEND_AGAIN = "then press Send again."
+
+
 def server_down_message(endpoint, provider=None):
     """Plain words for a model service that refused or never answered the
     connection. The address comes from the checked endpoint, never from the
@@ -86,9 +90,9 @@ def server_down_message(endpoint, provider=None):
     if is_loopback(endpoint):
         start = "Start Ollama" if provider == "ollama" else "Start your local model server"
         return ("The local model server at %s isn't running or isn't reachable. "
-                "%s, then press Send again." % (where, start))
+                "%s, %s" % (where, start, SEND_AGAIN))
     return ("The model server at %s isn't reachable. Check that it is running and that "
-            "the address in Connect models is right, then press Send again." % where)
+            "the address in Connect models is right, %s" % (where, SEND_AGAIN))
 
 
 class ModelServerUnreachable(ModelRequestFailed):

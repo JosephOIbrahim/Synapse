@@ -128,7 +128,7 @@ def test_a_typed_line_gives_a_card(panel, tmp_path, monkeypatch, line, selected,
     st.scene.reset_counts()
     assert panel._send(line) is True
     assert _cards(panel)[-1].view.headline == says
-    assert "no model call" in panel._messages[-1]["content"]
+    assert "by the panel" in panel._messages[-1]["content"]
     assert st.scene.fingerprint() == before and not st.scene.cooks
     if selected == ["/obj/ml/cloud"] and "scene" not in line:
         assert "cloud uses no model file. The only node in the scene that does is /obj/ml/wrinkles." in _cards(panel)[-1].view.more

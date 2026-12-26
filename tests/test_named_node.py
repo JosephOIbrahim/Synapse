@@ -34,6 +34,9 @@ class Node:
     def path(self):
         return self._path
 
+    def name(self):
+        return self._path.rsplit("/", 1)[1]
+
     def type(self):
         return SimpleNamespace(nameWithCategory=lambda: self._kind, name=lambda: self._kind.split("/")[1])
 
@@ -424,6 +427,18 @@ NOTHING = "Check: /stage/four is in the scene, and this request changed nothing 
 ])
 def test_only_nodes_that_are_there_are_named(scene, request_, found):
     assert named_node.in_scene(request_, "/stage") == found
+
+
+def test_a_node_named_by_word_is_found_below_the_open_network(scene, monkeypatch):
+    """"I do not see a tint node" (5.113, Joe's PC), with two of them a level down."""
+    from synapse.panel import prompt_world
+    for path in ("/obj/g/tint", "/obj/h/tint"):
+        scene[path] = Node(path, "Sop/color")
+    monkeypatch.setattr(prompt_world, "_nodes", lambda _hou: (list(scene.values()), True, False))
+    both = [("/obj/g/tint", "color"), ("/obj/h/tint", "color")]
+    assert named_node.in_scene("Change the tint node: set its Color to 0 0 1", "/obj") == both
+    assert named_node.in_scene("Change the tint node: set its Color to 0 0 1", "/obj/g") == both[:1]
+    assert named_node.in_scene("Change the stain node: set its Color to 0 0 1", "/obj") == []
 
 
 def test_the_line_ends_the_scene_block(scene, monkeypatch):

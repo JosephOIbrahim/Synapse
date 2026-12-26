@@ -24,7 +24,7 @@ import time
 from collections import deque
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from synapse.server import deep_path, find_words, locked_hda, shader_read
+from synapse.server import deep_path, find_words, locked_hda, lost_files, shader_read
 
 _log = logging.getLogger(__name__)
 
@@ -150,11 +150,15 @@ class Look:
         if self._seen is not None:
             self._seen(node, False, waiting)
         self._match(node)
-        if issues["warnings"] or issues["errors"]:
-            self.houdini += 1
+        told = bool(issues["warnings"] or issues["errors"])
+        lost = None if issues["errors"] else lost_files.fact(node, self._disk, self._hou)
+        if lost:
+            issues = dict(issues, warnings=[shader_read.CHECK + lost, *issues["warnings"]])
+        self.houdini += told
+        self.checked += bool(lost) and not told         # one node, one problem
+        if told or lost:
             self._report(node, issues)
-            return True
-        return False
+        return bool(told or lost)
 
     def _match(self, node: Any) -> None:
         if not self.find:
@@ -339,7 +343,7 @@ class Look:
         lines.append("Houdini reports a problem on %s." % (
             "%d of them" % self.houdini if self.houdini else "none of them"))
         if self.checked:
-            lines.append("SYNAPSE's own shader checks found %d." % self.checked)
+            lines.append("SYNAPSE's own checks found %d." % self.checked)
         if not self.houdini and not self.checked:
             lines.append("That does not show the values or the look are right.")
             if self.materials and not (missed or self.unjudged or self._disk.unchecked):
@@ -347,7 +351,7 @@ class Look:
         if self.uncooked:
             lines.append("%d have not cooked, so a problem there may not show yet." % self.uncooked)
         if self._disk.unchecked:
-            lines.append("%d texture paths were not checked on disk." % self._disk.unchecked)
+            lines.append("%d file paths were not checked on disk." % self._disk.unchecked)
         if self.quiet_inside:
             lines.append("%d nodes inside locked assets have errors the assets do not report, first %s."
                          % (self.quiet_inside, self.quiet_error))

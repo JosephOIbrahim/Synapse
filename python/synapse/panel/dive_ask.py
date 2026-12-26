@@ -175,10 +175,10 @@ def _done(panel, line, world, scene, answer, took) -> None:
                 panel._pending_context = added
                 panel._sync_attachment_button()
         elif found.asks:
-            dive_action.show(panel, Question(found.action, dict(found.values), found.asks, found.options, found.left, line))
+            dive_action.show(panel, Question(found.action, {**found.values, "sorted": True}, found.asks, found.options, found.left, line))
         else:
             panel._hide_turn_receipt()
-            dive_action.run(panel, found.action, dict(found.values), line)
+            dive_action.run(panel, found.action, {**found.values, "sorted": True}, line)
     finally:
         panel._line_shown = None
 

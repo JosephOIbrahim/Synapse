@@ -38,9 +38,9 @@ except ImportError:  # loaded by file path, outside the package (tests do)
     from synapse.server import locked_hda as _locked_hda
 
 try:
-    from . import deep_look as _deep_look, deep_path as _deep_path, shader_read as _shader_read
+    from . import deep_look as _deep_look, deep_path as _deep_path, lost_files as _lost_files, shader_read as _shader_read
 except ImportError:  # loaded by file path, outside the package (tests do)
-    from synapse.server import deep_look as _deep_look, deep_path as _deep_path, shader_read as _shader_read
+    from synapse.server import deep_look as _deep_look, deep_path as _deep_path, lost_files as _lost_files, shader_read as _shader_read
 
 
 # C1-F10: a hard ceiling on input-graph traversal depth. The depth argument is
@@ -1147,6 +1147,10 @@ def inspect_node_detail(
         info["editable"] = not _locked_hda._inside_locked(node)
     info["connections"] = _connections(node)
     info["issues"] = _node_issues(node)
+    if not info["issues"]["errors"]:
+        lost = _lost_files.fact(node, _shader_read.Disk(), hou)
+        if lost:
+            info["issues"]["warnings"].insert(0, _shader_read.CHECK + lost)
     try:
         _shader_facts(node, info)
     except Exception as exc:  # noqa: BLE001 -- the node's own reading still stands

@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, commands, dive, evidence, loose, saved, seen, simulation, subnet, words
+from . import cache_check, commands, dive, dive_plain, evidence, loose, saved, seen, simulation, subnet, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1063,7 +1063,10 @@ def read(line: str, world: World) -> Reading:
         return _pass("two jobs in one line")
     if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
         return _pass("it asks for more than that shows")
-    if (got.action is None or got.action in _SETUPS) and _edits_a_parameter(words.norm(line).lower()):
+    named = _nodes_named(line, world) if got.action in _SETUPS else ()
+    if got.action == "material" and names_a_node(line, world):
+        return _pass("it names a node, and a setup would leave that node as it is")
+    if (got.action is None or got.action in _SETUPS) and _edits_a_parameter(_as_paths(words.norm(line), named).lower()):
         return _pass("it sets a parameter on a node it names")
     several = tuple(dict.fromkeys(re.findall(r"(?<![\w/])/obj/[\w./-]*\w", line or ""))) if got.action == "sop_import" else ()
     if len(several) > 1 and got.route == ASK:
@@ -1074,6 +1077,38 @@ def read(line: str, world: World) -> Reading:
     if got.action in _NEEDS_AN_ORDER and not commands.match(line) and _no_order(words.norm(line).lower()):
         return _pass("nobody asked for it")
     return got
+
+
+#: "The tint node", also when the scene has none: a setup is about a prim, so it can't be meant.
+_A_NODE_SAID = re.compile(r"\b(?!(?:materials?|shaders?|mtlx|materialx|new|a|an|the|this|that|one|more|light|camera)\b)[a-z_]\w* (?:node|sop|lop)\b", re.I)
+
+
+def _nodes_named(line: str, world: World) -> tuple[str, ...]:
+    """The words of the line that name a node of the scene, and no prim. "The table" is the prim /set/table,
+    whatever node made it, unless the line says "the table node"."""
+    prims = {part.lower() for k in world.things if k.kind == PRIM for part in k.path.split("/") if part}
+    prims |= {part.rstrip("0123456789_") for part in prims}
+    names = {k.path.rpartition("/")[2].lower() for k in world.things if k.kind == NODE}
+    out = []
+    for found in re.finditer(r"(?<![\w/.$])[A-Za-z_]\w*(?![\w/])", line):
+        word = found.group().lower()
+        if word not in names or word in words.COLORS or dive_plain.never_a_name(word) and not re.match(r"\s+(?:node|sop|lop)\b", line[found.end():]):
+            continue
+        if word not in prims or re.match(r"\s+(?:node|sop|lop)\b", line[found.end():]):
+            out.append(found.group())
+    return tuple(dict.fromkeys(out))
+
+
+def names_a_node(line: str, world: World) -> bool:
+    """Whether the line is about a node of the network, which a new material would leave as it is."""
+    return bool(_nodes_named(line, world) or _A_NODE_SAID.search(line))
+
+
+def _as_paths(line: str, named: tuple[str, ...]) -> str:
+    """The line with each named node written as a path, which the checks for an edit know."""
+    for name in named:
+        line = re.sub(r"(?<![\w/.$])(?:the )?%s(?: (?:node|sop|lop)\b)?(?![\w/])" % re.escape(name), "/obj/" + name, line, flags=re.I)
+    return line
 
 
 #: "looks like it needs a light rig" is an impression, although "it needs a light rig" asks for one.

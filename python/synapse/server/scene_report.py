@@ -128,8 +128,8 @@ def limits(report: Dict[str, Any]) -> List[str]:
         out.append("%s not cooked, so a problem there may not show yet."
                    % _n(unread["uncooked"], "node has", "nodes have"))
     if unread["textures"]:
-        out.append("%s not looked for on disk." % _n(unread["textures"], "texture file was",
-                                                       "texture files were"))
+        out.append("%s not looked for on disk." % _n(unread["textures"], "file was",
+                                                       "files were"))
     if unread["quiet_inside_assets"]:
         out.append("%s inside locked assets that the assets themselves do not report."
                    % _n(unread["quiet_inside_assets"], "node has an error", "nodes have errors"))
@@ -156,7 +156,7 @@ def headline(report: Dict[str, Any]) -> str:
         parts.append(("warnings on %s" if errors else "Houdini reports warnings on %s")
                      % _n(warnings, "node"))
     if checks:
-        parts.append("SYNAPSE's shader checks found %s" % _n(checks, "problem"))
+        parts.append("SYNAPSE's own checks found %s" % _n(checks, "problem"))
     return "; ".join(parts) + "."
 
 
@@ -234,7 +234,7 @@ def as_html(report: Dict[str, Any]) -> str:
            "<p class='quiet'>%s</p>" % "<br>".join(esc(line) for line in _facts(scene)),
            "<p class='lead'><strong>%s</strong> %s</p>" % (esc(headline(report)), esc(scope(report)))]
     for title, rows in (("What Houdini reports", report["houdini"]),
-                        ("What SYNAPSE's shader checks found", report["checks"])):
+                        ("What SYNAPSE's own checks found", report["checks"])):
         if not rows:
             continue
         out.append("<h2>%s</h2><ol>" % esc(title))

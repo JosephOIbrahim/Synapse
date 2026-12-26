@@ -55,3 +55,21 @@ def test_a_server_that_only_refuses_passes_no_mark():
         raise OSError("HTTP 400")
     got = R.run({"scenes": [SCENE]}, refuse)
     assert got["no_answer"] and not any(got["marks"].values())
+
+
+def test_every_mark_is_listed_and_the_counts_are_checked():
+    right = {"question": "reach", "node": "CTRL", "what": "gain"}
+    lines = [dict(SCENE["lines"][0]) for _ in range(20)]
+    good = R.run({"scenes": [{**SCENE, "lines": lines}]}, lambda _l: right, lambda _a: 0.1)
+    assert set(good["marks"]) == {*R.MARKS, *R.COUNTS} and all(good["marks"].values())
+    assert good["counted"] == {"more_right": 20, "more_wrong": 0, "others_taken": 0}
+    fewer = R.run({"scenes": [{**SCENE, "lines": lines[1:]}]}, lambda _l: right)
+    assert fewer["marks"]["more_right"] is False
+    wrong = R.run({"scenes": [{**SCENE, "lines": lines[:4]}]}, lambda _l: {**right, "question": "why"})
+    assert wrong["counted"]["more_wrong"] == 4 and wrong["marks"]["more_wrong"] is False
+    other = R.run({"scenes": [{**SCENE, "lines": [{**SCENE["lines"][0], "question": "none"}]}]}, lambda _l: right)
+    assert other["counted"]["others_taken"] == 1 and other["marks"]["others_taken"] is False
+
+
+def test_the_marks_are_the_ones_set_before_the_run():
+    assert R.MARKS == {"half": 0.8, "most": 1.5, "all": 2.75, "next_chat": 0.3} and R.COUNTS == {"more_right": 20, "more_wrong": 3, "others_taken": 0}

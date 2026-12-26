@@ -392,7 +392,7 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         # "Nothing was changed" beside an asterisk in the title bar would read as a lie.
         foot = view.foot.replace(W.UNTOUCHED, "the scene was marked as unsaved") if MARKED in reply.note or MARKED_COOK in reply.note else view.foot
         view = replace(view, more=" ".join(p for p in (view.more, reply.note) if p), foot=foot)
-    _card(panel, view, line, messages)
+    _card(panel, view, line, messages, W.signed(values))
 
 
 #: The line sets a name apart: "not the key", "besides fill", "the key is fine, the other one".
@@ -409,9 +409,9 @@ def _named_already(line: str, reply) -> str:
     return fits[0] if len(fits) == 1 else ""
 
 
-def _card(panel, view, line, messages) -> None:
+def _card(panel, view, line, messages, signed=W.SIGNED) -> None:
     from synapse.panel.dive_card import shelf
-    shelf(panel._chat).add(view, W.SIGNED)
+    shelf(panel._chat).add(view, signed)
     if getattr(panel, "_messages", None) is messages:           # not after another scene was opened
         panel._spatial_remember("%s\n\n%s" % (W.text(view), W.NOTE), ask=line)
 

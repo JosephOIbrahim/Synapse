@@ -15,11 +15,17 @@ from synapse.dive import facts as F
 
 UNTOUCHED = "nothing was changed"
 SIGNED = "SYNAPSE · no model request"
-NOTE = "(Read from the open scene by the panel, with no model call. Later edits are not in it.)"
+SORTED = "SYNAPSE · sorted by your local model, answered from the scene"
+NOTE = "(Read from the open scene by the panel. Later edits are not in it.)"
 MOST_ROWS = 14
 #: Lines under one heading. A node with thousands of readers would otherwise freeze the panel
 #: drawing them, and fill the model's history with their names.
 MOST_ITEMS = 50
+
+
+def signed(values: dict) -> str:
+    """Who answered. A question the local model sorted did take a model request."""
+    return SORTED if values.get("sorted") else SIGNED
 
 
 @dataclass(frozen=True)

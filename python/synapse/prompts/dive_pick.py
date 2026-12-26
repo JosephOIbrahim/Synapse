@@ -110,11 +110,28 @@ def _nodes(said: str, line: str, world: World) -> tuple[str, ...]:
     return dive.named(bare, world)[0] or tuple(p for _a, _b, fits in dive_plain.nodes_in("the %s node" % bare, world) for p in fits)
 
 
+#: After a node's name nobody says these. "Half the points" and "half of it" name no node.
+_NOT_AFTER_A_NAME = re.compile(r"\s+(?:the|a|an|of|my|our|this|that|these|those|its|as)\b", re.I)
+
+
+def _by_name_alone(line: str, world: World) -> tuple[str, ...]:
+    """The nodes a plain word names with nothing beside it that says "node": "if half vanished"."""
+    names: dict = {}
+    for k in world.things:
+        if k.kind == NODE:
+            names.setdefault(k.path.rpartition("/")[2].lower(), []).append(k.path)
+    here = set().union(*(world.panes.get(p, frozenset()) | {dive_plain.spelled(c) for c in world.carries.get(p, ())} for p in world.selection))
+    said = [m.group().lower() for m in re.finditer(r"(?<![\w/])[A-Za-z_]\w*(?![\w/])", line) if not _NOT_AFTER_A_NAME.match(line[m.end():])]
+    return tuple(dict.fromkeys(p for word in said if word not in here and not dive_plain.never_a_name(word) and not dive._value(word) for p in names.get(word, ())))
+
+
 def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     """The model's pick, as far as the line and the scene bear it out. None: for the chat."""
     if not isinstance(answer, dict) or not isinstance(answer.get("question"), str) or answer["question"] not in PICKS:
         return None
     action = PICKS[answer["question"]]
+    if action == dive.REACH and dive_plain.asks_a_measure(line):
+        return None
     at, what = _copied(answer.get("node"), line), _copied(answer.get("what"), line)
     if at is None or what is None:
         return None                                 # it made a name up, so the pick isn't trusted either
@@ -126,6 +143,17 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
         return None                                 # "pyrosolver1", which isn't here: the selected node isn't meant
     if not at and any(not set(paths) & set(world.selection) for _a, _b, paths in dive_plain.nodes_in(line, world)):
         return None                                 # the line names another node than the selected one
+    met = dive_plain.nodes_in(line, world)
+    about = dive_plain.part_of(line, met)
+    if met and not about:
+        return None                                 # "the lift node inside rig_a", and no lift is known
+    if fits and any(set(fits) & set(paths) for _a, _b, paths in met):
+        meant = tuple(dict.fromkeys(p for _a, _b, paths in about for p in paths))
+        fits = tuple(p for p in fits if p in meant) or meant    # the lift in there, also when it picked where the lift is
+    if not at and not met:
+        alone = _by_name_alone(line, world)
+        if alone and not set(alone) & set(world.selection):
+            fits = alone                            # a node that is named wins over the selected one
     if at and what and (what.lower() in at.lower() or at.lower() in what.lower()):
         what = ""                                   # one word can't be both
     if action == dive.MODEL:

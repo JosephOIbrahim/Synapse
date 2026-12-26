@@ -233,9 +233,18 @@ _WANTS_WORK = re.compile(r"\bmake it \S+$|\b(?:but|and|so) i want (?:it|them|tha
                          r"^(?:please )?back up\b|\bwhat (?:vex|code|(?:would|could|should) be a good)\b|\bwhat to (?:write|call|name|type)\b")
 
 
+#: "How far does lift move things up": a distance, not what depends on it.
+_A_MEASURE = re.compile(r"\bhow far (?:does|do|did|will|would|is|are)\b.*\b(?:mov\w+|shift\w*|lift\w*|rais\w+|lower\w*|push\w*|pull\w*|slid\w+|offset\w*|travel\w*|"
+                        r"rotat\w+|turn\w*|bend\w*|extrud\w+|spread\w*|stretch\w*|up|down|apart|away|off)\b", re.I)
+
+
+def asks_a_measure(line: str) -> bool:
+    return bool(_A_MEASURE.search(line))
+
+
 def _asked(text: str) -> str:
     """The question a line with its names marked asks, "" for none of them."""
-    if _ruled_out(text) or _WANTS_WORK.search(text):
+    if _ruled_out(text) or _WANTS_WORK.search(text) or _A_MEASURE.search(text):
         return ""
     text = _INFORM.sub("", text)
     null = bool(_NULL.search(text))
@@ -299,6 +308,11 @@ _WORLDLY = frozenset("""color colour colors colours light lights noise material 
     wind force file image texture mesh points particles ground wall floor car""".split())
 
 
+def never_a_name(word: str) -> bool:
+    """A word that means a node only with "node" after it."""
+    return word.lower() in _SMALL or word.lower() in _WORLDLY
+
+
 def _tokens(line: str) -> list[tuple[int, int, str]]:
     return [(m.start(), m.end(), m.group().strip("\"'.,?!:;()")) for m in re.finditer(r"[^\s,?!;()\"]+", line)]
 
@@ -360,6 +374,31 @@ def nodes_in(line: str, world: World) -> list[tuple[int, int, tuple[str, ...]]]:
                 taken = last
                 break
     return found
+
+
+_KIND = r"(?:node|sop|lop|dop|vop|null|wrangle|light|subnet|asset|hda|switch|merge|solver)"
+_HELD_IN = re.compile(r"\b([A-Za-z_]\w*)(?P<kind> %s)?(?: (?:that's|thats|that is|which is|sitting|living|down))? (?:inside|within|in|under)(?: of)? (?:the |my )?$" % _KIND, re.I)
+
+
+def part_of(line: str, nodes: list) -> list:
+    """The nodes named, less those that only say where another is: "the lift node inside rig_a" is
+    about lift. [] when that other node isn't known, so nobody answers about rig_a in its place."""
+    left, dropped = [], False
+    for start, end, paths in nodes:
+        held = _HELD_IN.search(line[:start])
+        if held is None:
+            left.append((start, end, paths))
+            continue
+        inner = next((n for n, (a, b, _p) in enumerate(left) if a <= held.start(1) < b), None)
+        if inner is not None:
+            a, b, fits = left[inner]
+            below = tuple(p for p in fits if any(p.startswith(home + "/") for home in paths))
+            left[inner] = (a, b, below or fits)
+        elif held["kind"] or re.search(r"[\d_]", held.group(1)):
+            dropped = True
+        else:
+            left.append((start, end, paths))        # "anything in rig_a", "the color in rig_a"
+    return [] if dropped else left
 
 
 _AXIS = re.compile(r"[xyzwrgba]\Z")
@@ -522,7 +561,9 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
     if not hears(line):
         return None
     named = nodes_in(line, world)
-    nodes = _asked_about(line, named)
+    nodes = _asked_about(line, part_of(line, named))
+    if named and not nodes:
+        return None                                 # "the lift node inside rig_a", and no lift is known
     if named and len(world.selection) == 1 and _THIS_ONE.search(line):
         nodes = []                                  # "Base Color on this shader and the kettle doesn't change"
     fits = nodes[0][2] if nodes else ()

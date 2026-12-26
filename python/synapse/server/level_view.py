@@ -316,7 +316,7 @@ def _sentences(look: deep_look.Look, skipped: List[str],
     if look.uncooked:
         doubt.append("%d have not cooked, so a problem there may not show yet." % look.uncooked)
     if look._disk.unchecked:
-        doubt.append("%d texture paths were not checked on disk." % look._disk.unchecked)
+        doubt.append("%d file paths were not checked on disk." % look._disk.unchecked)
     if look.repairable:
         more.append("One safe fix exists for %s. Offer it; only if asked, call houdini_set_parm "
                     "with that node and repair: true." % look.repairable[0])

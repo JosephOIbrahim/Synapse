@@ -306,7 +306,8 @@ def neutral_endings(messages):
     ``ENDED_TEXT``, and no reply carries its model's name. The worker applies this to every request, last, whatever
     the provider or window. The same list when there is none; the replacement
     depends only on the stored block, so it is the same on every request."""
-    sent = [_neutral_message(m) for m in messages]
+    from synapse.panel.own_line import for_the_model
+    sent = [_neutral_message(m) for m in for_the_model(messages)]
     return messages if all(new is old for new, old in zip(sent, messages)) else sent
 
 

@@ -32,6 +32,8 @@ from synapse.scene_recipes.names import NODE, Known  # noqa: E402
 KINDS = {**dive_pick.PICKS, "none": ""}
 #: What was agreed before the run, in seconds: half of the sorted lines, 95 of 100, all of them, and the next chat's first word.
 MARKS = {"half": 0.8, "most": 1.5, "all": 2.75, "next_chat": 0.3}
+#: Of the questions: at least so many more right. Of all lines: at most so many more wrong. Of the others: at most so many newly taken.
+COUNTS = {"more_right": 20, "more_wrong": 3, "others_taken": 0}
 
 
 def world_of(scene: dict) -> World:
@@ -144,6 +146,11 @@ def run(data: dict, ask, next_chat=None, ordinary=()) -> dict:
     waits, more = report["sorted_lines"], report.get("next_chat", {}).get("added")
     report["marks"] = {"half": waits.get("half", 0) <= MARKS["half"], "most": waits.get("most", 0) <= MARKS["most"], "all": waits.get("longest", 0) <= MARKS["all"],
                        **({"next_chat": more <= MARKS["next_chat"]} if more is not None else {})}
+    taken = [sum(v for (kind, got), v in side.items() if kind == "other" and got != "CHAT") for side in (off, on)]
+    wrong = [sum(v for (_kind, got), v in side.items() if got == "WRONG") for side in (off, on)]
+    report["counted"] = {"more_right": on["question", "RIGHT"] - off["question", "RIGHT"], "more_wrong": wrong[1] - wrong[0], "others_taken": taken[1] - taken[0]}
+    report["marks"].update({"more_right": report["counted"]["more_right"] >= COUNTS["more_right"], "more_wrong": report["counted"]["more_wrong"] <= COUNTS["more_wrong"],
+                            "others_taken": report["counted"]["others_taken"] <= COUNTS["others_taken"]})
     if len(plain) <= 2 * sum(late.values()):        # no line was sorted, or the server left half of them without an answer
         report["marks"] = dict.fromkeys(report["marks"], False)
     return report

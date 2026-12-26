@@ -268,14 +268,12 @@ def _look(fn, seconds=None):
 
 def in_scene(request, network=""):
     """``[(path, type)]`` for the nodes the request names that are in the scene: full paths, and
-    "the four node" where the open network has one. At most three; [] when the look fails."""
+    "the four node" in the open network, else anywhere an artist can edit. At most three; [] when the look fails."""
     text = _CONTEXT.sub("", request or "")
-    named = [m.group("path") for m in re.finditer(_REF, text)]
-    if network.startswith("/"):
-        words = [m.group("after") or m.group("name") for m in re.finditer(_BARE, _ANY_PATH.sub(" ", text), re.I)]
-        named += ["%s/%s" % (network.rstrip("/"), w) for w in words if w.lower() not in _NOT_A_NAME]
-    named = list(dict.fromkeys(named))[:_NAMED_LOOKED_UP]
-    if not named:
+    named = list(dict.fromkeys(m.group("path") for m in re.finditer(_REF, text)))[:_NAMED_LOOKED_UP]
+    words = [m.group("after") or m.group("name") for m in re.finditer(_BARE, _ANY_PATH.sub(" ", text), re.I)]
+    words = [w for w in dict.fromkeys(words) if w.lower() not in _NOT_A_NAME][:_NAMED_LOOKED_UP - len(named)]
+    if not named and not words:
         return []
 
     def look(hou):
@@ -284,6 +282,18 @@ def in_scene(request, network=""):
             node = _node_at(hou, path)
             if node is not None and node.path() != network:
                 found.setdefault(node.path(), node.type().name())
+        elsewhere = []
+        for word in words:
+            node = _node_at(hou, "%s/%s" % (network.rstrip("/"), word)) if network.startswith("/") else None
+            if node is not None:
+                found.setdefault(node.path(), node.type().name())
+            else:
+                elsewhere.append(word)
+        if elsewhere:           # "I do not see a tint node", with two of them a level down
+            from synapse.panel.prompt_world import _nodes
+            for node in _nodes(hou)[0]:
+                if node.name() in elsewhere:
+                    found.setdefault(node.path(), node.type().name())
         return list(found.items())[:_NAMED_SHOWN]
     try:
         return _look(look, _NAMED_SECONDS)

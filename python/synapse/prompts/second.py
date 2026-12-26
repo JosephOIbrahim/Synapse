@@ -143,7 +143,7 @@ def reading(answer: Any, line: str, world: World, first: "reader.Reading | None"
     if first is not None and first.action and first.action != job:
         return None                                 # the rules placed it, so their job stands
     if (job == "repair_shader" and not world.faults or job.startswith("cache") and not world.caches
-            or job in reader._FILL and not world.recipes):
+            or job in reader._FILL and not world.recipes or job == "material" and reader.names_a_node(line, world)):
         return None
     text = Text(line)
     text.asked = reader._parts(text)[0].strip() and reader._parts(text)[0] or text.low
