@@ -1483,6 +1483,59 @@ def shipped_inside(hou, kit):
             "and hou.parm with a path that starts at /obj or /stage", None)
 
 
+@check("R05-off-entry", "nothing of an Object Merge entry that is off comes out (whether it is listed is allowed for)")
+@careful
+def off_entry(hou, kit):
+    one, two = kit.geo(), kit.geo()
+    sources = [kit.node(net, "box") for net in (one, two)]
+    take = kit.node(kit.geo(), "object_merge", numobj=2, objpath1=sources[0].path(), objpath2=sources[1].path())
+    both = len(cooked(take).geometry().points())
+    take.parm("enable1").set(0)
+    left = len(cooked(take).geometry().points())
+    listed = "objpath1" in [p.name() for p in sources[0].parmsReferencingThis()]
+    return {"points with both": both, "with one off": left, "the off entry is listed": listed}, left * 2 == both
+
+
+@check("R06-dependents-own", "dependents(False) of an object leaves out what depends on the nodes inside it")
+@careful
+def dependents_own(hou, kit):
+    home, other = kit.geo(), kit.geo()
+    take = kit.node(other, "object_merge", objpath1=kit.node(home, "box").path())
+    own, whole = ([n.path() for n in home.dependents(deep)] for deep in (False, True))
+    return {"False": own, "True": whole}, take.path() not in own
+
+
+@check("W26-frame-only", "reading $F > 20 on a switch cooks nothing")
+@careful
+def frame_only(hou, kit):
+    net = kit.geo()
+    inputs = [kit.node(net, "box"), kit.node(net, "sphere")]
+    pick = kit.node(net, "switch", *inputs)
+    pick.parm("input").setExpression("$F > 20")
+    before = [n.cookCount() for n in (*inputs, pick)]
+    value = pick.parm("input").eval()
+    after = [n.cookCount() for n in (*inputs, pick)]
+    return {"value": value, "cooks before": before, "after": after}, before == after
+
+
+@check("W27-null-control", "a null object moves its children and shows nothing itself")
+@careful
+def null_control(hou, kit):
+    null = kit.node(hou.node("/obj"), "null")
+    child = kit.geo()
+    child.setInput(0, null)
+    null.parm("tx").set(2.0)
+    return ({"what the null displays": null.displayNode() and null.displayNode().path(),
+             "the child's place": child.worldTransform().extractTranslates()[0]},
+            abs(child.worldTransform().extractTranslates()[0] - 2.0) < 1e-6)
+
+
+@check("W28-added-slider", "which added sliders a new geometry object has (a renderer may use those)")
+@careful
+def added_slider(hou, kit):
+    return [p.name() for p in kit.geo().parms() if p.isSpare()][:40], True
+
+
 def wrote(kit, node, path):
     """Whether cooking the node makes the file."""
     if os.path.exists(path):

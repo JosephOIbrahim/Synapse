@@ -54,6 +54,8 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [R02-relative-ch] a relative path in chf() starts at the node that holds the wrangle's text, and in hou.pwd().parm() at the node itself | scene_code.absolute | a wrangle with chf("../../ctrl/tx") in another object, compare the values
 - [R03-all-parms] reading every parameter of 5,000 real nodes fits in 6 seconds; if not, the answer is partly shown and names what was not read | scene_code.read_all | time reach on a big scene, with and without wrangles
 - [R04-shipped-inside] a locked asset that came with Houdini reads nothing of the artist's by a fixed path inside, so its inside is read only when the question starts there or a link leads in | scene_code.read_all | list the code inside shipped assets that holds an absolute path
+- [R05-off-entry] parmsReferencingThis() may or may not list an Object Merge entry that is off, and nothing of an entry that is off comes out; for other nodes with enable# it is only said that it may not be used | reach._entry_off, why_graph.setting_gate | two entries, the first off: ask who names each, count the points
+- [R06-dependents-own] dependents(False) leaves out what depends on the nodes inside; if it doesn't, a node brought in from inside an object is said to depend on the object too | reach._next | an object with a null that another object merges in: ask the object
 
 ## Why a change doesn't show (dive/why)
 - [W01-bypass-first] a bypassed SOP or LOP passes on input 1 only, unchanged | why bypass | merge of box and sphere, bypass it: point count; same with two lights on a stage
@@ -81,6 +83,9 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W23-assign-prims] lastModifiedPrims() of an Assign Material names the primitives it put a binding on; it is only asked when what comes in can't be read, and without it the answer says where it comes in could not be followed | why material | assign to two objects, print the list
 - [W24-render-purpose] a render uses the "full" binding of an object, and the one without a purpose when there is no full one | why material | bind one material plain and one for full, render
 - [W25-flag-moves] a null, a merge and an output hand a change on, so the end of such a branch shows it when the display flag is put there | why flag, "to see it" | put the flag there and look
+- [W26-frame-only] reading a setting whose expression holds only numbers, the frame and simple functions cooks nothing | walk.works_alone, chosen_input, why_usd._typed | $F > 20 on a switch: cookCount() of its inputs before and after eval()
+- [W27-null-control] a null object shows nothing itself: its transform goes only to its children and to what names it, its sliders to what reads them | why_readers | parent a box to a null, move the null, read both world transforms
+- [W28-added-slider] a slider added to an object does nothing unless something reads it. A renderer's own settings are added sliders too, so the answer stays unproven | why._nobody_reads; isSpare() is P02 | list the spare parameters of a new geometry object
 
 ## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1
