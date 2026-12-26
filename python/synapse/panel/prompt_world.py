@@ -107,6 +107,28 @@ def _saved() -> dict:
     return out
 
 
+def _holds(hou, line: str, selection) -> tuple:
+    """For a "why" line that names a thing and no node: the selected nodes that have such a setting,
+    and those that are that thing by name or type."""
+    from synapse.prompts import dive
+    got = dive.form(line) if selection else None
+    if got is None or not got.loose:
+        return (), ()
+    from synapse.server import dive_read
+    thing = re.sub(r"^(?:this|that|these|those|the|a) ", "", got.what, flags=re.I)
+    holds, called = [], []
+    for path in selection:
+        try:
+            node = hou.node(path)
+            if dive_read.settings(node, thing):
+                holds.append(path)
+            if thing.lower() in (node.name().lower(), node.type().name().lower()):
+                called.append(path)
+        except Exception:  # noqa: BLE001 -- the line then goes to the model
+            logger.debug("settings not read on %s", path, exc_info=True)
+    return tuple(holds), tuple(called)
+
+
 def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=None) -> World:
     """Every part is read on its own. A part that can't be read leaves ``read`` False,
     and then no setup starts without a question."""
@@ -152,4 +174,4 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
         tuple(p.path for p in prims if p.type == "Camera"),
         tuple(p.path for p in prims if p.type.endswith("Light")), bound,
         any(p.type in ("RenderSettings", "KarmaRenderSettings") for p in prims),
-        caches, running, faults, whole, recipes, saved, models, news)
+        caches, running, faults, whole, recipes, saved, models, news, *_holds(hou, line, selection))

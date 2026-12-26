@@ -26,6 +26,9 @@ class World:
     saved: Mapping[str, tuple[str, int]] = field(default_factory=dict)     # saved network -> (id, newest version)
     models: Mapping[str, tuple[str, str]] = field(default_factory=dict)    # name shown -> (provider, id)
     cache_news: bool = False                    # one is writing, or ended and nobody was told
+    #: Selected nodes that have the setting a "why" line names, and those called what it names.
+    holds: tuple[str, ...] = ()
+    called: tuple[str, ...] = ()
 
     @property
     def on_stage(self) -> bool:

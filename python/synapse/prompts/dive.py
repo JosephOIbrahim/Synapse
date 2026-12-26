@@ -39,6 +39,7 @@ class Form:
     mode: str = ""                 # learn: "xray" or "learn"
     sure: bool = True              # the wording can only mean this, so an unknown name is asked about
     slider: bool = False           # "this slider": one setting of the node, not all of it
+    loose: bool = False            # a thing was named and no node: it has to be in the scene
 
 
 @dataclass(frozen=True)
@@ -365,7 +366,9 @@ def _why(text: str) -> Form | None:
         if what and not pointed and set(words) & _NOT_SETTINGS:
             continue
         nothing = not at and not what
-        return Form(WHY, "" if what.lower() in ("settings", "setting", "value", "values", "slider") else what, at, sure=nothing or bool(what))
+        what = "" if what.lower() in ("settings", "setting", "value", "values", "slider") else what
+        in_prose = bool(got.get("at_the"))         # "on the table": a name only if a node has it
+        return Form(WHY, what, at, sure=nothing or bool(what) and not in_prose, loose=bool(what) and not pointed)
     return None
 
 
@@ -447,6 +450,18 @@ def _values(got: Form) -> dict:
 
 
 def place(got: Form, world: World) -> Found | None:
+    if got.loose:
+        # "I moved the chair and nothing happened" is about a chair. The selected node answers only
+        # when it has such a setting; a node of that name is the thing itself.
+        thing = re.sub(r"^(?:this|that|these|those|the|a) ", "", got.what, flags=re.I)
+        fits = any(named(thing, world))
+        held = any(path in world.holds for path in world.selection)
+        if not held and any(path in world.called for path in world.selection):
+            got = Form(got.action)                  # "the box" is the selected box itself
+        elif fits and not held:
+            got = Form(got.action, "", thing)
+        elif not held and (world.selection or thing.lower() not in _WORDS and thing.lower() not in _KNOWN):
+            return None
     values = _values(got)
     if got.action == MODEL and not got.at and (got.what == "scene" or not world.selection):
         return Found(got.action, {**values, "node": "/"})       # there are never many: the read finds them all
