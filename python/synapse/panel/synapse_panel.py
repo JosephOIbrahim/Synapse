@@ -759,6 +759,16 @@ class SynapsePanel(QtWidgets.QWidget):
     _context_ready = Signal(dict)
     _render_check_done = Signal(object)
 
+    def focusNextPrevChild(self, forward):
+        """Tab and Shift+Tab for everything in the panel. Qt hands them up from parent to parent, and
+        Houdini's main window at the top answers no, so without this the focus never moves there."""
+        from synapse.panel.inset_footer import next_stop
+        target = next_stop(self, self.focusWidget() or self, forward)
+        if target is None:
+            return False
+        target.setFocus(Qt.FocusReason.TabFocusReason if forward else Qt.FocusReason.BacktabFocusReason)
+        return True
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("DsRoot")
