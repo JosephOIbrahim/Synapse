@@ -76,11 +76,14 @@ def is_shut(node: Any) -> bool:
 
 
 def _asset(node: Any) -> Any:
-    """The outermost locked asset around ``node``, else ``node`` itself."""
+    """The outermost locked asset that shuts ``node``, else ``node`` itself. An asset
+    around an editable network the node is in does not shut it."""
     found, at = node, node.parent()
     while at is not None:
         if locked_hda.is_locked_hda(at):
             found = at
+        if not is_shut(at):
+            break
         at = at.parent()
     return found
 

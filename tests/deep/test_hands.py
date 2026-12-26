@@ -344,3 +344,40 @@ def test_flow_says_so_only_with_nothing_selected(monkeypatch, tmp_path, selected
     fb.FlowController._arrange(controller, "vertical")
     assert arranged == [["/obj/geo1/here"]]
     assert len(said) == lines
+
+
+# -- the cleanup team's read ---------------------------------------------------
+
+def test_the_lock_named_is_the_one_that_shuts_the_node(rig):
+    """A tool inside another asset's editable network is shut by itself, not by that asset."""
+    outer = rig.scene.asset(rig.scene.geo(), "sc", "studio::sc::1.0",
+                            lambda asset: _tool(rig.scene, parent=asset.createNode("subnet", "create")))
+    tool = rig.scene.hou.node(outer.path() + "/create/tool")
+    rig.editable.update({outer.path() + "/create", tool.path()})
+    said = rig.call("set_parm", node=tool.path() + "/inner", parm="colorb", value=0.9)
+    _refused(rig, said, "is inside the locked asset %s. " % tool.path())
+
+
+@pytest.mark.parametrize("bad", [{"roughness": "rough"}, {"base_color": [1, "x", 0]}, {"base_color": [1, 0]}])
+def test_a_value_the_shader_cannot_take_leaves_nothing_in_the_library(rig, bad):
+    library = _library(rig.scene)[0]
+    before = [kid.name() for kid in library.children()]
+    said = rig.call("create_material", node=library.path(), name="chair", **bad)
+    assert isinstance(said, str) and "Nothing was made" in said and next(iter(bad)) in said
+    assert [kid.name() for kid in library.children()] == before
+
+
+def test_no_editable_network_is_offered_inside_a_locked_asset(rig, monkeypatch):
+    """A SOP Create nested in a locked asset: its own inside is shut too."""
+    from synapse.server import locked_hda
+
+    def sop_create(asset):
+        asset.createNode("subnet", "sopnet").createNode("subnet", "create")
+    kit = rig.scene.asset("/stage", "kit", "studio::kit::1.0", lambda asset: rig.scene.asset(
+        asset, "sc", "sopcreate", sop_create))
+    inner = rig.scene.hou.node(kit.path() + "/sc")
+    with pytest.raises(Exception) as refused:
+        locked_hda.plan_parent(inner)
+    assert "sopnet/create" not in str(refused.value)
+    rig.editable.add(inner.path() + "/sopnet/create")
+    assert locked_hda.plan_parent(inner).redirected
