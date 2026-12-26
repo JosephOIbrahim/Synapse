@@ -4535,6 +4535,13 @@ class SynapsePanel(QtWidgets.QWidget):
         if worker is not None and worker.isRunning():
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return False
+        # Something decided, asked back or taken back in words is no edit, whatever it names.
+        from synapse.panel import decision_action
+        self._decision_told = False
+        settled = None if to_model else decision_action.take(self, text)
+        if settled is not None and settled != decision_action.GO_ON:
+            return settled
+        to_model = to_model or settled is not None
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message
         if requests_history(text):
@@ -4629,8 +4636,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._last_request_text = display
             pending = list(self._pending_context)
             self._last_request_files = pending
-            if self._pending_context:
-                text = "[Context: %s]\n%s" % (", ".join(self._pending_context), text)
+            told = decision_action.context(self)
+            if self._pending_context or told:
+                text = "[Context: %s]\n%s" % (", ".join([*self._pending_context, *told]), text)
                 self._pending_context = []
                 self._sync_attachment_button()
             try:
@@ -5098,6 +5106,8 @@ class SynapsePanel(QtWidgets.QWidget):
             exposure_hold.bind(self._worker, getattr(self, "_last_request_text", ""), self)
             from synapse.panel import prompt_drive
             self._worker._asks_before_undoing = prompt_drive.enabled()
+            from synapse.panel import decision_action
+            decision_action.bind(self, self._worker)
             self._worker._earlier_edits = list(getattr(self, "_last_edits", None) or ())
             logger.info("Worker roster at send: %d tools",
                         len(getattr(self._worker, "_tools", None) or ()))
@@ -5259,6 +5269,9 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
+        if getattr(self, "_decision_told", False) is True:
+            from synapse.panel import decision_action
+            decision_action.turn_ended(self)
         # Organise before the receipt's undo snapshot, so the tidy step is part
         # of what this turn left on the stack. Stub hosts carry no such method.
         organise = getattr(self, "_organise_after_turn", None)
@@ -5429,6 +5442,9 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
+        if getattr(self, "_decision_told", False) is True:
+            from synapse.panel import decision_action
+            decision_action.turn_ended(self)
         back = getattr(self, "_draft_back", None)
         if back is not None and not getattr(self, "_conversation_rebind_pending", False):   # not into another scene's prompt
             back(msg)

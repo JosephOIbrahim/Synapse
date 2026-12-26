@@ -407,6 +407,9 @@ def take(panel, line: str) -> "bool | None":
     _heard(panel, line)
     if step.kind == SAY:
         no = step.dropped
+        if no is not None and no.action == "decision_save" and step.text == DROPPED:
+            from synapse.panel import decision_action
+            return decision_action.not_saved(panel, no.line)
         if no is not None and step.text == DROPPED and ACTIONS[no.action].recipe:
             panel._prompt_no_setup = (no.line.strip().lower(), _hip())
         say(panel, step.text)
@@ -479,6 +482,9 @@ def _show(panel, q: Question) -> bool:
     elif q.action == "held_edit":
         from synapse.panel import decision_hold
         plan = decision_hold.plan(q.values["found"])
+    elif q.action == "decision_save":
+        from synapse.panel import decision_action
+        plan = decision_action.QUESTION % decision_action.spoken(q.line)
     elif q.action == "render":
         ready = _render(panel).ready_question()
         # What is prepared is a copy of the scene from then, so only its own name offers it.
@@ -760,6 +766,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return _cache(panel, action, values)
     if action == "held_edit":
         return held(panel, values)
+    if action == "decision_save":
+        from synapse.panel import decision_action
+        return decision_action.save(panel, values["line"], heard=True)
     if action == "subnet":
         return subnet(panel, values, line)
     if action == "sim_setup":
@@ -902,7 +911,7 @@ def held(panel, values: dict) -> bool:
         if error:
             return "", "The change was not made. %s" % error
         from synapse.panel.decision_hold import edits, node_of
-        panel._last_edits = edits(tool, given)      # "remember 35mm" is about this one
+        panel._last_edits = [e for e in edits(tool, given) if e["node"]]      # "remember 35mm" is about this one
         text = "Changed %s, as you asked. The saved decision still says the old value." % (node_of(given) or "it")
         text += " To replace it, say what you decided and why."
         if values.get("more"):

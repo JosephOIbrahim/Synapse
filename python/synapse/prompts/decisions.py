@@ -104,7 +104,7 @@ _A_DECISION = (r"(?:decisions?|rules?|calls?|locks?|caps?|limits?|ceilings?|floo
                r"restrictions?|freeze|approvals?|sign ?off|constraints?|what (?:i|we|he|she|they) (?:said|decided|agreed|told)|requirements?|mandates?)")
 _TAKES_BACK = _any(
     r"^%s%s(?:you can |we can |lets |feel free to |time to )?(?:forget|scrap|drop|cancel|remove|delete|strike|ignore|withdraw|lift|disregard|revoke|retract|void|nix|kill|ditch|undo|"
-    r"clear|erase|reverse|rescind|release|relax|lose|scratch|toss|let go of|take back|get rid of|never ?mind|bin|overturn|reopen)\b[^.;]*\b%s\b" % (_POLITE, _CAN_YOU, _A_DECISION),
+    r"clear|erase|reverse|rescind|release|relax|lose|scratch|toss|let go of|take back|get rid of|never ?mind|bin|overturn|reopen)\b(?![^,.;]* to -?\d)[^,.;]*\b%s\b" % (_POLITE, _CAN_YOU, _A_DECISION),
     r"^%s%s(?:forget|scrap|disregard|never ?mind|scratch) (?:about )?(?:the |that |what |our )" % (_POLITE, _CAN_YOU),
     r"\b(?:is|are|was|we are|were|im|isnt|arent|not|aint|dont|doesnt|wont)\b[^.;,]*\b(?:not|isnt|arent|aint|dont|doesnt)?\b ?(?:\w+ ){0,4}(?:any ?more|any longer|after all)\b",
     r"\bno longer (?:\w+ ){0,2}(?:locked|final|approved|frozen|fixed|true|holds?|appl(?:y|ies)|valid|stands?|in force|need|have to|bound|required|the case|a rule|banned|off limits|decided|sticking|doing|using|going)\b",
@@ -147,6 +147,7 @@ _OPEN = _any(
     r"\b(?:just for (?:this|now|the|a)|for now|for the (?:moment|time being|next|test)\b|temporarily|for a (?:sec|second|minute|moment|test|bit)|as a test|while (?:you|we|i)|until (?:i|we|you|then|after|tomorrow|later)|when youre done|once youre done|for this (?:test|one|render|step|change|edit|part|pass|bit|run)|for the next|this time|till (?:i|we|you)|in the meantime|right now|at the moment|currently|for today|today only|yet, just)\b",
     r"\b(?:then|and then|but then) (?:they|he|she|the client|the director) (?:changed|reversed|un)|\bchanged their minds?\b|\bagain, classic\b",
     r"\b(?:someone|somebody) (?:changed|locked|moved|deleted|set|broke|touched|at)\b|\blocked by\b|\bi (?:cant|cannot|couldnt) (?:edit|change|move|select|open|touch|unlock|find|see|get|save)\b|\b(?:wont|doesnt|didnt|isnt|arent) (?:let|work|working|update|updating|cook|cooking|load|loading|save|saving|open|respond|move|show|showing|render|rendering|connect|look)\b",
+    r"\block(?:ed|s|ing)? up\b",
     r"\b(?:should be|must be|has to be|looks? like it(?:s| is)?) (?:a bug|broken|wrong|the reason|because|a mistake)\b|\bthats wrong\b|\bis that (?:why|right|intentional|normal|ok)\b",
     r"\bkeeps? \w+ing\b(?! (?:to|it) (?:at|to))|\b(?:crash|crashes|crashed|crashing|glitch\w*|flicker\w*|fail(?:s|ed|ing)?|errors?|hang(?:s|ing)?|freezes|freezing)\b(?! (?:on the|so|in|was|with|at))|\bwhen(?:ever)? i\b",
 )
@@ -209,6 +210,7 @@ _POINTS = tuple((n, _any(*parts)) for n, parts in (
         r"^%s(?:no|nobody|no one|noone|none|zero|nothing|only|anything|anyone|everyone|everybody|all|every|each|any)\b.*\b(?:goes?|gets?|is|are|has|have|use[sd]?|must|touch\w*|leaves?|ships?|write[sd]?|writes|writing|render\w*|under|over|above|below|through|on|in|for|at|published?|publish\w*|cache[sd]?|sublayers?|starts?|needs?|wears?|lives?|come|comes|before|without|only|allowed|to)\b" % _POLITE,
         r"\b(?:nobody|no one|noone|anyone (?:doing|who|using|caught)|everyone (?:must|uses|has to)|nothing (?:goes|gets|leaves|ships|renders?|is|above|below|over|under))\b",
         r"\b(?:max(?:es|ed)? out|maxes|tops? out|cap(?:s|ped)?(?: is| at| it| for| on|:)|is capped|ceiling|hard limit|upper limit|lower limit|limit (?:is|of|for|\d)|at most|at least|no (?:more|less|fewer|higher|lower|brighter|darker|wider|longer|bigger|smaller) than|never (?:over|above|below|under|more|less|exceeds?)|not (?:over|above|below|under|to exceed)|(?:is|are) the (?:most|max|maximum|minimum|min|least|limit|ceiling|floor|cap)|maximum (?:is|of)|minimum (?:is|of)|max (?:is|of|\d)|min (?:is|of|\d)|tops\b|or (?:under|less|below|fewer)\b|dont go (?:over|above|below|under|past|outside|beyond)|nothing (?:over|above|below|under)|outside (?:that|of that)|anywhere from|somewhere (?:from|between)|lives? between|(?:is|are) allowed|exceeds?)\b",
+        r"^%s(?:leave|keep) (?:the |our |my )?[\w ]{2,40} (?:alone|as is|as it is|untouched)[.!]*$|^%s(?:dont|do not|never) (?:ever )?(?:touch|move|change|edit) (?:the|our|my) [\w ]{2,30}[.!]*$" % (_POLITE, _POLITE),
         r"\b(?:only|exclusively)[.!]?$|\b(?:only|everywhere|across the board)\b(?=[ ,.!]|$).*",
         r"\b(?:we|they|artists|lighters|animators|fx|comp|lighting|layout|lookdev) (?:only|always|never|all) \w+",
         r"\b(?:we|i) (?:picked|chose|went with|go with|settled|standardi[sz]e|standardi[sz]ed)\b|\b(?:called|calling) it\b|\blets call it\b",
