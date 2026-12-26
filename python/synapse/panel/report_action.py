@@ -30,6 +30,7 @@ def read_scene() -> Dict[str, Any]:
     from synapse.server.long_operation import long_operation
     path = hou.hipFile.path()
     scene = {"file": path, "name": os.path.basename(path),
+             "new_file": getattr(hou.hipFile, "isNewFile", lambda: False)() is True,
              "unsaved": hou.hipFile.hasUnsavedChanges() is True,
              "build": hou.applicationVersionString(),
              "frames": tuple(hou.playbar.frameRange()),

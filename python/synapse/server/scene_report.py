@@ -13,16 +13,18 @@ thread; ``as_html`` and ``chat_text`` are plain text work for any thread.
 from __future__ import annotations
 
 import html
+import re
 from collections import Counter
 from typing import Any, Callable, Dict, List, Tuple
 
-from synapse.server import deep_look, deep_path, shader_read
+from synapse.server import deep_look, deep_path, lost_files, shader_read
 
 NODE_CAP = 100_000
 PROBLEM_CAP = 2_000
 UNREAD_CAP = 200
 TYPE_ROWS = 15
 CHAT_ROWS = 5
+KIND_NAMES = 3
 
 SAFE_WORDS = "No problems found. That does not show the values or the look are right."
 
@@ -37,6 +39,7 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
     waiting: List[str] = []
     base = root.path().rstrip("/")
     dropped = 0
+    kept: List[str] = []            # Houdini holds the messages of the last load on "/", also after File > New
 
     def network_of(path: str) -> str:
         first = path[len(base):].strip("/").split("/")[0]
@@ -58,6 +61,9 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
 
     def problem(node: Any, issues: Dict[str, Any]) -> None:
         nonlocal dropped
+        if node.path() == "/" and scene.get("new_file"):
+            kept.extend(map(str, issues["errors"] + issues["warnings"]))
+            return
         networks.setdefault(network_of(node.path()), Counter())["problems"] += 1
         if len(problems) >= PROBLEM_CAP:
             dropped += 1
@@ -80,6 +86,7 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
         "houdini": houdini,
         "checks": checks,
         "problems_dropped": dropped,
+        "kept": kept,
         "unread": {
             "stopped": look.stopped, "from": look.unread,
             "uncooked": look.uncooked, "uncooked_paths": waiting,
@@ -139,6 +146,9 @@ def limits(report: Dict[str, Any]) -> List[str]:
     if report["problems_dropped"]:
         out.append("%s left off this list." % _n(report["problems_dropped"], "more problem was",
                                                  "more problems were"))
+    if report["kept"]:
+        out.append("Left out: %s Houdini still holds from loading a file earlier in this session. This scene was never "
+                   "saved or opened, so they are most likely another scene's." % _n(len(report["kept"]), "message"))
     out.append("USD files the scene refers to were not opened, and nothing was rendered.")
     return out
 
@@ -197,14 +207,40 @@ def chat_text(report: Dict[str, Any], saved_to: str = "") -> str:
     rows = report["houdini"] + report["checks"]
     parts = ["**%s** %s" % (headline(report), scope(report))]
     if rows:
-        shown = ["- %s: %s" % (r["path"], _one_line(r["text"])) for r in rows[:CHAT_ROWS]]
-        if len(rows) > CHAT_ROWS:
-            shown.append("- %d more in the full report" % (len(rows) - CHAT_ROWS))
+        kinds = by_kind(rows)
+        shown = [_kind_line(kind) for kind in kinds[:CHAT_ROWS]]
+        left = sum(map(len, kinds[CHAT_ROWS:]))
+        if left:
+            shown.append("- %d more in the full report" % left)
         parts.append("\n".join(shown))
     parts.append("Not covered: %s" % " ".join(limits(report)))
     if saved_to:
         parts.append("Full report: `%s`" % saved_to)
     return "\n\n".join(parts)
+
+
+#: What differs between two messages of one kind: a path, a quoted name, a file, a node type, a number.
+_OWN = re.compile(r"""'[^']*'|"[^"]*"|`[^`]*`|(?:[A-Za-z]:)?[\w.$~-]*(?:[/\\]+[\w.$@<>~#%-]+)+[/\\]?|\w+(?:::[\w.]+)+|\b\w+\.\w{2,5}\b|\w*\d[\w.]*""")
+
+
+def by_kind(rows: List[Dict[str, str]]) -> List[List[Dict[str, str]]]:
+    """Rows that say the same about different things together, in the order they came. Missing files first:
+    forty load errors of one kind must not push the one file that is gone out of sight."""
+    kinds: Dict[Tuple[str, str], List[Dict[str, str]]] = {}
+    for row in rows:
+        kinds.setdefault((row["level"], " ".join(_OWN.sub("#", row["text"]).split())), []).append(row)
+    gone = lost_files.SAYS.partition("%")[0]
+    return sorted(kinds.values(), key=lambda kind: not kind[0]["text"].startswith(gone))
+
+
+def _kind_line(kind: List[Dict[str, str]]) -> str:
+    first, rest = kind[0], kind[1:]
+    line = "- %s: %s" % (first["path"], _one_line(first["text"]))
+    if not rest:
+        return line
+    others = [p for p in dict.fromkeys(r["path"] for r in rest) if p != first["path"]]
+    named = ", ".join(others[:KIND_NAMES]) + (" and %d more" % (len(others) - KIND_NAMES) if len(others) > KIND_NAMES else "")
+    return "%s (and %d more like it%s)" % (line, len(rest), ", on " + named if named else "")
 
 
 def _one_line(text: str, chars: int = 160) -> str:

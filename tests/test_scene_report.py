@@ -127,3 +127,34 @@ def test_it_waits_for_a_running_task(panel):
     panel.sp._ACTIVE_PANEL_WORKERS.add(object())
     assert panel.self._run_report() is False
     assert panel.said == [report_action.BUSY]
+
+
+def rows(*texts, level="error"):
+    return [{"path": path, "level": level, "text": text} for path, text in texts]
+
+
+def test_errors_of_one_kind_take_one_line_and_a_missing_file_is_always_seen(monkeypatch):
+    looks = [("/", "Unknown node type 'pxr%d' in /stage/looks/m%d, using a stand-in." % (n, n)) for n in range(12)]
+    other = [("/stage/n%s" % word, "%s went wrong" % word) for word in ("one", "two", "three", "four", "five", "six")]
+    gone = [("/obj/geo1/file%d" % n, "Broken, its file isn't on disk: /show/a%d.bgeo.sc" % n) for n in (1, 2)]
+    report = gather(scene(Node("ok", "null")))
+    report["houdini"] = rows(*looks, *other, *gone)
+    lines = [line for line in scene_report.chat_text(report).splitlines() if line.startswith("- ")]
+    assert lines[0] == ("- /obj/geo1/file1: Broken, its file isn't on disk: /show/a1.bgeo.sc "
+                        "(and 1 more like it, on /obj/geo1/file2)")
+    assert lines[1].startswith("- /: Unknown node type 'pxr0'") and lines[1].endswith("(and 11 more like it)")
+    assert lines[-1] == "- 3 more in the full report"
+
+
+def test_messages_that_differ_in_their_words_stay_apart():
+    kinds = scene_report.by_kind(rows(("/a", "Syntax error in line 3"), ("/b", "Syntax error in line 9"), ("/c", "No geometry")))
+    assert [len(kind) for kind in kinds] == [2, 1]
+
+
+def test_what_houdini_keeps_from_another_scene_is_not_this_ones():
+    top = Node("", errors=["Unknown node type 'pxr1'"])
+    report = {}
+    for new in (True, False):
+        report[new] = scene_report.gather(top, introspection._node_issues, {**HEAD, "new_file": new})
+    assert not report[True]["houdini"] and "Left out: 1 message Houdini still holds" in scene_report.chat_text(report[True])
+    assert report[False]["houdini"] and "Left out" not in scene_report.chat_text(report[False])
