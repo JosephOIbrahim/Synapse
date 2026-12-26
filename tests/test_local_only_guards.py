@@ -9,6 +9,7 @@ is read or written.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import sys
 import types
@@ -76,7 +77,7 @@ CLOUD = ConnectionSpec("claude", "claude-x", "https://api.anthropic.com/v1/messa
 
 def test_r1_check_refuses_cloud_under_local_only(local_only, monkeypatch):
     monkeypatch.setattr(cn, "_get_json", _forbidden)
-    monkeypatch.setattr("synapse.panel.providers.metadata_probes.http.client.HTTPSConnection", _forbidden)
+    monkeypatch.setattr(http.client, "HTTPSConnection", _forbidden)
     result = cn.check_connection(CLOUD, "sk-secret")
     assert result.ok is False and result.unreachable is False
     assert result.message == "Local only is on, so SYNAPSE did not contact api.anthropic.com."
