@@ -168,7 +168,10 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
         except Exception:  # noqa: BLE001 -- the reply still says what was written
             _log.debug("cache_control: check after a finished cache failed", exc_info=True)
             now = None
-        if now is not None and now["state"] in ("out_of_date", "cant_tell", "incomplete"):
+        # "Current frame" asks for whatever frame the playbar is on: not a mismatch. A range that
+        # was moved is one, and playing from disk would find no files.
+        states = ("out_of_date", "cant_tell", "incomplete") + (("other_frames",) if total > 1 else ())
+        if now is not None and now["state"] in states:
             rest = now["says"].split(": ", 1)[-1]
             if now["state"] == "cant_tell":     # not known to differ: don't say it does
                 says = f"{job.node_path} was cached ({count} in {where}). {rest}"
