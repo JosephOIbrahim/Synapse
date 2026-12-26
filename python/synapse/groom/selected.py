@@ -10,7 +10,8 @@ from . import groom_check
 
 #: Houdini took 52 s to read 100,000 hairs, so a bigger groom is read every k-th hair.
 HAIRS_READ = 20000
-#: The reader stops and says so past this. A guess until timed in Houdini.
+#: Longest walk over the hairs, and again over the skin; it stops there and says so. Cooks come on
+#: top and can't be cut short. A guess until timed in Houdini.
 SECONDS = 10.0
 
 _HEADINGS = (("failed", "Failed"), ("unsure", "Unsure"), ("passed", "Passed"), ("not_checked", "Not checked"))
@@ -59,7 +60,7 @@ def check_selected(hou) -> str:
                                    max_curves=HAIRS_READ, budget_s=SECONDS)
     facts = rep["facts"]
     head = "Groom check of %s" % node.path()
-    if skin is not None:
+    if skin is not None and "root_distance" in facts:
         head += ", against its live mesh %s" % skin.path()
     if facts.get("frames"):
         head += ", on %s" % _frames(facts["frames"])
@@ -73,6 +74,8 @@ def check_selected(hou) -> str:
     else:
         amount = "Read all %s hairs." % format(read, ",")
     parts = [head + ".", amount]
+    if skin is not None and "root_distance" not in facts:
+        parts.append("The hair was not compared with its live mesh.")
     if controls is not None and controls.parm("preview").eval() < 1:
         parts.append("Preview Fraction on CONTROLS is %g, so these are the thinned viewport hairs, "
                      "not the full count you would render." % controls.parm("preview").eval())

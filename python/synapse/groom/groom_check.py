@@ -17,6 +17,9 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
+#: How the line about what a missing skin leaves out begins.
+NO_SKIN = "No skin given, so"
+
 # Thresholds. "Length" is the curve's own length; "size" is the largest absolute coordinate.
 
 #: A root this far from the skin (x length) is off it. Sheet section 8 (drift warning); a guess.
@@ -691,7 +694,7 @@ def check_groom(frames: Sequence[Tuple[float, Curves, Optional[Skin]]], *,
     attach = None
     if skin is None:
         rep["not_checked"].append(
-            "No skin given, so these weren't checked: roots on the skin, tip to root, rest on "
+            NO_SKIN + " these weren't checked: roots on the skin, tip to root, rest on "
             "the skin, root drift.")
     else:
         attach = _check_skin(c, s, skin, SkinGrid(skin), rep)
@@ -875,7 +878,8 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
     """Read cooked geometry and check it. Writes nothing and leaves the playhead alone.
 
     ``max_curves``: read every k-th curve past this many (0 for ``MAX_CURVES``). ``budget_s``
-    starts once the groom has first cooked."""
+    is for the walk over the hairs, and again for the walk over the skin; a later frame is
+    left out once twice that has gone. No cook counts for the walks, and none can be cut short."""
     rep = _report()
     groom, skin = _sop(groom_node), _sop(skin_node)
     if groom is None:
@@ -883,7 +887,7 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
         return rep
     if skin_node is not None and skin is None:
         rep["not_checked"].append("The skin has no geometry node to read.")
-    limit, clock = max_curves or MAX_CURVES, None
+    limit, clock, whole = max_curves or MAX_CURVES, None, None
     wanted = list(frames or [])
     if len(wanted) > MAX_FRAMES:
         rep["not_checked"].append(f"Frames past the first {MAX_FRAMES} weren't read: "
@@ -892,11 +896,11 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
     data: List[Tuple[float, Curves, Optional[Skin]]] = []
     for frame in wanted or [None]:
         at = hou.frame() if frame is None else frame
-        if data and clock.out():
+        if data and whole.out():
             rep["not_checked"].append(f"Ran out of time: frame {_n(at)} wasn't read.")
             continue
         geo = _geometry(groom, frame)
-        clock = clock or _Clock(budget_s)
+        clock, whole = clock or _Clock(budget_s), whole or _Clock(2 * budget_s)
         if geo is None:
             rep["not_checked"].append(f"The groom gave no geometry on frame {_n(at)}.")
             if not data:
@@ -913,10 +917,12 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
             if geo is None:
                 rep["not_checked"].append(f"The skin gave no geometry on frame {_n(at)}.")
             else:
-                mesh = _read_skin(hou, geo, _world(hou, skin, at), clock, rep,
+                mesh = _read_skin(hou, geo, _world(hou, skin, at), _Clock(budget_s), rep,
                                   data[0][2] if data else None)
         data.append((at, curves, mesh))
     found = check_groom(data, for_vellum=for_vellum, max_curves=limit)
+    if skin_node is not None:
+        found["not_checked"] = [line.replace(NO_SKIN, "The skin wasn't read, so") for line in found["not_checked"]]
     for key in ("passed", "failed", "unsure", "not_checked"):
         rep[key].extend(found[key])
     rep["facts"].update(found["facts"])

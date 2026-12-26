@@ -49,7 +49,18 @@ def ask(hou, facts, passed):
     from synapse.prompts.world import World
 
     facts["read_as"] = {line: reader.read(line, World()).action for line in ("add fur to this", "check this fur")}
-    passed["both lines are read"] = all(facts["read_as"].values())
+    passed["both lines are read"] = list(facts["read_as"].values()) == ["fur_setup", "groom_check"]
+    refused = facts["refused"] = {}
+    for kind in ("cam", "hlight::2.0", "envlight"):
+        other = hou.node("/obj").createNode(kind)
+        pick(hou, other)
+        try:
+            setups.make("fur_on_mesh", hou)
+            refused[kind] = None
+        except setups.Refused as exc:
+            refused[kind] = str(exc)
+        other.destroy()
+    passed["cameras and lights are refused"] = all("camera or a light" in (r or "") for r in refused.values())
     hou.setFrame(1)
     obj = ball(hou)
     pick(hou, obj)
@@ -78,7 +89,8 @@ def ask(hou, facts, passed):
         said, seconds = timed(lambda: selected.check_selected(hou))
         checks[label] = {"cook_seconds": cook, "check_seconds": seconds, "said": said}
         passed[label + " check finds nothing wrong"] = "**Failed**" not in said and "Read " in said
-        passed[label + " check compares with the skin"] = "against its live mesh" in said
+        passed[label + " check compares with the skin"] = all(
+            line in said for line in ("against its live mesh", "Every root read is within", "Roots hold their place"))
         passed[label + " check is under 30 s"] = seconds < 30
         passed[label + " playhead stays"] = hou.frame() == 10
     facts["node_errors"] = ["%s: %s" % (n.path(), e) for n in home.allSubChildren() for e in n.errors()]

@@ -106,7 +106,8 @@ def reads(monkeypatch):
 
     def read(hou, node, skin=None, frames=None, **kw):
         seen.append(dict(node=node.path(), skin=skin and skin.path(), frames=frames, **kw))
-        return {"facts": {"curves": 100000, "curves_read": 20000, "frames": frames or [40.0]},
+        return {"facts": {"curves": 100000, "curves_read": 20000, "frames": frames or [40.0],
+                          **({"root_distance": {}} if skin else {})},
                 "passed": ["Good line."], "failed": ["Bad line."], "unsure": ["Maybe line."],
                 "not_checked": ["Skipped line."]}
     monkeypatch.setattr(groom_check, "read_houdini", read)
@@ -245,3 +246,43 @@ def test_a_check_that_breaks_says_so(drive, monkeypatch):
     drive._send("check this fur")
     assert drive.said[-1].startswith("The groom was not checked.") and "odd geometry" in drive.said[-1]
     assert not drive._spatial_running
+
+
+def test_a_mesh_that_was_not_read_is_never_called_compared(monkeypatch):
+    hou, made, _nodes = _built()
+    monkeypatch.setattr(groom_check, "read_houdini", lambda *a, **k: {
+        "facts": {"curves": 300, "curves_read": 300, "frames": [1.0]}, "passed": ["Good line."], "failed": [],
+        "unsure": [], "not_checked": ["Ran out of time reading the skin."]})
+    said = _selected(hou, made["home"])
+    assert "against its live mesh" not in said and "The hair was not compared with its live mesh." in said
+
+
+def test_a_slow_walk_over_the_hairs_still_leaves_time_for_the_skin(monkeypatch):
+    from test_groom_check import _Hou, _Node, _groom_geo, _hairs, _skin_geo
+    now, whole = [0.0], groom_check._read_prims
+    monkeypatch.setattr(groom_check.time, "monotonic", lambda: now[0])
+
+    def slow(*args):
+        read = whole(*args)
+        now[0] += 5.5
+        return read
+    monkeypatch.setattr(groom_check, "_read_prims", slow)
+    rep = groom_check.read_houdini(_Hou(), _Node(lambda f: _groom_geo(_hairs())), _Node(lambda f: _skin_geo()),
+                                   frames=[1, 2], budget_s=5.0)
+    assert not any("time" in line for line in rep["not_checked"])
+    assert rep["facts"]["frames"] == [1, 2]
+
+
+def test_a_skin_that_was_asked_for_but_not_read_is_not_called_missing(monkeypatch):
+    from test_groom_check import _Hou, _Node, _groom_geo, _hairs, _skin_geo
+    monkeypatch.setattr(groom_check, "MAX_SKIN_FACES", 0)
+    rep = groom_check.read_houdini(_Hou(), _Node(lambda f: _groom_geo(_hairs())), _Node(lambda f: _skin_geo()))
+    assert not any("No skin given" in line for line in rep["not_checked"])
+    assert any("The skin wasn't read, so these" in line for line in rep["not_checked"])
+
+
+@pytest.mark.parametrize("kind, refused", [
+    ("cam", True), ("stereocamrig", True), ("hlight::2.0", True), ("envlight", True), ("ambient", True),
+    ("pxrdomelight", True), ("lopimportcam", True), ("geo", False), ("subnet", False), ("camel", False)])
+def test_cameras_and_lights_are_told_from_meshes(kind, refused):
+    assert bool(setups._NOT_MESH.search(kind)) is refused

@@ -7,6 +7,7 @@ mesh. Passed in Houdini 22.0.508 on 26 December 2026. ``hou`` is always passed i
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..server.node_placement import arrange_children, place_node
@@ -119,6 +120,10 @@ def _category(node) -> str:
     return node.type().category().name()
 
 
+#: Object types that draw a shape of their own in the viewport.
+_NOT_MESH = re.compile(r"(?:cam|cam(?:rig)?|light(?:filter)?|ambient)(?:::[\d.]+)?$")
+
+
 def _pick_mesh(hou, mesh) -> Tuple[Any, Any]:
     """What was picked (the node passed in, or the selection) and the SOP holding its mesh."""
     picked = [mesh] if mesh is not None else list(hou.selectedNodes())
@@ -126,8 +131,11 @@ def _pick_mesh(hou, mesh) -> Tuple[Any, Any]:
         raise Refused("There is no mesh to grow fur on. Select one object or its mesh node.")
     if len(picked) > 1:
         raise Refused("Several objects are selected. Select just the one that gets fur.")
-    node = picked[0]
-    sop = node
+    node = sop = picked[0]
+    for above in (node, node.parent()):             # a light's own shape is made of polygons too
+        if above is not None and _category(above) == "Object" and _NOT_MESH.search(above.type().name()):
+            raise Refused("%s is a camera or a light, not a mesh. Select one object that holds polygons."
+                          % above.path())
     if _category(node) != "Sop":                    # a SOP's own displayNode() is None
         show = getattr(node, "displayNode", None)
         sop = show() if callable(show) else None
@@ -179,6 +187,8 @@ def _measure(home, hou, skin, sop, live_counts, rest_frame: int):
         raise recipes.RecipeError("The skin's faces couldn't be measured on frame %d." % rest_frame)
     area, open_faces = sum(read.primFloatAttribValues("fur_area")), sum(read.primIntAttribValues("fur_open"))
     faces.destroy()
+    if open_faces and open_faces == rest_counts[1]:
+        raise Refused("%s holds only open curves, so there is no surface to grow fur on." % sop.path())
     if open_faces:
         raise Refused("%s holds open curves as well as faces (%s of them). Blast them away, then "
                       "ask again." % (sop.path(), format(open_faces, ",")))
