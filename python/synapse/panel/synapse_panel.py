@@ -763,7 +763,10 @@ class SynapsePanel(QtWidgets.QWidget):
         """Tab and Shift+Tab for everything in the panel. Qt hands them up from parent to parent, and
         Houdini's main window at the top answers no, so without this the focus never moves there."""
         from synapse.panel.inset_footer import next_stop
-        target = next_stop(self, self.focusWidget() or self, forward)
+        start = self.focusWidget() or self
+        if not (self.isVisible() and start.isVisible() and start.isEnabled()):
+            return False                    # hidden or switched off, not a key: Space must not press the next button
+        target = next_stop(self, start, forward)
         if target is None:
             return False
         target.setFocus(Qt.FocusReason.TabFocusReason if forward else Qt.FocusReason.BacktabFocusReason)

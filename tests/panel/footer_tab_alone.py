@@ -160,6 +160,21 @@ def test_tab_goes_through_the_footer_and_the_resize_bar_to_the_prompt(real):
     assert [w for w in walked if w in footer] == [b for b in real._inset_footer.controls if b in footer]
 
 
+def test_hiding_the_panel_or_switching_a_button_off_does_not_hand_space_to_another_button(real):
+    pressed = []
+    buttons = [b for b in real._inset_footer.controls if b.isEnabled() and b.focusPolicy() != NONE]
+    for button in buttons:
+        button.clicked.disconnect()
+        button.clicked.connect(lambda *_: pressed.append(1))
+    real._input.setFocus()
+    real.hide()
+    real.show()
+    assert _APP.focusWidget() not in buttons
+    buttons[0].setFocus()
+    buttons[0].setEnabled(False)
+    assert _APP.focusWidget() not in buttons and pressed == []
+
+
 def test_houdinis_own_fields_keep_houdinis_tab(real):
     outside = real.window().before
     outside.setFocus()

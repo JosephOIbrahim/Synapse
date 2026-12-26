@@ -415,8 +415,9 @@ def test_only_an_answered_no_is_read_as_a_refusal():
     assert ended("failed", "failed: Backslash in output_root. Use forward slashes in paths. No command was sent."
                  " Next: Read the error; it names what failed.") == (
         "Backslash in the destination folder. Use forward slashes in paths. No command was sent.", True)
-    assert ended("unknown_outcome", "It took too long.") == ("It took too long.", False)
-    assert read_failure(failure_text(MCPOutcomeUnknown("The reply was lost."))) == ("The reply was lost.", False)
+    assert ended("unknown_outcome", "unknown_outcome: It took too long. Next: Look at the scene.") == (
+        "It took too long. Look at the scene.", False)
+    assert read_failure(failure_text(MCPOutcomeUnknown("The reply was lost."))) == ("No answer came back.", False)
     assert read_failure(failure_text(RuntimeError("Something else."))) == ("Something else.", False)
     with pytest.raises(FarmNotReached) as nobody:
         perform_farm_call("synapse_farm_prepare", {}, lambda *_: None)

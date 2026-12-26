@@ -340,7 +340,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         source = (self.source.currentData() if selected >= 0 and text == self.source.itemText(selected)
                   else text)
         return {"source_node": source or text,
-                "frames": self.frames.text().strip(), "output_root": forward_slashes(self.destination.text().strip()),
+                "frames": self.frames.text().strip(), "output_root": forward_slashes(self.destination.text().strip().strip('"')),
                 "profile_id": self.profile.currentData() or "", "width": self.image_width.value(),
                 "height": self.image_height.value(), "samples": self.samples.value()}
 
@@ -479,6 +479,8 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         elif kind == "jobs":
             self._history_note = message
             self.recent.setToolTip("Saved history is unavailable: " + message)
+        elif kind == "job" and not self._model.job:
+            pass                                    # a late check of a render that is no longer shown
         elif not context.get("request_id") or not self._model.job or context["request_id"] == self._model.job.get("request_id"):
             if kind == "prepare" and refused:
                 self._model.prepare_refused(message)

@@ -591,3 +591,30 @@ def test_a_plan_made_on_windows_holds_forward_slashes(monkeypatch, folder, kept)
                            "frames": "1", "output_root": folder})
     assert (plan["source_hip"], plan["output_root"]) == (kept + "/shot.hiplc", kept)
     check_command("farm_prepare", plan, frozenset())
+
+
+def test_two_first_requests_at_once_find_the_farm_loaded(tmp_path):
+    """Two threads importing the package's parts for the first time could each wait for the other
+    ("deadlock detected by _ModuleLock"), so loading the handlers has to load them."""
+    import os
+    import subprocess
+    import sys
+    code = """
+import sys, threading
+import synapse.server.handlers_farm as farm
+assert {"synapse.farm.backend", "synapse.farm.service"} <= set(sys.modules)
+faults, gate = [], threading.Barrier(2)
+def ask(call):
+    gate.wait()
+    try:
+        call()
+    except Exception as exc:
+        faults.append(repr(exc))
+threads = [threading.Thread(target=ask, args=(call,)) for call in (farm._backend, farm._service)]
+[t.start() for t in threads]; [t.join() for t in threads]
+assert not faults, faults
+"""
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, PYTHONPATH=str(root / "python"), SYNAPSE_RENDER_HOME=str(tmp_path / "home"))
+    ran = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    assert ran.returncode == 0, ran.stderr[-1500:]

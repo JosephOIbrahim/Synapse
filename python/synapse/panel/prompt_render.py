@@ -35,6 +35,7 @@ def _prepared_at(job) -> str:
 
 class PromptedRender(QtCore.QObject):
     FIRST_MS, LONGEST_MS = 2000, 15000
+    UNCONFIRMED_LOOKS = 8                               # about 50 seconds
 
     def __init__(self, panel):
         super().__init__(panel if isinstance(panel, QtCore.QObject) else None)
@@ -60,11 +61,12 @@ class PromptedRender(QtCore.QObject):
         self._panel._chat.append_system_message(words)
 
     def _ask(self, question, plan):
-        """A question that arrives by itself never lands under a line being typed, nor in
-        another chat or scene than the request: a yes there would start the render."""
+        """A question that arrives by itself never lands under a line being typed, nor in another chat or
+        scene than the request, nor while the model is answering: a yes there would start the render."""
         from synapse.panel import prompt_drive
         asked_here = self._asked_in.get((self._window._model.job or {}).get("request_id")) == self._here()
-        if not asked_here or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+        worker = getattr(self._panel, "_worker", None)
+        if not asked_here or (worker is not None and worker.isRunning()) or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
             self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
         else:
             prompt_drive.ask(self._panel, question, plan)
@@ -242,6 +244,7 @@ class PromptedRender(QtCore.QObject):
         self._say("\n".join(line for line in lines if line))
 
     def _follow(self):
+        self._looks = 0
         self._following = (self._window._model.job or {}).get("request_id")
         self._timer.start(self.FIRST_MS)
 
@@ -252,6 +255,12 @@ class PromptedRender(QtCore.QObject):
         if self._following is None or job.get("request_id") != self._following:
             return
         if job.get("state") in POLL_STATES:
+            self._looks += 1
+            if job.get("revision") is None and self._looks > self.UNCONFIRMED_LOOKS:
+                self._following = None                  # the service never showed a record of it
+                self._say("SYNAPSE could not confirm that render and has stopped checking. It was never started. "
+                          "Ask for the render again, or type \u201crender status\u201d to look once more.")
+                return
             if not model.pending:
                 self._window._call("job", "synapse_farm_job", {"request_id": self._following})
             self._timer.start(min(self.LONGEST_MS, max(self.FIRST_MS, int(self._timer.interval() * 1.3))))

@@ -49,16 +49,16 @@ def failure_text(exc):
     """A failed call as one string: its message, and how it ended where that is known."""
     outcome = getattr(exc, "outcome", None)
     ended = outcome.get("outcome") if isinstance(outcome, dict) else None
-    if getattr(exc, "outcome_code", None) == "transport.reply_lost":
-        ended = "unknown_outcome"
     message = str(exc)[:2000] or "The render service could not be reached."
+    if getattr(exc, "outcome_code", None) == "transport.reply_lost":
+        ended, message = "unknown_outcome", "No answer came back."      # its own text is for a model
     return json.dumps({"error": message, "outcome": ended}) if ended else message
 
 
 def read_failure(text):
     """(the reason in an artist's words, whether the service answered no). A lost, late or
     unreadable answer isn't a no: the request may have been carried out."""
-    from .error_translator import translate_tool_error
+    from .error_translator import _OUTCOME_LEAD, _WRAPPING
     text, refused = str(text or "The render service could not be reached."), False
     try:
         told = json.loads(text)
@@ -67,10 +67,9 @@ def read_failure(text):
     if isinstance(told, dict) and told.get("error"):
         text, ended = str(told["error"]), told.get("outcome")
         refused = bool(ended) and ended != "unknown_outcome"
-    if refused:
-        text = translate_tool_error("synapse_farm_prepare", text)
-        for field, plain in _FIELDS.items():
-            text = text.replace(field, plain)
+    text = _WRAPPING.sub("", _OUTCOME_LEAD.sub("", text)).replace(" Next: ", " ").strip()
+    for field, plain in _FIELDS.items():
+        text = text.replace(field, plain)
     return text[:2000], refused
 
 
