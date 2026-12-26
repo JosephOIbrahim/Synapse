@@ -335,7 +335,7 @@ def test_the_typed_request_says_the_answer_and_waits_for_a_build(monkeypatch):
     from synapse.panel import prompt_drive, recipe_action
 
     heard = []
-    panel = NS(_chat=NS(append_system_message=heard.append), _spatial_launch=lambda work: work(),
+    panel = NS(_chat=NS(append_synapse_message=lambda words, signed: heard.append(words)), _spatial_launch=lambda work: work(),
                _spatial_run_on_main=lambda call: call())
     monkeypatch.setattr(look, "coming_along", lambda: "### Progress")
     assert prompt_drive._coming_along(panel) is None and heard == ["### Progress"]
@@ -348,10 +348,34 @@ def test_a_second_ask_waits_while_the_first_is_read(monkeypatch):
     from synapse.panel import prompt_drive, recipe_action
 
     heard, queued = [], []
-    panel = NS(_chat=NS(append_system_message=heard.append), _spatial_launch=queued.append,
+    panel = NS(_chat=NS(append_synapse_message=lambda words, signed: heard.append(words)), _spatial_launch=queued.append,
                _spatial_run_on_main=lambda call: call())
     monkeypatch.setattr(look, "coming_along", lambda: "### Progress")
     assert prompt_drive._coming_along(panel) is None
     assert prompt_drive._coming_along(panel) == recipe_action.BUSY and len(queued) == 1
     queued[0]()
     assert heard == ["### Progress"] and panel._spatial_running is False
+
+
+def test_the_typed_answer_shows_its_headings_and_bullets(monkeypatch):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    if not isinstance(QtWidgets.QApplication, type):
+        pytest.skip("Real Qt required, not a mock QApplication")
+    from synapse.panel import chat_display, prompt_drive, prompt_text
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    chat = chat_display.ChatDisplay()
+    panel = NS(_chat=chat, _spatial_launch=lambda work: work(), _spatial_run_on_main=lambda call: call())
+    monkeypatch.setattr(look, "coming_along", lambda: (
+        "### Progress\n- An error is at /stage/chair.\n- 2 nodes are not wired in.\n\n"
+        "### In the scene now\n- /stage/all is the node on display."))
+    prompt_drive._coming_along(panel)
+    # A node's path is drawn as a link: a small square before it, a space after it.
+    lines = [" ".join(line.replace("\u25aa", " ").replace(" .", ".").split()) for line in chat.toPlainText().splitlines()]
+    assert "###" not in chat.toPlainText() and not any(line.startswith("-") for line in lines)
+    for words in ("Progress", "An error is at /stage/chair.", "2 nodes are not wired in.",
+                  "In the scene now", "/stage/all is the node on display."):
+        assert words in lines
+    assert prompt_text.SIGNED in chat.toPlainText()
+    chat.deleteLater()
+    app.processEvents()

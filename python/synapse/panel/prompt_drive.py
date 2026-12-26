@@ -563,7 +563,8 @@ def _coming_along(panel):
 
     def done(words):
         panel._spatial_running = False
-        say(panel, words)
+        # Headings and bullets, which a system line shows as raw marks in one paragraph.
+        panel._chat.append_synapse_message(words, signed=T.SIGNED)
 
     def work():
         try:
