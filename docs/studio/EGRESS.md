@@ -133,12 +133,12 @@ Call sites:
 | Connection/catalog metadata | `panel/connections.py`, `panel/providers/catalog.py` → `panel/providers/metadata_probes.py` | stdlib HTTP(S), bounded GET or model-name-only Ollama POST, no retry or redirect |
 | Guarded SDK factory | `python/synapse/model_access.py` | SDK-compatible HTTPX, no environment proxy, redirect, ambient profile auth or automatic retry |
 | CLI agent and planner | `agent/synapse_agent.py`, `agent/synapse_planner.py` → `agent/model_rules.py` | the same guarded SDK factory and request check |
+| World Labs import | `panel/worldlabs_dialog.py` → `worldlabs/client.py` | stdlib `urllib`, TLS |
+| SideFX documentation download | `scripts/update_sidefx_library.py` → `rag/ingest/sidefx_download.py` | stdlib `urllib`, TLS |
+| Search model download | `cognitive/tools/scout_ingest.py`, `scripts/download_embedder_model.py` | the optional `sentence-transformers` package |
 
 No telemetry, analytics, crash-reporting, or update-check endpoint exists
 anywhere in the codebase.
-
-| World Labs import | `panel/worldlabs_dialog.py` → `worldlabs/client.py` | stdlib `urllib`, TLS |
-| SideFX documentation download | `scripts/update_sidefx_library.py` → `rag/ingest/sidefx_download.py` | stdlib `urllib`, TLS |
 
 ## Every outside address written in the code
 
@@ -158,7 +158,8 @@ chooses.
 | `api.typesafe.ai` | JEV routing measurement | Yes, if turned on |
 | `api.atlas.worldlabs.ai` | World Labs import | Yes, see above |
 | `www.sidefx.com`, `sidefx.com` | Documentation downloader; links under either name are accepted and fetched from `www.sidefx.com` | Yes, page requests, when run by hand |
-| `huggingface.co` | `scripts/download_embedder_model.py` downloads a search model | Yes, a file download, when run by hand |
+| `huggingface.co` | The search model behind Scout and **Ground the corpus** | Yes, a file download, only when `sentence-transformers` is installed (Setup leaves it out), the model isn't on this machine yet and Local only is off. Also when `scripts/download_embedder_model.py` is run by hand |
+| `www.python.org` | The pinned Python that goes into the installer (`installer/toolchain.lock.json`) | Yes, a file download, only when a maintainer builds the installer |
 | `github.com` | Links on the help page; the pinned Moneta package in `pyproject.toml`; the SideFX Labs clone in `synapse_labs_extraction_kit/`; a printed link in a maintainer script | Only when a link is opened, a package is installed or the clone is run |
 | `platform.claude.com`, `ai.google.dev` | Where the model price and size notes came from (`panel/providers/model_facts.py`) | No |
 | `www.w3.org` | The SVG name space in `design/generate_icons.py` | No |

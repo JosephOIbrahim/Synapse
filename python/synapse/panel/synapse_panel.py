@@ -4421,7 +4421,7 @@ class SynapsePanel(QtWidgets.QWidget):
         if (text or "").strip().lower() in ("/restore-session", "/restore_session"):
             self._restore_previous_session()
             return True
-        if (text or "").strip().lower() in ("/new", "/new-conversation"):
+        if (text or "").strip().lower() in ("/new", "/new-conversation", "/clear"):
             self._new_conversation()
             return True
         # Whatever SYNAPSE can do itself, it does here, with no model turn.
@@ -4601,7 +4601,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # The worker is let go only once its reply is in the chat: before that, the reply
         # of the old conversation would land in the new one.
         if (getattr(self, "_worker", None) is not None or getattr(self, "_spatial_running", False)
-                or getattr(self, "_recipe_running", False)):
+                or getattr(self, "_recipe_running", False) or getattr(self, "_report_running", False)):
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return
         parked = False
