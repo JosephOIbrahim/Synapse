@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-SYNAPSE registers **142 tools**. This page is made from the tool registry
+SYNAPSE registers **143 tools**. This page is made from the tool registry
 (`python/synapse/mcp/_tool_registry.py`). Do not edit it by hand: run
 `python scripts/generate_tools_doc.py`.
 
@@ -11,14 +11,14 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 
 | Prefix | Tools | What is in it |
 |---|---|---|
-| `houdini_` | 41 | scene, nodes, parameters, code, USD and Solaris, materials, HDAs, render |
+| `houdini_` | 42 | scene, nodes, parameters, code, USD and Solaris, materials, HDAs, render |
 | `synapse_` | 61 | memory, inspection, building, caches, render jobs, health |
 | `cops_` | 21 | networks, solvers, textures, stylize, AOV comp, MaterialX |
 | `tops_` | 19 | cooking, wedges, work items, schedulers |
 
 ## Houdini
 
-**41 tools.**
+**42 tools.**
 
 | Tool | Description |
 |---|---|
@@ -32,6 +32,7 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 | `houdini_create_textured_material` | Create a production MaterialX material with texture file inputs. |
 | `houdini_create_usd_prim` | Create a USD prim on the stage. |
 | `houdini_delete_node` | Delete a node in Houdini by its path. |
+| `houdini_dive` | Follow one value or one node through the scene, with proof for each step. |
 | `houdini_execute_python` | Execute Python code in Houdini's runtime environment. ONE mutation per call. Grouped for manual Undo. Inspect partial work after a failure. |
 | `houdini_execute_vex` | Execute VEX code by creating an Attribute Wrangle node. |
 | `houdini_get_parm` | Read a parameter value from a Houdini node. |

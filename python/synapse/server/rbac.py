@@ -97,7 +97,7 @@ _ARTIST_COMMANDS: FrozenSet[str] = frozenset({
 # registered tool is artist tier. tests/test_rbac_tool_tiers.py fails when a
 # newly registered tool has no tier.
 _VIEWER_TOOL_COMMANDS: FrozenSet[str] = frozenset({
-    "assess_render_ready", "cops_read_layer_info",
+    "assess_render_ready", "cops_read_layer_info", "dive",
     "hda_list", "network_explain", "query_prims", "render_farm_status",
     "solaris_validate_ordering",
 })

@@ -53,7 +53,7 @@ _READ_ONLY_TOOLS = frozenset({
     "synapse_ping", "synapse_health", "synapse_context",
     "houdini_scene_info", "houdini_get_selection", "houdini_get_parm",
     "houdini_stage_info", "houdini_get_usd_attribute",
-    "houdini_capture_viewport", "houdini_network_explain",
+    "houdini_capture_viewport", "houdini_network_explain", "houdini_dive",
     "houdini_query_prims", "houdini_read_material",
     "houdini_hda_list",
     "synapse_inspect_node", "synapse_inspect_selection",

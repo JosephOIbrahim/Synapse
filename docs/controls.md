@@ -19,6 +19,7 @@
 | Tidy each build | On from the start. After a task makes nodes, SYNAPSE lines up those nodes only, as one undo step. It adds notes to your scene, and the model can read them. Turn it off with Organise after each build, in More. |
 | Read what a button does | Press and hold it. Holding does not click, except on Stop. |
 | Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
+| Find where a value comes from | Ask "where does Cd come from on OUT", or send `/trace Cd on OUT`. "Why did nothing change on key" is `/why`, and "what does this slider affect" is `/reach`. SYNAPSE follows it into nested networks and shows each step. No model call; nothing in the scene changes, and it asks before anything cooks. |
 | Get a written report on the scene | Send `/report`. It lists what is broken and where, and what was not read, and saves a page you can open or print. No model call; nothing in the scene changes. |
 | Ask what SYNAPSE remembers about this scene | Ask in plain words. It reads this scene's saved notes first, and it says the answer is recalled, not measured again. |
 | Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs beside Cloud relay. [Import flow and limits](architecture/overview.md#world-labs-import). |

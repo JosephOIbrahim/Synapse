@@ -1438,6 +1438,19 @@ TOOL_DEFS: list[tuple] = [
      }, "required": ["root_path"]},
      True, False, True),
 
+    ("houdini_dive", "dive", _filter_keys(("ask", "node", "what")),
+     "Follow one value or one node through the scene, with proof for each step. "
+     "trace: which node set a value, such as Cd on a SOP or exposure on a light, inside nested networks. "
+     "why: what keeps a node or setting from showing in the result. "
+     "reach: what a node or setting affects. Reads only and never cooks: state needs_cook "
+     "lists what would cook, state choose lists the names that fit.",
+     {"type": "object", "properties": {
+         "ask": {"type": "string", "enum": ["trace", "why", "reach"]},
+         "node": {"type": "string", "description": "Path of a node, a setting (why, reach) or a USD primitive (trace)"},
+         "what": {"type": "string", "description": "The value to follow (required for trace), or a setting on the node"},
+     }, "required": ["ask", "node"]},
+     True, False, True),
+
     # -- Memory --
     ("synapse_context", "context", _passthrough,
      "Get project context from Synapse memory.",

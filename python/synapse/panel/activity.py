@@ -52,6 +52,7 @@ _TOOLS = {
     "houdini_create_node": "Create a node",
     "houdini_set_parm": "Set a parameter",
     "houdini_network_explain": "Read the network",
+    "houdini_dive": "Follow a value through the scene",
     "houdini_undo": "Undo unavailable",
     "houdini_redo": "Redo unavailable",
     "houdini_capture_viewport": "Capture the viewport",

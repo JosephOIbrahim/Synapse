@@ -97,6 +97,8 @@ from .handlers_apex import ApexHandlerMixin
 # One build from one line: lights by role, linked, boxed, with the rule on a sticky.
 from .handlers_light_role import LightRoleHandlerMixin
 from .handlers_sim_cache import SimCacheHandlerMixin
+# Where a value comes from, why nothing changed, what a node reaches. Reads only.
+from .handlers_dive import DiveHandlerMixin
 # Live-path integrity envelope (observe-only, PATH-QUALIFIED IntegrityBlocks).
 # The module is import-safe standalone; its internals are guarded.
 from . import integrity_envelope as _envelope
@@ -272,6 +274,8 @@ _READ_ONLY_COMMANDS = frozenset({
     "knowledge_lookup",
     "inspect_selection", "inspect_scene", "inspect_node",
     "network_explain",
+    # Reads only, and never cooks: it names what would cook instead (handlers_dive.py).
+    "dive",
     # Mile 4 (R-CACHE-1) -- read-only, feature-flagged cache advisor. No forced cook,
     # no disk write, no node creation anywhere in its call graph (handlers_cache.py).
     "assess_cache",
@@ -856,7 +860,7 @@ def _noop_annotate(payload: Dict, result, before, node_path):
     return result
 
 
-class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin, SimCacheHandlerMixin):
+class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin, SimCacheHandlerMixin, DiveHandlerMixin):
     """
     Main command handler for the Synapse server.
 
@@ -1300,6 +1304,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         reg.register("delete_node", self._handle_delete_node)
         reg.register("connect_nodes", self._handle_connect_nodes)
         reg.register("network_explain", self._handle_network_explain)
+        reg.register("dive", self._handle_dive)
 
         # Parameters
         reg.register("get_parm", self._handle_get_parm)

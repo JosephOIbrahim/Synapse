@@ -494,6 +494,7 @@ _TOOL_WORDS = {
     "houdini_configure_light_linking": "linking lights",
     "synapse_inspect_scene": "reading the scene",
     "synapse_inspect_node": "reading a node",
+    "houdini_dive": "following a value through the scene",
     "synapse_solaris_build_graph": "building a network",
     "synapse_light_by_role": "lighting",
     "synapse_sim_cache": "caching a sim",

@@ -27,6 +27,7 @@ SLOW_COMMANDS = {
     "render_sequence": 600.0,
     "inspect_selection": 30.0, "inspect_scene": 30.0, "inspect_node": 30.0,
     "network_explain": 30.0,
+    "dive": 30.0,
     # Mile 4 (R-CACHE-1) -- host machine-profile detection includes a bounded 5s
     # nvidia-smi subprocess call plus disk_usage/psutil reads.
     "assess_cache": 20.0,
