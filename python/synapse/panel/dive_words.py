@@ -382,8 +382,8 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
     The headline counts what is in use. What is linked and off is counted apart."""
     steps, notes, more = list(answer.steps), list(answer.notes), ""
     said = "%s on %s" % (setting(answer.target), name(setting_of)) if setting_of else name(answer.target)
-    # A limit was reached, so there may be more than what is counted here.
-    cut = any("limit" in u.why or "not listed" in u.why for u in answer.unread)
+    # A limit was reached, so there may be more than what is counted here. A node's own name doesn't count.
+    cut = any("limit" in why or "not listed" in why for why in (re.sub(r"/\S+", "", u.why) for u in answer.unread))
     least = "at least " if cut else ""
     if not steps:
         # Some code wasn't read, or doesn't say what it reads: "nothing" is only as wide as what was read.
@@ -398,8 +398,10 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
         settings = [s for s in steps if s.setting]
         if not used:
             links = count(len(steps), "link")
-            headline = "%s reaches nothing as the scene stands. %s %s off." % (
-                said, links, "is" if len(steps) == 1 else "are")
+            # A greyed out setting may still count, so "nothing" isn't said for sure.
+            maybe = any("may not be used now" in s.proof for s in steps)
+            headline = "%s %s nothing as the scene stands. %s %s off." % (
+                said, "may reach" if maybe else "reaches", links, "is" if len(steps) == 1 else "are")
         elif len(settings) == len(steps):
             headline = "%s drives %s%s on %s.%s" % (said, least, count(len(used), "setting"), count(len(nodes), "node"),
                                                     _off_too(len(steps) - len(used)))
@@ -416,7 +418,7 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
         elif direct > 1 and not settings:
             more = "%s%s of them take it straight from %s." % (least.capitalize(), format(direct, ","), name(answer.target))
     # A reader that is off was read, and its own row says that it is off.
-    unread = [u for u in answer.unread if not (u.why.endswith("so it isn't used now") and any(s.off and u.why in s.proof for s in steps))]
+    unread = [u for u in answer.unread if not (u.why.endswith(("so it isn't used now", "so it may not be used now")) and any(s.off and u.why in s.proof for s in steps))]
     rows, rest = [], []
     if steps:
         base = min([_depth(answer.target), *(s.depth for s in steps)])

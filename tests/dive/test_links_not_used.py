@@ -211,3 +211,29 @@ def test_a_reader_that_is_off_is_not_called_unread(worlds):
         other.bypass(True)
     view = dive_words.story("reach", go(worlds, first.parm("sizex")))
     assert not [s for s in view.sections if s.title == "Not read"]
+
+
+def test_a_greyed_out_reader_is_not_called_unread_and_nothing_is_not_promised(worlds):
+    from synapse.panel import dive_words
+    g = worlds.geo("cup")
+    first = worlds.node(g, "box", "first")
+    other = worlds.node(g, "xform", "other")
+    with worlds.building():
+        other.parm("tx").setExpression('ch("../first/sizex")')
+    with worlds.building():
+        other.parm("tx").disable(True)
+    view = dive_words.story("reach", go(worlds, first.parm("sizex")))
+    assert not [s for s in view.sections if s.title == "Not read"]
+    assert "may reach nothing" in view.headline
+
+
+def test_a_node_called_limit_is_not_a_limit(worlds):
+    from synapse.panel import dive_words
+    g = worlds.geo("cup")
+    first = worlds.node(g, "box", "first")
+    for name in ("limit_box", "plain"):
+        with worlds.building():
+            worlds.node(g, "xform", name).parm("tx").setExpression('ch("../first/sizex")')
+    with worlds.building():
+        worlds.hou.node("/obj/cup/limit_box").bypass(True)
+    assert "at least" not in dive_words.story("reach", go(worlds, first.parm("sizex"))).headline

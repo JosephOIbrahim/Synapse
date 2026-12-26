@@ -188,3 +188,16 @@ def test_asking_for_the_states_is_measured_and_not_only_assumed(scene, tmp_path,
         scene._unsaved = True
     monkeypatch.setattr(OpNodeBase, "updateParmStates", marks)
     assert look(scene.hou, probe.Kit(scene.hou))[1] is False
+
+
+def test_the_throwaway_save_stays_out_of_the_recent_files():
+    import importlib.util
+    from pathlib import Path
+    from types import SimpleNamespace
+    spec = importlib.util.spec_from_file_location("probe_keep", Path(__file__).resolve().parents[2] / "scripts/dive_probe.py")
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    said = []
+    probe.keep(SimpleNamespace(hipFile=SimpleNamespace(save=lambda path, **more: said.append((path, more)))), "a.hip")
+    probe.keep(SimpleNamespace(hipFile=SimpleNamespace(save=lambda path: said.append(path))), "b.hip")
+    assert said == [("a.hip", {"save_to_recent_files": False}), "b.hip"]
