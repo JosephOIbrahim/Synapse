@@ -609,6 +609,12 @@ def test_a_question_the_scene_can_answer_too_goes_to_the_model_with_the_decision
     assert decision_action.context(studio) == []                    # and never with the next line
 
 
+def test_a_line_with_a_question_in_it_is_asked_about(studio):
+    assert D.read("the client approved the key at 5.5, where do we keep that") .kind == D.SAVE
+    studio._send("the client approved the key at 5.5, where do we keep that")
+    assert standing(studio) == [] and "Yes saves it" in studio.said[-1]
+
+
 def test_an_order_that_leans_on_a_decision_stays_an_order(studio):
     studio._send("The key stays at 5.5")
     assert decision_action.take(studio, "set the key to what we agreed") is None

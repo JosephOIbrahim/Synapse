@@ -115,7 +115,7 @@ def asks(line: str) -> bool:
         return True
     opens = re.match(_OPENS + r"(?:whats|which|who|whos|whys?|wheres?|how (?:many|much)|(?:did|do|are|have|has|didnt|havent) (?:we|they|anyone)|what (?:did|was|were|is|are|do|have)|when (?:did|was)|(?:is|was|were) (?:it|there|anything)|any (?:reason|word|decision|agreement|idea|record)|"
                      r"i (?:forget|forgot|cant remember|dont remember)|(?:im |i am )?not sure (?:what|which|who|where|how))\b", low)
-    return bool(opens) or bool(re.search(r"(?:[,.:]| -|\bfor|\bon) (?:what|which|how many|who|where) (?:\w+ ){0,3}?(?:did|was|were|is|are|do) (?:we|it|they|the)\b", low))
+    return bool(opens) or bool(_SURE.search(low) and re.search(r"(?:[,.:]| -|\bfor|\bon) (?:what|which|how many|who|where) (?:\w+ ){0,3}?(?:did|was|were|is|are|do) (?:we|it|they|the)\b", low))
 
 
 _AS_BEFORE = re.compile(r"\b(?:what|whatever|where|like|the \w+(?: \w+)?) (?:we|the \w+) (?:\w+ )?(?:agreed|decided|settled|said|signed off|approved|picked|chose)\b(?: (?:on|to|for|earlier|before))*\W*$")
@@ -125,6 +125,15 @@ def leans(line: str) -> bool:
     """"Set it to what we agreed": work after an earlier decision, and no new one."""
     low = fold(line).strip()
     return bool(_ORDER.match(low) and _AS_BEFORE.search(low))
+
+
+_ASKS_WITHIN = re.compile(r"(?<!thats )\b(?:what|which(?: \w+)?|who|how(?: (?!we\b)\w+)?|where|why) (?:did|was|were|is|are|do|does|has|have)\b|(?:[,.;:?]| -) ?(?:what|which|who|whose|how|where|why)\b|"
+                          r"\b(?:did|do|are|were|have) (?:we|they)\b|\bwas it\b|\?")
+
+
+def may_ask(line: str) -> bool:
+    """Has a question somewhere in it: too little to say that it is one, enough not to save it unasked."""
+    return bool(_ASKS_WITHIN.search(fold(line)))
 
 
 def read(line: str) -> Optional[Asked]:
