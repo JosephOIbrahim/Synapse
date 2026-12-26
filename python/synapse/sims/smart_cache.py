@@ -1790,12 +1790,13 @@ def _frames_are(total: int, count: int) -> str:
 
 
 def state(node, hou, *, folder_files, current_version: Optional[int],
-          frames: Sequence[int]) -> Dict[str, Any]:
+          frames: Sequence[int], records=None) -> Dict[str, Any]:
     """Whether the cache the node points at matches the scene now. Cooks nothing.
 
     ``folder_files(version)`` returns {frame: path} for the files of that version on disk.
+    ``records``: the ones that count, when not all on the node do.
     """
-    records = [r for r in read_records(node) if r.get("version") == current_version
+    records = [r for r in (read_records(node) if records is None else records) if r.get("version") == current_version
                and r.get("kind") in ("cache", "precook")]
     on_disk = folder_files(current_version)
     if not records:
