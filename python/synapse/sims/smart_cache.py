@@ -1842,7 +1842,7 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
               and _file_stamp(on_disk[f]) != stamps.get(str(f)))}
     written -= others
     missing = [f for f in span if f not in on_disk or f not in written]
-    replaced = sorted(int(f) for f, st in stamps.items() if int(f) in on_disk
+    replaced = sorted(int(f) for f, st in stamps.items() if int(f) in on_disk and int(f) in frames
                       and int(f) not in others and _file_stamp(on_disk[int(f)]) != st)
     if replaced:
         diff = dict(diff, changed=True, valid_before=None,
