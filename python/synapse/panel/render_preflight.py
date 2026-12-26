@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional
 
@@ -396,8 +397,13 @@ def check_frame_range(render_node: "hou.Node") -> PreflightCheck:
         )
 
 
+#: A heavy stage is left after this long, and the check says that it was.
+_MATERIALS_SECONDS = 2.0
+
+
 def check_materials(render_node: "hou.Node") -> PreflightCheck:
-    """Find geometry prims with no material binding (Solaris only)."""
+    """Find meshes and curves with no material binding (Solaris only). What was not read is said,
+    and then it is never a pass."""
     if not _PXR_AVAILABLE:
         return PreflightCheck(
             name="materials",
@@ -408,8 +414,8 @@ def check_materials(render_node: "hou.Node") -> PreflightCheck:
     if not _is_lop_node(render_node):
         return PreflightCheck(
             name="materials",
-            status="pass",
-            message="Material check skipped (not a LOP render node)",
+            status="warn",
+            message="Materials not checked: this render node is outside Solaris",
         )
 
     try:
@@ -422,12 +428,18 @@ def check_materials(render_node: "hou.Node") -> PreflightCheck:
             )
 
         unbound: list[str] = []
-        checked = 0
-        limit = 100
+        checked = unloaded = 0
+        cut = False
+        end = time.monotonic() + _MATERIALS_SECONDS
+        # Instances are walked into, and an unloaded payload is met so that it can be said.
+        wanted = Usd.TraverseInstanceProxies(Usd.PrimIsActive & Usd.PrimIsDefined & ~Usd.PrimIsAbstract)
 
-        for prim in stage.Traverse():
-            if checked >= limit:
+        for prim in Usd.PrimRange(stage.GetPseudoRoot(), wanted):
+            if time.monotonic() > end:
+                cut = True
                 break
+            if prim.HasPayload() and not prim.IsLoaded():
+                unloaded += 1
             if not prim.IsA(UsdGeom.Mesh) and not prim.IsA(UsdGeom.BasisCurves):
                 continue
             checked += 1
@@ -436,11 +448,24 @@ def check_materials(render_node: "hou.Node") -> PreflightCheck:
             if not mat or not mat.GetPrim().IsValid():
                 unbound.append(str(prim.GetPath()))
 
+        unread = []
+        if cut:
+            unread.append(f"stopped after {_MATERIALS_SECONDS:g} s, the rest wasn't read")
+        if unloaded:
+            unread.append(f"{unloaded} unloaded payload(s) weren't read")
+        rest = "; " + "; ".join(unread) if unread else ""
+
         if not unbound:
+            if not checked:
+                message = "No mesh or curve was read, so no material was checked"
+            elif unread:
+                message = f"The {checked} meshes and curves read have materials"
+            else:
+                message = f"All meshes and curves have materials ({checked} checked)"
             return PreflightCheck(
                 name="materials",
-                status="pass",
-                message=f"All geometry prims have materials ({checked} checked)",
+                status="warn" if unread or not checked else "pass",
+                message=message + rest,
             )
 
         detail_lines = unbound[:10]
@@ -450,7 +475,7 @@ def check_materials(render_node: "hou.Node") -> PreflightCheck:
         return PreflightCheck(
             name="materials",
             status="warn",
-            message=f"{len(unbound)} geometry prim(s) missing material binding",
+            message=f"{len(unbound)} geometry prim(s) missing material binding" + rest,
             detail="\n".join(detail_lines),
         )
     except Exception as exc:

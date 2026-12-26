@@ -110,6 +110,8 @@ PANEL_ANSWERED_COMMANDS: frozenset[str] = frozenset({
     "/trace",
     "/why",
     "/reach",
+    "/check",
+    "/changes",
 })
 
 # Hardcoded slash commands with descriptions. NOT a second registry: this is
@@ -133,6 +135,8 @@ _SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/trace", "Where a value on the selected node comes from, through every level (local, zero-token)"),
     ("/why", "Why a change on the selected node doesn't show (local, zero-token)"),
     ("/reach", "Everything the selected node changes further down (local, zero-token)"),
+    ("/check", "What will bite in this shot before it renders, and what was not checked (local, zero-token)"),
+    ("/changes", "What differs from the look you marked (local, zero-token)"),
     ("/models", "The ONNX models this scene uses, and what doesn't fit"),
     ("/vex", "VEX code help, explain, or generate"),
     ("/recipes", "Browse and build network recipes"),
@@ -165,6 +169,8 @@ _SLASH_COMMANDS: list[tuple[str, str]] = [
 # palette that begin with "/".
 PANEL_ROW_ORDER: tuple[str, ...] = (
     "/render",
+    "/check",
+    "/changes",
     "/trace",
     "/why",
     "/reach",
@@ -180,6 +186,8 @@ PANEL_ROW_ORDER: tuple[str, ...] = (
 )
 PANEL_ROW_TITLES: dict[str, str] = {
     "/render": "Open the render workspace",
+    "/check": "Check this shot",
+    "/changes": "What changed since the marked look",
     "/trace": "Trace where this comes from",
     "/why": "Find out why nothing changed",
     "/reach": "See everything this node changes",

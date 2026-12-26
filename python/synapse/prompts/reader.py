@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, commands, dive, dive_plain, evidence, loose, saved, seen, simulation, subnet, words
+from . import cache_check, commands, dive, dive_plain, evidence, loose, saved, seen, shot, simulation, subnet, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1050,6 +1050,9 @@ def read(line: str, world: World) -> Reading:
     it holds (``evidence``). What those find is always a question, never something to act on."""
     if _NONE_YET.fullmatch(line or ""):
         return _pass("a no: nothing is wanted yet")
+    ours = shot.read(line or "")
+    if ours:
+        return Reading(ACT, ours.action, ours.values)
     caches = cache_check.read(line or "", world)    # as it was typed only: plainer words could drop half of it
     if caches:
         return Reading(ACT, cache_check.ACTION, caches)
@@ -1327,7 +1330,7 @@ def might(line: str, asked: bool = True) -> bool:
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

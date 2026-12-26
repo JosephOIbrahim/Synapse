@@ -66,11 +66,12 @@ class Section:
     items: Tuple[Item, ...]
     open: bool = True
     total: int = 0                          # how many there are, when not all of them are listed
+    counted: bool = True                    # off: a closed list's title already says how many
 
 
 @dataclass(frozen=True)
 class View:
-    kind: str                               # "trace", "why", "reach" or "model"
+    kind: str                               # "trace", "why", "reach", "model" or "shot"
     asked: str
     headline: str
     more: str = ""                          # one more sentence, in plain sight

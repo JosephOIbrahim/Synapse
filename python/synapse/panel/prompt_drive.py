@@ -103,8 +103,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
     elif old is not None and old.id != question.id and old.action != question.action and old.consent:
         say(panel, T.set_aside(old))        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
-    from synapse.panel import dive_action
-    words = dive_action.question(question, plan) or T.question(question, plan)
+    from synapse.panel import dive_action, shot_action
+    words = dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
     panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
     if question.action == "held_edit":
@@ -408,6 +408,9 @@ def take(panel, line: str) -> "bool | None":
         return None
     from synapse.panel import dive_action
     answered = dive_action.answered(panel, line)
+    if answered is None:
+        from synapse.panel import shot_action
+        answered = shot_action.answered(panel, line)
     if answered is not None:
         return answered
     declined, panel._prompt_no_setup = getattr(panel, "_prompt_no_setup", None), None
@@ -497,6 +500,9 @@ def _show(panel, q: Question) -> bool:
     if q.action.startswith("dive_"):
         from synapse.panel import dive_action
         return dive_action.show(panel, q)
+    if q.action.startswith("shot_"):
+        from synapse.panel import shot_action
+        return shot_action.show(panel, q)
     if q.asks is None and q.action == "cache_start":
         from synapse.sims import cache_control
         reply = cache_control.run_automatic(q.values["node"])
@@ -822,6 +828,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     if action.startswith("dive_"):
         from synapse.panel import dive_action
         return dive_action.run(panel, action, values, line)
+    if action.startswith("shot_"):
+        from synapse.panel import shot_action
+        return shot_action.run(panel, action, values, line)
     if action.startswith("cache"):
         return _cache(panel, action, values)
     if action == "held_edit":

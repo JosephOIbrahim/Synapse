@@ -4551,6 +4551,10 @@ class SynapsePanel(QtWidgets.QWidget):
         if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/trace", "/why", "/reach"):
             from synapse.panel import dive_action
             return dive_action.slash(self, text)
+        # Check this shot, and what changed since a marked look (panel/shot_action).
+        if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/check", "/changes"):
+            from synapse.panel import shot_action
+            return shot_action.slash(self, text)
         # Typed, it is the question its Commands row asks, which the panel answers itself.
         if _low == "/models":
             from synapse.panel.command_palette import COMMAND_PROMPTS

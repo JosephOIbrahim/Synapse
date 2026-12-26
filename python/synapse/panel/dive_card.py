@@ -396,13 +396,13 @@ class _Move(_Line):
 class _Fold(_Press):
     """The title of a list that opens and closes."""
 
-    def __init__(self, title, count, scale, parent=None):
+    def __init__(self, title, count, scale, counted=True, parent=None):
         super().__init__(scale, parent)
         self.title, self.count_ = title, count
         self.setCheckable(True)
         lay = QtWidgets.QVBoxLayout(self)
         air.fold(lay, scale)
-        lay.addWidget(_text("%s  %d" % (title, count), 12, scale, t.TEXT_SECONDARY, 500))
+        lay.addWidget(_text("%s  %d" % (title, count) if counted else title, 12, scale, t.TEXT_SECONDARY, 500))
         self.toggled.connect(self._said)
         self._said(False)
 
@@ -507,7 +507,7 @@ class DiveCard(QtWidgets.QWidget):
             air.section_title(title, s)
             self._lay.addWidget(title)
         else:
-            fold = _Fold(section.title, section.total or len(section.items), s)
+            fold = _Fold(section.title, section.total or len(section.items), s, section.counted)
             body.setVisible(False)
 
             def turn(is_open, body=body):

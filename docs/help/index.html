@@ -590,6 +590,20 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="t-shot">
+    <div><h4>Know the shot</h4><p class="where">No model &middot; changes nothing in the scene</p></div>
+    <div>
+      <span class="well" data-does="shot_check">check this shot</span>
+      <span class="well" data-does="shot_mark">mark this look as v012</span>
+      <span class="well" data-does="shot_compare">what changed since v012</span>
+      <p>The first reads what the render node gets and lists what will bite, what is unsure, what
+      stands in for something and what was not checked. The second saves the look in a file beside
+      the scene. The third lists what differs from it. <code>/check</code> and <code>/changes</code>
+      do the same.</p>
+      <p>Click a line to go to its node. <code>Esc</code> stops a long read.</p>
+    </div>
+  </div>
+
   <div class="row" id="t-models">
     <div><h4>ONNX models</h4><p class="where">No model &middot; changes nothing</p></div>
     <div>
