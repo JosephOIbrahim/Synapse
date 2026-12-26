@@ -452,17 +452,10 @@ def words(which: str, made: Dict[str, Any]) -> str:
         "slider away (Preview Fraction on CONTROLS), so raise it to 1 before you render."
         % (made["length"], format(shown, ","), format(made["hairs"], ",")),
     ]
-    lines.append("Shorter hairs are finer, and no hair is wider than a fiftieth of its own length, "
-                 "however far Thickness goes.")
     lines += _mask_lines(made)
-    lines.append("To use your own guides, draw them from the skin outward at frame %d, set their path on "
-                 "MY_GUIDES and turn on Use MY_GUIDES. They are held on the rest frame. If bald "
-                 "patches show between them, raise Guide Reach. Length and the painted length "
-                 "don't change the length of your guides, though hair still won't grow where the "
-                 "painted length is 0. Thickness and frizz are sized from Length, so set it near "
-                 "the length of your guides." % made["rest_frame"])
     lines += _follow_lines(made)
-    lines.append("If the fur grows inward, turn on Flip Growth.")
+    lines.append("If the fur grows inward, turn on Flip Growth. To grow it from your own guides, see "
+                 "\"Fur on a mesh\" in the panel's help.")
     lines.append("Unchecked: I haven't read the cooked hair on your mesh and nothing has been "
                  'rendered. To read the hair, select %s and type "check this fur".' % made["home"])
     return "\n\n".join(lines)

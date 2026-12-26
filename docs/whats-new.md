@@ -11,7 +11,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 - **Fur:** select a mesh and type `add fur to this`. SYNAPSE builds short fur in its own object, as one undo step.
 - **Check:** select the fur object and type `check this fur`. It reads the cooked hair and changes nothing.
 
-**Limits.** It suits short fur. A large groom is read in part, and the reply says how much. Nothing is rendered.
+**Limits.** It suits short fur. Long hair that should bend or swing needs moving guides or a simulation. A large groom is read in part, and the reply says how much. Neither one renders a picture.
 
 ## 5.111.0
 

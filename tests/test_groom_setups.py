@@ -360,9 +360,11 @@ def test_the_artists_guides_are_held_on_the_rest_frame():
     assert _wired(held) == ["MY_GUIDES"] and held.type().name() == "timeshift"
     assert held.parm("frame").expression == 'ch("../CONTROLS/restframe")'
     assert nodes["dense"].parm("influenceradius").expression == 'ch("../CONTROLS/reach")'
-    text = setups.words("fur_on_mesh", made)
-    assert "Guide Reach" in text
-    assert "Length and the painted length don't change the length of your guides" in text
+    assert 'see "Fur on a mesh" in the panel\'s help' in setups.words("fur_on_mesh", made)
+    page = (Path(__file__).parents[1] / "docs/help/index.html").read_text(encoding="utf-8")
+    section = page[page.index('id="t-fur"'):page.index('id="t-sim"')]
+    for name in ("Fur on a mesh", "MY_GUIDES", "Use MY_GUIDES", "Guide Reach", "Rest Frame", "Preview Fraction"):
+        assert name in section                       # the reply sends them there
 
 
 def test_rest_frame_and_controls_drive_the_nodes():
