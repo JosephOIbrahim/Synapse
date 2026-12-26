@@ -668,12 +668,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <span class="well" data-does="fur_setup">add fur to this</span>
       <p>Select one mesh first. SYNAPSE builds short fur in its own object under <code>/obj</code>.
       The fur follows your mesh, and your own nodes are not changed.</p>
-      <p>Everything you adjust is on the node named CONTROLS. The viewport shows one hair in ten, so
+      <p>The sliders are on the node named CONTROLS. The viewport shows one hair in ten, so
       raise Preview Fraction to 1 before you render.</p>
       <dl class="terms">
         <dt>Your own density and length</dt>
         <dd>Paint <code>density</code> and <code>length</code> on the mesh’s points before you ask, and the
-        fur uses them. A length of 0 grows no hair.</dd>
+        fur uses them. Density moves the hairs around and the total stays the same, so lower Hairs too
+        if you want less fur. A length of 0 grows no hair.</dd>
+        <dt>Thickness</dt>
+        <dd>No hair gets wider than a fiftieth of its own length. Past that, raising Thickness changes
+        nothing.</dd>
         <dt>Your own guides</dt>
         <dd>Draw curves from the skin outward, at the frame set in Rest Frame. Put their path on the node
         MY_GUIDES and turn on Use MY_GUIDES. If bald patches show between them, raise Guide Reach. Set
@@ -683,11 +687,13 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         and keeps its shape. That suits short fur. Long hair that should bend or swing needs moving
         guides or a simulation.</dd>
         <dt>What it refuses</dt>
-        <dd>Cameras, lights, packed geometry and open curves. It says why and builds nothing.</dd>
+        <dd>More than one selected object, cameras, lights, packed geometry, NURBS, volumes and open curves,
+        and a mesh whose points or faces change between frames. It says why and builds nothing.</dd>
       </dl>
       <span class="well" data-does="groom_check">check this fur</span>
       <p>Select the fur object first. SYNAPSE reads the hair and lists what failed, what it is unsure
-      of, what passed and what it didn’t check. Houdini waits while it reads. A large groom is read in
+      of, what passed and what it didn’t check. It compares the frame you are on with the frame in
+      Rest Frame. Houdini waits while it reads. A large groom is read in
       part, and the reply says how much. It changes nothing.</p>
       <p>Neither of these renders, so look at a test render before you call the fur done.</p>
     </div>

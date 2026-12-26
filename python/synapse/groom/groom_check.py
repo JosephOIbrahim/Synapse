@@ -18,14 +18,20 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 #: How the line about what a missing skin leaves out begins.
-NO_SKIN = "No skin given, so"
+NO_SKIN = "There was no mesh to compare the hair with, so"
+#: Fur SYNAPSE built follows the skin without orient, so its report leaves this line out.
+NO_ORIENT = ("No orient on the curves. It matters only if they feed Vellum, or Guide Deform set to "
+             "use it.")
 
 # Thresholds. "Length" is the curve's own length; "size" is the largest absolute coordinate.
 
 #: A root this far from the skin (x length) is off it. Sheet section 8 (drift warning); a guess.
 ROOT_TOL_LENGTH = 0.01
-#: Never tighter than this (x size). Guess: Houdini stores P in 32-bit floats.
-ROOT_TOL_SIZE = 1e-5
+#: Never tighter than this (x size): a few steps of the 32-bit floats Houdini stores P in. Where
+#: that is wider than the rule itself, the report says so instead of passing.
+ROOT_TOL_SIZE = 5e-7
+#: Two roots this close (x size) can't be told apart.
+SAME_SIZE = 1.2e-7
 #: A root that slides this far on its skin between frames (x length) has drifted. Sheet section 8.
 DRIFT_TOL_LENGTH = 0.01
 #: Width over length / this is too thick. Sheet sections 1 and 4; a guess.
@@ -40,6 +46,8 @@ DUPLICATE_TOL_LENGTH = 1e-3
 DUPLICATE_TOL_SPACING = 1e-3
 #: (point, triangle) pairs measured at once, which bounds the memory of a skin search.
 PAIRS = 500_000
+#: A hair whose length changes by more than this factor between frames is worth a look. Guess.
+LENGTH_CHANGE = 2.0
 #: ``rest`` that moves more than this (x length) between frames has changed. Guess.
 REST_TOL_LENGTH = 1e-3
 #: How far from 1 an orient quaternion's length may be. Sheet section 8.
@@ -369,8 +377,7 @@ def _check_basics(c: Curves, s: _Shape, for_vellum: bool, rep) -> None:
     else:
         rep["passed"].append("The hair has a rest position.")
     if c.orient is None:
-        rep["unsure"].append("No orient on the curves. It matters only if they feed Vellum or "
-                             "Guide Deform.")
+        rep["unsure"].append(NO_ORIENT)
     else:
         length = np.linalg.norm(c.orient[c.verts], axis=1)
         off = np.bincount(s.curve_of, weights=~(np.abs(length - 1) <= ORIENT_TOL),
@@ -489,10 +496,16 @@ def _check_duplicates(c: Curves, s: _Shape, rep) -> None:
     apart = np.unique(roots, axis=0)
     if len(apart) >= 10:   # too few roots say nothing about the usual gap
         tol = min(tol, DUPLICATE_TOL_SPACING * _spacing(apart))
-    tol = max(tol, 1e-6 * s.size) or 1e-12
+    floor = SAME_SIZE * s.size
+    blurred = tol < floor
+    tol = max(tol, floor) or 1e-12
     dup = np.zeros(len(c.counts), bool)
     dup[idx[_near_roots(roots, tol)]] = True
-    if dup.any():
+    if blurred and dup.any() and not _near_roots(roots, floor / 10).any():   # near, but no two the same
+        rep["unsure"].append(f"{_some(dup, 'curve starts', 'curves start')} within {_n(tol)} of another "
+                             f"curve's root ({_who(c, dup)}). This far from the origin Houdini can't "
+                             "place roots any finer, so they may not be on top of each other.")
+    elif dup.any():
         rep["failed"].append(f"{_some(dup, 'curve starts', 'curves start')} within {_n(tol)} of "
                              f"another curve's root ({_who(c, dup)}).")
     elif len(idx):
@@ -551,6 +564,10 @@ def _check_skin(c: Curves, s: _Shape, skin: Skin, grid: SkinGrid, rep):
         rep["failed"].append(
             f"{_some(bad, 'root is', 'roots are')} off the polygon skin by more than a "
             f"hundredth of the curve's own length ({_who(c, bad)}): {spread}.")
+    elif (tol > ROOT_TOL_LENGTH * s.length[idx] * (1 + 1e-9)).any():
+        rep["unsure"].append(f"Roots on the skin: this far from the origin Houdini's positions are "
+                             f"too coarse to test to a hundredth of a hair, so I tested to "
+                             f"{_n(float(tol.max()))}, and every root read was within it: {spread}.")
     else:
         rep["passed"].append("Every root read is within a hundredth of its curve's length of the "
                              f"skin: {spread}.")
@@ -580,12 +597,39 @@ def _check_frames(frames, c: Curves, s: _Shape, attach, rep) -> None:
     if not steady:
         rep["not_checked"].append("Moving rest and root drift: the counts change.")
         return
+    _check_shape(steady, c, s, rep)
     _check_rest(steady, c, s, rep)
     _check_skin_rest(steady, skin, s, rep)
     if attach is None or skin is None:
         rep["not_checked"].append("Root drift: it needs the skin.")
         return
     _check_drift(steady, skin, s, c, attach, rep)
+
+
+def _check_shape(steady, c: Curves, s: _Shape, rep) -> None:
+    """Broken points and lengths on the later frames. The other shape checks read the first one."""
+    rep["not_checked"].append(f"Width, roots on top of each other and hair built tip to root were "
+                              f"read on frame {_n(rep['facts']['frames'][0])} only.")
+    sound = True
+    for frame, d, _ in steady:
+        now = _Shape(replace(c, P=d.P))
+        bad = np.bincount(s.curve_of, weights=~np.isfinite(d.P[c.verts]).all(axis=1),
+                          minlength=len(c.counts)) > 0
+        if bad.any():
+            sound = False
+            rep["failed"].append(f"{_some(bad, 'curve has', 'curves have')} points that aren't "
+                                 f"numbers on frame {_n(frame)} ({_who(c, bad)}).")
+        floor = ROOT_TOL_SIZE * max(s.size, now.size)
+        jump = ~bad & ((now.length > LENGTH_CHANGE * s.length + floor)
+                       | (s.length > LENGTH_CHANGE * now.length + floor))
+        if jump.any():
+            sound = False
+            rep["unsure"].append(f"{_some(jump, 'curve is', 'curves are')} more than twice, or less "
+                                 f"than half, as long on frame {_n(frame)} as on frame "
+                                 f"{_n(rep['facts']['frames'][0])} ({_who(c, jump)}). That is right "
+                                 "only if the hair is meant to grow or shrink.")
+    if sound:
+        rep["passed"].append("No curve read breaks, doubles or halves in length on the later frames.")
 
 
 def _check_rest(steady, c: Curves, s: _Shape, rep) -> None:

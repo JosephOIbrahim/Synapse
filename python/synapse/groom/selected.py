@@ -18,8 +18,9 @@ _HEADINGS = (("failed", "Failed"), ("unsure", "Unsure"), ("passed", "Passed"), (
 
 
 def _built_fur(hou, node) -> Optional[Tuple[Any, Any, Any]]:
-    """``(FUR, skin_now, CONTROLS)`` when ``node`` is fur this package built and still wired
-    as built: the object, or its FUR, follow_mesh or CONTROLS node. Otherwise None."""
+    """``(hair, skin_now, CONTROLS)`` when ``node`` is fur this package built and still wired
+    as built: the object, or its FUR, follow_mesh or CONTROLS node. ``hair`` is FUR, or a node the
+    artist added after it when that is picked or displayed. Otherwise None."""
     sop = node.type().category().name() == "Sop"
     home = node.parent().path() if sop else node.path()
     fur, follow, live, controls = (hou.node("%s/%s" % (home, name))
@@ -32,12 +33,26 @@ def _built_fur(hou, node) -> Optional[Tuple[Any, Any, Any]]:
     if [n.path() for n in fur.inputs()] != [follow.path()]:
         return None
     if not sop:
-        shown = node.displayNode()
-        if shown is None or shown.path() != fur.path():
-            return None
-    elif node.path() not in (fur.path(), follow.path(), controls.path()):
+        hair = node.displayNode()
+    else:
+        hair = fur if node.path() in (follow.path(), controls.path()) else node
+    if hair is None or not _comes_from(hair, fur.path()):
         return None
-    return fur, live, controls
+    return hair, live, controls
+
+
+def _comes_from(node, path: str) -> bool:
+    """Is ``path`` this node, or anywhere above it in the same network?"""
+    todo, seen = [node], set()
+    while todo:
+        at = todo.pop()
+        if at is None or at.path() in seen:
+            continue
+        if at.path() == path:
+            return True
+        seen.add(at.path())
+        todo.extend(at.inputs())
+    return False
 
 
 def _frames(frames) -> str:
@@ -76,6 +91,8 @@ def check_selected(hou) -> str:
     parts = [head + ".", amount]
     if skin is not None and "root_distance" not in facts:
         parts.append("The hair was not compared with its live mesh.")
+    if controls is not None:
+        rep["unsure"] = [line for line in rep["unsure"] if line != groom_check.NO_ORIENT]
     if controls is not None and controls.parm("preview").eval() < 1:
         parts.append("Preview Fraction on CONTROLS is %g, so these are the thinned viewport hairs, "
                      "not the full count you would render." % controls.parm("preview").eval())

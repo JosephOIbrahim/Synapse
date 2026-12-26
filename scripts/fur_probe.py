@@ -15,6 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
+FLIES_OFF = ('if (@primnum == 0 && @Frame > 5) { int pts[] = primpoints(0, 0); '
+             'setpointattrib(0, "P", pts[-1], {1000, 0, 0}); }')
 #: A ball that bends a little on every frame, with the same points throughout.
 BENDS = '@P.y += 0.15 * sin(3 * @P.x + 0.2 * (@Frame - 1));'
 
@@ -62,6 +64,18 @@ def ask(hou, facts, passed):
         other.destroy()
     passed["cameras and lights are refused"] = all("camera or a light" in (r or "") for r in refused.values())
     hou.setFrame(1)
+    lines = hou.node("/obj").createNode("geo", "lines")
+    lines.createNode("line", "line").setDisplayFlag(True)
+    pick(hou, lines)
+    was = list(hou.undos.undoLabels())
+    try:
+        setups.make("fur_on_mesh", hou)
+        facts["refused_line"] = None
+    except setups.Refused as exc:
+        facts["refused_line"] = str(exc)
+    facts["undo_steps_left_by_a_refusal"] = len(hou.undos.undoLabels()) - len(was)   # read it, no pass mark
+    passed["open curves are refused"] = "only open curves" in (facts["refused_line"] or "")
+    lines.destroy()
     obj = ball(hou)
     pick(hou, obj)
     before = [n.path() for n in hou.node("/obj").children()]
@@ -81,6 +95,16 @@ def ask(hou, facts, passed):
     pick(hou, home)
     hou.setFrame(10)
     checks = facts["checks"] = {}
+    after = home.createNode("attribwrangle", "AFTER")         # one tip flies off, but not on the rest frame
+    after.setInput(0, hou.node(made["output"]))
+    after.parm("class").set("primitive")
+    after.parm("snippet").set(FLIES_OFF)
+    after.setDisplayFlag(True)
+    said = checks["one_hair_flies_off_later"] = selected.check_selected(hou)
+    passed["a node after the fur is still compared with the mesh"] = "against its live mesh" in said
+    passed["a hair that flies off on frame 10 is not passed"] = "1 curve is more than twice" in said
+    after.destroy()
+    hou.node(made["output"]).setDisplayFlag(True)
     for label, hairs, preview in (("as_built", None, None), ("all_120000", 120000, 1.0)):
         if hairs:
             controls.parm("hairs").set(hairs)

@@ -153,7 +153,7 @@ def _check_mesh(hou, sop):
     geo, path = sop.geometry(), sop.path()
     faces = 0 if geo is None else _counts(geo)[1]
     if not faces:
-        raise Refused("%s has no mesh: there is nothing in it to grow fur on." % path)
+        raise Refused("%s has no mesh faces, so there is nothing to grow fur on." % path)
     if any(geo.countPrimType(getattr(hou.primType, kind)) for kind in PACKED):
         raise Refused("%s holds packed geometry. Unpack it, then ask again." % path)
     if geo.countPrimType(hou.primType.Polygon) != faces:
@@ -404,12 +404,13 @@ def make(which: str, hou: Any, mesh: Optional[Any] = None) -> Dict[str, Any]:
 def _mask_lines(made) -> List[str]:
     lines = []
     if "density" in made["painted"]:
-        lines.append("It reads your painted density.")
+        lines.append("It reads your painted density. Paint moves the hairs around and the total stays "
+                     "the same, so lower Hairs on CONTROLS too if you want less fur.")
     if "length" in made["painted"]:
         lines.append("It reads your painted length, which multiplies the Length slider: 1 is full "
                      "length, 0.5 is half, 0 grows no hair. Paint can go above 1; keep it "
                      "under %g." % LENGTH_MOST)
-    does = {"density": "thins the fur in soft patches", "length": "varies its length a little"}
+    does = {"density": "gathers the fur in soft patches", "length": "varies its length a little"}
     for name in MASKS:
         if name not in made["painted"]:
             lines.append('Your mesh has no "%s" attribute on its points, so the %s node %s. To '
@@ -451,6 +452,8 @@ def words(which: str, made: Dict[str, Any]) -> str:
         "Hairs are about %.3g long. The viewport shows about %s of %s; the full count is one "
         "slider away (Preview Fraction on CONTROLS), so raise it to 1 before you render."
         % (made["length"], format(shown, ","), format(made["hairs"], ",")),
+        "No hair gets wider than a fiftieth of its own length. Past that, raising Thickness "
+        "changes nothing.",
     ]
     lines += _mask_lines(made)
     lines += _follow_lines(made)

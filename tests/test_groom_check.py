@@ -223,7 +223,7 @@ def test_count_changes():
 def test_no_skin_is_said():
     rep = gc.check_groom([(1, _groom(_hairs()), None)])
     assert rep["failed"] == []
-    assert any("No skin given" in line and "tip to root" in line for line in rep["not_checked"])
+    assert any("no mesh to compare" in line and "tip to root" in line for line in rep["not_checked"])
 
 
 def test_sampling_is_announced():
@@ -473,7 +473,7 @@ def test_reader_current_frame_only():
     node = _Node(lambda f: _groom_geo(_hairs()))
     rep = gc.read_houdini(_Hou(), node)
     assert node.asked == [] and rep["failed"] == []
-    assert any("No skin given" in line for line in rep["not_checked"])
+    assert any("no mesh to compare" in line for line in rep["not_checked"])
 
 
 def test_reader_skips_closed_polygons_without_a_false_count_change():
@@ -547,3 +547,59 @@ def test_reader_compares_in_world_space():
 def test_module_never_imports_hou_or_sets_the_frame():
     text = Path(gc.__file__).read_text(encoding="utf-8")
     assert "import hou" not in text and "setFrame" not in text
+
+
+# --------------------------------------------------------------------------- later frames, far away
+
+
+def _later(curves, change):
+    P = np.array(curves.P, float)
+    change(P)
+    return gc.check_groom(_frames(curves, _skin(), groom_P=P))
+
+
+def test_hair_that_breaks_on_a_later_frame_fails():
+    curves = _groom(_hairs())
+    _only([x for x in _later(curves, lambda P: P.__setitem__((3, 1), np.nan))["failed"] if "numbers" in x],
+          "1 curve has", "frame 2")
+    rep = _later(curves, lambda P: P.__setitem__(5, 1e9))         # the first hair's tip
+    _only([x for x in rep["unsure"] if "twice" in x], "1 curve is", "frame 2")
+    assert not any("later frames" in x for x in rep["passed"])
+
+
+def test_hair_that_collapses_on_a_later_frame_is_not_passed():
+    rep = _later(_groom(_hairs()), lambda P: P.__setitem__(slice(1, 6), P[0]))
+    _only([x for x in rep["unsure"] if "half" in x], "1 curve is")
+
+
+def test_steady_hair_passes_and_says_what_one_frame_was_read_for():
+    rep = _later(_groom(_hairs()), lambda P: None)
+    assert any("later frames" in x for x in rep["passed"])
+    assert any("Width" in x and "frame 1 only" in x for x in rep["not_checked"])
+
+
+def _far(lift, at=5000.0):
+    curves = [[(x + at, y, z) for x, y, z in c] for c in _upright(_spots(200, 0.3), 0.1, lift)]
+    pts, faces = _plane(20, 20.0)
+    skin = gc.skin_from_faces([(x + at, y, z) for x, y, z in pts], faces, rest=pts)
+    return gc.check_groom([(1, gc.curves_from_lists(curves, [[0.002, 0.002, 0.002, 0.001, 0.0005]] * 200), skin)])
+
+
+def test_far_from_the_origin_floating_hair_still_fails():
+    assert any("off the polygon skin" in x for x in _far(0.03)["failed"])
+
+
+def test_far_from_the_origin_the_check_says_it_is_coarser():
+    rep = _far(0.0)
+    assert not any("skin" in x for x in rep["failed"] if "Rest" not in x and "rest" not in x)
+    assert any("too coarse" in x for x in rep["unsure"]) and not any("Every root" in x for x in rep["passed"])
+
+
+def test_close_roots_far_away_are_not_called_doubled():
+    at = 50000.0
+    curves = [[(at + 0.004 * i, 0.0, 0.0), (at + 0.004 * i, 0.1, 0.0)] for i in range(40)]
+    rep = gc.check_groom([(1, gc.curves_from_lists(curves, [[0.001, 0.0005]] * 40), None)])
+    assert not any("root" in x for x in rep["failed"]) and any("can't place roots" in x for x in rep["unsure"])
+    curves[7] = curves[6]
+    rep = gc.check_groom([(1, gc.curves_from_lists(curves, [[0.001, 0.0005]] * 40), None)])
+    assert any("of another curve's root" in x for x in rep["failed"])

@@ -132,6 +132,19 @@ def test_built_fur_is_read_against_its_live_mesh(reads, pick):
     assert order == sorted(order) and "—" not in said
 
 
+def test_a_node_added_after_the_fur_is_still_read_against_the_mesh(reads):
+    hou, made, nodes = _built()
+    home = hou.node(made["home"])
+    after = home.createNode("null", "CACHED")
+    after.setInput(0, nodes["FUR"])
+    nodes["FUR"].setDisplayFlag(False)                   # Houdini moves the flag itself
+    after.setDisplayFlag(True)
+    for pick in ("", "/CACHED"):
+        _selected(hou, made["home"] + pick)
+        assert reads[-1]["node"] == made["home"] + "/CACHED"
+        assert reads[-1]["skin"] == made["home"] + "/skin_now" and reads[-1]["frames"] == [1.0, 40.0]
+
+
 def test_a_step_inside_built_fur_is_read_without_a_skin(reads):
     hou, made, _nodes = _built()
     said = _selected(hou, made["home"] + "/dense")
@@ -277,7 +290,7 @@ def test_a_skin_that_was_asked_for_but_not_read_is_not_called_missing(monkeypatc
     from test_groom_check import _Hou, _Node, _groom_geo, _hairs, _skin_geo
     monkeypatch.setattr(groom_check, "MAX_SKIN_FACES", 0)
     rep = groom_check.read_houdini(_Hou(), _Node(lambda f: _groom_geo(_hairs())), _Node(lambda f: _skin_geo()))
-    assert not any("No skin given" in line for line in rep["not_checked"])
+    assert not any("no mesh to compare" in line for line in rep["not_checked"])
     assert any("The skin wasn't read, so these" in line for line in rep["not_checked"])
 
 
