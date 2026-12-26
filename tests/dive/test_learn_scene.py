@@ -412,3 +412,32 @@ def test_the_built_copy_is_checked_against_the_real_branch(scene, builder, monke
     assert (tmp_path / "model.onnx").exists()
     if state == "done":
         assert result["speedup"] == pytest.approx(100, rel=0.01)
+
+
+def test_after_a_yes_the_copy_knows_when_the_original_moved_on(scene, builder, tmp_path):
+    node = deformer(scene)
+    with scene.building():
+        scene.add_spare(node, "seed", 3.0)              # not one of the learned sliders
+    data = write_job(tmp_path, "learn")
+    data["fingerprint"] = network.fingerprint(scene.hou, node, data["sliders"])
+    store.write_json(str(tmp_path / "job.json"), data)
+    with pytest.raises(network.BuildRefusal, match="nothing to build"):
+        network.build(scene.hou, str(tmp_path))
+    store.write_json(str(tmp_path / "result.json"), {
+        "state": "done", "claim": "On 64 settings it never saw.", "normals": "",
+        "verdict": {"typical": 0.001, "worst_at": {"lift": 0.2}}, "speedup": 12.0})
+    object.__setattr__(scene.hou, "text", type("Text", (), {
+        "expandString": staticmethod(lambda s: str(tmp_path.parent))})())
+    with scene.building():
+        built = network.build(scene.hou, str(tmp_path))
+    copy = scene.hou.node(built["node"])
+    assert "12 times faster" in builder[0].text and "never saw" in builder[0].text
+    assert copy.node("rest").parm("file").unexpandedString() == f"$HIP/{tmp_path.name}/rest.bgeo.sc"
+    assert built["source_check"] in ("same", "cannot_tell")
+    scene.set(node, lift=0.9)                           # moving a learned slider is not a change
+    assert network.status(scene.hou, copy)["state"] != "changed"
+    scene.set(node, seed=4.0)
+    moved = network.status(scene.hou, copy)
+    assert moved["state"] == "changed" and "seed" in " ".join(moved["reasons"])
+    with pytest.raises(network.BuildRefusal, match="changed since"):
+        network.build(scene.hou, str(tmp_path))

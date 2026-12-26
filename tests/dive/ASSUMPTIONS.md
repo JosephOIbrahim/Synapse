@@ -24,3 +24,19 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [A16-referenced-parm] getReferencedParm() on a parameter that is not a channel reference returns itself | walk, why; stand-in | call it on a plain parameter
 - [A17-subnet-output] a SOP subnet gives its output node's geometry, else its display node's | stand-in | subnet with both, compare
 - [A18-errors-raise] cook() of a node whose input failed raises hou.OperationFailed and errors() is not empty | why; stand-in | cook() below a bad object_merge
+
+## Learning from a branch (dive/learn). All off unless SYNAPSE_LEARN=1.
+- [L01-vex] the two wrangles in learn/vex.py compile and give the Python model's numbers (checked here only as C++) | vex.py, network.prove | build on a box with two sliders; prove() compares and refuses on a mismatch
+- [L02-hython-run] `hython run.py` with sys.path set imports synapse.dive.learn and takes a licence; a missing licence ends the process before started.json | job.start, Job.poll | start one job, and one with every licence in use
+- [L03-backup-copy] hipFile.saveAsBackup() returns or writes one file, keeps the scene's name, and the copy moved beside the scene opens with the same $HIP results | job._scene_copy | compare the artist's cooked points with the worker's baseline (refused if they differ)
+- [L04-hip-load] hipFile.load(path, suppress_save_prompt=True, ignore_load_warnings=True) opens in hython | worker.main | run one job
+- [L05-same-bytes] the same node cooks to the same float32 bytes in the artist's session and in hython | job.plan sha, worker.baseline | run a job on a wrangle+mountain branch; a refusal here means the check needs a tolerance
+- [L06-time-flag] SopNode.isTimeDependent() is True for a $F branch without cooking first | job.plan | ask before and after a cook (the worker also steps the frame)
+- [L07-spare-sliders] subnet.setParmTemplateGroup with hou.FloatParmTemplate(name, label, 1, default_value=, min=, max=) adds sliders, and ch("../s0") reads them | network._fill, vex | build and move a slider
+- [L08-range-warning] the Error SOP's errormsg1/severity1/enable1 exist with numerror left at 1, and detail("../solve", "synapse_outside", 0) drives enable1 | network._fill | set a slider past its range
+- [L09-output-sop] an output SOP inside the subnet gives the subnet's geometry | network._fill | cook the subnet
+- [L10-file-read] File SOPs in read mode load the .bgeo.sc written by hou.Geometry.saveToFile, detail float arrays included | network.write_model_geometry | build and inspect the model node's detail attributes
+- [L11-array-detail] addArrayAttrib(Global, name, attribData.Float) then setGlobalAttribValue(name, tuple) stores the array, also for 100k values | network.write_model_geometry | round trip
+- [L12-onnx-sop] nothing uses the ONNX SOP yet; model.onnx is written for later (loads in onnxruntime here) | onnx_out | load it in an ONNX SOP and compare with OUT_FAST
+- [L13-template-range] FloatParmTemplate.minValue()/maxValue() give the slider's shown range | job._slider | only when no range is given
+- [L14-speed] the fast copy is faster on a branch worth learning (under 2x is refused) | network.prove | learn a slow smooth branch and read the speedup
