@@ -7,7 +7,7 @@ Five surfaces, each tied to a real capability:
 2. (declined: the change receipt's node list)
 3. (declined: palette dimming)
 4. (declined: the working line)
-5. (declined: the context line and New conversation)
+5. (declined: the context line; New conversation came in 5.111, tests/panel/test_new_conversation.py)
 
 Pure rules first (no Qt), then the panel wiring under offscreen Qt.
 """
@@ -384,7 +384,7 @@ def test_overflow_build_hda_is_on():
     try:
         menu = p._build_overflow_menu()
         acts = {a.text(): a for a in menu.actions()}
-        assert "New conversation" not in acts
+        assert acts["New conversation"].isEnabled()
         assert acts["Build HDA…"].isEnabled()
     finally:
         p.close()
