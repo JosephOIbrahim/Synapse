@@ -5322,7 +5322,9 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
         self._set_busy(False)
-        self._draft_back(msg)
+        back = getattr(self, "_draft_back", None)
+        if back is not None and not getattr(self, "_conversation_rebind_pending", False):   # not into another scene's prompt
+            back(msg)
         # A start that failed before a worker existed has no new receipt.
         receipt = getattr(self, "_show_turn_end_receipt", None)
         if receipt is not None and worker is not None:

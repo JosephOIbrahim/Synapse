@@ -274,7 +274,7 @@ def test_without_the_switch_the_line_is_the_models(panel, monkeypatch):
     assert dive.learning() is False
 
 
-def test_a_stopped_server_leaves_the_request_in_the_prompt(panel):
+def test_a_stopped_server_leaves_the_request_in_the_prompt(panel, monkeypatch):
     from synapse.model_access import server_down_message
     down = server_down_message("http://127.0.0.1:18442/v1/chat/completions", "custom")
     panel._last_request_text, panel._last_request_files, panel._pending_context = "make it red", ["/obj/a"], []
@@ -283,6 +283,12 @@ def test_a_stopped_server_leaves_the_request_in_the_prompt(panel):
     assert panel._input.toPlainText() == ""
     panel._on_error(down)
     assert panel._input.toPlainText() == "make it red" and panel._pending_context == ["/obj/a"]
+    panel._input.clear()
+    panel._conversation_rebind_pending = True               # File > Open during the turn: the prompt is another scene's now
+    monkeypatch.setattr(panel, "_rebind_conversation", lambda: None)
+    panel._on_error(down)
+    assert panel._input.toPlainText() == ""
+    panel._conversation_rebind_pending = False
     panel._input.setPlainText("typed since")
     panel._on_error(down)
     assert panel._input.toPlainText() == "typed since"

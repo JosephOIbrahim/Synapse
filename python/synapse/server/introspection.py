@@ -1147,10 +1147,10 @@ def inspect_node_detail(
         info["editable"] = not _locked_hda._inside_locked(node)
     info["connections"] = _connections(node)
     info["issues"] = _node_issues(node)
-    if not info["issues"]["errors"]:
+    if not info["issues"].get("errors"):
         lost = _lost_files.fact(node, _shader_read.Disk(), hou)
         if lost:
-            info["issues"]["warnings"].insert(0, _shader_read.CHECK + lost)
+            info["issues"].setdefault("warnings", []).insert(0, _shader_read.CHECK + lost)
     try:
         _shader_facts(node, info)
     except Exception as exc:  # noqa: BLE001 -- the node's own reading still stands
