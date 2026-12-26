@@ -5,7 +5,7 @@ setting into the job folder. The artist's session and file are never touched. A 
 or crashed job starts again from the files it already has.
 
 Read from the job folder: ``job.json``. Written there: ``progress.json``, ``samples/``,
-``result.json`` and, for a model, ``model.npz`` with the files the fast copy reads.
+``result.json`` and, for a model, ``model.npz`` with the files the preview reads.
 A file named ``stop`` asks it to finish up.
 """
 from __future__ import annotations
@@ -111,6 +111,21 @@ def _unsupported(geo, hou) -> str:
     return ""
 
 
+def sample_path(folder: str, values: Sequence[float]) -> str:
+    key = _hash(json.dumps([round(float(v), 10) for v in values]).encode())[:20]
+    return os.path.join(folder, "samples", f"{key}.npz")
+
+
+def sampling_for(job: dict):
+    """``(plan, added)`` for a job: which settings to measure, and, for a second try, the
+    extra ones around where the earlier preview was off (unit cube)."""
+    lo = np.array([s["lo"] for s in job["sliders"]], float)
+    hi = np.array([s["hi"] for s in job["sliders"]], float)
+    off = job.get("added") or []
+    added = sampling.around((np.array(off, float) - lo) / (hi - lo)) if off else None
+    return sampling.make_plan(len(lo), round=int(job.get("round", 0)), added=added), added
+
+
 class Cooker:
     """Sets sliders on the copy, cooks the chosen node, keeps one file per setting."""
 
@@ -142,8 +157,7 @@ class Cooker:
         self.total = 0
 
     def path(self, values: Sequence[float]) -> str:
-        key = _hash(json.dumps([round(float(v), 10) for v in values]).encode())[:20]
-        return os.path.join(self.samples, f"{key}.npz")
+        return sample_path(self.folder, values)
 
     def measure(self, values: Sequence[float]) -> Sample:
         """One cook of the chosen node at these slider values."""
@@ -280,13 +294,13 @@ class Rows:
             if got.points is None:
                 raise Refuse(f"At {at} the branch fails to cook ({got.error}).")
             if len(got.points) != n_points or got.topology != self.base.topology:
-                raise Refuse(f"At {at} points appear, disappear or are rewired. A fast copy "
+                raise Refuse(f"At {at} points appear, disappear or are rewired. A preview "
                              f"can only follow points that stay.")
             changed = sorted(a for a in set(got.attributes) | set(self.base.attributes)
                              if a != "N" and got.attributes.get(a) != self.base.attributes.get(a))
             if changed:
-                raise Refuse(f"The sliders also change {', '.join(changed)}, which the fast "
-                             f"copy would not follow.")
+                raise Refuse(f"The sliders also change {', '.join(changed)}, which the "
+                             f"preview would not follow.")
             table[i] = (got.points - self.base.points).ravel()
             self.cooker.done += 1
             self.cooker.progress()
@@ -296,23 +310,31 @@ class Rows:
 
 
 def run_learn(cooker: Cooker, base: Sample, build=None) -> dict:
-    """``build(cooker, model, verdict)`` makes the fast copy in the worker's own scene and
+    """``build(cooker, model, verdict)`` makes the preview in the worker's own scene and
     measures it; see ``network.prove``."""
     sliders = cooker.job["sliders"]
     names = [s["name"] for s in sliders]
     if moves_with_time(cooker, base):
-        raise Refuse("The shape changes with the frame. A fast copy only knows the sliders.")
-    plan = sampling.make_plan(len(sliders))
-    cooker.job["settings_expected"] = plan.total
+        raise Refuse("The shape changes with the frame. A preview only knows the sliders.")
+    plan, added = sampling_for(cooker.job)
+    cooker.job["settings_expected"] = plan.total + (0 if added is None else len(added))
     verdict, model = fit.learn(names, [s["lo"] for s in sliders], [s["hi"] for s in sliders],
                                Rows(cooker, base, names), base.points,
-                               float(cooker.job.get("limit_share", fit.DEFAULT_LIMIT)), plan)
+                               float(cooker.job.get("limit_share", fit.DEFAULT_LIMIT)), plan,
+                               added=added)
     result = {"state": "done" if model is not None else "refused", "verdict": verdict.as_dict(),
               "cook_seconds": cooker.per_cook(), "claim": verdict.claim()}
     if model is None:
         result["message"] = verdict.claim()
         return result
     model.save(os.path.join(cooker.folder, "model.npz"))
+    there = []
+    for values in cooker.job.get("added") or []:        # how far off it is now where it was off
+        got = cooker.sample(values)
+        miss = np.linalg.norm(got.points - base.points - model.predict(values), axis=1).max()
+        there.append({"values": dict(zip(names, values)), "now": float(miss)})
+    if there:
+        result["there"] = there
     if build is not None:
         result.update(build(cooker, model, verdict))
     return result

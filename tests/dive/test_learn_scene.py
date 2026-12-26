@@ -5,7 +5,9 @@ import os
 import numpy as np
 import pytest
 
-from synapse.dive.learn import fit, job, network, store, vex, worker
+from test_learn_help import builder  # noqa: F401 -- a fixture
+from synapse.dive import learn
+from synapse.dive.learn import check, fit, job, network, store, vex, worker
 
 G = np.linspace(0.0, 1.0, 9)
 U, V = np.meshgrid(G, G)
@@ -197,58 +199,24 @@ def test_a_process_that_never_started_says_so(tmp_path):
     assert got["state"] == "failed" and "licence" in got["message"]
 
 
-# -- the fast copy --------------------------------------------------------------------------------
-class Note:
-    def setText(self, text):
-        self.text = text
-
-    def setPosition(self, place):
-        self.place = place
-
-
-class Template:
-    def __init__(self, name, label, components, default_value=(), min=0.0, max=1.0, **more):
-        self.name, self.default = name, default_value[0]
-
-
-@pytest.fixture
-def builder(scene, monkeypatch):
-    """What the stand-in doesn't have yet: spare sliders, sticky notes, template classes."""
-    notes = []
-    base = type(scene.obj).__mro__[-3]                  # NodeBase
-
-    class Group(list):
-        pass
-
-    monkeypatch.setattr(base, "parmTemplateGroup", lambda self: Group(), raising=False)
-    monkeypatch.setattr(base, "setParmTemplateGroup",
-                        lambda self, group: [scene.add_spare(self, t.name, t.default) for t in group],
-                        raising=False)
-
-    def sticky(self):
-        notes.append(Note())
-        return notes[-1]
-
-    monkeypatch.setattr(base, "createStickyNote", sticky, raising=False)
-    object.__setattr__(scene.hou, "FloatParmTemplate", Template)
-    object.__setattr__(scene.hou, "Vector2", lambda x, y: (x, y))
-    return notes
-
-
-def test_the_copy_is_built_beside_the_original_which_is_untouched(scene, builder):
+# -- the preview ----------------------------------------------------------------------------------
+def test_the_preview_is_built_beside_the_original_which_is_untouched(scene, builder):
     node = deformer(scene)
     parent = node.parent()
     wiring = {n.path(): n.inputs() for n in parent.children()}
-    spec = write_job_data = [
+    spec = [
         {"parm": f"/obj/geo1/deform/{n}", "name": n, "lo": 0.0, "hi": 1.0, "value": 0.5}
         for n in ("lift", "push")]
     with scene.building():
-        subnet = network.build_network(scene.hou, node, {"sliders": spec}, "$HIP/ml/synapse/x",
-                                       "typepoint", "off by little")
-    assert subnet.name() == "deform_fast"
-    assert {n.path(): n.inputs() for n in parent.children() if n.path() != subnet.path()} == wiring
+        subnet, switch = network.build_network(scene.hou, node, {"sliders": spec},
+                                               "$HIP/ml/synapse/x", "typepoint", "off by little")
+    assert (subnet.name(), switch.name()) == ("deform_preview", "deform_preview_switch")
+    assert {n.path(): n.inputs() for n in parent.children()
+            if n.path() not in (subnet.path(), switch.path())} == wiring
+    assert switch.inputs() == (node, subnet)
+    assert "PREVIEW" in subnet.comment() and "original unless" in switch.comment()
     inside = {c.name(): c for c in subnet.children()}
-    assert set(inside) == {"rest", "model", "solve", "apply", "normals", "range_warning", "OUT_FAST"}
+    assert set(inside) == {"rest", "model", "solve", "apply", "normals", "range_warning", network.OUT}
     assert subnet.parm("s0").keyframes()[0].expression() == 'ch("../deform/lift")'
     assert inside["rest"].parm("file").unexpandedString() == "$HIP/ml/synapse/x/rest.bgeo.sc"
     assert inside["solve"].parm("class").evalAsString() == "detail"
@@ -402,14 +370,14 @@ def test_the_built_copy_is_checked_against_the_real_branch(scene, builder, monke
         slow["cooking"] = False
         model = fit.Model.load(str(tmp_path / "model.npz"))
         rest = bend(0.5, 0.25).astype(np.float32)
-        return Fast(scene, model, rest, error)
+        return Fast(scene, model, rest, error), None
 
     monkeypatch.setattr(network, "build_network", fake_build)
     from stand_in.geometry import Geometry as Real
     monkeypatch.setattr(Real, "saveToFile", lambda self, path: None, raising=False)
     result = worker.run_job(str(tmp_path), scene.hou, build=network.prove, clock=clock)
     assert result["state"] == state and words in result.get("message", ""), result
-    assert (tmp_path / "model.onnx").exists()
+    assert not (tmp_path / "model.onnx").exists()          # only on "save as ONNX"
     if state == "done":
         assert result["speedup"] == pytest.approx(100, rel=0.01)
 
@@ -437,7 +405,7 @@ def test_a_disk_that_fills_up_is_named(scene, tmp_path, monkeypatch):
     assert result["state"] == "failed" and "No space left" in result["message"]
 
 
-def test_after_a_yes_the_copy_knows_when_the_original_moved_on(scene, builder, tmp_path):
+def test_after_a_yes_the_preview_knows_when_the_original_moved_on(scene, builder, tmp_path):
     node = deformer(scene)
     with scene.building():
         scene.add_spare(node, "seed", 3.0)              # not one of the learned sliders
@@ -453,15 +421,14 @@ def test_after_a_yes_the_copy_knows_when_the_original_moved_on(scene, builder, t
         "expandString": staticmethod(lambda s: str(tmp_path.parent))})())
     with scene.building():
         built = network.build(scene.hou, str(tmp_path))
-    copy = scene.hou.node(built["node"])
+    switch = scene.hou.node(built["node"])
     assert "12 times faster" in builder[0].text and "never saw" in builder[0].text
-    assert copy.node("rest").parm("file").unexpandedString() == f"$HIP/{tmp_path.name}/rest.bgeo.sc"
+    assert "farm) always takes the original" in builder[0].text
+    preview = scene.hou.node(built["preview"])
+    assert preview.node("rest").parm("file").unexpandedString() == f"$HIP/{tmp_path.name}/rest.bgeo.sc"
     assert built["source_check"] in ("same", "cannot_tell")
-    scene.set(node, lift=0.9)                           # moving a learned slider is not a change
-    assert network.status(scene.hou, copy)["state"] != "changed"
+    assert switch.inputs() == (node, preview)
     scene.set(node, seed=4.0)
-    moved = network.status(scene.hou, copy)
-    assert moved["state"] == "changed" and "seed" in " ".join(moved["reasons"])
     with pytest.raises(network.BuildRefusal, match="changed since"):
         network.build(scene.hou, str(tmp_path))
 
@@ -496,4 +463,4 @@ def test_measurements_are_not_reused_for_sliders_in_another_order(scene, monkeyp
     old["fingerprint"] = network.fingerprint(scene.hou, node, planned["sliders"])
     store.write_json(str(tmp_path / "job.json"), old)
     with pytest.raises(job.PlanRefusal, match="can't be reused"):
-        job.start(scene.hou, planned, yes=True, hython="hython", resume=str(tmp_path))
+        job.start(scene.hou, planned, yes=True, hython="hython", improve_from=str(tmp_path))

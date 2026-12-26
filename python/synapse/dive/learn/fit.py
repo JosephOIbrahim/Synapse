@@ -1,4 +1,7 @@
-"""A small model that stands in for a branch: fitted, then judged on settings it never saw.
+"""A small model that previews a branch: fitted, then judged on settings it never saw.
+
+It is a preview and nothing more. Sampling can miss an event confined to a narrow part of
+a slider, and no test on other settings can rule that out.
 
 The branch is treated as a function from slider values to "how far every point moved from
 where it sits now" (the rest shape). The model is a handful of moving shapes (PCA of those
@@ -37,6 +40,10 @@ BEATS_NEAREST = 0.5            # and well under just reusing the nearest measure
 _BLOCK = 4_000_000             # numbers held at once while reading rows
 
 Cook = Callable[[str, np.ndarray], np.ndarray]
+
+#: true however unlucky the measured settings were, so it is said wherever the preview is
+ALWAYS_TRUE = ("At a setting nobody measured it can be wrong by any amount, so judge anything "
+               "you keep on the original.")
 
 
 class Rows:
@@ -347,13 +354,12 @@ class Verdict:
         return 100.0 * self.worst / self.diagonal if self.diagonal > 0 else float("nan")
 
     def claim(self) -> str:
-        """What an artist is shown. Never says the model is right everywhere."""
+        """What an artist is shown. The last sentence holds whatever the sampling missed."""
         if not self.accept:
-            return "No fast copy was built: " + " ".join(self.reasons)
-        return (f"On {self.samples['sealed']} settings it never saw, the worst point was off by "
-                f"{self.worst:.3g} units ({self.percent:.2g}% of the model's size). Other "
-                f"settings can be further off, and something that only happens in a narrow "
-                f"part of a slider can be missed altogether.")
+            return "No preview was made: " + " ".join(self.reasons)
+        return (f"Preview only. On {self.samples['sealed']} settings it never saw, the worst "
+                f"point was off by {self.worst:.3g} units ({self.percent:.2g}% of the model's "
+                f"size). " + ALWAYS_TRUE)
 
     def as_dict(self) -> dict:
         return dict(asdict(self), percent=self.percent, claim=self.claim())
@@ -375,10 +381,11 @@ def _finite(rows: Rows) -> bool:
 
 def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
           limit_share: float = DEFAULT_LIMIT, plan: sampling.Plan = None,
-          adaptive: bool = True) -> Tuple[Verdict, "Model"]:
+          adaptive: bool = True, added: np.ndarray = None) -> Tuple[Verdict, "Model"]:
     """Measure, fit and judge. ``cook(which, settings)`` returns one row per setting of
     point moves from ``rest``, flattened. It is asked for the sealed settings last, after
-    every choice about the model has been made. The model is None when refused."""
+    every choice about the model has been made. ``added`` are extra settings to shape the
+    model on (unit cube), where an earlier preview was off. The model is None when refused."""
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     if not (hi > lo).all():
         raise ValueError("each slider needs a range with the high end above the low end")
@@ -411,6 +418,15 @@ def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
         y_more = cook("extra", scale(more))
         counts["extra"] = len(more)
         x_fit, y_fit = np.vstack([x_fit, scale(more)]), Rows(y_fit, y_more)
+        if not _finite(y_fit):
+            return refuse("Some settings give points at infinity or not-a-number.", moved=moved)
+        model, how = select(names, lo, hi, x_fit, y_fit, x_choose, Rows(y_choose))
+        miss = errors(model, x_choose, Rows(y_choose))["worst"]
+    if added is not None and len(added):
+        y_added = cook("added", scale(added))
+        counts["added"] = len(added)
+        parts = y_fit.parts if isinstance(y_fit, Rows) else [y_fit]
+        x_fit, y_fit = np.vstack([x_fit, scale(added)]), Rows(*parts, y_added)
         if not _finite(y_fit):
             return refuse("Some settings give points at infinity or not-a-number.", moved=moved)
         model, how = select(names, lo, hi, x_fit, y_fit, x_choose, Rows(y_choose))

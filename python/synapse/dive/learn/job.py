@@ -71,14 +71,14 @@ def plan(hou, node_path: str, sliders: List[dict], mode: str = "xray",
     notes = []
     if mode == "learn":
         if node.isInsideLockedHDA() and not node.isEditableInsideLockedHDA():
-            raise PlanRefusal(f"{node_path} is inside a locked asset, so a fast copy can't be "
+            raise PlanRefusal(f"{node_path} is inside a locked asset, so a preview can't be "
                               f"put beside it.")
         if len(found) > 3:
             notes.append("With more than three sliders expect the model to be refused.")
         if node.isTimeDependent():
-            raise PlanRefusal(f"{node_path} changes with the frame. A fast copy only knows "
+            raise PlanRefusal(f"{node_path} changes with the frame. A preview only knows "
                               f"the sliders.")
-        count = sampling.make_plan(len(found)).total
+        count = worker.sampling_for({"sliders": found})[0].total
     else:
         count = len(xray.sweep_settings(
             [xray.Slider(s["name"], s["value"], s["lo"], s["hi"]) for s in found], steps))
@@ -89,7 +89,8 @@ def plan(hou, node_path: str, sliders: List[dict], mode: str = "xray",
             shape = worker.read_points(geo)
             points, sha = len(shape), hashlib.sha256(shape.tobytes()).hexdigest()
     else:
-        notes.append("The node isn't cooked, so I can't check the copy against what you see.")
+        notes.append("The node isn't cooked, so I can't check the copy of the scene against "
+                     "what you see.")
     seconds = None if seconds_per_cook is None else seconds_per_cook * (count + 3)
     disk = None if points is None else count * points * 12 * 2
     how_long = ("The first cook is timed; if the whole run would pass the time allowed, it "
@@ -148,10 +149,14 @@ def hython_path(hou) -> str:
 
 def start(hou, planned: dict, yes: bool = False, max_seconds: Optional[float] = None,
           limit_share: Optional[float] = None, hython: Optional[str] = None,
-          popen=subprocess.Popen, resume: Optional[str] = None) -> "Job":
+          popen=subprocess.Popen, improve_from: Optional[str] = None,
+          added: Optional[list] = None) -> "Job":
     """Start the second Houdini. ``yes`` is the artist's answer to ``planned["text"]``.
-    ``resume`` is an earlier job folder whose measured settings are reused, which is only
-    allowed while the branch is still the one they were measured on."""
+
+    ``improve_from`` is an earlier job folder and ``added`` the settings where its preview
+    was off (see ``check.improve``). Its measured settings are copied to a new folder, so the
+    preview that reads the old one keeps working. Only allowed while the branch is still the
+    one they were measured on."""
     if not enabled():
         raise PlanRefusal(OFF)
     if not yes:
@@ -163,9 +168,10 @@ def start(hou, planned: dict, yes: bool = False, max_seconds: Optional[float] = 
     now_print = network.fingerprint(hou, target, planned["sliders"])
     job_id = f"{int(time.time()):x}{os.getpid() % 4096:03x}"
     root = os.path.join(os.path.dirname(hou.hipFile.path()), "ml", "synapse")
-    folder = resume or os.path.join(root, f"{planned['mode']}_{target.name()}_{job_id}")
-    if resume:
-        old = store.read_json(os.path.join(resume, "job.json"))
+    folder = os.path.join(root, f"{planned['mode']}_{target.name()}_{job_id}")
+    old = None
+    if improve_from:
+        old = store.read_json(os.path.join(improve_from, "job.json"))
         from ...sims import smart_cache
         if (not old or not old.get("fingerprint") or now_print is None
                 or old["node"] != planned["node"]
@@ -174,9 +180,8 @@ def start(hou, planned: dict, yes: bool = False, max_seconds: Optional[float] = 
                 or old["frame"] != planned["frame"]):
             raise PlanRefusal("The scene moved on since that run, so its measurements can't be "
                               "reused. Start a new one.")
-        for name in ("result.json", "stop", "started.json"):
-            if os.path.exists(os.path.join(resume, name)):
-                os.remove(os.path.join(resume, name))
+        shutil.copytree(os.path.join(improve_from, "samples"), os.path.join(folder, "samples"),
+                        dirs_exist_ok=True)
     os.makedirs(folder, exist_ok=True)
     need = planned.get("disk_bytes") or 0
     free = shutil.disk_usage(folder).free
@@ -191,6 +196,9 @@ def start(hou, planned: dict, yes: bool = False, max_seconds: Optional[float] = 
         job["max_seconds"] = float(max_seconds)
     if limit_share is not None:
         job["limit_share"] = float(limit_share)
+    if old:
+        job["added"] = (old.get("added") or []) + [list(map(float, v)) for v in added or []]
+        job["round"] = int(old.get("round", 0)) + 1
     store.write_json(os.path.join(folder, "job.json"), job)
     package_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
     runner = os.path.join(folder, "run.py")

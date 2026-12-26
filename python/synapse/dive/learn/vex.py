@@ -2,7 +2,7 @@
 
 The same sum as ``fit.Model.predict``, line for line. NOT YET COMPILED: no VEX compiler is
 available where this was written (ASSUMPTIONS L01). ``network.prove`` compares the built
-copy with the real branch on the PC before an artist is offered it.
+preview with the real branch on the PC before an artist is offered it.
 """
 from __future__ import annotations
 
@@ -74,5 +74,5 @@ for (int c = 0; c < len(w); c++) {
 
 
 def solve_code(slider_names) -> str:
-    """``slider_names`` are the fast copy's own slider parameters, one level up."""
+    """``slider_names`` are the preview's own slider parameters, one level up."""
     return _SOLVE.format(channels=", ".join(f'ch("../{n}")' for n in slider_names))

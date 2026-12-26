@@ -37,13 +37,17 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [L09-output-sop] an output SOP inside the subnet gives the subnet's geometry | network._fill | cook the subnet
 - [L10-file-read] File SOPs in read mode load the .bgeo.sc written by hou.Geometry.saveToFile, detail float arrays included | network.write_model_geometry | build and inspect the model node's detail attributes
 - [L11-array-detail] addArrayAttrib(Global, name, attribData.Float) then setGlobalAttribValue(name, tuple) stores the array, also for 100k values | network.write_model_geometry | round trip
-- [L12-onnx-sop] nothing uses the ONNX SOP yet; model.onnx is written for later (loads in onnxruntime here) | onnx_out | load it in an ONNX SOP and compare with OUT_FAST
+- [L12-onnx-sop] nothing uses the ONNX SOP yet; model.onnx is written only on "save as ONNX" (matches in onnxruntime here) | onnx_out | load it in an ONNX SOP and compare with OUT_PREVIEW
 - [L13-template-range] FloatParmTemplate.minValue()/maxValue() give the slider's shown range | job._slider | only when no range is given
-- [L14-speed] the fast copy is faster on a branch worth learning (under 2x is refused) | network.prove | learn a slow smooth branch and read the speedup
+- [L14-speed] the preview is faster on a branch worth learning (under 2x is refused) | network.prove | learn a slow smooth branch and read the speedup
 - [L15-file-auto] a File SOP writes on cook when its mode is write, or auto with an input | worker.writes_files (refuses to measure) | cook one in each mode and look at the file time
 - [L16-backup-unsaved] saveAsBackup() leaves the scene still marked as unsaved | job._scene_copy | change something, call it, ask hou.hipFile.hasUnsavedChanges()
 - [L17-locked-asset] isInsideLockedHDA and isEditableInsideLockedHDA say which sliders can be set | job.plan | ask them on a node inside a shipped asset
 - [L18-cache-writers] nothing but a File SOP upstream writes a file just by being cooked (a Python SOP or other writer would) | worker.writes_files | cook a branch with a File Cache in each mode
+- [L19-switch-expression] the Python expression on the preview switch's input is read again when its "Show preview" box changes, and a Switch SOP cooks only the chosen input | network._switch | tick the box and watch which input cooks
+- [L20-no-window] hou.isUIAvailable() is False in hython, hbatch and on a farm, so those renders take the original; a render started in the artist's window takes what the switch shows (no sound way to tell it apart was found) | network.CHOOSE | render the switch from hython and from the window with the box on
+- [L21-flags-stay] creating the preview subnet and switch leaves the network's display and render flags where they were (they are put back if not) | network.build_network | build and look at the flags
+- [L22-check-cooks] cook() on the original and on the preview's output in the artist's session gives current points after a slider moved | check.check_here | move a slider and run the check
 
 ## Why a change doesn't show (dive/why)
 - [W01-bypass-first] a bypassed SOP or LOP passes on input 1 only, unchanged | why bypass | merge of box and sphere, bypass it: point count; same with two lights on a stage

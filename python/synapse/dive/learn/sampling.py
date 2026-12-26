@@ -116,15 +116,45 @@ def _in_the_gaps(used: np.ndarray, n: int, seed: int) -> np.ndarray:
     return out
 
 
-def make_plan(sliders: int, counts=None, seed: int = 0) -> Plan:
+def make_plan(sliders: int, counts=None, seed: int = 0, round: int = 0, added=None) -> Plan:
     if not 1 <= sliders <= MAX_SLIDERS:
         raise ValueError("between 1 and %d sliders" % MAX_SLIDERS)
     n_fit, n_choose, n_sealed = counts or COUNTS.get(sliders, COUNTS[6])
     fit = _fit_points(n_fit, sliders)
     choose = _kronecker(n_choose, sliders, _hash01(seed, "choose"))
-    sealed = _latin(n_sealed, sliders, seed + 1)
-    gaps = _in_the_gaps(np.vstack([fit, choose, sealed]), (n_fit + n_choose + n_sealed) // 3, seed)
+    # A later round (see :func:`around`) is judged on settings no earlier round looked at.
+    used = [fit, choose] + ([added] if added is not None and len(added) else [])
+    for r in range(round + 1):
+        sealed = _latin(n_sealed, sliders, seed + 1 + 1000 * r)
+        gaps = _in_the_gaps(np.vstack(used + [sealed]), (n_fit + n_choose + n_sealed) // 3,
+                            seed + 1000 * r)
+        used += [sealed, gaps]
     return Plan(fit, choose, np.vstack([sealed, gaps]))
+
+
+#: how far to each side of a setting that was off the branch is measured again, as a share
+#: of each slider's range
+STEPS_AROUND = (0.005, 0.015, 0.04)
+
+
+def around(points: np.ndarray) -> np.ndarray:
+    """Each setting that was off, and settings close beside it along every slider. One
+    measurement alone would fix that one setting and say nothing about its neighbours."""
+    out, seen = [], set()
+    for point in np.atleast_2d(points):
+        near = [point]
+        for j in range(len(point)):
+            for step in STEPS_AROUND:
+                for sign in (-1.0, 1.0):
+                    p = point.copy()
+                    p[j] = min(max(p[j] + sign * step, 0.0), 1.0)
+                    near.append(p)
+        for p in near:
+            key = tuple(np.round(p, 6))
+            if key not in seen:
+                seen.add(key)
+                out.append(p)
+    return np.array(out)
 
 
 def extra_points(worst: np.ndarray, known: np.ndarray, limit: int) -> np.ndarray:

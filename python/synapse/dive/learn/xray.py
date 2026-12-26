@@ -107,7 +107,7 @@ class Report:
         return out + self.notes
 
 
-def _where(rest: np.ndarray, moved: np.ndarray) -> str:
+def where_words(rest: np.ndarray, moved: np.ndarray) -> str:
     """Which part of the model the moving points are in, in plain words."""
     share = moved.mean()
     if share > 0.85:
@@ -211,7 +211,7 @@ def analyse(sliders: Sequence[Slider], settings: Sequence[Sequence[float]],
             rep.travel = float(far.max())
             rep.typical = float(np.median(far[moved]))
             rep.share = float(moved.mean())
-            rep.where = _where(rest, moved)
+            rep.where = where_words(rest, moved)
             rep.worst_point = int(far.argmax())
         rep.counts = sorted(counts)
         rep.breaks = _ranges(rep.tried, bad)

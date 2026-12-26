@@ -37,8 +37,8 @@ def test_a_smooth_branch_is_accepted_and_holds_on_fresh_settings():
     for x in np.random.default_rng(3).random((500, 2)):
         miss = np.linalg.norm(model.predict(x) - bend(x), axis=1).max()
         assert miss <= verdict.limit
-    assert "never saw" in verdict.claim() and "can be further off" in verdict.claim()
-    assert "missed altogether" in verdict.claim()
+    assert verdict.claim().startswith("Preview only.") and "never saw" in verdict.claim()
+    assert fit.ALWAYS_TRUE in verdict.claim()
     assert "no problem" not in verdict.claim().lower()
 
 
@@ -93,7 +93,7 @@ def refused(function, names=("a",)):
     d = len(names)
     verdict, model = fit.learn(list(names), [0] * d, [1] * d, cooking(function), REST)
     assert not verdict.accept and model is None and verdict.reasons
-    assert verdict.claim().startswith("No fast copy was built")
+    assert verdict.claim().startswith("No preview was made")
     return verdict
 
 

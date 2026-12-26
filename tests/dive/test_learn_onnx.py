@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from synapse.dive.learn import fit, onnx_out
+from synapse.dive.learn import fit, onnx_out, save_as_onnx
 
 ort = pytest.importorskip("onnxruntime")
 
@@ -28,3 +28,16 @@ def test_onnx_matches_the_python_model(tmp_path, kind, degree):
     except ImportError:
         return
     onnx.checker.check_model(str(tmp_path / "m.onnx"), full_check=True)
+
+
+def test_save_as_onnx_writes_the_jobs_model(tmp_path):
+    rng = np.random.default_rng(4)
+    z, pw = rng.random((9, 1)) * 2 - 1, fit.powers(1, 1)
+    model = fit.Model(["a"], [0.0], [2.0], "cubic", 1.0, z, rng.standard_normal((9, 2)) * 0.1, pw,
+                      rng.standard_normal((len(pw), 2)), rng.standard_normal(12),
+                      rng.standard_normal((2, 12)))
+    model.save(str(tmp_path / "model.npz"))
+    path = save_as_onnx(str(tmp_path), str(tmp_path / "shared.onnx"))
+    session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+    got = session.run(None, {"controls": np.array([0.4], np.float32)})[0]
+    assert np.allclose(got, model.predict([0.4]), atol=1e-4)
