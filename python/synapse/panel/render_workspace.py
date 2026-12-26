@@ -142,7 +142,8 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._capability_note = "Checking available render profiles…"
         self._inspection_note = "Checking the saved scene…"
         self._unsaved = True
-        self._inspected_hip = ""        # the scene file the last inspection read, "" when it failed
+        self._inspected_hip = None      # the scene file the last inspection read: "" for a scene never saved, None when it failed
+        self._inspected_frames = ""     # and its frame range
         self._inspected_once = False
         self._updating_form = False
         self._opener = QtWidgets.QApplication.focusWidget()
@@ -476,7 +477,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._profiles = {}
             self._capability_note = message
         elif kind == "inspect":
-            self._inspection_note, self._inspected_hip = message, ""
+            self._inspection_note, self._inspected_hip = message, None
             if not self._inspected_once:
                 self._unsaved = True
         elif kind == "jobs":
@@ -493,6 +494,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._inspection_note = str(data.get("note") or "")
         self._unsaved = data.get("unsaved") is not False
         self._inspected_hip = str(data.get("source_hip") or "")
+        self._inspected_frames = inspection_frame_text(data.get("frames"))
         nodes = data.get("source_nodes") or []
         if not isinstance(nodes, list):
             raise FarmResponseError("The service did not return readable render sources.")

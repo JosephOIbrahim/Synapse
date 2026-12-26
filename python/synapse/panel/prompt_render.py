@@ -28,12 +28,14 @@ _LIVE = POLL_STATES | {"prepared"}
 def _same(a, b) -> bool:
     """Whether two paths are one scene file. The service answers with the resolved path, which on a
     mapped drive or a link is spelled differently from Houdini's."""
+    def spelled(path):
+        return ntpath.normcase(ntpath.normpath(str(path)))
+    if spelled(a) == spelled(b):
+        return True
     try:
         return os.path.samefile(a, b)
     except (OSError, ValueError):
-        pass
-    a, b = (ntpath.normcase(ntpath.normpath(os.path.realpath(p) if os.path.isabs(p) else p)) for p in (str(a), str(b)))
-    return a == b
+        return spelled(os.path.realpath(a)) == spelled(os.path.realpath(b))
 
 
 class PromptedRender(QtCore.QObject):
@@ -134,15 +136,17 @@ class PromptedRender(QtCore.QObject):
             self._say("The Render window was used meanwhile, so this render was not prepared. Ask for it again.")
             return
         given = {k: values[k] for k in ("frames", "samples") if values.get(k)}
+        if not values.get("frames") and window._inspected_frames:
+            given["frames"] = window._inspected_frames      # "the scene's own", not those of the render before
         if values.get("resolution"):
             given["width"], given["height"] = values["resolution"]
         model.edit(given)
         window._write_form()
-        if window._unsaved:
+        if window._unsaved or window._inspected_hip == "":
             self._say("The render was not prepared. %s" % (
                 window._inspection_note or "Save the scene first, then ask again."))
             return
-        if not window._inspected_hip or model.form["source_hip"] != window._inspected_hip:
+        if window._inspected_hip is None or model.form["source_hip"] != window._inspected_hip:
             self._say("The render was not prepared, because the open scene could not be read. Try again in a moment.")
             return
 
@@ -188,15 +192,15 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
-        if (job.get("request_id"), job.get("digest")) != (values.get("request_id"), values.get("digest")) or (
-                not window._model.can_submit and not window._model.observation_note):
+        if (job.get("request_id"), job.get("digest")) != (values.get("request_id"), values.get("digest")):
             self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
             return True
-        if job.get("state") != "prepared":          # started in the Render window, and its status could not be read
+        if job.get("state") != "prepared":          # started or cancelled in the Render window meanwhile
             self._tell()
             return True
         if not window._model.can_submit:
-            self._say("The render was not started. %s" % window._model.observation_note)
+            self._say("The render was not started. %s" % window._model.observation_note if window._model.observation_note
+                      else "That render changed after you were asked, so it was not started. Ask for the render again.")
             return True
         if window._model.form["profile_id"] not in window._profiles:
             # Prepared before this panel was opened: what this PC can render was not read yet.

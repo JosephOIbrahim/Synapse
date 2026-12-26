@@ -355,3 +355,22 @@ def test_a_new_conversation_sends_no_picture_reading_of_the_one_before(chat, mon
     assert "chair" in last.context_line()
     chat._new_conversation()
     assert last.context_line() == ""
+
+
+@pytest.mark.parametrize("line,asks", [("start the render", "Start rendering?"), ("start a render of this shot", "Prepare a render?")])
+def test_only_start_the_render_offers_another_scenes_render(chat, farm, scene, line, asks):  # noqa: F811
+    chat._send("render this")
+    chat._send("yes")
+    scene[0] = "C:/shots/other.hiplc"
+    chat._send(line)
+    assert asks in chat.said[-1]
+
+
+def test_the_next_scene_in_the_folder_drops_the_picture_reading(chat, monkeypatch):
+    from synapse.sight import last
+    from synapse.sight.contract import CHANGED, SightNote
+    monkeypatch.setattr(ss, "conversation_path", lambda *a, **k: chat._conversation_path)
+    last.remember(SightNote(CHANGED, ("The chair got brighter.",), ""))
+    chat._render_check_latest = {"note": "4 frames look black."}
+    chat._rebind_conversation()
+    assert last.context_line() == "" and chat._render_check_latest is None and chat._messages == CHAT
