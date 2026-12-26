@@ -16,6 +16,8 @@ _log = logging.getLogger(__name__)
 
 #: Node type, and the setting with the path. Only nodes that do nothing but load it.
 _READS = {"file": "file", "alembic": "fileName"}
+#: The settings that say what a missing file does. Anything but an error is allowed for.
+_ALLOWED = ("missingframe", "missingfile")
 #: The frame, or anything else that differs from cook to cook: which file is meant can't be told.
 _MOVES = re.compile(r"\$\{?(?:S?FF?\d?|T|OS|CH|N|ACTIVETAKE|WEDGE\w*)\b|[`<%@]", re.I)
 
@@ -34,6 +36,8 @@ def fact(node: Any, disk: "shader_read.Disk", hou: Any = None) -> Optional[str]:
         parm = node.parm(name)
         if parm is None or shader_read._expression(parm) or not _loads(node):
             return None
+        if any(str(p.rawValue()).strip().lower() not in ("error", "0") for p in map(node.parm, _ALLOWED) if p is not None):
+            return None                 # "No Geometry": the artist lets it be missing
         path = str(parm.rawValue()).strip()
         if not path or _MOVES.search(path):
             return None

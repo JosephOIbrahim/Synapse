@@ -50,3 +50,19 @@ def test_the_note_is_taken_out_of_streamed_words_and_nothing_else_is(text, left,
 def test_a_model_that_copies_the_note_is_shown_and_kept_without_it():
     worker, _ = turn(say("The lift is 0.4.\n\n" + OLD), ask="How far does it lift?")
     assert "The lift is 0.4." in _emitted(worker) and "by the panel" not in _emitted(worker) + json.dumps(worker._messages)
+
+
+@pytest.mark.parametrize("text, left", [
+    ("The value answered by the panel with no model call was 0.5. I set it to 2.0.", "The value was 0.5. I set it to 2.0."),
+    ("Read from the open scene by the panel, the exposure is 0.5 and the intensity is 2.0", " the exposure is 0.5 and the intensity is 2.0"),
+    ("X.\n\n(Read from the open scene by the panel (just now). Later edits are not in it.)", "X.")])
+@pytest.mark.parametrize("size", [1, 4, 500])
+def test_no_value_is_cut_with_the_note(text, left, size):
+    assert through(text, size) == own_line.without(text) == left
+
+
+def test_a_reply_that_was_the_note_alone_leaves_no_empty_text():
+    note, call = {"type": "text", "text": OLD}, {"type": "tool_use", "id": "a", "name": "x", "input": {}}
+    assert own_line.without_in([note, call]) == [call]
+    assert own_line.without_in([note]) == [{"type": "text", "text": own_line.NOTHING}]
+    assert own_line.for_the_model([{"role": "user", "content": "q"}, {"role": "assistant", "content": OLD}])[1]["content"] == own_line.NOTHING

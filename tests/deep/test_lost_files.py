@@ -58,3 +58,14 @@ def test_a_file_that_is_there_and_a_bypassed_node_are_fine(hou, tmp_path):
     with hou.building():
         gone.bypass(True)
     assert lost_files.fact(gone, shader_read.Disk(), hou.hou) is None
+
+
+def test_a_file_that_may_be_missing_is_not_called_broken():
+    from types import SimpleNamespace as NS
+    from synapse.server import shader_read
+
+    def node(says):
+        parms = {n: NS(rawValue=lambda v=v: v) for n, v in {"file": "/no/such/moss.bgeo", "filemode": "read", "missingframe": says}.items()}
+        kind = NS(name=lambda: "file", category=lambda: NS(name=lambda: "Sop"))
+        return NS(type=lambda: kind, parm=parms.get, inputs=lambda: ())
+    assert lost_files.fact(node("error"), shader_read.Disk()) and lost_files.fact(node("empty"), shader_read.Disk()) is None

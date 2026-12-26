@@ -383,7 +383,7 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         return
     if reply.would_cook and not cook:
         show(panel, Question(dive.COOK, {"ask": {"action": action, "values": dict(values), "line": line},
-                                         "nodes": tuple(reply.would_cook)}, line=line))
+                                         "nodes": tuple(reply.would_cook), **({"sorted": True} if values.get("sorted") else {})}, line=line))
         return
     view = W.story(reply.kind, reply.answer, reply.stage, reply.setting_of)
     if dive.form(line) is None and not dive.SLASH.fullmatch(line or ""):    # read from free words: say what was understood

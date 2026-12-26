@@ -401,6 +401,44 @@ def part_of(line: str, nodes: list) -> list:
     return [] if dropped else left
 
 
+_LIVES = r"(?: (?:that's|thats|that is|that lives|that sits|which is|which lives|which sits|sitting|living|down))?"
+_WHERE = r"(?P<how>inside|within|in|under|of|from)(?: of)?"
+_CAN_HOLD = re.compile(r"\b(?:inside|within|in|under|of|from)\b|\w['\u2019]s\b", re.I)
+
+
+def placed(line: str, world: World) -> str:
+    """The line with "the lift in rig_a", "rig_a's lift" and "inside rig_a, what does the lift ..." written as
+    /obj/rig_a/lift. Then no reading can take another lift, or rig_a itself. As it was where that isn't one node."""
+    if not _CAN_HOLD.search(line) or "\n" in line:
+        return line
+    met = nodes_in(line, world)
+    for start, end, homes in met:
+        if len(homes) != 1:
+            continue
+        home, below = re.escape(line[start:end]), {}
+        for k in world.things:
+            if k.kind == NODE and k.path.startswith(homes[0] + "/"):
+                below.setdefault(k.path.rpartition("/")[2].lower(), []).append(k.path)
+        for a, b, word in _tokens(line):
+            word = _clean(word)
+            fits = below.get(word.lower(), ())
+            if len(fits) != 1 or start <= a < end:
+                continue
+            kind = r" %s\b" % _KIND if never_a_name(word) else r"(?: %s\b)?" % _KIND
+            name, spot = r"(?:\b(?:the|my) )?(?<![\w/])%s\b%s" % (re.escape(word), kind), homes[0]
+            found = re.search(r"%s%s %s (?:the |my )?(?:(?:%s|geo|object) )?%s(?: %s\b)?(?![\w/])" % (name, _LIVES, _WHERE, _KIND, home, _KIND), line, re.I) or \
+                re.search(r"(?:\b(?:the|my) )?(?<![\w/])%s(?: %s)?(?P<how>['\u2019]s) (?:own )?%s(?![\w/])" % (home, _KIND, name), line, re.I)
+            if found:
+                if found["how"].lower() in ("of", "from", "'s", "\u2019s") and spelled(word) in world.panes.get(spot, ()):
+                    continue                        # "the scale of rig_a" is its own slider
+                return line[:found.start()] + fits[0] + line[found.end():]
+            if any(x <= a < y for x, y, _p in met):
+                first = re.match(r"\W*(?:inside|within|in|under)(?: of)? (?:the |my )?%s(?: %s\b)?,? (?P<rest>.*)" % (home, _KIND), line, re.I)
+                if first and re.search(name, first["rest"], re.I):
+                    return re.sub(name, lambda _m: fits[0], first["rest"], count=1, flags=re.I)
+    return line
+
+
 _AXIS = re.compile(r"[xyzwrgba]\Z")
 
 

@@ -581,6 +581,7 @@ def _in_plain_words(line: str, world: World) -> Found | None:
 
 
 def read(line: str, world: World) -> Found | None:
+    line = dive_plain.placed(line, world)
     got = form(line)
     return got and place(got, world) or _in_plain_words(line, world)
 

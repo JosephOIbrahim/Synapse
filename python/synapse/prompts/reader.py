@@ -1063,8 +1063,9 @@ def read(line: str, world: World) -> Reading:
         return _pass("two jobs in one line")
     if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
         return _pass("it asks for more than that shows")
-    named = _nodes_named(line, world) if got.action in _SETUPS else ()
-    if got.action == "material" and names_a_node(line, world):
+    about = got.values.get("target") if got.action == "material" else None
+    named = _nodes_named(line, world, str(about or "")) if got.action in _SETUPS else ()
+    if got.action == "material" and (named or _A_NODE_SAID.search(line)):
         return _pass("it names a node, and a setup would leave that node as it is")
     if (got.action is None or got.action in _SETUPS) and _edits_a_parameter(_as_paths(words.norm(line), named).lower()):
         return _pass("it sets a parameter on a node it names")
@@ -1083,9 +1084,17 @@ def read(line: str, world: World) -> Reading:
 _A_NODE_SAID = re.compile(r"\b(?!(?:materials?|shaders?|mtlx|materialx|new|a|an|the|this|that|one|more|light|camera)\b)[a-z_]\w* (?:node|sop|lop)\b", re.I)
 
 
-def _nodes_named(line: str, world: World) -> tuple[str, ...]:
+#: What a surface is like. A node may be called that, and "make this metal" still doesn't mean it.
+_LIKE = re.compile(r"(?:metal|metallic|gold|silver|copper|brass|bronze|chrome|steel|iron|plastic|glass|wood|rubber|ceramic|clay|leather|rough|smooth|shiny|glossy|"
+                   r"matte?|satin|warm|cold|cool|dark|bright|light|pale|deep|soft|hard|wet|dry|dirty|clean|worn|rusty|clear|final|hero|main|base|top|copy)\Z", re.I)
+
+
+def _nodes_named(line: str, world: World, about: str = "") -> tuple[str, ...]:
     """The words of the line that name a node of the scene, and no prim. "The table" is the prim /set/table,
-    whatever node made it, unless the line says "the table node"."""
+    whatever node made it, unless the line says "the table node". Where the line names the prim it is ``about``,
+    its other words describe: "make the table top red" means no node called top."""
+    said = {re.sub(r"[\d_]+\Z", "", w.lower()) for w in re.findall(r"\w+", line)}
+    of_a_prim = any(re.sub(r"[\d_]+\Z", "", part.lower()) in said for part in about.split("/") if part)
     prims = {part.lower() for k in world.things if k.kind == PRIM for part in k.path.split("/") if part}
     prims |= {part.rstrip("0123456789_") for part in prims}
     names = {k.path.rpartition("/")[2].lower() for k in world.things if k.kind == NODE}
@@ -1094,7 +1103,11 @@ def _nodes_named(line: str, world: World) -> tuple[str, ...]:
         word = found.group().lower()
         if word not in names or word in words.COLORS or dive_plain.never_a_name(word) and not re.match(r"\s+(?:node|sop|lop)\b", line[found.end():]):
             continue
-        if word not in prims or re.match(r"\s+(?:node|sop|lop)\b", line[found.end():]):
+        as_node = re.match(r"\s+(?:node|sop|lop)\b", line[found.end():])
+        if not as_node and (of_a_prim and not re.search(r"[\d_]", word) or
+                            _LIKE.match(word) and not re.search(r"\b(?:the|my|on)\s+\Z", line[:found.start()], re.I)):
+            continue
+        if word not in prims or as_node:
             out.append(found.group())
     return tuple(dict.fromkeys(out))
 

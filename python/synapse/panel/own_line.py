@@ -13,10 +13,15 @@ from typing import Any, Callable
 #: What the model has to know of it: the scene may have moved on.
 READ_THEN = "[SYNAPSE answered this from the scene as it was then. Read the scene again before you rely on it.]"
 
+#: In place of a reply that was the note alone.
+NOTHING = "(No other words.)"
+
 _STARTS = ("read from the open scene by the panel", "answered by the panel with no model call", "written by the panel with no model call")
 _WORDS = r"(?:%s)" % "|".join(re.escape(s).replace(r"\ ", r"\s+") for s in _STARTS)
-#: In brackets it runs to the closing one. Bare, to the end of its sentence, with the note's own second one.
-_LINE = re.compile(r"[ \t]*(?:\n[ \t]*)*(?:\([*_]*%s[^)\n]*(?:\)|(?=\n)|\Z)|[*_]*%s[^.\n]*(?:\.(?: Later edits are not in it\.)?[*_]*|(?=\n)|\Z))" % (_WORDS, _WORDS), re.I)
+#: In brackets the whole bracket goes, with a pair inside it. Bare, only the note's own words do: what
+#: a model writes after them ("..., the exposure is 0.5") is its answer.
+_LINE = re.compile(r"[ \t]*(?:\n[ \t]*)*(?:\([*_]*%s(?:[^()\n]|\([^()\n]*\))*(?:\)|(?=\n)|\Z)|"
+                   r"[*_]*%s(?:,? with no model call)?(?:\.(?!\d)(?: Later edits are not in it\.)?|,(?= ))?[*_]*)" % (_WORDS, _WORDS), re.I)
 _LONGEST = 260
 
 
@@ -28,7 +33,10 @@ def without(text: str) -> str:
 def without_in(blocks: list) -> list:
     """A reply's blocks with no panel note in their text. The same list when there is none."""
     out = [dict(b, text=without(b["text"])) if isinstance(b, dict) and b.get("type") == "text" and without(b.get("text")) != b.get("text") else b for b in blocks]
-    return blocks if all(new is old for new, old in zip(out, blocks)) else out
+    if all(new is old for new, old in zip(out, blocks)):
+        return blocks
+    kept = [new for new, old in zip(out, blocks) if new is old or new["text"].strip()]      # an empty text is refused by the service
+    return kept or [{"type": "text", "text": NOTHING}]
 
 
 class Filter:
@@ -76,7 +84,7 @@ def _begins(text: str) -> tuple[int, bool]:
 def _over(text: str) -> bool:
     """Whether the note that ``text`` starts with has ended."""
     body = text.lstrip()
-    return len(body) > _LONGEST or "\n" in body or body.startswith("(") and ")" in body
+    return len(body) > _LONGEST or "\n" in body or body.startswith("(") and body.count(")") >= body.count("(")
 
 
 def for_the_model(messages: list) -> list:
@@ -87,6 +95,8 @@ def for_the_model(messages: list) -> list:
             continue
         said = message.get("content")
         bare = without(said) if isinstance(said, str) else without_in(said) if isinstance(said, list) else said
+        if isinstance(bare, str) and bare != said and not bare.strip():
+            bare = NOTHING
         if bare is said or bare == said:
             continue
         out[n] = dict(message, content=bare)

@@ -111,6 +111,11 @@ def _nodes(said: str, line: str, world: World) -> tuple[str, ...]:
 
 
 #: After a node's name nobody says these. "Half the points" and "half of it" name no node.
+_GONE = r"(?:vanish\w*|disappear\w*|went|goes|gone|died|dies|broke|breaks|(?:was|were|is|got|gets) (?:gone|deleted|removed|missing|bypassed|off))"
+#: What is said around a thing the line is about. "Not warm" and "nothing rough" only describe.
+_BEFORE_A_NAME = re.compile(r"\b(?:if|when|once|without|on|miss|misses|missed|kill\w*|delet\w+|remov\w+|los(?:e|es|ing)|lost|bypass\w*|touch\w*|nuk\w+|ditch\w*|"
+                            r"break\w*|axe|axed|yank\w*|disconnect\w*|unplug\w*)\s+\Z", re.I)
+_AFTER_A_NAME = re.compile(r"\s+%s\b" % _GONE, re.I)
 _NOT_AFTER_A_NAME = re.compile(r"\s+(?:the|a|an|of|my|our|this|that|these|those|its|as)\b", re.I)
 
 
@@ -121,7 +126,8 @@ def _by_name_alone(line: str, world: World) -> tuple[str, ...]:
         if k.kind == NODE:
             names.setdefault(k.path.rpartition("/")[2].lower(), []).append(k.path)
     here = set().union(*(world.panes.get(p, frozenset()) | {dive_plain.spelled(c) for c in world.carries.get(p, ())} for p in world.selection))
-    said = [m.group().lower() for m in re.finditer(r"(?<![\w/])[A-Za-z_]\w*(?![\w/])", line) if not _NOT_AFTER_A_NAME.match(line[m.end():])]
+    said = [m.group().lower() for m in re.finditer(r"(?<![\w/])[A-Za-z_]\w*(?![\w/])", line)
+            if (_BEFORE_A_NAME.search(line[:m.start()]) or _AFTER_A_NAME.match(line[m.end():])) and not _NOT_AFTER_A_NAME.match(line[m.end():])]
     return tuple(dict.fromkeys(p for word in said if word not in here and not dive_plain.never_a_name(word) and not dive._value(word) for p in names.get(word, ())))
 
 
@@ -135,6 +141,10 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     at, what = _copied(answer.get("node"), line), _copied(answer.get("what"), line)
     if at is None or what is None:
         return None                                 # it made a name up, so the pick isn't trusted either
+    there = dive_plain.placed(line, world)
+    if there != line:                               # "the lift in rig_a": one node, whichever word was picked
+        spot = next(w for w in there.split() if w not in line.split() and "/" in w).strip("?!.,;:")
+        at, line = at if at and _copied(at, there) else spot, there
     fits = _nodes(at, line, world) if at else ()
     if at and not fits:
         return None

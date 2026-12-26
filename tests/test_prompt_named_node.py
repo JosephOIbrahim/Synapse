@@ -1,7 +1,7 @@
 """A node the artist names is the one a line is about: not a setup, not the selection, not where it sits."""
 import pytest
 
-from synapse.prompts import dive, dive_pick, reader, second
+from synapse.prompts import dive, dive_pick, dive_plain, reader, second
 from synapse.prompts.world import World
 from synapse.scene_recipes.names import NODE, PRIM, Known
 
@@ -71,3 +71,39 @@ def test_the_local_model_cannot_bring_the_material_setup_back():
     here = world()
     assert second.reading(answer, "something blue on the petal_blue node would help", here) is None
     assert second.reading(answer, "something blue would help", here).action == "material"
+
+
+@pytest.mark.parametrize("line", [
+    "what reads the lift of rig_a", "what would break if i deleted the lift from rig_a", "what does the lift in geo rig_a affect",
+    "what does the lift node that lives inside rig_a drive", "what depends on rig_a's lift", "inside rig_a what does lift affect",
+    "what does the lift sop in rig_a affect", "in rig_a, what does the lift node drive?"])
+def test_which_lift_is_said_in_many_ways(line):
+    """/obj/g/lift is in the open network, and still isn't the one that is meant."""
+    more = Known("/obj/g/lift", "xform", NODE)
+    here = world("/obj/g/deep_red", "/obj/g")
+    here = World(things=(more, *here.things), selection=here.selection, network=here.network)
+    assert dive.read(line, here).values == {"node": "/obj/rig_a/lift"}
+
+
+def test_a_slider_of_the_holder_is_no_node_in_it():
+    line = "what does the lift of rig_a drive"
+    assert dive_plain.placed(line, world()) == "what does /obj/rig_a/lift drive"
+    assert dive_plain.placed(line, world(panes={"/obj/rig_a": frozenset({"lift"})})) == line
+
+
+LIKE = World(things=(*(Known("/obj/g/" + n, "color", NODE) for n in "warm shiny rough metal top base main half sel".split()),
+                     *(Known("/World/" + n, "Mesh", PRIM) for n in ("table", "body", "chair_01"))), selection=("/obj/g/sel",), network="/obj/g")
+
+
+@pytest.mark.parametrize("line", ["why is this not warm", "why is it not shiny", "why is nothing rough"])
+def test_a_word_that_describes_is_no_node(line):
+    assert dive_pick.reading({"question": "why", "node": None, "what": None}, line, LIKE).values == {"node": "/obj/g/sel"}
+
+
+@pytest.mark.parametrize("line, prim", [
+    ("make the table metal", "table"), ("give the table a warm orange material", "table"), ("make the body chrome with a rough look", "body"),
+    ("make the table top red", "table"), ("make the base of the table black", "table"), ("give the table a red material, the main one", "table"),
+    ("make the chair rough metal", "chair_01")])
+def test_a_prim_keeps_its_material_when_a_node_is_called_like_the_look(line, prim):
+    got = reader.read(line, LIKE)
+    assert (got.action, got.values.get("target")) == ("material", "/World/" + prim)

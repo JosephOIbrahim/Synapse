@@ -273,3 +273,16 @@ def test_a_card_the_model_sorted_does_not_say_no_model_request(sorted_by, monkey
     sorted_by._send(LINE)
     sorted_by._send("what drives sizex on box1")
     assert signed == [dive_words.SORTED, dive_words.SIGNED] and "no model" not in dive_words.SORTED
+
+
+def test_the_yes_to_a_cook_after_a_sorted_line_is_signed_the_same(panel, monkeypatch):   # noqa: F811
+    from types import SimpleNamespace as NS
+    from synapse.panel import dive_action
+    from synapse.prompts import dive
+    asked = []
+    monkeypatch.setattr(dive_action, "show", lambda _p, question: asked.append(question))
+    monkeypatch.setattr(dive_action, "_named_already", lambda *_a: "")
+    reply = NS(choose="", would_cook=("/obj/geo1/OUT",), answer=NS())
+    for more in ({"sorted": True}, {}):
+        dive_action._finish(panel, dive.REACH, {"node": "/obj/geo1/OUT", **more}, LINE, reply, False, "", False, [])
+    assert [bool(q.values.get("sorted")) for q in asked] == [True, False]

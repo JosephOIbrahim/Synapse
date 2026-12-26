@@ -219,11 +219,12 @@ def _keys_are_plain(parm: Any) -> bool:
     node = ask(parm, "node")
     if node is None or cooked(node) and not _composes(node):
         return True
-    text = ask(parm, "expression")
-    if isinstance(text, str):
-        return _own_words_only(text)
+    if isinstance(ask(parm, "expression"), str):
+        return False                    # another key can hold another one, and nothing but keyframes() shows it
     # Without one there is nothing to work out. But it is refused as well where several keys hold different ones.
-    return isinstance(ask(parm, "unexpandedString"), str) or "(" not in str(ask(parm, "rawValue", "(") or "")
+    if isinstance(ask(parm, "unexpandedString"), str):
+        return True
+    return re.fullmatch(r"[\w .+-]*", str(ask(parm, "rawValue", "("))) is not None     # a number, a menu's word, a button's nothing
 
 
 def _keys_as_text(parm: Any, default: Any) -> Any:
