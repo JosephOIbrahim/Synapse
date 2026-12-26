@@ -124,7 +124,7 @@ def test_200_character_paths_with_problems_and_find(hou):
         assert reply["issues"][0]["path"].startswith("/obj/geo1/")
         assert reply["next"]["args"]["node"] == reply["issues"][0]["path"]
     assert reply["found"][0].startswith(bottom.path()[:30])
-    assert "20 match 'broken'" in reply["search_note"]
+    assert "'broken': 20 found" in reply["search_note"]
 
 
 def test_a_locked_asset_lists_its_editable_network_first(hou):

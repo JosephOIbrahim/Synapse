@@ -261,15 +261,18 @@ def _sentences(look: deep_look.Look, skipped: List[str],
         must.append("Stopped at the %s. Not read:%s." % (look.stopped, first))
     missed = bool(closed or unreadable or look.stopped)
     total = look.houdini + look.checked
+    quiet = look.quiet_inside + getattr(look, "quiet_warnings", 0)
+    if quiet:                    # before "no problem": the reader decides whether it matters
+        must.append("%d nodes inside locked assets have trouble their assets don't report, first %s." % (
+            quiet, look.quiet_first))
     must.append("Read %d nodes%s. %s" % (
         look.nodes, "" if missed else ", every level",
-        "%s found." % _plural(total, "problem") if total else "No problem found."))
+        "%s found." % _plural(total, "problem") if total else
+        "No other problem found." if quiet else "No problem found."))
     more: List[str] = []
     if look.find:
-        must.append("%d match %r." % (look.found_count, look.find))
-    quiet = look.quiet_inside + getattr(look, "quiet_warnings", 0)
-    if quiet:
-        more.append("%d nodes inside locked assets report trouble their assets do not." % quiet)
+        must.append(("No name holds %r. %d share words with it, best first." if look.by_words
+                     else "%r: %d found.") % (look.find, look.found_count))
     if skipped:
         more.append("Went past %s: one node per level." % (
             "1 level" if len(skipped) == 1 else "%d levels" % len(skipped)))

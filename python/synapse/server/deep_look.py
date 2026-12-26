@@ -24,7 +24,7 @@ import time
 from collections import deque
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from synapse.server import deep_path, locked_hda, shader_read
+from synapse.server import deep_path, find_words, locked_hda, shader_read
 
 _log = logging.getLogger(__name__)
 
@@ -63,7 +63,10 @@ class Look:
         self._seen = seen
         self._name_cap = name_cap
         self.find = self.find_text(find)
-        self._needle = self.find.casefold()
+        self._finder = find_words.Finder(self.find)
+        self._near: List[Tuple[int, int, Dict[str, Any]]] = []
+        self.by_words = False            # nothing matched the text itself, only its words
+        self.quiet_first = ""            # the first node counted in quiet_inside or quiet_warnings
         self._disk = shader_read.Disk(clock)
         self._pending: deque = deque()   # (node, the tree record it is inside)
         self._locked: deque = deque()    # (node, asset path, does the asset report trouble, editable)
@@ -151,13 +154,25 @@ class Look:
         return False
 
     def _match(self, node: Any) -> None:
-        if not self._needle:
+        if not self.find:
             return
-        name, kind = str(node.name()), str(node.type().name())
-        if self._needle in name.casefold() or self._needle in kind.casefold():
+        name, kind, path = str(node.name()), str(node.type().name()), node.path()
+        above = path[len(self._root.path()):].rpartition("/")[0]
+        score = self._finder.score(name, kind, above)
+        if score == find_words.LITERAL:
             self.found_count += 1
             if len(self.found) < FOUND_CAP:
-                self.found.append({"path": node.path(), "type": kind})
+                self.found.append({"path": path, "type": kind})
+        elif score and not self.found_count:
+            self._near.append((-score, len(self._near), {"path": path, "type": kind}))
+
+    def _use_near(self) -> None:
+        """No name holds the text: the nodes whose names share its words, best first."""
+        if self.found_count or not self._near:
+            return
+        self.by_words = True
+        self.found_count = len(self._near)
+        self.found = [entry for _score, _order, entry in sorted(self._near, key=lambda n: n[:2])[:FOUND_CAP]]
 
     # -- what is inside a node -------------------------------------------------
 
@@ -207,6 +222,10 @@ class Look:
         """Read all that is left: what the artist can edit, then loaded locked
         insides, then unloaded ones one at a time, until done, ``room`` nodes
         are read, or ``LOOK_SECONDS`` pass."""
+        self._read_rest(tick, room)
+        self._use_near()
+
+    def _read_rest(self, tick: Callable[[], None], room: int) -> None:
         deadline = self._clock() + LOOK_SECONDS
         while self._pending or self._locked or self._shut:
             queue = self._pending or self._locked or self._shut
@@ -251,10 +270,12 @@ class Look:
         if troubled and (errors or warnings):
             self.houdini += 1
             self._report(node, {"warnings": warnings, "errors": errors, "inside_locked_asset": asset})
-        elif errors:
-            self.quiet_inside += 1
-        elif warnings:
-            self.quiet_warnings += 1
+        elif errors or warnings:
+            self.quiet_first = self.quiet_first or node.path()
+            if errors:
+                self.quiet_inside += 1
+            else:
+                self.quiet_warnings += 1
         if deep_path.is_closed(node):
             self._shut.append((node, ("locked", asset, troubled, editable)))
             return
@@ -321,11 +342,11 @@ class Look:
         if self._disk.unchecked:
             lines.append("%d texture paths were not checked on disk." % self._disk.unchecked)
         if self.quiet_inside:
-            lines.append("%d nodes inside locked assets have errors the assets do not report."
-                         % self.quiet_inside)
+            lines.append("%d nodes inside locked assets have errors the assets do not report, first %s."
+                         % (self.quiet_inside, self.quiet_first))
         if self.quiet_warnings:
-            lines.append("%d nodes inside locked assets have warnings the assets do not report."
-                         % self.quiet_warnings)
+            lines.append("%d nodes inside locked assets have warnings the assets do not report, first %s."
+                         % (self.quiet_warnings, self.quiet_first))
         if self.outside_filter:
             lines.append("context_filter hid %d problems; read again without it."
                          % self.outside_filter)
@@ -341,8 +362,9 @@ class Look:
             out["library"] = self.library
         if self.find:
             out["found"] = self.found
-            out["found_note"] = "%d nodes match %r by name or type%s%s." % (
-                self.found_count, self.find, " in what was read" if missed else "",
+            out["found_note"] = "%s%d nodes match %s%r by name or type%s%s." % (
+                "No name holds the text itself. " if self.by_words else "",
+                self.found_count, "words of " if self.by_words else "", self.find, " in what was read" if missed else "",
                 ", first %d listed" % FOUND_CAP if self.found_count > FOUND_CAP else "")
         return out
 
