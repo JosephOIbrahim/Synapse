@@ -583,14 +583,11 @@ class LopTrace:
 
     def _from_disk(self, node, here, ask, feeds, trail, via) -> None:
         """The file is where the value comes from, whatever is wired in holds."""
-        disk, up = walk.disk(node), feeds[0].node.path()
+        disk = walk.disk(node)
         if disk.on is None:
             return self._stop(trail, node, here, f"{disk.why}. What is wired in wasn't followed", via)
-        self._add(trail, node, here, CREATED, f"It is read from the file {disk.file}." if disk.file else
-                  "It is read from a file on disk.", via, setting=disk.held or disk.parm)
-        self.notes += ["What wrote the value into the file is not in this scene.",
-                       f"{up} is wired into {node.path()}, which doesn't look at it while it reads from disk. The file "
-                       "may have been saved from there, and a change there won't show."]
+        self._add(trail, node, here, CREATED, disk.says, via, setting=disk.held or disk.parm)
+        self.notes += disk.notes(node, feeds[0].node)
         return None
 
     # -- an ordinary node ---------------------------------------------------------------------------

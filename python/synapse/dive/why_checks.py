@@ -74,10 +74,6 @@ class Reasons:
         if name not in self._by_id:
             self.add(check)
 
-    @property
-    def any_found(self) -> bool:
-        return any(c.state == FOUND for checks in self._by_id.values() for c in checks)
-
     def all(self) -> Tuple[Check, ...]:
         """Found ones first, then what wasn't checked, then what was ruled out."""
         flat = [c for name in ORDER for c in self._by_id.get(name, ())]

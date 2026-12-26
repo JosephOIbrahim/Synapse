@@ -632,6 +632,18 @@ class Disk:
     held: str = ""                      # the setting that names the file
     why: str = ""
 
+    @property
+    def says(self) -> str:
+        return f"It is read from the file {self.file}." if self.file else "It is read from a file on disk."
+
+    def notes(self, node: Any, wired: Any) -> List[str]:
+        """What to know when a value comes from here. ``wired`` is the node on its input, or None."""
+        told = ["What made it before the file was saved is not in this scene."]
+        if wired is not None:
+            told.append(f"{wired.path()} is wired into {node.path()}, which doesn't look at it while it reads from disk. "
+                        "The file may have been saved from there, and a change there won't show.")
+        return told
+
 
 # Caches whose "Load from Disk" replaces everything they give. Other nodes have the same toggle for
 # a part of what they do, and for those it can't be told what still comes from the input.

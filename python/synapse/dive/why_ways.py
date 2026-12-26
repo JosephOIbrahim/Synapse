@@ -93,10 +93,6 @@ class Verdict:
         """Every way is blocked, and no unseen way is possible."""
         return bool(self.stops) and not (self.open_way or self.unsure_way or self.hidden)
 
-    @property
-    def unconnected(self) -> bool:
-        return not self.known and not self.hidden
-
 
 def judge(ways: Ways, starts: Iterable[str], end: str) -> Verdict:
     starts = [s for s in dict.fromkeys(starts)]

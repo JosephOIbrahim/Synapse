@@ -215,12 +215,8 @@ class SopTrace:
 
     def _from_disk(self, node, want, disk: walk.Disk, feeds) -> Move:
         """The file is where the data comes from. What is wired in isn't looked at, so it isn't asked."""
-        self.notes.append("What made it before the file was saved is not in this scene.")
-        if feeds:
-            self.notes.append(f"{feeds[0].node.path()} is wired into {node.path()}, which doesn't look at it while it "
-                              "reads from disk. The file may have been saved from there, and a change there won't show.")
-        return Move(CREATED, f"It is read from the file {disk.file}." if disk.file else "It is read from a file on disk.",
-                    setting=disk.held or disk.parm)
+        self.notes += disk.notes(node, feeds[0].node if feeds else None)
+        return Move(CREATED, disk.says, setting=disk.held or disk.parm)
 
     def _passes(self, feeds, want, here) -> Optional[Move]:
         """The way on when the first input holds the very same elements and values."""

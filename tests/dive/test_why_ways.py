@@ -48,12 +48,16 @@ def test_a_blind_place_the_output_listens_to_takes_the_proof_away():
     assert judge(graph("a b blocked", "b out", "p b blocked", blind=["q"]), ["a"], "out").stopped
 
 
+def unconnected(verdict):
+    return not verdict.known and not verdict.hidden
+
+
 def test_not_connected_needs_everything_read():
-    assert judge(graph("x out"), ["a"], "out").unconnected
-    assert not judge(graph("x out", blind=["x"]), ["a"], "out").unconnected
+    assert unconnected(judge(graph("x out"), ["a"], "out"))
+    assert not unconnected(judge(graph("x out", blind=["x"]), ["a"], "out"))
     cut = graph("x out")
     cut.cut_short = "more than 10 nodes"
-    assert not judge(cut, ["a"], "out").unconnected
+    assert not unconnected(judge(cut, ["a"], "out"))
 
 
 def test_the_same_pair_over_two_wires():
