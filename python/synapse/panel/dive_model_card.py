@@ -6,6 +6,7 @@ import html
 
 from synapse.panel import dive_card as C
 from synapse.panel import dive_model_words as MW
+from synapse.panel.designsystem import dive as air
 from synapse.panel.designsystem import tokens as t
 
 Qt, QtCore, QtGui, QtWidgets = C.Qt, C.QtCore, C.QtGui, C.QtWidgets
@@ -45,8 +46,7 @@ class _Side(QtWidgets.QWidget):
     def __init__(self, labels, scale, parent=None):
         super().__init__(parent)
         lay = QtWidgets.QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(t.scaled(2, scale))
+        air.side(lay, scale)
         for label in labels:
             lay.addWidget(label)
         lay.addStretch(1)
@@ -67,10 +67,7 @@ class TensorTable(QtWidgets.QWidget):
         self.setAccessibleName(" ".join(MW.line_says(line, table.heads) for line in table.lines))
         right = any(line.node.shape or line.node.arrives for line in table.lines)
         grid = QtWidgets.QGridLayout(self)
-        pad = t.scaled(12, scale)
-        grid.setContentsMargins(pad, t.scaled(10, scale), pad, t.scaled(10, scale))
-        grid.setHorizontalSpacing(t.scaled(16, scale))
-        grid.setVerticalSpacing(0)
+        air.table(grid, scale)
         grid.setColumnStretch(0, 1)
         if right:
             grid.setColumnStretch(1, 1)
@@ -79,7 +76,7 @@ class TensorTable(QtWidgets.QWidget):
         row = 1
         for line in table.lines:
             title = C._text(line.title, 11, scale, t.TEXT_SECONDARY)
-            title.setContentsMargins(0, t.scaled(9 if row == 1 else 18, scale), 0, t.scaled(2, scale))
+            air.table_title(title, scale, row == 1)
             grid.addWidget(title, row, 0, 1, 2 if right else 1)
             grid.addWidget(_Side(_cell(line.model, scale), scale), row + 1, 0)
             if right:
@@ -110,8 +107,7 @@ class UseRow(C._Press):
         self.setAccessibleDescription("Go to %s" % use.path)
         self.setToolTip("%s\nClick to go to this node" % use.path)
         lay = QtWidgets.QVBoxLayout(self)
-        lay.setContentsMargins(t.scaled(12, scale), t.scaled(8, scale), t.scaled(8, scale), t.scaled(8, scale))
-        lay.setSpacing(t.scaled(3, scale))
+        air.use(lay, scale)
         if use.place:
             lay.addWidget(C._text("inside " + use.place, 11, scale, t.TEXT_TERTIARY))
         head = "<span style='color:%s;font-weight:600'>%s</span>&nbsp; <span style='color:%s'>%s</span>" % (

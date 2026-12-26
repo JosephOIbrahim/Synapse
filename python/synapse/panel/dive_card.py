@@ -20,6 +20,7 @@ except ImportError:  # pragma: no cover - Houdini ships PySide6
     from PySide2.QtCore import Qt, Signal
 
 from synapse.panel import dive_words as W
+from synapse.panel.designsystem import dive as air
 from synapse.panel.designsystem import fontload
 from synapse.panel.designsystem import tokens as t
 
@@ -52,9 +53,7 @@ def _text(words, px, scale, color, weight=400, parent=None, rich=False):
     label.setText(words if rich else soft(words))
     label.setWordWrap(True)
     label.setFont(_font(px, scale, weight))
-    # The panel's own rules set a size on every label. This one's size is its own.
-    label.setStyleSheet("QLabel { background: transparent; border: 0; padding: 0; color: %s; font-size: %dpx; }"
-                        % (color, label.font().pixelSize()))
+    air.words(label, color)
     label.setMinimumWidth(1)
     label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
     policy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Minimum)
@@ -156,7 +155,7 @@ class StepRow(_Press):
         self.setAccessibleDescription("Go to %s" % row.path)
         self.setToolTip("%s\nClick to go to this node" % row.path)
         self._lay = QtWidgets.QVBoxLayout(self)
-        self._lay.setSpacing(t.scaled(3, scale))
+        air.lines(self._lay, scale)
         strong = row.origin and not row.hollow
         quiet = after_cut or row.hollow
         head = "<span style='color:%s;font-weight:600'>%s</span>" % (
@@ -203,7 +202,7 @@ class StepRow(_Press):
     def _place(self):
         s, pad = self.scale, t.scaled(9, self.scale)
         top = pad + t.scaled(9, s) if self._rises() else pad
-        self._lay.setContentsMargins(int(self._x(self.row.level)) + t.scaled(_RAIL - 8, s), top, t.scaled(2 if self.tight else 8, s), pad)
+        air.step(self._lay, int(self._x(self.row.level)) + t.scaled(_RAIL - 8, s), top, pad, s, self.tight)
 
     def _rises(self):
         """The line comes back up from a deeper network, so it needs room above the words."""
@@ -287,7 +286,7 @@ class _Flow(QtWidgets.QLayout):
     def __init__(self, parent, gap):
         super().__init__(parent)
         self._items, self._gap = [], gap
-        self.setContentsMargins(0, 0, 0, 0)
+        air.flush(self)
 
     def addItem(self, item):
         self._items.append(item)
@@ -353,7 +352,7 @@ class _Line(_Press):
         super().__init__(scale, parent)
         self.path = item.path
         lay = QtWidgets.QVBoxLayout(self)
-        lay.setContentsMargins(t.scaled(8, scale), t.scaled(4, scale), t.scaled(8, scale), t.scaled(4, scale))
+        air.line(lay, scale)
         lay.addWidget(_text(item.text, 12, scale, t.TEXT_SECONDARY))
         self.setAccessibleName(item.text)
         if item.path:
@@ -376,8 +375,7 @@ class _Move(_Line):
     def __init__(self, item, scale, parent=None):
         super().__init__(item, scale, parent)
         lay = self.layout()
-        lay.setContentsMargins(t.scaled(22, scale), t.scaled(12, scale), t.scaled(14, scale), t.scaled(12, scale))
-        lay.setSpacing(t.scaled(3, scale))
+        air.move(lay, scale)
         old = lay.takeAt(0).widget()
         old.setParent(None)
         old.deleteLater()
@@ -403,7 +401,7 @@ class _Fold(_Press):
         self.title, self.count_ = title, count
         self.setCheckable(True)
         lay = QtWidgets.QVBoxLayout(self)
-        lay.setContentsMargins(t.scaled(24, scale), t.scaled(6, scale), t.scaled(8, scale), t.scaled(6, scale))
+        air.fold(lay, scale)
         lay.addWidget(_text("%s  %d" % (title, count), 12, scale, t.TEXT_SECONDARY, 500))
         self.toggled.connect(self._said)
         self._said(False)
@@ -443,7 +441,7 @@ class DiveCard(QtWidgets.QWidget):
         self.setAccessibleDescription(W.text(view))
         s = scale
         self._lay = lay = QtWidgets.QVBoxLayout(self)
-        lay.setSpacing(0)
+        air.flush(lay)
         title = _text(self._headline(), 17, s, t.TEXT_BRIGHT, 600, rich=True)
         title.setAccessibleName(view.headline)
         lay.addWidget(title)
@@ -495,15 +493,14 @@ class DiveCard(QtWidgets.QWidget):
         self._lay.addSpacing(t.scaled(t.SPACE_MD if section.open else t.SPACE_SM, s))
         body = QtWidgets.QWidget(self)
         inner = QtWidgets.QVBoxLayout(body)
-        inner.setContentsMargins(t.scaled(16 if not section.open else 0, s), 0, 0, 0)
-        inner.setSpacing(0)
+        air.section(inner, s, section.open)
         for item in section.items:
             line = _Line(item, s)
             self._goes(line, item.path)
             inner.addWidget(line)
         if section.open:
             title = _text(section.title, 12, s, t.TEXT_PRIMARY, 500)
-            title.setContentsMargins(t.scaled(8, s), 0, 0, t.scaled(2, s))
+            air.section_title(title, s)
             self._lay.addWidget(title)
         else:
             fold = _Fold(section.title, len(section.items), s)
@@ -520,16 +517,12 @@ class DiveCard(QtWidgets.QWidget):
         s = self.scale
         self._lay.addSpacing(t.scaled(t.SPACE_MD, s))
         row = self._foot = QtWidgets.QHBoxLayout()
-        row.setSpacing(t.scaled(8, s))
+        air.foot(row, s)
         row.addWidget(_text(self.view.foot, 11, s, t.TEXT_TERTIARY), 1)
         self.copy = QtWidgets.QPushButton("Copy")
         self.copy.setObjectName("DiveCopy")
         self.copy.setFont(_font(12, s, 500))
-        self.copy.setStyleSheet(
-            "QPushButton { background: transparent; color: %s; border: 1px solid %s; border-radius: %dpx; padding: %dpx %dpx; font-size: %dpx; }"
-            "QPushButton:hover { background: %s; color: %s; } QPushButton:focus { border-color: %s; }" % (
-                t.TEXT_PRIMARY, t.BORDER_STRONG, t.scaled(6, s), t.scaled(4, s), t.scaled(12, s), self.copy.font().pixelSize(),
-                t.RAISED, t.TEXT_BRIGHT, t.SIGNAL))
+        air.copy_button(self.copy, s)
         self.copy.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.copy.setCursor(Qt.CursorShape.PointingHandCursor)
         self.copy.setAccessibleName("Copy this answer as text")
@@ -548,10 +541,7 @@ class DiveCard(QtWidgets.QWidget):
     def _fit(self, width):
         """Less air and smaller steps when the panel is narrow for its text size."""
         s = self.scale
-        side = t.scaled(20, s) if width > 420 * s else t.scaled(12, s)
-        tight = width < 200 * s                 # large text in a narrow panel
-        side = t.scaled(6, s) if tight else side
-        self._lay.setContentsMargins(side, t.scaled(18, s), side, t.scaled(14, s))
+        side, tight = air.card(self._lay, width, s)
         deepest = max((r.row.level for r in self.rows), default=0)
         room = max(width - 2 * side, 1) * (0.08 if tight else 0.24)
         step = min(float(t.scaled(_STEP, s)), room / deepest) if deepest else float(t.scaled(_STEP, s))
