@@ -181,6 +181,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._inspected_frames = ""     # and its frame range
         self._scene_seen = None         # the open scene file this window last followed
         self._reading_scene = False     # another scene was opened and has not been read yet
+        self._refused = None            # (title, why, render on screen) of a press that started nothing, until the artist acts
         self._opened_as = {}            # a plan's resolved scene path -> the path Houdini had open
         self._inspected_once = False
         self._updating_form = False
@@ -264,7 +265,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         body.addLayout(form)
         self.profile_note = self._label("")
         body.addWidget(self.profile_note)
-        self.recheck = self._button("Check scene again", "RenderInspect", lambda: self._inspect(force=True), "ghost")
+        self.recheck = self._button("Check scene again", "RenderInspect", self._check_again, "ghost")
         body.addWidget(self.recheck)
 
         self.settings_toggle = self._button("Settings", "RenderSettingsToggle", self._toggle_settings, "ghost")
@@ -391,6 +392,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
     def _form_changed(self, *_):
         if self._updating_form:
             return
+        self._refused = None
         self._model.edit(self._form_values())
         self._refresh_state()
 
@@ -462,6 +464,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             model.new_render()
             self._update_recent()
         model.observation_note = ""
+        self._refused = None
         self._reading_scene = self._unsaved = True
         self._inspect(force=True)
         self._refresh_state()
@@ -471,6 +474,17 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         """Whether ``source`` is the scene open in Houdini. True when that can't be read."""
         hip = _open_scene() if hip is None else hip
         return not hip or not source or self._opened_as.get(source) == hip or _same_scene(source, hip)
+
+    def _check_again(self):
+        self._refused = None
+        self._inspect(force=True)
+        self._refresh_state()
+
+    def _refuse(self, title, why):
+        """Say why a press started nothing. It stays until the artist acts, the scene changes or another
+        render is on screen; the service's answers don't take it away."""
+        self._refused = (title, why, (self._model.job or {}).get("request_id"))
+        self._refresh_state()
 
     def _refresh(self):
         self._follow_scene()
@@ -633,10 +647,14 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
 
     def _primary_pressed(self):
         """The button: another scene opened since it was drawn means a look first, not a render."""
-        if not self._follow_scene():
+        if self._follow_scene():
+            self._refuse("Another scene was opened",
+                         "Nothing was started. Check the scene and the settings, then press the button again.")
+        else:
             self._primary_action()
 
     def _primary_action(self):
+        self._refused = None
         try:
             profile = self._profiles.get(self._model.form["profile_id"], {})
             if profile.get("available") is not True:
@@ -648,9 +666,10 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
                 if self._unsaved:
                     raise ValueError("A saved scene and an available render profile are required.")
                 if not self._is_open(self._model.form["source_hip"]):
-                    raise ValueError("%s is not the scene that is open now. Press %s to read the open scene." % (
+                    self._refuse("Not prepared", "%s is not the scene that is open now. Press %s to read the open scene." % (
                         posixpath.basename(forward_slashes(self._model.form["source_hip"])),
                         "New render" if self._model.job else "Check scene again"))
+                    return
                 payload = self._model.begin_prepare()
                 self._call("prepare", "synapse_farm_prepare", payload)
         except (ValueError, FarmResponseError) as exc:
@@ -669,6 +688,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._model.new_render()
         except ValueError:
             return
+        self._refused = None
         self._write_form()
         self._update_recent()
         self._inspect(force=True)
@@ -700,6 +720,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._model.select_job(request_id)
         except (ValueError, KeyError):
             return
+        self._refused = None
         self._model.observation_note = "Checking the saved render status…"
         self._write_form()
         self._refresh_state()
@@ -738,6 +759,9 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self.primary.setText("Prepare render")
             if job and state == "prepared" and not model.pending and not model.observation_note:
                 self.status.setText("Settings changed. Prepare this render again.")
+        if self._refused and self._refused[2] == (job or {}).get("request_id"):
+            self.status.setText(self._refused[0])
+            self.note.setText(self._refused[1])
         self.primary.setEnabled(bool(model.can_submit and profile.get("available") is True or can_prepare))
         self.primary.setVisible(state != "complete")
         self.open_output.setVisible(state == "complete")

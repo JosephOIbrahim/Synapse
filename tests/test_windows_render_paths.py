@@ -245,6 +245,7 @@ def test_a_press_before_the_window_noticed_prepares_nothing(rig):
     rig.open_scene(OTHER)
     rig.window.primary.click()
     assert not rig.prepared and "shotB.hiplc" in rig.window.scene_label.text()
+    assert rig.window.status.text() == "Another scene was opened" and "Nothing was started" in rig.window.note.text()
     rig.window.primary.click()
     assert [p["source_hip"] for p in rig.prepared] == [OTHER]
 
@@ -292,6 +293,18 @@ def test_an_old_render_is_not_prepared_again_from_another_scene(rig):
     rig.window.primary.click()
     assert len(rig.prepared) == 1
     assert "scene.hiplc is not the scene that is open now. Press New render" in rig.window.note.text()
+    window = rig.window
+    window.show()
+    for _ in range(3):                          # it stays through the timer and a status answer
+        window._poll()
+        window._call("job", "synapse_farm_job", {"request_id": before})
+        assert window.status.text() == "Not prepared" and "scene.hiplc is not" in window.note.text()
+    window.samples.setValue(17)
+    assert "is not the scene" not in window.note.text()
+    window.primary.click()
+    window.new_render.click()
+    assert "is not the scene" not in window.note.text() and window.status.text() != "Not prepared"
+    window.hide()
 
 
 def test_a_mapped_drive_is_the_same_scene(rig):
