@@ -268,6 +268,20 @@ def _validate_prim_pattern(stage, pattern: str) -> Tuple[bool, str]:
         return False, f"Could not validate pattern '{pattern}': {exc}"
 
 
+def _need_numbers(name: str, value) -> None:
+    """Raise unless ``value`` is None, a number, or a color of three numbers."""
+    if value is None:
+        return
+    is_color = isinstance(value, (list, tuple)) and len(value) >= 3
+    try:
+        for part in (value[:3] if is_color else [value]):
+            float(part)
+    except (TypeError, ValueError):
+        raise SynapseUserError(
+            "%s needs a number or a color of three numbers, not %r. Nothing was made."
+            % (name, value)) from None
+
+
 class MaterialHandlerMixin:
     """Mixin providing material creation, assignment, and reading handlers."""
 
@@ -315,6 +329,15 @@ class MaterialHandlerMixin:
         coat = resolve_param(payload, "coat", required=False)
         coat_roughness = resolve_param(payload, "coat_roughness", required=False)
         ior = resolve_param(payload, "ior", required=False)
+        # Read every value before anything is made: a library that was there before
+        # must not be left holding half a material.
+        for parm_name, value in (
+                ("base_color", base_color), ("metalness", metalness), ("roughness", roughness),
+                ("opacity", opacity), ("emission", emission), ("emission_color", emission_color),
+                ("subsurface", subsurface), ("subsurface_color", subsurface_color),
+                ("transmission", transmission), ("coat", coat),
+                ("coat_roughness", coat_roughness), ("ior", ior)):
+            _need_numbers(parm_name, value)
 
         from .main_thread import run_on_main
 
@@ -382,12 +405,17 @@ class MaterialHandlerMixin:
 
                 # The library names the material after this node, so it carries the
                 # name that was asked for, with nothing added.
-                shader = matlib.createNode(shader_type, name)
-                if shader is None:
-                    raise RuntimeError(
-                        f"Couldn't create a '{shader_type}' shader inside the material library "
-                        "-- check that this shader type is available in your Houdini build"
-                    )
+                try:
+                    shader = matlib.createNode(shader_type, name)
+                    if shader is None:
+                        raise RuntimeError(
+                            f"Couldn't create a '{shader_type}' shader inside the material library "
+                            "-- check that this shader type is available in your Houdini build"
+                        )
+                except Exception:
+                    if library is None:
+                        matlib.destroy()     # made just above, and empty
+                    raise
 
                 # Apply preset defaults first (if any), then explicit overrides
                 for parm_name, val in preset_vals.items():

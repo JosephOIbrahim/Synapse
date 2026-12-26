@@ -159,3 +159,38 @@ def test_a_setting_that_can_not_be_read_is_counted(ready, monkeypatch):
     monkeypatch.setattr(type(node.parm("npts")), "containingFolders",
                         lambda self: (_ for _ in ()).throw(RuntimeError("no")), raising=False)
     assert introspection.inspect_node_detail(node.path(), compact=True)["settings_not_read"] >= 1
+
+
+# -- the cleanup team's read ---------------------------------------------------------------
+
+def test_a_locked_node_below_an_open_level_is_marked(ready):
+    scene, g = ready
+    scene.node(g, "null", "beside")
+    holder = scene.node(g, "subnet", "holder")
+    scene.node(scene.node(holder, "subnet", "mine"), "null", "free")
+    asset(scene, holder, "tool", lambda n: n.createNode("subnet", "inner").createNode("null", "x"))
+    below = level_view.level(scene.hou, g.path())["below"]
+    assert "holder/tool/inner/x [null] locked" in below and "holder/mine/free [null]" in below
+
+
+def test_a_network_that_cannot_be_read_is_not_shown_as_an_end(ready, monkeypatch):
+    scene, g = ready
+    scene.node(g, "null", "beside")
+    holder = scene.node(g, "subnet", "holder")
+    bad = scene.node(holder, "subnet", "bad")
+    scene.node(bad, "null", "x")
+    plain = type(bad).children
+
+    def children(self):
+        if self.path() == bad.path():
+            raise scene.hou.OperationFailed("gone")
+        return plain(self)
+    monkeypatch.setattr(type(bad), "children", children)
+    assert "holder/bad [subnet] not read" in level_view.level(scene.hou, g.path())["below"]
+
+
+def test_unread_settings_survive_the_cut_for_a_small_model():
+    from synapse.panel.model_reply import REPLY_BUDGET_CHARS, budget_value
+    reply = {"list_%d" % n: ["an entry of some length %d" % m for m in range(40)] for n in range(12)}
+    reply["settings_not_read"] = 7
+    assert budget_value(reply, REPLY_BUDGET_CHARS)["settings_not_read"] == 7

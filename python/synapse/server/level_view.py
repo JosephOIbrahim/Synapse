@@ -192,9 +192,12 @@ def _lines(node: Any, issues: Dict[str, Issue], seen: List[str], closed: set
     return out
 
 
-def _further_down(node: Any, closed: set) -> List[Tuple[str, int]]:
+def _further_down(node: Any, closed: set, unread: Any = ()) -> List[Tuple[str, int]]:
     """The nodes deeper than the level of ``node``, nearest first, by path from it.
-    Only the ends of a branch: a path names what it goes through."""
+    Only the ends of a branch: a path names what it goes through. A node that can't be
+    edited is marked, unless the reply already says so of the whole level."""
+    all_shut = locked_hda._inside_locked(node) or (
+        locked_hda.is_locked_hda(node) and not locked_hda.edit_entry_points(node))
     top = len(node.path().rstrip("/")) + 1
     out: List[Tuple[str, int]] = []
     level_ = [kid for kid in _kids(node) if kid.path() not in closed]
@@ -207,7 +210,9 @@ def _further_down(node: Any, closed: set) -> List[Tuple[str, int]]:
             elif _kids(kid):
                 level_.append(kid)
             else:
-                out.append(("%s [%s]" % (kid.path()[top:], _type(kid)), 1))
+                mark = " not read" if kid.path() in unread else ""
+                mark += " locked" if not all_shut and locked_hda._inside_locked(kid) else ""
+                out.append(("%s [%s]%s" % (kid.path()[top:], _type(kid), mark), 1))
     return out
 
 
@@ -438,7 +443,7 @@ def _compose(node: Any, skipped: List[str], look: deep_look.Look, issues: Dict[s
             reply["search_note"] = longer
     inside = sum(_below(seen, here).values())
     if 0 < inside <= FEW_BELOW and not look.found:
-        _fill_below(reply, _further_down(node, closed))
+        _fill_below(reply, _further_down(node, closed, getattr(look, "unreadable", None) or ()))
     return _within(reply)
 
 

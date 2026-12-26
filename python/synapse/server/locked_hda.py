@@ -230,10 +230,16 @@ def _entry_nodes(node) -> List[Any]:
     return found
 
 
+def _open_entry_nodes(node) -> List[Any]:
+    """The editable networks of ``node``, without those a lock further out shuts too."""
+    subs = _entry_nodes(node)
+    return [sub for sub in subs if not _inside_locked(sub)] if _inside_locked(node) else subs
+
+
 def edit_entry_points(node) -> List[str]:
     """Absolute paths of the editable networks inside ``node`` that exist."""
     out = []
-    for sub in _entry_nodes(node):
+    for sub in _open_entry_nodes(node):
         path = _path(sub)
         if path not in out:
             out.append(path)
@@ -455,7 +461,7 @@ def plan_parent(node, *, allow_redirect: bool = True, scope=None) -> ParentPlan:
         return ParentPlan(node, requested)
 
     if owner is node and allow_redirect:
-        targets = _entry_nodes(node)
+        targets = _open_entry_nodes(node)
         if targets:
             target = targets[0]
             return ParentPlan(
