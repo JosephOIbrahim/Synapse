@@ -149,12 +149,6 @@ def test_a_read_says_esc_and_a_learning_run_says_stop():
     assert "Type stop" in dive_action.LEARNING and "Type stop" in dive_action.STILL_LEARNING
 
 
-def test_what_feeds_a_node_is_a_card(panel, monkeypatch):
-    open_scene(monkeypatch, S.look_asset)
-    assert panel._send("what feeds OUT") is True
-    assert cards(panel)[-1].view.headline.endswith(" OUT.") and " feed" in cards(panel)[-1].view.headline and TO_MODEL not in panel.said
-
-
 def test_where_does_this_come_from_asks_for_the_value_and_goes_on(panel, monkeypatch):
     open_scene(monkeypatch, S.look_asset, ["/obj/geo1/OUT"])
     panel._send("where does this come from")

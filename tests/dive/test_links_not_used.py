@@ -199,3 +199,15 @@ def test_a_setting_that_only_drives_what_is_off(shelf):
     a = reach.reach(ctrl.parm("amount"), hou=s.hou)
     assert dive_words.story("reach", a, setting_of=ctrl.path()).headline == \
         "amount on ctrl reaches nothing as the scene stands. 2 links are off."
+
+
+def test_a_reader_that_is_off_is_not_called_unread(worlds):
+    from synapse.panel import dive_words
+    g = worlds.geo("cup")
+    first = worlds.node(g, "box", "first")
+    other = worlds.node(g, "xform", "other", first)
+    with worlds.building():
+        other.parm("tx").setExpression('ch("../first/sizex")')
+        other.bypass(True)
+    view = dive_words.story("reach", go(worlds, first.parm("sizex")))
+    assert not [s for s in view.sections if s.title == "Not read"]

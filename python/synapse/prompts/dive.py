@@ -40,7 +40,6 @@ class Form:
     sure: bool = True              # the wording can only mean this, so an unknown name is asked about
     slider: bool = False           # "this slider": one setting of the node, not all of it
     loose: bool = False            # a thing was named and no node: it has to be in the scene
-    up: bool = False               # reach, the other way round: what feeds the node
 
 
 @dataclass(frozen=True)
@@ -179,11 +178,6 @@ _REACHES = tuple(re.compile(says, re.I) for says in (
     r"what (?:breaks|would break|will break|else breaks|happens downstream|do i break|would i break) if i (?:delete|remove|change|bypass|touch|move|rename) %s" % _node(),
 ))
 
-#: The other way round. "Feeds" has other meanings, so a name has to be in the scene.
-_FEEDS = tuple(re.compile(says, re.I) for says in (
-    r"%s?(?:what|which nodes?|what nodes?)(?: all| else)? (?:feeds?|is feeding|are feeding|goes into|go into|flows into|is wired into|is connected into) %s" % (_LEAD, _node()),
-    r"%s?what(?:'s| is) (?:feeding|upstream (?:of|from)|wired into) %s" % (_LEAD, _node()),
-))
 #: Where the thing itself comes from. Which value of it is meant is asked, as for /trace alone.
 _WHENCE = re.compile(r"%s?where (?:does|did) (?P<this>this|this node|this geo|this geometry|the selected node|the selection) come from(?: originally)?" % _LEAD, re.I)
 
@@ -248,7 +242,7 @@ def _model(text: str) -> Form | None:
 
 #: Cheap, and errs to yes. The panel reads the scene only for a line this finds.
 MIGHT = re.compile(
-    r"onnx|model fit|feeding|upstream|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
+    r"onnx|model fit|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
     r"(?:fast|faster|quick|learned|real[- ]?time) (?:copy|version|stand-?in|approximation)|does nothing|sliders?)\b", re.I)
 
 
@@ -410,16 +404,7 @@ def _reach(text: str) -> Form | None:
     return None
 
 
-def _feeds(text: str) -> Form | None:
-    for says in _FEEDS:
-        found = says.fullmatch(text)
-        if not found:
-            continue
-        got = found.groupdict()
-        at, pointed = _at(got)
-        if not pointed or at and (not _names_a_node(at) or _a_topic(at)) or (got.get("at_this") or "").lower() in ("it", "that", "here"):
-            continue
-        return Form(REACH, "", at, sure=False, up=True)
+def _whence(text: str) -> Form | None:
     return Form(TRACE) if _WHENCE.fullmatch(text) else None
 
 
@@ -447,7 +432,7 @@ def form(line: str) -> Form | None:
     text = plain(line)
     if not text or re.search(r"[\"`{};]", text):
         return None
-    got = _model(text) or _trace(text) or _why(text) or _reach(text) or _feeds(text)
+    got = _model(text) or _trace(text) or _why(text) or _reach(text) or _whence(text)
     return got or (_learn(text) if learning() else None)
 
 
@@ -476,8 +461,6 @@ def _values(got: Form) -> dict:
         values["mode"] = got.mode
     if got.slider:
         values["slider"] = True
-    if got.up:
-        values["up"] = True
     return values
 
 

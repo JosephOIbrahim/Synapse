@@ -664,7 +664,7 @@ def second_hython(hou, kit):
         kit.set(move, "ty", 0.25)
         move.setDisplayFlag(True)
         scene = os.path.join(folder, "probe.hip").replace(os.sep, "/")
-        hou.hipFile.save(scene)
+        hou.hipFile.save(scene, save_to_recent_files=False)
         here = hashlib.sha256(
             cooked(move).geometry().pointFloatAttribValuesAsString("P")).hexdigest()
         value = move.parm("ty").eval()
@@ -1759,7 +1759,7 @@ def saved(hou):
     """Save the throwaway scene in the run's own folder, so that a later change can be told from an earlier one."""
     if not FOLDER[0] or hou.isUIAvailable():
         return False
-    hou.hipFile.save(os.path.join(FOLDER[0], "probe.hip").replace(os.sep, "/"))
+    hou.hipFile.save(os.path.join(FOLDER[0], "probe.hip").replace(os.sep, "/"), save_to_recent_files=False)
     return True
 
 

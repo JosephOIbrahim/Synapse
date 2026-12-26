@@ -87,7 +87,7 @@ def question(q: Question, plan: str = "") -> str:
     """The words of one of our questions, or "" for anybody else's."""
     if q.action not in dive.ACTIONS:
         return ""
-    lines = ["**%s**" % ("What feeds it" if q.values.get("up") else ACTIONS[q.action].title)]
+    lines = ["**%s**" % (ACTIONS[q.action].title)]
     if q.left:
         lines.append("There is no node called %s here." % " or ".join(q.left))
     if q.asks == "what" and not q.options:
@@ -332,7 +332,7 @@ def _read(panel, hou, action, values, cook):
         if what.startswith("/") and action != dive.TRACE:       # a setting picked from the list
             node, what = what, ""
         reply = dive_read.read(hou, action.partition("_")[2], node, what, budget=budget, network=values.get("network") or _network(hou),
-                               slider=bool(values.get("slider")), up=bool(values.get("up")))
+                               slider=bool(values.get("slider")))
         return reply, budget.was_stopped
 
 

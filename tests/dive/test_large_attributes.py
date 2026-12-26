@@ -4,6 +4,7 @@ import pytest
 
 from stand_in import World
 from synapse.dive import facts, trace_values
+from synapse.panel import dive_words
 from tracing import ask, told
 
 
@@ -48,6 +49,8 @@ def test_what_was_only_sampled_is_said_and_never_called_proven(make_scene, small
     assert answer.state == facts.PARTLY
     note = next(n for n in answer.notes if "were compared" in n)
     assert "Cd is large" in note and "10 of its 100 values" in note and "would be missed" in note
+    said = [r.proof for r in dive_words.story("trace", answer).rows]
+    assert any("No change was seen in the values compared" in t for t in said) and not any("unchanged" in t for t in said)
 
 
 def test_every_value_is_compared_below_the_limit(make_scene):

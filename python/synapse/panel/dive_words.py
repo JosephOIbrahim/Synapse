@@ -256,7 +256,9 @@ def trace(answer, stage: bool = False) -> View:
         base = min([_depth(answer.target), *(s.depth for s in steps)])
         above = answer.target
         if steps[-1].path != answer.target:
-            passed = "%s pass%s it on unchanged." % (count(answer.passed, "node"), "es" if answer.passed == 1 else "") if answer.passed else ""
+            sampled = any("values were compared, spread over" in n for n in answer.notes)
+            told = "%s pass%s it on. No change was seen in the values compared." if sampled else "%s pass%s it on unchanged."
+            passed = told % (count(answer.passed, "node"), "es" if answer.passed == 1 else "") if answer.passed else ""
             rows.append(Row(answer.target, end, "", "You asked here", proof=passed, level=_depth(answer.target) - base))
         for step in reversed(steps):
             rows.append(_step_row(step, what, above, base, origin=step is decides))
@@ -375,8 +377,8 @@ def _off_too(n: int) -> str:
     return " %s more %s off." % (format(n, ","), "is" if n == 1 else "are") if n else ""
 
 
-def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -> View:
-    """``setting_of``: the node, when what was asked about is one of its settings. ``up``: what feeds it.
+def reach(answer, stage: bool = False, setting_of: str = "") -> View:
+    """``setting_of``: the node, when what was asked about is one of its settings.
     The headline counts what is in use. What is linked and off is counted apart."""
     steps, notes, more = list(answer.steps), list(answer.notes), ""
     said = "%s on %s" % (setting(answer.target), name(setting_of)) if setting_of else name(answer.target)
@@ -386,7 +388,7 @@ def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -
     if not steps:
         # Some code wasn't read, or doesn't say what it reads: "nothing" is only as wide as what was read.
         partly = cut or answer.state == F.PARTLY
-        headline = ("Nothing that feeds %s was found%s." if up else "Nothing that Houdini links to %s was found%s.") % (
+        headline = "Nothing that Houdini links to %s was found%s." % (
             said, " in the part that was read" if partly else "")
         notes = [n for n in notes if not n.startswith("Nothing that Houdini links")]
     else:
@@ -396,11 +398,8 @@ def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -
         settings = [s for s in steps if s.setting]
         if not used:
             links = count(len(steps), "link")
-            headline = ("Nothing feeds %s as the scene stands. %s %s off." if up else "%s reaches nothing as the scene stands. %s %s off.") % (
+            headline = "%s reaches nothing as the scene stands. %s %s off." % (
                 said, links, "is" if len(steps) == 1 else "are")
-        elif up:
-            headline = "%s%s %s %s.%s" % (least.capitalize(), count(len(nodes), "node"), "feeds" if len(nodes) == 1 else "feed", said,
-                                          _off_too(len(off)))
         elif len(settings) == len(steps):
             headline = "%s drives %s%s on %s.%s" % (said, least, count(len(used), "setting"), count(len(nodes), "node"),
                                                     _off_too(len(steps) - len(used)))
@@ -410,12 +409,14 @@ def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -
         # "First, and on to" is only said of one line: each step reached from the one before it.
         chain = all(s.source == (steps[i - 1].path if i else answer.target) for i, s in enumerate(steps))
         direct = sum(s.source == answer.target for s in used)
-        if up or off:
+        if off:
             pass
         elif first and len(nodes) > 1 and not settings and chain:
             more = "It goes into %s first, and on to %s." % (first[0], name(nodes[-1]))
         elif direct > 1 and not settings:
             more = "%s%s of them take it straight from %s." % (least.capitalize(), format(direct, ","), name(answer.target))
+    # A reader that is off was read, and its own row says that it is off.
+    unread = [u for u in answer.unread if not (u.why.endswith("so it isn't used now") and any(s.off and u.why in s.proof for s in steps))]
     rows, rest = [], []
     if steps:
         base = min([_depth(answer.target), *(s.depth for s in steps)])
@@ -423,7 +424,7 @@ def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -
         before = answer.target
         for i, step in enumerate(steps):
             apart = bool(step.source) and step.source != before
-            hop = " \u00b7 ".join(p for p in (("into %s" if up else "from %s") % name(step.source) if apart else "", _reach_hop(step, before)) if p)
+            hop = " \u00b7 ".join(p for p in ("from %s" % name(step.source) if apart else "", _reach_hop(step, before)) if p)
             row = Row(step.path, name(step.path), step.label, "", "", step.value, short(step.proof), step.setting,
                       max(step.depth - base, 0), hop, False, step.did == F.CANNOT_TELL, step.locked, apart=apart, titled=_titled(step.setting))
             if len(rows) <= MOST_ROWS:
@@ -432,7 +433,7 @@ def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -
             else:
                 rest.append(Item("%s. %s" % (step.path, step.proof), step.path))
     return View("reach", answer.asked, headline, more, None, tuple(rows), None, "",
-                _sections([Section("More that feeds it" if up else "More it reaches", tuple(rest), False)], answer.unread, notes),
+                _sections([Section("More it reaches", tuple(rest), False)], unread, notes),
                 _foot(answer.frame, answer.looked), (answer.target,))
 
 
@@ -511,8 +512,6 @@ def _story(kind: str, answer: Any, stage: bool, setting_of: str) -> View:
     if kind == "model":
         from synapse.panel import dive_model_words
         return dive_model_words.story(answer)
-    if kind == "feeds":
-        return reach(answer, stage, up=True)
     return reach(answer, stage, setting_of) if kind == "reach" else _KINDS[kind](answer, stage)
 
 
