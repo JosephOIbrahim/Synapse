@@ -220,9 +220,15 @@ def _edited(tool, given):
     return [(node.rstrip("/"), parms)]
 
 
+def _find(hou, path):
+    from synapse.server.deep_hands import lookup
+    return lookup(hou, path)[0]
+
+
 def _node_at(hou, path):
-    """The node at ``path``, also when it ends in a parameter ("/stage/four.tx")."""
-    node = hou.node(path)
+    """The node at ``path``, also when it ends in a parameter ("/stage/four.tx"). Goes down
+    into an asset Houdini has not loaded, as the edit itself does."""
+    node = _find(hou, path)
     if node is None and "." in path.rsplit("/", 1)[-1]:
         node = hou.node(path.rsplit(".", 1)[0])
     if node is None:
@@ -426,7 +432,7 @@ def stray(request, tool, given, made=()):
 
     def look(hou):
         for node, parms in edited:
-            there = hou.node(node)
+            there = _find(hou, node)
             if there is not None and not path and not any(_related(there.path(), str(m)) for m in made or ()):
                 hold = _depth_hold(hou, request, there, name, parms, settings)
                 if hold is _SETTLED:

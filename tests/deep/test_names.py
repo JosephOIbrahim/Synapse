@@ -196,6 +196,13 @@ def test_the_selected_namesake_goes_through_and_the_other_is_held(scene, monkeyp
     assert found["named"] == DEEP and "among" not in found
 
 
+def test_a_namesake_in_an_asset_not_loaded_yet_is_asked_about_too(scene, monkeypatch):
+    """The edit itself goes down into an unloaded asset, so the check before it does too."""
+    scene.node(scene.geo(), "color", "tint")
+    _sop_create(scene, delayed=True)
+    assert set(_stray(scene, monkeypatch, DEEP)["among"]) == {OBJ, DEEP}
+
+
 def test_a_sole_deep_node_is_meant_over_an_unrelated_one(scene, monkeypatch):
     _sop_create(scene)
     scene.node(scene.geo(), "color", "paint")
