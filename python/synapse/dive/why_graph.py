@@ -27,7 +27,7 @@ _PY_READS = re.compile(r"\bhou\.|\.(?:nodes?|parent|glob|recursiveGlob|children|
 # A quoted piece joined to another in an expression that calls something: maybe half a path.
 _PIECED = re.compile(r"\w\s*\(.*(?:[\"']\s*\+|\+\s*[\"'])", re.S)
 #: opinputpath("..", 1): what is wired into the subnet, read without a wire. The node's own inputs (".") are followed as wires.
-_BY_INPUT = re.compile(r"\bopinputpath\s*\(\s*(?![\"']\.[\"'])")
+_BY_INPUT = re.compile(r"\bopinputpath\s*\((?!\s*[\"']\.[\"'])")
 _ROPS = ("usdrender_rop", "usdrender", "karma", "rop_geometry", "geometry", "usd_rop", "usd", "fetch")
 
 

@@ -366,3 +366,21 @@ def test_an_uncooked_lop_is_not_asked_what_it_greys_out():
     node = N(path=lambda: "/stage/a", needsToCook=lambda *a: True, cookCount=lambda: 0, parms=lambda: (), updateParmStates=lambda: asked.append(1),
              type=lambda: N(name=lambda: "light", category=lambda: N(name=lambda: "Lop")))
     assert walk.refresh(node, set()) is False and not asked
+
+
+def test_a_node_that_deletes_the_color_is_named_past_another_color(worlds):
+    s, g = worlds, worlds.geo()
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    other = s.node(g, "color", "other", tint, group="0", color=(0, 0, 1))
+    wipe = s.node(g, "attribdelete", "wipe", other, ptdel="Cd")
+    with s.building():
+        tint.bypass(True)
+    s.display(s.node(g, "null", "OUT", wipe))
+    s.cook_all()
+    assert "wipe" in " ".join(c.fix for c in ask_why(s, tint.parm("colorr")).found)
+
+
+def test_a_look_at_its_own_input_is_followed_as_a_wire():
+    from synapse.dive import why_graph
+    assert why_graph._BY_INPUT.search('bbox(opinputpath("..", 0), D_XSIZE)')
+    assert not why_graph._BY_INPUT.search('bbox(opinputpath( ".", 0), D_XSIZE)')

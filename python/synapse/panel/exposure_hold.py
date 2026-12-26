@@ -98,6 +98,9 @@ def _related(panel, text):
 
 # "exposure on key, who's setting it" asks. The change words in it are somebody's, not an order.
 _ASKS = re.compile(r"\b(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come|anything|anyone|something|some node|from where)\b")
+# Said first, these make the whole line a question, also when it quotes a value: "so why is exposure on key 12".
+_OPENS_ASKING = re.compile(r"(?:(?:so|and|but|hey|ok|okay|well|um|now|do you know|any idea|(?:(?:can|could) you )?(?:tell|show) me)\W+)*"
+                           r"(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come)\b")
 _AMOUNT = re.compile(r"\bby\b (?!what|which|who|a (?:node|script|light)|some)|\b(?:half|one|two|three|a|\d[\d.]*)(?: a| an)?(?: more| less)? stops?\b|\b(?:a (?:bit|touch|little|lot|tad)|slightly|double|twice|halve|triple)\b"
                      r"|\btoo (?:bright|dark|dim|hot|low|high)\b(?!.*\b(?:who|what|which|where|why)\b)")
 _VERB = (r"(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|reduce|apply|bump|boost|turn|push|pull|reset|write|keyframe|"
@@ -113,7 +116,7 @@ def _asks_about_it(text):
 
 
 def _question(text):
-    return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_ASKS.match(text) or not _stated_value(text)) or
+    return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
                 (text.startswith("if ") and text.endswith("?")) or
                 (_READ.match(text) and not _CHANGE.search(text)))
 

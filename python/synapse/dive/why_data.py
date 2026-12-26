@@ -387,7 +387,7 @@ def taken_later(node: Any, ways: List[Tuple[Any, ...]], meter: walk.Meter) -> Li
             if how:
                 out[later.path()] = (later, how)
                 break
-            if not leaves_alone(later, "Cd", meter) and walk.type_name(later) not in ("null", "output", "subnet"):
+            if not _makes_no_use(later, "Cd", meter) and walk.type_name(later) not in ("null", "output", "subnet"):
                 return []
         else:
             return []
@@ -426,14 +426,19 @@ _ASKS_BY_NAME = {a + b for a in ("point", "prim", "vertex", "detail") for b in (
 
 
 def leaves_alone(node: Any, name: str, meter: walk.Meter) -> bool:
-    """Whether the node surely makes no use of the attribute: nothing it does can depend on it."""
+    """Whether the node surely has nothing to do with the attribute. A Color writes Cd, and none of its settings says so."""
+    return (name != "Cd" or walk.type_name(node) != "color" or walk.bypassed(node)) and _makes_no_use(node, name, meter)
+
+
+def _makes_no_use(node: Any, name: str, meter: walk.Meter) -> bool:
+    """Whether nothing the node does can depend on the attribute that comes in."""
     kind = walk.type_name(node)
     if walk.category(node) == "Sop" and walk.bypassed(node):
         return True
     if walk.category(node) != "Sop" or name in _USED_UNNAMED:
         return False
-    if walk.is_container(node) or kind not in _READS_WHAT_IT_NAMES | {"attribwrangle"} or kind == "color" and name == "Cd":
-        return False                            # a Color writes Cd, and none of its settings says so
+    if walk.is_container(node) or kind not in _READS_WHAT_IT_NAMES | {"attribwrangle"}:
+        return False
     return all(_silent_on(parm, name, kind, meter) for parm in ask(node, "parms", ()) or ())
 
 
