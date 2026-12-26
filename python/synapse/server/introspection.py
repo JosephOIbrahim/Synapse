@@ -1142,6 +1142,9 @@ def inspect_node_detail(
     parent_path = parent.path() if parent is not None else None
     if isinstance(parent_path, str) and parent_path != "/":
         info["parent"] = parent_path
+    if getattr(node, "isInsideLockedHDA", lambda: None)() is True:
+        # "Which value can I change?" can't be answered from the lock of the asset around it.
+        info["editable"] = not _locked_hda._inside_locked(node)
     info["connections"] = _connections(node)
     info["issues"] = _node_issues(node)
     try:
@@ -1156,6 +1159,7 @@ def inspect_node_detail(
     spare_parms: List[str] = []
 
     omitted_defaults: List[str] = []
+    unread_parms: List[Any] = []
     # What a wrangle runs over decides what its code means, so it is shown at its default too.
     runs_code = compact and node.parm("snippet") is not None
     for parm in node.parms():
@@ -1218,13 +1222,16 @@ def inspect_node_detail(
                 pass
 
             parm_groups.setdefault(folder_name, []).append(parm_info)
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 -- the other settings still stand
+            logger.debug("inspect_node: a setting: %s", exc)
+            unread_parms.append(parm)
 
     info["parameters"] = parm_groups
     info["expressions"] = expressions
     info["keyframed_parms"] = keyframed
     info["spare_parms"] = spare_parms
+    if unread_parms:
+        info["settings_not_read"] = len(unread_parms)
 
     if compact:
         info["compact"] = {"omitted_default_parms": len(omitted_defaults)}

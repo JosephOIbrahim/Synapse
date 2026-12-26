@@ -106,3 +106,56 @@ def test_one_container_says_its_inner_problems_were_not_read(ready):
 def test_a_wrong_parent_keeps_its_hint():
     assert str(deep_hands.missing("/a/b", "Couldn't find b inside /a", "Children at that path: bb")) == \
         "Couldn't find b inside /a. Children at that path: bb"
+
+
+# -- after the second exam: a call per level ran out before the bottom ----------------------
+
+def nested(scene, g, **kw):
+    def build(tool):
+        a = tool.createNode("subnet", "setup")
+        b = a.createNode("subnet", "roots")
+        b.createNode("scatter", "count_here")
+    return asset(scene, g, "fuzz", build, **kw)
+
+
+def test_a_small_branch_is_listed_to_its_end_in_one_reply(ready):
+    scene, g = ready
+    tool = nested(scene, g, delayed=True)
+    reply = level_view.level(scene.hou, tool.path())
+    assert "setup/roots/count_here [scatter]" in reply["below"]
+    assert list(reply)[-1] == "next" and len(json.dumps(reply)) <= level_view.REPLY_CHARS
+
+
+def test_a_large_branch_is_not_listed_and_a_full_reply_stays_in_size(ready):
+    scene, g = ready
+    scene.node(g, "null", "beside")
+    sub = scene.node(g, "subnet", "big")
+    scene.node(sub, "null", "beside")
+    deep = scene.node(sub, "subnet", "inner")
+    for n in range(level_view.FEW_BELOW - 3):
+        scene.node(deep, "null", "a_node_with_quite_a_long_descriptive_name_%02d" % n)
+    reply = level_view.level(scene.hou, g.path())
+    assert "nodes not shown" in reply["below"][-1]
+    assert len(json.dumps(reply)) <= level_view.REPLY_CHARS
+    for n in range(10):
+        scene.node(deep, "null", "more_%d" % n)
+    assert "below" not in level_view.level(scene.hou, g.path())
+
+
+def test_a_closed_asset_below_is_marked_and_stays_closed(ready):
+    scene, g = ready
+    sub = scene.node(g, "subnet", "holder")
+    tool = asset(scene, sub, "shut", lambda n: n.createNode("null", "x"), delayed=True)
+    scene.reset_counts()
+    lines = [line for line, _n in level_view._further_down(g, {tool.path()})]
+    assert lines == ["holder/shut [studio::shut] closed, not read"]
+    assert scene.syncs == []
+
+
+def test_a_setting_that_can_not_be_read_is_counted(ready, monkeypatch):
+    scene, g = ready
+    node = scene.node(g, "scatter", "pts")
+    node.parm("npts").set(12)
+    monkeypatch.setattr(type(node.parm("npts")), "containingFolders",
+                        lambda self: (_ for _ in ()).throw(RuntimeError("no")), raising=False)
+    assert introspection.inspect_node_detail(node.path(), compact=True)["settings_not_read"] >= 1

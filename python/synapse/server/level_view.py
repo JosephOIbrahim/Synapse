@@ -25,6 +25,8 @@ REPLY_CHARS = 1900
 MESSAGE_CHARS = 90
 LINE_CHARS = 180
 GROUP_NAMES = 3
+#: Nodes below a level that are few enough to list with it, saving a call per level.
+FEW_BELOW = 40
 #: Untroubled containers of one type beyond this share a line.
 ALIKE = 3
 
@@ -187,6 +189,25 @@ def _lines(node: Any, issues: Dict[str, Issue], seen: List[str], closed: set
         line = "%s [%s]" % (names[0], kind) if len(names) == 1 else _group(
             "%s x%d" % (kind, len(names)), names)
         out.append((line, len(names)))
+    return out
+
+
+def _further_down(node: Any, closed: set) -> List[Tuple[str, int]]:
+    """The nodes deeper than the level of ``node``, nearest first, by path from it.
+    Only the ends of a branch: a path names what it goes through."""
+    top = len(node.path().rstrip("/")) + 1
+    out: List[Tuple[str, int]] = []
+    level_ = [kid for kid in _kids(node) if kid.path() not in closed]
+    while level_ and len(out) <= FEW_BELOW:
+        deeper = [kid for parent in level_ for kid in _kids(parent)]
+        level_ = []
+        for kid in deeper:
+            if kid.path() in closed:
+                out.append(("%s [%s] closed, not read" % (kid.path()[top:], _type(kid)), 1))
+            elif _kids(kid):
+                level_.append(kid)
+            else:
+                out.append(("%s [%s]" % (kid.path()[top:], _type(kid)), 1))
     return out
 
 
@@ -415,7 +436,24 @@ def _compose(node: Any, skipped: List[str], look: deep_look.Look, issues: Dict[s
         longer = reply["search_note"] + " " + sentence
         if _size(dict(reply, search_note=longer)) <= REPLY_CHARS:
             reply["search_note"] = longer
+    inside = sum(_below(seen, here).values())
+    if 0 < inside <= FEW_BELOW and not look.found:
+        _fill_below(reply, _further_down(node, closed))
     return _within(reply)
+
+
+def _fill_below(reply: Dict[str, Any], lines: List[Tuple[str, int]]) -> None:
+    """What lies deeper, in the room the level left over."""
+    step = reply.pop("next")
+    part = _Part("below", lines, "nodes")
+    while part.taken < len(lines):
+        part.taken += 1
+        if _size(dict(reply, below=part.value(), next=step)) > REPLY_CHARS:
+            part.taken -= 1
+            break
+    if part.taken:
+        reply["below"] = part.value()
+    reply["next"] = step
 
 
 def _within(reply: Dict[str, Any]) -> Dict[str, Any]:

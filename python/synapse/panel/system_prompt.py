@@ -366,7 +366,8 @@ def _network_node(network):
         import hou
         node = hou.node(network)
         kind = node.childTypeCategory().name()
-    except Exception:  # noqa: BLE001 -- no Houdini, or not a network
+    except Exception as exc:  # noqa: BLE001 -- no Houdini, or not a network
+        logger.debug("not a network: %s", exc)
         return None, ""
     return (node, kind) if isinstance(kind, str) else (None, "")
 
