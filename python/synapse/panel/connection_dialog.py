@@ -1,4 +1,5 @@
 """Guided connection setup; metadata requests never run on the Qt thread."""
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 try:
@@ -9,6 +10,50 @@ except ImportError:
 from synapse.panel import connections as cn
 from synapse.panel.providers import registry
 from synapse.panel.designsystem import components as c, qss, tokens as t
+
+
+class _Status(QtWidgets.QLabel):
+    """What the check found. text() is what was set: a long name or path is only shown
+    with places to break, since it would otherwise run out of the dialog."""
+
+    def setText(self, text):
+        self._plain = text
+        super().setText(re.sub(r"\S{40}(?=\S)", "\\g<0>\u200b", text))
+
+    def text(self):
+        return self._plain
+
+
+class _StatusArea(QtWidgets.QScrollArea):
+    """As tall as its words, up to a third of the dialog. Longer words scroll in here, so
+    they push neither the buttons nor the fields out of the dialog."""
+
+    def __init__(self, label, parent):
+        super().__init__(parent)
+        self.setObjectName("DsConnectionScroll")
+        self.viewport().setObjectName("DsConnectionViewport")
+        self.setFrameShape(QtWidgets.QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.setWidgetResizable(True)
+        self.setWidget(label)
+        label.setAutoFillBackground(False)      # setWidget turned it on, and painted a white bar
+        self.fit()
+
+    def fit(self):
+        words = self.widget()
+        if words is None:
+            return
+        room = max(self.window().height() // 3, words.fontMetrics().lineSpacing() * 2)
+        need = words.heightForWidth(self.viewport().width())
+        self.setFixedHeight(min(need, room))
+        # A stop for the Tab key only when there is something to scroll.
+        self.setFocusPolicy(QtCore.Qt.TabFocus if need > room else QtCore.Qt.NoFocus)
+
+    def event(self, event):
+        done = super().event(event)
+        if event.type() in (QtCore.QEvent.LayoutRequest, QtCore.QEvent.Resize):
+            self.fit()          # other words, another font or another width
+        return done
 
 
 class ConnectionDialog(QtWidgets.QDialog):
@@ -70,7 +115,7 @@ class ConnectionDialog(QtWidgets.QDialog):
         self.model.setMinimumContentsLength(15)
         form.addRow(c.label("Model", role="label", scale=scale), self.model)
         self.address = QtWidgets.QLineEdit(self._custom.get("base_url", ""))
-        self.address.setPlaceholderText("https://your-service/v1")
+        self.address.setPlaceholderText("https://your-service/v1 or localhost:8080/v1")
         self.address_label = c.label("Service address", role="label", scale=scale)
         form.addRow(self.address_label, self.address)
         self.key = QtWidgets.QLineEdit()
@@ -175,16 +220,24 @@ class ConnectionDialog(QtWidgets.QDialog):
         self.destination.setWordWrap(True)
         self.destination.setTextFormat(QtCore.Qt.PlainText)
         layout.addWidget(self.destination)
-        self.status = c.label("Check the connection to discover available models.", role="body", scale=scale)
-        self.status.setWordWrap(True)
-        self.status.setTextFormat(QtCore.Qt.PlainText)
-        layout.addWidget(self.status)
         note = c.label(
             "Model API keys stay in this panel session. Closing the panel clears them; "
             "an in-flight response may finish, but closing stops further model requests. Existing environment keys still work.\n\n"
             "The check sends credentials and asks for model metadata only. It sends no scene or prompt.", role="caption", scale=scale)
         note.setWordWrap(True)
         layout.addWidget(note)
+        # Beside the buttons it explains, never in the part that scrolls: a failed check whose
+        # reason is out of sight looks like a button that does nothing. It has no accessible
+        # name of its own, since a screen reader would then read that instead of the words.
+        self.status = _Status()
+        self.status.setProperty("role", "body")
+        c.apply_font_role(self.status, "body", scale)
+        self.status.setWordWrap(True)
+        self.status.setTextFormat(QtCore.Qt.PlainText)
+        self.status.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        self.status.setText("Check the connection to discover available models.")
+        self._status_area = _StatusArea(self.status, self)
+        outer.addWidget(self._status_area)
         buttons = QtWidgets.QHBoxLayout()
         self.check = c.Button("Check connection", variant="secondary")
         self.use = c.Button("Use this model", variant="primary")
@@ -213,6 +266,10 @@ class ConnectionDialog(QtWidgets.QDialog):
             self.resize(min(max(380, self.sizeHint().width()), max(380, available.width() - 32)),
                         min(self.sizeHint().height(), max(200, available.height() - 32)))
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._status_area.fit()
+
     def _engine_changed(self, *_):
         pid = self.engine.currentData()
         self.model.blockSignals(True)
@@ -240,22 +297,37 @@ class ConnectionDialog(QtWidgets.QDialog):
             self.model.blockSignals(True)
             self.model.clear()
             self.model.addItems(list(names))
-            self.model.setCurrentText(current)
+            # A first choice starts from an installed model. A saved one, or one
+            # already in the field, stays.
+            fill = "" if current else cn.first_installed(self._discovery._endpoint, names)
+            self.model.setCurrentText(current or fill)
             self.model.blockSignals(False)
+            if fill:
+                self._invalidate()
         if self._future is None and self._checked is None:
-            self.status.setText(self._discovery.message() or
-                                "Models found. Check your selection before using it.")
+            if names is not None and not self._discovery.loading and not self.model.currentText():
+                self.status.setText(cn.NO_INSTALLED_MODEL)
+            else:
+                self.status.setText(self._discovery.message() or
+                                    "Models found. Check your selection before using it.")
+
+    def _address(self):
+        try:
+            return cn.typed_address(self.address.text())
+        except ValueError:
+            return self.address.text().strip()      # _candidate says what is wrong with it
 
     def _inputs(self):
         return (self.engine.currentData(), self.model.currentText().strip(),
-                self.address.text().strip(), self.key.text().strip())
+                self._address(), self.key.text().strip())
 
-    def _candidate(self):
+    def _candidate(self, unnamed=""):
         pid, model, address, entered = self._inputs()
+        model = model or unnamed
         if pid == "custom":
             from synapse.panel.providers.custom_provider import CustomProvider
             # Validate before constructing a provider; credentials cannot enter settings.
-            cn.validate_endpoint(address)
+            cn.validate_endpoint(cn.typed_address(address))
             provider = CustomProvider(base_url=address, model=model,
                                       key_env=self._custom.get("key_env", "")
                                       if address == self._custom.get("base_url") else "")
@@ -280,13 +352,17 @@ class ConnectionDialog(QtWidgets.QDialog):
         except Exception:
             self.destination.setText("Enter the service address and model to continue.")
         if self._future is None:
-            self.status.setText("Check this selection before using it.")
+            self.status.setText("Check this selection before using it." if self.model.currentText().strip()
+                                else "Check the connection to see which models it has.")
 
     def _check(self):
         if self._future is not None:
             return
+        self._filled = ""
+        # With no name yet, the check asks what there is to choose from.
+        self._unnamed = not self._inputs()[1]
         try:
-            bound = self._candidate()
+            bound = self._candidate(cn.UNNAMED) if self._unnamed else self._candidate()
         except ValueError as exc:
             self.status.setText(str(exc))
             return
@@ -325,21 +401,58 @@ class ConnectionDialog(QtWidgets.QDialog):
             return
         current = self.model.currentText()
         self.model.blockSignals(True)
+        if result.models and not result.ok:
+            self.model.clear()          # what another service offered can't be chosen here
         for model in result.models:
             if self.model.findText(model) < 0:
                 self.model.addItem(model)
+        if not current:
+            self.model.setCurrentIndex(-1)      # the first one added would count as chosen
         self.model.setCurrentText(current)
         self.model.blockSignals(False)
         if bound.spec.provider == "ollama" and (result.models or result.ok):
             self._discovery.remember(bound.spec.endpoint, result.models)
-        self.status.setText(result.message)
+        if self._unnamed:
+            bound.release()
+            self._offer(result)
+            return
+        refused = cn.no_tools_reason(result.facts) if result.ok else ""
+        self.status.setText(self._filled + (refused or result.message))
         self.destination.setText(result.facts.description if result.facts else "Service: " + bound.spec.endpoint)
-        if result.ok:
+        if result.ok and not refused:
             bound.facts = result.facts
             self._checked = bound
             self.use.setEnabled(True)
         else:
             bound.release()
+            if result.models and not refused:
+                self._open_models()
+
+    def _offer(self, result):
+        """The check had no model name. One model is written in the field and checked, where it
+        can be read before it is used. Several are for the artist to choose from."""
+        if self.model.currentText():
+            return          # Ollama's own list has just filled in an installed model, and said so
+        if len(result.models) == 1:
+            self.model.blockSignals(True)
+            self.model.setCurrentText(result.models[0])
+            self.model.blockSignals(False)
+            self._content_scroll.ensureWidgetVisible(self.model)
+            self._check()
+            if self._future is not None:
+                self._filled = "The service has one model, now in the Model field: %s. " % result.models[0]
+        elif result.models:
+            self.status.setText("The service has %d models. Choose one in the Model list, then check again."
+                                % len(result.models))
+            self._open_models()
+        else:
+            self.status.setText(result.message)
+
+    def _open_models(self):
+        self._content_scroll.ensureWidgetVisible(self.model)
+        if self.isActiveWindow():       # not over other work, if the artist has moved on
+            self.model.setFocus()
+            self.model.showPopup()
 
     def _use(self):
         if self._checked is None or self._inputs() != self._request_inputs:
@@ -354,7 +467,7 @@ class ConnectionDialog(QtWidgets.QDialog):
             self.status.setText("The model preferences could not be saved. Try again.")
             return
         self.selection = (bound.spec, bound.facts, cn.key_to_keep(bound.provider),
-                          self.address.text().strip())
+                          self._address())
         self.accept()
 
     def _project_rules(self):

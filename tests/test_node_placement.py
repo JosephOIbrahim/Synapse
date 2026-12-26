@@ -330,6 +330,132 @@ def test_a_later_node_with_the_same_path_is_not_ours(net, handler):
     assert artist.pos == spot
 
 
+# -- wired into a chain that was there -------------------------------------------
+
+@pytest.fixture
+def request_record():
+    from synapse.core import request_scope
+    record = request_scope.begin("test")
+    yield record
+    request_scope.end(record)
+
+
+class Chain:
+    """The artist's a -> b, and calls that carry this request's record."""
+
+    def __init__(self, net, handler, record, way, gap=None):
+        self.net, self.handler, self.record = net, handler, record
+        step = gap or (1.2 if way == "vertical" else 3.5)
+        self.a = Node(net, "a", (2.0, 7.0))
+        self.b = Node(net, "b", (2.0, 7.0 - step) if way == "vertical" else (2.0 + step, 7.0))
+        self.b.setInput(0, self.a)
+        self.before = (self.a.pos, self.b.pos)
+
+    def make(self, name):
+        out = self.handler._handle_create_node({"parent": "/net", "type": "null", "name": name})
+        self.record.record([out["path"]])
+        return self.net.kids[-1]
+
+    def wire(self, *pairs, record=True):
+        for source, target, *index in pairs:
+            payload = {"source": "/net/" + source, "target": "/net/" + target,
+                       "target_input": index[0] if index else 0}
+            if record:
+                payload["_synapse_request_scope"] = self.record.token
+            self.handler._handle_connect_nodes(payload)
+        assert (self.a.pos, self.b.pos) == self.before
+        assert self.a.moves == [] and self.b.moves == []
+
+
+ORDERS = [[("a", "n"), ("n", "b")], [("n", "b"), ("a", "n")]]
+
+
+@pytest.mark.parametrize("order", ORDERS)
+@pytest.mark.parametrize("way,spot", [("vertical", (2.0, 6.4)), ("horizontal", (3.75, 7.0))])
+def test_a_node_wired_into_a_chain_moves_between_its_ends(
+        net, handler, direction, request_record, order, way, spot):
+    direction(way)
+    chain = Chain(net, handler, request_record, way)
+    new = chain.make("n")
+    chain.wire(*order)
+    assert new.pos == pytest.approx(spot)
+    assert set(HOU.undos.labels[1:]) == {"synapse_node_connect"} and set(new.moves) == {1}
+    assert_clear(net)
+
+
+@pytest.mark.parametrize("order", ORDERS)
+@pytest.mark.parametrize("way,gap,spot", [("vertical", 0.6, (5.5, 7.0)),
+                                          ("horizontal", 1.5, (2.0, 5.8))])
+def test_with_no_room_between_it_sits_beside_the_wire_level_with_its_input(
+        net, handler, direction, request_record, order, way, gap, spot):
+    direction(way)
+    chain = Chain(net, handler, request_record, way, gap)
+    new = chain.make("n")
+    chain.wire(*order)
+    assert new.pos == pytest.approx(spot)
+    assert_clear(net)
+
+
+def test_a_note_or_a_box_in_the_gap_is_not_covered(net, handler, request_record):
+    chain = Chain(net, handler, request_record, "vertical", 3.0)
+    net.notes.append(Item((1.5, 5.3, 2.0, 1.0)))
+    net.boxes.append(Item((5.0, 6.5, 2.0, 1.0)))
+    chain.make("n")
+    chain.wire(*ORDERS[0])
+    assert_clear(net)
+
+
+@pytest.mark.parametrize("order", list(itertools.permutations([("a", "n"), ("n", "m"), ("m", "b")])))
+def test_two_nodes_wired_in_end_up_by_the_chain(net, handler, request_record, order):
+    chain = Chain(net, handler, request_record, "vertical")
+    n, m = chain.make("n"), chain.make("m")
+    chain.wire(*order)
+    assert m.pos[1] < n.pos[1] and m.pos[0] == n.pos[0]
+    assert abs(n.pos[1] - 7.0) <= 1.2 + 1e-6 and n.pos[1] - m.pos[1] <= 1.2 + 1e-6
+    assert_clear(net)
+
+
+def test_a_second_input_that_is_new_does_not_pull_it_away(net, handler, request_record):
+    chain = Chain(net, handler, request_record, "vertical")
+    side, new = chain.make("side"), chain.make("n")
+    spot = side.pos
+    chain.wire(("a", "n"), ("side", "n", 1), ("n", "b"))
+    assert new.pos == pytest.approx((2.0, 6.4)) and side.pos == spot
+
+
+@pytest.mark.parametrize("why", ["moved", "boxed", "other_request", "no_record", "tidied",
+                                 "laid_out", "moved_between_wires"])
+def test_a_node_that_is_not_loose_and_ours_stays(net, handler, request_record, why):
+    chain = Chain(net, handler, request_record, "vertical")
+    new = chain.make("n")
+    if why in ("moved", "tidied"):
+        new.pos = (9.0, 2.0)
+    elif why == "boxed":
+        new.box = object()
+    elif why == "other_request":
+        request_record.forget("/net/n")
+    elif why == "laid_out":
+        placement.arrange_new([new])
+    elif why == "moved_between_wires":
+        chain.wire(("a", "n"))
+        new.pos = (9.0, 2.0)
+    spot = new.pos
+    chain.wire(*ORDERS[0], record=why != "no_record")
+    assert new.pos == spot
+
+
+def test_a_rewired_node_follows_its_new_input_and_an_unwired_one_stays(net, handler, request_record):
+    chain = Chain(net, handler, request_record, "vertical")
+    Node(net, "c", (20.0, 7.0))
+    new = chain.make("n")
+    chain.wire(("a", "n"))
+    spot = new.pos
+    new.links.clear()
+    assert new.pos == spot
+    chain.wire(("c", "n"))
+    assert new.pos == pytest.approx((20.0, 5.8))
+
+
 # -- groups ----------------------------------------------------------------------
 
 @pytest.mark.parametrize("way", ["vertical", "horizontal"])

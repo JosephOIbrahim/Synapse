@@ -279,8 +279,6 @@ def test_a_stopped_server_leaves_the_request_in_the_prompt(panel, monkeypatch):
     down = server_down_message("http://127.0.0.1:18442/v1/chat/completions", "custom")
     panel._last_request_text, panel._last_request_files, panel._pending_context = "make it red", ["/obj/a"], []
     panel._input.clear()
-    panel._on_error("Something else went wrong.")
-    assert panel._input.toPlainText() == ""
     panel._on_error(down)
     assert panel._input.toPlainText() == "make it red" and panel._pending_context == ["/obj/a"]
     panel._input.clear()

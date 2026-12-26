@@ -103,7 +103,10 @@ NVIDIA_MAX_TOKENS = 4096
 OLLAMA_MODELS = (
     ("glm-5:cloud", "GLM 5"),
 )
-OLLAMA_MODEL = "glm-5:cloud"   # default pick
+# What build_provider() uses when code asks for Ollama and names no model. The
+# panel never starts from it: PROVIDER_DEFAULT_MODEL leaves Ollama open, and the
+# setup dialog fills in an installed model (connections.first_installed).
+OLLAMA_MODEL = "glm-5:cloud"
 # 10/1: 4096 was exhausted by streamed (hidden, billed) `delta.reasoning`
 # before the model emitted its build call -- the turn ended stop_reason=length
 # with nothing on screen. deepseek-v4.1-flash:cloud accepts 16384 (probe: 200).
@@ -144,7 +147,7 @@ PROVIDER_DEFAULT_MODEL = {
     "claude": ANTHROPIC_MODEL,
     "gemini": GEMINI_MODEL,
     "nemotron": NVIDIA_MODEL,
-    "ollama": OLLAMA_MODEL,
+    "ollama": "",       # installed models differ per computer; this row is a cloud model
     "custom": "",
 }
 
@@ -171,7 +174,8 @@ def models_for(provider_id: str):
 
 def default_model(provider_id: str) -> str:
     """The default model id for a provider (Anthropic's if unknown). ``custom``
-    reads the live config — ``""`` marks the unconfigured state."""
+    reads the live config — ``""`` marks the unconfigured state. ``ollama`` has
+    none either: what is installed is known only by asking."""
     pid = (provider_id or "").lower()
     if pid == "custom":
         return _custom_config().get("model") or ""
@@ -219,7 +223,9 @@ def build_provider(provider_id: str = DEFAULT_PROVIDER, model: str = None):
         return NemotronProvider(model=model or NVIDIA_MODEL, max_tokens=NVIDIA_MAX_TOKENS)
     if pid == "ollama":
         from .ollama_provider import OllamaProvider
-        return OllamaProvider(model=model or OLLAMA_MODEL, max_tokens=OLLAMA_MAX_TOKENS)
+        # "" is the panel saying no model is chosen: never a cloud model instead.
+        return OllamaProvider(model=OLLAMA_MODEL if model is None else model,
+                              max_tokens=OLLAMA_MAX_TOKENS)
     if pid == "custom":
         # NEVER the Claude floor — an unconfigured Custom engine is surfaced
         # through the provider's resolve_key → key_error_message worker path.

@@ -1658,6 +1658,9 @@ class SynapsePanel(QtWidgets.QWidget):
         details_dialog = getattr(self, "_connection_details_dialog", None)
         if details_dialog is not None and details_dialog.isVisible():
             details_dialog.set_details(self._model_connection_detail)
+        welcome = getattr(getattr(self, "_chat", None), "set_model_connected", None)
+        if welcome is not None:
+            welcome(self._engine_keyed)
         self._render_token_state()      # getattr-guarded: no-op before the rail
         self._fit_panel_chrome()
 
@@ -2217,6 +2220,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._configure_custom()
             return
         if pid != getattr(self, "_provider_id", "claude"):
+            self._model_by_provider[pid] = mid      # the switch below names no missing model
             self._set_provider(pid)
         if getattr(self, "_provider_id", "claude") == pid:
             self._set_model(mid)
@@ -2553,7 +2557,10 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             from synapse.panel.providers.registry import PROVIDER_LABELS
             self._chat.append_system_message(
-                "Switched engine to %s." % PROVIDER_LABELS.get(provider_id, provider_id))
+                "Switched engine to %s.%s" % (
+                    PROVIDER_LABELS.get(provider_id, provider_id),
+                    " Choose a model in Connect models."
+                    if provider_id == "ollama" and not self._active_model() else ""))
         except Exception:
             pass
         # An unconfigured Custom pick opens the Configure dialog straight away
@@ -2834,24 +2841,26 @@ class SynapsePanel(QtWidgets.QWidget):
         is not fresh, so the route line, the permission step and the location
         chip start from evidence instead of "Unverified" (Joe, 2026-12-06).
 
-        The same bounded metadata check Connect models runs: model list, and
-        for llama.cpp its /props. No prompt, no project content. Loopback only:
-        a remote service is checked only when the artist asks (Connect models),
-        and its permission step is unchanged. A failed check changes nothing,
-        except that a server that is not running stops the send with a
-        ValueError that says so (and how to start it).
+        The same bounded metadata check Connect models runs: the model list,
+        then the model's details (/props for llama.cpp, /api/show for Ollama).
+        No prompt, no project content. Loopback only: a remote service is
+        checked only when the artist asks (Connect models), and its permission
+        step is unchanged. A cloud model reached through Ollama is remote too.
+        A failed check changes nothing, except that a server that is not
+        running stops the send with a ValueError that says so (and how to
+        start it).
 
-        It runs on the panel's thread, so it is held to the providers whose
-        Local evidence is /props (Ollama keeps 5.105.0's path), and a failed
-        check is not repeated for CHECK_TTL_S: a stopped local server costs one
-        pause of a few seconds, not one per send.
+        It runs on the panel's thread, so it is held to the services that give
+        Local evidence, each request has a short limit, and a failed check is
+        not repeated for CHECK_TTL_S: a local server that gives no usable
+        answer costs one pause of a few seconds, not one per send.
         """
         import time as _time
         from synapse.panel import connections as cn
         facts = connection.facts
         spec = connection.spec
-        if (facts.fresh() or spec.provider not in cn._LLAMA_PROPS_PROVIDERS
-                or not cn.is_loopback(spec.endpoint)):
+        if (facts.fresh() or spec.provider not in (*cn._LLAMA_PROPS_PROVIDERS, "ollama")
+                or not cn.is_loopback(spec.endpoint) or facts.location == "Cloud relay"):
             return connection
         failed = getattr(self, "_local_check_failed", None)
         if failed is None:
@@ -3203,6 +3212,8 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _set_thinking(self, on):
         """Delegate the thinking pulse to the Work face (Mile 4)."""
+        if not on:
+            getattr(self, "_end_waiting", lambda: None)()     # first words, finished, failed: every way a turn ends
         wf = getattr(self, "_work_face", None)
         if wf is not None:
             wf.set_thinking(on)
@@ -3253,6 +3264,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._set_prompt_font(self._input, self._font_scale)
         self._input.submitted.connect(self._on_submit)
         self._input.textChanged.connect(self._dismiss_welcome_on_draft)
+        self._input.textChanged.connect(self._hint_answered)
         self._input.slash.connect(self._open_palette)   # "/" → command palette
         # L5-22: a released grip-drag is the artist's answer — remember it
         self._input.height_committed.connect(self._persist_composer_height)
@@ -3573,14 +3585,14 @@ class SynapsePanel(QtWidgets.QWidget):
         menu.addAction("Revoke session model permissions", self._revoke_session_approvals)
         from synapse.panel import settings as _pset
         organise = menu.addAction(
-            "Organise after each build (colours, boxes, notes with your request)")
+            "Organise after each build (colours, boxes, notes)")
         organise.setCheckable(True)
         organise.setChecked(_pset.organise_builds())
         organise.setToolTip(
             "When a task made nodes, arrange them in Flow's direction, colour them by "
-            "department, box each department and add a note of what the task did, with the "
-            "start of your request. One undo step. The notes stay in your scene, and the "
-            "model can read them when it looks at the scene.")
+            "department, box each department with three or more nodes and add a note of how "
+            "many it holds. Drawing or changing a box or a note is an undo step. The notes "
+            "stay in your scene, and the model can read them when it looks at the scene.")
         organise.toggled.connect(self._set_organise_builds)
         # Build HDA: offered only where the model may use the tool the form asks for.
         from synapse.panel.worker_policy import is_tool_advertised_for_worker
@@ -3950,7 +3962,8 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.sims.setups import SETUPS
         own = {"make a %s" % row[0].lower() for row in SETUPS.values()}
         ours = prompt.startswith("/") or prompt in own
-        self._send(prompt, to_model=not ours)
+        if not self._send(prompt, to_model=not ours) and not prompt.startswith("/"):
+            self._put_back(prompt, to_model=not ours)       # the refusal may say to press Send again
 
     def _open_lookdev_suggestion(self):
         card = getattr(self, "_lookdev_suggestion", None)
@@ -4454,9 +4467,19 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _on_submit(self):
         text = self._input.toPlainText().strip()
-        if text:
-            if self._send(text):
-                self._input.clear()
+        if not text:
+            # Beside the box, not in the chat: pressing twice should not leave two lines there.
+            self._set_composer_hint(self._EMPTY_HINT)
+            self._input.setFocus()
+            return
+        self._typed_line = text         # a recipe may word the request differently for the model
+        try:
+            ours = text != getattr(self, "_line_for_model", None)
+            sent = self._send(text) if ours else self._send(text, to_model=True)
+        finally:
+            self._typed_line = None
+        if sent:
+            self._input.clear()
 
     def _busy_message(self):
         """Why a send was refused while a task runs. The worker registry is
@@ -4549,10 +4572,14 @@ class SynapsePanel(QtWidgets.QWidget):
         if settled is not None:
             return settled
         # History first: "Undo the exposure change" is about Undo, not a value.
-        from synapse.core.manual_history import requests_history, stop_message
-        if requests_history(text):
-            self._chat.append_system_message(stop_message(text))
+        from synapse.core import manual_history
+        if manual_history.requests_history(text):
+            self._chat.append_system_message(manual_history.stop_message(text))
             return False
+        if not to_model and prompt_drive.about_undo(self, text):
+            return True
+        # Any other question about Undo is the model's: no reading of the scene explains a history step.
+        to_model = to_model or manual_history.asks(text)
         from synapse.panel import dive_action, exposure_hold, move_recovery
         # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back,
         # as long as the panel itself will answer it. A line for the model is stopped as ever.
@@ -4640,6 +4667,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._input.clearFocus()
             display = text
             self._last_request_text = display
+            self._last_request_draft = getattr(self, "_typed_line", None) or display
+            self._last_request_to_model = to_model and self._last_request_draft == display
             pending = list(self._pending_context)
             self._last_request_files = pending
             told = decision_action.context(self)
@@ -5183,10 +5212,32 @@ class SynapsePanel(QtWidgets.QWidget):
         face = getattr(self, "_work_face", None)
         if face is not None:
             face.set_activity(text)
+        from synapse.panel import activity
+        if text != activity.WAITING or getattr(self, "_stopping", False):
+            self._end_waiting()
+            return
+        begin = getattr(self._chat, "begin_waiting", None)
+        if begin is not None:
+            provider = getattr(getattr(self, "_task_connection", None), "provider", None)
+            loading = getattr(provider, "model_not_loaded", False) is True
+            if loading:
+                provider.model_not_loaded = False       # this request loads it; the next wait is ordinary
+            begin(activity.NOT_LOADED_LINE if loading else activity.WAITING_LINE)
+
+    def _end_waiting(self):
+        end = getattr(getattr(self, "_chat", None), "end_waiting", None)
+        if end is not None:
+            end()
 
     # -- the composer hints --------------------------------------------------
     _REST_HINT = "Enter sends"
     _REST_NEWLINE_HINT = "Shift+Enter newline"
+    _EMPTY_HINT = "Type a request first"
+
+    def _hint_answered(self):
+        hints = getattr(self, "_composer_hints", None)
+        if hints is not None and hints.left.text() == self._EMPTY_HINT:
+            self._rest_hints()
 
     def _rest_hints(self):
         """Back to the resting instructions (the working line and the context
@@ -5214,9 +5265,12 @@ class SynapsePanel(QtWidgets.QWidget):
                 or getattr(self, "_task_connection", None) is not connection):
             return
         if getattr(worker, "_abort", False):
+            # Before _on_done, which may follow the artist into another scene. A held change
+            # asks its question next, and the answer to that goes in the prompt.
+            back = "" if getattr(worker, "_held_call", None) else getattr(self, "_draft_back", lambda: "")()
             self._on_done()
             from synapse.panel.history_view import STOPPED_LINE
-            self._chat.append_system_message(STOPPED_LINE)      # the worker stored it
+            self._chat.append_system_message(STOPPED_LINE + back)      # the worker stored it, without "back"
         else:
             self._on_error("The task ended without a completion receipt.")
 
@@ -5301,8 +5355,8 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
             decision_action.turn_ended(self)
-        # Organise before the receipt's undo snapshot, so the tidy step is part
-        # of what this turn left on the stack. Stub hosts carry no such method.
+        # Organise before the receipt's undo snapshot, so a tidy step, when there is
+        # one, is part of what this turn left on the stack. Stub hosts carry no such method.
         organise = getattr(self, "_organise_after_turn", None)
         if organise is not None:
             organise()
@@ -5352,12 +5406,14 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import organise_hook
             results = organise_hook.organise_after_turn(
                 getattr(getattr(self, "_worker", None), "last_turn_check", None),
-                getattr(self, "_last_request_text", ""), hou, enabled=True)
+                hou, enabled=True)
             for result in results:
                 if result.get("status") == "failed":
                     self._chat.append_system_message(
-                        "Organise after build stopped partway: %s. It is one step in "
-                        "Houdini's Undo history." % result["reason"])
+                        "Organise after build stopped partway: %s. %s" % (
+                            result["reason"],
+                            "It is one step in Houdini's Undo history." if result.get("undo_step", True)
+                            else "It has no Undo step of its own. Undoing the build takes the nodes away."))
         except Exception as exc:  # noqa: BLE001 -- a tidy pass must never cost the receipt
             logger.warning("organise after build skipped: %s", exc)
 
@@ -5420,18 +5476,34 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:
             pass
 
-    def _draft_back(self, msg):
-        """The message says to press Send again, so what was sent goes back in the prompt, with its
-        attachments. Something typed since stays as it is."""
-        from synapse.model_access import SEND_AGAIN
-        box, line = getattr(self, "_input", None), getattr(self, "_last_request_text", "")
-        if SEND_AGAIN not in str(msg) or box is None or not line or box.toPlainText().strip():
-            return
+    def _put_back(self, line, files=(), to_model=False):
+        """A line that was not answered goes back in the prompt, with its attachments, and
+        nothing is sent. Something typed since stays as it is."""
+        box = getattr(self, "_input", None)
+        if box is None or not line or box.toPlainText().strip():
+            return False
         box.setPlainText(line)
-        files = getattr(self, "_last_request_files", None)
+        box.moveCursor(QtGui.QTextCursor.End)
+        # A line written for the model is one again when it is sent from the prompt.
+        self._line_for_model = line.strip() if to_model else None
         if files and not self._pending_context:
             self._pending_context = list(files)
             self._sync_attachment_button()
+        return True
+
+    def _draft_back(self, msg=""):
+        """After a request that failed or was stopped: put it back, and return the words that
+        say so. They are not stored with the chat, since a reopened prompt is empty."""
+        from synapse.model_access import SEND_AGAIN
+        if getattr(self, "_conversation_rebind_pending", False):    # not into another scene's prompt
+            return ""
+        line = getattr(self, "_last_request_draft", None) or getattr(self, "_last_request_text", "")
+        if self._put_back(line, getattr(self, "_last_request_files", None),
+                          getattr(self, "_last_request_to_model", False)):
+            return " Your request is back in the prompt."
+        if line and SEND_AGAIN in str(msg) and self._input.toPlainText().strip() != line:
+            return " The prompt keeps what you typed since. This request is above."
+        return ""
 
     def _on_error(self, msg):
         sender = getattr(self, "sender", lambda: None)()
@@ -5466,18 +5538,16 @@ class SynapsePanel(QtWidgets.QWidget):
                                       signed=connection.spec.identity if connection else None)
             except Exception:
                 pass
+        back = getattr(self, "_draft_back", lambda _msg: "")(msg)
         try:
             from synapse.panel.history_view import ERROR_LINE
-            self._chat.append_system_message(ERROR_LINE % msg)  # the worker stored it
+            self._chat.append_system_message(ERROR_LINE % msg + back)  # the worker stored it, without "back"
         except Exception:
             pass
         self._set_busy(False)
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
             decision_action.turn_ended(self, finished=False)
-        back = getattr(self, "_draft_back", None)
-        if back is not None and not getattr(self, "_conversation_rebind_pending", False):   # not into another scene's prompt
-            back(msg)
         # A start that failed before a worker existed has no new receipt.
         receipt = getattr(self, "_show_turn_end_receipt", None)
         if receipt is not None and worker is not None:
@@ -5498,6 +5568,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_tool_status(self, name, phase, _detail):
         if is_cookish_tool is not None and is_cookish_tool(name):
             self._watch_cook(phase, _detail)
+        getattr(self, "_end_waiting", lambda: None)()
         if phase == "running":
             self._last_tool = name          # C8: remember what's in flight for Stop
             # H3b: also remember WHERE. _detail is json.dumps(tool_input)[:120]
@@ -5660,6 +5731,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._mark.set_halt_handler(
             self._stop_btn.click if can_stop else None)
         self._header_status.setText(phrase)
+        if phrase == _STOPPING_PHRASE:
+            getattr(self, "_end_waiting", lambda: None)()   # nothing is waited for any more
         if status != "working":
             self._header_status.setToolTip("")
 
@@ -5855,6 +5928,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def closeEvent(self, event):
         from synapse.panel import dive_action
         dive_action.close(self)
+        getattr(self, "_end_waiting", lambda: None)()
         picker = getattr(self, "_model_picker", None)
         if picker is not None:
             try:

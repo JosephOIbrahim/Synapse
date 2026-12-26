@@ -103,6 +103,8 @@ network instead (a SOP Create's sopnet/create); say where the nodes went. Do \
 not retry the same call. Never unlock an asset the artist already had: tell \
 the artist, or change its output downstream.
 - Merge order: a higher input index is a stronger opinion.
+- Never put a client, studio or person's name in a node name, comment or note \
+unless the artist asks for that name.
 
 ## Prim paths
 - Keep Houdini's default prim paths unless the artist names a layout. For a \

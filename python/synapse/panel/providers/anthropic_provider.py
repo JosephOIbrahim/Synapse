@@ -19,7 +19,7 @@ import logging
 import ssl
 
 from .base import StreamProvider
-from synapse.model_access import guarded_stream, stream_spec, before_stream_send, ModelRequestFailed
+from synapse.model_access import guarded_stream, stream_spec, before_stream_send, opening, ModelRequestFailed
 
 logger = logging.getLogger(__name__)
 
@@ -256,16 +256,17 @@ class AnthropicProvider(StreamProvider):
 
         try:
             before_stream_send(self, api_key, payload, "https://" + _API_HOST + _API_PATH)
-            conn.request(
-                "POST",
-                _API_PATH,
-                body=payload,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-api-key": api_key,
-                    "anthropic-version": _API_VERSION,
-                },
-            )
+            with opening(conn, self):
+                conn.request(
+                    "POST",
+                    _API_PATH,
+                    body=payload,
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-api-key": api_key,
+                        "anthropic-version": _API_VERSION,
+                    },
+                )
 
             response = conn.getresponse()
             if response.status != 200:

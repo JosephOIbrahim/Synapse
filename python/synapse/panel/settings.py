@@ -62,9 +62,10 @@ SEMANTIC_VALUES = ("free_local", "balanced", "best")
 ORGANISE_BUILDS_DEFAULT = True
 """The organiser after a build (colours, boxes, notes) when the artist has not
 chosen. The one constant to flip. On since 5.108: it moves only nodes SYNAPSE
-made in that turn, as one undo step. Its notes are scene content the model reads
-back, and that effect has not been measured. The setting is kept in the file
-only once the artist sets it, so a flip reaches everyone else."""
+made in that turn, and adds an undo step only when it draws or changes a box or
+a note. Its notes are scene content the model reads back, and that effect has not
+been measured. The setting is kept in the file only once the artist sets it, so a
+flip reaches everyone else."""
 
 _DEFAULTS = {
     "version": SETTINGS_VERSION,

@@ -122,6 +122,7 @@ def test_connected_keyed_engine_is_live_then_working_then_live(scratch_settings)
     pid0 = p._provider_id
     try:
         tok = _token(p)
+        p._model_by_provider["ollama"] = "small:8b"   # Ollama starts with none chosen
         p._set_provider("ollama")
         assert p._provider_id == "ollama"
         p._apply_context(dict(_CONTEXT))

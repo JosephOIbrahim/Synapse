@@ -1012,7 +1012,6 @@ TOOL_DEFS: list[tuple] = [
          "resolution": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2,
                         "description": "Render resolution [width, height]. If omitted, show-config resolution.render is used."},
          "layer_dir": {"type": "string", "description": "Directory for department .usd layer files (writes disk; APPROVE gate)"},
-         "reason": {"type": "string", "description": "Reason recorded on the scaffold (e.g. artist request)"},
          "verify": {"type": "boolean", "description": "Verify with a stage readback cook (default: true; false skips the cold-cook so the GUI can't freeze)"},
      }},
      False, False, False),
@@ -1332,8 +1331,9 @@ TOOL_DEFS: list[tuple] = [
     # -- Lights by role (one build from one line) --
     # The artist names the subject and states the rule. The host builds the
     # lights, writes the links (read back by computed membership), boxes the
-    # roles, says so on a sticky and stores the rule as the reason. The schema
-    # carries no code, no node names and no positions. readOnlyHint=False,
+    # roles, notes on a sticky what the links do and stores the rule as the
+    # reason (never in the scene: it can name a client). The schema carries
+    # no code, no node names and no positions. readOnlyHint=False,
     # destructiveHint=False (one undo step), idempotentHint=True (a second call
     # finds its boxes and changes nothing).
     ("synapse_light_by_role", "light_by_role",
@@ -1341,7 +1341,7 @@ TOOL_DEFS: list[tuple] = [
      "Light a subject by role in one step. Builds set lights that skip the subject, hero "
      "lights that light only the subject, a fill dome, the light links (checked on the "
      "cooked stage) and a Karma render tail, boxes them SCENE / SET LIGHTS / HERO LIGHTS / "
-     "FILL + LINKS / RENDER, puts a sticky note there and stores the rule as the reason "
+     "FILL + LINKS / RENDER, notes on a sticky what the links do, and stores the rule as the reason "
      "for later recall. One undo step. Use it when the artist asks to light something by "
      "role or says which lights skip or light only a subject.",
      {"type": "object", "properties": {

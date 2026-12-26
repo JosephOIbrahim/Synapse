@@ -1,8 +1,8 @@
-"""Deterministic network organiser: department colours, boxes and receipt notes.
+"""Deterministic network organiser: department colours, boxes and their notes.
 
 Runs after a SYNAPSE build, with no model call, when the artist turned it on
 (panel setting ``organise_builds``, off by default). Pure planning
-(``plan_organise``, ``notes_from_receipt``) is separate from the one native
+(``plan_organise``) is separate from the one native
 apply (``apply_organise``). It is given exactly the nodes the turn made and
 touches only those, plus boxes and sticky notes SYNAPSE itself created
 (recorded in parent.userData under METADATA_KEY). An artist's box, note or
@@ -29,22 +29,26 @@ from ..core.created_nodes import warn_partial
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .handlers_network_layout import _same_color
+from .main_thread import quiet_history
 from .network_flow import stack_sections, step_aside, top_left
-from .node_placement import TILE, _items, _rect, drawn_rect, position_at, staying_rects
+from .node_placement import (
+    TILE, _items, _rect, another_took_its_place, drawn_rect, position_at, staying_rects)
 from .network_layout import _ordered
 
 METADATA_KEY = "synapse.network_organise.v1"
 STUDIO_ENV = "SYNAPSE_STUDIO_COLORS"
 STUDIO_FILE = "studio_colors.json"
 MAX_STUDIO_BYTES = 65536
-REQUEST_CHARS = 80
 _BOX_PREFIX = "synapse_dept_"
 _NOTE_PREFIX = "synapse_note_"
+_MIN_BOX = 3        # nodes; a box around one or two says no more than their colour does
 _GREY = (0.40, 0.40, 0.40)
 
 
 class OrganiseWriteError(SynapseUserError):
-    """A write failed inside the undo group; part of the pass may have landed."""
+    """A write failed; part of the pass may have landed. ``undo_step``: whether the
+    pass was to be a step in Houdini's undo list."""
+    undo_step = True
 
 
 # Muted department colours that read on Houdini's dark network editor.
@@ -252,38 +256,10 @@ def _count(word, n):
     return "%d %s%s" % (n, word, "" if n == 1 else "s")
 
 
-def notes_from_receipt(receipt, sections) -> dict:
-    """{box_name: text}, built only from fields the receipt carries."""
-    if not isinstance(receipt, dict):
-        return {}
-    def paths(key):
-        return [p for p in (receipt.get(key) or ()) if isinstance(p, str)]
-    made, changed = paths("made"), paths("changed")
-    parms = {(e.get("node"), e.get("parm")) for e in (receipt.get("set") or ())
-             if isinstance(e, dict) and isinstance(e.get("node"), str)
-             and isinstance(e.get("parm"), str)}
-    request = " ".join(str(receipt.get("request") or "").split())[:REQUEST_CHARS].strip()
-    notes = {}
-    for section in sections:
-        members = set(section["nodes"])
-        n_made = sum(1 for p in made if p in members)
-        n_changed = sum(1 for p in dict.fromkeys(changed) if p in members and p not in made)
-        n_set = sum(1 for node, _ in parms if node in members)
-        parts = []
-        if n_made:
-            parts.append("made " + _count("node", n_made))
-        if n_changed:
-            parts.append("changed " + _count("node", n_changed))
-        if n_set:
-            parts.append("set " + _count("parm", n_set))
-        fields = ["SYNAPSE", section["label"]]
-        if parts:
-            fields.append(", ".join(parts))
-        if request:
-            fields.append("request: " + request)
-        if len(fields) > 2:
-            notes[section["box_name"]] = " · ".join(fields)
-    return notes
+def _note_text(label, count) -> str:
+    """What the box holds, and nothing about the turn: a note stays in the scene, so a
+    turn's count would be read as the box's, and a request can name a client."""
+    return "SYNAPSE · %s · %s" % (label, _count("node", count))
 
 
 def _read_metadata(parent):
@@ -308,7 +284,13 @@ def _read_metadata(parent):
 
 
 def apply_organise(native, parent_path, node_paths, direction, studio_map, receipt) -> dict:
-    """Arrange, colour, box and annotate *node_paths*, the nodes one turn made."""
+    """Arrange, colour, box and annotate *node_paths*, the nodes one turn made.
+
+    *receipt* is what the turn did. None of it is written into the scene. Its ``made``
+    decides about undo: when all this pass does is place and colour nodes named there, it
+    adds no step, because undoing their creation takes them away with it. Any other pass
+    is one step. Never half of each: a recorded step then only meets places that Houdini
+    has recorded or that go when the node goes."""
     if direction not in DIRECTIONS:
         raise SynapseUserError("Unknown layout direction: %s" % direction)
     parent = native.node(parent_path)
@@ -353,19 +335,28 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
     plan["positions"] = {p: position_at(nodes[p], c) for p, c in plan["positions"].items()}
-    notes = notes_from_receipt(receipt, plan["sections"])
-    changed = set()
+    seats = _seats(nodes, plan, boxes, owned_boxes)
+    quiet = (callable(getattr(native.undos, "disabler", None))
+             and set(nodes) <= set((receipt or {}).get("made") or ())
+             and not any(map(another_took_its_place, nodes.values()))
+             and not _touches_boxes_or_notes(parent, seats, boxes, owned_boxes,
+                                             notes_by_name, deleted, metadata))
+    changed, changed_meta = set(), False
     try:
-        with native.undos.group("SYNAPSE: Organise network"):
-            _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
+        with quiet_history(native) if quiet else native.undos.group("SYNAPSE: Organise network"):
+            _write(native, parent, nodes, plan, seats, boxes, owned_boxes,
                    notes_by_name, deleted, metadata, changed)
-            encoded = json.dumps(metadata, sort_keys=True)
-            changed_meta = parent.userData(METADATA_KEY) != encoded
-            if changed_meta:
-                parent.setUserData(METADATA_KEY, encoded)
+            # Nothing unrecorded goes on the network itself: it stays when the nodes go. What
+            # a quiet pass leaves out here, a deleted note, the next pass finds again.
+            if not quiet:
+                encoded = json.dumps(metadata, sort_keys=True)
+                changed_meta = parent.userData(METADATA_KEY) != encoded
+                if changed_meta:
+                    parent.setUserData(METADATA_KEY, encoded)
     except Exception as exc:  # noqa: BLE001 -- group already closed; re-raised typed, never swallowed
         partly = OrganiseWriteError(
             "the network may be partly tidied (%s: %s)" % (type(exc).__name__, exc))
+        partly.undo_step = not quiet
         warn_partial(partly)
         raise partly from exc
     return {"status": "updated" if changed or changed_meta else "unchanged",
@@ -442,16 +433,11 @@ def seat_notes(native, parent):
             _seat_note(native, note, box, parent, rects)
 
 
-def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
-           notes_by_name, deleted, metadata, changed):
-    """The writes, all inside the undo group. Decisions were made before it opened."""
-    for path, position in plan["positions"].items():
-        if tuple(nodes[path].position()) != tuple(position):
-            nodes[path].setPosition(native.Vector2(position))
-            changed.add(path)
-    affected = {}
+def _seats(nodes, plan, boxes, owned_boxes):
+    """``(section, its box or None, the nodes that join it)`` for each section. Reads only."""
+    seats = []
     for section in plan["sections"]:
-        name, color = section["box_name"], tuple(section["color"])
+        name = section["box_name"]
         if name in boxes and name not in owned_boxes:
             box, joining = None, []         # an artist's box with our name: never edited
         else:
@@ -460,6 +446,45 @@ def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
             joining = [p for p in section["nodes"]
                        if (current := nodes[p].parentNetworkBox()) is None
                        or (current != box and current.name() in owned_boxes)]
+            if box is None and len(joining) < _MIN_BOX:
+                joining = []                # too few for a new box; one that is there stays
+        seats.append((section, box, joining))
+    return seats
+
+
+def _held(box, members) -> int:
+    """How many nodes the box holds now: they come and go between two builds."""
+    return sum(1 for i in _items(box, "items") if i in members)
+
+
+def _touches_boxes_or_notes(parent, seats, boxes, owned_boxes, notes_by_name, deleted,
+                            metadata) -> bool:
+    """Whether :func:`_write` will make, change or remove a box or a note. Reads only."""
+    if any(box is not None or joining for _, box, joining in seats):
+        return True
+    if any(not boxes[name].items() for name in owned_boxes):
+        return True
+    members = _items(parent, "children")
+    for box_name in owned_boxes:
+        note_name = _NOTE_PREFIX + box_name[len(_BOX_PREFIX):]
+        note = notes_by_name.get(note_name)
+        if (note is not None and note_name not in deleted
+                and metadata["notes"].get(note_name) == note.text()
+                and note.text() != _note_text(metadata["boxes"][box_name], _held(boxes[box_name], members))):
+            return True
+    return False
+
+
+def _write(native, parent, nodes, plan, seats, boxes, owned_boxes,
+           notes_by_name, deleted, metadata, changed):
+    """The writes, all in one undo group or all unrecorded. Decided before it opened."""
+    for path, position in plan["positions"].items():
+        if tuple(nodes[path].position()) != tuple(position):
+            nodes[path].setPosition(native.Vector2(position))
+            changed.add(path)
+    affected = {}
+    for section, box, joining in seats:
+        name, color = section["box_name"], tuple(section["color"])
         if box is not None or joining:
             if box is None:
                 box = parent.createNetworkBox(name)
@@ -489,15 +514,15 @@ def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
                 metadata["notes"].pop(note_name, None)
         elif name in affected and box.items():
             box.fitAroundContents()
-    rects = None
-    for box_name, box in affected.items():
-        note_name = _NOTE_PREFIX + box_name[len(_BOX_PREFIX):]
-        if note_name in deleted:
+    rects, members = None, _items(parent, "children")
+    for box_name, label in metadata["boxes"].items():
+        note_name, box = _NOTE_PREFIX + box_name[len(_BOX_PREFIX):], boxes.get(box_name)
+        if note_name in deleted or box_name not in owned_boxes | set(affected):
             continue
-        text = notes.get(box_name)
-        note = notes_by_name.get(note_name)
+        count = _held(box, members)
+        text, note = _note_text(label, count), notes_by_name.get(note_name)
         if note is None:
-            if text is None:
+            if count < _MIN_BOX or box_name not in affected:
                 continue
             note = parent.createStickyNote(note_name)
             notes_by_name[note_name] = note
@@ -505,10 +530,11 @@ def _write(native, parent, nodes, plan, notes, boxes, owned_boxes,
             metadata["notes"][note_name] = text
         elif note_name not in metadata["notes"]:
             continue                        # an artist's note with our name: leave it
-        elif text is not None and metadata["notes"][note_name] == note.text():
+        elif metadata["notes"][note_name] == note.text():
             if note.text() != text:
                 note.setText(text)
             metadata["notes"][note_name] = text
-        # Owned note (text edited or not): keep it sitting by its box.
-        rects = _node_rects(parent) if rects is None else rects
-        _seat_note(native, note, box, parent, rects)
+        if box_name in affected:
+            # Owned note (text edited or not): keep it sitting by its box.
+            rects = _node_rects(parent) if rects is None else rects
+            _seat_note(native, note, box, parent, rects)

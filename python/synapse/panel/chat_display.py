@@ -39,6 +39,7 @@ except Exception:  # pragma: no cover
         return _nullctx()
 from synapse.panel.designsystem import tokens as t
 from synapse.panel.designsystem import rhythm, fontload, components
+from synapse.panel.activity import elapsed
 from synapse.panel.welcome_motion import WelcomeMotion
 
 # W5-PANEL item 5: the absolute-leading enum, resolved once across PySide6/2.
@@ -122,6 +123,12 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         self._typing_timer.setInterval(500)
         self._typing_timer.timeout.connect(self._cycle_typing_dots)
         self._typing_phase = 0
+
+        # The waiting line: one timer, once a second, only while a wait is on.
+        self._waiting_timer = QTimer(self)
+        self._waiting_timer.setInterval(1000)
+        self._waiting_timer.timeout.connect(self._draw_waiting)
+        self._waiting_anchor = None         # where the line starts, while it is drawn
 
         self.setReadOnly(True)
         self.setAcceptRichText(True)
@@ -232,6 +239,11 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         """Enable the empty-state surface without inserting a fake chat turn."""
         self._invitation_enabled = True
         self._sync_empty_state()
+
+    def set_model_connected(self, connected):
+        """The welcome says what to do first. No effect on a conversation."""
+        if self._empty_state.set_connected(connected):
+            self._sync_empty_state()
 
     def dismiss_invitation(self):
         """Roll the welcome away once; typing/controls may call this repeatedly."""
@@ -817,6 +829,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         """Raw cursor insert at End (no telemetry). The only Qt work in the result path —
         ``insertHtml``'s O(document) re-layout — and it only ever runs on the Qt main
         thread (the sync path is on main; the async path routes here via ``_drain_fmt``)."""
+        self._erase_waiting()
         cursor = self.textCursor()
         cursor.movePosition(QtGui.QTextCursor.End)
         start = cursor.position()
@@ -866,6 +879,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         GLOBAL insert order equals the call order across senders. Bounded: it waits only
         for already-submitted formats — pure millisecond string work — and is a no-op in
         the common case (nothing pending). Call on the main thread."""
+        self._erase_waiting()
         fmt = getattr(self, "_fmt", None)
         if fmt is None:
             return
@@ -886,6 +900,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
 
     def shutdown(self):
         """Stop welcome motion and the off-main formatter for a clean teardown."""
+        self.end_waiting()
         self._invitation_motion.cancel()
         fmt = getattr(self, "_fmt", None)
         if fmt is not None:
@@ -952,6 +967,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         at the end (not per-tick) — no typing-indicator-style accumulation."""
         # W2-S2 (F4): land any in-flight off-main synapse format before opening a new
         # stream, so streamed tokens never interleave ahead of a prior reply.
+        self.end_waiting()
         self._flush_pending_formats()
         self.hide_typing_indicator()
         cursor = self.textCursor()
@@ -972,6 +988,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
 
     def stream_chunk(self, text):
         """Append a streamed token as plain text (fast, no reformat)."""
+        self.end_waiting()
         if not getattr(self, "_streaming", False):
             return
         cursor = self.textCursor()
@@ -987,6 +1004,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         """Close the stream: drop the streamed plain text and re-append the
         message fully formatted (markdown, code blocks, clickable node links).
         ``signed`` adds the display-only authorship note to the finalized reply."""
+        self.end_waiting()
         if not getattr(self, "_streaming", False):
             return
         self._streaming = False
@@ -1003,6 +1021,52 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         else:
             self._update_sender("synapse")
             self._scroll_to_bottom()
+
+    # -- Waiting line ---------------------------------------------------------
+
+    def begin_waiting(self, text):
+        """Show ``text`` and the seconds since now as the last line, from the
+        first second on. It lives in the view alone: the conversation that is
+        saved and sent is kept elsewhere and never holds it."""
+        self.end_waiting()
+        self._waiting_text = text
+        self._waiting_since = time.monotonic()
+        self._waiting_timer.start()
+
+    def end_waiting(self):
+        """The wait is over. Safe to call for every token."""
+        if self._waiting_timer.isActive():
+            self._waiting_timer.stop()
+        self._erase_waiting()
+
+    def _draw_waiting(self):
+        bar = self.verticalScrollBar()
+        follow = bar.value() >= bar.maximum()       # an artist reading further up stays there
+        self._erase_waiting()
+        cursor = QtGui.QTextCursor(self.document())     # its own cursor, so a selection survives
+        cursor.movePosition(QtGui.QTextCursor.End)
+        anchor = QtGui.QTextCursor(cursor)
+        anchor.setKeepPositionOnInsert(True)
+        fmt = QtGui.QTextCharFormat()
+        fmt.setFont(self.document().defaultFont())
+        fmt.setForeground(QtGui.QColor(t.TEXT_SECONDARY))
+        if cursor.block().text():       # after words that already arrived: a line of its own
+            cursor.insertBlock()
+        cursor.insertText("%s %s" % (self._waiting_text, elapsed(time.monotonic() - self._waiting_since)), fmt)
+        self._waiting_anchor = anchor
+        if follow:
+            self._scroll_to_bottom()
+
+    def _erase_waiting(self):
+        """Take the line out before anything else is added, so it is always the
+        last one and never ends up between two messages."""
+        anchor, self._waiting_anchor = self._waiting_anchor, None
+        if anchor is None:
+            return
+        cursor = QtGui.QTextCursor(self.document())
+        cursor.setPosition(min(anchor.position(), self.document().characterCount() - 1))
+        cursor.movePosition(QtGui.QTextCursor.End, QtGui.QTextCursor.KeepAnchor)
+        cursor.removeSelectedText()
 
     # -- Typing indicator (animated dots) ------------------------------------
 

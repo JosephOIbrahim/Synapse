@@ -6,7 +6,7 @@ set piece at /set/floor), runs the build the tool calls, and checks what only
 a real session shows:
 
   * eleven nodes in one chain, named by role, display on OUTPUT;
-  * five boxes in role order, and a sticky without the artist's words in FILL + LINKS;
+  * five boxes in role order, and a sticky in FILL + LINKS that says what the links do;
   * on the cooked stage, by computed membership, set lights skip the subject
     and light the floor, hero lights light only the subject;
   * a second call changes nothing; a subject that is not there builds nothing;
@@ -71,7 +71,7 @@ def test_one_call_lights_boxes_and_writes_the_rule(net):
     assert boxes["HERO_LIGHTS"].comment() == "HERO LIGHTS · TEAPOT"
     assert {i.name() for i in boxes["SCENE"].items()} == {"kettle", "floor", "SCENE_INPUT"}
     sticky = net.stickyNotes()[0]
-    assert sticky.text() == lr.STICKY_TEXT and RULE not in sticky.text() and sticky.parentNetworkBox().name() == "FILL_AND_LINKS"
+    assert sticky.text() == lr.links_text("TEAPOT") and sticky.parentNetworkBox().name() == "FILL_AND_LINKS"
     ys = [min(i.position()[1] for i in boxes[b[0]].items()) for b in lr.BOXES]
     assert ys == sorted(ys, reverse=True)  # read top to bottom in role order
     stage = net.node("OUTPUT").stage()

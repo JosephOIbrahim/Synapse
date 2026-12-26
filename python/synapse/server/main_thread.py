@@ -462,10 +462,12 @@ def _record_success():
 
 
 def quiet_history(hou):
-    """A context in which a read records no step in Houdini's undo list.
+    """A context in which nothing is recorded in Houdini's undo list.
 
-    For reads only: an edit made inside it could not be undone. A no-op where
-    ``hou.undos.disabler`` is missing."""
+    For reads, and for the few writes that leave nothing behind once an earlier step is
+    undone, as a place and a colour go with their node. Any other edit made inside it could
+    not be undone. A no-op where ``hou.undos.disabler`` is missing. Never hold it open
+    across the event loop: an artist's edit in between would not be recorded."""
     disabler = getattr(getattr(hou, "undos", None), "disabler", None)
     return disabler() if callable(disabler) else contextlib.nullcontext()
 

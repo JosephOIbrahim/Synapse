@@ -295,3 +295,51 @@ def test_event_loop_remains_responsive_during_motion(make_chat):
         QtTest.QTest.qWait(10)
     assert events == ["processed"]
     assert animation.currentTime() > 0
+
+
+def test_with_no_model_the_welcome_says_to_connect_one(make_chat):
+    chat = make_chat()
+    finish(chat)
+    usual = chat._empty_state.body.text()
+    for connected in (False, True, False):
+        chat.set_model_connected(connected)
+        body = chat._empty_state.body
+        assert body.text() == body.accessibleName() == (
+            usual if connected else "To start, choose Connect models below.")
+        assert not running(chat) and chat._empty_state.isVisible()      # words change, nothing replays
+    assert chat.document().isEmpty()
+
+
+def test_a_welcome_already_gone_stays_gone_when_a_model_is_connected(make_chat):
+    chat = make_chat()
+    finish(chat)
+    chat.dismiss_invitation()
+    finish(chat)
+    chat.set_model_connected(False)
+    chat.set_model_connected(True)
+    assert not chat._empty_state.isVisible()
+
+
+@pytest.mark.parametrize("provider, model, key, connected", [
+    ("claude", "claude-sonnet-4-6", None, False),
+    ("claude", "claude-sonnet-4-6", "test-key", True),
+    ("ollama", "", None, False),
+    ("ollama", "small:8b", None, True),
+    ("custom", "", None, False),
+])
+def test_the_panel_knows_whether_a_model_can_answer(make_chat, monkeypatch, tmp_path, provider, model, key, connected):
+    make_chat()
+    from synapse.panel import synapse_panel as sp
+    from synapse.panel.providers.anthropic_provider import AnthropicProvider
+    from synapse.server import session_store
+    monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "settings.json"))
+    monkeypatch.setattr(session_store, "_resolve_store_dir", lambda: str(tmp_path / "conversation"))
+    monkeypatch.setattr(AnthropicProvider, "resolve_key", lambda self: key)
+    panel = sp.SynapsePanel()
+    try:
+        panel._provider_id = provider
+        panel._model_by_provider[provider] = model
+        panel._refresh_engine_selector()
+        assert (panel._chat._empty_state.body.accessibleName() != "To start, choose Connect models below.") is connected
+    finally:
+        panel.close()

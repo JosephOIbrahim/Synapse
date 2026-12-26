@@ -8,7 +8,9 @@ from __future__ import annotations
 import http.client
 import json
 import math
+import socket
 import ssl
+import threading
 import time
 
 MAX_RESPONSE_BYTES = 2_000_000
@@ -59,6 +61,19 @@ def request_json(endpoint, path, headers=None, *, method="GET", body=None, timeo
     cls = http.client.HTTPSConnection if p.scheme == "https" else http.client.HTTPConnection
     conn = cls(p.netloc, timeout=timeout)
     deadline = time.monotonic() + timeout
+    # A socket timeout starts again with every byte. This one ends the whole request, because
+    # Houdini's window may be waiting for it.
+    late = threading.Event()
+
+    def _end():
+        late.set()
+        try:
+            conn.sock.shutdown(socket.SHUT_RDWR)
+        except (AttributeError, OSError):
+            pass
+    timer = threading.Timer(timeout, _end)
+    timer.daemon = True
+    timer.start()
     try:
         try:
             conn.request(method, path, body=encoded, headers=headers)
@@ -98,7 +113,12 @@ def request_json(endpoint, path, headers=None, *, method="GET", body=None, timeo
         if not isinstance(data, dict):
             raise MetadataError("The service returned unreadable model metadata.", "unparseable_response")
         return data
+    except (MetadataError, OSError, http.client.HTTPException) as exc:
+        if late.is_set() and getattr(exc, "reason", "") != "not_running":
+            raise MetadataError("The connection check timed out. Try again when the service is ready.", "timeout") from None
+        raise
     finally:
+        timer.cancel()
         conn.close()
 
 

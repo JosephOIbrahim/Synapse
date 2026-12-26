@@ -99,6 +99,25 @@ def test_a_model_without_tools_is_named_from_the_refusal():
     assert response.synapse_no_tools is True
 
 
+@pytest.mark.parametrize("status, body, about_tools", [
+    (400, '{"error": "small:2b does not support tools"}', True),
+    (500, '{"error": {"code": 500, "message": "tools param requires --jinja flag"}}', True),
+    (400, '{"error": {"message": "\\"auto\\" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set"}}', True),
+    (404, '{"error": {"message": "No endpoints found that support tool use."}}', True),
+    (400, '{"error": {"message": "This model doesn\'t support function calling"}}', True),
+    (400, '{"error": {"message": "Invalid schema for function build: tools[3] is not valid"}}', False),
+    (400, '{"error": {"message": "This model does not support tool_choice=required"}}', False),
+    (400, '{"error": {"message": "Function tools with images are not supported"}}', False),
+    (500, '{"error": {"message": "out of memory"}}', False),
+    (500, 'not json', False),
+])
+def test_a_refusal_is_about_tools_only_when_the_service_says_so(status, body, about_tools):
+    from synapse.panel.providers.nemotron_provider import _context_overflow
+    response = SimpleNamespace(status=status, read=lambda n: body.encode())
+    assert _context_overflow(response) is None
+    assert getattr(response, "synapse_no_tools", False) is about_tools
+
+
 def _scene_line(*calls):
     ClaudeWorker = pytest.importorskip("synapse.panel.claude_worker", exc_type=ImportError).ClaudeWorker
     messages = [{"role": "user", "content": "Set sizex of /obj/geo1/box1 to 2"}]

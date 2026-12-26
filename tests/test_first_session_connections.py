@@ -111,3 +111,36 @@ def test_streaming_error_cannot_echo_session_secret_to_exception_log():
         raise AssertionError("The failed request must remain a failure")
     finally:
         bound.release()
+
+
+@pytest.mark.parametrize("typed, endpoint", [
+    ("localhost:8080", "http://localhost:8080/v1/chat/completions"),
+    (" 127.0.0.1:8080/v1 ", "http://127.0.0.1:8080/v1/chat/completions"),
+    ("[::1]:8080", "http://[::1]:8080/v1/chat/completions"),
+    ("LOCALHOST:1234/v1/", "http://LOCALHOST:1234/v1/chat/completions"),
+    ("https://localhost:8080/v1", "https://localhost:8080/v1/chat/completions"),
+    ("https://models.example/v1", "https://models.example/v1/chat/completions"),
+])
+def test_a_server_on_this_computer_can_be_typed_without_http(typed, endpoint):
+    from synapse.panel.providers.custom_provider import CustomProvider
+    address = cn.typed_address(typed)
+    assert cn.provider_spec(CustomProvider(base_url=address, model="m")).endpoint == endpoint
+
+
+@pytest.mark.parametrize("typed", [
+    "models.example:8080", "models.example/v1", "10.0.0.5:8080", "renderbox:8080", "0.0.0.0:8080",
+    "localhost.models.example:8080", "127.0.0.1.models.example:80", "localhost:8080@models.example",
+    "user:secret@localhost:8080", "localhost:8080?key=secret", "localhost:port", "localhost\\@models.example"])
+def test_any_other_address_without_a_scheme_is_refused_with_an_example(typed):
+    with pytest.raises(ValueError) as error:
+        cn.typed_address(typed)
+    said = str(error.value)
+    assert "https://your-service/v1" in said and "localhost:8080/v1" in said
+    assert typed not in said and "secret" not in said
+
+
+def test_a_key_still_never_goes_over_plain_http_to_another_computer():
+    from synapse.panel.providers.custom_provider import CustomProvider
+    provider = CustomProvider(base_url=cn.typed_address("http://10.0.0.5:8080/v1"), model="m")
+    with pytest.raises(ValueError, match="HTTPS"):
+        cn.bind_provider(provider, key="a-real-key")

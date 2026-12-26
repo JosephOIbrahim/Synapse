@@ -20,7 +20,7 @@
 | Compare the viewport before and after a change | Sight at the bottom of the panel. It is off at first and needs a Python with OpenCV. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
 | Lay out my nodes | Select them, then Flow at the bottom of the panel. The arrow on the button sets top to bottom or left to right. It also draws every wire in the network smooth, unless you turn off Smooth wires in that menu. One undo step. |
-| Tidy each build | On from the start. After a task makes nodes, SYNAPSE lines up those nodes only, as one undo step. It adds notes to your scene, and the model can read them. Turn it off with Organise after each build, in More. |
+| Tidy each build | On from the start. After a task makes nodes, SYNAPSE lines up those nodes only. It adds an undo step only when it draws or changes a box or a note. It adds notes to your scene, and the model can read them. Turn it off with Organise after each build, in More. |
 | Read what a button does | Press and hold it. Holding does not click, except on Stop. |
 | Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
 | Find where a value comes from | Ask "where does Cd come from on OUT", or send `/trace Cd on OUT`. "Why did nothing change on key" is `/why`, and "what does this slider affect" is `/reach`. SYNAPSE follows it into nested networks and shows each step. No model call; nothing in the scene changes, and it asks before anything cooks. |

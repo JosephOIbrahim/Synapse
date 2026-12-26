@@ -30,7 +30,7 @@ from urllib.parse import quote
 from . import gemini_translate as gt
 from . import model_facts as _facts
 from .base import StreamProvider
-from synapse.model_access import guarded_stream, stream_spec, before_stream_send, ModelRequestFailed
+from synapse.model_access import guarded_stream, stream_spec, before_stream_send, opening, ModelRequestFailed
 
 logger = logging.getLogger(__name__)
 
@@ -180,15 +180,16 @@ class GeminiProvider(StreamProvider):
         conn = http.client.HTTPSConnection(_API_HOST, timeout=_HTTP_TIMEOUT, context=ctx)
         try:
             before_stream_send(self, api_key, payload, "https://" + _API_HOST + path)
-            conn.request(
-                "POST",
-                path,
-                body=payload,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": api_key,
-                },
-            )
+            with opening(conn, self):
+                conn.request(
+                    "POST",
+                    path,
+                    body=payload,
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                    },
+                )
             response = conn.getresponse()
             if response.status != 200:
                 raise ModelRequestFailed("Gemini API error %s. Check model access and service limits." % response.status)

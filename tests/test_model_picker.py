@@ -76,7 +76,9 @@ def test_provider_ids_and_labels_consistent():
     # so row/default drift on the other providers still fails here)
     for pid in reg.PROVIDER_IDS:
         ids = [m for m, _ in reg.models_for(pid)]
-        if ids:
+        if pid == "ollama":     # its one static row is a cloud model, so it is no default
+            assert reg.default_model(pid) == ""
+        elif ids:
             assert reg.default_model(pid) in ids
         else:
             assert reg.default_model(pid) == ""

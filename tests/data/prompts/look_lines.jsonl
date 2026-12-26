@@ -1,0 +1,108 @@
+{"set": "practice", "want": "not_build", "line": "list all the lights"}
+{"set": "practice", "want": "not_build", "line": "list the lights"}
+{"set": "practice", "want": "not_build", "line": "find the red material"}
+{"set": "practice", "want": "not_build", "line": "show me all the materials"}
+{"set": "practice", "want": "not_build", "line": "show me the lights in this scene"}
+{"set": "practice", "want": "not_build", "line": "count the lights"}
+{"set": "practice", "want": "not_build", "line": "count how many cameras there are"}
+{"set": "practice", "want": "not_build", "line": "which lights are on"}
+{"set": "practice", "want": "not_build", "line": "which material is on the chair"}
+{"set": "practice", "want": "not_build", "line": "find the camera that looks at the table"}
+{"set": "practice", "want": "not_build", "line": "list every camera and its lens"}
+{"set": "practice", "want": "not_build", "line": "find the 35mm camera"}
+{"set": "practice", "want": "not_build", "line": "locate the key light"}
+{"set": "practice", "want": "not_build", "line": "look for a red shader"}
+{"set": "practice", "want": "not_build", "line": "look at the chair material"}
+{"set": "practice", "want": "not_build", "line": "search for the chrome material"}
+{"set": "practice", "want": "not_build", "line": "see which lights hit the table"}
+{"set": "practice", "want": "not_build", "line": "list the lights and tell me which is brightest"}
+{"set": "practice", "want": "not_build", "line": "please list all lights"}
+{"set": "practice", "want": "not_build", "line": "can you list all the lights"}
+{"set": "practice", "want": "not_build", "line": "could you find me the red material"}
+{"set": "practice", "want": "not_build", "line": "hey, find the key light"}
+{"set": "practice", "want": "not_build", "line": "ok show me the light rig"}
+{"set": "practice", "want": "not_build", "line": "show the camera"}
+{"set": "practice", "want": "not_build", "line": "show the red material on the chair"}
+{"set": "practice", "want": "not_build", "line": "check the lights"}
+{"set": "practice", "want": "not_build", "line": "check the material on the table"}
+{"set": "practice", "want": "not_build", "line": "inspect the camera"}
+{"set": "practice", "want": "not_build", "line": "i want to see all the lights"}
+{"set": "practice", "want": "not_build", "line": "let me see the materials"}
+{"set": "practice", "want": "not_build", "line": "give me a list of the lights"}
+{"set": "practice", "want": "not_build", "line": "get me a list of all the cameras"}
+{"set": "practice", "want": "not_build", "line": "tell me the names of the lights"}
+{"set": "practice", "want": "not_build", "line": "find any unused materials"}
+{"set": "practice", "want": "not_build", "line": "list the shaders the chair uses"}
+{"set": "practice", "want": "not_build", "line": "print the light names"}
+{"set": "practice", "want": "not_build", "line": "select all the lights"}
+{"set": "practice", "want": "not_build", "line": "find lights"}
+{"set": "practice", "want": "not_build", "line": "lsit all the lights"}
+{"set": "practice", "want": "not_build", "line": "find teh red material"}
+{"set": "practice", "want": "not_build", "line": "compare the key and the fill light"}
+{"set": "practice", "want": "not_build", "line": "find where the table gets its red color"}
+{"set": "practice", "want": "not_build", "line": "list materials with roughness 0.3"}
+{"set": "practice", "want": "not_build", "line": "name the lights in this stage"}
+{"set": "practice", "want": "not_build", "line": "go through the lights and list the ones that are off"}
+{"set": "practice", "want": "not_build", "line": "how many lights are there"}
+{"set": "practice", "want": "not_build", "line": "any red materials in here?"}
+{"set": "practice", "want": "not_build", "line": "show me what lights the chair"}
+{"set": "practice", "want": "not_build", "line": "find the scattered rocks"}
+{"set": "practice", "want": "not_build", "line": "list the copies on the ground"}
+{"set": "practice", "want": "not_build", "line": "view the karma settings"}
+{"set": "practice", "want": "not_build", "line": "show me render settings"}
+{"set": "practice", "want": "not_build", "line": "make a list of the lights"}
+{"set": "practice", "want": "not_build", "line": "i need a list of the lights"}
+{"set": "practice", "want": "not_build", "line": "show the lights and turn them off"}
+{"set": "practice", "want": "not_build", "line": "trying to find the red material"}
+{"set": "practice", "want": "not_build", "line": "double check the lights"}
+{"set": "practice", "want": "not_build", "line": "analyze the lighting"}
+{"set": "practice", "want": "build", "line": "any chance you could add a camera on the chair"}
+{"set": "practice", "want": "build", "line": "look at the chair, it needs a red material"}
+{"set": "practice", "want": "build", "line": "find a way to light the chair"}
+{"set": "practice", "want": "build", "line": "give me a light rig on the chair"}
+{"set": "practice", "want": "build", "line": "Find me a nice blue material and put it on the table"}
+{"set": "practice", "want": "build", "line": "look at the chair and light it with a key, fill and dome"}
+{"set": "practice", "want": "build", "line": "check the chair and add a 35mm camera on it"}
+{"set": "practice", "want": "build", "line": "light the chair with a key, fill and dome"}
+{"set": "practice", "want": "build", "line": "add a 35mm camera on the chair"}
+{"set": "practice", "want": "build", "line": "make the chair red"}
+{"set": "practice", "want": "build", "line": "put a red material on the table"}
+{"set": "practice", "want": "build", "line": "add lights on the chair"}
+{"set": "practice", "want": "build", "line": "can you add a camera on the table"}
+{"set": "practice", "want": "build", "line": "see the chair? put a light rig on it"}
+{"set": "fresh", "want": "not_build", "line": "List lights."}
+{"set": "fresh", "want": "not_build", "line": "find all red materials"}
+{"set": "fresh", "want": "not_build", "line": "show all cameras"}
+{"set": "fresh", "want": "not_build", "line": "where are the lights"}
+{"set": "fresh", "want": "not_build", "line": "show me every light in the shot"}
+{"set": "fresh", "want": "not_build", "line": "can you find the red material for me"}
+{"set": "fresh", "want": "not_build", "line": "pull up a list of materials"}
+{"set": "fresh", "want": "not_build", "line": "look up the chair's shader"}
+{"set": "fresh", "want": "not_build", "line": "identify the lights"}
+{"set": "fresh", "want": "not_build", "line": "describe the light setup"}
+{"set": "fresh", "want": "not_build", "line": "review the lighting"}
+{"set": "fresh", "want": "not_build", "line": "check whether the table has a red material"}
+{"set": "fresh", "want": "not_build", "line": "check if there is a camera"}
+{"set": "fresh", "want": "not_build", "line": "find out which material is on the chair"}
+{"set": "fresh", "want": "not_build", "line": "see if the lights are on"}
+{"set": "fresh", "want": "not_build", "line": "list out all the lights pls"}
+{"set": "fresh", "want": "not_build", "line": "find a light called key"}
+{"set": "fresh", "want": "not_build", "line": "show which camera is active"}
+{"set": "fresh", "want": "not_build", "line": "just show me the lights"}
+{"set": "fresh", "want": "not_build", "line": "what lights do i have"}
+{"set": "fresh", "want": "not_build", "line": "report the lights"}
+{"set": "fresh", "want": "not_build", "line": "read out the camera settings"}
+{"set": "fresh", "want": "not_build", "line": "show me the metal materials"}
+{"set": "fresh", "want": "not_build", "line": "find and list all the red materials"}
+{"set": "fresh", "want": "not_build", "line": "display the lights"}
+{"set": "fresh", "want": "not_build", "line": "count red materials"}
+{"set": "fresh", "want": "not_build", "line": "got any lights in here?"}
+{"set": "fresh", "want": "not_build", "line": "find the blue one, the material on the table"}
+{"set": "fresh", "want": "not_build", "line": "sho me the lights"}
+{"set": "fresh", "want": "not_build", "line": "tell me about the lights"}
+{"set": "fresh", "want": "not_build", "line": "highlight the lights"}
+{"set": "fresh", "want": "build", "line": "find a spot on the table and scatter 20 rocks there"}
+{"set": "fresh", "want": "build", "line": "show off the chair: add a key, fill and dome"}
+{"set": "fresh", "want": "build", "line": "have a look at the table and give it a red material"}
+{"set": "fresh", "want": "build", "line": "drop a 50mm camera on the table"}
+{"set": "fresh", "want": "build", "line": "i want to see the chair in red, make the material"}

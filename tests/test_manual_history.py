@@ -105,5 +105,5 @@ def test_redo_that_still_stops_and_says_how_to_ask_for_a_repeat(prompt, offers_r
     from synapse.core import manual_history as history
     assert history.requests_history(prompt)
     message = history.stop_message(prompt)
-    assert message.startswith(history.STOP)
+    assert message.startswith(history.TYPED_STOP)
     assert (history.REDO_MEANT_REPEAT in message) is offers_repeat

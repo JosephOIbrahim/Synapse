@@ -49,12 +49,12 @@ def _spans(rect, horizontal):
 
 
 def free_position(size, obstacles, direction="vertical", *, inputs=(), outputs=(),
-                  last=None):
+                  last=None, level=False):
     """Lower-left (x, y) of a free spot for a tile of *size*.
 
     ``inputs``/``outputs`` are rects it is wired to, ``last`` the node whose
-    column or row an unwired tile continues. The spot never overlaps anything
-    in ``obstacles``.
+    column or row an unwired tile continues. ``level`` starts beside the inputs
+    instead of past them. The spot never overlaps anything in ``obstacles``.
     """
     horizontal = direction == "horizontal"
     w, h = size
@@ -80,7 +80,7 @@ def free_position(size, obstacles, direction="vertical", *, inputs=(), outputs=(
     wired = [spans(r) for r in (inputs or outputs)]
     if wired:
         cross = sum(s[0] for s in wired) / len(wired)
-        flow = max(after(s) for s in wired)
+        flow = max(s[2] if level else after(s) for s in wired)
     elif last is not None:
         cross, flow = spans(last)[0], after(spans(last))
     else:
@@ -118,6 +118,25 @@ def free_position(size, obstacles, direction="vertical", *, inputs=(), outputs=(
     if upstream:
         f = -(f + flow_size)
     return (f, -(c + cross_size)) if horizontal else (c, -(f + flow_size))
+
+
+def inserted_position(size, obstacles, direction, inputs, outputs, level):
+    """Lower-left (x, y) for a tile wired into a chain: between its inputs and its
+    outputs when that place is free, else beside the wire, or past its inputs."""
+    axis = 0 if direction == "horizontal" else 1
+    ins, outs = ([_spans(r, axis == 0) for r in rects] for rects in (inputs, outputs))
+    start, end = max(s[3] for s in ins), min((s[2] for s in outs), default=math.inf)
+    pitch = max(s[2] for s in ins) + (VERTICAL_SPACING if axis else HORIZONTAL_SPACING)
+    at = min(max(pitch, start + _MARGIN[axis]), (start + end - size[axis]) / 2)
+    cross = sum(s[0] for s in ins) / len(ins)
+    corner = (cross, -(at + size[1])) if axis else (at, -(cross + size[1]))
+    c0, c1, f0, f1 = _spans((*corner, *size), axis == 0)
+    if at >= start + _CLEARANCE and all(
+            c1 + _CLEARANCE <= b[0] + _EPS or c0 >= b[1] + _CLEARANCE - _EPS
+            or f1 + _CLEARANCE <= b[2] + _EPS or f0 >= b[3] + _CLEARANCE - _EPS
+            for b in (_spans(r, axis == 0) for r in obstacles)):
+        return corner
+    return free_position(size, obstacles, direction, inputs=inputs, level=level)
 
 
 def arranged_positions(ids, connections, sizes, direction="vertical", *,
@@ -248,25 +267,26 @@ def _last(nodes, direction):
 
 # -- Moving only what SYNAPSE made ------------------------------------------
 
-# Nodes placed here, by path, with the wrapper and the spot each was given.
+# Nodes placed here, by path, with the wrapper, the spot each was given and how:
+# "alone" (made by itself), "seated" (moved to its wires) or "" (part of a layout).
 # Ownership for replace_after_connect; bounded, and never saved.
 _placed: "OrderedDict[str, tuple]" = OrderedDict()
 _MAX_PLACED = 512
 
 
-def _remember(node, position):
+def _remember(node, position, how=""):
     path = _key(node)
     _placed.pop(path, None)
-    _placed[path] = (node, node.sessionId(), position)
+    _placed[path] = (node, node.sessionId(), position, how)
     while len(_placed) > _MAX_PLACED:
         _placed.popitem(last=False)
 
 
-def _move(node, corner):
+def _move(node, corner, how=""):
     spot = position_at(node, corner)
     node.setPosition(spot)
     try:
-        _remember(node, spot)
+        _remember(node, spot, how)
     except Exception:  # noqa: BLE001 -- unowned just means never re-placed
         logger.debug("placed node not remembered", exc_info=True)
 
@@ -282,12 +302,18 @@ def placed_here(node) -> bool:
         return False
 
 
+def another_took_its_place(node) -> bool:
+    """True when SYNAPSE placed a node under this path and this is a different one now."""
+    entry = _placed.get(_key(node))
+    return entry is not None and entry[1] != node.sessionId()
+
+
 def _untouched(node):
     """True only for a node placed here and still exactly where it was put."""
     entry = _placed.get(_key(node))
     if entry is None:
         return False
-    kept, session_id, spot = entry
+    kept, session_id, spot, _ = entry
     # The kept wrapper raises once its node is gone, so a later node that
     # reuses the path never passes.
     if kept.path() != _key(node) or kept.sessionId() != session_id \
@@ -297,7 +323,7 @@ def _untouched(node):
     return all(abs(float(now[i]) - spot[i]) < 1e-3 for i in (0, 1))
 
 
-def _place(node, direction, ignore=()):
+def _place(node, direction, ignore=(), how=""):
     parent = node.parent()
     skip = {_key(node), *ignore}
     nodes, everything = _surroundings(parent, skip)
@@ -311,7 +337,7 @@ def _place(node, direction, ignore=()):
     spot = free_position(rect[2:] if rect else TILE, everything, direction,
                          inputs=wired("inputs"), outputs=wired("outputs"),
                          last=_last(nodes, direction))
-    _move(node, spot)
+    _move(node, spot, how)
 
 
 def place_nodes(nodes, direction=None) -> bool:
@@ -322,7 +348,7 @@ def place_nodes(nodes, direction=None) -> bool:
         paths = [_key(n) for n in nodes]
         for i, node in enumerate(nodes):
             # Those still waiting sit where Houdini dropped them: not real yet.
-            _place(node, direction, paths[i + 1:])
+            _place(node, direction, paths[i + 1:], "alone" if len(nodes) == 1 else "")
         return True
     except Exception:  # noqa: BLE001 -- cosmetic: never fail the edit
         logger.debug("node placement skipped", exc_info=True)
@@ -395,17 +421,65 @@ def arrange_children(container, direction=None) -> bool:
     return arrange_new(_items(container, "children"), direction)
 
 
-def replace_after_connect(source, target) -> bool:
-    """Move *target* past *source* once wired, if both are plainly SYNAPSE's.
+def _loose(node, own):
+    """How a node this request made by itself was placed, or "" when it must stay:
+    anyone's but this request's, laid out as part of a graph, moved since, or boxed."""
+    if not own(_key(node)) or not _untouched(node) or node.parentNetworkBox() is not None:
+        return ""
+    return _placed[_key(node)][3]
+
+
+def _seat(node, direction, own) -> bool:
+    """Move one loose node next to the input it now has. False when it stays."""
+    parent, rect = node.parent(), _rect(node)
+    # An input still waiting where it was made says nothing about where the chain is.
+    inputs = [n for n in _items(node, "inputs")
+              if n.parent() == parent and _loose(n, own) != "alone"]
+    if not inputs or rect is None:
+        return False
+    ins, outs = ([r for n in nodes for r in [_rect(n)] if r is not None]
+                 for nodes in (inputs, _items(node, "outputs")))
+    _, everything = _surroundings(parent, {_key(node)})
+    # Past an input that is itself off to the side, the branch simply goes on.
+    level = bool(outs) and not any(_loose(n, own) for n in inputs)
+    before = _pair(node.position())
+    _move(node, inserted_position(rect[2:], everything, direction, ins, outs, level), "seated")
+    return _pair(node.position()) != before
+
+
+def _seat_wired(source, target, own) -> bool:
+    """Seat the end of a new wire this request made, then what it already feeds."""
+    if _loose(source, own) == "alone" and _loose(target, own):
+        return False    # neither has met the rest of the network yet
+    first = target if _loose(target, own) else source
+    waiting, seen, moved = [first], set(), False
+    while waiting:
+        node = waiting.pop(0)
+        if _key(node) in seen or not _loose(node, own):
+            continue
+        seen.add(_key(node))
+        if _seat(node, current_direction(), own):
+            moved = True
+            waiting += _items(node, "outputs")
+    return moved
+
+
+def replace_after_connect(source, target, own=None) -> bool:
+    """Move a node SYNAPSE made next to its input once it is wired.
 
     Nodes made one at a time are placed before they are wired, so a target can
     sit above its input. It moves only when this session placed both nodes, both
     are still where they were put, nothing hangs off the target, all its inputs
     are SYNAPSE's too, and no network box holds it. Otherwise it stays.
+
+    ``own(path)`` says whether the running request made a node. With it, such a
+    node also moves when it is wired into a chain that was already there.
     """
     try:
         if source.parent() != target.parent():
             return False
+        if own is not None and _seat_wired(source, target, own):
+            return True
         wired = [source, target, *(n for n in target.inputs() if n is not None)]
         if not all(_untouched(n) for n in wired):
             return False

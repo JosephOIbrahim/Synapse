@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover - Houdini ships PySide6
 from synapse.panel.designsystem import tokens as t
 from synapse.panel.designsystem import components as c
 from synapse.panel.designsystem import fontload, qss
+from synapse.panel.activity import WAITING
 
 try:
     from synapse.panel.designsystem.loader import BouncingToy
@@ -256,7 +257,7 @@ class FaceWork(QtWidgets.QWidget):
         if self._toy is not None:
             self._toy.start() if on else self._toy.stop()
         if on:
-            self._status.setText("Waiting for model response…")
+            self._status.setText(WAITING)
         if on and not t.reduced_motion():
             self._cook.setRange(0, 0)        # style-driven indeterminate sweep
         else:

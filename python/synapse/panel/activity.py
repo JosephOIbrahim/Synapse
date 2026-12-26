@@ -14,6 +14,12 @@ exception, not the rule.
 
 from synapse.core.tool_results import UNDO_RECEIPT_PREFIX, undo_receipt_line
 
+#: What the worker reports while it waits for the model's next words.
+WAITING = "Waiting for model response\u2026"
+#: The same wait, as the chat's own line.
+WAITING_LINE = "Waiting for the model\u2026"
+NOT_LOADED_LINE = "Waiting for the model. Ollama had not loaded it yet, so this answer takes longer\u2026"
+
 #: Separates the undo receipt from the rest of a tool's detail string.
 UNDO_RECEIPT_SEP = " \u00b7 "
 
@@ -132,3 +138,9 @@ def tool_status(name, phase, detail=None):
     elif phase in ("error", "failed", "warn", "held") and rest:
         line = "%s - %s" % (line, rest)
     return line
+
+
+def elapsed(seconds):
+    """12 s, or 1 min 05 s."""
+    minutes, rest = divmod(int(seconds), 60)
+    return "%d min %02d s" % (minutes, rest) if minutes else "%d s" % rest

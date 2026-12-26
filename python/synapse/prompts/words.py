@@ -192,24 +192,59 @@ def count(text: Text):
     return NUMBER_WORDS[found.group(1)] if found else None
 
 
+#: Who or what the work is for. A name given to one of these is not a name for the camera, and
+#: a client's name must not end up in the scene.
+_JOB = (r"(?:client|customer|brand|agency|company|studio|production|producer|director|supervisor|team|artist|friend|boss|"
+        r"job|gig|project|show|film|movie|feature|series|episode|spot|ad|advert|commercial|campaign|promo|trailer|teaser|"
+        r"pitch|product|sequence|account)s?")
+#: What a setup makes, in the words used for it.
+_MADE = r"(?:cam|camera|view|shot|angle|lens|mat|mtl|material|shader|look|finish|glaze|paint|hda|otl|asset|tool)"
+_JOB_CALLED = re.compile(r"\b%s(?:'s)?(?: (?!%s\b)[\w']+){0,3} ?$" % (_JOB, _MADE))
+_IS_CALLED = re.compile(r"\b(?!(?:it|this|that|which|one|name)\b|%s\b)\w+(?: is| was| are|'s) $" % _MADE)   # "the drink is called"
+_FOR_THEM = re.compile(r"\b(?:for|at|from|by|with)\b(?:(?!\b%s\b)[^.;,:!?])* $" % _MADE)
+_JOB_NEXT = re.compile(r"(?:'s)? %s\b(?! ?(?:light|cam))" % _JOB)
+_JOB_WORD = re.compile(_JOB)
+
+
 def new_name(text: Text):
-    """"called cam_a", "name it cam_a", "name: cam_a". Keeps the capitals that were typed."""
-    found = text.search(r"\b(?:name(?:d)?|call(?:ed)?)\b(?: (?:it|this|that|the \w+|one|should be|is|to))?\s*[:=]?\s*"
-                        r"['\"]?([a-z_][a-z0-9_]*)\b['\"]?(?![/.-]\w)")
-    if not found or found.group(1) in FILLER or found.group(1) in ("camera", "material", "shader"):
-        return None
-    text.mark(*found.span())
-    return text.said[found.start(1):found.end(1)]
+    """"called cam_a", "name it cam_a", "name: cam_a". Keeps the capitals that were typed.
+    "The client is called Acme" names no camera."""
+    for found in re.finditer(r"\b(?:name(?:d)?|call(?:ed)?)\b( (?:it|this|that|the \w+|one|should be|is|to))?\s*[:=]?\s*"
+                             r"['\"]?([a-z_][a-z0-9_]*)\b['\"]?(?![/.-]\w)", text.low):
+        if not text.free(*found.span()):
+            continue
+        given, whose = found.group(2), (found.group(1) or "").strip()
+        if _JOB_WORD.fullmatch(given) or _JOB_WORD.fullmatch(whose.rpartition(" ")[2]) or (
+                whose in ("", "is", "to", "should be") and _JOB_CALLED.search(text.low[:found.start()])):
+            continue
+        if _IS_CALLED.search(text.low[:found.start()]):
+            continue
+        # "For the guys at a place called Acme": the name is theirs. Asked, unless it says camera or material itself.
+        if whose == "" and _FOR_THEM.search(text.low[:found.start()]) and not any(
+                re.fullmatch(_MADE, p) for p in re.findall(r"[a-z]+", given)):
+            continue
+        if given in FILLER or given in ("camera", "material", "shader"):
+            return None
+        text.mark(*found.span())
+        return text.said[found.start(2):found.end(2)]
+    return None
 
 
-def loose_name(text: Text, taken: Iterable[str] = ()):
-    """A name typed bare: it has an underscore and nothing in the scene is called that."""
-    taken = {t.lower() for t in taken}
+def loose_name(text: Text, taken: "Iterable[str] | None" = None):
+    """A name typed bare: it has an underscore, nothing in the scene is called that, and a part of it
+    says what it is for: "cam_wide", "crate_paint". "acme_launch" may be the client's, so it is left over
+    and the artist is asked. ``taken`` is the names in the scene; without it, the line's own words count."""
+    known = {t.lower() for t in taken or ()}
+    parts = {p for t in known for p in re.split(r"[_\W\d]+", t) if len(p) > 2}
     for found in re.finditer(r"(?<![\w/.-])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w/.-]*/|\w)", text.low):
-        pointed = re.search(r"\b(?:on|onto|at|to|of|for|over|frame|see|light)\s+(?:(?:the|this|that|my)\s+)?$", text.low[:found.start()])
-        if text.free(*found.span()) and found.group(1) not in taken and not pointed:
-            text.mark(*found.span())
-            return text.said[found.start(1):found.end(1)]
+        start, end = found.span()
+        pointed = re.search(r"\b(?:on|onto|at|to|of|for|over|frame|see|light)\s+(?:(?:the|this|that|my)\s+)?$", text.low[:start])
+        if not text.free(start, end) or found.group(1) in known or pointed or _JOB_NEXT.match(text.low, end):
+            continue
+        around = parts if taken is not None else set(re.findall(r"[a-z]{3,}", text.low[:start] + " " + text.low[end:]))
+        if any(re.fullmatch(_MADE, p) or p in around for p in re.findall(r"[a-z]+", found.group(1))):
+            text.mark(start, end)
+            return text.said[start:end]
     return None
 
 

@@ -142,6 +142,16 @@ def _parse_ps_context(data, model):
     return None
 
 
+def _ps_lacks(data, model):
+    """True when ``/api/ps`` lists what is loaded and ``model`` is not in it."""
+    rows = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not model:
+        return False
+    names = {model} if ":" in model else {model, model + ":latest"}
+    return not any(isinstance(row, dict) and (row.get("name") in names or row.get("model") in names)
+                   for row in rows)
+
+
 def _env_context_length():
     try:
         value = int(os.environ.get("OLLAMA_CONTEXT_LENGTH", "").strip())
@@ -155,6 +165,9 @@ class OllamaProvider(NemotronProvider):
     Anthropic envelope via the inherited Nemotron transport."""
 
     id = "ollama"
+    #: True only when Ollama itself last listed what it runs and this model was
+    #: not there. Read by the panel's waiting line.
+    model_not_loaded = False
 
     def _get_endpoint(self):
         scheme, host, path = _ollama_endpoint()
@@ -271,9 +284,9 @@ class OllamaProvider(NemotronProvider):
                         conn.request("GET", path + "/api/ps")
                         resp = conn.getresponse()
                         if resp.status == 200:
-                            running = _parse_ps_context(
-                                json.loads(resp.read().decode("utf-8", errors="replace")),
-                                self._model)
+                            loaded = json.loads(resp.read().decode("utf-8", errors="replace"))
+                            running = _parse_ps_context(loaded, self._model)
+                            self.model_not_loaded = _ps_lacks(loaded, self._model)
                     finally:
                         conn.close()
                 except Exception as exc:

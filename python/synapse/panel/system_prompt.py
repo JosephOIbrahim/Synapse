@@ -123,6 +123,8 @@ labels and restrained colors; style assets with explicit asset groups. \
 Unassigned selected nodes form the shared assembly/output section. Add \
 explanations through labels, never rename nodes or treat comments as parameters. \
 Only name existing boxes in replace_boxes when all their contents are selected.
+- Never put a client, studio or person's name in a node name, comment or note \
+unless the artist asks for that name.
 - To remember a decision use synapse_decide: scope project when the artist \
 says it applies to the project, otherwise scope scene. Confirm storage only \
 when the result says recorded=true; use its actual record ID and scope. \

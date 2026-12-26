@@ -32,14 +32,15 @@ def _errors(hou_mod):
     return tuple(errors)
 
 
-def organise_after_turn(check, request, hou_mod, *, enabled, apply=None,
+def organise_after_turn(check, hou_mod, *, enabled, apply=None,
                         studio_map=None, direction=None) -> list:
     """Run the organiser for each network the turn made nodes in.
 
     Returns the list of apply results, plus ``{"status": "failed", ...}`` for a
-    pass that died inside its undo group (part of it may have landed). ``apply``,
-    ``studio_map`` and ``direction`` are seams for tests; production resolves
-    them here.
+    pass that died partway (part of it may have landed; ``undo_step`` says whether
+    it was a step in the undo list). ``apply``, ``studio_map`` and ``direction`` are
+    seams for tests; production resolves them here. The artist's request isn't taken:
+    what this writes is saved in the scene, and a request can name a client.
     """
     if not enabled or hou_mod is None:
         return []
@@ -54,7 +55,7 @@ def organise_after_turn(check, request, hou_mod, *, enabled, apply=None,
     reason = studio_map.get("reason")
     if reason:
         logger.info("organiser: %s", reason)
-    receipt = dict(check, request=request or "")
+    receipt = dict(check)
     results, errors = [], _errors(hou_mod)
     for network, paths in sorted(groups.items()):
         try:
@@ -62,5 +63,6 @@ def organise_after_turn(check, request, hou_mod, *, enabled, apply=None,
         except errors as exc:
             logger.warning("organiser skipped %s: %s", network, exc)
             if isinstance(exc, org.OrganiseWriteError):
-                results.append({"status": "failed", "network": network, "reason": str(exc)})
+                results.append({"status": "failed", "network": network, "reason": str(exc),
+                                "undo_step": exc.undo_step})
     return results

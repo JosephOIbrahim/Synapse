@@ -353,8 +353,9 @@ class NodeHandlerMixin:
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     exc.synapse_cause = _wire_refused(source_node, target_node, index)
                     raise
-                replace_after_connect(source_node, target_node)
                 scope = request_scope.from_payload(payload)
+                replace_after_connect(source_node, target_node,
+                                      scope.covers if scope is not None else None)
                 display = wiring.follow(
                     on_display, target_node,
                     (lambda n: scope.covers(n.path())) if scope is not None else placed_here)

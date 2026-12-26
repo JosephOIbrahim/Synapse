@@ -50,5 +50,5 @@ def test_a_row_of_the_panels_own_stays_with_the_panel(prompt, to_model):
     from types import SimpleNamespace
     from synapse.panel.synapse_panel import SynapsePanel
     sent = []
-    SynapsePanel._on_tool_picked(SimpleNamespace(_send=lambda text, to_model: sent.append(to_model)), prompt)
+    SynapsePanel._on_tool_picked(SimpleNamespace(_send=lambda text, to_model: sent.append(to_model) or True), prompt)
     assert sent == [to_model]

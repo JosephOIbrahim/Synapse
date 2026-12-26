@@ -1,6 +1,8 @@
 """Hold relative or unspecified Exposure changes before Send.
 
 Questions are observation-only. A stated value applies to the whole turn.
+"Leave the exposure" goes on to the model, which may do the rest of the line and may not
+change how bright any light is that was there.
 On unrelated turns the graph builder can still set Exposure, until a write was
 refused: then it may not carry that value in either, and the refused light's
 Intensity may not stand in for it. The rest of a build goes on.
@@ -15,17 +17,27 @@ SYNAPSE, so it may set one, and the same line says which.
 import re
 import unicodedata
 
+from synapse.core import manual_history
+
 WRITE_STOP = ("This request did not make that light, and I only set an existing light's Exposure "
               "to a value you state, so its brightness was left as it is. The rest of this "
               "request can go on. Do not send this value another way; say at the end that "
               "Exposure still needs a value.")
+KEEP_STOP = ("The request says to leave the exposure as it is, so this edit was not made. The rest of this "
+             "request can go on. Do not change how bright a light is another way, such as through its Intensity.")
+UNCLEAR_STOP = ("The request gives no new Exposure for a light, so this edit was not made. The rest of this "
+                "request can go on. Do not change how bright a light is another way.")
 STOP = ("I only set a light's Exposure to a value you state. Tell me the value, "
         "for example: set the key Exposure to 2. Or ask me what it is now. "
         "I did not send this edit.")
 _READ = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
     r"(?:read|show|check|verify|inspect|describe|report|tell|which|what|where|why|how|is|does)\b")
-_LIGHT = re.compile(r"\b(?:light|lights|lighting|key|fill|rim|backlight|lamp|brighter|darker|brighten|darken)\b")
+# These look too, unless an order follows: "find a better exposure", "list them and match the key".
+_LOOKS = re.compile(r"^(?:(?:please|can you|could you|would you) )?(?:list|count|compare|print|display|locate|look up|"
+                    r"find(?! (?:me )?(?:a|an|some)\b)|give me (?:a list|the exposures? (?:of|on|for|values?)))\b(?!.*\b(?:right|better|best|good|correct|proper)\b)")
+_LIGHT_WORDS = r"(?:light|lights|lighting|key|fill|rim|backlight|lamp|brighter|darker|brighten|darken)"
+_LIGHT = re.compile(r"\b%s\b" % _LIGHT_WORDS)
 _CHANGE = re.compile(
     r"\b(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|"
     r"reduce|apply|repeat|retry|bump|boost|turn|push|pull|reset|write|keyframe)\b")
@@ -104,7 +116,7 @@ _OPENS_ASKING = re.compile(r"(?:(?:so|and|but|hey|hi|hello|yo|dude|hmm+|also|wai
                            r"(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come)\b")
 # "Is exposure set to 3": asks how things are. "Is it possible to set it to 3" and "are you able to" ask for the edit.
 _ASKS_HOW_IT_IS = re.compile(r"(?:(?:so|and|but|hey|yo|also|actually|curious|wait|ok|okay|hmm+)\W+)*(?:(?:is|are|was|were|did)\b(?! (?:it (?:ok|okay|possible|fine)|there|you able|we able|thinking|hoping|going)\b)"
-                              r"|(?:has|have) (?:you|we|i|any\w+|some\w+)\b)(?!.*\b(?:set it|to set|me set|i (?:said|meant|need|want)|ok exposure)\b)")
+                              r"|(?:has|have) (?:you|we|i|any\w+|some\w+)\b|has (?:the|its|that|this)\b|should (?:i|we)\b|would (?!you\b)|do (?:you think|we|i|they)\b|any (?!chance|way)|does\b)(?!.*\b(?:set it|to set|me set|i (?:said|meant|need|want)|ok exposure)\b)")
 _AMOUNT = re.compile(r"\bby\b (?!what|which|who|a (?:node|script|light)|some)|\b(?:half|one|two|three|a|\d[\d.]*)(?: a| an)?(?: more| less)? stops?\b|\b(?:a (?:bit|touch|little|lot|tad)|slightly|double|twice|halve|triple)\b"
                      r"|\btoo (?:bright|dark|dim|hot|low|high)\b(?!.*\b(?:who|what|which|where|why)\b)")
 _VERB = (r"(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|reduce|apply|bump|boost|turn|push|pull|reset|write|keyframe|"
@@ -124,10 +136,25 @@ def _question(text):
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
                 (_ASKS_HOW_IT_IS.match(text) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)) or
                 (text.startswith("if ") and text.endswith("?")) or
-                (_READ.match(text) and not _CHANGE.search(text)))
+                (_READ.match(text) and not _CHANGE.search(text)) or
+                (_LOOKS.match(text) and not _CHANGE.search(text) and not _ORDERS.search(text.replace("give me", "list"))) or manual_history.asks(text))
+
+
+_CLAUSES = re.compile(r"[!?;,()]|\.(?!\d)|\b(?:and|but|with|while|without)\b")
+_NOT_ITS_VALUE = re.compile(r"\b(?:unchanged|untouched|avoid|stop|kept|ignore|skip|nobody|as (?:it )?is|"
+                            r"(?:not|never) (?:be )?(?:set|supposed|go))\b|n't\b")
 
 
 def _stated_value(text):
+    """The line gives the exposure its number. "Set the roughness to 0.4 with the exposure
+    unchanged" has a number, and it isn't the exposure's."""
+    if not _has_a_value(text):
+        return False
+    parts = [part for part in _CLAUSES.split(text) if "exposure" in part]
+    return not parts or any(re.search(r"\d", part) and not _NOT_ITS_VALUE.search(part) for part in parts)
+
+
+def _has_a_value(text):
     if _EXPOSURE_IS.search(text) and not _MOVES.search(text) and not _COMPARATIVE.search(text):
         return True
     # The value and the relevant word may occur anywhere in the same message.
@@ -184,8 +211,106 @@ def _left_to_synapse(text):
     return False
 
 
+# One part of a line at a time: "the exposure looks good" and "raise it" say different things.
+_PARTS = re.compile(r"[!?;,:]|\.(?!\d)|\s[-\u2013\u2014]+\s|\b(?:and|but|then|so|now|just|while|because|since)\b")
+_EXPOSURE = r"\b(?:exposures?|brightness|light levels?)\b"
+_TOUCH = (r"(?:touch|chang|alter|adjust|edit|modify|modif|mess|play|fiddl|fool|tweak|mov|rais|lower|increas|decreas|reduc|"
+          r"bump|boost|drop|push|pull|set|brighten|darken|make|making|turn|crank|bring|go|cut|reset|keyframe|write)(?:e|es|s|ed|ing)?\b")
+_DO_NOT = r"(?:\b(?:don't|dont|dnt|do not|doesn't|never|without|not|shouldn't|mustn't|no (?:need|reason) to)\b)"
+# "Don't touch it" forbids. "Don't forget to raise it" and "don't raise it too far" ask for it.
+_HANDS_OFF = re.compile(_DO_NOT + r"(?: (?!(?:forget|hesitate|be|worry|stop|mind|leave|keep|only|afraid|let)\b)\w+){0,4}? " + _TOUCH + r".*"
+                        r"|\b(?:no|zero) (?:\w+ )?(?:changes?|edits?)\b.*|\bnothing (?:about|on|to do with|in) .*|\bsame (?=exposure).*|\bhands off\b.*|\bexcept(?: for)?\b.*|\bnot (?:the |its |their )?" + _EXPOSURE + ".*")
+_ONLY_SO_FAR = re.compile(r"\b(?:more than|too (?:much|far|high|low|many)|(?:that|so) (?:much|far)|by|unless|until|till|yet|enough)\b")
+_LEAVE = re.compile(r"(?<!don't )(?<!dont )(?<!not )(?<!never )(?<!can't )(?<!cannot )(?<!won't )"
+                    r"\b(?:leav(?:e|ing)|keep(?:ing)?(?! (?:on )?\w+ing\b)|hold(?:ing)?|preserv(?:e|ing)|maintain(?:ing)?|retain|lock) .*")
+_RIGHT = (r"(?:right(?! (?:now|away))|good|fine|ok|okay|alright|great|perfect|nice|lovely|beautiful|approved|locked(?: down)?|final|finali[sz]ed|signed off|"
+          r"correct|spot on|done|unchanged|untouched|balanced|dialled in|dialed in|nailed|settled|frozen|off[ -]limits|the same|left (?:alone|as)|"
+          r"where (?:it should|i want|we want|it needs)|as (?:it )?is|not (?:the|a|my|our) (?:problem|issue))\b(?!-| (?:to|up|down|if|enough)\b)")
+_ITS = _EXPOSURE + r"(?: (?:of|on|for|in) (?:\w+ ){0,2}?\w+)?"
+_IS_RIGHT = re.compile(
+    _ITS + r"(?:(?:'s| (?:is|are|was|were|looks?|feels?|seems?|reads?|has|have))(?: (?:been|already|now|really|all|so|totally|absolutely|pretty|about|exactly|for \w+))*)? "
+    + _RIGHT + r".*|(?P<stays>" + _ITS + r"(?: (?:should|must|can|will|to))? (?:(?:be |to be )?(?:left alone|untouched|unchanged)|stays?|staying|remains?|works)\b.*|"
+    + _ITS + r" (?:(?:should|must|can|may)(?: not|n't)|can't|cannot|(?:is not|isn't) to|(?:should|must|can) never) (?:be )?(?:chang|touch|mov|adjust|alter)\w*.*)")
+# "Make sure the exposure is right", "until the exposure is right": that is still to be done.
+_STILL_TO_DO = re.compile(r"\b(?:%s|get|make sure|ensure|want|need|until|till|if|when|once)\b|%s" % (_VERB, _DO_NOT))
+_LIKED = re.compile(r"\b(?:(?<!not )(?<!isn't )(?<!aren't )(?:happy|fine|good|ok|okay|pleased) with|nothing wrong with|no (?:problems?|issues?) with|"
+                    r"(?:good|great|nice|perfect)(?= exposure)|(?<!don't )(?<!dont )(?<!not )(?<!didn't )(?:like|likes|liked|love|loves|loved|approved?|approves|signed off on|locked)) .*" + _EXPOSURE + ".*")
+# "Leave the exposure a stop lower", "it should stay higher": that is a change.
+_YET_CHANGED = re.compile(r"\b(?:up|higher|lower|raising|lowering|increasing|decreasing|climbing|brighter|darker|going|stops?|slightly|a (?:bit|touch|little|tad)|double|half)\b|\d")
+_BRIGHTENS = re.compile(
+    r"\b(?:put|set|bring) (?:it|that) back\b|\bit(?:'s| is| feels| looks) (?:still |now |a bit |way )*too (?:hot|bright|dark|dim|low|high)\b|"
+    r"(?:^|, |\b(?:like|want|wants|needs?|(?:could|should) be) )(?:it |that )?(?:(?:a (?:bit|touch|little|tad)|slightly|even|still|maybe|much|way) )*"
+    r"(?:brighter|darker|hotter|up|down|more|less|higher|lower)(?=\s*(?:$|,|of it|please|though|would|than))|"
+    r"\b(?:set|put) (?:the |my )?(?:%s )+to -?\.?\d|"
+    r"\b(?:raise|lower|lift|bring|push|pull|bump|boost|brighten|darken|dim|drop|crank|dial|knock|halve|double|increase|decrease|reduce|cut|match|(?<!\w )up)\b"
+    r" (?:\w+ ){0,2}?(?:it|that|this|them|everything|%s)\b(?!.*\b(?:closer|height|position|back|forward|left|right|towards?|away|onto|on|over|under|behind|metres?|meters?|units?|cm|m)\b)"
+    r"|(?:^|, )(?:(?:please|still|also|maybe) )*(?:change|adjust|tweak|fix|set|edit|make) (?:it|that|this)\b(?= so\b|\s*(?:$|,))" % (_LIGHT_WORDS, _LIGHT_WORDS))
+_ASKED = re.compile(r"^\W*(?:why|what|which|who|how|where|should|shall|is|are|was|were|does|do(?!n't| not)|did|has|have|can i|could i|will|if)\b")
+
+
+# "Don't touch anything except the exposure" is about the exposure after all.
+_ALL_BUT_IT = re.compile(r"\b(?:don't|dont|do not|nothing|never|not|leave|keep)\b.*\bexcept\b.*" + _EXPOSURE)
+_GONE_WRONG = re.compile(r"\b(?:too|issue|problem|yesterday|before|earlier|last|in v\d+)\b")
+_ANOTHER_VERB = re.compile(r"(?<!\bor )(?<!\bnor )(?<!\bto )(?<!\bwhen )(?<!\byou )(?<!\bi )(?<!\bwe )(?<!\bthe )\b" + _TOUCH)
+
+
+def _kept_in(part):
+    """The words that say to leave something as it is, up to the end of this part."""
+    if _ALL_BUT_IT.search(part):
+        return None
+    right = _IS_RIGHT.search(part)
+    if right and not (_GONE_WRONG.search(re.sub(r"\bnot (?:the|a|my|our) \w+", "", right.group())) or
+                      (re.search(r"\blet\b", part[:right.start()]) if right["stays"] else _STILL_TO_DO.search(part[:right.start()]))):
+        return right
+    hands_off = _HANDS_OFF.search(part)
+    # "Without moving the light raise the exposure": a second verb is an order of its own.
+    if hands_off and not _ONLY_SO_FAR.search(hands_off.group()) and len(_ANOTHER_VERB.findall(hands_off.group())) < 2:
+        return hands_off
+    return next((hit for hit in (_LEAVE.search(part), _LIKED.search(part)) if hit and not _YET_CHANGED.search(hit.group())), None)
+
+
+def _without_the_kept(text):
+    """What the line asks for beside leaving the exposure as it is, or None when it doesn't ask that."""
+    kept, rest = False, []
+    text = re.sub(r"\b(everything|anything|all) but\b", r"\1 except", text.replace("\u2019", "'"))
+    for part in _PARTS.split(text):
+        part = " ".join((part or "").split())
+        found = None if _ASKED.match(part) else _kept_in(part)
+        if found:
+            kept = kept or bool(re.search(_EXPOSURE, found.group())) or _how_bright(found.group())
+            part = part[:found.start()]
+        if not re.fullmatch(r"(?:(?:the|my|our|its|their|this|that|please|ok|okay|i|we|key|fill|rim|think|said|make|sure)\b\W*)*", part):
+            rest.append(part)
+    return ", ".join(rest) if kept else None
+
+
+def _left_alone(text):
+    """The line says to leave the exposure, and nothing else in it is about how bright a light is."""
+    rest = _without_the_kept(text)
+    return rest is not None and not (
+        re.search(_EXPOSURE, rest) or _how_bright(rest) or re.search(r"\bstops\b|\b(?:a|one|half) stop\b", rest) or _BRIGHTENS.search(rest) or _asks_about_it(rest))
+
+
+# Words that move a value. A line about exposure without any of them orders nothing.
+_MOVED = re.compile(r"\b(?:%s|dimmer|hotter|tweak|more|less|higher|lower|too|better|another|different|wants?|needs?|should|make|raising (?:it|the)|"
+                    r"lift|nudge|ease|tone|knock|dim|upwards?|downwards?|swap|copy|use|try|double|half|some|to (?:zero|one|two|three|four|five|six|seven|eight|nine|ten))\b"
+                    # a first word nobody knows, such as a misspelled verb, with the exposure as its object
+                    r"|^(?:please |keep |just )?(?!(?:good|great|nice|same|love|like|fyi|got|any|no)\b)[a-z]+ (?:with )?(?:the |its |my |this |that )(?:\w+ )?exposures?\W*$"
+                    r"|%s (?:leave|keep)\b" % (_VERB, _DO_NOT))
+
+
+def _orders_a_change(text):
+    return bool(_MOVED.search(text) or _CHANGE.search(text) or _COMPARATIVE.search(text) or _DIRECTION.search(text) or
+                _RELATIVE.search(text) or _STOPS.search(text) or _BRIGHTENS.search(text) or re.search(r"\d", text)
+                or _REPEAT.fullmatch(text))
+
+
 def refuse_request(panel, request):
+    """Hold an order. A line that neither asks nor orders goes on: ``bind`` keeps the model off the
+    exposure there, so taking it wrong costs a sentence and never a light."""
     text = _text(request)
+    if _left_alone(text) or not _orders_a_change(text):
+        return False
     if not _related(panel, text) or _question(text) or _stated_value(text) or _left_to_synapse(text):
         return False
     panel._exposure_deferred = True
@@ -195,20 +320,28 @@ def refuse_request(panel, request):
 def accepted(panel, request):
     # A rejected connection is not a new task. Keep the hold through a read
     # about that Exposure, then release generic retries for unrelated work.
-    panel._exposure_deferred = _related(panel, _text(request))
+    text = _text(request)
+    panel._exposure_deferred = _related(panel, text) and not _left_alone(text)
 
 
 def bind(worker, request, panel=None):
     text = _text(request)
     related = _related(panel, text)
+    kept = _left_alone(text)
+    # An Intensity with its number in the same line was asked for. Any other would stand in for the exposure.
+    worker._exposure_kept = kept and ("exposure" if _INTENSITY_IS.search(_without_the_kept(text)) else "brightness")
     worker._exposure_left = _left_to_synapse(text) and not _question(text)
     worker._exposure_value_turn = worker._exposure_left or (
-        related and not _question(text) and _stated_value(text))
+        related and not kept and not _question(text) and _stated_value(text))
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
     worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
     worker._exposure_refused = None
-    worker._exposure_read_only = related and not worker._exposure_value_turn
+    unclear = related and not kept and not worker._exposure_value_turn and not _question(text) and not _orders_a_change(text)
+    worker._exposure_unclear = unclear
+    # A fraction is worked out, so its number isn't in the line.
+    worker._exposure_said = None if worker._exposure_left or re.search(r"\d\s*/\s*\d", text) else _numbers_in(text)
+    worker._exposure_read_only = related and not kept and not worker._exposure_value_turn and not unclear
 
 
 def _has_field(value, depth=0, word="exposure"):
@@ -294,13 +427,49 @@ def starting_note(text, calls, made, new=None):
         "%s Exposure %g" % (node.rsplit("/", 1)[-1], value) for node, value in left.items()))
 
 
+def _numbers_in(text):
+    """The numbers a line states, with their sign: "-2" and "minus 2" are not 2."""
+    text = re.sub(r"\b(?:minus|negative) (?=\.?\d)", " -", text.replace("\u2212", "-"))
+    return frozenset(round(float(n), 4) for n in re.findall(r"(?<![\w.)])-(?:\d+(?:\.\d+)?|\.\d+)|(?<!-)(?:\d+(?:\.\d+)?|\.\d+)|(?<=[\w)]-)\d+(?:\.\d+)?", text))
+
+
+def _is_said(value, said):
+    """``value`` can be text or a list of one, which Houdini takes as the number too."""
+    while isinstance(value, (list, tuple)) and len(value) == 1:
+        value = value[0]
+    if isinstance(value, bool):
+        return True                 # a switch, such as the exposure's own on and off
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return not re.search(r"\d", str(value))        # "set", the word of the control beside it
+    return round(value, 4) in said
+
+
+def _says(worker, arguments, word):
+    """Whether each number a plain parameter write gives this setting is one the line says. A
+    script or a graph can't be read that way and passes."""
+    said = getattr(worker, "_exposure_said", None)
+    if said is None or not isinstance(arguments, dict):
+        return True
+    batch = arguments.get("parms")
+    pairs = [(arguments.get("parm") or arguments.get("attribute") or "", arguments.get("value")),
+             *(batch.items() if isinstance(batch, dict) else ())]
+    return all(_is_said(value, said) for name, value in pairs if _has_field(str(name), word=word))
+
+
 def blocks(worker, name, arguments):
     if name in _OBSERVE:
         return False  # normal worker policy still applies
     if getattr(worker, "_exposure_read_only", False) is True:
         return True
     if getattr(worker, "_exposure_value_turn", False) is True:
-        return False
+        return not _says(worker, arguments, "exposure")
+    kept = getattr(worker, "_exposure_kept", False) or (getattr(worker, "_exposure_unclear", False) and "brightness")
+    if kept:
+        writes = _has_field(arguments) or _names_a_lights_intensity(arguments) and (
+            kept == "brightness" or not _says(worker, arguments, "intensity"))
+        return writes and not (name == "houdini_set_parm" and _on_a_new_node(worker, arguments))
     refused = getattr(worker, "_exposure_refused", None)
     if not _has_field(arguments):
         # A dimming request: no Intensity on a light that was there, whichever light it is.
@@ -319,4 +488,12 @@ def blocks(worker, name, arguments):
 
 def refusal(worker):
     """What a refused call is told: the whole turn is held, or only this value."""
+    if getattr(worker, "_exposure_kept", False):
+        return KEEP_STOP
+    if getattr(worker, "_exposure_unclear", False):
+        return UNCLEAR_STOP
     return STOP if getattr(worker, "_exposure_read_only", False) is True else WRITE_STOP
+
+
+def reason(worker):
+    return "exposure_left_alone" if getattr(worker, "_exposure_kept", False) else "exposure_value_not_stated"

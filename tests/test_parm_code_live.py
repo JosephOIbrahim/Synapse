@@ -275,15 +275,15 @@ def test_render_pass_source_name_is_inert(handler, base_lop):
         hou.node(result["node"]).destroy()
 
 
-def test_shot_setup_reason_and_product_name_travel_as_data(tmp_path, scratch):
+def test_shot_setup_notes_and_product_name_travel_as_data(tmp_path, scratch):
     from synapse.server import solaris_compose_tools as tools
     lopnet = scratch("/stage", "lopnet", "parm_code_shot")
     result = tools.build_karma_xpu_shot(lopnet, shot="probe", layer_dir=tmp_path.as_posix(),
-                                        reason=MARKER, verify=False)
+                                        verify=False)
     prov = [n for n in lopnet.children() if n.name() == "probe_provenance"][0]
     prod = [n for n in lopnet.children() if n.name() == "probe_productname"][0]
     stage = _stage(prov.path())
-    assert stage.GetPrimAtPath("/SYNAPSE/shotsetup").GetAttribute("synapse:reason").Get() == MARKER
+    assert stage.GetPrimAtPath("/SYNAPSE/shotsetup").GetAttribute("synapse:reason").Get().startswith("Karma xpu default scaffold")
     # No forced cook here: the node must recook on a frame change by itself,
     # so every rendered frame gets its own file name.
     from pxr import UsdRender

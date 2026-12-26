@@ -250,3 +250,125 @@ def test_a_check_against_a_failing_service_is_not_unreachable(fake_server):
     spec = ConnectionSpec("custom", "local-test", "http://127.0.0.1:%d/v1/chat/completions" % server.port)
     checked = cn.check_connection(spec, "not-needed")
     assert not checked.ok and not checked.unreachable and "HTTP 500" in checked.message
+
+
+# -- the connection ends while the answer is on its way -------------------------
+
+
+class _CutServer:
+    """Starts an answer and breaks off. ``stays``: whether it still listens after."""
+
+    def __init__(self, *, stays, chunked=True):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(4)
+        self.port = self.sock.getsockname()[1]
+        self.stays, self.chunked = stays, chunked
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+
+    def _serve(self):
+        try:
+            conn, _ = self.sock.accept()
+            if not self.stays:
+                self.sock.close()
+            conn.recv(65536)
+            line = b'data: {"choices": [{"delta": {"content": "Half an ans"}}]}\n'
+            head = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+            if self.chunked:
+                conn.sendall(head + b"Transfer-Encoding: chunked\r\n\r\n%x\r\n%s\r\n" % (len(line), line))
+            else:
+                conn.sendall(head + b"Connection: close\r\n\r\n" + line)
+            conn.close()
+            while self.stays:                       # the look after it: running, but not our model list
+                conn, _ = self.sock.accept()
+                conn.recv(65536)
+                conn.sendall(b"HTTP/1.1 500 X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                conn.close()
+        except OSError:
+            pass
+
+    def close(self):
+        self.stays = False
+        self.sock.close()
+        self.thread.join(2.0)
+
+
+@pytest.fixture
+def cut_server():
+    servers = []
+
+    def make(**kw):
+        servers.append(_CutServer(**kw))
+        return servers[-1]
+    yield make
+    for server in servers:
+        server.close()
+
+
+@pytest.mark.parametrize("chunked", [True, False])
+@pytest.mark.parametrize("provider_cls", [cp.CustomProvider, nemo.NemotronProvider])
+def test_a_server_that_dies_during_an_answer_is_said_to_be_down(policy_file, cut_server, provider_cls, chunked):
+    server = cut_server(stays=False, chunked=chunked)
+    provider = _provider(server.port, provider_cls)
+    _approve(provider, policy_file)
+    with pytest.raises(access.ModelRequestFailed) as info:
+        _send(provider)
+    text = str(info.value)
+    assert text.startswith("The answer was cut off.") and _DOWN in text
+    assert "127.0.0.1:%d" % server.port in text and _GENERIC not in text
+    assert access.SEND_AGAIN in text        # this is what puts the request back in the prompt
+
+
+def test_a_server_still_running_is_not_said_to_have_stopped(policy_file, cut_server):
+    server = cut_server(stays=True)
+    provider = _provider(server.port)
+    _approve(provider, policy_file)
+    with pytest.raises(access.ModelRequestFailed) as info:
+        _send(provider)
+    text = str(info.value)
+    assert _DOWN not in text and "closed the connection before the answer was finished" in text
+    assert access.SEND_AGAIN in text
+
+
+def test_a_cloud_service_that_drops_the_answer_is_not_called_local(policy_file, monkeypatch):
+    spec = ConnectionSpec("custom", "m", "https://models.example/v1/chat/completions")
+    monkeypatch.setattr(cn, "check_connection", lambda *a: pytest.fail("A cloud service is not looked for again"))
+    text = access._cut_short_message(spec, "", closed=True)
+    assert "local" not in text and "models.example:443" in text and access.SEND_AGAIN in text
+    assert access._cut_short_message(spec, "", closed=False) is None
+
+
+@pytest.mark.parametrize("name", ["anthropic", "gemini"])
+def test_no_way_to_reach_a_cloud_service_is_said_plainly(policy_file, monkeypatch, name):
+    import importlib
+    module = importlib.import_module("synapse.panel.providers.%s_provider" % name)
+    provider = (module.AnthropicProvider if name == "anthropic" else module.GeminiProvider)(model="m", max_tokens=8)
+    _approve(provider, policy_file)
+
+    def no_network(self):
+        raise socket.gaierror(-2, "Name or service not known")
+    monkeypatch.setattr(module.http.client.HTTPSConnection, "connect", no_network)
+    with pytest.raises(access.ModelServerUnreachable) as info:
+        provider.stream(messages=[{"role": "user", "content": "hi"}], tools=[], system="", api_key="k",
+                        emit_token=lambda _t: None, should_abort=lambda: False)
+    text = str(info.value)
+    assert "can't be reached from this computer" in text and "internet connection" in text
+    assert "server" not in text and access.SEND_AGAIN in text
+
+
+def test_a_cloud_service_that_is_slow_is_not_told_to_restart(policy_file, monkeypatch):
+    provider = _provider(1)
+    provider._get_endpoint = lambda: ("https", "models.example", "/v1/chat/completions")
+    _approve(provider, policy_file)
+
+    def slow(self, *a, **k):
+        self.sock = object()
+        raise TimeoutError("timed out")
+    monkeypatch.setattr(nemo.http.client.HTTPSConnection, "request", slow)
+    monkeypatch.setattr(nemo.http.client.HTTPSConnection, "close", lambda self: None)
+    with pytest.raises(access.ModelRequestFailed) as info:
+        _send(provider)
+    text = str(info.value)
+    assert "models.example:443 did not answer in time" in text and "restart" not in text

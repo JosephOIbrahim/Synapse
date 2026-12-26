@@ -33,6 +33,7 @@ import http.client
 import json
 import logging
 import os
+import re
 import ssl
 from urllib.parse import urlsplit
 
@@ -133,6 +134,13 @@ class _ThinkFilter:
 
 #: Most of a refusal body this module reads. The body is never shown or logged.
 _REFUSAL_BODY_BYTES = 65536
+#: A service saying that the model, or the server as it was started, takes no tools:
+#: Ollama ("does not support tools"), llama.cpp ("tools param requires --jinja flag"),
+#: vLLM ("tool choice requires --enable-auto-tool-choice") and relays ("no endpoints
+#: found that support tool use"). A complaint about one tool's own schema is none of these.
+_ABOUT_TOOLS = re.compile(
+    r"(?:not|n't) support (?:the )?(?:use of )?(?:tools?|function)\b|tools? (?:use |calling )?(?:is|are) not supported"
+    r"|tools? (?:param|choice)\b.{0,20} requires? --|no endpoints found that support tool", re.I)
 #: No real model has a window or a request this large; a larger figure is not repeated.
 _MAX_TOKEN_FIGURE = 10 ** 9
 
@@ -145,7 +153,8 @@ def _token_figure(value):
 
 def _context_overflow(response):
     """``(request_tokens, window_tokens)`` when a refused request was larger than
-    the model's context window, else None. Both numbers are None unless the
+    the model's context window, else None. A refusal that is about tools marks
+    the response (``synapse_no_tools``). Both numbers are None unless the
     service gave both and the request is not the smaller.
 
     Reads the OpenAI-style error body a llama.cpp server sends
@@ -155,15 +164,16 @@ def _context_overflow(response):
     body's text is not kept (model_access.ModelRequestFailed carries SYNAPSE's
     words only)."""
     try:
-        if getattr(response, "status", None) not in (400, 413):
+        status = getattr(response, "status", None)
+        if status not in (400, 404, 413, 422, 500, 501):
             return None
         body = json.loads(response.read(_REFUSAL_BODY_BYTES).decode("utf-8", "replace"))
         error = body.get("error") if isinstance(body, dict) else None
-        if not isinstance(error, dict):
-            return None
-        message = error.get("message")
-        if isinstance(message, str) and "does not support tools" in message.lower():
+        message = error.get("message") if isinstance(error, dict) else error
+        if isinstance(message, str) and _ABOUT_TOOLS.search(message):
             response.synapse_no_tools = True    # only the kind leaves; the words are SYNAPSE's
+        if not isinstance(error, dict) or status not in (400, 413):
+            return None
         kinds = (error.get("type"), error.get("code"))
         if not any(isinstance(kind, str) and kind in ("exceed_context_size_error", "context_length_exceeded")
                    for kind in kinds):
@@ -184,8 +194,9 @@ def _overflow_message(over):
             "a new conversation." % size)
 
 
-_NO_TOOLS = ("Model service error %s. This model cannot use tools, so SYNAPSE cannot work with it. "
-             "Choose a model with tool support in Connect models.")
+_NO_TOOLS = ("Model service error %s. The service says this model cannot use tools here, and SYNAPSE needs them. "
+             "Choose a model with tool support in Connect models. If you started the server yourself, "
+             "check that tool use is switched on.")
 
 
 def _status_message(status):

@@ -144,39 +144,6 @@ def test_invalid_user_file_gives_default_and_a_reason(tmp_path, content):
     assert org.load_studio_map(str(tmp_path / "missing.json"))["reason"] == ""
 
 
-# ---- receipt notes -----------------------------------------------------------
-def sections():
-    return org.plan_organise(nodes(), chain(), "vertical", STUDIO)["sections"]
-
-
-def by_label(notes):
-    return {next(s["label"] for s in sections() if s["box_name"] == k): v for k, v in notes.items()}
-
-
-def test_notes_use_only_receipt_fields():
-    receipt = {"made": ["/stage/key", "/stage/mat", "/stage/cam"],
-               "changed": ["/stage/key", "/stage/sphere"],
-               "set": [{"node": "/stage/key", "parm": "intensity", "value": 2},
-                       {"node": "/stage/key", "parm": "intensity", "value": 3},
-                       {"node": "/stage/key", "parm": "exposure", "value": 1}],
-               "request": "  add a key light\nand a camera " + "x" * 200}
-    notes = by_label(org.notes_from_receipt(receipt, sections()))
-    assert notes["Lighting"] == ("SYNAPSE · Lighting · made 1 node, set 2 parms · request: "
-                                 + ("add a key light and a camera " + "x" * 200)[:80].strip())
-    assert notes["Modeling"].startswith("SYNAPSE · Modeling · changed 1 node · request:")
-    assert "made" not in notes["Modeling"] and "set" not in notes["Modeling"]
-    assert notes["Camera"].startswith("SYNAPSE · Camera · made 1 node · ")
-    assert "Shared" not in {k for k in notes} or "made" not in notes["Shared"]
-
-
-def test_notes_are_empty_without_a_receipt_or_fields():
-    assert org.notes_from_receipt(None, sections()) == {}
-    assert org.notes_from_receipt({}, sections()) == {}
-    assert org.notes_from_receipt({"made": ["/stage/key"]}, sections()) == {
-        next(s["box_name"] for s in sections() if s["label"] == "Lighting"):
-            "SYNAPSE · Lighting · made 1 node"}
-
-
 # ---- fake native --------------------------------------------------------------
 class Color:
     def __init__(self, rgb=(0.8, 0.8, 0.8)):
@@ -361,11 +328,15 @@ class FakeHou:
     Color = staticmethod(lambda v: Color(v))
 
 
-def scene(undo=True):
+def scene(undo=True, each=3):
+    """The chain, with *each* nodes of every kind: three is the least that gets a box."""
     hou = FakeHou(undo)
     made = {}
     for n in nodes():
-        made[n["path"]] = hou.add(n["path"].rsplit("/", 1)[1], n["type"].split("::")[0])
+        for i in range(each):
+            node = hou.add(n["path"].rsplit("/", 1)[1] + (str(i + 1) if i else ""),
+                           n["type"].split("::")[0])
+            made[node.path()] = node
     paths = list(made)
     for a, b in zip(paths, paths[1:]):
         made[b]._inputs.append(Conn(made[a]))
@@ -388,9 +359,11 @@ def test_apply_colours_boxes_notes_and_records_ownership():
     assert {b.name() for b in hou.stage.networkBoxes()} == {
         "synapse_dept_" + s for s in ("modeling", "lookdev", "lighting", "camera", "shared")}
     texts = {s.name(): s.text() for s in hou.stage.stickyNotes()}
-    assert texts["synapse_note_lighting"] == (
-        "SYNAPSE · Lighting · made 1 node, set 1 parm · request: a key light and camera")
-    assert "synapse_note_modeling" in texts      # request is a receipt field
+    assert texts == {"synapse_note_" + label.lower(): "SYNAPSE · %s · 3 nodes" % label
+                     for label in result["departments"]}
+    # What was typed can name a client, and all of this is saved in the scene.
+    saved = [*texts.values(), hou.stage.userData(org.METADATA_KEY)] + [b.comment() for b in hou.stage.networkBoxes()]
+    assert not any("a key light and camera" in text for text in saved)
     meta = json.loads(hou.stage.userData(org.METADATA_KEY))
     assert set(meta["notes"]) == set(texts)
 
@@ -433,7 +406,7 @@ def test_only_the_given_nodes_are_touched_and_artist_items_survive():
     artist_box.addItem(artist)
     artist_note = hou.stage.createStickyNote("synapse_note_lighting")   # artist note, same name
     artist_note.setText("keep me")
-    org.apply_organise(hou, "/stage", paths[:3], "vertical", STUDIO, RECEIPT)
+    org.apply_organise(hou, "/stage", paths[:9], "vertical", STUDIO, RECEIPT)
     assert artist._pos == (50.0, 50.0) and artist._color.rgb() == (0.1, 0.9, 0.1)
     assert artist.parentNetworkBox() is artist_box and artist_box.comment() == "mine"
     assert artist_note.text() == "keep me"
@@ -513,8 +486,8 @@ def test_invalid_metadata_changes_nothing():
 
 def test_second_turn_adds_to_existing_boxes_and_empty_owned_box_goes():
     hou, paths = scene()
-    org.apply_organise(hou, "/stage", paths[:3], "vertical", STUDIO, RECEIPT)
-    org.apply_organise(hou, "/stage", paths[3:], "vertical", STUDIO, RECEIPT)
+    org.apply_organise(hou, "/stage", paths[:9], "vertical", STUDIO, RECEIPT)
+    org.apply_organise(hou, "/stage", paths[9:], "vertical", STUDIO, RECEIPT)
     assert hou.stage.networkBoxes() and len(hou.stage.networkBoxes()) == 5
 
 
@@ -572,7 +545,7 @@ def test_a_deleted_note_is_not_resurrected():
     assert note_of(hou) is None
     assert "synapse_note_lighting" in meta(hou)["deleted_notes"]
     assert "synapse_note_lighting" not in meta(hou)["notes"]
-    assert note_of(hou, "synapse_note_modeling") is not None
+    assert note_of(hou, "synapse_note_camera") is not None
 
 
 @pytest.mark.parametrize("kind,expected", [
@@ -626,6 +599,80 @@ def test_an_artists_backdrop_box_does_not_throw_the_note_away():
     org.apply_organise(hou, "/stage", paths, "horizontal", STUDIO, RECEIPT)
     before = [tuple(n.position()) for n in hou.stage.stickyNotes()]
     backdrop = hou.stage.createNetworkBox("backdrop")
-    backdrop._pos, backdrop._size = (-5.0, -40.0), (60.0, 80.0)
+    backdrop._pos, backdrop._size = (-5.0, -40.0), (100.0, 80.0)
     org.seat_notes(hou, hou.stage)
     assert [tuple(n.position()) for n in hou.stage.stickyNotes()] == before
+
+
+# ---- what a note counts, and the least a box holds -------------------------------
+def box_of(hou, name="synapse_dept_lighting"):
+    return next((b for b in hou.stage.networkBoxes() if b.name() == name), None)
+
+
+def tidy(hou, paths):
+    return org.apply_organise(hou, "/stage", paths, "vertical", STUDIO, {"made": list(paths)})
+
+
+def lights(count):
+    hou = FakeHou()
+    return hou, [hou.add("light%d" % i, "light").path() for i in range(count)]
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_fewer_than_three_nodes_get_their_colour_but_no_box_and_no_note(count):
+    hou, paths = lights(count)
+    assert tidy(hou, paths)["departments"] == ["Lighting"]
+    assert hou.stage.networkBoxes() == [] and hou.stage.stickyNotes() == []
+    assert hou.by_path[paths[0]].color().rgb() == (0.55, 0.50, 0.30)
+    assert meta(hou) == {"boxes": {}, "notes": {}, "deleted_notes": []}
+    assert tidy(hou, paths)["status"] == "unchanged"
+
+
+def test_nodes_that_stay_in_an_artists_box_do_not_count_towards_three():
+    hou, paths = lights(3)
+    hou.stage.createNetworkBox("review").addItem(hou.by_path[paths[0]])
+    tidy(hou, paths)
+    assert box_of(hou) is None and hou.stage.stickyNotes() == []
+
+
+def test_a_note_counts_the_nodes_in_its_box_not_the_ones_this_turn_made():
+    hou, paths = lights(4)
+    tidy(hou, paths[:3])
+    tidy(hou, paths[3:])        # one more light, on a later turn
+    box_of(hou)._items.append(Sticky(hou.stage, "artist_note"))     # not a node
+    tidy(hou, paths[3:])
+    assert note_of(hou).text() == "SYNAPSE · Lighting · 4 nodes"
+
+
+def test_a_box_that_shrank_stays_and_its_note_stays_true():
+    hou, paths = lights(3)
+    tidy(hou, paths)
+    box = box_of(hou)
+    for path in paths[:2]:      # the artist takes two out
+        box._items.remove(hou.by_path[path])
+        hou.by_path[path]._box = None
+    camera = hou.add("cam", "camera")
+    tidy(hou, [camera.path()])
+    assert box_of(hou) is box and note_of(hou).text() == "SYNAPSE · Lighting · 1 node"
+    tidy(hou, [hou.add("light9", "light").path()])
+    assert len(box.items()) == 2 and note_of(hou).text() == "SYNAPSE · Lighting · 2 nodes"
+
+
+def test_a_small_box_gets_no_new_note_and_a_deleted_one_stays_gone():
+    hou, paths = lights(3)
+    tidy(hou, paths)
+    note_of(hou).destroy()
+    tidy(hou, [hou.add("light9", "light").path()])
+    assert len(box_of(hou).items()) == 4 and note_of(hou) is None
+
+
+def test_an_edited_note_and_a_renamed_box_are_left_alone_while_others_are_counted():
+    hou, paths = scene()
+    tidy(hou, paths)
+    note_of(hou).setText("my words")
+    box_of(hou, "synapse_dept_camera").setComment("shot cameras")
+    before = {n.name(): n.text() for n in hou.stage.stickyNotes()}
+    tidy(hou, [hou.add("null9", "null").path()])
+    after = {n.name(): n.text() for n in hou.stage.stickyNotes()}
+    assert after == dict(before, synapse_note_shared="SYNAPSE · Shared · 4 nodes")
+    assert box_of(hou, "synapse_dept_camera").comment() == "shot cameras"

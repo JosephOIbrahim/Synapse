@@ -8,10 +8,12 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from functools import wraps
 import hashlib
+import http.client
 import inspect
 import ipaddress
 import json
 import os
+import ssl
 from pathlib import Path
 import sys
 import tempfile
@@ -91,8 +93,28 @@ def server_down_message(endpoint, provider=None):
         start = "Start Ollama" if provider == "ollama" else "Start your local model server"
         return ("The local model server at %s isn't running or isn't reachable. "
                 "%s, %s" % (where, start, SEND_AGAIN))
+    if provider in ("claude", "gemini"):        # no server or address of the artist's to check
+        return ("The model service at %s can't be reached from this computer. Check the internet "
+                "connection, %s" % (where, SEND_AGAIN))
     return ("The model server at %s isn't reachable. Check that it is running and that "
             "the address in Connect models is right, %s" % (where, SEND_AGAIN))
+
+
+def _cut_short_message(spec, key, *, closed):
+    """What to say when a request was sent and the connection ended before the
+    answer did. A server on this computer is looked for once more: only one
+    that is found gone is said to have stopped. ``closed``: the connection was
+    seen to break. Without it, None unless the server is gone."""
+    if is_loopback(spec.endpoint):
+        from synapse.panel.connections import check_connection
+        if check_connection(spec, key).unreachable:
+            return "The answer was cut off. " + server_down_message(spec.endpoint, spec.provider)
+        what = "The local model server at %s closed the connection before the answer was finished. " \
+               "Look for an error where the server runs, %s"
+    else:
+        what = "The connection to the model service at %s closed before the answer was finished. " \
+               "Check the internet connection, %s"
+    return what % (_host_port(spec.endpoint), SEND_AGAIN) if closed else None
 
 
 class ModelServerUnreachable(ModelRequestFailed):
@@ -102,6 +124,20 @@ class ModelServerUnreachable(ModelRequestFailed):
     def __init__(self, endpoint, provider=None):
         super().__init__(server_down_message(endpoint, provider))
         self.address = _host_port(endpoint)
+
+
+@contextmanager
+def opening(conn, provider):
+    """Around a request's send: no socket means no connection was opened and
+    nothing was sent, which is told apart from one that broke later."""
+    try:
+        yield
+    except ssl.SSLError:
+        raise
+    except OSError:
+        if getattr(conn, "sock", None) is not None:
+            raise
+        raise ModelServerUnreachable(stream_spec(provider).endpoint, provider.id) from None
 
 
 def _unique_object(pairs):
@@ -942,7 +978,8 @@ def guarded_stream(function):
                 answer = function(provider, **kwargs)
                 if not provider._stream_complete and not kwargs["should_abort"]():
                     result = "incomplete"
-                    raise ModelRequestFailed("The model response ended before completion. Any reported token usage has been kept.")
+                    gone = _cut_short_message(spec, key, closed=False)
+                    raise ModelRequestFailed(gone or "The model response ended before completion. Any reported token usage has been kept.")
                 result = "cancelled" if kwargs["should_abort"]() else "completed"
                 return answer
             except ModelAccessDenied as exc:
@@ -952,8 +989,16 @@ def guarded_stream(function):
             except ModelRequestFailed:
                 raise
             except TimeoutError:
+                if not is_loopback(spec.endpoint):
+                    raise ModelRequestFailed("The model request failed: the model service at %s did not answer in "
+                                             "time. Wait a minute, then send again." % _host_port(spec.endpoint)) from None
                 raise ModelRequestFailed("The model request failed: the server did not answer in time. Wait for the model "
                                          "to finish loading, or restart the server, then send again.") from None
+            except (ConnectionError, http.client.IncompleteRead) as exc:
+                logger.info("model connection ended early: %s", type(exc).__name__)
+                if kwargs["should_abort"]():        # the artist stopped it: nothing to look for
+                    raise ModelRequestFailed("The model request was stopped.") from None
+                raise ModelRequestFailed(_cut_short_message(spec, key, closed=True)) from None
             except Exception:
                 raise ModelRequestFailed("The model request failed. Check the connection, model access, and service limits.") from None
             finally:

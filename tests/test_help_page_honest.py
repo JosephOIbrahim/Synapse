@@ -173,3 +173,10 @@ def test_hda_help_matches_the_worker_policy():
     from synapse.panel.worker_policy import is_tool_advertised_for_worker
     refused = "the model may not create asset files" in " ".join(PAGE.read_text(encoding="utf-8").split())
     assert refused != is_tool_advertised_for_worker("houdini_hda_package")
+
+
+def test_the_first_session_sends_a_newcomer_to_connect_models():
+    page = PAGE.read_text(encoding="utf-8")
+    steps = re.search(r'id="first-session".*?<ol class="steps">(.*?)</ol>', page, re.S).group(1)
+    assert steps.count("<li>") == 3
+    assert "<b>Connect models</b>" in steps and "Click <b>Connect</b>" not in steps

@@ -39,7 +39,7 @@ SETUPS = {
 }
 #: The reader left these lines alone on purpose, so no second reading may reopen them.
 _NEVER = ("it quotes someone", "the setups are switched off", "not one short request", "not on the stage", "so this may be an edit",
-          "it names a ", "it asks for one light", "it sets a parameter", "it is about later", "the setup does not cover",
+          "it names a ", "it asks for one light", "it asks to look", "it asks to take", "it sets a parameter", "it is about later", "the setup does not cover",
           "not now:", "already done:", "an edit:", "another renderer:", "a render:", "a no:", "code:")
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["job", "thing", "place", "values"],
@@ -96,7 +96,8 @@ def _thing(said: Any, line: str, slot: str, world: World) -> tuple[str, ...]:
 #: value -> the words that must be in the line for a yes-or-no value or a bare 0 or 1 to count.
 _SAID = {"rim": r"\brim|\bback|\bbehind|\bedge|\b(?:three|3)\b", "metalness": r"metal|gold|silver|copper|brass|bronze|chrome|steel|alumin|iron|titanium",
          "upright": r"\bup|lean|tilt|straight|align|slope|surface|stand|normal|vertical"}
-_FOR = {"light_rig": ("rim",), "camera": ("focal_length", "name"), "material": ("roughness", "metalness", "color", "name"),
+#: No "name": the rules read a name themselves, and a model's guess could be the client's.
+_FOR = {"light_rig": ("rim",), "camera": ("focal_length",), "material": ("roughness", "metalness", "color"),
         "scatter_copies": ("count", "upright"), "karma_settings": ("engine", "resolution")}
 
 
@@ -126,9 +127,6 @@ def _stated(given: Any, job: str, line: str) -> dict:
                 out["base_color"] = value.lower()
         elif name == "engine":
             if value in ("xpu", "cpu") and re.search(r"\b%s\b" % value, low):
-                out[name] = value
-        elif name == "name":
-            if isinstance(value, str) and re.fullmatch(r"[A-Za-z_]\w*", value) and "_" in value and value in line:
                 out[name] = value
         elif _in_line(value, low) or name == "metalness" and value in (0, 1) and re.search(_SAID[name], low):
             out[name] = int(value) if name == "count" else float(value)

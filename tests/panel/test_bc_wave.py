@@ -360,6 +360,7 @@ def test_chat_face_uses_stable_model_identity_with_separate_status():
             assert 0 in rest, (profile, "SYNAPSE coral missing", sorted(rest))
             assert p._author_lbl.property("liveness") == "off"
             assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.MODEL_ACCENT)
+            p._model_by_provider["ollama"] = "small:8b"   # Ollama starts with none chosen
             p._set_provider("ollama")        # keyless engine: keyed without a secret
             p._apply_context({"frame": 1, "selected_nodes": [], "scene_file": ""})
             _app().processEvents()

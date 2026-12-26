@@ -150,6 +150,7 @@ class ConversationInvitation(QtWidgets.QWidget):
     """A centered welcome, separate from conversation history and actions."""
 
     _BODY_TEXT = "Describe a network or ask about your scene."
+    _NO_MODEL_TEXT = "To start, choose Connect models below."
 
     def __init__(self, parent=None, scale=t.FONT_SCALE_DEFAULT):
         super().__init__(parent)
@@ -168,6 +169,15 @@ class ConversationInvitation(QtWidgets.QWidget):
         self.title.setWordWrap(True)
         self.body.setWordWrap(False)
         self.set_scale(scale)
+
+    def set_connected(self, connected):
+        """With no model to answer, the first step is Connect models. True when the words changed."""
+        text = type(self)._BODY_TEXT if connected else self._NO_MODEL_TEXT
+        if text == self._BODY_TEXT:
+            return False
+        self._BODY_TEXT = text
+        self.body.setAccessibleName(text)
+        return True
 
     def set_scale(self, scale):
         self._scale = scale

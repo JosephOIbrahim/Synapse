@@ -10,8 +10,9 @@ SYNAPSE lights the subject by role in the LOP network:
   * a RENDER tail (Karma settings, OUTPUT) closes the chain.
 
 Each role gets its own network box, top to bottom in the order a lighter
-thinks in, and a sticky note says so in the
-FILL + LINKS box. The layout follows the house lighting standard: one
+thinks in, and a sticky note in the FILL + LINKS box says what the links do.
+The artist's own sentence is not written in the scene: it can name a client,
+and the scene travels. The layout follows the house lighting standard: one
 cascaded chain, one box per role,
 names that carry role and purpose, light prims under Scopes at
 /lights/set, /lights/hero and /lights/fill.
@@ -58,8 +59,6 @@ from .handler_helpers import undo_receipt
 
 UNDO_LABEL = "SYNAPSE: light by role"
 STICKY_NAME = "SYNAPSE_light_rule"
-STICKY_TEXT = ("Lit by role: set lights skip the subject, hero lights light only the subject.\n"
-               "The reason is in SYNAPSE's decisions, not in this file.")
 LINKS_NODE = "light_links"
 
 # (node name, prim path) per role. Names carry role and purpose.
@@ -208,6 +207,10 @@ def decision_text(subject_name: str) -> str:
             f"hero lights light only {subject_name}")
 
 
+def links_text(subject_name: str) -> str:
+    return f"Set lights skip {subject_name}; hero lights light only {subject_name}"
+
+
 def _scene_chain(start) -> List[Any]:
     """The attach node and the nodes above it in the same network, top first."""
     chain, node, parent = [], start, start.parent()
@@ -332,7 +335,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
             roles["FILL_AND_LINKS"].append(tail)
             tail = make(parent.createNode("pythonscript", LINKS_NODE), tail,
                         {"python": links_code(subject_path)})
-            tail.setComment(f"Set lights skip {subject_name}; hero lights light only {subject_name}")
+            tail.setComment(links_text(subject_name))
             links_node = tail
             roles["FILL_AND_LINKS"].append(tail)
             step(_GAP - _ROW, _COLUMN_GAP - _COLUMN)
@@ -351,8 +354,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
                 raise SynapseUserError("The light links did not read back: " + "; ".join(problems[:4]))
 
             sticky = parent.createStickyNote(STICKY_NAME)
-            # Not the artist's sentence: it can name a client, and a note is saved in the scene.
-            sticky.setText(STICKY_TEXT)
+            sticky.setText(links_text(subject_name))
             sticky.setSize(native.Vector2(5.0, 1.4))
             lx, ly = links_node.position()
             # Beside the links node; under its box's row when that runs sideways.
@@ -405,7 +407,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
                       "No other drawable prim is on the stage, so nothing was "
                       "there to test the set side against.")),
         },
-        "sticky": STICKY_TEXT,
+        "sticky": links_text(subject_name),
         "display": f"{parent.path()}/OUTPUT",
         "nodes_created": len(created),
         **undo_receipt(UNDO_LABEL, rolls_back_on_failure=True),

@@ -93,7 +93,7 @@ class OllamaDiscovery(QtCore.QObject):
         """Share a completed setup list, independently of its selected-model facts."""
         if self.closed or endpoint != self._current():
             return
-        self._endpoint, self._names = endpoint, tuple(names)
+        self._endpoint, self._names = endpoint, names if isinstance(names, tuple) else tuple(names)
         self._error = False
         self._revision += 1  # older in-flight enumeration cannot replace this check
         self._refresh_queued = False

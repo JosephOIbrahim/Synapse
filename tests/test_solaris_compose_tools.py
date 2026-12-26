@@ -35,6 +35,27 @@ def test_build_requires_hou(monkeypatch):
         t.build_karma_xpu_shot(object(), shot="x")
 
 
+def test_the_request_is_not_written_into_the_shot(monkeypatch):
+    """The reason goes into the USD, so it is fixed text and not what the artist typed."""
+    from unittest.mock import MagicMock
+    from synapse.mcp._tool_registry import TOOL_DEFS
+    from synapse.server import handlers_solaris_compose as h, main_thread
+    schema = next(d[4] for d in TOOL_DEFS if d[0] == "synapse_solaris_shotsetup_karma_xpu")
+    assert "reason" not in schema["properties"]
+
+    built = MagicMock(return_value={})
+    monkeypatch.setattr(h, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(h, "hou", MagicMock())
+    monkeypatch.setattr(h._sc, "resolve_stage", lambda path: path)
+    monkeypatch.setattr(h._tools, "build_karma_xpu_shot", built)
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **kw: fn())
+    mixin = next(v for k, v in vars(h).items() if k.endswith("Mixin"))
+    mixin()._handle_solaris_shotsetup_karma_xpu(
+        {"shot": "sh010", "resolution": [64, 64], "reason": "For acme_launch"})
+    built.assert_called_once()
+    assert "acme_launch" not in str(built.mock_calls)
+
+
 def test_set_helper_skips_locked(monkeypatch):
     from unittest.mock import MagicMock
     monkeypatch.setattr(t, "HOU_AVAILABLE", True, raising=False)

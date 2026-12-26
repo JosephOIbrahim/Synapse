@@ -302,6 +302,14 @@ def test_an_allowlist_already_inside_the_short_roster_still_gets_the_small_promp
     assert room >= 20_000
 
 
+def test_both_prompts_keep_client_names_out_of_the_scene():
+    rule = ("Never put a client, studio or person's name in a node name, comment or note "
+            "unless the artist asks for that name.")
+    for system in (small.build_small_system_prompt(), sp.build_system_prompt({"network": "/obj"}),
+                   sp.build_system_prompt({"network": "/stage"})):
+        assert rule in system
+
+
 def test_history_stays_manual_and_lighting_guidance_is_restored():
     short = small.build_small_system_prompt()
     stage = sp.build_system_prompt({"network": "/stage"})

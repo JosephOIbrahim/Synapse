@@ -1057,6 +1057,10 @@ def read(line: str, world: World) -> Reading:
     if deep:
         return Reading(ASK if deep.asks else ACT, deep.action, deep.values, deep.asks, deep.options, deep.left)
     got = _reading(line, world)
+    if got.action in _BUILDS and _only_looks(words.norm(line or "").lower()):
+        return _pass("it asks to look, not to build")
+    if got.action in _BUILDS and _TAKES_AWAY.match(words.norm(line or "").lower()):
+        return _pass("it asks to take something away")
     if got.action in (None, "light_rig") and _wants_one_light(words.norm(line or "").lower()):
         return _pass("it asks for one light")
     if got.route != PASS and risk(got) != LOOK and not commands.match(line) and _two_jobs(line, world):
@@ -1078,6 +1082,35 @@ def read(line: str, world: World) -> Reading:
     if got.action in _NEEDS_AN_ORDER and not commands.match(line) and _no_order(words.norm(line).lower()):
         return _pass("nobody asked for it")
     return got
+
+
+_BUILDS = (*_SETUPS, "subnet", "sim_setup")
+#: "Scrap the lights": an offer of new lights is the opposite. "Kill the lights and add a camera" also asks for work.
+_TAKES_AWAY = re.compile(
+    r"\W*(?:(?:hey|hi|ok|okay|so|and|now|please|pls|plz|just|then|actually|no|synapse|(?:can|could|would|will) you|let's|i want to|(?:i )?need to|i want you to)\W+)*"
+    r"(?:delete|remove|scrap|ditch|kill|nuke|trash|bin|unmake|unbuild|yank|erase|wipe|lose|toss|dump|clear|get rid of|take (?:out|away|off)|throw (?:out|away)|"
+    r"drop(?= (?:the|those|these|that|all)\b)(?!.*\b(?:in|on|onto|into|over|at|near|behind)\b))\b"
+    r"(?!.*\b(?:add|make|build|create|put|set ?up|give|replace|instead|swap|start over|redo|new)\b)")
+_LOOK_VERB = (r"(?:l(?:is|si)t|fin?d|show?|count|locate|look|search|check|inspect|identify|describe|display|print|report|review|view|compare|diff|"
+              r"read|name(?= the\b)|examine|study|analy[sz]e|watch|double[- ]check|sort|filter|isolate|highlight|"
+              r"select|open|see|tell|browse|go (?:to|through|over)|zoom|point out|pull up|got any|any(?! (?:chance|way)\b)|"
+              r"(?:give|get|make|write|need|want) (?:me )?(?:a|the|another) (?:quick |full |short )?(?:list|count|overview|summary|names?|numbers?)|(?:have|take) a(?:nother)? (?:quick |good )?look)")
+#: "List all the lights", "can you find the red material": the verb looks. "Find a way to light it" doesn't.
+_LOOKS_FIRST = re.compile(
+    r"\W*(?:(?:hey|hi|ok|okay|so|and|now|please|pls|plz|just|quick|quickly|synapse|first|(?:can|could|would|will) (?:you|we|i)|"
+    r"(?:(?:i|we) )?(?:want|need) to|(?:(?:i'm|we're|i am) )?trying to|(?:i|we)(?:'d| would) like to|"
+    r"(?:i|we)(?= (?:need|want) (?:a|the)\b)|let(?:'s| me| us)|help me)\W+)*" + _LOOK_VERB +
+    r"\b(?! (?:(?:me|us) )?(?:a|some|another) (?:way|chance|spot|place|nice|good|cool|better)\b)")
+#: The same line also asks for work: "find the crate and light it", "check the chair, add a camera on it".
+_AND_WORKS = re.compile(
+    r"(?:[,.;:!?]|\s-|\b(?:and|then|so|or|plus|also|please|to)\b)\s*(?:(?:and|then|please|just|also|now|you|i want you to|i need you to|can you|could you|let's)\W+)*"
+    r"(?:add|build|make|create|put|place|drop|set(?= (?:up|me|it|its|the|a|them)\b)|light(?= (?:it|this|that|them|the|up)\b)|give(?! me (?:a|the) (?:list|count)\b)|assign|apply|"
+    r"paint|colou?r(?= (?:it|this|that|them|the)\b)|scatter|spread|instance|copy|import|bring|throw|frame|shade|"
+    r"(?:a|one) (?:key|new|camera|light)|key)\b|\bneeds? (?:an?|some)\b|\bthrough an? \d")
+
+
+def _only_looks(low: str) -> bool:
+    return bool(_LOOKS_FIRST.match(low)) and not _AND_WORKS.search(low, _LOOKS_FIRST.match(low).end())
 
 
 #: "The tint node", also when the scene has none: a setup is about a prim, so it can't be meant.

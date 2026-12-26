@@ -1,12 +1,14 @@
 """synapse_light_by_role: the parts that need no Houdini.
 
 Light by role (2026-12-05): one typed line builds the lights, boxes them
-by role, puts a fixed note on a sticky and stores the rule; a new conversation asking
+by role and stores the rule (never in the scene: it can name a client); a new conversation asking
 "Why do the set lights skip the teapot?" gets the sentence back. The build on a
 real stage is tests/test_light_by_role_hython.py. Here: the caller's fields,
 how the subject is found, the generated links code, the wiring, and the
 recall half against the real memory store.
 """
+import sys
+
 import pytest
 
 from synapse.core.errors import SynapseUserError
@@ -65,6 +67,30 @@ def test_the_links_code_is_plain_and_compiles():
     assert parm_code_args(code)["subject"] == "/TEAPOT"
     with pytest.raises(SynapseUserError):
         lr.links_code("/TEAPOT'); import os; ('")
+
+
+def test_the_artists_sentence_is_not_written_in_the_scene(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    monkeypatch.setitem(sys.modules, "pxr", SimpleNamespace(UsdGeom=MagicMock()))
+    monkeypatch.setattr(lr, "check_links", lambda *a: [])
+    native, net, start = MagicMock(), MagicMock(), MagicMock()
+    made = MagicMock()
+    made.position.return_value = start.position.return_value = (0, 0)
+    made.errors.return_value = ()
+    made.parentNetworkBox.return_value = start.parentNetworkBox.return_value = None
+    start.inputs.return_value = ()
+    start.parent.return_value = net
+    start.stage.return_value.Traverse.return_value = [SimpleNamespace(GetPath=lambda: "/TEAPOT")]
+    net.networkBoxes.return_value, net.node.return_value = (), None
+    net.childTypeCategory.return_value = native.lopNodeTypeCategory.return_value
+    net.displayNode.return_value, net.createNode.return_value = start, made
+    native.node.return_value = net
+    result = lr.build(native, {"subject": "TEAPOT", "rule": RULE + " For acme_launch.", "parent": "/stage", "node": None})
+    note = net.createStickyNote.return_value.setText
+    note.assert_called_once_with("Set lights skip TEAPOT; hero lights light only TEAPOT")
+    written = str(net.mock_calls) + str(made.mock_calls) + str(native.mock_calls) + str(result)
+    assert "acme_launch" not in written and result["status"] == "built"
 
 
 def test_every_light_name_carries_its_role():

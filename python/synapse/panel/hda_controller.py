@@ -79,7 +79,7 @@ class HdaController(QObject):
         payload = {
             "type": "hda_package",
             "payload": {
-                "description": prompt,
+                "description": recipe["description"],  # not the typed line: this is saved in the asset
                 "name": recipe["name"],
                 "category": category,
                 "save_path": "$HIP/otls/{}.hda".format(recipe["name"]),

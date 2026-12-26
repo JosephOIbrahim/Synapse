@@ -36,19 +36,42 @@ _KEY_HOLDERS = sys.modules.setdefault(_holders_candidate.__name__, _holders_cand
 del _holders_candidate
 
 
+ADDRESS_EXAMPLES = ("for example https://your-service/v1, or localhost:8080/v1 for a server on "
+                    "this computer.")
+
+
 def validate_endpoint(endpoint):
     """Accept a transport URL, never credentials or query strings in a URL."""
     if not isinstance(endpoint, str) or any(ord(c) < 32 for c in endpoint):
-        raise ValueError("Enter a valid HTTP or HTTPS service address.")
+        raise ValueError("Type the address of the service, " + ADDRESS_EXAMPLES)
     p = urlsplit(endpoint)
     try:
         port = p.port
     except ValueError:
-        raise ValueError("The service port is invalid.") from None
+        raise ValueError("The port in this address isn't valid. Type an address " + ADDRESS_EXAMPLES) from None
     if (p.scheme not in ("http", "https") or not p.hostname or p.username
             or p.password or p.query or p.fragment or "\\" in endpoint):
-        raise ValueError("Use an HTTP or HTTPS address without a password, query, or fragment.")
+        raise ValueError("Use an http:// or https:// address with no password, ? or # in it, " + ADDRESS_EXAMPLES)
     return p
+
+
+def typed_address(text):
+    """A service address as typed. "localhost:8080" gets the http:// it lacks,
+    for this computer only: nothing leaves it. Another host without a scheme is
+    refused, since http there would send work and keys unprotected."""
+    text = text.strip()
+    if not text:
+        raise ValueError("Type the service address first, " + ADDRESS_EXAMPLES)
+    if "//" in text:
+        return text
+    local = "http://" + text
+    try:
+        if is_loopback(local):
+            return local
+    except ValueError:
+        pass        # unreadable either way: the example below says what to type
+    raise ValueError("Start the address with https://, for example https://your-service/v1. "
+                     "For a server on this computer, type for example localhost:8080/v1.")
 
 
 def is_loopback(endpoint):
@@ -509,6 +532,11 @@ class ConnectionCheck:
     unreachable: bool = False
 
 
+# Stands in for the name while an artist without one asks what a service offers. It is not a
+# model: such a check only reads the list, and can't end in "Use this model".
+UNNAMED = "(no model chosen)"
+
+
 def _get_json(endpoint, path, headers, timeout=3.0):
     return request_json(endpoint, path, headers, timeout=timeout)
 
@@ -534,6 +562,53 @@ def _model_rows(payload, collection, provider):
     return rows
 
 
+class ModelNames(tuple):
+    """Installed Ollama names, in Ollama's order, with the row each came from."""
+    rows: Mapping = MappingProxyType({})
+
+
+def _model_names(rows):
+    names = ModelNames(rows)
+    names.rows = rows
+    return names
+
+
+NO_INSTALLED_MODEL = ("Ollama has no local model installed. To get one, open a terminal and run "
+                      "ollama pull qwen3:8b, then open Connect models again.")
+
+
+def first_installed(endpoint, names):
+    """The model to start a first Ollama setup from: the first one listed that
+    runs where Ollama runs. A cloud model is never it. A model that only makes
+    embeddings can't answer, so it is passed over. "" when there is none."""
+    rows = getattr(names, "rows", {})
+    for name in names:
+        row = rows.get(name) or {}
+        details = row.get("details") if isinstance(row.get("details"), Mapping) else {}
+        if "embed" in name.lower() or "bert" in str(details.get("family") or "").lower():
+            continue
+        try:
+            location = ConnectionFacts(ConnectionSpec("ollama", name, endpoint), row, time.time()).location
+        except ValueError:
+            continue
+        if location != "Cloud relay":
+            return name
+    return ""
+
+
+def no_tools_reason(facts):
+    """Why a checked model can't be used here, or "". Only Ollama's own report
+    counts: other servers use other words, or report a chat template that proves
+    nothing about the model, so theirs stays unknown."""
+    if facts is None or facts.spec.provider != "ollama":
+        return ""
+    caps = facts.capabilities
+    if caps is None or "tools" in caps:
+        return ""
+    return ("%s can't use tools, so SYNAPSE can't read or change your scene with it. Choose a model that "
+            "can, such as qwen3:8b. On ollama.com these are marked tools." % facts.spec.model)
+
+
 def _local_only_stop(endpoint):
     """Raise before any request when Local only is on and the host is not loopback."""
     from synapse.model_access import local_only_refusal  # lazy: model_access imports this module
@@ -548,7 +623,7 @@ def list_ollama_models(endpoint):
     _local_only_stop(endpoint)
     path = p.path.removesuffix("/v1/chat/completions").rstrip("/") + "/api/tags"
     payload = _get_json(endpoint, path, {}, timeout=2.0)
-    return tuple(_model_rows(payload, "models", "ollama"))
+    return _model_names(_model_rows(payload, "models", "ollama"))
 
 
 def check_connection(spec, key):
@@ -578,8 +653,12 @@ def check_connection(spec, key):
                 collection = "data"
         payload = _get_json(spec.endpoint, path, headers)
         rows = _model_rows(payload, collection, spec.provider)
+        if not rows:
+            return ConnectionCheck(False, NO_INSTALLED_MODEL if spec.provider == "ollama" else
+                                   "The service answered, but it lists no models. Load a model where the "
+                                   "service runs, then check again.")
         if spec.model not in rows:
-            return ConnectionCheck(False, "Service reached. This model was not listed; choose a listed model and check again.", tuple(rows))
+            return ConnectionCheck(False, "Service reached. This model was not listed; choose a listed model and check again.", _model_names(rows))
         metadata = dict(rows[spec.model])
         # Evidence of what a llama.cpp server loaded comes only from SYNAPSE's
         # own /props read below, never from a field in the model list (a relay
@@ -587,7 +666,8 @@ def check_connection(spec, key):
         metadata.pop("llama_props", None)
         if spec.provider == "ollama":
             try:
-                metadata["show"] = _show_json(spec, headers)
+                # 2 s, as /props below: the send's check waits for it on the panel's thread.
+                metadata["show"] = _show_json(spec, headers, timeout=2.0)
             except Exception:
                 # A failed detail check cannot erase a successful list check or
                 # turn unknown capabilities into evidence from a model name.
@@ -604,9 +684,12 @@ def check_connection(spec, key):
                 metadata["llama_props"] = {k: props[k] for k in _LLAMA_PROPS_FIELDS if k in props}
         facts = ConnectionFacts(spec, metadata, time.time())
         detail = " Capabilities unknown." if facts.capabilities is None else " Reported capabilities: " + (", ".join(sorted(facts.capabilities)) or "none") + "."
-        return ConnectionCheck(True, "Service reached · model listed · generation untested. " + facts.location + detail,
-                               tuple(rows), facts)
+        return ConnectionCheck(True, "Service reached · model listed · generation untested. Location: " + facts.location + "." + detail,
+                               _model_names(rows), facts)
     except MetadataError as exc:
+        if exc.reason == "http_404" and spec.provider == "custom":
+            return ConnectionCheck(False, "The service answered, but there is no list of models at this address. "
+                                   "Many addresses end in /v1, " + ADDRESS_EXAMPLES)
         return ConnectionCheck(False, str(exc), unreachable=exc.reason == "not_running")
     except Exception:
         # Do not echo response bodies, transport errors, or entered secrets.

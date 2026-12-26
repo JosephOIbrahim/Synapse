@@ -47,7 +47,6 @@ class SolarisComposeMixin:
         shot = resolve_param_with_default(payload, "shot", "shot")
         engine = resolve_param_with_default(payload, "engine", "xpu")
         layer_dir = payload.get("layer_dir")
-        reason = payload.get("reason")
         # verify=False skips the cold-cook stage readback (L8 §4) — used by the
         # shot_render_ready scaffold build so it can't freeze the GUI.
         verify = payload.get("verify", True)
@@ -76,7 +75,6 @@ class SolarisComposeMixin:
                         resolution=res_used,
                         engine=engine,
                         layer_dir=layer_dir,
-                        reason=reason,
                         verify=verify,
                     )
                     if advisory is not None:

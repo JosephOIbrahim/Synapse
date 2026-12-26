@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 import time
 
-from .connections import ConnectionFacts, ConnectionSpec
+from .connections import ConnectionFacts, ConnectionSpec, no_tools_reason
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,8 @@ def _capability_problem(facts, requirements, automatic, now):
         return None
     missing = requirements - caps
     if missing:
+        if "tools" in missing and no_tools_reason(facts):
+            return no_tools_reason(facts)
         return "The model has not reported %s support. Check a suitable model and start a new task." % ", ".join(sorted(missing))
     return None
 

@@ -209,21 +209,21 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <span>Use a scratch scene for your first run.</span></p>
 
   <div class="row" id="first-session">
-    <div><h4>First session</h4><p class="where">Four steps</p></div>
+    <div><h4>First session</h4><p class="where">Three steps</p></div>
     <div>
       <ol class="steps">
         <li><div><h5 class="t">Open the pane</h5>
           <p>The first time Houdini starts after an install, the pane opens by itself. After that,
           choose <b>New Pane Tab &rarr; Synapse</b>.</p>
-          <p>It opens with a short welcome, and the prompt below it.</p></div></li>
+          <p>It opens with a short welcome, and the prompt below it. With no model connected, the
+          welcome says to choose <b>Connect models</b>.</p></div></li>
         <li><div><h5 class="t">Choose a model</h5>
           <p>Click <b>Connect models</b>, below the prompt. Pick a service and a model, and add
           its key if it needs one.</p>
           <p>Under <b>Task needs</b>, select <b>Build and edit networks</b>. Then click
-          <b>Check connection</b>, and <b>Use this model</b>.</p></div></li>
-        <li><div><h5 class="t">Start the bridge</h5>
-          <p>Click <b>Connect</b>, at the top. It starts the local bridge that lets tools reach
-          Houdini.</p></div></li>
+          <b>Check connection</b>, and <b>Use this model</b>.</p>
+          <p><b>Use this model</b> also starts the local bridge that lets tools reach Houdini. The
+          <b>Connect</b> button at the top is only for that bridge. It does not choose a model.</p></div></li>
         <li><div><h5 class="t">Check the setup</h5>
           <p>Click <b>Doctor</b>, at the top. It checks this installation without a model
           request, and without touching your scene.</p></div></li>
@@ -846,8 +846,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div><h4>Connect</h4><p class="where">Top row</p></div>
         <div>
           <p>It starts the local bridge on port 9999, so tools and outside MCP clients can reach
-          Houdini. The bridge does not start by itself.</p>
-          <p>It is safe to click at any time. It is not the model chooser.</p>
+          Houdini. <b>Use this model</b> starts it too.</p>
+          <p>It is safe to click at any time. It is not the model chooser. That is
+          <a href="#c-models">Connect models</a>, below the prompt.</p>
         </div>
       </div>
 
@@ -877,8 +878,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
             <dt>Local only</dt><dd>Sends project content only to a model checked as running on this computer.</dd>
             <dt>Revoke session model permissions</dt><dd>Takes back a permission you gave for the session.</dd>
             <dt>Organise after each build</dt><dd><p>On until you turn it off. When a task made nodes, it arranges those nodes only, colours them by
-              department, boxes each department and adds a note with the start of your request.</p>
-              <p>It is one undo step. The notes stay in your scene, and the model can read them.</p></dd>
+              department, boxes each department with three or more nodes and adds a note of how many it holds.</p>
+              <p>It adds an undo step only when it draws or changes a box or a note.
+              The notes stay in your scene, and the model can read them.</p></dd>
             <dt>Build HDA&hellip;</dt><dd><p>Shown only in unrestricted mode, which is off unless you turn it on.
               It opens a form that asks the model for a digital asset.</p>
               <p>In the normal mode the model may not create asset files, so the menu has no such item.
@@ -1087,8 +1089,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           <p>This is where you choose the service and the model, and tell SYNAPSE what the task
           needs from it.</p>
           <p>It also shows where your work will go, and it holds the JEV key setup.</p>
-          <p><b>Check connection</b> reads the service's model list. <b>Use this model</b> makes
-          it the one that answers.</p>
+          <p><b>Check connection</b> reads the service's model list. If you don't know the
+          model's name, leave it empty and check: the list then shows what the service has.
+          <b>Use this model</b> makes it the one that answers.</p>
         </div>
       </div>
 
@@ -1143,8 +1146,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
   <div class="row">
     <div><h4>Nothing happens when I send</h4></div>
-    <div><p>Read the status line. If it says <span class="says">Not connected</span>, click
-    <b>Connect</b>.</p><p>Then click <b>Doctor</b> and read the lines that need attention.</p></div>
+    <div><p>Read the last line in the chat. If it asks for a model, click <b>Connect models</b>,
+    below the prompt.</p><p>If the status line says <span class="says">Not connected</span>, click
+    <b>Connect</b>, at the top.</p><p>Then click <b>Doctor</b> and read the lines that need attention.</p></div>
   </div>
   <div class="row">
     <div><h4>The model does not answer</h4></div>

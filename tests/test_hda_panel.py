@@ -656,6 +656,13 @@ class TestHdaController:
         assert payload["type"] == "hda_package"
         assert "scatter" in payload["payload"]["name"]
 
+    def test_the_typed_line_is_not_saved_in_the_asset(self):
+        controller, bridge = self._make_controller()
+        controller.execute("scatter points on surface for acme_launch", "SOP", {})
+        payload = bridge.send.call_args[0][0]["payload"]
+        assert "acme_launch" not in json.dumps(payload)
+        assert payload["description"]
+
     def test_execute_emits_failure_on_no_match(self):
         controller, bridge = self._make_controller()
         results = []

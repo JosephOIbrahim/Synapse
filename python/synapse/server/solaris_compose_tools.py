@@ -222,7 +222,6 @@ def build_karma_xpu_shot(
     resolution: Tuple[int, int] = (1920, 1080),
     engine: str = "xpu",
     layer_dir: Optional[str] = None,
-    reason: Optional[str] = None,
     verify: bool = True,
 ) -> dict:
     """Scaffold a render-ready Karma XPU shot (PRD 7.1 / GAP-1).
@@ -338,7 +337,8 @@ def build_karma_xpu_shot(
     # 4. Provenance (synapse:* on a persistent node).
     prov_code = parm_code(_PROVENANCE_CODE, {
         "delegate": engine,
-        "reason": reason or ("Karma %s default scaffold; CPU fallback for OSL/nested-dielectric/SSS/deep-volume" % engine),
+        # Fixed text: a caller's reason was the artist's request, and this goes into the USD.
+        "reason": ("Karma %s default scaffold; CPU fallback for OSL/nested-dielectric/SSS/deep-volume" % engine),
         "order": list(depts),
     })
     prov = sc.make_pythonscript_lop(stage_node, shot + "_provenance", prov_code)

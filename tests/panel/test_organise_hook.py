@@ -42,7 +42,7 @@ def run(check=CHECK, **kw):
         return {"status": "updated"}
     kw.setdefault("enabled", True)
     kw.setdefault("studio_map", STUDIO)
-    out = hook.organise_after_turn(check, "make things", object(), apply=apply, **kw)
+    out = hook.organise_after_turn(check, object(), apply=apply, **kw)
     return calls, out
 
 
@@ -51,7 +51,7 @@ def test_one_apply_per_network_with_receipt_in_vertical_by_default():
     assert [c[0] for c in calls] == ["/obj/geo1", "/stage"] and len(out) == 2
     stage = dict((c[0], c) for c in calls)["/stage"]
     assert stage[1] == ["/stage/a", "/stage/b"] and stage[2] == "vertical"
-    assert stage[4]["request"] == "make things" and stage[4]["made"] == CHECK["made"]
+    assert stage[4] == CHECK
 
 
 @pytest.mark.parametrize("check", [None, {}, {"made": []}, {"made": ["relative"]}, {"changed": ["/stage/a"]}])
@@ -61,7 +61,7 @@ def test_no_made_nodes_means_no_call(check):
 
 def test_disabled_or_no_hou_means_no_call():
     assert run(enabled=False)[0] == []
-    assert hook.organise_after_turn(CHECK, "x", None, enabled=True, apply=lambda *a, **k: 1 / 0) == []
+    assert hook.organise_after_turn(CHECK, None, enabled=True, apply=lambda *a, **k: 1 / 0) == []
 
 
 @pytest.mark.parametrize("error", [SynapseUserError("Undo is disabled"), ValueError("cycle"),
@@ -73,7 +73,7 @@ def test_errors_inside_are_caught_and_the_next_network_still_runs(error):
         seen.append(net)
         if len(seen) == 1:
             raise error
-    out = hook.organise_after_turn(CHECK, "x", object(), apply=apply, studio_map=STUDIO, enabled=True)
+    out = hook.organise_after_turn(CHECK, object(), apply=apply, studio_map=STUDIO, enabled=True)
     assert len(seen) == 2 and len(out) == 1
 
 
@@ -84,7 +84,7 @@ def test_hou_error_class_is_caught():
 
     def apply(*a, **k):
         raise Err("gone")
-    assert hook.organise_after_turn(CHECK, "x", fake, apply=apply, studio_map=STUDIO, enabled=True) == []
+    assert hook.organise_after_turn(CHECK, fake, apply=apply, studio_map=STUDIO, enabled=True) == []
 
 
 def _panel_stub(check):
@@ -112,7 +112,7 @@ def test_a_write_failure_is_reported():
 
     def apply(*a):
         raise org.OrganiseWriteError("the network may be partly tidied (RuntimeError: x)")
-    out = hook.organise_after_turn(CHECK, "x", object(), enabled=True, apply=apply, studio_map=STUDIO)
+    out = hook.organise_after_turn(CHECK, object(), enabled=True, apply=apply, studio_map=STUDIO)
     assert [r["status"] for r in out] == ["failed", "failed"]
     assert "partly tidied" in out[0]["reason"]
 
@@ -147,7 +147,7 @@ def test_the_panel_runs_nothing_while_the_setting_is_off():
         with mock.patch.object(pset, "organise_builds", return_value=True):
             method(stub)
         args, kwargs = call.call_args
-        assert args[:2] == (CHECK, "build it") and kwargs == {"enabled": True}
+        assert args[0] == CHECK and "build it" not in args and kwargs == {"enabled": True}
 
 
 def test_the_panel_says_a_partial_pass_and_survives_any_error():
@@ -182,9 +182,9 @@ def test_overflow_switch_is_checked_says_what_it_does_and_persists(tmp_path, mon
     try:
         act = action()
         assert act.isCheckable() and act.isChecked()
-        assert "notes with your request" in act.text()
-        for said in ("colour them by department", "box each department", "start of your request",
-                     "One undo step", "the model can read them"):
+        assert "request" not in act.text() + act.toolTip()
+        for said in ("colour them by department", "box each department", "how many it holds",
+                     "box or a note is an undo step", "the model can read them"):
             assert said in act.toolTip()
         act.setChecked(False)
         assert pset.organise_builds() is False
@@ -192,3 +192,18 @@ def test_overflow_switch_is_checked_says_what_it_does_and_persists(tmp_path, mon
     finally:
         p.close()
         app.processEvents()
+
+
+@pytest.mark.parametrize("undo_step, words", [
+    (True, "It is one step in Houdini's Undo history."),
+    (False, "It has no Undo step of its own. Undoing the build takes the nodes away.")])
+def test_a_tidy_that_stopped_partway_says_how_to_take_it_back(undo_step, words):
+    pytest.importorskip("synapse.panel.synapse_panel", exc_type=ImportError)
+    method, stub = _panel_stub(CHECK)
+    said = []
+    stub._chat = SimpleNamespace(append_system_message=said.append)
+    failed = [{"status": "failed", "network": "/stage", "reason": "x", "undo_step": undo_step}]
+    with mock.patch.object(hook, "organise_after_turn", return_value=failed), \
+            mock.patch.object(pset, "organise_builds", return_value=True):
+        method(stub)
+    assert said == ["Organise after build stopped partway: x. " + words]

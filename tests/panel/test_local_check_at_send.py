@@ -115,12 +115,118 @@ def test_a_good_check_clears_an_earlier_failure(monkeypatch):
     assert conn.facts.location == "Local" and LOCAL not in panel._local_check_failed
 
 
-def test_ollama_keeps_its_own_path(monkeypatch):
+OLLAMA_ROW = {"name": "small:8b", "size": 5_000_000, "details": {"format": "gguf"}}
+
+
+class _Ollama:
+    """A stand-in Ollama on this machine: its model list and one model's details."""
+
+    def __init__(self, row=OLLAMA_ROW):
+        import http.server
+        import json
+        import threading
+        asked = self.asked = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def _answer(self, body):
+                data = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                asked.append(self.path)
+                self._answer({"models": [row]})
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                asked.append(self.path)
+                self._answer({"capabilities": ["completion", "tools"]})
+
+            def log_message(self, *a):
+                pass
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.endpoint = "http://127.0.0.1:%d/v1/chat/completions" % self.server.server_port
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _stale(spec):
+    return cn.ConnectionFacts(spec, OLLAMA_ROW, time.time() - cn.CHECK_TTL_S - 5)
+
+
+def test_ollama_used_for_longer_than_a_check_lasts_is_checked_again():
+    with _Ollama() as ollama:
+        spec = cn.ConnectionSpec("ollama", "small:8b", ollama.endpoint)
+        panel, conn = _panel(), _connection(spec, _stale(spec))
+        assert conn.facts.location == "Unverified"
+        panel.check(conn)
+        assert ollama.asked == ["/api/tags", "/api/show"]
+        assert conn.facts.location == "Local" and conn.facts.fresh()
+        assert "tools" in conn.facts.capabilities
+        panel.check(conn)
+        assert len(ollama.asked) == 2
+
+
+def test_local_only_lets_a_checked_ollama_through_and_an_old_check_does_not(tmp_path, monkeypatch):
+    import pytest
+    from synapse import model_access as access
+    policy = tmp_path / ".synapse" / "model_access.json"
+    monkeypatch.setenv("SYNAPSE_MODEL_POLICY", str(policy))
+    access.save_policy("local_only", path=policy)
+    with _Ollama() as ollama:
+        spec = cn.ConnectionSpec("ollama", "small:8b", ollama.endpoint)
+        conn = _connection(spec, _stale(spec))
+        with pytest.raises(access.ModelAccessDenied):
+            access.require_access(spec, facts=conn.facts)
+        _panel().check(conn)
+        assert access.require_access(spec, facts=conn.facts)
+
+
+def test_an_ollama_model_that_now_runs_in_the_cloud_is_not_called_local():
+    # The check reads what is true now. It never prolongs an earlier answer.
+    relay = {"name": "small:8b", "size": 400, "remote_host": "https://ollama.com:443"}
+    with _Ollama(relay) as ollama:
+        spec = cn.ConnectionSpec("ollama", "small:8b", ollama.endpoint)
+        conn = _connection(spec, _stale(spec))
+        _panel().check(conn)
+        assert conn.facts.location == "Cloud relay"
+
+
+def test_a_cloud_model_through_ollama_is_not_checked_at_send(monkeypatch):
     calls = []
     monkeypatch.setattr(cn, "check_connection", lambda spec, key: calls.append(spec) or _result(spec))
-    ollama = cn.ConnectionSpec("ollama", "qwen3:8b", "http://127.0.0.1:11434")
-    _panel().check(_connection(ollama))
+    for name in ("glm-5:cloud", "qwen3-coder:480b-cloud"):
+        _panel().check(_connection(cn.ConnectionSpec("ollama", name, "http://127.0.0.1:11434/v1/chat/completions")))
+    _panel().check(_connection(cn.ConnectionSpec("ollama", "small:8b", "http://10.0.0.5:11434/v1/chat/completions")))
     assert calls == []
+
+
+def test_a_stalled_ollama_holds_the_send_no_longer_than_a_custom_server(monkeypatch):
+    limits = {}
+
+    def tags(endpoint, path, headers, timeout=3.0):
+        limits.setdefault(endpoint, []).append(timeout)
+        return {"models": [OLLAMA_ROW], "data": [{"id": "small:8b"}]}
+
+    def show(spec, headers, timeout=3.0):
+        limits[spec.endpoint].append(timeout)
+        return {}
+    monkeypatch.setattr(cn, "_get_json", tags)
+    monkeypatch.setattr(cn, "_show_json", show)
+    totals = []
+    for provider, port in (("ollama", 11434), ("custom", 8080)):
+        spec = cn.ConnectionSpec(provider, "small:8b", "http://127.0.0.1:%d/v1/chat/completions" % port)
+        _panel().check(_connection(spec))
+        totals.append(sum(limits[spec.endpoint]))
+    assert totals[0] <= totals[1]
 
 
 def test_a_failed_check_changes_nothing(monkeypatch):

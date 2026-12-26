@@ -430,6 +430,18 @@ def take(panel, line: str) -> "bool | None":
     return done
 
 
+def about_undo(panel, line: str) -> bool:
+    """Answer a question about undo from what is true of every SYNAPSE edit. A question that
+    waits for a yes keeps waiting. False: the line asks something else, or needs the scene."""
+    from synapse.core import manual_history
+    if not enabled() or not manual_history.answers(line):
+        return False
+    panel._hide_turn_receipt()
+    _heard(panel, line)
+    panel._chat.append_synapse_message(manual_history.ANSWER, signed=T.SIGNED)
+    return True
+
+
 def _stop_idle(panel, line: str) -> bool:
     panel._hide_turn_receipt()
     _heard(panel, line)
@@ -571,7 +583,8 @@ def _unwatch(panel):
 def _organize(on: bool):
     def change(panel):
         panel._set_organise_builds(on)
-        return ("Nodes are organized after each build from now on. It is one undo step each time."
+        return ("Nodes are organized after each build from now on. That adds an undo step "
+                "only when it draws or changes a box or a note."
                 if on else "Nodes stay where they are built from now on.")
     return change
 
