@@ -437,7 +437,7 @@ def placed(line: str, world: World) -> "str | None":
                         spelled(word) in world.panes.get(spot, ()) or _NO_CHILD.match(word) and not re.search(r"%s\b" % _KIND, found.group(), re.I)):
                     continue                        # "the scale of rig_a" is its own slider
                 return _alone(line[:found.start()] + fits[0] + line[found.end():], fits[0], world)
-            if any(x <= a < y for x, y, _p in met):
+            if any(x <= a < y for x, y, _p in met) or not never_a_name(word):
                 first = re.match(r"\W*(?:inside|within|in|under)(?: of)? (?:the |my )?%s(?: %s\b)?,? (?P<rest>.*)" % (home, _KIND), line, re.I)
                 if first and re.search(name, first["rest"], re.I):
                     return _alone(re.sub(name, lambda _m: fits[0], first["rest"], count=1, flags=re.I), fits[0], world)
@@ -449,11 +449,10 @@ _JOINS = r"(?:or|and|nor|than|vs|versus|plus|&|\+)"
 
 def _alone(there: str, path: str, world: World) -> "str | None":
     """The rewritten line when it names that one node only. "Lift or drop in rig_a" names two."""
-    at = re.escape(path)
-    if re.search(r"(?:^|\s)%s,? %s|%s,? %s(?:\s|$)" % (_JOINS, at, at, _JOINS), there, re.I):
-        return None
-    beside = re.search(r"(\w+), %s" % at, there) or re.search(r"%s, (?:the |my )?(\w+)" % at, there)
-    if beside and any(k.kind == NODE and k.path.rpartition("/")[2].lower() == beside.group(1).lower() for k in world.things):
+    at, join = re.escape(path), r"(?:,? %s |, )" % _JOINS
+    names = {k.path.rpartition("/")[2].lower() for k in world.things if k.kind == NODE} | {"one", "ones"}
+    beside = [m.group(1) for m in (re.search(r"(\w+)%s%s(?!\w)" % (join, at), there, re.I), re.search(r"%s%s(?:the |my )?(\w+)" % (at, join), there, re.I)) if m]
+    if any(word.lower() in names and not never_a_name(word) or word.lower() in ("one", "ones") for word in beside):
         return None
     return None if any(paths != (path,) for _a, _b, paths in nodes_in(there, world)) else there
 

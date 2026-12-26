@@ -1125,7 +1125,7 @@ def _describes(line: str, start: int, end: int, prim_at: list) -> bool:
         return True                                 # "the rough table", "the base of the table"
     if _LIKE.match(word) and any(b < start for _a, b in prim_at):
         return True                                 # "the table red on top", "on the table set base color to red"
-    if re.search(r"\b(?:set|make|turn|change|paint|colou?r|recolou?r|give|of|on)\s+\Z", before, re.I) and after.strip() or \
+    if re.search(r"\b(?:set|make|turn|change|paint|colou?r|recolou?r|give|on|colou?r of)\s+\Z", before, re.I) and after.strip() or \
             re.match(r"\s+(?:should|needs?|must|wants?|gets?|has|is)\b", after, re.I) and not before.strip():
         return False                                # "set hero to red like the table"
     return any(b < start for _a, b in prim_at) or bool(_LIKE.match(word)) and not re.search(r"\b(?:the|my)\s+\Z", before, re.I)

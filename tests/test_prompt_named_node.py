@@ -137,3 +137,11 @@ def test_a_copy_of_a_node_is_no_node_in_it(line):
 def test_a_path_that_is_typed_already_stops_nothing():
     line = "is /obj/rig_a/lift the same as the lift in rig_a"
     dive_pick.reading({"question": "reach", "node": "lift", "what": None}, line, world())
+
+
+@pytest.mark.parametrize("line", ["and the lift in rig_a, what reads it", "what reads the lift in rig_a and when", "what reads the lift in rig_a or is it unused",
+                                  "what breaks if i delete the lift in rig_a and save", "in rig_a, what reads lift and what does it affect"])
+def test_a_joining_word_alone_names_no_second_node(line):
+    assert dive_plain.placed(line, world()).count("/obj/rig_a/lift") == 1
+    got = dive.read(line, world())
+    assert got is None or got.values.get("node") == "/obj/rig_a/lift"
