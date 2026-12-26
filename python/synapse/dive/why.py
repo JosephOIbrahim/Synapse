@@ -447,7 +447,8 @@ class _Question:
 
     def _assets(self, reader: Reader) -> None:
         for path, node in reader.nodes.items():
-            if ask(node, "matchesCurrentDefinition") is False:
+            if ask(ask(node, "type"), "definition") is not None and \
+                    ask(node, "matchesCurrentDefinition") is False:
                 self.notes.append(f"{path} is an unlocked asset that no longer matches its definition.")
 
     @staticmethod

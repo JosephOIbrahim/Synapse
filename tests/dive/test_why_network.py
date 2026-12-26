@@ -159,6 +159,45 @@ def test_code_that_names_the_node_is_a_way(scene):
     assert state(a, "upstream") == facts.RULED_OUT
 
 
+@pytest.mark.parametrize("code, lone", [
+    ('@P.x += ch("../lone/colorr");', "way"), ('vector v = chv("../lone/color");', "way"),
+    ('@P.x += ch( "../lone/colorr" , 1);', "way"), ('@P.x += ch("../lo" + "ne/colorr");', "unknown"),
+    ('string n = "lone"; @P.x += ch("../" + n + "/colorr");', "unknown"), ('string n = "x"; @P.x += ch(n);', "unknown"),
+    ('@P.x += ch("../lone/nope");', "unknown"), ('@P.x += ch("amount");', "none"), ("@P.x += 1; // ../lone", "none")])
+def test_a_wrangle_that_reads_another_nodes_setting(scene, code, lone):
+    g = scene.geo()
+    box = scene.node(g, "box", "box1")
+    scene.node(g, "color", "lone", box, colorr=0.5)
+    scene.display(scene.node(g, "attribwrangle", "code", box, snippet=code))
+    a = ask_why(scene, "/obj/geo1/lone/colorr")
+    if lone == "way":
+        assert not names(a) and "/obj/geo1/code" in a.way
+    elif lone == "unknown":
+        assert not names(a) and a.state == facts.PARTLY and state(a, "upstream") == facts.NOT_CHECKED
+    else:
+        assert "upstream" in names(a)
+
+
+def test_a_loop_carries_the_change(scene):
+    g = scene.geo()
+    box = scene.node(g, "box", "box1")
+    begin = scene.node(g, "block_begin", "begin", box, method="piece", blockpath="../end")
+    tint = scene.node(g, "color", "tint", begin, colorr=0.5)
+    scene.display(scene.node(g, "block_end", "end", tint))
+    scene.cook_all()
+    assert not names(ask_why(scene, box)) and not names(ask_why(scene, tint))
+
+
+def test_a_stage_switch(worlds):
+    a = worlds.node("/stage", "light", "a", primpath="/lights/a")
+    b = worlds.node("/stage", "light", "b", primpath="/lights/b")
+    pick = worlds.node("/stage", "switch", "pick", a, b, input=1)
+    worlds.display(worlds.node("/stage", "null", "OUT", pick))
+    worlds.cook_all()
+    cleared(ask_why(worlds, a), "switch")
+    cleared(ask_why(worlds, b))
+
+
 def test_over_budget_names_nothing(scene):
     g, tint, _m, _o = line(scene, *[("null", f"n{i}") for i in range(12)])
     loose = scene.node(g, "box", "loose")

@@ -17,8 +17,9 @@ from .walk import ask
 from .why_checks import found
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
-_VEX_CH = re.compile(r"\bch(?:s|f|i|v|p|u|4|3|2|ramp|dict|sop)?\w*\s*\(\s*([\"'])([^\"']*)\1")
-_VEX_CH_DYNAMIC = re.compile(r"\bch(?:s|f|i|v|p|u|2|3|4|ramp|dict)?\s*\(\s*(?![\"'\s)])")
+_CH = r"\bch(?:s|f|i|v|p|u|2|3|4|ramp|dict|sop)?\s*\(\s*"
+_VEX_CH = re.compile(_CH + r"([\"'])([^\"'\\]*)\1(?=\s*[,)])")       # the whole path, nothing joined to it
+_VEX_CH_ANY = re.compile(_CH + r"(?!\))")
 _VEX_OP = re.compile(r"[\"']op:([\w./\-]+)[\"']")
 _PY_NODE = re.compile(r"\.node\s*\(\s*([\"'])([^\"']*)\1\s*\)")
 _PY_HARMLESS = re.compile(r"\bhou\.(?:pwd\s*\(\s*\)|frame\s*\(\s*\)|time\s*\(\s*\)|fps\s*\(\s*\)|intFrame\s*\(\s*\)|"
@@ -358,6 +359,12 @@ class Reader:
         def parm_at(ref: str) -> None:
             target = ask(node, "parm", None, ref)
             several = [target] if target is not None else list(ask(node, "parmTuple", None, ref) or ())
+            where, _, name = ref.rpartition("/")
+            home = self._node_at(node, where or "/") if "/" in ref else None
+            if not several and home is not None:            # chv("../tint/color") names three settings
+                several = list(ask(home, "parmTuple", None, name) or ())
+                if not several and home.path() != node.path():
+                    self._blind(node, f"its {parm.name()} reads {ref}, and no setting of that name was found")
             parms.extend(p for p in several if p is not None)
 
         def node_at(ref: str) -> None:
@@ -432,7 +439,8 @@ class Reader:
                 parm_at(m.group(2))
             for m in _VEX_OP.finditer(code):
                 node_at(m.group(1))
-            blind = bool(_VEX_CH_DYNAMIC.search(code)) or S._reads_outside(_VEX_OP.sub('""', code), parm.name(), True)
+            rest = _VEX_OP.sub('""', _VEX_CH.sub("(", code))        # what was followed is not unknown
+            blind = bool(_VEX_CH_ANY.search(rest)) or S._reads_outside(rest, parm.name(), True)
         if blind:
             self._blind(node, f"its {parm.name()} code reads data from outside its inputs")
 

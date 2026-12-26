@@ -40,3 +40,23 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [L12-onnx-sop] nothing uses the ONNX SOP yet; model.onnx is written for later (loads in onnxruntime here) | onnx_out | load it in an ONNX SOP and compare with OUT_FAST
 - [L13-template-range] FloatParmTemplate.minValue()/maxValue() give the slider's shown range | job._slider | only when no range is given
 - [L14-speed] the fast copy is faster on a branch worth learning (under 2x is refused) | network.prove | learn a slow smooth branch and read the speedup
+
+## Why a change doesn't show (dive/why)
+- [W01-bypass-first] a bypassed SOP or LOP passes on input 1 only, unchanged | why bypass | merge of box and sphere, bypass it: point count; same with two lights on a stage
+- [W02-hard-lock] isHardLocked() is True only when geometry() stays as it was after a change above | why frozen | lock a null, change the box above, compare points
+- [W03-disabled-unused] a parameter with isDisabled() True is not used by its node, for the nodes in rag/catalog | why disabled | on 30 nodes: change a greyed parameter, compare the result before and after
+- [W04-conditionals] ParmTemplate.conditionals() has a DisableWhen key whose text names the parameters | why disabled (names the culprit; without it the answer stays general) | print it for the Color SOP's colorr
+- [W05-control-tokens] the menu beside a Solaris value holds set, setexisting, block, none, and with none nothing is written | why disabled | light LOP, set xn__inputsexposure_control_wcb to each, read the stage
+- [W06-object-displayed] ObjNode.isObjectDisplayed() is False when the flag is off here or on a parent | why object_off | subnet with its display flag off, ask the geo inside
+- [W07-manual] in Manual update mode a changed node says needsToCook() True until Update is pressed | why updates | set Manual, change a box, read it, triggerUpdate, read again
+- [W08-take-parms] Take.hasParmTuple() tells whether a take holds a setting; a ROP's take parm names the take it renders with | why take | include tx in a take, render with another, compare
+- [W09-key-dropped] a value typed on an animated parameter between keys is dropped at the next frame change | why driven | keys at 1 and 10, type at 5, go to 6 and back
+- [W10-empty-group] a SOP whose group pattern matches nothing works on nothing (not on everything) | why pattern | color with group=nothing_here: compare Cd
+- [W11-color-replaces] a Color SOP with a constant color, on the same class and with no group, replaces every old Cd | why overwritten | two colors in a row, change the first, compare
+- [W12-switch-clamps] the Switch SOP and LOP take the last input when the number is past it; walk.chosen_input decides | why switch | switch with 2 inputs, input=9
+- [W13-last-modified] LopNode.lastModifiedPrims() lists the primitives of that node's last cook, without cooking | why opinion, pattern | light LOP and an edit with a pattern that matches nothing
+- [W14-light-off] a light that is invisible, inactive or whose collection:lightLink holds nothing gives no light in Karma | why light | three small renders against one with the light on
+- [W15-material-fallback] only bound materials, on what is visible for render, show in the picture | why material | unbound material on the stage, change it, compare two small renders
+- [W16-poly-order] Geometry.countPrimType(hou.primType.Polygon) answers without cooking; compare falls back to "can't tell" for other kinds | why no_effect | box, volume, packed
+- [W17-definition] matchesCurrentDefinition() is False only for an unlocked asset that was changed | why notes | unlock an asset, ask, edit inside, ask again
+- [W18-shipped-defaults] an expression that is a parameter's default in a shipped node reads only through that node's other settings (such as resolvercontext on USD Render) | why, upstream proof | list the catalog defaults with node() or op
