@@ -75,13 +75,13 @@ def replaced_by(new: Memory, earlier: Iterable[Memory]) -> Optional[Memory]:
 
     earlier = list(earlier)
     gone = replaced_ids(earlier)
-    standing = [m for m in earlier if m.id != new.id and m.id not in gone and m.tier == new.tier]
-    same_places = [m for m in standing if _same_places(new, m)]
+    holds = [m for m in earlier if m.id != new.id and m.id not in gone and m.tier == new.tier and WITHDRAWN not in (m.tags or ())]
+    same_places = [m for m in holds if _same_places(new, m)]
     if len(same_places) == 1:
         return same_places[0]
     words, left = _words(_decision_text(new)), _left_behind(new)
     scored = []
-    for m in standing:
+    for m in holds:
         if _other_place(m, new):
             continue
         before = _words(_decision_text(m))
@@ -138,6 +138,18 @@ def replaced_ids(decisions: Iterable[Memory]) -> set:
             if link.link_type == LinkType.SUPERSEDES}
 
 
+#: On a record that only says an earlier decision no longer holds.
+WITHDRAWN = "withdrawn"
+
+
+def standing(decisions: Iterable[Memory]) -> List[Memory]:
+    """The decisions that nothing replaced or took back, newest first."""
+    decisions = list(decisions)
+    gone = replaced_ids(decisions)
+    return sorted((m for m in decisions if m.id not in gone and WITHDRAWN not in (m.tags or ())),
+                  key=lambda m: m.created_at or "", reverse=True)
+
+
 def _numbers(memory: Memory) -> set:
     from .recall_question import shots
     line = re.split(r"\*\*Reasoning:\*\*", memory.content or "", maxsplit=1)[0]
@@ -174,10 +186,15 @@ def clean_targets(raw: Any) -> List[Dict[str, Any]]:
         parm, value = item.get("parm"), item.get("value")
         if isinstance(parm, str) and parm:
             entry["parm"] = parm
+            for bound in ("low", "high"):
+                if isinstance(item.get(bound), (int, float)) and not isinstance(item[bound], bool):
+                    entry[bound] = item[bound]
             if isinstance(value, (str, int, float, bool)) or (
                     isinstance(value, (list, tuple))
                     and all(isinstance(v, (str, int, float, bool)) for v in value)):
                 entry["value"] = list(value) if isinstance(value, tuple) else value
+        elif item.get("whole") is True:
+            entry["whole"] = True
         # Set twice in one turn: the last value is the decided one.
         out = [t for t in out if (t["node"], t.get("parm")) != (entry["node"], entry.get("parm"))]
         out.append(entry)
@@ -196,6 +213,31 @@ def same_value(a: Any, b: Any) -> bool:
     except (TypeError, ValueError, OverflowError):
         return str(a).strip() == str(b).strip()
     return x == y or abs(x - y) <= 1e-5 * max(1.0, abs(x), abs(y))
+
+
+def stands(target: Dict[str, Any], value: Any) -> bool:
+    """``value`` keeps to what was decided: the value itself, or its limits."""
+    if "low" not in target and "high" not in target:
+        return "value" not in target or same_value(target["value"], value)
+    for one in value if isinstance(value, (list, tuple)) else [value]:
+        try:
+            number = float(one)
+        except (TypeError, ValueError, OverflowError):
+            return False                # an expression can go anywhere
+        slack = 1e-5 * max(1.0, abs(number))
+        if not (target.get("low", number) - slack <= number <= target.get("high", number) + slack):
+            return False
+    return True
+
+
+def in_words(target: Dict[str, Any]) -> Any:
+    """The decided value, or its limits as they are said."""
+    low, high = target.get("low"), target.get("high")
+    if low is not None and high is not None:
+        return "%g to %g" % (low, high)
+    if high is not None:
+        return "at most %g" % high
+    return "at least %g" % low if low is not None else target.get("value")
 
 
 _COMPONENTS = ("xyzw", "rgba", "1234")
@@ -220,7 +262,8 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
     """The standing decisions that ``edits`` would go against, newest first.
 
     A value conflicts only with the newest decision about that very parameter,
-    and only when it differs. Deleting, bypassing or rewiring a node conflicts
+    and only when it differs or passes the limit. A node that was decided as a whole
+    conflicts with every setting on it. Deleting, bypassing or rewiring a node conflicts
     with every standing decision linked to it; a delete also reaches the nodes
     inside it. ``names`` on an edit lists every path its node was decided under
     (server/decided_nodes.py). A rewire with a ``parm`` is about that input: it
@@ -245,16 +288,23 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
             for t in m.targets:
                 if op == "set_parm":
                     name = t.get("parm")
+                    if t.get("whole") and parm and (t["node"] in known or any(n.startswith(t["node"] + "/") for n in known)):
+                        if parm in settled or (m.id, node, parm) in seen:
+                            continue        # a newer decision about this very setting allows it
+                        seen.add((m.id, node, parm))
+                        out.append(_row(m, t, edit, op, node))
+                        continue
                     if t["node"] not in known or not parm or not name or name in settled:
                         continue
                     asked = _asked_value(name, edit)
                     if asked is None:
                         continue
                     settled.add(name)  # an older decision on this parameter no longer stands
-                    stands, (part, value) = t.get("value"), asked
-                    if part is not None and isinstance(stands, (list, tuple)) and part < len(stands):
-                        stands = stands[part]
-                    if "value" not in t or same_value(stands, value):
+                    part, value = asked
+                    whole = t.get("value")
+                    if part is not None and isinstance(whole, (list, tuple)) and part < len(whole):
+                        whole = whole[part]
+                    if stands({**t, "value": whole} if "value" in t else t, value):
                         continue
                 elif op == "rewire" and parm:
                     if t["node"] not in known or t.get("parm") != parm or parm in settled:
@@ -271,13 +321,18 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
                     seen.add((m.id, node, op))
                 else:
                     continue
-                out.append({
-                    "id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning,
-                    "date": m.created_at, "decided_by": m.decided_by, "op": op,
-                    "node": t["node"], "parm": t.get("parm") or "",
-                    **({"on": edit.get("on") or node, "now": node} if "names" in edit else {}),
-                    "decided": t.get("value"), "asked": edit.get("value")})
+                out.append(_row(m, t, edit, op, node))
     return out
+
+
+def _row(m: Memory, t: Dict[str, Any], edit: Dict[str, Any], op: Any, node: str) -> Dict[str, Any]:
+    return {
+        "id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning,
+        "date": m.created_at, "decided_by": m.decided_by, "op": op,
+        "node": t["node"], "parm": t.get("parm") or (edit.get("parm") if op == "set_parm" else "") or "",
+        **({"on": edit.get("on") or node, "now": node} if "names" in edit else {}),
+        **({"whole": True} if t.get("whole") else {}),
+        "decided": in_words(t), "asked": edit.get("value")}
 
 
 def _decision_text(memory: Memory) -> str:

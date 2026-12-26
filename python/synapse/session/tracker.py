@@ -588,6 +588,8 @@ class SynapseBridge:
         if not isinstance(decision, str) or not decision.strip():
             return {"error": "A decision must contain readable text", "recorded": False}
         warnings = []
+        from_edits = payload.get("targets")
+        guard = self._decided_settings(decision) if payload.get("find_targets", True) else None
         from ..memory.store import NotOnDiskYet
         try:
             memory = self._synapse.decision(
@@ -596,7 +598,9 @@ class SynapseBridge:
                 alternatives=alternatives,
                 tags=tags + ["ai_decision"],
                 tier=_scope_tier(scope),
-                targets=payload.get("targets"),
+                targets=_settings_of(from_edits, guard),
+                source=payload.get("source", "ai"),
+                **({"replaces": payload["replaces"]} if isinstance(payload.get("replaces"), str) else {}),
             )
         except NotOnDiskYet as exc:
             # "Not recorded" would be wrong a moment later, and saying it again would double it.
@@ -625,8 +629,9 @@ class SynapseBridge:
             except Exception as exc:  # noqa: BLE001 -- the decision is saved
                 logger.warning("This scene could not be named for its decisions: %s", exc)
 
-        # Sync to markdown
-        if self._markdown_sync:
+        # Sync to markdown. The same words, saved again with their setting, are there already.
+        mirror = payload.get("mirror", True) is not False
+        if self._markdown_sync and mirror:
             try:
                 self._markdown_sync.append_decision(memory)
             except Exception as exc:
@@ -635,7 +640,7 @@ class SynapseBridge:
         # Living Memory: dual-write to file-based scene memory
         try:
             from ..memory.scene_memory import write_decision, ensure_scene_structure
-            if HOU_AVAILABLE:
+            if HOU_AVAILABLE and mirror:
                 from ..memory.store import _read_on_main
                 hip_path = _read_on_main(hou.hipFile.path, label="memory:decision_paths")
                 # The host already resolved JOB vs local-project fallback.
@@ -664,6 +669,13 @@ class SynapseBridge:
             "tier": memory.tier.value,
             "storage_dir": str(self._synapse.storage_dir),
         }
+        # What a later change is compared with, so nobody is told of a guard that isn't there.
+        result["guards"] = memory.targets
+        if not memory.targets:
+            result["guard_note"] = ("Only a note: it names no setting in this scene that SYNAPSE can compare a change with, "
+                                    "so nothing is held because of it.")
+            if guard is not None and guard.why:
+                result["not_guarded"] = guard.why
         # Read from the words, so the artist can hear them back and correct them.
         if memory.decided_by:
             result["decided_by"] = memory.decided_by
@@ -673,6 +685,43 @@ class SynapseBridge:
         if warnings:
             result["warnings"] = warnings
         return result
+
+    def _decided_settings(self, decision: str):
+        """The settings of the open scene that these words are about (server/decision_guard.py),
+        or None without a scene to look in. The decision is saved either way."""
+        if not HOU_AVAILABLE:
+            return None
+        from ..memory.store import _read_on_main
+        from ..server.decision_guard import in_scene
+        try:
+            return _read_on_main(lambda: in_scene(hou, decision), label="memory:decision_settings")
+        except Exception as exc:  # noqa: BLE001 -- the decision itself must still be saved
+            logger.warning("The setting of a decision was not looked for: %s", exc)
+            return None
+
+    def handle_decisions_standing(self, payload: Dict) -> Dict:
+        """What was decided for this scene and its project and still holds, newest first."""
+        if not self._synapse:
+            return {"decisions": [], "error": "Memory not available"}
+        from ..memory.decision_links import _decision_text
+        return {"storage_dir": str(self._synapse.storage_dir), "decisions": [
+            {"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning or "", "date": _recall_date(m),
+             "decided_by": m.decided_by or "", "scope": "project" if m.tier == MemoryTier.SHOW else "scene",
+             "guards": list(m.targets or ()), "typed": m.source == "user"}
+            for m in self._synapse.standing_decisions()]}
+
+    def handle_decision_withdraw(self, payload: Dict) -> Dict:
+        """Say that one saved decision no longer holds. It stays in the record, with the line that took it back."""
+        if not self._synapse:
+            return {"error": "Memory not available", "recorded": False}
+        from ..memory.decision_links import WITHDRAWN
+        old = next((d for d in self.handle_decisions_standing({})["decisions"] if d["id"] == payload.get("id")), None)
+        if old is None:
+            return {"error": "That decision no longer stands", "recorded": False}
+        saved = self.handle_memory_decide({
+            "decision": "No longer decided: %s" % old["decision"], "reasoning": str(payload.get("said") or ""),
+            "scope": old["scope"], "tags": [WITHDRAWN], "source": "user", "replaces": old["id"], "find_targets": False})
+        return {**saved, "withdrew": old}
 
     def handle_decision_check(self, payload: Dict) -> Dict:
         """The saved decisions that edits about to run would go against.
@@ -885,6 +934,17 @@ class SynapseBridge:
                     "match is the newest one: give that as the current one."
                     % _recall_date(others[0]))
         return out
+
+
+def _settings_of(from_edits, guard):
+    """The edits a decision was made with, unless its words give a limit: "never above 6",
+    said after 5 was set, doesn't mean 5."""
+    found = list(guard.targets) if guard is not None else []
+    if not from_edits:
+        return found
+    limits = {(t["node"], t.get("parm")) for t in found if "low" in t or "high" in t}
+    return [t for t in found if (t["node"], t.get("parm")) in limits] + [
+        t for t in from_edits if not (isinstance(t, dict) and (t.get("node"), t.get("parm")) in limits)]
 
 
 def _recall_list_on() -> bool:

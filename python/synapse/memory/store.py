@@ -2519,6 +2519,8 @@ class SynapseMemory:
         tags: List[str] = None,
         tier: MemoryTier = MemoryTier.SHOT,
         targets: List[Dict[str, Any]] = None,
+        source: str = "ai",
+        replaces: Optional[str] = None,
     ) -> Memory:
         """
         Record a decision with reasoning. Who made it and which earlier
@@ -2531,6 +2533,8 @@ class SynapseMemory:
             alternatives: Other options considered
             tags: Categorical tags
             targets: The edits it is about, [{"node", "parm", "value"}]
+            source: "user" when the artist typed it to the panel, "ai" for a model's own
+            replaces: Id of the decision it takes the place of, when that is known
         """
         from .decision_links import clean_targets, replaced_by, who_decided
 
@@ -2544,9 +2548,9 @@ class SynapseMemory:
                 content_lines.append(f"- {alt}")
 
         targets = clean_targets(targets)
-        links = []
+        links = [{"target_id": replaces, "type": LinkType.SUPERSEDES.value}] if replaces else []
         try:
-            old = replaced_by(
+            old = None if links else replaced_by(
                 Memory(content="\n".join(content_lines), memory_type=MemoryType.DECISION,
                        tier=tier, targets=targets),
                 self._decisions_in_reach(tier))
@@ -2560,10 +2564,9 @@ class SynapseMemory:
             memory_type=MemoryType.DECISION,
             tags=tags or ["decision"],
             keywords=self._extract_keywords(decision + " " + reasoning),
-            # Provenance: a decision recorded through this API is the AI/agent's
-            # reasoning, not something the user typed. Stamp the real author so a
-            # memory's source reflects who authored it (was mislabeled "user").
-            source="ai",
+            # Provenance: a decision a model recorded is the model's own wording, not
+            # something the artist typed. Only the panel, which has the typed line, says "user".
+            source="user" if source == "user" else "ai",
             # W3-KIND: ALSO store reasoning+alternatives as typed per-kind fields
             # (in addition to the content baking above, which is kept for
             # back-compat with markdown sync + keyword recall). This is what
@@ -2590,6 +2593,12 @@ class SynapseMemory:
         """The standing decisions that ``edits`` go against. Reads only."""
         from .decision_links import conflicts
         return conflicts(self._decisions_in_reach(), edits)
+
+    @_on_memory_main
+    def standing_decisions(self) -> List[Memory]:
+        """What was decided for this scene and its project and still holds, newest first."""
+        from .decision_links import standing
+        return standing(self._decisions_in_reach())
 
     @_on_memory_main
     def replacement_of(self, memory: Memory) -> Optional[Memory]:

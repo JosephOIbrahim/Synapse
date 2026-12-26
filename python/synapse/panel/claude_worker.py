@@ -2134,7 +2134,7 @@ class ClaudeWorker(QThread):
         nodes it created, drop the nodes it deleted, and keep its edits for a
         decision saved later in the turn. Never raises."""
         from synapse.panel.decision_hold import edits
-        self._turn_edits = (getattr(self, "_turn_edits", None) or []) + edits(tool_name, tool_input)
+        self._turn_edits = (getattr(self, "_turn_edits", None) or []) + [e for e in edits(tool_name, tool_input) if e["node"]]
         self._note_changed_node(tool_name, tool_input, result)
         scope = getattr(self, "_request_scope", None)
         if scope is None:

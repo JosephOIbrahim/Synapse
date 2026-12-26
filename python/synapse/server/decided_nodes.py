@@ -88,6 +88,19 @@ def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
             logger.warning("%s can't be followed through a rename: %s", path, exc)
 
 
+def real_parm(node, name: Any) -> Any:
+    """The parameter a write of ``name`` lands on: "exposure" is written into the light's
+    encoded one, so a decision about that one is about this name too."""
+    if not isinstance(name, str) or node.parm(name) is not None or node.parmTuple(name) is not None:
+        return name
+    from ..core.aliases import USD_PARM_ALIASES
+    from .handler_helpers import _repair_parm_name
+    known = USD_PARM_ALIASES.get(name.lower())
+    if known and (node.parm(known) is not None or node.parmTuple(known) is not None):
+        return known
+    return _repair_parm_name(node, name) or name
+
+
 def _above(node, skip_input=None) -> Dict[str, Any]:
     """{path: node} for everything that feeds ``node``, nearest first."""
     found: Dict[str, Any] = {}
@@ -121,6 +134,23 @@ def _rewired(hou, edit) -> List[Dict[str, Any]]:
         {**wire, "node": path, "names": names(hou, node)} for path, node in gone.items() if path not in kept]
 
 
+def _on_prim(hou, edit) -> List[Dict[str, Any]]:
+    """The same value on the nodes in /stage that make this prim. An override further down
+    the network changes what renders as much as the node's own parameter does."""
+    from ..panel.prompt_world import _nodes
+    said = str(edit.get("parm") or "").rsplit(":", 1)[-1]
+    out = []
+    for node in _nodes(hou)[0]:
+        where = node.parm("primpath") if node.path().startswith("/stage/") else None
+        if where is None or where.evalAsString() not in (edit["prim"], "/$OS") or (
+                where.evalAsString() == "/$OS" and edit["prim"] != "/" + node.name()):
+            continue
+        name = real_parm(node, said)
+        if node.parm(name) is not None or node.parmTuple(name) is not None:
+            out.append({"op": "set_parm", "node": node.path(), "parm": name, "value": edit.get("value"), "names": names(hou, node)})
+    return out
+
+
 def resolve(hou, edits: Any) -> List[Dict[str, Any]]:
     """The same edits, each with every name a decision may know its node by."""
     out: List[Dict[str, Any]] = []
@@ -128,12 +158,17 @@ def resolve(hou, edits: Any) -> List[Dict[str, Any]]:
         if not isinstance(edit, dict) or not isinstance(edit.get("node"), str):
             continue
         try:
+            if edit.get("prim"):
+                out.extend(_on_prim(hou, edit))
+                continue
             if edit.get("op") == "rewire":
                 out.extend(_rewired(hou, edit))
                 continue
             node = hou.node(edit["node"])
             if node is not None:
                 edit = {**edit, "names": names(hou, node)}
+                if edit.get("op") == "set_parm":
+                    edit["parm"] = real_parm(node, edit.get("parm"))
                 if edit.get("op") == "delete" and node.isNetwork():
                     inside = node.allSubChildren(recurse_in_locked_nodes=False)[:_WALK]
                     edit["names"] += [name for child in inside if _names(child) for name in names(hou, child)[1:]]

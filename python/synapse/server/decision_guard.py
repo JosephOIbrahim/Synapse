@@ -1,0 +1,617 @@
+"""Which settings of the open scene a decision said in words is about.
+
+"The key stays at 5.5" names a node and a value; the setting follows from the value it has.
+:func:`find` turns such a line into the entries a saved decision guards
+(memory/decision_links.py): a node, a parameter and a value, or a limit, or a whole node.
+
+It answers only when the line leaves one reading. A subject that isn't in the scene, two nodes
+that fit, an exception in the line, or a rule about how to work: nothing is guarded, and
+``why`` says so. A wrong guard would stop good work with a reason nobody gave.
+
+Runs on Houdini's main thread. Reads only.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+MANY = 32                       # settings one decision guards at most
+
+
+@dataclass
+class Guard:
+    targets: List[Dict[str, Any]] = field(default_factory=list)
+    why: str = ""               # why nothing is guarded: "subject", "two", "exception", "value", "rule", "large"
+    options: Tuple[str, ...] = ()
+
+
+# -- words ---------------------------------------------------------------------------------
+
+_NUMBER_WORDS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve".split())}
+_NUMBER_WORDS.update(sixteen=16, twenty=20, thirty=30, fifty=50)
+_SHARES = {"half": .5, "third": 1 / 3, "quarter": .25, "double": 2.0, "twice": 2.0, "triple": 3.0}
+_NUM = r"-?(?:\d+(?:[.]\d+)?|[.]\d+)"
+
+
+def _fold(line: str) -> str:
+    from ..prompts.decisions import fold
+    low = fold(line).replace("colour", "color").replace("metre", "meter")
+    low = re.sub(r"(?<=\d),(?=\d{3}\b)", "", low)
+    low = re.sub(r"(?<=\d),(?=\d)", ".", low)
+    low = re.sub(r"\b(?:at|is|to|are|be|than|of|and|above|below|over|under|past|exceed|exceeds|by|level|max|min|stay|stays|samples|substeps) (one)\b(?! (?:of|more|less|light|per)\b)",
+                 lambda m: m.group(0)[:-3] + "1", low)
+    low = re.sub(r"\b(%s)\b" % "|".join(w for w in _NUMBER_WORDS if w != "one"), lambda m: str(_NUMBER_WORDS[m.group(1)]), low)
+    return low
+
+
+#: (key, words that say it, parameter names without their encoding, node types it belongs to
+#:  when the line names no node, unit form of its number)
+_LIGHTS = r"light|sun|lamp"
+_CAMERAS = r"cam"
+_RENDERS = r"rendersettings|renderproperties|^karma|^ifd|usdrender"
+_SETTINGS = tuple((key, re.compile(words), names, re.compile(home) if home else None) for key, words, names, home in (
+    ("sensor width", r"\b(?:sensor|film ?back|filmback|back(?= (?:to|on|for|for all))|wide back|gate|aperture width)\b", ("horizontalaperture", "aperture"), _CAMERAS),
+    ("focus distance", r"\bfocus(?:ed)?(?: distance)?\b", ("focusdistance", "focus"), _CAMERAS),
+    ("f-stop", r"\bf ?/ ?\d|\bf ?-?stops?\b|\bf\d(?:\.\d)?\b|\baperture\b|\bt ?-?stop\b", ("fstop",), _CAMERAS),
+    ("focal length", r"\bfocal(?: ?lengths?)?\b|\d ?mm\b|\b(?:lens|lenses|millimet\w+)\b", ("focallength", "focal"), _CAMERAS),
+    ("exposure", r"\b(?:exposures?|ev|stops?|expo)\b", ("exposure", "light_exposure"), _LIGHTS),
+    ("intensity", r"\b(?:intensity|intensities|brightness|dimmer)\b", ("intensity", "light_intensity"), _LIGHTS),
+    ("color temperature", r"\b(?:color temp(?:erature)?|kelvin|temperature)\b|\b\d{4,5} ?k\b", ("colortemperature", "temperature"), _LIGHTS),
+    ("roughness", r"\b(?:roughness|rough)\b", ("specular_roughness", "roughness", "rough"), ""),
+    ("metalness", r"\b(?:metalness|metallic|metalic)\b", ("metalness", "metallic"), ""),
+    ("coat", r"\b(?:clear ?coat|coat)\b", ("coat", "clearcoat"), ""),
+    ("emission", r"\b(?:emission|emissive)\b", ("emission", "emission_luminance"), ""),
+    ("transmission", r"\b(?:transmission)\b", ("transmission", "transmission_weight"), ""),
+    ("ior", r"\bior\b|\bindex of refraction\b", ("specular_ior", "ior"), ""),
+    ("subsurface", r"\b(?:sss|subsurface)\b(?! (?:scale|limit|bounces?))", ("subsurface", "subsurface_weight"), ""),
+    ("sss scale", r"\b(?:sss|subsurface) scale\b", ("subsurface_scale",), ""),
+    ("diffuse limit", r"\bdiffuse (?:limit|bounces?|depth)\b", ("diffuselimit",), _RENDERS),
+    ("reflection limit", r"\breflect(?:ion)? (?:limit|bounces?|depth)\b", ("reflectlimit",), _RENDERS),
+    ("refraction limit", r"\brefract(?:ion)? (?:limit|bounces?|depth)\b", ("refractlimit",), _RENDERS),
+    ("volume limit", r"\bvolume (?:limit|bounces?|depth)\b", ("volumelimit",), _RENDERS),
+    ("samples", r"\b(?:primary |pixel |path ?traced |render )?samples?(?: per pixel)?\b|\bspp\b", ("samplesperpixel", "pathtracedsamples", "samples"), _RENDERS),
+    ("engine", r"\b(?:xpu|cpu|gpu)\b|\brender engine\b|\bengine\b", ("engine",), _RENDERS),
+    ("resolution", r"\b\d{3,5} ?(?:x|by|\*) ?\d{3,5}\b|\bresolution\b|\b(?:1080p|uhd|4k|2k)\b|\brender res\b|\bres\b", ("resolution",), _RENDERS),
+    ("substeps", r"\bsub ?-?steps?\b", ("substeps", "minsubsteps", "maxsubsteps"), r"solver"),
+    ("constraint iterations", r"\bconstraint iterations\b", ("niter",), r"solver"),
+    ("subdivision level", r"\b(?:subd|subdiv\w*|sub-?d)(?: levels?| iterations?)?\b|\biterations\b", ("iterations",), r"^subdivide"),
+    ("particle separation", r"\b(?:particle )?separation\b|\bparticle sep\b", ("particlesep",), r"flip|particlefluid|fluid"),
+    ("voxel size", r"\bvoxels?(?: ?size)?\b|\bdivision size\b", ("voxelsize", "divsize"), r"pyro|vdb|volume|smoke"),
+    ("start frame", r"\b(?:start(?:s|ing)?|preroll|pre-roll|first frame|begins?)\b", ("f1", "startframe"), r"^filecache|^cache|^rop"),
+    ("end frame", r"\b(?:ends?|last frame)\b", ("f2", "endframe"), r"^filecache|^cache|^rop"),
+    ("count", r"\b(?:agents|points|copies|instances|count|scatter count|particles|pieces|trees|rocks|flakes|strands|hairs)\b", ("npts", "npoints", "count", "ncy"), ""),
+    ("seed", r"\bseed\b", ("seed", "globalseed"), ""),
+    ("scale", r"\b(?:scale|scaled)\b", ("scale", "uniformscale"), ""),
+    ("color", r"\b(?:color|colors|tint|hue)\b", ("color", "base_color", "basecolor", "light_color", "cd"), ""),
+    ("version", r"\bversion\b", ("version",), ""),
+    ("motion blur", r"\bmotion ?blur\b", ("enablemblur", "motionblur", "mblur"), _RENDERS),
+    ("denoiser", r"\bdenois(?:er|ing|e)\b", ("enabledenoise", "denoise", "denoiser", "denoisemode"), _RENDERS),
+    ("texture", r"\b(?:hdri|texture file|env(?:ironment)? map)\b", ("texturefile", "texture_file", "env_map"), r"dome|env"),
+))
+
+#: What artists call a node of each type.
+_CALLED = tuple((re.compile(kind), frozenset(words.split())) for kind, words in (
+    (r"^cam|camera", "camera cameras cam cams"),
+    (r"dome|envlight", "dome domelight domes skydome environment env hdri light lights sky"),
+    (r"distant|sun", "sun sunlight distant light lights moon"),
+    (r"light", "light lights lamp lamps"),
+    (r"rendersettings|renderproperties|^karma|^ifd|usdrender", "render renders karma rendering finals dailies"),
+    (r"vellum\w*solver", "cloth vellum sim sims solver flag flags hair"),
+    (r"vellum", "cloth vellum"),
+    (r"flip|particlefluid", "flip water fluid splash ocean sim sims liquid tank"),
+    (r"pyro|smoke", "pyro smoke fire explosion sim sims"),
+    (r"rbd|bullet", "rbd debris destruction sim sims bullet"),
+    (r"^filecache|^rop", "cache caches filecache sim sims"),
+    (r"^subdivide", "subd subdivide subdivision"),
+    (r"^scatter", "scatter points crowd"),
+    (r"grain|mpm", "grains sand mpm snow sim sims"),
+    (r"ocean", "ocean waves"),
+    (r"standard_surface|principled|openpbr|usdpreviewsurface", "material materials shader shaders"),
+    (r"ground|grid", "ground floor"),
+))
+#: Said of any node, these pick none out.
+_ANY_NODE = frozenset("""light lights lamp lamps camera cam cameras cams material materials mat mtl shader geo geometry obj object node nodes solver sim sims cache caches filecache
+    xform transform settings setting render renders main shot master out output import merge null top the scale subd subdivide subdivision iterations scatter karma rendersettings
+    asset prop model version ver color stage lop sop usd""".split())
+_STOP = frozenset("""the a an our this that these those my your his her its their all every each any anything everything anyone nobody everyone everybody no none both of on in for to at
+    is are be was were stay stays stayed staying keep keeps kept hold holds remain remains sit sits live lives go goes going never always only must should will we i you they it he she and or but so
+    not dont do does with from by as than then just also now ever again whole entire rest show project job film sequence seq scene shot shots episode series movie season spot
+    level levels limit limits cap max maximum min minimum ceiling most least more less over under above below past between somewhere number value amount setting settings size exact exactly
+    remember note record log please pls decision decided agreed settled locked lock locks frozen final approved signed off sign rule policy standard house new call client director sup supervisor
+    ok okay right hey btw fyi here there out up down in per one ones thing things leave alone touch touches touched change changes changed changing want wants wanted said says told use uses using used
+    render renders rendered rendering run runs start starts end ends have has had get gets set sets let lets allowed exceed exceeds exceeding wider longer higher lower brighter darker tighter hotter
+    dimmer bigger smaller greater fewer finer coarser hot high low bright dark strong lock forever permanently good make made day dailies finals farm everywhere anywhere throughout across
+    today yesterday morning meeting sync everywhere because since bc until when after before if while once unless except mm x and""".split())
+#: The whole of a thing, said another way.
+_LOOK = frozenset("been has look looks everything all setup placement framing position animation client director sup supervisor it".split())
+_HERO = frozenset("main shot hero master render our key final primary".split())
+_EXCEPT = re.compile(r"\b(?:except|unless|other than|apart from|excluding|besides|if|only (?:for|on|in|when)|(?:it|that) depends|depending|per shot|per light|whatever|whichever|for (?:wides|closeups|close ups|hero shots|night shots|day shots)|then)\b")
+_WHOLE = re.compile(r"\b(?:leave|keep) (?:the |our |my |that |this )?[\w ]{1,40}? (?:alone|as is|as it is|untouched|the way it is|how it is|like it is|exactly as)\b|"
+                    r"\b(?:dont|do not|never|nobody|no one|noone|not to|not be|not|cant|cannot|wont) (?:ever |to )?(?:be )?(?:touch|move|change|edit|mess with|adjust|tweak|modify)(?:es|s|ed|d|ing)?\b|"
+                    r"\b(?:is|are|its|stays?|been|and|was|now) (?:now |officially |all )?(?:locked|frozen|final|approved|signed off|off limits|hands off|untouchable|as is|untouched)\b|\block(?:ed)? (?:the|off|down|in)\b|\bfreeze the\b|"
+                    r"\b(?:locked|frozen|final|approved|off limits)[.!]*$|\bhands off\b")
+
+# bounds
+_UP = r"above|over|past|beyond|exceed(?:s|ing)?|more|higher|brighter|hotter|greater|bigger|larger|longer|tighter|stronger|exceeding|north of"
+_DOWN = r"below|under|less|lower|darker|dimmer|smaller|fewer|wider|shorter|finer|beneath|south of"
+_NOT = r"never|no|not|nothing|nobody|none|dont|do not|cant|cannot|wont|must not|mustnt|shouldnt|without|isnt|arent|doesnt|noone|avoid|refuse"
+_BANNED = r"banned|forbidden|not allowed|rejected|no go|too (?:hot|much|bright|high|wide)|off limits|out"
+_HIGH = re.compile(
+    r"\b(?:%s)\b(?:(?! \d)[^.;,\d]){0,60}?\b(?:%s)\b(?: than| of)?(?: a)? ?(?:[a-z ]{0,14}?)(%s)|"
+    r"\b(?:at most|maximum(?: of| is)?|max(?:es)?(?: out)?(?: at| is| of)?|ceiling(?: is| of| at)?|cap(?:s|ped)?(?: is| of| at| it at)?|tops(?: out)?(?: at)?|up to|limit(?:ed)?(?: is| of| to| at)?|(?:stays?|stay|keep\w*|sits?|remains?|is|are|be|to)(?: \w+){0,4}? (?:under|below|beneath))[ :]*(?:\w+ )?(%s)|"
+    r"(%s)(?: ?[a-z/%%]+){0,4} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |upper )?(?:max(?:imum)?|cap|ceiling|limit|most|highest|tops|or (?:less|under|below|lower|fewer)|at most)\b|"
+    r"\b(?:anything|everything|all|whatever) (?:%s) (%s)\b.*\b(?:%s)\b" % (_NOT, _UP, _NUM, _NUM, _NUM, _UP, _NUM, _BANNED))
+_LOW = re.compile(
+    r"\b(?:%s)\b(?:(?! \d)[^.;,\d]){0,60}?\b(?:%s)\b(?: than| of)?(?: a)? ?(?:[a-z ]{0,14}?)(%s)|"
+    r"\b(?:at least|minimum(?: of| is)?|min(?: is| of)?|floor(?: is| of| at)?|(?:stays?|stay|keep\w*|sits?|remains?|is|are|be|to)(?: \w+){0,4}? above)[ :]*(?:\w+ )?(%s)|"
+    r"(%s)(?: ?[a-z/%%]+){0,4} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |lower )?(?:min(?:imum)?|floor|least|lowest|or (?:more|above|higher|over)|at least)\b|"
+    r"\b(?:anything|everything|all|whatever) (?:%s) (%s)\b.*\b(?:%s)\b" % (_NOT, _DOWN, _NUM, _NUM, _NUM, _DOWN, _NUM, _BANNED))
+_RANGE = re.compile(r"\b(?:between|from|anywhere from|somewhere from|somewhere between)? ?(%s) ?(?:mm|k|%%)? ?(?:and|to|-|–|through) ?(%s)(?![\w.]*\d)" % (_NUM, _NUM))
+_RANGE_OPENS = re.compile(r"\b(?:between|from|range|anywhere|somewhere|outside|within|inside|lives?|sits?|stays? (?=%s))\b" % _NUM)
+_SHARE = re.compile(r"\b(half|a third|one third|third|a quarter|quarter|double|twice|triple|same as|equal to|matches|match)(?: of| as| the| that of| exposure| intensity)* (?:the |our )?([a-z]\w*)(?: (?:light|exposure|intensity))?")
+_TWO_SIZES = re.compile(r"\b(\d{3,5}) ?(?:x|by|\*) ?(\d{3,5})\b")
+_SIZES = {"1080p": (1920, 1080), "uhd": (3840, 2160)}
+#: Numbers that name something, and values that were left behind.
+_NOT_VALUES = re.compile(r"\b(?:seq(?:uence)?|sc(?:ene)?|sh(?:ot)?|ep(?:isode)?|take|act|reel|camera|cam|light|frame range|v|ver|version|houdini|day|week|round|take) ?#?\d+\w*|\bv\d+\b|\bsh_?\d+\w*|\b\d{1,2}(?::\d\d)? ?(?:am|pm)\b|"
+                         r"\b(?:not|from|instead of|rather than|tested|tried|was|were|used to be|previously|no longer|down from|up from|than the old|over the old) (?:the )?%s(?: ?(?:mm|and %s))?(?! (?:is|to)\b)" % (_NUM, _NUM))
+_VERB = re.compile(r"\b(?:stays?|is|are|was|remains?|keeps?|holds?|sits?|lives?|goes|go|never|always|must|gets?|has to|have to|will|should|at|under|over|above|below|between|maxes|tops|caps?|exceeds?|starts?|ends?|needs?|uses?|renders?|runs?)\b")
+
+
+def _types(node) -> str:
+    """The type's own name: no namespace, no version, lower case."""
+    parts = node.type().name().lower().split("::")
+    words = [p for p in parts if not re.fullmatch(r"[\d.]+", p)]
+    return words[-1] if words else parts[0]
+
+
+def _tokens(name: str) -> List[str]:
+    name = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name)
+    return [t for t in re.split(r"[^a-z]+", name.lower()) if len(t) > 1 or t in ("a", "b", "c")]
+
+
+def _called(kind: str) -> frozenset:
+    return next((words for form, words in _CALLED if form.search(kind)), frozenset())
+
+
+def _same(word: str, token: str) -> bool:
+    """"lights" and "light", "moonlight" and "moon", "keylight" and "key"."""
+    if word == token or word.rstrip("s") == token.rstrip("s") and len(token) > 2:
+        return True
+    short, long = sorted((word, token), key=len)
+    return len(short) > 2 and long.startswith(short) and long[len(short):] in (
+        "light", "cam", "camera", "lights", "er", "y", "mat", "material", "geo", "sim", "tank", "ing")
+
+
+def _plain(name: str) -> str:
+    """A parameter's name without USD's encoding, its component or its case."""
+    usd = re.fullmatch(r"xn__(?:inputs|karma)?(\w+?)_[a-z0-9]{2,4}", name)
+    return (usd.group(1) if usd else name).lower()
+
+
+def _value(parm) -> Any:
+    try:
+        return parm.eval()
+    except Exception:  # noqa: BLE001 -- a parameter that can't be read isn't guarded
+        logger.debug("a parameter was not read", exc_info=True)
+        return None
+
+
+class _Scene:
+    def __init__(self, nodes: Iterable[Any]):
+        self.nodes = [n for n in nodes]
+        self.parms: Dict[str, Dict[str, list]] = {}
+
+    def of(self, node) -> Dict[str, list]:
+        """{plain name: [parameter names]} of one node; vectors hold several."""
+        path = node.path()
+        if path not in self.parms:
+            found: Dict[str, list] = {}
+            for parm in node.parms():
+                name = parm.name()
+                if name.endswith("_control") or "_control_" in name:
+                    continue
+                found.setdefault(_plain(name), []).append(name)
+                part = re.fullmatch(r"(\w*?)_?([rgbxyzw]|[123])", _plain(name))
+                usd = re.fullmatch(r"xn__(?:inputs)?(\w+?)_zta([rgb])", name)
+                if usd:
+                    found.setdefault(usd.group(1).lower(), []).append(name)
+                elif part and part.group(1) and (part.group(2) in "xyrgb" or part.group(2) in "123"):
+                    found.setdefault(part.group(1), []).append(name)
+            self.parms[path] = found
+        return self.parms[path]
+
+    def setting(self, node, names) -> list:
+        has = self.of(node)
+        for name in names:
+            if name in has:
+                return list(dict.fromkeys(has[name]))
+        return []
+
+
+# -- the subject ---------------------------------------------------------------------------
+
+def _words_of(low: str) -> List[str]:
+    return re.findall(r"[a-z][a-z]+|\b[abc]\b", low)
+
+
+def _subject(low: str, said: str) -> List[str]:
+    """The words the decision is about: what stands before its verb, and after "on", "for" or "of"."""
+    heard = []
+    head = _VERB.split(low, maxsplit=1)[0]
+    heard += _words_of(head)
+    for hit in re.finditer(r"\b(?:on|for|of|over|to|with|let|leave|touch\w*|keep|hold|lock|freeze|move|change|edit) (?:the |our |all |every |any |each |my )*((?:[a-z_]+ ?){1,4})", low):
+        heard += _words_of(re.split(r"\b(?:is|are|stays?|at|alone|go|goes|to|because|so|as|and|under|over|above|below)\b", hit.group(1))[0])
+    drop = set(_words_of(said))
+    return [w for w in dict.fromkeys(heard) if w not in _STOP and w not in drop]
+
+
+def _named(scene: _Scene, low: str, nodes: list, said: str) -> Tuple[list, str]:
+    """``(nodes the line names, why not)``. By name first, then by kind."""
+    line = _words_of(low.replace("_", " "))
+    raw = set(re.findall(r"[a-z][\w]*", low))
+    exact = [n for n in nodes if n.name().lower() in raw and re.search(r"\d|_|cam", n.name()) and n.name().lower() not in _STOP | _ANY_NODE]
+    if len(exact) == 1:
+        return exact, ""
+    drop = set(_words_of(said))
+    scored = []
+    for node in nodes:
+        own = [t for t in _tokens(node.name()) if t not in _ANY_NODE]
+        up = node.path().rsplit("/", 2)
+        above = [t for t in _tokens(up[-2]) if t not in _ANY_NODE] if len(up) == 3 else []
+        hits = [t for t in own if any(_same(w, t) for w in line if w not in drop and w not in _STOP)]
+        inside = [t for t in above if any(_same(w, t) for w in line if w not in drop and w not in _STOP)]
+        generic = [t for t in _tokens(node.name()) if t in _ANY_NODE and any(_same(w, t) for w in line if w not in drop)]
+        if hits or inside:
+            scored.append((len(hits) * 4 + len(inside) * 3 + min(len(generic), 3) * .5 + (bool(set(line) & _called(_types(node)))) * .5
+                           , node, hits, own))
+    subject = _subject(low, said)
+    if scored:
+        best = max(s[0] for s in scored)
+        top = [s for s in scored if s[0] == best]
+        _, node, hits, own = top[0]
+        if len(top) == 1:
+            strange = [w for w in _before(low, hits, drop) if not any(_same(w, t) for t in own) and w not in _called(_types(node))
+                       and w not in _HERO | _ANY_NODE | _LOOK]
+            left = [t for t in own if t not in hits]
+            return ([], "subject") if strange and left else ([node], "")
+        apart = [set(s[2]) for s in top]
+        if len(top) == sum(bool(a) for a in apart) == len(set().union(*apart)) and re.search(r"\b(?:and|or|nor|both)\b|[&+/]", low):
+            return [s[1] for s in top], ""          # "the rim or the fill": each by its own name
+        general = _general(low, [t for s in top for t in s[2]])
+        return ([s[1] for s in top], "") if general else ([], "two")
+    kinds = [n for n in nodes if set(line) - drop & _called(_types(n)) & set(subject + line) and
+             any(w in _called(_types(n)) for w in line if w not in drop)]
+    if kinds:
+        words = {w for n in kinds for w in _called(_types(n))}
+        strange = [w for w in subject if w not in words and w not in _HERO and w not in _ANY_NODE and _next_to(low, w, words)]
+        if strange:
+            return [], "subject"
+        if len(kinds) == 1 or _general(low, words):
+            return kinds, ""
+        return [], "two"
+    return [], "subject" if subject else "none"
+
+
+def _before(low: str, hits: list, drop: set) -> list:
+    """The word right before each named one, when it narrows it down: "villain" in "the villain metal"."""
+    words, out = _words_of(low), []
+    for i, word in enumerate(words[1:], 1):
+        if any(_same(word, t) for t in hits) and words[i - 1] not in _STOP and words[i - 1] not in drop:
+            out.append(words[i - 1])
+    return out
+
+
+def _next_to(low: str, word: str, words: set) -> bool:
+    return bool(re.search(r"\b%s (?:%s)\b" % (re.escape(word), "|".join(map(re.escape, words))), low))
+
+
+def _general(low: str, words) -> bool:
+    """Every one of them is meant: "all lights", "no light", "lights never"."""
+    group = "|".join(sorted({re.escape(w) for w in words}, key=len, reverse=True))
+    if re.search(r"\b(?:all|every|each|any|no|both|everything|anything|nothing|nobody)\b(?: \w+){0,3}? (?:%s)s?\b" % group, low):
+        return True
+    return bool(re.search(r"(?<!the )(?<!our )(?<!this )(?<!that )\b(?:%s)s\b" % group, low))
+
+
+# -- the value -----------------------------------------------------------------------------
+
+def _amount(low: str, key: str) -> Dict[str, Any]:
+    """{"value": x} or {"low"/"high": x}, or {} when the line gives none."""
+    if key == "resolution":
+        size = _TWO_SIZES.search(low)
+        pair = (int(size.group(1)), int(size.group(2))) if size else next((s for w, s in _SIZES.items() if re.search(r"\b%s\b" % w, low)), None)
+        return {"value": pair} if pair else {}
+    if key == "engine":
+        said = re.findall(r"(?<!not )(?<!no )(?<!never )(?<!than )\b(xpu|cpu)\b", low)
+        if re.search(r"\b(?:never|not|no|dont)\b(?: \w+){0,3} (?:cpu|xpu)\b", low):
+            said = [{"cpu": "xpu", "xpu": "cpu"}[re.search(r"\b(?:never|not|no|dont)\b(?: \w+){0,3}? (cpu|xpu)\b", low).group(1)]]
+        elif not said and re.search(r"\bgpu\b", low):
+            said = ["xpu"]
+        return {"value": said[0]} if len(set(said)) == 1 else {}
+    bare = _NOT_VALUES.sub(" ", low)
+    bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
+    if key == "f-stop":
+        bare = re.sub(r"\bf ?/? ?(?=\d)", " ", bare)
+    if key == "color temperature":
+        bare = re.sub(r"(?<=\d) ?k\b", "", bare)
+    bare = re.sub(r"(?<=\d) ?(?:mm|spp|fps|deg|cm|m|stops?|samples|x)\b", " ", bare)
+    span = _RANGE.search(bare)
+    if span and _RANGE_OPENS.search(bare[:span.end()]):
+        a, b = sorted((float(span.group(1)), float(span.group(2))))
+        if a != b:
+            return {"low": a, "high": b}
+    out = {}
+    for name, form in (("high", _HIGH), ("low", _LOW)):
+        hit = form.search(bare)
+        if hit:
+            out[name] = float(next(g for g in hit.groups() if g is not None))
+    if out:
+        return out if len(out) == 1 or out["low"] < out["high"] else {}
+    plus = re.search(r"(?<!\w)(%s)(?![\w.]*\d)(?!\w)" % _NUM, bare)
+    if plus:
+        return {"value": float(plus.group(1))}
+    if re.search(r"\b(?:off|disabled|no)\b", low) and not re.search(r"\b(?:signed|sign|signs|hands)(?: (?:it|that|this|them))? off\b|\boff limits\b", low):
+        return {"value": 0.0}
+    if re.search(r"\b(?:stays?|is|are|remains?|always|keep\w*|leave) (?:\w+ )?(?:on|enabled)\b(?! \w)", low):
+        return {"value": 1.0}
+    return {}
+
+
+def _fits(now: Any, amount: Dict[str, Any]) -> bool:
+    from ..memory.decision_links import stands
+    return isinstance(now, (int, float)) and stands(amount, now)
+
+
+def _entry(node, name: str, amount: Dict[str, Any], now: Any) -> Dict[str, Any]:
+    whole = isinstance(now, int) and not isinstance(now, bool)
+    tidy = {k: int(v) if whole and isinstance(v, float) and v == int(v) else v for k, v in amount.items()}
+    return {"node": node.path(), "parm": name, **tidy}
+
+
+def in_scene(hou, decision: str) -> Guard:
+    """:func:`find` in the open scene. A scene too large to list whole may hold a second
+    node of that name, so nothing is guarded there."""
+    from ..panel.prompt_world import _nodes
+    nodes, whole, _ = _nodes(hou)
+    return find(nodes, decision) if whole else Guard(why="large")
+
+
+# -- the whole -----------------------------------------------------------------------------
+
+def find(nodes: Iterable[Any], decision: str) -> Guard:
+    """The settings ``decision`` is about among ``nodes``, or why there are none."""
+    low = _fold(decision)
+    low = re.split(r"\b(?:because|bc|cause|otherwise|so that|reason being)\b", low)[0]
+    if _EXCEPT.search(low):
+        return Guard(why="exception")
+    scene = _Scene(nodes)
+    parts = [p.strip() for p in re.split(r"[;.](?!\d)|,(?!\d)|\band\b(?! %s)" % _NUM, low) if p.strip()]
+    several = [p for p in parts if re.search(_NUM, _NOT_VALUES.sub(" ", p)) and _named(scene, p, scene.nodes, "")[0]]
+    if len(several) > 1:                        # "key at 5 and fill at 2"
+        shared = next((s for s in _SETTINGS if s[1].search(low)), None)
+        found = [_one(scene, p if shared is None or any(s[1].search(p) for s in _SETTINGS) else "%s %s" % (p, _shared_word(shared, low))) for p in several]
+        if all(g.targets for g in found):
+            return Guard(targets=[t for g in found for t in g.targets][:MANY])
+        return next(g for g in found if not g.targets)
+    pair = re.match(r"(.+?) and (.+?) ((?:are|stay|both) .+)", low)
+    if pair and _WHOLE.search(low) and not re.search(_NUM, low):    # "the camera and the key are locked"
+        found = [_one(scene, "%s %s" % (thing, re.sub(r"^are\b", "is", pair.group(3)))) for thing in pair.group(1, 2)]
+        return next((g for g in found if not g.targets), Guard(targets=[t for g in found for t in g.targets][:MANY]))
+    return _one(scene, low)
+
+
+def _shared_word(setting, low: str) -> str:
+    return setting[1].search(low).group(0)
+
+
+def _one(scene: _Scene, low: str) -> Guard:
+    seen, unsure = "", Guard(why="rule")
+    for key, words, names, home in _SETTINGS:
+        said = words.search(low)
+        if not said or (seen and key in ("scale", "version", "start frame", "end frame", "count", "color")):
+            continue
+        holders = [n for n in scene.nodes if (key == "resolution" and _sizes(scene, n)) or scene.setting(n, names)]
+        if not holders:
+            continue
+        seen = key
+        guard = _setting(scene, low, key, words, names, home, holders)
+        if guard.targets:
+            return guard
+        if unsure.why == "rule":
+            unsure = guard
+    if seen:
+        return unsure
+    labelled = _by_label(scene, low)
+    if labelled is not None:
+        return labelled
+    return _by_value(scene, low)
+
+
+def _sizes(scene: _Scene, node) -> list:
+    has = scene.of(node)
+    for pair in (("resolutionx", "resolutiony"), ("resx", "resy"), ("res1", "res2")):
+        if all(p in has for p in pair):
+            return [has[p][0] for p in pair]
+    return []
+
+
+def _setting(scene, low, key, words, names, home, holders) -> Guard:
+    said = " ".join(m.group(0) for m in words.finditer(low))
+    if key in ("start frame", "end frame", "count", "scale", "focus distance", "version"):
+        said = re.sub(r"\b(?:points|agents|trees|rocks|particles)\b", "", said)
+    found, why = _named(scene, low, holders, said)
+    if not found:
+        at_home = [n for n in holders if home is not None and home.search(_types(n))]
+        subject = [w for w in _subject(low, said) if w not in _ANY_NODE]
+        elsewhere = [n for n in scene.nodes if n not in holders and any(_same(w, t) for w in subject for t in _tokens(n.name()) if t not in _ANY_NODE)]
+        if why != "none" and not (why == "subject" and at_home and not _strange(low, subject, key)) or elsewhere or not at_home:
+            return Guard(why=why if why != "none" else "subject")
+        one_of_its_kind = key in ("samples", "engine", "resolution", "diffuse limit", "reflection limit", "refraction limit", "volume limit", "motion blur", "denoiser")
+        if len(at_home) > 1 and not one_of_its_kind and not _for_all(low):
+            return Guard(why="two", options=tuple(n.path() for n in at_home[:5]))
+        found = at_home
+    if len(found) > MANY:
+        return Guard(why="two")
+    share = _share_said(low)
+    amount = _share(scene, share, names, found) if share else _amount(low, key)
+    if share and not amount:
+        return Guard(why="value")
+    if key == "color" and "value" in amount and not isinstance(amount["value"], tuple):
+        amount = {}                             # a color isn't one number
+    if not amount and not _WHOLE.search(low) and not re.search(r"\b(?:stays?|remains?|locked|frozen|final|as is|keep|approved|signed)\b", low):
+        return Guard(why="value")
+    if not amount and re.search(r"\bstays? (?!as|there|put|the same|exactly|that|this|where|like|locked|on\b|in\b|for\b|all\b|until|forever|always|frozen)[a-z]+", low):
+        return Guard(why="value")               # "stays warm": no number says when that is broken
+    out = []
+    for node in found:
+        parms = _sizes(scene, node) if key == "resolution" else scene.setting(node, names)
+        for i, name in enumerate(parms):
+            now = _value(node.parm(name))
+            if amount and isinstance(amount.get("value"), tuple):
+                each = {"value": amount["value"][i]} if i < 2 else {}
+            else:
+                each = amount
+            if not each:
+                if now is None:
+                    continue
+                each = {"value": now}
+            if isinstance(now, str) != isinstance(each.get("value", now), str):
+                menu = _menu(node.parm(name), each)
+                if menu is None:
+                    continue
+                each = menu
+            out.append(_entry(node, name, each, now))
+    return Guard(targets=out[:MANY], why="" if out else "value")
+
+
+def _menu(parm, each: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The menu index of a word such as "xpu", for a menu that evaluates to a number."""
+    word = each.get("value")
+    if not isinstance(word, str):
+        return None
+    try:
+        items = [str(i).lower() for i in parm.menuItems()]
+    except Exception:  # noqa: BLE001 -- not a menu
+        return None
+    return {"value": items.index(word)} if word in items else None
+
+
+def _strange(low: str, subject: list, key: str) -> list:
+    """Words that read as another subject than the setting itself: "fog" in "fog density"."""
+    said = "|".join(re.escape(w) for w in key.split())
+    return [w for w in subject if re.search(r"\b%s (?:\w+ )?(?:%s)\b|\b(?:on|for|of) (?:the |our )?(?:\w+ )?%s\b" % (re.escape(w), said, re.escape(w)), low)]
+
+
+def _for_all(low: str) -> bool:
+    return bool(re.search(r"\b(?:all|every|everything|each|any|anything|nothing|nobody|no one|anyone|always|never|whole|entire|across|throughout|show|project|job|sequence)\b", low))
+
+
+def _share_said(low: str):
+    """A value given by another node. "To match the plates" is a reason, not a value."""
+    hit = _SHARE.search(low)
+    return None if hit and hit.group(1).startswith("match") and re.search(r"\bto match\b", low) else hit
+
+
+def _share(scene, hit, names, found, unused=None) -> Dict[str, Any]:
+    """"Half the rim": the other node's value today, times that share."""
+    word = hit.group(1).replace("a ", "").replace("one ", "")
+    others = [n for n in scene.nodes if any(_same(hit.group(2), t) for t in _tokens(n.name())) and n not in found and scene.setting(n, names)]
+    if len(others) != 1:
+        return {}
+    now = _value(others[0].parm(scene.setting(others[0], names)[0]))
+    return {"value": round(now * _SHARES.get(word, 1.0), 6)} if isinstance(now, (int, float)) and now != unused else {}
+
+
+def _by_label(scene: _Scene, low: str) -> Optional[Guard]:
+    """A setting said by its own name on a node the line names: "bend stiffness on the flag"."""
+    spoken = re.sub(r"[^a-z]", "", low)
+    said: Dict[str, list] = {}
+    for node in scene.nodes:
+        for plain, parms in scene.of(node).items():
+            flat = re.sub(r"[^a-z]", "", plain)
+            if len(flat) > 5 and flat in spoken and flat not in _ANY_NODE | _STOP and not any(flat in t for t in _tokens(node.name())):
+                said.setdefault(flat, []).append((node, parms))
+    if not said:
+        return None
+    name = max(said, key=len)
+    words = re.search(r"\b%s\b" % " ?".join(name), low)
+    if words is None:
+        return None
+    found, why = _named(scene, low, [n for n, _ in said[name]], words.group(0))
+    if not found:
+        return Guard(why="two" if why == "two" else "subject")
+    amount, out = _amount(low, name), []
+    for node, parms in said[name]:
+        for parm in dict.fromkeys(parms) if node in found else ():
+            now = _value(node.parm(parm))
+            if amount and not isinstance(now, (int, float)):
+                continue
+            if amount or (now is not None and _WHOLE.search(low)):
+                out.append(_entry(node, parm, amount or {"value": now}, now))
+    return Guard(targets=out[:MANY]) if out else Guard(why="value")
+
+
+#: The one or two settings a bare number can mean, with the value that says it isn't used.
+_USUAL = ((re.compile(_LIGHTS), (("exposure", "light_exposure"), 0.0), (("intensity", "light_intensity"), 1.0)),
+          (re.compile(_CAMERAS), (("focallength", "focal"), None)))
+
+
+def _by_value(scene: _Scene, low: str) -> Guard:
+    """No setting is named: the whole node when it is to be left alone, or the setting whose
+    value today is the one said ("the key stays at 5.5")."""
+    found, why = _named(scene, low, scene.nodes, "")
+    share = _share_said(low)
+    if share and len(found) != 1:
+        other = share.group(2)
+        found, why = _named(scene, low[:share.start()], scene.nodes, other)
+    amount = {} if share else _amount(low, "")
+    if not amount and not share:
+        part = next((p for p in re.split(r"[,;:.](?!\d)| but | while ", low) if _WHOLE.search(p)), "")
+        if not part:
+            return Guard(why="rule")
+        if re.search(r"\b(?:it|its|that|this|them|hands off)\b", part) and not _named(scene, part, scene.nodes, "")[0]:
+            part = low                              # "the hero metal is approved, don't touch it"
+        low = part
+        found, why = _named(scene, low, scene.nodes, "")
+        if len(found) > 1:
+            return Guard(targets=[{"node": n.path(), "whole": True} for n in found[:MANY]])
+        if len(found) != 1:
+            return Guard(why=why or "two", options=tuple(n.path() for n in found[:5]))
+        of_it = {w for t in (*_tokens(found[0].path().replace("/", "_")), *_called(_types(found[0]))) for w in _words_of(low) if _same(w, t)}
+        if [w for w in _words_of(low[:_WHOLE.search(low).start()] + " " + _VERB.split(_WHOLE.search(low).group(0))[0]) if w not in of_it | _STOP | _HERO | _ANY_NODE | _LOOK]:
+            return Guard(why="subject")         # "the metal's bump map is locked" isn't all of the metal
+        return Guard(targets=[{"node": found[0].path(), "whole": True}])
+    if not found:
+        return Guard(why=why if why != "none" else "rule")
+    if len(found) > 1 and not _general(low, [t for n in found for t in [*_tokens(n.name()), *_called(_types(n))]]):
+        return Guard(why="two")
+    if not re.search(_NUM, low) and not share:
+        return Guard(why="value")               # a light that "stays off" has no one setting for it
+    out, unclear = [], []
+    for node in found:
+        usual = next((rest for form, *rest in _USUAL if form.search(_types(node))), [])
+        fits = []
+        for names, unused in usual:
+            for name in scene.setting(node, names)[:1]:
+                now = _value(node.parm(name))
+                want = _share(scene, share, names, [node], unused) if share else amount
+                if want and _fits(now, want):
+                    fits.append((now != unused, name, want, now))
+        used = [f for f in fits if f[0]] or fits
+        if len(used) == 1:
+            out.append(_entry(node, used[0][1], used[0][2], used[0][3]))
+        else:
+            unclear.append(fits)
+    meant = {_plain(t["parm"]) for t in out}
+    for fits in unclear:                        # "no light above 6": the setting the other lights use
+        same = [f for f in fits if meant == {_plain(f[1])}]
+        if len(same) != 1:
+            return Guard(why="value")
+        node = next(n for n, f in zip([n for n in found if n.path() not in {t["node"] for t in out}], unclear) if f is fits)
+        out.append(_entry(node, same[0][1], same[0][2], same[0][3]))
+    return Guard(targets=out[:MANY]) if out else Guard(why="value")

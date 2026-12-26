@@ -32,12 +32,20 @@ def edits(tool: str, given) -> list[dict]:
             return []
         return [{"op": "rewire", "node": target, "input": given.get("target_input") or 0, "source": source}]
     if tool == "synapse_solaris_build_graph":
-        return _replaced(given)
+        return _replaced(given) + _set_by_graph(given)
+    if tool == "houdini_set_usd_attribute":     # set on the prim; a node's parameter may hold the same
+        prim, name = given.get("prim_path"), given.get("attribute_name")
+        return [{"op": "set_parm", "node": "", "prim": prim, "parm": name, "value": given.get("value")}] if (
+            isinstance(prim, str) and isinstance(name, str) and prim and name) else []
     node = given.get("node")
     if not isinstance(node, str) or not node.startswith("/"):
         return []
     if tool == "houdini_delete_node":
         return [{"op": "delete", "node": node}]
+    if tool == "houdini_set_keyframe" and isinstance(given.get("parm"), str):
+        return [{"op": "set_parm", "node": node, "parm": given["parm"], "value": given.get("value")}]
+    if tool == "houdini_render_settings" and isinstance(given.get("settings"), dict):
+        return [{"op": "set_parm", "node": node, "parm": name, "value": value} for name, value in given["settings"].items()]
     if tool != "houdini_set_parm":
         return []
     flags = given.get("flags")
@@ -49,6 +57,20 @@ def edits(tool: str, given) -> list[dict]:
     more = {"write_source": True} if given.get("mode") == "write_source" else {}
     return [{"op": "set_parm", "node": node, "parm": name, "value": value, **more}
             for name, value in parms.items()]
+
+
+def _set_by_graph(given: dict) -> list[dict]:
+    """The values a graph writes. A node of that name and type is used again, not made twice."""
+    parent = str(given.get("parent") or "/stage").rstrip("/")
+    out = []
+    for n in given.get("nodes") or ():
+        if not isinstance(n, dict) or n.get("existing") or not isinstance(n.get("parms"), dict):
+            continue
+        name = str(n.get("name") or n.get("id") or "")
+        if name:
+            out += [{"op": "set_parm", "node": name if name.startswith("/") else "%s/%s" % (parent, name), "parm": parm, "value": value}
+                    for parm, value in n["parms"].items()]
+    return out
 
 
 def _replaced(given: dict) -> list[dict]:
@@ -81,7 +103,9 @@ def _replaced(given: dict) -> list[dict]:
 def node_of(given) -> str:
     """The node a held call changes: a wire changes the node it goes into."""
     if given.get("connections"):
-        return next((e["node"] for e in _replaced(given)), "")
+        return next((e["node"] for e in _replaced(given) + _set_by_graph(given)), "")
+    if given.get("attribute_name"):
+        return str(given.get("prim_path") or "")
     return str(given.get("node") or given.get("target") or "")
 
 
@@ -153,6 +177,8 @@ def _change(c: dict) -> str:
         else:
             about = ". The decision was made about %s, its name back then" % c.get("node")
         return "This would %s %s%s." % (c["op"], on, about)
+    if c.get("whole"):
+        return "This would set %s to %s. The decision was to leave %s as it is." % (where, _line(c.get("asked")), c.get("node"))
     if c.get("decided") is None:
         return "This would set %s to %s." % (where, _line(c.get("asked")))
     return "This would set %s to %s. The decision was %s." % (where, _line(c.get("asked")), _line(c["decided"]))
