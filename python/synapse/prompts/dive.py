@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping
 
 from synapse.scene_recipes.names import NODE, PRIM
@@ -40,6 +40,7 @@ class Form:
     sure: bool = True              # the wording can only mean this, so an unknown name is asked about
     slider: bool = False           # "this slider": one setting of the node, not all of it
     loose: bool = False            # a thing was named and no node: it has to be in the scene
+    up: bool = False               # reach, the other way round: what feeds the node
 
 
 @dataclass(frozen=True)
@@ -178,6 +179,14 @@ _REACHES = tuple(re.compile(says, re.I) for says in (
     r"what (?:breaks|would break|will break|else breaks|happens downstream|do i break|would i break) if i (?:delete|remove|change|bypass|touch|move|rename) %s" % _node(),
 ))
 
+#: The other way round. "Feeds" has other meanings, so a name has to be in the scene.
+_FEEDS = tuple(re.compile(says, re.I) for says in (
+    r"%s?(?:what|which nodes?|what nodes?)(?: all| else)? (?:feeds?|is feeding|are feeding|goes into|go into|flows into|is wired into|is connected into) %s" % (_LEAD, _node()),
+    r"%s?what(?:'s| is) (?:feeding|upstream (?:of|from)|wired into) %s" % (_LEAD, _node()),
+))
+#: Where the thing itself comes from. Which value of it is meant is asked, as for /trace alone.
+_WHENCE = re.compile(r"%s?where (?:does|did) (?P<this>this|this node|this geo|this geometry|the selected node|the selection) come from(?: originally)?" % _LEAD, re.I)
+
 _LEARNS = tuple((re.compile(says, re.I), mode) for says, mode in (
     (r"what do (?:these|the|its|all these|my) (?:sliders|parameters|parms|settings|controls)(?: (?:on|of|in) %s)? (?:do|really do|actually do)" % _node(), "xray"),
     (r"(?:which|what) (?:of (?:these|the) )?(?:sliders|parameters|parms|settings|controls)(?: (?:on|of|in) %s)? (?:matter|matters|matter most|matter the most|do anything|do the most|do something)" % _node(), "xray"),
@@ -206,7 +215,10 @@ _MODELS = tuple((re.compile(says, re.I), mode) for says, mode in (
     (r"%s (?:doesn'?t work|does not work|won'?t cook|fails|is broken|is red),? why" % _ONNX, ""),
     (r"what(?:'s| is) wrong with %s" % _ONNX, ""),
     (r"check %s" % _ONNX, ""),
-    (r"does (?:this|the|my) (?:onnx )?model fit (?:this|the|my) (?:onnx )?node", ""),
+    (r"(?:does|will|would) (?:this|the|my) (?:onnx )?model fit (?:this|the|my) (?:onnx )?node", ""),
+    (r"(?:does|will|would) %s (?:onnx )?model fit(?: here)?" % _MY, ""),
+    (r"(?:is|are) %s onnx (?:model|file) compatible(?: with (?:this|the|my) (?:onnx )?node)?" % _MY, ""),
+    (r"(?:does|will|would) %s onnx (?:model|file) (?:match|work with) (?:this|the|my) (?:data|geometry|node|input|inputs)" % _MY, ""),
     (r"%s?(?:what|which)(?: %s)? models (?:does|do) %s scene (?:use|depend on)" % (_LEAD, _ML, _MY), "scene"),
     (r"%s?(?:what|which) onnx (?:models?|files?) (?:does|do) %s scene (?:use|load|reference|need|depend on)" % (_LEAD, _MY), "scene"),
     (r"%s?(?:what|which) %s (?:models?|files?|nodes?) are (?:there |used |loaded )?in %s scene" % (_LEAD, _ML, _MY), "scene"),
@@ -236,7 +248,7 @@ def _model(text: str) -> Form | None:
 
 #: Cheap, and errs to yes. The panel reads the scene only for a line this finds.
 MIGHT = re.compile(
-    r"onnx|model fit|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
+    r"onnx|model fit|feeding|upstream|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
     r"(?:fast|faster|quick|learned|real[- ]?time) (?:copy|version|stand-?in|approximation)|does nothing|sliders?)\b", re.I)
 
 
@@ -398,6 +410,19 @@ def _reach(text: str) -> Form | None:
     return None
 
 
+def _feeds(text: str) -> Form | None:
+    for says in _FEEDS:
+        found = says.fullmatch(text)
+        if not found:
+            continue
+        got = found.groupdict()
+        at, pointed = _at(got)
+        if not pointed or at and (not _names_a_node(at) or _a_topic(at)) or (got.get("at_this") or "").lower() in ("it", "that", "here"):
+            continue
+        return Form(REACH, "", at, sure=False, up=True)
+    return Form(TRACE) if _WHENCE.fullmatch(text) else None
+
+
 def _learn(text: str) -> Form | None:
     for says, mode in _LEARNS:
         found = says.fullmatch(text)
@@ -422,7 +447,7 @@ def form(line: str) -> Form | None:
     text = plain(line)
     if not text or re.search(r"[\"`{};]", text):
         return None
-    got = _model(text) or _trace(text) or _why(text) or _reach(text)
+    got = _model(text) or _trace(text) or _why(text) or _reach(text) or _feeds(text)
     return got or (_learn(text) if learning() else None)
 
 
@@ -451,10 +476,15 @@ def _values(got: Form) -> dict:
         values["mode"] = got.mode
     if got.slider:
         values["slider"] = True
+    if got.up:
+        values["up"] = True
     return values
 
 
 def place(got: Form, world: World) -> Found | None:
+    if got.action == TRACE and not got.what:        # "where does this come from", or /trace alone
+        found = place(replace(got, action=REACH), world)
+        return Found(TRACE, found.values, "what") if found else None
     if got.loose:
         # "I moved the chair and nothing happened" is about a chair. The selected node answers only
         # when it has such a setting; a node of that name is the thing itself.
@@ -550,8 +580,7 @@ def slash(line: str, world: World) -> Found | None:
         bare = re.sub(r"^\w?@", "", asked)
         asked = _WORDS.get(bare.lower()) or _KNOWN.get(bare.lower()) or bare
         if not asked:
-            found = place(Form(action, "", at), world)
-            return Found(action, found.values, "what") if found else None
+            return place(Form(action, "", at), world)
     elif asked and not at and action == REACH:
         at, asked = asked.split()[-1], ""
     found = place(Form(action, asked, at), world)

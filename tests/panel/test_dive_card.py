@@ -161,6 +161,28 @@ def test_copy_gives_the_whole_answer_with_paths(app, views):
     assert text == W.text(views["late"]) and "/stage/shot_fix/xn__inputsexposure_vya" in text and "Ruled out:" in text
 
 
+CONE = "xn__inputsshapingconeangle_wcbhe"
+
+
+def test_a_setting_goes_by_its_label_and_never_by_an_encoded_name(app, monkeypatch, views):
+    s = S.scene(monkeypatch)
+    S.lighting(s)
+    with s.building():
+        s.hou.node("/stage/key").parm(CONE).setExpression("$F * 2")
+        s.add_spare(s.node("/stage", "null", "ctrl"), "wide", 1.0)
+        s.hou.node("/stage/fill" if s.hou.node("/stage/fill") else "/stage/shot_fix").parm(CONE).setExpression('ch("../ctrl/wide")')
+    cone = ask(s, "why", "/stage/key/" + CONE)
+    reads = ask(s, "reach", "/stage/ctrl/wide")
+    assert cone.headline.startswith("Angle on key is driven by an expression") and cone.move.text.endswith("from Angle on key.")
+    # what is clicked, copied and read by the model is still the real one
+    assert "/stage/key" in cone.move.path and any(CONE in r.setting for r in reads.rows)
+    assert "setting Angle (/stage/" in W.text(reads) and CONE in W.text(reads)
+    for view in (cone, reads, *views.values()):
+        card = DiveCard(view)
+        shown = [w.text() for w in card.findChildren(QtWidgets.QLabel)] + [i.text for sec in view.sections for i in sec.items]
+        assert not [t for t in shown if "xn__" in t.replace("\u200b", "")]
+
+
 def test_a_color_is_shown_as_a_color_and_only_then(app, views):
     assert len(DiveCard(views["color"]).findChildren(Swatch)) == 3          # before, after, and at the origin
     assert not DiveCard(views["light"]).findChildren(Swatch)

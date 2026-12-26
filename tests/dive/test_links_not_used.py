@@ -19,7 +19,9 @@ def shelf(worlds):
 
 
 def said(answer):
-    """{node: whether its line says that it isn't used now}"""
+    """{node: whether its line says that it isn't used now}. What the headline counts goes by the same."""
+    assert all(x.off for x in answer.steps if any(u in x.proof for u in UNUSED))
+    assert not any(x.off for x in answer.steps if " But " not in x.proof)
     return {x.path.rsplit("/", 1)[-1]: any(u in x.proof for u in UNUSED) for x in answer.steps}
 
 
@@ -161,3 +163,39 @@ def test_each_output_of_a_subnet_goes_its_own_way(shelf):
         late.setInput(0, sub, 1)
     assert set(said(go(s, first))) == {"out0", "two", "A"}
     assert set(said(go(s, second))) == {"out1", "two", "B"}
+
+
+def test_the_headline_counts_only_what_is_in_use(shelf):
+    from synapse.panel import dive_words
+    s, jug, _lid, t = shelf
+    live = s.node(t, "object_merge", "live", objpath1=jug.path())
+    for n in (1, 2, 3):
+        old = s.node(t, "object_merge", "old%d" % n, objpath1=jug.path())
+        s.set(old, enable1=0)
+    s.display(s.node(t, "merge", "all", live))
+    a = go(s, jug)
+    view = dive_words.story("reach", a)
+    assert view.headline == "OUT reaches 4 nodes. 3 more are off."        # its object, live, all and the object they are in
+    assert [x.path for x in a.steps if x.off] == ["/obj/shelf/old%d" % n for n in (1, 2, 3)]
+    s.set(live, enable1=0)
+    left = dive_words.story("reach", go(s, live)).headline
+    assert left.startswith("live reaches 2 nodes")
+
+
+def test_a_setting_that_only_drives_what_is_off(shelf):
+    from synapse.panel import dive_words
+    s, jug, _lid, t = shelf
+    ctrl = s.node(t, "null", "ctrl")
+    s.add_spare(ctrl, "amount", 1.0)
+    on, off = s.node(t, "xform", "on"), s.node(t, "xform", "off")
+    with s.building():
+        on.parm("tx").setExpression('ch("../ctrl/amount")')
+        off.parm("tx").setExpression('ch("../ctrl/amount")')
+        off.bypass(True)
+    a = reach.reach(ctrl.parm("amount"), hou=s.hou)
+    assert dive_words.story("reach", a, setting_of=ctrl.path()).headline == "amount on ctrl drives 1 setting on 1 node. 1 more is off."
+    with s.building():
+        on.bypass(True)
+    a = reach.reach(ctrl.parm("amount"), hou=s.hou)
+    assert dive_words.story("reach", a, setting_of=ctrl.path()).headline == \
+        "amount on ctrl reaches nothing as the scene stands. 2 links are off."

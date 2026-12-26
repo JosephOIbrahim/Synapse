@@ -129,8 +129,8 @@ def _stage_home(hou: Any, network: str) -> Any:
 
 
 def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Budget] = None, network: str = "",
-         slider: bool = False) -> Reply:
-    """``path``: a node, a setting, or for a trace a primitive on the stage."""
+         slider: bool = False, up: bool = False) -> Reply:
+    """``path``: a node, a setting, or for a trace a primitive on the stage. ``up``, with reach: what feeds it."""
     if kind not in KINDS:
         raise ValueError("ask must be trace, why, reach or model")
     budget = budget if budget is not None else Budget()
@@ -138,6 +138,9 @@ def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Bud
     node = _call(hou, "node", path)
     if kind == "model":
         return _model(hou, node, path, what, budget)
+    if kind == "reach" and up and node is not None:
+        from synapse.dive import feeds
+        return _done("feeds", feeds.feeds(node, budget=budget, hou=hou), _is_lop(node))
     if node is None:
         parm = _call(hou, "parm", path) or _call(hou, "parmTuple", path)
         if parm is not None:

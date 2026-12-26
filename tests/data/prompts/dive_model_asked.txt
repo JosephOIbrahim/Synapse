@@ -71,3 +71,8 @@ scene | does this scene use any onnx models | -
 scene | are there any onnx models in this scene | -
 scene | find every onnx node | -
 scene | what models does the scene depend on | -
+why | does this ONNX model fit | *
+why | does this onnx model fit? | *
+why | does my model fit | *
+why | is this onnx model compatible | *
+why | will this onnx model fit here | *

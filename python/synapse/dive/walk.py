@@ -654,6 +654,24 @@ def titled(parm: Any) -> str:
     return str(ask(ask(parm, "parmTemplate"), "label", "") or ask(parm, "name", ""))
 
 
+_ENCODED = re.compile(r"/[\w./-]*/xn__\w+")
+
+
+def labels(hou: Any, *said: Any) -> Tuple[Tuple[str, str], ...]:
+    """(path, label) of every setting in an answer whose name is one Houdini encoded, as xn__inputsexposure_vya.
+    ``said``: the answer's texts, steps, checks and the rest."""
+    found = {}
+    for thing in said:
+        parts = [thing] if isinstance(thing, str) else [v for one in thing for v in ([one] if isinstance(one, str) else vars(one).values())]
+        for path in dict.fromkeys(p for text in parts if isinstance(text, str) for p in _ENCODED.findall(text)):
+            if path not in found:
+                parm = ask(hou, "parm", None, path) or ask(hou, "parmTuple", None, path)
+                label = titled(parm) if parm is not None else ""
+                if label and not label.startswith("xn__"):
+                    found[path] = label
+    return tuple(found.items())
+
+
 def is_added(parm: Any) -> bool:
     """A slider somebody added. Houdini made the node without it, so only what reads it can use it, or a
     renderer that knows its name."""

@@ -7,6 +7,7 @@ what the artist copies, what the model reads next and what is on screen can't di
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Any, Optional, Tuple
 
@@ -43,6 +44,7 @@ class Row:
     locked: bool = False
     colors: Tuple[Optional[Color], Optional[Color]] = (None, None)      # before, after
     apart: bool = False                     # it does not come from the row above, so no line joins them
+    titled: str = ""                        # what the pane calls ``setting``, when Houdini encoded its name
 
 
 @dataclass(frozen=True)
@@ -104,10 +106,33 @@ def cap(text: str) -> str:
 _NODE_PATH = re.compile(r"(?<![\w/.])/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)+")
 
 
-def setting(parm: str) -> str:
-    """"xn__inputsexposure_vya" is how Houdini spells inputs:exposure in a parameter's name."""
-    spelled = re.fullmatch(r"xn__(?:inputs)?([A-Za-z]+?)(?:_control)?_\w{2,4}", parm)
-    return spelled.group(1) if spelled else parm
+#: What the parameter pane calls the settings of the answer that is being told: path -> label.
+_LABELS: ContextVar[dict] = ContextVar("dive_labels", default={})
+
+
+def setting(path: str) -> str:
+    """A setting as an artist knows it. "xn__inputsexposure_vya" is how Houdini spells inputs:exposure in a
+    parameter's name: the pane's label stands for it, or the word inside it when the label isn't known."""
+    parm = name(path)
+    spelled = re.fullmatch(r"xn__(?:inputs)?(\w+?)(?:_control)?_[a-z0-9]{2,8}", parm)
+    if not spelled:
+        return parm
+    label = _LABELS.get().get(path, "")
+    return label if label and label.lower() != spelled.group(1).lower() else spelled.group(1)
+
+
+def _titled(path: str) -> str:
+    return setting(path) if name(path).startswith("xn__") else ""
+
+
+def shown(path: str) -> str:
+    """A path to read. One that ends in an encoded name is told by its label."""
+    return "%s on %s" % (setting(path), _parent(path)) if name(path).startswith("xn__") else path
+
+
+def unspelled(text: str) -> str:
+    """The text with no encoded name in it, and every other path whole."""
+    return re.sub(r"/[\w./-]*/xn__\w+", lambda found: shown(found.group()), text)
 
 
 def short(text: str, nodes=()) -> str:
@@ -116,8 +141,8 @@ def short(text: str, nodes=()) -> str:
     def said(found) -> str:
         path = found.group()
         home = _parent(path)
-        if path not in nodes and (home in nodes or name(path).startswith("xn__")):
-            return "%s on %s" % (setting(name(path)), name(home))
+        if name(path).startswith("xn__") or path not in nodes and home in nodes:
+            return "%s on %s" % (setting(path), name(home))
         return name(path)
     return re.sub(r"\binputs:", "", _NODE_PATH.sub(said, text))
 
@@ -181,9 +206,9 @@ def _hop(step, above: str) -> str:
 
 
 def _step_row(step, what: str, above: str, base: int, *, origin=False) -> Row:
-    return Row(step.path, name(step.path), step.label, _DID.get(step.did, ""), step.before, step.value, cap(step.proof.replace("inputs:", "")), step.setting,
+    return Row(step.path, name(step.path), step.label, _DID.get(step.did, ""), step.before, step.value, cap(unspelled(step.proof).replace("inputs:", "")), step.setting,
                max(step.depth - base, 0), _hop(step, above) if above else "", origin, step.did == F.CANNOT_TELL, step.locked,
-               (color(what, step.before), color(what, step.value)))
+               (color(what, step.before), color(what, step.value)), titled=_titled(step.setting))
 
 
 def _where(path: str, target: str) -> str:
@@ -257,7 +282,7 @@ def _not_checked(checks) -> Tuple[Item, ...]:
     out = []
     for proof, things in groups.items():
         words = "; ".join(thing for thing, _ in things if thing)
-        out.append(Item(" ".join(p for p in (cap(words) + "." if words else "", proof) if p), things[0][1] if len(things) == 1 else ""))
+        out.append(Item(unspelled(" ".join(p for p in (cap(words) + "." if words else "", proof) if p)), things[0][1] if len(things) == 1 else ""))
     return tuple(out)
 
 
@@ -286,7 +311,7 @@ def why(answer, stage: bool = False) -> View:
         headline = "This can't be told before Houdini cooks."
     elif partly:
         headline = short(partly[0].says.split(_NOT_ALL)[0].strip(), known)
-        more = "That isn't everything %s does, so it may not be the whole reason. Name the setting you changed to be sure." % name(answer.source)
+        more = "That isn't everything %s does, so it may not be the whole reason. Name the setting you changed to be sure." % setting(answer.source)
         notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
     elif maybe:
         headline = short(maybe.partition(": ")[2], known)
@@ -295,13 +320,13 @@ def why(answer, stage: bool = False) -> View:
         if pointed is not None and pointed.fix:
             move = Item(short(pointed.fix, known), pointed.path)
     else:
-        headline = "None of the reasons SYNAPSE looked at stops %s." % name(answer.source)
+        headline = "None of the reasons SYNAPSE looked at stops %s." % setting(answer.source)
         more = "What was not checked is below. The reason may be there."
         notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
     nodes = [p for p in answer.way if p != answer.source or len(answer.way) == 1 or not _is_setting(p, answer.way)]
     if nodes:
         base = min(_depth(p) for p in nodes)
-        rows = tuple(Row(p, name(p), did="You changed this" if i == 0 else "", level=_depth(p) - base,
+        rows = tuple(Row(p, setting(p), did="You changed this" if i == 0 else "", level=_depth(p) - base,
                          hop=_way_hop(nodes[i - 1], p) if i else "") for i, p in enumerate(nodes))
         if found and answer.output:
             stop = next((i for i, p in enumerate(nodes) if found[0].path == p or found[0].path.startswith(p + "/")
@@ -346,30 +371,48 @@ def _way_hop(before: str, path: str) -> str:
 
 # -- reach ------------------------------------------------------------------------------
 
-def reach(answer, stage: bool = False, setting_of: str = "") -> View:
-    """``setting_of``: the node, when what was asked about is one of its settings."""
+def _off_too(n: int) -> str:
+    return " %s more %s off." % (format(n, ","), "is" if n == 1 else "are") if n else ""
+
+
+def reach(answer, stage: bool = False, setting_of: str = "", up: bool = False) -> View:
+    """``setting_of``: the node, when what was asked about is one of its settings. ``up``: what feeds it.
+    The headline counts what is in use. What is linked and off is counted apart."""
     steps, notes, more = list(answer.steps), list(answer.notes), ""
-    said = "%s on %s" % (setting(name(answer.target)), name(setting_of)) if setting_of else name(answer.target)
+    said = "%s on %s" % (setting(answer.target), name(setting_of)) if setting_of else name(answer.target)
     # A limit was reached, so there may be more than what is counted here.
     cut = any("limit" in u.why or "not listed" in u.why for u in answer.unread)
     least = "at least " if cut else ""
     if not steps:
         # Some code wasn't read, or doesn't say what it reads: "nothing" is only as wide as what was read.
         partly = cut or answer.state == F.PARTLY
-        headline = "Nothing that Houdini links to %s was found%s." % (said, " in the part that was read" if partly else "")
+        headline = ("Nothing that feeds %s was found%s." if up else "Nothing that Houdini links to %s was found%s.") % (
+            said, " in the part that was read" if partly else "")
         notes = [n for n in notes if not n.startswith("Nothing that Houdini links")]
     else:
-        nodes = list(dict.fromkeys(s.path for s in steps))
+        used = [s for s in steps if not s.off]
+        nodes = list(dict.fromkeys(s.path for s in used))
+        off = list(dict.fromkeys(s.path for s in steps if s.off and s.path not in nodes))
         settings = [s for s in steps if s.setting]
-        if len(settings) == len(steps):
-            headline = "%s drives %s%s on %s." % (said, least, count(len(settings), "setting"), count(len(nodes), "node"))
+        if not used:
+            links = count(len(steps), "link")
+            headline = ("Nothing feeds %s as the scene stands. %s %s off." if up else "%s reaches nothing as the scene stands. %s %s off.") % (
+                said, links, "is" if len(steps) == 1 else "are")
+        elif up:
+            headline = "%s%s %s %s.%s" % (least.capitalize(), count(len(nodes), "node"), "feeds" if len(nodes) == 1 else "feed", said,
+                                          _off_too(len(off)))
+        elif len(settings) == len(steps):
+            headline = "%s drives %s%s on %s.%s" % (said, least, count(len(used), "setting"), count(len(nodes), "node"),
+                                                    _off_too(len(steps) - len(used)))
         else:
-            headline = "%s reaches %s%s." % (said, least, count(len(nodes), "node"))
+            headline = "%s reaches %s%s.%s" % (said, least, count(len(nodes), "node"), _off_too(len(off)))
         first = [name(p) for p in nodes if _parent(p) == _parent(answer.target)][:1]
         # "First, and on to" is only said of one line: each step reached from the one before it.
         chain = all(s.source == (steps[i - 1].path if i else answer.target) for i, s in enumerate(steps))
-        direct = sum(s.source == answer.target for s in steps)
-        if first and len(nodes) > 1 and not settings and chain:
+        direct = sum(s.source == answer.target for s in used)
+        if up or off:
+            pass
+        elif first and len(nodes) > 1 and not settings and chain:
             more = "It goes into %s first, and on to %s." % (first[0], name(nodes[-1]))
         elif direct > 1 and not settings:
             more = "%s%s of them take it straight from %s." % (least.capitalize(), format(direct, ","), name(answer.target))
@@ -380,16 +423,16 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
         before = answer.target
         for i, step in enumerate(steps):
             apart = bool(step.source) and step.source != before
-            hop = " \u00b7 ".join(p for p in ("from %s" % name(step.source) if apart else "", _reach_hop(step, before)) if p)
+            hop = " \u00b7 ".join(p for p in (("into %s" if up else "from %s") % name(step.source) if apart else "", _reach_hop(step, before)) if p)
             row = Row(step.path, name(step.path), step.label, "", "", step.value, short(step.proof), step.setting,
-                      max(step.depth - base, 0), hop, False, step.did == F.CANNOT_TELL, step.locked, apart=apart)
+                      max(step.depth - base, 0), hop, False, step.did == F.CANNOT_TELL, step.locked, apart=apart, titled=_titled(step.setting))
             if len(rows) <= MOST_ROWS:
                 rows.append(row)
                 before = step.path
             else:
                 rest.append(Item("%s. %s" % (step.path, step.proof), step.path))
     return View("reach", answer.asked, headline, more, None, tuple(rows), None, "",
-                _sections([Section("More it reaches", tuple(rest), False)], answer.unread, notes),
+                _sections([Section("More that feeds it" if up else "More it reaches", tuple(rest), False)], answer.unread, notes),
                 _foot(answer.frame, answer.looked), (answer.target,))
 
 
@@ -439,7 +482,7 @@ def _left_out(gone, title: str) -> Section:
 def _sections(own, unread, notes) -> Tuple[Section, ...]:
     out = [s for s in own if s.items]
     if unread:
-        out.append(Section("Not read", tuple(Item("%s: %s" % (u.path, u.why.rstrip(".")) + ".", u.path) for u in unread)))
+        out.append(Section("Not read", tuple(Item("%s: %s" % (shown(u.path), unspelled(u.why).rstrip(".")) + ".", u.path) for u in unread)))
     if notes:
         out.append(Section("Good to know", tuple(Item(short(n)) for n in notes)))
     return tuple(_cut(s) for s in out)
@@ -457,9 +500,19 @@ _KINDS = {"trace": trace, "why": why}
 
 
 def story(kind: str, answer: Any, stage: bool = False, setting_of: str = "") -> View:
+    token = _LABELS.set(dict(getattr(answer, "labels", ())))
+    try:
+        return _story(kind, answer, stage, setting_of)
+    finally:
+        _LABELS.reset(token)
+
+
+def _story(kind: str, answer: Any, stage: bool, setting_of: str) -> View:
     if kind == "model":
         from synapse.panel import dive_model_words
         return dive_model_words.story(answer)
+    if kind == "feeds":
+        return reach(answer, stage, up=True)
     return reach(answer, stage, setting_of) if kind == "reach" else _KINDS[kind](answer, stage)
 
 
@@ -468,7 +521,7 @@ def story(kind: str, answer: Any, stage: bool = False, setting_of: str = "") -> 
 def _row_text(row: Row) -> str:
     head = row.path + (" (%s)" % row.kind if row.kind else "")
     bits = [row.did.lower() if row.did else "", _value_text(row), "inside a locked asset" if row.locked else "",
-            "setting %s" % row.setting if row.setting else "", row.proof.rstrip(".")]
+            ("setting %s (%s)" % (row.titled, row.setting) if row.titled else "setting %s" % row.setting) if row.setting else "", row.proof.rstrip(".")]
     said = "; ".join(b for b in bits if b)
     return "  " * row.level + "- " + head + (": " + said if said else "")
 

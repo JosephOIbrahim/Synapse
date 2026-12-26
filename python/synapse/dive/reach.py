@@ -73,6 +73,7 @@ class _Hop:
     setting: str = ""
     output: Optional[int] = None            # the output of ``node`` this comes out of, None for any
     off: str = ""
+    quiet: bool = False                     # off or greyed out by what ``proof`` says, and still followed
 
 
 class _Search:
@@ -86,10 +87,10 @@ class _Search:
         self.unsure = False                 # a link is listed that may not count right now
 
     def _add(self, node: Any, via: str, proof: str, source: Any, setting: str = "", value: str = "",
-             depth: int = 0) -> None:
+             depth: int = 0, off: bool = False) -> None:
         self.depths.append(depth)
         self.steps.append(Step(node.path(), walk.type_name(node), walk.label(node), PASSED, proof, value=value,
-                               via=via, setting=setting, locked=walk.locked(node), source=source.path()))
+                               via=via, setting=setting, locked=walk.locked(node), source=source.path(), off=off))
 
     def in_order(self) -> None:
         """Nearest first, also when what isn't used now was followed after the rest."""
@@ -132,8 +133,8 @@ class _Search:
                         continue
                     seen.add(reader.path())
                     self.meter.look()
-                    self._add(reader.node(), REFERENCE, self._now(reader, proof, sure), source.node(), reader.path(),
-                              _value(reader), depth)
+                    now, off = self._now(reader, proof, sure)
+                    self._add(reader.node(), REFERENCE, now, source.node(), reader.path(), _value(reader), depth, off)
                     (row if _holds(source.node(), reader.node()) else below).append(reader)
                     if walk.ask(reader.node(), "isNetwork", False):     # it may drive an asset's inside
                         self.code.read_near(reader.node())
@@ -157,7 +158,7 @@ class _Search:
             off, note = self._not_taken(feed.node, feed.index)
             why = f"{node.path()} {idle}, so its settings aren't used now" if idle else off or note
             self._off(bool(idle or off))
-            self._add(feed.node, WIRE, _but(f"{node.path()} is wired into its input {feed.index + 1}.", why), node)
+            self._add(feed.node, WIRE, _but(f"{node.path()} is wired into its input {feed.index + 1}.", why), node, off=bool(idle or off))
 
     def _followers(self, parm: Any) -> Iterable[Tuple[Any, str, bool]]:
         for reader in self.meter.each(walk.ask(parm, "parmsReferencingThis", ()) or (), 20):
@@ -165,10 +166,11 @@ class _Search:
                 yield reader, f"It follows {parm.path()}.", True
         yield from self.code.of_setting(parm)
 
-    def _now(self, reader: Any, proof: str, sure: bool) -> str:
-        """The proof, and why the link may not count as the scene stands."""
+    def _now(self, reader: Any, proof: str, sure: bool) -> Tuple[str, bool]:
+        """(the proof, with why the link may not count as the scene stands; whether something there is off)"""
         node, idle = reader.node(), _idle(reader.node())
         off, certain = self._entry_off(reader)
+        quiet = True
         if idle:
             idle = f"{node.path()} {idle}, so it isn't used now"
         elif off:
@@ -176,12 +178,12 @@ class _Search:
         elif walk.greyed(reader, self.meter.refreshed):
             idle = f"{reader.path()} is greyed out, so it may not be used now"
         elif not sure:
-            idle = proof.replace("Its", f"{reader.path()}: its", 1).rstrip(".")
+            idle, quiet = proof.replace("Its", f"{reader.path()}: its", 1).rstrip("."), False
         if not idle:
-            return proof
+            return proof, False
         self.unsure = True
         self.meter.skip(reader.path(), idle)
-        return proof if not sure and "its" in idle else f"{proof} But {idle}."
+        return proof if not sure and "its" in idle else f"{proof} But {idle}.", quiet
 
     # -- what is linked and not used now ----------------------------------------------------------------
 
@@ -255,7 +257,8 @@ class _Search:
     def _list(self, depth: int, source: Any, hop: _Hop, but: str, listed: set) -> None:
         listed.add(hop.node.path())
         self.meter.look(hop.node)
-        self._add(hop.node, hop.via, _but(hop.proof, but), source, hop.setting, depth=depth)
+        self._add(hop.node, hop.via, _but(hop.proof, but), source, hop.setting, depth=depth,
+                  off=bool(but) or hop.quiet)
 
     def _spread(self, rows: dict, listed: set, been: set, late: Optional[list]) -> None:
         """``rows``: steps away -> [(node, its output or None, the unused link it lies behind)]. A row grows
@@ -323,7 +326,7 @@ class _Search:
             if idle:
                 off, sure = f"{other.path()} {idle}, so it isn't used now", True
             yield _Hop(other, via, _but(f"Its {parm.name()} {word}: {source.path()}.", "" if sure else off),
-                       parm.path(), off=off if sure else "")
+                       parm.path(), off=off if sure else "", quiet=bool(off))
         # without what depends on the nodes inside it, or all that names one of them would be listed here
         depend = walk.ask(source, "dependents", None, False)
         for other in self.meter.each(depend if depend is not None else walk.ask(source, "dependents", ()) or (), 20):
@@ -334,7 +337,8 @@ class _Search:
         for reader, proof, sure in self.code.of_node(source):
             if not walk.same(reader.node(), source) and reader.path() not in given:
                 idle = _idle(reader.node())
-                yield _Hop(reader.node(), REFERENCE, proof if idle else self._now(reader, proof, sure), reader.path(),
+                now, quiet = (proof, True) if idle else self._now(reader, proof, sure)
+                yield _Hop(reader.node(), REFERENCE, now, reader.path(), quiet=quiet,
                            off=f"{reader.node().path()} {idle}, so it isn't used now" if idle else "")
 
 

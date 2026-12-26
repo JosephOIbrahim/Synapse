@@ -195,3 +195,18 @@ def test_the_commands_list_offers_each_question_and_the_panel_answers_it():
         assert command in PANEL_ANSWERED_COMMANDS
         assert dive.slash(command, SCENE).action == action
     assert got(COMMAND_PROMPTS["/models"][1]).action == "dive_model"
+
+
+def test_where_does_this_come_from_is_trace_alone_on_the_selected_node():
+    for line in ("where does this come from", "Where does this node come from?"):
+        found = got(line)
+        assert found.asks == "what" and dict(found.values) == {"node": PICKED} == dict(dive.slash("/trace", SCENE).values)
+        assert got(line, replace(SCENE, selection=())) is not None
+
+
+def test_what_feeds_a_node_is_asked_the_other_way_round():
+    assert dict(got("what feeds noise1").values) == {"node": "/obj/geo1/noise1", "up": True}
+    assert dict(got("what is feeding this node").values) == {"node": PICKED, "up": True}
+    which = got("what feeds OUT")
+    assert which.asks == "node" and which.options == ("/obj/geo1/OUT", "/obj/geo2/OUT") and which.values == {"up": True}
+    assert "up" not in got("what does noise1 feed").values and got("what feeds the machine") is None

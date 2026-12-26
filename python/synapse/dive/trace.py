@@ -298,7 +298,9 @@ def would_cook(node: Any, meter: walk.Meter, limit: int = 40) -> Tuple[str, ...]
 
 
 def _answer(meter, hou, asked, target, state, steps=(), passed=0, notes=(), loses=(), would_cook=()) -> Answer:
+    unread, notes = tuple(meter.budget.unread), tuple(dict.fromkeys(notes))
     return Answer(asked=asked, target=target, state=state, steps=tuple(steps), passed=passed,
-                  frame=walk.ask(hou, "frame"), unread=tuple(meter.budget.unread),
-                  loses=tuple(loses), notes=tuple(dict.fromkeys(notes)), looked=meter.budget.used_nodes,
-                  seconds=round(meter.seconds, 3), would_cook=tuple(would_cook))
+                  frame=walk.ask(hou, "frame"), unread=unread,
+                  loses=tuple(loses), notes=notes, looked=meter.budget.used_nodes,
+                  seconds=round(meter.seconds, 3), would_cook=tuple(would_cook),
+                  labels=walk.labels(hou, [asked, target], steps, unread, notes, loses))

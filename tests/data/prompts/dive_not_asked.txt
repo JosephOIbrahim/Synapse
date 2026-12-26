@@ -383,3 +383,38 @@ does this model fit in the frame
 what does this model expect and what does it give me for free
 write a wrangle that prepares data for this onnx model
 what does the ml train regression node expect from me
+# Close to "does this ONNX model fit", "where does this come from" and "what feeds OUT", and none of them.
+does my model fit in the scene
+does my model fit the rig
+does my model fit on the gpu
+does my model fit in memory
+does this model fit the character
+does my model fit the brief
+will my model fit on this gpu
+does this model fit through the door
+is my model compatible with unreal
+is this model compatible
+is this onnx model compatible with coreml
+is this onnx model any good
+is this onnx model free to use
+is this model compatible with karma
+does this onnx model fit on my gpu
+does this onnx model fit in memory
+how do I make this onnx model fit
+where does this come from in the film
+where does this idea come from
+where does this error come from
+where does this warning come from
+where does this problem come from
+where do these come from in nature
+where does this look come from
+where does that come from in the docs
+what feeds a wind turbine
+what feeds the renderer
+what feeds the fire
+what feeds this look
+what feeds me the most errors
+what should feed OUT
+what feeds OUT and why is it slow
+how do I change what feeds OUT
+what feeds into the final image

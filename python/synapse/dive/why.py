@@ -863,6 +863,6 @@ class _Question:
 
     def _reply(self, state: str, checks: tuple = (), way: tuple = (), notes: tuple = ()) -> Why:
         what = f"Why does {self.name} not show" + (f" at {self.output}?" if self.output else "?")
-        return Why(what, self.name, self.output, state, tuple(checks), tuple(way), ask(self.hou, "frame"),
-                   tuple(self.meter.budget.unread), tuple(dict.fromkeys((*self.notes, *notes))),
-                   round(self.meter.seconds, 3))
+        unread, notes = tuple(self.meter.budget.unread), tuple(dict.fromkeys((*self.notes, *notes)))
+        return Why(what, self.name, self.output, state, tuple(checks), tuple(way), ask(self.hou, "frame"), unread, notes,
+                   round(self.meter.seconds, 3), walk.labels(self.hou, [self.name], way, checks, unread, notes))

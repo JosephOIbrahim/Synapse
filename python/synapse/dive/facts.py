@@ -53,6 +53,7 @@ class Step:
     setting: str = ""               # the parameter that holds it, as "/obj/a/color1/colorr", when that is shown
     locked: bool = False            # inside a locked asset: seen, not editable
     source: str = ""                # reach: the node this one was reached from
+    off: bool = False               # reach: linked, and off or greyed out as the scene stands
 
     @property
     def depth(self) -> int:
@@ -75,6 +76,7 @@ class Answer:
     looked: int = 0                 # nodes read
     seconds: float = 0.0
     would_cook: Tuple[str, ...] = ()  # NEEDS_COOK: what would have to cook
+    labels: Tuple[Tuple[str, str], ...] = ()    # settings with an encoded name: (path, what the pane calls it)
 
     @property
     def origin(self) -> Optional[Step]:
@@ -110,6 +112,7 @@ class Why:
     unread: Tuple[Unread, ...] = ()
     notes: Tuple[str, ...] = ()
     seconds: float = 0.0
+    labels: Tuple[Tuple[str, str], ...] = ()    # as in Answer
 
     @property
     def found(self) -> Tuple[Check, ...]:
