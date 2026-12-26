@@ -108,14 +108,14 @@ def _saved() -> dict:
 
 
 def _holds(hou, line: str, selection) -> tuple:
-    """For a "why" line that names a thing and no node: the selected nodes that have such a setting,
-    and those that are that thing by name or type."""
+    """For a line that names a thing and no node, or one name that may be a setting's: the selected nodes
+    that have such a setting, and those that are that thing by name or type."""
     from synapse.prompts import dive
     got = dive.form(line) if selection else None
-    if got is None or not got.loose:
+    if got is None or not (got.loose or got.at and not got.what and "/" not in got.at and got.action in (dive.WHY, dive.REACH)):
         return (), ()
     from synapse.server import dive_read
-    thing = re.sub(r"^(?:this|that|these|those|the|a) ", "", got.what, flags=re.I)
+    thing = re.sub(r"^(?:this|that|these|those|the|a) ", "", got.what or got.at, flags=re.I)
     holds, called = [], []
     for path in selection:
         try:

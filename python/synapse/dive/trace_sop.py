@@ -189,7 +189,7 @@ class SopTrace:
         return Step(path=node.path(), type=walk.type_name(node), label=walk.label(node),
                     did=move.did, proof=_cap(move.proof),
                     value=tv.show(here.values, want) if here is not None else "",
-                    before=move.before, via=via, setting=move.setting, locked=walk.locked(node))
+                    before=move.before, via=via, setting=move.setting, locked=walk.locked(node), placed=walk.placed(node))
 
     # -- one node ------------------------------------------------------------------------------
     def step(self, node, output: int, want: Want, here: Out) -> Move:

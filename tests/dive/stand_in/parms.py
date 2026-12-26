@@ -42,6 +42,7 @@ class State:
         self.disabled = self.hidden = False             # as the rules say now
         self.shown_disabled = self.shown_hidden = False     # as Houdini last worked it out
         self.typed = None          # (frame, value) typed over an animation, gone at another frame
+        self.scripted = False      # a script put it there, and then it stays with its frame
 
 
 def template_default(spec, index):
@@ -300,9 +301,11 @@ class Parm(S.Strict):
         return tuple(state.keys)
 
     def menuItems(self):
+        self._node._scene._asks_the_stage(self._node, "menuItems()")
         return tuple(self._state.spec.get("menu_tokens", ()))
 
     def menuLabels(self):
+        self._node._scene._asks_the_stage(self._node, "menuLabels()")
         return tuple(self._state.spec.get("menu_labels", ()))
 
     def isDisabled(self):
@@ -315,9 +318,10 @@ class Parm(S.Strict):
         return typed is not None and typed[0] == self._node._scene.frame
 
     def setPending(self, value):
-        """What typing in the pane does to an animated setting while no key is set."""
+        """A script's value over an animation, with no key. Seen in 22.0.508: it is back when the frame is."""
         self._writable("setPending")
         self._state.typed = (self._node._scene.frame, value)
+        self._state.scripted = True
         self._node._scene._changed(self._node, f"pending {self.path()}")
 
     def isSpare(self):
@@ -630,6 +634,12 @@ class ParmTuple(S.Strict):
 
     def isTimeDependent(self):
         return any(p.isTimeDependent() for p in self)
+
+
+def type_by_hand(parm, value):
+    """For tests: what typing in the pane does to an animated setting while no key is set."""
+    parm._state.typed, parm._state.scripted = (parm._node._scene.frame, value), False
+    parm._node._scene._changed(parm._node, f"typed {parm.path()}")
 
 
 def _fit(value, omin, omax, nmin, nmax):

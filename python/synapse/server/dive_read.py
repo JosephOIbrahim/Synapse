@@ -60,6 +60,14 @@ def _spelled(text: str) -> str:
     return re.sub(r"[\s_:-]+", "", text.lower())
 
 
+def _part(said: str) -> str:
+    """"Size X", "x size" and "size in x" as one word, with the axis or the color channel last."""
+    words = [w for w in said.lower().split() if w not in ("in", "the", "axis", "channel")]
+    if len(words) > 1 and len(words[0]) == 1:
+        words = [*words[1:], words[0]]
+    return _spelled(" ".join(words))
+
+
 def settings(node: Any, said: str) -> list:
     """The settings on a node that ``said`` names, by name or by label. One entry for a vector."""
     want, exact, near = _spelled(said), [], []
@@ -76,6 +84,16 @@ def settings(node: Any, said: str) -> list:
         elif want == _spelled(label):
             near.append(group)
     if not exact and not near:
+        want = _part(said)
+        for group in _call(node, "parmTuples", default=()) or ():
+            label = _spelled(_call(_call(group, "parmTemplate"), "label", default="") or "")
+            for parm in group if want and len(group) > 1 else ():
+                last = parm.name()[-1:]
+                if "%s%s" % (label, last) == want or _spelled(parm.name()) == want:
+                    near.append(parm)
+        if near:
+            return near
+    if not exact and not near:
         for group in _call(node, "parms", default=()) or ():
             if group.name().lower() == said.lower():
                 return [group]
@@ -84,6 +102,8 @@ def settings(node: Any, said: str) -> list:
 
 def _one_parm(group: Any) -> Any:
     """A setting with one number is that number."""
+    if not hasattr(group, "parmTemplate") and not hasattr(group, "__len__"):
+        return group
     parts = list(group) if not callable(getattr(group, "eval", None)) or hasattr(group, "__len__") else [group]
     return parts[0] if len(parts) == 1 else group
 

@@ -136,11 +136,13 @@ _CHANGE = r"(?:(?:my|the|this|that) (?:change|edit|tweak)s?)"
 _TO = r"(?: (?:up|down|to -?[\d.]+|a lot|a bit))?"
 _WHYS = tuple(re.compile(says, re.I) for says in (
     r"(?:so )?why(?: (?:did|does|is|has))? nothing (?:chang(?:e|es|ed|ing)|happen(?:s|ed|ing)?|updat(?:e|es|ed|ing))(?: here)?%s?" % _AT,
-    r"why (?:did|does) nothing (?:change|happen) when i (?:change|move|set|adjust|tweak|drag|raise|lower|edit) %s(?: on %s)?" % (_SETTING, _node()),
+    r"why (?:did|does) nothing (?:change|happen|update) when i (?:change|move|set|adjust|tweak|drag|raise|lower|edit)(?:e?d)? %s(?: (?:on|of|in) %s)?" % (_SETTING, _node()),
     r"(?:i|i've|i have|we|we've)(?: just)? %s %s (?:on|of|in) %s%s,?(?: (?:and|but|yet|now))? %s(?:,? why)?" % (_TOUCHED, _SETTING, _node(), _TO, _NOTHING),
     r"(?:i|i've|i have|we|we've)(?: just)? %s %s%s,?(?: (?:and|but|yet))? %s(?:,? why)?" % (_TOUCHED, _SETTING, _TO, _NOTHING),
     r"why (?:does|is|do|are|did) (?:(?:changing|moving|setting|adjusting) )?%s (?:on|of|in) %s %s" % (_SETTING, _node(), _IDLE),
     r"why (?:doesn'?t|isn'?t|does not|didn'?t|won'?t) (?:(?:changing|moving|setting|adjusting) )?%s (?:on|of|in) %s %s" % (_SETTING, _node(), _ANY),
+    # A setting in two or three words, as the pane writes it: "Size X". It has to be on the selected node.
+    r"(?:so )?why(?: (?:did|does|is|has))? nothing (?:chang(?:e|es|ed|ing)|happen(?:s|ed|ing)?|updat(?:e|es|ed|ing)) (?:on|with|for|to|from) %s" % _SETTING,
     r"why (?:does|is|did) %s %s" % (_node(), _IDLE),
     r"why (?:doesn'?t|isn'?t|does not|didn'?t|won'?t) %s %s" % (_node(), _ANY),
     r"why (?:can'?t|don'?t|do not|cannot) (?:i|we) see (?:any(?:thing| change| difference| effect)(?: from| on| of)? |the (?:change|effect|result) (?:on|of|from) )?%s" % _node(),
@@ -156,6 +158,9 @@ _WHYS = tuple(re.compile(says, re.I) for says in (
     r"nothing (?:happens|changes|happened|changed|updates) when i (?:change|move|set|adjust|tweak|drag|raise|lower|edit|changed|moved|raised|lowered) %s (?:on|of|in) %s" % (_SETTING, _node()),
     r"is %s (?:even |actually |really )?doing anything(?: at all)?" % _node(),
     r"why (?:does|did|is) (?:changing|moving|dragging|adjusting) (?:this|the|that) (?:slider|setting|parameter|parm)(?: on %s)? %s" % (_node(), _IDLE),
+    r"why (?:does|is|did) (?:(?:changing|moving|setting|adjusting|dragging) )?%s %s" % (_SETTING, _IDLE),
+    r"why (?:doesn'?t|isn'?t|does not|didn'?t|won'?t) (?:(?:changing|moving|setting|adjusting|dragging) )?%s %s" % (_SETTING, _ANY),
+    r"%s (?:does nothing|has no effect|doesn'?t do anything|isn'?t doing anything),? why" % _SETTING,
     r"(?:(?:changing|moving|adjusting|dragging|setting) )?%s (?:on|of|in) %s %s(?:,? why)?" % (_SETTING, _node(), r"(?:does nothing|does not do anything|doesn'?t do anything|has no effect|doesn'?t change anything|changes nothing|makes no difference)"),
 ))
 
@@ -480,6 +485,9 @@ def place(got: Form, world: World) -> Found | None:
             got = Form(got.action, "", thing)
         elif not held and (world.selection or thing.lower() not in _WORDS and thing.lower() not in _KNOWN):
             return None
+    if got.action in (WHY, REACH) and got.at and not got.what and "/" not in got.at and not named(got.at, world)[0] \
+            and any(path in world.holds for path in world.selection):
+        got = replace(got, what=got.at, at="", slider=False)        # "on sizex": a setting of the selected node
     values = _values(got)
     if got.action == MODEL and not got.at and (got.what == "scene" or not world.selection):
         return Found(got.action, {**values, "node": "/"})       # there are never many: the read finds them all

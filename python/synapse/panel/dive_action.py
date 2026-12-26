@@ -24,6 +24,9 @@ RUNNING = "Still working on the last question. Press Esc in Houdini to end it."
 BUSY = "A task is still running. Wait for it to finish, or stop it, then ask again."
 STOPPING = "Stopping."
 STOPPED = "Stopped. Nothing was changed."
+MARKED_COOK = "Cooking made Houdini mark the scene as unsaved. No setting, wire or file was changed."
+MARKED = "While this was read, Houdini marked the scene as unsaved. SYNAPSE changed no setting, wire or file."
+COOK_STOPPED = "The cook was stopped at %s before it finished, so there is no answer. Nothing was changed. Ask again to cook on."
 NO_HOUDINI = "This needs an open Houdini scene."
 MOVED_UNDER = "The scene file changed while this was being read, so the answer was left out. Ask again."
 UNSHOWN = "The scene was read, but the answer could not be shown. Nothing was changed. %s: %s"
@@ -42,12 +45,16 @@ def _drive():
 
 # -- the scene, as far as a question needs it -----------------------------------------------
 
+#: No setup starts like this, so nothing is lost when the stage isn't read for it.
+_A_QUESTION = dive.re.compile(r"\s*(?:so |and |but )?(?:why|where|how come)\b", dive.re.I)
+
+
 def may_read_stage(panel, line, hou) -> bool:
     """Reading the stage for names can cook it. For one of these questions that would be a cook
     nobody said yes to, so the stage is read only when Houdini already holds it."""
     waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
     ours = waiting is not None and waiting.action in dive.ACTIONS
-    if not ours and dive.form(line) is None and not dive.SLASH.fullmatch(line or ""):
+    if not ours and dive.form(line) is None and not dive.SLASH.fullmatch(line or "") and not _A_QUESTION.match(line or ""):
         return True
     try:
         from synapse.dive import walk
@@ -331,16 +338,29 @@ def _read(panel, hou, action, values, cook):
         node, what = values.get("node", ""), values.get("what", "")
         if what.startswith("/") and action != dive.TRACE:       # a setting picked from the list
             node, what = what, ""
+        before = _unsaved(hou)
         reply = dive_read.read(hou, action.partition("_")[2], node, what, budget=budget, network=values.get("network") or _network(hou),
                                slider=bool(values.get("slider")))
+        if before is False and _unsaved(hou) and getattr(reply, "answer", None) is not None:
+            reply = replace(reply, note=" ".join(p for p in (reply.note, MARKED_COOK if cook else MARKED) if p))
+        if budget.cook_stopped:
+            return COOK_STOPPED % budget.cook_stopped, True
         return reply, budget.was_stopped
+
+
+def _unsaved(hou):
+    try:
+        return bool(hou.hipFile.hasUnsavedChanges())
+    except Exception:  # noqa: BLE001 -- not known is not the same as saved
+        logger.debug("whether the scene is saved was not read", exc_info=True)
+        return None
 
 
 def _finish(panel, action, values, line, reply, stopped, error, cook, messages) -> None:
     """On the Qt thread: the card, the next question, or the reason there is neither."""
     drive = _drive()
     if error or stopped:
-        drive.say(panel, error or STOPPED)
+        drive.say(panel, error or (reply if isinstance(reply, str) else STOPPED))
         return
     if reply.choose:
         if reply.says:
@@ -359,7 +379,9 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         return
     view = W.story(reply.kind, reply.answer, reply.stage, reply.setting_of)
     if reply.note:
-        view = replace(view, more=" ".join(p for p in (view.more, reply.note) if p))
+        # "Nothing was changed" beside an asterisk in the title bar would read as a lie.
+        foot = view.foot.replace(W.UNTOUCHED, "the scene was marked as unsaved") if MARKED in reply.note or MARKED_COOK in reply.note else view.foot
+        view = replace(view, more=" ".join(p for p in (view.more, reply.note) if p), foot=foot)
     _card(panel, view, line, messages)
 
 

@@ -289,7 +289,7 @@ def way_down(steps: List[Step], through: Dict[str, Any], target: Any) -> Tuple[L
             if node is not None and place not in known and (i + 1 == len(steps) or walk.category(node) == "Vop"):
                 known.add(place)
                 out.append(Step(place, walk.type_name(node), walk.label(node), PASSED,
-                                "What comes out of it is made inside.", via=INSIDE, locked=walk.locked(node)))
+                                "What comes out of it is made inside.", via=INSIDE, locked=walk.locked(node), placed=walk.placed(node)))
             place = place.rpartition("/")[0]
     return out, len(out) - len(steps)
 

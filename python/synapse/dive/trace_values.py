@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from . import walk
 from .walk import Meter, ask, cooked
 
 _log = logging.getLogger(__name__)
@@ -125,10 +126,10 @@ class Reader:
             geo = node.geometry(output) if output else node.geometry()
         except Exception as error:  # noqa: BLE001 -- hou.OperationFailed and its kin
             _log.debug("trace: %s gave no geometry", node.path(), exc_info=True)
-            out.state, out.why = "failed", f"it has an error: {_first_line(error)}"
+            out.state, out.why = "failed", walk.no_result(node, self.meter, error)
             return out
         if geo is None:
-            out.state, out.why = "failed", "it gives no geometry, which is what a node with an error does"
+            out.state, out.why = "failed", walk.no_result(node, self.meter)
             return out
         out.geo = geo
         out.totals = tuple(int(ask(geo, "intrinsicValue", 0, n) or 0)
@@ -230,10 +231,6 @@ class Reader:
         got = self.out(out.node, out.output, points)
         return got.values.rows if got.carries and not got.values.text else None
 
-
-def _first_line(error: Any) -> str:
-    text = ask(error, "instanceMessage") or str(error) or type(error).__name__
-    return str(text).strip().splitlines()[0][:160]
 
 
 def _enum(value: Any) -> str:

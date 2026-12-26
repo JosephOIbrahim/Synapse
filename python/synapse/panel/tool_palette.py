@@ -10,6 +10,8 @@ Picks retain their command or prompt identity. Local view commands reach the
 panel directly; other choices use its existing model and permission path.
 """
 
+import re
+
 try:
     from PySide6 import QtWidgets, QtCore
     from PySide6.QtCore import Qt, Signal
@@ -252,6 +254,17 @@ def _load_entries():
                                 e.get("order") or 0,
                                 _ctx_rank(e["context"]), e["verb"], e["title"]))
     return entries
+
+
+def _question(text):
+    """"/why sizex" typed in the prompt opens this list at its "/", so the rest arrives here. The first row is then the
+    whole question. Without it Enter sent the best match of the search, which was some other request."""
+    said = re.fullmatch(r"\s*/?(trace|why|reach)\s+(\S.*?)\s*", text, re.I)
+    if not said:
+        return None
+    line = "/%s %s" % (said.group(1).lower(), said.group(2))
+    return {"title": line, "desc": "Answered by reading the scene, with no model.", "send": line, "destructive": False,
+            "context": "", "head": "ASK"}
 
 
 class ToolPalette(QtWidgets.QWidget):
@@ -511,7 +524,8 @@ class ToolPalette(QtWidgets.QWidget):
                         or q in e["send"].lower()]
             else:
                 rows = rank_rows(q, rows)
-        self._populate(rows, grouped=not q)
+        asked = _question(text)
+        self._populate([asked, *rows] if asked else rows, grouped=not q)
 
     def _choose(self, item):
         if not self.isVisible():

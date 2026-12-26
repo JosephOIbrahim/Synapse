@@ -90,7 +90,7 @@ class _Search:
              depth: int = 0, off: bool = False) -> None:
         self.depths.append(depth)
         self.steps.append(Step(node.path(), walk.type_name(node), walk.label(node), PASSED, proof, value=value,
-                               via=via, setting=setting, locked=walk.locked(node), source=source.path(), off=off))
+                               via=via, setting=setting, locked=walk.locked(node), placed=walk.placed(node), source=source.path(), off=off))
 
     def in_order(self) -> None:
         """Nearest first, also when what isn't used now was followed after the rest."""

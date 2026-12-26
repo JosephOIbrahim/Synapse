@@ -446,9 +446,11 @@ class NodeBase(S.Strict):
 
     # -- messages and user data -----------------------------------------------------------------
     def errors(self):
+        self._scene._asks_the_stage(self, "errors()")
         return tuple(self._errors)
 
     def warnings(self):
+        self._scene._asks_the_stage(self, "warnings()")
         return tuple(self._warnings)
 
     def userData(self, name):
@@ -590,6 +592,7 @@ class OpNodeBase(NodeBase):
     def updateParmStates(self):
         """Work out what is greyed out and hidden. Nobody measured whether Houdini also marks the scene
         as changed (ASSUMPTIONS W29), so it is counted here and changes nothing."""
+        self._scene._asks_the_stage(self, "updateParmStates()")
         self.__dict__["_refreshed"] = self.__dict__.get("_refreshed", 0) + 1
         for state in self._parms.values():
             state.shown_disabled, state.shown_hidden = state.disabled, state.hidden
@@ -627,6 +630,7 @@ class OpNodeBase(NodeBase):
 
     # -- cooking --------------------------------------------------------------------------------
     def isTimeDependent(self):
+        self._scene._asks_the_stage(self, "isTimeDependent()")
         return self._scene._time_dependent(self, set())
 
     def needsToCook(self, time=None):
@@ -663,7 +667,7 @@ class OpNodeBase(NodeBase):
     def matchesCurrentDefinition(self):
         if not self._locked_asset:
             raise S.OperationFailed(f"{self.path()} is not a digital asset")
-        return self._matches
+        return self._matches and not self._unlocked
 
     def isDelayedDefinition(self):
         return self._delayed and not self._synced

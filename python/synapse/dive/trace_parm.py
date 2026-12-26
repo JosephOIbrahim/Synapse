@@ -32,7 +32,7 @@ class _Follow:
         for source in sources:
             self.step(source, REFERENCE)
         self.steps.append(Step(node.path(), walk.type_name(node), walk.label(node), did, proof, value=value, via=via,
-                               setting=path, locked=walk.locked(node)))
+                               setting=path, locked=walk.locked(node), placed=walk.placed(node)))
 
     def _read(self, parm: Any) -> Tuple[str, str, str, List[Any]]:
         """(what it does, how that is known, its value, the settings it reads)"""

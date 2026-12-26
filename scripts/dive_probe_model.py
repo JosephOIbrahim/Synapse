@@ -168,13 +168,19 @@ def regression_row(hou, kit):
 
 @check("M12-tile", "tile 4 with padding 2 fits a model fixed to 8, and tile 6 doesn't")
 def tile(hou, kit):
-    said = []
-    for size in (4, 6):
-        net = kit.geo()
-        source = kit.node(net, "volume", name="density")
-        node = kit.node(net, "ml_volumetileinference", source, modelfile=model("TILE"), volume="density", tilesize=size, padding=2, inputfields=1)
-        said.append(wrong(hou, node))
-    return said, not said[0] and bool(said[1])
+    """The first try gave the node a volume it found no primitives in, so the ways to name one are tried in turn."""
+    seen = {}
+    for name in ("", "density", "@name=density", "0"):
+        said = []
+        for size in (4, 6):
+            net = kit.geo()
+            source = kit.node(net, "volume", name="density", initialval=(1.0, 0.0, 0.0))
+            node = kit.node(net, "ml_volumetileinference", source, modelfile=model("TILE"), volume=name, tilesize=size, padding=2, inputfields=1)
+            said.append(wrong(hou, node))
+        seen[f"Volume is {name!r}"] = said
+        if not any("no primitives" in text for text in said):
+            return seen, not said[0] and bool(said[1])
+    return seen, None
 
 
 @check("M13-volume", "a type that ends in Volume, a resolution of three numbers, and a name attribute when a name is set")
@@ -215,10 +221,11 @@ def picture(hou, kit):
         node = kit.node(net, "ml_computervisioninference", kit.node(net, "constant"), modelfile=model("PICTURE"), resolution=1,
                         customresolution=(size, size))
         said[size] = wrong(hou, node)
-    # The model finds nothing in the picture, so the right size may have an error too, about what comes out.
+    # This model gives one output where the node wants five, so the right size has an error too, about what comes out.
     if said[16] and said[16] == said[8]:
         return said, None
-    return said, bool(said[8]) and not re.search("dimension|shape|expected", said[16])
+    size = "input: Mismatch between expected"
+    return said, size in said[8] and size not in said[16]
 
 
 @check("M18-outputs", "3 numbers for each of 8 points take the 24 the model gives, and 7 a point have an error")

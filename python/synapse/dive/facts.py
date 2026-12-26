@@ -52,6 +52,7 @@ class Step:
     via: str = WIRE                 # how the next step reaches this one
     setting: str = ""               # the parameter that holds it, as "/obj/a/color1/colorr", when that is shown
     locked: bool = False            # inside a locked asset: seen, not editable
+    placed: str = ""                # that asset: the node the artist put there and knows
     source: str = ""                # reach: the node this one was reached from
     off: bool = False               # reach: linked, and off or greyed out as the scene stands
 
@@ -133,6 +134,7 @@ class Budget:
     used_nodes: int = 0
     used_values: int = 0
     unread: list = field(default_factory=list)
+    cook_stopped: str = ""          # the node whose cook ended before it was done, with no error
 
 
 def as_dict(thing: Any) -> Any:

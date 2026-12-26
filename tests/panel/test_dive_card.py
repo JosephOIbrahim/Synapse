@@ -57,8 +57,8 @@ def odd():
 
 def test_the_sentences(views):
     said = {k: v.headline for k, v in views.items()}
-    assert said["color"] == "Cd on OUT comes from tint, inside hero_look, 3 levels down."
-    assert views["color"].more == "dim changes it after that."
+    assert said["color"] == "Cd on OUT comes from hero_look."
+    assert views["color"].more == "tint does it, 3 levels down inside hero_look. dim changes it after that."
     assert said["none"] == "There is no pscale on OUT."
     assert said["light"] == "Exposure on /lights/key is set by shot_fix."
     assert said["late"].startswith("key sets exposure on /lights/key to 3, but 5.5 is what counts")

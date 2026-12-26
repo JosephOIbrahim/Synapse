@@ -263,7 +263,7 @@ class ShaderTrace:
 
     def _step(self, node, did, proof, value="", setting="") -> Step:
         return Step(node.path(), walk.type_name(node), walk.label(node), did, proof, value=value, via=WIRE,
-                    setting=setting, locked=walk.locked(node))
+                    setting=setting, locked=walk.locked(node), placed=walk.placed(node))
 
 
 def _say(value: Any) -> str:

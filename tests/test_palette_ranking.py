@@ -125,14 +125,15 @@ def _refilter_of():
     a bare namespace -- the same trick tests/test_panel_finesse.py uses, so
     the wiring is provable with no Qt, no panel and no Houdini."""
     import ast
+    import re
     from pathlib import Path
 
     source = (Path(__file__).parents[1]
               / "python/synapse/panel/tool_palette.py").read_text(encoding="utf-8")
     wanted = [n for n in ast.walk(ast.parse(source))
-              if isinstance(n, ast.FunctionDef) and n.name in {"_refilter", "_visible"}]
-    assert {n.name for n in wanted} == {"_refilter", "_visible"}
-    ns = {}
+              if isinstance(n, ast.FunctionDef) and n.name in {"_refilter", "_visible", "_question"}]
+    assert {n.name for n in wanted} == {"_refilter", "_visible", "_question"}
+    ns = {"re": re}
     exec(compile(ast.Module(body=wanted, type_ignores=[]), "tool_palette.py", "exec"), ns)
     return ns
 
@@ -156,6 +157,13 @@ def test_refilter_ranks_through_the_shared_scorer():
     assert seen["grouped"] is False, "a ranked list must not draw browse heads"
     assert seen["rows"] == rank_rows("/re", rows)
     assert seen["rows"][0]["title"] == "Open the render workspace"
+
+    # "/why sizex" typed in the prompt opens this list at its "/": Enter must send the question, not a search result.
+    for typed in ("why sizex", "/why sizex", "WHY  sizex "):
+        ns["_refilter"](palette, typed)
+        assert seen["rows"][0]["send"] == "/why sizex" and seen["rows"][1:] == rank_rows(typed, rows)
+    ns["_refilter"](palette, "why")
+    assert not any(r.get("send") == "/why" for r in seen["rows"])
 
     ns["_refilter"](palette, "   ")
     assert seen["grouped"] is True, "an empty query is browsing, heads and all"

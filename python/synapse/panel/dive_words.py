@@ -13,6 +13,7 @@ from typing import Any, Optional, Tuple
 
 from synapse.dive import facts as F
 
+UNTOUCHED = "nothing was changed"
 SIGNED = "SYNAPSE · no model request"
 NOTE = "(Read from the open scene by the panel, with no model call. Later edits are not in it.)"
 MOST_ROWS = 14
@@ -219,6 +220,11 @@ def _where(path: str, target: str) -> str:
     return ", inside %s, %s down" % (into[0], count(len(into), "level"))
 
 
+def _known(step) -> str:
+    """The node the artist put there. What makes the value can be a part inside it, as in a Color."""
+    return step.placed or step.path
+
+
 def trace(answer, stage: bool = False) -> View:
     what, end = _what(answer), name(answer.target)
     prim = re.match(r"(/[\w/.-]+)[ .](?:inputs:)?(.+)", what)
@@ -239,18 +245,23 @@ def trace(answer, stage: bool = False) -> View:
         headline = "Where %s comes from can't be told in full." % said
         if first is not None:
             more = "It was followed back to %s%s." % (name(first.path), _where(first.path, answer.target))
-    elif decides.path == answer.target:
+    elif answer.target in (decides.path, decides.placed):
         headline = "%s itself %s %s." % (end, "sets" if stage or decides.did == F.CHANGED else "makes", said if prim else what)
     elif stage:
-        headline = "%s is set by %s%s." % (cap(said), name(decides.path), _where(decides.path, answer.target))
-        earlier = [name(s.path) for s in tells[:-1]]
+        headline = "%s is set by %s%s." % (cap(said), name(_known(decides)), _where(_known(decides), answer.target))
+        earlier = [n for n in (name(_known(s)) for s in tells[:-1]) if n != name(_known(decides))]
         if earlier:
             more = "%s set it first, and that no longer counts." % listed(dict.fromkeys(earlier))
     else:
-        headline = "%s comes from %s%s." % (cap(said) if prim else said, name(decides.path), _where(decides.path, answer.target))
-        later = [name(s.path) for s in steps if s.did in (F.CHANGED, F.REBUILT) and s is not decides]
+        headline = "%s comes from %s%s." % (cap(said) if prim else said, name(_known(decides)), _where(_known(decides), answer.target))
+        later = [name(_known(s)) for s in steps if s.did in (F.CHANGED, F.REBUILT) and s is not decides
+                 and _known(s) != _known(decides)]
         if later:
             more = "%s change%s it after that." % (listed(dict.fromkeys(later)), "s" if len(set(later)) == 1 else "")
+    if decides is not None and decides.placed and answer.state != F.NOT_FOUND:
+        inner = "%s does it, %s down inside %s." % (name(decides.path), count(len(_inside(decides.path, _parent(decides.placed))), "level"),
+                                                    name(decides.placed))
+        more = "%s %s" % (inner, more) if more else inner
     rows = []
     if steps:
         base = min([_depth(answer.target), *(s.depth for s in steps)])
@@ -496,7 +507,7 @@ def _foot(frame, looked: int = 0) -> str:
     parts = ["Frame %g" % frame] if frame is not None else []
     if looked:
         parts.append("%s read" % count(looked, "node"))
-    parts.append("nothing was changed")
+    parts.append(UNTOUCHED)
     return " · ".join(parts)
 
 

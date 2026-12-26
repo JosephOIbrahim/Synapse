@@ -247,7 +247,7 @@ class Scene:
         """A value typed over an animation and not keyed is gone at another frame."""
         for node in self._all_nodes():
             for state in node._parms.values():
-                state.typed = None
+                state.typed = state.typed if state.scripted else None
 
     @contextlib.contextmanager
     def read_only(self, cook=False, check=True):
@@ -296,6 +296,15 @@ class Scene:
         if self._guard is False and not self._building and not self._cooking and _COOKS.search(text) \
                 and self._needs_cook(parm.node()):
             self.violations.append(f"worked out the expression of {parm.path()}, which could cook")
+
+    def _asks_the_stage(self, node, what):
+        """Some calls make Houdini compose a LOP's stage when it doesn't hold it yet. That cooks the network and marks
+        the scene as unsaved, with nothing said (seen in a window, 22.0.508; which call does it isn't measured)."""
+        if self._building or self._cooking or node._category != "Lop" or not self._stale(node):
+            return
+        self._unsaved = True
+        if self._guard is False:
+            self.violations.append(f"{what} on {node.path()}, which is not cooked, could compose the stage")
 
     def _undo(self, what):
         if self._undo_enabled:

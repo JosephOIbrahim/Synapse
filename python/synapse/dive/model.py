@@ -628,7 +628,7 @@ class _Data:
             return
         self._geo = walk.ask(feed.node, "geometry", None, *((feed.output,) if feed.output else ()))
         if self._geo is None:
-            self.why = "%s gives no geometry, which is what a node with an error does" % feed.node.name()
+            self.why = "%s was read, but %s" % (feed.node.name(), walk.no_result(feed.node, meter))
 
     # -- geometry
 

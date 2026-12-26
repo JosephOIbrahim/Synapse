@@ -30,7 +30,7 @@ def ask(monkeypatch):
 def test_a_trace_names_the_node_and_carries_every_step(ask):
     out = ask(S.look_asset, ask="trace", node="/obj/geo1/OUT", what="Cd")
     assert out["state"] == "proven" and out["answer"]["steps"]
-    assert "Cd on OUT comes from tint" in out["text"]
+    assert "Cd on OUT comes from hero_look" in out["text"]
 
 
 def test_a_light_is_followed_on_the_stage(ask):

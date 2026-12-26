@@ -35,9 +35,6 @@ _FRIENDLY = {"cd": "primvars:displayColor", "color": "inputs:color", "temperatur
 # USD's names for what SOPs hold, for the way from a SOP Import into the geometry.
 _TO_SOP = {"points": "P", "normals": "N", "primvars:displayColor": "Cd", "primvars:st": "uv",
            "primvars:displayOpacity": "Alpha", "velocities": "v", "widths": "width"}
-# needsToCook() is True on a cooked and displayed material library, and was False once a node below it had
-# cooked (both measured, 22.0.508). So a clean node that reads it vouches for it.
-_ALWAYS_DIRTY = {"materiallibrary"}
 # What they give at this frame may be what came in at another one.
 _OTHER_TIME = {"timeshift", "cache", "retimeinstances"}
 # They put prims somewhere else on the stage, or bring in prims from other inputs or stages.
@@ -489,9 +486,9 @@ class LopTrace:
     def current(self, node: Any, asked_by_clean: bool = False) -> bool:
         if self.meter.budget.cook or walk.cooked(node):
             return True
-        if walk.type_name(node) not in _ALWAYS_DIRTY:
+        if walk.type_name(node) not in walk.ALWAYS_DIRTY:
             return False
-        return asked_by_clean or any(walk.cooked(f.node) for f in walk.readers(node))
+        return asked_by_clean or walk.held_below(node)
 
     def stage(self, node: Any, output: int) -> Any:
         """The node's stage now. Only good until another node is asked for its own."""
@@ -508,15 +505,14 @@ class LopTrace:
                 try:
                     stage = self.stage(node, output)
                     seen = look(stage, ask, self.frame) if stage is not None else \
-                        Seen("failed", "it gives no stage, which is what a node with an error does")
+                        Seen("failed", walk.no_result(node, self.meter))
                     if seen.rows is not None:
                         self.meter.values(int(seen.rows.size))
                 except walk.OverBudget:
                     raise
                 except Exception as error:  # noqa: BLE001 -- hou and pxr errors alike
                     _log.debug("trace: %s could not be read", node.path(), exc_info=True)
-                    said = str(error).strip().splitlines() or [type(error).__name__]
-                    seen = Seen("failed", f"it has an error: {said[0][:160]}")
+                    seen = Seen("failed", walk.no_result(node, self.meter, error))
                 self._seen[key] = seen
         return self._seen[key]
 
@@ -551,7 +547,7 @@ class LopTrace:
     def _add(self, trail, node, here: Optional[Seen], did, proof, via, before="", setting="", front=False) -> Step:
         step = Step(path=node.path(), type=walk.type_name(node), label=walk.label(node), did=did, proof=proof,
                     value=here.text if here else "", before=before, via=via, setting=setting,
-                    locked=walk.locked(node))
+                    locked=walk.locked(node), placed=walk.placed(node))
         trail.steps.append(step)
         if not trail.setter and (did in (CREATED, CHANGED, OPAQUE) or front):
             trail.setter = step.path
@@ -805,7 +801,7 @@ class LopTrace:
             fresh = [o for o in now if o not in was] or [now[0]]
             trail.loses.append(Step(node.path(), walk.type_name(node), walk.label(node), CREATED,
                                     "It writes this value too, and another one wins over it.", value=fresh[0].text,
-                                    setting="", locked=walk.locked(node)))
+                                    setting="", locked=walk.locked(node), placed=walk.placed(node)))
         elif walk.type_name(node) in ("pythonscript", "attribwrangle") and ask.kind in (ATTR, MATERIAL) \
                 and not walk.bypassed(node) and self._may_target(node, ask) and not self._elsewhere(node, now, was):
             trail.whole = False

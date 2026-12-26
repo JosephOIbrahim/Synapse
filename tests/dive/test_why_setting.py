@@ -1,7 +1,7 @@
 """Reasons on the setting itself, and settings that other nodes read."""
 import pytest
 from stand_in import _strict
-from stand_in.parms import Keyframe, Parm
+from stand_in.parms import Keyframe, Parm, type_by_hand
 from synapse.dive import facts
 from why_help import ask_why, cleared, names, said_as, state
 
@@ -83,7 +83,7 @@ def test_a_value_typed_over_keys_is_the_value_now_and_no_reason_yet(scene, tint)
     """Houdini uses it until the frame changes, so "it isn't used" would be wrong on this frame."""
     key(scene, tint.parm("colorr"), 0, 9)
     with scene.building():
-        tint.parm("colorr").setPending(.4)
+        type_by_hand(tint.parm("colorr"), .4)
     scene.cook_all()
     a = ask_why(scene, RED)
     said = next(c for c in a.checks if c.name == "driven")

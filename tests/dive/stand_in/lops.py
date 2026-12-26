@@ -365,5 +365,6 @@ class LopNode(N.OpNodeBase):
         return self._scene._shared(layers)[-1]
 
     def lastModifiedPrims(self):
+        self._scene._asks_the_stage(self, "lastModifiedPrims()")
         self._scene._pull(self)
         return tuple(self.__dict__.get("_modified", ()))

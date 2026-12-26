@@ -843,11 +843,13 @@ def disabled_unused(hou, kit):
     return greyed_out(hou, kit, GREYED_NODES, make, lambda node: everything(cooked(node).geometry()), 25.0)
 
 
-@check("W32-greyed-elsewhere", "changing a greyed out setting of a LOP changes nothing on the stage")
+@check("W32-greyed-elsewhere", "some greyed out settings of a LOP still change what is on the stage")
 def greyed_elsewhere(hou, kit):
-    return greyed_out(hou, kit, ("light", "distantlight::2.0", "domelight::3.0", "camera", "karmarendersettings", "xform", "cube", "sphere"),
-                      lambda kind: kit.lop(kind, light(kit, 1.0, path="/lights/other")),
-                      lambda node: cooked(node).stage().Flatten().ExportToString(), 20.0)
+    seen, _none = greyed_out(
+        hou, kit, ("light", "distantlight::2.0", "domelight::3.0", "camera", "karmarendersettings", "xform", "cube", "sphere"),
+        lambda kind: kit.lop(kind, light(kit, 1.0, path="/lights/other")),
+        lambda node: cooked(node).stage().Flatten().ExportToString(), 20.0)
+    return seen, bool(seen["that changed the result"]) if seen["greyed out settings changed"] else None
 
 
 @check("W04-conditionals", "parmTemplate().conditionals() has a DisableWhen key naming parameters")
@@ -948,7 +950,8 @@ def take_parms(hou, kit):
 
 
 @check("W09-key-dropped",
-       "a value typed on an animated parameter without a key is gone after a frame change; parm.set() sets a key")
+       "a value that a script puts over keys with setPending() is there again when the frame is; parm.set() adds a key "
+       "or keeps the value the same way (typing by hand can only be looked at in a window)")
 def key_dropped(hou, kit):
     box = kit.node(kit.geo(), "box")
     parm = box.parm("sizex")
@@ -971,8 +974,8 @@ def key_dropped(hou, kit):
         seen["frames with a key"] = [k.frame() for k in parm.keyframes()]
     finally:
         hou.setFrame(before)
-    return seen, seen["typed"] == 7.0 and seen["keys then"] == 2 and seen["after leaving the frame and back"] != 7.0 \
-        and seen["keys after parm.set() by a script"] == 3
+    return seen, seen["typed"] == 7.0 and seen["keys then"] == 2 and seen["on the next frame"] != 7.0 \
+        and seen["after leaving the frame and back"] == 7.0
 
 
 @check("W10-empty-group", "a group pattern that matches nothing changes nothing")
@@ -1065,7 +1068,7 @@ def poly_count(hou, kit):
     return seen, False if not good else (True if len(others) == 2 else None)
 
 
-@check("W17-definition", "matchesCurrentDefinition() is False only for an unlocked asset that was changed")
+@check("W17-definition", "matchesCurrentDefinition() is False for every unlocked asset, changed or not, and True for a locked one")
 def definition(hou, kit):
     subnet = kit.node(kit.geo(), "subnet")
     subnet.createNode("box", "dp_box")
@@ -1081,8 +1084,7 @@ def definition(hou, kit):
         seen["unlocked, not changed"] = asset.matchesCurrentDefinition()
         asset.node("dp_box").parm("sizex").set(3.0)
         seen["unlocked and changed"] = asset.matchesCurrentDefinition()
-        return seen, seen["fresh"] and seen["unlocked, not changed"] \
-            and not seen["unlocked and changed"]
+        return seen, seen["fresh"] and not seen["unlocked, not changed"] and not seen["unlocked and changed"]
     finally:
         kit.clean()
         try:
@@ -1531,8 +1533,8 @@ def hou_file_points(kit, net, path):
     return cooked(kit.node(net, "file", filemode="read", file=path)).geometry().points()
 
 
-@check("T24-shader-places", "a shader inside a subnet of a Material Library is written below the subnet, or with "
-       "the subnet's name in front of its own")
+@check("T24-shader-places", "a shader inside a subnet of a Material Library is written under its own name in its "
+       "material, and the subnet's name is nowhere")
 @careful
 def shader_places(hou, kit):
     library = kit.lop("materiallibrary")
@@ -1546,7 +1548,8 @@ def shader_places(hou, kit):
         library.parm("fillmaterials").pressButton()
     paths = [str(p.GetPath()) for p in cooked(library).stage().TraverseAll()]
     seen = {"on the stage": paths}
-    return seen, any(p.endswith(("holder/look", "holder_look")) for p in paths) if len(paths) > 1 else None
+    return seen, any(p.endswith("/look/look") for p in paths) and not any("holder" in p for p in paths) \
+        if len(paths) > 1 else None
 
 
 @check("T25-connector-settings", "a Subnet Connector says its kind and its name in connectorkind and parmname; "
@@ -1785,6 +1788,65 @@ def states_asked(hou, kit):
     seen["note"] = "a Houdini without a window may say unsaved changes at all times; then only undo and cooks are judged"
     quiet = not seen["undo steps added"] and not seen["cooks of the node"]
     return seen, False if not quiet or (not marked and seen["marked as changed"][1]) else None if marked else True
+
+
+#: What walk.ask doesn't ask of a LOP that isn't cooked.
+ABOUT_A_STAGE = ("updateParmStates", "lastModifiedPrims", "isTimeDependent", "errors", "warnings", "needsToCook", "cookCount",
+                 "outputs", "parms", "isDisplayFlagSet")
+
+
+@check("W33-stage-asked", "a whole \"why did nothing change\" on a box cooks nothing in a /stage that was never cooked")
+def stage_asked(hou, kit):
+    """Which question makes Houdini compose a stage it doesn't hold. Each one gets nodes that never cooked."""
+    from synapse.dive import walk, why  # noqa: PLC0415
+
+    def fresh():
+        first = light(kit, 1.0)
+        last = kit.lop("karmarendersettings", first)
+        last.setDisplayFlag(True)
+        return first, last
+
+    def cooks(nodes):
+        return sum(n.cookCount() for n in nodes)
+
+    seen, composing = {}, []
+    for method in ABOUT_A_STAGE:
+        nodes = fresh()
+        before = cooks(nodes)
+        try:
+            getattr(nodes[1], method)()
+        except Exception as error:  # noqa: BLE001
+            seen[method] = f"error: {error}"[:120]
+        if cooks(nodes) != before:
+            composing.append(method + "()")
+    for method in ("menuItems", "menuLabels", "isDisabled", "isAtDefault", "rawValue"):
+        nodes = fresh()
+        before = cooks(nodes)
+        for parm in nodes[1].parms():
+            try:
+                getattr(parm, method)()
+            except Exception:  # noqa: BLE001 -- not a menu
+                pass
+        if cooks(nodes) != before:
+            composing.append(f"parm.{method}()")
+    seen["cook an uncooked stage"] = composing
+    nodes, box = fresh(), cooked(kit.node(kit.geo(), "box"))
+    asked, plain, before = [], walk.ask, cooks(nodes)
+
+    def watched(thing, method, default=None, *args):
+        was = cooks(nodes)
+        answer = plain(thing, method, default, *args)
+        if cooks(nodes) != was:
+            asked.append(method)
+        return answer
+    walk.ask = watched
+    try:
+        why.why(box.path(), hou=hou)
+        why.why(box.parm("sizex").path(), hou=hou)
+    finally:
+        walk.ask = plain
+    seen["cooks in /stage by the question"], seen["what it asked then"] = cooks(nodes) - before, asked
+    return seen, cooks(nodes) == before
 
 
 @check("W30-asked-again", "on a node that is up to date, an expression that asks another node cooks nothing")

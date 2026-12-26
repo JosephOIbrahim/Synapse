@@ -73,6 +73,7 @@ class _Question:
         self.starts: List[str] = []     # where the change goes into the ways
         self.at: Any = None             # the node whose place in the network is looked at: ``node``, or what reads it
         self.users: List[User] = []     # what reads a control, on the way to this output
+        self.last: Any = None           # a lead that rests on which setting was changed: told after every other
         self.alone = ""                 # why a control's change can't be followed anywhere
 
     # -- the question -------------------------------------------------------------------------------
@@ -442,8 +443,9 @@ class _Question:
                              f"key.{now}", path, "The keyframes were read.")
         proof, fix = f"It has {len(frames)} keys, none on this frame.", f"Set a key on frame {frame:g}, or go to one of its keys."
         if ask(parm, "isPending", False):       # Houdini's own word for a value typed over the animation and not keyed
-            return lead("driven", f"{path} is animated and holds a value that has no key.{now} Without a key on frame "
-                        f"{frame:g} it is gone when the frame changes, so a render or a playback doesn't have it.", path,
+            return lead("driven", f"{path} is animated and holds a value that has no key.{now} Typed by hand, it is gone "
+                        "when the frame changes, so a render or a playback doesn't have it. One that a script put there can "
+                        "stay on this frame.", path,
                         f"Houdini calls the value pending. {proof}", f"Set a key on frame {frame:g} to keep it.")
         return found("driven", f"{path} is animated and has no key on frame {frame:g}, so its value comes from the keys "
                      f"around it. A value typed without setting a key is gone when the frame changes.{now}", path, proof, fix,
@@ -476,18 +478,44 @@ class _Question:
             made = ruled_out(c.name, f"{c.says} {sure}, {free}.", c.path, c.proof) if v.open_way else \
                 lead(c.name, f"{c.says} {sure}, {free}.", c.path, c.proof, c.fix)
             reasons.add(made)
-        for hops in reader.ways.into.values():
-            for hop in hops:
-                if hop.state == UNSURE and hop.check is not None and (hop.up in v.way or hop.down in v.way):
-                    reasons.add(hop.check)
+        # Only what the change itself goes through counts. A setting that feeds a node on the way and doesn't
+        # listen to the change has nothing to do with it (seen in a window: a denoiser's led the answer).
+        touched = reader.ways.down_from(self.starts, (OPEN, UNSURE))
+        alive = reader.ways.up_from(_SEEN, (OPEN, UNSURE))
+        on = set(zip(v.way, v.way[1:]))
+        doubts = [h for hops in reader.ways.into.values() for h in hops if h.state == UNSURE and h.check is not None
+                  and h.up in touched and h.down in alive]
+        for hop in sorted(doubts, key=lambda h: (h.up, h.down) not in on):
+            c = hop.check
+            if v.open_way and (hop.up, hop.down) not in on:
+                c = ruled_out(c.name, f"{c.says} It isn't what stops the change: there is another way, "
+                              f"{' > '.join(self._shown(v.way))}.", c.path, c.proof)
+            reasons.add(c)
         self._connection(v, reader, seen)
         for name in _READ + ("disabled",):
             if reader.ways.cut_short:
                 reasons.default(name, not_checked(name, f"Reading stopped early: {reader.ways.cut_short}."))
+        if not self.parms and not v.stops:
+            self._cannot_hold()
         for name in ("locked", "driven", "disabled", "take"):
             if not self.parms:
                 reasons.default(name, not_checked(name, "Name the setting you changed to have it checked.",
                                                   self.node.path()))
+
+    def _cannot_hold(self) -> None:
+        """For a whole node: its settings on which a typed value doesn't stay. Which one was changed isn't known."""
+        held = []
+        for parm in self.meter.each(ask(self.node, "parms", ()) or ()):
+            if (ask(parm, "keyframes", ()) or ()) and not ask(parm, "isAtDefault", False):
+                check = self._driven(parm)
+                if check is not None and (check.state == FOUND or isinstance(check, Lead)):
+                    held.append((parm, check))
+        if not held:
+            return
+        first, check = held[0]
+        rest = f" The same goes for {_listed([p.path() for p, _c in held[1:]])}." if len(held) > 1 else ""
+        self.last = lead("driven", f"If {first.path()} is what you changed: {check.says}{rest}", check.path, check.proof, check.fix)
+        self.reasons.add(self.last)
 
     def _connection(self, v: Verdict, reader: Reader, seen: why_output.Seen) -> None:
         path, reasons = self.at.path(), self.reasons
@@ -866,8 +894,9 @@ class _Question:
                               "before it. A render still sees it.")
         for path, node in reader.nodes.items():
             if ask(ask(node, "type"), "definition") is not None and \
-                    ask(node, "matchesCurrentDefinition") is False:
-                self.notes.append(f"{path} is an unlocked asset that no longer matches its definition.")
+                    ask(node, "matchesCurrentDefinition") is False and ask(node, "isLockedHDA") is False:
+                self.notes.append(f"{path} is an unlocked asset. What was changed inside it is only in this scene, and a "
+                                  "change to the asset itself doesn't arrive here.")
 
     def _errors(self, reader: Reader) -> None:
         """Houdini's own message on a node of the way that failed. Such a node goes on saying that it needs
@@ -912,7 +941,7 @@ class _Question:
                 and (c.path == place or c.path.rpartition("/")[0] == place)]
         if ends:
             way = way[:min(ends) + 1]
-        leads = [c for c in checks if isinstance(c, Lead)]
+        leads = sorted((c for c in checks if isinstance(c, Lead)), key=lambda c: c is self.last)
         if state != PROVEN and leads:
             self.notes.append(MAY_BE + leads[0].says)
         elif state == UNKNOWN and v.open_way:

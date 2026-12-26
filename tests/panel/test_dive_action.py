@@ -51,7 +51,8 @@ def test_the_answer_is_a_card_and_the_model_can_read_it(panel, monkeypatch):
     before = s.fingerprint()
     assert panel._send("where does Cd come from on OUT?") is True
     card = cards(panel)[-1]
-    assert card.view.headline == "Cd on OUT comes from tint, inside hero_look, 3 levels down."
+    assert card.view.headline == "Cd on OUT comes from hero_look."
+    assert card.view.more.startswith("tint does it, 3 levels down inside hero_look.")
     ask, answer = panel._messages[-2:]
     assert ask == {"role": "user", "content": "where does Cd come from on OUT?"}
     assert "/obj/geo1/hero_look/shade/paint/tint" in answer["content"] and "no model call" in answer["content"]
@@ -61,7 +62,7 @@ def test_the_answer_is_a_card_and_the_model_can_read_it(panel, monkeypatch):
 def test_this_is_the_selected_node(panel, monkeypatch):
     open_scene(monkeypatch, S.look_asset, ["/obj/geo1/dim"])
     panel._send("where does this color come from")
-    assert cards(panel)[-1].view.headline.startswith("color on dim comes from tint")
+    assert cards(panel)[-1].view.headline.startswith("color on dim comes from hero_look")
 
 
 def test_nothing_selected_asks_and_offers_what_is_on_screen(panel, monkeypatch):
@@ -114,7 +115,7 @@ def test_a_cook_is_asked_for_once_and_then_done(panel, monkeypatch):
     assert not cards(panel) and "would have to cook" in panel.asked[-1] and "/obj/geo1/" in panel.asked[-1]
     assert cooks() == before
     panel._send("yes")
-    assert "comes from tint" in cards(panel)[-1].view.headline
+    assert "comes from hero_look" in cards(panel)[-1].view.headline
     assert panel._messages[-2]["content"] == "where does Cd come from on OUT"
 
 
@@ -128,7 +129,7 @@ def test_no_cook_without_a_yes(panel, monkeypatch):
 
 
 @pytest.mark.parametrize("line, start", [
-    ("/trace Cd on OUT", "Cd on OUT comes from tint"), ("/reach body", "body reaches"), ("/why dim", "None of the reasons")])
+    ("/trace Cd on OUT", "Cd on OUT comes from hero_look"), ("/reach body", "body reaches"), ("/why dim", "None of the reasons")])
 def test_the_slash_commands(panel, monkeypatch, line, start):
     open_scene(monkeypatch, S.look_asset)
     assert panel._send(line) is True
@@ -140,7 +141,7 @@ def test_slash_trace_alone_asks_what(panel, monkeypatch):
     panel._send("/trace")
     assert "What should be followed?" in panel.asked[-1]
     panel._send("Cd")
-    assert "comes from tint" in cards(panel)[-1].view.headline
+    assert "comes from hero_look" in cards(panel)[-1].view.headline
 
 
 def test_a_read_says_esc_and_a_learning_run_says_stop():
@@ -154,7 +155,7 @@ def test_where_does_this_come_from_asks_for_the_value_and_goes_on(panel, monkeyp
     panel._send("where does this come from")
     assert "What should be followed?" in panel.asked[-1]
     panel._send("Cd")
-    assert "comes from tint" in cards(panel)[-1].view.headline
+    assert "comes from hero_look" in cards(panel)[-1].view.headline
 
 
 def test_stop_ends_a_read(panel, monkeypatch):

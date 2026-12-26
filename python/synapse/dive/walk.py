@@ -71,6 +71,10 @@ class OverBudget(Exception):
     """The question reached its limit. What was found up to here still holds."""
 
 
+class CookStopped(OverBudget):
+    """A cook the artist said yes to didn't finish, and Houdini names no error: Esc ends one like that."""
+
+
 class Meter:
     """One question's clock and counters, on top of a facts.Budget. ``refreshed``: the nodes whose greyed out
     settings were brought up to date, once for the whole question."""
@@ -132,12 +136,35 @@ def _hou(hou=None):
     return real
 
 
+# needsToCook() is True on a cooked and displayed material library, and was False once a node below it had
+# cooked (both measured, 22.0.508). So a clean node that reads it vouches for it.
+ALWAYS_DIRTY = frozenset(("materiallibrary",))
+
+#: What a LOP can only tell about its stage, or by running a menu's or a rule's script, which may ask for the stage.
+_FROM_THE_STAGE = frozenset(("updateParmStates", "lastModifiedPrims", "menuItems", "menuLabels", "isTimeDependent", "errors",
+                             "warnings"))
+
+
+def _composes(thing: Any) -> bool:
+    """Whether asking this could make Houdini compose a stage it doesn't hold yet. That cooks the network and marks
+    the scene as unsaved (seen in a window, 22.0.508)."""
+    node = thing if hasattr(thing, "needsToCook") else ask(thing, "node")
+    return node is not None and category(node) == "Lop" and not cooked(node) and not held_below(node)
+
+
+def held_below(node: Any) -> bool:
+    """A Material Library can say that it needs to cook when it doesn't (measured, 22.0.508). It gives what it holds
+    when a node right below it is up to date."""
+    return type_name(node) in ALWAYS_DIRTY and any(cooked(f.node) for f in readers(node))
+
+
 def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
     """``thing.method(*args)``, or ``default`` when it has no such method or Houdini refuses. A setting's
     value is only asked for when working it out can't cook anything: see ``readable``. Where ``default``
     could be taken for a value, pass None and say it wasn't read."""
     fn = getattr(thing, method, None)
-    if not callable(fn) or method.startswith("eval") and not readable(thing):
+    if not callable(fn) or method.startswith("eval") and not readable(thing) or \
+            method in _FROM_THE_STAGE and _composes(thing):
         return default
     try:
         return fn(*args)
@@ -451,6 +478,15 @@ def locked(node: Any) -> bool:
         not ask(node, "isEditableInsideLockedHDA", False)
 
 
+def placed(node: Any) -> str:
+    """The node an artist put there, when ``node`` is a part inside a locked asset: a Color is one, and what makes
+    the color sits in it. "" for a node that isn't inside one."""
+    at = node
+    while at is not None and locked(at):
+        at = ask(at, "parent")
+    return at.path() if at is not None and not same(at, node) else ""
+
+
 def result(node: Any, output: int = 0, hou=None) -> Result:
     """The node inside ``node`` that makes output ``output``: the Output node with that number,
     or without Output nodes the one with the display flag. For an object, the display flag."""
@@ -633,6 +669,19 @@ def failure(node: Any) -> str:
     return next((" ".join(str(e).split())[:240] for e in ask(node, "errors", ()) or () if str(e).strip()), "")
 
 
+def no_result(node: Any, meter: Meter, error: Any = None) -> str:
+    """Why a node that was read gave nothing. Raises CookStopped when Esc is what ended the cook."""
+    said = failure(node)
+    ended = type(error).__name__ == "OperationInterrupted" or re.search(r"\b(?:interrupted|cancell?ed)\b", f"{said} {error or ''}", re.I)
+    if meter.budget.cook and (ended or not said and error is None):
+        meter.budget.cook_stopped = node.path()
+        raise CookStopped(f"the cook of {node.path()} was stopped before it finished")
+    if said or error is not None:
+        lines = said or next(iter(str(error).strip().splitlines()), "") or type(error).__name__
+        return f"it has an error: {lines[:160]}"
+    return "it gives nothing, and Houdini names no error on it. A cook that was stopped with Esc leaves a node like that"
+
+
 def token(parm: Any) -> str:
     """A menu's choice by its name. Some menus are kept as whole numbers, as Class on a Color node, and
     those read as "2" (measured, 22.0.508); the menu itself says which name that is."""
@@ -761,7 +810,8 @@ def refresh(node: Any, done: set) -> bool:
     because a rule may look at a setting with an expression."""
     path = node.path()
     if path not in done:
-        if not cooked(node) and not all(works_alone(p) for p in ask(node, "parms", ()) or ()):
+        if not cooked(node) and (category(node) == "Lop" or
+                                 not all(works_alone(p) for p in ask(node, "parms", ()) or ())):
             return False
         ask(node, "updateParmStates")
         done.add(path)
