@@ -4690,8 +4690,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 except (RuntimeError, AttributeError, TypeError) as exc:
                     logger.debug("restored history not drawn: %s", exc)
                 self._chat.append_system_message(
-                    "Restored the conversation before this one (%d messages). New replies "
-                    "continue from it." % len(restored)
+                    "Restored %d messages of the conversation before this one. New replies "
+                    "continue from them." % len(restored)
                     + (" The conversation you were in is parked: 'Restore last "
                        "session' brings it back." if swapped else ""))
             elif had_parked:
