@@ -63,7 +63,7 @@ Verified connections come from the final wires. If a later cook changes a wire, 
 
 **SYNAPSE reads the scene before it builds. If anything is missing or ambiguous, the answer is UNKNOWN and nothing is built.**
 
-Some requests have a recipe that was built and checked on Houdini 22.0.400. Scatter Instances on an imported Gaussian-splat world is one. It finds the camera, the world, the world's collider and the place in the chain where the new nodes go, and it tells you where it read each one.
+Three Solaris recipes were built and checked on Houdini 22.0.400: Scatter Instances, a Karma blocker light filter and render passes. No recheck on 22.0.508 or 22.0.429 is on record. Scatter Instances on an imported Gaussian-splat world reads the scene. It finds the camera, the world, the world's collider and the place in the chain where the new nodes go, and it tells you where it read each one.
 
 **Try** in plain words:
 

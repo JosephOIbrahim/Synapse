@@ -307,7 +307,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 | Page | What it holds |
 |:---|:---|
-| **[Current limits](docs/status.md)** | What works and what needs checking (reviewed for v5.99.0) |
+| **[Current limits](docs/status.md)** | What works, what was tested and what wasn't |
 | **[Latest release notes](docs/releases/v5.109.0.md)** | Every change and limit in this version |
 | **[Versions and tags](TAGS.md)** | Which build is which |
 | **[SideFX help library](docs/studio/SIDEFX_LIBRARY.md)** | Connect Houdini's own help |

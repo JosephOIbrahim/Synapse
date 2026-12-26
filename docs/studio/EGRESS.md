@@ -9,9 +9,10 @@ until this document is updated.
 
 ## Remote endpoints
 
-Four default remote hosts exist in first-party code; owned SDK clients also
+The model lanes have four default remote hosts; owned SDK clients also
 honor an explicit `ANTHROPIC_BASE_URL` when created, and permission is checked
-against that effective destination:
+against that effective destination. World Labs and the SideFX documentation
+downloader reach hosts of their own, listed after them:
 
 - `api.anthropic.com:443` (TLS, `POST /v1/messages`) — the Claude lanes.
 - `generativelanguage.googleapis.com:443` (TLS, `POST …:streamGenerateContent`)
@@ -28,6 +29,16 @@ against that effective destination:
 - `api.typesafe.ai:443` (TLS, `POST /v1/systemone`) — optional JEV routing
   measurements. Off by default; requires a separate exact TypeSafe project
   permission. It does not replace the selected generation model.
+- `api.atlas.worldlabs.ai:443` (TLS, `GET /api/v2/operations…` and
+  `POST /api/v2/assets/{id}:createReadUrl`) — **World Labs** import, only when the
+  artist uses the World Labs window. SYNAPSE reads finished Atlas operations and
+  starts no task (`worldlabs/client.py`). The key goes in the `WLT-Api-Key`
+  header: typed, from `WLT_API_KEY`, or the key `worldlabs auth login` saved.
+  The splat file is then downloaded from the signed HTTPS address Atlas returns,
+  without the key. That host is not fixed in the code. Local only stops both.
+- `www.sidefx.com:443` (TLS, `GET /docs/houdini/…`) — the SideFX documentation
+  downloader (`rag/ingest/sidefx_download.py`), run by hand through
+  `scripts/update_sidefx_library.py`. It sends page requests, no project content.
 
 Two further panel engines carry **no fixed first-party endpoint**:
 
@@ -126,6 +137,36 @@ Call sites:
 No telemetry, analytics, crash-reporting, or update-check endpoint exists
 anywhere in the codebase.
 
+| World Labs import | `panel/worldlabs_dialog.py` → `worldlabs/client.py` | stdlib `urllib`, TLS |
+| SideFX documentation download | `scripts/update_sidefx_library.py` → `rag/ingest/sidefx_download.py` | stdlib `urllib`, TLS |
+
+## Every outside address written in the code
+
+`tests/test_m3_egress_docs.py` reads the first-party code, takes every web
+address and host name written in it, and fails if one is missing from this page.
+It does not read `tests/`, `harness/`, `attic/`, `spikes/`, vendored code or
+documents other than the help page. It skips this machine's own addresses
+(`localhost`, loopback) and addresses filled in while running. It can't see a
+host that comes only from a setting, or one that another program such as `pip`
+chooses.
+
+| Address | What it is in the code | Is anything sent there? |
+|---|---|---|
+| `api.anthropic.com` | Claude models | Yes, see above |
+| `generativelanguage.googleapis.com` | Gemini models | Yes, see above |
+| `integrate.api.nvidia.com` | Nemotron models | Yes, see above |
+| `api.typesafe.ai` | JEV routing measurement | Yes, if turned on |
+| `api.atlas.worldlabs.ai` | World Labs import | Yes, see above |
+| `www.sidefx.com`, `sidefx.com` | Documentation downloader; links under either name are accepted and fetched from `www.sidefx.com` | Yes, page requests, when run by hand |
+| `huggingface.co` | `scripts/download_embedder_model.py` downloads a search model | Yes, a file download, when run by hand |
+| `github.com` | Links on the help page; the pinned Moneta package in `pyproject.toml`; the SideFX Labs clone in `synapse_labs_extraction_kit/`; a printed link in a maintainer script | Only when a link is opened, a package is installed or the clone is run |
+| `platform.claude.com`, `ai.google.dev` | Where the model price and size notes came from (`panel/providers/model_facts.py`) | No |
+| `www.w3.org` | The SVG name space in `design/generate_icons.py` | No |
+| `your-service` | Example text in the Custom connection box | No |
+
+Also outside, with no address written in the code: `retina/setup_venv.py` runs
+`pip install`, which fetches from the package index pip is set up to use.
+
 ## Payload classes per lane
 
 | Lane | What is sent, per turn |
@@ -136,6 +177,8 @@ anywhere in the codebase.
 | **Routing tiers 2/3** (`router`) | The user query + tier-1 RAG knowledge + up to 3 project-memory search results embedded in the user message. |
 | **Capability probe** (`providers/probe.py`) | Nothing. Every call is a `GET` with an empty body; only the auth header transits. |
 | **Connection/catalog details** (`providers/metadata_probes.py`) | Empty GET body or only the selected model name for Ollama `/api/show`; credentials in headers. |
+| **World Labs** | Operation and asset identifiers, the task name and page size, and the Atlas key in its header. No scene data. |
+| **SideFX download** | Requests for documentation pages. |
 | **CLI agent/planner** | The goal, conversation and tool outputs supplied to that agent or planning operation. The same saved project permission is required. |
 
 ## What NEVER leaves
@@ -156,6 +199,8 @@ anywhere in the codebase.
 - The **Custom engine key** (optional; the env var *named* in the Configure…
   dialog) — leaves only as the `Authorization: Bearer` auth header to the
   user-configured base URL, never inside payloads.
+- The **World Labs (Atlas) key** — sent only as the `WLT-Api-Key` header to
+  `api.atlas.worldlabs.ai`, not to the download address.
 - The **TYPESAFE_API_KEY** — leaves only as the `Authorization: Bearer`
   header to the fixed `api.typesafe.ai` endpoint, never inside the routing
   payload or local JEV receipt.
@@ -265,12 +310,14 @@ anywhere in the codebase.
 
 When Claude Code or Claude Desktop is the MCP client, tool results
 transit the **client's** LLM provider under the client's account. SYNAPSE
-cannot bound that lane. Mitigations: deployment modes and the `viewer`
-role (see DEPLOYMENT.md).
+cannot bound that lane. Mitigations: in a studio deploy mode the role check
+treats an outside client as `viewer`, which limits what it can do but not where
+its reads go (see DEPLOYMENT.md).
 
 ## Open items
 
 - C19's redaction/opt-out hook (a `build_system_prompt` hook + per-tool-
   result filter before serialization) is **not implemented** — this
   document records the posture; gating code is separate work.
-- SEC-1/RBAC is the gate before any non-local deploy mode (D4).
+- Per-artist roles are not shipped. The studio modes' role check is described in
+  DEPLOYMENT.md "Roles".

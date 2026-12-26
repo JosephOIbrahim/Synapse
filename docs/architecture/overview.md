@@ -142,7 +142,7 @@ These handlers do not inherit the panel worker's restrictions or the worker tool
 
 **The in-Houdini `/synapse` endpoint runs no role check.** Role permissions live in `python/synapse/server/rbac.py`, and only one server applies them: the Python WebSocket server in `python/synapse/server/websocket.py`.
 
-SYNAPSE starts that server only when Houdini's `hwebserver` module cannot be imported, and it starts it without a deployment configuration. Without one, the server runs in local mode, creates no user sessions and checks no roles. A role check needs a caller that builds that server with a studio deployment configuration, and a client with a user session.
+SYNAPSE starts that server only when Houdini's `hwebserver` module cannot be imported, and it starts it without a deployment configuration. Without one, the server creates no user sessions. It checks no roles while `SYNAPSE_DEPLOY_MODE` is `local` or unset. With any other value, every client of it is judged as `viewer`.
 
 **Undo grouping on this path is per handler.** Some handlers wrap their edits in one undo group, such as node creation in `python/synapse/server/handlers_node.py`; not every handler has been checked for it. Grouping is not rollback.
 
@@ -205,7 +205,7 @@ Source: [panel tool executor](../../python/synapse/panel/tool_executor.py).
 | Optional `proposal` worker | Allows reads, knowledge tools and declared proposals; blocks direct mutation and graph instantiation. Default remains `standard`. |
 | Worker tool ceiling | `SYNAPSE_WORKER_TOOL_ALLOWLIST`, since 5.101.1. A tool not on a set list is refused in every worker mode; a listed tool still gets its mode's decision. Panel worker only. [Worker tool ceiling](#worker-tool-ceiling). |
 | Production bridge | Uses nonblocking auto-approval at its admission layer. No interactive approval card is attached. |
-| Direct WebSocket handlers | Their own authentication, when a key is set, and their own handler rules. The in-Houdini endpoint checks no roles ([above](#configured-stdio-and-websocket-clients)). They do not inherit panel policy or the worker tool ceiling. |
+| Direct WebSocket handlers | Their own authentication, when a key is set, and their own handler rules. The in-Houdini endpoint checks a role only in a studio deploy mode, where every client of it is judged as `viewer` ([Security](../../SECURITY.md)). They do not inherit panel policy or the worker tool ceiling. |
 | Undo grouping | Groups supported scene edits. It does not reverse file/network effects or guarantee exception rollback. |
 | Turn budget | Ends a panel turn after 25 tool rounds, 600 seconds (`SYNAPSE_TURN_BUDGET_S`) or 3,000,000 input tokens (`SYNAPSE_TURN_BUDGET_TOKENS`). The last round runs no tool and the reply names the limit. |
 
