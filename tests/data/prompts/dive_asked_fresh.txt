@@ -1,0 +1,41 @@
+# Written after the reader. 30 of these 40 were caught before it was changed for them. action | line | node, ? or *
+trace | which node is setting Cd on hero_look? | /obj/geo1/hero_look
+trace | what node is responsible for Cd on hero_look | /obj/geo1/hero_look
+trace | where's the exposure on key coming from | /stage/key
+trace | where does pscale on scatter1 come from? | /obj/geo1/scatter1
+trace | where is this uv being made | *
+trace | please trace pscale on scatter1 | /obj/geo1/scatter1
+trace | who is setting the intensity on fill? | /stage/fill
+trace | trace the material on /hero/body | /hero/body
+trace | what created the normals on hero_look | /obj/geo1/hero_look
+trace | where do these uvs come from | *
+trace | origin of Cd on hero_look? | /obj/geo1/hero_look
+trace | what's writing P here | *
+trace | tell me what sets the color on hero_look | /obj/geo1/hero_look
+trace | find where orient comes from | *
+trace | which lop sets the exposure on key? | /stage/key
+trace | how did hero_look get its color | /obj/geo1/hero_look
+trace | who set the primvar tint on hero_look | /obj/geo1/hero_look
+why | why did my change do nothing | *
+why | why does key do nothing | /stage/key
+why | I tweaked the amplitude on noise1 and nothing updates | /obj/geo1/noise1
+why | why doesn't noise1 show up? | /obj/geo1/noise1
+why | I set the exposure on key to 5 and nothing changed | /stage/key
+why | why isn't this node doing anything | *
+why | nothing happens when I change the exposure on key | /stage/key
+why | why does nothing happen when I move the amplitude on noise1 | /obj/geo1/noise1
+why | why has nothing changed? | *
+why | why is fill not showing up | /stage/fill
+why | is noise1 even doing anything? | /obj/geo1/noise1
+why | why didn't my edit take effect | *
+why | why does moving this slider do nothing | *
+reach | what will ctrl affect | /obj/geo1/ctrl
+reach | where else is ctrl used | /obj/geo1/ctrl
+reach | what is driven by ctrl | /obj/geo1/ctrl
+reach | what does this setting affect? | *
+reach | who uses ctrl | /obj/geo1/ctrl
+reach | what all does noise1 feed into | /obj/geo1/noise1
+reach | what nodes depend on ctrl? | /obj/geo1/ctrl
+reach | tell me what depends on scatter1 | /obj/geo1/scatter1
+reach | can I delete ctrl safely | /obj/geo1/ctrl
+reach | list everything that uses ctrl | /obj/geo1/ctrl

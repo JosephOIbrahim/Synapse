@@ -1,0 +1,278 @@
+# Each of these is for the model, or for another part of the panel.
+why is my render noisy
+where do I find the color node
+make Cd red
+where does color come from
+where does colour come from in a render
+what is Cd
+what does Cd mean
+what does Cd do
+how do I set Cd
+how do I trace where Cd comes from
+how can I find what sets Cd
+where can I set the exposure
+where do I set the exposure on key
+where should I set pscale
+where do I change the material on /hero/body
+what should I set the exposure on key to
+what should drive the exposure on key
+which node should set pscale
+which node do I use to set pscale
+what node creates normals
+what makes a good key light
+what makes the smoke look real
+what makes the render slow
+what made the render crash
+what made houdini crash
+who made this file
+who made houdini
+who changed the file
+who set up this scene
+what sets karma apart from other renderers
+what sets this shot apart
+what controls the noise in karma
+what controls the look of the smoke
+where does the noise come from
+where does the noise come from in my render
+where does the flicker come from
+where does this flickering come from
+where does the light come from in this shot
+where are the shadows coming from
+where does the geometry come from
+where is the file saved
+where is my render
+where is the exposure slider
+where is the material library
+where is noise1
+where does houdini keep its preferences
+trace a path for the camera
+trace the curve
+trace the outline of the logo
+trace rays from the light
+trace an image into curves
+follow the camera path
+follow the curve with the camera
+trace Cd and make it red
+trace N then fix it
+where does Cd come from and can you change it to blue
+where does Cd come from on OUT, and why is it red
+what sets the exposure on key and is it too high
+who sets the exposure on key? set it to 3
+set the exposure on key to 3
+set Cd on /obj/geo1/OUT to red
+change the color on hero_look
+turn up the exposure on key
+where does Cd come from? make it blue
+what made @pscale so big, can you halve it
+delete pscale from scatter1
+remove Cd on OUT
+add pscale to scatter1
+what is the exposure on key
+what is the value of pscale on scatter1
+what color is hero_look
+why is Cd red
+why is the exposure on key so high
+why is key so bright
+why did you set the exposure on key
+why did you change noise1
+why did houdini crash
+why did my render fail
+why did the render stop
+why does houdini do this
+why does noise1 look like this
+why does noise1 take so long to cook
+why does noise1 have an error
+why is noise1 red
+why is noise1 slow
+why is there nothing in the viewport
+why is nothing rendering
+why is my render black
+why is the viewport empty
+why does my render have no shadows
+why does my light have no shadows
+why doesn't karma see my light
+why can't i see the light in the render
+why can't i save the file
+why can't i select points
+why do I need normals
+why do we use noise1 here
+why does nothing work in this industry
+why does this happen
+why doesn't this work
+why isn't this working
+I changed the exposure on key
+I changed the exposure on key to 3
+I changed the exposure on key and it looks great
+I changed the exposure on key and the render got noisy
+I changed the version and nothing happened
+I installed the update and nothing happened
+I clicked render and nothing happened
+I pressed play and nothing happens
+nothing changed
+nothing happened
+nothing happened when I pressed render
+nothing changes in the viewport until I click
+do nothing
+change nothing
+make sure nothing changes
+don't change anything on key
+does noise1 do anything useful
+what does noise1 do
+what does this node do
+what does this slider do
+what does this do
+what do you do
+what does it affect
+what does exposure do
+what does exposure affect
+what does the noise node do
+what does roughness control
+what does pscale affect
+what does pscale drive
+what drives the smoke
+what drives a car
+what drives good lighting
+what uses gpu memory
+what uses the most memory
+what uses the most memory in this scene
+what uses vellum
+what uses python here
+what nodes use the gpu
+who uses houdini
+which studios use solaris
+what depends on the frame rate
+what reads usd files
+what connects to a mountain sop
+where is noise used in film
+where is vex used
+what happens if I delete noise1
+what happens if I turn up the exposure
+what would you change on noise1
+delete everything that uses ctrl
+bypass everything noise1 reaches
+connect ctrl to noise1
+drive the amplitude on noise1 with ctrl
+make this slider drive the exposure
+link the slider on ctrl to noise1
+what does noise1 reach and what does ctrl drive
+what does ctrl drive, and can you rename it
+if noise1 has no effect delete it
+fix noise1, it does nothing
+noise1 does nothing so bypass it
+he asked "where does Cd come from on OUT"
+explain where Cd comes from in houdini
+explain how trace works
+teach me how normals are made
+write a wrangle that sets Cd
+create a node that sets pscale
+what sets are in this scene
+what set should I use
+what group is this in
+who made the top group of pebbles look like that
+learn this node
+learn houdini
+learn vex with me
+what do these sliders do
+which sliders matter
+make a fast copy of this
+make a fast copy of noise1
+make a copy of noise1
+copy noise1
+speed up noise1
+does Cd come from noise1
+is the exposure on key set by an expression
+where does the time go when I cook this
+who controls the budget
+what gives this shot its mood
+what gives the light its color in real life
+follow up on the material
+track the camera
+track this object
+dive into the network
+dive into hero_look
+where does Cd come from in the pipeline
+what sets a good comp apart
+what sets the mood
+what sets the tone here
+who sets the deadline
+what makes P different from N
+what gives it that color
+what made you set the exposure
+trace the bug
+trace the problem back to its source
+trace the leak
+trace the color of the sky from the photo
+where does the red come from
+where does the blue tint come from
+where do the points come from
+where does the name come from
+where does the money come from
+where does the wind come from
+where is the scale set in preferences
+where is the up vector set for the camera
+who changed my scene
+what changed since yesterday
+what changed in this version
+what changed
+what is driving the sim so slow
+what controls the density of the smoke
+what controls exposure in karma
+what sets the frame range
+what sets the resolution
+what sets the render camera
+which light sets the mood
+which light is brightest
+which node is slowest
+which node has the error
+which node should i use
+why did nothing render
+why does nothing show up in the render
+why is nothing selected
+why does the sim do nothing on frame 1
+why doesn't the sim do anything
+why does the fire not show up
+why doesn't the shadow show up
+why does the undo do nothing
+why does ctrl z do nothing
+why can't i see my screen
+why can't i see the grid in the viewport
+why can't i see any smoke
+why doesn't my render show up in mplay
+why is the display flag ignored
+why is my message ignored
+I moved the file and nothing happened
+I set the frame to 10 and nothing changed
+I changed the camera and nothing happened
+I changed my mind and nothing happened
+I tweaked the lighting and nothing looks right
+I raised the samples and nothing changed
+I set the resolution to 4k and nothing changed
+what uses the most time
+what uses a lot of vram
+what does karma use
+what does a mountain node affect
+what does the display flag affect
+what does the timeline control
+what does the seed control
+what does samples affect
+what does frame 10 affect
+what depends on what
+what references are missing
+what references does this file have
+where is karma used
+where is houdini used
+what's connected to the internet
+what would you use here
+what breaks if i upgrade houdini
+what breaks if i change the frame rate
+is anything using the gpu
+is anything using cache
+does anything use python 2
+does anything depend on the plugin
+learn from this
+test this
+test the render
+who's using the farm
+who's reading this
+what is synapse using
+what is my machine using

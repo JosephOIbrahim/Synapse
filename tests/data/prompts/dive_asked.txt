@@ -1,0 +1,95 @@
+# Written before the reader, which first caught 78 of these 94. action | line | node or ? (asks which) or * (the selected one)
+trace | where does Cd come from on /obj/geo1/OUT | /obj/geo1/OUT
+trace | where does this color come from | *
+trace | what made @pscale | *
+trace | who sets the exposure on key | /stage/key
+trace | what sets the material on /hero/body | /hero/body
+trace | trace N | *
+trace | where is Cd coming from? | *
+trace | Where's Cd coming from on OUT? | ?
+trace | where does the colour come from on hero_look? | /obj/geo1/hero_look
+trace | where does the color on hero_look come from | /obj/geo1/hero_look
+trace | hey, where does pscale come from on scatter1 | /obj/geo1/scatter1
+trace | which node sets pscale | *
+trace | which node made Cd? | *
+trace | what set v@Cd on /obj/geo1/OUT | /obj/geo1/OUT
+trace | what's setting the exposure on key | /stage/key
+trace | what is driving the intensity on key? | /stage/key
+trace | what controls the exposure on key light | /stage/key
+trace | trace Cd back to its source | *
+trace | trace Cd on /obj/geo1/OUT | /obj/geo1/OUT
+trace | can you trace the normals on hero_look | /obj/geo1/hero_look
+trace | trace the color back | *
+trace | show me where Cd comes from | *
+trace | show me where pscale is set on scatter1 | /obj/geo1/scatter1
+trace | find out what sets the material on /hero/body | /hero/body
+trace | which node assigns the material to /hero/body | /hero/body
+trace | where does the material on /hero/body come from | /hero/body
+trace | what's the source of Cd on hero_look? | /obj/geo1/hero_look
+trace | where does scatter1 get its pscale from | /obj/geo1/scatter1
+trace | where did these normals come from | *
+trace | where does the hero_mask attribute come from | *
+trace | who's overriding the exposure on key? | /stage/key
+trace | what changed Cd on hero_look | /obj/geo1/hero_look
+trace | what wrote @hero_mask on scatter1 | /obj/geo1/scatter1
+trace | where is the exposure on key set? | /stage/key
+trace | where is orient set | *
+trace | who touched N on hero_look | /obj/geo1/hero_look
+trace | where does the uv come from here? | *
+trace | trace group top on hero_look | /obj/geo1/hero_look
+trace | what binds the material on /hero/body | /hero/body
+trace | which layer sets the exposure on key | /stage/key
+trace | what gives /hero/body its material | /hero/body
+trace | where the hell is this colour coming from | *
+trace | why is this geo orange | *
+trace | who's messing with Cd on OUT | ?
+why | why did nothing change | *
+why | why did nothing change? | *
+why | I changed the exposure on key and nothing happened | /stage/key
+why | why does this node do nothing | *
+why | why does noise1 have no effect | /obj/geo1/noise1
+why | why does noise1 do nothing? | /obj/geo1/noise1
+why | why doesn't noise1 do anything? | /obj/geo1/noise1
+why | why isn't noise1 doing anything | /obj/geo1/noise1
+why | why is noise1 not doing anything | /obj/geo1/noise1
+why | i changed the amplitude on noise1 but nothing happens | /obj/geo1/noise1
+why | I turned up the exposure on key and I don't see any change | /stage/key
+why | changing the amplitude on noise1 does nothing | /obj/geo1/noise1
+why | why does changing the exposure on key do nothing | /stage/key
+why | why is nothing happening? | *
+why | why doesn't my change show up | *
+why | why isn't my change showing up on noise1? | /obj/geo1/noise1
+why | why does the exposure on key have no effect | /stage/key
+why | why doesn't the exposure on key change anything | /stage/key
+why | why can't I see noise1 | /obj/geo1/noise1
+why | why is noise1 being ignored | /obj/geo1/noise1
+why | why is my edit ignored | *
+why | why is my change to key ignored | /stage/key
+why | I raised the exposure on key and it did nothing, why? | /stage/key
+why | I moved the slider and nothing happened | *
+why | the exposure on key does nothing | /stage/key
+why | my change isn't showing up | *
+why | noise1 isn't doing anything, why? | /obj/geo1/noise1
+why | why am I not seeing my change | *
+reach | what does this slider drive | *
+reach | what does noise1 reach | /obj/geo1/noise1
+reach | what uses /obj/geo1/ctrl | /obj/geo1/ctrl
+reach | what else uses ctrl? | /obj/geo1/ctrl
+reach | what does ctrl drive? | /obj/geo1/ctrl
+reach | where is ctrl used? | /obj/geo1/ctrl
+reach | what depends on noise1 | /obj/geo1/noise1
+reach | what references /obj/geo1/ctrl? | /obj/geo1/ctrl
+reach | what does the amount slider on ctrl drive | /obj/geo1/ctrl
+reach | show me what uses ctrl | /obj/geo1/ctrl
+reach | what's downstream of noise1 | /obj/geo1/noise1
+reach | what breaks if I delete ctrl | /obj/geo1/ctrl
+reach | what would break if I bypass noise1? | /obj/geo1/noise1
+reach | what does this node affect | *
+reach | which nodes use ctrl | /obj/geo1/ctrl
+reach | what is reading ctrl | /obj/geo1/ctrl
+reach | what does this parameter control? | *
+reach | what does amount on ctrl affect | /obj/geo1/ctrl
+reach | what is this node feeding | *
+reach | is anything using ctrl? | /obj/geo1/ctrl
+reach | who's reading from ctrl | /obj/geo1/ctrl
+reach | does anything depend on noise1 | /obj/geo1/noise1
