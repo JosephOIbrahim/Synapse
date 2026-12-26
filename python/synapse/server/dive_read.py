@@ -100,6 +100,32 @@ def settings(node: Any, said: str) -> list:
     return exact or near
 
 
+def pane(node: Any) -> frozenset:
+    """Every way ``settings`` would find a setting on this node, spelled without spaces."""
+    keys = set()
+    for group in _call(node, "parmTuples", default=()) or ():
+        name = group.name()
+        if name.endswith("_control") or "_control_" in name:
+            continue
+        label = _spelled(_call(_call(group, "parmTemplate"), "label", default="") or "")
+        usd = re.fullmatch(r"xn__(?:inputs)?([A-Za-z]+?)_\w{2,4}", name)
+        keys.update((_spelled(name), label, _spelled(usd.group(1)) if usd else ""))
+        parts = tuple(group)
+        for parm in parts if len(parts) > 1 else ():
+            keys.update((_spelled(parm.name()), label + parm.name()[-1:].lower() if label else ""))
+    return frozenset(keys - {""})
+
+
+def carried(node: Any) -> Tuple[str, ...]:
+    """The attributes and groups on what a geometry node gives, when it is there without a cook."""
+    from synapse.dive import trace, walk
+    if walk.category(node) == "Object":
+        node = walk.result(node).node
+    if node is None or walk.category(node) != "Sop" or not walk.cooked(node):
+        return ()
+    return tuple(trace._names(_call(node, "geometry")))
+
+
 def _one_parm(group: Any) -> Any:
     """A setting with one number is that number."""
     if not hasattr(group, "parmTemplate") and not hasattr(group, "__len__"):
@@ -149,8 +175,9 @@ def _stage_home(hou: Any, network: str) -> Any:
 
 
 def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Budget] = None, network: str = "",
-         slider: bool = False) -> Reply:
-    """``path``: a node, a setting, or for a trace a primitive on the stage."""
+         slider: bool = False, setting: bool = False) -> Reply:
+    """``path``: a node, a setting, or for a trace a primitive on the stage. ``setting``: for a trace, ``what`` is a
+    setting on the node and not a value it passes on."""
     if kind not in KINDS:
         raise ValueError("ask must be trace, why, reach or model")
     budget = budget if budget is not None else Budget()
@@ -165,14 +192,26 @@ def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Bud
         if kind != "trace" or not path.startswith("/"):
             return Reply(kind, says="There is no node or setting at %s." % path, choose="node")
         return _trace_prim(hou, path, what, budget, network)
-    return {"trace": _trace, "why": _why, "reach": _reach}[kind](hou, node, what, budget, network, slider)
+    if kind == "trace" and setting:
+        parm, _note, reply = _named(kind, node, what)
+        if reply:
+            return reply
+        if parm is not None:
+            return _of_setting(hou, kind, parm, budget)
+    reply = {"trace": _trace, "why": _why, "reach": _reach}[kind](hou, node, what, budget, network, slider)
+    if kind == "trace" and what and getattr(reply.answer, "state", "") == NOT_FOUND:
+        parm, _note, _other = _named(kind, node, what)      # "what drives sizex on box1" means the setting
+        if parm is not None:
+            return _of_setting(hou, kind, parm, budget)
+    return reply
 
 
 def _of_setting(hou: Any, kind: str, parm: Any, budget: Budget) -> Reply:
     node = parm.node()
     if kind == "trace":
-        return Reply(kind, says="%s is a setting. Ask what sets a value on a node, as in “where does Cd come from on OUT”." % parm.path()
-                     if callable(getattr(parm, "path", None)) else "That is a setting. Name a node and a value on it.")
+        at = _one_parm(parm)
+        path = at.path() if callable(getattr(at, "path", None)) else "%s/%s" % (node.path(), at.name())
+        return _done(kind, _engine(kind)(path, "", budget=budget, hou=hou), _is_lop(node), node.path())
     return _done(kind, _engine(kind)(_one_parm(parm), budget=budget, hou=hou), _is_lop(node), node.path())
 
 

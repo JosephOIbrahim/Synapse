@@ -1,0 +1,200 @@
+{"line": "where the hell is this Cd coming from", "kind": "trace", "node": "", "thing": "Cd"}
+{"line": "what's setting pscale on these points, fast", "kind": "trace", "node": "", "thing": "pscale"}
+{"line": "who is writing v upstream of popsolver1", "kind": "trace", "node": "popsolver1", "thing": "v"}
+{"line": "trace @id for me on OUT_debris", "kind": "trace", "node": "OUT_debris", "thing": "@id"}
+{"line": "which node makes the group inside_pieces", "kind": "trace", "node": "", "thing": "inside_pieces"}
+{"line": "N is flipped on half the mesh, where's it authored", "kind": "trace", "node": "", "thing": "N"}
+{"line": "@age_norm. source?", "kind": "trace", "node": "", "thing": "@age_norm"}
+{"line": "where does the value in /obj/fx/pyro_src/attribwrangle3 for density come from", "kind": "trace", "node": "/obj/fx/pyro_src/attribwrangle3", "thing": "density"}
+{"line": "Sorry, I might be missing something obvious, but I can't work out where the orange colour on these rocks is actually being set, could you find it?", "kind": "trace", "node": "", "thing": "colour"}
+{"line": "I was wondering if you could tell me where the exposure on rim_L is getting its value from, because it says something that I don't remember ever typing in", "kind": "trace", "node": "rim_L", "thing": "exposure"}
+{"line": "There's a material on the hero crate that I didn't assign myself as far as I know, so do you know which node put it there?", "kind": "trace", "node": "", "thing": "material"}
+{"line": "I'm not totally sure how to phrase this but the intensity on key_main seems to be coming from somewhere else, where is that?", "kind": "trace", "node": "key_main", "thing": "intensity"}
+{"line": "When I middle click it shows an attribute called heroMask and I honestly have no idea which part of the graph created it, can you see?", "kind": "trace", "node": "", "thing": "heroMask"}
+{"line": "Could you maybe show me what is feeding the number in Size X on box2, since it's green and I'm a bit scared to delete the expression", "kind": "trace", "node": "box2", "thing": "Size X"}
+{"line": "The light fill_R, its color is a bit blue, from where it takes this color?", "kind": "trace", "node": "fill_R", "thing": "color"}
+{"line": "I want to know which node is giving the roughness to this shader, please", "kind": "trace", "node": "", "thing": "roughness"}
+{"line": "On the attribute P, who is moving it after the file import?", "kind": "trace", "node": "", "thing": "P"}
+{"line": "This value of Point Scale in karma_points, it comes from where exactly?", "kind": "trace", "node": "karma_points", "thing": "Point Scale"}
+{"line": "Can you find me the origin of the group roof_tiles, I did not do it myself", "kind": "trace", "node": "", "thing": "roof_tiles"}
+{"line": "The exposure of the dome light is at 3, I would like to know who decided this", "kind": "trace", "node": "dome light", "thing": "exposure"}
+{"line": "Where's the moss getting its green from?", "kind": "trace", "node": "", "thing": "green"}
+{"line": "Which wrangle is stamping variant onto the scattered points?", "kind": "trace", "node": "", "thing": "variant"}
+{"line": "Any idea where the up attribute originates on the ferns?", "kind": "trace", "node": "", "thing": "up"}
+{"line": "What's supplying the value of Relax Iterations on scatter4?", "kind": "trace", "node": "scatter4", "thing": "Relax Iterations"}
+{"line": "The terrain's picked up a mask called erosion_wet from somewhere. Where from?", "kind": "trace", "node": "", "thing": "erosion_wet"}
+{"line": "Which node is the orient on my instances being set by?", "kind": "trace", "node": "", "thing": "orient"}
+{"line": "Source of key light exposure.", "kind": "trace", "node": "key light", "thing": "exposure"}
+{"line": "Character skin material: where assigned.", "kind": "trace", "node": "", "thing": "material"}
+{"line": "Who authored primvars:displayColor on the car.", "kind": "trace", "node": "", "thing": "primvars:displayColor"}
+{"line": "Trace the width attribute on the hair curves.", "kind": "trace", "node": "", "thing": "width"}
+{"line": "Where does sizex on the camera card get its number.", "kind": "trace", "node": "camera card", "thing": "sizex"}
+{"line": "Smoke colour in this shot. Origin, please.", "kind": "trace", "node": "", "thing": "colour"}
+{"line": "where's brushed_aluminium_01 being bound to the handle prims", "kind": "trace", "node": "", "thing": "brushed_aluminium_01"}
+{"line": "what is driving basecolor_r on wet_asphalt", "kind": "trace", "node": "wet_asphalt", "thing": "basecolor_r"}
+{"line": "the specular_roughness on car_paint_red reads 0.42, what's feeding it", "kind": "trace", "node": "car_paint_red", "thing": "specular_roughness"}
+{"line": "which assign node gave the lens glass_clear", "kind": "trace", "node": "", "thing": "glass_clear"}
+{"line": "where does the rust mask come from in the oxidised_copper mix", "kind": "trace", "node": "oxidised_copper", "thing": "rust mask"}
+{"line": "trace emission_color on lava_crust for me", "kind": "trace", "node": "lava_crust", "thing": "emission_color"}
+{"line": "the velvet_crimson sheen tint, is it a local value or coming in from somewhere", "kind": "trace", "node": "velvet_crimson", "thing": "sheen tint"}
+{"line": "find where displacement amount on old_concrete is being set", "kind": "trace", "node": "old_concrete", "thing": "displacement amount"}
+{"line": "changed Point Scale, nothing. why", "kind": "why", "node": "", "thing": "Point Scale"}
+{"line": "Force Total Count is at 50k and I still get the same points. wtf", "kind": "why", "node": "", "thing": "Force Total Count"}
+{"line": "I set sizex to 4 and it didn't budge", "kind": "why", "node": "", "thing": "sizex"}
+{"line": "why is Divisions doing sweet fuck all", "kind": "why", "node": "", "thing": "Divisions"}
+{"line": "bumped Substeps to 10, sim looks identical. explain", "kind": "why", "node": "", "thing": "Substeps"}
+{"line": "dissipation slider is dead", "kind": "why", "node": "", "thing": "dissipation"}
+{"line": "I've been moving the Seed slider for a little while and nothing seems to happen at all, am I doing something silly?", "kind": "why", "node": "", "thing": "Seed"}
+{"line": "I turned Relax Iterations right down because someone told me to, but the points look exactly the same to me, is there a reason for that?", "kind": "why", "node": "", "thing": "Relax Iterations"}
+{"line": "Sorry to ask again, but I've pushed Exposure up by four stops and the render doesn't look any different, what could be going on?", "kind": "why", "node": "", "thing": "Exposure"}
+{"line": "I typed a new value into Uniform Scale and pressed enter and it just sat there looking the same, why might that be?", "kind": "why", "node": "", "thing": "Uniform Scale"}
+{"line": "I ticked Enable Color Temperature and I was expecting it to go warm, but honestly I can't see any change whatsoever, do you know why?", "kind": "why", "node": "", "thing": "Enable Color Temperature"}
+{"line": "The Frequency field doesn't appear to be having any effect on the noise, or at least not one that I can see, is that expected?", "kind": "why", "node": "", "thing": "Frequency"}
+{"line": "I change the Diffuse multiplier but the image stays the same, why?", "kind": "why", "node": "", "thing": "Diffuse"}
+{"line": "The Samples, I put it from 9 to 36 and nothing is different, how come?", "kind": "why", "node": "", "thing": "Samples"}
+{"line": "I have modified Roughness and it has no effect on what I see", "kind": "why", "node": "", "thing": "Roughness"}
+{"line": "Why my value in Radius does not do anything?", "kind": "why", "node": "", "thing": "Radius"}
+{"line": "I activated Normalize and there is zero difference, it's normal?", "kind": "why", "node": "", "thing": "Normalize"}
+{"line": "The Amplitude I move it but the geometry stays flat, what blocks it?", "kind": "why", "node": "", "thing": "Amplitude"}
+{"line": "Altered Height Scale on this and the hills haven't moved an inch. Why's that?", "kind": "why", "node": "", "thing": "Height Scale"}
+{"line": "I've upped Density Scale and I've got precisely the same number of pebbles. How come?", "kind": "why", "node": "", "thing": "Density Scale"}
+{"line": "Element Size is making no difference whatsoever, any idea why?", "kind": "why", "node": "", "thing": "Element Size"}
+{"line": "Toggled Keep Incoming Points off and nowt's happened.", "kind": "why", "node": "", "thing": "Keep Incoming Points"}
+{"line": "Intensity raised. No visible change. Why.", "kind": "why", "node": "", "thing": "Intensity"}
+{"line": "Cone angle edit not registering. Reason?", "kind": "why", "node": "", "thing": "Cone angle"}
+{"line": "basecolor_r to 1 and it's still grey, why", "kind": "why", "node": "", "thing": "basecolor_r"}
+{"line": "coat weight at full and I see no coat at all", "kind": "why", "node": "", "thing": "coat weight"}
+{"line": "why does transmission do nothing here", "kind": "why", "node": "", "thing": "transmission"}
+{"line": "I dialled subsurface scale to 10 and the wax look hasn't changed one bit", "kind": "why", "node": "", "thing": "subsurface scale"}
+{"line": "why isn't the scatter respecting my density attrib at all", "kind": "why", "node": "scatter", "thing": "density attrib"}
+{"line": "attribwrangle3 runs, no errors, and nothing changes. why", "kind": "why", "node": "attribwrangle3", "thing": ""}
+{"line": "my mountain node is doing nothing", "kind": "why", "node": "mountain node", "thing": ""}
+{"line": "I've plugged the blast in and put a group name in it but all the geometry is still there, do you know why that might be?", "kind": "why", "node": "blast", "thing": ""}
+{"line": "I added a light linker called linker_hero and I really expected the background to go dark, but it's exactly as it was before, why?", "kind": "why", "node": "linker_hero", "thing": ""}
+{"line": "I changed the colour on rim_L to bright red and I'm a bit confused that the render still looks white, any thoughts?", "kind": "why", "node": "rim_L", "thing": "colour"}
+{"line": "The transform2 I moved it and the object stays at the same place, why?", "kind": "why", "node": "transform2", "thing": ""}
+{"line": "On key_main I change Exposure and the beauty does not react", "kind": "why", "node": "key_main", "thing": "Exposure"}
+{"line": "This remesh has no effect on my mesh, what is wrong with it?", "kind": "why", "node": "remesh", "thing": ""}
+{"line": "The copytopoints ignores the pscale I made, how come?", "kind": "why", "node": "copytopoints", "thing": "pscale"}
+{"line": "I've edited OUT_debris's upstream colour and the viewport's not bothered. Why?", "kind": "why", "node": "OUT_debris", "thing": "colour"}
+{"line": "The heightfield_erode on the left branch doesn't seem to be eroding anything. Any reason?", "kind": "why", "node": "heightfield_erode", "thing": ""}
+{"line": "material_assign2 edits aren't showing. Why.", "kind": "why", "node": "material_assign2", "thing": ""}
+{"line": "Gravity on popforce1. Changed, no effect.", "kind": "why", "node": "popforce1", "thing": "Gravity"}
+{"line": "/obj/env/rocks/polyreduce1 set to 10 percent, poly count same, why", "kind": "why", "node": "/obj/env/rocks/polyreduce1", "thing": ""}
+{"line": "vellumsolver1 ignores Stiffness, what gives", "kind": "why", "node": "vellumsolver1", "thing": "Stiffness"}
+{"line": "I swapped the texture on mtlxstandard_surface1 and the shader ball hasn't changed", "kind": "why", "node": "mtlxstandard_surface1", "thing": "texture"}
+{"line": "why does editing chrome_worn leave the bumper looking identical", "kind": "why", "node": "chrome_worn", "thing": ""}
+{"line": "disp_bark has Displacement Scale cranked and the trunk is still smooth, why", "kind": "why", "node": "disp_bark", "thing": "Displacement Scale"}
+{"line": "my switch1 is set to input 2 but I'm still seeing the first one", "kind": "why", "node": "switch1", "thing": ""}
+{"line": "The karmarendersettings node, I put a new resolution and the render is still 1920, why?", "kind": "why", "node": "karmarendersettings", "thing": "resolution"}
+{"line": "the noise VOP inside pointvop2 does nothing when I raise it", "kind": "why", "node": "pointvop2", "thing": ""}
+{"line": "what does this slider actually do to anything downstream", "kind": "reach", "node": "", "thing": "this slider"}
+{"line": "if I touch scatter4 what breaks", "kind": "reach", "node": "scatter4", "thing": ""}
+{"line": "what's hanging off OUT_debris", "kind": "reach", "node": "OUT_debris", "thing": ""}
+{"line": "who reads this Seed", "kind": "reach", "node": "", "thing": "Seed"}
+{"line": "blast radius of changing Division Size, go", "kind": "reach", "node": "", "thing": "Division Size"}
+{"line": "what uses attribwrangle3", "kind": "reach", "node": "attribwrangle3", "thing": ""}
+{"line": "I'm a bit nervous about deleting null7, could you tell me whether anything else is relying on it before I do?", "kind": "reach", "node": "null7", "thing": ""}
+{"line": "Before I change the Exposure on rim_L, would you mind telling me which things it would end up affecting?", "kind": "reach", "node": "rim_L", "thing": "Exposure"}
+{"line": "I don't really understand what the Global Scale here is connected to, what would change if I moved it?", "kind": "reach", "node": "", "thing": "Global Scale"}
+{"line": "Could you let me know whether the box called blockout_A is still being used by anything further down, or is it safe to ignore?", "kind": "reach", "node": "blockout_A", "thing": ""}
+{"line": "This controller null CTRL_wind, what depends on it?", "kind": "reach", "node": "CTRL_wind", "thing": ""}
+{"line": "If I modify the Point Scale, which parts of the scene are affected?", "kind": "reach", "node": "", "thing": "Point Scale"}
+{"line": "The group roof_tiles, it is used by which nodes?", "kind": "reach", "node": "", "thing": "roof_tiles"}
+{"line": "What does the light mixer touch exactly?", "kind": "reach", "node": "light mixer", "thing": ""}
+{"line": "Is something referencing sizex of this box?", "kind": "reach", "node": "", "thing": "sizex"}
+{"line": "What would I knock over if I removed the heightfield_noise?", "kind": "reach", "node": "heightfield_noise", "thing": ""}
+{"line": "Which bits of the scatter setup are driven by this Density Scale?", "kind": "reach", "node": "", "thing": "Density Scale"}
+{"line": "What's downstream of the big merge that'd care if I rewired it?", "kind": "reach", "node": "big merge", "thing": ""}
+{"line": "Anything else leaning on the up attribute?", "kind": "reach", "node": "", "thing": "up"}
+{"line": "Dependencies on /stage/lights/key_main.", "kind": "reach", "node": "/stage/lights/key_main", "thing": ""}
+{"line": "What does Contribution affect here.", "kind": "reach", "node": "", "thing": "Contribution"}
+{"line": "Who inherits from sublayer1.", "kind": "reach", "node": "sublayer1", "thing": ""}
+{"line": "If Cd changes, what follows.", "kind": "reach", "node": "", "thing": "Cd"}
+{"line": "Impact of muting layout_override.", "kind": "reach", "node": "layout_override", "thing": ""}
+{"line": "which prims end up affected by assignmaterial1", "kind": "reach", "node": "assignmaterial1", "thing": ""}
+{"line": "if I edit brass_tarnished what else changes with it", "kind": "reach", "node": "brass_tarnished", "thing": ""}
+{"line": "what's sharing the roughness_map node", "kind": "reach", "node": "roughness_map", "thing": ""}
+{"line": "does anything besides the hero car pull from car_paint_red", "kind": "reach", "node": "car_paint_red", "thing": ""}
+{"line": "what does basecolor_r on this one feed into", "kind": "reach", "node": "", "thing": "basecolor_r"}
+{"line": "list what depends on rubber_matte before I rename it", "kind": "reach", "node": "rubber_matte", "thing": ""}
+{"line": "set Point Scale to 0.2 on the scatter and don't ask", "kind": "other", "node": "scatter", "thing": "Point Scale"}
+{"line": "just fix attribwrangle3 it's red", "kind": "other", "node": "attribwrangle3", "thing": ""}
+{"line": "why is this sim taking 40 minutes a frame", "kind": "other", "node": "", "thing": ""}
+{"line": "kill the cache on filecache2 and recook", "kind": "other", "node": "filecache2", "thing": ""}
+{"line": "how do I make pyro look less like soup", "kind": "other", "node": "", "thing": ""}
+{"line": "add a popdrag after popwind1", "kind": "other", "node": "popwind1", "thing": ""}
+{"line": "who the hell approved this retime", "kind": "other", "node": "", "thing": ""}
+{"line": "double Substeps and write it out to a new version", "kind": "other", "node": "", "thing": "Substeps"}
+{"line": "is the farm down or is it just me", "kind": "other", "node": "", "thing": ""}
+{"line": "make me a group called inside_pieces from the boolean", "kind": "other", "node": "", "thing": "inside_pieces"}
+{"line": "bypass popforce1 for now", "kind": "other", "node": "popforce1", "thing": ""}
+{"line": "my viewport is crawling, sort it", "kind": "other", "node": "", "thing": ""}
+{"line": "could you write the vex to randomise Cd per piece", "kind": "other", "node": "", "thing": "Cd"}
+{"line": "I was wondering if you could explain, in quite simple terms, what exposure actually means compared with intensity, because I keep mixing them up", "kind": "other", "node": "", "thing": "exposure"}
+{"line": "Would it be possible for you to rename all of my lights so they follow the show naming, as I'm afraid I've been a bit messy?", "kind": "other", "node": "", "thing": ""}
+{"line": "I'm sorry if this is a basic question, but how would I go about making rim_L only affect the character and not the floor?", "kind": "other", "node": "rim_L", "thing": ""}
+{"line": "Do you think it's normal that my renders are still this noisy after an hour, or is there something I ought to be doing to speed them up?", "kind": "other", "node": "", "thing": ""}
+{"line": "Could you possibly set the Samples on the karma node to something sensible for a test, if that's alright?", "kind": "other", "node": "karma node", "thing": "Samples"}
+{"line": "I'm not sure who I should ask, but do you know when the lighting reviews are happening this week?", "kind": "other", "node": "", "thing": ""}
+{"line": "My lead said to learn about light linking, is there a good way to think about it that won't take me all afternoon?", "kind": "other", "node": "", "thing": ""}
+{"line": "Can you put the Exposure of key_main back to what it was before lunch, I think I've made it worse", "kind": "other", "node": "key_main", "thing": "Exposure"}
+{"line": "I don't mean to moan but the file keeps crashing when I open the flipbook, what should I try?", "kind": "other", "node": "", "thing": ""}
+{"line": "How do I make a group from the normals pointing up?", "kind": "other", "node": "", "thing": "normals"}
+{"line": "Can you create a dome light with an HDRI of overcast sky?", "kind": "other", "node": "dome light", "thing": ""}
+{"line": "Honestly this pipeline, the publish tool failed again, what can I do?", "kind": "other", "node": "", "thing": ""}
+{"line": "It is snowing a lot here in Montréal, maybe you can talk to me about how to render snow", "kind": "other", "node": "", "thing": ""}
+{"line": "In compositing I would use a grade node, what is the equivalent for a light in Solaris?", "kind": "other", "node": "", "thing": ""}
+{"line": "Please connect OUT_debris to the merge and set the display flag", "kind": "other", "node": "OUT_debris", "thing": ""}
+{"line": "Which renderer is better for hair, Karma XPU or CPU?", "kind": "other", "node": "", "thing": ""}
+{"line": "I would like that the Diffuse of fill_R is at half, can you do it?", "kind": "other", "node": "fill_R", "thing": "Diffuse"}
+{"line": "How do I separate my AOVs per light group?", "kind": "other", "node": "", "thing": ""}
+{"line": "The deadline is moved to Friday, help me to plan my shots", "kind": "other", "node": "", "thing": ""}
+{"line": "Pop the Size X of box2 up to 12, would you?", "kind": "other", "node": "box2", "thing": "Size X"}
+{"line": "It's chucking it down and I can't be bothered, give me something cheerful to scatter", "kind": "other", "node": "", "thing": ""}
+{"line": "Right, how does the heightfield erosion actually work under the bonnet?", "kind": "other", "node": "", "thing": ""}
+{"line": "Could you knock together a scatter setup for pebbles with random scale?", "kind": "other", "node": "", "thing": ""}
+{"line": "The asset library's a shambles again. Where do you reckon I should save this rock?", "kind": "other", "node": "", "thing": ""}
+{"line": "Tidy up the network around OUT_debris, it looks like a dog's dinner.", "kind": "other", "node": "OUT_debris", "thing": ""}
+{"line": "Sort out the polyreduce so it keeps the silhouette.", "kind": "other", "node": "polyreduce", "thing": ""}
+{"line": "What's a decent Element Size to start with for a cliff this big?", "kind": "other", "node": "", "thing": "Element Size"}
+{"line": "Is it worth instancing these trees or will Karma cope with real geometry?", "kind": "other", "node": "", "thing": ""}
+{"line": "Note for artist: lower rim by one stop.", "kind": "other", "node": "rim", "thing": ""}
+{"line": "Schedule dailies for Thursday.", "kind": "other", "node": "", "thing": ""}
+{"line": "Render time on this shot is unacceptable. Options.", "kind": "other", "node": "", "thing": ""}
+{"line": "Summarise what a light rig for dusk should contain.", "kind": "other", "node": "", "thing": ""}
+{"line": "Freeze the layout. Make a new version before anyone touches it.", "kind": "other", "node": "", "thing": ""}
+{"line": "Add a comment on null7 saying approved.", "kind": "other", "node": "null7", "thing": ""}
+{"line": "Who is free to take the crowd shot.", "kind": "other", "node": "", "thing": ""}
+{"line": "Explain USD layer strength for the juniors.", "kind": "other", "node": "", "thing": ""}
+{"line": "Set all character lights to Exposure zero.", "kind": "other", "node": "", "thing": "Exposure"}
+{"line": "Estimate days to finish the environment.", "kind": "other", "node": "", "thing": ""}
+{"line": "Fix the error on karmarendersettings.", "kind": "other", "node": "karmarendersettings", "thing": ""}
+{"line": "Turn on motion blur for the beauty pass.", "kind": "other", "node": "", "thing": ""}
+{"line": "assign brushed_aluminium_01 to the handle", "kind": "other", "node": "", "thing": "brushed_aluminium_01"}
+{"line": "make car_paint_red a bit deeper, more candy", "kind": "other", "node": "car_paint_red", "thing": ""}
+{"line": "what IOR should glass_clear use", "kind": "other", "node": "glass_clear", "thing": "IOR"}
+{"line": "build me a wet_asphalt with puddles", "kind": "other", "node": "wet_asphalt", "thing": ""}
+{"line": "how do I layer oxidised_copper over polished_copper without it looking painted on", "kind": "other", "node": "oxidised_copper", "thing": ""}
+{"line": "set basecolor_r to 0.18 on clay_grey", "kind": "other", "node": "clay_grey", "thing": "basecolor_r"}
+{"line": "duplicate velvet_crimson and call it velvet_navy", "kind": "other", "node": "velvet_crimson", "thing": ""}
+{"line": "skin shader is noisy as anything, what do I turn up", "kind": "other", "node": "", "thing": ""}
+{"line": "what's the difference between coat and specular, roughly", "kind": "other", "node": "", "thing": "coat"}
+{"line": "can you convert these old principled shaders to MaterialX", "kind": "other", "node": "", "thing": ""}
+{"line": "plug the roughness texture into specular_roughness on old_concrete", "kind": "other", "node": "old_concrete", "thing": "specular_roughness"}
+{"line": "which colour space should the normal map be", "kind": "other", "node": "", "thing": "normal map"}
+{"line": "rename every material to the mtl_ prefix", "kind": "other", "node": "", "thing": ""}
+{"line": "the client wants the gold to feel less fake, any tricks", "kind": "other", "node": "", "thing": ""}
+{"line": "give lava_crust some emission, about 3", "kind": "other", "node": "lava_crust", "thing": "emission"}
+{"line": "how heavy is subsurface to render compared with diffuse", "kind": "other", "node": "", "thing": "subsurface"}
+{"line": "export these materials so the lighting team can pick them up", "kind": "other", "node": "", "thing": ""}
+{"line": "cook it", "kind": "other", "node": "", "thing": ""}
+{"line": "can you undo that last thing you did", "kind": "other", "node": "", "thing": ""}
+{"line": "what did the supervisor say about the hero rock", "kind": "other", "node": "", "thing": ""}
+{"line": "make the scatter denser near the path, sparser up the slope", "kind": "other", "node": "scatter", "thing": ""}
+{"line": "how do I drive pscale from curvature", "kind": "other", "node": "", "thing": "pscale"}
+{"line": "save a hip increment and tell me the filename", "kind": "other", "node": "", "thing": ""}
+{"line": "delete the unused nodes in /obj/env", "kind": "other", "node": "/obj/env", "thing": ""}
+{"line": "we lose the render licences at six, what should go first", "kind": "other", "node": "", "thing": ""}
+{"line": "any good talks on procedural rock generation", "kind": "other", "node": "", "thing": ""}
+{"line": "I need a turntable of the asset by end of day, set one up", "kind": "other", "node": "", "thing": ""}

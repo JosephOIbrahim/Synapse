@@ -31,6 +31,10 @@ class World:
     called: tuple[str, ...] = ()
     #: Some insides of locked or unloaded assets are not in ``things``. The rest is all there.
     unlisted: bool = False
+    #: Per node the line could mean: its settings by name and label, spelled without spaces, and the
+    #: attributes and groups its geometry holds. Read only for a line that may ask about them.
+    panes: Mapping[str, frozenset] = field(default_factory=dict)
+    carries: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: False: ``network`` is a stand-by, not where the artist is looking.
     network_known: bool = True
 

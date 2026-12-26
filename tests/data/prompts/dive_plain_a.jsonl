@@ -1,0 +1,210 @@
+{"line": "where is Cd coming from", "kind": "trace", "node": "", "thing": "Cd"}
+{"line": "whats setting pscale on these points?", "kind": "trace", "node": "", "thing": "pscale"}
+{"line": "where does the heat attribute come from", "kind": "trace", "node": "", "thing": "heat"}
+{"line": "which node writes N", "kind": "trace", "node": "", "thing": "N"}
+{"line": "hey where's this red colour coming from", "kind": "trace", "node": "", "thing": "colour"}
+{"line": "who is moving P after the scatter", "kind": "trace", "node": "the scatter", "thing": "P"}
+{"line": "where did the group \"top_faces\" get made", "kind": "trace", "node": "", "thing": "top_faces"}
+{"line": "trace pscale for me", "kind": "trace", "node": "", "thing": "pscale"}
+{"line": "attribwrangle1 reads heat, but where is heat actually created?", "kind": "trace", "node": "attribwrangle1", "thing": "heat"}
+{"line": "whats driving the exposure on key_light", "kind": "trace", "node": "key_light", "thing": "exposure"}
+{"line": "where is my key light getting its intensity from", "kind": "trace", "node": "my key light", "thing": "intensity"}
+{"line": "which material is on OUT_hero", "kind": "trace", "node": "OUT_hero", "thing": "material"}
+{"line": "why is this thing blue. where is the blue set", "kind": "trace", "node": "", "thing": "blue"}
+{"line": "where's the base color on this shader coming from", "kind": "trace", "node": "", "thing": "base color"}
+{"line": "whats feeding Point Scale", "kind": "trace", "node": "", "thing": "Point Scale"}
+{"line": "is Scale To being driven by something", "kind": "trace", "node": "", "thing": "Scale To"}
+{"line": "where does the value in sizex come from", "kind": "trace", "node": "", "thing": "sizex"}
+{"line": "basecolor_r has a green box, what's it referencing", "kind": "trace", "node": "", "thing": "basecolor_r"}
+{"line": "whats the expression on remesh1/targetsize pulling from", "kind": "trace", "node": "remesh1", "thing": "targetsize"}
+{"line": "where does Iso Offset get its number", "kind": "trace", "node": "", "thing": "Iso Offset"}
+{"line": "find me where velocity gets added", "kind": "trace", "node": "", "thing": "velocity"}
+{"line": "which wrangle is stomping my normals", "kind": "trace", "node": "", "thing": "normals"}
+{"line": "Cd on /obj/geo1/OUT_hero, origin?", "kind": "trace", "node": "/obj/geo1/OUT_hero", "thing": "Cd"}
+{"line": "where do the ids come from", "kind": "trace", "node": "", "thing": "ids"}
+{"line": "what creates the density field", "kind": "trace", "node": "", "thing": "density"}
+{"line": "where is this uv attribute from, i never made one", "kind": "trace", "node": "", "thing": "uv"}
+{"line": "trace the Alpha back", "kind": "trace", "node": "", "thing": "Alpha"}
+{"line": "quick one, where's orient being set", "kind": "trace", "node": "", "thing": "orient"}
+{"line": "how is age ending up on the particles", "kind": "trace", "node": "", "thing": "age"}
+{"line": "where the hell is this pscale from", "kind": "trace", "node": "", "thing": "pscale"}
+{"line": "where does the rock_mat assignment happen", "kind": "trace", "node": "", "thing": "rock_mat"}
+{"line": "whos assigning the material to the ground", "kind": "trace", "node": "the ground", "thing": "material"}
+{"line": "my fill light is warm, where is that coming from", "kind": "trace", "node": "my fill light", "thing": "warm"}
+{"line": "which layer sets the dome light exposure?", "kind": "trace", "node": "the dome light", "thing": "exposure"}
+{"line": "upstream of copytopoints2, what's making N point sideways", "kind": "trace", "node": "copytopoints2", "thing": "N"}
+{"line": "where did piece come from", "kind": "trace", "node": "", "thing": "piece"}
+{"line": "can you tell me the source of the mask attribute on the terrain", "kind": "trace", "node": "the terrain", "thing": "mask"}
+{"line": "what's writing height", "kind": "trace", "node": "", "thing": "height"}
+{"line": "Size X is 4.37 and i didnt type that. where's it from", "kind": "trace", "node": "", "thing": "Size X"}
+{"line": "show me where the group mask_wet originates", "kind": "trace", "node": "", "thing": "mask_wet"}
+{"line": "which node gave these prims the name attribute", "kind": "trace", "node": "", "thing": "name"}
+{"line": "where does the colour on the leaves come from, the shader or the points?", "kind": "trace", "node": "the leaves", "thing": "colour"}
+{"line": "whats the seed on the scatter linked to", "kind": "trace", "node": "the scatter", "thing": "seed"}
+{"line": "/stage/karmarendersettings1 samples are 256, who set that", "kind": "trace", "node": "/stage/karmarendersettings1", "thing": "samples"}
+{"line": "follow temperature back to wherever it starts", "kind": "trace", "node": "", "thing": "temperature"}
+{"line": "roughness looks textured, where is it reading that from", "kind": "trace", "node": "", "thing": "roughness"}
+{"line": "were is the emission color coming from", "kind": "trace", "node": "", "thing": "emission color"}
+{"line": "where's this Frame Range number coming from", "kind": "trace", "node": "", "thing": "Frame Range"}
+{"line": "what is putting v on the debris", "kind": "trace", "node": "the debris", "thing": "v"}
+{"line": "supe wants to know where the dust tint is set", "kind": "trace", "node": "", "thing": "dust tint"}
+{"line": "i changed the seed and nothing happend", "kind": "why", "node": "", "thing": "seed"}
+{"line": "why isnt Point Scale doing anything", "kind": "why", "node": "", "thing": "Point Scale"}
+{"line": "Size X does nothing", "kind": "why", "node": "", "thing": "Size X"}
+{"line": "turned up intensity, render looks identical", "kind": "why", "node": "", "thing": "intensity"}
+{"line": "how come Iso Offset has no effect", "kind": "why", "node": "", "thing": "Iso Offset"}
+{"line": "changing base color isn't changing anything", "kind": "why", "node": "", "thing": "base color"}
+{"line": "Scale To. nothing. why", "kind": "why", "node": "", "thing": "Scale To"}
+{"line": "why is divisions being ignored", "kind": "why", "node": "", "thing": "divisions"}
+{"line": "uniform scale isnt scaling", "kind": "why", "node": "", "thing": "uniform scale"}
+{"line": "ive cranked Density Scale to 100 and it looks the same", "kind": "why", "node": "", "thing": "Density Scale"}
+{"line": "moved the Translate Y and the geo just sits there", "kind": "why", "node": "", "thing": "Translate Y"}
+{"line": "this Roughness slider is dead", "kind": "why", "node": "", "thing": "Roughness"}
+{"line": "Force Total Count, i set it to 50000, still the same points", "kind": "why", "node": "", "thing": "Force Total Count"}
+{"line": "why does relax iterations make no difference", "kind": "why", "node": "", "thing": "relax iterations"}
+{"line": "exposure isn't doing a thing", "kind": "why", "node": "", "thing": "exposure"}
+{"line": "set Jitter Scale and nothing moved", "kind": "why", "node": "", "thing": "Jitter Scale"}
+{"line": "changed sizex, box is the same size", "kind": "why", "node": "", "thing": "sizex"}
+{"line": "basecolor_r is at 1 but its not red", "kind": "why", "node": "", "thing": "basecolor_r"}
+{"line": "my target size change isnt taking", "kind": "why", "node": "", "thing": "target size"}
+{"line": "hey why is noise amplitude not working", "kind": "why", "node": "", "thing": "amplitude"}
+{"line": "Voxel Size does sod all", "kind": "why", "node": "", "thing": "Voxel Size"}
+{"line": "colour temperature has no effect?", "kind": "why", "node": "", "thing": "colour temperature"}
+{"line": "the Group field isnt limiting anything", "kind": "why", "node": "", "thing": "Group"}
+{"line": "toggled Recompute Normals, no change whatsoever", "kind": "why", "node": "", "thing": "Recompute Normals"}
+{"line": "why won't pscale override stick", "kind": "why", "node": "", "thing": "pscale override"}
+{"line": "Offset. i keep dragging it. nothing", "kind": "why", "node": "", "thing": "Offset"}
+{"line": "Frequency does nothing when i change it, how come", "kind": "why", "node": "", "thing": "Frequency"}
+{"line": "min radius change, no difference", "kind": "why", "node": "", "thing": "min radius"}
+{"line": "i typed a new Scale Factor. same result. why?", "kind": "why", "node": "", "thing": "Scale Factor"}
+{"line": "why dose Spread Angle not change anythign", "kind": "why", "node": "", "thing": "Spread Angle"}
+{"line": "switched Primitive Type to polygon and it still looks like a sphere primitive", "kind": "why", "node": "", "thing": "Primitive Type"}
+{"line": "updated File path and still seeing the old mesh", "kind": "why", "node": "", "thing": "File"}
+{"line": "enable shadows is off but i still get shadows", "kind": "why", "node": "", "thing": "shadows"}
+{"line": "sharpness not doing much. actually not doing anything", "kind": "why", "node": "", "thing": "sharpness"}
+{"line": "I've changed the value. Why is the viewport the same?", "kind": "why", "node": "", "thing": "value"}
+{"line": "why does this node do nothing", "kind": "why", "node": "", "thing": ""}
+{"line": "this wrangle isnt doing anything", "kind": "why", "node": "this wrangle", "thing": ""}
+{"line": "why is attribwrangle1 having no effect", "kind": "why", "node": "attribwrangle1", "thing": ""}
+{"line": "key_light is on but contributes nothing, why", "kind": "why", "node": "key_light", "thing": ""}
+{"line": "i edited key_light exposure and the shot didn't get any brighter", "kind": "why", "node": "key_light", "thing": "exposure"}
+{"line": "my key light does nothing", "kind": "why", "node": "my key light", "thing": ""}
+{"line": "why isnt the scatter updating when i change Force Total Count", "kind": "why", "node": "the scatter", "thing": "Force Total Count"}
+{"line": "OUT_hero looks the same after my edit", "kind": "why", "node": "OUT_hero", "thing": ""}
+{"line": "changed remesh1/targetsize, mesh is identical", "kind": "why", "node": "remesh1", "thing": "targetsize"}
+{"line": "why does mountain2 do nothing to the ground", "kind": "why", "node": "mountain2", "thing": ""}
+{"line": "the colour node isnt colouring", "kind": "why", "node": "the colour node", "thing": ""}
+{"line": "how come my bevel has no effect", "kind": "why", "node": "my bevel", "thing": ""}
+{"line": "/obj/geo1/xform3 - i rotate it and nothing rotates", "kind": "why", "node": "/obj/geo1/xform3", "thing": "rotate"}
+{"line": "vdbsmooth1 iterations up to 20, looks no different. how come", "kind": "why", "node": "vdbsmooth1", "thing": "iterations"}
+{"line": "I added a material to the rocks. They're still grey.", "kind": "why", "node": "the rocks", "thing": "material"}
+{"line": "the dome light rotation isnt doing anything to reflections", "kind": "why", "node": "the dome light", "thing": "rotation"}
+{"line": "why is pointjitter1 being ignored downstream", "kind": "why", "node": "pointjitter1", "thing": ""}
+{"line": "copytopoints1 wont pick up my pscale change", "kind": "why", "node": "copytopoints1", "thing": "pscale"}
+{"line": "blast3 isnt deleting anything??", "kind": "why", "node": "blast3", "thing": ""}
+{"line": "changed the group on blast1, nothing disappeared", "kind": "why", "node": "blast1", "thing": "group"}
+{"line": "rim_light intensity 0 to 500 and no visible difference", "kind": "why", "node": "rim_light", "thing": "intensity"}
+{"line": "why does the pyrosolver ignore my Dissipation", "kind": "why", "node": "the pyrosolver", "thing": "Dissipation"}
+{"line": "gravity1 - strength change does nothing", "kind": "why", "node": "gravity1", "thing": "strength"}
+{"line": "tweaked the merge order and nothing changed", "kind": "why", "node": "the merge", "thing": "order"}
+{"line": "switch1 is set to 1 but im still seeing the first input", "kind": "why", "node": "switch1", "thing": ""}
+{"line": "my mask paint isnt affecting the scatter at all", "kind": "why", "node": "the scatter", "thing": "mask paint"}
+{"line": "Cam focal length change not showing in the render, whats up with that", "kind": "why", "node": "", "thing": "focal length"}
+{"line": "why is the light linker on fill_light not excluding anything", "kind": "why", "node": "fill_light", "thing": "light linker"}
+{"line": "did the thing you're meant to do with Keep Incoming Points, no change. why", "kind": "why", "node": "", "thing": "Keep Incoming Points"}
+{"line": "in a rush, why has the Depth Offset i just changed not moved anything", "kind": "why", "node": "", "thing": "Depth Offset"}
+{"line": "what does this affect", "kind": "reach", "node": "", "thing": ""}
+{"line": "what depends on this node", "kind": "reach", "node": "", "thing": ""}
+{"line": "if i delete this what breaks", "kind": "reach", "node": "", "thing": ""}
+{"line": "what's Point Scale actually control", "kind": "reach", "node": "", "thing": "Point Scale"}
+{"line": "what is this slider hooked up to", "kind": "reach", "node": "", "thing": "slider"}
+{"line": "who's referencing sizex", "kind": "reach", "node": "", "thing": "sizex"}
+{"line": "whats downstream of attribwrangle1", "kind": "reach", "node": "attribwrangle1", "thing": ""}
+{"line": "if i change the seed on the scatter what else moves", "kind": "reach", "node": "the scatter", "thing": "seed"}
+{"line": "what does key_light light", "kind": "reach", "node": "key_light", "thing": ""}
+{"line": "which objects does my key light hit", "kind": "reach", "node": "my key light", "thing": ""}
+{"line": "anything linked to Iso Offset?", "kind": "reach", "node": "", "thing": "Iso Offset"}
+{"line": "what uses Scale To", "kind": "reach", "node": "", "thing": "Scale To"}
+{"line": "before i touch Size X, what else is reading it", "kind": "reach", "node": "", "thing": "Size X"}
+{"line": "what does changing Base Color actually change", "kind": "reach", "node": "", "thing": "Base Color"}
+{"line": "is anything using OUT_hero", "kind": "reach", "node": "OUT_hero", "thing": ""}
+{"line": "who pulls from /obj/geo1/OUT_hero", "kind": "reach", "node": "/obj/geo1/OUT_hero", "thing": ""}
+{"line": "what will remesh1/targetsize mess with", "kind": "reach", "node": "remesh1", "thing": "targetsize"}
+{"line": "does anything depend on basecolor_r", "kind": "reach", "node": "", "thing": "basecolor_r"}
+{"line": "how far does this wrangle reach", "kind": "reach", "node": "this wrangle", "thing": ""}
+{"line": "safe to bypass this? what relies on it", "kind": "reach", "node": "", "thing": ""}
+{"line": "what's this null feeding", "kind": "reach", "node": "this null", "thing": ""}
+{"line": "which prims get rock_mat", "kind": "reach", "node": "rock_mat", "thing": ""}
+{"line": "what else is channel referencing the master_scale", "kind": "reach", "node": "", "thing": "master_scale"}
+{"line": "supervisor asking what the exposure on the dome light affects", "kind": "reach", "node": "the dome light", "thing": "exposure"}
+{"line": "what gets recooked when i drag this", "kind": "reach", "node": "", "thing": ""}
+{"line": "list everything that uses the heat attribute", "kind": "reach", "node": "", "thing": "heat"}
+{"line": "if I rename group top_faces who's gonna complain", "kind": "reach", "node": "", "thing": "top_faces"}
+{"line": "does pscale matter to anything after this", "kind": "reach", "node": "", "thing": "pscale"}
+{"line": "what's the blast radius of editing null CTRL", "kind": "reach", "node": "CTRL", "thing": ""}
+{"line": "this Frame Offset, what does it drive", "kind": "reach", "node": "", "thing": "Frame Offset"}
+{"line": "whats affected by the merge2 node", "kind": "reach", "node": "merge2", "thing": ""}
+{"line": "hey does anyone else use this material", "kind": "reach", "node": "", "thing": "material"}
+{"line": "what would turning Density Scale down hit", "kind": "reach", "node": "", "thing": "Density Scale"}
+{"line": "does rim_light touch the background at all or just the hero", "kind": "reach", "node": "rim_light", "thing": ""}
+{"line": "what else changes if i mess with this", "kind": "reach", "node": "", "thing": ""}
+{"line": "how do i change Point Scale", "kind": "other", "node": "", "thing": "Point Scale"}
+{"line": "set Size X to 4", "kind": "other", "node": "", "thing": "Size X"}
+{"line": "make the base color a bit warmer", "kind": "other", "node": "", "thing": "base color"}
+{"line": "what does Iso Offset mean in general", "kind": "other", "node": "", "thing": "Iso Offset"}
+{"line": "how do you make pscale random per point", "kind": "other", "node": "", "thing": "pscale"}
+{"line": "add a mountain after the grid", "kind": "other", "node": "the grid", "thing": ""}
+{"line": "why is my render so noisy", "kind": "other", "node": "", "thing": ""}
+{"line": "why does karma take 40 minutes a frame", "kind": "other", "node": "", "thing": ""}
+{"line": "viewport is crawling, whats eating memory", "kind": "other", "node": "", "thing": ""}
+{"line": "fix this wrangle it's throwing an error", "kind": "other", "node": "this wrangle", "thing": ""}
+{"line": "whats the difference between Cd and displayColor", "kind": "other", "node": "", "thing": "Cd"}
+{"line": "can you build me a basic pyro setup", "kind": "other", "node": "", "thing": ""}
+{"line": "morning, you working?", "kind": "other", "node": "", "thing": ""}
+{"line": "thanks, that sorted it", "kind": "other", "node": "", "thing": ""}
+{"line": "where do i find the Scale To option", "kind": "other", "node": "", "thing": "Scale To"}
+{"line": "where should i put my lights for a rim look", "kind": "other", "node": "", "thing": ""}
+{"line": "how come usd uses composition arcs", "kind": "other", "node": "", "thing": ""}
+{"line": "delete everything after null1", "kind": "other", "node": "null1", "thing": ""}
+{"line": "rename key_light to sun_key", "kind": "other", "node": "key_light", "thing": ""}
+{"line": "what does the scatter node do, like generally", "kind": "other", "node": "the scatter", "thing": ""}
+{"line": "how do i trace a ray in vex", "kind": "other", "node": "", "thing": ""}
+{"line": "what depends on samples for noise, roughly, in any renderer", "kind": "other", "node": "", "thing": "samples"}
+{"line": "does increasing voxel size affect sim time", "kind": "other", "node": "", "thing": "voxel size"}
+{"line": "give me a vex snippet to write heat from P.y", "kind": "other", "node": "", "thing": "heat"}
+{"line": "connect the colour node to OUT_hero", "kind": "other", "node": "OUT_hero", "thing": ""}
+{"line": "turn the exposure down half a stop on key_light", "kind": "other", "node": "key_light", "thing": "exposure"}
+{"line": "why is the sky blue", "kind": "other", "node": "", "thing": ""}
+{"line": "what's a good roughness value for wet asphalt", "kind": "other", "node": "", "thing": "roughness"}
+{"line": "export this as usd", "kind": "other", "node": "", "thing": ""}
+{"line": "can you undo that", "kind": "other", "node": "", "thing": ""}
+{"line": "how do i make my changes not affect the other lights", "kind": "other", "node": "", "thing": ""}
+{"line": "make this node actually do something useful", "kind": "other", "node": "", "thing": ""}
+{"line": "my houdini keeps crashing when i cook remesh1", "kind": "other", "node": "remesh1", "thing": ""}
+{"line": "is there a shortcut for bypass", "kind": "other", "node": "", "thing": ""}
+{"line": "what's the licence situation with karma xpu", "kind": "other", "node": "", "thing": ""}
+{"line": "render OUT_hero frames 1001 to 1100", "kind": "other", "node": "OUT_hero", "thing": "frames"}
+{"line": "bloody hell the farm is slow today", "kind": "other", "node": "", "thing": ""}
+{"line": "freeze the seed so it stops changing", "kind": "other", "node": "", "thing": "seed"}
+{"line": "link sizex to sizey", "kind": "other", "node": "", "thing": "sizex"}
+{"line": "whats the best way to scatter rocks on a cliff", "kind": "other", "node": "cliff", "thing": ""}
+{"line": "explain Iso Offset like im a lighter", "kind": "other", "node": "", "thing": "Iso Offset"}
+{"line": "create a material and assign it to the leaves", "kind": "other", "node": "the leaves", "thing": "material"}
+{"line": "how do I see where an attribute comes from using the spreadsheet", "kind": "other", "node": "", "thing": ""}
+{"line": "cache this out please", "kind": "other", "node": "", "thing": ""}
+{"line": "why would anyone use a solver sop over a dop net", "kind": "other", "node": "", "thing": ""}
+{"line": "remove the Cd attribute", "kind": "other", "node": "", "thing": "Cd"}
+{"line": "pls group the top faces", "kind": "other", "node": "", "thing": ""}
+{"line": "increase Jitter Scale until it looks less uniform", "kind": "other", "node": "", "thing": "Jitter Scale"}
+{"line": "what gpu do you recommend for xpu", "kind": "other", "node": "", "thing": ""}
+{"line": "how long will this sim take", "kind": "other", "node": "", "thing": ""}
+{"line": "write an expression so the light flickers", "kind": "other", "node": "", "thing": ""}
+{"line": "reset all parameters on this node", "kind": "other", "node": "", "thing": ""}
+{"line": "where can i download a good hdri", "kind": "other", "node": "", "thing": ""}
+{"line": "what's new in this version of houdini", "kind": "other", "node": "", "thing": ""}
+{"line": "how do i get motion blur on packed prims", "kind": "other", "node": "", "thing": ""}
+{"line": "build me a three point lighting rig", "kind": "other", "node": "", "thing": ""}
+{"line": "lunch?", "kind": "other", "node": "", "thing": ""}
+{"line": "optimise the network, its a mess", "kind": "other", "node": "", "thing": ""}
+{"line": "turn off the dome light", "kind": "other", "node": "the dome light", "thing": ""}
+{"line": "save a new version of the hip", "kind": "other", "node": "", "thing": ""}

@@ -17,7 +17,7 @@ from typing import Any, Mapping
 
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands
+from . import commands, dive_plain
 from .world import World
 
 TRACE, WHY, REACH, LEARN = "dive_trace", "dive_why", "dive_reach", "dive_learn"
@@ -541,9 +541,34 @@ def place(got: Form, world: World) -> Found | None:
     return None
 
 
+def _value(words: str) -> str:
+    """The engine's name for a value said in words: "colour" is color, "point scale" is pscale."""
+    low = words.lower()
+    return _WORDS.get(low) or _KNOWN.get(low, "")
+
+
+def _in_plain_words(line: str, world: World) -> Found | None:
+    got = dive_plain.read(line, world, _value)
+    if got is None:
+        return None
+    values: dict = {"what": got.what} if got.what else {}
+    if got.setting and got.action == TRACE:
+        values["setting"] = True
+    if got.slider:
+        values["slider"] = True
+    if got.node:
+        return Found(got.action, {**values, "node": got.node})
+    return Found(got.action, values, "node", got.nodes[:9])
+
+
 def read(line: str, world: World) -> Found | None:
     got = form(line)
-    return place(got, world) if got else None
+    return got and place(got, world) or _in_plain_words(line, world)
+
+
+def might(line: str) -> bool:
+    """Whether the words could be one of these questions, before anything in the scene is looked at."""
+    return form(line) is not None or dive_plain.hears(line)
 
 
 _ANSWER = re.compile(r"(?:(?:the|on|use|it's|its|i mean|i meant|node) )*(?P<at>%s|%s)(?: node| one)?" % (_PATH, _TAILED), re.I)

@@ -228,7 +228,10 @@ def _known(step) -> str:
 def trace(answer, stage: bool = False) -> View:
     what, end = _what(answer), name(answer.target)
     prim = re.match(r"(/[\w/.-]+)[ .](?:inputs:)?(.+)", what)
-    said = "%s on %s" % (prim.group(2), prim.group(1)) if prim else "%s on %s" % (what, end)
+    own = what.startswith("/") and what.rpartition("/")[0] in {answer.target, answer.target.rpartition("/")[0]}    # a setting, not a value the node passes on
+    if own:
+        prim, stage, end = None, False, name(what.rpartition("/")[0])
+    said = "%s on %s" % (setting(what) if own else what, end) if not prim else "%s on %s" % (prim.group(2), prim.group(1))
     steps, notes = list(answer.steps), list(answer.notes)
     tells = [s for s in steps if s.did in (F.CREATED, F.CHANGED, F.OPAQUE)]
     # On a stage the last node that writes a value decides it. In geometry the value has one maker,
@@ -245,6 +248,11 @@ def trace(answer, stage: bool = False) -> View:
         headline = "Where %s comes from can't be told in full." % said
         if first is not None:
             more = "It was followed back to %s%s." % (name(first.path), _where(first.path, answer.target))
+    elif own and decides.path == what.rpartition("/")[0]:
+        headline = "%s is set on %s itself." % (setting(what), end)
+        more = decides.proof
+    elif own:
+        headline = "%s comes from %s%s%s." % (said, "%s on " % setting(decides.setting) if decides.setting else "", name(decides.path), _where(decides.path, answer.target))
     elif answer.target in (decides.path, decides.placed):
         headline = "%s itself %s %s." % (end, "sets" if stage or decides.did == F.CHANGED else "makes", said if prim else what)
     elif stage:

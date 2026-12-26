@@ -54,7 +54,7 @@ def may_read_stage(panel, line, hou) -> bool:
     nobody said yes to, so the stage is read only when Houdini already holds it."""
     waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
     ours = waiting is not None and waiting.action in dive.ACTIONS
-    if not ours and dive.form(line) is None and not dive.SLASH.fullmatch(line or "") and not _A_QUESTION.match(line or ""):
+    if not ours and not dive.might(line) and not dive.SLASH.fullmatch(line or "") and not _A_QUESTION.match(line or ""):
         return True
     try:
         from synapse.dive import walk
@@ -79,7 +79,7 @@ def answers(panel, line: str) -> bool:
     """Whether the panel will answer this typed line from the scene, with no model. The words alone
     aren't enough: they can be a question's shape about nothing that is in the scene."""
     drive = _drive()
-    if not drive.enabled() or dive.form(line) is None or getattr(panel, "_pending_context", None):
+    if not drive.enabled() or not dive.might(line) or getattr(panel, "_pending_context", None):
         return False
     from synapse.prompts import reader
     return reader.read(line, drive._world(panel, line)).action in dive.ACTIONS
@@ -158,10 +158,13 @@ def answered(panel, line: str) -> "bool | None":
     q = talk.waiting
     if q is None or q.action not in dive.ACTIONS:
         return None
-    if dive.form(line) is not None:                 # another question of the same kind takes its place
+    if dive.might(line):                            # another question of the same kind takes its place
         found = dive.read(line, _drive()._world(panel, line))
-        if found is None:
+        if found is None and dive.form(line) is not None:
             return None                             # for the model, which says it set this one aside
+    else:
+        found = None
+    if found is not None:
         panel._hide_turn_receipt()
         _drive()._heard(panel, line)
         _set_waiting_aside(panel)
@@ -340,7 +343,7 @@ def _read(panel, hou, action, values, cook):
             node, what = what, ""
         before = _unsaved(hou)
         reply = dive_read.read(hou, action.partition("_")[2], node, what, budget=budget, network=values.get("network") or _network(hou),
-                               slider=bool(values.get("slider")))
+                               slider=bool(values.get("slider")), setting=bool(values.get("setting")))
         if before is False and _unsaved(hou) and getattr(reply, "answer", None) is not None:
             reply = replace(reply, note=" ".join(p for p in (reply.note, MARKED_COOK if cook else MARKED) if p))
         if budget.cook_stopped:

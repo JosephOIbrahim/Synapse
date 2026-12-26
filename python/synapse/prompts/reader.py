@@ -1221,12 +1221,13 @@ _MIGHT = re.compile(
         r"\b\d+ (?:\w+ ){1,3}(?:on|onto|over|across|around)\b", r"\blight\b.*\brig\b")))
 
 
-def might(line: str) -> bool:
-    """Whether reading the scene for this line could matter. Cheap, and errs to yes."""
+def might(line: str, asked: bool = True) -> bool:
+    """Whether reading the scene for this line could matter. Cheap, and errs to yes. Without ``asked``, a question in
+    the artist's own words about a node or a value doesn't count: only the scene can answer it, no second call to a model."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or dive.form(line) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

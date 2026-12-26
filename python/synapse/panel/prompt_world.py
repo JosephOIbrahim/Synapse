@@ -13,7 +13,6 @@ from synapse.prompts.saved import MIGHT as saved_words
 from synapse.prompts.world import World
 from synapse.scene_recipes import reader
 from synapse.scene_recipes.names import NODE, PRIM, Known
-from synapse.server import deep_path
 from synapse.server.locked_hda import edit_entry_points
 
 logger = logging.getLogger(__name__)
@@ -22,6 +21,12 @@ logger = logging.getLogger(__name__)
 MAX_NODES = 5000
 _ROOTS = ("/obj", "/stage", "/mat", "/out")
 _FAULT_WORDS = re.compile(r"\b(?:fix|repair|correct|sort|heal|mend|resolve|patch)\b", re.I)
+
+
+def _unloaded(node) -> bool:
+    """An asset whose inside Houdini hasn't loaded yet. Asking for its nodes would load it."""
+    asked = getattr(node, "isDelayedDefinition", None)
+    return callable(asked) and asked() is True
 
 
 def _nodes(hou):
@@ -34,7 +39,7 @@ def _nodes(hou):
     found, queue, whole, unlisted = [], deque(roots), True, False
     while queue:
         network = queue.popleft()
-        if deep_path.is_closed(network):                 # an editable network can be unloaded too
+        if _unloaded(network):                 # an editable network can be unloaded too
             unlisted = True
             continue
         for child in network.children():
@@ -53,7 +58,7 @@ def _nodes(hou):
 
 def _inside(hou, node) -> tuple:
     """``(networks to list, whether something inside is left out)``."""
-    if deep_path.is_closed(node):                        # asking for a path inside would load it
+    if _unloaded(node):                        # asking for a path inside would load it
         return [], True
     if not node.isLockedHDA():
         return [node], False
@@ -72,7 +77,7 @@ def _at_hand(hou, nodes, network) -> list:
     extra = list(hou.selectedNodes())
     try:
         here = hou.node(network) if network else None
-        if here is not None and not deep_path.is_closed(here):
+        if here is not None and not _unloaded(here):
             extra += list(here.children())
     except Exception:  # noqa: BLE001 -- the list is still good without them
         logger.debug("the open network was not listed: %s", network, exc_info=True)
@@ -180,6 +185,24 @@ def _holds(hou, line: str, selection) -> tuple:
     return tuple(holds), tuple(called)
 
 
+def _panes(hou, line: str, things, selection, network) -> tuple:
+    """What a line in an artist's own words could name: the settings of the nodes it may mean, and what their geometry
+    carries. Read for the selected node and the ones the line names, and only when the words could be a question."""
+    from synapse.prompts import dive, dive_plain
+    if dive.form(line) is not None or not dive_plain.hears(line):
+        return {}, {}
+    from synapse.server import dive_read
+    named = [p for _a, _b, paths in dive_plain.nodes_in(line, World(things=things, selection=selection, network=network)) for p in paths[:4]]
+    panes, carries = {}, {}
+    for path in dict.fromkeys([*named[:8], *(selection if len(selection) == 1 else ())]):
+        try:
+            node = hou.node(path)
+            panes[path], carries[path] = dive_read.pane(node), dive_read.carried(node)
+        except Exception:  # noqa: BLE001 -- the line then goes to the model
+            logger.debug("settings not read on %s", path, exc_info=True)
+    return panes, carries
+
+
 def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=None) -> World:
     """Every part is read on its own. A part that can't be read leaves ``read`` False,
     and then no setup starts without a question."""
@@ -222,10 +245,11 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
             logger.warning("saved networks not read for a prompt", exc_info=True)
     things = (*(Known(p.path, p.type, PRIM) for p in prims),
               *(Known(n.path(), n.type().name(), NODE) for n in nodes))
+    panes, carries = _panes(hou, line, things, selection, network or "/stage")
     return World(
         things, network or "/stage", selection,
         tuple(p.path for p in prims if p.type == "Camera"),
         tuple(p.path for p in prims if p.type.endswith("Light")), bound,
         any(p.type in ("RenderSettings", "KarmaRenderSettings") for p in prims),
         caches, running, faults, whole, recipes, saved, models, news, *_holds(hou, line, selection),
-        unlisted=unlisted, network_known=bool(network))
+        unlisted=unlisted, network_known=bool(network), panes=panes, carries=carries)

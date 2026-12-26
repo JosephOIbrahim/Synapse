@@ -68,7 +68,7 @@ def worth(first: reader.Reading, line: str) -> bool:
     """Whether one more model call may help. Cheap: most chat never gets here."""
     if first.route == reader.ASK:
         return bool(first.asks or first.left) and not first.options and first.action in SETUPS
-    return first.route == reader.PASS and not any(w in first.why for w in _NEVER) and reader.might(line) and len(line.split()) <= 45
+    return first.route == reader.PASS and not any(w in first.why for w in _NEVER) and reader.might(line, asked=False) and len(line.split()) <= 45
 
 
 def request(line: str) -> tuple[str, str, dict]:

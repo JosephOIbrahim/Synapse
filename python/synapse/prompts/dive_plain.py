@@ -1,0 +1,434 @@
+"""The questions of ``dive`` in an artist's own words.
+
+``dive.form`` wants the whole line to fit a wording. Of 150 lines somebody else wrote it caught 19, so
+a right answer was mostly never asked for. This reader goes the other way round: it finds what the line
+names among the things that are really in the scene (a node, a setting on the node, a value on its
+geometry), puts a mark in its place, and looks for the few words that make a question of the rest.
+
+Both halves are needed. Words alone never answer ("why is the sky blue"), and neither does a name
+("make the base color warmer"). A line that orders something or wants a lesson is passed on.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Iterable
+
+from synapse.scene_recipes.names import NODE
+
+from .world import World
+
+TRACE, WHY, REACH = "dive_trace", "dive_why", "dive_reach"
+_LONGEST = 200
+#: The marks: a node, a setting or value, and "this" standing for the selected node.
+N, X, T = "\u2460", "\u2461", "\u2462"
+_NODE, _THING, _ANY = "[%s%s]" % (N, T), X, "[%s%s%s]" % (N, X, T)
+
+
+@dataclass(frozen=True)
+class Plain:
+    action: str
+    node: str = ""                  # a path, "" for the selected one
+    what: str = ""
+    setting: bool = False           # ``what`` is a setting on the node, not a value it passes on
+    nodes: tuple[str, ...] = ()     # several fit: ask
+    slider: bool = False            # "this slider": one of the node's, not named
+
+
+# -- the words ------------------------------------------------------------------------------------
+
+_SPELL = {"were is": "where is", "wheres": "where is", "whats": "what is", "whos": "who is", "hows": "how is", "whys": "why is",
+          "how come": "why", "dose": "does", "dosent": "doesnt", "doesent": "doesnt", "happend": "happened", "anythign": "anything",
+          "nothign": "nothing", "nothin": "nothing", "colour": "color", "colours": "colors", "coloring": "coloring", "colouring": "coloring", "nowt": "nothing",
+          "sod all": "nothing", "fuck all": "nothing", "sweet fuck all": "nothing", "naff all": "nothing", "diddly squat": "nothing", "nowts": "nothing", "zero": "no", "from where": "where from", "jack": "nothing", "bugger all": "nothing", "zilch": "nothing", "zero effect": "no effect", "aint": "isnt",
+          "whys that": "why", "is not": "isnt", "are not": "arent", "does not": "doesnt", "do not": "dont", "did not": "didnt",
+          "will not": "wont", "has not": "hasnt", "can not": "cant", "cannot": "cant", "whos": "who is"}
+_SPELLED = re.compile(r"\b(?:%s)\b" % "|".join(sorted(map(re.escape, _SPELL), key=len, reverse=True)))
+
+#: The line wants something done, or a lesson, or is about something no node can tell.
+_ORDER = re.compile(
+    r"^(?:(?:hey|ok|okay|so|and|also|now|then|please|pls|just|lets|yo|right|cool)\b[ ,]*)*(?:"
+    r"(?:how (?:do|can|could|to|would|should|might)|can (?:you|we|i)|could (?:you|we|i)|would you|will you|should i|is it (?:possible|ok)|"
+    r"is there|any (?:way|tips|chance)|i (?:want|need) (?:you )?to (?!know|see|find)|id like (?:you )?to (?!know|see|find))\b|"
+    r"(?:set|make|add|create|build|fix|delete|remove|rename|connect|link|copy|duplicate|move|turn|switch|change|raise|lower|increase|decrease|"
+    r"reduce|bump|freeze|lock|reset|render|cache|export|save|write|give|put|replace|swap|assign|apply|group|scatter|animate|keyframe|"
+    r"optimi[sz]e|clean|tidy|undo|redo|explain|describe|teach|try|use|open|load|import|bypass|disable|enable|hide|unhide|optimize|adjust|scale|"
+    r"rotate|dial|crank|push|pull|bring|wire|plug|merge|blend|smooth|randomi[sz]e|convert|bake|simulate|cook|recook|stop|start|keep)\b)")
+_LESSON = re.compile(
+    r"\b(?:difference between|in general|generally|in theory|roughly|best (?:way|practice)|good (?:value|number|way|setting)|recommend|explain|"
+    r"what does .* (?:mean|stand for|do(?: exactly| actually)?)$|meaning of|what is an? |what are |shortcut|tutorial|docs|documentation|like im|for beginners|"
+    r"where (?:(?:do|can|should|would|could) (?:i|we|you)|to)\b(?! see)|how (?:long|much|many|big|fast|slow)|which is (?:better|best|faster)|would anyone|"
+    r"crash\w*|what happens (?:if|when)|follow up|made (?:you|me|us)|different from|(?:would|can|should|could) (?:you|i|we) use|g[ai]ves? it (?:that|its|this)|in (?:a render|real life|nature|theory|practice)|licen[cs]e|download|install|minutes|memory|too slow|so slow|so noisy|is slow)\b|"
+    r"\baffects? (?:sim|render|cook)(?:ing)? times?\b|\bin any (?:renderer|software|package)\b")
+_INFORM = re.compile(r"^(?:(?:can|could|would|will) (?:you|we|i) (?:please |just |quickly )?(?:tell me|show me|see|say|find out|check|work out|figure out|trace|track down|find(?: me)?|let me know)|"
+                     r"(?:i (?:want|need) to|id like to) (?:know|see|find out|find)|do you know|any idea)\b ?|"
+                     r"\b(?:could|can|would|will) (?:you|we|i) (?:please |maybe |just )?(?:mind )?(?:tell(?:ing)? me|let(?:ting)? me know|show(?:ing)? me|find(?:ing)? me)\b ?")
+
+_TOUCHED = (r"(?:chang\w*|mov(?:ed|ing|e)|set|setting|adjust\w*|tweak\w*|drag\w*|turn(?:ed|ing)|rais\w+|lower\w*|increas\w*|push\w*|crank\w*|"
+            r"edit\w*|typed?|typing|switch(?:ed|ing)|toggl\w+|updat(?:ed|ing)|bump\w*|dial\w*|slid\w*|scrub\w*|play(?:ed|ing) with|rotat\w+|"
+            r"scal(?:ed|ing)|key(?:ed|framed)|enabl\w+|disabl\w+|tick(?:ed|ing)|check(?:ed|ing)|add(?:ed|ing)|put|paint(?:ed|ing)|touched|messed|activat\w+|deactivat\w+|modif\w+|pushed|gave|made|override\w*|swapp\w+|plug\w+)")
+_NOT = r"(?:isnt|arent|doesnt|dont|didnt|wont|cant|hasnt|havent|wasnt|werent|not|never|stopped|refuses to|fails to)"
+#: That nothing came of it.
+_NULL = re.compile(
+    r"\b(?:nothing\b(?! (?:to do|else|wrong))|no (?:(?:\w+ )?(?:visible|real|obvious|noticeable) )?(?:effect|change|difference|result|impact|response|reaction|luck|joy|dice)\b|"
+    r"(?:does|do|did) (?:absolutely )?nothing|(?:the|exactly the|exact) same\b|same (?:\w+ )?(?:result|size|look|picture|image|mesh|geo|geometry|points?|color|thing)|"
+    r"looks? (?:exactly )?(?:the same|identical|unchanged|no different)|(?:is|are|stays?|stayed|its|remains?) (?:exactly )?(?:the same|identical|unchanged|dead|useless|stuck)|"
+    r"no different|identical|unchanged|(?:%s) (?:\w+ ){0,3}?(?:any different|bothered|fussed)|(?:exactly |just )?(?:as|like|how) (?:it was|they were|before)|"
+    r"(?:stays?|stayed|remains?) (?:\w+ )?(?:flat|smooth|black|white|gr[ae]y|put|there|on|off|where)|(?:see|seeing|get|getting) no \w+|(?:being |gets? |getting |is )?ignor(?:ed|es|ing)\b|ignore (?:my|the|this|what)\b|contribut\w+ nothing|just sits there|without any (?:effect|change)|"
+    r"%s (?:(?:\w+|%s) ){0,3}?(?:do|doing|work|works|working|chang\w*|updat\w*|mov(?:e|ed|ing)|affect\w*|tak(?:e|en|ing)|show\w*|stick\w*|respond\w*|react\w*|appear\w*|"
+    r"apply\w*|kick\w*|register\w*|pick\w*|budg\w+|limit\w*|get(?:ting)?|make|making|have|having|hav\w*|\w{3,}ing|see(?:ing)?|visible|noticeable))" % (_NOT, _NOT, _ANY), re.I)
+#: A line that says what it should have been: "it's at 1 but it's not red", "I'm still seeing the first input".
+_BUT = re.compile(r"\b(?:but|and|yet|theyre|its|im|is|are|i)\b.*\b(?:still|not|isnt|arent)\b")
+_STILL = re.compile(r"\bstill (?:\w+ ){0,2}?(?:see\w*|gett?\w*|look\w*|show\w*|the|has|have|gr[ae]y|black|white|there|on|at|same|flat|smooth|noisy|dark|bright|\d+)\b|\bwhy\b.*\bstill\b|\bstill\b.*\bwhy\b|\bbut (?:\w+ ){0,3}(?:not|isnt|arent|still)\b")
+
+
+def _c(*parts: str) -> re.Pattern:
+    return re.compile("|".join("(?:%s)" % p for p in parts))
+
+
+_MAKES = (r"(?:sets?|setting|driv(?:es?|ing|en)|feed(?:s|ing)?|mak(?:es?|ing)|made|mov(?:es?|ing|ed)|creat(?:es?|ing|ed)|writ(?:es?|ing|ten)|wrote|"
+          r"g[ai]v(?:es?|ing|e)|put(?:s|ting)?|add(?:s|ing|ed)?|suppl(?:y|ies|ied|ying)|provid(?:es?|ing|ed)|stamp(?:s|ing|ed)?|assign(?:s|ing|ed)?|stomp(?:s|ing|ed)?|overrid(?:es?|ing|den)|overrode|chang(?:es?|ing|ed)|"
+          r"control(?:s|ling|led)?|modif(?:y|ies|ied|ying)|defin(?:es?|ing|ed)|author(?:s|ing|ed)?|edit(?:s|ing|ed)?|generat(?:es?|ing|ed)|"
+          r"overwrit(?:es?|ing|ten)|mess(?:es|ing|ed)? (?:with|up)|kill(?:s|ing|ed)?|caus(?:es?|ing|ed)|introduc\w+|animat\w+|scal(?:es?|ing|ed)|touch(?:es|ed|ing)?)")
+_TRACES = _c(
+    r"\bwhere\b.*\b(?:from|com(?:e|es|ing)|came|set|sets|gets?|getting|got|made|created|added|assigned|assignments?|happens?|happening|starts?|originates?|"
+    r"defined|authored|written|driven|changed|applied|introduced|generated)\b",
+    r"\b(?:what|who|which(?: \w+)?|whatever|something)(?: (?:is|are|else|node|the hell|on earth|exactly|actually|in here|has|was|keeps|\w+ly)){0,3} %s(?: \w+| %s){0,4}? %s" % (_MAKES, _NODE, X),
+    r"\bwho (?:set|sets|changed|made|did|put|added) (?:that|it|this)\b",
+    r"%s.*\b(?:origin|source|referenc(?:ing|es?)|pulling from|driven by|controlled by|coming from|comes from|came from|linked to|reading from|set by|where from)(?: \w+)?$" % X,
+    r"\b(?:origin|source) of .*%s" % X,
+    r"\b(?:trace|follow|track)\b.*%s" % X,
+    r"\bhow (?:is|are|did|does|do) .*%s (?:\w+ )?(?:end\w*|get\w*|land\w*|show\w*|being)\b" % X,
+    r"\b(?:is|are) .*%s (?:being )?(?:driven|animated|referenced|controlled|keyed|linked|expression driven)\b" % X,
+    r"\b(?:what|which) (?:is|are) %s (?:referencing|linked to|reading|pulling|driven|coming|getting)\b" % X,
+    # The value first and then "it": "Size X is 4 and I didn't type that, where's it from".
+    r"%s.*\b(?:what|who|which(?: \w+)?)(?: (?:is|are|has|node|else|just)){0,2} %s (?:it|this|that|them|these)\b" % (X, _MAKES),
+    r"%s.*\bwho decided\b" % X,
+    r"%s.*\bwhere (?:is|does|did|do|was) (?:it|that|this|they)\b" % X,
+    r"%s.*\b(?:where from|from (?:somewhere|elsewhere|something else)|comes? from where)\b" % X,
+    r"%s (?:\w+ ){0,3}?(?:source|origin)$" % X,
+    r"^(?:the )?(?:source|origin) .*%s" % X,
+    r"\b(?:what|which|who)(?: \w+)? (?:is|are) .*%s (?:\w+ ){0,3}?(?:set|driven|made|created|changed|written|assigned|fed) by\b" % X,
+    r"\bwhat .*\b(?:expression|value|number)\b.*%s.*\b(?:from|to)$" % X,
+)
+_MATERIAL_ON = re.compile(r"\b(?:which|what) (?:material|shader|" + X + r")(?: \w+)? (?:is |are )?(?:\w+ )?(?:on|bound to|assigned to|does|has) (?:the |my )?%s" % _NODE)
+#: "What is the seed on the scatter linked to": the seed is what follows something.
+_LEADS_BACK = re.compile(r"\b(?:what|which|where|who)\b.*%s(?: \w+| %s){0,4}? (?:linked to|driven by|referencing|reading from|pulling from|controlled by)$" % (X, _NODE))
+_USES = (r"(?:us(?:es?|ing|ed by)|depend(?:s|ing|ent)? on|depends|rel(?:y|ies|ying) on|read(?:s|ing)?(?: from)?|referenc(?:es?|ing)|link(?:s|ed) (?:to|with)|listen(?:s|ing)? to|"
+         r"pull(?:s|ing)? from|hang(?:s|ing)? off|lean(?:s|ing)? on|shar(?:es?|ing)|inherit(?:s|ing)? from|care(?:s|ing)? about|point(?:s|ing)? (?:at|to)|look(?:s|ing) at|connected to|driven by|affected by|fed by|controlled by|need(?:s|ing)?)")
+_DOES = (r"(?:control|driv|affect|chang|touch|hit|reach|feed|influenc|mess|matter|impact|light|hook|connect|move|break|recook|cook|wired|plug|linked|follow|knock|break|go(?:es)? (?:in)?to|flow)\w*")
+_REACHES = _c(
+    r"\b(?:what|which|who|anything|anyone|anybody|something|someone|everything|things?|nodes?|all)\b(?:(?! why ).)*\b%s (?:\w+ ){0,3}?%s" % (_USES, _ANY),
+    r"\b(?:what|which|who|how far|how much|anything|everything)\b(?: \w+| %s){0,6}? (?:does|do|will|would|is|are|if|by|when|else)\b.*%s.*\b%s" % (_ANY, _ANY, _DOES),
+    r"\b(?:what|which|who|anything)\b.*\b(?:downstream|blast radius|affected|after)\b.*%s" % _ANY,
+    r"\bwhat .*%s (?:actually |really |even )?(?:control|drive|affect|change|touch|hit|reach|feed|influence|do to|matter)" % _ANY,
+    r"%s.*\bwhat (?:does|do|will|would) (?:it|that|this|they) (?:\w+ )?(?:control|drive|affect|change|touch|hit|reach|feed|influence|break)" % _ANY,
+    r"\b(?:if|before|when|after) i (?:\w+ )?(?:delete|remove|rename|bypass|change|touch|mess with|drag|kill|disable|move|edit|tweak|turn)\w*\b.*%s.*\b(?:what|who|which|anything)\b" % _ANY,
+    r"\b(?:what|who|whos|anything)\b.*\b(?:if|when|by) i (?:\w+ )?(?:delete|remove|rename|bypass|change|touch|mess with|drag|kill|disable|move|edit|tweak|turn)\w*\b.*%s" % _ANY,
+    r"\b(?:safe|ok|okay) to (?:delete|remove|bypass|change|rename|kill|disable|move)\b.*%s" % _ANY,
+    r"\bdoes .*%s (?:\w+ ){0,2}?(?:matter|touch|affect|reach|hit|drive|change|influence)\b" % _ANY,
+    r"\b(?:impact|consequences?|effects?|fallout) of (?:\w+ing)\b.*%s" % _ANY,
+    r"\b(?:dependencies|dependents|dependants|dependency) (?:on|of|for)\b.*%s|%s(?: \w+){0,2} (?:dependencies|dependents|dependants)$" % (_ANY, _ANY),
+    r"^(?:the )?blast radius\b.*%s" % _ANY,
+    r"%s.*\b(?:what|who|which \w+|anything|something)(?: (?:is|are|else|still|nodes?)){0,2} %s(?: (?:it|this|that|them))?\b" % (_ANY, _USES),
+    r"%s.*\b(?:used|referenced|read|needed) by\b" % _ANY,
+    r"\b(?:if|before) i\b.*%s.*\b(?:what|which|who|anything)\b.*%s" % (_ANY, _DOES),
+    r"\bhow far does .*%s" % _ANY,
+    r"\bwhich (?:prims?|objects?|nodes?|lights?|things|geo\w*) (?:get|gets|use|uses|does|do|have|has|are|is) .*%s" % _NODE,
+    r"\bwhat does (?:changing|moving|turning|dragging|editing|raising|lowering|messing with|setting) .*%s.*" % _ANY,
+    r"\bwhat would (?:changing|moving|turning|dragging|editing|raising|lowering|messing with|setting) .*%s.*" % _ANY,
+)
+
+
+def flat(line: str) -> str:
+    """Lower case, no apostrophes, the common slips repaired. Marks and paths stay as they are."""
+    low = line.lower()
+    for mark in "\u2019\u2018'`\"\u201c\u201d":
+        low = low.replace(mark, "")
+    low = " ".join(re.sub(r"[?!,;:()]+|\.+(?=\s|$)| - ", " ", low).split())
+    return _SPELLED.sub(lambda m: _SPELL[m.group()], low)
+
+
+def _ruled_out(text: str) -> bool:
+    asked = _INFORM.sub("", text)
+    return bool((_ORDER.search(asked) or _LESSON.search(asked)) and not _null_after_touch(asked))
+
+
+#: A second job in the line: "... and make it blue", "it does nothing so bypass it".
+_THEN = re.compile(
+    r"(?:[,.?!;]|\b(?:and|then|so|or)\b)\s*(?:(?:then|please|just|also|maybe|and|so) )*(?:(?:can|could|would|will) you (?!see|tell|show|let|say|find|check|mind)|"
+    r"(?:make|set|fix|change|delete|remove|bypass|rename|halve|double|add|create|turn|raise|lower|move|replace|reset|reduce|increase|disable|enable|put|give) (?:it|them|that|this|the|a|my)\b)|"
+    r"(?<!\bi )(?<!\bto )(?<!\bwe )(?<!\byou )\b(?:delete|remove|fix|bypass|rename|halve) (?:it|them)\b", re.I)
+_TWICE = re.compile(r"^(?:what|why|who|where|which|how)\b.*(?:\band\b|,)\s*(?:(?:what|why|who|how)(?:\b|')|(?:is|are|does|should) (?:it|they|that|this)\b)|\band (?:tell|show|teach|explain|write|give) ", re.I)
+
+
+def _two_jobs(line: str) -> bool:
+    if re.search(r"[\"\u201c\u201d]\S+ \S+ \S+", line) or _TWICE.search(line):
+        return True                                 # words somebody quotes, or two questions
+    then = _THEN.search(line)
+    return bool(then) and not _NULL.search(flat(line[then.end():]))
+
+
+def _null_after_touch(text: str) -> bool:
+    """"Set Jitter Scale and nothing moved" starts like an order."""
+    return bool(re.search(r"\bwhy\b|\b%s\b" % _TOUCHED, text) and _NULL.search(text)) and not re.match(r"(?:how|can|could|make|fix)\b", text)
+
+
+def hears(line: str) -> bool:
+    """Whether the words could be one of the questions. Cheap, errs to yes, looks at no scene."""
+    if not line or "\n" in line.strip() or len(line) > _LONGEST or re.search(r"[{};]", line) or _two_jobs(line):
+        return False
+    text = flat(line)
+    if _ruled_out(text) or re.search(r"^(?:please )?(?:dont|do not|never|avoid)\b|\bctrl [a-z]\b|\b(?:onnx|inference|neural)\b(?!\d)|\bin (?:cops?|dops?|tops?|vops?|chops?)$", text):
+        return False
+    return bool(re.search(r"\b(?:where|what|which|who|why|anything|anyone|everything|origin|source|trace|follow|track|safe to|how (?:is|did|does|far)|driven|animated|does|impact of|blast radius|dependen\w+|used by)\b", text)
+                or _NULL.search(text) or _STILL.search(text))
+
+
+def _asked(text: str) -> str:
+    """The question a line with its names marked asks, "" for none of them."""
+    if _ruled_out(text):
+        return ""
+    text = _INFORM.sub("", text)
+    null = bool(_NULL.search(text))
+    starts_where = bool(re.search(r"\bwhere\b", text))
+    if (starts_where or re.search(r"\b(?:origin|source)\b", text)) and _TRACES.search(text) and X in text:
+        return TRACE
+    if null and X not in text and re.search(r"%s work(?:s|ing|ed)?\b" % _NOT, text.replace(N + " ", "").replace(T + " ", "")):
+        return ""                                   # "why doesn't this node work" is about an error or a mistake in it
+    if null and (re.search(_ANY, text)):
+        # "What does X do nothing to" isn't said. "Anything using X" has no such words.
+        return WHY
+    if _MATERIAL_ON.search(text) or _LEADS_BACK.search(text):
+        return TRACE
+    if _REACHES.search(text):
+        if X in text and re.search(r"\b(?:what|who|which(?: \w+)?)(?: (?:is|are|else|has|keeps)){0,2} %s (?:\w+ ){0,3}?%s" % (_MAKES, X), text) and not re.search(
+                r"\b(?:what|which|who)\b.*\b(?:does|do|will|would)\b.*%s" % X, text):
+            return TRACE
+        return REACH
+    if X in text and _TRACES.search(text):
+        return TRACE
+    if _STILL.search(text) and re.search(_ANY, text) and re.search(r"\b(?:%s|is|are|at|on|why)\b" % _TOUCHED, text):
+        return WHY
+    return ""
+
+
+# -- the names ------------------------------------------------------------------------------------
+
+def spelled(text: str) -> str:
+    return re.sub(r"[\s_:.-]+", "", text.lower())
+
+
+#: Never a name by themselves, though a scene may have a node or a setting called that.
+_SMALL = frozenset("""a an the my our your this that these those it its i we you is are was were be been do does did done not no nothing anything
+    what where which who why how when if on in at of for from to by with and or but so as up down out off over after before all any some one
+    two only just really actually still same change changes changed changing set setting settings value values node nodes slider sliders parameter
+    parm thing things edit edits effect difference result render viewport scene shot look looks see show shows get gets use uses using drive
+    drives affect affects control make makes made come comes coming new old more less here there now again me us them they he she name default
+    delete remove update input inputs output number type data work works move moves view help time end start current read write go field""".split())
+#: Words artists use for things in the world. A node called that is meant with "node", or by its whole spelling with a digit or an underscore.
+_WORLDLY = frozenset("""color colour colors colours light lights noise material shader camera geo geometry object box ground sky water smoke fire dust rock rocks tree trees hair fur
+    wind force file image texture mesh points particles ground wall floor car""".split())
+
+
+def _tokens(line: str) -> list[tuple[int, int, str]]:
+    return [(m.start(), m.end(), m.group().strip("\"'.,?!:;()")) for m in re.finditer(r"[^\s,?!;()\"]+", line)]
+
+
+def _clean(word: str) -> str:
+    return re.sub(r"(?:'s|\u2019s|')$", "", word).rstrip(".:")
+
+
+def nodes_in(line: str, world: World) -> list[tuple[int, int, tuple[str, ...]]]:
+    """``(start, end, paths)`` of every node the line names: by path, by name, or as "the scatter"."""
+    from . import dive                              # the lists of words are there
+    worldly = _WORLDLY | dive._TOPICS | dive._NOT_NAMES
+    found, words = [], _tokens(line)
+    known = [(k.path, k.path.rpartition("/")[2], k.type.split("::")[0]) for k in world.things if k.kind == NODE]
+    by_path, by_name, by_plain, by_type = {p for p, _n, _t in known}, {}, {}, {}
+    for path, name, kind in known:
+        by_name.setdefault(name.lower(), []).append(path)
+        by_plain.setdefault(spelled(re.sub(r"\d+$", "", name)), []).append(path)
+        by_type.setdefault(spelled(kind), []).append(path)
+    taken = 0
+    for n, (start, end, raw) in enumerate(words):
+        if start < taken:
+            continue
+        word = _clean(raw)
+        low = word.lower()
+        if "/" in word:
+            at = word.rstrip("/")
+            fits = [at] if at in by_path else [p for p in by_path if at and not at.startswith("/") and ("/" + p.lower()).endswith("/" + at.lower())]
+            if fits:
+                found.append((start, start + len(word), tuple(sorted(fits))))
+            elif at.rpartition("/")[0]:             # "remesh1/targetsize": the node, and a setting on it
+                home = at.rpartition("/")[0]
+                fits = [home] if home in by_path else [p for p in by_path if not home.startswith("/") and ("/" + p.lower()).endswith("/" + home.lower())]
+                if fits:
+                    found.append((start, start + len(home), tuple(sorted(fits))))
+            continue
+        if low in by_name and (re.search(r"[\d_]", low) or low not in _SMALL and low not in worldly or
+                               n + 1 < len(words) and words[n + 1][2].lower() in ("node", "sop", "lop")):
+            if re.search(r"[\d_A-Z]", word) or n and words[n - 1][2].lower() in ("the", "my", "on", "at", "of", "in", "node", "this", "that", "does", "is", "why") or n == 0:
+                found.append((start, start + len(word), tuple(by_name[low])))
+                continue
+        pointed = n and words[n - 1][2].lower() in ("the", "my", "this", "that", "our", "a")
+        for size in (3, 2, 1) if pointed else (3, 2):       # "key light exposure" names key_light all the same
+            run = words[n:n + size]
+            if len(run) < size:
+                continue
+            said = spelled(" ".join(_clean(w) for _s, _e, w in run))
+            last = run[-1][1]
+            after = n + size < len(words) and words[n + size][2].lower() in ("node", "sop", "lop")
+            if said in _SMALL or size == 1 and said in worldly and not after:
+                continue
+            bare = re.sub(r"lights?$", "", said)
+            fits = by_plain.get(said) or pointed and by_type.get(said) or (by_plain.get(bare) if bare != said and bare else None)
+            if fits:
+                found.append((start, last, tuple(dict.fromkeys(fits))))
+                taken = last
+                break
+    return found
+
+
+_AXIS = re.compile(r"[xyzwrgba]\Z")
+
+
+def thing_in(line: str, taken: Iterable[tuple[int, int]], keys: frozenset, carried: Iterable[str], known, action_hint: str = "") -> tuple | None:
+    """``(start, end, text, is a setting, is a value)`` of the setting or value the line names. ``keys`` are the node's
+    settings, spelled without spaces; ``carried`` the attributes and groups its geometry holds."""
+    words = [w for w in _tokens(line) if not any(a <= w[0] < b for a, b in taken)]
+    carried = {c: c for c in carried}
+    best = None
+    for size in (4, 3, 2, 1):
+        for n in range(len(words) - size + 1):
+            run = words[n:n + size]
+            if any(any(a <= x[1] <= b and a > run[0][0] for a, b in taken) for x in run[:-1]):
+                continue
+            text = " ".join(_clean(w).lstrip("/") for _s, _e, w in run)
+            lows = text.lower().split()
+            after = line[run[-1][1]:].split()[:1]
+            if size == 1 and lows and lows[0] in _SMALL and after and re.match(r"(?:attribute|attrib|primvar)\b", after[0], re.I) and lows[0] in carried:
+                return (run[0][0], run[0][1], text, False, text)
+            if size == 1 and n > 1 and words[n - 1][2].lower() in ("called", "named") and words[n - 2][2].lower() in ("attribute", "group", "primvar", "attrib"):
+                return (run[0][0], run[0][1], text, False, "group " + text if words[n - 2][2].lower() == "group" else text)
+            if size == 1 and n and words[n - 1][2].lower() == "group" and lows[0] not in _SMALL and (text in carried or "_" in text):
+                return (run[0][0], run[0][1], text, False, "group " + text)
+            if not lows or lows[0] in _SMALL and size > 1 or lows[-1] in _SMALL and not (size > 1 and spelled(text) in keys) or size == 1 and lows[0] in _SMALL and not (
+                    after and re.match(r"(?:attribute|attrib|primvar)\b", after[0], re.I) and known(text)):
+                continue
+            key = spelled(text)
+            swapped = spelled(" ".join([*lows[1:], lows[0]])) if size > 1 and _AXIS.match(lows[0]) else key
+            pane = key in keys or swapped in keys
+            value = known(text) or (text if size == 1 and text in carried else "")
+            if not value and size == 1 and re.match(r"\w?@\w", text):
+                value = text.partition("@")[2]
+            if size == 1 and len(text) == 1 and text not in ("P", "N", "v") and text not in carried:
+                continue
+            if pane or value:
+                spot = (run[0][0], run[0][0] + len(line[run[0][0]:run[-1][1]].rstrip("\"'.,?!:;()")), text, pane, value)
+                if best is None:
+                    best = spot
+        if best:
+            return best
+    return None
+
+
+def _marked(line: str, spans) -> str:
+    out, at = "", 0
+    for start, end, mark in sorted(spans):
+        if start < at:
+            continue
+        out += line[at:start] + " " + mark + " "
+        at = end
+    return flat(out + line[at:])
+
+
+_THIS = re.compile(r"\b(?:this|the selected|the current|my selected) (?:node|wrangle|sop|lop|light|null|slider|parameter|parm|setting|knob|control|one|geo|material|shader|prim|object)\b|"
+                   r"(?:%s)(?:this|it)\b" % "|".join(r"(?<=\b%s )" % verb for verb in (
+                       "delete", "remove", "bypass", "change", "touch", "drag", "kill", "disable", "move", "edit", "tweak", "rename", "with", "on", "to")), re.I)
+
+
+#: "The colour on the leaves" with no such node: it need not be the selected one.
+_ELSEWHERE = re.compile(r"%s (?:value )?(?:on|to) (?:the|my|that|our) (?!(?:points?|prims?|primitives|geo|geometry|mesh|particles|vertices|surface|object|"
+                        r"selected|selection|node|output|input|left|right|top|bottom|stage|scene|viewport|shader|material|light|camera)\b)\w+" % X)
+
+
+_HERE = (r"(?:here|this|that|it|where|somewhere|elsewhere|something|which|what|(?:the|my|this|these|our) (?:scene|stage|network|graph|points?|prims?|primitives|"
+         r"geo|geometry|mesh|particles|vertices|surface|object|selected|selection|node|output|input|chain|wrangle|shader|material|light|camera|rig|setup|spreadsheet|"
+         r"first|last|top|beginning|start)|particles|points|prims|[%s%s%s])" % (N, X, T))
+_ABROAD = re.compile(r"\b(?:in|of|from) (?!%s(?:\W|$))(?=\w)" % _HERE)
+_POINTED = re.compile(r"(?:\b(?:the|this|that|these|those|my|our|its|his|her)(?:'s)?(?: \w+)?|@|\b(?:attribute|attrib|primvar|point|prim|vertex|detail))\s*$", re.I)
+
+
+def _a_lesson(line: str, thing: tuple, carried) -> bool:
+    """"Where does color come from" is a lesson; "where does this color come from" isn't, nor is a name only an
+    attribute has."""
+    from . import dive                              # the lists of words are there
+    said = thing[2].lower()
+    if said not in dive._COMMON or _POINTED.search(line[:thing[0]]):
+        return False
+    return thing[2] not in carried or said.rstrip("s") in ("color", "colour", "normal", "material", "scale", "force", "mass", "life", "age")
+
+
+def read(line: str, world: World, known) -> Plain | None:
+    """``known``: the engine's name for a value artists say in words, "" for any other word."""
+    if not hears(line):
+        return None
+    nodes = nodes_in(line, world)
+    fits = nodes[0][2] if nodes else ()
+    picked = tuple(p for p in fits if p in world.selection)
+    fits = picked if len(picked) == 1 else fits
+    if len(fits) > 1 and world.network_known:
+        here = tuple(p for p in fits if p.rpartition("/")[0] == world.network)
+        fits = here if len(here) == 1 else fits
+    # A list that was cut may hold another of that name, so a sole match is asked about too.
+    node = fits[0] if len(fits) == 1 and (world.read or fits[0] in world.selection or "/" in line[nodes[0][0]:nodes[0][1]]) else ""
+    home = node or (world.selection[0] if len(world.selection) == 1 and not nodes else "")
+    taken = [(a, b) for a, b, _p in nodes]
+    tail = re.match(r"/(\w+)", line[nodes[0][1]:]) if nodes else None
+    if tail:                                        # "remesh1/targetsize"
+        at = nodes[0][1]
+        thing = (at, at + tail.end(), tail.group(1), True, "")
+    else:
+        thing = thing_in(line, taken, world.panes.get(home, frozenset()), world.carries.get(home, ()), known)
+    if thing is None and not nodes and not _THIS.search(line):
+        return None
+    spans = [(a, b, N) for a, b in taken] + ([(thing[0], thing[1], X)] if thing else [])
+    if not nodes:
+        spans += [(m.start(), m.end(), T) for m in _THIS.finditer(line) if thing is None or m.end() <= thing[0] or m.start() >= thing[1]]
+    text = _marked(line, spans)
+    action = _asked(text)
+    if not action:
+        return None
+    what, setting = "", False
+    if thing:
+        _a, _b, words, pane, value = thing
+        if action == TRACE:
+            setting = pane and (not value or len(words.split()) > 1)
+            what = words if setting else value
+        elif pane:
+            what, setting = words, True
+        elif action == REACH:                       # nobody can say yet who reads an attribute
+            return None
+        elif not nodes:
+            return None                             # "changed the density": nothing here has such a setting
+    if action == TRACE and not what:
+        if not _MATERIAL_ON.search(text):
+            return None
+        what = "material"
+    if action == TRACE and not nodes and _ABROAD.search(text):
+        return None                                 # "exposure in karma", "the density of the smoke"
+    if action == TRACE and not nodes and thing and not setting and _a_lesson(line, thing, world.carries.get(home, ())):
+        return None
+    if action == TRACE and not nodes and _ELSEWHERE.search(text):
+        return Plain(action, "", what, setting, world.selection)
+    if nodes and not node:
+        return Plain(action, "", what, setting, tuple(fits)) if world.read or fits else None
+    if not nodes and len(world.selection) != 1:
+        return Plain(action, "", what, setting, world.selection)
+    slider = action == REACH and not what and bool(re.search(r"\bthis (?:slider|parameter|parm|setting|knob|control)\b", line, re.I))
+    return Plain(action, home, what, setting, slider=slider)
+
+
+__all__ = ["Plain", "flat", "hears", "nodes_in", "read", "spelled"]
