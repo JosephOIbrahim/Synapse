@@ -91,7 +91,7 @@ _OBSERVE = frozenset({
 
 
 def _text(value):
-    return " ".join(unicodedata.normalize("NFKC", value or "").casefold().split())
+    return re.sub(r"(?<![\w'./-])u(?= )", "you", " ".join(unicodedata.normalize("NFKC", value or "").casefold().split()))
 
 
 def plain_text(line):
@@ -109,7 +109,7 @@ _DIMMED = re.compile(r"\b(?:dim|dimming|dimmed|brighten|brightening|darken|darke
 _PLACED = re.compile(r"\b(?:up|down) to (?!\d|-|half|zero|one|two|a quarter)|\b(?:closer|height|position|rotat\w*|aim\w*|point\w*|angle|degrees?|towards?|away|onto|over|under|behind|left|right|met(?:re|er)s?|units?|cm|m|off|on(?= ?$)|around)\b")
 # A line of a light, how much and which way, and nothing else: "key -1", "less fill", "rim down a touch".
 _LEVEL_WORD = re.compile(
-    r"(?P<light>%s)(?:'s)?\b|(?P<level>(?:up|down|more|less|brighter|darker|dimmer|hotter|bright|double|twice|triple|halve|half|quarter|crank|stronger|weaker|[+-]\d[\d.]*)(?!\w))|"
+    r"(?P<light>%s)(?:'s)?\b|(?P<level>(?:up|down|more|less|brighter|darker|dimmer|hotter|bright|double|twice|triple|halve|half|quarter|crank|bump|stronger|weaker|[+-]\d[\d.]*)(?!\w))|"
     r"(?:a|an|the|my|our|that|this|bit|touch|tad|hair|little|slightly|some|lot|much|way|on|of|from|to|by|be|as|in|and|coming|come|needs?|wants?|should|must|make|give|get|me|is|it|i|we|"
     r"please|pls|plz|thanks|thank|you|just|now|so|ok|okay|hey|lets|let's|can|could|would|maybe|lovely|nice|great|like|want|stops?|one|two|three|another|light)\b|[^\w+-]|[+-](?!\d)" % _NAMED)
 
@@ -148,6 +148,8 @@ _NO_LEVEL = re.compile(r"\b(?:it|that|this|which|he|she) stops\b|\b(?:f-?stops?|
 
 
 def _related(panel, text):
+    if _a_light_and_its_number(text):
+        return True
     if _NO_LEVEL.search(text) and "exposure" not in text:
         return False
     if "exposure" in text or _how_bright(text) or _light_level(text):
@@ -229,6 +231,7 @@ _SETS_IT = re.compile(r"(?<!\bi )(?<!\bto )(?<!\bwe )(?<!\byou )(?<!\bnot )(?<!\
 _TOLD = re.compile(r"^(?:%s)?(?:(?:i|we|he|she|they|someone|somebody|you)(?:'ve| have| had)? (?:just |already |only )?(?:set|changed|put|had|left|raised|lowered|got)\b"
                    r"|(?:(?:the|my|our|an?|this) )?(?:\w+ ){0,2}?exposures?(?: (?:of|at))? -?\d[\d.]* (?:is|was|looks|look|looked|feels|seems|clips|gives|makes|does|did|blows|burns)\b"
                    r"|(?:(?:the|my|our) )?(?:\w+ ){0,2}?exposures? (?:was|is|sits|got|went) (?:already |now |still )?(?:set )?(?:to |at )?-?\d)" % _OPENER)
+_REMEMBERED = re.compile(r"\b(?:i|we) thought\b|\b(?:already|just saying|yesterday|this morning|last (?:night|week))\b")
 _IF_ONLY = re.compile(r"^(?:%s)?(?:if|when|with|at)\b" % _OPENER)
 
 
@@ -237,11 +240,11 @@ def _only_tells(text):
     if _SETS_IT.search(text) or any(_IS_AN_ORDER.match(re.sub("^\\W*" + _OPENER, "", part.strip()))
                                     for part in re.split(r"[?!;,:]+|\.(?!\d)|\b(?:and|but|then|so)\b", text)):
         return False
-    return bool(_TOLD.match(text) or (_IF_ONLY.match(text) and not re.search(r"\b%s\b" % _VERB, text)))
+    return bool(_TOLD.match(text) or (_REMEMBERED.search(text) and not re.search(r"\b(?:now|too|still)\b", text)) or (_IF_ONLY.match(text) and not re.search(r"\b%s\b" % _VERB, text)))
 
 
 def _question(text):
-    if _only_asks(text) and not (_stated_value(text) and _SETS_IT.search(text)):
+    if _only_asks(text) and not _a_light_and_its_number(text) and not (_stated_value(text) and _SETS_IT.search(text)):
         return True
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
                 (_ASKS_HOW_IT_IS.match(text) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)) or
@@ -264,7 +267,40 @@ def _stated_value(text):
     return not parts or any(re.search(r"\d", part) and not _NOT_ITS_VALUE.search(part) for part in parts)
 
 
+# "Set fill to 2", "key at 2.5 please", "dome -> 0", "fill 0.75": a light, its number and nothing else.
+_VALUE_WORD = re.compile(
+    r"(?P<light>%s)(?:'s)?(?![\w'])|(?P<number>-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w%%/]|\.\d))|(?P<to>(?:to|at|on|exactly|=|->|:)(?!\w)|(?<=[-=])>)|"
+    r"(?:a|the|my|our|its|please|pls|plz|thanks|thank|you|ta|cheers|just|now|so|ok|okay|hey|yo|lets|let's|can|could|would|we|i|i'd|like|want|needs?|should|must|be|"
+    r"set|put|make|bring|take|get|try|have|go|dial|crank|drop|raise|lower|dim|brighten|bump|push|pull|up|down|light|level|exposure|instead|then|for|me)(?![\w'])|[\s,.;!?=>-]" % _NAMED)
+
+
+# "..., it's blowing out": a reason behind the number, unless a word in it can change what is asked.
+_BEHIND = re.compile(r"[,;.] (?!.*(?:\d|\?|n't\b|\b(?:nope?|not|never|except|but|only|if|when|unless|until|instead|actually|wait|by|back|%s)\b)).*$" % _NAMED)
+_WHETHER = re.compile(r"(?:should|is|are|was|were|do|does|did|has|why|how|what|who|which|would (?!you\b|we\b))\b")
+
+
+def _a_light_and_its_number(text):
+    """One number and a named light, read word by word, so that a word about anything else ends it."""
+    if _WHETHER.match(text) or re.search(r"\d %s" % _NAMED, text):       # "3 key lights" counts them
+        return False
+    text = _BEHIND.sub("", text)
+    at, seen, numbers = 0, {"light": False, "to": False}, 0
+    while at < len(text):
+        hit = _VALUE_WORD.match(text, at)
+        if not hit:
+            return False
+        numbers += bool(hit["number"])
+        seen["to"] = seen["to"] or bool(hit["to"])
+        seen["light"] = seen["light"] or hit["light"] not in (None, "light", "lights", "lighting")
+        at = hit.end()
+    # "Fill down 2" is two less, "fill down to 2" is 2.
+    return numbers == 1 and seen["light"] and (seen["to"] or not (
+        _DIRECTION.search(text) or _MOVES.search(text) or _COMPARATIVE.search(text) or re.search(r"[-+]\d|\b(?:bring|take|get|drop|dim|crank|try)\b", text)))
+
+
 def _has_a_value(text):
+    if _a_light_and_its_number(text):
+        return True
     if _EXPOSURE_IS.search(text) and not _MOVES.search(text) and not _COMPARATIVE.search(text):
         return True
     # The value and the relevant word may occur anywhere in the same message.
@@ -419,7 +455,7 @@ def refuse_request(panel, request):
     """Hold an order. A line that neither asks nor orders goes on: ``bind`` keeps the model off the
     exposure there, so taking it wrong costs a sentence and never a light."""
     text = _text(request)
-    if _left_alone(text) or not _orders_a_change(text):
+    if _left_alone(text) or not _orders_a_change(text) or _only_tells(text):
         return False
     if not _related(panel, text) or _question(text) or _stated_value(text) or _left_to_synapse(text):
         return False

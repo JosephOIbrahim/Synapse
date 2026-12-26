@@ -22,9 +22,9 @@ _PARMS = (("xn__inputsexposure_vya", "xn__inputsexposure_control_wcb"), ("light_
 _SHOWN = 6
 
 # Which way. A plain word or verb always counts; "bump" and "pull" only when nothing else says.
-_UP = re.compile(r"\b(?:up|more|higher|brighter|hotter|stronger|raise|increase|boost|brighten|add|plus|another|too (?:dark|dim|low))\b|(?<![\w.])\+(?=\s?\.?\d)")
-_DOWN = re.compile(r"\b(?:down|less|lower|darker|dimmer|weaker|reduce|decrease|drop|cut|dim|darken|shave|trim|lose|minus|too (?:bright|hot|high|strong))\b|(?<![\w.])-(?=\s?\.?\d)")
-_UP_LOOSE = re.compile(r"\b(?:bump|push|lift|crank)\b")
+_UP = re.compile(r"\b(?:up|more|higher|brighter|hotter|stronger|raise|increase|boost|brighten|add|plus|too (?:dark|dim|low))\b|(?<![\w.])\+(?=\s?\.?\d)")
+_DOWN = re.compile(r"\b(?:down|less|lower|darker|dimmer|weaker|reduce|decrease|drop|cut|dim|darken|shave|trim|lose|minus|subtract|too (?:bright|hot|high|strong))\b|(?<![\w.])-(?=\s?\.?\d)")
+_UP_LOOSE = re.compile(r"\b(?:bump|push|lift|crank|another|open)\b")
 _DOWN_LOOSE = re.compile(r"\b(?:pull|knock|tone|ease|kill|take)\b")
 _WORDS = {"a": 1.0, "an": 1.0, "one": 1.0, "single": 1.0, "full": 1.0, "another": 1.0, "couple": 2.0, "couple of": 2.0,
           "two": 2.0, "three": 3.0, "four": 4.0, "five": 5.0, "six": 6.0}
@@ -34,15 +34,16 @@ _COUNT = "|".join(sorted(_WORDS, key=len, reverse=True))
 # Each is a whole amount: a digit, "of", "or" or "and a half" left beside it means it was not understood.
 _STOPS = re.compile(
     r"(?<![\w.,/-])(?:(?P<whole>\d+)(?: and)? )?(?P<top>\d+) ?/ ?(?P<bottom>\d+)(?: of an?| an?)?[ -]?(?:stops?|ev)\b"
-    r"|(?<![\w.,/-])[+-]? ?(?P<n>%s)(?P<nhalf> and a half)?[ -]?(?:ev|stops?)\b"
+    r"|(?<![\w.,/-])[+-]? ?(?P<n>%s)(?P<nhalf> and a half)?(?: (?:full|whole|more))?[ -]?(?:ev|stops?)\b"
     r"|\b(?P<pre>(?:%s) and (?:a|one) (?:half|quarter|third)|(?:a |one )?(?:%s)(?: of)?(?: an?| one)?)[ -]stops?\b"
     r"|\b(?P<w>(?:a )?(?:%s)(?: (?:full|whole|more))?) (?:ev|stops?)\b(?P<half> and (?:a|one)[ -]half\b(?: stops?\b)?)?"
     % (_NUM, _COUNT, "|".join(sorted(_PARTS, key=len, reverse=True)), _COUNT))
 _BY = re.compile(r"\bby (?P<n>%s)(?![\w.,%%/-]| ?(?:%%|x\b|times|percent|of|and|or|to)\b)" % _NUM)
 _SIGNED = re.compile(r"(?:(?<![\w.])[+-] ?|\b(?:plus|minus) )(?P<n>%s)(?![\w.,%%/-])" % _NUM)
+_ADDED = re.compile(r"\b(?:add|subtract|knock|take|shave|trim) (?P<n>%s) (?=(?:to|from|off)\b)" % _NUM)
 _PERCENT = re.compile(r"\bby (?P<n>%s) ?(?:%%|percent\b)|(?<![\w.,/-])(?P<m>%s) ?(?:%%|percent) (?=brighter|darker|dimmer|more|less|up|down|hotter)" % (_NUM, _NUM))
 # These say how much light by themselves, and which way.
-_TIMES = ((re.compile(r"\b(?:double|(?:make |to be )?twice as bright)\b"), 1.0), (re.compile(r"\bhalve\b|\b(?:cut|reduce|drop|bring) .*\b(?:in|by) half\b|\bhalf as bright\b"), -1.0),
+_TIMES = ((re.compile(r"\b(?:double|(?:make |to be )?twice as bright)\b"), 1.0), (re.compile(r"\bhalve\b|\b(?:cut|reduce|drop|bring) .*\b(?:in|by) half\b(?! (?:a|an|of|stop)\b|-)|\bhalf as bright\b"), -1.0),
           (re.compile(r"\bquarter\b(?= (?:the|that|this|its) )"), -2.0))
 _ROLES = ("key", "fill", "rim", "back", "kicker", "bounce", "dome", "sun", "sky", "env", "hdri", "moon", "top", "spot", "area")
 _VAGUE = re.compile(r"\b(?:a |the |just )*(?:(?:tiny |little |wee )?(?:bit|touch|tad|hair|little|smidge)|slightly|some|somewhat)\b")
@@ -53,7 +54,7 @@ _BESIDE = frozenset("""a an the my our that this it its it's is be on of for fro
     should make makes making give get have take taking bring bringing turn dial put go try crank bump push pull lift knock tone ease kill
     raise raising increase boost brighten add lower lowering reduce decrease drop dropping cut dim dimming darken shave trim lose off mind bringing
     exposure exposures brightness level light lights lighting too bright dark hot dim up down more less higher lower brighter darker dimmer hotter
-    lovely nice great overall come coming if how about what""".split())
+    lovely nice great overall come coming if how about what gimme yo ta u another open much so very subtract""".split())
 
 
 @dataclass(frozen=True)
@@ -97,7 +98,7 @@ def _amount(text: str) -> "tuple[float | None, str]":
             # Twice an Exposure of 3 may mean the number or the light.
             sure = "exposure" not in text and way * stops >= 0
             return (stops if sure else None), text[:hit.start()] + (" " if sure else " ? ") + text[hit.end():]
-    hits = list(_STOPS.finditer(text)) or list(_PERCENT.finditer(text)) or list(_BY.finditer(text)) or list(_SIGNED.finditer(text))
+    hits = list(_STOPS.finditer(text)) or list(_PERCENT.finditer(text)) or list(_BY.finditer(text)) or list(_SIGNED.finditer(text)) or list(_ADDED.finditer(text))
     if len(hits) != 1 or not way:
         return None, text
     hit = hits[0]
@@ -109,8 +110,17 @@ def _amount(text: str) -> "tuple[float | None, str]":
     return (way * size if size else None), text[:hit.start()] + " " + text[hit.end():]
 
 
+# A reason after the order: "rim down a stop, it's burning the hair". Left out only when it can't change the order.
+_REASON = re.compile(r"(?:[,.;?!]+ |\b(?:because|cause|cos|cuz|since)\b).*$")
+_MATTERS = re.compile(r"\d|\b(?:stops?|not?|n't|don't|never|except|but|only|if|when|unless|until|till|instead|actually|wait|then|and|or|also|maybe|half|double|twice|up|down|more|less|"
+                      r"higher|lower|brighter|darker|raise|same|than|as|too|light|lights|back|again|while|with|keep|leave|%s)\b" % "|".join(_ROLES))
+
+
 def asked(text: str, all_lights) -> "tuple[float | None, bool]":
     """(the stops asked for or None, whether every word of the line was understood)."""
+    why = _REASON.search(text)
+    if why and why.start() and not _MATTERS.search(why.group()) and not any(light.name.lower() in why.group() for light in all_lights):
+        text = text[:why.start()]
     names = sorted({light.name.lower() for light in all_lights}, key=len, reverse=True)
     for name in names:
         text = re.sub(r"(?<!\w)%s(?:'s)?(?!\w)" % re.escape(name), " light ", text)
@@ -121,6 +131,8 @@ def asked(text: str, all_lights) -> "tuple[float | None, bool]":
     text = " ".join(text.split())
     text = re.sub(r"\blights?(?:\s*(?:,|\band\b)+\s*(?:the )?lights?)+", " light ", text)
     text = re.sub(r"\b(?:all|every|each|both)\b(?= (?:of )?(?:the |my )?lights?)|\beverything\b(?! (?:but|except))", " ", text)
+    if re.search(r"\bas (?:the |my |our )?lights?\b", text):        # "half as bright as the key"
+        return None, False
     by, rest = _amount(text)
     rest = re.sub(r"\bplus\b|\bminus\b", " ", _VAGUE.sub(" ", rest))
     # "1.5 stops up" leaves "up"; a number, a "?" or a second sum left over was not understood.

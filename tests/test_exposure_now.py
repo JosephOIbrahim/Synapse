@@ -272,6 +272,33 @@ def test_several_lights_each_get_their_number():
         assert "set the key_light2 Exposure to 8." in now.words(line, two)
 
 
+@pytest.mark.parametrize("line, comes_to", [
+    ("rim down 1 stop, it's burning the hair", "4"), ("could you drop the fill by half a stop please?", "0.5"),
+    ("subtract 0.75 from key exposure", "1.25"), ("bump key +0.5", "2.5"), ("yo crank the rim another 2 stops", "7"),
+    ("rim down a stop, but not yet", ""), ("rim down a stop, or two", ""), ("fill should be half as bright as the key", "")])
+def test_a_reason_behind_the_order_changes_nothing_and_a_condition_does(line, comes_to):
+    said = now.words(hold.plain_text(line), FEW)
+    assert ("comes to %s." % comes_to in said) if comes_to else "comes to" not in said
+
+
+@pytest.mark.parametrize("line", """set fill to 3
+key to 3 please
+rim at 3
+fill 3 pls
+bring the rim down to 3
+dome -> 3
+key_light: 3
+lower key to 3, it's blowing out""".splitlines())
+def test_a_light_and_its_number_state_the_exposure(line):
+    assert writes(line) is True
+
+
+@pytest.mark.parametrize("line", ["move the key to 3", "make 3 key lights", "set the key to 3 meters", "set the fill size to 3", "the key is at 3",
+                                  "key the camera at 3", "raise the key 3", "should the key be at 3", "key to 3, not yet"])
+def test_a_number_that_may_be_something_else_states_none(line):
+    assert writes(line) is not True
+
+
 def writes(line):
     if hold.refuse_request(N(), line):
         return "held"
