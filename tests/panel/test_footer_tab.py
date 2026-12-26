@@ -1,17 +1,22 @@
 """Tab walks the footer under a style that makes buttons without keyboard focus, as Houdini's does."""
 import os
+import sys
+from pathlib import Path
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-from PySide6 import QtCore  # noqa: E402
+from PySide6 import QtCore, QtGui  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 if not isinstance(QtWidgets.QApplication, type):
     pytest.skip("Real Qt required, not a mock QApplication", allow_module_level=True)
 
-from synapse.panel.designsystem import components as c  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from test_prompt_panel import panel  # noqa: E402,F401  (a fixture)
+
+from synapse.panel.designsystem import components as c, tokens as t  # noqa: E402
 from synapse.panel.inset_footer import FooterViewport  # noqa: E402
 
 _APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -86,3 +91,59 @@ def test_a_style_that_gives_buttons_focus_keeps_its_own_policy():
         assert NONE not in made and [b.focusPolicy() for b in buttons] == made
     finally:
         window.close()
+
+
+@pytest.fixture
+def real(houdini_like, panel):  # noqa: F811  (the panel is made under that style, as in Houdini)
+    panel.resize(1000, 1200)
+    panel.show()
+    panel.activateWindow()
+    panel._input.setFocus()
+    _APP.processEvents()
+    yield panel
+    panel.hide()
+
+
+def _back():
+    QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Backtab, QtCore.Qt.KeyboardModifier.ShiftModifier)
+    return _APP.focusWidget()
+
+
+def test_shift_tab_goes_from_the_prompt_to_every_footer_button(real):
+    real._input.setPlainText("half a line")
+    footer = [b for b in real.findChildren(QtWidgets.QPushButton, "DsFooterLink") if b.isEnabled()]
+    walked = []
+    while len(walked) < 40 and _back() is not real._input:
+        walked.append(_APP.focusWidget())
+    reached = [w for w in walked if w in footer]
+    assert len(footer) >= 10 and len(reached) == len(set(reached)) == len(footer)
+    assert walked.index(reached[0]) <= 3 and _APP.focusWidget() is real._input
+    assert real._input.toPlainText() == "half a line"
+
+
+def test_tab_still_types_a_tab_in_the_prompt(real):
+    _back()
+    real._input.setFocus()
+    QTest.keyClick(real._input, QtCore.Qt.Key.Key_Tab)
+    assert real._input.toPlainText() == "\t" and _APP.focusWidget() is real._input
+
+
+def _contrast(one, two):
+    def light(color):
+        parts = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in color.getRgbF()[:3]]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    high, low = sorted((light(one), light(two)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_the_focus_mark_is_three_to_one_on_every_footer_button(real):
+    for button in real.findChildren(QtWidgets.QPushButton, "DsFooterLink"):
+        if not button.isEnabled():
+            continue
+        plain = button.grab().toImage()
+        button.setFocus(QtCore.Qt.FocusReason.TabFocusReason)
+        marked = button.grab().toImage()
+        x = marked.width() // 2
+        for y in (0, 1, marked.height() - 1):
+            assert _contrast(marked.pixelColor(x, y), plain.pixelColor(x, y)) >= 3, button.text()
+            assert _contrast(marked.pixelColor(x, y), QtGui.QColor(t.PANEL)) >= 3, button.text()

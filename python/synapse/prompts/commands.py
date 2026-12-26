@@ -80,7 +80,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("text_default", "Default text", LOOK, r"(?:make (?:the |your )?(?:text|font) (?:smaller|normal)|(?:default|normal|smaller) (?:text|font)(?: size)?|"
             r"reset (?:the )?(?:text|font)(?: size)?)"),
     Command("new_conversation", "New conversation", LOOK,
-            r"(?:(?:start|open|begin|create|make|give me|i want|let's start|let's have) )?(?:a |an |the )?(?:brand )?(?:new|fresh|empty|blank) (?:conversation|convo|chat|session|thread)|"
+            r"(?:(?:start|open|begin|create|make|give me|i want|let's start|let's have) )?(?:a |an |the )?(?:brand )?(?:new|fresh|empty|blank) (?:conversation|convo|chat(?: thread| session)?)|"
             r"(?:clear|reset|restart|wipe|forget) (?:the |this |our |my )?(?:whole |entire )?(?:conversation|convo|chat)(?: history)?"),
     Command("copy_conversation", "Copy conversation", LOOK, r"copy (?:this|the|our|my) (?:conversation|chat|whole chat)(?: to (?:the |my )?clipboard)?"),
     Command("clear_bubbles", "Clear bubbles", LOOK, r"(?:clear|hide|remove|close) (?:the |all the |those )?bubbles"),

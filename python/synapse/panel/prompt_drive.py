@@ -69,6 +69,11 @@ def start_over(panel) -> None:
     panel._exposure_deferred = False        # its "state the value" was about a request in that chat
 
 
+def render_is_answering(panel) -> bool:
+    """A typed render that is being checked, prepared, started or stopped right now."""
+    return getattr(getattr(panel, "_prompt_render", None), "_then", None) is not None
+
+
 def say(panel, words: str) -> None:
     panel._chat.append_system_message(words)
 

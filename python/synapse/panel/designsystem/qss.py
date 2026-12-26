@@ -219,7 +219,7 @@ QPushButton#DsFooterLink, QLabel#DsFooterStatus {{
 }}
 QPushButton#DsFooterLink:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_PRIMARY}; }}
 QPushButton#DsFooterLink:pressed {{ background: {t.FIELD_INSET}; }}
-QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 1px solid {t.CONTROL_OUTLINE}; color: {t.TEXT_PRIMARY}; }}
+QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.TEXT_PRIMARY}; color: {t.TEXT_PRIMARY}; }}
 QPushButton#DsFooterLink:disabled {{ color: {t.TEXT_DISABLED}; }}
 
 /* ---- two-axis palette chips (⌘K · DO × WHERE) ---------------- */

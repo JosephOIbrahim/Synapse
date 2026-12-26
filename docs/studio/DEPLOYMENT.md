@@ -329,8 +329,10 @@ checks one on every command (`server/rbac.py`):
 
 `emergency_halt` and `render_stop` are open to every caller, and each one from a
 caller with no role is logged. Artists don't get separate roles: `users.json` is
-not read. The local render farm's commands work in `local` mode only; any other
-mode refuses them whatever the role. The table below is what each role allows; `lead` and `admin` are not
+not read. The local render farm's commands that prepare, start, list or
+cancel a job work in `local` mode only; any other mode refuses them whatever the
+role. Its two reads, `farm_inspect` and `farm_capabilities`, answer in every mode;
+outside `local`, the second says every kind of render is unavailable. The table below is what each role allows; `lead` and `admin` are not
 given to anyone by a shipped start path.
 
 | Role | Can Do | Cannot Do |

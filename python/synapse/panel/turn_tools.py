@@ -26,7 +26,7 @@ _TOPICS: tuple[tuple[str, tuple[str, ...]], ...] = (
      ("tops_diagnose", "tops_pipeline_status", "tops_get_work_items", "tops_get_cook_stats", "tops_cancel_cook", "tops_dirty_node")),
     # SYNAPSE's own Copernicus builds: the build and the network it goes in, before the general
     # tools. Pixel sort and reaction-diffusion aren't here: their tools write a placeholder kernel.
-    *((r"^(?=.*\b(?:cops?|copernicus|copnets?)\b)(?=.*(?:%s))" % words, (tool, "cops_create_network"))
+    *((r"^(?=.*(?:\bcops\b(?!')|\bcopernicus\b|\bcopnets?\b))(?=.*(?:%s))" % words, (tool, "cops_create_network"))
       for words, tool in (
           (r"\bgrowth\b|\bdla\b", "cops_growth_propagation"), (r"\bstamps?\b", "cops_stamp_scatter"),
           (r"\bstyli[sz]|\btoon\b|\bposteri[sz]e|\brisograph\b", "cops_stylize"),
