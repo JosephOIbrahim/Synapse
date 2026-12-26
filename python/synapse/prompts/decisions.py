@@ -399,11 +399,15 @@ ASK_ABOVE, DOUBT_BELOW = 0.6, 0.3
 _SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|always|never|signed)\b" % _POLITE)
 
 
+#: A question that isn't put as one: "gain at ctrl, any idea whose business that is".
+_ASKS_INSIDE = re.compile(r"\b(?:any idea|any clue|no clue|confused|curious|wonder\w*|whose|why|how come|(?:any(?:one|body)|who) knows?)\b")
+
+
 def is_statement(line: str) -> bool:
     """It says something, and doesn't ask, order, wonder, list or take back."""
     low = fold(line)
     return bool(low) and len(low) <= _LONGEST and not low.startswith("/") and "\n\n" not in line and len(_HAS_SUBJECT.findall(low)) > 0 and not (
-        ("?" in low and not _TAG.search(low)) or _ASKS.match(low) or _ORDER.match(low) or _OPEN.search(low) or _OURS.search(low)
+        ("?" in low and not _TAG.search(low)) or _ASKS.match(low) or _ASKS_INSIDE.search(low) or _ORDER.match(low) or _OPEN.search(low) or _OURS.search(low)
         or _WHOLE_BACK.match(low) or _takes_back(low) or _lists(low) or _asks_for_all(low) or _wants_work(low))
 
 

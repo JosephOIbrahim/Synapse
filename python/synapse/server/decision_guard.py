@@ -216,6 +216,7 @@ class _Scene:
         try:
             return node.path() if node.spareParms() else "type " + node.type().nameWithCategory()
         except Exception:  # noqa: BLE001 -- then each node is read by itself
+            logger.debug("a node type was not read", exc_info=True)
             return node.path()
 
     def of(self, node) -> Dict[str, list]:
@@ -605,6 +606,7 @@ def _menu(parm, each: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     try:
         items = [str(i).lower() for i in parm.menuItems()]
     except Exception:  # noqa: BLE001 -- not a menu
+        logger.debug("a menu was not read", exc_info=True)
         return None
     return {"value": items.index(word)} if word in items else None
 
