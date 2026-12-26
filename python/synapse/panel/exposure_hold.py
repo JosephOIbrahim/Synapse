@@ -58,7 +58,7 @@ _DIRECTION = re.compile(r"\b(?:up|down)\b")
 _RELATIVE = re.compile(r"\b(?:by|double|triple|twice|half|times)\b|\d[x%]|(?<!\w)[x%]-?\d")
 # Keep a decimal together so neither half of a stop count can become a value.
 _NUMBER = r"(?<![\w.+-])-?\d+(?:\.\d+)?(?!\w|\.\d|[ -]+stops?\b)"
-_TO_VALUE = re.compile(r"\b(?:to|at) " + _NUMBER)
+_TO_VALUE = re.compile(r"\b(?:to|at|be|make it) " + _NUMBER)
 _BARE_NUMBER = re.compile(_NUMBER)
 # "a key light, exposure 3.5": a value, unless the sentence moves the light from where it is.
 _EXPOSURE_IS = re.compile(r"\bexposure(?:\s*[:=]|\s+of)?\s*" + _NUMBER
@@ -106,12 +106,27 @@ _NAMED = r"(?:\w+_lights?\d*|(?:key|fill|rim|kicker|dome|sun|sky|hdri|moon|bounc
 # "Crank the sun up", "knock rim_L down a bit". Turn, raise, lift, push and move can be about where it stands.
 _TURNED = re.compile(r"\b(?:crank|knock|tone|ease|bring|take|dial|punch)\b (?:back |off |up |down )?(?:on )?(?:(?:the|my|that|this|our|those) )?(?:\w+ )?%s\b(?: light\w*)?(?: (?:up|down|back)\b)?" % _NAMED)
 _DIMMED = re.compile(r"\b(?:dim|dimming|dimmed|brighten|brightening|darken|darkening) (?:(?:the|my|that|this|our|those) )?(?:\w+ )?%s\b|\b%s\b.*\bdimmer\b" % (_NAMED, _NAMED))
-_PLACED = re.compile(r"\b(?:closer|height|position|rotat\w*|aim\w*|point\w*|angle|degrees?|towards?|away|onto|over|under|behind|left|right|met(?:re|er)s?|units?|cm|m|off|on(?= ?$)|around)\b")
+_PLACED = re.compile(r"\b(?:up|down) to (?!\d|-|half|zero|one|two|a quarter)|\b(?:closer|height|position|rotat\w*|aim\w*|point\w*|angle|degrees?|towards?|away|onto|over|under|behind|left|right|met(?:re|er)s?|units?|cm|m|off|on(?= ?$)|around)\b")
 # A line of a light, how much and which way, and nothing else: "key -1", "less fill", "rim down a touch".
-_ONLY_LEVEL = re.compile(
-    r"(?:(?P<light>%s)(?:'s)?\b|(?P<level>(?:up|down|more|less|brighter|darker|dimmer|hotter|bright|double|twice|triple|halve|half|quarter|crank|stronger|weaker|[+-]\d[\d.]*)(?!\w))|"
+_LEVEL_WORD = re.compile(
+    r"(?P<light>%s)(?:'s)?\b|(?P<level>(?:up|down|more|less|brighter|darker|dimmer|hotter|bright|double|twice|triple|halve|half|quarter|crank|stronger|weaker|[+-]\d[\d.]*)(?!\w))|"
     r"(?:a|an|the|my|our|that|this|bit|touch|tad|hair|little|slightly|some|lot|much|way|on|of|from|to|by|be|as|in|and|coming|come|needs?|wants?|should|must|make|give|get|me|is|it|i|we|"
-    r"please|pls|plz|thanks|thank|you|just|now|so|ok|okay|hey|lets|let's|can|could|would|maybe|lovely|nice|great|like|want|stops?|one|two|three|another|light)\b|[^\w+-]|[+-](?!\d))+" % _NAMED)
+    r"please|pls|plz|thanks|thank|you|just|now|so|ok|okay|hey|lets|let's|can|could|would|maybe|lovely|nice|great|like|want|stops?|one|two|three|another|light)\b|[^\w+-]|[+-](?!\d)" % _NAMED)
+
+
+def _only_a_level(text):
+    """Read word by word: one pattern for the whole line takes minutes on a pasted list of lights."""
+    at, light, level = 0, False, False
+    while at < len(text):
+        hit = _LEVEL_WORD.match(text, at)
+        if not hit:
+            return False
+        # "More lights" asks for a light, "less key" for less of one.
+        light = light or hit["light"] not in (None, "light", "lights", "lighting")
+        level, at = level or bool(hit["level"]), hit.end()
+    return light and level
+
+
 _LIGHT_LEVEL = re.compile(r"\b(?:dimmer|brightness|ev|too (?:bright|dark|dim|hot))\b"
                           r"|\b(?:double|triple|halve|half|twice|more|less) (?:as much |of )?(?:the )?light\b(?! ?(?:s\b|link|node|rig|sample|sourc|prim|colou?r|wood|gr[ae]y))")
 
@@ -121,15 +136,20 @@ def _light_level(text):
     turned = _TURNED.search(plain)
     if _DIMMED.search(plain) or (turned and _DIRECTION.search(turned.group()) and not _PLACED.search(plain)):
         return True
-    only = _ONLY_LEVEL.fullmatch(plain.strip())
-    # "More lights" asks for a light, "less key" for less of one.
-    if only and only["level"] and any(hit.group() not in ("light", "lights", "lighting") for hit in re.finditer(r"\b%s\b" % _NAMED, plain)):
+    if _only_a_level(plain.strip()):
         return True
     level = _LIGHT_LEVEL.search(plain)
     return bool(level and re.search(_A_LIGHT, plain[:level.start()] + plain[level.end():]))
 
 
+# "It stops the render", "the camera's fstop up a stop": no light level. "Build ... key brighter than fill" is new light.
+_NO_LEVEL = re.compile(r"\b(?:it|that|this|which|he|she) stops\b|\b(?:f-?stops?|aperture)\b|^(?:please )?(?:build|create) (?:me )?(?:a|an|two|three|some|new)\b"
+                       r"|\b(?:darker|brighter) (?:\w+ ){0,2}(?:textures?|maps?|materials?|shaders?|hdris?|versions?|images?)\b")
+
+
 def _related(panel, text):
+    if _NO_LEVEL.search(text) and "exposure" not in text:
+        return False
     if "exposure" in text or _how_bright(text) or _light_level(text):
         return True
     stops = _STOPS.search(text)
@@ -203,9 +223,25 @@ def _only_asks(text):
     return text.rstrip().endswith("?") and bool(_TAG.search(text) or (re.search(r"\b(?:than|too|vs|versus|same as|still)\b", text) and not _AMOUNT.search(re.sub(r"\btoo\b", "", text))))
 
 
+# A question that ends in the order, with nothing between: "is the key at 2 set it to 3".
+_SETS_IT = re.compile(r"(?<!\bi )(?<!\bto )(?<!\bwe )(?<!\byou )(?<!\bnot )(?<!\bjust )\b(?:set|put|make|bring|drop) (?:it|that|this)(?: back)? (?:to|at)\b|\bi (?:said|need|want|meant)\b|\bable to\b|\bforget to\b|^has to\b|^have the\b")
+# Told, not asked for: "exposure 3 is too bright", "I set the key exposure to 3", "if the exposure is at 3 it clips".
+_TOLD = re.compile(r"^(?:%s)?(?:(?:i|we|he|she|they|someone|somebody|you)(?:'ve| have| had)? (?:just |already |only )?(?:set|changed|put|had|left|raised|lowered|got)\b"
+                   r"|(?:(?:the|my|our|an?|this) )?(?:\w+ ){0,2}?exposures?(?: (?:of|at))? -?\d[\d.]* (?:is|was|looks|look|looked|feels|seems|clips|gives|makes|does|did|blows|burns)\b"
+                   r"|(?:(?:the|my|our) )?(?:\w+ ){0,2}?exposures? (?:was|is|sits|got|went) (?:already |now |still )?(?:set )?(?:to |at )?-?\d)" % _OPENER)
+_IF_ONLY = re.compile(r"^(?:%s)?(?:if|when|with|at)\b" % _OPENER)
+
+
+def _only_tells(text):
+    """A remark that holds a value and orders nothing. It goes on, and no exposure is written."""
+    if _SETS_IT.search(text) or any(_IS_AN_ORDER.match(re.sub("^\\W*" + _OPENER, "", part.strip()))
+                                    for part in re.split(r"[?!;,:]+|\.(?!\d)|\b(?:and|but|then|so)\b", text)):
+        return False
+    return bool(_TOLD.match(text) or (_IF_ONLY.match(text) and not re.search(r"\b%s\b" % _VERB, text)))
+
+
 def _question(text):
-    # With a number in it, "is the key at 2 set it to 3" is an order; "if I set it to 3 does it clip" isn't.
-    if _only_asks(text) and (not _stated_value(text) or re.match(_OPENER + r"(?:%s|what happens\b)" % _IF_THEN_ASKS.pattern, text)):
+    if _only_asks(text) and not (_stated_value(text) and _SETS_IT.search(text)):
         return True
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
                 (_ASKS_HOW_IT_IS.match(text) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)) or
@@ -406,16 +442,32 @@ def bind(worker, request, panel=None):
     worker._exposure_kept = kept and ("exposure" if _INTENSITY_IS.search(_without_the_kept(text)) else "brightness")
     worker._exposure_left = _left_to_synapse(text) and not _question(text)
     worker._exposure_value_turn = worker._exposure_left or (
-        related and not kept and not _question(text) and _stated_value(text))
+        related and not kept and not _question(text) and _stated_value(text) and not _only_tells(text))
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
     worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
     worker._exposure_refused = None
-    unclear = related and not kept and not worker._exposure_value_turn and not _question(text) and not _orders_a_change(text)
+    unclear = related and not kept and not worker._exposure_value_turn and not _question(text) and (
+        not _orders_a_change(text) or _only_tells(text))
     worker._exposure_unclear = unclear
     # A fraction is worked out, so its number isn't in the line.
     worker._exposure_said = None if worker._exposure_left or re.search(r"\d\s*/\s*\d", text) else _numbers_in(text)
     worker._exposure_read_only = related and not kept and not worker._exposure_value_turn and not unclear
+
+
+def bind_to_both(worker, request, earlier, panel=None):
+    """``earlier`` is the request that ``request`` answers, and the model is given both. What either
+    one says to leave stays, and a number stands when either states it."""
+    from types import SimpleNamespace
+    first = SimpleNamespace()
+    bind(first, earlier, panel)
+    bind(worker, request, panel)
+    for name in ("_exposure_kept", "_exposure_dim", "_exposure_unclear", "_exposure_read_only"):
+        setattr(worker, name, getattr(worker, name) or getattr(first, name))
+    for name in ("_exposure_value_turn", "_exposure_left"):
+        setattr(worker, name, getattr(worker, name) or getattr(first, name))
+    both = (worker._exposure_said, first._exposure_said)
+    worker._exposure_said = None if None in both else both[0] | both[1]
 
 
 def _has_field(value, depth=0, word="exposure"):

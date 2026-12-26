@@ -65,6 +65,7 @@ def test_the_model_sees_the_request_that_an_answer_belongs_to():
     sent = panel._messages[-1]["content"]
     assert sent.startswith('[Context: the artist asked "make the chair metal" just before.')
     assert turn_tools.artist_lines([panel._messages[-1]]) == ["the grey one, softer"]
+    assert panel._answered_request == "make the chair metal" and panel._prompt_left is None      # said once
 
 
 def test_value_turn_dispatches_on_both_lights(h):

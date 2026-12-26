@@ -195,3 +195,147 @@ def test_the_lights_are_read_from_the_scene(monkeypatch):
     assert "key Exposure is 4 now. What you ask comes to 3." in now.stop_message("key down a stop")
     monkeypatch.setitem(sys.modules, "hou", N())
     assert now.stop_message("key down a stop") == hold.STOP
+
+
+# The line and the Exposure it comes to with key 2, fill 1, rim 5 and dome 0. "-" gives today's value
+# and no sum, because a wrong number is worse than none.
+SUMS = """make the key one and a half stops brighter|3.5
+make the key 1 and a half stops brighter|3.5
+make the key two and a half stops brighter|4.5
+bring the fill down two thirds of a stop|0.33
+raise the key exposure by 0.3 of a stop|-
+make the key a tenth of a stop brighter|-
+raise the key by 1,5 stops|-
+make the key 1-2 stops brighter|-
+make the key 1 or 2 stops brighter|-
+raise the exposure of the key by half|-
+cut the key exposure by a quarter|-
+drop the key exposure to 80%|-
+raise the key exposure to 150%|-
+raise the key exposure by 1e2|-
+raise the key a stop and lower the rim|-
+don't raise the key a stop|-
+the key is no longer too bright, add a stop|-
+add half a stop to everything but the key|-
+raise every light except the key by a stop|-
+raise the key exposure a stop, the fill is fine|-
+raise the key a stop and move the fill closer|-
+key exposure minus 1|1
+key exposure minus one stop|1
+make the key a stop darker, it's too dark|-
+make the key ten stops brighter|-
+make the key six stops brighter|8
+the key is one stop hotter than it should be, fix it|-
+double the fill's light|2
+double the key exposure|-
+halve the key|1
+make the rim 20% brighter|5.26
+quarter the light coming from the key|0
+key down 1/3 stop|1.67
+key up 1 1/2 stops|3.5
+key +1 stop|3
+key -.5|1.5
+rim_light down by 0.5|4.5
+bring the key down a couple of stops|0
+could you please take the rim down half a stop, thanks|4.5
+the key is too bright, take it down a stop|1
+bump the rim another stop|6
+a stop and a half more on the rim|6.5
+cut the key's brightness in half|1
+take a quarter stop off the fill|0.75
+crank the key down two stops|0
+key a stop up from yesterday|-
+if you can, lower the key a stop|1
+key light 2 a stop brighter|none
+key light up 2 stops|4""".splitlines()
+FEW = [now.Light("key_light", "/stage/key_light", 2.0), now.Light("fill_light", "/stage/fill_light", 1.0),
+       now.Light("rim_light", "/stage/rim_light", 5.0), now.Light("dome", "/stage/dome", 0.0)]
+
+
+@pytest.mark.parametrize("line", SUMS)
+def test_a_sum_is_right_or_left_out(line):
+    line, comes_to = line.split("|")
+    said = now.words(hold.plain_text(line), FEW)
+    if comes_to in ("-", "none"):
+        assert "comes to" not in said and "send:" not in said and "Half a stop" not in said
+        assert ("Tell me which light" in said) is (comes_to == "none")
+    else:
+        assert said.count("comes to") == 1 and "comes to %s." % comes_to in said and "Exposure to %s." % comes_to in said
+
+
+def test_several_lights_each_get_their_number():
+    said = now.words("raise the key and the fill by one stop", FEW)
+    assert "key_light Exposure is 2 now. What you ask comes to 3. fill_light Exposure is 1 now. What you ask comes to 2." in said
+    assert "send a line for each light" in said and "rim" not in said
+    two = [now.Light("key_light", "/stage/key_light", 2.0), now.Light("key_light2", "/stage/key_light2", 7.0)]
+    for line in ("make key light 2 a stop brighter", "key_light2 up a stop"):
+        assert "set the key_light2 Exposure to 8." in now.words(line, two)
+
+
+def writes(line):
+    if hold.refuse_request(N(), line):
+        return "held"
+    worker = N()
+    hold.bind(worker, line, N())
+    return not hold.blocks(worker, "houdini_set_parm", {"node": "/stage/key", "parm": "xn__inputsexposure_vya", "value": 3.0})
+
+
+@pytest.mark.parametrize("line", """how do i set the exposure to 3
+should the key exposure be set to 3?
+is it wise to set the key exposure to 3?
+exposure 3 on the key, is that too much?
+the key exposure is set to 3, right?
+i set the key exposure to 3, why is it still dark
+if the exposure is at 3 it clips
+exposure 3 is too bright
+the key exposure was at 3 yesterday
+if I set the exposure to 3 does it clip
+should i set it to exposure 3
+does an exposure of 3 clip?""".splitlines())
+def test_a_number_that_is_asked_about_or_told_is_not_written(line):
+    assert writes(line) is False
+
+
+@pytest.mark.parametrize("line", """set the key exposure to 3
+exposure 3 on the key
+is the key at 2 set it to exposure 3
+can you set the key exposure to 3?
+the exposure was 2, set it to 3
+the key is dark, set the exposure to 3
+if it is dark, set the exposure to 3
+key exposure is 2, make it 3
+i want the key exposure at 3
+key exposure to 3 please
+the key exposure should be 3""".splitlines())
+def test_a_number_that_is_ordered_is_written(line):
+    assert writes(line) is True
+
+
+@pytest.mark.parametrize("line", """bring the key light down to the floor
+bring the backlight down to eye level
+knock the rim down to the ground plane
+bring the sun down to the horizon
+bring the lights up to the ceiling
+use a darker sky texture
+build a three point light setup, key brighter than fill
+set the camera fstop up a stop
+turn off the key light, it stops the render""".splitlines())
+def test_work_that_is_no_light_level_is_not_held(line):
+    assert hold.refuse_request(N(), line) is False
+
+
+@pytest.mark.parametrize("line", ["key light and " * 400 + "zzz", "light " * 3000, "a " * 5000 + "key"])
+def test_a_long_pasted_line_is_read_at_once(line):
+    from time import perf_counter
+    start = perf_counter()
+    hold.refuse_request(N(), line)
+    assert perf_counter() - start < 5
+
+
+def test_an_answer_keeps_the_limits_of_the_request_it_answers():
+    write = {"node": "/stage/dome", "parm": "xn__inputsintensity_i0a", "value": 3}
+    earlier = "build a three point rig but leave the brightness of the dome alone"
+    alone, both = N(), N()
+    hold.bind(alone, "softer shadows", N())
+    hold.bind_to_both(both, "softer shadows", earlier, N())
+    assert hold.blocks(both, "houdini_set_parm", write) and not hold.blocks(alone, "houdini_set_parm", write)

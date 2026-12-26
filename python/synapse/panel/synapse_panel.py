@@ -4674,7 +4674,8 @@ class SynapsePanel(QtWidgets.QWidget):
             self._last_request_files = pending
             told = decision_action.context(self)
             left = prompt_drive.left_waiting(self, text)
-            told = [*self._pending_context, *told, *([left] if left and not self._pending_context else [])]
+            self._answered_request = self._prompt_left[0] if left else ""
+            told = [*self._pending_context, *told, *([left] if left else ())]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
@@ -4695,6 +4696,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._messages.pop()
                 return False
             exposure_hold.accepted(self, display)
+            self._prompt_left = None            # said once; a send that failed keeps it for the next try
             self._refresh_engine_selector()
             return True
         finally:
@@ -5164,7 +5166,11 @@ class SynapsePanel(QtWidgets.QWidget):
                                         provider=connection.provider)
             from synapse.panel import exposure_hold, move_recovery
             move_recovery.bind(self, self._worker)
-            exposure_hold.bind(self._worker, getattr(self, "_last_request_text", ""), self)
+            earlier = getattr(self, "_answered_request", "")
+            if earlier:
+                exposure_hold.bind_to_both(self._worker, self._last_request_text, earlier, self)
+            else:
+                exposure_hold.bind(self._worker, getattr(self, "_last_request_text", ""), self)
             from synapse.panel import prompt_drive
             self._worker._asks_before_undoing = prompt_drive.enabled()
             from synapse.panel import decision_action
