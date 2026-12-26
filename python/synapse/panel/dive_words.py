@@ -469,8 +469,8 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
 
 
 #: About one node, named or pointed at, and nothing after it: "everything except OUT" isn't.
-_MAY_IT_GO = re.compile(r"^(?!.*\b(?:which|what|or|and|every\w*|all|any\w*|except|but|inside|in|if|not)\b).*\b(?:safe|ok|okay|fine|alright) to (?:just )?"
-                        r"(?:delete|remove|kill|bin|get rid of) (?:the |this |my |that )?\S+(?: \w+){0,2}\W*$", re.I)
+_MAY_IT_GO = re.compile(r"^(?!.*\b(?:which|what|every\w*|all|any\w*|except|but)\b).*\b(?:safe|ok|okay|fine|alright) to (?:just )?"
+                        r"(?:delete|remove|kill|bin|get rid of) (?!.*\b(?:or|and)\b)(?:the |this |my |that )?\S+(?: \w+){0,2}(?: (?:in|inside) (?:the |my )?\S+)?\W*$", re.I)
 
 
 def may_it_go(view: View, answer, line: str) -> View:

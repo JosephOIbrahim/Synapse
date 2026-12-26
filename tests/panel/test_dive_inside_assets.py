@@ -128,7 +128,7 @@ def test_a_name_two_networks_have_is_asked_about(panel, monkeypatch, line):   # 
 
 
 @pytest.mark.parametrize("line,path", [
-    ("where does the OUT in geo1 get used", "/obj/geo1/null_OUT"), ("what does geo1's wrangle affect", "/obj/geo1/wrangle1"),
+    ("what does geo1's wrangle affect", "/obj/geo1/wrangle1"),
     ("the amp slider in geo1 noise_ctrl, what listens to it", "/obj/geo1/noise_ctrl")])
 def test_a_part_of_a_name_after_a_network_is_the_node_in_it(panel, monkeypatch, line, path):   # noqa: F811
     view = ask(panel, monkeypatch, line)
@@ -150,3 +150,59 @@ def test_another_of_that_name_in_a_closed_asset_is_mentioned(panel, monkeypatch)
     open_scene(monkeypatch, scene)
     panel._send("what does the lift in rig_a affect")
     assert "Not looked into for another lift: /obj/rig_a/body/core" in str(cards(panel)[-1].view)
+
+
+def two_sets(s):
+    """city merges hero's OUT and reads its scatter1; both hold nodes of the same names."""
+    h, c = s.geo("hero"), s.geo("city")
+    x = s.node(h, "xform", "xform1", s.node(h, "box", "box1", sizex=2.0), tx=0.0)
+    x.parm("tx").setExpression("ch('../box1/sizex')")
+    s.display(s.node(h, "null", "OUT", s.node(h, "color", "color1", s.node(h, "scatter", "scatter1", x, npts=500))))
+    s.node(h, "grid", "grid1")
+    s.node(h, "sphere", "sphere1")
+    sc = s.node(c, "scatter", "scatter1", s.node(c, "xform", "xform1", s.node(c, "box", "box1")), npts=250)
+    sc.parm("npts").setExpression("ch('/obj/hero/scatter1/npts')/2")
+    s.display(s.node(c, "null", "OUT", s.node(c, "merge", "merge1", sc, s.node(c, "object_merge", "om", objpath1="/obj/hero/OUT"))))
+
+
+@pytest.mark.parametrize("line,named", [
+    ("hero grid1 isnt showing up why", "/obj/hero/grid1"), ("does hero scatter1 affect city", "/obj/hero/scatter1"),
+    ("what does hero box1 sizex affect", "/obj/hero/box1/sizex"), ("what does city xform1 affect", "/obj/city/xform1"),
+    # the card would look no further than hero, or answer another question
+    ("color1 change not showing in city", None), ("hero sphere bigger but city didnt change?", None),
+    ("what does the xform1 in hero move by", None), ("pls dont break anything: delete merge1?", None),
+    ("the viewport in city doesnt change when i change hero grid", None), ("why does city scatter change when i touch hero", None)])
+def test_a_network_and_a_node_side_by_side(panel, monkeypatch, line, named):   # noqa: F811
+    open_scene(monkeypatch, two_sets, [])
+    panel._send(line)
+    shown = [c.view.named for c in cards(panel)]
+    assert shown == ([(named,)] if named else []), (shown, panel.said[-1:])
+
+
+def test_a_name_that_only_holds_the_word_is_asked_about(panel, monkeypatch):   # noqa: F811
+    def scene(s):
+        g = s.geo("geo1")
+        s.display(s.node(g, "null", "end", s.node(g, "xform", "no_lift", s.node(g, "box", "box1"))))
+    open_scene(monkeypatch, scene, [])
+    panel._send("what reads the lift in geo1")
+    assert not cards(panel) and "There is no node called lift in /obj/geo1." in panel.said[-1] and "/obj/geo1/no_lift" in panel.asked[-1]
+
+
+@pytest.mark.parametrize("line", ["is it safe to delete box1 in geo1", "is it safe to delete the box1 inside geo1"])
+def test_may_it_go_with_its_network_named_keeps_its_no(panel, monkeypatch, line):   # noqa: F811
+    view = ask(panel, monkeypatch, "what uses geo1") and ask(panel, monkeypatch, line.replace("box1", "wrangle1"))
+    assert view.headline.startswith("No, "), view.headline
+
+
+def test_a_link_that_is_off_does_not_hide_one_that_counts(panel, monkeypatch):   # noqa: F811
+    def scene(s):
+        g, h = s.geo("geo1"), s.geo("geo2")
+        a = s.node(g, "box", "A")
+        s.display(s.node(g, "null", "B", a))
+        om = s.node(h, "object_merge", "bring", numobj=2, objpath1="/obj/geo1/A", objpath2="/obj/geo1/B")
+        om.parm("enable1").set(0)
+        s.display(om)
+    open_scene(monkeypatch, scene, [])
+    panel._send("is it safe to delete geo1")
+    view = cards(panel)[-1].view
+    assert view.headline.startswith("No, bring"), (view.headline, str(view))

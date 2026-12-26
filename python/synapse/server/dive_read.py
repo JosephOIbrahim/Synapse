@@ -304,7 +304,8 @@ def _named(kind: str, node: Any, what: str, hou: Any = None, budget: Optional[Bu
         return _one_parm(found[0]), "", None
     if found:
         return None, "", Reply(kind, choose="what", options=tuple("%s/%s" % (node.path(), g.name()) for g in found[:_MOST]))
-    inside, closed = called(hou, node, what) if hou is not None else ((), "")   # "the lift in rig_a" is a node in it, at any depth
+    near: list = []
+    inside, closed = called(hou, node, what, near) if hou is not None else ((), "")   # "the lift in rig_a" is a node in it, at any depth
     if len(inside) == 1:
         reply = read(hou, kind, inside[0], budget=budget, network=network)
         if closed:                                  # there may be another one of that name
@@ -312,6 +313,8 @@ def _named(kind: str, node: Any, what: str, hou: Any = None, budget: Optional[Bu
         return None, "", reply
     if inside:
         return None, "", Reply(kind, choose="node", options=inside[:_MOST], says="Not looked into: %s." % closed if closed else "")
+    if near:                                        # "the lift" may be no_lift. It's asked, never taken
+        return None, "", Reply(kind, choose="node", options=tuple(near[:_MOST]), says="There is no node called %s in %s." % (what, node.path()))
     if closed:
         return None, "", Reply(kind, says="There is no setting called %s on %s, and no node called that in what Houdini has loaded of it. "
                                           "Not looked into: %s." % (what, node.name(), closed))
@@ -324,26 +327,29 @@ def _named(kind: str, node: Any, what: str, hou: Any = None, budget: Optional[Bu
 _SEARCHED = 20000
 
 
-def called(hou: Any, top: Any, name: str) -> tuple:
+def called(hou: Any, top: Any, name: str, near: Optional[list] = None) -> tuple:
     """``(paths, what was not looked into)``: the nodes called ``name`` below ``top``, or in the whole scene for None,
-    nearest the top first. It goes into locked assets, which the list a line is read against leaves out."""
+    nearest the top first. It goes into locked assets, which the list a line is read against leaves out. With ``near``,
+    "wrangle" finds wrangle1 too, and the names that hold the word in another way ("no_lift") are put in that list."""
     from synapse.server import deep_path
     want = name.strip().lower()
     if not re.fullmatch(r"[a-z_][\w.-]*", want):
         return (), ""
-    opener, found, near, seen = deep_path.Opener(hou), [], [], 0
+    opener, found, numbered, seen = deep_path.Opener(hou), [], [], 0
     queue = deque([top] if top is not None else [n for n in (_call(hou, "node", p) for p in ("/obj", "/stage", "/mat", "/out")) if n is not None])
     while queue:
         for child in opener.children(queue.popleft()):
             seen += 1
             if seen > _SEARCHED:
-                return tuple(found or near), "the nodes after the first %d" % _SEARCHED
+                return tuple(found or numbered), "the nodes after the first %d" % _SEARCHED
             if child.name().lower() == want:
                 found.append(child.path())
-            elif top is not None and want in re.split(r"[_.-]|\d+", child.name().lower()):
-                near.append(child.path())           # "the wrangle in geo1" is wrangle1
+            elif near is not None and re.sub(r"\d+$", "", child.name().lower()) == want:
+                numbered.append(child.path())       # "the wrangle in geo1" is wrangle1
+            elif near is not None and want in re.split(r"[_.-]|\d+", child.name().lower()):
+                near.append(child.path())
             queue.append(child)
-    return tuple(found or near), deep_path.closed_line(opener.closed)
+    return tuple(found or numbered), deep_path.closed_line(opener.closed)
 
 
 def _why(hou: Any, node: Any, what: str, budget: Budget, _network: str, _slider: bool) -> Reply:

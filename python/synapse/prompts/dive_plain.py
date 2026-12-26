@@ -232,15 +232,18 @@ def hears(line: str) -> bool:
 _WANTS_WORK = re.compile(r"\b(?:can|could|may|should) i (?:\w+ )?(?:delete|remove|bin|kill|get rid of)\b|\bdead\b.*\b(?:delete|remove|bin)\b|"
                          # which of many, or all but one: no single node is asked about
                          r"\b(?:which|what)(?: \w+){0,4} safe to\b|\b(?:except|apart from|other than|besides|all but|everything but)\b|"
+                         # "don't break anything: delete merge1?"
+                         r"(?<!\bto )(?<!\bi )(?<!\bwe )\b(?:delete|remove|bin) " + _NODE + r"$|"
                          # two things compared: "are scatter1 and scatter2 using the same seed"
-                         r"^(?:are|is|do|does)\b.*\b(?:us(?:e|es|ing)|ha(?:ve|s|ving)|shar(?:e|es|ing)) (?:\w+ )?the same\b|"
+                         r"^(?:are|is|do|does)\b.*\b(?:us(?:e|es|ing)|ha(?:ve|s|ving)|shar(?:e|es|ing)) (?:\w+ )?the same\b|\bthe same as " + _NODE + r"|"
                          r"\bmake it \S+$|\b(?:but|and|so) i want (?:it|them|that)\b|\b(?:can|could|would|will) you (?:still |then |also |please )*(?:make|set|change|turn|put|give|fix)\b|"
                          r"^(?:please )?back up\b|\bwhat (?:vex|code|(?:would|could|should) be a good)\b|\bwhat to (?:write|call|name|type)\b")
 
 
 #: "How far does lift move things up": a distance, not what depends on it.
 _A_MEASURE = re.compile(r"\bhow far (?:does|do|did|will|would|is|are)\b.*\b(?:mov\w+|shift\w*|lift\w*|rais\w+|lower\w*|push\w*|pull\w*|slid\w+|offset\w*|travel\w*|"
-                        r"rotat\w+|turn\w*|bend\w*|extrud\w+|spread\w*|stretch\w*|up|down|apart|away|off)\b", re.I)
+                        r"rotat\w+|turn\w*|bend\w*|extrud\w+|spread\w*|stretch\w*|up|down|apart|away|off)\b|"
+                        r"\bwhat (?:does|do|is|did)\b.*\b(?:mov|shift|lift|rais|rotat|turn|scal|offset|extrud|push|bend)\w* (?:it |them |things |everything )?by\b", re.I)
 
 
 def asks_a_measure(line: str) -> bool:
@@ -438,7 +441,7 @@ def placed(line: str, world: World) -> "str | None":
     """The line with "the lift in rig_a", "rig_a's lift" and "inside rig_a, what does the lift ..." written as
     /obj/rig_a/lift. Then no reading can take another lift, or rig_a itself. As it was where that isn't one node.
     None: the line is about another node too, and one answer would pass over it."""
-    if not _CAN_HOLD.search(line) or "\n" in line:
+    if "\n" in line or not (_CAN_HOLD.search(line) or hears(line)):
         return line
     met = nodes_in(line, world)
     for start, end, homes in met:
@@ -448,6 +451,12 @@ def placed(line: str, world: World) -> "str | None":
         for k in world.things:
             if k.kind == NODE and k.path.startswith(homes[0] + "/"):
                 below.setdefault(k.path.rpartition("/")[2].lower(), []).append(k.path)
+        beside = re.match(r" ([a-z]\w*)", line[end:], re.I) if below else None
+        said = beside.group(1).lower() if beside else ""
+        if said and said not in _SMALL and said not in below:       # "hero sphere" is hero's sphere1
+            near = [p for name, paths in below.items() for p in paths if re.sub(r"\d+$", "", name) == said]
+            if near:
+                return _alone(line[:start] + near[0] + line[end + beside.end():], near[0], world) if len(near) == 1 else None
         for a, b, word in _tokens(line):
             word = _clean(word)
             fits = below.get(word.lower(), ())
@@ -680,6 +689,21 @@ def _in_another(line: str, named: list, node: str, fits: tuple, world: World) ->
     return ()
 
 
+def _elsewhere(line: str, node: str, world: World) -> bool:
+    """Whether the line names something in another network too, a word such as "set" included."""
+    said = {_clean(word).lower() for _a, _b, word in _tokens(line)}
+    holds = {k.path.rpartition("/")[0] for k in world.things if k.kind == NODE}
+    others = {paths[0] for _a, _b, paths in nodes_in(line, world) if len(paths) == 1} | {
+        path for path in holds if path.count("/") > 1 and path.rpartition("/")[2].lower() in said}
+    return any(_apart(node, path) or node.startswith("/obj/") and {node, path} <= holds for path in others - {node})
+
+
+def _apart(node: str, other: str) -> bool:
+    """Whether two nodes sit in networks of their own under one roof, such as /obj/hero/color1 and /obj/set."""
+    one, two = node.rpartition("/")[0], other.rpartition("/")[0]
+    return one != two and node.split("/")[1] == other.split("/")[1] and not node.startswith(other + "/") and not other.startswith(node + "/")
+
+
 def only_a_place(line: str, node: str, world: World) -> bool:
     """Whether ``node`` is only where the line looks: "the noise in geo3", with a noise known elsewhere."""
     named = nodes_in(line, world) if node and _CAN_HOLD.search(line) else []
@@ -736,8 +760,10 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
         spans += [(m.start(), m.end(), T) for m in _THIS.finditer(line) if thing is None or m.end() <= thing[0] or m.start() >= thing[1]]
     text = _marked(line, spans)
     action = _asked(text)
-    if not action or action == REACH and _asks_a_value(text):
-        return None
+    if not action or action == REACH and (_asks_a_value(text) or re.match(r"(?:and |but |so )?why\b", text)):
+        return None                                 # "why does the scatter change when I touch hero" asks for the cause
+    if action == WHY and node and _elsewhere(line, node, world):
+        return None                                 # "color1 isn't showing in set": the card looks no further than hero
     if len(named) > 1 and _TWO.search(line[named[0][1]:named[1][0]]) and set(named[0][2]) != set(named[1][2]):
         return None                                 # "on the key light and the fill light": one answer would pass over the other
     what, setting = "", False
