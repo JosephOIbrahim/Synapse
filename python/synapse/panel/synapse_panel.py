@@ -4585,7 +4585,8 @@ class SynapsePanel(QtWidgets.QWidget):
         # as long as the panel itself will answer it. A line for the model is stopped as ever.
         asks_why = not to_model and dive_action.answers(self, text)
         if not asks_why and exposure_hold.refuse_request(self, text):
-            self._chat.append_system_message(exposure_hold.STOP)
+            from synapse.panel import exposure_now
+            self._chat.append_system_message(exposure_now.stop_message(text))
             return False
         if not asks_why and move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)
@@ -4672,8 +4673,10 @@ class SynapsePanel(QtWidgets.QWidget):
             pending = list(self._pending_context)
             self._last_request_files = pending
             told = decision_action.context(self)
-            if self._pending_context or told:
-                text = "[Context: %s]\n%s" % (", ".join([*self._pending_context, *told]), text)
+            left = prompt_drive.left_waiting(self, text)
+            told = [*self._pending_context, *told, *([left] if left and not self._pending_context else [])]
+            if told:
+                text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
                 self._sync_attachment_button()
             try:

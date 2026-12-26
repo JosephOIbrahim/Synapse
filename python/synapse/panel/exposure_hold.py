@@ -32,7 +32,7 @@ STOP = ("I only set a light's Exposure to a value you state. Tell me the value, 
         "I did not send this edit.")
 _READ = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
-    r"(?:read|show|check|verify|inspect|describe|report|tell|which|what|where|why|how|is|does)\b")
+    r"(?:read|show|check|verify|inspect|describe|report|tell|which|(?:what|how)(?! about\b)|where|why|is|does)\b")
 # These look too, unless an order follows: "find a better exposure", "list them and match the key".
 _LOOKS = re.compile(r"^(?:(?:please|can you|could you|would you) )?(?:list|count|compare|print|display|locate|look up|"
                     r"find(?! (?:me )?(?:a|an|some)\b)|give me (?:a list|the exposures? (?:of|on|for|values?)))\b(?!.*\b(?:right|better|best|good|correct|proper)\b)")
@@ -94,11 +94,46 @@ def _text(value):
     return " ".join(unicodedata.normalize("NFKC", value or "").casefold().split())
 
 
+def plain_text(line):
+    """A typed line as every pattern here reads it."""
+    return _text(line).replace("\u2019", "'").replace("\u2044", "/")
+
+
+# How bright a light is, in words that name neither Exposure nor a stop: "double the light on the
+# fill", "dome +1 ev", "the key is too bright, take it down". The light has to be named.
+_A_LIGHT = r"\b(?:key|fill|rim|backlight|back light|kicker|dome|sun|sky|hdri|bounce|\w+_lights?\d*|lights?|lighting)\b"
+_NAMED = r"(?:\w+_lights?\d*|(?:key|fill|rim|kicker|dome|sun|sky|hdri|moon|bounce|practicals?|(?:top|spot|area|back) ?lights?|lights?|lighting)(?:_\w+)?(?! (?:rig|setup|linker)))"
+# "Crank the sun up", "knock rim_L down a bit". Turn, raise, lift, push and move can be about where it stands.
+_TURNED = re.compile(r"\b(?:crank|knock|tone|ease|bring|take|dial|punch)\b (?:back |off |up |down )?(?:on )?(?:(?:the|my|that|this|our|those) )?(?:\w+ )?%s\b(?: light\w*)?(?: (?:up|down|back)\b)?" % _NAMED)
+_DIMMED = re.compile(r"\b(?:dim|dimming|dimmed|brighten|brightening|darken|darkening) (?:(?:the|my|that|this|our|those) )?(?:\w+ )?%s\b|\b%s\b.*\bdimmer\b" % (_NAMED, _NAMED))
+_PLACED = re.compile(r"\b(?:closer|height|position|rotat\w*|aim\w*|point\w*|angle|degrees?|towards?|away|onto|over|under|behind|left|right|met(?:re|er)s?|units?|cm|m|off|on(?= ?$)|around)\b")
+# A line of a light, how much and which way, and nothing else: "key -1", "less fill", "rim down a touch".
+_ONLY_LEVEL = re.compile(
+    r"(?:(?P<light>%s)(?:'s)?\b|(?P<level>(?:up|down|more|less|brighter|darker|dimmer|hotter|bright|double|twice|triple|halve|half|quarter|crank|stronger|weaker|[+-]\d[\d.]*)(?!\w))|"
+    r"(?:a|an|the|my|our|that|this|bit|touch|tad|hair|little|slightly|some|lot|much|way|on|of|from|to|by|be|as|in|and|coming|come|needs?|wants?|should|must|make|give|get|me|is|it|i|we|"
+    r"please|pls|plz|thanks|thank|you|just|now|so|ok|okay|hey|lets|let's|can|could|would|maybe|lovely|nice|great|like|want|stops?|one|two|three|another|light)\b|[^\w+-]|[+-](?!\d))+" % _NAMED)
+_LIGHT_LEVEL = re.compile(r"\b(?:dimmer|brightness|ev|too (?:bright|dark|dim|hot))\b"
+                          r"|\b(?:double|triple|halve|half|twice|more|less) (?:as much |of )?(?:the )?light\b(?! ?(?:s\b|link|node|rig|sample|sourc|prim|colou?r|wood|gr[ae]y))")
+
+
+def _light_level(text):
+    plain = _A_COLOUR.sub("", text)
+    turned = _TURNED.search(plain)
+    if _DIMMED.search(plain) or (turned and _DIRECTION.search(turned.group()) and not _PLACED.search(plain)):
+        return True
+    only = _ONLY_LEVEL.fullmatch(plain.strip())
+    # "More lights" asks for a light, "less key" for less of one.
+    if only and only["level"] and any(hit.group() not in ("light", "lights", "lighting") for hit in re.finditer(r"\b%s\b" % _NAMED, plain)):
+        return True
+    level = _LIGHT_LEVEL.search(plain)
+    return bool(level and re.search(_A_LIGHT, plain[:level.start()] + plain[level.end():]))
+
+
 def _related(panel, text):
-    if "exposure" in text or _how_bright(text):
+    if "exposure" in text or _how_bright(text) or _light_level(text):
         return True
     stops = _STOPS.search(text)
-    if stops and (_LIGHT.search(text) or _CHANGE.search(text) or _DIRECTION.search(text)):
+    if stops and (_LIGHT.search(text) or re.search(_A_LIGHT, text) or _CHANGE.search(text) or _DIRECTION.search(text)):
         return True
     if getattr(panel, "_exposure_deferred", False) is not True:
         return False
@@ -132,7 +167,46 @@ def _asks_about_it(text):
     return bool(_ASKS.search(text)) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)
 
 
+_OPENER = (r"(?:(?:so|and|but|or|hey|hi|hello|yo|ok|okay|well|um+|uh+|hmm+|wait|also|now|actually|honestly|curious|just curious|quick (?:one|question|q)|"
+           r"right|sorry|btw|random question|dumb question|question|please|pls|maybe|just|then|again|synapse)\b\W*)*")
+_MORE = r"(?:brighter|darker|dimmer|hotter|lower|higher|up|down|less|more|stops?)"
+# Politely asked for, and an order all the same: "can we get the fill a stop up", "could the rim be darker".
+_POLITE = re.compile(r"(?:(?:can|could|may|might) (?:we|you)\b(?!.*\b(?:without|ever|at all)\b)|(?:can|could|may) i (?:get|have|please)\b|(?:can|could|may) (?!i\b|there\b).*\b(?:be|go|get|come|have) (?!below\b|above\b|over\b|under\b|past\b|negative\b).*" + _MORE + r"\b"
+                     r"|(?:will|would|won't) you\b|(?:is|would) (?:it|there) (?:be )?(?:ok|okay|possible|fine|alright|cool|any chance|a chance|a way|any way)\b|(?:what|how) about\b|what if (?:we|you|i)\b(?!.*\b(?:does|do|will|would)\b)|why (?:not|don't|dont|can't)\b(?! (?:the|my|it|this|that)\b)|should be\b|do (?!i\b|we\b|you\b|they\b|these\b|those\b|\w*lights?\b))")
+_STARTS_ASKING = re.compile(r"(?:who|whos|who's|what|whats|what's|which|where|wheres|where's|when|why|how|hows|how's|is|isn't|are|aren't|was|wasn't|were|am i|do|does|doesn't|did|didn't|"
+                            r"has|hasn't|have (?:i|we|you|they|any\w*|the)|will|would|wouldn't|should|shouldn't|shall|can|could|couldn't|may|might)\b(?!,)"
+                            r"|(?:i(?:'m| am)? )?(?:wonder(?:ing)?|curious|not sure|unsure|asking|trying to (?:understand|work out|figure out|see))\b.*\b(?:if|whether|why|how|what|which|who)\b(?!.*\byou (?:can|could|would|might)\b)|any (?:idea|reason|way to (?:tell|know|see|check))\b"
+                            r"|(?:can|could|would|will) you (?:please |just |quickly )?(?:tell|explain|show|check|say|remind|describe|confirm|look|read|list|compare)\b|(?:tell|remind|show) me\b|explain\b"
+                            r"|(?:the )?(?:total|difference|diff|gap|ratio|current|combined|average)\b.*(?:\?|\b(?:between|from|of|on|for|in)\b)")
+# A condition, then a question about it, with no comma between: "if I raise the key does the fill change".
+_IF_THEN_ASKS = re.compile(r"(?:if|when|whenever|once|with|after|by)\b.*\b(?:does|do|did|will|would|is|are|can|could|should|what|how|which|why)\b (?!you\b)(?:the|my|our|a|an|it|its|that|this|they|i|we|there|any\w*|every\w*|other|happens?|much|\w*_?lights?\w*|key|fill|rim|dome|sun|\w+_\w+)\b")
+_IS_AN_ORDER = re.compile(r"(?:(?:can|could|would|will) you (?:\w+ )??|you (?:can|could|should|must|need to|have to) (?:\w+ )?|(?:i|we) (?:want|need|would like)\b|i'd (?:like|love|prefer)\b|(?:lets|let's|go|try|go ahead and) (?:\w+ )??)?%s\b(?! (?:is|was|are|vs|versus|or)\b)|(?:i|we) (?:want|need|would like)\b|i'd (?:like|love|prefer)\b|let's\b|lets\b" % _VERB)
+_TAG = re.compile(r"\b(?:right|correct|yeah|yes|no|huh|eh|or not|or no)\W*\?+\W*$")
+
+
+def _only_asks(text):
+    """A question, whatever change words it quotes, with no order beside it. It goes to the model with
+    every write held back, so a request mistaken for a question changes nothing either."""
+    asks = False
+    for part in re.split(r"(?<=[?])|[!;,:]+|\.(?!\d)|\s[-\u2013\u2014]+\s", text.replace("\u2019", "'")):
+        part = re.sub("^\\W*" + _OPENER, "", part.strip())
+        if not part:
+            continue
+        if _POLITE.match(part) and not re.match(r"(?:can|could|would|will) you (?:please |just |quickly )?(?:tell|explain|show|check|say|remind|describe|confirm|look|read|list|compare)\b", part):
+            return False
+        if _STARTS_ASKING.match(part) or _IF_THEN_ASKS.match(part):
+            asks = True
+        elif _IS_AN_ORDER.match(part):
+            return False
+    if asks:
+        return True
+    return text.rstrip().endswith("?") and bool(_TAG.search(text) or (re.search(r"\b(?:than|too|vs|versus|same as|still)\b", text) and not _AMOUNT.search(re.sub(r"\btoo\b", "", text))))
+
+
 def _question(text):
+    # With a number in it, "is the key at 2 set it to 3" is an order; "if I set it to 3 does it clip" isn't.
+    if _only_asks(text) and (not _stated_value(text) or re.match(_OPENER + r"(?:%s|what happens\b)" % _IF_THEN_ASKS.pattern, text)):
+        return True
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
                 (_ASKS_HOW_IT_IS.match(text) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)) or
                 (text.startswith("if ") and text.endswith("?")) or
@@ -293,7 +367,7 @@ def _left_alone(text):
 
 # Words that move a value. A line about exposure without any of them orders nothing.
 _MOVED = re.compile(r"\b(?:%s|dimmer|hotter|tweak|more|less|higher|lower|too|better|another|different|wants?|needs?|should|make|raising (?:it|the)|"
-                    r"lift|nudge|ease|tone|knock|dim|upwards?|downwards?|swap|copy|use|try|double|half|some|to (?:zero|one|two|three|four|five|six|seven|eight|nine|ten))\b"
+                    r"lift|nudge|ease|tone|knock|dim|upwards?|downwards?|swap|copy|use|try|double|half|quarter|dimming|dimmed|some|to (?:zero|one|two|three|four|five|six|seven|eight|nine|ten))\b"
                     # a first word nobody knows, such as a misspelled verb, with the exposure as its object
                     r"|^(?:please |keep |just )?(?!(?:good|great|nice|same|love|like|fyi|got|any|no)\b)[a-z]+ (?:with )?(?:the |its |my |this |that )(?:\w+ )?exposures?\W*$"
                     r"|%s (?:leave|keep)\b" % (_VERB, _DO_NOT))
