@@ -200,6 +200,7 @@ _PRIORITY_KEYS = (
     "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
     "noop_warning", "orphaned_upstream", "mismatch", "issues", "found", "shader_nodes", "connections",
     "bypass", "display_node", "display_kept", "display", "display_was", "input", "choice", "also_set",
+    "settings_not_read",
 )
 _PRIORITY_WORDS = ("miss", "error", "warn", "hint", "similar", "suggest", "closest",
                    "note", "orphan", "flag")
