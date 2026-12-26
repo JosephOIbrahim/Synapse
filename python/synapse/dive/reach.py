@@ -54,8 +54,8 @@ def reach(thing: Any, *, budget: Optional[Budget] = None, hou: Any = None, level
         search.cut = True
     search.in_order()
     search.left_open(asked)
-    notes = [AT_LEAST] + search.notes
     state = PARTLY if search.cut or search.unsure else PROVEN if search.steps else NOT_FOUND
+    notes = [AT_LEAST] * bool(search.steps or state != NOT_FOUND) + search.notes
     if not search.steps:
         notes.insert(0, "Nothing that Houdini links to it was found.")
         if state == NOT_FOUND:

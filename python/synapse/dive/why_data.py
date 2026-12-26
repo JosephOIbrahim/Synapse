@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
+
 from . import code_refs, walk
 from .facts import FOUND, NOT_CHECKED, Check
 from .measured import READ
@@ -325,7 +327,8 @@ def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
         return ""
     works_on = {"detail": "global", "primitive": "prim"}.get(walk.token(node.parm("class")),
                                                             walk.token(node.parm("class")))
-    plain = walk.token(node.parm("colortype")) == "0" and ask(node.parm("enable"), "eval", 0)
+    plain = walk.token(node.parm("colortype")) == "0" and ask(node.parm("enable"), "eval", 0) and \
+        all(walk.works_alone(p) for p in ask(node, "parmTuple", None, "color") or ())
     whole = not str(ask(node.parm("group"), "evalAsString", "x") or "").strip()
     return "sets every value of Cd to one color" if plain and whole and works_on == cls else ""
 
@@ -465,42 +468,177 @@ def check_later(node: Any, ways: Optional[List[Tuple[Any, ...]]], difference: Op
         reasons.add(check)
 
 
+def _rows(values: Any, size: int) -> Any:
+    """One entry per element from what ``_values`` holds."""
+    if isinstance(values, (bytes, bytearray)):
+        return np.frombuffer(values, np.uint32).reshape(-1, size)
+    if isinstance(values, (tuple, list)) and size > 1 and len(values) % size == 0:
+        return [tuple(values[i:i + size]) for i in range(0, len(values), size)]
+    return list(values) if isinstance(values, (tuple, list)) else [values]
+
+
+def _of(geo: Any, key: Tuple[str, str], meter: walk.Meter) -> Any:
+    """(size, rows) of an attribute, () when the geometry has none, None when it can't be read."""
+    listed = _attribs(geo)
+    if listed is None:
+        return None
+    if key not in listed:
+        return ()
+    held = _values(geo, key[0], listed[key], meter)
+    return None if held is None else (held[:2], [held[2]] if key[0] == "global" else _rows(held[2], held[0]))
+
+
+def _made(node: Any, key: Tuple[str, str], meter: walk.Meter) -> Any:
+    """(kind, all values, which of them the node wrote, whether that is all it wrote): those of the elements
+    that differ from its input. () when what it did was to take the attribute away, None when that can't be told."""
+    feeds = [f for f in walk.inputs(node) if f.index == 0 and f.node is not None and not f.output]
+    before, after = held_geometry(feeds[0].node) if feeds else None, held_geometry(node)
+    if before is None or after is None:
+        return None
+    old, new = _of(before, key, meter), _of(after, key, meter)
+    if old is None or not new:
+        return new
+    if not old or old[0] != new[0] or len(old[1]) != len(new[1]):
+        return (new[0], new[1], *_filled_in(node, before, key, new[1], meter))
+    elif isinstance(new[1], np.ndarray):
+        mine = (new[1] != old[1]).any(axis=1)
+    else:
+        mine = np.array([a != b for a, b in zip(old[1], new[1])], bool)
+    return (new[0], new[1], mine, True) if mine.any() else None
+
+
+def _filled_in(node: Any, before: Any, key: Tuple[str, str], rows: Any, meter: walk.Meter) -> Tuple[Any, bool]:
+    """(which elements of a new attribute the node wrote, whether that is certain). The others hold what Houdini
+    fills in: its group says which they are, else any value that isn't 0 or 1 was written."""
+    text = str(ask(node.parm("group"), "evalAsString", "") or "").strip() if node.parm("group") is not None else ""
+    group = (_groups(before, key[0]) or {}).get(text)
+    members = _members(group, key[0], meter) if group is not None and not ask(node.parm("negate"), "eval", 0) else None
+    if members:
+        mine = np.zeros(len(rows), bool)
+        mine[list(members)] = True
+        return mine, True
+    mine = np.array([bool(set(np.asarray(r).tolist()) - {0, 0x3F800000, 1}) if isinstance(rows, np.ndarray) else bool(r)
+                     for r in rows], bool)
+    return (mine, False) if mine.any() else (np.ones(len(rows), bool), False)
+
+
+def _words_of(rows: Any) -> list:
+    return [r.tobytes() for r in rows] if isinstance(rows, np.ndarray) else [str(r) for r in rows]
+
+
+def _kept(node: Any, way: Tuple[Any, ...], key: Tuple[str, str], meter: walk.Meter) -> Tuple[Optional[bool], Any]:
+    """(whether what the node wrote is still on the last result, the node that took it off). The elements are
+    followed by number while their count stays, and by place where a node deletes or adds some. None when
+    the values are there and might as well be another element's."""
+    made = _made(node, key, meter)
+    if made is None:
+        return None, None
+    if made and max([len(made[1]), *(_count(held_geometry(n), key[0]) or 0 for n in way)]) > _TOPOLOGY_LIMIT:
+        return None, None                               # element by element takes too long
+    if not made:                                        # taken away here
+        back = _of(held_geometry(way[-1] if way else node), key, meter)
+        return (True if back == () else None), None
+    kind, rows, mine, sure = made
+    plain, cut = not sure and mine.all(), False         # nothing sets what was written apart from what was filled in
+    wrote, here, lost = {w for w, m in zip(_words_of(rows), mine) if m}, held_geometry(node), False
+    for later in way:
+        geo = held_geometry(later)
+        now = _of(geo, key, meter)
+        if now is None or now and now[0] != kind:
+            return None, None
+        if not now:
+            return False, later
+        cut = cut or len(now[1]) != len(rows)
+        if wrote.isdisjoint(_words_of(now[1])):
+            return (False, later) if sure or not len(now[1]) else (None, None)
+        if not lost:
+            mine, lost, gone = _followed(here, geo, key, rows, now[1], mine, walk.type_name(later), meter)
+            if gone:
+                return (False, later) if sure else (None, None)
+        here, rows = geo, now[1]
+    return (None if lost or plain and cut else True), None
+
+
+def _followed(before: Any, after: Any, key: Tuple[str, str], old: Any, new: Any, mine: Any, kind: str,
+              meter: walk.Meter) -> Tuple[Any, bool, bool]:
+    """(which elements hold the change after one more node, whether that can't be told, whether they are gone)"""
+    if len(old) == len(new):
+        same = kind not in ("sort", "reverse", "blast", "merge", "object_merge", "switch") or key[0] == "global" or \
+            _count(before, key[0]) == _count(after, key[0]) and _words_of(old) == _words_of(new) and mine.all()
+        return mine, not same, False
+    places = [_of(g, ("point", "P"), meter) for g in (before, after)] if key[0] == "point" else [None, None]
+    if not places[0] or not places[1]:
+        return mine, True, False
+    was, now = _words_of(places[0][1]), _words_of(places[1][1])
+    moved = {p for p, m in zip(was, mine) if m}
+    if moved & {p for p, m in zip(was, mine) if not m}:         # two at one place, and only one was changed
+        return mine, True, False
+    left = np.array([p in moved for p in now], bool)
+    if left.any():
+        return left, len(now) > len(was) and len(set(now)) < len(now), False
+    return mine, True, set(now) <= set(was)
+
+
 def _gone_on(node: Any, way: Tuple[Any, ...], keys: list, meter: walk.Meter) -> Check:
-    """What one way does with the change. FOUND only when nothing on it made use of the old values."""
+    """What one way does with the change. FOUND only when nothing on it made use of the old values, or
+    when all that may have used them is replaced as well."""
     path, left, before = node.path(), set(keys), held_geometry(node)
-    for i, later in enumerate(way):
+    doubt: Optional[Check] = None
+    for later in way:
+        if walk.category(later) != "Sop":
+            return doubt or not_checked("overwritten", f"{later.path()} isn't geometry, so nothing after it was "
+                                        "compared.", later.path())
         after = held_geometry(later)
-        if walk.category(later) != "Sop" or before is None or after is None:
-            return not_checked("overwritten", f"{later.path()} is not up to date or not geometry, so nothing after it "
-                               "was compared.", later.path())
+        if before is None or after is None:
+            return doubt or not_checked("overwritten", f"{later.path()} is not up to date, so nothing after it was "
+                                        "compared.", later.path())
         wiped = {k: _replaces(later, k, before, after) for k in left}
         rule = {"color": "W11", "attribwrangle": "W22"}.get(walk.type_name(later), READ)
         if not all(wiped[k] or leaves_alone(later, k[1], meter) for k in left):
             step = compare(before, after, meter)
-            if step.shape or step.unsure:
-                return not_checked("overwritten", f"{later.path()} rebuilds the geometry, so values can't be followed "
-                                   "past it.", later.path())
-            if [k for k in step.changed if not wiped.get(k)]:
+            if step.shape or step.unsure or any(c not in _CLASSES for c, _n in step.changed):
+                return doubt or not_checked("overwritten", f"{later.path()} rebuilds the geometry, so values can't be "
+                                            "followed past it.", later.path())
+            mixed = [k for k in step.changed if not wiped.get(k)]
+            if mixed:
                 what = ", ".join(n for _c, n in step.changed[:3])
-                return not_checked("overwritten", f"{later.path()} also changes {what}. Whether it uses or replaces the "
-                                   "old values can't be told by looking.", later.path())
+                doubt = doubt or not_checked("overwritten", f"{later.path()} also changes {what}. Whether it uses or "
+                                             "replaces the old values can't be told by looking.", later.path())
+                left |= set(mixed)              # these may hold something of the change now
         # A color node may give out the very values that came in: still a full replacement.
-        done = sorted(k for k in left if wiped[k])
+        done = sorted(k for k in left if wiped.get(k))
         left -= set(done)
         if not left:
-            return _replaced(node, later, done, wiped, before, after, rule, meter)
+            return _replaced(node, later, done, wiped, before, after, rule, meter, doubt)
         before = after
-    covered = _covered(before, left)
+    return doubt or _at_the_end(node, way, left, before, meter)
+
+
+def _at_the_end(node: Any, way: Tuple[Any, ...], left: set, shown: Any, meter: walk.Meter) -> Check:
+    """No node on the way replaced the change. Whether it is on what is seen is read there."""
+    path, last = node.path(), (way[-1] if way else node).path()
+    kept = {k: _kept(node, way, k, meter) for k in sorted(left)}
+    names = ", ".join(dict.fromkeys(n for _c, n in kept))
+    if all(still is False for still, _by in kept.values()):
+        by = max((by for _still, by in kept.values()), key=way.index).path()
+        return found("overwritten", f"Nothing of the {names} that {path} sets is left after {by}, so the change isn't in "
+                     "what you see.", by, f"The elements it changes were looked for in the result of {by}.",
+                     f"Look at what {by} removes.", ground=READ)
+    covered = _covered(shown, left)
     if covered:
         name, cls = covered
         return found("overwritten", f"{path} changes {name}, but the geometry that is shown has {name} on its {cls} too, "
-                     "and that one is used.", (way[-1] if way else node).path(), "Read from the attributes of the output.",
+                     "and that one is used.", last, "Read from the attributes of the output.",
                      f"Set {name} on the {cls}, or delete it there.", ground="W19")
-    return ruled_out("overwritten", "What it changes is still there at the output.", path,
+    seen = ", ".join(dict.fromkeys(n for (_c, n), (still, _by) in kept.items() if still))
+    if not seen:
+        return not_checked("overwritten", f"Whether the {names} that {path} sets is still there at {last} can't be told: "
+                           "elements were added or removed on the way.", last)
+    return ruled_out("overwritten", f"The change of {seen} at {path} is there at {last}.", path,
                      "Followed node by node, values compared.")
 
 
-def _replaced(node, last, done: list, wiped: dict, before: Any, after: Any, rule: str, meter) -> Check:
+def _replaced(node, last, done: list, wiped: dict, before: Any, after: Any, rule: str, meter, doubt=None) -> Check:
     name, how = done[-1][1], wiped[done[-1]]
     if rule == "W22" and set(done) <= set(compare(before, after, meter).changed):
         rule = READ                 # other values than came in: its code does write them, whatever it may list
@@ -508,5 +646,6 @@ def _replaced(node, last, done: list, wiped: dict, before: Any, after: Any, rule
     if not same.changed and not same.shape:
         return ruled_out("overwritten", f"{last.path()} {how}, but the values come out the same.", last.path())
     return found("overwritten", f"{last.path()} comes after {node.path()} and {how}, so the change is gone there.",
-                 last.path(), f"Nothing between {node.path()} and {last.path()} uses {name}.",
+                 last.path(), f"Nothing between {node.path()} and {last.path()} uses {name}." if doubt is None else
+                 f"Every attribute that differs between {node.path()} and {last.path()} is replaced by then.",
                  f"Change {last.path()} instead, or move {node.path()} after it.", ground=rule)

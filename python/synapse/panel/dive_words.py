@@ -332,9 +332,10 @@ def why(answer, stage: bool = False) -> View:
                          hop=_way_hop(nodes[i - 1], p) if i else "") for i, p in enumerate(nodes))
         if found and answer.output:
             stop = next((i for i, p in enumerate(nodes) if found[0].path == p or found[0].path.startswith(p + "/")
-                         and not any(q != p and found[0].path.startswith(q + "/") and q.startswith(p + "/") for q in nodes)), len(nodes) - 1)
-            rows = tuple(rows[:stop + 1])
-            if nodes[stop] != answer.output:
+                         and not any(q != p and found[0].path.startswith(q + "/") and q.startswith(p + "/") for q in nodes)), None)
+            last = len(nodes) - 1 if stop is None else stop         # None: what stops it isn't on this way
+            rows = tuple(rows[:last + 1])
+            if nodes[last] != answer.output:
                 rows += (Row(answer.output, output, did="What you see", level=max(_depth(answer.output) - base, 0)),)
             rows = tuple(_marked(r, i == stop) for i, r in enumerate(rows))
         elif answer.output and nodes[-1] == answer.output:

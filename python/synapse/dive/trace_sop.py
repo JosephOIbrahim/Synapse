@@ -25,6 +25,8 @@ from .trace_values import WORD, Out, Reader, Want
 # Two inputs, and what the second one holds can end up on the first. They never make a value up,
 # so an attribute that only one input has came from that input.
 _CARRIERS = {"attribtransfer", "attribcopy", "copytopoints", "copy", "attribinterpolate"}
+# Nodes that write an attribute where they are told to and leave one of that name on other elements alone.
+_MAKES_ITS_OWN = {"attribcreate", "attribrandomize", "attribnoise", "color", "measure", "normal"}
 # Nodes whose result is read from disk, with the parameter that holds the path.
 _FILES = {"alembic": "fileName", "usdimport": "filepath1", "filemerge": "file",
           "bgeo": "file", "lidarimport": "filename", "tableimport": "file"}
@@ -548,6 +550,8 @@ class SopTrace:
         for feed, out in above:
             if out.has and not (want.name == "P" and out.elements(want.cls) == 0):
                 kinds = " and ".join(WORD[c] for c in out.has)
+                if want.cls not in out.has and set(out.has) <= set(here.has) and self._writes_its_own(node, want):
+                    continue
                 if want.cls in out.has:
                     return self._stop(node, f"{_input(feed)} has {want}, on nothing at all", CANNOT_TELL)
                 return self._stop(node, f"{want} is new here, but {_input(feed)} has {want.name} on "
@@ -570,6 +574,12 @@ class SopTrace:
         if want.name == "P" and not above:
             return Move(CREATED, "It makes these points: nothing goes into it.")
         return Move(CREATED, self._made(want, above))
+
+    @staticmethod
+    def _writes_its_own(node, want) -> bool:
+        """Whether the node writes the attribute without a look at the one of that name on other elements."""
+        kind = walk.type_name(node)
+        return kind in _MAKES_ITS_OWN or kind == "attribwrangle" and why_data._wrangle_replaces(node, want.cls, want.name)
 
     def _made(self, want, above) -> str:
         if not above:

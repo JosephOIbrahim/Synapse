@@ -502,6 +502,8 @@ class Parm(S.Strict):
         else:
             variables = self._variables(frame)
             text = re.sub(r"\$(FF|F|T)\b", lambda m: variables[m.group(1)], text)
+            text = re.sub(r"\bif\s*\(", "if_(", text)         # HScript's if(condition, one, other)
+            names["if_"] = lambda condition, one, other: one if condition else other
         try:
             return eval(text, {"__builtins__": {}}, names)  # test-authored expressions only
         except S.OperationFailed:

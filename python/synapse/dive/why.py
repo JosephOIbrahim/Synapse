@@ -356,7 +356,7 @@ class _Question:
                                          "Houdini reports the setting as locked.", f"Unlock {path} first.", ground=MEANS)))
         else:
             self.reasons.add(ruled_out("locked", f"{path} isn't locked.", path))
-        driven = self._driven(parm)
+        driven = self._driven(parm) or self._wired(parm)
         if driven is None:
             held = str(ask(parm, "evalAsString", "") or "")
             self.reasons.add(ruled_out("driven", f"{path} holds a typed value" + (f", {held[:60]}." if held else "."),
@@ -376,6 +376,28 @@ class _Question:
         for _state, check in (blocked[1:] if blocked else stops[1:]):
             self.reasons.add(check)
         return blocked[0] if blocked else stops[0] if stops else (OPEN, None)
+
+    def _wired(self, parm: Any) -> Optional[Check]:
+        """A shader setting with a wire into the input of its name: Houdini takes what the wire brings."""
+        if walk.category(self.node) != "Vop":
+            return None
+        from ..server import shader_read  # noqa: PLC0415
+
+        path, name = parm.path(), ask(ask(parm, "tuple"), "name", "") or parm.name()
+        kind = str(ask(self.node.parm("signature"), "evalAsString", "") or "")
+        short = name[:-len(kind) - 1] if kind and name.endswith(f"_{kind}") else name
+        try:
+            wires = shader_read.inputs(self.node)
+        except Exception:  # noqa: BLE001 -- a node Houdini won't describe
+            _log.debug("why: the inputs of %s are unread", self.node.path(), exc_info=True)
+            return not_checked("driven", f"Whether something is wired into {path} could not be read.", path)
+        source = next((s for into, s, _out in wires if into in (name, short)), None)
+        if source is None:
+            return None
+        at = source.path()
+        return found("driven", f"{at} is wired into {short} on {self.node.path()}, so the value typed there isn't used.",
+                     path, f"The wire was read at {self.node.path()}.", f"Change it at {at}, or take that wire out.",
+                     ground=MEANS)
 
     def _output_node(self) -> Any:
         return ask(self.hou, "node", None, self.output)
@@ -510,13 +532,54 @@ class _Question:
         taken = self._taken_from([*after, path])
         if taken:
             says += f" {taken[1]} takes it from {taken[0]} by name, so it may show there."
+        where, stop = path, self._left_out(above)
+        if stop is not None and not self.users:
+            says, fix, where = f"{says} {stop[0]}", stop[1], stop[2]
+        elif len(after) == 1 and after[0].rpartition("/")[0] != self.output.rpartition("/")[0]:
+            fix = f"Bring {after[0]} into the branch of {self.output}."
+        instead = "" if stop is not None else self._taken_instead(reader)
+        if instead:
+            says += f" {instead}"
         if walk.type_name(self.node) == "null" and self.parms and not reads:
             fix = f"Let something on the way to {self.output} read it."
         if not reads and not self.users and walk.children(self.node, self.hou):
             says += f" Nothing that makes the result of {path} reads the setting either."
             fix = f"Look inside {path} for the node that should read it."
-        reasons.add(found("upstream", says, path, proof, fix, ground=READ))
+        reasons.add(found("upstream", says, where, proof, fix, ground=READ))
         reasons.add(flag)
+
+    def _taken_instead(self, reader: Reader) -> str:
+        """What the output does take, by name, out of the network the change is in."""
+        home = ask(self.at, "parent")
+        if home is None or self.output.startswith(home.path() + "/"):
+            return ""
+        for path in sorted(reader.nodes):
+            if path.rpartition("/")[0] != home.path():
+                continue
+            to = next((h.down.split("#")[0] for h in reader.ways.out.get(path, ()) if h.down in reader.nodes
+                       and not h.down.startswith(home.path()) and h.state != BLOCKED), "")
+            if to:
+                return f"What {to} takes from there is {path}."
+        return ""
+
+    def _left_out(self, above: Any) -> Optional[Tuple[str, str, str]]:
+        """(what is said, what to do, the Output node) when the branch ends inside a subnet whose Output node
+        takes another one."""
+        child, home = self.at, ask(self.at, "parent")
+        while home is not None and home.path() not in above:
+            child, home = home, ask(home, "parent")
+        if home is None or walk.category(home) not in ("Sop", "Lop"):
+            return None
+        made = walk.result(home, 0, self.hou)
+        if made.node is None or made.others or walk.type_name(made.node) != "output" or made.node.path() not in above:
+            return None
+        fed = next((f.node.path() for f in walk.inputs(made.node) if f.node is not None), "")
+        ends = [e for e in self._ends(child) if e.startswith(home.path() + "/")]
+        if not fed or not ends:
+            return None
+        out = made.node.path()
+        return (f"{out} decides what leaves {home.path()}, and it is wired from {fed}.",
+                f"Wire {ends[0]} into {out}, or into the branch that goes there.", out)
 
     def _taken_from(self, ends: List[str]) -> Optional[Tuple[str, str]]:
         """(the end, the node) when another network takes the end of the branch in by name."""
@@ -876,7 +939,18 @@ class _Question:
     def _waiting(checks: Tuple[Check, ...]) -> bool:
         return any(c.state == NOT_CHECKED and "up to date" in c.says for c in checks)
 
+    def _in_asset(self, check: Check) -> Check:
+        """A fix on a node inside a locked asset can't be done there as it is."""
+        node = walk.find(check.path, self.hou).node if check.state == FOUND and check.fix and check.path[:1] == "/" else None
+        if node is None or not walk.locked(node):
+            return check
+        while node is not None and walk.locked(node):
+            node = ask(node, "parent")
+        return check if node is None else replace(check, fix=f"{check.fix} That is inside the locked asset {node.path()}, so "
+                                                  "look for a setting on the asset first, or allow editing of its contents.")
+
     def _reply(self, state: str, checks: tuple = (), way: tuple = (), notes: tuple = ()) -> Why:
+        checks = tuple(map(self._in_asset, checks))
         what = f"Why does {self.name} not show" + (f" at {self.output}?" if self.output else "?")
         unread, notes = tuple(self.meter.budget.unread), tuple(dict.fromkeys((*self.notes, *notes)))
         return Why(what, self.name, self.output, state, tuple(checks), tuple(way), ask(self.hou, "frame"), unread, notes,

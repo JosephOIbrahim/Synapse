@@ -9,7 +9,7 @@ def go(scene, thing, **k):
     with scene.read_only():
         a = reach.reach(thing, hou=scene.hou, **k)
     assert scene.fingerprint() == before and len(scene.cooks) == cooked
-    assert reach.AT_LEAST in a.notes
+    assert (reach.AT_LEAST in a.notes) == bool(a.steps or a.state != facts.NOT_FOUND)
     return a
 
 

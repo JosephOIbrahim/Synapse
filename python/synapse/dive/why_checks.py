@@ -17,6 +17,7 @@ TABLE: Dict[str, Tuple[str, str]] = {
     "locked": ("The setting isn't locked.", "a locked setting"),
     "driven": ("The setting holds a typed value.", "an expression, keyframes or a reference on the setting"),
     "disabled": ("The setting isn't greyed out by another one.", "a setting greyed out by another one"),
+    "cancelled": ("No expression on the way multiplies it by 0.", "settings that an expression multiplies by 0"),
     "take": ("No take keeps the change to itself.", "takes"),
     "bypass": ("No bypassed node stops the way.", "bypassed nodes"),
     "frozen": ("No locked geometry stops the way.", "nodes with locked geometry"),

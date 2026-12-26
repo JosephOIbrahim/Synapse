@@ -853,11 +853,11 @@ def _regression(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], 
         else:
             out.append(_fits("amount", "%s arrive, as the model wants." % count(total, "number"), at, says))
         pairs.append(Pair("input", 1, want.name, *_shape_type(want), "one row", "", says, wrong))
-    more, made = _regression_outputs(node, model, at)
+    more, made = _regression_outputs(node, model, at, {f.rows for f in feeds if f.unit})
     return out + more, pairs + made
 
 
-def _regression_outputs(node: Any, model: ModelFile, at: str) -> Tuple[List[Check], List[Pair]]:
+def _regression_outputs(node: Any, model: ModelFile, at: str, points: Any = ()) -> Tuple[List[Check], List[Pair]]:
     taken, per_point, words = 0, [], []
     for i in range(int(_setting(node, "outputs"))):
         n, size = i + 1, int(_setting(node, "outputtuplesize%d" % (i + 1)))
@@ -881,6 +881,9 @@ def _regression_outputs(node: Any, model: ModelFile, at: str) -> Tuple[List[Chec
         said = "%s don't add up to that" % " + ".join(words)
         return [_found("output", "The model gives %s, and %s." % (count(gives, "number"), said), at, "",
                        "Set Tuple Size and Volume Resolution on %s to what the targets had when the examples were written." % node.name(), ground="M18")], pairs
+    if per_point and len(set(points)) == 1 and list(points)[0] and list(points)[0] * per_point[0] != left:
+        return [_open("output", "Whether the outputs set on the node can hold the %s the model gives" % count(gives, "number"), at,
+                      "%s arrive now, and they would hold %s." % (count(list(points)[0], "point"), format(list(points)[0] * per_point[0] + taken, ",")))], pairs
     return [_fits("output", "The outputs set on the node can hold the %s the model gives." % count(gives, "number"), at)], pairs
 
 

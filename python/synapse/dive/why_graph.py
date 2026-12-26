@@ -185,7 +185,16 @@ class Reader:
             f"{walk.nth(index)} input.", path, f"{choice.parm} is {choice.index}, and 0 is the first input.",
             f"Set {walk.titled(held.parm)} on {held.parm.node().path()} to {index} to see this branch. "
             f"{index} picks the {walk.nth(index)} input."
-            if not held.driven else f"{held.parm.path()} decides, by {held.driven}.", ground=MEANS)
+            if not held.driven else self._decides(held), ground=MEANS)
+
+    @staticmethod
+    def _decides(held: walk.Held) -> str:
+        """What to change when the number of a switch isn't typed."""
+        path = held.parm.path()
+        keys = ask(held.parm, "keyframes", ()) or ()
+        text = str(ask(keys[0], "expression", "") or "") if len(keys) == 1 else ""
+        said = f"{path} decides, by {held.driven}" + (f": {text[:80]}." if text and held.driven == "an expression" else ".")
+        return f"{said} Change what it follows, or type a number there."
 
     def _when(self, driven: Any) -> str:
         return f" on frame {self._frame()}" if driven else ""
@@ -357,7 +366,8 @@ class Reader:
             self.ways.add(parm.path(), node.path(), *self.setting_gate(node, parm, gate))
         more = []
         for other in parms:
-            self.ways.add(other.path(), parm.path())
+            off = cancelled(parm, other)
+            self.ways.add(other.path(), parm.path(), OPEN if off is None else BLOCKED, off)
             home = other.node()
             more += self._setting(home, other, self._gate(*self._own(home)), wanted=True)
         for other in nodes:
@@ -496,6 +506,80 @@ def _control(node: Any, parm: Any) -> Any:
         return None
     rule = re.compile(re.escape(stem.group(1)) + r"_control_[a-z0-9]+$")
     return next((p for p in ask(node, "parms", ()) or () if rule.match(p.name())), None)
+
+
+_FACTOR = re.compile(r"""ch[fi]?\(\s*(["'])([^"'`$]+)\1\s*\)""")
+_CHOICE = re.compile(r"""if\(\s*(ch[fi]?\(\s*(["'])([^"'`$]+)\2\s*\))\s*(?:(==|!=|>)\s*(\d+(?:\.\d+)?)\s*)?,(.*)\)""", re.S)
+
+
+def _split(text: str, mark: str) -> Optional[List[str]]:
+    """The pieces between ``mark`` outside of brackets and quotes. None when another operator is there."""
+    out, depth, quote, start = [], 0, "", 0
+    for i, c in enumerate(text):
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "\"'":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif not depth and c == mark:
+            out.append(text[start:i].strip())
+            start = i + 1
+        elif not depth and mark == "*" and c in "+-/%^<>=!&|?:,;":
+            return None
+        if depth < 0:
+            return None
+    return [*out, text[start:].strip()] if not depth and not quote else None
+
+
+def cancelled(parm: Any, other: Any) -> Optional[Check]:
+    """The Check when the whole expression on ``parm`` leaves ``other`` without a say now: it multiplies it by
+    a setting that is 0, or a setting picks the side of an if() where ``other`` isn't."""
+    keys = ask(parm, "keyframes", ()) or ()
+    if len(keys) != 1 or not ask(keys[0], "isExpressionSet", False) or \
+            "python" in str(ask(keys[0], "expressionLanguage", "")).lower():
+        return None
+    node, text = parm.node(), str(ask(keys[0], "expression", "") or "").strip()
+
+    def said(path: str) -> Any:
+        """The one setting a channel path names, when it can be worked out without cooking and isn't ``other``."""
+        named = walk.parms_at(node, path)
+        return named[0] if len(named) == 1 and named[0].path() != other.path() and walk.works_alone(named[0]) else None
+
+    parts = _split(text, "*")
+    if parts and len(parts) > 1:
+        for part in parts:
+            plain = _FACTOR.fullmatch(part)
+            by = said(plain.group(2)) if plain else None
+            if by is not None and ask(by, "eval") == 0:
+                return found("cancelled", f"{parm.path()} multiplies {other.path()} by {by.path()}, and that is 0, so the "
+                             "result stays 0.", by.path(), f"The expression is {text[:120]}",
+                             f"Set {by.path()} to something other than 0.", ground=MEANS)
+    choice = _CHOICE.fullmatch(text)
+    sides = _split(choice.group(6), ",") if choice else None
+    by = said(choice.group(3)) if sides and len(sides) == 2 else None
+    value = ask(by, "eval") if by is not None else None
+    if not isinstance(value, (int, float)):
+        return None
+    sign, against = choice.group(4), float(choice.group(5) or 0)
+    first = value == against if sign == "==" else value > against if sign == ">" else value != against
+    if not all(_plain_reads(node, side) for side in sides):
+        return None
+    if other.path() in _plain_reads(node, sides[0 if first else 1]):
+        return None
+    return found("cancelled", f"{parm.path()} uses {other.path()} only for another value of {by.path()}, and that is "
+                 f"{value:g} now.", by.path(), f"The expression is {text[:120]}", f"Change {by.path()}.", ground=MEANS)
+
+
+def _plain_reads(node: Any, text: str) -> Optional[Set[str]]:
+    """Every setting a piece of an expression reads, with "" always among them. None when it reads anything
+    else than settings and numbers."""
+    rest, names = _FACTOR.sub(" ", text), [m.group(2) for m in _FACTOR.finditer(text)]
+    if not re.fullmatch(r"[\s\d.+\-*/()]*", rest):
+        return None
+    return {"", *(p.path() for name in names for p in walk.parms_at(node, name))}
 
 
 # Greyed out, and it still changes the result (measured, 22.0.508: the only one among 101 settings).

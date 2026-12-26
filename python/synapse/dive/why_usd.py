@@ -444,15 +444,17 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
         return lead("opinion", f"{says}. Where it is set could not be followed.", output.path(), proof)
     reach = stages.ways.down_from([node.path()], (OPEN, UNSURE))
     typed = _typed(who, attr, seen)
+    side = who.path() not in reach
     if typed is not None:
         driven = walk.holder(typed).driven
         by = f" by {driven}, on frame {stages.frame:g}" if driven and stages.frame is not None else ""
-        return found("opinion", f"{says}, set later at {who.path()}{by}.", typed.path(), proof,
-                     f"Change {typed.path()}, or remove that edit.", ground=READ)
+        return found("opinion", f"{says}, set " + (f"at {who.path()}{by}, on another branch that wins." if side else
+                     f"later at {who.path()}{by}."), typed.path(), proof, f"Change {typed.path()}, or " +
+                     ("swap which branch is stronger." if side else "remove that edit."), ground=READ)
     if final.files.get(attr):
         return found("opinion", f"{says}, from the file {final.files[attr]}, brought in at {who.path()}.", who.path(),
                      proof, f"Change it after {who.path()}, or put that file below this edit.", ground=READ)
-    if who.path() not in reach:
+    if side:
         return found("opinion", f"{says}, set at {who.path()} on another branch that wins.", who.path(), proof,
                      f"Change it at {who.path()}, or swap which branch is stronger.", ground=READ)
     return lead("opinion", f"{says}. {who.path()} makes that value, and it may be worked out from yours.",

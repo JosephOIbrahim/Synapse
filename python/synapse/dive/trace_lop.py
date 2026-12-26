@@ -19,6 +19,7 @@ from . import walk
 from .facts import (CANNOT_TELL, CHANGED, CREATED, IMPORT, INSIDE, NEEDS_COOK, NOT_FOUND, OPAQUE,
                     PARTLY, PASSED, PROVEN, UNKNOWN, WIRE, Answer, Step)
 from .trace import _answer, way_down, would_cook
+from .why_graph import shipped
 
 _log = logging.getLogger(__name__)
 ATTR, REL, MATERIAL, TRANSFORM, VISIBILITY, PRIM = "attribute", "links", "material", "transform", \
@@ -595,6 +596,10 @@ class LopTrace:
             why = inner.why or (inside.why if inside and not inside.read else "") or \
                 "its inner result is not what comes out of it"
             self.notes.append(f"The inside of {node.path()} couldn't be followed: {why}.")
+            on = self._plain(node, here, ask, feeds, trail, via)
+            if on is None and not shipped(node):
+                trail.whole = False                 # it is made in there, and by which node wasn't seen
+            return on
         return self._plain(node, here, ask, feeds, trail, via)
 
     # -- caches ---------------------------------------------------------------------------------------
