@@ -30,7 +30,7 @@ class PromptedRender(QtCore.QObject):
     def __init__(self, panel):
         super().__init__(panel if isinstance(panel, QtCore.QObject) else None)
         self._panel, self._need, self._then, self._following = panel, set(), None, None
-        self._chat, self._asked_in = object(), None     # the conversation on screen, and the render's
+        self._chat, self._asked_in = object(), {}       # the conversation on screen, and each render's by its id
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._look)
@@ -54,7 +54,7 @@ class PromptedRender(QtCore.QObject):
         """A question that arrives by itself never lands under a line being typed, nor in
         another chat than the request: a yes there would start the render."""
         from synapse.panel import prompt_drive
-        if self._asked_in is not self._chat or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+        if self._asked_in.get((self._window._model.job or {}).get("request_id")) is not self._chat or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
             self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
         else:
             prompt_drive.ask(self._panel, question, plan)
@@ -100,15 +100,15 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
-        self._asked_in = self._chat
+        chat = self._chat
         window._new_render() if window._model.job else None
         self._say("Checking the saved scene.")
-        self._after(("capabilities", "inspect"), lambda: self._prepare(values))
+        self._after(("capabilities", "inspect"), lambda: self._prepare(values, chat))
         window._call("capabilities", "synapse_farm_capabilities", {})
         window._inspect(force=True)
         return True
 
-    def _prepare(self, values):
+    def _prepare(self, values, chat):
         window, model = self._window, self._window._model
         given = {k: values[k] for k in ("frames", "samples") if values.get(k)}
         if values.get("resolution"):
@@ -119,7 +119,11 @@ class PromptedRender(QtCore.QObject):
             self._say("The render was not prepared. %s" % (
                 window._inspection_note or "Save the scene first, then ask again."))
             return
-        self._after(("prepare",), self._prepared)
+
+        def answered():
+            self._asked_in[(model.job or {}).get("request_id")] = chat
+            self._prepared()
+        self._after(("prepare",), answered)
         window._primary_action()
         self._unsent("The render was not prepared.")
 
