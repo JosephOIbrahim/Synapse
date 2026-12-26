@@ -209,6 +209,8 @@ def trace(answer, stage: bool = False) -> View:
         headline = "Where %s comes from can't be told in full." % said
         if first is not None:
             more = "It was followed back to %s%s." % (name(first.path), _where(first.path, answer.target))
+    elif decides.path == answer.target:
+        headline = "%s itself %s %s." % (end, "sets" if stage or decides.did == F.CHANGED else "makes", said if prim else what)
     elif stage:
         headline = "%s is set by %s%s." % (cap(said), name(decides.path), _where(decides.path, answer.target))
         earlier = [name(s.path) for s in tells[:-1]]
@@ -433,4 +435,4 @@ def row_says(row: Row, stops: str = "") -> str:
     """One row for a screen reader."""
     bits = [row.name, row.kind, row.hop, row.did, ("from %s to %s" % (row.before, row.value) if row.before and row.before != row.value else row.value),
             "inside a locked asset" if row.locked else "", row.proof, stops]
-    return cap(". ".join(b.rstrip(".") for b in bits if b)) + "."
+    return ". ".join(b.rstrip(".") for b in bits if b) + "."

@@ -4395,6 +4395,10 @@ class SynapsePanel(QtWidgets.QWidget):
         # A read of the whole scene, with no model turn (panel/report_action).
         if _low == "/report":
             return bool(self._run_report())
+        # Three questions a read of the scene answers, with no model turn (panel/dive_action).
+        if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/trace", "/why", "/reach"):
+            from synapse.panel import dive_action
+            return dive_action.slash(self, text)
         if _low == "/build":
             from synapse.scene_recipes.surface import enabled as _recipes_on
             if _recipes_on():
@@ -4417,14 +4421,17 @@ class SynapsePanel(QtWidgets.QWidget):
             return False
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message
-        if requests_history(text):
+        # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back.
+        from synapse.prompts import dive
+        asks_why = not to_model and dive.form(text) is not None
+        if requests_history(text) and not asks_why:
             self._chat.append_system_message(stop_message(text))
             return False
         from synapse.panel import exposure_hold, move_recovery
-        if exposure_hold.refuse_request(self, text):
+        if not asks_why and exposure_hold.refuse_request(self, text):
             self._chat.append_system_message(exposure_hold.STOP)
             return False
-        if move_recovery.stop_retry(self, text):
+        if not asks_why and move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)
             return False
         # W7-SESSCOPE: /restore-session brings back the conversation parked by

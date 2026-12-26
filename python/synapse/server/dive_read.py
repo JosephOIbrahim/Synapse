@@ -1,0 +1,247 @@
+"""One dive question, read on Houdini's main thread: which node and setting were meant, then the answer.
+
+The panel and the ``houdini_dive`` tool both ask here, so both understand a name the same way.
+Nothing is changed, and nothing cooks unless the caller passes a budget that says it may. When a
+name fits several things the reply is a list to choose from, never a pick.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional, Tuple
+
+from synapse.dive.facts import NEEDS_COOK, NOT_FOUND, UNKNOWN, Budget
+
+KINDS = ("trace", "why", "reach")
+_MOST = 9
+
+
+@dataclass(frozen=True)
+class Reply:
+    """Either an ``answer``, a list to ``choose`` from, or words that say why there is none."""
+    kind: str
+    answer: Any = None
+    stage: bool = False
+    setting_of: str = ""                    # the node, when the answer is about one of its settings
+    says: str = ""
+    choose: str = ""                        # "node" or "what"
+    options: Tuple[str, ...] = ()
+    note: str = ""                          # said beside the answer
+    would_cook: Tuple[str, ...] = field(default=())
+
+
+class Limit(Budget):
+    """A budget that also looks whether the artist pressed Esc or typed stop.
+
+    The engine compares its clock with ``seconds`` at every node it reads, which makes that the
+    one place that is asked often enough. After a stop it reads as used up."""
+
+    def __init__(self, stopped: Optional[Callable[[], bool]] = None, **more):
+        self._stopped, self.was_stopped = stopped, False
+        super().__init__(**more)
+
+    @property
+    def seconds(self) -> float:
+        if not self.was_stopped and self._stopped is not None and self._stopped():
+            self.was_stopped = True
+        return -1.0 if self.was_stopped else self._seconds
+
+    @seconds.setter
+    def seconds(self, value: float) -> None:
+        self._seconds = value
+
+
+def _call(thing: Any, method: str, *args: Any, default: Any = None) -> Any:
+    from synapse.dive import walk
+    return walk.ask(thing, method, default, *args)
+
+
+def _spelled(text: str) -> str:
+    return re.sub(r"[\s_:-]+", "", text.lower())
+
+
+def settings(node: Any, said: str) -> list:
+    """The settings on a node that ``said`` names, by name or by label. One entry for a vector."""
+    want, exact, near = _spelled(said), [], []
+    for group in _call(node, "parmTuples", default=()) or ():
+        name = group.name()
+        if name == said:
+            return [group]
+        if name.endswith("_control") or "_control_" in name:
+            continue                                # the menu beside a USD setting, not the setting
+        usd = re.fullmatch(r"xn__(?:inputs)?([A-Za-z]+?)_\w{2,4}", name)
+        label = _call(_call(group, "parmTemplate"), "label", default="") or ""
+        if want in (_spelled(name), _spelled(usd.group(1)) if usd else ""):
+            exact.append(group)
+        elif want == _spelled(label):
+            near.append(group)
+    if not exact and not near:
+        for group in _call(node, "parms", default=()) or ():
+            if group.name().lower() == said.lower():
+                return [group]
+    return exact or near
+
+
+def _one_parm(group: Any) -> Any:
+    """A setting with one number is that number."""
+    parts = list(group) if not callable(getattr(group, "eval", None)) or hasattr(group, "__len__") else [group]
+    return parts[0] if len(parts) == 1 else group
+
+
+def sliders(node: Any) -> list:
+    """The sliders an artist put on a node, or the plain number sliders it came with."""
+    own, all_ = [], []
+    for parm in _call(node, "parms", default=()) or ():
+        template = _call(parm, "parmTemplate")
+        kind = str(_call(template, "type", default="")).rpartition(".")[2].lower()
+        if kind not in ("float", "int") or _call(parm, "isHidden", default=False) is True:
+            continue
+        all_.append(parm)
+        if _call(parm, "isSpare", default=False) is True:
+            own.append(parm)
+    return own or all_
+
+
+def _is_lop(node: Any) -> bool:
+    from synapse.dive import walk
+    return walk.category(node) == "Lop"
+
+
+def _prim_of(node: Any) -> str:
+    """The primitive a light, camera or edit node writes, when it names exactly one."""
+    for name in ("primpath", "primpattern"):
+        parm = _call(node, "parm", name)
+        path = str(_call(parm, "evalAsString", default="") or "").strip() if parm is not None else ""
+        if re.fullmatch(r"(?:/[\w-]+)+", path):
+            return path
+    return ""
+
+
+def _stage_home(hou: Any, network: str) -> Any:
+    """The Solaris network the artist is in, or /stage."""
+    from synapse.dive import trace
+    here = _call(hou, "node", network) if network else None
+    for place in (here, _call(here, "parent")):     # the network, or a node in it
+        if place is not None and trace._is_lop_network(place):
+            return place
+    return _call(hou, "node", "/stage")
+
+
+def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Budget] = None, network: str = "",
+         slider: bool = False) -> Reply:
+    """``path``: a node, a setting, or for a trace a primitive on the stage."""
+    if kind not in KINDS:
+        raise ValueError("ask must be trace, why or reach")
+    budget = budget if budget is not None else Budget()
+    path = path.strip().rstrip("/") if path.strip() != "/" else "/"
+    node = _call(hou, "node", path)
+    if node is None:
+        parm = _call(hou, "parm", path) or _call(hou, "parmTuple", path)
+        if parm is not None:
+            return _of_setting(hou, kind, parm, budget)
+        if kind != "trace" or not path.startswith("/"):
+            return Reply(kind, says="There is no node or setting at %s." % path, choose="node")
+        return _trace_prim(hou, path, what, budget, network)
+    return {"trace": _trace, "why": _why, "reach": _reach}[kind](hou, node, what, budget, network, slider)
+
+
+def _of_setting(hou: Any, kind: str, parm: Any, budget: Budget) -> Reply:
+    node = parm.node()
+    if kind == "trace":
+        return Reply(kind, says="%s is a setting. Ask what sets a value on a node, as in “where does Cd come from on OUT”." % parm.path()
+                     if callable(getattr(parm, "path", None)) else "That is a setting. Name a node and a value on it.")
+    return _done(kind, _engine(kind)(_one_parm(parm), budget=budget, hou=hou), _is_lop(node), node.path())
+
+
+def _engine(kind: str) -> Callable:
+    from synapse.dive import reach, trace, why
+    return {"trace": trace.trace, "why": why.why, "reach": reach.reach}[kind]
+
+
+def _done(kind: str, answer: Any, stage: bool, setting_of: str = "", note: str = "") -> Reply:
+    cook = tuple(getattr(answer, "would_cook", ()) or ()) if answer.state == NEEDS_COOK else ()
+    return Reply(kind, answer, stage, setting_of, note=note, would_cook=cook)
+
+
+# -- trace --------------------------------------------------------------------------------
+
+_WHICH = re.compile(r"\d+ prims have .+?: (.+?)\. Which one\?")
+_LIGHTING = ("exposure", "intensity", "colortemperature", "material", "focallength", "fstop", "visibility", "purpose")
+
+
+def _trace_on_stage(hou: Any, at: Any, what: str, budget: Budget) -> Reply:
+    answer = _engine("trace")(at, what, budget=budget, hou=hou)
+    if answer.state == UNKNOWN and not answer.steps:
+        which = next((m for m in map(_WHICH.search, answer.notes) if m), None)
+        if which:
+            prims = [p for p in re.split(r",\s*", which.group(1)) if p.startswith("/")]
+            return Reply("trace", stage=True, choose="node", options=tuple(prims[:_MOST]))
+    return _done("trace", answer, True)
+
+
+def _trace_prim(hou: Any, prim: str, what: str, budget: Budget, network: str) -> Reply:
+    home = _stage_home(hou, network)
+    if home is None:
+        return Reply("trace", says="There is no node at %s, and no Solaris network to look for a primitive in." % prim, choose="node")
+    return _trace_on_stage(hou, home, "%s %s" % (prim, what), budget)
+
+
+def _trace(hou: Any, node: Any, what: str, budget: Budget, network: str, _slider: bool) -> Reply:
+    from synapse.dive import trace, walk
+    if trace._is_lop_network(node) and not _is_lop(node):
+        return _trace_on_stage(hou, node, what, budget)
+    if _is_lop(node):
+        prim = _prim_of(node)
+        if prim and not what.startswith("/"):
+            # "The exposure on key" is about the light in the picture, so everything below key counts.
+            reply = _trace_on_stage(hou, node.parent(), "%s %s" % (prim, what), budget)
+            if reply.answer is None or reply.answer.state != NOT_FOUND:
+                return reply
+            return _done("trace", _engine("trace")(node, "%s %s" % (prim, what), budget=budget, hou=hou), True)
+        return _trace_on_stage(hou, node, what, budget)
+    if walk.category(node) == "Object" and _spelled(what) in _LIGHTING:
+        held = settings(node, what) or settings(node, "light_" + what)
+        if held:
+            return Reply("trace", says="%s on %s is a setting of the object itself. SYNAPSE follows light, camera and material values "
+                                       "in Solaris." % (what, node.path()))
+    return _done("trace", _engine("trace")(node, what, budget=budget, hou=hou), False)
+
+
+# -- why and reach --------------------------------------------------------------------------
+
+def _named(kind: str, node: Any, what: str):
+    """``(setting, note, reply)``: the setting meant, or a list to choose from."""
+    found = settings(node, what)
+    if len(found) == 1:
+        return _one_parm(found[0]), "", None
+    if found:
+        return None, "", Reply(kind, choose="what", options=tuple("%s/%s" % (node.path(), g.name()) for g in found[:_MOST]))
+    return None, "There is no setting called %s on %s, so all of %s was looked at." % (what, node.name(), node.name()), None
+
+
+def _why(hou: Any, node: Any, what: str, budget: Budget, _network: str, _slider: bool) -> Reply:
+    parm, note, reply = _named("why", node, what) if what else (None, "", None)
+    if reply:
+        return reply
+    answer = _engine("why")(parm if parm is not None else node, budget=budget, hou=hou)
+    return _done("why", answer, _is_lop(node), node.path() if parm is not None else "", note)
+
+
+def _reach(hou: Any, node: Any, what: str, budget: Budget, _network: str, slider: bool) -> Reply:
+    parm, note, reply = _named("reach", node, what) if what else (None, "", None)
+    if reply:
+        return reply
+    if parm is None and slider and not what:
+        rows = sliders(node)
+        if len(rows) == 1:
+            parm = rows[0]
+        elif 1 < len(rows) <= _MOST:
+            return Reply("reach", choose="what", options=tuple(p.path() for p in rows))
+        else:
+            note = "%s has %s sliders, so all of %s was looked at. Name one to see only that." % (
+                node.name(), len(rows) or "no", node.name())
+    answer = _engine("reach")(parm if parm is not None else node, budget=budget, hou=hou)
+    return _done("reach", answer, _is_lop(node), node.path() if parm is not None else "", note)
+
+
+__all__ = ["KINDS", "Limit", "Reply", "read", "settings", "sliders"]

@@ -75,7 +75,7 @@ def start_over(panel) -> None:
 
 def answer_on_its_way(panel):
     """Whether something that isn't a model request will still answer in this chat."""
-    return any(getattr(panel, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running"))
+    return any(getattr(panel, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running", "_dive_running"))
 
 
 def say(panel, words: str) -> None:
@@ -90,7 +90,9 @@ def ask(panel, question: Question, plan: str = "") -> None:
     if old is not None and old.action == "held_edit":
         _settle(panel, old)
     panel._prompt_hip = _hip()
-    panel._chat.append_synapse_message(T.question(question, plan), signed=T.SIGNED)
+    from synapse.panel import dive_action
+    words = dive_action.question(question, plan) or T.question(question, plan)
+    panel._chat.append_synapse_message(words, signed=T.SIGNED)
     if question.action == "held_edit":
         _remember(panel, question, plan)
 
@@ -278,6 +280,12 @@ def early(panel, line: str, running) -> "bool | None":
         _heard(panel, line)
         (panel._on_emergency_halt if commands.is_halt(line) else panel._on_cancel_cook)()
         return True
+    if not running or getattr(panel, "_worker", None) not in running:
+        from synapse.panel import dive_action
+        if commands.is_stop(line) and dive_action.stop(panel):
+            _heard(panel, line)
+            say(panel, dive_action.STOPPING)
+            return True
     if not running:
         return None
     worker = getattr(panel, "_worker", None)
@@ -331,7 +339,8 @@ def _models(panel) -> dict:
 def _world(panel, line: str) -> World:
     from synapse.panel import prompt_world
     from synapse.scene_recipes import surface
-    return prompt_world.gather(_hou(), line, recipes=surface.enabled(), models=_models(panel))
+    from synapse.panel import dive_action
+    return prompt_world.gather(_hou(), line, stage=dive_action.may_read_stage(panel, line, _hou()), recipes=surface.enabled(), models=_models(panel))
 
 
 def take(panel, line: str) -> "bool | None":
@@ -365,6 +374,10 @@ def take(panel, line: str) -> "bool | None":
         return _show(panel, again)
     if waiting is None and not reader.might(line) and not bare_answer(line):
         return None
+    from synapse.panel import dive_action
+    answered = dive_action.answered(panel, line)
+    if answered is not None:
+        return answered
     declined, panel._prompt_no_setup = getattr(panel, "_prompt_no_setup", None), None
     if waiting is None and declined == (line.strip().lower(), _hip()):
         return None                                 # said no to that card, and typed it again: the model's
@@ -414,6 +427,9 @@ OTHER_RENDER = ("Another render is selected now, so that question is gone and no
 def _show(panel, q: Question) -> bool:
     """Show a question. Some know their own plan, and some turn out not to need asking."""
     plan = ""
+    if q.action.startswith("dive_"):
+        from synapse.panel import dive_action
+        return dive_action.show(panel, q)
     if q.asks is None and q.action == "cache_start":
         from synapse.sims import cache_control
         reply = cache_control.run_automatic(q.values["node"])
@@ -723,6 +739,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return True
     if action == "repair_shader":
         return repair(panel, values["node"], line)
+    if action.startswith("dive_"):
+        from synapse.panel import dive_action
+        return dive_action.run(panel, action, values, line)
     if action.startswith("cache"):
         return _cache(panel, action, values)
     if action == "held_edit":

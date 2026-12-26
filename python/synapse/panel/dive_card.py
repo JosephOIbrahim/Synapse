@@ -525,7 +525,7 @@ class DiveCard(QtWidgets.QWidget):
         self.copy.setStyleSheet(
             "QPushButton { background: transparent; color: %s; border: 1px solid %s; border-radius: %dpx; padding: %dpx %dpx; font-size: %dpx; }"
             "QPushButton:hover { background: %s; color: %s; } QPushButton:focus { border-color: %s; }" % (
-                t.TEXT_SECONDARY, t.BORDER_STRONG, t.scaled(6, s), t.scaled(4, s), t.scaled(12, s), self.copy.font().pixelSize(),
+                t.TEXT_PRIMARY, t.BORDER_STRONG, t.scaled(6, s), t.scaled(4, s), t.scaled(12, s), self.copy.font().pixelSize(),
                 t.RAISED, t.TEXT_BRIGHT, t.SIGNAL))
         self.copy.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.copy.setCursor(Qt.CursorShape.PointingHandCursor)
