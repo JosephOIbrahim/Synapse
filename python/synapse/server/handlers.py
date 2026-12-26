@@ -113,6 +113,7 @@ from .handler_helpers import _suggest_parms, _HOUDINI_UNAVAILABLE, undo_receipt 
 from .handler_helpers import snag_detail as _snag_detail
 from .handler_helpers import with_near_node as _with_near_node
 from .handler_helpers import _repair_parm_name
+from . import deep_hands
 
 
 def _with_parm_repair_note(result, repaired, resolved):
@@ -1951,9 +1952,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         def _on_main():
             nonlocal parm_name
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
+            node = deep_hands.need(hou, node_path)
 
             usd_encoded = USD_PARM_ALIASES.get(parm_name.lower())
 
@@ -2133,9 +2132,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 # records the frame as unknown rather than inventing one.
                 _log.debug("observed frame unavailable for the receipt: %s", exc)
                 request_context["observed_frame"] = None
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
+            node = deep_hands.need(hou, node_path)
 
             usd_encoded = USD_PARM_ALIASES.get(parm_name.lower())
 
@@ -2157,6 +2154,14 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     request_context["parm"] = fixed
                     request_context["parm_requested"] = repaired[0]
                     parm = node.parm(fixed)
+            # A node inside a locked asset is refused here, before any write.
+            locked = deep_hands.refusal_for_entries(
+                node, [(parm_name, value)], mode, hou, USD_PARM_ALIASES)
+            if locked and (parm is not None or node.parmTuple(parm_name) is not None
+                           or (usd_encoded and node.parmTuple(usd_encoded) is not None)):
+                raise write_refusal(locked, code="parm.locked_asset", request=request_context,
+                                    mode=mode, values=[value], frame=frame, queued=queued,
+                                    expect=expect)
             if parm is not None:
                 # If value is a list/tuple but we found a scalar parm, try the
                 # tuple parm instead — this lets callers set color (R,G,B) in one
@@ -2253,11 +2258,9 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         node_path = resolve_param(payload, "node")
 
         def _node():
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
-            return node
+            return deep_hands.need(hou, node_path)
 
+        run_on_main(lambda: deep_hands.check(_node(), [], "refuse", hou), label="handlers:repair_lock")
         planned = run_on_main(lambda: shader_repair.plan(_node()), label="handlers:repair_plan")
         result = self._handle_set_parm({"node": node_path, **planned["args"]})
         try:
@@ -2421,9 +2424,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             except (RuntimeError, AttributeError, TypeError) as exc:
                 _log.debug("observed frame unavailable for the receipt: %s", exc)
                 request_context["observed_frame"] = None
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
+            node = deep_hands.need(hou, node_path)
+            locked = deep_hands.refusal_for_entries(node, entries, mode, hou, USD_PARM_ALIASES)
+            if locked:
+                raise write_refusal(locked, code="parm.locked_asset", request=request_context,
+                                    mode=mode, values=[raw], frame=frame)
             room = multiparm.room(node, entries)
             raised = []
             with hou.undos.group("synapse_set_parm") if room else contextlib.nullcontext():
@@ -2864,6 +2869,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         max_depth = resolve_param_with_default(payload, "max_depth", 3)
         context_filter = resolve_param_with_default(payload, "context_filter", None)
         find = resolve_param_with_default(payload, "find", None)
+        # The panel worker sets compact for small-window models: one level.
+        compact = payload.get("compact") is True
         from ..core.timeouts import timeout_for
         # F6 (2026-08-14): raise this marshal from the 10s default to match the
         # /mcp 30s budget. OWNERSHIP: core/timeouts.py SLOW_COMMANDS
@@ -2875,6 +2882,9 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             # Reading a scene can make Houdini record a "Change Display Flag"
             # step by itself (22.0.508). A read is not a step to undo.
             with quiet_history(hou):
+                if compact:
+                    from .level_view import level
+                    return level(hou, root=root, find=find)
                 return inspect_scene(root=root, max_depth=int(max_depth),
                                      context_filter=context_filter, find=find)
 

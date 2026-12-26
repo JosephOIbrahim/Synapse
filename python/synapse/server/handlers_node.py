@@ -24,7 +24,7 @@ from ..core.mtlx_types import MTLX_STANDARD_SURFACE
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
 from ..core import request_scope
 from .handler_helpers import _HOUDINI_UNAVAILABLE, undo_receipt
-from . import locked_hda, wiring
+from . import deep_hands, locked_hda, wiring
 from .node_placement import place_node, placed_here, replace_after_connect
 
 _log = logging.getLogger(__name__)
@@ -144,10 +144,10 @@ class NodeHandlerMixin:
         from .main_thread import run_on_main
 
         def _on_main():
-            parent_node = hou.node(parent)
+            parent_node, why = deep_hands.lookup(hou, parent)
             if parent_node is None:
                 hint = _suggest_children(os.path.dirname(parent))
-                raise NodeNotFoundError(parent, suggestion=hint.strip() if hint else "")
+                raise deep_hands.missing(parent, why, suggestion=hint.strip() if hint else "")
             if contents:
                 return self._collapse(payload, parent_node, node_type, name, contents)
 
@@ -273,9 +273,7 @@ class NodeHandlerMixin:
         from .main_thread import run_on_main
 
         def _on_main():
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
+            node = deep_hands.need(hou, node_path)
             # The panel worker's delete carries its request record: the node
             # Houdini resolved must be one that request created.
             _check_request_scope(payload, node, "delete")
@@ -305,8 +303,8 @@ class NodeHandlerMixin:
 
         def _on_main():
             notes: List[str] = []
-            source_node = hou.node(source_path)
-            target_node = hou.node(target_path)
+            source_node, source_why = deep_hands.lookup(hou, source_path)
+            target_node, target_why = deep_hands.lookup(hou, target_path)
             # A node built through a SOP Create redirect lives in its editable
             # network; a model may still name it one level up.
             if source_node is None:
@@ -319,9 +317,9 @@ class NodeHandlerMixin:
                     notes.append(note)
 
             if source_node is None:
-                raise NodeNotFoundError(source_path)
+                raise deep_hands.missing(source_path, source_why)
             if target_node is None:
-                raise NodeNotFoundError(target_path)
+                raise deep_hands.missing(target_path, target_why)
 
             # The wire is authored in the target's network. Inside a locked
             # asset that network needs an unlock (or the refusal says why not).
@@ -426,9 +424,7 @@ class NodeHandlerMixin:
         from .main_thread import run_on_main
 
         def _on_main():
-            node = hou.node(node_path)
-            if node is None:
-                raise NodeNotFoundError(node_path)
+            node = deep_hands.need(hou, node_path)
             access = {name: _flag_access(node, name) for name in flags}
             missing = sorted(name for name, acc in access.items() if acc is None)
             if missing:
@@ -487,9 +483,7 @@ class NodeHandlerMixin:
         from .main_thread import run_on_main
 
         def _on_main():
-            root = hou.node(root_path)
-            if root is None:
-                raise NodeNotFoundError(root_path)
+            root = deep_hands.need(hou, root_path)
 
             # Collect all nodes with depth-limited traversal
             all_nodes = _collect_nodes(

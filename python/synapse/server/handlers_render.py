@@ -57,6 +57,7 @@ from ..core.render_presets import (
 )
 from ..cv.exposure_stats import luminance_from_channel_means
 from .node_placement import place_node
+from . import deep_hands
 from .handler_helpers import (
     _suggest_parms, _HOUDINI_UNAVAILABLE, _expand_frame_tokens, _path_warnings,
     _convert_preview, undo_receipt,
@@ -1553,18 +1554,19 @@ class RenderHandlerMixin:
         from .main_thread import run_on_main
 
         def _on_main():
-            node = hou.node(node_path)
+            node, why = deep_hands.lookup(hou, node_path)
             if node is None:
-                raise ValueError(
+                raise ValueError(why or (
                     f"Couldn't find a node at {node_path} -- "
                     "double-check the path exists"
-                )
+                ))
             parm = node.parm(parm_name)
             if parm is None:
                 hint = _suggest_parms(node, parm_name)
                 raise ValueError(
                     f"Couldn't find parameter '{parm_name}' on {node_path}.{hint}"
                 )
+            deep_hands.check(node, [parm], "key_at_frame", hou)
 
             # W5-UNDOB: one undo group around the keyframe write so a single
             # Ctrl+Z removes it. Grouping only, NOT rollback (see handlers_node.py).

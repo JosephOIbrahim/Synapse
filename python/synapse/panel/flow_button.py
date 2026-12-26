@@ -19,7 +19,7 @@ from functools import partial
 from synapse.core.layout_direction import (
     DIRECTIONS, current_direction, set_direction, set_smooth_wires, smooth_wires)
 from synapse.panel.designsystem import components as c, submenus, tokens as t
-from synapse.server import network_flow
+from synapse.server import deep_hands, network_flow
 
 QtCore, QtGui, QtWidgets = c.QtCore, c.QtGui, c.QtWidgets
 logger = logging.getLogger(__name__)
@@ -210,10 +210,12 @@ class FlowController(QtCore.QObject):
             return None
         try:
             network = current_network_path(hou)
-            targets = resolve_targets([n.path() for n in hou.selectedNodes()], network,
-                                      network_flow.owned_nodes(hou, network))
+            selected = [n.path() for n in hou.selectedNodes()]
+            targets = resolve_targets(selected, network, network_flow.owned_nodes(hou, network))
+            # With nothing selected here, say what below was left as it is.
+            below = "" if resolve_targets(selected, network, ()) else deep_hands.below_line(hou, network)
             if not targets:
-                self._say(saved + NO_TARGET_MESSAGE)
+                self._say(saved + NO_TARGET_MESSAGE + (" " + below if below else ""))
                 return None
             result = network_flow.apply_flow(hou, network, targets, direction, compact=compact,
                                              smooth=smooth_wires())
@@ -222,6 +224,8 @@ class FlowController(QtCore.QObject):
                       % (saved, str(exc).rstrip(".")))
             return None
         self._flash("Compact" if compact else direction.title())
+        if below:
+            self._say(below)
         return result
 
     def _flash(self, word):
