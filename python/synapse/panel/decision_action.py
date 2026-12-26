@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 GO_ON = "go on"                 # the decision is dealt with; the rest of the line is the model's
 TOLD = "SYNAPSE already saved the decision in this line, so don't save it again and only do the work it asks for"
+TAKEN = "SYNAPSE already took back the saved decision that this line ends, so only do the work it asks for"
 QUESTION = ("\u201c%s\u201d\n\nThis could be a decision to keep, or something to do now. "
             "Yes saves it. No sends it to the model as a request.")
 NOT_SAVED = "This was not saved: %s"
@@ -37,7 +38,9 @@ _PROJECT = re.compile(
     r"\b(?:for|on|across|in|of|through(?:out)?|over)(?: (?:the|this|our|whole|entire|rest|of|all))* (?:show|project|job|film|movie|series|season|production|campaign|commercial)\b|"
     r"\b(?:show|project|house|studio|pipeline|show-wide|project-wide) (?:rule|standard|policy|convention|decision)\b|\b(?:every|all|any|each) (?:the )?(?:shots?|scenes?|sequences?)\b|"
     r"\b(?:the|this|our) (?:show|project|film|job) (?:is|uses|runs|delivers|renders|stays)\b", re.I)
-_A_DECISION = re.compile(r"\b(?:decision|rule|lock|cap|limit|agreement|convention|policy|note|freeze|ban)s?\b", re.I)
+_A_DECISION = re.compile(r"\b(?:decision|rule|agreement|convention|policy|approval)s?\b|\b(?:the|that|this|our|my|a|all|any) (?:\w+ ){0,3}?(?:lock|cap|limit|ceiling|floor|freeze|ban)s?\b|"
+                         r"(?<!sticky )\bnotes? (?:about|on|that|saying)\b|^\W*\w+ (?:that|the|this) note\b", re.I)
+_ENDS = re.compile(r"\b(?:no longer|not|isnt|arent|isn't|aren't) (?:\w+ ){0,2}?(?:locked|final|approved|frozen|fixed|banned|off limits)\b|\bun-?(?:lock|free?z|froz|approv)\w*", re.I)
 _TAKES_BACK = re.compile(r"\b(?:forget|scrap|disregard|never ?mind|scratch|no longer|any ?more|any longer|after all|un-?(?:lock|free?z|froz|approv)\w*|"
                          r"lifted|overruled|overturned|reversed|rescinded|revoked|withdrawn|changed (?:his|her|their|our|my|its) minds?)\b", re.I)
 _WHY_NOT = {
@@ -59,7 +62,7 @@ def take(panel, line: str):
     """True or False: dealt with. ``GO_ON``: the model gets the line too. None: not a decision."""
     if not prompt_drive.enabled() or (line or "").lstrip().startswith("/") or getattr(panel, "_pending_context", None):
         return None
-    panel._decision_card = panel._decision_open = panel._line_shown = None      # of a line that never got to the model
+    panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
     said = D.read(line)
     if not said.kind or _answers_a_question(panel, line):
         return None
@@ -146,9 +149,14 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     def store(bridge):
         standing = bridge.handle_decisions_standing({})
         same = next((d for d in standing.get("decisions") or () if d["scope"] == scope and _fold(d["decision"]) == _fold(decision)), None)
+        now = bridge._decided_settings(decision) if same is not None and not same["guards"] and not work else None
+        if now is not None and now.targets:         # said again, and now there is a setting to guard
+            return bridge.handle_memory_decide({"decision": decision, "reasoning": reason or same["reasoning"], "scope": scope,
+                                                "source": "user", "replaces": same["id"], "mirror": False})
         if same is not None:
             return {"recorded": True, "already": same, "guards": same["guards"], "storage_dir": standing.get("storage_dir")}
-        return bridge.handle_memory_decide({"decision": decision, "reasoning": reason, "scope": scope, "source": "user"})
+        return bridge.handle_memory_decide({"decision": decision, "reasoning": reason, "scope": scope, "source": "user",
+                                            **({"work": "before"} if work else {})})
     saved = _asked(store)
     ok = saved.get("recorded") is True
     if ok:
@@ -157,7 +165,8 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     else:
         text = NOT_SAVED % (saved.get("error") or "the decision store gave no answer")
     panel._decision_told = work and ok
-    panel._decision_open = {"id": saved["id"], "decision": decision, "reasoning": reason, "scope": scope} if (
+    panel._decision_open = {"id": saved["id"], "decision": decision, "reasoning": reason, "scope": scope,
+                            "where": saved.get("storage_dir")} if (
         work and ok and saved.get("id") and not saved.get("guards")) else None
     if work:                                        # the send that follows stores the line itself
         panel._hide_turn_receipt()
@@ -257,6 +266,8 @@ def not_saved(panel, line: str) -> bool:
 
 def context(panel) -> list:
     """What the model is told with a line whose decision is saved already."""
+    if getattr(panel, "_decision_taken", False) is True:
+        return [TAKEN]
     return [TOLD] if getattr(panel, "_decision_told", False) is True else []
 
 
@@ -265,8 +276,11 @@ def bind(panel, worker) -> None:
     worker._saved_by_panel = getattr(panel, "_decision_told", False) is True
 
 
-def turn_ended(panel) -> None:
-    """The work is done: the setting the decision is about can be there now."""
+def turn_ended(panel, finished: bool = True) -> None:
+    """The work is done: the setting the decision is about can be there now. Not ``finished``:
+    it failed or never started, so today's values are not the ones that were decided."""
+    if getattr(panel, "_decision_told", False) is not True:
+        return
     card, panel._decision_card = getattr(panel, "_decision_card", None), None
     left, panel._decision_open = getattr(panel, "_decision_open", None), None
     panel._decision_told = False
@@ -276,18 +290,29 @@ def turn_ended(panel) -> None:
     if not left:
         return
 
+    work = "done" if finished else "before"
+
     def again(bridge):
-        if left["id"] not in {d["id"] for d in bridge.handle_decisions_standing({}).get("decisions") or ()}:
-            return {}
-        found = bridge._decided_settings(left["decision"])
+        standing = bridge.handle_decisions_standing({})
+        if standing.get("error"):
+            return {"error": standing["error"]}
+        if standing.get("storage_dir") != left["where"] or left["id"] not in {d["id"] for d in standing["decisions"]}:
+            return {"gone": True}                   # another scene, or taken back meanwhile
+        found = bridge._decided_settings(left["decision"], work)
         if found is None or not found.targets:
             return {"why": found.why if found is not None else ""}
         return bridge.handle_memory_decide({**{k: left[k] for k in ("decision", "reasoning", "scope")},
-                                            "source": "user", "replaces": left["id"], "mirror": False})
+                                            "source": "user", "replaces": left["id"], "mirror": False, "work": work})
     saved = _asked(again)
+    if saved.get("gone"):
+        return
     if saved.get("guards"):
         panel._last_decision = saved.get("id")
         text = "The decision you just made now has a setting to guard.\n\n" + guard_line(saved["guards"])
+    elif saved.get("error"):
+        text = "The decision you just made is saved, but it guards nothing: %s" % saved["error"]
+    elif not finished:
+        text = "The work didn't finish, so the decision you just made guards nothing yet. Say it again once the setting is right."
     else:
         text = "The decision you just made is only a note: %s." % _WHY_NOT.get(saved.get("why"), _NOTE)
     panel._chat.append_synapse_message(text, signed=_SIGNED)
@@ -345,21 +370,31 @@ def _of(d: dict) -> set:
 
 
 def take_back(panel, line: str):
-    """True when dealt with, None when no saved decision is meant and the line can be something else."""
-    if not _TAKES_BACK.search(line) and not _A_DECISION.search(line):
+    """True when dealt with, ``GO_ON`` when the line also asks for work, None when no saved
+    decision is meant and the line can be something else."""
+    named = bool(_A_DECISION.search(line))
+    if not _TAKES_BACK.search(line) and not named:
         return None                                 # "the slider is dead" names a setting, and no decision
+    asks = named and re.match(r"\W*(?:\w+ ){0,3}(?:forget|scrap|cancel|withdraw|lift|revoke|undo)\b", line, re.I)
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
-    rows, words = found.get("decisions") or [], _content(line)
+    if found.get("error"):
+        if not asks:
+            return None
+        _show(panel, line, "The saved decisions could not be read, so nothing was taken back: %s" % found["error"])
+        return True
+    work = D.has_work(line)
+    rows, words = found.get("decisions") or [], _content(D.without_work(line) if work else line)
     if not words or words <= {"previous", "latest", "newest", "just"}:
         last = getattr(panel, "_last_decision", None)
-        fits = [d for d in rows if d["id"] == last] or (rows[:1] if re.search(r"\b(?:last|latest|newest|previous|recent)\b", line, re.I) else [])
-        if not fits:
-            return _none(panel, line) if _A_DECISION.search(line) else None
+        fits = [d for d in rows if d["id"] == last] or (rows[:1] if re.search(r"\b(?:last|latest|newest|previous|recent)\b", line, re.I) else rows)
+        if not fits or not (named or any(d["id"] == last for d in fits)):
+            return _none(panel, line) if named else None
     else:
         scored = [(len(words & _of(d)), d) for d in rows]
         best = max((n for n, _ in scored), default=0)
-        if best == 0 or (best < len(words) / 3 and not _A_DECISION.search(line)):
-            return _none(panel, line) if _A_DECISION.search(line) and re.match(r"\W*(?:\w+ ){0,3}(?:forget|scrap|cancel|withdraw|lift|revoke|undo)\b", line, re.I) else None
+        # Most of what the line names has to be in the decision: "drop the fill idea" isn't about the key.
+        if best == 0 or best * (3 if asks else 2) < len(words):
+            return _none(panel, line) if asks or (_ENDS.search(line) and not work) else None
         fits = [d for n, d in scored if n == best]
     if len(fits) > 1:
         _show(panel, line, "\n\n".join(["Which one? %d saved decisions fit, so none was taken back. Say it with the words that set it apart." % len(fits)]
@@ -374,7 +409,10 @@ def take_back(panel, line: str):
     _show(panel, line, "**Decision taken back**\n\n\u201c%s\u201d%s\n\nIt no longer guards anything. The record keeps it, marked as taken back. "
           "If there is a new value, say it, for example \u201cthe key stays at 4\u201d." % (
               spoken(fits[0]["decision"]), ", from %s" % fits[0]["date"] if fits[0]["date"] else ""))
-    return True
+    if not work:
+        return True
+    panel._decision_taken, panel._line_shown = True, line
+    return GO_ON
 
 
 def _none(panel, line: str) -> bool:

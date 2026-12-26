@@ -27,11 +27,12 @@ NOT_SETTLED = ["what lens did we use on the last show?", "make the key a bit war
                "the viewport stays black when I press play", "remember when the farm caught fire?", "set the key exposure to 5.5", "I think the fill is too hot",
                "if the client approves it we lock the camera", "the render is locked up again", "why does the camera keep moving?",
                "is the camera locked?", "add a camera that stays on the hero"]
-LISTS = ["what have we decided so far?", "list the decisions", "remind me what's locked"]
+LISTS = ["gimme the settled stuff", "what have we decided so far?", "list the decisions", "remind me what's locked"]
+LATER = ["scratch the 35mm, the official lens for the sequence is 40", "the old rule about separate mattes is dead, cryptomatte is the way now"]
 BACK = ["forget the decision about the key", "the key is no longer locked at 5.5", "scrap that rule"]
 
 
-@pytest.mark.parametrize("line", SETTLED)
+@pytest.mark.parametrize("line", SETTLED + LATER)
 def test_a_settled_thing_is_read_as_one(line):
     assert D.read(line) == D.Said(D.SAVE)
 
@@ -47,7 +48,7 @@ def test_what_only_sounds_like_one_is_not(line):
 
 
 def test_asking_for_them_and_taking_one_back():
-    assert [D.read(s).kind for s in LISTS] == [D.LIST] * 3
+    assert [D.read(s).kind for s in LISTS] == [D.LIST] * 4
     assert [D.read(s).kind for s in BACK] == [D.UNDO] * 3
 
 
@@ -130,6 +131,32 @@ def test_without_one_clear_setting_nothing_is_guarded(line, why):
     assert (guards(line).targets, guards(line).why) == ([], why)
 
 
+@pytest.mark.parametrize("line", [
+    "never set the key exposure to 9, that's final", "the key at 5.5 is banned", "the client hates the key at 5.5, never again",
+    "never go to 2 on the fill again", "never more than 2 lights in the scene", "bump the key up 1 stop, that's final",
+    "in the closeups the lens stays at 35", "the key stays at 5.5 on shot 10", "the key color is locked", "x" * 700])
+def test_what_would_guard_the_wrong_thing_guards_nothing(line):
+    assert guards(line).targets == []
+
+
+def test_each_setting_gets_its_own_number():
+    found = guards("the lens stays at 35mm and the f stop at 2.8").targets
+    assert [(t["parm"], t["value"]) for t in found] == [("focalLength", 35.0), ("fStop", 2.8)]
+
+
+def test_a_position_lock_leaves_the_rest_alone():
+    scene = world()
+    scene.nodes["/stage/key"].values.update(tx=1.0, ty=2.0)
+    assert [t["parm"] for t in guards("the key position is locked", scene).targets] == ["tx", "ty"]
+
+
+def test_a_long_word_does_not_stall_the_panel():
+    import time
+    start = time.perf_counter()
+    guards("the key stays at 5.5 " + "x" * 500)
+    assert time.perf_counter() - start < 1
+
+
 def test_leave_it_alone_covers_the_whole_node():
     assert guards("leave the camera alone").targets == [{"node": "/stage/shotcam", "whole": True}]
 
@@ -171,6 +198,20 @@ def studio(panel, monkeypatch, tmp_path):   # noqa: F811
     monkeypatch.setattr(prompt_drive, "_hou", lambda: scene)
     panel.scene, panel.bridge, panel.folder = scene, bridge, tmp_path
     return panel
+
+
+@pytest.fixture
+def at_work(studio, monkeypatch):
+    """The studio with a model that takes every line it is sent."""
+    send, studio.sent = studio._send, []
+
+    def to_the_model(text, to_model=False):
+        if to_model != decision_action.GO_ON:
+            return send(text, to_model)
+        studio.sent.append((text, decision_action.context(studio)))
+        return True
+    monkeypatch.setattr(studio, "_send", to_the_model)
+    return studio
 
 
 def standing(panel):    # noqa: F811
@@ -245,21 +286,49 @@ def test_an_unsure_line_is_asked_about_and_no_sends_it_on(studio):
     assert len(standing(studio)) == 1 and studio.said[-2:] == ["Not saved.", NO_MODEL]
 
 
-def test_with_work_in_the_line_it_is_saved_and_the_model_gets_the_rest(studio):
-    studio._send("drop the samples to 128, that's our ceiling from now on")
-    assert len(standing(studio)) == 1 and studio.said[-1] == NO_MODEL and not studio.built
-    assert decision_action.context(studio) == [decision_action.TOLD]
+def test_with_work_in_the_line_it_is_saved_and_the_model_gets_the_rest(at_work):
+    line = "drop the samples to 128, that's our ceiling from now on"
+    at_work._send(line)
+    assert len(standing(at_work)) == 1 and not at_work.built
+    assert at_work.sent == [(line, [decision_action.TOLD])]
 
 
-def test_the_setting_is_looked_for_again_when_the_work_is_done(studio):
-    camera = studio.scene.nodes.pop("/stage/shotcam")
-    studio._send("add a camera at 35mm, and the camera stays at 35mm for the whole show")
-    assert standing(studio)[0]["guards"] == [] and "looks again" in studio.said[-2]
-    studio.scene.nodes["/stage/shotcam"] = camera
-    decision_action.turn_ended(studio)
-    (saved,) = standing(studio)
+def test_the_setting_is_looked_for_again_when_the_work_is_done(at_work):
+    camera = at_work.scene.nodes.pop("/stage/shotcam")
+    at_work._send("add a camera at 35mm, and the camera stays at 35mm for the whole show")
+    assert standing(at_work)[0]["guards"] == [] and "looks again" in at_work.said[-1]
+    at_work.scene.nodes["/stage/shotcam"] = camera
+    decision_action.turn_ended(at_work)
+    (saved,) = standing(at_work)
     assert saved["guards"] == [{"node": "/stage/shotcam", "parm": "focalLength", "value": 35.0}]
-    assert "now has a setting to guard" in studio.said[-1]
+    assert "now has a setting to guard" in at_work.said[-1]
+
+
+def test_a_guard_never_stops_the_work_its_own_line_asks_for(at_work):
+    at_work._send("bump the key up 1 stop, that's final")
+    edit = {"node": "/stage/key", "parm": EXPOSURE, "value": 6.5}
+    assert at_work.sent and not decision_hold.conflicts("houdini_set_parm", edit)
+    at_work.scene.nodes["/stage/key"].values[EXPOSURE] = 6.5
+    decision_action.turn_ended(at_work)
+    assert standing(at_work)[0]["guards"] == [{"node": "/stage/key", "parm": EXPOSURE, "value": 6.5}]
+
+
+def test_work_that_failed_guards_nothing_until_it_is_said_again(at_work):
+    at_work._send("move the camera closer, after that the camera is locked")
+    decision_action.turn_ended(at_work, finished=False)
+    assert "didn't finish" in at_work.said[-1] and standing(at_work)[0]["guards"] == []
+
+
+def test_a_line_that_never_got_to_the_model_is_not_left_open(studio):
+    assert studio._send("drop the samples to 128, that's our ceiling from now on") is False
+    assert NO_MODEL in studio.said and studio._decision_told is False and studio._decision_card is None
+
+
+def test_another_scene_hears_nothing_of_it(at_work):
+    at_work._send("move the camera closer, after that the camera is locked")
+    said, at_work._decision_open["where"] = len(at_work.said), "/another/.synapse"
+    decision_action.turn_ended(at_work)
+    assert len(at_work.said) == said
 
 
 def test_saying_it_twice_keeps_one(studio):
@@ -285,8 +354,36 @@ def test_one_is_taken_back_and_no_longer_guards(studio):
     studio._send("forget the decision about the key")
     assert "taken back" in studio.said[-1] and [d["decision"] for d in standing(studio)] == ["The camera is locked"]
     assert not decision_hold.conflicts("houdini_set_parm", {"node": "/stage/key", "parm": EXPOSURE, "value": 1})
+    studio._last_decision = None                    # as after a restart
     studio._send("forget that decision")
-    assert "The camera is locked" in studio.said[-1] or decision_action.NO_MATCH == studio.said[-1]
+    assert "The camera is locked" in studio.said[-1] and standing(studio) == []
+
+
+@pytest.mark.parametrize("line", ["drop the key 1 stop and lock it in", "delete the key light note", "remove the sticky note on the key",
+                                  "we dropped the fill idea, the key rule is good: cancel the rim", "the fill is no longer locked",
+                                  "the key is no longer the thing to worry about, the fill stays at 2"])
+def test_a_line_about_something_else_takes_nothing_back(at_work, line):
+    at_work._send("the key stays at 5.5")
+    at_work._send(line)
+    assert "The key stays at 5.5" in [d["decision"] for d in standing(at_work)]
+
+
+def test_work_beside_a_take_back_goes_to_the_model(at_work):
+    at_work._send("the camera is locked")
+    at_work._send("unlock the camera and push in")
+    assert standing(at_work) == [] and at_work.sent == [("unlock the camera and push in", [decision_action.TAKEN])]
+
+
+def test_decisions_that_cant_be_read_are_not_called_missing(studio, monkeypatch):
+    monkeypatch.setattr(studio.bridge, "handle_decisions_standing", lambda payload: {"decisions": [], "error": "locked file"})
+    studio._send("forget the decision about the key")
+    assert "could not be read" in studio.said[-1]
+
+
+def test_a_models_own_record_of_an_edit_guards_nothing(studio):
+    studio.bridge.handle_memory_decide({"decision": "Key exposure set to 5.5"})
+    studio.bridge.handle_memory_decide({"decision": "Fill exposure at 2 for now"})
+    assert [d["guards"] for d in standing(studio)] == [[], []]
 
 
 def test_undoing_an_edit_is_never_taken_for_a_decision(studio):

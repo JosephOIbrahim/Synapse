@@ -95,7 +95,7 @@ from .handlers_graph_synth import GraphSynthHandlerMixin
 from .handlers_cache import CacheHandlerMixin
 # One build: add an explode control to an existing APEX rig (handlers_apex.py).
 from .handlers_apex import ApexHandlerMixin
-# One build from one line: lights by role, linked, boxed, with the rule on a sticky.
+# One build from one line: lights by role, linked, boxed, with a note on a sticky.
 from .handlers_light_role import LightRoleHandlerMixin
 from .handlers_sim_cache import SimCacheHandlerMixin
 # Where a value comes from, why nothing changed, what a node reaches. Reads only.

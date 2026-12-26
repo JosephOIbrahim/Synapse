@@ -33,6 +33,7 @@ def fold(line: str) -> str:
     low = unicodedata.normalize("NFKC", line or "").casefold().replace("\u2019", "'")
     low = re.sub(r"\bwe're\b", "we are", low)
     low = re.sub(r"\bcan't\b", "cannot", low)
+    low = re.sub(r"\bnvm\b", "never mind", low)
     return " ".join(re.sub(r"(?<=\w)'(?=\w)", "", low).split())
 
 
@@ -78,6 +79,36 @@ _WE_SETTLED = _any(r"\bdecisions?\b", r"\bdecided\b", r"\btally\b.*\bfinal\b", r
                    r"\b(?:you|youre|we|weve|been) (?:\w+ ){0,2}(?:remember\w*|committed|finali[sz]ed|saved|logged|recorded|keeping)\b")
 
 
+#: The same request in other words. Three things are needed: something decided, a request, and all of it.
+_DECIDED_ANYHOW = re.compile(
+    r"\bdeci[sd]\w*|\bdecd\w*|\brul(?:ings?|ed|es|ebook)\b|\bconcluded?\b|\bdetermined\b|\bcho(?:sen|ices?)\b|\bcommitted\b|\bcommitments?\b|\bagree\w*|\bsettle\w*|"
+    r"\block(?:s|ed)?\b|\bsign(?:ed)? ?-?(?:off|up)s?\b|\bapprov\w+|\bcalls?\b|\bcalled\b|\bland(?:ed)? on\b|\bmade up (?:its|our|their|your|my) minds?\b|\bfix(?:ed)? for\b|\bconstraints\b|\bconventions\b|\bnot up for\b|\bfinal(?:i[sz]ed)?\b")
+_ASKS_FOR = re.compile(
+    r"\b(?:what|whats|whatve|whatever|which|wich|waht|where (?:did|do|are)|show|list(?:ing)?|give|gimme|tell|print|dump|enumerate|provide|output|recap|rundown|run (?:down|me)|"
+    r"catch me up|remind|lay out|pull|hand me|bring|walk me)\b|"
+    r"(?:^|[,.:;] ?|\b(?:i|id|ill|we|to|can|could|please|and|let me|lemme|you) )(?:\w+ )?(?:see|review|read|know|need|want|summari[sz]e)\b|"
+    r"(?:^|\b(?:the|a|full|complete|quick|short) )(?:summary|status|tally|ledger|record|list)\b")
+_THE_LOT = re.compile(
+    r"\b(?:all|every\w*|evrything|each|so far|to date|until now|till now|up to now|already|currently|current|as it stands|full|complete\w*|whole|entire|the lot|in full|no omissions|stuff|things|items|"
+    r"since we started|decisi?ons|calls|rulings|rules|approvals|locks|constraints|agreements|sign ?-?offs|choices|conventions|we(?:ve)? got down|rulebook|whatever|ledger|tally|(?:what|which) (?:has|have|did|do) (?:we|you)|whats been)\b")
+_ONE_THING = re.compile(
+    r"\d|\b(?:why|who|whose|when did|how come|cameras?|lens(?:es)?|lights?|keys?|fill|rim|dome|colou?rs?|grade|exposure|roughness|materials?|shaders?|textures?|hero|fog|smoke|sims?|cach\w+|"
+    r"renders?|nodes?|parm\w*|files?|hdas?|frames?|fps|samples?|resolution|sky|water|cloth|rig|walls?|floor|scale|seed|substeps?|props?|grain|bokeh|shutter|"
+    r"last (?:show|job|project)|should (?:we|i)|if|lunch|coffee|fault|broken|crash\w*|error\w*)\b")
+
+
+def _asks_for_all(low: str) -> bool:
+    bare = re.sub(r"\bon file\b|\b(?:this|the|our|whole) show\b", " ", low)
+    bare = re.sub(r"^for\b[^,]*?(?=\bi (?:need|want)\b)", " ", bare).strip()
+    bare = re.sub(r"^(?:before|prior to|for|since|as)\b(?:[^,]*,|.*?(?=\b(?:i|id|im|can|could|what|which|show|list|give|need|lay)\b(?! touch| change| start| go| move| do)))", " ", bare)
+    bare = re.sub(r"\b(?:before|prior to|so i|since i)\b.*$", " ", bare).strip()
+    if not _DECIDED_ANYHOW.search(bare) or not _THE_LOT.search(bare) or _ONE_THING.search(bare) or _ABOUT_ONE.search(bare):
+        return False
+    if _ASKS_FOR.search(bare):                  # "we all know that everything is settled" asks nothing
+        return "?" in low or not re.match(_POLITE + r"(?:everyone|everybody|nobody|we|they|the \w+) (?!lead|artist|sup)(?:all )?\w+", bare) or bool(re.search(r"\bwants?\b.*\bknow\b", bare))
+    return len(bare.split()) <= 7 and not re.search(r"\b(?:is|are|was|were|be|must|should|goes|go|stays?|gets?|we|i|they)\b", bare)
+
+
 def _lists(low: str) -> bool:
     """Asks for the decisions in general. One about a named thing ("about the rim") is a question about that one."""
     if _SCENE_LOCKS.search(low) or not (_WE_SETTLED.search(low) or _PLURAL.search(low)):
@@ -94,7 +125,7 @@ def _lists(low: str) -> bool:
 _MANY = r"(?:decisions|rules|calls|locks|choices|sign ?-?offs|approvals|constraints|agreements|restrictions|commitments)"
 _PLURAL = re.compile(r"\b%s\b|\bitems\b.*\bsettled\b" % _MANY)
 _ALL_OF_IT = re.compile(r"\b(?:%s|everything|every|all|whole|full|list|recap|rundown|summar\w+|tally|items|so far|to date)\b" % _MANY)
-_ABOUT_ONE = re.compile(r"\b(?:about|on|for|with|behind|around|regarding) (?:the |our |that )?(?!(?:the|this|that|our|record|so|now|it|me|here|far|project|show|scene|shot|job|sequence|client|file|date|everyone|us|a)\b)\w+")
+_ABOUT_ONE = re.compile(r"\b(?:about|on|for|with|behind|around|regarding) (?:the |our |that )?(?!(?:the|this|that|our|record|so|now|it|me|here|far|project|show|scene|shot|job|sequence|client|file|date|everyone|us|a|an|debate|discussion|grabs|review|each|every|everything|all|notes?|whatever)\b)\w+")
 _LIST_OPENS = (r"(?:what|whats|whatve|which|how many|show|list|give|can|could|is there|are there|any|anything|remind|recap|sum|summari[sz]e|"
                r"run|walk|dump|print|pull|bring|read|tell|get|do we|do you|have we|see|let me see|where (?:do|are) we|catch|go over|everything|all|display|view|open|current|hit|ok|so)")
 
@@ -103,14 +134,14 @@ _LIST_OPENS = (r"(?:what|whats|whatve|which|how many|show|list|give|can|could|is
 _A_DECISION = (r"(?:decisions?|rules?|calls?|locks?|caps?|limits?|ceilings?|floors?|bans?|notes?|things?|choices?|agreements?|conventions?|polic(?:y|ies)|"
                r"restrictions?|freeze|approvals?|sign ?off|constraints?|what (?:i|we|he|she|they) (?:said|decided|agreed|told)|requirements?|mandates?)")
 _TAKES_BACK = _any(
-    r"^%s%s(?:you can |we can |lets |feel free to |time to )?(?:forget|scrap|drop|cancel|remove|delete|strike|ignore|withdraw|lift|disregard|revoke|retract|void|nix|kill|ditch|undo|"
+    r"^%s%s(?:you can |we can |lets |feel free to |time to |i |we |ill |we will |im |i would like to )?(?:forget|scrap|drop|cancel|remove|delete|strike|ignore|withdraw|lift|disregard|revoke|retract|void|nix|kill|ditch|undo|"
     r"clear|erase|reverse|rescind|release|relax|lose|scratch|toss|let go of|take back|get rid of|never ?mind|bin|overturn|reopen)\b(?![^,.;]* to -?\d)[^,.;]*\b%s\b" % (_POLITE, _CAN_YOU, _A_DECISION),
     r"^%s%s(?:forget|scrap|disregard|never ?mind|scratch) (?:about )?(?:the |that |what |our )" % (_POLITE, _CAN_YOU),
     r"\b(?:is|are|was|we are|were|im|isnt|arent|not|aint|dont|doesnt|wont)\b[^.;,]*\b(?:not|isnt|arent|aint|dont|doesnt)?\b ?(?:\w+ ){0,4}(?:any ?more|any longer|after all)\b",
     r"\bno longer (?:\w+ ){0,2}(?:locked|final|approved|frozen|fixed|true|holds?|appl(?:y|ies)|valid|stands?|in force|need|have to|bound|required|the case|a rule|banned|off limits|decided|sticking|doing|using|going)\b",
     r"\b(?:un-?(?:approved?|lock(?:ed)?|fr(?:ee|o)zen?|fr(?:ee|o)ze)|unlocking|unfreezing)\b",
     r"\b(?:doesnt|does not|dont|do not|no longer) (?:apply|hold|stand|count)s?\b",
-    r"\btake the lock off\b|\b(?:is|its|are) (?:open|up for (?:grabs|discussion|debate)|back on the table|off the table|undecided|unlocked)(?: again| now)?\b|\bopen again\b|\bback on the table\b",
+    r"\btake the lock off\b|\b(?:is|its|are) (?:open|up for (?:grabs|discussion|debate)|back on the table|undecided|unlocked)(?: again| now)?\b|\bopen again\b|\bback on the table\b",
     r"\b(?:changed|change) (?:his|her|their|our|my|its) minds?\b[^.;]*\b(?:so|scrap|drop|forget)\b",
     r"\b(?:is|are|was|got) (?:reversed|overturned|overruled|withdrawn|cancelled|canceled|rescinded|lifted|void|dead|scrapped|dropped|revoked)\b",
 )
@@ -118,11 +149,22 @@ _WHOLE_BACK = re.compile(r"^%s(?:undo|revert|forget|cancel|delete|remove|drop|sc
 
 
 _CALLED_BACK = _any(
-    r"\b%s\b[^.;]*\b(?:is|are|was|were|has been|have been|been|got) (?:now |all )?(?:off|revoked|gone|dropped|void|cancelled|canceled|lifted|not valid|invalid|obsolete|outdated|removed|deleted|withdrawn|retired|dead|over)\b" % _A_DECISION,
+    r"\b%s\b[^.;]*\b(?:is|are|was|were|has been|have been|been|got) (?:now |all )?(?:off|revoked|gone|dropped|released|scrapped|void|cancelled|canceled|lifted|not valid|invalid|obsolete|outdated|removed|deleted|withdrawn|retired|dead|over|released|scrapped)\b" % _A_DECISION,
     r"\b%s\b.*(?:[?:,.;-]|\bwe are|\bwe) ?(?:please )?(?:we are |we |just |you can )?(?:drop(?:ping)?|cancel(?:l?ing)?|bin(?:ning)?|delete|deleting|remov(?:e|ing)|scrap(?:ping)?|forget(?:ting)?|releas(?:e|ing)|lift(?:ing)?|kill(?:ing)?|toss|ditch(?:ing)?|strike|unpin)\b" % _A_DECISION,
     r"\b(?:dropping|cancel(?:l?ing)|binning|deleting|removing|scrapping|releasing|lifting|ditching|relaxing|reopening|unpinning) (?:the|that|our|this)\b[^.;]*\b%s\b" % _A_DECISION,
     r"\b(?:client|director|sup|supervisor|editorial|production|they|he|she) (?:has |have |just )?(?:re-?opened|un-?approved|revoked|took back|pulled|reversed|withdrew)\b|\bunpin\b|\bno longer the\b",
 )
+
+
+#: What a line that takes something back can say in its place: that is the news.
+_INSTEAD = _any(
+    r"\bstays?\b|\bremains?\b", r"\b(?:is|are) (?:the way|the (?:new|official|only) )", r"\bthe (?:new|official) \w+(?: \w+){0,5} (?:is|are)\b",
+    r"\bfor the rest of\b|\bfrom (?:now|here) on\b|\bgoing forward\b", r"\bwe (?:use|are using|go with|are going with)\b")
+
+
+def _instead(low: str) -> bool:
+    parts = [part.strip() for part in _CLAUSES.split(low) if part and part.strip()]
+    return len(parts) > 1 and any(_INSTEAD.search(p) and not _TAKES_BACK.search(p) and not _CALLED_BACK.search(p) and len(p.split()) > 2 for p in parts)
 
 
 def _takes_back(low: str) -> bool:
@@ -136,11 +178,12 @@ def _takes_back(low: str) -> bool:
 
 #: Said about the whole line, these leave nothing settled in it.
 _OPEN = _any(
+    r"\bnotes? to (?:self|myself)\b|\b(?:not|never|yet to|cant|cannot) ma(?:de|ke) up (?:my|our|his|her|their) minds?\b",
     r"\b(?:maybe|perhaps|possibly|probably|presumably|might|not sure|unsure|no idea|dunno|dont know|dont remember|cant remember|cannot remember|undecided|tbd|tbc|to be (?:decided|confirmed)|thoughts)\b",
     r"\b(?:i think|i reckon|i guess|i suppose|i feel like|im thinking|we are thinking|thinking (?:of|about)|im tempted|tempted to|leaning|im inclined|inclined to|toying|considering|debating|torn between|on the fence|wondering|i wonder|could go either way|either way)\b",
     r"\b(?:i wish|if only|hopefully|hoping|fingers crossed|wouldnt it|it would be (?:nice|good|great)|would be (?:nice|good|great|cool)|could be worth|worth (?:trying|a try|freezing|looking|considering))\b",
     r"\b(?:what if|suppose|supposing|imagine|say we|hypothetically|in theory|if (?:we|they|he|she|the (?:client|director|sup|dp|producer)|it (?:gets|is)|i|you) [^,.;]*\b(?:then|wed|id|we could|we would|would|might|could|will|well|do we)\b)",
-    r"\b(?:should probably|we should|you should|we could|we can probably|id (?:say|like|want|prefer|love|rather|go)|i would (?:say|like|prefer)|would prefer|might want|may want|wants? to (?:see|try|look|talk|discuss)|waiting (?:on|for)|pending|still (?:deciding|discussing|open|waiting|talking|arguing|debating|figuring)|havent (?:decided|settled|agreed|locked|signed)|hasnt (?:decided|settled|agreed|approved|signed|been)|(?:is|are|its|thats|was|been|have) not (?:yet |been )?(?:decided|settled|agreed|locked|final|approved|signed)(?: yet)?|nobody (?:has )?(?:decided|signed|approved|agreed|knows)|yet to)\b",
+    r"\b(?:should probably|we should|you should|we could|we can probably|id (?:say|like|want|prefer|love|rather|go)|i would (?:say|like|prefer)|would prefer|might want|may want|wants? to (?:see|try|look|talk|discuss)|waiting (?:on|for)|pending|still (?:deciding|discussing|open|waiting|talking|arguing|debating|figuring)|havent (?:made up|decided|settled|agreed|locked|signed)|hasnt (?:made up|decided|settled|agreed|approved|signed|been)|(?:is|are|its|thats|was|been|have) not (?:yet |been )?(?:decided|settled|agreed|locked|final|approved|signed)(?: yet)?|nobody (?:has )?(?:decided|signed|approved|agreed|knows)|yet to)\b",
     r"\bremember (?:the|that) .*\b(?:lol|haha|lmao)\b|\b(?:took|take|takes) it back\b|\b(?:saying|labell?ed|titled|named|called) (?:approved|final|locked)\b",
     r"\b(?:help me|how (?:do|can|would|to)|best practice|is it normal|the difference between|apparently|supposedly|i heard|rumou?r|somewhere about|theres a rule|there was a rule)\b",
     r"\b(?:remember (?:when|how|the time|that time|that (?:show|job|project|shot|one) |back when|those|last)|do you remember|might remember|i remember|remember\?|used to|back in the day|(?:my|our) (?:old|last|previous|former)|(?:on|in) (?:the|our|my) (?:last|previous|old) (?:show|job|project|gig|studio|film|movie|place)|last (?:show|project|job|gig|time)|the old show|years ago|at my last|one day|some ?day|usually|normally|generally|typically|tend to|tends to|most of the time|often)\b",
@@ -184,11 +227,11 @@ _SCOPE = (r"(?:(?:on|for|in|of|through(?:out)?|across|over)(?: the| this| our)?(
 _POINTS = tuple((n, _any(*parts)) for n, parts in (
     (4, (
         r"\b(?:house|team|show|studio|standing|new|our|project|lookdev|naming|pipeline|hard|general|golden|department) (?:rule|order|policy|convention|law|standard)\b(?! (?:somewhere|about))",
-        r"\b(?:is|are|its|was|been) (?:now |officially |all |already )?(?:confirmed|closed|rejected|banned|mandatory|ratified|validated|fixed)\b|\b(?:approved|confirmed|validated|locked|signed off|agreed|decided|cleared) (?:by|with|at|on|as|for|in)\b|\bconcluded\b|\bsettled (?:it|this|that|on)\b|\b(?:they|he|she|client|director|sup) signed (?:it|that|this)\b|\bnot revisiting\b|\bfor the avoidance of doubt\b",
+        r"\b(?:is|are|its|was|been) (?:now |officially |all |already )?(?:confirmed|closed|rejected|banned|mandatory|ratified|validated|fixed)\b|\b(?:approved|confirmed|validated|locked|signed off|agreed|decided|cleared) (?:by|with|at|on|as|for|in)\b|\bconcluded\b|\bsettled (?:it|this|that|on)\b|\b(?:they|he|she|client|director|sup) signed (?:it|that|this)\b|\bnot revisiting\b|\bfor the avoidance of doubt\b|\bmade up (?:my|our|his|her|their) minds?\b|\bi am calling it\b|\bim calling it\b|\ba (?:creative|hard|final) lock\b|\b(?:its|now) official\b|\bthe official\b|\bwe are agree\b|\b(?:studio|show|project)[ -]wide\b|\bdone debating\b|\bis the way (?:now|forward|to go)\b|\boff the table\b|\b(?:is|are) \S+(?: \w+)?, done[.!]*$",
         r"\b(?:decision|call|ruling|verdict|rule|policy|convention|naming|standard|agreed|decided)(?: \w+){0,3} ?: ",
         r"\bfor the (?:rest|remainder|duration) of\b|\bfrom here on\b|\bstanding\b[.!]*$|\bclosed[.!]*$|\bmy call\b|\bnot up for\b|\bwhat we do (?:now|here)\b",
         r"\b(?:remember|keep in mind|bear in mind|note|noted|make a note|take note|for the record|on (?:the )?record|write (?:this|that|it) down|write down|^log|\blog (?:this|that|it)|save (?:this|that|it)? ?as a (?:decision|rule|note)|(?<!the )(?<!a )record)\b(?: that| this| down| going forward|,|:| the fact)* ?(?=\w+ \w+)(?!(?:to me|for me|for (?:the )?artists?)\b)",
-        r"\b(?:from now on|from here on(?: out| in)?|going forward|moving forward|from today|as of (?:today|now|this)|starting (?:today|now)|henceforth|at all times)\b",
+        r"\b(?:from now on|from here on(?: out| in)?|going forward|moving forward|from today|from now(?=[.!,]|$)|as of (?:today|now|this)|starting (?:today|now)|henceforth|at all times)\b",
         r"\b(?:decided|we decided|i decided|weve decided|its decided|decision(?: is| made|:)|(?:ive |weve |i |we )?made (?:the|a|my|our) call|final (?:answer|decision|call|word)|the call is|(?:thats|its|is) (?:the|my|our|his|her|their|a) (?:\w+ )?(?:call|decision|rule|convention|standard|policy|law|cap|ceiling|limit|number|look|one we (?:ship|use|go with|keep))\b)",
         r"\b(?:we|weve|we have|i|ive|they|theyve|everyone|all|both|productions?|layout|lookdev|editorial|lighting|fx|comp|team)(?: have| has| all| finally| just| already| and \w+)* (?:agreed|settled|landed|locked|committed|signed off|picked|chose|chosen|ruled|approved|standardi[sz]ed|finali[sz]ed|frozen|froze)\b",
         r"\b(?:settled|agreed|locked|decided|approved|confirmed|final|sorted)[.!]*$",
@@ -317,15 +360,32 @@ def _wants_work(low: str) -> bool:
     return bool(_REQUEST.search(low)) or any(_DO_IT.match(part) for part in _parts(low))
 
 
+def _tasks(low: str) -> list:
+    """The parts of a line that takes something back which ask for other work: "and push in"."""
+    return [part for part in _parts(low)[1:] if re.match(_POLITE + _CAN_YOU + _WORK + r"\b", part) and not _TAKES_BACK.search(part)
+            and not _CALLED_BACK.search(part) and not _WHOLE_BACK.match(part)]
+
+
+def has_work(line: str) -> bool:
+    return bool(_tasks(fold(line)))
+
+
+def without_work(line: str) -> str:
+    low = fold(line)
+    for part in _tasks(low):
+        low = low.replace(part, " ")
+    return low
+
+
 def read(line: str, *, taken_back: bool = True) -> Said:
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw."""
     low = fold(line)
     if not low or len(low) > _LONGEST or low.startswith("/") or "\n\n" in (line or "") or _OURS.search(low):
         return NONE
-    if _lists(low):
+    if _lists(low) or _asks_for_all(low):
         return Said(LIST)
-    if taken_back and _takes_back(low):
+    if taken_back and _takes_back(low) and not _instead(low):
         return Said(UNDO)
     asks = "?" in low and not _TAG.search(low)
     first = _ORDER.match(low)

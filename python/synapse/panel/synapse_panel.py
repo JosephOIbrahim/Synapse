@@ -4537,11 +4537,16 @@ class SynapsePanel(QtWidgets.QWidget):
             return False
         # Something decided, asked back or taken back in words is no edit, whatever it names.
         from synapse.panel import decision_action
-        self._decision_told = False
+        if to_model != decision_action.GO_ON:
+            self._decision_told = self._decision_taken = False
         settled = None if to_model else decision_action.take(self, text)
-        if settled is not None and settled != decision_action.GO_ON:
+        if settled == decision_action.GO_ON:
+            sent = self._send(text, to_model=decision_action.GO_ON)
+            if not sent:
+                decision_action.turn_ended(self, finished=False)
+            return sent
+        if settled is not None:
             return settled
-        to_model = to_model or settled is not None
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message
         if requests_history(text):
@@ -5444,7 +5449,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._set_busy(False)
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
-            decision_action.turn_ended(self)
+            decision_action.turn_ended(self, finished=False)
         back = getattr(self, "_draft_back", None)
         if back is not None and not getattr(self, "_conversation_rebind_pending", False):   # not into another scene's prompt
             back(msg)

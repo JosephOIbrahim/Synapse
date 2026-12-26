@@ -589,7 +589,11 @@ class SynapseBridge:
             return {"error": "A decision must contain readable text", "recorded": False}
         warnings = []
         from_edits = payload.get("targets")
-        guard = self._decided_settings(decision) if payload.get("find_targets", True) else None
+        # A model's own record guards what it was given, and more only when its words settle something:
+        # "key exposure set to 5.5" says what was done.
+        from ..prompts.decisions import SAVE, Said, read
+        look = payload.get("find_targets", True) and (payload.get("source") == "user" or read(decision) == Said(SAVE))
+        guard = self._decided_settings(decision, str(payload.get("work") or "")) if look else None
         from ..memory.store import NotOnDiskYet
         try:
             memory = self._synapse.decision(
@@ -686,7 +690,7 @@ class SynapseBridge:
             result["warnings"] = warnings
         return result
 
-    def _decided_settings(self, decision: str):
+    def _decided_settings(self, decision: str, work: str = ""):
         """The settings of the open scene that these words are about (server/decision_guard.py),
         or None without a scene to look in. The decision is saved either way."""
         if not HOU_AVAILABLE:
@@ -694,7 +698,7 @@ class SynapseBridge:
         from ..memory.store import _read_on_main
         from ..server.decision_guard import in_scene
         try:
-            return _read_on_main(lambda: in_scene(hou, decision), label="memory:decision_settings")
+            return _read_on_main(lambda: in_scene(hou, decision, work), label="memory:decision_settings")
         except Exception as exc:  # noqa: BLE001 -- the decision itself must still be saved
             logger.warning("The setting of a decision was not looked for: %s", exc)
             return None

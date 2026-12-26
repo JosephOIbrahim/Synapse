@@ -1,7 +1,7 @@
 """synapse_light_by_role: the parts that need no Houdini.
 
 Light by role (2026-12-05): one typed line builds the lights, boxes them
-by role, writes the rule on a sticky and stores it; a new conversation asking
+by role, puts a fixed note on a sticky and stores the rule; a new conversation asking
 "Why do the set lights skip the teapot?" gets the sentence back. The build on a
 real stage is tests/test_light_by_role_hython.py. Here: the caller's fields,
 how the subject is found, the generated links code, the wiring, and the

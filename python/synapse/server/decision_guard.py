@@ -20,13 +20,15 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 MANY = 32                       # settings one decision guards at most
+_LONGEST = 600                  # characters; longer than what an artist says in one line
 
 
 @dataclass
 class Guard:
     targets: List[Dict[str, Any]] = field(default_factory=list)
-    why: str = ""               # why nothing is guarded: "subject", "two", "exception", "value", "rule", "large"
+    why: str = ""               # why nothing is guarded: "subject", "two", "exception", "value", "rule", "large", "later"
     options: Tuple[str, ...] = ()
+    today: bool = False         # the values are those the scene has now, not said in the line
 
 
 # -- words ---------------------------------------------------------------------------------
@@ -128,9 +130,11 @@ _STOP = frozenset("""the a an our this that these those my your his her its thei
     dimmer bigger smaller greater fewer finer coarser hot high low bright dark strong lock forever permanently good make made day dailies finals farm everywhere anywhere throughout across
     today yesterday morning meeting sync everywhere because since bc until when after before if while once unless except mm x and""".split())
 #: The whole of a thing, said another way.
-_LOOK = frozenset("been has look looks everything all setup placement framing position animation client director sup supervisor it".split())
+_LOOK = frozenset("been has look looks everything all setup framing animation client director sup supervisor it".split())
 _HERO = frozenset("main shot hero master render our key final primary".split())
-_EXCEPT = re.compile(r"\b(?:except|unless|other than|apart from|excluding|besides|if|only (?:for|on|in|when)|(?:it|that) depends|depending|per shot|per light|whatever|whichever|for (?:wides|closeups|close ups|hero shots|night shots|day shots)|then)\b")
+_EXCEPT = re.compile(r"\b(?:except|unless|other than|apart from|excluding|besides|if|only (?:for|on|in|when)|(?:it|that) depends|depending|per shot|per light|whatever|whichever|then)\b|"
+                     r"\b(?:in|on|for|during|through|until|till) (?:the |all |every |any |our )*(?:\w+ )?(?:wides?|close ?ups?|flashbacks?|(?:night|day|dusk|dawn|hero|interior|exterior|insert|low|high|first|last|second|other) (?:shots?|scenes?|setups?|version|half|part|act)|nights?|interiors?|exteriors?|inserts?|reverses?|daytime|dream)\b|"
+                     r"\b(?:in|on|for|during|from) (?:shots?|scenes?|sequences?|seq|sh|frames?|act|episode) ?_?\d+|\b(?:in|on|for) (?:sh|sq|seq)_?\d+")
 _WHOLE = re.compile(r"\b(?:leave|keep) (?:the |our |my |that |this )?[\w ]{1,40}? (?:alone|as is|as it is|untouched|the way it is|how it is|like it is|exactly as)\b|"
                     r"\b(?:dont|do not|never|nobody|no one|noone|not to|not be|not|cant|cannot|wont) (?:ever |to )?(?:be )?(?:touch|move|change|edit|mess with|adjust|tweak|modify)(?:es|s|ed|d|ing)?\b|"
                     r"\b(?:is|are|its|stays?|been|and|was|now) (?:now |officially |all )?(?:locked|frozen|final|approved|signed off|off limits|hands off|untouchable|as is|untouched)\b|\block(?:ed)? (?:the|off|down|in)\b|\bfreeze the\b|"
@@ -144,12 +148,12 @@ _BANNED = r"banned|forbidden|not allowed|rejected|no go|too (?:hot|much|bright|h
 _HIGH = re.compile(
     r"\b(?:%s)\b(?:(?! \d)[^.;,\d]){0,60}?\b(?:%s)\b(?: than| of)?(?: a)? ?(?:[a-z ]{0,14}?)(%s)|"
     r"\b(?:at most|maximum(?: of| is)?|max(?:es)?(?: out)?(?: at| is| of)?|ceiling(?: is| of| at)?|cap(?:s|ped)?(?: is| of| at| it at)?|tops(?: out)?(?: at)?|up to|limit(?:ed)?(?: is| of| to| at)?|(?:stays?|stay|keep\w*|sits?|remains?|is|are|be|to)(?: \w+){0,4}? (?:under|below|beneath))[ :]*(?:\w+ )?(%s)|"
-    r"(%s)(?: ?[a-z/%%]+){0,4} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |upper )?(?:max(?:imum)?|cap|ceiling|limit|most|highest|tops|or (?:less|under|below|lower|fewer)|at most)\b|"
+    r"(%s)(?: ?[a-z/%%]+)?(?: [a-z/%%]+){0,3} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |upper )?(?:max(?:imum)?|cap|ceiling|limit|most|highest|tops|or (?:less|under|below|lower|fewer)|at most)\b|"
     r"\b(?:anything|everything|all|whatever) (?:%s) (%s)\b.*\b(?:%s)\b" % (_NOT, _UP, _NUM, _NUM, _NUM, _UP, _NUM, _BANNED))
 _LOW = re.compile(
     r"\b(?:%s)\b(?:(?! \d)[^.;,\d]){0,60}?\b(?:%s)\b(?: than| of)?(?: a)? ?(?:[a-z ]{0,14}?)(%s)|"
     r"\b(?:at least|minimum(?: of| is)?|min(?: is| of)?|floor(?: is| of| at)?|(?:stays?|stay|keep\w*|sits?|remains?|is|are|be|to)(?: \w+){0,4}? above)[ :]*(?:\w+ )?(%s)|"
-    r"(%s)(?: ?[a-z/%%]+){0,4} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |lower )?(?:min(?:imum)?|floor|least|lowest|or (?:more|above|higher|over)|at least)\b|"
+    r"(%s)(?: ?[a-z/%%]+)?(?: [a-z/%%]+){0,3} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |lower )?(?:min(?:imum)?|floor|least|lowest|or (?:more|above|higher|over)|at least)\b|"
     r"\b(?:anything|everything|all|whatever) (?:%s) (%s)\b.*\b(?:%s)\b" % (_NOT, _DOWN, _NUM, _NUM, _NUM, _DOWN, _NUM, _BANNED))
 _RANGE = re.compile(r"\b(?:between|from|anywhere from|somewhere from|somewhere between)? ?(%s) ?(?:mm|k|%%)? ?(?:and|to|-|–|through) ?(%s)(?![\w.]*\d)" % (_NUM, _NUM))
 _RANGE_OPENS = re.compile(r"\b(?:between|from|range|anywhere|somewhere|outside|within|inside|lives?|sits?|stays? (?=%s))\b" % _NUM)
@@ -206,9 +210,17 @@ class _Scene:
         self.nodes = [n for n in nodes]
         self.parms: Dict[str, Dict[str, list]] = {}
 
+    @staticmethod
+    def _kind(node) -> str:
+        """Nodes of one type share their parameters, except where some were added by hand."""
+        try:
+            return node.path() if node.spareParms() else "type " + node.type().nameWithCategory()
+        except Exception:  # noqa: BLE001 -- then each node is read by itself
+            return node.path()
+
     def of(self, node) -> Dict[str, list]:
         """{plain name: [parameter names]} of one node; vectors hold several."""
-        path = node.path()
+        path = self._kind(node)
         if path not in self.parms:
             found: Dict[str, list] = {}
             for parm in node.parms():
@@ -229,7 +241,7 @@ class _Scene:
         has = self.of(node)
         for name in names:
             if name in has:
-                return list(dict.fromkeys(has[name]))
+                return [p for p in dict.fromkeys(has[name]) if node.parm(p) is not None]
         return []
 
 
@@ -320,8 +332,33 @@ def _general(low: str, words) -> bool:
 
 # -- the value -----------------------------------------------------------------------------
 
+#: By how much, not to what: "up 1 stop", "10% hotter".
+_BY = (r"stops?|ev|%|percent|degrees?|notch(?:es)?|mm|k|units?")
+_RELATIVE = re.compile(
+    r"\bby (?:about |around |another )?(?:an? )?{n}|\b(?:up|down) (?:by |about |around |another )*(?:an? )?{n} ?(?:{by})?(?! ?(?:to|as)\b)|"
+    r"\b(?:add|adding|take|taking|plus|minus|another|extra) (?:another |an? )?{n}|"
+    r"{n} ?(?:{by}) (?:up|down|more|less|brighter|darker|dimmer|hotter|cooler|warmer|lower|higher|over|under|above|below|wider|tighter|off)\b|"
+    r"\b(?:bump|raise|lower|drop|push|pull|bring|cut|increase|decrease|reduce|dim|brighten|darken|open|close|stop)\b(?:(?! (?:to|at|under|below|above|over|and)\b)[^.;,\d])*? {n} ?(?:stops?|ev|%|percent)\b".format(n=_NUM, by=_BY))
+#: A clause that turns its number down: "never 9", "hates it at 5.5", "9 is banned".
+_REFUSED = re.compile(r"\b(?:never|not|no|dont|do not|cant|cannot|wont|nobody|no one|nothing|off|avoid|without|hates?|hated|banned|ban|forbid\w*|forbidden|rejected|rejects|refus\w+|killed|vetoed|too (?:hot|much|bright|high|low|wide|dark|dim|strong|weak|rough|shiny|tight|long|short)|again|off limits|wrong|out)\b")
+#: Said with a "no" and still the value: "nothing but 35", "never touch the key at 5.5".
+_HELD_ANYWAY = re.compile(r"\b(?:nothing|anything|none|no \w+|never|no one|nobody|not)(?: \w+){{0,3}} (?:but|except|other than|besides) (?:the |a )?{n}|"
+                          r"\b(?:never|not|dont|do not|nobody|no one|cant|cannot|wont)\b(?: \w+){{0,3}}? (?:touch\w*|chang\w+|mov(?:e|es|ed|ing)|edit\w*|leaves?|deviates?|drifts?|stray|budge|adjust\w*|tweak\w*|mess\w*|alter\w*)\b|"
+                          r"\b(?:not up for|no (?:debate|discussion|exceptions?|matter|more changes)|not (?:changing|moving|negotiable))\b|\bsign\w* (?:\w+ )?off\b|\b(?:locked|stays?|is|are|at|to) (?:\w+ )?{n},? (?:and )?(?:not|never|no)\b".format(n=_NUM))
+_WENT = re.compile(r"\b(?:move[sd]?|moving|went|goes|go|going|chang\w+|bring\w*|brought|rais\w+|lower\w*|drop\w*|bump\w*|came|up|down|switch\w*|took|push\w*|pull\w*)\b[^.;,]*? from {n} ?[a-z%]* to ({n})".format(n=_NUM))
+#: How many there are, not what one is set to.
+_HOW_MANY = re.compile(r"(?<![\d.])\d+ (?:(?:key|fill|rim|area|dome|practical|extra|more|separate|different|motivated) )?(?:lights|lamps|cameras|cams|materials|shaders|textures|nodes|layers|passes|aovs|artists|people|takes|shots|sources|versions|renders|caches|sims|days|hours|weeks|minutes|gb|tb)\b")
+
+
+def _clause(text: str, at: int) -> str:
+    """The clause of ``text`` that holds position ``at``."""
+    start = max((m.end() for m in re.finditer(r"[;.:](?!\d)|,(?!\d)|\bbut\b", text[:at])), default=0)
+    end = re.search(r"[;.:](?!\d)|,(?!\d)|\bbut\b", text[at:])
+    return text[start:at + end.start() if end else len(text)]
+
+
 def _amount(low: str, key: str) -> Dict[str, Any]:
-    """{"value": x} or {"low"/"high": x}, or {} when the line gives none."""
+    """{"value": x} or {"low"/"high": x}, or {} when the line gives none that a change can be compared with."""
     if key == "resolution":
         size = _TWO_SIZES.search(low)
         pair = (int(size.group(1)), int(size.group(2))) if size else next((s for w, s in _SIZES.items() if re.search(r"\b%s\b" % w, low)), None)
@@ -333,7 +370,12 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
         elif not said and re.search(r"\bgpu\b", low):
             said = ["xpu"]
         return {"value": said[0]} if len(set(said)) == 1 else {}
-    bare = _NOT_VALUES.sub(" ", low)
+    if _RELATIVE.search(low):
+        return {}
+    went = _WENT.search(low)
+    if went:
+        return {"value": float(went.group(1))}
+    bare = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", low) if key != "count" else low)
     bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
     if key == "f-stop":
         bare = re.sub(r"\bf ?/? ?(?=\d)", " ", bare)
@@ -354,12 +396,21 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
         return out if len(out) == 1 or out["low"] < out["high"] else {}
     plus = re.search(r"(?<!\w)(%s)(?![\w.]*\d)(?!\w)" % _NUM, bare)
     if plus:
+        told = _clause(bare, plus.start(1))
+        after = _clause(bare, plus.start(1)) != bare and re.search(r"\b(?:never|not|dont) again\b|\b(?:is|are|its|thats) (?:banned|forbidden|rejected|out)\b", bare[plus.end():])
+        if (_REFUSED.search(told) or after) and not _HELD_ANYWAY.search(told):
+            return {}                           # a value to stay away from: nothing here can compare with that
         return {"value": float(plus.group(1))}
     if re.search(r"\b(?:off|disabled|no)\b", low) and not re.search(r"\b(?:signed|sign|signs|hands)(?: (?:it|that|this|them))? off\b|\boff limits\b", low):
         return {"value": 0.0}
     if re.search(r"\b(?:stays?|is|are|remains?|always|keep\w*|leave) (?:\w+ )?(?:on|enabled)\b(?! \w)", low):
         return {"value": 1.0}
     return {}
+
+
+def _unused(low: str) -> bool:
+    """The line has a number that no value was taken from: one to stay away from."""
+    return bool(re.search(r"(?<![\w.])%s(?![\w.]*\w)" % _NUM, _NOT_VALUES.sub(" ", low))) and not _RELATIVE.search(low)
 
 
 def _fits(now: Any, amount: Dict[str, Any]) -> bool:
@@ -373,36 +424,63 @@ def _entry(node, name: str, amount: Dict[str, Any], now: Any) -> Dict[str, Any]:
     return {"node": node.path(), "parm": name, **tidy}
 
 
-def in_scene(hou, decision: str) -> Guard:
+def in_scene(hou, decision: str, work: str = "") -> Guard:
     """:func:`find` in the open scene. A scene too large to list whole may hold a second
     node of that name, so nothing is guarded there."""
     from ..panel.prompt_world import _nodes
     nodes, whole, _ = _nodes(hou)
-    return find(nodes, decision) if whole else Guard(why="large")
+    return find(nodes, decision, work) if whole else Guard(why="large")
 
 
 # -- the whole -----------------------------------------------------------------------------
 
-def find(nodes: Iterable[Any], decision: str) -> Guard:
-    """The settings ``decision`` is about among ``nodes``, or why there are none."""
+_BEFORE, _DONE = "before", "done"
+#: Kept out of the work that the same line asks for.
+_KEEP_OUT = re.compile(r"\b(?:leave|without (?:touching|moving|changing)|(?:dont|do not|never) (?:ever )?(?:touch|move|change|edit)|hands off|off limits)\b")
+
+
+def find(nodes: Iterable[Any], decision: str, work: str = "") -> Guard:
+    """The settings ``decision`` is about among ``nodes``, or why there are none. ``work``: the
+    line also asks for work, which is still to run ("before") or has run ("done"). Values the
+    work changes are read when it is done, or the guard would stop what was asked for."""
+    if len(decision or "") > _LONGEST:
+        return Guard(why="rule")
     low = _fold(decision)
+    guard = _find(_Scene(nodes), low)
+    if work != _BEFORE or not guard.targets:
+        if work == _BEFORE and _RELATIVE.search(low):
+            return Guard(why="later")
+        return Guard(why="value") if guard.targets and guard.today and work != _DONE and _RELATIVE.search(low) else guard
+    if guard.today and not (_KEEP_OUT.search(low) and not re.search(r"\b(?:it|that|then|after|afterwards|once|there)\b", low)):
+        return Guard(why="later")
+    return guard
+
+
+def _find(scene: _Scene, low: str) -> Guard:
     low = re.split(r"\b(?:because|bc|cause|otherwise|so that|reason being)\b", low)[0]
     if _EXCEPT.search(low):
         return Guard(why="exception")
-    scene = _Scene(nodes)
     parts = [p.strip() for p in re.split(r"[;.](?!\d)|,(?!\d)|\band\b(?! %s)" % _NUM, low) if p.strip()]
-    several = [p for p in parts if re.search(_NUM, _NOT_VALUES.sub(" ", p)) and _named(scene, p, scene.nodes, "")[0]]
+    numbered = [p for p in parts if re.search(_NUM, _NOT_VALUES.sub(" ", p))]
+    several = [p for p in numbered if _named(scene, p, scene.nodes, "")[0]]
     if len(several) > 1:                        # "key at 5 and fill at 2"
         shared = next((s for s in _SETTINGS if s[1].search(low)), None)
-        found = [_one(scene, p if shared is None or any(s[1].search(p) for s in _SETTINGS) else "%s %s" % (p, _shared_word(shared, low))) for p in several]
-        if all(g.targets for g in found):
-            return Guard(targets=[t for g in found for t in g.targets][:MANY])
-        return next(g for g in found if not g.targets)
+        return _each(_one(scene, p if shared is None or any(s[1].search(p) for s in _SETTINGS) else "%s %s" % (p, _shared_word(shared, low))) for p in several)
+    keys = [next((s[0] for s in _SETTINGS if s[1].search(p)), "") for p in numbered]
+    if len(numbered) > 1 and len(set(keys)) == len(keys) and all(keys):     # "the lens at 35 and the f-stop at 2.8"
+        return _each(_one(scene, p if p in several or not several else "%s on the %s" % (p, _named(scene, several[0], scene.nodes, "")[0][0].name().lower().replace("_", " ")))
+                     for p in numbered)
     pair = re.match(r"(.+?) and (.+?) ((?:are|stay|both) .+)", low)
     if pair and _WHOLE.search(low) and not re.search(_NUM, low):    # "the camera and the key are locked"
-        found = [_one(scene, "%s %s" % (thing, re.sub(r"^are\b", "is", pair.group(3)))) for thing in pair.group(1, 2)]
-        return next((g for g in found if not g.targets), Guard(targets=[t for g in found for t in g.targets][:MANY]))
+        return _each(_one(scene, "%s %s" % (thing, re.sub(r"^are\b", "is", pair.group(3)))) for thing in pair.group(1, 2))
     return _one(scene, low)
+
+
+def _each(found) -> Guard:
+    """All of them, or none: a decision half guarded reads as guarded."""
+    found = list(found)
+    missing = next((g for g in found if not g.targets), None)
+    return missing or Guard(targets=[t for g in found for t in g.targets][:MANY], today=any(g.today for g in found))
 
 
 def _shared_word(setting, low: str) -> str:
@@ -410,13 +488,16 @@ def _shared_word(setting, low: str) -> str:
 
 
 def _one(scene: _Scene, low: str) -> Guard:
-    seen, unsure = "", Guard(why="rule")
+    seen, unsure, absent = "", Guard(why="rule"), False
+    if _PLACED.search(low) and not re.search(_NUM, low):
+        return _placement(scene, low)
     for key, words, names, home in _SETTINGS:
         said = words.search(low)
         if not said or (seen and key in ("scale", "version", "start frame", "end frame", "count", "color")):
             continue
         holders = [n for n in scene.nodes if (key == "resolution" and _sizes(scene, n)) or scene.setting(n, names)]
         if not holders:
+            absent = absent or key in _PROPERTIES
             continue
         seen = key
         guard = _setting(scene, low, key, words, names, home, holders)
@@ -429,7 +510,32 @@ def _one(scene: _Scene, low: str) -> Guard:
     labelled = _by_label(scene, low)
     if labelled is not None:
         return labelled
-    return _by_value(scene, low)
+    guard = _by_value(scene, low)
+    if (absent or _NO_SETTING.search(low)) and any(t.get("whole") for t in guard.targets):
+        return Guard(why="rule")                # "the key color is locked", and no color here: not all of the key
+    return guard
+
+
+_PROPERTIES = frozenset(("color", "intensity", "exposure", "color temperature", "roughness", "f-stop", "focal length", "focus distance", "sensor width", "scale", "texture", "seed", "samples"))
+_NO_SETTING = re.compile(r"\b(?:softness|size|spread|cone|falloff|shadows?|gobo|texture|color|name|path|angle|direction|height|distance|speed|timing|curves?|displacement|bump|normals?|uvs?)\b")
+_PLACED = re.compile(r"\b(?:position|placement|transforms?|xforms?|rotation|location|translation|where it (?:is|sits))\b")
+
+
+def _placement(scene: _Scene, low: str) -> Guard:
+    """"The key's position is locked": where it is, and nothing else of it."""
+    if not _WHOLE.search(low) and not re.search(r"\b(?:stays?|remains?|keep)\b", low):
+        return Guard(why="value")
+    said = _PLACED.search(low).group(0)
+    found, why = _named(scene, low.replace(said, " "), scene.nodes, said)
+    if len(found) != 1:
+        return Guard(why=why if why in ("two", "subject") else "two" if found else "subject")
+    node, out = found[0], []
+    has = {name for names in scene.of(node).values() for name in names}
+    for name in ("tx", "ty", "tz", "rx", "ry", "rz"):
+        now = _value(node.parm(name)) if name in has else None
+        if now is not None and (said not in ("rotation",) or name[0] == "r"):
+            out.append(_entry(node, name, {"value": now}, now))
+    return Guard(targets=out, today=True) if out else Guard(why="rule")
 
 
 def _sizes(scene: _Scene, node) -> list:
@@ -463,11 +569,13 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
         return Guard(why="value")
     if key == "color" and "value" in amount and not isinstance(amount["value"], tuple):
         amount = {}                             # a color isn't one number
+    if not amount and _unused(low):
+        return Guard(why="value")
     if not amount and not _WHOLE.search(low) and not re.search(r"\b(?:stays?|remains?|locked|frozen|final|as is|keep|approved|signed)\b", low):
         return Guard(why="value")
     if not amount and re.search(r"\bstays? (?!as|there|put|the same|exactly|that|this|where|like|locked|on\b|in\b|for\b|all\b|until|forever|always|frozen)[a-z]+", low):
         return Guard(why="value")               # "stays warm": no number says when that is broken
-    out = []
+    out, today = [], not amount
     for node in found:
         parms = _sizes(scene, node) if key == "resolution" else scene.setting(node, names)
         for i, name in enumerate(parms):
@@ -486,7 +594,7 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
                     continue
                 each = menu
             out.append(_entry(node, name, each, now))
-    return Guard(targets=out[:MANY], why="" if out else "value")
+    return Guard(targets=out[:MANY], why="" if out else "value", today=today)
 
 
 def _menu(parm, each: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -553,7 +661,7 @@ def _by_label(scene: _Scene, low: str) -> Optional[Guard]:
                 continue
             if amount or (now is not None and _WHOLE.search(low)):
                 out.append(_entry(node, parm, amount or {"value": now}, now))
-    return Guard(targets=out[:MANY]) if out else Guard(why="value")
+    return Guard(targets=out[:MANY], today=not amount) if out else Guard(why="value")
 
 
 #: The one or two settings a bare number can mean, with the value that says it isn't used.
@@ -574,18 +682,20 @@ def _by_value(scene: _Scene, low: str) -> Guard:
         part = next((p for p in re.split(r"[,;:.](?!\d)| but | while ", low) if _WHOLE.search(p)), "")
         if not part:
             return Guard(why="rule")
+        if _unused(low):
+            return Guard(why="value")
         if re.search(r"\b(?:it|its|that|this|them|hands off)\b", part) and not _named(scene, part, scene.nodes, "")[0]:
             part = low                              # "the hero metal is approved, don't touch it"
         low = part
         found, why = _named(scene, low, scene.nodes, "")
         if len(found) > 1:
-            return Guard(targets=[{"node": n.path(), "whole": True} for n in found[:MANY]])
+            return Guard(targets=[{"node": n.path(), "whole": True} for n in found[:MANY]], today=True)
         if len(found) != 1:
             return Guard(why=why or "two", options=tuple(n.path() for n in found[:5]))
         of_it = {w for t in (*_tokens(found[0].path().replace("/", "_")), *_called(_types(found[0]))) for w in _words_of(low) if _same(w, t)}
         if [w for w in _words_of(low[:_WHOLE.search(low).start()] + " " + _VERB.split(_WHOLE.search(low).group(0))[0]) if w not in of_it | _STOP | _HERO | _ANY_NODE | _LOOK]:
             return Guard(why="subject")         # "the metal's bump map is locked" isn't all of the metal
-        return Guard(targets=[{"node": found[0].path(), "whole": True}])
+        return Guard(targets=[{"node": found[0].path(), "whole": True}], today=True)
     if not found:
         return Guard(why=why if why != "none" else "rule")
     if len(found) > 1 and not _general(low, [t for n in found for t in [*_tokens(n.name()), *_called(_types(n))]]):

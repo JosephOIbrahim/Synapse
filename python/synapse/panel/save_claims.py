@@ -65,6 +65,7 @@ _CLAIMS = [re.compile(p, re.I) for p in (
     r"(?:\bis|'s)\s+now\s+(?:a\s+)?(?:saved|recorded|stored|logged)\s+(?:decision|rule|preference|note)\b",
     r"\bconsider\s+" + _IT + r"\s+(?:noted|saved|recorded|logged|remembered|done\s+and\s+noted)\b",
     r"\bduly\s+noted\b",
+    r"\b(?:I|we)(?:'ll|\s+will)\s+(?:now\s+)?(?:treat|consider)\s+[^.!?]{1,40}?\s+(?:as\s+)?(?:fixed|locked|settled|final|decided)\b",
     r"(?:^\W*|[,:]\s+|\b(?:I'm|I\s+am)\s+)lock(?:ing|ed)\s+(?:" + _IT + r"\s+)?in\b(?!\s+(?:place|the\s+\w+\s+node))"
     r"|\b(?:that's|that\s+is|it's|it\s+is)\s+(?:now\s+)?locked\s+in\b(?!\s+place)",
     # "has been stored", "is now on record", "it's in memory", "went into the log"
@@ -130,8 +131,8 @@ def _is_claim(sentence: str, match) -> bool:
         return False
     if re.search(r"\bsaved?$", said, re.I) and _TIME_SAVED.match(after):
         return False
-    if _A_DECISION.match(after):
-        return True
+    if _A_DECISION.match(after) or re.search(r"\b(?:remember|forget)$", said, re.I):
+        return True         # a file is saved, not remembered
     # A file or a scene thing near the claim: in its subject, or in what follows it up to a new clause.
     object_ = re.split(r",\s+|\s+(?:and|so)\s+(?=(?:I|we|the|it)\b)", after)[0]
     if re.match(r"\s*:", object_) and not re.match(r"\s*:\s*(?:\$|[A-Za-z]:|/)", object_):
