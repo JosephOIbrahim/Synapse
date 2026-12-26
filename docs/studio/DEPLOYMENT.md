@@ -1,16 +1,17 @@
 ﻿# Synapse Studio Deployment Guide
 
 Deploy Synapse beyond a single seat. In this build every client uses the one
-server key: no shipped start path enforces per-artist roles, tracks per-artist sessions or
-reads `deploy.json` and `users.json` (see the note under Quick Start).
+server key: no shipped start path gives artists separate roles, tracks per-artist
+sessions or reads `deploy.json` and `users.json` (see the note under Quick Start).
+The studio modes do refuse by role: see [Roles](#roles).
 
 ## Deployment Modes
 
 | Mode | Bind | Auth | RBAC | TLS | Use Case |
 |------|------|------|------|-----|----------|
 | `local` | 127.0.0.1 | Optional | Off | No | Single artist, same machine (default) |
-| `studio-lan` | 0.0.0.0 | Required | Not enforced | No | Multi-artist, trusted LAN |
-| `studio-vpn` | 0.0.0.0 | Required | Not enforced | No (`deploy.json` is not read) | Multi-artist, over VPN/internet |
+| `studio-lan` | 0.0.0.0 | Required | On: outside clients are `viewer` | No | Multi-artist, trusted LAN |
+| `studio-vpn` | 0.0.0.0 | Required | On: outside clients are `viewer` | No (`deploy.json` is not read) | Multi-artist, over VPN/internet |
 
 **The in-Houdini hwebserver reads `SYNAPSE_DEPLOY_MODE` from the environment.**
 No shipped start path reads `deploy.json`: nothing calls `load_deploy_config()`,
@@ -141,7 +142,7 @@ row here fails CI; a stale row fails CI).
 | `SYNAPSE_ALLOW_SLEEP_PASS` | Exactly `"1"` opts in to `synapse_sleep_pass`, the destructive Moneta consolidation/decay prune; anything else (unset, `"true"`, `"0"`) refuses it with a reason naming this variable. It is read from the environment of the process that runs the SYNAPSE server (for Houdini, the package env block or the system environment), not the MCP client's. No request payload can opt in. Since 5.97.3 (CTO ruling D4) | unset (refused) | `memory/moneta_store.py`, `server/handlers_memory.py` | Both: leave unset unless you mean to prune |
 | `SYNAPSE_RECALL_LIST` | `1`/`true`/`yes`/`on` lets a recall that matches no decision show the model a short dated list of saved decisions, without their reasons, so it can ask again in the record's own words. `found` stays false | unset (disabled) | `session/tracker.py` | Both: leave unset until the list has been tested with your model |
 | `SYNAPSE_DEPLOY_CONFIG` | Path to deploy.json | `~/.synapse/deploy.json` | `server/sessions.py` | Studio |
-| `SYNAPSE_DEPLOY_MODE` | `local` / `studio-lan` / `studio-vpn`; `studio-lan` and `studio-vpn` default the hwebserver bind to 0.0.0.0 (an auth key is then required) unless `SYNAPSE_BIND_ADDRESS` sets another address; any other value keeps loopback. It does not enforce roles on the shipped endpoints. The fallback WS server writes this var only when it is constructed with a non-local `DeployConfig`, which no shipped start path does | `local` | `server/sessions.py`, `server/rbac.py`, `server/bind_posture.py`, `server/hwebserver_adapter.py`, `server/doctor.py`, `mcp/server.py`, `server/websocket.py` (write) | Studio |
+| `SYNAPSE_DEPLOY_MODE` | `local` / `studio-lan` / `studio-vpn`; `studio-lan` and `studio-vpn` default the hwebserver bind to 0.0.0.0 (an auth key is then required) unless `SYNAPSE_BIND_ADDRESS` sets another address; any other value keeps loopback. Any value other than `local` turns the role check on (see Roles). The fallback WS server writes this var only when it is constructed with a non-local `DeployConfig`, which no shipped start path does | `local` | `server/sessions.py`, `server/rbac.py`, `server/bind_posture.py`, `server/hwebserver_adapter.py`, `server/doctor.py`, `mcp/server.py`, `server/websocket.py` (write) | Studio |
 | `SYNAPSE_ENCRYPTION_KEY` | Fernet key for memory-at-rest encryption; wrong key = degraded read-only load, save refused | unset (keyfile / auto-gen) | `core/crypto.py` | Studio: escrow it; must match on restore |
 | `SYNAPSE_ENVELOPE_CAPTURE_TIMEOUT` | Fixed bound (seconds, float > 0) on each live-envelope scene-hash hop; bad/<=0 values fall back to the default | `1.0` | `server/integrity_envelope.py` | Both: leave unset |
 | `SYNAPSE_EXEC_DEADLINE` | Guards the main-thread exec deadline for generated code: a line tracer raises at the deadline for the payload's own compiled unit; read at call time. `0`/`false`/`off`/`no` disables it. C calls cannot be interrupted and are checked at explicit points, never claimed stopped | `1` (ON; 0/false/off/no disable) | `server/deadline.py` | Both: leave on |
@@ -317,7 +318,19 @@ mutation â€” a real per-op cost floor on large production stages.
 
 ## Roles
 
-> Not enforced in this build. See "What execute code grants" below.
+**`local` mode (the default) checks no role.** Any other `SYNAPSE_DEPLOY_MODE`
+checks one on every command (`server/rbac.py`):
+
+| Caller | Role it gets | Result |
+|---|---|---|
+| The panel's own calls to `/mcp`, from this machine | `artist` | Edits, renders and runs code, within the panel's own tool policy |
+| Any other `/mcp` client | none, judged as `viewer` | Reads and stops only |
+| Any `/synapse` client (in Houdini, or the fallback server) | none, judged as `viewer` | Reads and stops only |
+
+`emergency_halt` and `render_stop` are open to every caller, and each one from a
+caller with no role is logged. Artists don't get separate roles: `users.json` is
+not read. The table below is what each role allows; `lead` and `admin` are not
+given to anyone by a shipped start path.
 
 | Role | Can Do | Cannot Do |
 |------|--------|-----------|
@@ -326,7 +339,7 @@ mutation â€” a real per-op cost floor on large production stages.
 | **lead** | Everything artist can + manage users, list sessions | Configure server |
 | **admin** | Unrestricted access | Nothing restricted |
 
-**What "execute code" grants.** The role table above describes `server/rbac.py`; no shipped endpoint enforces it in this build, so every holder of the auth key can call `execute_python` and `execute_vex`. Nothing sandboxes the payload either: code runs in the Houdini process with full `__builtins__`, no import filter and no length cap. Handing out the key is therefore handing out arbitrary local code execution on the host.
+**What "execute code" grants.** In `local` mode every holder of the auth key can call `execute_python` and `execute_vex`. A studio mode refuses both to outside clients. This has not been tested against a hostile client. Nothing sandboxes the payload either: code runs in the Houdini process with full `__builtins__`, no import filter and no length cap. In `local` mode, handing out the key is therefore handing out arbitrary local code execution on the host.
 
 ## Firewall Rules
 
@@ -423,9 +436,10 @@ For studios with proprietary scenes, consider:
 - Using `studio-lan` mode (data stays on LAN, only tool results go to API)
 - Limiting tools with `SYNAPSE_MCP_READ_ONLY` (every client that reaches `/synapse` or `/mcp`; the
   panel's in-process fallback is not covered) or `SYNAPSE_WORKER_TOOL_ALLOWLIST` (the panel
-  worker); there are no enforced roles
-- Not giving the key to team members who only need to inspect: this build has no enforced
-  read-only role (`SYNAPSE_MCP_READ_ONLY=1` limits a whole server to read-only tools)
+  worker)
+- For team members who only need to inspect: in a studio mode an outside client is already
+  judged as `viewer`. There is no separate key per person, and `SYNAPSE_MCP_READ_ONLY=1`
+  limits a whole server to read-only tools
 
 ## Autonomy & Cost Bounds
 

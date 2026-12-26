@@ -10,7 +10,9 @@ Headless, zero-hou, zero-Qt — deliberately imports NO handler or panel
 module (text reads + importlib-spec loads only).
 """
 
+import ast
 import importlib.util
+import ipaddress
 import re
 import sys
 import types
@@ -106,3 +108,103 @@ def test_fingerprint_artifacts_pinned(tmp_path):
         spec.loader.exec_module(store_mod)
     store = store_mod.MemoryStore(storage_dir=tmp_path, background_load=False)
     assert store._keyfp_file.name == "key.fingerprint"
+
+
+# ---------------------------------------------------------------------------
+# Every outside address in first-party code is on the page, however the code
+# connects (HTTPSConnection, urllib, an SDK, a subprocess, a link).
+# ---------------------------------------------------------------------------
+
+_SKIP_TOP = {"tests", "harness", "attic", "spikes"}   # not part of the product
+_SKIP_PARTS = {"_vendor", "node_modules", "tests", "site-packages", "__pycache__"}
+_TEXT_CODE = {".pypanel", ".shelf", ".xml", ".js", ".ts", ".ps1", ".bat", ".cmd",
+              ".sh", ".iss", ".toml", ".c", ".cpp", ".cs", ".rs"}
+_URL = re.compile(r"\b(?:https?|wss?|ftps?)://(\[[^\]]*\]|[^\s/'\"\\)<>,`?#;]+)", re.I)
+# A host written without a scheme, as a whole string: "api.example.com".
+_BARE_HOST = re.compile(
+    r"(?:[a-z0-9-]+\.)+(?:com|net|org|io|ai|dev|app|co|cloud|info|gov|edu|us|uk|de|eu|fr|jp|cn|ru|"
+    r"tech|xyz|tv|me)(?::\d+)?", re.I)
+
+
+def _code_strings(path):
+    """The strings of one file. Python: every literal except docstrings."""
+    text = path.read_text(encoding="utf-8-sig", errors="ignore")
+    if path.suffix not in (".py", ".pyw"):
+        return [text]
+    tree = ast.parse(text)
+    docstrings = {
+        id(node.body[0].value) for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.body and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and id(node) not in docstrings:
+            if isinstance(node.value, str):
+                out.append(node.value)
+            elif isinstance(node.value, bytes):
+                out.append(node.value.decode("utf-8", "ignore"))
+    return out
+
+
+def _outside_host(raw):
+    """The host of an outside address, or None for this machine and templates."""
+    host = raw.split("@")[-1].lower().rstrip(".:")
+    if host.startswith("["):
+        host = host[1:].split("]")[0]
+    elif host.count(":") == 1:
+        host = host.split(":")[0]
+    if not host or any(ch in host for ch in "{}%$*"):
+        return None
+    if host == "localhost" or host.endswith(".localhost"):
+        return None
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    return None if (ip.is_loopback or ip.is_unspecified) else host
+
+
+def _hosts_in(strings):
+    found = set()
+    for text in strings:
+        raw = [m.group(1) for m in _URL.finditer(text)]
+        if _BARE_HOST.fullmatch(text):
+            raw.append(text)
+        found.update(filter(None, map(_outside_host, raw)))
+    return found
+
+
+def _addresses_in_code():
+    sites = {}
+    for path in sorted(_ROOT.rglob("*")):
+        rel = path.relative_to(_ROOT)
+        parts = rel.parts
+        if (parts[0] in _SKIP_TOP or _SKIP_PARTS.intersection(parts[:-1])
+                or any(p.startswith(".") for p in parts) or not path.is_file()):
+            continue
+        help_page = parts[:2] == ("docs", "help") and path.suffix == ".html"
+        if parts[0] == "docs" and not help_page:
+            continue
+        if not (help_page or path.suffix in _TEXT_CODE | {".py", ".pyw"}):
+            continue
+        for host in _hosts_in(_code_strings(path)):
+            sites.setdefault(host, []).append(rel.as_posix())
+    return sites
+
+
+def test_the_address_scan_sees_every_way_of_connecting():
+    strings = ['https://a.example.com:8443/x', 'b.example.io', 'wss://c.example.net',
+               'git+https://user@d.example.org/r.git', 'http://127.0.0.1:9999/x',
+               'https://{host}/v1', 'memory.jsonl', 'hou.node']
+    assert _hosts_in(strings) == {"a.example.com", "b.example.io", "c.example.net", "d.example.org"}
+
+
+def test_every_outside_address_in_the_code_is_on_the_page():
+    doc = _read("docs/studio/EGRESS.md").lower()
+    sites = _addresses_in_code()
+    assert "api.anthropic.com" in sites and "api.atlas.worldlabs.ai" in sites   # the scan ran
+    missing = {host: files for host, files in sites.items()
+               if not re.search(r"(?<![\w.-])%s(?![\w-]|\.\w)" % re.escape(host), doc)}
+    assert not missing, "outside addresses not listed in docs/studio/EGRESS.md: %r" % missing

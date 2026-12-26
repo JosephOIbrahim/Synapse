@@ -14,11 +14,16 @@ The loopback bind is enforced, not just documented: the transport passes `ADDRES
 
 Stated plainly:
 
-This build enforces no roles. `server/rbac.py` defines them, but neither shipped endpoint (`/synapse`, `/mcp`) checks them, and the key is one shared secret with no user identity: anyone holding it can execute code. The live surface is a loopback WebSocket; origin validation is fail-safe — a connection with an unrecognized `Origin` is rejected, never waved through. An API key (from the installer, `SYNAPSE_API_KEY`, or `~/.synapse/auth.key`) turns authentication on for both `/synapse` and `/mcp`. Setting `SYNAPSE_DEPLOY_MODE` to `studio-lan` or `studio-vpn` moves the bind off loopback (unless `SYNAPSE_BIND_ADDRESS` names another address) and, when the bind is off loopback, requires that key; it does not turn roles on.
+What is refused by role depends on `SYNAPSE_DEPLOY_MODE`:
+
+- **`local`, or unset (the default):** no role is checked. Anyone who can connect, with the key when one is set, can execute code.
+- **Any other value, including `studio-lan` and `studio-vpn`:** `/synapse` and `/mcp` check a role on each command, and so does the fallback WebSocket server. A caller with no role is judged as `viewer`: reads are allowed; scene edits, rendering and `execute_python` / `execute_vex` are refused. The panel's own `/mcp` calls get the `artist` role. Every other caller has none. `emergency_halt` and `render_stop` stay open to everyone, and are logged.
+
+Artists don't get separate roles. The key is one shared secret with no user identity, and no shipped start path reads `users.json`. This check has not been tested against a hostile client, so still treat the key as able to run code. The live surface is a loopback WebSocket; origin validation is fail-safe — a connection with an unrecognized `Origin` is rejected, never waved through. An API key (from the installer, `SYNAPSE_API_KEY`, or `~/.synapse/auth.key`) turns authentication on for both `/synapse` and `/mcp`. Setting `SYNAPSE_DEPLOY_MODE` to `studio-lan` or `studio-vpn` moves the bind off loopback (unless `SYNAPSE_BIND_ADDRESS` names another address) and, when the bind is off loopback, requires that key.
 
 Wrapped scene edits are grouped so one Ctrl+Z undoes the whole operation. Grouping is not rollback: a failed operation can leave partial work in the scene until you undo it, and not every live handler is wrapped. Filesystem and network effects of executed code cannot be undone.
 
-What follows from that: on the live path, code execution (`execute_python` / `execute_vex`) runs under the deliberate single-user-localhost posture — anything that can open the localhost WebSocket, presenting the key when one is set (and any process running as your user can read `~/.synapse/auth.key`), can execute code in your Houdini session. Keep the port on loopback. Deploying beyond a single seat gives every key holder code execution in that Houdini session; per-user roles and a handler-layer consent gate are tracked, not shipped.
+What follows from that: on the live path, code execution (`execute_python` / `execute_vex`) runs under the deliberate single-user-localhost posture — anything that can open the localhost WebSocket, presenting the key when one is set (and any process running as your user can read `~/.synapse/auth.key`), can execute code in your Houdini session. Keep the port on loopback. In `local` mode, listening beyond one seat (`SYNAPSE_ALLOW_LAN`) gives every key holder code execution in that Houdini session. A studio mode refuses it by role, as above. Per-user roles and a handler-layer consent gate are tracked, not shipped.
 
 ## Vendored dependencies — patching is ours
 
