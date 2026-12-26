@@ -44,12 +44,17 @@ class Finder:
     def __init__(self, text: str):
         self.text = text
         self._needle = text.casefold()
+        # "sub3/tint" and full paths: whole parts, counted from the end.
+        self._tail = "/" + self._needle.strip("/") if "/" in self._needle.strip("/") else ""
         self._words = words(text)
 
-    def score(self, name: str, kind: str, above: str = "") -> int:
+    def score(self, name: str, kind: str, above: str = "", path: str = "") -> int:
         """0 for no match. ``above``: the path between where the search began
         and the node. It only ranks; a network's name alone makes no match."""
-        if self._needle in name.casefold() or self._needle in kind.casefold():
+        if self._tail:
+            if path.casefold().endswith(self._tail):
+                return LITERAL
+        elif self._needle in name.casefold() or self._needle in kind.casefold():
             return LITERAL
         own = _hits(self._words, words(name))
         typed = _hits(self._words, words(kind)) - own

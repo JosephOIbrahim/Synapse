@@ -253,7 +253,9 @@ def _sentences(look: deep_look.Look, skipped: List[str],
     unreadable = list(getattr(look, "unreadable", None) or [])
     must: List[str] = []
     if closed:
-        must.append("Not read: %s. Read one with it as root." % deep_path.closed_line(closed, named=1))
+        must.append("Not read: %s. Read one with it as root." % deep_path.closed_line(closed, named=1)
+                    if any(why == deep_path.LIMIT for _path, _kind, why in closed)
+                    else "Not read: %s." % deep_path.closed_line(closed, named=1))
     if unreadable:
         must.append("Not read: errors on %d, first %s." % (len(unreadable), unreadable[0]))
     if look.stopped:
@@ -263,30 +265,37 @@ def _sentences(look: deep_look.Look, skipped: List[str],
     total = look.houdini + look.checked
     quiet = look.quiet_inside + getattr(look, "quiet_warnings", 0)
     if quiet:                    # before "no problem": the reader decides whether it matters
-        must.append("%d nodes inside locked assets have trouble their assets don't report, first %s." % (
-            quiet, look.quiet_first))
+        kind = "an error" if look.quiet_inside else "a warning"
+        must.append("%d inside locked assets have trouble their assets don't report; %s has %s." % (
+            quiet, look.quiet_error or look.quiet_warning, kind))
     must.append("Read %d nodes%s. %s" % (
         look.nodes, "" if missed else ", every level",
         "%s found." % _plural(total, "problem") if total else
         "No other problem found." if quiet else "No problem found."))
     more: List[str] = []
     if look.find:
-        must.append(("No name holds %r. %d share words with it, best first." if look.by_words
-                     else "%r: %d found.") % (look.find, look.found_count))
+        said = _cut(look.find, MESSAGE_CHARS)
+        if look.by_words:
+            must.append("No name holds %r. %d share words with it, best first." % (said, look.found_count))
+        else:
+            must.append("%r: %d found.%s" % (said, look.found_count, "" if look.found_count else
+                                             " Only names and types are searched, not settings."))
     if skipped:
         more.append("Went past %s: one node per level." % (
             "1 level" if len(skipped) == 1 else "%d levels" % len(skipped)))
+    # Under "no problem" these change what it means, so they can't be left out for room.
+    doubt = more if total else must
     if library and library.get("needs_cook") is True:
-        more.append("The material library has not cooked.")
+        doubt.append("The material library has not cooked.")
     if look.uncooked:
-        more.append("%d have not cooked, so a problem there may not show yet." % look.uncooked)
+        doubt.append("%d have not cooked, so a problem there may not show yet." % look.uncooked)
     if look._disk.unchecked:
-        more.append("%d texture paths were not checked on disk." % look._disk.unchecked)
+        doubt.append("%d texture paths were not checked on disk." % look._disk.unchecked)
     if look.repairable:
         more.append("One safe fix exists for %s. Offer it; only if asked, call houdini_set_parm "
                     "with that node and repair: true." % look.repairable[0])
     if not total:
-        more.append("That does not show the values or the look are right.")
+        must.append("That does not show the values or the look are right.")
         unjudged = getattr(look, "unjudged", 0) or look._disk.unchecked
         if look.materials and not (missed or unjudged):
             more.append(shader_read.SOUND)
@@ -302,18 +311,21 @@ def _next(here: str, issues: Dict[str, Issue], look: deep_look.Look, node: Any,
     def scene(**args: str) -> Dict[str, Any]:
         return {"tool": "synapse_inspect_scene", "args": args}
 
+    if look.find and look.found:             # the question comes before other trouble
+        return inspect(look.found[0]["path"])
     worst = next((path for path in issues if path != here), None)
     if worst:
         return inspect(worst)
-    if look.found:
-        return inspect(look.found[0]["path"])
-    closed = list(getattr(look, "closed", None) or [])
+    closed = [path for path, _kind, why in getattr(look, "closed", None) or []
+              if why == deep_path.LIMIT and path != here]
     if closed:
-        return scene(root=closed[0][0])
+        return scene(root=closed[0])
     if look.stopped and look.unread:
         return scene(root=look.unread[0])
     if issues:
         return inspect(here)
+    if deep_path.is_closed(node) and node.parent() is not None:
+        return scene(root=node.parent().path())      # it won't open: don't send the reader in again
     inside = _below(seen, here)
     if inside:
         name = max(inside, key=lambda n: inside[n])

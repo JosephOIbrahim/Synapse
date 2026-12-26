@@ -55,7 +55,9 @@ def missing(path: str, why: str = "", suggestion: str = "") -> NodeNotFoundError
     """The not-found error, naming the last level that does exist when known."""
     error = NodeNotFoundError(path, suggestion=suggestion)
     if why:
-        error.args, error.suggestion = (why,), ""
+        named = suggestion.startswith("Children at that path:")
+        error.args = (why if not suggestion else "%s. %s" % (why, suggestion) if named
+                      else "%s. Did you mean '%s'?" % (why, suggestion),)
     return error
 
 

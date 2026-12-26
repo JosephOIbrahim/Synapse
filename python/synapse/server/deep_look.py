@@ -34,10 +34,12 @@ LOOK_SECONDS = 10.0
 FOUND_CAP = 40
 NAMED_CAP = 5
 #: Nodes counted inside one container, and names listed for it.
-BELOW_CAP = 20_000
+BELOW_CAP = 2000
 FIRST_CAP = 8
 #: Shader networks one question about a material or a library reads.
 NETWORK_CAP = 400
+#: Characters of ``find`` used.
+FIND_CHARS = 200
 
 Issues = Dict[str, Any]
 
@@ -66,7 +68,8 @@ class Look:
         self._finder = find_words.Finder(self.find)
         self._near: List[Tuple[int, int, Dict[str, Any]]] = []
         self.by_words = False            # nothing matched the text itself, only its words
-        self.quiet_first = ""            # the first node counted in quiet_inside or quiet_warnings
+        self.quiet_error = ""            # the first node counted in quiet_inside
+        self.quiet_warning = ""          # the first node counted in quiet_warnings
         self._disk = shader_read.Disk(clock)
         self._pending: deque = deque()   # (node, the tree record it is inside)
         self._locked: deque = deque()    # (node, asset path, does the asset report trouble, editable)
@@ -95,7 +98,7 @@ class Look:
 
     @staticmethod
     def find_text(find: Any) -> str:
-        return "" if find is None else str(find).strip().strip("*")
+        return "" if find is None else " ".join(str(find).split()).strip("*")[:FIND_CHARS]
 
     @property
     def closed(self) -> List[Tuple[str, str, str]]:
@@ -158,7 +161,7 @@ class Look:
             return
         name, kind, path = str(node.name()), str(node.type().name()), node.path()
         above = path[len(self._root.path()):].rpartition("/")[0]
-        score = self._finder.score(name, kind, above)
+        score = self._finder.score(name, kind, above, path)
         if score == find_words.LITERAL:
             self.found_count += 1
             if len(self.found) < FOUND_CAP:
@@ -171,8 +174,11 @@ class Look:
         if self.found_count or not self._near:
             return
         self.by_words = True
-        self.found_count = len(self._near)
-        self.found = [entry for _score, _order, entry in sorted(self._near, key=lambda n: n[:2])[:FOUND_CAP]]
+        ranked = sorted(self._near, key=lambda n: n[:2])
+        # A long sentence shares some word with half the scene. Only what comes close to the best counts.
+        near = [entry for score, _order, entry in ranked if 2 * -score >= -ranked[0][0]]
+        self.found_count = len(near)
+        self.found = near[:FOUND_CAP]
 
     # -- what is inside a node -------------------------------------------------
 
@@ -271,11 +277,12 @@ class Look:
             self.houdini += 1
             self._report(node, {"warnings": warnings, "errors": errors, "inside_locked_asset": asset})
         elif errors or warnings:
-            self.quiet_first = self.quiet_first or node.path()
             if errors:
                 self.quiet_inside += 1
+                self.quiet_error = self.quiet_error or node.path()
             else:
                 self.quiet_warnings += 1
+                self.quiet_warning = self.quiet_warning or node.path()
         if deep_path.is_closed(node):
             self._shut.append((node, ("locked", asset, troubled, editable)))
             return
@@ -343,10 +350,10 @@ class Look:
             lines.append("%d texture paths were not checked on disk." % self._disk.unchecked)
         if self.quiet_inside:
             lines.append("%d nodes inside locked assets have errors the assets do not report, first %s."
-                         % (self.quiet_inside, self.quiet_first))
+                         % (self.quiet_inside, self.quiet_error))
         if self.quiet_warnings:
             lines.append("%d nodes inside locked assets have warnings the assets do not report, first %s."
-                         % (self.quiet_warnings, self.quiet_first))
+                         % (self.quiet_warnings, self.quiet_warning))
         if self.outside_filter:
             lines.append("context_filter hid %d problems; read again without it."
                          % self.outside_filter)
@@ -440,8 +447,9 @@ def container_facts(node: Any) -> Optional[Dict[str, Any]]:
             _log.debug("deep_look: inside: %s", exc)
             unread += 1
     out: Dict[str, Any] = {"nodes": len(kids), "below": below, "closed": closed, "first": first}
+    out["note"] = "Problems inside are not read here; synapse_inspect_scene with this root reads them."
     if closed or unread or todo:
-        out["note"] = "'below' counts only what is loaded and could be read."
+        out["note"] += " 'below' counts only what is loaded and could be read."
     return out
 
 

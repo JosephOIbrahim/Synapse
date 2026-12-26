@@ -32,8 +32,16 @@ REFUSED = "could not be opened"
 
 
 def is_closed(node: Any) -> bool:
-    """Whether Houdini has not loaded what is inside ``node``. Loads nothing."""
-    return walk.ask(node, "isDelayedDefinition", False) is True
+    """Whether Houdini has not loaded what is inside ``node``. Loads nothing. A
+    node that has the question and fails to answer it counts as closed."""
+    asked = getattr(node, "isDelayedDefinition", None)
+    if not callable(asked):
+        return False
+    try:
+        return asked() is True
+    except Exception as exc:  # noqa: BLE001 -- unknown is never "open"
+        _log.debug("deep_path: loaded or not: %s", exc)
+        return True
 
 
 class Opener:

@@ -373,6 +373,15 @@ def _namesakes(hou, name):
     return exact or [n for n in nodes if n.name().lower() == name.lower()], whole
 
 
+def _near_context(request, node):
+    """``request``, without the panel's own line when the open network only lies somewhere
+    above ``node``. From up there every namesake below is as likely as the next."""
+    context = _CONTEXT.match(request or "")
+    if context and not any(p in (node, node.rsplit("/", 1)[0]) for p in re.findall(_PATH, context.group(0))):
+        return _CONTEXT.sub("", request)
+    return request
+
+
 def _other_depth(hou, request, there, name, parms, settings):
     """For a bare name that sits at more than one depth: the hold, ``_SETTLED`` when the
     edited node is the meant one, or None when this has nothing to say. Work on a namesake
@@ -389,7 +398,7 @@ def _other_depth(hou, request, there, name, parms, settings):
     others = [n for n in alike if n.path() != node]
     if all(n.path().count("/") == node.count("/") for n in others):
         return None
-    if all(_hinted(request, node, n.path()) for n in others):
+    if all(_hinted(_near_context(request, node), node, n.path()) for n in others):
         return _SETTLED
     meant = picked[0] if len(picked) == 1 else alike[0] if len(alike) == 1 and whole else None
     if meant is not None:
