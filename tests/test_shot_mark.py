@@ -15,7 +15,7 @@ import shot_scenes  # noqa: E402, F401 -- skips these tests where there is no re
 from shot_scenes import scene as usd_scene  # noqa: E402
 from stand_in import Scene, World  # noqa: E402
 
-from synapse.server import shot_read  # noqa: E402
+from synapse.server import shot_marks, shot_read  # noqa: E402
 from synapse.shot import compare, mark, mark_file, source  # noqa: E402
 
 EXPOSURE = "xn__inputsexposure_vya"
@@ -77,6 +77,7 @@ def test_an_existing_name_is_kept_unless_told_otherwise(shot):
     expose(shot, .5)
     again = shot_read.mark(shot.hou, " V012 ")
     assert not again.finished and "already" in again.why and "shot_v011.hip" in again.why
+    assert (again.more["scene"], again.more["other_shot"]) == ("shot_v011.hip", False)
     assert Path(first.file).read_bytes() == kept
     third = shot_read.mark(shot.hou, "v012", replace=True)
     assert third.finished and third.replaced and files(shot) == ["v012.json"]
@@ -158,6 +159,58 @@ def test_a_broken_write_leaves_the_old_mark(shot, monkeypatch):
     made = shot_read.mark(shot.hou, "v012", replace=True)
     assert not made.finished and not made.replaced and "No space" in made.why
     assert Path(first.file).read_bytes() == kept and files(shot) == ["v012.json"]
+
+
+def test_a_mark_is_not_held_against_another_frame(shot, monkeypatch):
+    shot_read.mark(shot.hou, "v012")
+    shot.set_frame(13)
+    monkeypatch.setattr(source, "stage", lambda *_: pytest.fail("cooked"))
+    told = quiet(shot, shot_read.compare, cook=True)
+    assert told.why == ("The mark v012 was made at frame 12 and the scene stands at frame 13, "
+                        "so go to frame 12 and ask again.")
+    assert (told.finished, told.changes, told.marked_frame, told.frame, told.would_cook) == (False, (), 12, 13, ())
+
+
+def test_a_frame_that_is_off_by_float_noise_is_the_same(shot):
+    made = shot_read.mark(shot.hou, "v012")
+    rewrite(made.file, frame=12.000001)
+    assert shot_read.compare(shot.hou).finished
+
+
+def test_a_render_node_that_left_the_marked_frame_says_so(shot):
+    shot_read.mark(shot.hou, "v012")
+    shot.set(shot.render, trange=1, f=(100, 110, 1))
+    shot.cook_all()
+    told = shot_read.compare(shot.hou, cook=True)
+    assert "reads the shot at frame 100" in told.why and "frame range" in told.why and not told.changes
+
+
+def test_a_name_taken_by_another_shot(shot, tmp_path):
+    shot_read.mark(shot.hou, "v012")
+    assert shot_marks.free_name(shot.hou, "v012") == "v012"             # this shot's own
+    assert shot_marks.free_name(shot.hou, "first") == "first"           # nobody's
+    shot.hip_path = (tmp_path / "sh020_v012.hip").as_posix()
+    again = shot_read.mark(shot.hou, "v012")
+    assert (again.more["scene"], again.more["other_shot"]) == ("shot_v011.hip", True)
+    assert shot_marks.free_name(shot.hou, "v012") == "sh020_v012"
+    assert shot_read.mark(shot.hou, "sh020_v012").finished
+    assert shot_marks.free_name(shot.hou, "v012") == "sh020_v012"       # its own by now
+    shot.hip_path = (tmp_path / "shot_v020.hip").as_posix()
+    shot_read.mark(shot.hou, "sh030_v001")                              # a name that says one shot, made in another
+    shot.hip_path = (tmp_path / "sh030_v001.hip").as_posix()
+    assert shot_marks.free_name(shot.hou, "v012") == "sh030_v001_2"
+
+
+def test_free_name_never_raises(shot, monkeypatch):
+    monkeypatch.setattr(mark_file, "heads", lambda *_: 1 / 0)
+    assert shot_marks.free_name(shot.hou, "v012") == "v012"
+
+
+def test_a_mark_of_the_older_form_is_refused_in_words(shot):
+    made = shot_read.mark(shot.hou, "v012")
+    rewrite(made.file, version=1)
+    told = shot_read.compare(shot.hou)
+    assert "older SYNAPSE" in told.why and "again" in told.why and not told.finished
 
 
 def rewrite(file, **head):

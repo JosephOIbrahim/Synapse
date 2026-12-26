@@ -15,6 +15,7 @@ from ..shot import compare as comparing
 from ..shot import mark as marking
 from ..shot import mark_file, source
 from ..shot.report import VALUE, Change, Difference, Marked
+from ..shot.same import stem
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,10 @@ UNLOADED = "Part of the shot isn't loaded, so nothing was marked: %s"
 NO_NAME = "The mark needs a name."
 THERE = "There is already a mark named \"%s\", made in %s."
 NOT_THERE = "There is no mark named \"%s\" beside this scene."
+FRAME = "The mark %s was made at frame %s and the scene stands at frame %s, so go to frame %s and ask again."
+RANGE = ("The mark %s was made at frame %s, and %s now reads the shot at frame %s. Go to frame %s and ask again, "
+         "or check the frame range on that node.")
+SAME_FRAME = 1e-4                       # frames may be parts of one
 OTHERS = "No mark here was made in this scene. Pick one by its name."
 
 
@@ -44,7 +49,8 @@ def mark(hou, name, node="", *, stopped=None, cook=False, replace=False) -> Mark
         if there and not replace:
             old = mark_file.named(mark_file.heads(scene)[0], name)
             return Marked(file=str(target), why=THERE % (name, old.scene if old else "a file that can't be read"),
-                          more={"exists": True, "marked": old.marked if old else ""}, **told)
+                          more={"exists": True, "marked": old.marked if old else "", "scene": old.scene if old else "",
+                                "other_shot": bool(old and old.scene) and not mark_file.of_shot([old], scene)}, **told)
         found = source.find(hou, node)
         told.update(node=found.node, frame=found.frame)
         if found.choose or found.why or found.would_cook and not cook:
@@ -64,6 +70,26 @@ def mark(hou, name, node="", *, stopped=None, cook=False, replace=False) -> Mark
         logger.warning("the look could not be marked", exc_info=True)
         return Marked(why=UNREADABLE, **told)
     return Marked(file=str(head.file), finished=True, replaced=there, more={"prims": len(look.prims)}, **told)
+
+
+def free_name(hou, name) -> str:
+    """``name``, unless the mark of that name belongs to another shot than the open scene. Then one
+    with the scene's own name, so that a mark of this shot doesn't take the other's place."""
+    try:
+        scene = _scene(hou)
+        if not scene:
+            return name
+        heads, own = mark_file.heads(scene)[0], mark_file.tidy(stem(scene))
+        for candidate in (name, own, *("%s_%d" % (own, n) for n in range(2, 100))):
+            there = mark_file.named(heads, candidate)
+            if there is not None:
+                if mark_file.of_shot([there], scene):
+                    return candidate
+            elif candidate == name or not (mark_file.folder(scene) / mark_file.file_name(candidate)).exists():
+                return candidate
+    except Exception:  # noqa: BLE001 -- the name as asked for is still an answer, and mark() asks before it replaces
+        logger.warning("no free name for the mark could be looked up", exc_info=True)
+    return name
 
 
 def compare(hou, name="", node="", *, stopped=None, cook=False) -> Difference:
@@ -101,6 +127,12 @@ def _compare(hou, told, stopped, cook) -> Difference:
     if found.choose and head.node in found.choose:      # the one that was marked
         found = source.find(hou, head.node)
     told = replace(told, node=found.node, source=found.source, frame=found.frame)
+    # What is animated differs from frame to frame and no line would mean anything, so none is given
+    if not (found.choose or found.why) and abs(found.frame - head.frame) > SAME_FRAME:
+        then, at = "%.10g" % head.frame, "%.10g" % found.frame
+        if abs(found.frame - float(hou.frame())) > SAME_FRAME:
+            return replace(told, why=RANGE % (head.name, then, found.node, at, then))
+        return replace(told, why=FRAME % (head.name, then, at, then))
     if found.choose or found.why or found.would_cook and not cook:
         return replace(told, choose=found.choose, why=found.why, would_cook=found.would_cook)
     look, why, ended = _look(hou, found, stopped)
