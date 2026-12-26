@@ -1,0 +1,161 @@
+"""A question the reader can't place, put to the local model as one small choice.
+
+The model picks one of the four questions of ``dive``, or none, and copies the words that name the
+node and the setting. It never sees the scene and never writes the answer. Every name it copies has
+to be in the line and in the scene, else the line goes to the chat as before; a name that fits two
+nodes is asked about. What comes out can only be read: an order never gets here, and a cook still
+needs a yes. No Qt, no hou, no network: the caller sends ``request``.
+"""
+from __future__ import annotations
+
+import os
+import re
+from typing import Any
+
+from synapse.scene_recipes.names import NODE
+
+from . import dive, dive_plain
+from .world import World
+
+NONE = "none"
+PICKS = {"trace": dive.TRACE, "why": dive.WHY, "reach": dive.REACH, "model": dive.MODEL}
+SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["question", "node", "what"],
+    "properties": {"question": {"type": "string", "enum": [*PICKS, NONE]},
+                   "node": {"type": ["string", "null"]}, "what": {"type": ["string", "null"]}},
+}
+_SYSTEM = """You sort one line that an artist typed in Houdini. Answer with JSON only.
+question:
+- trace: where a value comes from or who sets it (a color, an attribute, a setting, a material, a light's exposure).
+- why: the artist changed something and it doesn't show, or a node or setting has no effect.
+- reach: what a node or setting affects, what uses it, what would break without it.
+- model: whether an ONNX or machine learning model file fits its node, or what it expects.
+- none: anything else. Use none for a request to make, change, fix or delete something, for how-to and general questions, for error messages, speed and renders, and when you are not sure.
+node: the words in the line that name the node asked about, copied exactly, or null when the line says "this", "it", "here" or names none. A node only mentioned in passing is not the one.
+what: the words that name the setting or value, copied exactly, or null.
+Examples:
+"the tint on wall3 is doing jack" {"question":"why","node":"wall3","what":"tint"}
+"Cd at OUT, who's behind that" {"question":"trace","node":"OUT","what":"Cd"}
+"can i kill ctrl_rig without wrecking anything" {"question":"reach","node":"ctrl_rig","what":null}
+"make wall3 redder" {"question":"none","node":null,"what":null}"""
+
+_LONGEST, _MOST_WORDS = 260, 45
+_ASKS = re.compile(r"\?|\b(?:what|whats|who|whos|whose|which|where|wheres|why|how come|how is|how did|does|do|did|is|are|was|has|any|anything|something|"
+                   r"nothing|trace|follow|impact|dependencies|blast radius|no idea|wondering|curious|weird|strange|cant tell|not sure|origin|source|downstream|upstream)\b")
+#: No node can tell: the program itself, a render, a price, a person.
+_NOT_THE_SCENE = re.compile(r"\b(?:(?:are|were|would|will) you|possible for you|do you (?!know|see)|what do you|your|yourself|hello|hi|hey there|thanks|thank|cheers|weather|houdini version|license|licence|error (?:message|code)|"
+                            r"traceback|crash\w*|slow|speed|faster|minutes|hours|price|tutorial|docs?|plugin|update available|undo|save)\b")
+
+
+def enabled() -> bool:
+    """Off until it has been measured in Houdini with the local model. ``SYNAPSE_DIVE_PICK=1`` switches it on."""
+    return os.environ.get("SYNAPSE_DIVE_PICK", "0").strip() == "1"
+
+
+def worth(line: str) -> bool:
+    """Whether the words could be a question about the scene. An order, a lesson and small talk pay no wait."""
+    if not line or "\n" in line.strip() or len(line) > _LONGEST or len(line.split()) > _MOST_WORDS or len(line.split()) < 2:
+        return False
+    if re.search(r"[{};`]", line) or re.match(r"\s*/\w+(?:\s|$)", line) or dive_plain._two_jobs(line):
+        return False
+    text = dive_plain.flat(line)
+    if dive_plain._ruled_out(text) or _NOT_THE_SCENE.search(dive_plain._INFORM.sub("", text)):
+        return False
+    return bool("?" in line or _ASKS.search(text) or dive_plain._NULL.search(text) or dive_plain._STILL.search(text))
+
+
+def has_subject(line: str, world: World) -> bool:
+    """A question needs something to be about: the one selected node, or a node the line names."""
+    return len(world.selection) == 1 or bool(dive_plain.nodes_in(line, world))
+
+
+def request(line: str) -> tuple[str, str, dict]:
+    """``(system, line, schema)`` for one answer of about 30 tokens."""
+    return _SYSTEM, " ".join(line.split()), SCHEMA
+
+
+_POINTS = re.compile(r"(?:this|that|it|here|selected|the selected (?:node|one)|this (?:node|one|light|null|wrangle|shader|slider|setting))\Z", re.I)
+
+
+def _copied(said: Any, line: str) -> "str | None":
+    """The words as they stand in the line, "" for none. None: they aren't in it."""
+    if said is None or isinstance(said, str) and (not said.strip() or _POINTS.match(said.strip())):
+        return ""
+    if not isinstance(said, str):
+        return None
+    words = r"\s+".join(re.escape(w) for w in said.strip().strip("\"'?!.,").split())
+    found = re.search(r"(?<!\w)%s(?!\w)" % words, line, re.I) if words else None
+    return found.group() if found else None
+
+
+def _nodes(said: str, line: str, world: World) -> tuple[str, ...]:
+    """The nodes the copied words name: as the line names them, or by the exact name or path."""
+    at = line.lower().find(said.lower())
+    for start, end, paths in dive_plain.nodes_in(line, world):
+        if start < at + len(said) and at < end:
+            return paths
+    bare = re.sub(r"^(?:the|my|this|that|our)\s+|\s+(?:node|sop|lop|light|null)$", "", said, flags=re.I)
+    return dive.named(bare, world)[0] or tuple(p for _a, _b, fits in dive_plain.nodes_in("the %s node" % bare, world) for p in fits)
+
+
+def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
+    """The model's pick, as far as the line and the scene bear it out. None: for the chat."""
+    if not isinstance(answer, dict) or answer.get("question") not in PICKS:
+        return None
+    action = PICKS[answer["question"]]
+    at, what = _copied(answer.get("node"), line), _copied(answer.get("what"), line)
+    if at is None or what is None:
+        return None                                 # it made a name up, so the pick isn't trusted either
+    fits = _nodes(at, line, world) if at else ()
+    if at and not fits:
+        return None
+    if at and what and (what.lower() in at.lower() or at.lower() in what.lower()):
+        what = ""                                   # one word can't be both
+    if action == dive.MODEL:
+        found = dive_plain._model(line, world) if dive_plain._ONNX.search(line) or not at else None
+        if found:
+            return dive.Found(action, {"node": found.node or "/", **({"what": found.what} if found.what else {})})
+        ours = tuple(p for p in fits or world.selection if any(k.path == p and k.kind == NODE and dive_plain._ML_TYPE.search(k.type) for k in world.things))
+        return dive.Found(action, {"node": ours[0]}) if len(ours) == 1 else None
+    if not fits and len(world.selection) != 1:
+        return None
+    node = dive._meant(fits, world, action) if fits else world.selection[0]
+    values: dict = {}
+    if what:
+        home = node or fits[0]
+        thing = dive_plain.thing_in(what, (), world.panes.get(home, frozenset()), world.carries.get(home, ()), dive._value)
+        if thing and action == dive.TRACE:
+            setting = thing[3] and (not thing[4] or len(thing[2].split()) > 1)
+            values["what"] = thing[2] if setting else thing[4]
+            if setting:
+                values["setting"] = True
+        elif thing and thing[3]:
+            values["what"] = thing[2]
+        elif action == dive.TRACE and re.fullmatch(r"@?[A-Za-z_]\w*", what) and what.lower() not in dive_plain._SMALL and not dive._is_plain_word(what):
+            values["what"] = what.lstrip("@")       # an attribute: the read says so when there is none
+        elif action != dive.WHY or not fits:
+            return None                             # "the sky" is no setting here, and nothing else was named
+    if action == dive.TRACE and "what" not in values:
+        return None
+    if node:
+        return dive.Found(action, {**values, "node": node})
+    return dive.Found(action, values, "node", tuple(fits)[:9])
+
+
+def words(action: str, values: dict) -> str:
+    """The question as it was understood, for the top of the card."""
+    node, what = str(values.get("node") or "the scene"), str(values.get("what") or "")
+    if action == dive.TRACE:
+        return "Where does %s on %s come from?" % (what or "this", node)
+    if action == dive.WHY:
+        return "Why does changing %s show nothing?" % ("%s on %s" % (what, node) if what else node)
+    if action == dive.REACH:
+        return "What does %s reach?" % ("%s on %s" % (what, node) if what else node)
+    if action == dive.MODEL:
+        place = "this scene" if node == "/" else node
+        return {"scene": "Which model files does this scene use?", "expects": "What does the model on %s expect?" % place}.get(what, "Does the model fit %s?" % (
+            "its node" if node == "/" else node))
+    return ""
+
+
+__all__ = ["NONE", "PICKS", "SCHEMA", "enabled", "has_subject", "reading", "request", "words", "worth"]

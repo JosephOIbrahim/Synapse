@@ -1,0 +1,160 @@
+"""The local model sorts a question, on this machine and in time, or the chat gets the line as before."""
+import http.server
+import json
+import threading
+import time
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pxr")
+from synapse.panel import dive_ask, prompt_drive  # noqa: E402
+from tests.panel.test_dive_action import TO_MODEL, cards, open_scene, panel  # noqa: E402,F401
+from tests.panel.test_dive_plain_words import driven  # noqa: E402
+
+LINE = "gain at CTRL, any idea whose business that is"
+
+
+class Server(http.server.BaseHTTPRequestHandler):
+    says, wait, status, seen = "", 0.0, 200, []
+
+    def do_POST(self):
+        self.seen.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+        time.sleep(self.wait)
+        body = json.dumps({"choices": [{"message": {"content": self.says}}]}).encode()
+        try:
+            self.send_response(self.status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except OSError:
+            pass
+
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def server():
+    Server.says, Server.wait, Server.status, Server.seen = "", 0.0, 200, []
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield "http://127.0.0.1:%d/v1/chat/completions" % s.server_port
+    s.shutdown()
+
+
+def test_the_call_is_small_and_sends_the_line_alone(server):
+    Server.says = 'Sure: {"question": "reach", "node": "CTRL", "what": "gain"}'
+    assert dive_ask.ask(server, "m", LINE) == {"question": "reach", "node": "CTRL", "what": "gain"}
+    path, body = Server.seen[0]
+    assert path == "/v1/chat/completions" and body["messages"][1]["content"] == LINE and len(body["messages"]) == 2
+    assert body["max_tokens"] <= 100 and not body["stream"]
+
+
+@pytest.mark.parametrize("says, wait, status", [("no json", 0, 200), ('{"question":"why"}', 1.0, 200), ("{}", 0, 500)])
+def test_a_bad_or_late_answer_raises_in_time(server, says, wait, status):
+    Server.says, Server.wait, Server.status = says, wait, status
+    began = time.monotonic()
+    with pytest.raises(Exception):
+        dive_ask.ask(server, "m", LINE, wait=0.3)
+    assert time.monotonic() - began < 0.9
+
+
+def test_only_this_machine_is_asked():
+    with pytest.raises(ValueError):
+        dive_ask.ask("https://example.com/v1/chat/completions", "m", LINE)
+
+
+@pytest.fixture
+def sorted_by(panel, monkeypatch):   # noqa: F811
+    """The panel with a local model that answers ``picks``, one after another."""
+    monkeypatch.setenv("SYNAPSE_DIVE_PICK", "1")
+    s = open_scene(monkeypatch, driven, ["/obj/geo1/OUT"])
+    asked, picks = [], []
+    monkeypatch.setattr(dive_ask, "_local", lambda _p: ("http://127.0.0.1:1", "m", ""))
+
+    def answer(_e, _m, line, _k=""):
+        asked.append(line)
+        got = picks.pop(0)
+        if isinstance(got, Exception):
+            raise got
+        return got
+    monkeypatch.setattr(dive_ask, "ask", answer)
+    panel.scene, panel.lines, panel.picks = s, asked, picks
+    return panel
+
+
+def test_a_pick_becomes_a_card_that_opens_with_the_question(sorted_by):
+    sorted_by.picks.append({"question": "reach", "node": "CTRL", "what": "gain"})
+    assert sorted_by._send(LINE) is True and cards(sorted_by), (sorted_by.said, sorted_by.asked)
+    view = cards(sorted_by)[-1].view
+    assert view.kind == "reach" and "box1" in str(view.rows), view
+    assert view.read_as == "What does gain on /obj/geo1/CTRL reach?"
+    assert TO_MODEL not in sorted_by.said and not sorted_by.scene._unsaved
+    assert not sorted_by._dive_running and sorted_by._line_shown is None
+
+
+@pytest.mark.parametrize("got", [{"question": "none", "node": None, "what": None}, {"question": "reach", "node": "gone", "what": None},
+                                 {"question": "why", "node": "sun", "what": None}, TimeoutError("late"), ValueError("odd")])
+def test_everything_else_reaches_the_chat_once(sorted_by, monkeypatch, got):
+    shown = []
+    monkeypatch.setattr(sorted_by._chat, "append_user_message", shown.append)
+    sorted_by.picks.append(got)
+    sorted_by._send(LINE)
+    assert shown == [LINE] and sorted_by.said.count(TO_MODEL) == 1 and not cards(sorted_by)
+
+
+def test_the_draft_comes_back_when_the_chat_cannot_take_it(sorted_by):
+    sorted_by.picks.append(TimeoutError("late"))
+    sorted_by._input.clear()
+    sorted_by._send(LINE)
+    assert sorted_by._input.toPlainText() == LINE           # there is no chat worker here
+
+
+def test_after_two_failures_it_stops_trying(sorted_by):
+    sorted_by.picks += [TimeoutError("late")] * 2 + [AssertionError("asked again")]
+    for _ in range(3):
+        sorted_by._send(LINE)
+    assert len(sorted_by.lines) == 2
+
+
+@pytest.mark.parametrize("line", ["make box1 bigger", "bring the key exposure down by one stop", "what drives sizex on box1", "how do I scatter rocks?"])
+def test_an_order_or_a_line_the_reader_knows_is_not_sorted(sorted_by, line):
+    sorted_by._send(line)
+    assert sorted_by.lines == []
+
+
+def test_it_is_off_until_it_is_switched_on(sorted_by, monkeypatch):
+    monkeypatch.delenv("SYNAPSE_DIVE_PICK")
+    sorted_by._send(LINE)
+    assert sorted_by.lines == [] and sorted_by.said.count(TO_MODEL) == 1
+
+
+def test_stop_and_a_second_line_while_it_is_sorted(sorted_by, monkeypatch):
+    later = []
+    sorted_by._spatial_launch = later.append
+    sorted_by.picks.append({"question": "reach", "node": "CTRL", "what": "gain"})
+    sorted_by._send(LINE)
+    assert sorted_by._send("make box1 bigger") is False and dive_ask.STILL in sorted_by.said
+    assert sorted_by._send("stop") is True
+    later[0]()
+    assert not cards(sorted_by) and TO_MODEL not in sorted_by.said and not sorted_by._dive_running
+
+
+def test_another_scene_opened_meanwhile_sends_the_line_to_the_chat(sorted_by, monkeypatch):
+    later = []
+    sorted_by._spatial_launch = later.append
+    sorted_by.picks.append({"question": "reach", "node": "CTRL", "what": "gain"})
+    sorted_by._send(LINE)
+    monkeypatch.setattr(prompt_drive, "_hip", lambda: "/shots/b.hip")
+    later[0]()
+    assert not cards(sorted_by) and sorted_by.said.count(TO_MODEL) == 1
+
+
+def test_a_pick_that_would_cook_asks_first(sorted_by):
+    with sorted_by.scene.building():
+        sorted_by.scene.hou.node("/obj/geo1/color1").parm("colorr").set(.5)
+    sorted_by.picks.append({"question": "trace", "node": "OUT", "what": "Cd"})
+    before = list(sorted_by.scene.cooks)
+    sorted_by._send("Cd at OUT, any idea whose business that is")
+    assert sorted_by.scene.cooks == before

@@ -75,6 +75,7 @@ class View:
     sections: Tuple[Section, ...] = ()
     foot: str = ""
     named: Tuple[str, ...] = field(default=())
+    read_as: str = ""                       # the question as it was understood, when it wasn't asked in set words
 
 
 # -- small words ------------------------------------------------------------------------
@@ -555,7 +556,7 @@ def _value_text(row: Row) -> str:
 
 def text(view: View) -> str:
     """The card as plain text, with every path whole."""
-    out = [view.headline]
+    out = [view.read_as, view.headline] if view.read_as else [view.headline]
     if view.more:
         out.append(view.more)
     if view.kind == "model":

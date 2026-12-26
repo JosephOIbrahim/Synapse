@@ -4416,6 +4416,10 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import recipe_action
             self._chat.append_system_message(recipe_action.WAIT)
             return False
+        if getattr(self, "_dive_asking", False):
+            from synapse.panel import dive_ask
+            self._chat.append_system_message(dive_ask.STILL)
+            return False
         if _ACTIVE_PANEL_WORKERS:
             self._chat.append_system_message(self._busy_message())
             return False
@@ -4450,6 +4454,12 @@ class SynapsePanel(QtWidgets.QWidget):
         handled = None if to_model else prompt_drive.take(self, text)
         if handled is not None:
             return handled
+        # A question about the scene that the reader couldn't place: the local model may sort it
+        # first (panel/dive_ask, off unless SYNAPSE_DIVE_PICK=1). It sends the line on when it can't.
+        if not to_model:
+            from synapse.panel import dive_ask
+            if dive_ask.start(self, text):
+                return True
         if ClaudeWorker is None:
             self._chat.append_system_message("The chat worker is unavailable in this build.")
             return False
@@ -4515,7 +4525,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._pending_context = []
                 self._sync_attachment_button()
             try:
-                self._chat.append_user_message(display)
+                if getattr(self, "_line_shown", None) != display:   # dive_ask showed it while it was sorted
+                    self._chat.append_user_message(display)
             except Exception:
                 pass
             self._messages.append({"role": "user", "content": text})

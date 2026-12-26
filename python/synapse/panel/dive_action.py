@@ -13,7 +13,7 @@ import logging
 from dataclasses import replace
 
 from synapse.panel import dive_words as W
-from synapse.prompts import dive
+from synapse.prompts import dive, dive_pick
 from synapse.prompts.actions import ACTIONS
 from synapse.prompts.conversation import Question, bare_answer
 from synapse.server import dive_read
@@ -54,7 +54,8 @@ def may_read_stage(panel, line, hou) -> bool:
     nobody said yes to, so the stage is read only when Houdini already holds it."""
     waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
     ours = waiting is not None and waiting.action in dive.ACTIONS
-    if not ours and not dive.might(line) and not dive.SLASH.fullmatch(line or "") and not _A_QUESTION.match(line or ""):
+    if not ours and not dive.might(line) and not dive.SLASH.fullmatch(line or "") and not _A_QUESTION.match(line or "") and not (
+            dive_pick.enabled() and dive_pick.worth(line or "")):
         return True
     try:
         from synapse.dive import walk
@@ -385,6 +386,8 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
                                          "nodes": tuple(reply.would_cook)}, line=line))
         return
     view = W.story(reply.kind, reply.answer, reply.stage, reply.setting_of)
+    if dive.form(line) is None and not dive.SLASH.fullmatch(line or ""):    # read from free words: say what was understood
+        view = replace(view, read_as=dive_pick.words(action, values))
     if reply.note:
         # "Nothing was changed" beside an asterisk in the title bar would read as a lie.
         foot = view.foot.replace(W.UNTOUCHED, "the scene was marked as unsaved") if MARKED in reply.note or MARKED_COOK in reply.note else view.foot

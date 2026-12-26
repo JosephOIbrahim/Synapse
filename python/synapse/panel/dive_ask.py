@@ -1,0 +1,153 @@
+"""The local model sorts a question the reader couldn't place. ``SYNAPSE_DIVE_PICK=1`` switches it on.
+
+One small call to the model server on this machine, off the Qt thread, for a line that reads like a
+question about the scene (``prompts.dive_pick``). A usable pick is answered from the scene like any
+other question, and its card opens with the question as it was understood. Everything else goes on
+to the chat as if this file weren't there: switched off, no local model, no answer in ``WAIT``
+seconds, or a pick the line or the scene doesn't bear out. Nothing is edited here, and a cook asks first.
+"""
+from __future__ import annotations
+
+import http.client
+import json
+import logging
+import time
+from urllib.parse import urlsplit
+
+from synapse.prompts import dive_pick
+
+logger = logging.getLogger(__name__)
+
+#: The longest an artist waits for this before the line goes to the chat.
+WAIT = 2.5
+#: So many failures in a row, and the panel stops trying until it is opened again.
+_GIVE_UP = 2
+STILL = "Still reading your last question. Wait a moment, or type stop."
+
+
+def _body(model: str, line: str) -> dict:
+    system, user, schema = dive_pick.request(line)
+    return {"model": model, "stream": False, "temperature": 0, "max_tokens": 90,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "pick", "strict": True, "schema": schema}},
+            "chat_template_kwargs": {"enable_thinking": False}}     # llama.cpp: no thinking aloud before the answer
+
+
+def ask(endpoint: str, model: str, line: str, key: str = "", wait: float = WAIT) -> dict:
+    """The model's answer. Raises when there is none in time. Only for a server on this machine."""
+    from synapse.panel.connections import is_loopback
+    if not is_loopback(endpoint):
+        raise ValueError("only a model on this machine is asked")
+    at = urlsplit(endpoint)
+    path = at.path.rstrip("/")
+    path = path if path.endswith("/chat/completions") else (path or "/v1") + "/chat/completions"
+    headers = {"Content-Type": "application/json"}
+    if key and key != "not-needed":
+        headers["Authorization"] = "Bearer " + key
+    conn, end = http.client.HTTPConnection(at.netloc, timeout=wait), time.monotonic() + wait
+    try:
+        conn.request("POST", path, json.dumps(_body(model, line)).encode("utf-8"), headers)
+        conn.sock.settimeout(max(end - time.monotonic(), 0.05))
+        got = conn.getresponse()
+        if got.status != 200:
+            raise ValueError("the model server answered with HTTP %d" % got.status)
+        said = json.loads(got.read(200_000))["choices"][0]["message"]["content"] or ""
+        if time.monotonic() > end + 0.25:
+            raise TimeoutError("answered after the limit")
+        return json.loads(said[said.index("{"):said.rindex("}") + 1])
+    finally:
+        conn.close()                                # a server that is still at it stops for the chat
+
+
+def _local(panel):
+    """``(endpoint, model, key)`` of the chosen model when it is known to run on this machine, else None."""
+    from synapse import model_access as access
+    from synapse.panel.connections import is_loopback
+    connection = None
+    try:
+        connection = panel._check_local_at_send(panel._prepare_connection())
+        spec, facts, key = connection.spec, connection.facts, connection.provider.resolve_key()
+        if facts.location != "Local" or not is_loopback(spec.endpoint):
+            return None
+        access.require_access(spec, key=key, facts=facts, scope=access.capture_scope())
+        return spec.endpoint, spec.model, key or ""
+    except Exception:  # noqa: BLE001 -- the chat says what is wrong with the model
+        logger.debug("no local model to sort a question", exc_info=True)
+        return None
+    finally:
+        if connection is not None:
+            connection.release()
+
+
+def start(panel, line: str) -> bool:
+    """True: the line is being sorted, and is answered or sent to the chat from here."""
+    if not dive_pick.enabled() or getattr(panel, "_dive_pick_failed", 0) >= _GIVE_UP or not dive_pick.worth(line):
+        return False
+    from synapse.panel import dive_action, prompt_drive
+    if (not prompt_drive.enabled() or getattr(panel, "_pending_context", None) or prompt_drive.talk(panel).waiting is not None
+            or prompt_drive._hou() is None or dive_action._busy(panel)):
+        return False
+    world = prompt_drive._world(panel, line)
+    server = _local(panel) if dive_pick.has_subject(line, world) else None
+    if server is None:
+        return False
+    launch, on_main = dive_action._seams(panel)
+    hip = prompt_drive._hip()
+    prompt_drive._heard(panel, line)
+    panel._line_shown = line
+    panel._dive_running, panel._dive_stop, panel._dive_asking = True, False, True
+
+    def work():
+        answer, began = None, time.monotonic()
+        try:
+            answer = ask(server[0], server[1], line, server[2])
+        except Exception as exc:  # noqa: BLE001 -- the chat takes the line
+            logger.info("a question was not sorted: %s: %s", type(exc).__name__, exc)
+        took = time.monotonic() - began
+        try:
+            on_main(lambda: _done(panel, line, world, hip, answer, took))
+        except Exception:  # noqa: BLE001 -- the Qt thread never got it
+            panel._dive_running = panel._dive_asking = False
+            logger.exception("a sorted question could not be shown")
+    try:
+        launch(work)
+    except Exception:
+        panel._dive_running = panel._dive_asking = False
+        panel._line_shown = None
+        raise
+    return True
+
+
+def _done(panel, line, world, hip, answer, took) -> None:
+    """On the Qt thread: the scene's answer, or the chat."""
+    from synapse.panel import dive_action, prompt_drive
+    from synapse.prompts.conversation import Question
+    panel._dive_running = panel._dive_asking = False
+    panel._dive_pick_took = took
+    panel._dive_pick_failed = 0 if answer is not None else getattr(panel, "_dive_pick_failed", 0) + 1
+    try:
+        if getattr(panel, "_dive_stop", False):
+            prompt_drive.say(panel, dive_action.STOPPED)
+            return
+        found = dive_pick.reading(answer, line, world) if prompt_drive._hip() == hip else None
+        logger.info("a question was sorted in %.2f s: %s", took, found.action if found else "for the chat")
+        if found is None:
+            if not panel._send(line, to_model=True):
+                _give_back(panel, line)
+        elif found.asks:
+            dive_action.show(panel, Question(found.action, dict(found.values), found.asks, found.options, found.left, line))
+        else:
+            panel._hide_turn_receipt()
+            dive_action.run(panel, found.action, dict(found.values), line)
+    finally:
+        panel._line_shown = None
+
+
+def _give_back(panel, line: str) -> None:
+    """The chat couldn't take it, and the prompt was cleared: put the draft back unless something new is there."""
+    box = getattr(panel, "_input", None)
+    if box is not None and not box.toPlainText().strip():
+        box.setPlainText(line)
+
+
+__all__ = ["STILL", "WAIT", "ask", "start"]

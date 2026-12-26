@@ -442,6 +442,9 @@ class DiveCard(QtWidgets.QWidget):
         s = scale
         self._lay = lay = QtWidgets.QVBoxLayout(self)
         air.flush(lay)
+        if view.read_as:
+            lay.addWidget(_text(view.read_as, 12, s, t.TEXT_SECONDARY))
+            lay.addSpacing(t.scaled(6, s))
         title = _text(self._headline(), 17, s, t.TEXT_BRIGHT, 600, rich=True)
         title.setAccessibleName(view.headline)
         lay.addWidget(title)
