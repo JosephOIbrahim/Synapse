@@ -140,3 +140,13 @@ def test_our_files_are_found_after_their_times_change(smart):
     cache.parms["version"].value = 2
     said = _said(hou)
     assert "a cache SYNAPSE wrote for it (version 1, 10 files)" in said
+
+
+# -- the line under a finished cache -------------------------------------------------------------
+
+def test_a_finished_cache_whose_range_was_moved_is_not_offered_for_playback(smart):
+    hou, cache, _up = smart
+    _cache(hou, Path(hou.folder, "geo", "shot.fall_cache", "v1"), "shot.fall_cache_v1")
+    cache.tuples["f"].values = [100.0, 104.0, 1.0]
+    said = C.status(PATH, hou_module=hou)["says"]
+    assert "Load from Disk" not in said and "asks for frames 100 to 104" in said
