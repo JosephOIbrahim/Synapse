@@ -21,7 +21,7 @@ _PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53)
 MAX_SLIDERS = len(_PRIMES)
 
 #: sliders -> (fit, choose, sealed). More than three sliders is allowed but expect a refusal.
-COUNTS = {1: (17, 8, 32), 2: (49, 16, 48), 3: (89, 24, 64),
+COUNTS = {1: (21, 12, 64), 2: (49, 16, 64), 3: (89, 24, 96),
           4: (161, 40, 96), 5: (241, 56, 128), 6: (321, 64, 128)}
 
 

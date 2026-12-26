@@ -31,6 +31,7 @@ from . import sampling
 DEFAULT_LIMIT = 0.005          # worst point, as a share of the rest shape's bounding box diagonal
 MAX_MODES = 128
 VETO = 2.0                     # a choose setting this far over the limit refuses on its own
+SURPRISE = 2.0                 # so does one setting its neighbours can't predict, by this much
 NEXT_TO_MOTION = 0.10          # the error must be small next to how far the sliders move things
 BEATS_NEAREST = 0.5            # and well under just reusing the nearest measured setting
 _BLOCK = 4_000_000             # numbers held at once while reading rows
@@ -255,6 +256,46 @@ def _candidates(z: np.ndarray):
                 yield "inverse", width / spread, smooth, degree
 
 
+def left_out(model: Model, strengths: np.ndarray) -> np.ndarray:
+    """(settings, modes): how far off each setting the model was built from would be if the
+    model had been built without it. Exact for this kind of fit, without refitting."""
+    z = model.centres.astype(np.float64)
+    n = len(z)
+    tail = _terms(z, model.powers)
+    m = tail.shape[1]
+    if model.kind == "poly":
+        inner = np.linalg.pinv(tail)
+        keep = 1.0 - np.einsum("ij,ji->i", tail, inner)
+        return (strengths - tail @ (inner @ strengths)) / np.maximum(keep, 1e-9)[:, None]
+    r2 = ((z[:, None] - z[None]) ** 2).sum(-1)
+    system = np.zeros((n + m, n + m))
+    system[:n, :n] = (_kernel(model.kind, r2, np.float64(model.gamma))
+                      + model.smooth * np.eye(n))
+    system[:n, n:], system[n:, :n] = tail, tail.T
+    inverse = np.linalg.pinv(system)
+    weights = inverse[:n, :n] @ strengths
+    diagonal = np.diag(inverse)[:n]
+    safe = np.where(np.abs(diagonal) > 1e-12, diagonal, np.inf)
+    return weights / safe[:, None]
+
+
+def surprise(model: Model, strengths: np.ndarray) -> float:
+    """The worst point distance when a setting inside the ranges is left out. Settings at
+    the end of a slider are skipped: leaving one out asks the model to guess past its data.
+
+    A branch that changes in one narrow place shows up here even when the model can repeat
+    every setting it was given."""
+    inside = (np.abs(model.centres) < 0.999).all(1)
+    if not inside.any():
+        return 0.0
+    miss = left_out(model, strengths)[inside].astype(np.float32)
+    worst = 0.0
+    for a in range(0, model.basis.shape[1], 300_000):
+        moved = (miss @ model.basis[:, a:a + 300_000]).reshape(len(miss), -1, 3)
+        worst = max(worst, float(np.sqrt((moved * moved).sum(2)).max()))
+    return worst
+
+
 def _z(x, lo, hi) -> np.ndarray:
     return 2.0 * (x - lo) / (hi - lo) - 1.0
 
@@ -295,6 +336,7 @@ class Verdict:
     worst_at: Dict[str, float] = field(default_factory=dict)
     worst_point: int = -1
     fitted_worst: float = float("nan")     # on settings used to build it
+    surprise: float = float("nan")         # see surprise(): one setting left out
     nearest_worst: float = float("nan")    # reusing the nearest measured setting instead
     missable: float = 1.0                  # see sampling.missable_fraction
     kind: str = ""
@@ -384,6 +426,8 @@ def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
     mean, basis, strengths = pca(train)
     final = _fit_model(names, lo, hi, x_train, mean, basis, strengths, how)
 
+    jumpy = surprise(final, strengths)
+
     x_sealed = scale(plan.sealed)
     y_sealed = cook("sealed", x_sealed)        # first and only look
     counts["sealed"] = len(x_sealed)
@@ -407,6 +451,9 @@ def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
     if not choose_worst <= VETO * limit:
         reasons.append(f"While it was being set up it missed one setting by {choose_worst:.3g} "
                        f"units. That often means a sudden jump somewhere in the range.")
+    if not jumpy <= SURPRISE * limit:
+        reasons.append(f"One measured setting can't be told from its neighbours (off by "
+                       f"{jumpy:.3g} units without it). Something changes in a narrow place.")
     if not worst <= NEXT_TO_MOTION * moved:
         reasons.append(f"The error ({worst:.3g}) is large next to how far the sliders move "
                        f"anything ({moved:.3g}).")
@@ -416,6 +463,6 @@ def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
         not reasons, reasons, limit, diagonal, moved, counts, worst=worst,
         typical=float(np.median(got["mean"])),
         worst_at={n: float(v) for n, v in zip(names, x_sealed[at])},
-        worst_point=int(got["point"][at]), fitted_worst=fitted, nearest_worst=nearest,
+        worst_point=int(got["point"][at]), fitted_worst=fitted, surprise=jumpy, nearest_worst=nearest,
         missable=sampling.missable_fraction(total), kind=final.kind, modes=final.modes)
     return verdict, (final if verdict.accept else None)
