@@ -168,8 +168,9 @@ class Scene:
     def set_python(self, node, run):
         """The cook of a node. SOP: run(geo, cook). LOP: run(author, cook)."""
         node.__dict__["_python"] = run
-        if node.parm("python") is not None:             # the code that a Python LOP shows is the code that runs
-            node.parm("python")._state.value = textwrap.dedent(inspect.getsource(run))
+        code = node.parm("python")
+        if code is not None and code.isAtDefault():     # the code that a Python LOP shows is the code that runs
+            code._state.value = textwrap.dedent(inspect.getsource(run))
         self._changed(node, f"cook of {node.path()}", record=False)
 
     def add_take(self, name, parent=None, parms=(), current=False):
