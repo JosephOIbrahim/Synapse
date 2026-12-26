@@ -404,14 +404,15 @@ class _GrowingInput(QtWidgets.QTextEdit):
         bottom_inset = t.scaled(t.SPACE_SM, scale)
         gap = t.scaled(t.SPACE_XS, scale)
         accessory = self._attach_widget
-        if accessory is not None and accessory.property("pending_count"):
-            count = accessory.property("pending_count")
-            accessory.setText("Attach (%s)" % count)
-            available = self.width() - bs.width() - gap - 2 * t.SPACE_XS
-            if accessory.sizeHint().width() > available:
-                accessory.setText(str(count))
-        height = max(bs.height(), accessory.sizeHint().height() if accessory else 0)
         stop = getattr(self, "_stop_widget", None)
+        width = max(bs.width(), stop.sizeHint().width() if stop is not None else 0)
+        if accessory is not None:
+            # Attach gives up its word, never Send its room: the clip icon and any count stay.
+            count = accessory.property("pending_count")
+            accessory.setText("Attach (%s)" % count if count else "Attach")
+            if accessory.sizeHint().width() > self.width() - width - gap - 2 * t.SPACE_XS:
+                accessory.setText(str(count) if count else "")
+        height = max(bs.height(), accessory.sizeHint().height() if accessory else 0)
         stop_height = stop.sizeHint().height() if stop is not None and not stop.isHidden() else 0
         band = height + (stop_height + gap if stop_height else 0)
         # Qt already excludes the styled field's bottom inset. Reserve only
@@ -420,7 +421,6 @@ class _GrowingInput(QtWidgets.QTextEdit):
         if self.viewportMargins().bottom() != margin:
             self.setViewportMargins(0, 0, 0, margin)
             self._autosize()
-        width = max(bs.width(), stop.sizeHint().width() if stop is not None else 0)
         accessory_width = accessory.sizeHint().width() if accessory else 0
         # Keep the preview's inset at host scale, reducing only empty side
         # space when enlarged text meets a very narrow dock.
@@ -2394,7 +2394,9 @@ class SynapsePanel(QtWidgets.QWidget):
             for widget in (self._header_status, self._connect_btn, self._doctor_btn, self._overflow_btn):
                 bot.removeWidget(widget)
             bot.addWidget(self._header_status, 0, 0, 1, 6 if status_compact else 1)
-            bot.addWidget(self._connect_btn, state_row, 0 if status_compact else 2)
+            # Alone at the left, Connect also uses the empty cells beside it.
+            bot.addWidget(self._connect_btn, state_row, 0 if status_compact else 2, 1, 4 if status_compact else 1,
+                          Qt.AlignmentFlag.AlignLeft if status_compact else Qt.AlignmentFlag(0))
             bot.addWidget(self._doctor_btn, state_row, 4)
             bot.addWidget(self._overflow_btn, state_row, 5)
         self._doctor_btn.setVisible(not status_compact)
@@ -2402,6 +2404,10 @@ class SynapsePanel(QtWidgets.QWidget):
         if hasattr(self, "_khint"):
             self._composer_hints.fit_width(available)
             self._connection_row.fit_width(available)
+            # Enlarged text can need more than the token's 280: one footer column, whole.
+            least = max(t.PANEL_MIN_WIDTH, self._connection_row.least_width() + 2 * rhythm.edge_inset(0, self._chrome_scale))
+            if self.minimumWidth() != least:
+                self.setMinimumWidth(least)
 
     def _refresh_sight(self):
         """The Sight button shows the saved switch, however it was changed."""

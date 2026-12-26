@@ -217,6 +217,10 @@ class FooterViewport(QtWidgets.QScrollArea):
         natural = self.grid.heightForWidth(width)
         return min(natural, self._cap) if self._cap is not None else natural
 
+    def least_width(self):
+        """One column with every label whole, beside the scroll bar a short dock brings."""
+        return self.grid._cell_width() + self.verticalScrollBar().sizeHint().width()
+
     def cap_height(self, height):
         self._cap = None if height is None else max(self.grid._height, int(height))
         self.fit_width(self.width())
