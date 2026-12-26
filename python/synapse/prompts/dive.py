@@ -64,6 +64,11 @@ _NOT_NAMES = frozenset("""a an the my our your his her their its this that these
     there here too either""".split())
 
 
+def is_said(words: str) -> bool:
+    """Whether these words are one of the names the artist says for a value, as "point color"."""
+    return words.removeprefix("the ") in _WORDS or words.removeprefix("the ") in _KNOWN
+
+
 def _node(tag: str = "at") -> str:
     return (r"(?:(?P<%s_this>%s)|(?P<%s_the>the )?(?:node |null |light |prim )?(?P<%s>%s|(?!(?:this|it|that|here|my|the)\b)%s)"
             r"(?: node| null| light| sop| lop| prim)?)" % (tag, _THIS, tag, tag, _PATH, _NAME))

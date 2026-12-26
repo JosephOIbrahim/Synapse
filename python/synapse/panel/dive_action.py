@@ -184,17 +184,31 @@ def answered(panel, line: str) -> "bool | None":
     return run(panel, q.action, got, q.line or line)
 
 
+#: What people type to a person, not to a list. None of these is taken for an attribute's name.
+_CHAT = frozenset("""ok okay yes yeah yep yup no nope nah cool great nice perfect awesome good fine sure wait hold hmm hm um uh
+    what why how who where when which huh stop cancel quit exit back never nevermind nvm forget thanks thank thx ty cheers please pls
+    continue go done next again hi hello hey yo bye help maybe later sorry oops nothing none something anything this it that these
+    those here there them lol wow right alright exactly correct wrong bad sweet neat super excellent brilliant fantastic lovely
+    interesting really seriously actually anyway so then well not now never mind on idea hang""".split())
+#: A line of several words is an attribute only when one of these says so.
+_SAYS_ATTRIBUTE = frozenset("point prim primitive vertex detail group attribute attrib primvar".split())
+
+
 def _what_was_said(line: str, q: Question) -> "dict | None":
     """The setting out of the list, or the attribute to follow."""
     text = dive.plain(line)
-    # "yes" or "thanks" is no attribute. A capital N is: the normals.
-    if (bare_answer(text) or text.lower() in ("thanks", "thank you", "help")) and text not in dive.ATTRIBUTES:
+    # "yes" or "never mind" is no attribute. A capital N is: the normals.
+    said, words = text.lower(), text.lower().split()
+    typed = [w.strip(" ,.!?") for w in line.lower().split()]
+    if (bare_answer(text) or all(w in _CHAT for w in typed)) and text not in dive.ATTRIBUTES:
         return None
     if q.options:
         near = [o for o in q.options if o.rpartition("/")[2].lower() == text.lower() or o.lower() == text.lower()]
         return {**q.values, "what": near[0]} if len(near) == 1 else None
-    found = dive.form("trace %s" % text) if len(text.split()) < 4 else None
-    if found is None and dive.re.fullmatch(r"@?[A-Za-z_]\w*", text) and text.lower() not in ("no", "nope", "cancel", "stop", "nothing"):
+    found = dive.form("trace %s" % text) if len(words) < 4 else None
+    if len(words) > 1 and not (_SAYS_ATTRIBUTE & {words[0], words[-1]}) and not dive.is_said(said):
+        return None
+    if found is None and dive.re.fullmatch(r"@?[A-Za-z_]\w*", text):
         return {**q.values, "what": text.lstrip("@")}
     return {**q.values, "what": found.what} if found else None
 
