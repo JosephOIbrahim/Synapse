@@ -35,11 +35,11 @@ def _join(lists):
 class Author:
     """One node's own edits: ``stage`` composes everything, edits land in ``layer``."""
 
-    def __init__(self, cook, base):
+    def __init__(self, cook, base, accumulate=True):
         _, Sdf, Usd = _pxr()[:3]
         self.cook, self.node, self.base = cook, cook.node, list(base)
         self.layer = Sdf.Layer.CreateAnonymous(f"{cook.node._name}.usda")
-        if cook.scene.world.active_layer_accumulates and self.base:
+        if accumulate and cook.scene.world.active_layer_accumulates and self.base:
             self.layer.TransferContent(self.base[-1])
             self.base = self.base[:-1]
         self.stage = compose(self.base + [self.layer])
@@ -283,7 +283,7 @@ def cook(node):
     base = layers(0)
     if base_type in ("null", "output"):
         return list(base)
-    author = Author(c, base)
+    author = Author(c, base, accumulate=base_type != "sublayer")
     if node._python is not None:
         node._python(author, c)
     elif base_type in AUTHORS:

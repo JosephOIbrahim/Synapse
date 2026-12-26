@@ -422,17 +422,21 @@ class Scene:
         layers = self._pull(node)
         if layers is None:
             return self._failed()
-        if not self.world.stage_rewinds:
-            return lops.compose(layers)
+        # Houdini keeps the stage it hands out. Rewinding: one per network, so asking another
+        # node changes the one already in hand. Not rewinding: one per node.
         network = node
-        while network._parent is not None and network._parent._category == "Lop":
+        if self.world.stage_rewinds:
+            while network._parent is not None and network._parent._category == "Lop":
+                network = network._parent
             network = network._parent
-        network = network._parent
-        stage = self._net_stages.get(id(network))
+        key = (id(network), self.frame)
+        stage = self._net_stages.get(key)
         if stage is None:
-            stage = self._net_stages[id(network)] = lops.compose(layers)
+            stage = self._net_stages[key] = lops.compose(layers)
         else:
-            stage.GetRootLayer().subLayerPaths = [l.identifier for l in reversed(layers)]
+            wanted = [layer.identifier for layer in reversed(layers)]
+            if list(stage.GetRootLayer().subLayerPaths) != wanted:
+                stage.GetRootLayer().subLayerPaths = wanted
         return stage
 
     def _at_frame(self, frame, call):

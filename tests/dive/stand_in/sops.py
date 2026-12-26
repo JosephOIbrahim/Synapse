@@ -165,7 +165,7 @@ def _promote(c):
             one = method(data.values, axis=0) if len(data.values) else np.zeros(data.size)
             values = np.tile(one, (count, 1))
         values = values.astype(data.values.dtype)
-    if c.parm("deletein"):
+    if c.parm("deletein") and not (source == POINT and name == "P"):
         geo.remove(source, name)
     geo.set(target, new_name, values, data.kind)
     return geo
@@ -271,7 +271,7 @@ def _sort(c):
         order = np.random.default_rng(c.parm("pointseed")).permutation(geo.npoints)
     elif kind == "shif":
         order = np.roll(order, c.parm("pointoffset"))
-    if c.parm("ptreverse"):
+    if c.parm("pointreverse"):
         order = order[::-1]
     return geo.rebuild(order, list(range(geo.nprims)))
 
