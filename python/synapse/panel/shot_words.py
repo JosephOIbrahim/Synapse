@@ -31,7 +31,7 @@ _SAYS = {
     R.BROKEN: (lambda l: "its material %s leads nowhere or shades nothing" % l.target if l.target else "its material path leads nowhere",
                lambda l: "its material %smay be broken" % (l.target + " " if l.target else ""), "objects have a broken material"),
     R.CLIPPED: (lambda l: _clip(l, "cut"), lambda l: _clip(l, "may be cut"), "objects are cut by the camera's clipping"),
-    R.SEES_NOTHING: (lambda l: "the camera sees no object", None, "cameras see no object"),
+    R.SEES_NOTHING: (lambda l: "the camera sees no object", lambda l: "the camera may see no object", "cameras see no object"),
     R.LIGHT_MISSES: (lambda l: "every object is behind this light", lambda l: "every object may be behind this light",
                      "lights have every object behind them"),
     R.FILE: (lambda l: "can't find %s" % _file(l), lambda l: "may not find %s" % _file(l), "file paths lead to a file that isn't found here"),
@@ -45,7 +45,7 @@ _SAYS = {
     R.PROXY: (lambda l: "has only a proxy shape, which doesn't render", None, "objects have only a proxy shape"),
 }
 #: With these the words are about the whole shot when there is no path.
-_UNSURE_FOLD = {R.BROKEN: "objects may have a broken material", R.CLIPPED: "objects may be cut by the camera's clipping",
+_UNSURE_FOLD = {R.SEES_NOTHING: "cameras may see no object", R.BROKEN: "objects may have a broken material", R.CLIPPED: "objects may be cut by the camera's clipping",
                 R.LIGHT_MISSES: "lights may have every object behind them", R.FILE: "file paths may lead to a file that isn't found here"}
 
 

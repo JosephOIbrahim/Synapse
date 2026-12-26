@@ -88,10 +88,28 @@ _INLINE_CODE_RE = re.compile(r"`([^`]+)`")
 # Houdini node-network roots + the USD prim roots the comp surfaces as artifacts
 # (/materials/AMD/Dark_Glass, /Render/Products/...). Curated, not a catch-all,
 # so prose slashes don't accidentally become chips.
+# Node names may hold "." and "-" too, so the pattern takes the whole run and
+# _split_node_path decides what of it is a path. In the middle of a longer path
+# ($HIP/geo/a.bgeo) there is no node.
 _NODE_PATH_RE = re.compile(
-    r"(/(?:obj|out|stage|shop|mat|ch|tasks|vex|"
-    r"materials|Render|World|cameras|lights|geo)/[\w/]+)"
+    r"((?<![\w./\-])/(?:obj|out|stage|shop|mat|ch|tasks|vex|"
+    r"materials|Render|World|cameras|lights|geo)/[\w/.\-]+)"
 )
+
+
+def _split_node_path(run, after=""):
+    """``(path, rest)`` of what the pattern caught, with ``after`` the text behind it.
+
+    No path when it can't be told where the name ends: a link then would lead to another node.
+    """
+    path = run.rstrip(".")                          # the end of a sentence
+    if re.match(r":\w", after):
+        head, _, last = path.rpartition("/")        # a USD setting, as x.inputs:base_color
+        name = last.partition(".")[0]
+        return ("%s/%s" % (head, name), run[len(head) + 1 + len(name):]) if name != last else ("", run)
+    if path.endswith("-") or "--" in path or ".." in path or after[:1] in tuple("[{<@#"):
+        return "", run
+    return path, run[len(path):]
 _LIST_ITEM_RE = re.compile(r"^[\-\*]\s+(.+)$", re.MULTILINE)
 
 
@@ -215,13 +233,12 @@ def _format_inline_code(match, font_scale=1.0):
     )
 
 
-def _format_node_path(match, font_scale=1.0, signed=None):
+def _format_node_path(path, font_scale=1.0, signed=None):
     """Render a Houdini node path as a clickable **artifact chip** — a node
     mark + the mono path, a thing rather than a sentence fragment. The
     ``node:`` href keeps click-to-locate (ChatDisplay.node_clicked) intact.
     ``signed`` (v9 comp) appends a quiet ``· signed <model>`` authorship
     suffix inside the chip — display-only, once per message."""
-    path = match.group(1)
     sz = _scale(_SMALL_PX, font_scale)
     note = ""
     if signed:
@@ -320,7 +337,10 @@ def _inline_markdown(text, font_scale):
             out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(label))
                        if safe else html.escape(value))
         else:
-            out.append(_format_node_path(_NODE_PATH_RE.fullmatch(value), font_scale))
+            path, rest = _split_node_path(value, text[match.end():])
+            if path:
+                out.append(_format_node_path(path, font_scale))
+            out.append(prose(rest))
         pos = match.end()
     out.append(prose(text[pos:]))
     return "".join(out)

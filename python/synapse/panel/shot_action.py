@@ -221,7 +221,7 @@ def _read(panel, hou, action, values, cook):
 
 def _exists(reply) -> bool:
     """A mark of that name is there, and nothing was written over it."""
-    return not reply.finished and bool(reply.more.get("exists") or "already" in reply.why.lower())
+    return not reply.finished and bool(reply.more.get("exists"))
 
 
 def _finish(panel, action, values, line, reply, note, cook, messages) -> None:

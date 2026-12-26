@@ -209,7 +209,7 @@ def test_a_mark_takes_the_scene_version_when_none_is_given(panel, reading):
 
 
 def test_an_existing_mark_is_replaced_only_after_a_yes(panel, reading):
-    reading.replies["mark"] = [R.Marked("v012", why="A mark called v012 is already there."),
+    reading.replies["mark"] = [R.Marked("v012", why="A mark called v012 is already there.", more={"exists": True}),
                                R.Marked("v012", "f", 1.0, KARMA, True, True)]
     panel._send("mark this look as v012")
     assert "Replace it?" in panel.asked[-1] and len(reading.calls) == 1
