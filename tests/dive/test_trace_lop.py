@@ -241,4 +241,22 @@ def test_code_that_may_have_written_it_again_is_mentioned(worlds):
     def quiet(a, _c):
         a.touch(a.stage.GetPrimAtPath("/lights/key"))
     a = ask(s, end(s, author(s, "code", at, run=quiet)), "/lights/key exposure")
-    assert told(a) == [("key", "created")] and "/stage/code also edits" in " ".join(a.notes)
+    # Only where nodes share a layer can the second writing leave no mark.
+    assert told(a) == [("key", "created")]
+    assert ("/stage/code also edits" in " ".join(a.notes)) == s.world.active_layer_accumulates
+    assert (a.state == facts.PROVEN) == (not s.world.active_layer_accumulates)
+
+
+def test_a_weaker_opinion_with_the_same_number_is_not_the_one_to_change(worlds):
+    s = worlds
+
+    def weak(a, _c):
+        from pxr import Sdf
+        layer = Sdf.Layer.CreateAnonymous("weak.usda")
+        layer.ImportFromString('#usda 1.0\nover "lights"\n{\n over "key"\n {\n'
+                               '  float inputs:exposure = 3\n }\n}\n')
+        a.base.insert(0, layer)
+    late = author(s, "late", light(s, "key", **{EXP: 3.0}), run=weak)
+    a = ask(s, end(s, late), "/lights/key exposure")
+    assert setter(a) != "late"
+    assert (a.state == facts.PROVEN) == (not s.world.active_layer_accumulates)

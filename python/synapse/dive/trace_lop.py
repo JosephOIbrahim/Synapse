@@ -55,6 +55,7 @@ class Opinion:
     text: str
     file: str = ""                      # the file on disk it stands in, "" when made in the scene
     path: str = ""                      # with the variant it sits in, as "/chair{look=red}.x"
+    layer: str = field(default="", compare=False)       # which layer it stands in
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,8 @@ def _opinions(prop: Any, time: Any) -> Tuple[Opinion, ...]:
                 key, text, _ = _key(spec.default)
             else:
                 continue
-        found.append(Opinion(key, text, _file_of(spec.layer), str(spec.path)))
+        found.append(Opinion(key, text, _file_of(spec.layer), str(spec.path),
+                             spec.layer.identifier))
     return tuple(found)
 
 
@@ -434,7 +436,8 @@ class LopTrace:
         if not above.read:
             return self._stop(trail, node, here, f"input {feed.index + 1} couldn't be read: {above.why}", via)
         if above.mark == here.mark:
-            self._silent(node, here, above, ask, trail, via)
+            if not self._silent(node, here, above, ask, trail, via):
+                return None
             return feed.node, feed.output, WIRE
         brought = [f for f, s in outs if f.index and s.read and s.mark == here.mark and s.set]
         if len(brought) == 1 and not (above.there and above.set):
@@ -495,27 +498,48 @@ class LopTrace:
             return isinstance(here.key, tuple) and bool(here.key) and here.key[0] == "blocked"
         return top == here.key
 
-    def _silent(self, node, here, above, ask, trail, via) -> None:
-        """The value is the same before and after. The node may still have written it."""
+    def _silent(self, node, here, above, ask, trail, via) -> bool:
+        """The value is the same before and after. The node may still have written it. False when
+        that can't be told and the trace has to end here."""
         now, was = here.opinions, above.opinions
         setting = self._setting(node, here, ask)
-        on_top = len(now) > len(was) and now[1:] == was
-        rewrites = setting and not on_top and self._targets(node, ask)
-        if on_top or rewrites:
+        more = len(now) > len(was)
+        writes = bool(setting) and self._targets(node, ask)
+        on_top = False
+        if more and was and now[1:] == was:
+            # One more opinion with the same number. The numbers don't say whether it came in over
+            # the old one or under it; the layers they stand in do.
+            layers, before = [o.layer for o in now], [o.layer for o in was]
+            on_top = layers[1:] == before and layers[0] not in before
+            if not on_top and not writes and layers[0] != before[0]:
+                self._stop(trail, node, here, "it adds the same value once more, and whether that is over "
+                                              "the one that comes in or under it can't be told", via)
+                return False
+        if on_top or (writes and not (more and now[1:] != was)):
             self._add(trail, node, here, PASSED, "It writes the same value again, over the one that comes "
                       "in. This is the one to change.", via, setting=setting, front=True)
-            return
+            return True
         trail.passed += 1
-        if len(now) > len(was):
-            fresh = [o for o in now if o not in was]
-            if fresh:
-                trail.loses.append(Step(node.path(), walk.type_name(node), walk.label(node), CREATED,
-                                        "It adds this opinion, and a stronger one wins.", value=fresh[0].text,
-                                        setting="", locked=walk.locked(node)))
+        if more:
+            fresh = [o for o in now if o not in was] or [now[0]]
+            trail.loses.append(Step(node.path(), walk.type_name(node), walk.label(node), CREATED,
+                                    "It adds this opinion, and a stronger one wins.", value=fresh[0].text,
+                                    setting="", locked=walk.locked(node)))
         elif walk.type_name(node) in ("pythonscript", "attribwrangle") and ask.kind in (ATTR, MATERIAL) \
-                and self._targets(node, ask):
+                and self._targets(node, ask) and not self._elsewhere(node, now, was):
+            trail.whole = False
             self.notes.append(f"{node.path()} also edits {ask.prim} with code. If it writes the same value, "
                               "that can't be seen.")
+        return True
+
+    def _elsewhere(self, node, now, was) -> bool:
+        """Whether the opinion that wins stands in a layer this node doesn't edit, so that it can't
+        have written it. Nodes often share one layer, and then a second writing leaves no mark."""
+        if not now or [o.layer for o in now] != [o.layer for o in was]:
+            return not now
+        self.stage(node, 0)
+        layer = walk.ask(node, "activeLayer")
+        return layer is not None and layer.identifier != now[0].layer
 
     def _targets(self, node, ask) -> bool:
         """Whether the node says this prim is one it edits."""
@@ -571,7 +595,7 @@ class LopTrace:
         trail.loses += first.loses
         trail.passed += first.passed
         trail.whole = trail.whole and first.whole
-        trail.setter = first.setter
+        trail.setter = trail.setter or first.setter        # a node further down may have set it over
         return None
 
     # -- into the geometry -----------------------------------------------------------------------------------

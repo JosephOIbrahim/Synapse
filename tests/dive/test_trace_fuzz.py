@@ -17,6 +17,7 @@ class Net:
 
     def __init__(self, scene, rng):
         self.s, self.rng, self.n, self.history = scene, rng, 0, {}
+        self.either = set()        # nodes with more than one true account
         self.home = scene.geo()
 
     def name(self, stem):
@@ -108,7 +109,7 @@ class Net:
                            inclass="primitive", outclass="point", method="first")
 
         def run(geo, _c):
-            if geo.has("prim", "Cd"):
+            if geo.has("prim", "Cd") and len(geo.get("prim", "Cd")):
                 geo.set("point", "Cd", np.tile(geo.get("prim", "Cd")[0], (geo.npoints, 1)), "float")
                 geo.remove("prim", "Cd")
         self.s.set_python(node, run)
@@ -185,6 +186,51 @@ class Net:
     def asset(self, parent, at):
         return self.dive(parent, at, True)
 
+    def borrow(self, parent, at):
+        """A wrangle that takes Cd from its second input, point by point."""
+        other = self.paint_cd(parent, self.start(parent))
+
+        def run(geo, c):
+            rows = c.geo(1).get("point", "Cd")
+            geo.set("point", "Cd", rows[np.arange(geo.npoints) % len(rows)], "float")
+        node = self.s.wrangle(parent, self.name("borrow"), at, other, run=lambda geo, c: run(geo, c))
+        told, had = self.of(at), self.of(at).get(("point", "Cd"))
+        made, changed = self.of(other)[("point", "Cd")]
+        # Either is a true account: it changed what it had, or it brought the other one in.
+        told[("point", "Cd")] = (made | (had[0] if had else set()),
+                                 changed | ((had[1] | {node.path()}) if had else set()))
+        self.either.add(node.path())
+        return self.tell(node, told)
+
+    def paint_cd(self, parent, at):
+        seed = self.rng.randrange(1000)
+        node = self.s.wrangle(parent, self.name("paint"), at, run=lambda geo, _c: geo.set(
+            "point", "Cd", np.random.default_rng(seed).random((geo.npoints, 3)), "float"))
+        return self.wrote(node, at, ("point", "Cd"))
+
+    def cut_and_rename(self, parent, at):
+        """A script that renames Cd to mask and takes points away in the same go."""
+        def run(geo, _c):
+            if geo.has("point", "Cd"):
+                geo.set("point", "mask", geo.get("point", "Cd"), "float")
+                geo.remove("point", "Cd")
+            if geo.npoints > 4:
+                geo.__dict__.update(geo.rebuild(np.arange(2, geo.npoints)).__dict__)
+        node = self.s.wrangle(parent, self.name("both"), at, run=run)
+        told = self.of(at)
+        if ("point", "Cd") in told:
+            told[("point", "mask")] = told.pop(("point", "Cd"))
+        return self.tell(node, told)
+
+    def loop(self, parent, at):
+        """Everything inside is one step, and it is the end of the block that is named."""
+        begin = self.s.node(parent, "block_begin", self.name("begin"), at, method="piece")
+        body = self.paint_cd(parent, self.tell(begin, self.of(at)))
+        end = self.s.node(parent, "block_end", self.name("end"), body)
+        self.s.set(end, blockpath=f"../{begin.name()}")
+        self.s.set(begin, blockpath=f"../{end.name()}")
+        return self.wrote(end, at, ("point", "Cd"))
+
     def elsewhere(self, parent, at):
         if self.s.hou.node(parent.path()).type().name() != "geo":
             return self.liar(parent, at)
@@ -194,7 +240,8 @@ class Net:
     def chain(self, parent, at, length):
         for _ in range(length):
             kinds = [self.color, self.paint, self.flat, self.liar, self.delete, self.rename, self.sort,
-                     self.promote, self.move, self.cut, self.bypassed, self.side, self.merge, self.switch,
+                     self.promote, self.move, self.cut, self.bypassed, self.side, self.merge, self.switch, self.borrow, self.cut_and_rename,
+                     self.loop,
                      self.subnet, self.asset, self.elsewhere]
             if parent.path().count("/") > 4:
                 kinds = kinds[:-3]
@@ -202,15 +249,16 @@ class Net:
         return at
 
 
-def check(answer, truth, seed):
+def check(answer, truth, seed, loose=False):
     """Right names only; and complete when it says proven."""
     made, changed = truth
     named = {s.path for s in answer.steps if s.did == facts.CREATED}
     differs = {s.path for s in answer.steps if s.did == facts.CHANGED}
     assert named <= made, (seed, named, made)
     assert differs <= changed, (seed, differs, changed)
-    if answer.state == facts.PROVEN:
-        assert named == made, (seed, "proven, but some are missing", named, made)
+    if answer.state == facts.PROVEN and not loose:
+        inside = {s.path for s in answer.steps if s.did == facts.OPAQUE}        # a loop, as one step
+        assert named <= made <= named | inside, (seed, "proven, but some are missing", named, made)
         shown = {s.path for s in answer.steps}
         assert changed <= shown, (seed, "a change is not shown", changed - shown)
     return answer.state == facts.PROVEN
@@ -226,7 +274,7 @@ def run(make_scene, world, seeds):
         scene.cook_all()
         for (cls, name), truth in net.history[last.path()].items():
             asked += 1
-            proven += check(ask(scene, last, f"{cls} {name}"), truth, seed)
+            proven += check(ask(scene, last, f"{cls} {name}"), truth, seed, bool(net.either))
     return asked, proven
 
 
