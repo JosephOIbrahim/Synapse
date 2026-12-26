@@ -1,0 +1,600 @@
+"""How to get around a Houdini scene without changing it and without cooking it.
+
+``trace``, ``reach`` and ``why`` ask everything about a node's surroundings here. No function
+cooks: each one reads wires, parameters and flags. The one thing done to the scene is loading
+the inside of a locked asset that Houdini hasn't loaded yet, with undo off.
+
+``hou`` can be passed to every function that needs it; left out, it is imported.
+
+Reading within limits
+    Meter(budget)               clock and counters for one question. ``look(node)`` before reading a
+                                node, ``values(n)`` before comparing n numbers. Both raise OverBudget.
+                                ``skip(path, why)`` writes down a place that was not read.
+
+What feeds a node
+    inputs(node)                [Feed] one per wire, the real source node and its output, seen
+                                through network dots and through a subnet's own inputs
+    links(node, hou)            [Link] nodes it names in its parameters (Object Merge, SOP Import,
+                                Fetch, references), with the parameter that names each
+    readers(node, output=None)  [Feed] the other way: the nodes this one is wired into
+
+What is inside
+    is_container(node)          a subnet or asset that makes its result with nodes inside it
+    children(node, hou)         its nodes, the unloaded ones loaded first
+    result(node, output, hou)   Result: the inner node that makes output N, or why that's unclear
+    locked(node)                inside a locked asset: can be seen, not edited
+
+Places taken as one step
+    span(end)                   Block that a Block End closes: its begin nodes and what is between
+    block_around(node)          the innermost Block a node sits in, or None
+    simulation(node)            "" or what kind of simulation boundary the node is
+
+State
+    cooked(node)                True when Houdini holds a result it would not have to work out again
+    bypassed(node)              its bypass flag
+    time_dependent(node)        changes over frames
+    chosen_input(node)          Choice: the input a switch's parameter picks. Confirm it with data
+    holder(parm)                Held: the parameter that really holds the value, through channel
+                                references, and whether an expression, keys or a CHOP drive it
+"""
+from __future__ import annotations
+
+import logging
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, List, Optional, Tuple
+
+from .facts import IMPORT, MERGE_LINK, REFERENCE, Budget, Unread
+
+_log = logging.getLogger(__name__)
+_HOPS = 200                     # dots and nested subnet inputs followed for one wire
+
+
+# ------------------------------------------------------------------ limits
+
+
+class OverBudget(Exception):
+    """The question reached its limit. What was found up to here still holds."""
+
+
+class Meter:
+    """One question's clock and counters, on top of a facts.Budget."""
+
+    def __init__(self, budget: Optional[Budget] = None, clock=time.perf_counter):
+        self.budget = budget if budget is not None else Budget()
+        self._clock = clock
+        self._start = clock()
+
+    @property
+    def seconds(self) -> float:
+        return self._clock() - self._start
+
+    def look(self, node: Any = None) -> None:
+        self.budget.used_nodes += 1
+        if self.budget.used_nodes > self.budget.nodes:
+            raise OverBudget(f"more than {self.budget.nodes:,} nodes")
+        self.tick()
+
+    def values(self, count: int) -> None:
+        """Asked before the numbers are read, so a huge attribute is never half compared."""
+        if self.budget.used_values + count > self.budget.values:
+            raise OverBudget(f"more than {self.budget.values:,} numbers to compare")
+        self.budget.used_values += count
+        self.tick()
+
+    def tick(self) -> None:
+        if self.seconds > self.budget.seconds:
+            raise OverBudget(f"longer than {self.budget.seconds:g} seconds")
+
+    def skip(self, path: str, why: str) -> None:
+        entry = Unread(path, why)
+        if entry not in self.budget.unread:
+            self.budget.unread.append(entry)
+
+
+# ------------------------------------------------------------------ small safe reads
+
+
+def _hou(hou=None):
+    if hou is not None:
+        return hou
+    import hou as real  # noqa: PLC0415 -- only inside Houdini
+    return real
+
+
+def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
+    """``thing.method(*args)``, or ``default`` when it has no such method or Houdini refuses."""
+    fn = getattr(thing, method, None)
+    if not callable(fn):
+        return default
+    try:
+        return fn(*args)
+    except Exception:  # noqa: BLE001 -- hou raises many kinds; the caller says "not read"
+        _log.debug("walk: %s unread", method, exc_info=True)
+        return default
+
+
+def same(a: Any, b: Any) -> bool:
+    """Whether two hou nodes are one node. hou hands out a new object for each call."""
+    if a is None or b is None:
+        return a is b
+    return a.path() == b.path()
+
+
+def type_name(node: Any) -> str:
+    """The type without namespace version, as "attribcreate" for "attribcreate::2.0"."""
+    name = node.type().name()
+    parts = name.split("::")
+    if len(parts) > 1 and parts[-1].replace(".", "").isdigit():
+        parts = parts[:-1]
+    return "::".join(parts)
+
+
+def category(node: Any) -> str:
+    """"Sop", "Lop", "Object", "Dop" ..."""
+    return ask(ask(node, "type"), "category") and node.type().category().name() or ""
+
+
+def label(node: Any) -> str:
+    return ask(node.type(), "description") or type_name(node)
+
+
+# ------------------------------------------------------------------ wires
+
+
+@dataclass(frozen=True)
+class Feed:
+    """One wire. ``node`` is where the data really comes from (or, from ``readers``, the node
+    that really receives it); None when the wire ends at a subnet input nothing is plugged into."""
+    index: int                          # the input number on the receiving node
+    node: Any
+    output: int = 0                     # the source's output number
+    through: Tuple[str, ...] = ()       # dots and subnets it passes on the way
+
+
+@dataclass(frozen=True)
+class Link:
+    """A node named by a parameter."""
+    node: Any
+    parm: str                           # the parameter's name, "" when it isn't known which
+    via: str = REFERENCE                # MERGE_LINK, IMPORT or REFERENCE
+
+
+def _kind(item: Any) -> str:
+    if item is None:
+        return ""
+    if callable(getattr(item, "type", None)) and callable(getattr(item, "inputConnections", None)):
+        return "node"
+    if callable(getattr(item, "isPinned", None)):
+        return "dot"
+    if callable(getattr(item, "number", None)):
+        return "subnet input"
+    return ""
+
+
+def _wires(node: Any) -> list:
+    return sorted(ask(node, "inputConnections", ()) or (), key=lambda c: c.inputIndex())
+
+
+def _slot(indirect: Any) -> Optional[int]:
+    """Which input of its subnet an indirect input stands for: its place in the subnet's list."""
+    for i, item in enumerate(ask(indirect.parent(), "indirectInputs", ()) or ()):
+        if item.path() == indirect.path():
+            return i
+    return ask(indirect, "number")
+
+
+def _source(wire: Any) -> Tuple[Any, int, Tuple[str, ...]]:
+    """(real source node or None, its output, what the wire passes)."""
+    item = ask(wire, "inputItem")
+    output = ask(wire, "inputItemOutputIndex", None)
+    if item is None:
+        item = ask(wire, "inputNode") or ask(wire, "subnetIndirectInput")
+    through: List[str] = []
+    for _ in range(_HOPS):
+        kind = _kind(item)
+        if kind == "node":
+            return item, int(output or 0), tuple(through)
+        if not kind:
+            return None, 0, tuple(through)
+        through.append(item.path())
+        if kind == "dot":
+            above = ask(item, "inputConnections", ()) or ()
+            if above:
+                item, output = above[0].inputItem(), above[0].inputItemOutputIndex()
+            else:
+                item, output = ask(item, "inputItem"), ask(item, "inputItemOutputIndex", 0)
+            continue
+        subnet, slot = item.parent(), _slot(item)
+        outer = next((c for c in _wires(subnet) if c.inputIndex() == slot), None)
+        if outer is None:
+            return None, 0, tuple(through)
+        item, output = outer.inputItem(), outer.inputItemOutputIndex()
+    return None, 0, tuple(through)
+
+
+def inputs(node: Any) -> List[Feed]:
+    """What is wired into ``node``, in input order. An empty input has no entry; a wire from a
+    subnet input with nothing plugged in has an entry with no node."""
+    found = []
+    for wire in _wires(node):
+        source, output, through = _source(wire)
+        found.append(Feed(wire.inputIndex(), source, output, through))
+    return found
+
+
+def readers(node: Any, output: Optional[int] = None) -> List[Feed]:
+    """The nodes ``node`` is wired into, through dots, into subnets that use the wire inside,
+    and out of the subnet it is the result of. A subnet that takes the wire is listed too."""
+    found: List[Feed] = []
+    seen = set()
+
+    def follow(item: Any, out: Optional[int], through: Tuple[str, ...], hops: int) -> None:
+        if hops > _HOPS:
+            return
+        for wire in ask(item, "outputConnections", ()) or ():
+            if out is not None and _kind(item) == "node" and wire.inputItemOutputIndex() != out:
+                continue
+            target = wire.outputItem()
+            kind = _kind(target)
+            if kind == "dot":
+                follow(target, None, through + (target.path(),), hops + 1)
+                continue
+            if kind != "node":
+                continue
+            key = (target.path(), wire.inputIndex())
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append(Feed(wire.inputIndex(), target, wire.inputItemOutputIndex(), through))
+            slots = ask(target, "indirectInputs", ()) or ()
+            if wire.inputIndex() < len(slots):
+                follow(slots[wire.inputIndex()], None, through + (target.path(),), hops + 1)
+
+    follow(node, output, (), 0)
+    return found
+
+
+# ------------------------------------------------------------------ nodes named by parameters
+
+
+_NAMED = {                              # (kind of network, type): [(parameter pattern, on/off, via)]
+    ("Sop", "object_merge"): (("objpath#", "enable#", MERGE_LINK),),
+    ("Sop", "dopimport"): (("doppath", None, IMPORT),),
+    ("Sop", "dopimportfield"): (("doppath", None, IMPORT),),
+    ("Sop", "dopimportrecords"): (("doppath", None, IMPORT),),
+    ("Sop", "dopio"): (("doppath", None, IMPORT),),
+    ("Sop", "lopimport"): (("loppath", None, IMPORT),),
+    ("Lop", "sopimport"): (("soppath", None, IMPORT),),
+    ("Lop", "fetch"): (("loppath", None, IMPORT),),
+}
+_COUNT = {"objpath#": "numobj"}
+
+
+def _numbered(node: Any, pattern: str) -> List[str]:
+    if "#" not in pattern:
+        return [""]
+    count = ask(node.parm(_COUNT[pattern]), "eval", 0) or 0
+    return [str(i + 1) for i in range(int(count))]
+
+
+def named_by(node: Any, pattern: str, gate: Optional[str], via: str) -> Tuple[List[Link], List[str]]:
+    """(the links a path parameter makes, the texts in it that lead to no node). The text is
+    taken as Houdini works it out: relative paths and expressions are resolved from the node."""
+    found, missing = [], []
+    for n in _numbered(node, pattern):
+        parm = node.parm(pattern.replace("#", n))
+        if parm is None or (gate and not ask(node.parm(gate.replace("#", n)), "eval", 1)):
+            continue
+        text = str(ask(parm, "evalAsString", "") or "").strip()
+        for token in text.split():
+            target = ask(node, "node", None, token[3:] if token.startswith("op:") else token)
+            if target is None:
+                missing.append(token)
+            else:
+                found.append(Link(target, parm.name(), via))
+    return found, missing
+
+
+def imports(node: Any) -> Tuple[List[Link], List[str]]:
+    """The links that carry data into ``node`` when nothing is wired: Object Merge, SOP Import,
+    LOP Import, Fetch, DOP Import. (links in order, paths that lead nowhere or are patterns)."""
+    found: List[Link] = []
+    missing: List[str] = []
+    for pattern, gate, via in _NAMED.get((category(node), type_name(node)), ()):
+        links_, gone = named_by(node, pattern, gate, via)
+        found += links_
+        missing += gone
+    return found, missing
+
+
+def links(node: Any, hou=None, blind: Optional[list] = None) -> List[Link]:
+    """Every node ``node`` names in a parameter or an expression, data links first. ``blind``
+    collects {"path", "why"} for names that are only known when an expression runs."""
+    from ..sims import smart_cache  # noqa: PLC0415 -- the product's best reader of links
+
+    found, _missing = imports(node)
+    seen = {link.node.path() for link in found}
+    others, _gone = smart_cache._authored_links(node, _hou(hou), blind=blind)
+    for other in others:
+        if other.path() not in seen:
+            seen.add(other.path())
+            found.append(Link(other, "", REFERENCE))
+    return found
+
+
+# ------------------------------------------------------------------ insides
+
+
+@dataclass(frozen=True)
+class Result:
+    """The inner node that makes a container's output. ``node`` is None when it can't be told."""
+    node: Any
+    output: int = 0
+    why: str = ""
+    others: Tuple[Any, ...] = ()        # other nodes it could be, when the flags disagree
+
+
+def _load(node: Any, hou: Any) -> None:
+    """Load the inside of a locked asset Houdini has put off loading. Undo is off meanwhile."""
+    if not ask(node, "isDelayedDefinition", False):
+        return
+    disabler = getattr(getattr(hou, "undos", None), "disabler", None)
+    try:
+        if callable(disabler):
+            with disabler():
+                node.syncDelayedDefinition()
+        else:
+            node.syncDelayedDefinition()
+    except Exception:  # noqa: BLE001 -- children() still lists what it can
+        _log.debug("walk: inside not loaded", exc_info=True)
+
+
+def children(node: Any, hou=None) -> list:
+    """The nodes one level inside ``node``, loaded first when it is a locked asset."""
+    if ask(node, "isDelayedDefinition", False):
+        _load(node, _hou(hou))
+    return list(ask(node, "children", ()) or ())
+
+
+def is_container(node: Any, hou=None) -> bool:
+    """Whether ``node`` makes its result with nodes of its own kind inside it. An object holding
+    SOPs is one too; a SOP-level DOP network is not, its result is a simulation."""
+    if simulation(node):
+        return False
+    kids = children(node, hou)
+    if not kids:
+        return False
+    mine = category(node)
+    kinds = {category(k) for k in kids}
+    return ("Sop" if mine == "Object" else mine) in kinds
+
+
+def locked(node: Any) -> bool:
+    """Whether ``node`` sits inside a locked asset and so can't be edited."""
+    return bool(ask(node, "isInsideLockedHDA", False)) and \
+        not ask(node, "isEditableInsideLockedHDA", False)
+
+
+def result(node: Any, output: int = 0, hou=None) -> Result:
+    """The node inside ``node`` that makes output ``output``: the Output node with that number,
+    or without Output nodes the one with the display flag. For an object, the display flag."""
+    kids = children(node, hou)
+    outs = [k for k in kids if type_name(k) == "output"]
+    if category(node) == "Object" or not outs:
+        if output:
+            return Result(None, why=f"which inner node makes output {output + 1} could not be read")
+        shown, rendered = ask(node, "displayNode"), ask(node, "renderNode")
+        shown = shown or rendered
+        if shown is None:
+            return Result(None, why="no inner node has the display flag")
+        if rendered is not None and not same(shown, rendered):
+            return Result(shown, others=(rendered,),
+                          why="the display flag and the render flag are on different nodes")
+        return Result(shown)
+    hits = [k for k in outs if int(ask(k.parm("outputidx"), "eval", 0) or 0) == output]
+    if len(hits) != 1:
+        return Result(None, why=("no" if not hits else "more than one")
+                      + f" Output node inside has number {output}")
+    return Result(hits[0])
+
+
+# ------------------------------------------------------------------ loops, compiled blocks, simulations
+
+
+@dataclass(frozen=True)
+class Block:
+    """A for-each loop or a compiled block, taken as one step."""
+    kind: str                           # "for-each loop" or "compiled block"
+    end: Any
+    begins: Tuple[Any, ...]
+    inside: Tuple[str, ...]             # paths of the nodes between, ends included
+    feeds: Tuple[Feed, ...]             # what comes into the block from outside
+    whole: bool = True                  # False: a way in without a begin node, or one not found
+
+
+_ENDS = {"block_end": ("for-each loop", "block_begin"),
+         "compile_end": ("compiled block", "compile_begin")}
+_BEGINS = {"block_begin": "block_end", "compile_begin": "compile_end"}
+_SIM_TYPES = {
+    "dopnet": "a simulation", "dopimport": "a simulation", "dopimportfield": "a simulation",
+    "dopimportrecords": "a simulation", "dopio": "a simulation", "solver": "a solver",
+}
+
+
+def block_kind(node: Any) -> str:
+    """"for-each loop", "compiled block" when ``node`` is the end of one, or ""."""
+    if category(node) == "Sop" and type_name(node) in _ENDS:
+        return _ENDS[type_name(node)][0]
+    if (category(node), type_name(node)) in (("Sop", "foreach"), ("Lop", "foreach")):
+        return "for-each loop"
+    return ""
+
+
+def _belongs(begin: Any, end: Any) -> Optional[bool]:
+    """Whether a begin node names ``end`` as its block, None when it names nothing that exists."""
+    text = str(ask(begin.parm("blockpath"), "evalAsString", "") or "").strip()
+    target = ask(begin, "node", None, text) if text else None
+    return None if target is None else same(target, end)
+
+
+def span(end: Any, limit: int = 2000) -> Optional[Block]:
+    """The block ``end`` closes, found by following the wires up to its begin nodes."""
+    if category(end) != "Sop" or type_name(end) not in _ENDS:
+        return None
+    kind, begin_type = _ENDS[type_name(end)]
+    inside, begins, feeds, whole = {end.path()}, [], [], True
+    todo = [f.node for f in inputs(end) if f.node is not None]
+    while todo:
+        node = todo.pop()
+        if node.path() in inside:
+            continue
+        if len(inside) >= limit:
+            whole = False
+            break
+        inside.add(node.path())
+        mine = type_name(node) == begin_type and _belongs(node, end)
+        if mine is None:                # names no block: the nearest begin node it is
+            mine, whole = True, False
+        above = inputs(node)
+        if mine:
+            begins.append(node)
+            feeds += [f for f in above if f.node is not None]
+            continue
+        if not above and not mine:
+            whole = False               # a way in with no begin node, as a box inside a loop
+        todo += [f.node for f in above if f.node is not None]
+    return Block(kind, end, tuple(begins), tuple(sorted(inside)), tuple(feeds), whole)
+
+
+def block_around(node: Any, limit: int = 2000) -> Optional[Block]:
+    """The innermost loop or compiled block ``node`` sits in, in its own network. The end node
+    is outside: what it gives is the finished result."""
+    if category(node) != "Sop":
+        return None
+    home = ask(node, "parent")
+    seen, best = {node.path()}, None
+    todo = [f.node for f in readers(node)]
+    if type_name(node) in _BEGINS:      # a begin node may have lost its wires but names its end
+        text = str(ask(node.parm("blockpath"), "evalAsString", "") or "")
+        named = ask(node, "node", None, text) if text else None
+        if named is not None:
+            todo.append(named)
+    while todo and len(seen) < limit:
+        down = todo.pop()
+        if down is None or down.path() in seen or not same(ask(down, "parent"), home):
+            continue
+        seen.add(down.path())
+        if type_name(down) in _ENDS:
+            block = span(down, limit)
+            if node.path() in block.inside and (best is None or len(block.inside) < len(best.inside)):
+                best = block
+        todo += [f.node for f in readers(down)]
+    return best
+
+
+def simulation(node: Any) -> str:
+    """"" or what kind of boundary: past it, a value is the outcome of earlier frames and can't
+    be followed node by node. An asset with a solver inside is not one itself: go down into it."""
+    if category(node) == "Dop":
+        return "a simulation"
+    if category(node) in ("Sop", "Lop", "Object"):
+        return _SIM_TYPES.get(type_name(node), "")
+    return ""
+
+
+# ------------------------------------------------------------------ state
+
+
+def cooked(node: Any) -> bool:
+    """Whether Houdini holds the node's result for this frame, so reading it works out nothing
+    new. Unreadable counts as not cooked: asking first is the safe side."""
+    return ask(node, "needsToCook", True) is False
+
+
+def bypassed(node: Any) -> bool:
+    return bool(ask(node, "isBypassed", False))
+
+
+def time_dependent(node: Any) -> bool:
+    return bool(ask(node, "isTimeDependent", False))
+
+
+@dataclass(frozen=True)
+class Choice:
+    """The input a switch takes, as its parameter reads now. Never proof by itself."""
+    index: Optional[int]                # None: it can't be told from the parameter
+    parm: str = ""
+    why: str = ""
+
+
+def chosen_input(node: Any) -> Optional[Choice]:
+    """For a switch, the input its parameter picks; None for any other node. A parameter driven
+    by an expression is worked out only when the switch is already cooked, because the
+    expression could cook other nodes."""
+    if type_name(node) == "switchif":
+        return Choice(None, why="its tests decide, and they are not read here")
+    if type_name(node) != "switch" or category(node) not in ("Sop", "Lop"):
+        return None
+    parm = node.parm("input")
+    by_name = node.parm("chooseinputbyname")
+    if parm is None or (by_name is not None and str(ask(by_name, "evalAsString", "off")) not in ("off", "0")):
+        return Choice(None, why="it picks its input by name")
+    if holder(parm).driven and not cooked(node):
+        return Choice(None, parm.path(), "an expression picks the input, and it has not cooked")
+    try:
+        index = int(parm.eval())
+    except Exception:  # noqa: BLE001
+        _log.debug("walk: switch parm unread", exc_info=True)
+        return Choice(None, parm.path(), "its input number could not be read")
+    wired = [f.index for f in inputs(node)]
+    if category(node) == "Sop" and wired:   # past the last one, a SOP switch takes the last
+        index = min(max(index, 0), max(wired))
+    return Choice(index, parm.path())
+
+
+@dataclass(frozen=True)
+class Held:
+    parm: Any                           # where the value is typed, or the last one that could be followed
+    driven: str = ""                    # "" a typed value; else "an expression", "keyframes", "a CHOP"
+    through: Tuple[str, ...] = ()       # parameters passed on the way, the asked one first
+
+
+# A whole expression that is one channel read and nothing else, so the value is the other
+# parameter's own: ch("../x"), chs("/obj/a/b"), hou.ch("..."). ch("../x")*2 is not one.
+_PLAIN_CH = re.compile(r"""^\s*(?:hou\.)?ch[sif]?\(\s*(["'])([^"'`$]+)\1\s*\)\s*$""")
+
+
+def _pointed_at(parm: Any, text: str) -> Any:
+    hit = _PLAIN_CH.match(text or "")
+    if not hit:
+        return None
+    node = ask(parm, "node")
+    return ask(node, "parm", None, hit.group(2)) or None
+
+
+def holder(parm: Any) -> Held:
+    """The parameter that really holds ``parm``'s value. Plain channel references are followed to
+    their end; any other expression stays where it is and is called what it is."""
+    through: List[str] = []
+    for _ in range(32):
+        if ask(parm, "overrideTrack") is not None or ask(parm, "isOverrideTrackActive", False):
+            return Held(parm, "a CHOP", tuple(through))
+        keys = ask(parm, "keyframes", ()) or ()
+        if len(keys) > 1 or (keys and not ask(keys[0], "isExpressionSet", False)):
+            return Held(parm, "keyframes", tuple(through))
+        if keys:
+            driven, text = "an expression", str(ask(keys[0], "expression", "") or "")
+        else:
+            text = ask(parm, "unexpandedString", "")
+            if not isinstance(text, str) or "`" not in text:
+                return Held(parm, "", tuple(through))
+            driven, text = "an expression", text.strip()
+            text = text[1:-1] if text.count("`") == 2 and text[0] == text[-1] == "`" else ""
+        target = _pointed_at(parm, text)
+        if target is None or target.path() == parm.path() or target.path() in through:
+            return Held(parm, driven, tuple(through))
+        through.append(parm.path())
+        parm = target
+    return Held(parm, "an expression", tuple(through))
