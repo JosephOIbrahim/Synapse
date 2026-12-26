@@ -32,7 +32,7 @@ STOP = ("I only set a light's Exposure to a value you state. Tell me the value, 
         "I did not send this edit.")
 _READ = re.compile(
     r"^(?:(?:please|can you|could you|would you) )?"
-    r"(?:read|show|check|verify|inspect|describe|report|tell|which|(?:what|how)(?! about\b)|where|why|is|does)\b")
+    r"(?:read|show|check|verify|inspect|describe|report|tell|which|(?:what|how)(?! about\b.*\b(?:stops?|up|down|more|less|brighter|darker|dimmer|higher|lower)\b)|where|why|is|does)\b")
 # These look too, unless an order follows: "find a better exposure", "list them and match the key".
 _LOOKS = re.compile(r"^(?:(?:please|can you|could you|would you) )?(?:list|count|compare|print|display|locate|look up|"
                     r"find(?! (?:me )?(?:a|an|some)\b)|give me (?:a list|the exposures? (?:of|on|for|values?)))\b(?!.*\b(?:right|better|best|good|correct|proper)\b)")
@@ -216,6 +216,9 @@ def _only_asks(text):
             continue
         if _POLITE.match(part) and not re.match(r"(?:can|could|would|will) you (?:please |just |quickly )?(?:tell|explain|show|check|say|remind|describe|confirm|look|read|list|compare)\b", part):
             return False
+        # "Check it and then raise the exposure" asks and orders.
+        if re.match(r"(?:(?:can|could|would|will) you |tell|show|explain|check)", part) and re.search(r"\b(?:and|then) %s\b" % _VERB, part):
+            return False
         if _STARTS_ASKING.match(part) or _IF_THEN_ASKS.match(part):
             asks = True
         elif _IS_AN_ORDER.match(part):
@@ -249,7 +252,7 @@ def _question(text):
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
                 (_ASKS_HOW_IT_IS.match(text) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)) or
                 (text.startswith("if ") and text.endswith("?")) or
-                (_READ.match(text) and not _CHANGE.search(text)) or
+                (_READ.match(text) and not _CHANGE.search(text) and not re.search(r"\b(?:and|then) (?:please )?%s\b" % _VERB, text)) or
                 (_LOOKS.match(text) and not _CHANGE.search(text) and not _ORDERS.search(text.replace("give me", "list"))) or manual_history.asks(text))
 
 

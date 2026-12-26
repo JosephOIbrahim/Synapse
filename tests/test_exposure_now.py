@@ -80,6 +80,7 @@ would you mind bringing the key down one stop?;3
 can we get the fill a stop up?;3
 let's try the rim two stops lower;1.5
 make it brighter;
+can you check the key and then bring it down a stop?;
 I'd like the dome a bit dimmer;
 increase the exposure of the rim light by 1;4.5
 halve the key's brightness;3
