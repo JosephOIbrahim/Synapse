@@ -153,3 +153,13 @@ def test_a_failed_cook_says_why(scene):
     scene.set_error(feed, "the file can't be opened")
     ours, why = source.stage(scene.hou, source.find(scene.hou))
     assert ours is None and "the file can't be opened" in why and feed.path() in why
+
+
+def test_a_cook_the_artist_stopped_is_called_that(scene, monkeypatch):
+    feed, _ = shot(scene)
+    stop = type("OperationInterrupted", (Exception,), {})
+
+    def interrupted(*args, **kwargs):
+        raise stop("Operation interrupted")
+    monkeypatch.setattr(type(feed), "stage", interrupted)
+    assert source.stage(scene.hou, source.find(scene.hou)) == (None, source.STOPPED)

@@ -178,6 +178,14 @@ class _Reader:
         self.guides = []
         self.working = {}      # material path -> whether it has a shader
 
+    def leave_out(self, prim) -> bool:
+        """For a reader that takes less in: True, and neither ``prim`` nor what is below it is read."""
+        return False
+
+    def settled(self, mesh, points, counts, index):
+        """For a reader that looks closer: where the surface of ``mesh`` lies."""
+        return points
+
     def tick(self):
         if time.perf_counter() > self.deadline:
             raise _TooLong
@@ -239,6 +247,9 @@ class _Reader:
             elif prim.GetTypeName():
                 if not prim.IsA("Scope"):
                     walk.PruneChildren()   # shaders and other things without a place
+                continue
+            if self.leave_out(prim):
+                walk.PruneChildren()
                 continue
             if prim.HasAuthoredPayloads() and (not prim.IsLoaded() or self.loaded and not self.loaded(str(prim.GetPath()))):
                 stand_ins.append((str(prim.GetPath()), UNLOADED))
@@ -342,14 +353,23 @@ class _Reader:
 
         chosen = UsdRender.Settings.GetStageRenderSettings(self.stage)
         for prim in ([chosen.GetPrim()] if chosen else []) + settings:
-            made = UsdRender.Settings(prim)
-            products = [self.stage.GetPrimAtPath(p) for p in made.GetProductsRel().GetForwardedTargets()]
-            for owner in [UsdRender.Product(p) for p in products if p] + [made]:    # a product has the last word
-                named = owner.GetCameraRel().GetForwardedTargets()
-                if named:
-                    # The camera may be on the settings and the size on what they render.
-                    renders = [owner] if owner is not made else [UsdRender.Product(p) for p in products[:1] if p]
-                    return (str(named[0]), *self.picture(*renders, made))
+            found = self.camera_of(prim)
+            if found[0]:
+                return found
+        return "", 0.0, ""
+
+    def camera_of(self, settings) -> tuple:
+        """The camera one render settings prim names, "" when none, and the picture as ``render_camera`` gives it."""
+        from pxr import UsdRender
+
+        made = UsdRender.Settings(settings)
+        products = [self.stage.GetPrimAtPath(p) for p in made.GetProductsRel().GetForwardedTargets()]
+        for owner in [UsdRender.Product(p) for p in products if p] + [made]:    # a product has the last word
+            named = owner.GetCameraRel().GetForwardedTargets()
+            if named:
+                # The camera may be on the settings and the size on what they render.
+                renders = [owner] if owner is not made else [UsdRender.Product(p) for p in products[:1] if p]
+                return (str(named[0]), *self.picture(*renders, made))
         return "", 0.0, ""
 
     def picture(self, *owners) -> tuple:
@@ -635,6 +655,7 @@ class _Reader:
             index = mesh.GetFaceVertexIndicesAttr().Get(self.when)
             if points and counts and index and len(counts) <= MAX_FACES:
                 points, counts, index = np.array(points, float), np.array(counts), np.array(index)
+                points = self.settled(mesh, points, counts, index)
                 first = np.repeat(np.cumsum(counts) - counts, np.maximum(counts - 2, 0))
                 many = np.maximum(counts - 2, 0)
                 step = np.arange(many.sum()) - np.repeat(np.cumsum(many) - many, many)
