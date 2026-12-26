@@ -62,11 +62,20 @@ def talk(panel) -> Conversation:
     return panel._prompt_talk
 
 
+UNASKED = " A question that was waiting for a yes was set aside."
+
+
+def yes_waits(panel) -> bool:
+    waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
+    return waiting is not None and waiting.asks is None and waiting.consent
+
+
 def start_over(panel) -> None:
     """A new conversation: no question or refusal of the one before is taken up in it.
     A held change stays on record, so its question waits again once that chat is restored."""
     panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = None
     panel._exposure_deferred = False        # its "state the value" was about a request in that chat
+    panel._dive_plan = None
     from synapse.sight import last
     last.remember(None)                     # it goes with the next request, and was measured for that chat
     if getattr(panel, "_prompt_render", None) is not None:
@@ -75,6 +84,8 @@ def start_over(panel) -> None:
 
 def answer_on_its_way(panel):
     """Whether something that isn't a model request will still answer in this chat."""
+    if getattr(panel, "_dive_job", None) is not None:       # a measurement reports when it ends
+        return True
     return any(getattr(panel, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running", "_dive_running"))
 
 
@@ -89,6 +100,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
     old = talk(panel).ask(question).dropped
     if old is not None and old.action == "held_edit":
         _settle(panel, old)
+    elif old is not None and old.id != question.id and old.action != question.action and old.consent:
+        say(panel, T.set_aside(old))        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
     from synapse.panel import dive_action
     words = dive_action.question(question, plan) or T.question(question, plan)

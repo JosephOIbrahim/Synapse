@@ -4643,13 +4643,14 @@ class SynapsePanel(QtWidgets.QWidget):
         self._render_check_latest = None        # its answer belongs to the conversation before
         if parked:
             self._parked_exposure_hold = getattr(self, "_exposure_deferred", False) is True
+        unasked = prompt_drive.UNASKED if prompt_drive.yes_waits(self) else ""
         prompt_drive.start_over(self)
         self._hide_turn_receipt()
         self._chat.clear()
         self._rest_hints()
         self._chat.append_system_message(
             "New conversation. The one before is kept: 'Restore last session' brings it back, until you start another or restart Houdini."
-            if parked else "New conversation.")
+            + unasked if parked else "New conversation." + unasked)
 
     def _restore_previous_session(self):
         """W7-SESSCOPE: swap the parked conversation (the last Houdini session's, or the one before New conversation) back in as
@@ -4688,6 +4689,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 # "State the exposure value" belongs to its conversation, so it swaps along.
                 held, parked_hold = (getattr(self, name, False) is True
                                      for name in ("_exposure_deferred", "_parked_exposure_hold"))
+                unasked = prompt_drive.UNASKED if prompt_drive.yes_waits(self) else ""
                 prompt_drive.start_over(self)
                 self._exposure_deferred, self._parked_exposure_hold = parked_hold, held
                 self._rest_hints()
@@ -4700,7 +4702,7 @@ class SynapsePanel(QtWidgets.QWidget):
                     "Restored %d messages of the conversation before this one. New replies "
                     "continue from them." % len(restored)
                     + (" The conversation you were in is parked: 'Restore last "
-                       "session' brings it back." if swapped else ""))
+                       "session' brings it back." if swapped else "") + unasked)
             elif had_parked:
                 self._chat.append_system_message(
                     "Could not read the parked conversation, so it was left in "

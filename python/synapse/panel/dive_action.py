@@ -30,6 +30,7 @@ UNSHOWN = "The scene was read, but the answer could not be shown. Nothing was ch
 LEARNING = "Working in a second Houdini. You can carry on here. Type stop to end it."
 STILL_LEARNING = "A node is still being measured in a second Houdini. Type stop to end it first."
 #: A read without a cook ends itself well before this. A cook takes what it takes.
+MEASURED_ELSEWHERE = "The scene file changed while a node was being measured, so nothing is offered. Its files are in %s."
 _WAIT, _WAIT_COOK, _COOK_SECONDS = 30.0, 3600.0, 600.0
 _POLL_MS = 1000
 
@@ -104,21 +105,21 @@ def question(q: Question, plan: str = "") -> str:
     return "\n\n".join(line for line in lines if line)
 
 
-def _tell_set_aside(panel, q: "Question | None" = None) -> None:
-    """A yes that was waiting and no longer counts is said, never dropped quietly. ``q`` is the
-    question about to take its place."""
-    gone, panel._dive_aside = getattr(panel, "_dive_aside", None), None
-    waiting = _drive().talk(panel).waiting
-    if gone is None and q is not None and waiting is not None and waiting.action != q.action and waiting.consent:
-        gone = waiting
-    if gone is not None:
+def _set_waiting_aside(panel) -> None:
+    """Drop our question that waits, because another question takes its place. A yes that was
+    waiting is said, never dropped quietly, and said now: what the new question ends in (a card,
+    "not found", an error) doesn't change that."""
+    talk = _drive().talk(panel)
+    if talk.waiting is None or talk.waiting.action not in dive.ACTIONS:
+        return
+    gone = talk.drop()
+    if gone.asks is None:
         from synapse.panel import prompt_text
         _drive().say(panel, prompt_text.set_aside(gone))
 
 
 def show(panel, q: Question) -> bool:
     """Put a question on screen. Learning works out its plan first, and may turn out not to be possible."""
-    _tell_set_aside(panel, q)
     hou = _drive()._hou()
     if q.asks == "node" and not q.options and hou is not None:
         q = replace(q, options=_displayed(hou, _network(hou)))
@@ -126,7 +127,9 @@ def show(panel, q: Question) -> bool:
     if q.asks is None and q.action == dive.LEARN:
         q, plan = _plan(panel, hou, q)
         if q is None:
-            _drive().talk(panel).drop()
+            waiting = _drive().talk(panel).waiting
+            if waiting is not None and waiting.action == dive.LEARN:    # never another feature's yes
+                _drive().talk(panel).drop()
             _drive().say(panel, plan)
             return True
     elif q.asks is None and q.action == dive.COOK:
@@ -149,9 +152,15 @@ def answered(panel, line: str) -> "bool | None":
     if q is None or q.action not in dive.ACTIONS:
         return None
     if dive.form(line) is not None:                 # another question of the same kind takes its place
-        gone = talk.drop()
-        panel._dive_aside = gone if gone.asks is None else None     # said once the new one is under way
-        return None
+        found = dive.read(line, _drive()._world(panel, line))
+        if found is None:
+            return None                             # for the model, which says it set this one aside
+        panel._hide_turn_receipt()
+        _drive()._heard(panel, line)
+        _set_waiting_aside(panel)
+        if found.asks:
+            return show(panel, Question(found.action, dict(found.values), found.asks, found.options, found.left, line))
+        return run(panel, found.action, dict(found.values), line)
     if not q.asks:
         return None
     from synapse.prompts import reply
@@ -201,9 +210,7 @@ def slash(panel, line: str) -> bool:
         return False
     panel._hide_turn_receipt()
     drive._heard(panel, line)
-    waiting = drive.talk(panel).waiting
-    if waiting is not None and waiting.action in dive.ACTIONS and waiting.asks is None:
-        panel._dive_aside = drive.talk(panel).drop()
+    _set_waiting_aside(panel)
     if found.asks:
         return show(panel, Question(found.action, dict(found.values), found.asks, found.options, found.left, line))
     return run(panel, found.action, dict(found.values), line)
@@ -242,7 +249,6 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
         return _learn(panel, values, line)
     if action == dive.BUILD:
         return _build(panel, values, line)
-    _tell_set_aside(panel)
     why_not = _busy(panel)
     if why_not:
         drive.say(panel, why_not)
@@ -452,11 +458,12 @@ def _watch(panel, planned: dict, line: str) -> None:
     from synapse.panel.dive_card import QtCore
     timer = panel._dive_timer = QtCore.QTimer(panel)
     timer.setInterval(_POLL_MS)
-    timer.timeout.connect(lambda: _polled(panel, planned, line))
+    hip = _drive()._hip()
+    timer.timeout.connect(lambda: _polled(panel, planned, line, hip))
     timer.start()
 
 
-def _polled(panel, planned: dict, line: str) -> None:
+def _polled(panel, planned: dict, line: str, hip: str) -> None:
     job = getattr(panel, "_dive_job", None)
     if job is None:
         return
@@ -466,6 +473,9 @@ def _polled(panel, planned: dict, line: str) -> None:
         return
     panel._dive_timer.stop()
     panel._dive_job, panel._dive_told = None, 0
+    if _drive()._hip() != hip:
+        _drive().say(panel, MEASURED_ELSEWHERE % job.folder)
+        return
     _learned(panel, planned, line, job, got)
 
 
@@ -490,10 +500,6 @@ def _learned(panel, planned: dict, line: str, job, got: dict) -> None:
     panel._chat.append_synapse_message(text, signed=W.SIGNED)
     panel._spatial_remember(text, ask=line)
     if planned["mode"] == "learn" and got.get("verdict"):
-        waiting = drive.talk(panel).drop()
-        if waiting is not None:
-            from synapse.panel import prompt_text
-            drive.say(panel, prompt_text.set_aside(waiting))
         show(panel, Question(dive.BUILD, {"node": planned["node"], "folder": job.folder, "says":
                                           "Add the preview beside %s? It is one undo step. The original is not touched." % planned["node"]},
                              line=line))
