@@ -20,13 +20,17 @@ from . import walk, why_data, why_output
 from .facts import (FOUND, NEEDS_COOK, NOT_CHECKED, NOT_FOUND, PARTLY, PROVEN, UNKNOWN, Budget, Check,
                     Why)
 from .walk import ask
-from .why_checks import ORDER, Reasons, found, not_checked, ruled_out
-from .why_graph import Reader
+from .scene_code import SceneCode
+from .why_checks import ORDER, Lead, Reasons, found, lead, not_checked, ruled_out
+from .why_graph import Reader, greyed_out
 from .why_ways import BLOCKED, OPEN, UNSURE, Verdict, judge
 
 _log = logging.getLogger(__name__)
 _WAYS = 12                      # ways followed to see whether a change is replaced on each
 _SEEN = "#seen"                 # the picture itself, below the output node
+_ENDS = 4                       # ends of a branch tried as the displayed node
+_PASSES = ("null", "output", "merge")
+MAY_BE = "One thing may be the reason, but it isn't proven: "      # the panel leads with what follows
 _READ = ("bypass", "frozen", "switch", "merge_off", "unused_input", "disk")   # read along the ways
 
 
@@ -46,6 +50,7 @@ class _Question:
         self.parms: List[Any] = []      # the setting, one entry per component; [] for a whole node
         self.name = ""
         self.output = ""
+        self.starts: List[str] = []     # where the change goes into the ways
 
     # -- the question -------------------------------------------------------------------------------
 
@@ -64,7 +69,7 @@ class _Question:
             return self._reply(UNKNOWN)
         self.output = seen.node.path()
         self.notes += [seen.how, *seen.notes]
-        starts = self._start(reader)
+        starts = self.starts = self._start(reader)
         for state, check in why_output.gates(seen, self.parms, self.hou, self.reasons):
             reader.ways.add(self.output, _SEEN, state, check)
         if not reader.ways.into.get(_SEEN):
@@ -238,15 +243,15 @@ class _Question:
             where, reason = v.hidden[0]
             for hop in v.stops:
                 c = hop.check
-                reasons.add(Check(c.name, NOT_CHECKED, f"{c.says} That stops every way that could be read, but there "
-                                  f"may be another one: {self._sentence(where, reason)}", c.path, c.proof, c.fix))
+                reasons.add(lead(c.name, f"{c.says} That stops every way that could be read, but there "
+                                 f"may be another one: {self._sentence(where, reason)}", c.path, c.proof, c.fix))
         for hop in v.aside:
             c = hop.check
             free = " > ".join(self._shown(v.way)) or self.output
             sure = "It isn't what stops the change: there is another way" if v.open_way else \
                 "It may not be what stops the change: there may be another way"
             made = ruled_out(c.name, f"{c.says} {sure}, {free}.", c.path, c.proof) if v.open_way else \
-                Check(c.name, NOT_CHECKED, f"{c.says} {sure}, {free}.", c.path, c.proof, c.fix)
+                lead(c.name, f"{c.says} {sure}, {free}.", c.path, c.proof, c.fix)
             reasons.add(made)
         for hops in reader.ways.into.values():
             for hop in hops:
@@ -274,25 +279,109 @@ class _Question:
                                     path))
             reasons.add(not_checked("flag", f"No way to the displayed node was found, but {why_not}", self.output))
             return
-        after = self._ends(self.node)
-        if self.parms and path in reader.nodes and reader._goes_inside(self.node):
-            says = f"Nothing inside {path} that makes the result reads {self.name}."
-            fix = f"Look inside {path} for the node that should read it."
-        else:
-            says = f"{self.name} doesn't feed {self.output}."
-            if after and after[0] != path:
-                says += f" It ends at {after[0]}."
-            fix = f"Connect it to the branch of {self.output}."
-        reasons.add(found("upstream", says, path, f"Every wire, reference and import above {self.output} was "
-                          f"followed: {len(reader.nodes)} nodes.", fix))
-        same_network = walk.same(ask(seen.node, "parent"), ask(self.node, "parent"))
-        if not seen.by_flag or not same_network or walk.same(seen.node, self.node):
-            reasons.add(ruled_out("flag", "The display flag isn't what separates the two."))
+        for start in self.starts:           # what stops it before it gets anywhere at all
+            for hop in reader.ways.out.get(start, ()):
+                if hop.state == BLOCKED and hop.check is not None:
+                    reasons.add(hop.check)
+        proof = f"Every wire, reference and import above {self.output} was followed: {len(reader.nodes)} nodes."
+        above = reader.ways.up_from(_SEEN, (OPEN, UNSURE, BLOCKED))
+        if path in above or self.output.startswith(path + "/"):     # the node is there, the setting isn't read
+            reasons.add(self._unread_setting(proof))
+            reasons.add(ruled_out("flag", f"{path} is on the way to {self.output}, so the display flag isn't what "
+                                  "separates the two.", path))
             return
-        ahead = after[0] if after else path
-        reasons.add(found("flag", f"The display flag is on {self.output}. {path} isn't before it.", self.output,
-                          "Read from the flags and wires of the network.",
-                          f"Put the display flag on {ahead} to see it."))
+        flag, reads = self._flag(reader, seen, above)
+        after = self._ends(self.node)
+        says = f"{self.name} doesn't feed {self.output}."
+        if after and after[0] != path:
+            says += f" It ends at {after[0]}."
+        fix = f"Connect it to the branch of {self.output}."
+        if not reads:
+            says += f" Nothing that makes the result of {path} reads the setting either."
+            fix = f"Look inside {path} for the node that should read it."
+        reasons.add(found("upstream", says, path, proof, fix))
+        reasons.add(flag)
+
+    def _unread_setting(self, proof: str) -> Check:
+        """The changed node is before the output, but nothing on the way takes the setting along."""
+        path = self.node.path()
+        if not walk.children(self.node, self.hou):
+            return found("upstream", f"Nothing on the way to {self.output} reads {self.name}.", path, proof)
+        code = SceneCode(self.hou, self.meter)
+        code.read_near(self.node)
+        inside = {}
+        for parm in self.parms:
+            for reader in [*(ask(parm, "parmsReferencingThis", ()) or ()), *(p for p, _, _ in code.of_setting(parm))]:
+                if reader.node().path().startswith(path + "/"):
+                    inside[reader.node().path()] = reader
+        says = f"Nothing inside {path} that makes the result reads {self.name}."
+        if not inside:
+            return found("upstream", says, path, proof, f"Look inside {path} for the node that should read it.")
+        first = min(inside)
+        return found("upstream", f"{says} {first} reads it, but isn't on the way to the result.", path, proof,
+                     f"Connect {first} to the branch that makes the result of {path}.")
+
+    def _flag(self, reader: Reader, seen: why_output.Seen, above: Any) -> Tuple[Check, bool]:
+        """(what the display flag has to do with it, whether anything reads the change at all). The flag
+        is named only where it decides, and "to see it" is said only when moving it would show it."""
+        apart = self._other_branch(seen, above)
+        branch = apart[0] if apart else self.node
+        # the end of the branch when nothing on the way there could replace the change, else the node itself
+        ends = [end for end in self._ends(branch)[:_ENDS] if self._only_passes(branch, end)] or [branch.path()]
+        tried = [(end, self._shown_at(end)) for end in ends]
+        reads = any(v.known or v.hidden for _end, v in tried)
+        if apart is None or not reads:
+            return ruled_out("flag", "The display flag isn't what separates the two." if reads else
+                             "Moving the display flag alone would not show the change."), reads
+        shown = apart[1]
+        says = f"The display flag is on {shown.path()}. {branch.path()} isn't before it."
+        end, v = min(tried, key=lambda t: 0 if t[1].open_way else 1 if t[1].unsure_way or t[1].hidden else 2)
+        fix = f"Put the display flag on {end} to see it."
+        if not v.open_way:
+            fix = f"Put the display flag on {end} to look there."
+            stop = next((h.check for h in v.stops if h.check is not None), None)
+            if stop is not None:
+                fix = f"Put the display flag on {end}. That alone isn't enough: {stop.says}"
+        return found("flag", says, shown.path(), "Read from the flags and wires of the network.", fix), reads
+
+    def _other_branch(self, seen: why_output.Seen, above: Any) -> Optional[Tuple[Any, Any]]:
+        """(the node of the change, the node with the display flag) in the network where the two part.
+        None when no display flag decides."""
+        child, home = self.node, ask(self.node, "parent")
+        while home is not None:
+            if walk.same(home, ask(seen.node, "parent")):
+                return (child, seen.node) if seen.by_flag and not walk.same(child, seen.node) else None
+            if home.path() in above:
+                made = walk.result(home, 0, self.hou)
+                if made.node is None or made.others or walk.type_name(made.node) == "output" or \
+                        walk.same(made.node, child):
+                    return None
+                return child, made.node
+            child, home = home, ask(home, "parent")
+        return None
+
+    def _only_passes(self, node: Any, end: str) -> bool:
+        """Whether all that ``node`` is wired into, down to ``end``, hands on what comes in."""
+        todo, seen = [node], set()
+        while todo:
+            here = todo.pop()
+            for feed in walk.readers(here):
+                if feed.node.path() in seen:
+                    continue
+                seen.add(feed.node.path())
+                if walk.type_name(feed.node) not in _PASSES:
+                    return False
+                todo.append(feed.node)
+        return end == node.path() or end in seen
+
+    def _shown_at(self, end: str) -> Verdict:
+        """What the ways would say with the display flag on ``end``."""
+        kept, self.reasons = self.reasons, Reasons()
+        try:
+            reader = self._read(ask(self.hou, "node", None, end))
+            return judge(reader.ways, self._start(reader), end)
+        finally:
+            self.reasons = kept
 
     def _ends(self, node: Any) -> List[str]:
         """The last nodes of the branch the change is on."""
@@ -326,7 +415,7 @@ class _Question:
             self._lops(library, None, reader, seen, v, name)
             return
         if not v.known or v.stopped:
-            self._not_measured("The change already stops before that.")
+            self._not_measured(self._too_early(v))
             return
         if kind == "Sop":
             self._sops(v, reader)
@@ -335,6 +424,16 @@ class _Question:
             self._lops(self.node, parm, reader, seen, v, "")
             return
         self._not_measured(f"{self.node.path()} is not geometry or a stage edit.")
+
+    @staticmethod
+    def _too_early(v: Verdict) -> str:
+        return "The change already stops before that." if v.known else \
+            "No way to the output was found, so there was nothing to compare."
+
+    def _stages(self, reader: Reader):
+        from . import why_usd  # noqa: PLC0415
+
+        return why_usd.Stages(reader.nodes, reader.ways, self.meter, ask(self.hou, "frame"))
 
     def _not_measured(self, reason: str) -> None:
         for name in ("pattern", "no_effect", "overwritten", "opinion", "prim", "toggle", "light", "material"):
@@ -345,8 +444,8 @@ class _Question:
         if not self._by_result(reader):
             # its settings are read by other nodes: its own geometry says nothing about the change
             for name in ("pattern", "no_effect", "overwritten"):
-                reasons.default(name, ruled_out(name, f"Other nodes read the settings of {node.path()}, so what it does "
-                                                "to its own geometry doesn't decide."))
+                reasons.default(name, not_checked(name, f"Other nodes read the settings of {node.path()}, so what it "
+                                                  "does to its own geometry doesn't decide."))
         elif reader._goes_inside(node):
             why_data.check_node(node, self.meter, reasons)
         else:
@@ -398,30 +497,34 @@ class _Question:
 
         reasons = self.reasons
         output = seen.node
-        for name in ("no_effect", "overwritten"):
-            reasons.default(name, ruled_out(name, "On a stage, the USD values themselves were followed."))
         if walk.category(output) != "Lop":
             self._not_measured(f"{output.path()} is not a stage.")
             return
         if material:
             if v.stopped or not v.known:
-                self._not_measured("The change already stops before that.")
+                self._not_measured(self._too_early(v))
                 return
-            why_usd.check_material(self._top_shader(material), output, ask(self.hou, "frame"), self.meter,
-                                   reasons)
+            why_usd.check_material(self._top_shader(material), output, self._stages(reader), node, reasons)
             self._not_measured("The value of a shader setting is not followed onto the stage.")
             return
-        reasons.default("material", ruled_out("material", "The change is not on a material."))
+        reasons.default("material", not_checked("material", f"What {node.path()} does to materials was not followed.")
+                        if "material" in walk.type_name(node) else
+                        ruled_out("material", "The change is not on a material."))
         if self._feeds_others(reader) or reader._goes_inside(node):
             self._not_measured("Other nodes read this one's settings, so its own edits don't tell the whole story.")
             return
-        frame = ask(self.hou, "frame")
-        stages = why_usd.Stages(reader.nodes, reader.ways, self.meter, frame)
         why_usd.check_pattern(node, self.meter, reasons)
         if any(c.name == "pattern" and c.state == FOUND for c in reasons.all()):
             self._not_measured("The change already stops before that.")
             return
-        why_usd.check_values(node, parm, output, stages, reasons)
+        why_usd.check_values(node, parm, output, self._stages(reader), reasons)
+        # Values on a stage are compared by the check of later edits: the two for geometry follow from it.
+        followed = [c for c in reasons.all() if c.name == "opinion"]
+        for name in ("no_effect", "overwritten"):
+            if followed and all(c.state != NOT_CHECKED for c in followed):
+                reasons.default(name, ruled_out(name, "On a stage, the USD values themselves were followed."))
+            else:
+                reasons.default(name, not_checked(name, "The USD values could not be followed to the output."))
 
     def _top_shader(self, name: str) -> str:
         """The material's name: the node directly inside the library, following wires to the last one."""
@@ -452,9 +555,11 @@ class _Question:
 
     def _conclude(self, v: Verdict, reader: Reader) -> Why:
         reasons = self.reasons
+        self._greyed()
         for name in ORDER:
-            if name in _READ or name == "disabled":
-                reasons.default(name, ruled_out(name))
+            if name in _READ:
+                reasons.default(name, ruled_out(name) if v.known else
+                                not_checked(name, "No way to the output was found, so there was none to look along."))
             else:
                 reasons.default(name, not_checked(name, "Nothing looked at it for this kind of change."))
         checks = reasons.all()
@@ -476,11 +581,26 @@ class _Question:
                 and (c.path == place or c.path.rpartition("/")[0] == place)]
         if ends:
             way = way[:min(ends) + 1]
-        if state == UNKNOWN and v.open_way:
+        leads = [c for c in checks if isinstance(c, Lead)]
+        if state != PROVEN and leads:
+            self.notes.append(MAY_BE + leads[0].says)
+        elif state == UNKNOWN and v.open_way:
             self.notes.append(f"Nothing that was looked at stops {self.name} on its way to {self.output}. "
                               "The list says what was not checked. What the viewport itself hides or isolates "
                               "isn't read.")
         return self._reply(state, checks, way)
+
+    def _greyed(self) -> None:
+        """A setting whose grey-out didn't come up on the ways: on a subnet, or on a node that is
+        stopped already."""
+        if self.reasons.has("disabled"):
+            return
+        off = next((c for c in (greyed_out(self.node, p) for p in self.parms) if c is not None), None)
+        if off is None:
+            self.reasons.add(ruled_out("disabled", f"{self.name} isn't greyed out.", self.node.path()))
+        else:
+            self.reasons.add(lead("disabled", f"{off.says} Whether it is used all the same can't be told.", off.path,
+                                  off.proof, off.fix))
 
     @staticmethod
     def _waiting(checks: Tuple[Check, ...]) -> bool:

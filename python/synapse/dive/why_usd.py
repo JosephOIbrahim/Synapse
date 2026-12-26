@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import walk
 from .walk import ask
-from .why_checks import Reasons, found, not_checked, ruled_out
+from .why_checks import Lead, Reasons, found, lead, not_checked, ruled_out
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
 _log = logging.getLogger(__name__)
@@ -184,21 +184,40 @@ class Stages:
 
     def __init__(self, nodes: Dict[str, Any], ways: Ways, meter: walk.Meter, frame: Any):
         self.nodes, self.ways, self.meter, self.frame = nodes, ways, meter, frame
-        self._read: Dict[Tuple[str, str, str], Optional[Prim]] = {}
+        self._read: Dict[Tuple[str, str, str], Any] = {}
 
     def at(self, path: str, prim: str, attr: str) -> Optional[Prim]:
         key = (path, prim, attr)
         if key not in self._read:
-            node = self.nodes.get(path)
-            ready = node is not None and walk.category(node) == "Lop" and walk.cooked(node)
-            stage = _stage(node) if ready else None
+            stage = self.stage(path)
             self.meter.tick()
             self._read[key] = None if stage is None else read_prim(stage, prim, self.frame, (attr,) if attr else ())
         return self._read[key]
 
+    def bound(self, path: str, prim: str) -> Optional[str]:
+        """The material a primitive wears as one node leaves it, "" for none. None when it can't be read."""
+        key = (path, prim, "#material")
+        if key not in self._read:
+            stage = self.stage(path)
+            self.meter.tick()
+            self._read[key] = None if stage is None else _worn(stage.GetPrimAtPath(prim))
+        return self._read[key]
+
+    def stage(self, path: str) -> Any:
+        node = self.nodes.get(path)
+        return _stage(node) if node is not None and walk.category(node) == "Lop" and walk.cooked(node) else None
+
+    def between(self, start: str, output: str) -> List[str]:
+        """The LOPs from ``start`` down to ``output``, both included."""
+        on = self.ways.down_from([start], (OPEN, UNSURE)) & self.ways.up_from(output, (OPEN, UNSURE))
+        return sorted(p for p in on if p in self.nodes and walk.category(self.nodes[p]) == "Lop")
+
     def author(self, output: str, prim: str, attr: str, test) -> Tuple[Any, bool]:
-        """(the node where what ``test`` says first came to be, True), going up from the output.
-        (the last one reached, False) when the way up could not be read further."""
+        return self.trace(output, lambda up: self.at(up, prim, attr), test)
+
+    def trace(self, output: str, read, test) -> Tuple[Any, bool]:
+        """(the node where what ``test`` says of what ``read`` gives first came to be, True), going up
+        from the output. (the last one reached, False) when the way up could not be read further."""
         here = output
         for _ in range(500):
             above, unread, todo, seen = [], False, list(self._above(here)), set()
@@ -207,7 +226,7 @@ class Stages:
                 if up in seen:
                     continue
                 seen.add(up)
-                state = self.at(up, prim, attr)
+                state = read(up)
                 if state is not None:
                     above.append((up, state))
                 elif walk.category(self.nodes[up]) == "Lop":
@@ -313,30 +332,42 @@ def check_values(node: Any, parm: Any, output: Any, stages: Stages, reasons: Rea
     for w in wrote:
         check = _prim(w, final[w.prim], leaves, node, output, stages)
         checks.append(check)
-        if check is not None and check.state == "found":
+        if check is not None:           # not there, or perhaps somewhere else: nothing to read on it
             gone.append(w.prim)
     _settle("prim", checks, reasons, f"{wrote[0].prim} is on the final stage, active and visible.")
     left = [w for w in wrote if w.prim not in gone]
+    if gone and not left:
+        for name in ("opinion", "toggle", "light"):
+            reasons.default(name, not_checked(name, f"{gone[0]} isn't there to read it from.", output.path()))
+        return
     _settle("opinion", [_opinion(w, k, final[w.prim], node, output, stages)
                         for w in left for k in w.values], reasons, "No later USD edit replaces the value.")
-    _settle("toggle", [_toggle(w, k, final[w.prim]) for w in left for k in w.values], reasons,
-            "No switch on the primitive turns the value off.")
-    _settle("light", [lights[w.prim] for w in left], reasons, "The light isn't limited by linking.")
+    known = [(w, k) for w in left for k in w.values if k in _NEEDS or k in _FACTORS]
+    if known:
+        _settle("toggle", [_toggle(w, k, final[w.prim]) for w, k in known], reasons,
+                "No switch on the primitive turns the value off.")
+    else:
+        reasons.default("toggle", not_checked("toggle", "Only the switches of lights are known, and it writes none "
+                                              "of the values they turn off.", node.path()))
+    _settle("light", [lights[w.prim] for w in left], reasons,
+            "The light isn't limited by linking." if any(_is_light(stage, w.prim) for w in left) else
+            "What it writes is not a light.")
 
 
 def _settle(name: str, checks: list, reasons: Reasons, clear: str) -> None:
     """One statement for many primitives: found only when it holds for every one of them."""
     if not checks:
-        reasons.default(name, ruled_out(name, clear))
+        reasons.default(name, not_checked(name, "The node writes no value of its own to follow."))
         return
     if all(c is not None and c.state == "found" for c in checks):
         reasons.add(checks[0])
         return
     some = next((c for c in checks if c is not None and c.state == "found"), None)
-    unread = next((c for c in checks if c is not None and c.state == "not_checked"), None)
+    unsure = [c for c in checks if c is not None and c.state == "not_checked"]
+    unread = next((c for c in unsure if isinstance(c, Lead)), unsure[0] if unsure else None)
     if some is not None:
-        reasons.add(ruled_out(name, f"{some.says} That isn't true of everything the node writes, so it is not "
-                              "the whole reason.", some.path, some.proof))
+        reasons.add(lead(name, f"{some.says} That isn't true of everything the node writes, so it is not "
+                         "the whole reason.", some.path, some.proof, state="ruled_out"))
     elif unread is not None:
         reasons.add(unread)
     else:
@@ -363,7 +394,7 @@ def _prim(w: Wrote, state: Prim, leaves: set, node, output, stages: Stages):
     if not state.exists or not state.active:
         if leaf in leaves:
             why = f"{w.prim} is not on the final stage, but another primitive named {leaf} is. It may have moved there."
-            return not_checked("prim", why, w.prim)
+            return lead("prim", why, w.prim, f"Read from the stage of {output.path()}.")
         if state.off_at:
             who, sure = stages.author(output.path(), w.prim, "", lambda s: bool(s.off_at))
             at = f", turned off at {who.path()}" if sure and who is not None else ""
@@ -391,7 +422,7 @@ def _prim(w: Wrote, state: Prim, leaves: set, node, output, stages: Stages):
 def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
     mine, seen = w.values[attr], final.values.get(attr, _NOTHING)
     if seen is _NOTHING:
-        return not_checked("opinion", f"{attr} on {w.prim} has no value at the output.", output.path())
+        return lead("opinion", f"{attr} on {w.prim} has no value at the output.", output.path())
     who, sure = stages.author(output.path(), w.prim, attr, lambda s: s.values.get(attr, _NOTHING) == seen)
     if seen == mine:
         later = _also_sets(w.prim, attr, seen, node, stages)
@@ -403,7 +434,7 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
     says = f"{node.path()} sets {attr} on {w.prim} to {show(mine)}, but {show(seen)} is what counts"
     proof = f"The value was read at {node.path()} and at {output.path()}."
     if who is None or not sure:
-        return not_checked("opinion", f"{says}. Where it is set could not be followed.", output.path())
+        return lead("opinion", f"{says}. Where it is set could not be followed.", output.path(), proof)
     reach = stages.ways.down_from([node.path()], (OPEN, UNSURE))
     typed = _typed(who, attr, seen)
     if typed is not None:
@@ -415,8 +446,8 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
     if who.path() not in reach:
         return found("opinion", f"{says}, set at {who.path()} on another branch that wins.", who.path(), proof,
                      f"Change it at {who.path()}, or swap which branch is stronger.")
-    return not_checked("opinion", f"{says}. {who.path()} makes that value, and it may be worked out from yours.",
-                       who.path())
+    return lead("opinion", f"{says}. {who.path()} makes that value, and it may be worked out from yours.",
+                who.path(), proof)
 
 
 def _also_sets(prim: str, attr: str, value: Any, node, stages: Stages) -> Any:
@@ -453,12 +484,19 @@ def _toggle(w: Wrote, attr: str, final: Prim):
     return None
 
 
-def _light(stage: Any, path: str):
+def _is_light(stage: Any, path: str) -> bool:
     from pxr import UsdLux  # noqa: PLC0415
 
     prim = stage.GetPrimAtPath(path)
-    if not prim or not prim.HasAPI(UsdLux.LightAPI):
+    return bool(prim) and prim.HasAPI(UsdLux.LightAPI)
+
+
+def _light(stage: Any, path: str):
+    from pxr import UsdLux  # noqa: PLC0415
+
+    if not _is_light(stage, path):
         return None
+    prim = stage.GetPrimAtPath(path)
     try:
         link = UsdLux.LightAPI(prim).GetLightLinkCollectionAPI()
         root = link.GetIncludeRootAttr().Get()
@@ -485,8 +523,90 @@ def _light(stage: Any, path: str):
 # ------------------------------------------------------------------ materials
 
 
-def check_material(name: str, output: Any, frame: Any, meter: walk.Meter, reasons: Reasons) -> None:
-    """Whether anything visible on the final stage uses the material called ``name``."""
+def _worn(prim: Any) -> str:
+    """The material a render puts on ``prim``, or ""."""
+    from pxr import UsdShade  # noqa: PLC0415
+
+    if not prim:
+        return ""
+    bound, _rel = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial(UsdShade.Tokens.full)
+    return str(bound.GetPath()) if bound else ""
+
+
+def _wearers(stage: Any, mine: str, meter: walk.Meter) -> List[str]:
+    """The objects of one stage that wear ``mine``, and those an assignment of it is written on or above."""
+    from pxr import Usd, UsdGeom, UsdShade  # noqa: PLC0415
+
+    objects, meant, under = [], set(), ""
+    for i, prim in enumerate(Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies())):
+        if i > _EVERY:
+            break
+        if not i % 200:
+            meter.tick()
+        path = str(prim.GetPath())
+        for rel in ("material:binding", "material:binding:full"):
+            named = prim.GetRelationship(rel)
+            if named and mine in [str(t) for t in named.GetTargets()]:
+                under = path
+        if prim.IsA(UsdGeom.Gprim) or prim.IsA(UsdGeom.Subset):
+            objects.append(prim)
+            if under and (path + "/").startswith(under + "/"):
+                meant.add(path)
+    if not objects:
+        return []
+    # all at once: Houdini's USD remembers what it worked out for the primitives above
+    worn, _rels = UsdShade.MaterialBindingAPI.ComputeBoundMaterials(objects, UsdShade.Tokens.full)
+    paths = [str(p.GetPath()) for p in objects]
+    return [p for p, m in zip(paths, worn) if p in meant or m and str(m.GetPath()) == mine]
+
+
+def _assigned_by(node: Any, prim: str) -> bool:
+    """Whether ``node`` is an Assign Material that wrote on ``prim`` or above it. It settles who made a
+    binding when what comes in can't be read, as right below a Material Library."""
+    return walk.type_name(node) == "assignmaterial" and any(
+        (prim + "/").startswith(str(p) + "/") for p in ask(node, "lastModifiedPrims", ()) or ())
+
+
+def _lost(mine: str, output: Any, stages: Stages, library: Any) -> Optional[Lead]:
+    """An object that was given ``mine`` on the way and wears another material at the output, with the
+    node that gives it the other one."""
+    from pxr import Usd, UsdGeom  # noqa: PLC0415
+
+    wore: Dict[str, None] = {}
+    for path in stages.between(library.path(), output.path()):
+        stage = stages.stage(path)
+        if stage is not None:
+            wore.update(dict.fromkeys(_wearers(stage, mine, stages.meter)))
+    final = _stage(output)
+    time = Usd.TimeCode(float(stages.frame)) if stages.frame is not None else Usd.TimeCode.Default()
+    changed = []
+    for path in wore:
+        prim = final.GetPrimAtPath(path)
+        seen = prim if not prim or prim.IsA(UsdGeom.Imageable) else prim.GetParent()
+        if prim and prim.IsActive() and _worn(prim) != mine and \
+                UsdGeom.Imageable(seen).ComputeVisibility(time) != UsdGeom.Tokens.invisible:
+            changed.append((path, _worn(prim)))
+    if not changed:
+        return None
+    prim, other = changed[0]
+    more = " Other objects that were given it wear another material too." if len(changed) > 1 else ""
+    who, sure = stages.trace(output.path(), lambda up: stages.bound(up, prim), lambda worn: worn == other)
+    proof = f"The material of {prim} was worked out at each node down to {output.path()}."
+    if who is None or not (sure or _assigned_by(who, prim)):
+        return lead("material", f"{prim} was given {mine}, but wears {other or 'no material'} at the output. "
+                    f"Where that comes in could not be followed.{more}", output.path(), proof)
+    at = who.path()
+    if not other:
+        return lead("material", f"{at} takes the material off {prim}, which was given {mine}.{more}", at, proof,
+                    f"Assign {mine} to {prim} after {at}.")
+    return lead("material", f"{at} assigns {other} to {prim}, so {mine} isn't used there.{more}", at, proof,
+                f"Change {at} so it leaves {prim} out, or assign {mine} after it.")
+
+
+def check_material(name: str, output: Any, stages: Stages, library: Any, reasons: Reasons) -> None:
+    """Whether anything visible on the final stage uses the material called ``name``, and what took it off
+    an object that was given it."""
+    frame, meter = stages.frame, stages.meter
     from pxr import Usd, UsdGeom, UsdShade  # noqa: PLC0415
 
     stage = _stage(output) if walk.cooked(output) else None
@@ -522,16 +642,28 @@ def check_material(name: str, output: Any, frame: Any, meter: walk.Meter, reason
                 users.append((str(prim.GetPath()), UsdGeom.Imageable(seen).ComputeVisibility(time)
                               != UsdGeom.Tokens.invisible))
                 break
+    material = str(mine[0])                 # copied out: the next stage read may move this one
+    try:
+        lost = _lost(material, output, stages, library)
+    except walk.OverBudget as limit:
+        lost = None
+        meter.skip(output.path(), f"whether another material was assigned later was not read to the end: {limit}")
     if any(shown for _p, shown in users):
         first = next(p for p, shown in users if shown)
-        reasons.add(ruled_out("material", f"{first} uses {mine[0]}.", first, "Bindings worked out on the final stage."))
-    elif users:
-        reasons.add(found("material", f"Only hidden objects use {mine[0]}, as {users[0][0]}.", users[0][0],
+        reasons.add(ruled_out("material", f"{first} uses {material}.", first, "Bindings worked out on the final stage."))
+        if lost is not None:
+            reasons.add(lost)
+        return
+    if lost is not None:
+        reasons.add(lost if named else found("material", lost.says, lost.path, lost.proof, lost.fix))
+        return
+    if users:
+        reasons.add(found("material", f"Only hidden objects use {material}, as {users[0][0]}.", users[0][0],
                           "Bindings and visibility were worked out on the final stage.", "Make one of them visible."))
     elif named:
-        reasons.add(not_checked("material", f"No object is bound to {mine[0]}, but something else on the stage "
-                                "names it.", str(mine[0])))
+        reasons.add(not_checked("material", f"No object is bound to {material}, but something else on the stage "
+                                "names it.", material))
     else:
-        reasons.add(found("material", f"Nothing on the final stage uses {mine[0]}.", str(mine[0]),
+        reasons.add(found("material", f"Nothing on the final stage uses {material}.", material,
                           "The material of every object was worked out on the final stage.",
-                          f"Assign {mine[0]} to the object you are looking at."))
+                          f"Assign {material} to the object you are looking at."))

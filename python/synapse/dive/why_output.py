@@ -7,7 +7,7 @@ from typing import Any, Optional, Tuple
 from . import walk
 from .facts import Check
 from .walk import ask
-from .why_checks import Reasons, found, not_checked, ruled_out
+from .why_checks import Reasons, found, lead, not_checked, ruled_out
 from .why_ways import BLOCKED, OPEN, UNSURE
 
 
@@ -137,9 +137,9 @@ def _object(seen, rop) -> Tuple[Check, str]:
         user = next((d for d in ask(node, "dependents", ()) or () if d.path() != home.path()
                      and not d.path().startswith(inside)), None)
         if user is not None:
-            return not_checked("object_off", f"{home.path()} is not displayed, but {user.path()} reads {node.path()} "
-                               "and may show it.", home.path(), f"Turn on the display flag of {home.path()}, or look "
-                               f"at {user.path()}."), UNSURE
+            return lead("object_off", f"{home.path()} is not displayed, but {user.path()} reads {node.path()} "
+                        "and may show it.", home.path(), fix=f"Turn on the display flag of {home.path()}, or look "
+                        f"at {user.path()}."), UNSURE
     return found("object_off", f"{home.path()} is not displayed, so nothing inside it is seen.", home.path(),
                  f"Houdini reports {home.path()} as hidden.", f"Turn on the display flag of {home.path()}."), BLOCKED
 

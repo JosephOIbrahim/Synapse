@@ -26,8 +26,8 @@ from .trace import _answer
 
 AT_LEAST = ("At least these. A link that a script or code works out while it runs can't be seen "
             "from here.")
-NO_CODE = ("No wrangle, expression or other code in the scene's networks reads it either. Shelf tools, callbacks and "
-           "scripts outside the networks are not looked at.")
+NO_CODE = ("No wrangle, expression or other code in the scene's networks reads it either. Shelf tools, callbacks, "
+           "scripts outside the networks and the insides of assets that come with Houdini are not looked at.")
 _MOST_MAYBE = 5                         # places named that may read it, before the rest are counted
 
 

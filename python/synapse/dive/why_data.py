@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import code_refs, walk
 from .facts import FOUND, NOT_CHECKED, Check
 from .walk import ask
-from .why_checks import Reasons, found, not_checked, ruled_out
+from .why_checks import Reasons, found, lead, not_checked, ruled_out
 
 _log = logging.getLogger(__name__)
 _CLASSES = ("point", "prim", "vertex", "global")
@@ -235,8 +235,8 @@ def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[D
                           if not text[:1].isdigit() else "Its input has fewer elements than that number.",
                           f"Correct {parm.path()}, or empty it to work on everything."))
     else:
-        reasons.add(not_checked("pattern", f"The group \"{text}\" on {path} matches nothing, but the node may still "
-                                "do something else.", parm.path()))
+        reasons.add(lead("pattern", f"The group \"{text}\" on {path} matches nothing, but the node may still "
+                         "do something else.", parm.path(), fix=f"Correct {parm.path()}."))
 
 
 def _limits_itself(node: Any) -> bool:

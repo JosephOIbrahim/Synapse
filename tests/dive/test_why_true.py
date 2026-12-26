@@ -1,0 +1,231 @@
+"""A reason is only named when it is true of the scene, and only ruled out when it was looked at."""
+import random
+
+import pytest
+from synapse.dive import facts
+from synapse.dive import why as W
+from synapse.panel import dive_words
+from test_attack_sop import paint
+from why_help import ask_why, cleared, names, state
+
+
+def of(answer, name):
+    return next(c for c in answer.checks if c.name == name)
+
+
+def tool(s, g, above, read, name="tool", kind="subnet"):
+    """A subnet with a slider ``heat``. ``read``: "yes", "no", or "aside" when what reads it dangles."""
+    def inside(node):
+        first = s.node(node, "xform", "move", node.indirectInputs()[0])
+        paint = s.node(node, "color", "paint", first, color=(.2, .2, .2))
+        if read != "no":
+            paint.parm("colorr").setExpression('ch("../heat")')
+        s.display(first if read == "aside" else paint)
+    if kind == "asset":
+        return s.asset(g, name, "tool", inside, above, spare={"heat": .5})
+    node = s.node(g, "subnet", name, above)
+    s.add_spare(node, "heat", .5)
+    inside(node)
+    return node
+
+
+# -- the setting isn't read, and the node is there all the same ------------------------------------------
+
+@pytest.mark.parametrize("kind", ["subnet", "asset"])
+def test_the_flag_is_not_blamed_for_a_slider_nothing_reads(worlds, kind):
+    s, g = worlds, worlds.geo()
+    node = tool(s, g, s.node(g, "box", "box1"), "no", kind=kind)
+    s.display(s.node(g, "null", "OUT", node))
+    s.cook_all()
+    a = cleared(ask_why(s, node.parm("heat")), "upstream")
+    assert "Nothing inside /obj/geo1/tool that makes the result reads" in of(a, "upstream").says
+    assert state(a, "flag") == facts.RULED_OUT and "is on the way" in of(a, "flag").says
+
+
+def test_what_reads_the_slider_beside_the_way_is_named(worlds):
+    s, g = worlds, worlds.geo()
+    node = tool(s, g, s.node(g, "box", "box1"), "aside")
+    s.display(s.node(g, "null", "OUT", node))
+    s.cook_all()
+    a = cleared(ask_why(s, node.parm("heat")), "upstream")
+    assert "/obj/geo1/tool/paint reads it, but isn't on the way" in of(a, "upstream").says
+    assert "/obj/geo1/tool/paint" in of(a, "upstream").fix
+
+
+def test_a_subnet_in_a_subnet_above_the_output(worlds):
+    s, g = worlds, worlds.geo()
+    outer = s.node(g, "subnet", "outer", s.node(g, "box", "box1"))
+    node = tool(s, outer, outer.indirectInputs()[0], "no")
+    s.display(node)
+    s.display(s.node(g, "null", "OUT", outer))
+    s.cook_all()
+    cleared(ask_why(s, node.parm("heat")), "upstream")
+
+
+# -- the flag is what separates them ------------------------------------------------------------------
+
+def test_the_flag_on_another_branch_is_named_and_moving_it_helps(worlds):
+    s, g = worlds, worlds.geo()
+    box = s.node(g, "box", "box1")
+    node = tool(s, g, box, "yes")
+    s.node(g, "null", "END", node)
+    s.display(s.node(g, "null", "OUT", box))
+    s.cook_all()
+    a = cleared(ask_why(s, node.parm("heat")), "flag", "upstream")
+    assert of(a, "flag").fix == "Put the display flag on /obj/geo1/END to see it."
+
+
+def test_moving_the_flag_is_no_help_for_a_slider_nothing_reads(worlds):
+    s, g = worlds, worlds.geo()
+    box = s.node(g, "box", "box1")
+    node = tool(s, g, box, "no")
+    s.display(s.node(g, "null", "OUT", box))
+    s.cook_all()
+    a = cleared(ask_why(s, node.parm("heat")), "upstream")
+    assert "reads the setting either" in of(a, "upstream").says and "alone would not" in of(a, "flag").says
+
+
+def test_moving_the_flag_is_not_all_when_something_else_stops_it(worlds):
+    s, g = worlds, worlds.geo()
+    box = s.node(g, "box", "box1")
+    tint = s.node(g, "color", "tint", box, colorr=1.0)
+    stop = s.node(g, "null", "stop", tint)
+    s.display(s.node(g, "null", "OUT", box))
+    s.cook_all()
+    with s.building():
+        stop.setHardLocked(True)
+    a = ask_why(s, tint)
+    assert "flag" in names(a) and "alone isn't enough" in of(a, "flag").fix and stop.path() in of(a, "flag").fix
+
+
+def test_a_flag_inside_a_subnet_is_seen(worlds):
+    s, g = worlds, worlds.geo()
+    sub = s.node(g, "subnet", "sub", s.node(g, "box", "box1"))
+    first = sub.indirectInputs()[0]
+    tint = s.node(sub, "color", "tint", first, colorr=1.0)
+    s.display(s.node(sub, "null", "shown", first))
+    s.display(s.node(g, "null", "OUT", sub))
+    s.cook_all()
+    a = cleared(ask_why(s, tint), "flag", "upstream")
+    assert of(a, "flag").path == "/obj/geo1/sub/shown" and tint.path() in of(a, "flag").fix
+
+
+def test_a_lock_on_a_setting_beside_the_way_is_told_too(worlds):
+    s, g = worlds, worlds.geo()
+    box = s.node(g, "box", "box1")
+    tint = s.node(g, "color", "tint", box, colorr=1.0)
+    s.display(s.node(g, "null", "OUT", box))
+    with s.building():
+        tint.parm("colorr").lock(True)
+    s.cook_all()
+    assert {"locked", "flag", "upstream"} <= names(ask_why(s, tint.parm("colorr")))
+
+
+def _colors(node):
+    return node.geometry().pointFloatAttribValues("Cd") if node.geometry().findPointAttrib("Cd") else ()
+
+
+@pytest.mark.parametrize("seed", range(60))
+def test_random_layouts_against_what_really_changes(scene, seed):
+    """Move the slider and look: a promise to "see it" must come true, a named flag must be elsewhere."""
+    s, rng, g = scene, random.Random(seed), scene.geo()
+    last = s.node(g, "box", "box1")
+    tools = []
+    for i in range(rng.randint(2, 4)):
+        above = rng.choice([last, g.node("box1")])
+        last = tool(s, g, above, rng.choice(["yes", "no", "aside"]), f"tool{i}")
+        tools.append(last)
+    ends = [s.node(g, "null", f"end{i}", node) for i, node in enumerate(tools) if rng.random() < .6]
+    out = s.display(rng.choice(tools + ends))
+    s.cook_all()
+    node = rng.choice(tools)
+    a = ask_why(s, node.parm("heat"))
+    before = {n.path(): _colors(n) for n in tools + ends}
+    s.set(node, heat=.9)
+    s.cook_all()
+    moved = {n.path() for n in tools + ends if _colors(n) != before[n.path()]}
+    above, todo = set(), [out]
+    while todo:
+        here = todo.pop()
+        above.add(here.path())
+        todo += [n for n in here.inputs() if n is not None]
+    if "flag" in names(a):
+        assert node.path() not in above
+        fix = of(a, "flag").fix
+        if fix.endswith("to see it."):
+            assert fix.split(" on ")[1].split(" to ")[0] in moved
+    if out.path() in moved:
+        assert not {"flag", "upstream"} & names(a)
+    if node.path() in above and "upstream" in names(a):
+        assert out.path() not in moved
+    if node.path() not in above and node.path() in moved:
+        assert "flag" in names(a)
+
+
+# -- ruled out means looked at -----------------------------------------------------------------------------
+
+def test_nothing_is_ruled_out_along_a_way_that_was_not_found(worlds):
+    s, g = worlds, worlds.geo()
+    box = s.node(g, "box", "box1")
+    tint = s.node(g, "color", "tint", box, colorr=1.0)
+    s.display(s.node(g, "null", "OUT", box))
+    s.cook_all()
+    a = ask_why(s, tint.parm("colorr"))
+    for name in ("bypass", "frozen", "switch", "merge_off", "unused_input", "disk", "no_effect", "overwritten"):
+        assert state(a, name) == facts.NOT_CHECKED, name
+
+
+def test_a_greyed_out_slider_on_a_subnet_is_not_called_free(worlds, monkeypatch):
+    s, g = worlds, worlds.geo()
+    node = tool(s, g, s.node(g, "box", "box1"), "yes")
+    s.display(node)
+    s.cook_all()
+    assert state(ask_why(s, node.parm("heat")), "disabled") == facts.RULED_OUT
+    real = type(node.parm("heat")).isDisabled
+    monkeypatch.setattr(type(node.parm("heat")), "isDisabled",
+                        lambda p: p.path() == "/obj/geo1/tool/heat" or real(p))
+    a = ask_why(s, node.parm("heat"))
+    assert state(a, "disabled") == facts.NOT_CHECKED and "greyed out" in of(a, "disabled").says
+
+
+def test_a_node_whose_settings_others_read_is_not_cleared_by_its_own_geometry(worlds):
+    s, g = worlds, worlds.geo()
+    ctrl = s.node(g, "null", "ctrl")
+    s.add_spare(ctrl, "heat", .5)
+    paint = s.node(g, "color", "paint", s.node(g, "box", "box1"))
+    paint.parm("colorr").setExpression('ch("../ctrl/heat")')
+    s.display(paint)
+    s.cook_all()
+    a = ask_why(s, ctrl.parm("heat"))
+    assert state(a, "no_effect") == state(a, "overwritten") == state(a, "pattern") == facts.NOT_CHECKED
+
+
+# -- the note agrees with the rows ---------------------------------------------------------------------------
+
+def agrees(a):
+    """Never "nothing stops it" beside a row that points somewhere."""
+    said = [n for n in a.notes if n.startswith(W.MAY_BE)]
+    assert said and not any(n.startswith("Nothing that was looked at") for n in a.notes)
+    view = dive_words.why(a)
+    assert not view.headline.startswith("None of the reasons") and "proven" in view.more
+    return said[0]
+
+
+def test_a_group_that_matches_nothing_is_pointed_at(worlds):
+    s, g = worlds, worlds.geo()
+    node = s.wrangle(g, "w", s.node(g, "box", "box1"), snippet="@Cd = 1;", run=paint("Cd"), group="nope")
+    s.set(node, **{"class": "detail"})
+    s.display(node)
+    s.cook_all()
+    a = cleared(ask_why(s, node))
+    assert "matches nothing" in agrees(a)
+
+
+def test_a_clear_answer_still_says_that_nothing_was_found(worlds):
+    s, g = worlds, worlds.geo()
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    s.display(tint)
+    s.cook_all()
+    a = cleared(ask_why(s, tint))
+    assert any(n.startswith("Nothing that was looked at stops") for n in a.notes)
+    assert not any(n.startswith(W.MAY_BE) for n in a.notes)

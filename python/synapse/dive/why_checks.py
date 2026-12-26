@@ -6,6 +6,7 @@ stays in the answer as NOT_CHECKED.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from .facts import FOUND, NOT_CHECKED, RULED_OUT, Check
@@ -52,6 +53,16 @@ def ruled_out(name: str, says: str = "", path: str = "", proof: str = "") -> Che
 def not_checked(name: str, why: str, path: str = "", fix: str = "") -> Check:
     what = TABLE[name][1]
     return Check(name, NOT_CHECKED, f"Not checked: {what}. {why}", path, why, fix)
+
+
+@dataclass(frozen=True)
+class Lead(Check):
+    """A check that proves nothing yet points somewhere, as "another value is what counts, and where it
+    is set could not be followed". The answer then never says that nothing stops the change."""
+
+
+def lead(name: str, says: str, path: str = "", proof: str = "", fix: str = "", state: str = NOT_CHECKED) -> Lead:
+    return Lead(name, state, says, path, proof or says, fix)
 
 
 class Reasons:

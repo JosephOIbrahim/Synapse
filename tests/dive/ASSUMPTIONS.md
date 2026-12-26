@@ -78,6 +78,9 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W20-shadow-default] inputs:shadow:enable counts as on when nobody sets it | why toggle | render a light with only shadow distance set
 - [W21-named-only] the SOPs in why_data._READS_WHAT_IT_NAMES do nothing with an attribute that no setting of theirs names, but for the well known ones (P, N, pscale, uv and so on) | why overwritten says proven past them | run each on two inputs that differ in one odd attribute
 - [W22-export-list] a wrangle writes what its Attributes to Create lists, and * is everything | why overwritten, by a wrangle | set it to one of two attributes
+- [W23-assign-prims] lastModifiedPrims() of an Assign Material names the primitives it put a binding on; it is only asked when what comes in can't be read, and without it the answer says where it comes in could not be followed | why material | assign to two objects, print the list
+- [W24-render-purpose] a render uses the "full" binding of an object, and the one without a purpose when there is no full one | why material | bind one material plain and one for full, render
+- [W25-flag-moves] a null, a merge and an output hand a change on, so the end of such a branch shows it when the display flag is put there | why flag, "to see it" | put the flag there and look
 
 ## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1

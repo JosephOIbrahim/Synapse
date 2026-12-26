@@ -259,6 +259,7 @@ def _not_checked(checks) -> Tuple[Item, ...]:
 
 
 #: How a check says that it holds for some of what the node writes, and not for all of it.
+_MAY_BE = "One thing may be the reason"
 _NOT_ALL = "That isn't true of everything the node writes"
 
 
@@ -268,6 +269,8 @@ def why(answer, stage: bool = False) -> View:
     source, output = short(answer.source, known), name(answer.output) if answer.output else ""
     move, more, rows, stop = None, "", (), None
     partly = [c for c in answer.checks if c.state == F.RULED_OUT and _NOT_ALL in c.says]
+    maybe = next((n for n in notes if n.startswith(_MAY_BE)), "")
+    notes = [n for n in notes if n != maybe]
     if answer.state == F.NOT_FOUND:
         headline = notes.pop(0) if notes else "%s isn't there." % answer.source
     elif found:
@@ -282,6 +285,12 @@ def why(answer, stage: bool = False) -> View:
         headline = short(partly[0].says.split(_NOT_ALL)[0].strip(), known)
         more = "That isn't everything %s does, so it may not be the whole reason. Name the setting you changed to be sure." % name(answer.source)
         notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
+    elif maybe:
+        headline = short(maybe.partition(": ")[2], known)
+        more = "That isn't proven to be the reason. What was not checked is below."
+        pointed = next((c for c in answer.checks if c.says and maybe.endswith(c.says)), None)
+        if pointed is not None and pointed.fix:
+            move = Item(short(pointed.fix, known), pointed.path)
     else:
         headline = "None of the reasons SYNAPSE looked at stops %s." % name(answer.source)
         more = "What was not checked is below. The reason may be there."

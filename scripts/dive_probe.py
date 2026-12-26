@@ -1410,6 +1410,79 @@ def export_list(hou, kit):
     return seen, seen["*"] == [True, True] and seen["dp_a"] == [True, False]
 
 
+@check("W23-assign-prims", "lastModifiedPrims() of an Assign Material holds the primitive it binds")
+@careful
+def assign_prims(hou, kit):
+    library = kit.lop("materiallibrary", light(kit, 1.0, path="/things/one"))
+    kit.node(library, "mtlxstandard_surface")
+    use = cooked(kit.lop("assignmaterial", library, primpattern1="/things/one",
+                         matspecpath1=f"/materials/{library.children()[0].name()}"))
+    prims = [str(p) for p in use.lastModifiedPrims()]
+    bound = use.stage().GetPrimAtPath("/things/one").GetRelationship("material:binding")
+    if not bound or not bound.GetTargets():
+        return {"lastModifiedPrims": prims, "bound": "nothing was bound, so this measured nothing"}, None
+    return {"lastModifiedPrims": prims}, "/things/one" in prims
+
+
+@check("W24-render-purpose", "a render uses an object's material for full, else the one without a purpose")
+def render_purpose(hou, kit):
+    return ("not run: the probe renders nothing. By hand: bind a red material plainly and a blue one for the full "
+            "purpose, render with Karma: it must be blue, and red once the full one is gone", None)
+
+
+@check("W25-flag-moves", "a null, a merge and an output show the change when the display flag is put on them")
+@careful
+def flag_moves(hou, kit):
+    seen = {}
+    for kind in ("null", "merge", "output"):
+        net = kit.geo()
+        box = kit.node(net, "box")
+        tint = kit.node(net, "color", box, color=(1.0, 0.0, 0.0))
+        box.setDisplayFlag(True)
+        end = kit.node(net, kind, tint)
+        before = net.displayNode().path() == end.path()
+        end.setDisplayFlag(True)
+        shown = net.displayNode()
+        seen[kind] = [before, shown.path() == end.path(), cooked(shown).geometry().findPointAttrib("Cd") is not None]
+    return seen, all(v == [False, True, True] for v in seen.values())
+
+
+@check("R01-code-followers", "whether a setting lists the code that reads it (either answer is allowed for)")
+@careful
+def code_followers(hou, kit):
+    slider = kit.geo().parm("tx")
+    net = kit.geo()
+    readers = {"wrangle": kit.node(net, "attribwrangle", kit.node(net, "box"),
+                                   snippet=f'@P.y += chf("{slider.path()}");').parm("snippet"),
+               "python sop": kit.node(net, "python", python=f'hou.parm("{slider.path()}").eval()').parm("python")}
+    listed = {p.path() for p in slider.parmsReferencingThis()}
+    return {name: "listed" if parm.path() in listed else "not listed" for name, parm in readers.items()}, True
+
+
+@check("R02-relative-ch", "a relative path in chf() starts at the wrangle that holds the text")
+@careful
+def relative_ch(hou, kit):
+    control = kit.geo()
+    control.parm("tx").set(3.0)
+    net = kit.geo()
+    wrangle = kit.node(net, "attribwrangle", kit.node(net, "box"),
+                       snippet=f'f@dp_v = chf("../../{control.name()}/tx");')
+    value = cooked(wrangle).geometry().points()[0].attribValue("dp_v")
+    return {"value read": value, "value set": 3.0}, abs(value - 3.0) < 1e-6
+
+
+@check("R03-all-parms", "reading every parameter of 5,000 real nodes fits in 6 seconds")
+def all_parms(hou, kit):
+    return ("not run: the probe makes no big scenes. By hand: open a big scene, ask what a slider reaches, and read "
+            "the time and the list of what was not read", None)
+
+
+@check("R04-shipped-inside", "no asset that came with Houdini reads a fixed path of the artist's inside")
+def shipped_inside(hou, kit):
+    return ("not run: it would have to make every asset. By hand: search the code inside the shipped assets for chf "
+            "and hou.parm with a path that starts at /obj or /stage", None)
+
+
 def wrote(kit, node, path):
     """Whether cooking the node makes the file."""
     if os.path.exists(path):
