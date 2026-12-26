@@ -2430,6 +2430,9 @@ class SynapseMemory:
                 lambda: (hou.hipFile.name(), int(hou.frame())),
                 label="memory:add_context",
             )
+            binding = getattr(self, "_memory_binding", None)
+            if binding is not None and binding.unsaved:
+                hip_file = binding.hip_path     # every unsaved scene has the same name in Houdini
             # Try to extract version from filename
             try:
                 import re

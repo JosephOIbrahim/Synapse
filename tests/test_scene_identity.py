@@ -27,6 +27,9 @@ class Obj:
         self.writes += 1
         self.undoable += not self.quiet
 
+    def destroyUserData(self, key):
+        del self.data[key]
+
 
 @pytest.fixture
 def scene(seat):  # noqa: F811
@@ -49,6 +52,7 @@ def scene(seat):  # noqa: F811
     fake.frame = lambda: 1.0
 
     def save(path):
+        hip.fire("BeforeSave")
         saved(path)
         files[str(path)] = dict(state["obj"].data)
         hip.fire("AfterSave", path)
@@ -65,6 +69,12 @@ def scene(seat):  # noqa: F811
         saved(target)
         files[str(target)] = dict(files.get(str(source), {}))
 
+    def merge(source):
+        """Houdini puts the merged file's user data in place of the open scene's."""
+        hip.fire("BeforeMerge")
+        state["obj"].data = dict(files.get(str(source), {}))
+        hip.fire("AfterMerge")
+
     def new():
         hip.fire("BeforeClear")
         state["obj"] = Obj()
@@ -74,14 +84,14 @@ def scene(seat):  # noqa: F811
     seat.values["JOB"] = str(seat.root / "show")
     return type("Scene", (), dict(
         seat=seat, root=seat.root / "show", fake=fake, save=staticmethod(save),
-        open=staticmethod(open_), copy=staticmethod(copy), new=staticmethod(new),
+        open=staticmethod(open_), copy=staticmethod(copy), new=staticmethod(new), merge=staticmethod(merge),
         obj=property(lambda self: state["obj"])))()
 
 
 def decide(scene, text):
     """What handle_memory_decide does for a scene decision."""
     owner = lifecycle.ensure_current_memory()
-    record = remember(owner, scene.seat.hip.current, text)
+    record = remember(owner, owner._memory_binding.hip_path, text)
     lifecycle.remember_scene(scene.fake, owner)
     return record
 
@@ -254,3 +264,141 @@ def test_only_a_scene_decision_names_the_scene(scene, monkeypatch, scope, named)
         {"decision": "Keep the key warm", "reasoning": "asked", "scope": scope})
     assert result.get("recorded"), result
     assert (KEY in scene.obj.data) is named
+
+
+# -- copied for another shot -----------------------------------------------------------------
+
+SHOW = "/show/shots/"
+
+
+@pytest.mark.parametrize("first, second", [
+    ("sh010/sh010_v001.hip", "sh010/sh010_v002.hip"),
+    ("sh010/sh010.hip", "sh010/sh010_v2.hiplc"),
+    ("sh010/lgt.v009.hip", "sh010/LGT.v010.hip"),
+    ("sh010/v001/lgt.hip", "sh010/v002/lgt.hip"),
+    ("sh010/sh010_v001.hip", "sh010/backup/sh010_v001_bak3.hip"),
+])
+def test_a_version_is_the_same_shot(first, second):
+    assert lifecycle.same_shot(SHOW + first, SHOW + second) and lifecycle.same_shot(SHOW + second, SHOW + first)
+
+
+@pytest.mark.parametrize("first, second", [
+    ("sh010/sh010_v001.hip", "sh020/sh020_v001.hip"),
+    ("sh010/scene.hip", "sh020/scene.hip"),
+    ("sh010.hip", "sh020.hip"),
+    ("sh010_v001.hip", "sh020_v001.hip"),
+    ("scene1.hip", "scene2.hip"),
+    ("scene.hip", "scene_closeup.hip"),
+])
+def test_what_can_be_another_shot_is_not_called_the_same(first, second):
+    assert not lifecycle.same_shot(SHOW + first, SHOW + second)
+
+
+def part():
+    copies, files = lifecycle.part_from_other_shots()
+    return {m.content for m in copies}, [Path(f).name for f in files]
+
+
+@pytest.fixture
+def two_shots(scene):
+    """sh010 with a decision, and its file copied to sh020 and opened there."""
+    first, second = scene.root / "sh010" / "sh010_v001.hip", scene.root / "sh020" / "sh020_v001.hip"
+    job = str(scene.root)
+    open_ = scene.open
+
+    def opened(path):
+        open_(path)
+        scene.seat.values["JOB"] = job
+        lifecycle.ensure_current_memory(cause="load")
+    scene.root.mkdir(parents=True, exist_ok=True)
+    scene.save(first)
+    decide(scene, "warm key")
+    scene.save(first)
+    scene.copy(first, second)
+    type(scene).opened = staticmethod(opened)
+    type(scene).first, type(scene).second = first, second
+    return scene
+
+
+def test_a_copy_for_another_shot_says_once_what_came_along(two_shots):
+    two_shots.opened(two_shots.second)
+    assert part() == ({"warm key"}, ["sh010_v001.hip"])
+    assert part() == (set(), [])
+    two_shots.opened(two_shots.second)
+    assert part() == (set(), []) and reach() == {"warm key"}
+
+
+def test_the_two_shots_part_ways(two_shots):
+    two_shots.opened(two_shots.second)
+    part()
+    decide(two_shots, "cool fill")
+    two_shots.opened(two_shots.first)
+    assert part() == (set(), []) and reach() == {"warm key"}
+    decide(two_shots, "no rim")
+    two_shots.opened(two_shots.second)
+    assert reach() == {"warm key", "cool fill"}
+
+
+@pytest.mark.parametrize("how", ["saved", "copied"])
+def test_a_new_version_is_not_asked_about(two_shots, how):
+    second = two_shots.first.with_name("sh010_v002.hip")
+    two_shots.opened(two_shots.first)
+    two_shots.save(second) if how == "saved" else two_shots.copy(two_shots.first, second)
+    two_shots.opened(second)
+    assert part() == (set(), []) and reach() == {"warm key"}
+
+
+def test_a_save_as_for_another_shot_is_asked_about_when_it_is_opened(two_shots):
+    two_shots.opened(two_shots.first)
+    third = two_shots.root / "sh030" / "sh030_v001.hip"
+    two_shots.save(third)
+    two_shots.opened(third)
+    assert part() == ({"warm key"}, ["sh010_v001.hip"])
+
+
+def test_a_copy_of_the_copy_brings_only_its_own(two_shots):
+    two_shots.opened(two_shots.second)
+    old = two_shots.obj.data[KEY]
+    part()
+    assert two_shots.obj.writes == 0                # opening a file never changes it
+    decide(two_shots, "cool fill")
+    two_shots.save(two_shots.second)
+    assert two_shots.obj.data[KEY] != old and two_shots.obj.undoable == 0
+    third = two_shots.root / "sh030" / "sh030_v001.hip"
+    two_shots.copy(two_shots.second, third)
+    two_shots.opened(third)
+    assert part() == ({"warm key", "cool fill"}, ["sh020_v001.hip"])
+
+
+def test_a_scene_that_began_untitled_is_not_a_copy(scene):
+    scene.new()
+    decide(scene, "warm key")
+    scene.save(scene.root / "a.hip")
+    scene.open(scene.root / "a.hip")
+    assert part() == (set(), []) and reach() == {"warm key"}
+
+
+def test_two_scenes_that_began_untitled_share_nothing(scene):
+    scene.new()
+    decide(scene, "warm key")
+    scene.save(scene.root / "a.hip")
+    scene.new()
+    scene.save(scene.root / "b.hip")
+    assert reach() == set()
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_a_merged_file_does_not_bring_its_id(scene, own):
+    other, here = scene.root / "other.hip", scene.root / "here.hip"
+    scene.save(other)
+    decide(scene, "warm key")
+    scene.save(other)
+    scene.new()
+    scene.save(here)
+    if own:
+        decide(scene, "cool fill")
+    before = dict(scene.obj.data)
+    scene.merge(other)
+    assert scene.obj.data == before
+    scene.save(here)
+    assert reach() == ({"cool fill"} if own else set())

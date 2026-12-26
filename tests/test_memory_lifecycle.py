@@ -53,7 +53,7 @@ def seat(tmp_path, monkeypatch, request):
               "HFS": str(tmp_path / "default-install"),
               "HOUDINI_TEMP_DIR": str(tmp_path / "temp")}
     events = SimpleNamespace(**{name: name for name in
-        ("AfterSave", "BeforeLoad", "AfterLoad", "BeforeClear", "AfterClear")})
+        ("BeforeSave", "AfterSave", "BeforeLoad", "AfterLoad", "BeforeClear", "AfterClear", "BeforeMerge", "AfterMerge")})
     fake = SimpleNamespace(hipFile=hip, hipFileEventType=events,
         getenv=lambda key, default=None: values.get(key, default),
         text=SimpleNamespace(expandString=lambda token: values.get(token.lstrip("$"), token)))

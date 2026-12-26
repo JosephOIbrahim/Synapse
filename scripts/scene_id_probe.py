@@ -90,6 +90,36 @@ def main():
         hou.hipFile.merge(first.replace("\\", "/"), ignore_load_warnings=True)
         return read()
 
+    def heard(call):
+        events = []
+        note = lambda event: events.append(str(event).rsplit(".", 1)[-1])  # noqa: E731
+        hou.hipFile.addEventCallback(note)
+        try:
+            call()
+        finally:
+            hou.hipFile.removeEventCallback(note)
+        return [e for e in events if e in ("BeforeMerge", "AfterMerge", "BeforeSave", "AfterSave")]
+
+    def merge_tells_before_and_after():
+        new()
+        return heard(lambda: hou.hipFile.merge(first.replace("\\", "/"), ignore_load_warnings=True))
+
+    def id_given_before_save_is_in_the_file():
+        load(first)
+
+        def give(event):
+            if event == hou.hipFileEventType.BeforeSave:
+                obj().setUserData(KEY, OTHER)
+        hou.hipFile.addEventCallback(give)
+        try:
+            save(second)
+        finally:
+            hou.hipFile.removeEventCallback(give)
+        changed = hou.hipFile.hasUnsavedChanges()
+        new()
+        load(second)
+        return [read(), changed]
+
     try:
         check("survives_save_and_load", ID, survives_save_and_load)
         check("survives_save_as", [ID, ID], survives_save_as)
@@ -97,6 +127,8 @@ def main():
         check("file_new_clears_it", None, cleared_by_file_new)
         check("merge_brings_none_in", None, merged_into_a_scene_without_one)
         check("merge_keeps_own", OTHER, merged_into_a_scene_with_its_own)
+        check("merge_tells_before_and_after", ["BeforeMerge", "AfterMerge"], merge_tells_before_and_after)
+        check("id_given_before_save_is_in_the_file", [OTHER, False], id_given_before_save_is_in_the_file)
     finally:
         new()
         shutil.rmtree(folder, ignore_errors=True)

@@ -27,6 +27,9 @@ _MAX_BYTES = 8 * 1024 * 1024
 #: User data on /obj that names a scene whatever its file is called. A random id, nothing else.
 SCENE_ID_KEY = "synapse_scene_id"
 _SCENE_ID = re.compile(r"[0-9a-f]{32}")
+#: "_v003" in a file or folder name, and the number Houdini gives a backup.
+_VERSION = re.compile(r"(?:^|[._\- ]+)v\d+[a-z]?(?=$|[._\- ])|_bak\d*$", re.I)
+_merging = None         # (the open scene's id,) while another file is merged in
 
 
 @dataclass(frozen=True)
@@ -92,7 +95,9 @@ def current_binding(hou_module=None):
         # first save carried all of them into its project. A base left over
         # from another temp root (tests) is replaced rather than reused.
         base = ensure_unsaved_base().resolve()
-        return MemoryBinding(hip_path, base, base, True, "unsaved")
+        # Houdini gives every unsaved scene the same path. This one is the session's own,
+        # so two scenes first saved into one project don't share what was decided.
+        return MemoryBinding(str(base / "untitled.hip"), base, base, True, "unsaved")
     scene = Path(hip_path).resolve().parent
     raw = hou.getenv("JOB", "") if callable(getattr(hou, "getenv", None)) else ""
     # Embedded as well as whole-component tokens must not become disk paths.
@@ -225,7 +230,7 @@ def register_owner(owner):
 
 
 def _handle_event(event):
-    global _loading, _unsaved_base
+    global _loading, _unsaved_base, _merging
     from synapse.memory import store as module
     events = module.hou.hipFileEventType
     cause = None
@@ -234,6 +239,19 @@ def _handle_event(event):
         # Houdini is closing: a slow quit must not read as a frozen main thread.
         from synapse.server.freeze_chain import note_host_quitting
         note_host_quitting()
+        return
+    if event in [getattr(events, name, None) for name in ("BeforeSave", "BeforeMerge", "AfterMerge")]:
+        try:
+            if event == getattr(events, "BeforeSave", None):
+                _new_id_for_a_new_shot(module.hou, module._global_synapse)
+            elif event == getattr(events, "BeforeMerge", None):
+                _merging = (_scene_id(module.hou),)
+            elif _merging is not None:
+                (own,), _merging = _merging, None
+                if _scene_id(module.hou) != own:        # the merged file's id came in over this scene's
+                    _put_scene_id(module.hou, own)
+        except Exception as exc:  # noqa: BLE001 -- saving and merging go on
+            _LOG.warning("This scene's id was not looked after: %s", exc)
         return
     if event == events.BeforeLoad:
         _loading = True
@@ -527,6 +545,16 @@ def _scene_id(hou):
     return value if isinstance(value, str) and _SCENE_ID.fullmatch(value) else None
 
 
+def _put_scene_id(hou, value):
+    """Set the id on /obj, or take it off. Adds no undo step."""
+    from synapse.server.main_thread import quiet_history
+    with quiet_history(hou):
+        if value is None:
+            hou.node("/obj").destroyUserData(SCENE_ID_KEY)
+        else:
+            hou.node("/obj").setUserData(SCENE_ID_KEY, value)
+
+
 def _register_scene(owner, hip_path, scene_id, *, unknown):
     """List a saved HIP under its scene id. One that is new to the id, with no lineage
     of its own (copied, moved, or saved without SYNAPSE), first inherits what the listed
@@ -579,10 +607,8 @@ def remember_scene(hou, owner):
         _require_main()
         scene_id = _scene_id(hou)
         if scene_id is None:
-            from synapse.server.main_thread import quiet_history
             fresh = uuid.uuid4().hex
-            with quiet_history(hou):
-                hou.node("/obj").setUserData(SCENE_ID_KEY, fresh)
+            _put_scene_id(hou, fresh)
             scene_id = fresh
         hip_path = str(hou.hipFile.path())
         if not module.hip_is_unsaved(hip_path, hou):
@@ -590,6 +616,80 @@ def remember_scene(hou, owner):
     except Exception as exc:  # noqa: BLE001 -- the decision is saved
         _LOG.warning("The decision will not be found if this scene file is copied or renamed: %s", exc)
     return scene_id
+
+
+# -- a scene that began as a copy of another shot's ----------------------------------------------
+
+def _without_version(path):
+    folder, name = os.path.split(str(path).replace("\\", "/").lower())
+    parts = [p for p in (_VERSION.sub("", part) for part in folder.split("/")) if p]
+    if parts[-1:] == ["backup"]:
+        parts.pop()
+    return parts, _VERSION.sub("", os.path.splitext(name)[0])
+
+
+def same_shot(first, second):
+    """Whether two scene files are surely versions of one: the same folder and name but for the
+    version. sh010.hip and sh020.hip can be two shots, and so can scene.hip and scene_closeup.hip."""
+    return _without_version(first) == _without_version(second)
+
+
+def _other_shots(hips, hip_path):
+    # An untitled scene became this one with its first save.
+    return {p for p in hips if not same_shot(p, _key(hip_path)) and os.path.basename(p) != "untitled.hip"}
+
+
+def may_have_decisions(hou):
+    """False when this scene carries no id and nothing has opened its memory yet."""
+    from synapse.memory import store as module
+    return hou is not None and (module._global_synapse is not None or _scene_id(hou) is not None)
+
+
+def part_from_other_shots():
+    """Make the decisions that came along with a copied file this scene's own, once.
+
+    A scene sees what was decided in the files it came from. That is right for a version. For a
+    new shot it would also bring in whatever the old shot decides later, and taking one back here
+    would take it back there. So what stands today is copied, and the tie is cut. The old shot's
+    records stay as they are. Returns ``(copies, the files they are from)``."""
+    owner = ensure_current_memory()
+
+    def part():
+        binding = getattr(owner, "_memory_binding", None)
+        if binding is None or binding.unsaved:
+            return [], []
+        others = _other_shots(scene_hip_paths(owner), binding.hip_path)
+        if not others:
+            return [], []
+        from synapse.memory.models import Memory, MemoryTier
+        came = [m for m in owner.standing_decisions()
+                if m.tier == MemoryTier.SHOT and m.hip_file and _key(m.hip_file) in others]
+        copies = [Memory.from_dict({**m.to_dict(), "id": "mem_" + uuid.uuid4().hex[:12],
+                                    "hip_file": binding.hip_path, "links": []}) for m in came]
+        if copies:
+            _copy_records(owner, copies)
+        with _locked_lineage(owner):
+            scenes, ids = _read_lineage(owner)
+            key = _key(binding.hip_path)
+            scenes[key] = sorted({key, *scenes.get(key, [])} - others)
+            _write_lineage(owner, scenes, ids)
+        _refresh_bridge(owner)
+        return copies, sorted({m.hip_file for m in came})
+    return _on_main(part)
+
+
+def _new_id_for_a_new_shot(hou, owner):
+    """A copy made for another shot carries the first shot's id, so a copy of that one would bring
+    in the decisions of both. It gets an id of its own when it is saved: opening a file never changes it."""
+    binding = getattr(owner, "_memory_binding", None)
+    scene_id = _scene_id(hou)
+    if binding is None or binding.unsaved or scene_id is None:
+        return
+    scenes, ids = _read_lineage(owner)
+    others = _other_shots(ids.get(scene_id, []), binding.hip_path)
+    own = scenes.get(_key(binding.hip_path))
+    if others and own is not None and not others & set(own):
+        _put_scene_id(hou, uuid.uuid4().hex)
 
 
 def _refresh_bridge(owner):
