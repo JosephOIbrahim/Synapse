@@ -83,3 +83,22 @@ def test_it_is_read_only_everywhere_and_left_off_the_short_list():
     for window in (TINY_WINDOW_TOKENS, SMALL_WINDOW_TOKENS):
         short = [t["name"] for t in fit_roster_to_window(every, window, gateway=False)]
         assert short and len(short) < len(every) and "houdini_dive" not in short
+
+
+def test_the_description_promises_what_the_tool_does(ask):
+    """An outside model plans by these words. "Never cooks" can't be promised: Houdini may work out by itself what is read."""
+    from synapse.mcp._tool_registry import TOOL_DEFS
+    says = next(d for d in TOOL_DEFS if d[0] == "houdini_dive")[3]
+    assert "never cooks" not in says and "starts no cook" in says and "reported as not read" in says
+    for state in ("needs_cook", "choose", "partly"):
+        assert state in says
+
+    def behind_a_cook(s):
+        g = s.geo()
+        far, near = s.node(g, "box", "far"), s.node(g, "box", "near")
+        near.parm("sizex").setExpression('npoints("../far") * 1')
+        s.display(near)
+        s.cook_all()
+        far.parm("sizex").set(4)
+    out = ask(behind_a_cook, ask="why", node="/obj/geo1/near", what="sizex")
+    assert "driven by an expression" in out["text"] and "It gives" not in out["text"]

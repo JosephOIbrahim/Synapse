@@ -139,6 +139,8 @@ def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
     except walk.OverBudget as limit:
         meter.skip(node.path(), f"stopped here: {limit}")
         return _answer(meter, hou, asked, node.path(), UNKNOWN)
+    if want.name != name and want.name.lower() == name.lower():
+        asked = f"{what.replace(name, want.name, 1)} on {node.path()}"
     if part:
         notes.append(f"The whole of {want.name} is followed, not {part} alone.")
     here = reader.out(node, 0, want)
@@ -200,7 +202,16 @@ def _settle(reader, node, name: str, cls: str, group: bool):
             if rest and text in _SHADED and not as_group:
                 notes.append(f"In the viewport the one on {WORD[next(iter(has))]} wins.")
             return Want(text, pick, as_group), notes
+    close = _by_capitals(_names(reader.out(node, 0, Want(name, cls or "point", group)).geo), name)
+    if len(close) == 1:                     # not among the tries above, so it differs, and only one name does
+        want, notes = _settle(reader, node, close[0], cls, group)
+        said = f"There is no {name}. Names count capitals, so this follows {close[0]}."
+        return want, [said] + notes if want is not None else notes
     return None, []
+
+
+def _by_capitals(names: List[str], name: str) -> List[str]:
+    return [n for n in names if n.lower() == name.lower() and n != name]
 
 
 def _names(geo: Any) -> List[str]:
@@ -233,9 +244,9 @@ def _lost(reader, node, name, cls, group, here, hou) -> List[str]:
 
     names = _names(here.geo)
     notes = [f"The geometry has {', '.join(names[:12])}, and no {name}." if names else "It has no attributes at all."]
-    close = [n for n in names if n.lower() == name.lower() and n != name]
+    close = _by_capitals(names, name)
     if close:
-        notes.append(f"Names count capitals: did you mean {close[0]}?")
+        notes.append(f"Names count capitals: did you mean {' or '.join(close)}?")
         return notes
     notes += _object_look(node, name)
     if here.packed:

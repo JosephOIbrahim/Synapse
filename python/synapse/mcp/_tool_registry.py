@@ -1442,10 +1442,12 @@ TOOL_DEFS: list[tuple] = [
      "Follow one value or one node through the scene, with proof for each step. "
      "trace: which node set a value, such as Cd on a SOP or exposure on a light, inside nested networks. "
      "why: what keeps a node or setting from showing in the result. "
-     "reach: what a node or setting affects. "
+     "reach: what a node or setting affects. Steps marked off are linked and not used now. "
      "model: whether a .onnx file fits the node that uses it and the data that arrives, tensor by tensor. "
-     "Reads only and never cooks: state needs_cook "
-     "lists what would cook, state choose lists the names that fit.",
+     "Changes nothing and starts no cook: a value that only a cook could give is reported as not read, and a node "
+     "that Houdini works out again by itself while a trace reads it is named. "
+     "State needs_cook lists what would have to cook, state choose lists the names that fit, "
+     "state partly means unread says what is missing.",
      {"type": "object", "properties": {
          "ask": {"type": "string", "enum": ["trace", "why", "reach", "model"]},
          "node": {"type": "string", "description": "Path of a node, a setting (why, reach) or a USD primitive (trace). Leave out with ask model to list every model in the scene"},

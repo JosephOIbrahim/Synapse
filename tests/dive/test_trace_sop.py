@@ -39,6 +39,26 @@ def test_made_by_a_color_node_through_nodes_that_pass_it_on(worlds, g):
     assert ask(s, s.hou.node("/obj/geo1"), "Cd").target == "/obj/geo1/OUT"
 
 
+def test_the_one_name_that_differs_by_capitals_is_followed_and_said(worlds, g):
+    from synapse.panel import dive_words
+    s = worlds
+    end = out(s, s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0)))
+    a = ask(s, end, "cd")
+    assert a.state == facts.PROVEN and maker(a) == "/obj/geo1/tint" and a.asked == "Cd on /obj/geo1/OUT"
+    assert a.notes[0] == "There is no cd. Names count capitals, so this follows Cd."
+    assert dive_words.story("trace", a).headline == "Cd on OUT comes from tint."
+    assert not any("capitals" in n for n in ask(s, end, "Cd").notes)
+    assert ask(s, end, "primitive cd").state == facts.NOT_FOUND     # it is on points
+
+
+def test_two_names_that_differ_by_capitals_are_named_and_none_is_picked(worlds, g):
+    s = worlds
+    both = s.wrangle(g, "both", s.node(g, "box", "box1"), run=lambda geo, c: (paint("Mask")(geo, c), paint("MASK")(geo, c)))
+    a = ask(s, out(s, both), "mask")
+    assert a.state == facts.NOT_FOUND and not a.steps
+    assert any(n == "Names count capitals: did you mean Mask or MASK?" for n in a.notes)
+
+
 def test_position_is_made_by_the_box_and_changed_by_the_transform(worlds, g):
     s = worlds
     box = s.node(g, "box", "box1")
