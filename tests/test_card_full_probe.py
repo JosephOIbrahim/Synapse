@@ -138,3 +138,35 @@ def test_it_does_not_start_beside_a_model(monkeypatch, apps, used, says):
     monkeypatch.setattr(probe.subprocess, "run", smi)
     got = probe.in_the_way()
     assert says in got and bool(got) == bool(says)
+
+
+#: Loaded by every process the probe starts: no card, no OpenCV, no frames on disk to decode.
+STAND_IN = """
+import sys, types
+sys.path.insert(0, %r)
+import numpy as np
+from retina import backend_cuda, worker_entrypoint
+held = []
+
+class GpuMat:
+    def __init__(self, rows, cols, kind):
+        held.append(rows * cols)
+    def setTo(self, value):
+        pass
+
+sys.modules["cv2"] = types.SimpleNamespace(CV_8U=0, cuda=types.SimpleNamespace(GpuMat=GpuMat))
+backend_cuda.free_memory = lambda: 3000 * 2**20 - sum(held)
+worker_entrypoint._read_exr = lambda np, path: np.full((16, 16, 3), .2, np.float32)
+"""
+
+
+@pytest.mark.parametrize("start, ceiling, held", [(3000, 128, 65), (3000, 256, 193), (1500, 2048, 193)])
+def test_the_probe_starts_its_other_processes_by_its_own_command_line(tmp_path, monkeypatch, start, ceiling, held):
+    (tmp_path / "sitecustomize.py").write_text(STAND_IN % str(Path(__file__).parents[1]), encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setattr(probe, "free", lambda: 3000)
+    for frame in range(1, 5):
+        (tmp_path / f"crate.{frame:04d}.exr").touch()
+    got, _seconds, least = probe.whole_run(str(tmp_path / "crate.$F4.exr"), 4, "cpu", 3, start, ceiling)
+    assert [row["frame"] for row in got["frames"]] == [1, 2, 3, 4] and least == 3000
+    assert (got["held"], got["left"], got["lost"]) == (held, 3000 - held, 0)     # both limits reached the other program
