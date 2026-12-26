@@ -82,3 +82,37 @@ def test_an_explicit_range_moved_apart_is_not_called_moved(smart):
     assert "point the node there" not in said and "asks for frames 100 to 104" in said, said
     cache.parms["file"].value = "$HIP/geo/table.$F4.bgeo.sc"     # a real move is still told
     assert "a cache SYNAPSE wrote" in _said(hou)
+
+
+# -- a request to be told something is not an order that did nothing ----------------------------
+
+import pytest
+from synapse.panel import named_node
+
+from test_named_node import FOUR, scene as named_scene  # noqa: E402,F401 -- fixtures
+
+
+@pytest.mark.parametrize("request_", [
+    "Give me the matspecpath2 of /stage/four.",
+    "Drop me the settings of /stage/four.",
+    "Put the values of /stage/four in a table.",
+    "Turn /stage/four into a description for me.",
+    "Add up the entries on /stage/four into a list.",
+    "Set up a plan for /stage/four.",
+    "Could you make sense of /stage/four for me?",
+    "/stage/four was set to brass yesterday.",
+    "Can you give me the matspecpath2 of /stage/four?",
+])
+def test_no_check_for_a_request_to_be_told_something(named_scene, request_):
+    assert named_node.untouched(request_, [], "/stage") == ""
+
+
+@pytest.mark.parametrize("request_", [
+    "Set matspecpath2 on /stage/four to /materials/sand.",
+    "Please change /stage/four so matspecpath2 is /materials/sand.",
+    "Give /stage/four a matspecpath2 of /materials/sand.",
+    "Put /materials/sand in matspecpath2 on /stage/four." ,
+])
+def test_the_check_still_follows_a_plain_order(named_scene, request_):
+    before = named_node.plain(request_)
+    assert before is None or named_node.untouched(request_, [], "/stage") != "", request_
