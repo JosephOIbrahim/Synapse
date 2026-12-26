@@ -751,3 +751,21 @@ def test_a_recipe_the_panel_does_not_list_says_so_to_the_model():
     from synapse.server.handlers import SynapseHandler
     listed = {r["name"]: r.get("not_offered") for r in SynapseHandler()._handle_list_recipes({})["recipes"]}
     assert listed["pyro_fire_sim"] and {n for n, why in listed.items() if why} == set(DROPPED_RECIPES) & set(listed)
+
+
+def test_a_yes_to_a_render_already_going_says_how_it_is_going(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    model = panel._render_workspace_dialog._model
+    model.job = farm.job = record(model.job["request_id"], "rendering", model.job["revision"] + 1)
+    panel._send("yes")
+    assert ran(farm) == ["prepare"] and panel.said[-1].startswith("Rendering")
+
+
+def test_a_render_that_is_prepared_after_all_is_asked_about_again(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    model = panel._render_workspace_dialog._model
+    model.job = dict(model.job, state="submitting")     # a click in the window whose answer never came
+    panel._send("yes")
+    assert ran(farm) == ["prepare"] and "Start rendering?" in panel.said[-1]

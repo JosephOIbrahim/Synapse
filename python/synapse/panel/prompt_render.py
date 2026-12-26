@@ -196,7 +196,7 @@ class PromptedRender(QtCore.QObject):
             self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
             return True
         if job.get("state") != "prepared":          # started or cancelled in the Render window; a closed one doesn't keep up
-            self._select(job["request_id"], self._tell)
+            self._select(job["request_id"], lambda: self._prepared() if self.ready_question() else self._tell())
             return True
         if not window._model.can_submit:
             self._say("The render was not started. %s" % window._model.observation_note if window._model.observation_note
