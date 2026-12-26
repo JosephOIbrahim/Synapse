@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from typing import Dict, Iterable, List, Optional
 
+from synapse.panel.save_claims import NOT_CONFIRMED, NOTHING_SAVED, save_finding, without_filing
+
 # Action -> tools whose success can back the claim. A tool absent from every
 # list (a recipe, execute_python, a batch) backs all three: it can do anything.
 BACKING_TOOLS: Dict[str, frozenset] = {
@@ -78,7 +80,7 @@ _CLAIMS = {
 
 def _claimed(text: str) -> List[str]:
     from synapse.panel.change_claims import _plain
-    text = _plain(text or "")
+    text = without_filing(_plain(text or ""))
     return [action for action, pattern in _CLAIMS.items() if pattern.search(text)]
 
 
@@ -872,12 +874,13 @@ def _done_earlier(action: str, text: str, messages) -> bool:
                for s in claims)
 
 
-def reply_findings(text: str, messages) -> Dict[str, list]:
+def reply_findings(text: str, messages, saved_by_panel: bool = False) -> Dict[str, list]:
     """Everything the reply claims that this request's calls do not back:
     ``{"unbacked": [actions], "tuples": [sentences], "display": [sentences],
     "done_after_error": [..], "done_after_unknown": [..], "uncertain_actions": [..],
     "already_unread": ["read"]}``. ``"ran"`` names the edits that ran when the unbacked
-    words may only describe them."""
+    words may only describe them. ``"unsaved"``: it says something was kept and nothing
+    was saved (save_claims); ``saved_by_panel`` when the panel saved it before the model ran."""
     history = request_calls(messages)
     calls = [_receipt_call(call) for call in history if not retry_blocked(call)]
     succeeded = [c.get("name") for c in calls if c.get("is_error") is False]
@@ -928,14 +931,18 @@ def reply_findings(text: str, messages) -> Dict[str, list]:
         findings["render_running"] = ["render"]
     elif render:
         findings["unbacked"] = findings.get("unbacked", []) + ["render"]
+    # Last, so it changes nothing above: a bare "Done." beside it is still judged.
+    saved = save_finding(text, calls, saved_by_panel)
+    if saved:
+        findings["unsaved"] = [saved]
     return findings
 
 
-def reply_note(text: str, messages, told=()) -> Optional[str]:
+def reply_note(text: str, messages, told=(), saved_by_panel: bool = False) -> Optional[str]:
     """The line shown under the answer for any finding, or None. A value in ``told``
     (asked_values.note) has a line of its own, with what was asked and what is there."""
     from synapse.panel.asked_values import covers
-    findings = reply_findings(text, messages)
+    findings = reply_findings(text, messages, saved_by_panel)
     calls = request_calls(messages) if told else []
     lines = []
     unbacked = findings.get("unbacked") or []
@@ -978,4 +985,6 @@ def reply_note(text: str, messages, told=()) -> Optional[str]:
         lines.append("Check: the reply says it is done, but the last change in this "
                      "request (%s) failed. Look at the node before relying on it."
                      % findings["done_after_error"][0])
+    if findings.get("unsaved"):
+        lines.append(NOT_CONFIRMED if findings["unsaved"] == ["unconfirmed"] else NOTHING_SAVED)
     return ("\n\n" + "\n".join(lines)) if lines else None

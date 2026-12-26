@@ -1950,28 +1950,33 @@ class ClaudeWorker(QThread):
             from .claim_check import reply_findings, reply_note, request_calls
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")
-            findings = reply_findings(text, self._messages)
+            saved = getattr(self, "_saved_by_panel", False) is True
+            findings = reply_findings(text, self._messages, saved)
             from .saved_reasons import note as records_note
             from .unread_facts import UNREAD_NOTE, states_unread_facts
             called = request_calls(self._messages)
             records = records_note(text, self._messages, getattr(self, "_records_empty", None) is True, bool(called))
             if records:
                 ledger["unread_records"] = True
+            kept = ""
             if findings:
                 if findings.get("unbacked"):
                     ledger["unbacked_claims"] = findings["unbacked"]
                 ledger["reply_findings"] = findings
-                return (reply_note(text, self._messages, told) or "") + records or None
+                line = reply_note(text, self._messages, told, saved) or ""
+                if set(findings) != {"unsaved"}:
+                    return line + records or None
+                kept = line     # words about saving only: the scene checks below still run
             seen = "%s\n%s" % (getattr(self, "_system", ""), getattr(self, "_scene_note", ""))
             if not called and states_unread_facts(text, seen):
                 ledger["unread_facts"] = True
-                return UNREAD_NOTE + records
+                return kept + UNREAD_NOTE + records
             from .truth_gate import NO_EDIT_RAN, nothing_ran
             if nothing_ran(self, text):
                 ledger["nothing_ran"] = True
-                return NO_EDIT_RAN + records
-            if records:
-                return records
+                return kept + NO_EDIT_RAN + records
+            if kept or records:
+                return kept + records
         except Exception:  # noqa: BLE001 -- the reply stands, labelled
             logger.warning("claim check failed; the reply is labelled not checked", exc_info=True)
             ledger["claim_check_failed"] = True
@@ -2094,6 +2099,8 @@ class ClaudeWorker(QThread):
             made = scope.created() if scope is not None else []
             messages = getattr(self, "_messages", None)
             record = build_turn_check(messages, made, ledger, reply_text(messages))
+            if getattr(self, "_saved_by_panel", False) is True:
+                (record.get("unbacked") or {}).pop("unsaved", None)
             self.last_turn_check = record
             return record
         except Exception as exc:  # noqa: BLE001 -- bookkeeping only
