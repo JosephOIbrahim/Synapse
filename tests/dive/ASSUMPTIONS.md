@@ -40,6 +40,10 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [L12-onnx-sop] nothing uses the ONNX SOP yet; model.onnx is written for later (loads in onnxruntime here) | onnx_out | load it in an ONNX SOP and compare with OUT_FAST
 - [L13-template-range] FloatParmTemplate.minValue()/maxValue() give the slider's shown range | job._slider | only when no range is given
 - [L14-speed] the fast copy is faster on a branch worth learning (under 2x is refused) | network.prove | learn a slow smooth branch and read the speedup
+- [L15-file-auto] a File SOP writes on cook when its mode is write, or auto with an input | worker.writes_files (refuses to measure) | cook one in each mode and look at the file time
+- [L16-backup-unsaved] saveAsBackup() leaves the scene still marked as unsaved | job._scene_copy | change something, call it, ask hou.hipFile.hasUnsavedChanges()
+- [L17-locked-asset] isInsideLockedHDA and isEditableInsideLockedHDA say which sliders can be set | job.plan | ask them on a node inside a shipped asset
+- [L18-cache-writers] nothing but a File SOP upstream writes a file just by being cooked (a Python SOP or other writer would) | worker.writes_files | cook a branch with a File Cache in each mode
 
 ## Why a change doesn't show (dive/why)
 - [W01-bypass-first] a bypassed SOP or LOP passes on input 1 only, unchanged | why bypass | merge of box and sphere, bypass it: point count; same with two lights on a stage
@@ -60,6 +64,8 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W16-poly-order] Geometry.countPrimType("Poly") gives the number of polygons, and answers without cooking; compare falls back to "can't tell" for other kinds | why no_effect | box, volume, packed
 - [W17-definition] matchesCurrentDefinition() is False only for an unlocked asset that was changed | why notes | unlock an asset, ask, edit inside, ask again
 - [W18-shipped-defaults] an expression that is a parameter's default in a shipped node reads only through that node's other settings (such as resolvercontext on USD Render) | why, upstream proof | list the catalog defaults with node() or op
+- [W19-class-order] where several kinds of element have Cd, Alpha, N or uv, the viewport and the renderer take vertices, then points, then primitives, then the detail | why overwritten, a note in trace | a grid with red points and blue vertices: look and render
+- [W20-shadow-default] inputs:shadow:enable counts as on when nobody sets it | why toggle | render a light with only shadow distance set
 
 ## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1
@@ -77,3 +83,13 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [T13-packed] containsPrimType accepts the packed types by name | trace_values; else said as not read | pack a box, trace Cd
 - [T14-object-merge-flag] an Object Merge pointed at an object brings its render node's geometry; checked against the data | trace_sop._object_merge | display and render flag on different nodes
 - [T15-chop-override] parm.overrideTrack() is None unless a CHOP drives it | walk.holder | plain parameter and one with a motion effect
+- [T16-same-elements] the SOPs in trace_sop._SAME_ELEMENTS give out every point and primitive as the one that came in, in the same order | trace says "changed" instead of "can't be compared" | run each on a grid with an id per point and compare the ids
+- [T17-merge-fills] a Merge gives points from a branch without the attribute Houdini's default for it | a note in trace_sop._merge | merge a red box and a plain sphere, read Cd
+- [T18-object-merge-turns] with Transform on, an Object Merge changes only P and attributes that turn (qualifier(), or the names N, v, up, orient, rest) | trace_sop._turned_along | move the object, compare Cd, N and a plain vector
+- [T19-object-color] use_dcolor and dcolor on an object color its geometry in the viewport | a note in trace._object_look | turn it on for a plain box and look
+- [T20-stash] a Stash SOP gives its stored copy whatever comes in, unless it holds nothing | trace_sop, why frozen; both compare or say "can't tell" | stash a box, change the box, read the stash
+- [T21-usd-same-layer] an opinion that a graft, duplicate or reference LOP brings from another place keeps its layer and spec path | trace_lop._from_another_place; else the answer is only partly shown | graft a light, print its property stack before and after
+- [T22-lights-read-inputs] renderers read inputs:exposure on a light and leave a plain exposure alone | trace_lop._property | set both on one light and render
+- [P01-primpath] a light or edit LOP names the prim it writes in primpath or primpattern | server/dive_read._prim_of; else the trace starts at the node itself | read both on a light LOP and an edit properties LOP
+- [P02-is-spare] a slider an artist added answers True to isSpare() | server/dive_read.sliders; else every number setting on the node is offered | add a float to a null and print isSpare()
+- [P03-usd-setting-names] a USD light setting is spelled xn__inputs<name>_xxx and its menu has _control in the name | server/dive_read.settings; else the setting is not matched and the whole node is looked at | list the parm names on a light LOP
