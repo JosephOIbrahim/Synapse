@@ -468,6 +468,26 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
                 _foot(answer.frame, answer.looked), (answer.target,))
 
 
+_MAY_IT_GO = re.compile(r"\b(?:(?:safe|ok|okay|fine|alright) to|can i (?:safely |just )?)\s*(?:delete|remove|kill|bin|get rid of)\b", re.I)
+
+
+def may_it_go(view: View, answer, line: str) -> View:
+    """"Is it safe to delete this?" asks for a yes or a no first. A yes is never given: what was read can only
+    show a reason against it."""
+    if view.kind != "reach" or not _MAY_IT_GO.search(line):
+        return view
+    used = list(dict.fromkeys(s.path for s in answer.steps if not s.off and s.did != F.CANNOT_TELL))
+    near = [p for p in used if any(s.path == p and s.source in ("", answer.target) for s in answer.steps)] or used
+    if used:
+        others = len(used) - 1
+        first = "No, %s %s on it." % (name(near[0]) + (" and %s" % count(others, "other node") if others else ""), "depend" if others else "depends")
+    elif answer.steps:
+        first = "Nothing in use was found that depends on it."
+    else:
+        first = "No reason against it was found."
+    return replace(view, headline="%s %s" % (first, view.headline))
+
+
 def _reach_hop(step, before: str) -> str:
     into = _inside(step.path, _parent(before))
     return "inside " + " \u203a ".join(into) if into else (

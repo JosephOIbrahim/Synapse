@@ -97,7 +97,7 @@ def question(q: Question, plan: str = "") -> str:
         return ""
     lines = ["**%s**" % (ACTIONS[q.action].title)]
     if q.left:
-        lines.append("There is no node called %s here." % " or ".join(q.left))
+        lines.append("There is no node called %s here." % " or ".join(q.left) + (" Not looked into: %s." % plan if plan else ""))
     if q.asks == "what" and not q.options:
         lines.append(_ATTRIBUTE)
     elif q.asks:
@@ -128,10 +128,15 @@ def _set_waiting_aside(panel) -> None:
 
 def show(panel, q: Question) -> bool:
     """Put a question on screen. Learning works out its plan first, and may turn out not to be possible."""
-    hou = _drive()._hou()
+    hou, plan = _drive()._hou(), ""
+    if q.asks == "node" and q.left and not q.options and hou is not None:
+        # The list a line is read against leaves out the insides of locked assets, and our own answers name nodes there.
+        inside, plan = dive_read.called(hou, None, q.left[0])
+        if len(inside) == 1 and q.action not in dive._WRITES:
+            return run(panel, q.action, {**q.values, "node": inside[0]}, q.line)
+        q = replace(q, options=inside[:9], left=() if inside else q.left)
     if q.asks == "node" and not q.options and hou is not None:
         q = replace(q, options=_displayed(hou, _network(hou)))
-    plan = ""
     if q.asks is None and q.action == dive.LEARN:
         q, plan = _plan(panel, hou, q)
         if q is None:
@@ -385,7 +390,7 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         show(panel, Question(dive.COOK, {"ask": {"action": action, "values": dict(values), "line": line},
                                          "nodes": tuple(reply.would_cook), **({"sorted": True} if values.get("sorted") else {})}, line=line))
         return
-    view = W.story(reply.kind, reply.answer, reply.stage, reply.setting_of)
+    view = W.may_it_go(W.story(reply.kind, reply.answer, reply.stage, reply.setting_of), reply.answer, line)
     if dive.form(line) is None and not dive.SLASH.fullmatch(line or ""):    # read from free words: say what was understood
         view = replace(view, read_as=dive_pick.words(action, values))
     if reply.note:

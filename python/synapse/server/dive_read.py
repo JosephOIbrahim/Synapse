@@ -7,6 +7,7 @@ name fits several things the reply is a list to choose from, never a pick.
 from __future__ import annotations
 
 import re
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Tuple
 
@@ -287,25 +288,59 @@ def _trace(hou: Any, node: Any, what: str, budget: Budget, network: str, _slider
     if walk.category(node) == "Object" and _spelled(what) in _LIGHTING:
         held = settings(node, what) or settings(node, "light_" + what)
         if held:
-            return Reply("trace", says="%s on %s is a setting of the object itself. SYNAPSE follows light, camera and material values "
-                                       "in Solaris." % (what, node.path()))
+            now = str(walk.ask(held[0][0], "evalAsString", "") or "") if len(held) == 1 and len(held[0]) == 1 and not walk.holder(held[0][0]).driven else ""
+            return Reply("trace", says="%s on %s is a setting of the object itself%s. SYNAPSE follows light, camera and material values "
+                                       "in Solaris." % (what, node.path(), ", and it is %s" % now if now else ""))
     return _done("trace", _engine("trace")(node, what, budget=budget, hou=hou), False)
 
 
 # -- why and reach --------------------------------------------------------------------------
 
-def _named(kind: str, node: Any, what: str):
-    """``(setting, note, reply)``: the setting meant, or a list to choose from."""
+def _named(kind: str, node: Any, what: str, hou: Any = None, budget: Optional[Budget] = None, network: str = ""):
+    """``(setting, note, reply)``: the setting meant, or a list to choose from. With ``hou``, a node inside that is
+    called so is answered about, never the one around it."""
     found = settings(node, what)
     if len(found) == 1:
         return _one_parm(found[0]), "", None
     if found:
         return None, "", Reply(kind, choose="what", options=tuple("%s/%s" % (node.path(), g.name()) for g in found[:_MOST]))
+    inside, closed = called(hou, node, what) if hou is not None else ((), "")   # "the lift in rig_a" is a node in it, at any depth
+    if len(inside) == 1:
+        return None, "", read(hou, kind, inside[0], budget=budget, network=network)
+    if inside:
+        return None, "", Reply(kind, choose="node", options=inside[:_MOST])
+    if closed:
+        return None, "", Reply(kind, says="There is no setting called %s on %s, and no node called that in what Houdini has loaded of it. "
+                                          "Not looked into: %s." % (what, node.name(), closed))
     return None, "There is no setting called %s on %s, so all of %s was looked at." % (what, node.name(), node.name()), None
 
 
+#: The nodes one search by name looks at. A scene with more than this is said to be read in part.
+_SEARCHED = 20000
+
+
+def called(hou: Any, top: Any, name: str) -> tuple:
+    """``(paths, what was not looked into)``: the nodes called ``name`` below ``top``, or in the whole scene for None,
+    nearest the top first. It goes into locked assets, which the list a line is read against leaves out."""
+    from synapse.server import deep_path
+    want = name.strip().lower()
+    if not re.fullmatch(r"[a-z_][\w.-]*", want):
+        return (), ""
+    opener, found, seen = deep_path.Opener(hou), [], 0
+    queue = deque([top] if top is not None else [n for n in (_call(hou, "node", p) for p in ("/obj", "/stage", "/mat", "/out")) if n is not None])
+    while queue:
+        for child in opener.children(queue.popleft()):
+            seen += 1
+            if seen > _SEARCHED:
+                return tuple(found), "the nodes after the first %d" % _SEARCHED
+            if child.name().lower() == want:
+                found.append(child.path())
+            queue.append(child)
+    return tuple(found), deep_path.closed_line(opener.closed)
+
+
 def _why(hou: Any, node: Any, what: str, budget: Budget, _network: str, _slider: bool) -> Reply:
-    parm, note, reply = _named("why", node, what) if what else (None, "", None)
+    parm, note, reply = _named("why", node, what, hou, budget, _network) if what else (None, "", None)
     if reply:
         return reply
     answer = _engine("why")(parm if parm is not None else node, budget=budget, hou=hou)
@@ -313,7 +348,7 @@ def _why(hou: Any, node: Any, what: str, budget: Budget, _network: str, _slider:
 
 
 def _reach(hou: Any, node: Any, what: str, budget: Budget, _network: str, slider: bool) -> Reply:
-    parm, note, reply = _named("reach", node, what) if what else (None, "", None)
+    parm, note, reply = _named("reach", node, what, hou, budget, _network) if what else (None, "", None)
     if reply:
         return reply
     if parm is None and slider and not what:
