@@ -32,5 +32,6 @@ in the release page's `installer-verification.json`.
 
 ## Added to the note after the tag
 
-Two limits are on the release page and in the note on master, but not in the note inside the tag:
-a render question that can show up in the wrong scene, and Defender and Setup.
+The note inside the tag lacks two limits that are in the note on master: a render prepared for one
+scene can be offered in another, and Defender may flag Setup. The release page was published with
+both, the first in a narrower wording.
