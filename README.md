@@ -296,7 +296,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **The Render window follows the scene you open.** In 5.110.0 and earlier it could keep the scene before, and render that one.
 
-**The keyboard reaches the buttons.** Shift+Tab leaves the prompt, and the active footer button has a clear outline.
+**The keyboard reaches the footer.** Shift+Tab leaves the prompt, and the active footer button has a clear outline. Tab doesn't reach Send, Connect or Doctor.
 
 **With a local model, most requests still go wrong.** Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.111.0.md#limits).
 
