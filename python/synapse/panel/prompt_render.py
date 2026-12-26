@@ -165,12 +165,16 @@ class PromptedRender(QtCore.QObject):
             self._tell()
 
     # -- start ------------------------------------------------------------------------
-    def ready_question(self):
-        """``(question, plan)`` for the prepared render, or None."""
+    def ready_question(self, asked=None):
+        """``(question, plan)`` for the prepared render, or None. The text and what a yes starts come from one
+        record. With ``asked``, a waiting question's values: that question's own text, or None when the window
+        holds another render by now."""
         window = getattr(self._panel, "_render_workspace_dialog", None)
-        if window is None or not window._model.can_submit:
+        if window is None or not (asked or window._model.can_submit):
             return None
-        job = window._model.job
+        job = window._model.job or {}
+        if asked and (job.get("request_id"), job.get("digest")) != (asked.get("request_id"), asked.get("digest")):
+            return None
         return Question("render_start", {"request_id": job["request_id"], "digest": job["digest"]}), self.start_plan()
 
     def start_plan(self) -> str:

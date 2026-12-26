@@ -780,3 +780,111 @@ def test_a_scene_open_only_for_a_moment_is_not_prepared_for_the_one_that_asked(p
     panel._send("render this")
     panel._send("yes")
     assert ran(farm) == [] and panel.said[-1].startswith("The scene file changed, so the render was not prepared.")
+
+
+# -- the render a yes starts is the one whose text is on screen --------------------------
+
+class Many(Farm):
+    """Keeps every render. Each has a source of its own, so its text can be told from another's."""
+
+    def __init__(self):
+        super().__init__()
+        self.kept, self.slow = {}, False
+
+    def answer(self, kind, given):
+        if kind == "jobs":
+            return {"jobs": [dict(job) for job in self.kept.values()]}
+        if kind in ("capabilities", "inspect"):
+            return super().answer(kind, given)
+        rid = given["request_id"]
+        job = self.kept.get(rid) or record(rid, "preparing", 0)
+        if kind == "prepare":
+            job["plan"] = dict(job["plan"], source_node="/stage/OUT_%d" % (len(self.kept) + 1))
+            job["digest"] = "%064d" % (len(self.kept) + 1)
+        state = {"prepare": "preparing" if self.slow else "prepared", "submit": "rendering", "cancel": "cancelled"}.get(kind)
+        if state:
+            job = dict(job, state=state, revision=job["revision"] + 1, updated_at="%04d" % len(self.calls))
+        self.kept[rid] = job
+        return dict(job)
+
+
+@pytest.fixture
+def many(panel):
+    from synapse.panel.render_workspace import RenderWorkspaceDialog
+    made = Many()
+    panel._render_workspace_dialog = RenderWorkspaceDialog(panel, transport_factory=made)
+    return made
+
+
+def _pick(panel, many, node):
+    """A click on that render in the Render window's Recent list."""
+    window = panel._render_workspace_dialog
+    window._model.jobs.update({rid: dict(job) for rid, job in many.kept.items()})
+    window._update_recent()
+    window.recent.setCurrentIndex(window.recent.findData(
+        next(rid for rid, job in many.kept.items() if job["plan"]["source_node"].endswith(node))))
+
+
+def _prepared_late(panel, many):
+    many.slow = True
+    panel._send("render this")
+    panel._send("yes")
+    many.slow = False
+    for job in many.kept.values():
+        if job["state"] == "preparing":
+            job.update(state="prepared", revision=job["revision"] + 1)
+    panel._prompt_render._look()
+    panel._prompt_render._look()
+
+
+def _lost_click(panel, many):
+    panel._render_workspace_dialog._model.job = dict(panel._render_workspace_dialog._model.job, state="submitting")
+    panel._send("yes")
+
+
+ROUTES = {
+    "prepared just now": lambda panel, many: (panel._send("render this"), panel._send("yes")),
+    "prepared later": _prepared_late,
+    "asked by name": lambda panel, many: (panel._send("no"), panel._send("start the render")),
+    "after render status": lambda panel, many: panel._send("render status"),
+    "after another look": lambda panel, many: panel._send("open doctor"),
+    "after a changed value": lambda panel, many: panel._send("make it 32 samples"),
+    "after a click that got lost": _lost_click,
+}
+
+
+@pytest.mark.parametrize("picked,then", [(None, None), ("OUT_1", None), ("OUT_2", None), ("OUT_1", "back"), ("OUT_2", "back")])
+@pytest.mark.parametrize("again", [None, "after render status", "after another look", "after a changed value"])
+@pytest.mark.parametrize("route", ROUTES)
+def test_a_yes_starts_only_the_render_whose_question_is_on_screen(panel, many, route, again, picked, then):
+    for _ in range(2):
+        panel._send("render this")
+        panel._send("yes")
+    ROUTES[route](panel, many)
+    asked_about = panel._render_workspace_dialog._model.job["plan"]["source_node"]
+    if picked:
+        _pick(panel, many, picked)
+    if again:
+        ROUTES[again](panel, many)
+    if then:
+        _pick(panel, many, asked_about)
+    asked = [said for said in panel.said if "Start rendering?" in said and "Type \u201cstart" not in said][-1]
+    before = len(panel.said)
+    panel._send("yes")
+    started = [many.kept[a["request_id"]]["plan"]["source_node"] for t, a in many.calls if t.endswith("submit")]
+    assert len(started) <= 1 and all("Source: %s\n" % node in asked for node in started)
+    assert started or len(panel.said) > before
+    if not picked and not again and route != "after a changed value":
+        assert started
+
+
+def test_a_question_whose_render_is_no_longer_selected_is_dropped(panel, many):
+    from synapse.panel import prompt_drive
+    for _ in range(2):
+        panel._send("render this")
+        panel._send("yes")
+    _pick(panel, many, "OUT_1")
+    panel._send("open doctor")
+    assert panel.said[-1] == prompt_drive.OTHER_RENDER and prompt_drive.talk(panel).waiting is None
+    panel._send("yes")
+    assert "submit" not in ran(many)
