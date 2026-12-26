@@ -333,6 +333,9 @@ class Parm(S.Strict):
     def isOverrideTrackActive(self):
         return False
 
+    def containingFolders(self):
+        return ()                               # the stand-in's settings are in no tab
+
     def isHidden(self):
         return self._state.shown_hidden
 

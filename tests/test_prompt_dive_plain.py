@@ -140,3 +140,36 @@ def test_the_hero_material_is_the_prims_not_the_objects():
     assert got and got.values["node"] == "/shot/hero"
     unread = dive.read("who assigns the hero material", World(things=things[:2], selection=("/stage/OUT",), network="/stage"))
     assert unread and unread.asks == "node" and set(unread.options) == {"/stage/OUT", "/obj/hero"}
+
+
+# -- where a sealed exam showed that the words don't tell which question is meant ------------------------------------
+
+RIG = World(things=tuple(Known("/obj/g/" + n, t, NODE) for n, t in (("OUT", "null"), ("tint", "color"), ("plate", "box"), ("seeds", "scatter"), ("CTRL", "null"))),
+            selection=("/obj/g/OUT",), network="/obj/g", network_known=True, carries={"/obj/g/OUT": ("Cd",)},
+            panes={"/obj/g/OUT": frozenset(), "/obj/g/CTRL": frozenset({"height"}), "/obj/g/seeds": frozenset({"npts"}), "/obj/g/tint": frozenset({"colorr"})})
+
+
+@pytest.mark.parametrize("line", [
+    "the wall came in blue and I didn't change anything, who is doing the colour",     # nothing happened, or who made it
+    "I thought it would be red but OUT is still blue, where is that blue from",
+    "the height on CTRL, what is it hooked up to, the other one must not move",
+    "show me what drives from height of CTRL",                                          # what it drives, or what drives it
+    "about to make it taller, what else moves the height on CTRL when i touch it",
+    "res change on seeds not doing anything",                                           # no setting of that name
+    "I set the count on seeds to 50000 and it looks exactly the same",
+])
+def test_words_that_could_mean_two_questions_are_not_answered(line):
+    assert dive.read(line, RIG) is None, dive.read(line, RIG)
+
+
+def test_a_change_made_here_beside_another_name_is_asked_about():
+    world = World(things=RIG.things, selection=("/obj/g/tint",), network="/obj/g", panes=RIG.panes)
+    got = dive.read("I changed the plate colour here and it looks the same", world)
+    assert got.asks == "node" and got.options == ("/obj/g/tint", "/obj/g/plate")
+
+
+@pytest.mark.parametrize("line, action", [("I moved the height on CTRL and nothing changes", dive.WHY), ("nothing happens on seeds when I change npts", dive.WHY),
+                                          ("what does the height on CTRL drive", dive.REACH)])
+def test_plain_ones_beside_them_still_are(line, action):
+    got = dive.read(line, RIG)
+    assert got and got.action == action, got

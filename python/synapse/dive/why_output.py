@@ -144,8 +144,8 @@ def _object(seen, rop, meter) -> Tuple[Check, str]:
         user = next((d for d in ask(node, "dependents", ()) or () if d.path() != home.path()
                      and not d.path().startswith(inside)), None)
         if user is not None:
-            return lead("object_off", f"{home.path()} is not displayed, but {user.path()} reads {node.path()} "
-                        "and may show it.", home.path(), fix=f"Turn on the display flag of {home.path()}, or look "
+            return lead("object_off", f"{home.path()} is not displayed. {user.path()} reads {node.path()}, and whether "
+                        "this change comes through there wasn't followed.", home.path(), fix=f"Turn on the display flag of {home.path()}, or look "
                         f"at {user.path()}."), UNSURE
     return lead("object_off", f"{home.path()} is hidden at object level, so it isn't seen from there. Inside it, the "
                 "viewport may still show it.", home.path(), f"Houdini reports {home.path()} as not displayed.",

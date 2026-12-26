@@ -167,6 +167,14 @@ _READ_BY = _c(r"%s.*\b(?:is|are|gets?|being) (?:\w+ )?(?:used|referenced|read|ne
               r"%s(?: %s)?(?: \w+)? downstream$" % (_ANY, _ANY))
 
 
+#: A second question beside "nothing happened", and words that could ask up or down the wires: neither is answered.
+_ALSO_ASKS = re.compile(r"\b(?:who|whos|where|wheres|(?:connected|hooked|wired|linked|tied) (?:up )?to)\b")
+_EITHER_WAY = re.compile(r"\belse\b|\b(?:when|if|before|while) i\b|\bfrom\b")
+_OFF_IT = re.compile(r"\b(?:what|who|which \w+) %s (?:from|off)\b.*%s" % (_MAKES, X))
+#: A word that stands where a setting's name stands: "res change on rs", "I changed the count on seeds".
+_UNPLACED = re.compile(r"(?:^|\b(?:the|my|set|sets|changed?|changing|upped|raised|lowered) )([a-z]\w+) (?:(?:change|value|slider|setting|parameter|parm|param|number) )?(?:on|of|in) (?:the |my )?%s" % N)
+
+
 def flat(line: str) -> str:
     """Lower case, no apostrophes, the common slips repaired. Marks and paths stay as they are."""
     low = line.lower()
@@ -226,6 +234,8 @@ def _asked(text: str) -> str:
         return TRACE
     if null and X not in text and re.search(r"%s work(?:s|ing|ed)?\b" % _NOT, text.replace(N + " ", "").replace(T + " ", "")):
         return ""                                   # "why doesn't this node work" is about an error or a mistake in it
+    if (null or _STILL.search(text)) and _ALSO_ASKS.search(text) and not re.search(r"\bwhy\b", text) or _OFF_IT.search(text):
+        return ""                                   # "I didn't paint anything, who does the colour": the null isn't the question
     if null and (re.search(_ANY, text)):
         # "What does X do nothing to" isn't said. "Anything using X" has no such words.
         return WHY
@@ -234,7 +244,7 @@ def _asked(text: str) -> str:
     if _REACHES.search(text):
         if X in text and re.search(r"\b(?:what|who|which(?: \w+)?)(?: (?:is|are|else|has|keeps)){0,2} %s (?:\w+ ){0,3}?%s" % (_MAKES, X), text) and not re.search(
                 r"\b(?:what|which|who)\b.*\b(?:does|do|will|would)\b.*%s" % X, text):
-            return TRACE
+            return "" if _EITHER_WAY.search(text) else TRACE
         return REACH
     if X in text and _TRACES.search(text):
         return TRACE
@@ -243,6 +253,17 @@ def _asked(text: str) -> str:
     if _STILL.search(text) and re.search(_ANY, text) and re.search(r"\b(?:%s|is|are|at|on|why)\b" % _TOUCHED, text):
         return WHY
     return ""
+
+
+def unplaced(text: str) -> str:
+    """The word that names a setting the node hasn't got under that name, "" when there is none."""
+    found = _UNPLACED.search(text)
+    word = found.group(1) if found else ""
+    return "" if word in _SMALL or re.search(r"(?:ing|ed|s)$", word) and word not in ("res", "pixels", "samples", "points") else word
+
+
+#: The line says "here" of its own change, while it names a node that isn't the selected one.
+_HERE_TOO = re.compile(r"\bi\b(?: \w+){0,4}? (?:%s)\b[^,.]*\bhere\b" % _TOUCHED, re.I)
 
 
 # -- the names ------------------------------------------------------------------------------------
@@ -548,6 +569,10 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
         return Plain(action, "", what, setting, tuple(fits)) if world.read or fits else None
     if not nodes and len(world.selection) != 1:
         return Plain(action, "", what, setting, world.selection)
+    if action == WHY and nodes and not what and unplaced(text):
+        return None                                 # an answer about another setting would be the wrong one
+    if action == WHY and nodes and not what and len(world.selection) == 1 and world.selection[0] not in fits and not inside and _HERE_TOO.search(line):
+        return Plain(action, "", "", False, (world.selection[0], *fits))        # "I changed the brick colour here"
     if action == WHY and not what and inside:
         home = world.selection[0]                   # "why is the cup still red": the change was made inside it
     slider = action == REACH and not what and bool(re.search(r"\bthis (?:slider|parameter|parm|setting|knob|control)\b", line, re.I))

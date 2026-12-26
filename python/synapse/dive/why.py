@@ -530,7 +530,10 @@ class _Question:
         if v.known:
             reasons.add(ruled_out("upstream", f"{path if v.stops else self.name} is on a way to {self.output}.", path,
                                   "Followed wire by wire and name by name."))
-            reasons.add(ruled_out("flag"))
+            inner = next((h.check.path for h in v.stops if h.check is not None and h.check.name == "unused_input"), "")
+            # What a subnet gives out can hang on a display flag inside it, and that one isn't read.
+            reasons.add(not_checked("flag", f"The display flag inside {inner} may be what picks its result.", inner) if inner
+                        else ruled_out("flag"))
             return
         if v.hidden:
             why_not = self._sentence(*v.hidden[0])

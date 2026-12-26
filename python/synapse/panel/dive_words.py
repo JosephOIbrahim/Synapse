@@ -345,6 +345,8 @@ def why(answer, stage: bool = False) -> View:
         headline = "None of the reasons SYNAPSE looked at holds %s back." % setting(answer.source)
         more = "What was not checked is below. The reason may be there."
         notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
+    hidden = any(c.name == "object_off" and c.state != F.RULED_OUT for c in answer.checks)
+    seen_there = "Looked at up to here" if hidden else "What you see"      # nobody sees the inside of a hidden object from above
     nodes = [p for p in answer.way if p != answer.source or len(answer.way) == 1 or not _is_setting(p, answer.way)]
     if nodes:
         base = min(_depth(p) for p in nodes)
@@ -356,10 +358,10 @@ def why(answer, stage: bool = False) -> View:
             last = len(nodes) - 1 if stop is None else stop         # None: what stops it isn't on this way
             rows = tuple(rows[:last + 1])
             if nodes[last] != answer.output:
-                rows += (Row(answer.output, output, did="What you see", level=max(_depth(answer.output) - base, 0)),)
+                rows += (Row(answer.output, output, did=seen_there, level=max(_depth(answer.output) - base, 0)),)
             rows = tuple(_marked(r, i == stop) for i, r in enumerate(rows))
         elif answer.output and nodes[-1] == answer.output:
-            rows = (*rows[:-1], Row(answer.output, output, did="What you see", level=rows[-1].level, hop=rows[-1].hop))
+            rows = (*rows[:-1], Row(answer.output, output, did=seen_there, level=rows[-1].level, hop=rows[-1].hop))
     seen = next((n for n in notes if n.startswith("The output is ")), "")
     if rows and rows[-1].did == "What you see" and seen:        # said on the step it is about
         notes.remove(seen)

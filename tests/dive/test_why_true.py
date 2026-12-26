@@ -279,3 +279,31 @@ def test_a_group_made_later_does_not_rebuild_the_geometry(worlds):
     a = ask_why(s, board)
     assert not any("rebuilds" in c.says for c in a.checks), [c.says for c in a.checks]
     assert not a.found
+
+
+def test_a_display_flag_inside_a_subnet_is_not_ruled_out(worlds):
+    s, g = worlds, worlds.geo()
+    paint = s.node(g, "color", "paint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    trim = s.node(g, "subnet", "trim", paint)
+    s.display(s.node(trim, "box", "spare"))
+    s.display(s.node(g, "null", "OUT", trim))
+    s.cook_all()
+    a = ask_why(s, paint)
+    one = of(a, "flag")
+    assert one.state == facts.NOT_CHECKED and "/obj/geo1/trim" in one.says, (one.state, one.says)
+
+
+def test_a_hidden_object_that_another_reads_is_left_open(worlds):
+    s, g = worlds, worlds.geo()
+    paint = s.node(g, "color", "paint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    s.display(s.node(g, "null", "OUT", paint))
+    with s.building():
+        g.setDisplayFlag(False)
+    other = s.geo("dress")
+    s.display(s.node(other, "object_merge", "bring_in", objpath1="/obj/geo1/OUT"))
+    s.cook_all()
+    a = ask_why(s, paint)
+    one = of(a, "object_off")
+    assert not a.found and "wasn't followed" in one.says and "may show it" not in one.says, one.says
+    rows = dive_words.story("why", a).rows
+    assert rows[-1].did == "Looked at up to here", rows

@@ -133,7 +133,7 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
             values["what"] = thing[2]
         elif action == dive.TRACE and re.fullmatch(r"@?[A-Za-z_]\w*", what) and what.lower() not in dive_plain._SMALL and not dive._is_plain_word(what):
             values["what"] = what.lstrip("@")       # an attribute: the read says so when there is none
-        elif action != dive.WHY or not fits:
+        else:
             return None                             # "the sky" is no setting here, and nothing else was named
     if action == dive.TRACE and "what" not in values:
         return None
