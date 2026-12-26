@@ -115,7 +115,7 @@ def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
         return _answer(meter, hou, asked, node.path(), UNKNOWN, notes=notes)
     if not here.carries:
         return _answer(meter, hou, asked, node.path(), NOT_FOUND,
-                       notes=notes + [f"{want} exists there, on nothing: there are no elements."])
+                       notes=notes + [f"{want} is there, but the geometry is empty."])
     trail = engine.follow(node, 0, want)
     notes += engine.notes
     try:
@@ -193,7 +193,7 @@ def _lost(reader, node, name, cls, group, here, hou) -> List[str]:
     from .trace_values import Want  # noqa: PLC0415
 
     names = _names(here.geo)
-    notes = [f"It has: {', '.join(names[:12])}." if names else "It has no attributes at all."]
+    notes = [f"The geometry has {', '.join(names[:12])}, and no {name}." if names else "It has no attributes at all."]
     close = [n for n in names if n.lower() == name.lower() and n != name]
     if close:
         notes.append(f"Names count capitals: did you mean {close[0]}?")

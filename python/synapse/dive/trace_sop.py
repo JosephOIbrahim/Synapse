@@ -143,7 +143,7 @@ class SopTrace:
 
     def _step(self, node, want: Want, here: Optional[Out], move: Move, via: str) -> Step:
         return Step(path=node.path(), type=walk.type_name(node), label=walk.label(node),
-                    did=move.did, proof=move.proof,
+                    did=move.did, proof=_cap(move.proof),
                     value=tv.show(here.values, want) if here is not None else "",
                     before=move.before, via=via, setting=move.setting, locked=walk.locked(node))
 
@@ -212,7 +212,7 @@ class SopTrace:
     def _other_time(self, node, want, here, feeds) -> Move:
         """A Time Shift and its kin. Only this frame is read, so a difference proves no change."""
         return self._passes(feeds, want, here) or self._stop(
-            node, f"it can give what came in on another frame, and only this frame is read. {want} above it "
+            node, f"it can give what came in on another frame, and only this frame is read. Where {want.name} was set above it "
                   "wasn't followed", OPAQUE)
 
     def _maybe_file(self, node, want, here, feeds) -> Move:
@@ -229,7 +229,7 @@ class SopTrace:
             feed = same_[0][0]
             return Move(to=((feed.node, feed.output, want),))
         if same_:
-            return self._stop(node, f"More than one way in carries {want} "
+            return self._stop(node, f"More than one way in has {want} "
                                     "with these values.", OPAQUE)
         place = kind if kind.startswith("a ") else f"this {kind}"
         if not carry:
@@ -343,8 +343,8 @@ class SopTrace:
         if not carry:
             known = [o for o in outs if o.read]
             if not unread and moved and not any(o.has or o.packed for o in known):
-                return Move(CREATED, f"{want} is on its output and on nothing it brings in.")
-            return self._stop(node, f"{want} is on its output, and on no {'source' if moved else 'input'}"
+                return Move(CREATED, f"{want} comes out, and nothing it brings in has it.")
+            return self._stop(node, f"{want} comes out, and is on no {'source' if moved else 'input'}"
                                     " in the same form.", CANNOT_TELL)
         ways = tuple((sources[i][0], sources[i][1], want) for i in carry)
         if want.cls == "detail":
@@ -385,11 +385,11 @@ class SopTrace:
     def _joined(self, node, want, ways, names, total, via) -> Move:
         if len(ways) == 1:
             if total > 1:
-                self.notes.append(f"{node.path()} joins {total} branches; only {names[0]} carries {want}.")
+                self.notes.append(f"{node.path()} joins {total} branches; only {names[0]} has {want}.")
             return Move(to=tuple(ways), via=via)
         some = ", ".join(names[:4]) + (" and more" if len(names) > 4 else "")
-        return Move(PASSED, f"{len(ways)} of the {total} branches joined here carry {want}: {some}. "
-                            "Each one's part of the result is the same as the branch.",
+        return Move(PASSED, f"{len(ways)} of the {total} branches joined here have {want}: {some}. "
+                            "Each one comes through unchanged.",
                     to=tuple(ways), via=via, show=True)
 
     def _switch(self, node, want, here, feeds) -> Move:
@@ -510,7 +510,7 @@ class SopTrace:
                                  "that comes out.", setting=setting)
         if unread:
             feed, out = unread[0]
-            return self._stop(node, f"{want} is on its output, but {_input(feed)} couldn't be read: "
+            return self._stop(node, f"{want} comes out, but {_input(feed)} couldn't be read: "
                                     f"{out.why}", CANNOT_TELL)
         for feed, out in above:
             if out.has and not (want.name == "P" and out.elements(want.cls) == 0):
@@ -540,9 +540,9 @@ class SopTrace:
 
     def _made(self, want, above) -> str:
         if not above:
-            return f"{want} is on its output, and nothing goes into it."
-        return f"{want} is on its output and on none of its {len(above)} inputs." if len(above) > 1 \
-            else f"{want} is on its output and not on its input."
+            return f"{want} comes out, and nothing goes in."
+        return f"{want} comes out, and none of its {len(above)} inputs has it." if len(above) > 1 \
+            else f"{want} is there after this node and not before it."
 
     # -- renamed, promoted, copied to another name ---------------------------------------------------
     def _turned(self, node, want, here, above) -> Optional[Move]:
@@ -744,7 +744,7 @@ class SopTrace:
                               "does, a change further up won't show.")
 
     def _stop(self, node, why: str, did: str) -> Move:
-        why = why[0].upper() + why[1:]
+        why = _cap(why)
         self.meter.skip(node.path(), why)
         return Move(did, why.rstrip(".") + ".", whole=False)
 
@@ -770,7 +770,9 @@ def _on(node, name: str, default: bool = True) -> bool:
 
 
 def _cap(text: str) -> str:
-    return text[:1].upper() + text[1:]
+    """A sentence starts with a capital, unless it starts with an attribute's own name."""
+    return text if re.match(r"\S+ on (?:points|primitives|vertices|the detail)\b", text) else \
+        text[:1].upper() + text[1:]
 
 
 def _shape(attrib) -> tuple:

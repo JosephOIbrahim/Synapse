@@ -73,7 +73,7 @@ def test_the_same_value_written_again_is_mentioned(worlds, g):
     two = s.node(g, "color", "second", one, color=(1, 0, 0))
     a = ask(s, out(s, two), "Cd")
     assert maker(a) == "/obj/geo1/first"
-    assert "/obj/geo1/second sets point Cd too" in " ".join(a.notes)
+    assert "/obj/geo1/second sets Cd on points too" in " ".join(a.notes)
 
 
 def test_sort_then_color(worlds, g):
@@ -103,7 +103,7 @@ def test_merge_where_one_branch_has_it(worlds, g):
     color = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
     a = ask(s, out(s, s.node(g, "merge", "join", plain, color)), "Cd")
     assert a.state == facts.PROVEN and told(a) == [("tint", "created")]
-    assert "only input 2 carries" in " ".join(a.notes)
+    assert "only input 2 has" in " ".join(a.notes)
 
 
 def test_merge_where_two_branches_have_it(worlds, g):
@@ -180,7 +180,7 @@ def test_a_chain_of_renames(worlds, g):
     at = s.node(g, "attribute", "two", at, frompt1="mask", topt1="Cd")
     a = ask(s, out(s, at), "Cd")
     assert told(a) == [("paint", "created"), ("one", "rebuilt"), ("two", "rebuilt")]
-    assert "It was point mask before and is renamed" in a.steps[2].proof
+    assert "It was mask on points before and is renamed" in a.steps[2].proof
 
 
 def test_a_rename_in_a_script_is_seen_in_the_values(worlds, g):

@@ -34,8 +34,10 @@ class Want:
     group: bool = False
 
     def __str__(self) -> str:
-        kind = {"prim": "primitive "}.get(self.cls, self.cls + " " if self.cls else "")
-        return f"{kind}group {self.name}" if self.group else f"{kind}{self.name}"
+        if self.group:
+            kind = {"prim": "primitive "}.get(self.cls, self.cls + " " if self.cls else "")
+            return f"the {kind}group {self.name}"
+        return f"{self.name} on {WORD[self.cls]}" if self.cls else self.name
 
 
 @dataclass

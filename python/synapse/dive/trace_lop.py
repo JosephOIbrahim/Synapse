@@ -578,8 +578,8 @@ class LopTrace:
     def _sets(self, node, here, above, ask, trail, via, feed, feeds):
         """The value is different after this node than before it: this node is why."""
         if ask.kind == ATTR and here.opinions and not self._agree(here):
-            return self._stop(trail, node, here, "the finished value and USD's strongest opinion don't "
-                                                 "agree here", via)
+            return self._stop(trail, node, here, "the value on the stage and the edit that should win "
+                                                 "don't agree here", via)
         sop = self._from_sops(node, here, ask)
         if sop is not None and not (above.there and above.set):
             steps, whole, proof = sop
@@ -590,7 +590,7 @@ class LopTrace:
         kind = walk.type_name(node)
         if kind in _OTHER_TIME and feeds:
             return self._stop(trail, node, here, "it can give the stage of another frame, and only this frame was "
-                                                 f"read. {_cap(ask)} above it wasn't followed", via, OPAQUE)
+                                                 f"read. Where {ask} was set above it wasn't followed", via, OPAQUE)
         moved = self._from_another_place(node, here, ask, trail, via, feeds)
         if moved:
             return None
@@ -598,7 +598,8 @@ class LopTrace:
         top = here.opinions[0] if here.opinions else None
         new = top is not None and top not in above.opinions
         if not above.there:
-            proof = f"{ask.prim} is on the stage after this node and not before it."
+            proof = f"{ask.prim} is on the stage after this node and not before it" + \
+                (", with this value." if ask.kind == ATTR else ".")
         elif not here.set:
             proof = f"{_cap(ask)} had a value before this node and has none after it."
         elif fresh:
@@ -606,7 +607,7 @@ class LopTrace:
         else:
             proof = f"{_cap(ask)} was read before and after this node, and it differs."
         if new and top.file:
-            proof += f" The opinion stands in the file {top.file}."
+            proof += f" The value is written in the file {top.file}."
             self.notes.append("What wrote the value into the file is not in this scene.")
         variant = re.search(r"\{([^={}]+)=([^{}]*)\}", top.path) if new else None
         if variant:
@@ -701,7 +702,7 @@ class LopTrace:
         if more:
             fresh = [o for o in now if o not in was] or [now[0]]
             trail.loses.append(Step(node.path(), walk.type_name(node), walk.label(node), CREATED,
-                                    "It adds this opinion, and a stronger one wins.", value=fresh[0].text,
+                                    "It writes this value too, and another one wins over it.", value=fresh[0].text,
                                     setting="", locked=walk.locked(node)))
         elif walk.type_name(node) in ("pythonscript", "attribwrangle") and ask.kind in (ATTR, MATERIAL) \
                 and self._targets(node, ask) and not self._elsewhere(node, now, was):
