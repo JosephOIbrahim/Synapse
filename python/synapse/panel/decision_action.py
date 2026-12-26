@@ -367,16 +367,49 @@ def scene_opened(panel) -> None:
             "ids": tuple(d["id"] for d in found["decisions"]), "from": tuple(found["from"])}))
 
 
+def scene_merged(panel) -> None:
+    """File > Merge brought in nodes that something was decided about. Those decisions are offered."""
+    if not prompt_drive.enabled():
+        return
+    found = _asked(lambda bridge: bridge.handle_decisions_merged_in({}))
+    if found.get("decisions"):
+        prompt_drive._show(panel, Question("decisions_merged", {
+            "rows": tuple(found["decisions"]), "from": tuple(found["from"]), "records": tuple(found["records"])}))
+
+
+def merged(values) -> str:
+    rows, one = values["rows"], len(values["rows"]) == 1
+    out = ["The scene you merged in, %s, has %s:" % (_files(values["from"]), "a saved decision" if one else "%d saved decisions" % len(rows))]
+    out += [_row(d) for d in rows[:_SHOWN]]
+    if len(rows) > _SHOWN:
+        out.append("And %d older ones." % (len(rows) - _SHOWN))
+    out.append("%s here yet. Yes saves %s for this scene too. No leaves %s out." % (
+        *(("It doesn't hold", "it", "it") if one else ("They don't hold", "them", "them")),))
+    return "\n\n".join(out)
+
+
+def taken_in(panel, records) -> bool:
+    done = _asked(lambda bridge: bridge.handle_decisions_take_in({"records": records}))
+    if done.get("recorded") is True:
+        prompt_drive.say(panel, "Saved for this scene: %d decision%s." % (len(records), "" if len(records) == 1 else "s"))
+    else:
+        prompt_drive.say(panel, NOT_SAVED % (done.get("error") or "the decision store gave no answer"))
+    return True
+
+
+def _files(paths) -> str:
+    names = ["`%s`" % "/".join(re.split(r"[\\/]+", f)[-2:]) for f in paths]
+    return ", ".join(names[:3]) + (" and %d more" % (len(names) - 3) if len(names) > 3 else "")
+
+
 def along(values) -> str:
     """The question's words, or "" when none of them stands any more."""
     rows = _asked(lambda bridge: bridge.handle_decisions_standing({"only": values["ids"]})).get("decisions") or []
     if not rows:
         return ""
-    files = ["`%s`" % "/".join(re.split(r"[\\/]+", f)[-2:]) for f in values["from"]]
     one = len(rows) == 1
-    out = ["This scene seems to be a copy of another one, and %s came along from %s%s:" % (
-        "a decision" if one else "%d decisions" % len(rows), ", ".join(files[:3]),
-        " and %d more" % (len(files) - 3) if len(files) > 3 else "")] + [_row(d) for d in rows[:_SHOWN]]
+    out = ["This scene seems to be a copy of another one, and %s came along from %s:" % (
+        "a decision" if one else "%d decisions" % len(rows), _files(values["from"]))] + [_row(d) for d in rows[:_SHOWN]]
     if len(rows) > _SHOWN:
         out.append("\u201cWhat have we decided so far?\u201d shows the other %d." % (len(rows) - _SHOWN))
     out.append("Yes keeps %s for this scene. No drops %s here, and the other scene keeps its own.%s" % (

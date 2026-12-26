@@ -88,6 +88,25 @@ def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
             logger.warning("%s can't be followed through a rename: %s", path, exc)
 
 
+def marked(hou) -> Dict[int, Any]:
+    """{session id: node} of every node that carries a note."""
+    return {n.sessionId(): n for n in hou.node("/").allSubChildren(True, False) if n.userData(KEY) is not None}
+
+
+def release(hou, known) -> Dict[str, str]:
+    """Take the notes off nodes that aren't in ``known``: a merge brought them in, and a decision of
+    this scene is not about them. Returns {path a decision has there: path here}."""
+    from .main_thread import quiet_history
+    moved: Dict[str, str] = {}
+    for session, node in marked(hou).items():
+        if session in known:
+            continue
+        moved.update(dict.fromkeys(_names(node), node.path()))
+        with quiet_history(hou):
+            node.destroyUserData(KEY)
+    return moved
+
+
 def real_parm(node, name: Any) -> Any:
     """The parameter a write of ``name`` lands on: "exposure" is written into the light's
     encoded one, so a decision about that one is about this name too."""

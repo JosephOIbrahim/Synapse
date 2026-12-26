@@ -413,6 +413,9 @@ def take(panel, line: str) -> "bool | None":
         if no is not None and no.action == "decisions_along" and step.text == DROPPED:
             from synapse.panel import decision_action
             return decision_action.dropped_here(panel, no.values["ids"])
+        if no is not None and no.action == "decisions_merged" and step.text == DROPPED:
+            say(panel, "Nothing was taken over. The other scene keeps its decisions.")
+            return True
         if no is not None and step.text == DROPPED and ACTIONS[no.action].recipe:
             panel._prompt_no_setup = (no.line.strip().lower(), _hip())
         say(panel, step.text)
@@ -494,6 +497,9 @@ def _show(panel, q: Question) -> bool:
         if not plan:
             talk(panel).drop()
             return True
+    elif q.action == "decisions_merged":
+        from synapse.panel import decision_action
+        plan = decision_action.merged(q.values)
     elif q.action == "render":
         ready = _render(panel).ready_question()
         # What is prepared is a copy of the scene from then, so only its own name offers it.
@@ -781,6 +787,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     if action == "decisions_along":
         say(panel, "They stay, and they are this scene's own now.")
         return True
+    if action == "decisions_merged":
+        from synapse.panel import decision_action
+        return decision_action.taken_in(panel, values["records"])
     if action == "subnet":
         return subnet(panel, values, line)
     if action == "sim_setup":

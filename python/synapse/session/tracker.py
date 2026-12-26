@@ -707,13 +707,16 @@ class SynapseBridge:
         """What was decided for this scene and its project and still holds, newest first."""
         if not self._synapse:
             return {"decisions": [], "error": "Memory not available"}
-        from ..memory.decision_links import _decision_text
         only = payload.get("only")
         return {"storage_dir": str(self._synapse.storage_dir), "decisions": [
-            {"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning or "", "date": _recall_date(m),
-             "decided_by": m.decided_by or "", "scope": "project" if m.tier == MemoryTier.SHOW else "scene",
-             "guards": list(m.targets or ()), "typed": m.source == "user"}
-            for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+            self._decision_row(m) for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+
+    @staticmethod
+    def _decision_row(m) -> Dict:
+        from ..memory.decision_links import _decision_text
+        return {"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning or "", "date": _recall_date(m),
+                "decided_by": m.decided_by or "", "scope": "project" if m.tier == MemoryTier.SHOW else "scene",
+                "guards": list(m.targets or ()), "typed": m.source == "user"}
 
     def handle_decisions_came_along(self, payload: Dict) -> Dict:
         """The decisions that a scene copied for another shot brought along, the first time this is
@@ -721,6 +724,19 @@ class SynapseBridge:
         from ..host.memory_lifecycle import part_from_other_shots
         copies, files = part_from_other_shots()
         return {**self.handle_decisions_standing({"only": {m.id for m in copies}}), "from": files}
+
+    def handle_decisions_merged_in(self, payload: Dict) -> Dict:
+        """What was decided in a scene that File > Merge just brought in. Nothing is saved: ``records``
+        goes back to :meth:`handle_decisions_take_in` when the artist wants them here."""
+        from ..host.memory_lifecycle import merged_decisions
+        records, files = merged_decisions()
+        return {"decisions": [self._decision_row(m) for m in records], "from": files, "records": records}
+
+    def handle_decisions_take_in(self, payload: Dict) -> Dict:
+        from ..host.memory_lifecycle import take_in
+        take_in(payload["records"])
+        self.invalidate_context_cache()
+        return {"recorded": True}
 
     def handle_decision_withdraw(self, payload: Dict) -> Dict:
         """Say that one saved decision no longer holds. It stays in the record, with the line that took it back."""

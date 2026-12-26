@@ -29,7 +29,8 @@ SCENE_ID_KEY = "synapse_scene_id"
 _SCENE_ID = re.compile(r"[0-9a-f]{32}")
 #: "_v003" in a file or folder name, and the number Houdini gives a backup.
 _VERSION = re.compile(r"(?:^|[._\- ]+)v\d+[a-z]?(?=$|[._\- ])|_bak\d*$", re.I)
-_merging = None         # (the open scene's id,) while another file is merged in
+_merging = None         # (the open scene's id, its decided nodes) while another file is merged in
+_merged = []            # (scene id, {path there: path here}) of what came in, until it is asked about
 
 
 @dataclass(frozen=True)
@@ -230,7 +231,7 @@ def register_owner(owner):
 
 
 def _handle_event(event):
-    global _loading, _unsaved_base, _merging
+    global _loading, _unsaved_base
     from synapse.memory import store as module
     events = module.hou.hipFileEventType
     cause = None
@@ -244,12 +245,8 @@ def _handle_event(event):
         try:
             if event == getattr(events, "BeforeSave", None):
                 _new_id_for_a_new_shot(module.hou, module._global_synapse)
-            elif event == getattr(events, "BeforeMerge", None):
-                _merging = (_scene_id(module.hou),)
-            elif _merging is not None:
-                (own,), _merging = _merging, None
-                if _scene_id(module.hou) != own:        # the merged file's id came in over this scene's
-                    _put_scene_id(module.hou, own)
+            else:
+                _follow_merge(module.hou, before=event == getattr(events, "BeforeMerge", None))
         except Exception as exc:  # noqa: BLE001 -- saving and merging go on
             _LOG.warning("This scene's id was not looked after: %s", exc)
         return
@@ -264,6 +261,8 @@ def _handle_event(event):
         # New File must not inherit an old session from the shared untitled root.
         _unsaved_base = unsaved_sessions_dir() / uuid.uuid4().hex
         cause = "clear"
+    if cause in ("load", "clear"):
+        _merged.clear()
     if cause is not None:
         try:
             ensure_current_memory(cause=cause)
@@ -676,6 +675,69 @@ def part_from_other_shots():
         _refresh_bridge(owner)
         return copies, sorted({m.hip_file for m in came})
     return _on_main(part)
+
+
+def _follow_merge(hou, *, before):
+    """A merge puts the other scene's user data on /obj, so its id over this scene's (measured in
+    22.0.508). This scene gets its own back, and the nodes that came in lose the note that ties
+    them to a decision. What was decided about them waits in ``_merged`` for a question."""
+    global _merging
+    from synapse.server import decided_nodes
+    if before:
+        _merging = (_scene_id(hou), None)
+        _merging = (_merging[0], set(decided_nodes.marked(hou)))
+        return
+    if _merging is None:
+        return
+    (own, there), _merging = _merging, None
+    came = _scene_id(hou)
+    if came != own:
+        _put_scene_id(hou, own)
+    moved = decided_nodes.release(hou, there) if there is not None else {}
+    if came is not None and came != own:
+        _merged.append((came, moved))
+
+
+def merged_decisions():
+    """What was decided in the scenes merged in since this was last asked, for this scene: records
+    that are not saved yet, with the paths their nodes have here. Only what this project's memory
+    knows. A setting whose node didn't come in is left out."""
+    owner = ensure_current_memory()
+
+    def read():
+        from synapse.memory.decision_links import standing
+        from synapse.memory.models import Memory, MemoryTier, MemoryType
+        came, _merged[:] = list(_merged), []
+        binding, ids, out, files = getattr(owner, "_memory_binding", None), _read_lineage(owner)[1], [], set()
+        for scene_id, moved in came if binding is not None else ():
+            hips = set().union(*[scene_hip_paths(owner, hip) for hip in ids.get(scene_id, [])]) - scene_hip_paths(owner)
+            there = standing(m for m in owner.store.get_by_type(MemoryType.DECISION)
+                             if m.tier == MemoryTier.SHOT and m.hip_file and _key(m.hip_file) in hips)
+            for m in there:
+                targets = [{**t, "node": moved[t["node"]],
+                            **({"value": moved[t["value"]]} if t.get("value") in moved and str(t.get("parm")).startswith("input ") else {})}
+                           for t in m.targets or () if t.get("node") in moved]
+                out.append(Memory.from_dict({**m.to_dict(), "id": "mem_" + uuid.uuid4().hex[:12], "links": [],
+                                             "hip_file": binding.hip_path, "targets": targets}))
+                files.add(m.hip_file)
+        return out, sorted(files)
+    return _on_main(read)
+
+
+def take_in(records):
+    """Save what ``merged_decisions`` offered. The scene can be another one by now: then nothing is."""
+    owner = ensure_current_memory()
+
+    def save():
+        from synapse.memory import store as module
+        from synapse.server import decided_nodes
+        if any(m.hip_file != owner._memory_binding.hip_path for m in records):
+            raise RuntimeError("another scene is open now")
+        _copy_records(owner, records)
+        remember_scene(module.hou, owner)
+        decided_nodes.mark(module.hou, [t for m in records for t in m.targets or ()])
+        _refresh_bridge(owner)
+    _on_main(save)
 
 
 def _new_id_for_a_new_shot(hou, owner):

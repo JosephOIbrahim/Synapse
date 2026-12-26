@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from synapse.memory import store as module
+from synapse.memory.models import Memory, MemoryType
 from tests.test_memory_lifecycle import remember, saved, seat  # noqa: F401 -- fixture
 
 from synapse.host import memory_lifecycle as lifecycle
@@ -31,12 +32,26 @@ class Obj:
         del self.data[key]
 
 
+class Decided(Obj):
+    """A node that a decision can be about."""
+    def __init__(self, path, data=()):
+        super().__init__()
+        self._path, self.data = path, dict(data)
+
+    def path(self):
+        return self._path
+
+    def sessionId(self):
+        return id(self)
+
+
 @pytest.fixture
 def scene(seat):  # noqa: F811
     """The seat's hou with an /obj, and "files" that keep its user data."""
     fake, hip = module.hou, seat.hip
     state = {"obj": Obj()}
-    files = {}
+    files, nodes = {}, []
+    root = type("Root", (), {"allSubChildren": lambda self, *a: tuple(nodes)})()
 
     @contextlib.contextmanager
     def disabler():
@@ -46,7 +61,8 @@ def scene(seat):  # noqa: F811
         finally:
             state["obj"].quiet = False
 
-    fake.node = lambda path: state["obj"] if path == "/obj" else None
+    fake.node = lambda path: {"/obj": state["obj"], "/": root}.get(path) or next((n for n in nodes if n.path() == path), None)
+    fake.nodeBySessionId = lambda sid: next((n for n in nodes if id(n) == sid), None)
     fake.undos = type("Undos", (), {"disabler": staticmethod(disabler)})
     hip.name = hip.path
     fake.frame = lambda: 1.0
@@ -69,10 +85,11 @@ def scene(seat):  # noqa: F811
         saved(target)
         files[str(target)] = dict(files.get(str(source), {}))
 
-    def merge(source):
-        """Houdini puts the merged file's user data in place of the open scene's."""
+    def merge(source, brings=()):
+        """Houdini puts the merged file's user data in place of the open scene's (measured in 22.0.508)."""
         hip.fire("BeforeMerge")
-        state["obj"].data = dict(files.get(str(source), {}))
+        state["obj"].data = {**state["obj"].data, **files.get(str(source), {})}
+        nodes.extend(brings)
         hip.fire("AfterMerge")
 
     def new():
@@ -83,7 +100,7 @@ def scene(seat):  # noqa: F811
 
     seat.values["JOB"] = str(seat.root / "show")
     return type("Scene", (), dict(
-        seat=seat, root=seat.root / "show", fake=fake, save=staticmethod(save),
+        seat=seat, nodes=nodes, root=seat.root / "show", fake=fake, save=staticmethod(save),
         open=staticmethod(open_), copy=staticmethod(copy), new=staticmethod(new), merge=staticmethod(merge),
         obj=property(lambda self: state["obj"])))()
 
@@ -402,3 +419,30 @@ def test_a_merged_file_does_not_bring_its_id(scene, own):
     assert scene.obj.data == before
     scene.save(here)
     assert reach() == ({"cool fill"} if own else set())
+
+
+def test_what_was_decided_in_a_merged_scene_is_offered_and_not_taken_over(scene):
+    from synapse.server.decided_nodes import KEY as MARK
+    other, here = scene.root / "other.hip", scene.root / "here.hip"
+    scene.save(other)
+    owner = lifecycle.ensure_current_memory()
+    owner.store.add(Memory(content="key at 5.5", memory_type=MemoryType.DECISION, hip_file=str(other), targets=[
+        {"node": "/stage/key", "parm": "exposure", "value": 5.5}, {"node": "/stage/gone", "parm": "x", "value": 1}]))
+    lifecycle.remember_scene(scene.fake, owner)
+    scene.save(other)
+    scene.new()
+    scene.save(here)
+    decide(scene, "cool fill")
+    note = json.dumps({"session": 1, "names": ["/stage/key"]})
+    mine, came = Decided("/stage/fill", {MARK: json.dumps({"session": 2, "names": ["/stage/fill"]})}), Decided("/stage/key1", {MARK: note})
+    scene.nodes.append(mine)
+    scene.merge(other, [came])
+    assert reach() == {"cool fill"} and MARK in mine.data and MARK not in came.data
+    offered, files = lifecycle.merged_decisions()
+    assert [t["node"] for t in offered[0].targets] == ["/stage/key1"] and [Path(f).name for f in files] == ["other.hip"]
+    assert reach() == {"cool fill"} and lifecycle.merged_decisions() == ([], [])
+    lifecycle.take_in(offered)
+    assert reach() == {"cool fill", "key at 5.5"} and MARK in came.data
+    scene.open(other)
+    with pytest.raises(RuntimeError, match="another scene"):
+        lifecycle.take_in(offered)

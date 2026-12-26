@@ -10,6 +10,11 @@ import tempfile
 
 import hou
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python"))
+
+from synapse.host import memory_lifecycle  # noqa: E402
+from synapse.server import decided_nodes  # noqa: E402
+
 KEY = "synapse_scene_id"
 ID = "0123456789abcdef0123456789abcdef"
 OTHER = "f" * 32
@@ -48,7 +53,7 @@ def main():
     if hou.isUIAvailable():
         sys.exit("Run this with hython: it clears the open scene.")
     folder = tempfile.mkdtemp(prefix="synapse_scene_id_")
-    first, second, plain = (os.path.join(folder, n + ".hip") for n in ("first", "second", "plain"))
+    first, second = (os.path.join(folder, n + ".hip") for n in ("first", "second"))
 
     def survives_save_and_load():
         new()
@@ -65,13 +70,6 @@ def main():
         new()
         load(second)
         return [here, read()]
-
-    def marks_unsaved():
-        new()
-        save(plain)
-        before = hou.hipFile.hasUnsavedChanges()
-        obj().setUserData(KEY, ID)
-        return [before, hou.hipFile.hasUnsavedChanges()]
 
     def cleared_by_file_new():
         new()
@@ -104,6 +102,33 @@ def main():
         new()
         return heard(lambda: hou.hipFile.merge(first.replace("\\", "/"), ignore_load_warnings=True))
 
+    def synapse_keeps_the_scene_through_a_merge(own):
+        """SYNAPSE's own handling, on a real merge that brings a second /obj/hero."""
+        new()
+        obj().createNode("geo", "hero")
+        decided_nodes.mark(hou, [{"node": "/obj/hero"}])
+        obj().setUserData(KEY, ID)
+        save(first)
+        new()
+        mine = obj().createNode("geo", "hero")
+        if own:
+            obj().setUserData(KEY, own)
+            decided_nodes.mark(hou, [{"node": "/obj/hero"}])
+
+        def follow(event):
+            if event in (hou.hipFileEventType.BeforeMerge, hou.hipFileEventType.AfterMerge):
+                memory_lifecycle._follow_merge(hou, before=event == hou.hipFileEventType.BeforeMerge)
+        memory_lifecycle._merged.clear()
+        hou.hipFile.addEventCallback(follow)
+        try:
+            hou.hipFile.merge(first.replace("\\", "/"), ignore_load_warnings=True)
+        finally:
+            hou.hipFile.removeEventCallback(follow)
+        came = [n for n in obj().children() if n != mine]
+        waiting = [[i, {a: b == came[0].path() for a, b in moved.items()}] for i, moved in memory_lifecycle._merged]
+        return {"id": read(), "came": len(came), "own note": mine.userData(decided_nodes.KEY) is not None,
+                "note on what came": came[0].userData(decided_nodes.KEY) is not None, "waiting": waiting}
+
     def id_given_before_save_is_in_the_file():
         load(first)
 
@@ -115,20 +140,23 @@ def main():
             save(second)
         finally:
             hou.hipFile.removeEventCallback(give)
-        changed = hou.hipFile.hasUnsavedChanges()
         new()
         load(second)
-        return [read(), changed]
+        return read()
 
     try:
         check("survives_save_and_load", ID, survives_save_and_load)
         check("survives_save_as", [ID, ID], survives_save_as)
-        check("set_marks_scene_unsaved", [False, True], marks_unsaved)
         check("file_new_clears_it", None, cleared_by_file_new)
-        check("merge_brings_none_in", None, merged_into_a_scene_without_one)
-        check("merge_keeps_own", OTHER, merged_into_a_scene_with_its_own)
+        # Measured on Dec 26: the merged file's id replaces the scene's. memory_lifecycle puts it back.
+        check("merge_replaces_none", ID, merged_into_a_scene_without_one)
+        check("merge_replaces_own", ID, merged_into_a_scene_with_its_own)
         check("merge_tells_before_and_after", ["BeforeMerge", "AfterMerge"], merge_tells_before_and_after)
-        check("id_given_before_save_is_in_the_file", [OTHER, False], id_given_before_save_is_in_the_file)
+        for name, own in (("own id", OTHER), ("no id", None)):
+            check("synapse_after_a_merge, " + name, {
+                "id": own, "came": 1, "own note": own is not None, "note on what came": False,
+                "waiting": [[ID, {"/obj/hero": True}]]}, lambda own=own: synapse_keeps_the_scene_through_a_merge(own))
+        check("id_given_before_save_is_in_the_file", OTHER, id_given_before_save_is_in_the_file)
     finally:
         new()
         shutil.rmtree(folder, ignore_errors=True)

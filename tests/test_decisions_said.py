@@ -503,3 +503,48 @@ def test_the_panel_asks_after_opening_and_never_during_a_turn(studio, monkeypatc
     studio._conversation_rebind_pending = True          # a turn is still running in the scene before
     studio._on_hip_event("AfterLoad")
     assert asked == [1]
+
+
+@pytest.mark.parametrize("answer, took", [("yes", 1), ("no", 0)])
+def test_decisions_of_a_merged_scene_wait_for_a_yes(copied, monkeypatch, answer, took):
+    from synapse.host import memory_lifecycle as lifecycle
+    copied.at(copied.first)
+    there = [m for m in copied.bridge._synapse.standing_decisions() if "key" in m.content]
+    taken = []
+    monkeypatch.setattr(lifecycle, "merged_decisions", lambda: (there, [there[0].hip_file]))
+    monkeypatch.setattr(lifecycle, "take_in", taken.append)
+    decision_action.scene_merged(copied)
+    assert "The scene you merged in, `sh010/sh010_v001.hip`, has a saved decision" in copied.said[-1]
+    assert "It doesn't hold here yet" in copied.said[-1] and "exposure: 5.5" in copied.said[-1]
+    copied._send(answer)
+    assert len(taken) == took
+    assert ("Saved for this scene: 1 decision." if took else "Nothing was taken over") in copied.said[-1]
+
+
+def test_the_houdini_check_runs_through_on_the_strict_stand_in(capsys, monkeypatch):
+    """Once it stopped in Houdini at its first node, on a mistake of its own."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+    pytest.importorskip("pxr")
+    monkeypatch.syspath_prepend(str(Path(__file__).parent.parent))
+    from tests.dive.stand_in import Scene as Strict
+    scene = Strict()
+
+    def clear(self, suppress_save_prompt=False):
+        for net in ("/obj", "/stage"):
+            for child in scene.hou.node(net).children():
+                child.destroy()
+    file = type(scene.hou.hipFile)
+    monkeypatch.setattr(file, "clear", clear, raising=False)
+    monkeypatch.setattr(file, "save", lambda self, file_name=None: None)
+    monkeypatch.setattr(file, "load", lambda self, name, suppress_save_prompt=False, ignore_load_warnings=False: None, raising=False)
+    monkeypatch.setitem(sys.modules, "hou", scene.hou)
+    path = Path(__file__).parent.parent / "scripts" / "decision_guard_probe.py"
+    spec = importlib.util.spec_from_file_location("decision_guard_probe", path)
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    with scene.building():
+        probe.main()
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r for r in rows if r.get("ok") is False] == [] and rows[-1] == {"ok": 16, "of": 16}

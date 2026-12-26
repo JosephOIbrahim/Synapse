@@ -4881,6 +4881,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._hip_loading = False
                 self._rebind_conversation()
                 self._ask_about_copied_decisions()
+            elif event == getattr(kinds, "AfterMerge", None):
+                QTimer.singleShot(0, self._ask_about_merged_decisions)      # after every hook has seen it
             elif (event == getattr(kinds, "AfterClear", None)
                   and not getattr(self, "_hip_loading", False)):
                 self._rebind_conversation()
@@ -4901,6 +4903,16 @@ class SynapsePanel(QtWidgets.QWidget):
             decision_action.scene_opened(self)
         except Exception as exc:  # noqa: BLE001 -- the decisions still hold, as before
             logger.warning("Decisions that came along with this scene were not asked about: %s", exc)
+
+    def _ask_about_merged_decisions(self):
+        try:
+            if getattr(self, "_worker", None) is not None:
+                QTimer.singleShot(1000, self._ask_about_merged_decisions)   # not in the middle of a turn
+                return
+            from synapse.panel import decision_action
+            decision_action.scene_merged(self)
+        except Exception as exc:  # noqa: BLE001 -- the scene's own decisions are untouched
+            logger.warning("Decisions of the merged scene were not offered: %s", exc)
 
     def _follow_save_as(self):
         """Save As: move this conversation's files into the new $HIP/claude/,
