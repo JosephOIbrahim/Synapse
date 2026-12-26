@@ -872,7 +872,7 @@ def register_pipeline_recipes(registry):
                         "# --- SOP Import for Vellum cloth cache ---\n"
                         "cloth_import = stage.createNode('sopimport', "
                         "'cloth_cache_import')\n"
-                        "cloth_import.parm('primpath').set("
+                        "cloth_import.parm('pathprefix').set("
                         "'/characters/cloth_sim')\n"
                         "cloth_import.setInput(0, matlib)\n"
                         "\n"

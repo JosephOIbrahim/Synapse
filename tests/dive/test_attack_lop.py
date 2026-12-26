@@ -234,7 +234,7 @@ def test_geometry_made_by_an_asset_with_a_sop_import_inside(worlds):
     g = s.geo()
     s.display(s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0)))
     asset = s.asset("/stage", "make", "studio::make", lambda node: s.display(
-        s.node(node, "sopimport", "bring", soppath="/obj/geo1/tint", primpath="/made")))
+        s.node(node, "sopimport", "bring", soppath="/obj/geo1/tint", pathprefix="/made")))
     a = ask(s, end(s, asset), "/made/mesh_0 Cd")
     assert told(a) == [("tint", "created")] and a.state == facts.PROVEN
 
