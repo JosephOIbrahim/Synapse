@@ -30,9 +30,18 @@ def test_it_answers_every_line_and_leaves_nothing_behind(scene, tmp_path):
               if str(item["seen"]).startswith("error") and not item["ids"][0].startswith("L")}
     assert not errors
     assert scene.obj.children() == () and scene.stage.children() == ()
-    # the catalog keeps no grey-out rules, so the stand-in has none to print
-    assert report["summary"]["differ"] == ["W04-conditionals"] and "compile_block" in str(report["items"][0]["seen"])
+    # what the stand-in doesn't act out: grey-out rules (the catalog keeps none), the outputs a Subnet
+    # Connector adds, the code of a wrangle, and the writing of files
+    assert report["summary"]["differ"] == ["W04-conditionals", "T25-connector-settings", "W22-export-list",
+                                           "L15-file-auto"]
+    assert "compile_block" in str(report["items"][0]["seen"])
     assert set(report["summary"]) == {"match", "differ", "not measured"}
+
+
+def test_the_lines_that_had_no_measurement_have_one_now():
+    checked = {i for ids, _expected, _function in probe.CHECKS for i in ids}
+    ours = {i for i in probe.assumption_lines() if i[0] in "ATWP"}
+    assert not ours - checked and {f"L{n}" for n in range(15, 19)} <= {i[:3] for i in checked}
 
 
 def test_one_failing_item_does_not_stop_the_rest(scene, tmp_path, monkeypatch):

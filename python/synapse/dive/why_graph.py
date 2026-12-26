@@ -142,6 +142,10 @@ class Reader:
         if state == "maybe":
             return UNSURE, stop
         if walk.type_name(node) == "stash" and walk.category(node) == "Sop":
+            if ask(node.parm("useinputwhenempty"), "eval", 1) == 0:
+                return BLOCKED, found("frozen", f"{path} is a Stash. It gives out its stored copy and not what comes in.",
+                                      path, f"{path} only takes what comes in when you press Stash Input.",
+                                      f"Press Stash Input on {path} to store the new result, or bypass it.")
             why = f"{path} is a Stash. It holds a stored copy, and whether that or its input comes out can't be told."
             return UNSURE, Check("frozen", NOT_CHECKED, why, path, why, f"Stash again at {path}, or bypass it.")
         disk = walk.disk(node)

@@ -172,3 +172,14 @@ def test_a_comment_in_an_expression_is_no_way(net):
         end.parm("tx").setExpression("# was hou.ch('../tint/colorr')\nreturn 2", s.hou.exprLanguage.Python)
     shown(s, g, end)
     assert "upstream" in names(ask_why(s, tint))
+
+
+@pytest.mark.parametrize("fallback", [0, 1])
+def test_a_stash_stops_what_comes_in(net, fallback):
+    s, g, tint = net
+    keep = s.node(g, "stash", "keep", tint, useinputwhenempty=fallback)
+    s.set_python(keep, lambda geo, _c: geo.set("point", "Cd", (0, 1, 0), "float"))
+    shown(s, g, keep)
+    a = ask_why(s, tint)
+    assert ("frozen" in names(a)) == (not fallback)
+    assert (a.state == facts.PROVEN) == (not fallback)

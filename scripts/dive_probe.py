@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import json
 import os
 import re
@@ -523,6 +524,10 @@ def second_hython(hou, kit):
         copy = job._scene_copy(hou, "probe")
         seen = {"name kept": hou.hipFile.path() == scene, "copy beside the scene":
                 os.path.dirname(copy) == os.path.dirname(scene) and os.path.isfile(copy)}
+        kit.set(move, "ty", 0.5)                    # an unsaved change, for L16
+        before = hou.hipFile.hasUnsavedChanges()
+        job._scene_copy(hou, "probe_unsaved")
+        kit.unsaved = {"before": before, "after": hou.hipFile.hasUnsavedChanges()}
         script, out = os.path.join(folder, "child.py"), os.path.join(folder, "child.json")
         Path(script).write_text(CHILD, encoding="utf-8")
         run = subprocess.run([job.hython_path(hou), script, str(ROOT / "python"), copy,
@@ -554,14 +559,16 @@ def colors_of(node):
     return [] if geo.findPointAttrib("Cd") is None else list(geo.pointFloatAttribValues("Cd"))
 
 
-def everything(geo):
-    """A hash of what a SOP made: counts, groups and every attribute value."""
+def everything(geo, without=""):
+    """A hash of what a SOP made: counts, groups and every attribute value but ``without``."""
     digest = hashlib.sha256()
     elements = {"point": geo.points(), "prim": geo.prims()}
     for cls, attribs, items in (("point", geo.pointAttribs(), elements["point"]),
                                 ("prim", geo.primAttribs(), elements["prim"])):
         digest.update(f"{cls}{len(items)}".encode())
         for attrib in attribs:
+            if attrib.name() == without:
+                continue
             digest.update(attrib.name().encode())
             digest.update(repr([item.attribValue(attrib) for item in items]).encode())
     for attrib in geo.globalAttribs():
@@ -1113,6 +1120,359 @@ def chop_override(hou, kit):
     seen = {"plain parameter": parm.overrideTrack(),
             "by hand": "add a motion effect to this parameter and print overrideTrack()"}
     return {k: str(v) for k, v in seen.items()}, None if seen["plain parameter"] is None else False
+
+
+def attribute(kit, net, source, name, value, kind="float"):
+    """An Attribute Create on points, holding one number (or a vector for a triple)."""
+    values = value if isinstance(value, tuple) else (value,)
+    node = kit.node(net, "attribcreate", source, name1=name, type1=kind, size1=len(values),
+                    typeinfo1="none")
+    for index, one in enumerate(values, 1):
+        kit.set(node, f"value1v{index}", one)
+    return node
+
+
+def numbered(kit, net):
+    """A small grid whose points and primitives carry their own number."""
+    grid = kit.node(net, "grid", rows=5, cols=6)
+    points = kit.node(net, "attribwrangle", grid, snippet="i@dp_id = @ptnum;")
+    return kit.node(net, "attribwrangle", points, **{"class": "primitive"}, snippet="i@dp_id = @primnum;")
+
+
+def over_nodes(kit, kinds, one, limit=25.0):
+    """``one(kind)`` for each kind: (those it holds for, those it doesn't, what was not read)."""
+    good, bad, unread, begun = [], [], [], time.monotonic()
+    for kind in sorted(kinds):
+        if time.monotonic() - begun > limit:
+            unread.append(f"{kind} and after: out of time")
+            break
+        try:
+            (good if one(kind) else bad).append(kind)
+        except Exception as error:  # noqa: BLE001
+            unread.append(f"{kind}: {error}"[:120])
+    return {"holds for": good, "does not hold for": bad, "not read": unread}
+
+
+def verdict(seen):
+    return False if seen["does not hold for"] else (True if seen["holds for"] else None)
+
+
+def dive(name):
+    """One module of the engine, from this checkout."""
+    dive_learn()
+    return importlib.import_module(f"synapse.dive.{name}")
+
+
+@check("T16-same-elements", "these SOPs give out every point and primitive in the order they came in")
+@careful
+def same_elements(hou, kit):
+    net = kit.geo()
+    source = numbered(kit, net)
+
+    def ids(node):
+        geo = cooked(node).geometry()
+        return geo.pointIntAttribValues("dp_id"), geo.primIntAttribValues("dp_id")
+    came = ids(source)
+
+    def one(kind):
+        node = kit.node(net, kind, source)
+        for index in range(1, min(3, node.type().maxNumInputs())):
+            node.setInput(index, source)
+        try:
+            return ids(node) == came
+        finally:
+            node.destroy()
+    kinds = dive("trace_sop")._SAME_ELEMENTS - {"attribdelete"}     # with its defaults it may drop the ids
+    seen = over_nodes(kit, kinds, one)
+    return seen, verdict(seen)
+
+
+@check("T17-merge-fills", "a Merge gives points from a branch without Cd the default value of Cd")
+@careful
+def merge_fills(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    red = kit.node(net, "color", box, color=(1.0, 0.0, 0.0))
+    geo = cooked(kit.node(net, "merge", red, kit.node(net, "grid"))).geometry()
+    first = len(box.geometry().points())
+    default = list(geo.findPointAttrib("Cd").defaultValue())
+    filled = {tuple(p.attribValue("Cd")) for p in geo.points()[first:]}
+    seen = {"default of Cd": default, "on the points that had none": sorted(filled)}
+    return seen, filled == {tuple(default)}
+
+
+@check("T18-object-merge-turns",
+       "Object Merge with Transform on changes P and what turns, and leaves Cd and a plain vector alone")
+@careful
+def object_merge_turns(hou, kit):
+    net = kit.geo()
+    colored = kit.node(net, "color", kit.node(net, "grid"), color=(0.2, 0.4, 0.6))
+    normals = kit.node(net, "normal", colored, type="typepoint")
+    plain = attribute(kit, net, normals, "dp_plain", (1.0, 2.0, 3.0), "vector")
+    kit.set(net, "r", (0.0, 0.0, 90.0))
+    kit.set(net, "t", (1.0, 0.0, 0.0))
+    there = cooked(kit.node(kit.geo(), "object_merge", objpath1=plain.path(), xformtype="local")).geometry()
+    here, seen, good = cooked(plain).geometry(), {}, True
+    turning = dive("trace_sop")
+    for attrib in here.pointAttribs():
+        name, kind = attrib.name(), attrib.qualifier()
+        changed = any(abs(a - b) > 1e-5 for a, b in zip(here.pointFloatAttribValues(name),
+                                                       there.pointFloatAttribValues(name)))
+        expected = name in turning._TURNS or kind.lower() in turning._TURNING_KINDS
+        seen[name] = {"kind": kind, "changed": changed, "expected to turn": expected}
+        good = good and (expected or not changed)
+    return seen, good and seen["P"]["changed"] and not seen["dp_plain"]["expected to turn"]
+
+
+@check("T19-object-color", "use_dcolor and dcolor on an object color its geometry in the viewport")
+@careful
+def object_color(hou, kit):
+    net = kit.geo()
+    return {"settings there": [net.parm("use_dcolor") is not None, net.parmTuple("dcolor") is not None],
+            "by hand": "put a box in an object, turn on its Display Color, pick red and look at the viewport"}, None
+
+
+@check("T20-stash", "a Stash gives its stored copy whatever comes in, also when it holds nothing")
+@careful
+def stash(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    keep = kit.node(net, "stash", box, useinputwhenempty=0)
+    seen = {"points while empty": len(cooked(keep).geometry().points())}
+    keep.parm("stashinput").pressButton()
+    before = everything(cooked(keep).geometry())
+    kit.set(box, "sizex", 7.0)
+    seen["same after a change above"] = everything(cooked(keep).geometry()) == before
+    empty = kit.node(net, "stash", box, useinputwhenempty=1)
+    seen["points while empty, with Use Input When Stash Is Empty"] = len(cooked(empty).geometry().points())
+    return seen, seen["same after a change above"] and seen["points while empty"] == 0
+
+
+@check("T21-usd-same-layer", "a light brought elsewhere by Duplicate keeps the layer and place of its value")
+@careful
+def usd_same_layer(hou, kit):
+    key = light(kit, 3.0)
+    top = key.stage().GetPrimAtPath("/lights/key").GetAttribute("inputs:exposure").GetPropertyStack()[0]
+    came = (top.layer.identifier, str(top.path))
+    twice = kit.lop("duplicate", key, sourceprims="/lights/key")
+    found = {}
+    for prim in cooked(twice).stage().Traverse():
+        attr = prim.GetAttribute("inputs:exposure")
+        if attr and attr.HasAuthoredValue() and str(prim.GetPath()) != "/lights/key":
+            found[str(prim.GetPath())] = [(s.layer.identifier, str(s.path)) for s in attr.GetPropertyStack()]
+    return {"on the light": came, "on the copies": found}, \
+        all(came in stack for stack in found.values()) if found else None
+
+
+@check("T22-lights-read-inputs", "a renderer uses inputs:exposure on a light and not a plain exposure")
+def lights_read_inputs(hou, kit):
+    return ("not run: the probe renders nothing. By hand: on one light set inputs:exposure to 0 and, with an "
+            "Edit Properties, a plain exposure to 10; the picture must not get brighter", None)
+
+
+@check("T23-caches", "with Load from Disk on, a cache gives the file and nothing of its input")
+@careful
+def caches(hou, kit):
+    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    try:
+        net = kit.geo()
+        path = os.path.join(folder, "held.bgeo.sc").replace(os.sep, "/")
+        cooked(kit.node(net, "grid", rows=3, cols=3)).geometry().saveToFile(path)
+
+        def one(kind):
+            box = kit.node(net, "box")
+            cache = kit.node(net, kind, box, loadfromdisk=1)
+            if cache.parm("filemethod") is not None:
+                kit.set(cache, "filemethod", "explicit")
+            kit.set(cache, "file", path)
+            before = everything(cooked(cache).geometry())
+            count = len(cache.geometry().points())
+            kit.set(box, "sizex", 4.0)
+            return everything(cooked(cache).geometry()) == before and count != 8
+        kinds = {name for category, name in dive("walk")._WHOLE_CACHES if category == "Sop"}
+        seen = over_nodes(kit, kinds, one)
+        for mode in ("auto", "read"):
+            file = kit.node(net, "file", kit.node(net, "box"), filemode=mode, file=path)
+            seen[f"File SOP, {mode}, with an input: points"] = len(cooked(file).geometry().points())
+        seen["note"] = ("the file holds 9 points and the box 8; the saved file is " + (
+            "unchanged" if len(hou_file_points(kit, net, path)) == 9 else "changed by a File SOP in auto"))
+        return seen, verdict(seen)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def hou_file_points(kit, net, path):
+    return cooked(kit.node(net, "file", filemode="read", file=path)).geometry().points()
+
+
+@check("T24-shader-places", "a shader inside a subnet of a Material Library is written below the subnet, or with "
+       "the subnet's name in front of its own")
+@careful
+def shader_places(hou, kit):
+    library = kit.lop("materiallibrary")
+    box = library.createNode("subnet", "holder")
+    look = box.createNode("mtlxstandard_surface", "look")
+    kit.set(look, "base", 0.37)
+    look.setMaterialFlag(True)
+    if library.parm("matnode1") is not None:
+        kit.set(library, "matnode1", "holder")
+    paths = [str(p.GetPath()) for p in cooked(library).stage().TraverseAll()]
+    seen = {"on the stage": paths}
+    return seen, any(p.endswith(("holder/look", "holder_look")) for p in paths) if len(paths) > 1 else None
+
+
+@check("T25-connector-settings", "a Subnet Connector says its kind and its name in connectorkind and parmname; "
+       "an MtlX Constant holds a color in value_color3")
+@careful
+def connector_settings(hou, kit):
+    library = kit.lop("materiallibrary")
+    box = library.createNode("subnet", "holder")
+    joint = box.createNode("subnetconnector", "joint")
+    kit.set(joint, "connectorkind", "output")
+    kit.set(joint, "parmname", "dp_out")
+    constant = box.createNode("mtlxconstant", "paint")
+    kit.set(constant, "signature", "color3")
+    seen = {"outputs of the subnet": list(box.outputNames()), "kind": joint.parm("connectorkind").evalAsString(),
+            "color setting": constant.parmTuple("value_color3") is not None}
+    return seen, "dp_out" in seen["outputs of the subnet"] and seen["kind"] == "output" and seen["color setting"]
+
+
+@check("P01-primpath", "a light names its prim in primpath, and Edit Properties in primpattern")
+@careful
+def primpath(hou, kit):
+    key = light(kit, 1.0)
+    edit = kit.lop("editproperties", key, primpattern="/lights/key")
+    seen = {"light": key.parm("primpath").evalAsString(), "edit": edit.parm("primpattern").evalAsString()}
+    return seen, seen == {"light": "/lights/key", "edit": "/lights/key"}
+
+
+@check("P02-is-spare", "isSpare() is True on a slider somebody added and False on the node's own")
+@careful
+def is_spare(hou, kit):
+    node = kit.node(kit.geo(), "xform")
+    node.addSpareParmTuple(hou.FloatParmTemplate("dp_extra", "Extra", 1))
+    seen = {"added": node.parm("dp_extra").isSpare(), "its own": node.parm("tx").isSpare()}
+    return seen, seen == {"added": True, "its own": False}
+
+
+@check("P03-usd-setting-names", "a light setting is spelled xn__inputs<name>_xxx, and its menu has _control in the name")
+@careful
+def usd_setting_names(hou, kit):
+    names = [p.name() for p in light(kit, 1.0).parms() if "exposure" in p.name()]
+    plain = [n for n in names if re.fullmatch(r"xn__inputsexposure_\w{2,4}", n)]
+    menus = [n for n in names if "_control" in n]
+    return {"names": names}, bool(plain) and bool(menus)
+
+
+@check("W19-class-order", "vertices, then points, then primitives, then the detail decide a color")
+def class_order(hou, kit):
+    return ("not run: the probe draws nothing. By hand: give a grid red points and blue vertices, then red points and "
+            "blue primitives; the viewport and Karma must show blue first and red second", None)
+
+
+@check("W20-shadow-default", "shadows count as on when a light doesn't say")
+def shadow_default(hou, kit):
+    return ("not run: the probe renders nothing. By hand: render a light with only Shadow Distance set, then with "
+            "Enable Shadows set to on; the pictures must be equal", None)
+
+
+@check("W21-named-only", "these SOPs do nothing with an attribute that no setting of theirs names")
+@careful
+def named_only(hou, kit):
+    net = kit.geo()
+    grid = numbered(kit, net)
+    low, high = attribute(kit, net, grid, "dp_odd", 0.0), attribute(kit, net, grid, "dp_odd", 1.0)
+
+    def made(kind, source):
+        node = kit.node(net, kind, source)
+        return everything(cooked(node).geometry(), without="dp_odd")
+
+    if everything(cooked(low).geometry()) == everything(cooked(high).geometry()):
+        return {"not measured": "the two branches came out the same"}, None
+    needs_more = {"object_merge"}                   # it takes nothing in by a wire
+    seen = over_nodes(kit, dive("why_data")._READS_WHAT_IT_NAMES - needs_more,
+                      lambda kind: made(kind, low) == made(kind, high))
+    return seen, verdict(seen)
+
+
+@check("W22-export-list", "a wrangle writes only the attributes in its Attributes to Create, and * is all of them")
+@careful
+def export_list(hou, kit):
+    net = kit.geo()
+    grid = kit.node(net, "grid")
+    wrangle = kit.node(net, "attribwrangle", grid, snippet="f@dp_a = 1; f@dp_b = 1;")
+    name = next(n for n in ("exportlist", "vex_exportlist") if wrangle.parm(n) is not None)
+    seen = {"setting": name, "as it comes": wrangle.parm(name).evalAsString()}
+    for text in ("*", "dp_a"):
+        kit.set(wrangle, name, text)
+        geo = cooked(wrangle).geometry()
+        seen[text] = [geo.findPointAttrib(n) is not None for n in ("dp_a", "dp_b")]
+    return seen, seen["*"] == [True, True] and seen["dp_a"] == [True, False]
+
+
+def wrote(kit, node, path):
+    """Whether cooking the node makes the file."""
+    if os.path.exists(path):
+        os.remove(path)
+    try:
+        cooked(node)
+    except Exception:  # noqa: BLE001 -- reading a file that isn't there fails, and writes nothing
+        pass
+    return os.path.exists(path)
+
+
+@check("L15-file-auto", "a File SOP writes on cook in write mode and in auto mode with an input, never in the others")
+@careful
+def file_auto(hou, kit):
+    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    try:
+        net, seen = kit.geo(), {}
+        for mode in ("auto", "read", "write", "none"):
+            path = os.path.join(folder, f"{mode}.bgeo.sc").replace(os.sep, "/")
+            seen[mode] = wrote(kit, kit.node(net, "file", kit.node(net, "box"), filemode=mode, file=path), path)
+        return seen, seen == {"auto": True, "read": False, "write": True, "none": False}
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@check("L18-cache-writers", "a File Cache writes nothing just by being cooked, whichever way it is set")
+@careful
+def cache_writers(hou, kit):
+    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    try:
+        net, seen = kit.geo(), {}
+        for on in (0, 1):
+            path = os.path.join(folder, f"cache{on}.bgeo.sc").replace(os.sep, "/")
+            cache = kit.node(net, "filecache", kit.node(net, "box"), loadfromdisk=on, filemethod="explicit", file=path)
+            seen[f"Load from Disk {'on' if on else 'off'}"] = wrote(kit, cache, path)
+        seen["files left"] = os.listdir(folder)
+        return seen, not any(seen.values())
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@check("L16-backup-unsaved", "saveAsBackup() leaves the scene marked as unsaved")
+def backup_unsaved(hou, kit):
+    seen = getattr(kit, "unsaved", None)
+    if seen is None:
+        return "not run: this needs a fresh, unsaved hython (see L02)", None
+    return seen, seen == {"before": True, "after": True}
+
+
+@check("L17-locked-asset", "a node inside a shipped asset says isInsideLockedHDA(), and its settings can't be changed")
+@careful
+def locked_asset(hou, kit):
+    asset = kit.node(kit.geo(), "filecache")
+    inner = next(n for n in asset.allSubChildren() if any(other_value(hou, p) is not None for p in n.parms()))
+    parm = next(p for p in inner.parms() if other_value(hou, p) is not None)
+    seen = {"node": inner.path(), "isInsideLockedHDA": inner.isInsideLockedHDA(),
+            "isEditableInsideLockedHDA": inner.isEditableInsideLockedHDA()}
+    try:
+        parm.set(other_value(hou, parm))
+        seen["a change was refused"] = False
+    except hou.PermissionError:
+        seen["a change was refused"] = True
+    return seen, seen["isInsideLockedHDA"] and seen["a change was refused"] != seen["isEditableInsideLockedHDA"]
 
 
 def assumption_lines(path=ASSUMPTIONS):

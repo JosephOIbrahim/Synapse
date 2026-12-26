@@ -70,6 +70,8 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W18-shipped-defaults] an expression that is a parameter's default in a shipped node reads only through that node's other settings (such as resolvercontext on USD Render) | why, upstream proof | list the catalog defaults with node() or op
 - [W19-class-order] where several kinds of element have Cd, Alpha, N or uv, the viewport and the renderer take vertices, then points, then primitives, then the detail | why overwritten, a note in trace | a grid with red points and blue vertices: look and render
 - [W20-shadow-default] inputs:shadow:enable counts as on when nobody sets it | why toggle | render a light with only shadow distance set
+- [W21-named-only] the SOPs in why_data._READS_WHAT_IT_NAMES do nothing with an attribute that no setting of theirs names, but for the well known ones (P, N, pscale, uv and so on) | why overwritten says proven past them | run each on two inputs that differ in one odd attribute
+- [W22-export-list] a wrangle writes what its Attributes to Create lists, and * is everything | why overwritten, by a wrangle | set it to one of two attributes
 
 ## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1
@@ -83,7 +85,7 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [T09-modified-prims] lastModifiedPrims() lists the prims a node edited, scripts included | trace_lop._targets; missing means a rewrite of the same value goes unmentioned | Python LOP that sets one light
 - [T10-material-library-held] a Material Library always says needsToCook(), and stage() gives the held result when a node below it is cooked | trace_lop.current; if wrong, a trace cooks that one node | cookCount() before and after a trace
 - [T11-usd-parm-names] hou.text.decodeParm() turns a LOP parameter name back into the USD property | trace_lop._setting; else no setting is named | trace exposure on a light and read setting
-- [T12-hard-lock] isHardLocked() is there and True on a locked SOP | trace_sop._frozen; if missing, the nodes above a locked one could be named | lock a color SOP, change its input, trace Cd
+- [T12-hard-lock] isHardLocked() is there and True on a locked SOP | trace_sop._frozen; a trace always ends there | lock a color SOP, change its input, trace Cd
 - [T13-packed] containsPrimType accepts the packed types by name | trace_values; else said as not read | pack a box, trace Cd
 - [T14-object-merge-flag] an Object Merge pointed at an object brings its render node's geometry; checked against the data | trace_sop._object_merge | display and render flag on different nodes
 - [T15-chop-override] parm.overrideTrack() is None unless a CHOP drives it | walk.holder | plain parameter and one with a motion effect
@@ -91,9 +93,12 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [T17-merge-fills] a Merge gives points from a branch without the attribute Houdini's default for it | a note in trace_sop._merge | merge a red box and a plain sphere, read Cd
 - [T18-object-merge-turns] with Transform on, an Object Merge changes only P and attributes that turn (qualifier(), or the names N, v, up, orient, rest) | trace_sop._turned_along | move the object, compare Cd, N and a plain vector
 - [T19-object-color] use_dcolor and dcolor on an object color its geometry in the viewport | a note in trace._object_look | turn it on for a plain box and look
-- [T20-stash] a Stash SOP gives its stored copy whatever comes in, unless it holds nothing | trace_sop, why frozen; both compare or say "can't tell" | stash a box, change the box, read the stash
+- [T20-stash] a Stash SOP gives its stored copy whatever comes in, unless it holds nothing | trace_sop ends there, why says it stops there; with "Use Input When Stash Is Empty" both can't tell | stash a box, change the box, read the stash
 - [T21-usd-same-layer] an opinion that a graft, duplicate or reference LOP brings from another place keeps its layer and spec path | trace_lop._from_another_place; else the answer is only partly shown | graft a light, print its property stack before and after
 - [T22-lights-read-inputs] renderers read inputs:exposure on a light and leave a plain exposure alone | trace_lop._property | set both on one light and render
+- [T23-caches] with Load from Disk on, a File Cache, DOP I/O, RBD I/O, Vellum I/O and Character I/O give the file and nothing of their input; a File SOP in auto or read gives the file | walk.disk, trace, why | save 9 points, load them over a box, change the box
+- [T24-shader-places] a shader inside subnets of a Material Library is written below the subnet's prim, or with the subnet's name in front of its own | trace_shader finds the node by that and checks its value; else "can't tell" | a surface two levels down: list the prims
+- [T25-connector-settings] a Subnet Connector holds its kind in connectorkind and its name in parmname; MtlX nodes hold other kinds of value in names such as value_color3 | trace_shader | make both and read them
 - [P01-primpath] a light or edit LOP names the prim it writes in primpath or primpattern | server/dive_read._prim_of; else the trace starts at the node itself | read both on a light LOP and an edit properties LOP
 - [P02-is-spare] a slider an artist added answers True to isSpare() | server/dive_read.sliders; else every number setting on the node is offered | add a float to a null and print isSpare()
 - [P03-usd-setting-names] a USD light setting is spelled xn__inputs<name>_xxx and its menu has _control in the name | server/dive_read.settings; else the setting is not matched and the whole node is looked at | list the parm names on a light LOP
