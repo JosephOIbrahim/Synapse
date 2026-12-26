@@ -14,6 +14,9 @@ from .package import (QUALIFIED_BUILD, atomic_json, isolated_environment,
 
 
 _WINDOWS = os.name == "nt"
+# Measured on Windows (2026-12-26): a process whose working folder is 246 or 247 characters fails,
+# and from 248 starting one never returns. 245 worked. This leaves ten characters of room.
+MAX_OPERATION_PATH = 235
 
 
 def _file_version(path):
@@ -101,9 +104,26 @@ class NativeTopsBackend:
                         "threads": "all", "concurrent_tasks": 1, "renderer": "Karma XPU"}}],
             "license_entitlement": "checked when a detached process starts; farm concurrency unknown"}
 
+    @staticmethod
+    def folder_refusal(job_dir):
+        """Why this render's own folder is too long for Windows, or None. Measures the real folder a
+        worker process would run in, so a mapped drive counts with the path behind it."""
+        if not _WINDOWS:
+            return None
+        operation = str(Path(job_dir).resolve() / "native" / ("0" * 32))
+        over = len(operation.encode("utf-16-le", "surrogatepass")) // 2 - MAX_OPERATION_PATH
+        if over <= 0:
+            return None
+        return ("The destination folder's path is too long for Windows once SYNAPSE adds its own folders. "
+                "Choose a destination at least {} character{} shorter. Nothing was started.".format(
+                    over, "" if over == 1 else "s"))
+
     def _launch(self, phase, plan, job_dir, record=None):
         self._reap_children()
         try:
+            too_long = self.folder_refusal(job_dir)
+            if too_long:
+                raise ValueError(too_long)
             validate_local_plan(plan)
             # A profile without an id is the local profile (its historical first position).
             chosen = next((p for p in self.capabilities()["profiles"]

@@ -399,3 +399,35 @@ def test_an_ordinary_load_warning_is_reported_and_not_refused():
     text = '/obj/rig/line1:\n\n             Skipping unrecognized parameter "dist".'
     assert driver._load_scene(_LoadHou(text), "a.hip") == [
         "/obj/rig/line1:", 'Skipping unrecognized parameter "dist".']
+
+
+@pytest.mark.parametrize("room, over", [(0, None), (1, "1 character shorter"), (30, "30 characters shorter")])
+def test_a_folder_too_long_for_windows_is_refused_before_anything_starts(tmp_path, monkeypatch, room, over):
+    from synapse.farm import backend as module
+    from synapse.farm.models import FarmError
+    started = []
+    monkeypatch.setattr(module, "_WINDOWS", True)
+    monkeypatch.setattr(module.subprocess, "Popen", lambda *a, **k: started.append(a))
+    source = tmp_path / "shot.hiplc"
+    source.write_bytes(b"scene")
+    tail = len("/synapse_renders/") + len("req") + len("/native/") + 32
+    length = module.MAX_OPERATION_PATH + room - tail - len(str(tmp_path)) - 1
+    folder = tmp_path / ("d" * (length // 2) + "/" + "d" * (length - length // 2 - 1))
+    service = FarmService(tmp_path / "journal", NativeTopsBackend(tmp_path / "hfs"))
+    payload = {"request_id": "req", "source_hip": str(source), "source_node": "/stage/OUT",
+               "frames": [1], "output_root": str(folder)}
+    if over is None:
+        service.prepare(payload)                # goes on to the profile check
+        assert service.list_jobs()
+        return
+    with pytest.raises(FarmError, match="too long for Windows.*" + over):
+        service.prepare(payload)
+    assert not started and not folder.exists() and service.list_jobs() == []
+    kept = NativeTopsBackend(tmp_path / "hfs").submit(
+        canonical_plan(payload), folder / "synapse_renders" / "req", {"metadata": {"package_digest": "x"}})
+    assert kept["state"] == "failed" and "too long" in kept["note"] and not started
+
+
+def test_only_windows_has_that_limit(tmp_path):
+    if os.name != "nt":
+        assert NativeTopsBackend.folder_refusal(tmp_path / ("d" * 240)) is None
