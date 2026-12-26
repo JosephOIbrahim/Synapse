@@ -379,7 +379,10 @@ def _dispose(p):
 
 
 @qt
-def test_overflow_build_hda_is_on():
+def test_overflow_build_hda_is_on(monkeypatch):
+    # 5.111: the item is offered only in unrestricted mode.
+    monkeypatch.delenv("SYNAPSE_WORKER_PROFILE", raising=False)
+    monkeypatch.setenv("SYNAPSE_WORKER_TOOL_MODE", "unrestricted")
     p = _panel()
     try:
         menu = p._build_overflow_menu()

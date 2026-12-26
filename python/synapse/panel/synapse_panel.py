@@ -3493,8 +3493,10 @@ class SynapsePanel(QtWidgets.QWidget):
             "start of your request. One undo step. The notes stay in your scene, and the "
             "model can read them when it looks at the scene.")
         organise.toggled.connect(self._set_organise_builds)
-        # Build HDA: the form is unchanged; only the way in moved (BC-1).
-        menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
+        # Build HDA: offered only where the model may use the tool the form asks for.
+        from synapse.panel.worker_policy import is_tool_advertised_for_worker
+        if is_tool_advertised_for_worker("houdini_hda_package"):
+            menu.addAction("Build HDA…", lambda: self._set_direct_view("hda"))
         from synapse.scene_recipes.surface import enabled as _recipes_on
         if _recipes_on():
             menu.addAction("Build a Solaris setup…", self._open_recipes)

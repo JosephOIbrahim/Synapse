@@ -625,12 +625,20 @@ _WINDOWS = {
     "alerts_quiet": _policy(quiet=True),
     "alerts_normal": _policy(quiet=False),
 }
+def _hda_form(panel):
+    """The Build HDA form, only where the model may use the tool it asks for."""
+    from synapse.panel.worker_policy import is_tool_advertised_for_worker
+    if not is_tool_advertised_for_worker("houdini_hda_package"):
+        return NO_HDA
+    panel._set_direct_view("hda")
+
+
 #: The rest, each the function its button calls. A returned text is shown.
 _DO = {
     **_WINDOWS,
     "network_progress": _coming_along,
     "open_setup_list": _setups,
-    "open_hda_form": lambda p: p._set_direct_view("hda"),
+    "open_hda_form": _hda_form,
     "open_selected_network": lambda p: p._open_selection_inspector(),
     "open_lookdev_suggestion": lambda p: p._open_lookdev_suggestion(),
     "restore_session": lambda p: p._restore_previous_session(),

@@ -295,11 +295,6 @@ RECIPE_TITLES: dict[str, str] = {
     "distant_light_sun": "Sun light",
     "area_light_panel": "Area light",
     "mesh_light_emission": "Mesh light",
-    "pyro_source_setup": "Pyro source",
-    "vellum_cloth_sim": "Vellum cloth simulation",
-    "pyro_fire_sim": "Pyro fire simulation",
-    "vellum_wire_sim": "Vellum wire simulation",
-    "dop_network_setup": "DOP network",
     "edit_transform": "Move a prim",
     "file_cache": "Cache geometry to disk",
     "copernicus_procedural_texture": "Copernicus noise texture",
@@ -316,6 +311,8 @@ _SETUP = "'Build a Solaris setup' builds this without a model"
 _NO_HDA = "the panel doesn't let a model create asset files"
 _NO_RUN = "the panel doesn't let a model start a render or a TOP cook; the render workspace does that"
 _NO_COP_COOK = "the panel doesn't let a model cook Copernicus nodes or write their images"
+# 5.111: a simulation row comes back when it has a tested setup behind it.
+_NO_SIM = "SYNAPSE has no tested setup for this simulation"
 #: Not on the list, and why. tests/test_palette_requests.py checks that every
 #: saved recipe is in one table or the other, and that no row left on the list
 #: rests on a node type or parameter 22.0.508 lacks.
@@ -326,6 +323,11 @@ DROPPED_RECIPES: dict[str, str] = {
     "multi_shot_composition": _STALE,
     "terrain_environment": _STALE,
     "rbd_destruction": _STALE,
+    "pyro_source_setup": _NO_SIM,
+    "pyro_fire_sim": _NO_SIM,
+    "vellum_cloth_sim": _NO_SIM,
+    "vellum_wire_sim": _NO_SIM,
+    "dop_network_setup": _NO_SIM,
     "ocean_setup": _STALE,
     "character_cloth_setup": _STALE,
     "copernicus_render_comp": _STALE,
@@ -352,6 +354,10 @@ DROPPED_RECIPES: dict[str, str] = {
     "resume_failed_tops_cook": _NO_RUN,
     "tops_monitored_render": _NO_RUN,
     "verify_installation": "a check of SYNAPSE's own files, which Setup does",
+}
+#: The same for panel/recipe_book.py, by "category/name". The recipe data stays there.
+DROPPED_BOOK_RECIPES: dict[str, str] = {
+    "volumes/pyro_basic": _NO_SIM,
 }
 _VERBS = frozenset("add apply assign batch-process configure cook create debug diagnose dirty "
                    "generate render scatter set".split())
@@ -423,6 +429,8 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
         from synapse.panel.recipe_book import RECIPES
         for category_name, category_recipes in sorted(RECIPES.items()):
             for recipe_name, recipe_data in sorted(category_recipes.items()):
+                if "%s/%s" % (category_name, recipe_name) in DROPPED_BOOK_RECIPES:
+                    continue
                 title = recipe_data.get("title", recipe_name)
                 desc = recipe_data.get("description", "")
                 # Truncate long descriptions
