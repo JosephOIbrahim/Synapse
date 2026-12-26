@@ -236,13 +236,21 @@ def test_without_a_mark_it_offers_to_make_one(panel, reading):
     assert reading.calls[-1][0] == "mark" and reading.calls[-1][1][0] == "v012"
 
 
-def test_the_offer_never_gives_todays_look_an_asked_name(panel, reading):
+def test_an_asked_name_that_is_not_there_is_said_and_nothing_is_offered(panel, reading):
     reading.replies["compare"] = [R.Difference(name="v010", why="no mark")]
-    reading.replies["mark"] = [R.Marked("v012", "f", 1.0, KARMA, True)]
     panel._send("what changed since v010")
-    assert "There is no mark called v010." in panel.asked[-1] and "now, as v012?" in panel.asked[-1]
-    panel._send("yes")
-    assert reading.calls[-1][1][0] == "v012"
+    assert panel.said[-1].startswith("There is no mark called v010") and not panel.asked and panel._prompt_talk.waiting is None
+
+
+def test_long_paths_show_where_they_differ(panel):
+    ends = "/library/very/long/folder/names/that/go/on/v014/building_facade_diffuse.<UDIM>.exr"
+    got = W._pair(R.Change(R.VALUE, "/mat/a", "file", "P:/show_a" + ends, "Q:/show_b" + ends))
+    assert got[0] != got[1] and got[0].startswith("P:/show_a")
+
+
+def test_a_mark_of_another_render_node_is_said():
+    got = W.compare(R.Difference(name="v012", marked_node="/stage/a", node="/stage/b", finished=True))
+    assert "Marked from /stage/a, read from /stage/b." in dive_words.text(got)
 
 
 @pytest.mark.parametrize("more, said", [

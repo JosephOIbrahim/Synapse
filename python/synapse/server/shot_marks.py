@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 NO_MARK = "no mark"
 UNREADABLE = "Reading the shot stopped because of a problem."
 UNSAVED = "Save the scene first. A mark is kept in a folder beside the scene file."
-STOPPED = "Stopped before the shot was read to the end, so nothing was marked."
-UNLOADED = "Part of the shot isn't loaded, so nothing was marked: %s"
+STOPPED = "The read was stopped before its end."
+UNLOADED = "Part of the shot isn't loaded: %s."
 NO_NAME = "The mark needs a name."
 THERE = "There is already a mark named \"%s\", made in %s."
 NOT_THERE = "There is no mark named \"%s\" beside this scene."
@@ -119,7 +119,7 @@ def _compare(hou, told, stopped, cook) -> Difference:
         why = OTHERS if heads else mark_file.BROKEN % ", ".join(broken) if broken else NO_MARK
     if head is None:
         return replace(told, why=why)
-    told = replace(told, name=head.name, marked=head.marked, marked_frame=head.frame)
+    told = replace(told, name=head.name, marked=head.marked, marked_frame=head.frame, marked_node=head.node)
     old, why = mark_file.load(head)
     if old is None:
         return replace(told, why=why)

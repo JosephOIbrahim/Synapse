@@ -762,3 +762,21 @@ def test_a_camera_that_is_unread_is_no_object(s):
     s.camera.GetPrim().GetAttribute("focalLength").Set(0.0)
     report = read(s)
     assert dict(report.unread) and report.read == report.total == 1
+
+
+def test_a_box_written_on_an_instancer_or_curves_may_be_out_of_date(s):
+    s.stage.RemovePrim("/set/crate")
+    copies = UsdGeom.PointInstancer.Define(s.stage, "/set/trees")
+    UsdGeom.Cube.Define(s.stage, "/set/trees/protos/tree")
+    binding(s.stage.GetPrimAtPath("/set/trees/protos/tree")).Bind(s.metal)
+    copies.CreatePrototypesRel().SetTargets(["/set/trees/protos/tree"])
+    copies.CreateProtoIndicesAttr([0])
+    copies.CreatePositionsAttr([(0, 0, 0)])
+    copies.CreateExtentAttr(AWAY)
+    assert (SEES_NOTHING, "/cam/main") in lines(s, UNSURE) and not lines(s, WILL_BITE)
+
+
+def test_curves_behind_a_light_by_their_box_alone(s):
+    light_misses(s)
+    hair(s, [(0, 0, 0), (0, .5, 0)], [(0, 0, 0), (0, .5, 0)])
+    assert (LIGHT_MISSES, "/lights/top") not in lines(s, WILL_BITE)

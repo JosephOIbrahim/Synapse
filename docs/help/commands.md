@@ -8,10 +8,12 @@ the menu and returns to your draft. When nothing matches, **Clear search and
 filters** brings back all choices. Each fresh opening starts with all choices.
 
 **/events** opens local work updates. **/saved-recipes** opens the local network
-library. **/report** writes a scene report. **/check** says what will bite in the shot and
-**/changes** what differs from the marked look. **/build** opens the Solaris setups. These choices do not send a prompt and remain available while a model
+library. **/report** writes a scene report. **/build** opens the Solaris setups. These choices do not send a prompt and remain available while a model
 task runs. Other tool and recipe choices follow SYNAPSE's existing model and
 sharing rules. Selecting a choice keeps the draft you were writing.
+
+**/check** says what will bite in the shot and **/changes** what differs from the
+marked look. They send no prompt either, but wait until a running model task is done.
 
 You can also type a request in plain words, such as `scene report` or `open
 updates`. SYNAPSE reads it before any model does. The help page lists more, under

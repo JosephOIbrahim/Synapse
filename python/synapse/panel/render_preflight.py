@@ -415,7 +415,7 @@ def check_materials(render_node: "hou.Node") -> PreflightCheck:
         return PreflightCheck(
             name="materials",
             status="warn",
-            message="Materials not checked: this render node is outside Solaris",
+            message="Materials not checked: this render node isn't inside a Solaris network",
         )
 
     try:

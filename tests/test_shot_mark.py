@@ -282,3 +282,12 @@ def test_a_scene_that_raises_is_put_into_words(shot, monkeypatch):
 def test_a_place_that_cant_be_written(shot, tmp_path):
     (tmp_path / mark_file.FOLDER).write_text("in the way")
     assert "could not be written" in shot_read.mark(shot.hou, "v012").why
+
+
+def test_a_switched_off_part_with_a_payload_is_no_hindrance(tmp_path):
+    stage = usd_scene()
+    prim = stage.DefinePrim("/set/pruned")
+    prim.GetPayloads().AddPayload(str(tmp_path / "part.usda"))
+    prim.SetActive(False)
+    look = mark.read(stage, 1)
+    assert look.finished and not look.unread

@@ -50,7 +50,7 @@ def show(panel, q: Question) -> bool:
     elif q.action == shot.REPLACE:
         plan = W.replacing(q.values["name"], q.values.get("scene", ""), q.values.get("other_shot", False))
     elif q.action == shot.OFFER:
-        plan = W.offer(q.values["name"], q.values.get("asked", ""))
+        plan = W.offer(q.values["name"])
     _drive().ask(panel, q, plan)
     return True
 
@@ -219,7 +219,7 @@ def _read(panel, hou, action, values, cook):
             reply = reading.mark(hou, name, node, stopped=stopped, cook=cook, replace=bool(values.get("replace")))
         else:
             reply = reading.compare(hou, name, node, stopped=stopped, cook=cook)
-        note = (D.MARKED_COOK if cook else D.MARKED) if before is False and D._unsaved(hou) else ""
+        note = (D.MARKED_COOK if cook else D.MARKED.replace("setting, wire or file", "setting or wire")) if before is False and D._unsaved(hou) else ""
         return reply, note
 
 
@@ -251,9 +251,11 @@ def _finish(panel, action, values, line, reply, note, cook, messages) -> None:
     if reply.stopped and (reply.why or not (reply.node or reply.source)):      # before anything was read
         drive.say(panel, D.STOPPED)
         return
+    if reply.why == W.NO_MARK and values.get("name"):
+        drive.say(panel, W.not_there(values["name"]))
+        return
     if reply.why == W.NO_MARK:
-        show(panel, Question(shot.OFFER, {"name": default_name(drive._hip()), "asked": values.get("name", ""),
-                                          "node": values.get("node", "")}, line=line))
+        show(panel, Question(shot.OFFER, {"name": default_name(drive._hip()), "node": values.get("node", "")}, line=line))
         return
     if reply.why:
         # Listed only when no mark was settled on: once one was, its own reason is the whole answer.

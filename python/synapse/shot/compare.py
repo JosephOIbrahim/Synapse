@@ -137,13 +137,23 @@ class _Compare:
         if was != does and (old_over.get("purpose", "default"), now_over.get("purpose", "default")) != (was, does):
             self.say(VALUE, path, "purpose", was, does)
 
+    @staticmethod
+    def _from_above(prims, path, name):
+        """What Karma takes from a group where the object says nothing itself."""
+        while name.startswith("primvars:karma:") and path.count("/") > 1:
+            path = path.rpartition("/")[0]
+            if path in prims and name in prims[path].get("set", {}):
+                return prims[path]["set"][name]
+        return None
+
     def _settings(self, path, old, now, other):
         a, b = old.get("set", {}), now.get("set", {})
         changed = []
         for name in {**a, **b}:
             if other and not (name in a and name in b) and not name.startswith(ANY_LIGHT):
                 continue
-            one, two = a.get(name), b.get(name)
+            one = a.get(name) or self._from_above(self.old, path, name)
+            two = b.get(name) or self._from_above(self.new, path, name)
             # A setting at its default isn't kept, but the side that does differ knows the default.
             before = one[0] if one else two[1] if len(two) > 1 else None
             after = two[0] if two else one[1] if len(one) > 1 else None

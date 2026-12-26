@@ -1,4 +1,7 @@
 """The two cases that the Houdini probe left out: a rewired material and a moved light."""
+import pytest
+
+pytest.importorskip("pxr")
 import shot_scenes  # noqa: F401 -- skips these tests where there is no real USD
 from pxr import Gf, UsdGeom, UsdShade  # noqa: E402
 

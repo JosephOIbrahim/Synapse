@@ -58,7 +58,7 @@ def stem(scene: str) -> str:
 
 
 def _named(name):
-    return re.compile(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(name))
+    return re.compile(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(name), re.IGNORECASE)
 
 
 def _shot_and_version(name) -> bool:

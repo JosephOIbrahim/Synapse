@@ -112,6 +112,7 @@ class Difference:
     source: str = ""
     frame: float = 0.0
     marked_frame: float = 0.0
+    marked_node: str = ""
     finished: bool = False
     unread: Tuple[Tuple[str, str], ...] = ()
     not_compared: Tuple[str, ...] = NOT_COMPARED

@@ -40,7 +40,7 @@ OURS = [
     ("what changed since the last mark", D, ""), ("what changed since my mark", D, ""),
     ("what changed since i marked it", D, ""), ("what changed since the mark called hero", D, "hero"),
     ("what changed since i marked hero", D, "hero"), ("what is different since v012", D, "v012"),
-    ("what's new since v012", D, "v012"), ("show me what changed since v012", D, "v012"),
+    ("what's new since mark v012", D, "v012"), ("show me what changed since v012", D, "v012"),
     ("list the changes since v012", D, "v012"), ("compare this shot with v012", D, "v012"),
     ("compare the look to v3", D, "v3"), ("compare this shot with the last mark", D, ""),
     ("/changes", D, ""), ("/changes v012", D, "v012"), ("/changes hero", D, "hero"),
@@ -86,7 +86,7 @@ NOT_OURS += [
     "what changed since sphere1", "what changed since karma1", "what changed since box1", "what changed since frame12",
     "what changed since step2", "what changed since take2", "show me what changed since copy1", "what changed since 2024",
     "what changed since v22.0", "what changed since 22.0.508", "what changed since version 2", "what changed since rev3",
-    "what changed since hero", "what changed since this morning", "what's new since solaris2",
+    "what changed since hero", "what changed since this morning", "what's new since solaris2", "what's new since v20",
     # a pronoun, an article or a day is no name
     "what changed since mark it", "since mark it", "what changed since marked done", "what changed since mark the",
     "what changed since the mark it", "what changed since mark yesterday", "what changed since i marked a light",

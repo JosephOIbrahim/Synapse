@@ -56,7 +56,8 @@ _SAYS = tuple((re.compile(says, re.I), action) for says, action in (
     (r"mark (?:this|the|my) (?:shot )?as %s" % _VERSION, MARK),
     # "What changed" alone is a question for the model: ours has to say since when.
     (r"what(?:'s| has| have)? changed%s %s" % (_WHERE, _SINCE), COMPARE),
-    (r"what(?:'s| is) (?:different|new) %s" % _SINCE, COMPARE),
+    (r"what(?:'s| is) different %s" % _SINCE, COMPARE),
+    (r"what(?:'s| is) new (?:since|from|after) %s" % _MARKED, COMPARE),
     (r"(?:show|list)(?: me)? (?:the changes|what(?:'s| has)? changed) %s" % _SINCE, COMPARE),
     (_AGAINST + r"(?:%s|%s)" % (_MARKED, _VERSION), COMPARE),
 ))

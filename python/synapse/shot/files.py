@@ -102,7 +102,7 @@ class Files:
         value = attr.Get(self.when)
         if value is None:
             return
-        layer = next((spec.layer for spec in attr.GetPropertyStack(self.when)), None)
+        layer = said_in(attr, self.when)
         for asset in [value] if isinstance(value, Sdf.AssetPath) else list(value):
             state = self.state(asset.path, asset.resolvedPath, layer)
             if state != FOUND:
@@ -198,6 +198,12 @@ class Files:
                 return image.ComputeVisibility(self.when) != "invisible" and image.ComputePurpose() != "guide"
             prim = prim.GetParent()
         return True
+
+
+def said_in(attr, when):
+    """The layer that gives the attribute its value. A stronger one may say something else about it, as its color space."""
+    return next((spec.layer for spec in attr.GetPropertyStack(when)
+                 if spec.HasDefaultValue() or spec.layer.GetNumTimeSamplesForPath(spec.path)), None)
 
 
 def _shades(prim) -> bool:

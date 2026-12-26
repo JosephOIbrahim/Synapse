@@ -201,3 +201,28 @@ def test_what_is_on_the_search_path_is_found(shot, name):
 def test_a_full_name_is_not_looked_for_on_the_search_path(shot):
     texture(shot, "/nowhere/gone.png")
     assert files(shot, find=lambda x: True) == [(WILL_BITE, "/mat/metal/picture", "/nowhere/gone.png", "file")]
+
+
+def test_a_stronger_layer_that_only_speaks_of_the_color_space(shot, tmp_path):
+    (tmp_path / "asset" / "tex").mkdir(parents=True)
+    (tmp_path / "asset" / "tex" / "a.1001.exr").write_text("")
+    texture(shot, "/gone/unused.exr")
+    under = Sdf.Layer.CreateNew(str(tmp_path / "asset" / "look.usda"))
+    where = "/mat/metal/picture.inputs:file"
+    spec = shot.stage.GetRootLayer().GetAttributeAtPath(where)
+    spec.ClearDefaultValue()
+    spec.colorSpace = "raw"
+    Sdf.CreatePrimInLayer(under, "/mat/metal/picture")
+    Sdf.AttributeSpec(under.GetPrimAtPath("/mat/metal/picture"), "inputs:file", Sdf.ValueTypeNames.Asset).default = \
+        Sdf.AssetPath("./tex/a.<UDIM>.exr")
+    shot.stage.GetRootLayer().subLayerPaths.append(under.identifier)
+    assert files(shot) == []
+
+
+def test_what_a_sop_brings_in_stands_for_its_node():
+    from types import SimpleNamespace
+
+    from synapse.server.shot_read import _in_scene
+    hou = SimpleNamespace(node=lambda path: path == "/obj/pyro/OUT" or None)
+    assert _in_scene(hou, "op:/obj/pyro/OUT.sop.volumes:SDF_FORMAT_ARGS:t=0.04") and _in_scene(hou, "op:/obj/pyro/OUT.sop")
+    assert not _in_scene(hou, "op:/obj/pyro/GONE.sop")

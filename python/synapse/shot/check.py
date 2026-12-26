@@ -271,6 +271,7 @@ class _Shot(sight._Reader):
 
     def late_faces(self, thing) -> tuple:
         """The faces of an object that was already counted as read."""
+        self.tick()
         found = self.safely(thing, self.faces, None)
         if found is None:
             return self.np.zeros((0, 3, 3)), False
@@ -475,7 +476,8 @@ class _Shot(sight._Reader):
             self.line(UNSURE, NO_OBJECTS, "")
         if lens is None or not there or any(sight._seen(t) for _, t in there):
             return
-        doubt = len(there) > LOOK_AGAIN and any(map(_loose, (o for o, _ in there[LOOK_AGAIN:])))
+        doubt = len(there) > LOOK_AGAIN and any(map(_loose, (o for o, _ in there[LOOK_AGAIN:]))) \
+            or any(_box_of_copies(o) for o, _ in there)
         for o, t in there[:LOOK_AGAIN]:
             if t.view != sight.OUT:
                 continue
@@ -545,7 +547,7 @@ class _Shot(sight._Reader):
             if any(own and len(faces) and ((faces.reshape(-1, 3) - way[0]) @ way[1]).max() > 0
                    for faces, own in map(self.late_faces, boxed[:LOOK_AGAIN])):
                 continue
-            sure = not (maybe or self.faceless or self.boxless()) and not any(p.posed for o in boxed for p in o.parts)
+            sure = not (maybe or self.faceless or self.boxless() or any(_loose(o) or _box_of_copies(o) for o in boxed)) and not any(p.posed for o in boxed for p in o.parts)
             self.line(WILL_BITE if sure else UNSURE, LIGHT_MISSES, path)
         if not count and not self.copied_lights:
             self.line(UNSURE, NO_LIGHT, "")
@@ -637,6 +639,11 @@ def _loose(thing_or_part) -> bool:
 
     return any(p.prim.IsA(UsdGeom.PointBased) and not p.prim.IsA(UsdGeom.Mesh)
                for p in getattr(thing_or_part, "parts", [thing_or_part]))
+
+
+def _box_of_copies(thing) -> bool:
+    """Whether its box is one written on an instancer, which may be out of date as well."""
+    return any(p.prim.GetTypeName() == "PointInstancer" and p.prim.GetAttribute("extent").HasAuthoredValue() for p in thing.parts)
 
 
 def _procedural(prim) -> bool:

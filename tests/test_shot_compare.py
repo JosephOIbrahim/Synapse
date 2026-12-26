@@ -4,6 +4,7 @@ import time
 
 import pytest
 
+pytest.importorskip("pxr")
 import shot_scenes  # noqa: E402, F401 -- skips these tests where there is no real USD
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdRender, UsdShade, UsdUtils  # noqa: E402
 
@@ -599,3 +600,26 @@ def test_quiet_for_what_was_added_to_the_list(tmp_path):
         return stage
     for other in (build(), saved(build(), tmp_path), Usd.Stage.Open(build().Flatten())):
         assert lines(build(), other) == {} and lines(other, build()) == {}
+
+
+def limit(prim, value):
+    prim.CreateAttribute("primvars:karma:object:diffuselimit", Sdf.ValueTypeNames.Int).Set(value)
+
+
+def test_a_karma_setting_that_a_group_already_gave_is_no_change():
+    stage = scene()
+    limit(stage.GetPrimAtPath("/set"), 2)
+    old = kept(mark.read(stage, 1))
+    limit(stage.GetPrimAtPath("/set/crate/shape"), 2)
+    assert lines(old, stage) == {}
+    limit(stage.GetPrimAtPath("/set/crate/shape"), 3)
+    (found, values), = lines(old, stage).items()
+    assert found[1] == "/set/crate/shape" and values == (2, 3)
+
+
+def test_the_scenes_own_name_in_any_case():
+    def cache(version):
+        stage = scene()
+        stage.GetPrimAtPath("/materials/wood/grain").GetAttribute("inputs:file").Set(Sdf.AssetPath("/cache/shot_%s/a.exr" % version))
+        return stage
+    assert lines(cache("v011"), cache("v012"), ("/p/Shot_v011.hip", "/p/shot_v012.hip")) == {}

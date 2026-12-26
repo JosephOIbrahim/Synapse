@@ -53,7 +53,10 @@ def _with_nodes(hou, found, report, stopped) -> Report:
 def _in_scene(hou, name):
     """Whether an ``op:`` name stands for a node of this scene."""
     path = re.match(r"op:([\w/.\-]+)", name)
-    return bool(path and hou.node(path.group(1)) is not None)
+    if not path:
+        return False
+    # What a SOP brings in is named after its node, with .sop or .sop.volumes behind it.
+    return any(hou.node(p) is not None for p in (path.group(1), re.sub(r"\.sop(\.volumes)?$", "", path.group(1))))
 
 
 def _on_path(hou, name):

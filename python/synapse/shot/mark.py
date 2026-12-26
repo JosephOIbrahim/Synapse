@@ -15,6 +15,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional, Tuple
 
+from .files import said_in
+
 ASK_EVERY = .1             # seconds between two questions whether the artist pressed Esc
 BATCH = 256                # shapes asked for their material at once: the question shares work
 LONG = 512                 # numbers in one setting; a longer list is kept as its fingerprint
@@ -103,7 +105,7 @@ class _Reader:
             if path.startswith("/HoudiniLayerInfo") or not kind:    # a shader is read with its material
                 walk.PruneChildren()
                 continue
-            if not prim.IsLoaded() and prim.HasAuthoredPayloads():
+            if prim.IsActive() and not prim.IsLoaded() and prim.HasAuthoredPayloads():
                 unread.append((path, NOT_LOADED))
             found.prims[path] = self._prim(prim, path, kind)
             if len(self.waiting) >= BATCH:
@@ -315,8 +317,7 @@ class _Reader:
         if isinstance(value, self.Sdf.AssetPath):
             layer = None
             if value.path and not value.resolvedPath and not absolute(value.path):
-                stack = attr.GetPropertyStack(self.when)
-                layer = stack[0].layer if stack else None
+                layer = said_in(attr, self.when)
             return self._file(value.path, layer, value.resolvedPath)
         return plain(value)
 

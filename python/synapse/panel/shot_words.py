@@ -6,6 +6,7 @@ says why a picture looks as it does.
 """
 from __future__ import annotations
 
+import os.path
 from datetime import datetime
 
 from synapse.panel import dive_words as W
@@ -187,6 +188,9 @@ def _pair(change) -> tuple:
     said = [None if v is None or v == "" else value(v) for v in (before, after)]
     if said[0] is not None and said[0] == said[1]:  # they differ further on than was written
         said = [value(before, 17), value(after, 17)]
+        if said[0] == said[1] and isinstance(before, str) and isinstance(after, str):      # cut off alike
+            at = max(0, len(os.path.commonprefix([before, after])) - 20)
+            said = [("\u2026" if at else "") + v[at:at + 58] + ("\u2026" if v[at + 58:] else "") for v in (before, after)]
     return said[0], said[1]
 
 
@@ -243,6 +247,8 @@ def compare(diff, note: str = "", now: datetime | None = None) -> W.View:
     more = [note] if note else []
     if diff.marked_frame != diff.frame:
         more.append("Marked at frame %g, read at frame %g." % (diff.marked_frame, diff.frame))
+    if diff.marked_node and diff.node and diff.marked_node != diff.node:
+        more.append("Marked from %s, read from %s." % (diff.marked_node, diff.node))
     unread, folded = _unread(diff.unread)
     left = [W.Item(W.cap("; ".join(diff.not_compared)) + ".")] if diff.not_compared else []
     if n:
@@ -273,10 +279,13 @@ def no_mark() -> str:
     return "Nothing has been marked for this scene yet, so there is no earlier look to compare with."
 
 
-def offer(name: str, asked: str = "") -> str:
-    """``name`` is what the mark would be called now. A name that was asked for isn't given to today's look."""
-    there = " There is no mark called %s." % asked if asked else ""
-    return "%s%s\n\nMark the look as it is now, as %s?" % (no_mark(), there, name)
+def offer(name: str) -> str:
+    return "%s\n\nMark the look as it is now, as %s?" % (no_mark(), name)
+
+
+def not_there(asked: str) -> str:
+    """No offer here: who asks for a name may mean something else than a mark."""
+    return "There is no mark called %s, and no look has been marked for this scene yet. To mark one, type \u201cmark this look\u201d." % asked
 
 
 def replacing(name: str, scene: str = "", other_shot: bool = False) -> str:
