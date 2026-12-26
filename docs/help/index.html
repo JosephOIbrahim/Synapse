@@ -1107,6 +1107,13 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <a href="https://github.com/JosephOIbrahim/Synapse/blob/master/docs/getting-started/installation.md#verify-the-installation">verify the installation</a>.</p></div>
   </div>
   <div class="row">
+    <div><h4>Houdini closes as a panel opens</h4></div>
+    <div><p>This can happen when a script starts Houdini with a copy of the environment. On Windows,
+    Python's <code>dict(os.environ)</code> turns <code>Path</code> into <code>PATH</code>. Houdini's web
+    pages can then fail, and Houdini can close.</p><p>Leave <code>env</code> out when the script starts
+    Houdini, so it gets the environment unchanged.</p></div>
+  </div>
+  <div class="row">
     <div><h4>I cannot find Doctor</h4></div>
     <div><p>A narrow panel moves <b>Doctor</b> into the lightning menu. Open the menu, or make
     the panel wider.</p></div>
