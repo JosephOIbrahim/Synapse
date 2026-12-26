@@ -42,6 +42,7 @@ class Row:
     hollow: bool = False                    # it could not be told
     locked: bool = False
     colors: Tuple[Optional[Color], Optional[Color]] = (None, None)      # before, after
+    apart: bool = False                     # it does not come from the row above, so no line joins them
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class Section:
     title: str
     items: Tuple[Item, ...]
     open: bool = True
+    total: int = 0                          # how many there are, when not all of them are listed
 
 
 @dataclass(frozen=True)
@@ -236,8 +238,9 @@ def trace(answer, stage: bool = False) -> View:
             above = step.path
     lost = [Item("%s sets %s" % (s.path, s.value) if s.value else s.path, s.path) for s in reversed(answer.loses)
             if not any(s.path == t.path and s.value == t.value for t in steps)]
-    return View("trace", answer.asked, headline, more, None, tuple(rows), None, "",
-                _sections([Section("Set there too, and does not count", tuple(lost))], answer.unread, notes),
+    rows, _stop, gone = _fold(rows)
+    return View("trace", answer.asked, headline, more, None, rows, None, "",
+                _sections([_left_out(gone, "More on the way"), Section("Set there too, and does not count", tuple(lost))], answer.unread, notes),
                 _foot(answer.frame, answer.looked), (answer.target,))
 
 
@@ -317,7 +320,8 @@ def why(answer, stage: bool = False) -> View:
     others = tuple(Item(short(c.says, known) + (" " + short(c.fix, known) if c.fix else ""), c.path) for c in found[1:])
     ruled = tuple(dict.fromkeys(Item(short(c.says, known), "") for c in answer.checks if c.state == F.RULED_OUT and c not in partly[:1]))
     left = _not_checked(answer.not_checked)
-    sections = _sections([Section("Also in the way", others)], answer.unread, notes)
+    rows, stop, gone = _fold(rows, stop)
+    sections = _sections([Section("Also in the way", others), _left_out(gone, "More on the way")], answer.unread, notes)
     return View("why", answer.asked, headline, more, move, rows, stop, "It stops here" if stop is not None else "",
                 (*sections, *(s for s in (Section("Ruled out", ruled, False), Section("Not checked", left, not found)) if s.items)),
                 _foot(answer.frame), (answer.source,))
@@ -362,15 +366,23 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
         else:
             headline = "%s reaches %s%s." % (said, least, count(len(nodes), "node"))
         first = [name(p) for p in nodes if _parent(p) == _parent(answer.target)][:1]
-        more = "It goes into %s first, and on to %s." % (first[0], name(nodes[-1])) if first and len(nodes) > 1 and not settings else ""
+        # "First, and on to" is only said of one line: each step reached from the one before it.
+        chain = all(s.source == (steps[i - 1].path if i else answer.target) for i, s in enumerate(steps))
+        direct = sum(s.source == answer.target for s in steps)
+        if first and len(nodes) > 1 and not settings and chain:
+            more = "It goes into %s first, and on to %s." % (first[0], name(nodes[-1]))
+        elif direct > 1 and not settings:
+            more = "%s%s of them take it straight from %s." % (least.capitalize(), format(direct, ","), name(answer.target))
     rows, rest = [], []
     if steps:
         base = min([_depth(answer.target), *(s.depth for s in steps)])
         rows.append(Row(setting_of or answer.target, said, did="You asked here", level=_depth(answer.target) - base, origin=True))
         before = answer.target
         for i, step in enumerate(steps):
+            apart = bool(step.source) and step.source != before
+            hop = " \u00b7 ".join(p for p in ("from %s" % name(step.source) if apart else "", _reach_hop(step, before)) if p)
             row = Row(step.path, name(step.path), step.label, "", "", step.value, short(step.proof), step.setting,
-                      max(step.depth - base, 0), _reach_hop(step, before), False, step.did == F.CANNOT_TELL, step.locked)
+                      max(step.depth - base, 0), hop, False, step.did == F.CANNOT_TELL, step.locked, apart=apart)
             if len(rows) <= MOST_ROWS:
                 rows.append(row)
                 before = step.path
@@ -393,7 +405,35 @@ def _cut(section: Section) -> Section:
     more = len(section.items) - MOST_ITEMS
     if more <= 0:
         return section
-    return replace(section, items=(*section.items[:MOST_ITEMS], Item("%s more are not listed here." % format(more, ","))))
+    return replace(section, items=(*section.items[:MOST_ITEMS], Item("%s more are not listed here." % format(more, ","))),
+                   total=len(section.items))
+
+
+def _fold(rows, stop: Optional[int] = None):
+    """``(rows, stop, left out)`` for a line too long to draw: its two ends, the step that is the
+    answer and the one that stops it stay."""
+    if len(rows) <= MOST_ROWS + 1:
+        return tuple(rows), stop, ()
+    keep = {*range(MOST_ROWS // 2), *range(len(rows) - MOST_ROWS // 2, len(rows))}
+    keep |= {i for i, row in enumerate(rows) if row.origin} | ({stop, stop + 1} if stop is not None else set())
+    out, gone, skipped = [], [], 0
+    for i, row in enumerate(rows):
+        if i not in keep:
+            gone.append(row)
+            skipped += 1
+            continue
+        if skipped:
+            said = "%s not drawn here" % count(skipped, "node")
+            row, skipped = replace(row, hop=" \u00b7 ".join(p for p in (said, row.hop) if p)), 0
+        out.append(row)
+        if i == stop:
+            at = len(out) - 1
+    return tuple(out), at if stop is not None else None, tuple(gone)
+
+
+def _left_out(gone, title: str) -> Section:
+    return Section(title, tuple(Item(". ".join(p for p in (r.path, r.did, r.proof.rstrip(".")) if p) + ".", r.path)
+                                for r in gone), False)
 
 
 def _sections(own, unread, notes) -> Tuple[Section, ...]:

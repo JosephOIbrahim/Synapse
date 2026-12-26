@@ -66,9 +66,9 @@ class _Search:
         self.code = SceneCode(hou, meter)
         self.unsure = False                 # a link is listed that may not count right now
 
-    def _add(self, node: Any, via: str, proof: str, setting: str = "", value: str = "") -> None:
+    def _add(self, node: Any, via: str, proof: str, source: Any, setting: str = "", value: str = "") -> None:
         self.steps.append(Step(node.path(), walk.type_name(node), walk.label(node), PASSED, proof, value=value,
-                               via=via, setting=setting, locked=walk.locked(node)))
+                               via=via, setting=setting, locked=walk.locked(node), source=source.path()))
 
     def left_open(self, asked: walk.Asked) -> None:
         """Code that was not read, and code that may read what was asked about but names it only while
@@ -103,7 +103,8 @@ class _Search:
                         continue
                     seen.add(reader.path())
                     self.meter.look()
-                    self._add(reader.node(), REFERENCE, self._now(reader, proof, sure), reader.path(), _value(reader))
+                    self._add(reader.node(), REFERENCE, self._now(reader, proof, sure), source.node(), reader.path(),
+                              _value(reader))
                     (row if _holds(source.node(), reader.node()) else below).append(reader)
                     if walk.ask(reader.node(), "isNetwork", False):     # it may drive an asset's inside
                         self.code.read_near(reader.node())
@@ -121,7 +122,7 @@ class _Search:
         self.notes.append("It is a setting of this node itself, so what the node is wired into is listed too.")
         for feed in walk.readers(node):
             self.meter.look(feed.node)
-            self._add(feed.node, WIRE, f"{node.path()} is wired into its input {feed.index + 1}.")
+            self._add(feed.node, WIRE, f"{node.path()} is wired into its input {feed.index + 1}.", node)
 
     def _followers(self, parm: Any) -> Iterable[Tuple[Any, str, bool]]:
         for reader in walk.ask(parm, "parmsReferencingThis", ()) or ():
@@ -160,7 +161,7 @@ class _Search:
                         continue
                     seen.add(target.path())
                     self.meter.look(target)
-                    self._add(target, via, proof, setting)
+                    self._add(target, via, proof, source, setting)
                     (row if _holds(target, source) or _holds(source, target) else below).append(target)
             row = below
             if not row:

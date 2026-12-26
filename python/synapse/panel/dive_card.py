@@ -459,7 +459,8 @@ class DiveCard(QtWidgets.QWidget):
         if view.rows:
             lay.addSpacing(t.scaled(t.SPACE_MD, s))
             for i, row in enumerate(view.rows):
-                line = StepRow(row, s, above=view.rows[i - 1].level if i else None, below=i + 1 < len(view.rows),
+                line = StepRow(row, s, above=view.rows[i - 1].level if i and not row.apart else None,
+                               below=i + 1 < len(view.rows) and not view.rows[i + 1].apart,
                                cut=view.stop_says if i == view.stop and i + 1 < len(view.rows) else "",
                                after_cut=view.stop is not None and i == view.stop + 1)
                 self._goes(line, row.path)
@@ -503,7 +504,7 @@ class DiveCard(QtWidgets.QWidget):
             air.section_title(title, s)
             self._lay.addWidget(title)
         else:
-            fold = _Fold(section.title, len(section.items), s)
+            fold = _Fold(section.title, section.total or len(section.items), s)
             body.setVisible(False)
 
             def turn(is_open, body=body):

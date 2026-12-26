@@ -52,6 +52,7 @@ class Step:
     via: str = WIRE                 # how the next step reaches this one
     setting: str = ""               # the parameter that holds it, as "/obj/a/color1/colorr", when that is shown
     locked: bool = False            # inside a locked asset: seen, not editable
+    source: str = ""                # reach: the node this one was reached from
 
     @property
     def depth(self) -> int:
