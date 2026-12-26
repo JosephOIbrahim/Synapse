@@ -71,6 +71,13 @@ class Move:
     setting: str = ""
     whole: bool = True                  # False when the trail ends without the origin
     show: bool = False                  # show the step even though the data only passed
+    region: bool = False                # it happens somewhere in here, and the inside wasn't read
+    fed: Tuple[Tuple[Any, int, Want], ...] = ()     # what goes into a region: it may be used or replaced there
+
+    def __post_init__(self) -> None:
+        """A region is never the whole story, and what lies above it is never told as the maker."""
+        if self.region:
+            self.whole, self.fed, self.to = False, self.fed or self.to, ()
 
 
 def _input(feed: walk.Feed) -> str:
@@ -112,6 +119,8 @@ class SopTrace:
             if move.via != WIRE:
                 via = move.via
             trail.whole = trail.whole and move.whole
+            if move.fed:
+                self._what_goes_in(node, move.fed)
             if not move.to:
                 break
             if len(move.to) > 1:
@@ -121,6 +130,38 @@ class SopTrace:
             (node, output, want), = move.to
         trail.steps = near_first[::-1]
         return trail
+
+    def _what_goes_in(self, node, fed) -> None:
+        """A remark on a region: who made what goes in. Whether the inside uses it isn't known."""
+        kept, self.notes = self.notes, []
+        try:
+            above = self.follow(*fed[0]).steps
+        finally:
+            self.notes = kept
+        makers = [s.path for s in above if s.did in (CREATED, CHANGED)]
+        start, _output, want = fed[0]
+        self.notes.append(f"What goes into {node.path()} has {want.name} too, " +
+                          (f"last set at {makers[-1]}" if makers else f"from {start.path()}") +
+                          ". Whether the inside uses that or replaces it wasn't read.")
+
+    def _untouched(self, inside: Any, want: Want) -> bool:
+        """Whether nothing in there can have set the attribute: no node names it or could without naming it."""
+        return bool(inside) and all(walk.type_name(n) in ("block_begin", "block_end", "compile_begin", "compile_end", "subinput")
+                                    or why_data.leaves_unwritten(n, want.name, self.meter)
+                                    or why_data.leaves_alone(n, want.name, self.meter) for n in inside)
+
+    def _named_in(self, inside: Any, want: Want) -> str:
+        """" Look at ...": the nodes in there whose settings or code name the attribute."""
+        hits, todo, seen = [], list(inside), 0
+        while todo and seen < 300 and not self.meter.late:
+            node = todo.pop(0)
+            seen += 1
+            if any(not why_data._silent_on(p, want.name, walk.type_name(node), self.meter)
+                   for p in walk.ask(node, "parms", ()) or ()) or walk.type_name(node) == "color" and want.name == "Cd":
+                hits.append(node.path())
+            todo += walk.children(node, self.hou)
+        more = f" and {len(hits) - 3} more" if len(hits) > 3 else ""
+        return f" Look at {', '.join(hits[:3])}{more} in there: the settings name {want.name}." if hits else ""
 
     def _branches(self, ways, via: str, trail: Trail) -> List[Step]:
         above: List[Step] = []
@@ -167,7 +208,9 @@ class SopTrace:
         if kind:
             block = walk.span(node, meter=self.meter)
             return self._opaque(node, want, here, block.feeds if block else tuple(feeds), kind,
-                                whole=block is not None and block.whole)
+                                whole=block is not None and block.whole, inside=[] if block is None else [
+                                    n for n in (walk.ask(self.hou, "node", None, p) for p in block.inside) if n is not None
+                                    and not walk.same(n, node)])
         kind = walk.simulation(node)
         if kind:
             return self._opaque(node, want, here, tuple(feeds), kind, whole=False)
@@ -239,18 +282,22 @@ class SopTrace:
             node, f"it can give what came in on another frame, and only this frame is read. Where {want.name} was set above it "
                   "wasn't followed", OPAQUE)
 
-    def _opaque(self, node, want, here, feeds, kind: str, whole: bool) -> Move:
+    def _opaque(self, node, want, here, feeds, kind: str, whole: bool, inside: Any = ()) -> Move:
         """A loop, compiled block, simulation or solver: compared from outside, never entered."""
         above, unread = self._above(feeds, want)
         carry = [(f, o) for f, o in above if o.carries]
         same_ = [(f, o) for f, o in carry if tv.same(here.values, o.values)]
         if len(same_) == 1 or (same_ and self._one_source(same_)):
             feed = same_[0][0]
-            return Move(to=((feed.node, feed.output, want),))
+            if whole and self._untouched(inside, want):
+                return Move(to=((feed.node, feed.output, want),))
+            return Move(PASSED, f"{want} comes out of {kind if kind.startswith('a ') else f'this {kind}'} with the values that "
+                                "go in. Whether something inside sets them again wasn't read.",
+                        to=((feed.node, feed.output, want),), whole=False, show=True)
         if same_:
             return self._stop(node, f"More than one way in has {want} "
                                     "with these values.", OPAQUE)
-        place = kind if kind.startswith("a ") else f"this {kind}"
+        place, look = kind if kind.startswith("a ") else f"this {kind}", self._named_in(inside, want)
         if not carry:
             other = [f for f, o in above if o.has]
             if unread or other or not whole or any(o.packed for _, o in above):
@@ -258,17 +305,17 @@ class SopTrace:
                        "what goes in has it on other elements" if other else
                        "where it got it isn't followed")
                 self.meter.skip(node.path(), f"the inside of {place} is taken as one step")
-                return Move(OPAQUE, f"{want} comes out of {place} here; {why}.", whole=False)
+                return Move(OPAQUE, f"{want} comes out of {place} here; {why}.{look}", region=True)
             return Move(OPAQUE, f"{want} is made inside {place}: nothing that goes in has it. "
-                                f"The {_short(kind)} is taken as one step.")
-        proof = f"{want} goes into {place} and comes out different. The inside is taken as one step."
+                                f"The {_short(kind)} is taken as one step.{look}", region=True)
+        proof = f"{want} goes into {place} and comes out different. The inside is taken as one step.{look}"
         if len(carry) == 1 and not unread:
             feed, out = carry[0]
             return Move(OPAQUE, proof, before=tv.show(out.values, want),
-                        to=((feed.node, feed.output, want),))
+                        fed=((feed.node, feed.output, want),), region=True)
         self.meter.skip(node.path(), f"{want} goes in on more than one way" if not unread
                         else "part of what goes in couldn't be read")
-        return Move(OPAQUE, proof, whole=False)
+        return Move(OPAQUE, proof, region=True)
 
     def _loop_start(self, node, want, here, feeds) -> Move:
         """Only met when the question starts inside a loop."""
@@ -311,10 +358,13 @@ class SopTrace:
         """An asset whose inside can't be followed: what it did as a whole is still shown."""
         self.meter.skip(node.path(), f"its inside couldn't be followed: {why}")
         move = self._plain(node, want, here, feeds)
+        inside = walk.children(node, self.hou)
         if move.did == PASSED:
-            return move
-        return Move(OPAQUE, f"It happens inside this node, and the inside couldn't be followed: {why}.",
-                    before=move.before, to=move.to, whole=False)
+            return Move(PASSED, f"{want} comes out with the values that go in. Whether something inside sets them again "
+                                "wasn't read.", to=move.to, via=move.via, whole=False, show=True) if move.to and \
+                not self._untouched(inside, want) else move
+        return Move(OPAQUE, f"It happens inside this node, and the inside couldn't be followed: {why}."
+                            f"{self._named_in(inside, want)}", before=move.before, fed=move.to, region=True)
 
     # -- several sources joined --------------------------------------------------------------------
     def _object_merge(self, node, want, here) -> Move:

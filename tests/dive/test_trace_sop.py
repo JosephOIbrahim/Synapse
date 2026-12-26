@@ -282,7 +282,8 @@ def test_a_loop_is_one_step(worlds, g):
     s = worlds
     source = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
     a = ask(s, out(s, loop(s, g, source, paint("Cd"))), "Cd")
-    assert told(a) == [("tint", "created"), ("end", "opaque")]
+    assert told(a) == [("end", "opaque")] and a.state == facts.PARTLY
+    assert "last set at /obj/geo1/tint" in " ".join(a.notes)        # what goes in, never called the maker
     a = ask(s, s.hou.node("/obj/geo1/OUT"), "P")
     assert told(a) == [("box1", "created")]
 
@@ -290,9 +291,46 @@ def test_a_loop_is_one_step(worlds, g):
 def test_made_inside_a_loop(worlds, g):
     s = worlds
     a = ask(s, out(s, loop(s, g, s.node(g, "box", "box1"), paint("Cd"))), "Cd")
-    assert told(a) == [("end", "opaque")] and a.state == facts.PROVEN
+    assert told(a) == [("end", "opaque")] and a.state == facts.PARTLY
     a = ask(s, s.hou.node("/obj/geo1/work"), "Cd")
     assert "last pass" in " ".join(a.notes)
+
+
+def looped(s, g, code, run):
+    """Cd set above a loop, and one node with ``code`` in it."""
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    begin = s.node(g, "block_begin", "begin", tint, method="piece")
+    work = s.wrangle(g, "work", begin, snippet=code, run=run)
+    end = s.node(g, "block_end", "end", work, method="merge", blockpath="../begin")
+    s.set(begin, blockpath="../end")
+    return ask(s, out(s, end), "Cd")
+
+
+def test_the_same_value_set_again_in_a_loop_is_not_given_to_the_node_above(worlds, g):
+    a = looped(worlds, g, "v@Cd = {1, 0, 0};", lambda geo, c: geo.set("point", "Cd", (1, 0, 0), "float"))
+    assert a.state == facts.PARTLY and "wasn't read" in a.steps[-1].proof
+
+
+def test_a_loop_that_works_on_something_else_is_walked_through(worlds, g):
+    a = looped(worlds, g, "f@mask = 1;", lambda geo, c: geo.set("point", "mask", 1.0, "float"))
+    assert a.state == facts.PROVEN and told(a) == [("tint", "created")]
+
+
+def test_a_loop_that_changes_it_points_at_the_node_in_it(worlds, g):
+    a = looped(worlds, g, "v@Cd *= 0.5;", lambda geo, c: geo.set("point", "Cd", (.5, 0, 0), "float"))
+    assert told(a) == [("end", "opaque")] and a.state == facts.PARTLY and "/obj/geo1/work" in a.steps[0].proof
+
+
+def test_a_subnet_that_can_not_be_read_names_nobody_above(worlds, g):
+    s = worlds
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    box = s.node(g, "subnet", "box_of", tint)
+    own = s.node(box, "color", "own", box.indirectInputs()[0], color=(0, 1, 0))
+    s.display(own)
+    last = out(s, box)
+    s.set(own, colorg=.5)
+    a = ask(s, last, "Cd")
+    assert not a.steps or a.state != facts.PROVEN
 
 
 def test_simulation_is_where_it_stops(worlds, g):

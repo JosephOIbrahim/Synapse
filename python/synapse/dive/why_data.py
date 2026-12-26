@@ -376,6 +376,24 @@ def leaves_alone(node: Any, name: str, meter: walk.Meter) -> bool:
     return all(_silent_on(parm, name, kind, meter) for parm in ask(node, "parms", ()) or ())
 
 
+# SOPs that write no attribute but the ones their settings name; a Color writes Cd.
+_WRITES_WHAT_IT_NAMES = {
+    "attribcreate", "attribdelete", "attribnoise", "attribpromote", "attribrandomize", "attribute", "attribwrangle", "blast",
+    "color", "connectivity", "enumerate", "groupcreate", "groupdelete", "grouprename", "measure", "merge", "name", "null",
+    "object_merge", "output", "rest", "sort", "switch", "uvproject", "uvtransform", "uvunwrap"}
+
+
+def leaves_unwritten(node: Any, name: str, meter: walk.Meter) -> bool:
+    """Whether the node surely sets no value of the attribute, whether it reads it or not."""
+    kind = walk.type_name(node)
+    if walk.category(node) != "Sop" or walk.is_container(node):
+        return False
+    if walk.bypassed(node):
+        return True
+    return kind in _WRITES_WHAT_IT_NAMES and not (kind == "color" and name == "Cd") and \
+        all(_silent_on(parm, name, kind, meter) for parm in ask(node, "parms", ()) or ())
+
+
 def _silent_on(parm: Any, name: str, kind: str, meter: walk.Meter) -> bool:
     code = parm.name() == "snippet"
     if code and kind == "attribwrangle":

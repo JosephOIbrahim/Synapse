@@ -597,8 +597,8 @@ class LopTrace:
                 "its inner result is not what comes out of it"
             self.notes.append(f"The inside of {node.path()} couldn't be followed: {why}.")
             on = self._plain(node, here, ask, feeds, trail, via)
-            if on is None and not shipped(node):
-                trail.whole = False                 # it is made in there, and by which node wasn't seen
+            if not shipped(node):
+                trail.whole = False                 # it is made in there, or could be set again there
             return on
         return self._plain(node, here, ask, feeds, trail, via)
 

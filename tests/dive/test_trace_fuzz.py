@@ -208,7 +208,7 @@ class Net:
 
     def paint_cd(self, parent, at):
         seed = self.rng.randrange(1000)
-        node = self.s.wrangle(parent, self.name("paint"), at, run=lambda geo, _c: geo.set(
+        node = self.s.wrangle(parent, self.name("paint"), at, snippet="v@Cd = rand(@ptnum);", run=lambda geo, _c: geo.set(
             "point", "Cd", np.random.default_rng(seed).random((geo.npoints, 3)), "float"))
         return self.wrote(node, at, ("point", "Cd"))
 
@@ -261,8 +261,8 @@ def check(answer, truth, seed, loose=False):
     assert named <= made, (seed, named, made)
     assert differs <= changed, (seed, differs, changed)
     if answer.state == facts.PROVEN and not loose:
-        inside = {s.path for s in answer.steps if s.did == facts.OPAQUE}        # a loop, as one step
-        assert named <= made <= named | inside, (seed, "proven, but some are missing", named, made)
+        inside = {s.path for s in answer.steps if s.did == facts.OPAQUE}        # a loop: never proven
+        assert not inside and made == named, (seed, "proven, but some are missing", named, made)
         shown = {s.path for s in answer.steps}
         assert changed <= shown, (seed, "a change is not shown", changed - shown)
     return answer.state == facts.PROVEN
@@ -285,8 +285,8 @@ def run(make_scene, world, seeds):
 def test_no_wrong_name_in_random_networks(make_scene):
     asked, proven = run(make_scene, World(), range(400))
     # Lower than it could be on purpose: a node whose second input has the color too, and whose values are
-    # new, may have used that input. Such an answer is only partly shown.
-    assert proven >= 0.75 * asked, f"{proven} of {asked}"
+    # new, may have used that input. Such an answer is only partly shown, and so is one from inside a loop.
+    assert proven >= 0.68 * asked, f"{proven} of {asked}"
 
 
 @pytest.mark.parametrize("world", [World(data_ids="fresh"), World(data_ids="stale"),

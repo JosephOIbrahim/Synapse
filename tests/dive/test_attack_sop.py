@@ -272,14 +272,15 @@ def test_a_loop_with_a_metadata_node_and_feedback(worlds, g):
     work = s.wrangle(g, "work", begin, meta, run=paint("Cd"))
     end = s.node(g, "block_end", "end", work, blockpath="../begin")
     a = ask(s, out(s, end), "Cd")
-    assert told(a) == [("tint", "created"), ("end", "opaque")]
+    assert told(a) == [("end", "opaque")] and a.state == facts.PARTLY
+    assert "/obj/geo1/tint" in " ".join(a.notes)
 
 
 def test_an_invoked_compiled_block_is_one_step(worlds, g):
     s = worlds
     tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
     a = ask(s, out(s, scripted(s, g, "invoke", "run", tint, run=paint("Cd"))), "Cd")
-    assert told(a) == [("tint", "created"), ("run", "opaque")]
+    assert told(a) == [("run", "opaque")] and a.state == facts.PARTLY
 
 
 def test_a_merge_says_what_the_other_branches_got(worlds, g):

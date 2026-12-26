@@ -500,7 +500,7 @@ class _Question:
             reasons.add(ruled_out("flag"))
             return
         if v.known:
-            reasons.add(ruled_out("upstream", f"{self.name} is on a way to {self.output}.", path,
+            reasons.add(ruled_out("upstream", f"{path if v.stops else self.name} is on a way to {self.output}.", path,
                                   "Followed wire by wire and name by name."))
             reasons.add(ruled_out("flag"))
             return
