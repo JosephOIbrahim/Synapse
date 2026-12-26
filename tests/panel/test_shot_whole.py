@@ -66,7 +66,7 @@ def test_check_offer_mark_change_ask_and_replace(panel, shot):
     assert "Nothing has been marked" in panel.heard[-1]
     panel._send("yes")
     assert panel.heard[-1].startswith("Marked this look as v011, at frame 12, read from /stage/render.")
-    panel._send("what changed")
+    panel._send("what changed since the mark")
     assert card(panel).headline.startswith("No change found since v011")
     shot.set(shot.key, **{EXPOSURE: .5})
     shot.cook_all()

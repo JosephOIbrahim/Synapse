@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from synapse.panel import dive_words as W
+from synapse.prompts.shot import ask_since
 from synapse.shot import report as R
 
 #: More lines of one kind than this fold into one line with a count.
@@ -125,12 +126,16 @@ def check(report, note: str = "") -> W.View:
              ("%s stand-in", "%s stand-ins", R.STANDS_IN)]
     counts = ", ".join((one if n == 1 else more) % format(n, ",") for one, more, group in found
                        if (n := sum(l.group == group for l in lines)))
+    unnamed = any(path for path, _why in report.unread)
     if partial(report):
         if report.total:
             seen = "in the %s of %s objects I read" % (format(report.read, ","), format(report.total, ","))
         else:
             seen = "in the %s objects I read" % format(report.read, ",")
         headline = "%s%s %s; %s." % ("Stopped. " if report.stopped else "", counts or "Nothing found", seen, _missed(report))
+    elif report.unread:                             # counted, and still not read: named here too
+        missed = _missed(report) if unnamed else "some of the shot wasn't read"
+        headline = "%s; %s." % (counts or "Nothing found in these checks", missed)
     else:
         headline = "%s." % counts if counts else "Nothing found in these checks."
     items = [W.Item(W.cap(W.listed(report.not_checked)) + ".")] if report.not_checked else []
@@ -257,19 +262,27 @@ def marked(reply) -> str:
                                                  reply.frame, reply.node or "the scene")
     if reply.file:
         said += " It is saved in %s." % reply.file
-    return said + " Ask \u201cwhat changed since %s\u201d later." % reply.name
+    return said + " Ask \u201c%s\u201d later." % ask_since(reply.name)
 
 
 def no_mark() -> str:
     return "Nothing has been marked for this scene yet, so there is no earlier look to compare with."
 
 
-def offer(name: str) -> str:
-    return "%s\n\nMark the look as it is now, as %s?" % (no_mark(), name)
+def offer(name: str, asked: str = "") -> str:
+    """``name`` is what the mark would be called now. A name that was asked for isn't given to today's look."""
+    there = " There is no mark called %s." % asked if asked else ""
+    return "%s%s\n\nMark the look as it is now, as %s?" % (no_mark(), there, name)
 
 
-def replacing(name: str) -> str:
-    return "There is already a mark called %s for this scene. Replace it? The old one is lost." % name
+def replacing(name: str, scene: str = "", other_shot: bool = False) -> str:
+    """``scene`` is the file the old mark was made in, "" when that isn't known."""
+    made = ""
+    if scene:
+        made = " It was made in %s%s." % (scene, ", which is another shot" if other_shot else "")
+    elif other_shot:
+        made = " It belongs to another shot."
+    return "There is already a mark called %s.%s Replace it? The old one is lost." % (name, made)
 
 
 def choose(options) -> str:

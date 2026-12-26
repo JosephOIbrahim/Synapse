@@ -25,13 +25,24 @@ class Found:
 
 
 _SHOT = r"(?:this|the|my|our) shot"
-_NAME = r"(?P<name>[A-Za-z0-9](?:[\w.-]{0,38}\w)?)"
-#: A name that can't be taken for a word: it has a figure in it, as v012 or lgt_02.
-_VERSION = r"(?P<version>(?!(?:h|usd|houdini|python|py)\d)(?=[\w.-]*\d)(?!\d+\.\d)[A-Za-z0-9](?:[\w.-]{0,38}\w)?)"
+#: A pronoun, an article or a day is no mark's name: "since mark it" is about something else.
+_NOT_A_NAME = (r"(?!(?:it|its|this|that|these|those|them|they|the|a|an|i|we|you|he|she|me|us|him|her|my|our|your|his|their|"
+               r"one|mine|ours|yesterday|today|tonight|lunch|done|left|called|named|as|was|is)(?![\w.-]))")
+_NAME = _NOT_A_NAME + r"(?P<name>[A-Za-z0-9](?:[\w.-]{0,38}\w)?)"
+#: A name that needs no word "mark" holds a version, as v012, lgt_v02 or sh010_v012. A node's name
+#: such as sphere1 or karma1 doesn't, and neither does a release such as v22.0.
+_VERSION = (r"(?P<version>(?=[\w.-]*?(?<![A-Za-z0-9])v\d+(?![A-Za-z0-9]))(?![\w.-]*\.\d)"
+            r"[A-Za-z0-9](?:[\w.-]{0,38}\w)?)")
+#: A name with a figure in it, for saving a look.
+_FIGURED = r"(?P<figured>(?!(?:h|usd|houdini|python|py)\d)(?=[\w.-]*\d)(?!\d+\.\d)[A-Za-z0-9](?:[\w.-]{0,38}\w)?)"
 _THE_MARK = (r"(?:(?:the|my|that|this) (?:last |latest |previous )?(?:mark(?:ed look)?|look i marked)|(?:the )?last mark|"
              r"(?:i|we) (?:last )?marked (?:it|this|that|the (?:look|shot)))")
-_SINCE = (r"(?:since|from|after) (?:%s|(?:the )?mark(?:ed)? (?:called |named )?%s|(?:i|we) marked %s|%s)"
-          % (_THE_MARK, _NAME, _NAME.replace("<name>", "<marked>"), _VERSION))
+#: Words that say it is a mark, with or without its name.
+_MARKED = (r"(?:(?:(?:the|my) )?(?:last )?mark (?:called |named )?%s|(?:i|we) marked %s|%s)"
+           % (_NAME, _NAME.replace("<name>", "<marked>"), _THE_MARK))
+#: Only "since" takes a name alone: "different from box1" is about two nodes.
+_SINCE = r"(?:(?:since|from|after) %s|since %s)" % (_MARKED, _VERSION)
+_AGAINST = r"compare (?:this|the) (?:shot|look) (?:with|to|against) "
 _WHERE = r"(?: (?:in|on|with) (?:this|the|my|our) (?:shot|scene|look))?"
 
 _SAYS = tuple((re.compile(says, re.I), action) for says, action in (
@@ -41,13 +52,13 @@ _SAYS = tuple((re.compile(says, re.I), action) for says, action in (
     (r"(?:is )?(?:there )?(?:anything|something) (?:that(?:'s| is) )?wrong (?:with|in) %s" % _SHOT, CHECK),
     (r"what(?:'s| is) wrong (?:with|in) %s" % _SHOT, CHECK),
     (r"(?:mark|remember) (?:this|the|my|the current|this current) look(?: (?:as|called|named) %s)?" % _NAME, MARK),
-    (r"save (?:this|the|my|the current) look as %s" % _VERSION, MARK),
+    (r"save (?:this|the|my|the current) look as %s" % _FIGURED, MARK),
     (r"mark (?:this|the|my) (?:shot )?as %s" % _VERSION, MARK),
-    (r"what(?:'s| has| have)? changed%s(?: %s)?" % (_WHERE, _SINCE), COMPARE),
+    # "What changed" alone is a question for the model: ours has to say since when.
+    (r"what(?:'s| has| have)? changed%s %s" % (_WHERE, _SINCE), COMPARE),
     (r"what(?:'s| is) (?:different|new) %s" % _SINCE, COMPARE),
     (r"(?:show|list)(?: me)? (?:the changes|what(?:'s| has)? changed) %s" % _SINCE, COMPARE),
-    (r"compare (?:this|the) (?:shot|look) (?:with|to|against) (?:(?:the )?mark )?%s" % _VERSION, COMPARE),
-    (r"compare (?:this|the) (?:shot|look) (?:with|to|against) %s" % _THE_MARK, COMPARE),
+    (_AGAINST + r"(?:%s|%s)" % (_MARKED, _VERSION), COMPARE),
 ))
 #: The commands. What follows /check is a render node, what follows the others is a mark's name.
 SLASH = re.compile(r"\s*/(check|changes)(?:\s+(\S+))?\s*", re.I)
@@ -80,3 +91,12 @@ def read(line: str) -> Found | None:
             name = next((v for k, v in found.groupdict().items() if v), "")
             return Found(action, {"name": name} if name else {})
     return None
+
+
+def ask_since(name: str) -> str:
+    """The line to type that asks what changed since the mark ``name``. A reply never offers one that isn't ours."""
+    for says in ("what changed since %s", "what changed since mark %s"):
+        found = read(says % name)
+        if found and found.values.get("name") == name:
+            return says % name
+    return "what changed since the mark"

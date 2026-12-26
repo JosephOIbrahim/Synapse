@@ -33,6 +33,7 @@ class Reading:
 
     def __init__(self):
         self.calls, self.replies = [], {"check": [EXAMPLE], "mark": [], "compare": []}
+        self.free = lambda name: name
 
     def _say(self, what, *args, **more):
         self.calls.append((what, args, more))
@@ -65,6 +66,7 @@ def reading(monkeypatch):
     fake = Reading()
     module = types.ModuleType("synapse.server.shot_read")
     module.check, module.mark, module.compare = fake.check, fake.mark, fake.compare
+    module.free_name = lambda hou, name: fake.free(name)
     monkeypatch.setitem(sys.modules, "synapse.server.shot_read", module)
     return fake
 
@@ -226,11 +228,91 @@ def test_an_unfinished_mark_says_nothing_was_marked(panel, reading):
 def test_without_a_mark_it_offers_to_make_one(panel, reading):
     reading.replies["compare"] = [R.Difference(why="no mark")]
     reading.replies["mark"] = [R.Marked("v012", "f", 1.0, KARMA, True)]
-    panel._send("what changed")
+    panel._send("what changed since the mark")
     assert "Nothing has been marked" in panel.asked[-1] and not cards(panel)
+    assert "no mark called" not in panel.asked[-1]
     assert [c[0] for c in reading.calls] == ["compare"]
     panel._send("yes")
     assert reading.calls[-1][0] == "mark" and reading.calls[-1][1][0] == "v012"
+
+
+def test_the_offer_never_gives_todays_look_an_asked_name(panel, reading):
+    reading.replies["compare"] = [R.Difference(name="v010", why="no mark")]
+    reading.replies["mark"] = [R.Marked("v012", "f", 1.0, KARMA, True)]
+    panel._send("what changed since v010")
+    assert "There is no mark called v010." in panel.asked[-1] and "now, as v012?" in panel.asked[-1]
+    panel._send("yes")
+    assert reading.calls[-1][1][0] == "v012"
+
+
+@pytest.mark.parametrize("more, said", [
+    ({"scene": "sh010_v012.hip", "other_shot": True},
+     " It was made in sh010_v012.hip, which is another shot."),
+    ({"scene": "shot_v011.hip", "other_shot": False}, " It was made in shot_v011.hip."),
+    ({"scene": "", "other_shot": True}, " It belongs to another shot."),
+    ({}, "")])
+def test_replacing_names_the_scene_the_old_mark_was_made_in(panel, reading, more, said):
+    reading.replies["mark"] = [R.Marked("v012", why="there", more={"exists": True, **more})]
+    panel._send("mark this look as v012")
+    assert "There is already a mark called v012.%s Replace it? The old one is lost." % said in panel.asked[-1]
+    assert "for this scene" not in panel.asked[-1]
+
+
+def test_a_name_nobody_typed_takes_no_other_shots_mark(panel, reading):
+    reading.free = lambda name: name + "_2"
+    reading.replies["mark"] = [R.Marked("v012_2", why="there", more={"exists": True}),
+                               R.Marked("v012_2", "f", 1.0, KARMA, True, True)]
+    panel._send("mark this look")
+    assert reading.calls[-1][1][0] == "v012_2" and "called v012_2" in panel.asked[-1]
+    panel._send("yes")
+    assert reading.calls[-1][1][0] == "v012_2" and reading.calls[-1][2]["replace"] is True
+
+
+def test_a_typed_name_is_kept(panel, reading):
+    reading.free = lambda name: name + "_2"
+    reading.replies["mark"] = [R.Marked("v012", "f", 1.0, KARMA, True)]
+    panel._send("mark this look as v012")
+    assert reading.calls[-1][1][0] == "v012"
+
+
+def test_a_reading_side_without_free_names_still_marks(panel, reading):
+    del sys.modules["synapse.server.shot_read"].free_name
+    reading.replies["mark"] = [R.Marked("v012", "f", 1.0, KARMA, True)]
+    panel._send("mark this look")
+    assert reading.calls[-1][1][0] == "v012"
+
+
+def test_a_name_without_a_version_is_asked_about_with_the_word_mark(panel, reading):
+    reading.replies["mark"] = [R.Marked("hero", "f", 1.0, KARMA, True)]
+    panel._send("mark this look as hero")
+    assert "what changed since mark hero" in panel.said[-1]
+
+
+@pytest.mark.parametrize("more, listed", [({"marked": "2026-12-22T18:10:00"}, False), ({}, True)])
+def test_marks_are_listed_only_when_none_was_settled_on(panel, reading, more, listed):
+    reading.replies["compare"] = [R.Difference(name="v012", why="That mark was made at another frame.",
+                                               names=("v012", "hero"), **more)]
+    panel._send("what changed since v012")
+    assert panel.said[-1].startswith("That mark was made at another frame.")
+    assert ("The marks beside this scene: v012, hero." in panel.said[-1]) is listed
+
+
+UNKNOWN = "of a type this Houdini doesn't know (GolaemCrowdProcedural)"
+
+
+def test_what_was_not_read_is_named_beside_nothing_found():
+    counted = R.Report(node=KARMA, read=12, total=12, finished=True, unread=(("/crowd/a", UNKNOWN),))
+    assert W.check(counted).headline == "Nothing found in these checks; /crowd/a wasn't read."
+    assert "/crowd/a: %s." % UNKNOWN in dive_words.text(W.check(counted))
+    many = R.Report(node=KARMA, read=1, total=9, finished=False,
+                    unread=tuple(("/crowd/%d" % i, UNKNOWN) for i in range(8)))
+    assert W.check(many).headline == "Nothing found in the 1 of 9 objects I read; /crowd/0, /crowd/1, /crowd/2 and 5 more weren't read."
+    assert W.check(many).sections[-1].title == "8 places weren't read"
+    nowhere = R.Report(node=KARMA, read=1, total=1, finished=True, unread=(("", "a mesh is malformed"),))
+    assert W.check(nowhere).headline == "Nothing found in these checks; some of the shot wasn't read."
+    found = R.Report(lines=(line(R.WILL_BITE, R.BARE, "/a"),), node=KARMA, read=2, total=2, finished=True,
+                     unread=(("/crowd/a", UNKNOWN),))
+    assert W.check(found).headline == "1 will bite; /crowd/a wasn't read."
 
 
 def test_another_request_sets_a_waiting_yes_aside(panel, reading):

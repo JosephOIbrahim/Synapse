@@ -48,9 +48,9 @@ def show(panel, q: Question) -> bool:
     if q.action == shot.COOK:
         plan = D._cook_plan(q.values)
     elif q.action == shot.REPLACE:
-        plan = W.replacing(q.values["name"])
+        plan = W.replacing(q.values["name"], q.values.get("scene", ""), q.values.get("other_shot", False))
     elif q.action == shot.OFFER:
-        plan = W.offer(q.values["name"])
+        plan = W.offer(q.values["name"], q.values.get("asked", ""))
     _drive().ask(panel, q, plan)
     return True
 
@@ -137,7 +137,7 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
     if action == shot.REPLACE:
         action, values = shot.MARK, {**values, "replace": True}
     elif action == shot.OFFER:
-        action = shot.MARK
+        action, values = shot.MARK, {"name": values["name"], "node": values.get("node", ""), "free": True}
     why_not = D._busy(panel)
     if why_not:
         drive.say(panel, why_not)
@@ -148,7 +148,7 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
         return True
     hip = drive._hip()
     if action == shot.MARK and not values.get("name"):
-        values = {**values, "name": default_name(hip)}
+        values = {**values, "name": default_name(hip), "free": True}
     launch, on_main = D._seams(panel)
     messages = getattr(panel, "_messages", None)
     panel._dive_running, panel._dive_stop = True, False
@@ -209,6 +209,10 @@ def _read(panel, hou, action, values, cook):
             return seen["stop"]
         before = D._unsaved(hou)
         node, name = values.get("node", ""), values.get("name", "")
+        if action == shot.MARK and values.get("free"):  # nobody typed it, so it takes no other shot's mark
+            free = getattr(reading, "free_name", None)
+            if free is not None:
+                name = values["name"] = free(hou, name) or name
         if action == shot.CHECK:
             reply = reading.check(hou, node, stopped=stopped, cook=cook)
         elif action == shot.MARK:
@@ -236,7 +240,8 @@ def _finish(panel, action, values, line, reply, note, cook, messages) -> None:
         return
     if action == shot.MARK:
         if _exists(reply) and not values.get("replace"):
-            show(panel, Question(shot.REPLACE, {"name": values["name"], "node": values.get("node", "")}, line=line))
+            old = {k: reply.more[k] for k in ("scene", "other_shot") if k in reply.more}
+            show(panel, Question(shot.REPLACE, {"name": values["name"], "node": values.get("node", ""), **old}, line=line))
             return
         said = " ".join(p for p in (W.marked(reply), note) if p)
         drive.say(panel, said)
@@ -244,11 +249,12 @@ def _finish(panel, action, values, line, reply, note, cook, messages) -> None:
             panel._spatial_remember(said, ask=line)
         return
     if reply.why == W.NO_MARK:
-        show(panel, Question(shot.OFFER, {"name": values.get("name") or default_name(drive._hip()),
+        show(panel, Question(shot.OFFER, {"name": default_name(drive._hip()), "asked": values.get("name", ""),
                                           "node": values.get("node", "")}, line=line))
         return
     if reply.why:
-        names = getattr(reply, "names", ())
+        # Listed only when no mark was settled on: once one was, its own reason is the whole answer.
+        names = () if getattr(reply, "marked", "") else getattr(reply, "names", ())
         drive.say(panel, reply.why + (" The marks beside this scene: %s." % ", ".join(names[:12]) if names else ""))
         return
     if reply.stopped and not (reply.node or reply.source):
