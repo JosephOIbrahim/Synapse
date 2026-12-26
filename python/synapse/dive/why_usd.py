@@ -243,9 +243,10 @@ class Stages:
 
 
 def _typed(node: Any, attr: str, value: Any) -> Any:
-    """The setting on ``node`` that holds ``value`` for ``attr`` as a typed number, or None."""
+    """The setting on ``node`` that holds ``value`` for ``attr`` and owes it to nothing upstream: a typed
+    number, keys, or an expression of the frame alone. Else None."""
     group = [p for p in ask(node, "parms", ()) or () if "_control_" not in p.name() and attribute_of(p, (attr,))]
-    if not group or any(walk.holder(p).driven for p in group):
+    if not group or not all(walk.works_alone(p, follow=False) for p in group):
         return None
     held = tuple(ask(p, "eval") for p in group)
     wanted = value if isinstance(value, tuple) else (value,)
@@ -438,7 +439,9 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
     reach = stages.ways.down_from([node.path()], (OPEN, UNSURE))
     typed = _typed(who, attr, seen)
     if typed is not None:
-        return found("opinion", f"{says}, set later at {who.path()}.", typed.path(), proof,
+        driven = walk.holder(typed).driven
+        by = f" by {driven}, on frame {stages.frame:g}" if driven and stages.frame is not None else ""
+        return found("opinion", f"{says}, set later at {who.path()}{by}.", typed.path(), proof,
                      f"Change {typed.path()}, or remove that edit.")
     if final.files.get(attr):
         return found("opinion", f"{says}, from the file {final.files[attr]}, brought in at {who.path()}.", who.path(),
@@ -600,7 +603,7 @@ def _lost(mine: str, output: Any, stages: Stages, library: Any) -> Optional[Lead
         return lead("material", f"{at} takes the material off {prim}, which was given {mine}.{more}", at, proof,
                     f"Assign {mine} to {prim} after {at}.")
     return lead("material", f"{at} assigns {other} to {prim}, so {mine} isn't used there.{more}", at, proof,
-                f"Change {at} so it leaves {prim} out, or assign {mine} after it.")
+                f"Change {at} so it leaves {prim} out, or assign {mine} to {prim} itself after it.")
 
 
 def check_material(name: str, output: Any, stages: Stages, library: Any, reasons: Reasons) -> None:

@@ -240,3 +240,22 @@ def test_a_library_on_the_way_does_not_hide_who_set_it(scene):
     shown(scene, lib)
     a = ask_why(scene, key.parm(EXPOSURE))
     assert state(a, "opinion") in (facts.FOUND, facts.NOT_CHECKED)
+
+
+# -- a later light that is animated ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("expression, proven", [("$F * 0.25", True), ('ch("../key/xn__inputsexposure_vya") * 0.5', False)])
+def test_an_animated_value_that_wins(worlds, expression, proven):
+    s, exposure = worlds, EXPOSURE
+    s.set_frame(12)
+    key = s.node("/stage", "light", "key", primpath="/lights/key", **{exposure: 6.0})
+    pulse = s.node("/stage", "light", "pulse", key, primpath="/lights/key")
+    with s.building():
+        pulse.parm(exposure).setExpression(expression)
+    s.display(s.node("/stage", "null", "OUT", pulse))
+    s.cook_all()
+    late = s.world.time_dependent_needs_cook
+    a = cleared(ask_why(s, key.parm(exposure)), *(["opinion"] if proven and not late else []))
+    if proven and not late:
+        assert "3 is what counts, set later at /stage/pulse by an expression, on frame 12" in a.found[0].says
