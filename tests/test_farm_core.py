@@ -574,3 +574,20 @@ def test_missing_request_has_explicit_shape(rig):
     with pytest.raises(FarmError) as error:
         rig[0].get_job("not-found")
     assert error.value.code == "job_not_found"
+
+
+@pytest.mark.parametrize("folder,kept", [
+    ("E:\\my shot\\renders", "E:/my shot/renders"), ("E:/shot\\renders", "E:/shot/renders"),
+    ("\\\\server\\share\\shot", "//server/share/shot"), ("//server/share/shot", "//server/share/shot"),
+])
+def test_a_plan_made_on_windows_holds_forward_slashes(monkeypatch, folder, kept):
+    """Its paths go back into the Render window's form and through the expansion guard again."""
+    from pathlib import PureWindowsPath
+    from synapse.farm import models
+    from synapse.server.expansion_guard import check_command
+    monkeypatch.setattr(models, "absolute_path", lambda value, _name: PureWindowsPath(value))
+    monkeypatch.setattr(models, "file_identity", lambda _path: {"sha256": "a" * 64})
+    plan = canonical_plan({"request_id": "render-1001", "source_hip": folder + "\\shot.hiplc", "source_node": "/stage/OUT",
+                           "frames": "1", "output_root": folder})
+    assert (plan["source_hip"], plan["output_root"]) == (kept + "/shot.hiplc", kept)
+    check_command("farm_prepare", plan, frozenset())

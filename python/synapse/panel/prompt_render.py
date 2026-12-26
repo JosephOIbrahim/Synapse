@@ -149,7 +149,15 @@ class PromptedRender(QtCore.QObject):
             return
 
         def answered():
-            self._asked_in[(model.job or {}).get("request_id")] = asked_in
+            job = model.job
+            if job is None:                         # the service said no, and nothing was kept
+                self._say(model.observation_note)
+                return
+            self._asked_in[job.get("request_id")] = asked_in
+            if job.get("state") == "status_unavailable":
+                self._say("The render service has not confirmed that this render was prepared. %s\n\n"
+                          "Nothing renders until you say yes. SYNAPSE keeps checking and tells you when it is ready."
+                          % (job.get("note") or ""))
             self._prepared()
         self._after(("prepare",), answered)
         window._primary_action()

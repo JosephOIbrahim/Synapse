@@ -10,6 +10,7 @@ from copy import deepcopy
 import json
 import ntpath
 import os
+import posixpath
 import weakref
 
 try:
@@ -20,8 +21,8 @@ except ImportError:  # pragma: no cover
 from .designsystem import components as c, qss, rhythm, tokens as t
 from .render_presenter import (
     ACTIVE_STATES, POLL_STATES, FarmResponseError, RenderWorkspaceModel,
-    decode_response, expected_frames, inspection_frame_text, job_presentation,
-    perform_farm_call, prepared_summary, verified_output_paths,
+    decode_response, expected_frames, failure_text, forward_slashes, inspection_frame_text, job_presentation,
+    perform_farm_call, prepared_summary, read_failure, verified_output_paths,
 )
 
 
@@ -82,12 +83,7 @@ class FarmToolCall(QtCore.QThread):
                 transport = try_mcp_tool_call
             result = perform_farm_call(self.tool_name, self.arguments, transport)
         except Exception as exc:
-            # Keep the message bound, and keep the machine-readable receipt a
-            # refusal may carry (the write receipt) beside it.
-            from synapse.core.tool_results import failure_detail
-            message = (str(exc)[:2000]
-                       or "The render service could not be reached.")
-            self.failed.emit(failure_detail(exc, message))
+            self.failed.emit(failure_text(exc))
         else:
             self.succeeded.emit(result)
 
@@ -115,8 +111,8 @@ def _deliver(reference, envelope):
 
 
 def _destination_for_scene(path):
-    paths = ntpath if ntpath.splitdrive(path)[0] or "\\" in path else os.path
-    return paths.join(paths.dirname(path), "renders", "synapse") if path else ""
+    folder = posixpath.dirname(forward_slashes(path))
+    return posixpath.join(folder, "renders", "synapse") if path else ""
 
 
 class RenderWorkspaceDialog(QtWidgets.QDialog):
@@ -344,7 +340,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         source = (self.source.currentData() if selected >= 0 and text == self.source.itemText(selected)
                   else text)
         return {"source_node": source or text,
-                "frames": self.frames.text().strip(), "output_root": self.destination.text().strip(),
+                "frames": self.frames.text().strip(), "output_root": forward_slashes(self.destination.text().strip()),
                 "profile_id": self.profile.currentData() or "", "width": self.image_width.value(),
                 "height": self.image_height.value(), "samples": self.samples.value()}
 
@@ -472,7 +468,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._refresh_state()
 
     def _handle_failure(self, kind, error, context):
-        message = str(error or "The render service could not be reached.")[:2000]
+        message, refused = read_failure(error)
         if kind == "capabilities":
             self._profiles = {}
             self._capability_note = message
@@ -484,7 +480,10 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._history_note = message
             self.recent.setToolTip("Saved history is unavailable: " + message)
         elif not context.get("request_id") or not self._model.job or context["request_id"] == self._model.job.get("request_id"):
-            self._model.transport_failed(kind, message)
+            if kind == "prepare" and refused:
+                self._model.prepare_refused(message)
+            else:
+                self._model.transport_failed(kind, message)
         self._update_recent()
         self._refresh_state()
 
@@ -514,7 +513,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             if not self._inspected_once:
                 values["frames"] = inspection_frame_text(data.get("frames")) or "1"
             if not self._model.form["output_root"] or self._model.form["output_root"] == _destination_for_scene(previous_hip):
-                values["output_root"] = str(data.get("output_root") or _destination_for_scene(hip))
+                values["output_root"] = forward_slashes(data.get("output_root") or _destination_for_scene(hip))
             self._model.edit(values)
         elif selected_source and self.source.findData(selected_source) < 0:
             self.source.addItem(selected_source, selected_source)

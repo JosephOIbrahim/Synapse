@@ -888,3 +888,131 @@ def test_a_question_whose_render_is_no_longer_selected_is_dropped(panel, many):
     assert panel.said[-1] == prompt_drive.OTHER_RENDER and prompt_drive.talk(panel).waiting is None
     panel._send("yes")
     assert "submit" not in ran(many)
+
+
+# -- what Windows sends, and a no from the service ------------------------------------
+
+class Failed(Call):
+    def start(self):
+        for fn in self.failed.to + self.finished.to:
+            fn(*([self._answer] if fn in self.failed.to else []))
+
+
+class GuardedFarm(Farm):
+    """Checks a prepare with the real expansion guard first, as the service does, and answers in its words.
+    Its plans hold the paths as ``plan_path`` writes them."""
+
+    hip, plan_path, lost = "", staticmethod(lambda path: path), False
+
+    def __call__(self, tool, given):
+        from synapse.panel.render_presenter import failure_text
+        from synapse.server.expansion_guard import check_command
+        if not tool.endswith("prepare"):
+            return super().__call__(tool, given)
+        self.calls.append((tool, given))
+        exc = None
+        if self.lost:
+            exc = RuntimeError("unknown_outcome: The answer did not arrive.")
+            exc.outcome = {"outcome": "unknown_outcome"}
+        else:
+            try:
+                check_command("farm_prepare", given, frozenset())
+            except ValueError as refusal:
+                exc = RuntimeError("failed: %s Next: Read the error; it names what failed." % refusal)
+                exc.outcome = {"outcome": "failed"}
+        if exc is not None:
+            return Failed(failure_text(exc))
+        answer = self.answer("prepare", given)
+        answer["plan"].update({key: self.plan_path(given[key]) for key in ("source_hip", "output_root")})
+        return Call(answer)
+
+    def answer(self, kind, given):
+        out = super().answer(kind, given)
+        if kind == "inspect":
+            out = dict(out, source_hip="" if self.unsaved else self.hip)
+        return out
+
+
+@pytest.fixture
+def windows(panel, monkeypatch):
+    from synapse.panel import prompt_drive
+    from synapse.panel.render_workspace import RenderWorkspaceDialog
+    made = GuardedFarm()
+    panel._render_workspace_dialog = RenderWorkspaceDialog(panel, transport_factory=made)
+    monkeypatch.setattr(prompt_drive, "_hip", lambda: made.hip)
+    return made
+
+
+@pytest.mark.parametrize("hip,folder", [
+    ("E:/shows/shot/shot_v001.hiplc", "E:/shows/shot/renders/synapse"),
+    ("Z:/my show/shot 010/shot.hip", "Z:/my show/shot 010/renders/synapse"),
+    ("//server/share/shot/shot.hip", "//server/share/shot/renders/synapse"),
+])
+def test_a_render_asked_for_on_windows_is_prepared_and_so_is_the_next_one(panel, windows, hip, folder):
+    windows.hip = hip
+    windows.plan_path = lambda path: path.replace("/", "\\")        # what plans held before
+    for number in (1, 2):
+        panel._send("render this")
+        panel._send("yes")
+        assert ran(windows) == ["prepare"] * number and "Start rendering?" in panel.said[-1]
+        assert windows.calls[-1][1]["output_root"] == folder
+        panel._send("no")
+    window = panel._render_workspace_dialog
+    window._new_render()
+    window._primary_action()                        # New render, then Prepare, in the Render window
+    assert ran(windows) == ["prepare"] * 3 and window._model.can_submit
+
+
+def test_a_folder_pasted_from_explorer_is_accepted_and_a_new_scene_gets_its_own(panel, windows):
+    windows.hip = "E:/a/one.hip"
+    window = panel._render_workspace_dialog
+    panel._send("render this")
+    panel._send("yes")
+    panel._send("no")
+    windows.hip = "E:/b/two.hip"
+    panel._send("render this")
+    panel._send("yes")
+    assert windows.calls[-1][1]["output_root"] == "E:/b/renders/synapse"
+    panel._send("no")
+    window._new_render()
+    window.destination.setText("E:\\my renders")
+    window._primary_action()
+    assert windows.calls[-1][1]["output_root"] == "E:/my renders" and window._model.can_submit
+
+
+def test_a_refused_render_is_told_in_plain_words_and_can_be_asked_for_again(panel, windows):
+    windows.hip = "E:/a/odd`name/one.hip"
+    panel._send("render this")
+    panel._send("yes")
+    window = panel._render_workspace_dialog
+    assert ran(windows) == ["prepare"] and panel.said[-1].startswith("The render was not prepared. Backtick in the ")
+    assert "failed:" not in panel.said[-1] and "Next:" not in panel.said[-1]
+    assert not panel._prompt_render._timer.isActive() and window._model.job is None
+    assert panel.said[-1] in (window._model.observation_note,)
+    panel._send("render status")
+    assert panel.said[-1] == "I don't see a render that is running or prepared."
+    windows.hip = "E:/a/one.hip"
+    panel._send("render this")
+    panel._send("yes")
+    assert "Start rendering?" in panel.said[-1]
+
+
+def test_an_unsaved_scene_is_told_and_nothing_is_sent(panel, windows):
+    windows.unsaved = True
+    panel._send("render this")
+    panel._send("yes")
+    assert ran(windows) == [] and panel.said[-1] == "The render was not prepared. Save it."
+
+
+def test_a_lost_answer_is_told_once_and_followed(panel, windows):
+    windows.hip, windows.lost = "E:/a/one.hip", True
+    panel._send("render this")
+    panel._send("yes")
+    told = [line for line in panel.said if "has not confirmed" in line]
+    assert len(told) == 1 and "The answer did not arrive." in told[0] and "{" not in told[0]
+    render, model = panel._prompt_render, panel._render_workspace_dialog._model
+    assert render._timer.isActive() and model.job["state"] == "status_unavailable"
+    windows.job = record(model.job["request_id"], "prepared", 2)
+    render._look()                                  # the answer is read
+    render._look()                                  # and told
+    assert "Start rendering?" in panel.said[-1] and len([s for s in panel.said if "has not confirmed" in s]) == 1

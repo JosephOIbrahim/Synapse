@@ -152,10 +152,12 @@ def canonical_plan(payload: dict) -> dict:
     profile = payload.get("profile_id", "local")
     if type(profile) is not str or not _ID.fullmatch(profile):
         raise FarmError("invalid_profile", "Choose a named render profile.")
+    # Forward slashes: the panel sends these paths back for the next render, and the expansion
+    # guard refuses a backslash. Windows takes both.
     plan = {"schema_version": SCHEMA_VERSION, "request_id": request_id,
-            "source_hip": str(source), "source_node": source_node,
+            "source_hip": source.as_posix(), "source_node": source_node,
             "source_sha256": identity["sha256"], "frames": parse_frames(payload.get("frames")),
-            "output_root": str(absolute_path(payload.get("output_root"), "Output folder")),
+            "output_root": absolute_path(payload.get("output_root"), "Output folder").as_posix(),
             "profile_id": profile,
             "width": _integer(payload.get("width", 256), "Width", 1, MAX_DIMENSION),
             "height": _integer(payload.get("height", 256), "Height", 1, MAX_DIMENSION),
