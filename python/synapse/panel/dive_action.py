@@ -67,6 +67,16 @@ def _displayed(hou, network: str) -> tuple:
         return ()
 
 
+def answers(panel, line: str) -> bool:
+    """Whether the panel will answer this typed line from the scene, with no model. The words alone
+    aren't enough: they can be a question's shape about nothing that is in the scene."""
+    drive = _drive()
+    if not drive.enabled() or dive.form(line) is None or getattr(panel, "_pending_context", None):
+        return False
+    from synapse.prompts import reader
+    return reader.read(line, drive._world(panel, line)).action in dive.ACTIONS
+
+
 # -- questions ----------------------------------------------------------------------------
 
 _ATTRIBUTE = "What should be followed? Type an attribute or a setting, such as Cd, pscale or exposure."

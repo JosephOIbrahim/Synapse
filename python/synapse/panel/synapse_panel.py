@@ -4421,13 +4421,13 @@ class SynapsePanel(QtWidgets.QWidget):
             return False
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core.manual_history import requests_history, stop_message
-        # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back.
-        from synapse.prompts import dive
-        asks_why = not to_model and dive.form(text) is not None
-        if requests_history(text) and not asks_why:
+        if requests_history(text):
             self._chat.append_system_message(stop_message(text))
             return False
-        from synapse.panel import exposure_hold, move_recovery
+        from synapse.panel import dive_action, exposure_hold, move_recovery
+        # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back,
+        # as long as the panel itself will answer it. A line for the model is stopped as ever.
+        asks_why = not to_model and dive_action.answers(self, text)
         if not asks_why and exposure_hold.refuse_request(self, text):
             self._chat.append_system_message(exposure_hold.STOP)
             return False
