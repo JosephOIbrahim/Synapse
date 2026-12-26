@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Dict
 
-from ..core.aliases import resolve_param, resolve_param_with_default
+from ..core.aliases import resolve_param_with_default
 from ..core.errors import HoudiniUnavailableError, SynapseUserError
 
 try:
@@ -23,17 +23,24 @@ except ImportError:  # pragma: no cover -- the no-hou test environment
 
 #: Steps sent back as data. A node with thousands of readers would fill a client's context.
 MOST_STEPS = 200
+#: And the other lists beside them: places not read, checks, notes.
+MOST_LISTED = 50
+#: The longest ``what`` and ``node`` taken. Both are said back in the reply.
+LONGEST_WHAT, LONGEST_NODE = 200, 1000
 
 
 class DiveHandlerMixin:
     def _handle_dive(self, payload: Dict) -> Dict:
         from . import dive_read
 
-        ask = str(resolve_param(payload, "ask") or "").strip().lower()
+        ask = str(resolve_param_with_default(payload, "ask", "") or "").strip().lower()
         node = str(resolve_param_with_default(payload, "node", "") or "").strip()
         what = str(payload.get("what") or "").strip()
+        if len(what) > LONGEST_WHAT or len(node) > LONGEST_NODE:
+            raise SynapseUserError(f"what can be {LONGEST_WHAT} characters and node {LONGEST_NODE}; "
+                                   "name one value, setting or path")
         if ask not in dive_read.KINDS:
-            raise SynapseUserError(f"ask must be one of {', '.join(dive_read.KINDS)}, not {ask!r}")
+            raise SynapseUserError(f"ask must be one of {', '.join(dive_read.KINDS)}, not {ask[:40]!r}")
         if ask == "model" and not node:
             node, what = "/", what or "scene"
         if ask == "model" and what not in ("", "expects", "scene"):
@@ -67,9 +74,12 @@ def _plain(reply) -> Dict:
     if reply.note:
         text = reply.note + "\n\n" + text
     out = {"ask": reply.kind, "state": reply.answer.state, "text": text, "answer": as_dict(reply.answer)}
-    steps = out["answer"].get("steps") or ()
-    if len(steps) > MOST_STEPS:
-        out["answer"]["steps"], out["steps_left_out"] = steps[:MOST_STEPS], len(steps) - MOST_STEPS
+    for key, value in list(out["answer"].items()):
+        most = MOST_STEPS if key == "steps" else MOST_LISTED
+        if isinstance(value, list) and len(value) > most:
+            out["answer"][key], out[f"{key}_left_out"] = value[:most], len(value) - most
     if reply.would_cook:
-        out["would_cook"] = list(reply.would_cook)
+        out["would_cook"] = list(reply.would_cook[:MOST_LISTED])
+        if len(reply.would_cook) > MOST_LISTED:
+            out["would_cook_left_out"] = len(reply.would_cook) - MOST_LISTED
     return out
