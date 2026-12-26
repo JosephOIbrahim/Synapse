@@ -42,6 +42,7 @@ class Scene:
         self.world = world
         self.frame = 1.0
         self.hip_path = "/proj/shot/scene.hip"
+        self.environment = {}
         self.disk = {}           # path -> Geo, what file and filecache nodes read
         self.disk_usd = {}       # path -> Sdf.Layer, what sublayer reads
         self.cooks = []          # path of every node cooked, in order
@@ -675,6 +676,15 @@ class FakeHou(S.Strict):
 
     def isUIAvailable(self):
         return False
+
+    def getenv(self, name, default_value=None):
+        return self._scene.environment.get(name, default_value)
+
+    def putenv(self, name, value):
+        self._scene.environment[name] = value
+
+    def unsetenv(self, name):
+        self._scene.environment.pop(name, None)
 
     def updateModeSetting(self):
         return self._scene.update_mode

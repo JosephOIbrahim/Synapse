@@ -2,8 +2,9 @@
 
     hython scripts/dive_probe_model.py --out model_probe.json
 
-No window, no GPU, no network. It writes eight tiny models to a temporary folder, builds its own
-small networks around them, and removes both. None of your scenes is opened or saved. It answers the
+No window, no GPU, no network. It runs only in a hython with a new and empty scene, writes eight tiny
+models to a temporary folder, builds its own small networks around them, and removes both. None of your
+scenes is opened or saved, and it ends by itself at the time limit of ``dive_probe.py``. It answers the
 lines of tests/dive/ASSUMPTIONS.md that begin with M, in the form of ``dive_probe.py``, which has to
 lie beside it.
 """
@@ -12,9 +13,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import os
-import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _spec = importlib.util.spec_from_file_location("dive_probe_base", Path(__file__).resolve().parent / "dive_probe.py")
@@ -38,7 +37,7 @@ MODELS = {
     "TILE": "CAkSABoAOlUKEAoBeBIBeSIISWRlbnRpdHkSA25ldFodCgF4EhgKFggBEhIKAAoCCAEKAggICgIICAoCCAhiHQoBeRIYChYIARISCgAKAggBCgIICAoCCAgKAggIQgQKABAR",
     "STRANGE": "CAkSABoAOksKGAoBeBIBeSIER3JvdzoKc3R1ZGlvLm9wcxIDbmV0WhQKAXgSDwoNCAESCQoDEgFOCgIIA2IUCgF5Eg8KDQgBEgkKAxIBTgoCCANCBAoAEBFCDgoKc3R1ZGlvLm9wcxAB",
 }
-FOLDER = [""]
+FOLDER = base.FOLDER                     # the run's own temporary folder
 
 
 def model(name):
@@ -201,11 +200,7 @@ def epoch_off(hou, kit):
 
 
 def main(argv=None) -> int:
-    FOLDER[0] = tempfile.mkdtemp(prefix="synapse_model_probe_")
-    try:
-        return base.main(argv)
-    finally:
-        shutil.rmtree(FOLDER[0], ignore_errors=True)
+    return base.main(argv)
 
 
 if __name__ == "__main__":

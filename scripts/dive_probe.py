@@ -2,17 +2,21 @@
 
     hython scripts/dive_probe.py --out dive_probe.json
 
-No window, no GPU, no network. It builds its own small scenes and writes one JSON file. None of
-your scenes is opened or saved. The items about the second Houdini save a throwaway scene in a
-temporary folder, start one more hython (a second licence) and delete the folder afterwards; they
-run only in a fresh, unsaved hython. Each item says what was expected, what was seen and whether they match, and one that
-fails does not stop the rest. The lines it answers are in tests/dive/ASSUMPTIONS.md.
+No window, no GPU, no network. It runs only in a hython with a new and empty scene, builds its own
+small scenes there and writes one JSON file. None of your scenes is opened or saved. The items about
+the second Houdini save a throwaway scene and start one more hython (a second licence). Everything it
+saves, Houdini's backup copies too, goes into one temporary folder that is deleted afterwards. Each
+item says what was expected, what was seen and whether they match, and one that fails does not stop
+the rest. After HARD_LIMIT seconds it writes what it has and ends, even in the middle of an item; "ended"
+in the file says how, and "still running" there means it was cut off inside a Houdini call. The
+lines it answers are in tests/dive/ASSUMPTIONS.md.
 
 It runs on Houdini 22.0.508 only; ``--any-build`` lifts that.
 """
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import hashlib
 import importlib
 import json
@@ -22,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -30,6 +35,9 @@ BUILD = "22.0.508"
 ROOT = Path(__file__).resolve().parents[1]
 ASSUMPTIONS = ROOT / "tests/dive/ASSUMPTIONS.md"
 TIME_LIMIT = 170.0          # seconds; items not started by then are reported as skipped
+HARD_LIMIT = 300.0          # seconds; the run writes what it has and ends, whatever it is doing
+LAST_RESORT = 15.0          # seconds after that; ends a Houdini call that lets no other thread run
+RUNNING: list = []          # programs this run started and that are still going
 CHECKS: list = []           # (id, expected, function)
 FOLDER = [""]               # the run's own temporary folder, "" outside of a run
 
@@ -85,6 +93,120 @@ class Kit:
             except Exception:  # noqa: BLE001 -- a leftover node must not stop the next item
                 pass
         self.made = []
+
+
+def refusal(hou) -> str:
+    """Why this Houdini is not the place to run in, "" when it is."""
+    if hou.isUIAvailable():
+        return "This Houdini has a window. Run the probe with hython, so that it can't touch a scene you work in."
+    if not hou.hipFile.isNewFile():
+        return "A scene file is open here. Run the probe in a new hython with no file."
+    for network in ("/obj", "/stage", "/out", "/mat"):
+        place = hou.node(network)
+        if place is not None and place.children():
+            return (f"{network} already holds {len(place.children())} nodes. Run the probe in a new hython with an empty scene. "
+                    "A startup script can add nodes too.")
+    return ""
+
+
+class Report:
+    """The JSON file, written whole each time, by the run or by its watchdog."""
+
+    def __init__(self, out: Path, build: str):
+        self.out, self.started, self.lock = out, time.monotonic(), threading.Lock()
+        self.data = {"build": build, "seconds": 0.0, "ended": "still running", "items": []}
+
+    @property
+    def seconds(self) -> float:
+        return time.monotonic() - self.started
+
+    def write(self, ended: str = "", wait: float = -1) -> None:
+        held = self.lock.acquire(timeout=wait)
+        try:
+            data = self.data
+            data["seconds"], data["ended"] = round(self.seconds, 2), ended or data["ended"]
+            items = data["items"]
+            data["summary"] = {
+                "match": sum(i["matches"] is True for i in items),
+                "differ": [n for i in items if i["matches"] is False for n in i["ids"]],
+                "not measured": [n for i in items if i["matches"] is None for n in i["ids"]]}
+            part = self.out.with_name(self.out.name + ".part")
+            part.write_text(json.dumps(data, indent=1, default=str) + "\n", encoding="utf-8")
+            os.replace(part, self.out)          # whoever ends the run, the file is never half written
+        finally:
+            if held:
+                self.lock.release()
+
+
+class Watchdog:
+    """Ends the run at HARD_LIMIT. A thread writes the answers so far and leaves; if Houdini is in a call that lets no
+    other thread run, Python's own C timer ends the process a little later, and the file from before that item stands."""
+
+    def __init__(self, report: Report, leave=os._exit):
+        self.report, self.leave, self.done = report, leave, threading.Event()
+
+    def __enter__(self):
+        try:
+            faulthandler.dump_traceback_later(HARD_LIMIT + LAST_RESORT, exit=True, file=sys.__stderr__)
+        except (AttributeError, OSError, RuntimeError, ValueError):     # no real stderr to write to
+            print("The last resort timer could not be set. The watchdog thread still ends the run.", flush=True)
+        threading.Thread(target=self._watch, daemon=True).start()
+        return self
+
+    def __exit__(self, *_error):
+        self.done.set()
+        faulthandler.cancel_dump_traceback_later()
+
+    def _watch(self):
+        if self.done.wait(HARD_LIMIT):
+            return
+        try:
+            self.report.write(f"stopped at the limit of {HARD_LIMIT:g} seconds", wait=5.0)
+            print(f"Stopped after {HARD_LIMIT:g} seconds. The answers so far are in {self.report.out}", flush=True)
+            for process in list(RUNNING):
+                process.kill()
+            if FOLDER[0]:
+                shutil.rmtree(FOLDER[0], ignore_errors=True)
+        finally:
+            self.leave(3)
+
+
+def run_program(command, timeout):
+    """subprocess.run, with the program on a list so that the watchdog can end it too."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    RUNNING.append(process)
+    try:
+        out, err = process.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(command, process.returncode, out, err)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
+        RUNNING.remove(process)
+
+
+class Place:
+    """One temporary folder for everything this run saves, Houdini's own backup copies included."""
+
+    def __init__(self, hou):
+        self.hou = hou
+
+    def __enter__(self):
+        FOLDER[0], self.temp = tempfile.mkdtemp(prefix="dive_probe_"), tempfile.tempdir
+        tempfile.tempdir = FOLDER[0]
+        backups = os.path.join(FOLDER[0], "backup")
+        os.makedirs(backups)
+        self.before = self.hou.getenv("HOUDINI_BACKUP_DIR")
+        self.hou.putenv("HOUDINI_BACKUP_DIR", backups.replace(os.sep, "/"))
+        return self
+
+    def __exit__(self, *_error):
+        if self.before is None:
+            self.hou.unsetenv("HOUDINI_BACKUP_DIR")
+        else:
+            self.hou.putenv("HOUDINI_BACKUP_DIR", self.before)
+        tempfile.tempdir = self.temp
+        shutil.rmtree(FOLDER[0], ignore_errors=True)
 
 
 def cooked(node):
@@ -524,10 +646,10 @@ with open(sys.argv[4], "w") as f:
        "a copy made with saveAsBackup keeps the scene's name, opens in a second hython with the "
        "same $HIP and cooks the same bytes")
 def second_hython(hou, kit):
-    if hou.isUIAvailable() or not hou.hipFile.isNewFile():
+    if refusal(hou):
         return "not run: this needs a fresh, unsaved hython, so that nothing of yours is saved", None
     job, _, _, _, _ = dive_learn()
-    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    folder = FOLDER[0] or tempfile.mkdtemp(prefix="dive_probe_")    # Houdini's backup folder is in there
     try:
         net = kit.geo()
         noisy = kit.node(net, "attribwrangle", kit.node(net, "grid", rows=50, cols=50),
@@ -549,8 +671,7 @@ def second_hython(hou, kit):
         kit.unsaved = {"before": before, "after": hou.hipFile.hasUnsavedChanges()}
         script, out = os.path.join(folder, "child.py"), os.path.join(folder, "child.json")
         Path(script).write_text(CHILD, encoding="utf-8")
-        run = subprocess.run([job.hython_path(hou), script, str(ROOT / "python"), copy,
-                              move.path(), out], capture_output=True, text=True, timeout=90)
+        run = run_program([job.hython_path(hou), script, str(ROOT / "python"), copy, move.path(), out], timeout=90)
         seen["second hython exit code"] = run.returncode
         if not os.path.exists(out):
             seen["second hython said"] = (run.stderr or run.stdout)[-600:]
@@ -565,7 +686,8 @@ def second_hython(hou, kit):
                                      "same float32 bytes"))
         return seen, None if good else False
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        if folder != FOLDER[0]:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 # == why a change doesn't show (dive/why) ==========================================================
@@ -1714,50 +1836,41 @@ def assumption_lines(path=ASSUMPTIONS):
     return out
 
 
-def measure(hou, out: Path, build: str):
-    started = time.monotonic()
-    report = {"build": build, "seconds": 0.0, "items": []}
-    lines = assumption_lines()
+def measure(hou, out: Path, build: str, leave=os._exit):
+    report = Report(out, build)
+    with Place(hou), Watchdog(report, leave):
+        _measure(hou, report)
+    return report.data
 
-    def write():
-        report["seconds"] = round(time.monotonic() - started, 2)
-        items = report["items"]
-        report["summary"] = {
-            "match": sum(i["matches"] is True for i in items),
-            "differ": [n for i in items if i["matches"] is False for n in i["ids"]],
-            "not measured": [n for i in items if i["matches"] is None for n in i["ids"]]}
-        out.write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
 
-    kit = Kit(hou)
+def _measure(hou, report: Report):
+    items, lines, kit = report.data["items"], assumption_lines(), Kit(hou)
     for ids, expected, function in CHECKS:
         item = {"ids": ids, "assumption": [lines.get(i, "") for i in ids],
-                "expected": expected, "seen": None, "matches": None}
-        report["items"].append(item)
-        if time.monotonic() - started > TIME_LIMIT:
+                "expected": expected, "seen": "started and not finished", "matches": None}
+        items.append(item)
+        if report.seconds > TIME_LIMIT:
             item["seen"] = "skipped: out of time"
         else:
+            report.write()      # so that an end in the middle of this one leaves its name in the file
             begun = time.monotonic()
             try:
                 seen, matches = function(hou, kit)
-                item["seen"] = seen
-                item["matches"] = None if matches is None else bool(matches)
+                item.update(seen=seen, matches=None if matches is None else bool(matches))
             except Exception as error:  # noqa: BLE001 -- one item must not stop the rest
-                item["seen"] = f"error: {type(error).__name__}: {error}"
-                item["traceback"] = traceback.format_exc(limit=4)
+                item.update(seen=f"error: {type(error).__name__}: {error}", traceback=traceback.format_exc(limit=4))
             finally:
                 kit.clean()
             item["seconds"] = round(time.monotonic() - begun, 2)
         print(f"{' '.join(ids):32} {item['matches']}", flush=True)
-        write()             # after every item, so a crash or a hang still leaves the answers so far
+        report.write()
 
     answered = {i for ids, _, _ in CHECKS for i in ids}
     for key, text in lines.items():
         if key not in answered:
-            report["items"].append({"ids": [key], "assumption": [text], "expected": None,
-                                    "seen": "no check for this line in the probe",
-                                    "matches": None})
-    write()
-    return report
+            items.append({"ids": [key], "assumption": [text], "expected": None,
+                          "seen": "no check for this line in the probe", "matches": None})
+    report.write("finished")
 
 
 def main(argv=None) -> int:
@@ -1769,6 +1882,10 @@ def main(argv=None) -> int:
     build = hou.applicationVersionString()
     if build != BUILD and not args.any_build:
         print(f"This is Houdini {build}. The probe is for {BUILD}; add --any-build to run anyway.")
+        return 2
+    why_not = refusal(hou)
+    if why_not:
+        print(why_not)
         return 2
     report = measure(hou, args.out, build)
     print(json.dumps(report["summary"]))

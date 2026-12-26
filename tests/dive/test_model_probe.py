@@ -20,6 +20,8 @@ _spec.loader.exec_module(probe)
 def test_every_line_has_a_check_and_the_run_ends_clean(scene, tmp_path, monkeypatch):
     Studio(scene, tmp_path, monkeypatch)
     before = scene.obj.children()
+    assert probe.base.refusal(scene.hou) and probe.main(["--out", str(tmp_path / "no.json")]) == 2     # somebody's scene
+    monkeypatch.setattr(probe.base, "refusal", lambda hou: "")      # the studio stands in for the nodes it makes
     out = tmp_path / "probe.json"
     assert probe.main(["--out", str(out)]) == 0
     items = json.loads(out.read_text())["items"]

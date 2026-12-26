@@ -13,6 +13,13 @@ probe = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(probe)
 
 
+@pytest.fixture(autouse=True)
+def new_file(monkeypatch):
+    """The probe runs in a scene that has no file."""
+    from stand_in.scene import _HipFile
+    monkeypatch.setattr(_HipFile, "isNewFile", lambda self: True)
+
+
 def run(tmp_path, *extra):
     out = tmp_path / "probe.json"
     code = probe.main(["--out", str(out), *extra])
@@ -60,6 +67,76 @@ def test_it_refuses_another_build(scene, tmp_path, monkeypatch):
     monkeypatch.setitem(scene.hou.__dict__, "applicationVersionString", lambda: "21.0.1")
     assert run(tmp_path) == (2, None)
     assert run(tmp_path, "--any-build")[0] == 0
+
+
+@pytest.mark.parametrize("why", ["has a window", "file is open", "already holds 1 nodes"])
+def test_it_refuses_a_houdini_somebody_works_in(scene, tmp_path, monkeypatch, capsys, why):
+    from stand_in.scene import _HipFile
+    if "window" in why:
+        monkeypatch.setitem(scene.hou.__dict__, "isUIAvailable", lambda: True)
+    elif "open" in why:
+        monkeypatch.setattr(_HipFile, "isNewFile", lambda self: False)
+    else:
+        scene.geo()
+    before = scene.fingerprint()
+    assert run(tmp_path, "--any-build") == (2, None)
+    assert why in capsys.readouterr().out and scene.fingerprint() == before
+
+
+def test_all_it_saves_goes_into_one_folder_that_is_gone_afterwards(scene, tmp_path, monkeypatch):
+    seen = {}
+
+    def look(hou, kit):
+        seen.update(folder=probe.FOLDER[0], backups=hou.getenv("HOUDINI_BACKUP_DIR"), temp=probe.tempfile.mkdtemp())
+        return "looked", probe.os.path.isdir(seen["backups"])
+    scene.hou.putenv("HOUDINI_BACKUP_DIR", "/shows/backup")
+    monkeypatch.setattr(probe, "CHECKS", [(["A01"], "a", look)])
+    _, report = run(tmp_path)
+    assert report["items"][0]["matches"] is True and report["ended"] == "finished"
+    assert seen["backups"].startswith(seen["folder"]) and seen["temp"].startswith(seen["folder"])
+    assert not Path(seen["folder"]).exists() and scene.hou.getenv("HOUDINI_BACKUP_DIR") == "/shows/backup"
+    assert not probe.tempfile.gettempdir().startswith(seen["folder"])
+
+
+HANGS = """import ctypes, importlib.util, sys, time
+sys.path.insert(0, sys.argv[1])
+from stand_in import Scene, World
+from stand_in.scene import _HipFile
+import stand_in, types
+scene = Scene(World())
+sys.modules["hou"] = scene.hou
+_HipFile.isNewFile = lambda self: True
+spec = importlib.util.spec_from_file_location("probe", sys.argv[2])
+probe = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(probe)
+probe.HARD_LIMIT, probe.LAST_RESORT = 1.0, 1.0
+def hang(hou, kit):
+    print("in", probe.FOLDER[0], flush=True)
+    if sys.argv[4] == "holds":          # a call into C that lets no other thread run
+        ctypes.PyDLL(None).sleep(60)
+    probe.run_program([sys.executable, "-c", "import time; time.sleep(60)"], timeout=60)
+probe.CHECKS = [(["A01"], "a", lambda hou, kit: ("seen", True)), (["A02"], "b", hang)]
+probe.main(["--out", sys.argv[3]])
+"""
+
+
+@pytest.mark.parametrize("how", ["waits", "holds"])
+def test_it_can_not_hang(tmp_path, how):
+    """A process of its own: the watchdog ends the whole of it."""
+    import subprocess
+    import sys
+    out, begun = tmp_path / "probe.json", probe.time.monotonic()
+    done = subprocess.run([sys.executable, "-c", HANGS, str(Path(__file__).parent), str(PATH), str(out), how],
+                          capture_output=True, text=True, timeout=50)
+    assert done.returncode != 0 and probe.time.monotonic() - begun < 30, done.stderr
+    report = json.loads(out.read_text())
+    assert [i["matches"] for i in report["items"]] == [True, None]
+    assert report["items"][1]["seen"] == "started and not finished"
+    if how == "waits":
+        assert done.returncode == 3 and report["ended"] == "stopped at the limit of 1 seconds"
+        assert not Path(done.stdout.split("in ")[1].split()[0]).exists()
+    else:
+        assert report["ended"] == "still running"
 
 
 def test_it_says_so_when_it_runs_out_of_time(scene, tmp_path, monkeypatch):
