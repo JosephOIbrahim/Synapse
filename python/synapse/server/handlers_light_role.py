@@ -10,7 +10,7 @@ SYNAPSE lights the subject by role in the LOP network:
   * a RENDER tail (Karma settings, OUTPUT) closes the chain.
 
 Each role gets its own network box, top to bottom in the order a lighter
-thinks in, and the artist's rule is written on a sticky note in the
+thinks in, and a sticky note says so in the
 FILL + LINKS box. The layout follows the house lighting standard: one
 cascaded chain, one box per role,
 names that carry role and purpose, light prims under Scopes at
@@ -58,6 +58,8 @@ from .handler_helpers import undo_receipt
 
 UNDO_LABEL = "SYNAPSE: light by role"
 STICKY_NAME = "SYNAPSE_light_rule"
+STICKY_TEXT = ("Lit by role: set lights skip the subject, hero lights light only the subject.\n"
+               "The reason is in SYNAPSE's decisions, not in this file.")
 LINKS_NODE = "light_links"
 
 # (node name, prim path) per role. Names carry role and purpose.
@@ -349,7 +351,8 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
                 raise SynapseUserError("The light links did not read back: " + "; ".join(problems[:4]))
 
             sticky = parent.createStickyNote(STICKY_NAME)
-            sticky.setText(settings["rule"])
+            # Not the artist's sentence: it can name a client, and a note is saved in the scene.
+            sticky.setText(STICKY_TEXT)
             sticky.setSize(native.Vector2(5.0, 1.4))
             lx, ly = links_node.position()
             # Beside the links node; under its box's row when that runs sideways.
@@ -402,7 +405,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
                       "No other drawable prim is on the stage, so nothing was "
                       "there to test the set side against.")),
         },
-        "sticky": settings["rule"],
+        "sticky": STICKY_TEXT,
         "display": f"{parent.path()}/OUTPUT",
         "nodes_created": len(created),
         **undo_receipt(UNDO_LABEL, rolls_back_on_failure=True),
@@ -429,6 +432,7 @@ class LightRoleHandlerMixin:
                 "decision": decision_text(name),
                 "reasoning": settings["rule"],
                 "scope": "scene",
+                "find_targets": False,
             })
             result["decision"] = {"recorded": bool(stored.get("recorded")),
                                   "id": stored.get("id")}

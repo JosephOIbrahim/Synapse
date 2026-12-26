@@ -1332,7 +1332,7 @@ TOOL_DEFS: list[tuple] = [
     # -- Lights by role (one build from one line) --
     # The artist names the subject and states the rule. The host builds the
     # lights, writes the links (read back by computed membership), boxes the
-    # roles, puts the rule on a sticky and stores it as the reason. The schema
+    # roles, says so on a sticky and stores the rule as the reason. The schema
     # carries no code, no node names and no positions. readOnlyHint=False,
     # destructiveHint=False (one undo step), idempotentHint=True (a second call
     # finds its boxes and changes nothing).
@@ -1341,7 +1341,7 @@ TOOL_DEFS: list[tuple] = [
      "Light a subject by role in one step. Builds set lights that skip the subject, hero "
      "lights that light only the subject, a fill dome, the light links (checked on the "
      "cooked stage) and a Karma render tail, boxes them SCENE / SET LIGHTS / HERO LIGHTS / "
-     "FILL + LINKS / RENDER, writes the rule on a sticky note and stores it as the reason "
+     "FILL + LINKS / RENDER, puts a sticky note there and stores the rule as the reason "
      "for later recall. One undo step. Use it when the artist asks to light something by "
      "role or says which lights skip or light only a subject.",
      {"type": "object", "properties": {
