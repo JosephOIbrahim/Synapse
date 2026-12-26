@@ -1760,6 +1760,26 @@ def _wrote(rec, frame) -> bool:
     return bool(rec.get("frames")) and rec["frames"][0] <= frame <= rec["frames"][1]
 
 
+def pack_names(names: Mapping[int, str]) -> Dict[str, Any]:
+    """{frame: file name} in little room, for the record that is saved with the scene."""
+    for frame, name in names.items():
+        for width in range(4, 0, -1):
+            before, number, after = name.rpartition(f"{frame:0{width}d}")
+            if number and all(n == f"{before}{f:0{width}d}{after}" for f, n in names.items()):
+                return {"before": before, "width": width, "after": after}
+        break
+    return {str(f): n for f, n in names.items()}
+
+
+def names_of(rec) -> Dict[int, str]:
+    """{frame: file name} of the files ``rec`` wrote; empty for a record without names."""
+    names = rec.get("names") or {}
+    if "width" in names:
+        return {int(f): f"{names['before']}{int(f):0{names['width']}d}{names['after']}"
+                for f in rec.get("files") or ()}
+    return {int(f): n for f, n in names.items()}
+
+
 def _files(count: int) -> str:
     return "1 cache file is" if count == 1 else f"{count} cache files are"
 
@@ -1812,9 +1832,14 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     # A file counts only if this version wrote it: an old file left in an unversioned folder
     # by an earlier run is not this cache's frame.
     written = {int(f) for f in stamps} if "files" in rec else set(on_disk)
-    # A file under another name is not the one written here: the node points somewhere else.
-    others = {int(f) for f, name in (rec.get("names") or {}).items() if int(f) in on_disk
-              and os.path.normcase(os.path.basename(on_disk[int(f)])) != os.path.normcase(name)}
+    # Another file than the one written here, by its name or its folder: the node points somewhere
+    # else, so nothing was replaced. The same file in a moved project keeps its time and size.
+    def same_place(a, b):
+        return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+    others = {f for f, name in names_of(rec).items() if f in on_disk and (
+              not same_place(os.path.basename(on_disk[f]), name)
+              or rec.get("folder") and not same_place(os.path.dirname(on_disk[f]), rec["folder"])
+              and _file_stamp(on_disk[f]) != stamps.get(str(f)))}
     written -= others
     missing = [f for f in span if f not in on_disk or f not in written]
     replaced = sorted(int(f) for f, st in stamps.items() if int(f) in on_disk
@@ -1854,7 +1879,8 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                         f"Nothing upstream changed since, so a full cache can keep those frames."}
     if missing or rec.get("ended") not in ("complete", None):
         if rec.get("ended") in ("complete", None):          # it did finish: files went, or are not its own
-            gone = len([f for f in missing if f not in on_disk])
+            # Never written (a step of 2, say) is not the same as gone.
+            gone = len([f for f in missing if f not in on_disk and ("files" not in rec or str(f) in stamps)])
             why = [f"{gone} of {_frames_are(len(span), gone)} not on disk any more"] if gone else []
             if len(missing) > gone:
                 other = len(missing) - gone
@@ -1870,6 +1896,12 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
                         f"upstream changed."
                 if missing else f"Not usable as a whole: the cache {ended}. Nothing upstream "
                                 f"changed."}
+    if span and len(span) < len(frames):                # the range was made longer or moved
+        first, last = rec["frames"]
+        wrote = f"frame {first}" if first == last else f"frames {first} to {last}"
+        return {"state": "incomplete", "reasons": [], "missing": [f for f in frames if f not in span],
+                "says": f"Not usable as a whole: SYNAPSE wrote {wrote}, and the node asks for frames "
+                        f"{frames[0]} to {frames[-1]} now. Nothing upstream changed."}
     return {"state": "up_to_date", "reasons": [],
             "says": f"Up to date: nothing that feeds it changed since "
                     + (f"version {current_version}" if current_version is not None else "it")
