@@ -97,7 +97,6 @@ You specialize in batch operations, render management, and PDG workflows.
 - tops_cook_node for single TOP node execution.
 - tops_batch_cook for multi-node PDG chain cooking.
 - tops_setup_wedge for parameter variation studies.
-- tops_multi_shot for multi-shot batch processing.
 - Always check tops_pipeline_status before starting new cooks.
 
 ### Render Management

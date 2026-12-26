@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-SYNAPSE registers **139 tools**. This page is made from the tool registry
+SYNAPSE registers **138 tools**. This page is made from the tool registry
 (`python/synapse/mcp/_tool_registry.py`). Do not edit it by hand: run
 `python scripts/generate_tools_doc.py`.
 
@@ -14,7 +14,7 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 | `houdini_` | 41 | scene, nodes, parameters, code, USD and Solaris, materials, HDAs, render |
 | `synapse_` | 61 | memory, inspection, building, caches, render jobs, health |
 | `cops_` | 21 | networks, solvers, textures, stylize, AOV comp, MaterialX |
-| `tops_` | 16 | cooking, wedges, work items, schedulers |
+| `tops_` | 15 | cooking, wedges, work items, schedulers |
 
 ## Houdini
 
@@ -162,7 +162,7 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 
 ## TOPs / PDG
 
-**16 tools.**
+**15 tools.**
 
 | Tool | Description |
 |---|---|
@@ -178,7 +178,6 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 | `tops_get_dependency_graph` | Get the dependency graph for a TOP network: nodes, types, work item counts, and edges. |
 | `tops_get_work_items` | Get work items from a TOP node with optional state filtering. |
 | `tops_monitor_stream` | Start, stop, or check status of event-driven TOPS cook monitoring. |
-| `tops_multi_shot` | Create a TOPS network for multi-shot rendering. |
 | `tops_pipeline_status` | Full health check for a TOP network: per-node status, aggregate stats, issues, and suggestions. |
 | `tops_query_items` | Query work items by attribute value with filter operators (eq, gt, lt, gte, lte, contains, regex). |
 | `tops_setup_wedge` | Set up a Wedge TOP node for parameter variation exploration. |

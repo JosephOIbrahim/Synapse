@@ -238,7 +238,7 @@ def test_history_tools_stay_registered_but_are_review_gated(monkeypatch):
     from synapse.mcp._tool_registry import TOOL_DEFS, TOOL_DISPATCH
     from shared.constants import OPERATION_GATES
 
-    assert len(TOOL_DEFS) == 139, "R-012 must not change the registered tool count (141, +1 synapse_sim_cache, -3 withheld in 5.111)"
+    assert len(TOOL_DEFS) == 138, "R-012 must not change the registered tool count (141, +1 synapse_sim_cache, -4 withheld in 5.111)"
     assert "houdini_undo" in TOOL_DISPATCH and "houdini_redo" in TOOL_DISPATCH
     assert OPERATION_GATES["history_undo"] == "review"
     assert OPERATION_GATES["history_redo"] == "review"

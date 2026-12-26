@@ -12,7 +12,6 @@ GROUP_KNOWLEDGE = (
     "then cook (tops_cook_node). Use tops_pipeline_status for health checks, "
     "tops_diagnose for failure analysis. "
     "SELF-HEALING: tops_cook_and_validate auto-retries on failure with dirty+recook. "
-    "RENDERING: tops_multi_shot handles multi-camera/multi-shot renders. "
     "MONITORING: tops_monitor_stream provides push-based event callbacks."
 )
 
@@ -34,7 +33,6 @@ TOOL_NAMES = [
     "tops_diagnose",
     "tops_pipeline_status",
     "tops_monitor_stream",
-    "tops_multi_shot",
 ]
 
 # Dispatch entries for this group
@@ -55,5 +53,4 @@ DISPATCH_KEYS = {
     "tops_diagnose":              ("tops_diagnose",            "identity"),
     "tops_pipeline_status":       ("tops_pipeline_status",     "identity"),
     "tops_monitor_stream":        ("tops_monitor_stream",      "identity"),
-    "tops_multi_shot":            ("tops_multi_shot",          "identity"),
 }

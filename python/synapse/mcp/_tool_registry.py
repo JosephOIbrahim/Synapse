@@ -670,29 +670,6 @@ TOOL_DEFS: list[tuple] = [
      }, "required": ["node"]},
      False, False, False),
 
-    ("tops_multi_shot", "tops_multi_shot", _identity,
-     "Create a TOPS network for multi-shot rendering. Accepts a list of shot definitions "
-     "(name, frame range, camera, overrides), creates per-shot work items in a genericgenerator, "
-     "feeds into ropfetch for rendering, partitions results by shot name. "
-     "Returns a job_id for monitoring.",
-     {"type": "object", "properties": {
-         "shots": {"type": "array", "items": {"type": "object", "properties": {
-             "name": {"type": "string", "description": "Shot name (e.g. sq010_sh010)"},
-             "frame_start": {"type": "integer", "description": "First frame (default: 1001)"},
-             "frame_end": {"type": "integer", "description": "Last frame (default: 1048)"},
-             "camera": {"type": "string", "description": "Camera USD prim path"},
-             "overrides": {"type": "object", "description": "Shot-specific parameter overrides"},
-         }, "required": ["name"]}, "description": "List of shot definitions"},
-         "topnet_path": {"type": "string", "description": "Existing TOP network to reuse"},
-         "renderer": {"type": "string", "description": "Renderer (default: karma_xpu)"},
-         "output_dir": {"type": "string", "description": "Base output directory (default: $HIP/render)"},
-         "camera_pattern": {"type": "string", "description": "Camera path template (default: /cameras/{shot}_cam)"},
-         "rop_node": {"type": "string", "description": "ROP node path (auto-discovers if omitted)"},
-         "blocking": {"type": "boolean", "description": "Wait for cook to complete (default: false)"},
-         "encode_movie": {"type": "boolean", "description": "Add ffmpeg encode per shot (default: false)"},
-     }, "required": ["shots"]},
-     False, True, False),
-
     # -- USD Scene Assembly --
     ("houdini_reference_usd", "reference_usd", _identity,
      "Import a USD file into the stage via reference, payload, or sublayer. "
@@ -2028,7 +2005,7 @@ TOOL_DEFS: list[tuple] = [
 # can advertise or invoke them. A later mile promotes an entry by MOVING the
 # tuple into TOOL_DEFS -- not by copying it, and not by relaxing the gate.
 #
-# Held back in 5.111: TOP pause, resume and frame sequence. What Houdini showed is in
+# Held back in 5.111: TOP pause, resume, frame sequence and multi-shot. What Houdini showed is in
 # core/withheld_tools.py, which also holds the line an artist or a client gets when one is
 # asked for anyway.
 
@@ -2066,6 +2043,29 @@ PENDING_TOOL_DEFS: list[tuple] = [
                         "description": "Override resolution [width, height]"},
          "blocking": {"type": "boolean", "description": "Wait for cook to complete (default: false)"},
      }, "required": ["start_frame", "end_frame"]},
+     False, True, False),
+
+    ("tops_multi_shot", "tops_multi_shot", _identity,
+     "Create a TOPS network for multi-shot rendering. Accepts a list of shot definitions "
+     "(name, frame range, camera, overrides), creates per-shot work items in a genericgenerator, "
+     "feeds into ropfetch for rendering, partitions results by shot name. "
+     "Returns a job_id for monitoring.",
+     {"type": "object", "properties": {
+         "shots": {"type": "array", "items": {"type": "object", "properties": {
+             "name": {"type": "string", "description": "Shot name (e.g. sq010_sh010)"},
+             "frame_start": {"type": "integer", "description": "First frame (default: 1001)"},
+             "frame_end": {"type": "integer", "description": "Last frame (default: 1048)"},
+             "camera": {"type": "string", "description": "Camera USD prim path"},
+             "overrides": {"type": "object", "description": "Shot-specific parameter overrides"},
+         }, "required": ["name"]}, "description": "List of shot definitions"},
+         "topnet_path": {"type": "string", "description": "Existing TOP network to reuse"},
+         "renderer": {"type": "string", "description": "Renderer (default: karma_xpu)"},
+         "output_dir": {"type": "string", "description": "Base output directory (default: $HIP/render)"},
+         "camera_pattern": {"type": "string", "description": "Camera path template (default: /cameras/{shot}_cam)"},
+         "rop_node": {"type": "string", "description": "ROP node path (auto-discovers if omitted)"},
+         "blocking": {"type": "boolean", "description": "Wait for cook to complete (default: false)"},
+         "encode_movie": {"type": "boolean", "description": "Add ffmpeg encode per shot (default: false)"},
+     }, "required": ["shots"]},
      False, True, False),
 ]
 

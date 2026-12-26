@@ -1359,7 +1359,6 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         # TOPS / PDG (Phase 5: Streaming & Render Integration)
         reg.register("tops_monitor_stream", self._handle_tops_monitor_stream)
-        reg.register("tops_multi_shot", self._handle_tops_multi_shot)
 
         # Not offered in this version: every route (chat, batches, /mcp, the WebSocket) gets a
         # plain answer, and the handler behind it is never reached.

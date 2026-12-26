@@ -350,7 +350,6 @@ DROPPED_RECIPES: dict[str, str] = {
     "render_validate_frame": _NO_RUN,
     "safe_render": _NO_RUN,
     "render_progressively": _NO_RUN,
-    "multi_shot_render": _NO_RUN,
     "tops_parameter_sweep": _NO_RUN,
     "tops_quick_cook": _NO_RUN,
     "copernicus_bake_textures": _NO_COP_COOK,

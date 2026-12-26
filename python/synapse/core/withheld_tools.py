@@ -2,7 +2,7 @@
 
 Measured in Houdini 22.0.508: a pause cancels the work items that are cooking, a paused cook
 can't be resumed (PDG's graph context has no call for it), and the frame sequence tool makes a
-network without starting its cook. The three stay defined (PENDING_TOOL_DEFS) but are in no tool
+network without starting its cook. The multi-shot tool counts its work the same way. The four stay defined (PENDING_TOOL_DEFS) but are in no tool
 list, and every command route answers with the line below. Imports no Houdini.
 """
 from .errors import SynapseUserError
@@ -18,6 +18,9 @@ WITHHELD = {
     "tops_render_sequence": (
         "This version of SYNAPSE can't set up a frame range in TOPs with this tool. Nothing was "
         "changed. Use the panel's Render window, which takes a frame range."),
+    "tops_multi_shot": (
+        "This version of SYNAPSE can't render several shots through TOPs from one request. Nothing was "
+        "changed. Render each shot from the panel's Render window."),
 }
 
 

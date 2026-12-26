@@ -531,7 +531,6 @@ PANEL_BLOCKED_TOOLS = {
     "synapse_render_progressively": _RENDER,  # renders passes
     "synapse_autonomous_render": _RENDER,  # renders through TOPs
     "houdini_shot_render_ready": _RENDER,  # ends in safe_render
-    "tops_multi_shot": _RENDER,           # builds and renders shots in TOPs
     "synapse_farm_prepare": _FARM,        # writes a saved-scene package
     "synapse_farm_submit": _FARM,         # renders on the farm
     "synapse_write_report": _FILES,       # writes a file to the reports dir
