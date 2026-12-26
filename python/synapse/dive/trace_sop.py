@@ -350,6 +350,10 @@ class SopTrace:
         turned = self._turned(node, want, here, above)
         if turned is not None:
             return turned
+        if carry:
+            over = self._vanished_twin(node, want, here, above)
+            if over is not None:
+                return over
         if main_same and here.totals == main[1].totals:
             self._note_rewrite(node, want, here)
             return Move(to=((main[0].node, main[0].output, want),))
@@ -476,24 +480,36 @@ class SopTrace:
 
     def _vanished_twin(self, node, want, here, above) -> Optional[Move]:
         """An attribute that went away at this node and held these very values: a rename by a node
-        whose settings aren't known here, as a script."""
-        if len(above) != 1 or want.group or want.cls not in ("point", "prim", "vertex", "detail"):
+        whose settings aren't known here, as a script. It may land on a name that was already
+        there, so this is asked before the two are compared."""
+        if want.group or walk.type_name(node) == "attribdelete":    # that one only takes away
             return None
-        feed, out = above[0]
-        listing = {"detail": "globalAttribs"}.get(want.cls, want.cls + "Attribs")
-        names = [a.name() for a in walk.ask(out.geo, listing, ()) or ()]
-        left = {a.name() for a in walk.ask(here.geo, listing, ()) or ()}
-        for name in sorted(set(names) - left)[:8]:
-            source = Want(name, want.cls)
-            before = self.reader.out(feed.node, feed.output, source)
-            if not (before.read and before.carries and tv.same(here.values, before.values)):
-                continue
-            if tv.constant(here.values):
-                return self._stop(node, f"{source} goes away here and held the same value. Whether it "
-                                        f"was renamed or {want} was made fresh can't be told", CANNOT_TELL)
-            return Move(REBUILT, f"{source} goes away here and {want} has the very same values: "
-                                 "it was renamed.", before=tv.show(before.values, source),
-                        to=((feed.node, feed.output, source),))
+        tried = 0
+        for feed, out in above:
+            for cls, listing in _LISTINGS.items():
+                left = {a.name() for a in walk.ask(here.geo, listing, ()) or ()}
+                names = {a.name() for a in walk.ask(out.geo, listing, ()) or ()} - left
+                for name in sorted(names - {want.name} if cls == want.cls else names):
+                    tried += 1
+                    if tried > 8:
+                        return None
+                    source = Want(name, cls)
+                    before = self.reader.out(feed.node, feed.output, source)
+                    if not (before.read and before.carries and before.values.text == here.values.text):
+                        continue
+                    if cls != want.cls or not tv.same(here.values, before.values):
+                        if (cls != want.cls or len(here.values) != len(before.values)) \
+                                and self._drawn_from(here, before):
+                            return self._stop(node, f"{source} goes away here and held these values too. "
+                                                    f"Whether it became {want} can't be told", CANNOT_TELL)
+                        continue
+                    if tv.constant(here.values):
+                        return self._stop(node, f"{source} goes away here and held the same value. "
+                                                f"Whether it was renamed or {want} got it here can't be "
+                                                "told", CANNOT_TELL)
+                    return Move(REBUILT, f"{source} goes away here and {want} has the very same values: "
+                                         "it was renamed.", before=tv.show(before.values, source),
+                                to=((feed.node, feed.output, source),))
         return None
 
     # -- comparing -----------------------------------------------------------------------------------
@@ -622,6 +638,8 @@ def _count(node, name: str) -> int:
     return min(int(value), 200) if isinstance(value, (int, float)) else 0
 
 
+_LISTINGS = {"point": "pointAttribs", "prim": "primAttribs", "vertex": "vertexAttribs",
+             "detail": "globalAttribs"}
 _CLASS = {"detail": "detail", "primitive": "prim", "prims": "prim", "prim": "prim", "point": "point",
           "points": "point", "vertex": "vertex", "vertices": "vertex", "edges": "edge",
           "0": "detail", "1": "prim", "2": "point", "3": "vertex"}

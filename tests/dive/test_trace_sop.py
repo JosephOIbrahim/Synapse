@@ -145,12 +145,28 @@ def test_through_an_object_merge_into_another_object(worlds, g):
     assert maker(a) == "/obj/src/tint" and a.steps[0].via == facts.MERGE_LINK
 
 
+def promoted(source, target, name="Cd"):
+    """An Attribute Promote's cook, taking the first value of each element."""
+    def run(geo, _cook):
+        values = geo.get(source, name)
+        if target == "prim":
+            values = np.array([values[geo.prim_points(i)[0]] for i in range(geo.nprims)])
+        else:
+            first = [next(i for i in range(geo.nprims) if p in geo.prim_points(i)) for p in range(geo.npoints)]
+            values = values[first]
+        geo.set(target, name, values, "float")
+        geo.remove(source, name)
+    return run
+
+
 def test_promoted_and_back(worlds, g):
     s = worlds
     grid = s.node(g, "grid", "grid1", rows=4, cols=4)
     painted = s.wrangle(g, "paint", grid, run=paint("Cd"))
     prim = s.node(g, "attribpromote", "to_prim", painted, inname="Cd", inclass="point", outclass="primitive")
     point = s.node(g, "attribpromote", "to_point", prim, inname="Cd", inclass="primitive", outclass="point")
+    s.set_python(prim, promoted("point", "prim"))
+    s.set_python(point, promoted("prim", "point"))
     a = ask(s, out(s, point), "Cd")
     assert told(a) == [("paint", "created"), ("to_prim", "rebuilt"), ("to_point", "rebuilt")]
     assert "promoted" in a.steps[1].proof
