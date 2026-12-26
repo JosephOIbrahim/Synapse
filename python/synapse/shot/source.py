@@ -6,8 +6,9 @@ A render node has no stage of its own (measured, 22.0.508): what renders is the 
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
-from typing import Any, List, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 from ..dive import walk
 
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 FED, ITSELF, NAMED = "fed", "itself", "named"
 RENDERS = {("Lop", "usdrender_rop"): FED, ("Lop", "karma"): ITSELF, ("Driver", "usdrender"): NAMED}
 STOPPED = "it was stopped"
+PIECE = .25                             # seconds of loading payloads between two looks at whether Esc was pressed
 
 
 @dataclass(frozen=True)
@@ -48,9 +50,10 @@ def find(hou: Any, node: str = "") -> Source:
     return Source(path, fed.path(), frame, (), waits, "", output, **said)
 
 
-def stage(hou: Any, found: Source) -> Tuple[Any, str]:
+def stage(hou: Any, found: Source, stopped: Optional[Callable[[], bool]] = None) -> Tuple[Any, str]:
     """``(a stage of our own with every payload loaded, "")`` or ``(None, why)``. Houdini's own stage, and what the
-    viewport leaves out, stay as they are. It is good until another node is asked for its stage."""
+    viewport leaves out, stay as they are. It is good until another node is asked for its stage.
+    With ``stopped``, payloads come in a few at a time, and a yes from it gives ``(None, STOPPED)``."""
     from pxr import Usd
 
     node = walk.ask(hou, "node", None, found.source) if found.source else None
@@ -73,11 +76,40 @@ def stage(hou: Any, found: Source) -> Tuple[Any, str]:
     if not theirs:
         return None, "%s gives no stage, and Houdini names no error on it." % found.source
     ours = Usd.Stage.Open(theirs.GetRootLayer(), theirs.GetSessionLayer(), theirs.GetPathResolverContext(),
-                          Usd.Stage.LoadAll)
+                          Usd.Stage.LoadAll if stopped is None else Usd.Stage.LoadNone)
     muted = list(theirs.GetMutedLayers())
     if muted:
         ours.MuteAndUnmuteLayers(muted, [])
+    if stopped is not None and not _load(ours, stopped):
+        return None, STOPPED
     return ours, ""
+
+
+def _load(ours, stopped) -> bool:
+    """Every payload, in pieces, with those that turn up inside the ones loaded. False when it was stopped."""
+    from pxr import Usd
+
+    asked, size = set(), 32
+    while True:
+        if stopped():
+            return False
+        waiting = [path for path in ours.FindLoadable() if path not in asked]
+        if not waiting:
+            break
+        start = 0
+        while start < len(waiting):
+            if start and stopped():
+                return False
+            some = waiting[start:start + size]
+            start += len(some)
+            asked.update(some)
+            began = time.perf_counter()
+            ours.LoadAndUnload(some, [], Usd.LoadWithoutDescendants)
+            # Every piece costs a recompose: large ones while they are quick, small ones when files are slow.
+            took = time.perf_counter() - began
+            size = size * 2 if took < PIECE else max(1, size // 2) if took > 4 * PIECE else size
+    ours.SetLoadRules(Usd.StageLoadRules.LoadAll())      # the same rules LoadAll opens with
+    return True
 
 
 # -- which render node ------------------------------------------------------------------

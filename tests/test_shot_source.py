@@ -163,3 +163,62 @@ def test_a_cook_the_artist_stopped_is_called_that(scene, monkeypatch):
         raise stop("Operation interrupted")
     monkeypatch.setattr(type(feed), "stage", interrupted)
     assert source.stage(scene.hou, source.find(scene.hou)) == (None, source.STOPPED)
+
+
+def payloads(folder, number):
+    """A stage of ``number`` assets, each with a payload that brings in another."""
+    def saved(name, build):
+        stage = Usd.Stage.CreateNew(str(folder / name))
+        build(stage)
+        stage.GetRootLayer().Save()
+        return stage.GetRootLayer().identifier
+
+    def shape(stage):
+        UsdGeom.Cube.Define(stage, "/x/shape")
+        stage.SetDefaultPrim(stage.GetPrimAtPath("/x"))
+    leaf = saved("leaf.usda", shape)
+
+    def middle(stage):
+        stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, "/m").GetPrim())
+        stage.DefinePrim("/m/inner").GetPayloads().AddPayload(leaf)
+        stage.DefinePrim("/m/lost").GetPayloads().AddPayload("./gone.usda")
+    mid = saved("mid.usda", middle)
+
+    def top(stage):
+        for i in range(number):
+            prim = stage.DefinePrim("/set/a%d" % i)
+            prim.GetPayloads().AddPayload(mid)
+            prim.SetInstanceable(i % 2 == 0)
+    return saved("top.usda", top)
+
+
+def everything(stage):
+    walk = Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies(Usd.PrimAllPrimsPredicate))
+    return ([(str(p.GetPath()), p.IsLoaded(), p.GetTypeName()) for p in walk], stage.GetLoadRules(),
+            len(stage.GetCompositionErrors()))
+
+
+def test_payloads_in_pieces_end_as_all_at_once(tmp_path):
+    root = payloads(tmp_path, 90)
+    pieces = Usd.Stage.Open(root, Usd.Stage.LoadNone)
+    looks = []
+    assert source._load(pieces, lambda: looks.append(1))
+    assert everything(pieces) == everything(Usd.Stage.Open(root, Usd.Stage.LoadAll))
+    assert len(looks) > 2
+
+
+def test_stopped_while_the_payloads_load(scene, tmp_path):
+    root = payloads(tmp_path, 90)
+    feed, _ = shot(scene)
+    asset = scene.node("/stage", "pythonscript", "asset", "/stage/render_cam")
+    scene.set_python(asset, lambda author, cook: [
+        author.define("/asset%d" % i, "Xform").GetPayloads().AddPayload(root, "/set/a1") for i in range(40)])
+    with scene.building():
+        feed.setInput(0, asset)
+    scene.cook_all()
+    found = find(scene)
+    looks = []
+    assert source.stage(scene.hou, found, stopped=lambda: looks.append(1) or len(looks) > 1) == (None, source.STOPPED)
+    assert len(looks) == 2
+    ours, why = source.stage(scene.hou, found, stopped=lambda: False)
+    assert not why and ours.GetPrimAtPath("/asset39/inner/shape")
