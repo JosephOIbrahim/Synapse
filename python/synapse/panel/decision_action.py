@@ -14,7 +14,7 @@ import re
 
 from synapse.panel import prompt_drive
 from synapse.prompts import decisions as D
-from synapse.prompts import reply
+from synapse.prompts import reader, reply
 from synapse.prompts.conversation import Question
 from synapse.prompts.world import World
 
@@ -77,13 +77,18 @@ def take(panel, line: str):
             return None
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if said.kind == D.SAVE and not said.sure:
-        if asked:
+        if asked or (said.guess and _a_request(panel, line)):
             return None
         prompt_drive._heard(panel, line)
         return prompt_drive._show(panel, Question("decision_save", {"line": line}, line=line))
     goes_on = said.kind == D.BOTH or asked
     done = save(panel, line, heard=False, work=goes_on)
     return GO_ON if goes_on else done
+
+
+def _a_request(panel, line: str) -> bool:
+    """The prompt reader knows this line as something to do: "lamps on the table, x25"."""
+    return reader.might(line) and reader.read(line, prompt_drive._world(panel, line)).action is not None
 
 
 def _answers_a_question(panel, line: str) -> bool:

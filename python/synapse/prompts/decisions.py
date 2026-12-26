@@ -9,6 +9,7 @@ SYNAPSE ask. A question never states a decision, and neither does an order on it
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ _HOLDS = 3
 class Said:
     kind: str = ""
     sure: bool = True
+    guess: bool = False         # none of the clear marks is there; the words are like those of a decision
 
 
 NONE = Said()
@@ -380,6 +382,50 @@ def without_work(line: str) -> str:
 def read(line: str, *, taken_back: bool = True) -> Said:
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw."""
+    said = by_marks(line, taken_back=taken_back)
+    if said.kind not in ("", SAVE) or not said.sure or not is_statement(line):
+        return said
+    from .decision_words import BIAS, WEIGHTS
+    likely = settles(line, WEIGHTS, BIAS)
+    if said.kind:
+        return said if likely >= DOUBT_BELOW or _SAYS_SO.search(fold(line)) else Said(SAVE, sure=False)
+    return Said(SAVE, sure=False, guess=True) if likely > ASK_ABOVE else said
+
+
+# -- plain statements: "hero res is 4k, proxies 1k" ----------------------------------------
+
+#: Measured on lines held back from the weighing (scripts/train_decision_words.py --check).
+ASK_ABOVE, DOUBT_BELOW = 0.6, 0.3
+_SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|always|never|signed)\b" % _POLITE)
+
+
+def is_statement(line: str) -> bool:
+    """It says something, and doesn't ask, order, wonder, list or take back."""
+    low = fold(line)
+    return bool(low) and len(low) <= _LONGEST and not low.startswith("/") and "\n\n" not in line and len(_HAS_SUBJECT.findall(low)) > 0 and not (
+        ("?" in low and not _TAG.search(low)) or _ASKS.match(low) or _ORDER.match(low) or _OPEN.search(low) or _OURS.search(low)
+        or _WHOLE_BACK.match(low) or _takes_back(low) or _lists(low) or _asks_for_all(low) or _wants_work(low))
+
+
+def word_marks(line: str) -> set:
+    """Its words, pairs of words and word endings. Numbers, paths and names count as such only."""
+    low = re.sub(r"[/$][\w./<>$#-]{3,}", " PATH ", fold(line))
+    low = re.sub(r"\b[a-z]*_\w+|\b(?=\w*\d)(?=\w*[a-z])\w{4,}", " NAME ", low)
+    low = re.sub(r"-?(?:\d+(?:[.]\d+)?|[.]\d+)", " 0 ", low)
+    words = re.findall(r"[a-zA-Z]+|0|[,;:.!?=]", low)
+    ends = ["^", *words, "$"]
+    return {"w " + w for w in words} | {"b %s %s" % pair for pair in zip(ends, ends[1:])} | {
+        "s " + w[-3:] for w in words if len(w) > 4} | {"n%d" % min(len(words) // 4, 6)}
+
+
+def settles(line: str, weights: dict, bias: float) -> float:
+    """0 to 1: how much a statement's words are like those that settle something."""
+    known = [weights[m] for m in word_marks(line) if m in weights]
+    return 1 / (1 + math.exp(-(sum(known) / len(known) ** .5 + bias))) if known else 0.0
+
+
+def by_marks(line: str, *, taken_back: bool = True) -> Said:
+    """:func:`read` by the ways people say that a thing is settled, alone."""
     low = fold(line)
     if not low or len(low) > _LONGEST or low.startswith("/") or "\n\n" in (line or "") or _OURS.search(low):
         return NONE

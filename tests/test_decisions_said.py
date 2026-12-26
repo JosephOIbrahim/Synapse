@@ -286,6 +286,24 @@ def test_an_unsure_line_is_asked_about_and_no_sends_it_on(studio):
     assert len(standing(studio)) == 1 and studio.said[-2:] == ["Not saved.", NO_MODEL]
 
 
+@pytest.mark.parametrize("line", ["hero res is 4k, proxies 1k", "up axis is y. layout already converted the set"])
+def test_a_plain_statement_is_asked_about(studio, line):
+    assert D.read(line) == D.Said(D.SAVE, sure=False, guess=True)
+    studio._send(line)
+    assert "could be a decision" in studio.said[-1] and standing(studio) == []
+
+
+@pytest.mark.parametrize("line", ["the render is at 60 percent", "peak memory was 61 gb on that last frame", "never mind",
+                                  "viewport is crawling since I added the scatter", "the client call got pushed to 4pm"])
+def test_a_report_is_never_saved(line):
+    assert D.read(line).kind == "" or not D.read(line).sure
+
+
+def test_a_build_in_few_words_is_not_asked_about(studio):
+    studio._send("three point lights on the chair, with a dome")
+    assert standing(studio) == [] and "could be a decision" not in " ".join(studio.said)
+
+
 def test_with_work_in_the_line_it_is_saved_and_the_model_gets_the_rest(at_work):
     line = "drop the samples to 128, that's our ceiling from now on"
     at_work._send(line)
