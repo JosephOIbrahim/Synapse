@@ -77,7 +77,7 @@ def _values(geo: Any, cls: str, attrib: Any, meter: walk.Meter) -> Any:
     return None
 
 
-def _wiring_same(a: Any, b: Any, meter: walk.Meter) -> Optional[bool]:
+def wiring_same(a: Any, b: Any, meter: walk.Meter) -> Optional[bool]:
     """Whether the polygons use the same points, read vertex by vertex. Data ids aren't trusted."""
     count = _count(a, "vertex")
     listed = [ask(g, "prims") for g in (a, b)]
@@ -155,7 +155,7 @@ def compare(before: Any, after: Any, meter: walk.Meter) -> Difference:
     if not changed and not unsure and not (_only_polygons(before) and _only_polygons(after)):
         unsure = "what is inside packed pieces, curves or volumes"
     if not changed and not unsure:
-        wiring = _wiring_same(before, after, meter)
+        wiring = wiring_same(before, after, meter)
         if wiring is None:
             unsure = "how the polygons connect the points"
         elif not wiring:

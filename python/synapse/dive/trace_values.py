@@ -261,6 +261,11 @@ def same(a: Values, b: Values) -> bool:
     return bool(equal_rows(a.rows, b.rows).all())
 
 
+def same_kind(a: Values, b: Values) -> bool:
+    """Whether equal numbers are also stored alike: 3 and 3.0 are not."""
+    return a.text or a.rows.dtype.kind == b.rows.dtype.kind
+
+
 def constant(values: Values) -> bool:
     if values.text:
         return len(set(values.rows)) <= 1

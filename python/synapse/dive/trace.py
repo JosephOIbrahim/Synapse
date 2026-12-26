@@ -17,13 +17,15 @@ Nothing cooks unless ``budget.cook`` is True: a node that would have to cook giv
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any, List, Optional, Tuple
 
 from . import walk
 from .facts import (CANNOT_TELL, NEEDS_COOK, NOT_FOUND, PARTLY, PROVEN, UNKNOWN, Answer, Budget)
 
 _FRIENDLY = {"color": "Cd", "colour": "Cd", "normal": "N", "normals": "N", "uvs": "uv",
-             "position": "P", "positions": "P", "points": "P", "velocity": "v", "alpha": "Alpha"}
+             "position": "P", "positions": "P", "points": "P", "velocity": "v", "alpha": "Alpha", "material": "shop_materialpath"}
+_SHADED = ("Cd", "Alpha", "N", "uv", "v")        # where the viewport picks one kind of element over another
 _CLS = {"point": "point", "points": "point", "prim": "prim", "primitive": "prim", "prims": "prim",
         "vertex": "vertex", "detail": "detail", "global": "detail", "edge": "edge"}
 
@@ -32,7 +34,7 @@ def trace(node: Any, what: str, *, budget: Optional[Budget] = None, hou: Any = N
     hou = walk._hou(hou)
     meter = walk.Meter(budget)
     what = str(what).strip()
-    kind = walk.category(node)
+    kind, flags = walk.category(node), []
     if kind in ("Lop",) or _is_lop_network(node):
         from . import trace_lop  # noqa: PLC0415 -- needs pxr, which only Solaris questions do
         return trace_lop.trace(node, what, meter, hou)
@@ -41,11 +43,14 @@ def trace(node: Any, what: str, *, budget: Optional[Budget] = None, hou: Any = N
         if inner.node is None:
             return _answer(meter, hou, f"{what} on {node.path()}", node.path(), NOT_FOUND,
                            notes=[f"{node.path()} shows no geometry: {inner.why}."])
+        flags = [f"This is about {inner.node.path()}, which has the display flag. The render flag is on "
+                 f"{other.path()}." for other in inner.others]
         node = inner.node
     if walk.category(node) != "Sop":
         return _answer(meter, hou, f"{what} on {node.path()}", node.path(), UNKNOWN,
                        notes=["Only geometry and Solaris nodes can be traced."])
-    return _sop(node, what, meter, hou)
+    answer = _sop(node, what, meter, hou)
+    return replace(answer, notes=tuple(flags) + answer.notes) if flags else answer
 
 
 def _is_lop_network(node: Any) -> bool:
@@ -153,6 +158,8 @@ def _settle(reader, node, name: str, cls: str, group: bool):
             rest = [WORD[c] for c in has if c != pick]
             notes = [f"{text} is also there on {' and '.join(rest)}. This answer is about "
                      f"{WORD[pick]}."] if rest else []
+            if rest and text in _SHADED and not as_group:
+                notes.append(f"In the viewport the one on {WORD[next(iter(has))]} wins.")
             return Want(text, pick, as_group), notes
     return None, []
 
@@ -162,6 +169,23 @@ def _names(geo: Any) -> List[str]:
     for method in ("pointAttribs", "primAttribs", "vertexAttribs", "globalAttribs", "pointGroups", "primGroups"):
         found += [a.name() for a in walk.ask(geo, method, ()) or ()]
     return list(dict.fromkeys(found))
+
+
+def _object_look(node, name: str) -> List[str]:
+    """What the object itself puts on geometry that has no color or material of its own."""
+    home = walk.ask(node, "parent")
+    while home is not None and walk.category(home) != "Object":
+        home = walk.ask(home, "parent")
+    if home is None:
+        return []
+    name = _FRIENDLY.get(name.lower(), name)
+    if name == "Cd" and walk.ask(home.parm("use_dcolor"), "eval", 0):
+        return [f"{home.path()} shows a color of its own in the viewport. That one is on the object, not on the "
+                "geometry."]
+    path = str(walk.ask(home.parm("shop_materialpath"), "evalAsString", "") or "")
+    if name == "shop_materialpath" and path:
+        return [f"{home.path()} has the material {path}, set on the object at {home.path()}/shop_materialpath."]
+    return []
 
 
 def _lost(reader, node, name, cls, group, here, hou) -> List[str]:
@@ -174,6 +198,7 @@ def _lost(reader, node, name, cls, group, here, hou) -> List[str]:
     if close:
         notes.append(f"Names count capitals: did you mean {close[0]}?")
         return notes
+    notes += _object_look(node, name)
     if here.packed:
         notes.append("It holds packed geometry. What is inside the packed pieces was not read.")
     want, below = Want(name, cls or "point", group), node

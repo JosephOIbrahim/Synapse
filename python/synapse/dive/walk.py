@@ -426,6 +426,7 @@ _BEGINS = {"block_begin": "block_end", "compile_begin": "compile_end"}
 _SIM_TYPES = {
     "dopnet": "a simulation", "dopimport": "a simulation", "dopimportfield": "a simulation",
     "dopimportrecords": "a simulation", "dopio": "a simulation", "solver": "a solver",
+    "invoke": "a compiled block it calls by name",
 }
 
 

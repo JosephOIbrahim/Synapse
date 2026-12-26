@@ -284,7 +284,9 @@ def run(make_scene, world, seeds):
 
 def test_no_wrong_name_in_random_networks(make_scene):
     asked, proven = run(make_scene, World(), range(400))
-    assert proven >= 0.8 * asked, f"{proven} of {asked}"
+    # Lower than it could be on purpose: a node whose second input has the color too, and whose values are
+    # new, may have used that input. Such an answer is only partly shown.
+    assert proven >= 0.75 * asked, f"{proven} of {asked}"
 
 
 @pytest.mark.parametrize("world", [World(data_ids="fresh"), World(data_ids="stale"),
