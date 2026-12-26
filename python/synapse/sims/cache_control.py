@@ -94,6 +94,14 @@ def _mode(node) -> str:
         return "manual"
 
 
+def _scene_name(hou) -> str:
+    try:
+        return str(hou.text.expandString("$HIPNAME"))
+    except Exception:  # noqa: BLE001
+        _log.debug("cache_control: scene name unread", exc_info=True)
+        return ""
+
+
 def _facts(p: J.Plan) -> Dict[str, Any]:
     return {"node": p.node_path, "frames": len(p.frames), "first": p.frames[0],
             "last": p.frames[-1], "folder": p.shown_folder, "version": p.version,
@@ -304,6 +312,7 @@ def _begin(node, p: J.Plan, hou, kind: str = "cache", full_frames=None,
               "own": {}, "houdini": "", "cut_off": False, "unread": unread}
     frames = p.frames if kind == "precook" else (full_frames or p.frames)
     job.record = S.new_record(kind, p.node_path, p.version, p.folder, frames, fp, forecast_shown)
+    job.record["scene"] = _scene_name(hou)     # to know later whether the scene was renamed
     try:
         job.record["machine"] = S.machine(hou)
     except Exception:  # noqa: BLE001
@@ -709,13 +718,11 @@ def _why_moved(node, rec, found, version, hou) -> tuple:
             return ""
     then = rec.get("version")
     here = text("file") if text("filemethod") == "explicit" else text("cachedir")
-    raw = " ".join(text(n, "unexpandedString") for n in ("cachedir", "basename", "basedir", "file"))
-    try:
-        scene = str(hou.text.expandString("$HIPNAME"))
-    except Exception:  # noqa: BLE001
-        _log.debug("cache_control: scene name unread", exc_info=True)
-        scene = ""
-    if "HIPNAME" in raw and scene and not any(scene in p for p in (rec["folder"], *map(os.path.basename, found))):
+    # Only the parameters the path is built from: "file" holds $HIPNAME by default, used or not.
+    used = ("file",) if text("filemethod") == "explicit" else ("cachedir", "basename", "basedir")
+    raw = " ".join(text(n, "unexpandedString") for n in used)
+    scene, wrote_as = _scene_name(hou), rec.get("scene")
+    if "HIPNAME" in raw and scene and wrote_as and scene != wrote_as:
         return (f"Its path uses $HIPNAME, and the scene was saved under a new name, so it now points at {here}.",
                 "point the node there, or cache it again under the new name")
     if version is not None and then is not None and version != then \
