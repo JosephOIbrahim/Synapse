@@ -19,7 +19,7 @@ from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
 _VEX_CH = re.compile(r"\bch(?:s|f|i|v|p|u|4|3|2|ramp|dict|sop)?\w*\s*\(\s*([\"'])([^\"']*)\1")
 _VEX_CH_DYNAMIC = re.compile(r"\bch(?:s|f|i|v|p|u|2|3|4|ramp|dict)?\s*\(\s*(?![\"'\s)])")
-_VEX_OP = re.compile(r"[\"']op:([^\"'`$]+)[\"']")
+_VEX_OP = re.compile(r"[\"']op:([\w./\-]+)[\"']")
 _PY_NODE = re.compile(r"\.node\s*\(\s*([\"'])([^\"']*)\1\s*\)")
 _PY_HARMLESS = re.compile(r"\bhou\.(?:pwd\s*\(\s*\)|frame\s*\(\s*\)|time\s*\(\s*\)|fps\s*\(\s*\)|intFrame\s*\(\s*\)|"
                           r"Vector[234]|Matrix[34]|Quaternion|Color|attribType[.\w]*|attribData[.\w]*|primType[.\w]*)")
@@ -373,7 +373,8 @@ class Reader:
             named, dynamic = S._expression_links(rest, python)
             for ref in named:
                 node_at(ref)
-            if dynamic or (python and _PY_READS.search(_PY_HARMLESS.sub(" ", _PY_NODE.sub(" ", rest)))):
+            if (dynamic or (python and _PY_READS.search(_PY_HARMLESS.sub(" ", _PY_NODE.sub(" ", rest))))) \
+                    and not self._as_shipped(node, parm):
                 self._blind(node, f"its {parm.name()} reads something worked out when it runs")
 
         keys = ask(parm, "keyframes", ()) or ()
@@ -400,6 +401,13 @@ class Reader:
             if kind and any(c in text for c in "*?[@^"):
                 self._blind(node, f"its {parm.name()} names nodes by a pattern")
         return parms, nodes
+
+    @staticmethod
+    def _as_shipped(node: Any, parm: Any) -> bool:
+        """An expression Houdini itself puts there. It can't name anything of the artist's, except
+        through the node's other settings, and those are read too."""
+        ours = ask(ask(node, "type"), "definition") is not None and not shipped(node)
+        return bool(ask(parm, "isAtDefault", False)) and not ours
 
     def _imported(self, node: Any, parm: Any) -> bool:
         """Whether ``_names`` already made the hop this parameter stands for."""

@@ -137,19 +137,20 @@ def _object(seen, rop) -> Tuple[Check, str]:
 
 
 def _range(output, hou, rop) -> Tuple[Check, str]:
-    if not rop or output.parm("trange") is None or output.parm("f1") is None:
+    span = ask(output, "parmTuple", None, "f")
+    if not rop or output.parm("trange") is None or span is None:
         return ruled_out("frame_range", "The output isn't limited to a frame range."), OPEN
     mode = str(ask(output.parm("trange"), "evalAsString", ""))
-    first, last = ask(output.parm("f1"), "eval"), ask(output.parm("f2"), "eval")
+    first, last = (tuple(ask(span, "eval", ()) or ()) + (None, None))[:2]
     frame = ask(hou, "frame")
     if mode in ("off", "0"):
         return ruled_out("frame_range", f"{output.path()} renders the current frame."), OPEN
-    if None in (first, last, frame) or not mode:
+    if None in (first, last, frame) or mode not in ("normal", "on", "1", "2"):
         return not_checked("frame_range", f"The frame range of {output.path()} could not be read."), UNSURE
     if first <= frame <= last:
         return ruled_out("frame_range", f"{output.path()} covers frame {frame:g}."), OPEN
     return found("frame_range", f"{output.path()} renders frames {first:g} to {last:g}. You are on frame {frame:g}.",
-                 output.path(), f"{output.path()}/f1 and f2 leave this frame out.",
+                 output.path(), f"The start and end frame of {output.path()} leave this frame out.",
                  "Move to a frame in the range, or widen it."), BLOCKED
 
 

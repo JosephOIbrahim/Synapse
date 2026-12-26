@@ -154,7 +154,9 @@ def check_pattern(node: Any, meter: walk.Meter, reasons: Reasons) -> None:
         reasons.default("pattern", ruled_out("pattern", f"{path} doesn't pick primitives by a pattern."))
         return
     feeds = [f for f in walk.inputs(node) if f.index == 0 and f.node is not None]
-    stage = _stage(feeds[0].node) if feeds and walk.cooked(feeds[0].node) else None
+    # Below a Material Library, which is never "ready", the node's own result shows what came in.
+    ready = next((n for n in (feeds[0].node, node) if walk.cooked(n)), None) if feeds else None
+    stage = _stage(ready) if ready is not None else None
     if stage is None:
         reasons.add(not_checked("pattern", f"What comes into {path} is not up to date.", path))
         return
@@ -261,11 +263,16 @@ def written(node: Any, parm: Any, frame: Any, meter: walk.Meter) -> Tuple[List[W
         above = _stage(feeds[0].node)
         if above is not None:
             before = {p: read_prim(above, p, frame) for p in mine}
+    if feeds and not before and parm is None:
+        return [], f"what comes into {node.path()} is not up to date, so what it adds can't be told."
     out = []
     for path, state in mine.items():
         values = state.values
         if parm is not None:
             attr = attribute_of(parm, list(values))
+            same = attr and before.get(path, Prim()).values.get(attr, _NOTHING) == values[attr]
+            if same and _typed(node, attr, values[attr]) is None:
+                attr = ""                           # it was there before, and isn't this setting's value
             values = {attr: values[attr]} if attr else {}
         else:
             old = before.get(path, Prim()).values
@@ -385,9 +392,10 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
         return not_checked("opinion", f"{attr} on {w.prim} has no value at the output.", output.path())
     who, sure = stages.author(output.path(), w.prim, attr, lambda s: s.values.get(attr, _NOTHING) == seen)
     if seen == mine:
-        if who is not None and sure and who.path() != node.path() and _typed(who, attr, seen) is not None:
-            return ruled_out("opinion", f"{who.path()} also sets {attr} on {w.prim}, to the same {show(seen)}. "
-                             "It isn't what stops this value, but it will hide the next one.", who.path(),
+        later = _also_sets(w.prim, attr, seen, node, stages)
+        if later is not None:
+            return ruled_out("opinion", f"{later.path()} also sets {attr} on {w.prim}, to the same {show(seen)}. "
+                             "It isn't what stops this value, but it will hide the next one.", later.path(),
                              "The value was read at both nodes.")
         return None
     says = f"{node.path()} sets {attr} on {w.prim} to {show(mine)}, but {show(seen)} is what counts"
@@ -407,6 +415,17 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
                      f"Change it at {who.path()}, or swap which branch is stronger.")
     return not_checked("opinion", f"{says}. {who.path()} makes that value, and it may be worked out from yours.",
                        who.path())
+
+
+def _also_sets(prim: str, attr: str, value: Any, node, stages: Stages) -> Any:
+    """A node after this one that types the same value into the same attribute, or None."""
+    for path in sorted(stages.ways.down_from([node.path()], (OPEN, UNSURE)) - {node.path()}):
+        later = stages.nodes.get(path)
+        if later is not None and walk.category(later) == "Lop" and walk.cooked(later) \
+                and _typed(later, attr, value) is not None \
+                and prim in [str(p) for p in ask(later, "lastModifiedPrims", ()) or ()]:
+            return later
+    return None
 
 
 def _black(attr: str, value: Any) -> bool:
