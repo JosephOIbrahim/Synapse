@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from synapse.panel import named_node, prompt_world
+from synapse.panel import context_bar, named_node, prompt_world, system_prompt
 from synapse.prompts import dive
 from synapse.scene_recipes.names import NODE
 
@@ -227,3 +227,59 @@ def test_many_namesakes_stay_inside_the_reply_limit(scene, monkeypatch):
     found = _stray(scene, monkeypatch, net.path() + "/tint")
     assert " more" in named_node.refusal(found) and len(named_node.refusal(found)) <= 300
     assert "more than one node" in named_node.stopped(found) and named_node.way_on(found)
+
+
+# -- where the artist stands (panel/system_prompt.py, context_bar.py) -------------------------
+
+def _prompt(network):
+    return system_prompt.build_system_prompt({"network": network, "selection": []})
+
+
+def _scene_line(network):
+    return next((line for line in _prompt(network).splitlines() if line.startswith("- Here: ")), "")
+
+
+def test_the_line_says_the_kind_the_levels_and_the_lock(scene):
+    _sop_create(scene)
+    line = _scene_line("/stage/sopcreate1/sopnet/create")
+    assert line.startswith("- Here: SOPs. Above: sopcreate1 (") and "locked asset) > sopnet." in line
+    assert line.endswith("This network is editable inside sopcreate1.")
+    assert "- Network: /stage/sopcreate1/sopnet/create\n" in _prompt("/stage/sopcreate1/sopnet/create")
+
+
+def test_a_locked_part_and_the_asset_itself(scene):
+    _sop_create(scene)
+    assert _scene_line("/stage/sopcreate1").endswith("This network is a locked asset.")
+
+
+def test_a_top_network_stays_short_and_a_very_deep_one_is_capped(scene):
+    net = scene.geo()
+    assert _scene_line("/obj/geo1") == "- Here: SOPs."
+    for n in range(12):
+        net = scene.node(net, "subnet", "level%d" % n)
+    line = _scene_line(net.path())
+    assert "Above: ... > level7 > level8 > level9 > level10." in line and len(line) < 120
+
+
+@pytest.mark.parametrize("network, guidance", [
+    ("/stage", system_prompt._SOLARIS_CONTEXT_GUIDANCE),
+    ("/stage/sopcreate1/sopnet/create", system_prompt._OBJ_CONTEXT_GUIDANCE),
+    ("/stage/mats", None), ("/mat", None)])
+def test_guidance_follows_the_networks_real_kind(scene, network, guidance):
+    _sop_create(scene)
+    scene.node(scene.stage, "materiallibrary", "mats")
+    assert system_prompt._solaris_context_block({"network": network}) == guidance
+
+
+def test_a_network_that_is_not_there_adds_nothing(scene):
+    assert _scene_line("/obj/nope") == ""
+
+
+@pytest.mark.parametrize("network, kind", [
+    ("/stage/mats", "VOP"), ("/stage/sopcreate1/sopnet/create", "SOP"), ("/stage", "LOP")])
+def test_the_bar_names_the_real_kind(scene, monkeypatch, network, kind):
+    _sop_create(scene)
+    scene.node(scene.stage, "materiallibrary", "mats")
+    monkeypatch.setattr(context_bar, "hou", scene.hou, raising=False)
+    monkeypatch.setattr(context_bar, "_HOU_AVAILABLE", True)
+    assert context_bar._detect_network_type(network) == kind
