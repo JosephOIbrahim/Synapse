@@ -187,7 +187,8 @@ def _addresses_in_code():
         help_page = parts[:2] == ("docs", "help") and path.suffix == ".html"
         if parts[0] == "docs" and not help_page:
             continue
-        if not (help_page or path.suffix in _TEXT_CODE | {".py", ".pyw"}):
+        pins = parts[0] == "installer" and path.name.endswith(".lock.json")     # what a build fetches
+        if not (help_page or pins or path.suffix in _TEXT_CODE | {".py", ".pyw"}):
             continue
         for host in _hosts_in(_code_strings(path)):
             sites.setdefault(host, []).append(rel.as_posix())
@@ -204,7 +205,7 @@ def test_the_address_scan_sees_every_way_of_connecting():
 def test_every_outside_address_in_the_code_is_on_the_page():
     doc = _read("docs/studio/EGRESS.md").lower()
     sites = _addresses_in_code()
-    assert "api.anthropic.com" in sites and "api.atlas.worldlabs.ai" in sites   # the scan ran
+    assert "api.anthropic.com" in sites and "api.atlas.worldlabs.ai" in sites and "www.python.org" in sites   # the scan ran
     missing = {host: files for host, files in sites.items()
                if not re.search(r"(?<![\w.-])%s(?![\w-]|\.\w)" % re.escape(host), doc)}
     assert not missing, "outside addresses not listed in docs/studio/EGRESS.md: %r" % missing

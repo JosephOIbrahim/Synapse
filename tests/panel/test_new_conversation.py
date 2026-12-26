@@ -38,7 +38,8 @@ def _on_disk(folder):
     return [c for c in chats if c]
 
 
-@pytest.mark.parametrize("line", ["/new", "/new-conversation", "new conversation", "Start a new chat", "clear the chat"])
+@pytest.mark.parametrize("line", ["/new", "/new-conversation", "new conversation", "Start a new chat", "clear the chat", "/clear",
+                                  "start a brand new chat", "forget this conversation"])
 def test_restore_brings_back_every_message(chat, line):
     assert chat._send(line) is True
     assert chat._messages == []
@@ -134,7 +135,7 @@ class _Finished(Worker):
 
 
 @pytest.mark.parametrize("busy", [("_worker", Worker()), ("_worker", _Finished()),
-                                  ("_spatial_running", True), ("_recipe_running", True)])
+                                  ("_spatial_running", True), ("_recipe_running", True), ("_report_running", True)])
 def test_it_waits_for_what_is_running(chat, busy):
     setattr(chat, *busy)
     chat._new_conversation()
@@ -147,6 +148,15 @@ def test_a_question_of_the_chat_before_takes_no_yes_in_the_new_one(chat):
     chat._new_conversation()
     chat._send("yes")
     assert chat.local == []
+
+
+def test_a_held_exposure_request_of_the_chat_before_is_over(chat):
+    from synapse.panel import exposure_hold
+    chat._exposure_deferred = True
+    assert exposure_hold.refuse_request(chat, "try again")
+    chat._exposure_deferred = True
+    chat._new_conversation()
+    assert not exposure_hold.refuse_request(chat, "try again")
 
 
 def test_the_next_request_sends_none_of_the_earlier_messages(chat, monkeypatch):

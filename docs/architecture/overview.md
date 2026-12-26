@@ -116,20 +116,20 @@ Sources: [HTTP dispatch](../../python/synapse/mcp/tools.py), [HTTP server](../..
 ```mermaid
 flowchart TD
     accTitle: Stdio and WebSocket callers reach the handlers directly, without the execution bridge
-    accDescr: The configured stdio client starts mcp_server.py, which answers group-info and Scout tools locally and sends every Houdini tool over the WebSocket /synapse endpoint inside Houdini, which direct WebSocket clients also reach; the endpoint asks for a key only when one is set. When read-only mode is on, a tool command that is neither read-only nor a stop control is refused with a message naming the tool and the variable; protocol commands pass. Otherwise a farm control gets the bridge's auto-approving admission, then its handler. Every other command calls the handlers directly, with no role check on this endpoint. Handlers marshal their Houdini work to the main thread with run_on_main. A tracked change leaves an observe-only IntegrityBlock marked live, with consent, composition and undo recorded as not applicable, in the one process-wide bridge trail. Only when hwebserver cannot be imported does SYNAPSE start its Python WebSocket server instead; that server checks roles only when it is built with a studio deployment configuration and the client has a user session, then applies the same read-only fence before the same handlers.
+    accDescr: The configured stdio client starts mcp_server.py, which answers group-info and Scout tools locally and sends every Houdini tool over the WebSocket /synapse endpoint inside Houdini, which direct WebSocket clients also reach; the endpoint asks for a key only when one is set. When read-only mode is on, a tool command that is neither read-only nor a stop control is refused with a message naming the tool and the variable; protocol commands pass. Otherwise a farm control gets the bridge's auto-approving admission, then its handler. Every other command calls the handlers directly. Before all of that, a deploy mode other than local judges every client of this endpoint as a viewer and refuses what a viewer may not do. Handlers marshal their Houdini work to the main thread with run_on_main. A tracked change leaves an observe-only IntegrityBlock marked live, with consent, composition and undo recorded as not applicable, in the one process-wide bridge trail. Only when hwebserver cannot be imported does SYNAPSE start its Python WebSocket server instead; that server makes the same role check, then applies the same read-only fence before the same handlers.
     C["Configured stdio client<br/>.mcp.json"] --> A["Stdio MCP server<br/>mcp_server.py"]
     A -->|"group info, Scout"| L["Answered locally<br/>mcp_server.py"]
-    A -->|"Houdini tool"| W["WebSocket /synapse in Houdini<br/>key handshake only when a key is set<br/>server/hwebserver_adapter.py"]
+    A -->|"Houdini tool"| W["WebSocket /synapse in Houdini<br/>key handshake only when a key is set,<br/>role check only outside local mode<br/>server/hwebserver_adapter.py"]
     X["Direct WebSocket client<br/>server/hwebserver_adapter.py"] --> W
     W --> F{"Read-only mode on?<br/>mcp/read_only_mode.py"}
     F -->|"on, and the tool is<br/>not read-only or a stop"| N["Refused, naming the tool<br/>and the variable<br/>mcp/read_only_mode.py"]
     F -->|"off, or may run:<br/>a farm control"| FC["Auto-approved admission,<br/>then the handler<br/>panel/bridge_adapter.py"]
-    F -->|"off, or may run:<br/>any other command"| H["Handlers called directly<br/>no role check on this endpoint<br/>server/handlers.py"]
+    F -->|"off, or may run:<br/>any other command"| H["Handlers called directly<br/>server/handlers.py"]
     H -->|"Houdini work"| M["Marshalled to the main thread<br/>with run_on_main<br/>server/main_thread.py"]
     H -.->|"a tracked change"| IE["Observe-only IntegrityBlock<br/>path live; consent, composition<br/>and undo not applicable<br/>server/integrity_envelope.py"]
     IE -.-> T["One process-wide trail<br/>shared/bridge.py"]
     FB["hwebserver cannot be imported<br/>server/start_hwebserver.py"] -.->|"starts instead"| WS["Python WebSocket server<br/>server/websocket.py"]
-    WS -.->|"studio deployment config<br/>and a user session only"| R["Role check<br/>server/rbac.py"]
+    WS -.->|"outside local mode"| R["Role check<br/>server/rbac.py"]
     WS -.->|"then the same fence"| F
     classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
     classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
@@ -140,9 +140,9 @@ flowchart TD
 
 These handlers do not inherit the panel worker's restrictions or the worker tool ceiling. Bridge consent reaches only farm controls, and it always approves. Tracked mutations produce path-qualified, observe-only `IntegrityBlock` evidence; an unavailable check is not recorded as a passed check.
 
-**The in-Houdini `/synapse` endpoint runs no role check.** Role permissions live in `python/synapse/server/rbac.py`, and only one server applies them: the Python WebSocket server in `python/synapse/server/websocket.py`.
+**The in-Houdini `/synapse` endpoint checks a role only outside `local` mode.** While `SYNAPSE_DEPLOY_MODE` is `local` or unset, no role is checked. With any other value, every client of `/synapse` is judged as `viewer`. The rules live in `python/synapse/server/rbac.py`.
 
-SYNAPSE starts that server only when Houdini's `hwebserver` module cannot be imported, and it starts it without a deployment configuration. Without one, the server creates no user sessions. It checks no roles while `SYNAPSE_DEPLOY_MODE` is `local` or unset. With any other value, every client of it is judged as `viewer`.
+The Python WebSocket server in `python/synapse/server/websocket.py` makes the same check. SYNAPSE starts it only when Houdini's `hwebserver` module cannot be imported.
 
 **Undo grouping on this path is per handler.** Some handlers wrap their edits in one undo group, such as node creation in `python/synapse/server/handlers_node.py`; not every handler has been checked for it. Grouping is not rollback.
 
