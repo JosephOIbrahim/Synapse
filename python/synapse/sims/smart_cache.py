@@ -1812,9 +1812,13 @@ def state(node, hou, *, folder_files, current_version: Optional[int],
     # A file counts only if this version wrote it: an old file left in an unversioned folder
     # by an earlier run is not this cache's frame.
     written = {int(f) for f in stamps} if "files" in rec else set(on_disk)
+    # A file under another name is not the one written here: the node points somewhere else.
+    others = {int(f) for f, name in (rec.get("names") or {}).items() if int(f) in on_disk
+              and os.path.normcase(os.path.basename(on_disk[int(f)])) != os.path.normcase(name)}
+    written -= others
     missing = [f for f in span if f not in on_disk or f not in written]
-    replaced = sorted(int(f) for f, st in stamps.items()
-                      if int(f) in on_disk and _file_stamp(on_disk[int(f)]) != st)
+    replaced = sorted(int(f) for f, st in stamps.items() if int(f) in on_disk
+                      and int(f) not in others and _file_stamp(on_disk[int(f)]) != st)
     if replaced:
         diff = dict(diff, changed=True, valid_before=None,
                     reasons=[f"{len(replaced)} cache {'file was' if len(replaced) == 1 else 'files were'} "
