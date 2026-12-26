@@ -3,7 +3,7 @@ setting the change never meets, and must say so when Esc ended the cook."""
 import pytest
 from stand_in.parms import Keyframe, type_by_hand
 from synapse.dive import facts, trace, walk
-from why_help import ask_why, names
+from why_help import ask_why, names, said_as
 
 
 def box(scene):
@@ -36,6 +36,76 @@ def test_the_calls_that_could_compose_a_stage_are_asked_once_it_is_there(scene):
     scene.cook_all()
     with scene.read_only():
         assert walk.ask(settings, "warnings") == () and walk.ask(settings, "isTimeDependent", "no") is False
+
+
+ASKS_THE_STAGE = "len(hou.pwd().inputs()[0].stage().GetPrimAtPath('/').GetChildren())"
+
+
+@pytest.fixture
+def asking(scene):
+    """A light and render settings as they can come: with expressions that ask the stage. Nothing has cooked."""
+    from stand_in._strict import exprLanguage
+    box(scene)
+    last = stage(scene)
+    light = scene.hou.node("/stage/key")
+    with scene.building():
+        for node, name in ((light, "xn__inputsintensity_i0a"), (last, "resolutiony")):
+            node.parm(name).setExpression(ASKS_THE_STAGE, exprLanguage.Python)
+    out = scene.hou.node("/obj/geo1/OUT")
+    out._scene._pull(out)
+    return light
+
+
+@pytest.mark.parametrize("question", ["why", "reach", "trace"])
+@pytest.mark.parametrize("asked", ["/obj/geo1/box1", "/obj/geo1/box1/sizex", "/stage/key", "/stage/key/xn__inputsexposure_vya",
+                                   "/stage/key/xn__inputsintensity_i0a", "/stage/settings"])
+def test_an_expression_that_asks_the_stage_is_read_and_not_worked_out(scene, asking, question, asked):
+    from synapse.dive import reach, why
+    with scene.read_only():             # raises when a call could have composed the stage
+        {"why": why.why, "reach": reach.reach, "trace": trace.trace}[question](asked, hou=scene.hou)
+    assert not scene.violations and asking.cookCount() == 0
+
+
+def test_the_expression_is_told_all_the_same(scene, asking):
+    answer = ask_why(scene, "/stage/key/xn__inputsintensity_i0a")
+    assert "is driven by an expression" in said_as(answer, "driven", facts.FOUND)
+
+
+def test_a_menu_that_a_script_makes_is_read_as_typed(scene, asking):
+    control = next(p for p in asking.parms() if p.name().startswith("xn__inputsexposure_control"))
+    with scene.building():
+        control.set("none")
+    with scene.read_only():
+        assert walk.ask(control, "menuItems") is None and walk.menu(control) == () and walk.ask(control, "evalAsString") == "none"
+    assert "the menu beside it leaves the value alone" in said_as(ask_why(scene, "/stage/key/xn__inputsexposure_vya"), "disabled", facts.FOUND)
+
+
+def test_a_menu_only_its_script_can_tell_is_left_unread_and_said(scene, asking, monkeypatch):
+    monkeypatch.setattr(walk, "_typed_choice", lambda parm: None)
+    answer = ask_why(scene, "/stage/key/xn__inputsexposure_vya")
+    assert "is set to can't be told before /stage/key has cooked" in said_as(answer, "disabled", facts.NOT_CHECKED)
+
+
+def test_whether_a_node_changes_over_time_is_unknown_before_it_cooked(scene):
+    node = box(scene)
+    with scene.read_only():
+        assert walk.time_dependent(node) is None and walk.ask(node, "isTimeDependent") is None
+    scene.cook_all()
+    with scene.read_only():
+        assert walk.time_dependent(node) is False
+
+
+def test_keys_with_different_expressions_are_unread_and_not_none(scene, asking):
+    parm = asking.parm("xn__inputsexposure_vya")
+    with scene.building():
+        for frame, text in ((1, "ch('../a/b')"), (10, "ch('../c/d')")):
+            key = Keyframe()
+            key.setFrame(frame)
+            key.setExpression(text)
+            parm.setKeyframe(key)
+    with scene.read_only():
+        assert walk.ask(parm, "keyframes") is None and walk.holder(parm).driven == "an expression"
+        assert not walk.works_alone(parm)
 
 
 def test_the_stand_in_catches_such_a_call(scene):

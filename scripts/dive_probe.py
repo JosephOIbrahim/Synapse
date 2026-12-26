@@ -37,6 +37,7 @@ ASSUMPTIONS = ROOT / "tests/dive/ASSUMPTIONS.md"
 TIME_LIMIT = 170.0          # seconds; items not started by then are reported as skipped
 HARD_LIMIT = 300.0          # seconds; the run writes what it has and ends, whatever it is doing
 LAST_RESORT = 15.0          # seconds after that; ends a Houdini call that lets no other thread run
+ONLY: list = []              # begins of the ids to measure, [] for all
 RUNNING: list = []          # programs this run started and that are still going
 CHECKS: list = []           # (id, expected, function)
 FOLDER = [""]               # the run's own temporary folder, "" outside of a run
@@ -1790,17 +1791,74 @@ def states_asked(hou, kit):
     return seen, False if not quiet or (not marked and seen["marked as changed"][1]) else None if marked else True
 
 
-#: What walk.ask doesn't ask of a LOP that isn't cooked.
-ABOUT_A_STAGE = ("updateParmStates", "lastModifiedPrims", "isTimeDependent", "errors", "warnings", "needsToCook", "cookCount",
-                 "outputs", "parms", "isDisplayFlagSet")
+#: Calls asked, one by one, of LOPs that never cooked: of the node, and of each of its settings.
+ABOUT_A_STAGE = (("updateParmStates",), ("lastModifiedPrims",), ("isTimeDependent",), ("isTimeDependent", True), ("errors",),
+                 ("warnings",), ("needsToCook",), ("cookCount",), ("outputs",), ("parms",), ("isDisplayFlagSet",), ("isBypassed",),
+                 ("children",), ("isDelayedDefinition",), ("inputConnections",), ("dependents",), ("parmsReferencingThis",))
+ABOUT_A_SETTING = (("menuItems",), ("menuLabels",), ("isDisabled",), ("isAtDefault",), ("isAtDefault", True, True), ("rawValue",),
+                   ("keyframes",), ("expression",), ("expressionLanguage",), ("unexpandedString",), ("parmTemplate",), ("eval",),
+                   ("evalAsString",), ("isLocked",), ("overrideTrack",), ("isOverrideTrackActive",))
 
 
-@check("W33-stage-asked", "a whole \"why did nothing change\" on a box cooks nothing in a /stage that was never cooked")
+#: The file of Houdini's own Python module.
+HOUDINIS_MODULE = "hou" + ".py"
+
+
+def spelled(call):
+    return f"{call[0]}({', '.join(map(str, call[1:]))})"
+
+
+class CookedBy:
+    """While it is on, names each Houdini call after which one of ``nodes`` has cooked: the call, what it was asked of,
+    and the line of SYNAPSE that asked. Houdini's own Python module wraps every call, so a profiler sees them all."""
+
+    def __init__(self, nodes):
+        self.nodes, self.calls, self.found = nodes, 0, []
+        self.count = self.cooks()
+
+    def cooks(self):
+        return sum(n.cookCount() for n in self.nodes)
+
+    @staticmethod
+    def houdinis(filename):
+        return os.path.basename(filename) == HOUDINIS_MODULE or "stand_in" in filename
+
+    def seen(self, frame, event, _arg):
+        if event != "return" or not self.houdinis(frame.f_code.co_filename):
+            return
+        asker = frame.f_back
+        if asker is not None and self.houdinis(asker.f_code.co_filename):
+            return                      # a call inside of a call: the outer one is told
+        self.calls += 1
+        now = self.cooks()
+        if now == self.count:
+            return
+        self.count = now
+        thing, where = frame.f_locals.get("self"), []
+        while asker is not None and len(where) < 4:
+            where.append(f"{os.path.basename(asker.f_code.co_filename)}:{asker.f_lineno} {asker.f_code.co_name}")
+            asker = asker.f_back
+        try:
+            of = thing.path()
+        except Exception:  # noqa: BLE001 -- not everything has a path
+            of = type(thing).__name__
+        self.found.append({"call": frame.f_code.co_name, "of": of, "asked by": where})
+
+    def __enter__(self):
+        sys.setprofile(self.seen)
+        return self
+
+    def __exit__(self, *_error):
+        sys.setprofile(None)
+
+
+@check("W33-stage-asked", "no question about a box or a light cooks anything in a /stage that was never cooked")
 def stage_asked(hou, kit):
-    """Which question makes Houdini compose a stage it doesn't hold. Each one gets nodes that never cooked."""
-    from synapse.dive import walk, why  # noqa: PLC0415
+    """Which call makes Houdini compose a stage it doesn't hold. Each one gets nodes that never cooked."""
+    from synapse.dive import reach, trace, why  # noqa: PLC0415
 
     def fresh():
+        kit.clean()
         first = light(kit, 1.0)
         last = kit.lop("karmarendersettings", first)
         last.setDisplayFlag(True)
@@ -1809,44 +1867,49 @@ def stage_asked(hou, kit):
     def cooks(nodes):
         return sum(n.cookCount() for n in nodes)
 
-    seen, composing = {}, []
-    for method in ABOUT_A_STAGE:
-        nodes = fresh()
-        before = cooks(nodes)
-        try:
-            getattr(nodes[1], method)()
-        except Exception as error:  # noqa: BLE001
-            seen[method] = f"error: {error}"[:120]
-        if cooks(nodes) != before:
-            composing.append(method + "()")
-    for method in ("menuItems", "menuLabels", "isDisabled", "isAtDefault", "rawValue"):
-        nodes = fresh()
-        before = cooks(nodes)
-        for parm in nodes[1].parms():
+    seen, composing, errors = {}, {}, {}
+    for which in (0, 1):
+        for call in ABOUT_A_STAGE:
+            nodes = fresh()
+            before = cooks(nodes)
             try:
-                getattr(parm, method)()
-            except Exception:  # noqa: BLE001 -- not a menu
-                pass
-        if cooks(nodes) != before:
-            composing.append(f"parm.{method}()")
+                getattr(nodes[which], call[0])(*call[1:])
+            except Exception as error:  # noqa: BLE001
+                errors[spelled(call)] = str(error)[:120]
+            if cooks(nodes) != before:
+                composing.setdefault(nodes[which].type().name(), []).append(spelled(call))
+        for call in ABOUT_A_SETTING:
+            nodes = fresh()
+            before = cooks(nodes)
+            for parm in nodes[which].parms():
+                try:
+                    getattr(parm, call[0])(*call[1:])
+                except Exception:  # noqa: BLE001 -- not a menu, no expression
+                    pass
+                if cooks(nodes) != before:      # the first one is enough: from here on the node is cooked
+                    composing.setdefault(nodes[which].type().name(), []).append(
+                        f"parm.{spelled(call)} of {parm.name()}, which holds {str(parm.rawValue())[:80]!r}")
+                    break
     seen["cook an uncooked stage"] = composing
-    nodes, box = fresh(), cooked(kit.node(kit.geo(), "box"))
-    asked, plain, before = [], walk.ask, cooks(nodes)
-
-    def watched(thing, method, default=None, *args):
-        was = cooks(nodes)
-        answer = plain(thing, method, default, *args)
-        if cooks(nodes) != was:
-            asked.append(method)
-        return answer
-    walk.ask = watched
-    try:
-        why.why(box.path(), hou=hou)
-        why.why(box.parm("sizex").path(), hou=hou)
-    finally:
-        walk.ask = plain
-    seen["cooks in /stage by the question"], seen["what it asked then"] = cooks(nodes) - before, asked
-    return seen, cooks(nodes) == before
+    if errors:
+        seen["refused"] = errors
+    quiet = True
+    for label, asked in (("a box", "box"), ("its size", "sizex"), ("a light", "light"), ("its exposure", "exposure")):
+        for question, answer in (("why", why.why), ("reach", reach.reach), ("trace", trace.trace)):
+            nodes, box = fresh(), cooked(kit.node(kit.geo(), "box"))
+            thing = {"box": box, "sizex": box.parm("sizex"), "light": nodes[0],
+                     "exposure": nodes[0].parm("xn__inputsexposure_vya")}[asked]
+            was, said = cooks(nodes), ""
+            with CookedBy(nodes) as watch:
+                try:
+                    answer(thing.path(), hou=hou)
+                except Exception as error:  # noqa: BLE001
+                    said = f"{type(error).__name__}: {error}"[:120]
+            made = cooks(nodes) - was
+            quiet = quiet and not made and not said
+            seen[f"{question}, about {label}"] = {"cooks": made, "calls watched": watch.calls, **({"by": watch.found[:6]} if made else {}),
+                                                  **({"error": said} if said else {})}
+    return seen, quiet
 
 
 @check("W30-asked-again", "on a node that is up to date, an expression that asks another node cooks nothing")
@@ -2012,7 +2075,11 @@ def measure(hou, out: Path, build: str, leave=os._exit):
 
 def _measure(hou, report: Report):
     items, lines, kit = report.data["items"], assumption_lines(), Kit(hou)
+    wanted = tuple(ONLY) or ("",)
+    lines = {key: text for key, text in lines.items() if key.startswith(wanted)}
     for ids, expected, function in CHECKS:
+        if not any(i.startswith(wanted) for i in ids):
+            continue
         item = {"ids": ids, "assumption": [lines.get(i, "") for i in ids],
                 "expected": expected, "seen": "started and not finished", "matches": None}
         items.append(item)
@@ -2045,7 +2112,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", required=True, type=Path, help="the JSON file to write")
     parser.add_argument("--any-build", action="store_true", help=f"run on a build other than {BUILD}")
+    parser.add_argument("--only", default="", help="measure only the lines that begin so, as W33 or W33,W30")
     args = parser.parse_args(argv)
+    ONLY[:] = [part.strip() for part in args.only.split(",") if part.strip()]
     import hou  # noqa: PLC0415 -- only inside hython
     build = hou.applicationVersionString()
     if build != BUILD and not args.any_build:

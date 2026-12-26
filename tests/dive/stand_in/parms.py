@@ -171,6 +171,9 @@ class ParmTemplate(S.Strict):
     def type(self):
         return _KINDS.get(self._spec["type"], S.parmTemplateType.Data)
 
+    def _made_by_a_script(self):
+        return "_control_" in self._name
+
     def numComponents(self):
         return self._spec.get("num_components", 1)
 
@@ -187,6 +190,38 @@ class FloatParmTemplate(ParmTemplate):
 
     def maxValue(self):
         return float(self._spec.get("max", 10.0))
+
+
+class _Menu:
+    """What the templates that can have a menu share."""
+
+    def itemGeneratorScript(self):
+        """The catalog does not say which menus a script makes. In Solaris those beside a value are."""
+        return "import loputils" if self._made_by_a_script() else ""
+
+    def menuItems(self):
+        return () if self._made_by_a_script() else tuple(self._spec.get("menu_tokens", ()))
+
+    def menuLabels(self):
+        return () if self._made_by_a_script() else tuple(self._spec.get("menu_labels", ()))
+
+
+@S.hou_class("hou.IntParmTemplate")
+class IntParmTemplate(ParmTemplate, _Menu):
+    pass
+
+
+@S.hou_class("hou.StringParmTemplate")
+class StringParmTemplate(ParmTemplate, _Menu):
+    pass
+
+
+@S.hou_class("hou.MenuParmTemplate")
+class MenuParmTemplate(ParmTemplate, _Menu):
+    pass
+
+
+_TEMPLATES = {"Float": FloatParmTemplate, "Int": IntParmTemplate, "String": StringParmTemplate, "Menu": MenuParmTemplate}
 
 
 @S.hou_class("hou.Parm")
@@ -221,7 +256,7 @@ class Parm(S.Strict):
         return self._state.spec.get("label", "")
 
     def parmTemplate(self):
-        kind = FloatParmTemplate if self._state.spec["type"] == "Float" else ParmTemplate
+        kind = _TEMPLATES.get(self._state.spec["type"], ParmTemplate)
         return kind(self._state.spec, self._state.template)
 
     def componentIndex(self):
@@ -244,6 +279,8 @@ class Parm(S.Strict):
         return self._evaluate(float(frame), set())
 
     def evalAsString(self):
+        if self.parmTemplate()._made_by_a_script():       # whether this runs the menu's script isn't measured
+            self._node._scene._asks_the_stage(self._node, "evalAsString() on a menu made by a script")
         state, value = self._state, self.eval()
         if state.spec.get("menu_tokens") and state.spec["type"] == "Menu":     # an Int with a menu gives its number
             tokens = state.spec.get("menu_tokens", [])
@@ -283,9 +320,9 @@ class Parm(S.Strict):
         state = self._state
         if state.expression is not None:
             return state.expression
-        for key in state.keys:
-            if key.isExpressionSet():
-                return key.expression()
+        texts = {key.expression() if key.isExpressionSet() else None for key in state.keys}
+        if len(texts) == 1 and None not in texts:           # refused when several keys hold different ones
+            return texts.pop()
         raise S.OperationFailed(f"{self.path()} has no expression")
 
     def expressionLanguage(self):
@@ -294,6 +331,11 @@ class Parm(S.Strict):
 
     def keyframes(self):
         state = self._state
+        for text, language in [(state.expression, state.language)] + [(k._expression, k._language) for k in state.keys]:
+            if text is not None:            # it works the expressions out (docs/SCENE_RECIPES.md)
+                self._node._scene._working_out(self, text)
+                if language == S.exprLanguage.Python and "stage" in text.lower():
+                    self._node._scene._asks_the_stage(self._node, "keyframes()")
         if state.expression is not None and not state.keys:
             key = Keyframe()
             key.setExpression(state.expression, state.language)
@@ -342,7 +384,7 @@ class Parm(S.Strict):
     def isLocked(self):
         return self._state.locked
 
-    def isAtDefault(self):
+    def isAtDefault(self, compare_temporary_defaults=True, compare_expressions=False):
         state = self._state
         return state.expression is None and not state.keys and state.value == state.default
 

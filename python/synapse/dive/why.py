@@ -506,7 +506,7 @@ class _Question:
         """For a whole node: its settings on which a typed value doesn't stay. Which one was changed isn't known."""
         held = []
         for parm in self.meter.each(ask(self.node, "parms", ()) or ()):
-            if (ask(parm, "keyframes", ()) or ()) and not ask(parm, "isAtDefault", False):
+            if (ask(parm, "keyframes", ()) or ()) and not walk.untouched(parm):
                 check = self._driven(parm)
                 if check is not None and (check.state == FOUND or isinstance(check, Lead)):
                     held.append((parm, check))

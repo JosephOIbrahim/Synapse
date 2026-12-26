@@ -306,6 +306,11 @@ class Scene:
         if self._guard is False:
             self.violations.append(f"{what} on {node.path()}, which is not cooked, could compose the stage")
 
+    def _would_cook(self, node, what):
+        """A call that brings a node of any kind up to date first (SideFX's page on hou.OpNode)."""
+        if self._guard is False and not self._building and not self._cooking and self._needs_cook(node):
+            self.violations.append(f"{what} on {node.path()}, which is not cooked, cooks it")
+
     def _undo(self, what):
         if self._undo_enabled:
             self._undo_log.append(what)

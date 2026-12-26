@@ -39,7 +39,7 @@ def test_it_only_names_real_houdini_calls():
     assert not {n for n in names if f"hou.{n}" not in SYMBOLS}
 
 
-@pytest.mark.parametrize("name, shape", [("PLAIN", ("N", 3)), ("FOUR", (4, 3)), ("ROW", (1, 24)), ("ROWS", ("N", 24)), ("PICTURE", (1, 3, 16, 16)), ("NEWEST", ("N", 3)), ("TOO_NEW", ("N", 3)), ("TWO", ("N", 3))])
+@pytest.mark.parametrize("name, shape", [("PLAIN", ("N", 3)), ("FOUR", (4, 3)), ("ROW", (1, 24)), ("ROWS", ("N", 24)), ("PICTURE", (1, 3, 16, 16)), ("TILE", (None, 1, 8, 8, 8)), ("TILE_OPEN", tuple("ABCDE")), ("TILE_ROW", ("N",)), ("TILE_ROWS", ("N", "M")), ("NEWEST", ("N", 3)), ("TOO_NEW", ("N", 3)), ("TWO", ("N", 3))])
 def test_its_models_are_what_it_says(tmp_path, monkeypatch, name, shape):
     monkeypatch.setattr(probe, "FOLDER", [str(tmp_path)])
     path = probe.model(name)

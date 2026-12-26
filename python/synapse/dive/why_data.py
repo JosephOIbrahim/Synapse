@@ -475,7 +475,7 @@ def _silent_on(parm: Any, name: str, kind: str, meter: walk.Meter) -> bool:
     if not isinstance(text, str) or not text or parm.name() in ("exportlist", "vex_exportlist") or \
             walk.greyed(parm, meter.refreshed):
         return True
-    pattern = any(c in text for c in "*?@`[") and not ask(parm, "isAtDefault", False)
+    pattern = any(c in text for c in "*?@`[") and not walk.untouched(parm)
     return not pattern and not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
 
 

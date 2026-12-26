@@ -201,3 +201,23 @@ def test_the_throwaway_save_stays_out_of_the_recent_files():
     probe.keep(SimpleNamespace(hipFile=SimpleNamespace(save=lambda path, **more: said.append((path, more)))), "a.hip")
     probe.keep(SimpleNamespace(hipFile=SimpleNamespace(save=lambda path: said.append(path))), "b.hip")
     assert said == [("a.hip", {"save_to_recent_files": False}), "b.hip"]
+
+
+def test_the_stage_line_names_the_call_that_cooked_and_who_asked(scene, tmp_path, monkeypatch):
+    from stand_in.parms import Parm
+    from synapse.dive import walk
+    plain = Parm.keyframes
+
+    def keyframes(self):
+        if self._node._category == "Lop" and self._name == "resolutiony":
+            self._node._cooks += 1
+        return plain(self)
+    monkeypatch.setattr(Parm, "keyframes", keyframes)
+    monkeypatch.setattr(walk, "_keys_are_plain", lambda parm: True)     # as before the repair
+    code, report = run(tmp_path, "--only", "W33")
+    probe.ONLY[:] = []
+    item, = report["items"]
+    assert code == 0 and item["ids"] == ["W33-stage-asked"] and item["matches"] is False
+    assert "keyframes() of resolutiony" in str(item["seen"]["cook an uncooked stage"])
+    by = item["seen"]["why, about a box"]["by"][0]
+    assert by["call"] == "keyframes" and by["of"].endswith("/resolutiony") and "walk.py" in str(by["asked by"])

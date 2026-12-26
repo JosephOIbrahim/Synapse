@@ -629,8 +629,9 @@ class OpNodeBase(NodeBase):
                      if p._node is not self and self in p._referenced_nodes())
 
     # -- cooking --------------------------------------------------------------------------------
-    def isTimeDependent(self):
-        self._scene._asks_the_stage(self, "isTimeDependent()")
+    def isTimeDependent(self, for_last_cook=False):
+        if not for_last_cook:
+            self._scene._would_cook(self, "isTimeDependent()")
         return self._scene._time_dependent(self, set())
 
     def needsToCook(self, time=None):

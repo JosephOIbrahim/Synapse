@@ -888,26 +888,18 @@ def _regression_outputs(node: Any, model: ModelFile, at: str, points: Any = ()) 
 
 
 def _tiles(node: Any, model: ModelFile, _data: _Data) -> Tuple[List[Check], List[Pair]]:
+    """Never a yes or a no. In 22.0.508, with Volume left empty, the node sent all the numbers of a tile in one row, and
+    a model with a fixed tile refused that even where the count was right. What it sends otherwise isn't measured."""
     at = node.path()
     tile, pad, fields = (int(_setting(node, n)) for n in ("tilesize", "padding", "inputfields"))
-    side = tile + 2 * pad
-    sends = fields * side ** 3
-    words = "%s \u00d7 %s voxels" % (count(fields, "field"), sizes((side,) * 3))
-    want = model.inputs[0] if len(model.inputs) == 1 else None
+    words = "Tile Size %d, Input Padding %d and Input Fields %d" % (tile, pad, fields)
     pairs = [Pair("input", i + 1, t.name, *_shape_type(t), words if not i else "") for i, t in enumerate(model.inputs)]
     pairs += [Pair("output", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.outputs)]
+    want = model.inputs[0] if len(model.inputs) == 1 else None
     if want is None or not want.shape or len(want.shape) < 4 or any(map(_is_open, want.shape[1:])):
         return [_open("shape", "Whether the tile fits the model", at, "The model leaves the size of a tile open, or takes more than one input.")], pairs
-    wants = _product(want.shape[1:])
-    if wants == sends:
-        return [_fits("shape", "A tile holds as many numbers as the model wants, %s." % format(wants, ","), at, words)], pairs
-    pairs[0] = replace(pairs[0], wrong=("shape",))
-    cube = want.shape[-1] if len(set(want.shape[-3:])) == 1 else 0
-    fix = "Change Tile Size, Input Padding or Input Fields on %s until they do." % node.name()
-    if cube > 2 * pad and _product(want.shape[1:-3]) == fields:
-        fix = "Set Tile Size on %s to %d, with Input Padding at %d." % (node.name(), cube - 2 * pad, pad)
-    return [_found("shape", "The model wants tiles of %s. The node cuts %s." % (sizes(want.shape[1:]), words), at,
-                   "That is %s numbers against %s." % (format(wants, ","), format(sends, ",")), fix, ground="M12")], pairs
+    return [_open("shape", "Whether the tile fits the model", at, "The model wants tiles of %s. The node is at %s. In what shape it sends a tile "
+                  "isn't known for sure, so compare the two yourself, or cook the node and read its message." % (sizes(want.shape[1:]), words))], pairs
 
 
 def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List[Pair]]:

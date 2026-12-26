@@ -2,7 +2,7 @@
 
     hython scripts/dive_probe_model.py --out model_probe.json
 
-No window, no GPU, no network. It runs only in a hython with a new and empty scene, writes ten tiny
+No window, no GPU, no network. It runs only in a hython with a new and empty scene, writes some tiny
 models to a temporary folder, builds its own small networks around them, and removes both. None of your
 scenes is opened or saved, and it ends by itself at the time limit of ``dive_probe.py``. It answers the
 lines of tests/dive/ASSUMPTIONS.md that begin with M, in the form of ``dive_probe.py``, which has to
@@ -26,7 +26,8 @@ base.assumption_lines = lambda path=base.ASSUMPTIONS: {k: v for k, v in _every_l
 check = base.check
 
 #: Models that give what they take, made with the onnx package. PLAIN wants rows of 3, FOUR exactly
-#: 4 x 3, TWO two inputs called a and b, ROW 1 x 24, ROWS any x 24, PICTURE 1 x 3 x 16 x 16, TILE any x 1 x 8 x 8 x 8, NEWEST and TOO_NEW are
+#: 4 x 3, TWO two inputs called a and b, ROW 1 x 24, ROWS any x 24, PICTURE 1 x 3 x 16 x 16, TILE any x 1 x 8 x 8 x 8, TILE_OPEN
+#: five open sizes, TILE_ROW one and TILE_ROWS two, NEWEST and TOO_NEW are
 #: PLAIN with operator set 21 and 22, STRANGE uses an operator nobody defines.
 MODELS = {
     "PLAIN": "CAkSABoAOkMKEAoBeBIBeSIISWRlbnRpdHkSA25ldFoUCgF4Eg8KDQgBEgkKAxIBTgoCCANiFAoBeRIPCg0IARIJCgMSAU4KAggDQgQKABAR",
@@ -38,6 +39,9 @@ MODELS = {
     "ROWS": "CAkSBW1ha2VyGgMxLjI6QwoQCgF4EgF5IghJZGVudGl0eRIDbmV0WhQKAXgSDwoNCAESCQoDEgFOCgIIGGIUCgF5Eg8KDQgBEgkKAxIBTgoCCBhCBAoAEBE=",
     "PICTURE": "CAkSBW1ha2VyGgMxLjI6UQoQCgF4EgF5IghJZGVudGl0eRIDbmV0WhsKAXgSFgoUCAESEAoCCAEKAggDCgIIEAoCCBBiGwoBeRIWChQIARIQCgIIAQoCCAMKAggQCgIIEEIECgAQEQ==",
     "TILE": "CAkSABoAOlUKEAoBeBIBeSIISWRlbnRpdHkSA25ldFodCgF4EhgKFggBEhIKAAoCCAEKAggICgIICAoCCAhiHQoBeRIYChYIARISCgAKAggBCgIICAoCCAgKAggIQgQKABAR",
+    "TILE_OPEN": "CAk6YwoQCgF4EgF5IghJZGVudGl0eRIDbmV0WiQKAXgSHwodCAESGQoDEgFBCgMSAUIKAxIBQwoDEgFECgMSAUViJAoBeRIfCh0IARIZCgMSAUEKAxIBQgoDEgFDCgMSAUQKAxIBRUIECgAQEQ==",
+    "TILE_ROW": "CAk6OwoQCgF4EgF5IghJZGVudGl0eRIDbmV0WhAKAXgSCwoJCAESBQoDEgFOYhAKAXkSCwoJCAESBQoDEgFOQgQKABAR",
+    "TILE_ROWS": "CAk6RQoQCgF4EgF5IghJZGVudGl0eRIDbmV0WhUKAXgSEAoOCAESCgoDEgFOCgMSAU1iFQoBeRIQCg4IARIKCgMSAU4KAxIBTUIECgAQEQ==",
     "STRANGE": "CAkSABoAOksKGAoBeBIBeSIER3JvdzoKc3R1ZGlvLm9wcxIDbmV0WhQKAXgSDwoNCAESCQoDEgFOCgIIA2IUCgF5Eg8KDQgBEgkKAxIBTgoCCANCBAoAEBFCDgoKc3R1ZGlvLm9wcxAB",
 }
 FOLDER = base.FOLDER                     # the run's own temporary folder
@@ -166,21 +170,31 @@ def regression_row(hou, kit):
     return {"8 points": good, "2 points": few, "fixed first size": fixed}, not good and bool(few) and bool(fixed)
 
 
-@check("M12-tile", "tile 4 with padding 2 fits a model fixed to 8, and tile 6 doesn't")
+@check("M12-tile", "for some way to hand it a volume, tile 4 with padding 2 fits a model fixed to 8, and tile 6 doesn't. No answer rests on it")
 def tile(hou, kit):
-    """The first try gave the node a volume it found no primitives in, so the ways to name one are tried in turn."""
-    seen = {}
-    for name in ("", "density", "@name=density", "0"):
-        said = []
-        for size in (4, 6):
-            net = kit.geo()
-            source = kit.node(net, "volume", name="density", initialval=(1.0, 0.0, 0.0))
-            node = kit.node(net, "ml_volumetileinference", source, modelfile=model("TILE"), volume=name, tilesize=size, padding=2, inputfields=1)
-            said.append(wrong(hou, node))
-        seen[f"Volume is {name!r}"] = said
-        if not any("no primitives" in text for text in said):
-            return seen, not said[0] and bool(said[1])
-    return seen, None
+    """What the node sends for a tile: with each kind of volume and each way to name one, to a model fixed to 8 x 8 x 8 and to
+    models that leave their sizes open. A refusal names the shape it sent."""
+    def volume(net):
+        return kit.node(net, "volume", name="density", initialval=(1.0, 0.0, 0.0))
+
+    def vdb(net):
+        return kit.node(net, "vdbfrompolygons", kit.node(net, "sphere"))
+
+    seen, holds = {}, False
+    for source in (volume, vdb):
+        for name in ("", "density", "surface", "@name=density", "@name=surface", "0", "*"):
+            said = {}
+            for file, size in (("TILE", 4), ("TILE", 6), ("TILE_OPEN", 4), ("TILE_ROW", 4), ("TILE_ROWS", 4)):
+                try:
+                    net = kit.geo()
+                    node = kit.node(net, "ml_volumetileinference", source(net), modelfile=model(file), volume=name, tilesize=size, padding=2,
+                                    inputfields=1)
+                    said[f"{file}, tile {size}"] = wrong(hou, node) or "it cooks"
+                except Exception as error:  # noqa: BLE001 -- one that can't be built must not hide the rest
+                    said[f"{file}, tile {size}"] = f"not built: {error}"[:200]
+            seen[f"{source.__name__}, Volume is {name!r}"] = said
+            holds = holds or said["TILE, tile 4"] == "it cooks" != said["TILE, tile 6"]
+    return seen, holds or None
 
 
 @check("M13-volume", "a type that ends in Volume, a resolution of three numbers, and a name attribute when a name is set")

@@ -38,7 +38,7 @@ Places taken as one step
 State
     cooked(node)                True when Houdini holds a result it would not have to work out again
     bypassed(node)              its bypass flag
-    time_dependent(node)        changes over frames
+    time_dependent(node)        changes over frames, or None before it has cooked
     chosen_input(node)          Choice: the input a switch's parameter picks. Confirm it with data
     is_added(parm)              a slider somebody added to the node
     entry_off(parm)             the toggle that turns this parameter's entry off, or None
@@ -145,11 +145,28 @@ _FROM_THE_STAGE = frozenset(("updateParmStates", "lastModifiedPrims", "menuItems
                              "warnings"))
 
 
+def _node_of(thing: Any) -> Any:
+    return thing if hasattr(thing, "needsToCook") else ask(thing, "node")
+
+
 def _composes(thing: Any) -> bool:
     """Whether asking this could make Houdini compose a stage it doesn't hold yet. That cooks the network and marks
-    the scene as unsaved (seen in a window, 22.0.508)."""
-    node = thing if hasattr(thing, "needsToCook") else ask(thing, "node")
+    the scene as unsaved (seen in a window, 22.0.508). A network of LOPs stands for the one it displays."""
+    node = _node_of(thing)
+    if node is not None and category(node) != "Lop" and ask(ask(node, "childTypeCategory"), "name") == "Lop":
+        node = ask(node, "displayNode")
     return node is not None and category(node) == "Lop" and not cooked(node) and not held_below(node)
+
+
+def _runs_a_menu(thing: Any) -> bool:
+    """Whether a script makes this setting's menu, as beside most values in Solaris. It may look at the stage."""
+    return bool(str(ask(ask(thing, "parmTemplate"), "itemGeneratorScript", "") or "").strip())
+
+
+def _typed_choice(parm: Any) -> Optional[str]:
+    """What such a menu is set to, without running it. None when only the menu, or an expression, could say."""
+    text = ask(parm, "rawValue") if works_alone(parm) else None
+    return text if isinstance(text, str) and not text.isdigit() and not re.search(r"[$`(]", text) else None
 
 
 def held_below(node: Any) -> bool:
@@ -166,11 +183,52 @@ def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
     if not callable(fn) or method.startswith("eval") and not readable(thing) or \
             method in _FROM_THE_STAGE and _composes(thing):
         return default
+    if method == "isTimeDependent" and not args and not cooked(_node_of(thing)):
+        return default                  # it cooks a node that is out of date (SideFX's page on hou.OpNode)
+    if method.startswith("eval") and _runs_a_menu(thing) and _composes(thing):
+        text = _typed_choice(thing) if method == "evalAsString" else None
+        return default if text is None else text
+    if method == "keyframes" and not _keys_are_plain(thing):
+        return _keys_as_text(thing, default)
     try:
         return fn(*args)
     except Exception:  # noqa: BLE001 -- hou raises many kinds; the caller says "not read"
         _log.debug("walk: %s unread", method, exc_info=True)
         return default
+
+
+class _KeyText:
+    """The one expression a setting holds, read as text."""
+
+    def __init__(self, text: str, language: Any):
+        self._text, self._language = text, language
+
+    def isExpressionSet(self) -> bool:  # noqa: N802 -- hou.BaseKeyframe's names
+        return True
+
+    def expression(self) -> str:
+        return self._text
+
+    def expressionLanguage(self) -> Any:  # noqa: N802
+        return self._language
+
+
+def _keys_are_plain(parm: Any) -> bool:
+    """Whether keyframes() has nothing to work out that could cook. It evaluates a setting's expression
+    (docs/SCENE_RECIPES.md), and Solaris nodes come with expressions that ask the stage."""
+    node = ask(parm, "node")
+    if node is None or cooked(node) and not _composes(node):
+        return True
+    text = ask(parm, "expression")
+    if isinstance(text, str):
+        return _own_words_only(text)
+    # Without one there is nothing to work out. But it is refused as well where several keys hold different ones.
+    return isinstance(ask(parm, "unexpandedString"), str) or "(" not in str(ask(parm, "rawValue", "(") or "")
+
+
+def _keys_as_text(parm: Any, default: Any) -> Any:
+    text = ask(parm, "expression")
+    return (_KeyText(text, ask(parm, "expressionLanguage", "")),) if isinstance(text, str) else default
 
 
 @dataclass(frozen=True)
@@ -682,12 +740,19 @@ def no_result(node: Any, meter: Meter, error: Any = None) -> str:
     return "it gives nothing, and Houdini names no error on it. A cook that was stopped with Esc leaves a node like that"
 
 
+def menu(parm: Any, what: str = "menuItems") -> Tuple[str, ...]:
+    """The names in a menu, or with "menuLabels" the words shown for them. Taken from the setting's template where
+    no script makes them, which works out nothing. () when they couldn't be read."""
+    listed = () if _runs_a_menu(parm) else ask(ask(parm, "parmTemplate"), what, ())
+    return tuple(listed or ask(parm, what, ()) or ())
+
+
 def token(parm: Any) -> str:
     """A menu's choice by its name. Some menus are kept as whole numbers, as Class on a Color node, and
     those read as "2" (measured, 22.0.508); the menu itself says which name that is."""
     text = str(ask(parm, "evalAsString", "") or "") if parm is not None else ""
     if text.isdigit():
-        names = ask(parm, "menuItems", ()) or ()
+        names = menu(parm)
         if text not in names and int(text) < len(names):
             return str(names[int(text)])
     return text
@@ -697,8 +762,12 @@ def bypassed(node: Any) -> bool:
     return bool(ask(node, "isBypassed", False))
 
 
-def time_dependent(node: Any) -> bool:
-    return bool(ask(node, "isTimeDependent", False))
+def time_dependent(node: Any) -> Optional[bool]:
+    """Whether the result changes over frames. On a node that isn't up to date that is what its last cook showed;
+    None when it never cooked, since finding out would cook it."""
+    if not cooked(node):
+        return ask(node, "isTimeDependent", None, True) if ask(node, "cookCount", 0) else None
+    return ask(node, "isTimeDependent")
 
 
 @dataclass(frozen=True)
@@ -767,6 +836,11 @@ _OWN_WORDS = {"abs", "ceil", "floor", "round", "rint", "trunc", "int", "float", 
 _ONE_READ = re.compile(r"""\bch[sif]?\(\s*(["'])([^"'`$]+)\1\s*\)""")
 
 
+def untouched(parm: Any) -> bool:
+    """Whether a setting is as its node came. Expressions are compared as text, so none is worked out."""
+    return bool(ask(parm, "isAtDefault", False, True, True))
+
+
 def works_alone(parm: Any, follow: bool = True, deep: int = 8) -> bool:
     """Whether the parameter's value is typed, keyed, or worked out from numbers and the frame alone.
     Reading it then cooks nothing, and nothing upstream can be behind it. ``follow``: it may read
@@ -787,12 +861,17 @@ def works_alone(parm: Any, follow: bool = True, deep: int = 8) -> bool:
             others = parms_at(ask(parm, "node"), path) if follow else []
             if not others or not all(works_alone(p, True, deep - 1) for p in others):
                 return False
-        rest = _OWN_VARIABLE.sub(" ", _OWN_TIME.sub(" ", _ONE_READ.sub(" ", text)))
-        rest = re.sub(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?!\w)", " ", rest)
-        if not text.strip() or not set(re.findall(r"[A-Za-z_]\w*", rest)) <= _OWN_WORDS or \
-                re.search(r"[^\w\s+\-*/%^()<>=!&|,?:;{}]|\d", re.sub(r"[A-Za-z_]\w*", " ", rest)):
+        if not _own_words_only(_ONE_READ.sub(" ", text), text):
             return False
     return True
+
+
+def _own_words_only(text: str, whole: Optional[str] = None) -> bool:
+    """Whether an expression is made of numbers, the frame and plain functions alone."""
+    rest = _OWN_VARIABLE.sub(" ", _OWN_TIME.sub(" ", text))
+    rest = re.sub(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?!\w)", " ", rest)
+    return bool((text if whole is None else whole).strip()) and set(re.findall(r"[A-Za-z_]\w*", rest)) <= _OWN_WORDS and \
+        not re.search(r"[^\w\s+\-*/%^()<>=!&|,?:;{}]|\d", re.sub(r"[A-Za-z_]\w*", " ", rest))
 
 
 def readable(setting: Any) -> bool:
@@ -963,7 +1042,9 @@ def holder(parm: Any) -> Held:
     for _ in range(32):
         if ask(parm, "overrideTrack") is not None or ask(parm, "isOverrideTrackActive", False):
             return Held(parm, "a CHOP", tuple(through))
-        keys = ask(parm, "keyframes", ()) or ()
+        keys = ask(parm, "keyframes")
+        if keys is None:
+            return Held(parm, "an expression", tuple(through))
         if len(keys) > 1 or (keys and not ask(keys[0], "isExpressionSet", False)):
             return Held(parm, "keyframes", tuple(through))
         if keys:

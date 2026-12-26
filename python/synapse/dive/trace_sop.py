@@ -274,7 +274,7 @@ class SopTrace:
     @staticmethod
     def _held_at_a_frame(node, feeds) -> bool:
         """"Freeze" on an Erode or a Vellum Drape: it keeps one frame's result of a branch that moves on."""
-        return _on(node, "dofreeze", False) and any(walk.time_dependent(f.node) for f in feeds)
+        return _on(node, "dofreeze", False) and any(walk.time_dependent(f.node) is not False for f in feeds)
 
     def _other_time(self, node, want, here, feeds) -> Move:
         """A Time Shift and its kin. Only this frame is read, so a difference proves no change."""

@@ -429,7 +429,10 @@ class Reader:
             elif not python and _BY_INPUT.search(text):
                 self._blind(node, f"its {parm.name()} looks up what is wired into another node")
 
-        keys = ask(parm, "keyframes", ()) or ()
+        keys = ask(parm, "keyframes")
+        if keys is None:
+            self._blind(node, f"its {parm.name()} has keys with different expressions, and reading them could cook")
+            return parms, nodes
         for key in keys:
             if ask(key, "isExpressionSet", False):
                 language = str(ask(key, "expressionLanguage", "") or ask(parm, "expressionLanguage", ""))
@@ -460,7 +463,7 @@ class Reader:
         """An expression Houdini itself puts there. It can't name anything of the artist's, except
         through the node's other settings, and those are read too."""
         ours = ask(ask(node, "type"), "definition") is not None and not shipped(node)
-        return bool(ask(parm, "isAtDefault", False)) and not ours
+        return walk.untouched(parm) and not ours
 
     def _imported(self, node: Any, parm: Any) -> bool:
         """Whether ``_names`` already made the hop this parameter stands for."""
@@ -609,12 +612,15 @@ def greyed_out(node: Any, parm: Any, meter: walk.Meter) -> Optional[Check]:
     path = parm.path()
     control = _control(node, parm)
     choice = ask(control, "evalAsString") if control is not None else ""
+    if choice is None and walk.works_alone(control):
+        return not_checked("disabled", f"What {control.path()}, the menu beside {path}, is set to can't be told before "
+                           f"{node.path()} has cooked. {path} may not be used.", control.path(), "Cook the node, then ask again.")
     if choice is None:
         return not_checked("disabled", f"An expression sets {control.path()}, the menu beside {path}, and it was not "
                            f"worked out because that could cook. {path} may not be used.", control.path())
     if choice in ("none", "block"):
         does = "leaves the value alone" if choice == "none" else "blocks the value"
-        rows = dict(zip(ask(control, "menuItems", ()) or (), ask(control, "menuLabels", ()) or ()))
+        rows = dict(zip(walk.menu(control), walk.menu(control, "menuLabels")))
         return found("disabled", f"{path} isn't written: the menu beside it {does}.", control.path(),
                      f"That menu is at {rows.get(choice, choice)}.",
                      f"In the menu beside {walk.titled(parm)} on {node.name()}, pick {rows.get('set', 'Set or Create')}.", ground="W05")

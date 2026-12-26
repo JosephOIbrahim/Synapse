@@ -308,16 +308,15 @@ def test_packed_regression_is_left_open(studio):
     assert not answer.found and any("300 numbers" in c.says for c in answer.checks if c.state == NOT_CHECKED)
 
 
-def test_tiles(studio, confirm):
+@pytest.mark.parametrize("tile, pad", [(48, 4), (24, 4), (32, 0)])
+def test_tiles_are_never_called_right_or_wrong(studio, tile, pad):
+    """The node sent a whole tile in one row in 22.0.508, so the numbers adding up shows nothing."""
     node = studio.scene.node(studio.geo, "ml_volumetileinference", "tiles", studio.volumes(density=(64, 64, 64)))
-    studio.scene.set(node, modelfile=studio.save(m.conv([None, 1, 32, 32, 32], 1, dims=3)), tilesize=48, padding=4, inputfields=1)
-    unproven(studio.ask(M.check, node), "The model wants tiles of 1 × 32 × 32 × 32.")
-    confirm("M12")
+    studio.scene.set(node, modelfile=studio.save(m.conv([None, 1, 32, 32, 32], 1, dims=3)), tilesize=tile, padding=pad, inputfields=1)
     answer = studio.ask(M.check, node)
-    assert answer.headline == "The model wants tiles of 1 × 32 × 32 × 32. The node cuts 1 field × 56 × 56 × 56 voxels."
-    assert answer.found[0].fix == "Set Tile Size on tiles to 24, with Input Padding at 4."
-    studio.scene.set(node, tilesize=24)
-    assert not studio.ask(M.check, node).found
+    shape = [c for c in answer.checks if c.name == "shape"]
+    assert [c.state for c in shape] == [NOT_CHECKED] and not answer.found
+    assert "1 × 32 × 32 × 32" in shape[0].proof and f"Tile Size {tile}, Input Padding {pad}" in shape[0].proof
 
 
 def test_vision(studio, confirm):

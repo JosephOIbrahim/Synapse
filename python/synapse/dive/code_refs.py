@@ -72,7 +72,10 @@ class Text:
 
 
 def written(parm: Any) -> List[Text]:
-    keys = ask(parm, "keyframes", ()) or ()
+    keys = ask(parm, "keyframes")
+    if keys is None:                    # several keys with different expressions: only the current one can be read
+        text = str(ask(parm, "rawValue", "") or "")
+        return [Text(text, PYTHON if "hou." in text else HSCRIPT, False)] if text.strip() else []
     if keys:
         found = []
         for key in keys:

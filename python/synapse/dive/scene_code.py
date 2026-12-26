@@ -170,7 +170,10 @@ class SceneCode:
         if path in self._parms:
             return False
         self._parms.add(path)
-        keyed = ask(parm, "keyframes", ()) or ()
+        keyed = ask(parm, "keyframes")
+        if keyed is None:
+            self.meter.skip(path, "its keys hold different expressions, and reading them all could cook")
+            keyed = True
         if not keyed and not may_be_text:
             return False
         found = [(t, True) for t in code_refs.written(parm)]
@@ -271,7 +274,7 @@ class SceneCode:
     def _as_shipped(parm: Any) -> bool:
         """What Houdini itself puts there names nothing of the artist's."""
         definition = ask(ask(parm.node(), "type"), "definition")
-        return bool(ask(parm, "isAtDefault", False)) and (definition is None or shipped(parm.node()))
+        return walk.untouched(parm) and (definition is None or shipped(parm.node()))
 
 
 def _puts_together(text: code_refs.Text) -> bool:
