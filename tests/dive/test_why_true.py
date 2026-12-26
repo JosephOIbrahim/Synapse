@@ -307,3 +307,20 @@ def test_a_hidden_object_that_another_reads_is_left_open(worlds):
     assert not a.found and "wasn't followed" in one.says and "may show it" not in one.says, one.says
     rows = dive_words.story("why", a).rows
     assert rows[-1].did == "Looked at up to here", rows
+
+
+def test_a_group_that_a_later_node_emptied_is_not_blamed_on_its_maker(worlds):
+    s, g = worlds, worlds.geo()
+    tops = s.node(g, "groupcreate", "tops_grp", s.node(g, "box", "box1"), groupname="tops")
+
+    def run(geo, _cook):
+        for held in geo.groups.values():
+            if "tops" in held:
+                held["tops"] = (held["tops"][0] & False, held["tops"][1] + 1)
+    empty = s.node(g, "attribwrangle", "emptied", tops, snippet='setprimgroup(0, "tops", @primnum, 0);')
+    s.set_python(empty, run)
+    cap = s.node(g, "color", "cap", empty, group="tops", color=(1, 0, 0))
+    s.display(s.node(g, "null", "OUT", cap))
+    s.cook_all()
+    one = of(ask_why(s, cap), "pattern")
+    assert "tops_grp" not in one.fix, one

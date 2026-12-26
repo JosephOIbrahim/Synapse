@@ -169,3 +169,25 @@ def test_an_edit_with_a_question_word_is_still_held(text):
     class Panel:
         _exposure_deferred = False
     assert hold.refuse_request(Panel(), text)
+
+
+@pytest.mark.parametrize("text", [
+    "move the key exposure to 2 so we can see what we have",
+    "set exposure 4 on the key, which is what the sup asked for",
+    "key exposure = 4, that's what we need"])
+def test_a_stated_value_keeps_its_edit_whatever_words_follow(text):
+    class Worker:
+        pass
+    class Panel:
+        _exposure_deferred = False
+    worker = Worker()
+    assert not hold.refuse_request(Panel(), text)
+    hold.bind(worker, text, Panel())
+    assert worker._exposure_value_turn and not worker._exposure_read_only
+
+
+@pytest.mark.parametrize("text", ["why dont we lower the key exposure", "why can't we just raise the key exposure"])
+def test_an_order_in_a_why_is_still_held(text):
+    class Panel:
+        _exposure_deferred = False
+    assert hold.refuse_request(Panel(), text)

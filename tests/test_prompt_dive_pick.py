@@ -74,6 +74,19 @@ def test_two_nodes_of_that_name_are_asked_about():
     assert got.asks == "node" and set(got.options) == {"/obj/a/wall3", "/obj/b/wall3"} and "node" not in got.values
 
 
+@pytest.mark.parametrize("answer, line", [
+    (pick("why"), "onnx1 does jack, any idea"), (pick("reach", "this"), "onnx1, who cares about this"), (pick("trace", None, "Cd"), "Cd at onnx1, who is behind that")])
+def test_the_selected_node_is_not_answered_for_another_the_line_names(answer, line):
+    assert P.reading(answer, line, W) is None
+
+
+def test_a_name_is_found_as_a_word_and_two_names_are_asked_about():
+    world = World(things=tuple(Known("/obj/g/" + n, "box", NODE) for n in ("monkey", "key", "part1", "part2")), selection=("/obj/g/part1",), network="/obj/g")
+    assert P.reading(pick("why", "key"), "is monkey the reason key does nothing", world).values["node"] == "/obj/g/key"
+    both = P.reading(pick("why", "part1 and part2"), "part1 and part2 do nothing", world)
+    assert both.asks == "node" and set(both.options) == {"/obj/g/part1", "/obj/g/part2"}
+
+
 def test_without_a_selection_a_line_that_names_nothing_has_no_subject():
     bare = World(things=W.things)
     assert not P.has_subject("why is it red", bare) and P.has_subject("why is wall3 red", bare)
@@ -81,6 +94,6 @@ def test_without_a_selection_a_line_that_names_nothing_has_no_subject():
 
 
 def test_the_question_as_it_was_understood():
-    assert P.words(dive.WHY, {"node": "/stage/key"}) == "Why does changing /stage/key show nothing?"
+    assert P.words(dive.WHY, {"node": "/stage/key"}) == "Why does /stage/key have no visible effect?"
     assert P.words(dive.TRACE, {"node": "/a/OUT", "what": "Cd"}) == "Where does Cd on /a/OUT come from?"
     assert P.words(dive.REACH, {"node": "/a/OUT", "what": "gain"}) == "What does gain on /a/OUT reach?"

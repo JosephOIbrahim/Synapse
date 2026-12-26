@@ -3704,6 +3704,7 @@ class SynapsePanel(QtWidgets.QWidget):
             "Cancelling the cook on %s" % node)
 
     def _on_emergency_halt(self):
+        self._dive_stop = True                  # a question still being read or sorted ends too
         self._run_direct_tool(
             "synapse_emergency_halt",
             {"reason": "Artist triggered emergency halt from the panel"},

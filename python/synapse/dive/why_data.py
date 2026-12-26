@@ -272,7 +272,8 @@ def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[D
 
 
 def _makes_group(node: Any, name: str) -> str:
-    """The node the group first shows up on, going up the first input. "" when that isn't plain."""
+    """The node the group first shows up on, going up the first input, when it is empty there already.
+    "" when that isn't plain, or a later node emptied it."""
     def has(n: Any) -> Optional[bool]:
         geo = held_geometry(n)
         return None if geo is None else any(name in (_groups(geo, c) or {}) for c in ("point", "prim", "vertex", "edge"))
@@ -282,7 +283,8 @@ def _makes_group(node: Any, name: str) -> str:
         if None in before:
             return ""
         if not any(before):
-            return node.path()
+            made = [(c, (_groups(held_geometry(node), c) or {}).get(name)) for c in ("point", "prim", "vertex", "edge")]
+            return node.path() if all(_size(g, c) == 0 for c, g in made if g is not None) else ""
         node = feeds[before.index(True)]
     return ""
 

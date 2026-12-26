@@ -184,8 +184,15 @@ def flat(line: str) -> str:
     return _SPELLED.sub(lambda m: _SPELL[m.group()], low)
 
 
+#: Jobs whose words are also a node's or a wire's: "hook color1 up downstream", "select everything that follows CTRL".
+_A_JOB = re.compile(r"^(?:(?:please|now|then|ok|okay|and|just|lets|go) )*(?:hook|unhook|select|deselect|drop|wire|plug|connect|disconnect|pick|grab|place|append|insert|"
+                    r"paste|duplicate|template|collapse|tidy|layout|align|highlight|frame|zoom) ")
+
+
 def _ruled_out(text: str) -> bool:
     asked = _INFORM.sub("", text)
+    if _A_JOB.match(asked) and not re.search(r"\b(?:what|whats|who|whos|where|which|why)\b", asked) and not _NULL.search(asked):
+        return True
     return bool((_ORDER.search(asked) or _LESSON.search(asked)) and not _null_after_touch(asked))
 
 

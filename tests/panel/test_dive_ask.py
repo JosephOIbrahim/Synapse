@@ -141,14 +141,41 @@ def test_stop_and_a_second_line_while_it_is_sorted(sorted_by, monkeypatch):
     assert not cards(sorted_by) and TO_MODEL not in sorted_by.said and not sorted_by._dive_running
 
 
-def test_another_scene_opened_meanwhile_sends_the_line_to_the_chat(sorted_by, monkeypatch):
+def test_stop_or_a_halt_gives_the_draft_back_and_nothing_is_sent(sorted_by, monkeypatch):
+    later = []
+    monkeypatch.setattr(sorted_by, "_run_direct_tool", lambda *a, **k: None)
+    sorted_by._spatial_launch = later.append
+    sorted_by.picks += [{"question": "none"}, {"question": "none"}]
+    for word in ("stop", "emergency stop"):
+        sorted_by._input.clear()
+        sorted_by._send(LINE)
+        sorted_by._send(word)
+        later.pop()()
+        assert TO_MODEL not in sorted_by.said and sorted_by._input.toPlainText() == LINE and not sorted_by._dive_running
+
+
+def test_another_scene_opened_meanwhile_gets_neither_the_answer_nor_the_line(sorted_by, monkeypatch):
     later = []
     sorted_by._spatial_launch = later.append
     sorted_by.picks.append({"question": "reach", "node": "CTRL", "what": "gain"})
+    sorted_by._input.clear()
     sorted_by._send(LINE)
     monkeypatch.setattr(prompt_drive, "_hip", lambda: "/shots/b.hip")
     later[0]()
-    assert not cards(sorted_by) and sorted_by.said.count(TO_MODEL) == 1
+    assert not cards(sorted_by) and TO_MODEL not in sorted_by.said and dive_ask.MOVED_ON in sorted_by.said
+    assert sorted_by._input.toPlainText() == LINE and sorted_by._line_shown is None
+
+
+def test_a_node_attached_while_it_is_sorted_waits_for_the_next_line(sorted_by, monkeypatch):
+    later, sent = [], []
+    sorted_by._spatial_launch = later.append
+    sorted_by.picks.append({"question": "none"})
+    sorted_by._send(LINE)
+    sorted_by._pending_context.append("/obj/geo1/box1")
+    real = sorted_by._send
+    monkeypatch.setattr(sorted_by, "_send", lambda *a, **k: (sent.append(list(sorted_by._pending_context)), real(*a, **k))[1])
+    later[0]()
+    assert sent == [[]] and sorted_by._pending_context == ["/obj/geo1/box1"]
 
 
 def test_a_pick_that_would_cook_asks_first(sorted_by):
@@ -157,4 +184,4 @@ def test_a_pick_that_would_cook_asks_first(sorted_by):
     sorted_by.picks.append({"question": "trace", "node": "OUT", "what": "Cd"})
     before = list(sorted_by.scene.cooks)
     sorted_by._send("Cd at OUT, any idea whose business that is")
-    assert sorted_by.scene.cooks == before
+    assert sorted_by.scene.cooks == before and any("Cook now?" in a for a in sorted_by.asked), sorted_by.asked

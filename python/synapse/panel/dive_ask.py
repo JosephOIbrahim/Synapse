@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 WAIT = 2.5
 #: So many failures in a row, and the panel stops trying until it is opened again.
 _GIVE_UP = 2
+#: A cook can hold Houdini's main thread. The line waits for it, else it would be in neither place.
+_UNTIL_FREE = 3600.0
+#: Said when the scene changed while the line was being sorted.
+MOVED_ON = "Another scene was opened, so your question wasn't sent. It is back in the prompt."
 STILL = "Still reading your last question. Wait a moment, or type stop."
 
 
@@ -105,7 +109,7 @@ def start(panel, line: str) -> bool:
             logger.info("a question was not sorted: %s: %s", type(exc).__name__, exc)
         took = time.monotonic() - began
         try:
-            on_main(lambda: _done(panel, line, world, hip, answer, took))
+            on_main(lambda: _done(panel, line, world, hip, answer, took), timeout=_UNTIL_FREE)
         except Exception:  # noqa: BLE001 -- the Qt thread never got it
             panel._dive_running = panel._dive_asking = False
             logger.exception("a sorted question could not be shown")
@@ -128,12 +132,22 @@ def _done(panel, line, world, hip, answer, took) -> None:
     try:
         if getattr(panel, "_dive_stop", False):
             prompt_drive.say(panel, dive_action.STOPPED)
+            _give_back(panel, line)
             return
-        found = dive_pick.reading(answer, line, world) if prompt_drive._hip() == hip else None
+        if prompt_drive._hip() != hip:              # neither the answer nor the chat of another scene is for this line
+            prompt_drive.say(panel, MOVED_ON)
+            _give_back(panel, line)
+            return
+        found = dive_pick.reading(answer, line, world)
         logger.info("a question was sorted in %.2f s: %s", took, found.action if found else "for the chat")
         if found is None:
-            if not panel._send(line, to_model=True):
-                _give_back(panel, line)
+            added, panel._pending_context = panel._pending_context, []      # attached since, for the next line
+            try:
+                if not panel._send(line, to_model=True):
+                    _give_back(panel, line)
+            finally:
+                panel._pending_context = added
+                panel._sync_attachment_button()
         elif found.asks:
             dive_action.show(panel, Question(found.action, dict(found.values), found.asks, found.options, found.left, line))
         else:
@@ -144,7 +158,7 @@ def _done(panel, line, world, hip, answer, took) -> None:
 
 
 def _give_back(panel, line: str) -> None:
-    """The chat couldn't take it, and the prompt was cleared: put the draft back unless something new is there."""
+    """The line went nowhere and the prompt was cleared: put the draft back unless something new is there."""
     box = getattr(panel, "_input", None)
     if box is not None and not box.toPlainText().strip():
         box.setPlainText(line)

@@ -395,9 +395,13 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
     _card(panel, view, line, messages)
 
 
+#: The line sets a name apart: "not the key", "besides fill", "the key is fine, the other one".
+_NOT_THAT_ONE = dive.re.compile(r"\b(?:not|isn['\u2019]?t|besides?|except|but|other|others|else|fine|ok|okay|instead|without|apart from|ignor\w+)\b", dive.re.I)
+
+
 def _named_already(line: str, reply) -> str:
     """The one option that the line names, when it names exactly one."""
-    if reply.choose != "node" or len(reply.options) < 2:
+    if reply.choose != "node" or len(reply.options) < 2 or _NOT_THAT_ONE.search(line):
         return ""
     heard = set(dive.re.findall(r"[a-z0-9_]+", line.lower()))
     fits = [o for o in reply.options if o.rstrip("/").rpartition("/")[2].lower() in heard]

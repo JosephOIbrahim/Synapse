@@ -90,10 +90,11 @@ def _copied(said: Any, line: str) -> "str | None":
 
 def _nodes(said: str, line: str, world: World) -> tuple[str, ...]:
     """The nodes the copied words name: as the line names them, or by the exact name or path."""
-    at = line.lower().find(said.lower())
-    for start, end, paths in dive_plain.nodes_in(line, world):
-        if start < at + len(said) and at < end:
-            return paths
+    spot = re.search(r"(?<!\w)%s(?!\w)" % re.escape(said), line, re.I)
+    if spot:
+        met = [paths for start, end, paths in dive_plain.nodes_in(line, world) if start < spot.end() and spot.start() < end]
+        if met:                                     # "color1 and color2": both, so it is asked which
+            return tuple(dict.fromkeys(p for paths in met for p in paths))
     bare = re.sub(r"^(?:the|my|this|that|our)\s+|\s+(?:node|sop|lop|light|null)$", "", said, flags=re.I)
     return dive.named(bare, world)[0] or tuple(p for _a, _b, fits in dive_plain.nodes_in("the %s node" % bare, world) for p in fits)
 
@@ -109,6 +110,8 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     fits = _nodes(at, line, world) if at else ()
     if at and not fits:
         return None
+    if not at and any(not set(paths) & set(world.selection) for _a, _b, paths in dive_plain.nodes_in(line, world)):
+        return None                                 # the line names another node than the selected one
     if at and what and (what.lower() in at.lower() or at.lower() in what.lower()):
         what = ""                                   # one word can't be both
     if action == dive.MODEL:
@@ -119,7 +122,8 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
         return dive.Found(action, {"node": ours[0]}) if len(ours) == 1 else None
     if not fits and len(world.selection) != 1:
         return None
-    node = dive._meant(fits, world, action) if fits else world.selection[0]
+    several = len({p.rpartition("/")[2].lower() for p in fits}) > 1
+    node = "" if several else dive._meant(fits, world, action) if fits else world.selection[0]
     values: dict = {}
     if what:
         home = node or fits[0]
@@ -148,7 +152,7 @@ def words(action: str, values: dict) -> str:
     if action == dive.TRACE:
         return "Where does %s on %s come from?" % (what or "this", node)
     if action == dive.WHY:
-        return "Why does changing %s show nothing?" % ("%s on %s" % (what, node) if what else node)
+        return "Why does %s have no visible effect?" % ("%s on %s" % (what, node) if what else node)
     if action == dive.REACH:
         return "What does %s reach?" % ("%s on %s" % (what, node) if what else node)
     if action == dive.MODEL:

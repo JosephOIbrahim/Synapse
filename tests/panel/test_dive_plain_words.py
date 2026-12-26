@@ -134,3 +134,11 @@ def test_a_name_that_two_settings_share(groups, said, fits):
     from synapse.server import dive_read
     groups = [_Group(*g) for g in groups]
     assert [g.name() for g in dive_read.settings(N(parmTuples=lambda: groups), said)] == fits
+
+
+@pytest.mark.parametrize("line", ["where does the exposure come from on OUT, not the key", "who sets the exposure on OUT besides key",
+                                  "where does the exposure come from on OUT, the key is fine, the other one"])
+def test_an_option_the_line_sets_apart_is_not_taken(line):
+    from synapse.panel.dive_action import _named_already
+    from synapse.server.dive_read import Reply
+    assert _named_already(line, Reply("trace", stage=True, choose="node", options=("/lights/key", "/lights/fill"))) == ""

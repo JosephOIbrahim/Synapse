@@ -173,3 +173,8 @@ def test_a_change_made_here_beside_another_name_is_asked_about():
 def test_plain_ones_beside_them_still_are(line, action):
     got = dive.read(line, RIG)
     assert got and got.action == action, got
+
+
+@pytest.mark.parametrize("line", ["hook seeds up downstream", "select everything that follows CTRL", "drop a null after OUT downstream", "wire tint into OUT downstream"])
+def test_a_job_with_a_wires_words_is_no_question(line):
+    assert dive.read(line, RIG) is None
