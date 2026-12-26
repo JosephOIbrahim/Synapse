@@ -60,3 +60,20 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W16-poly-order] Geometry.countPrimType("Poly") gives the number of polygons, and answers without cooking; compare falls back to "can't tell" for other kinds | why no_effect | box, volume, packed
 - [W17-definition] matchesCurrentDefinition() is False only for an unlocked asset that was changed | why notes | unlock an asset, ask, edit inside, ask again
 - [W18-shipped-defaults] an expression that is a parameter's default in a shipped node reads only through that node's other settings (such as resolvercontext on USD Render) | why, upstream proof | list the catalog defaults with node() or op
+
+## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
+- [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1
+- [T02-indirect-order] subnet.indirectInputs() is in input order | walk._slot | wire inputs 1 and 3 of a subnet and print the list
+- [T03-dots] a network dot answers inputConnections() or inputItem() | walk._source | box, dot, merge: inputs(merge)
+- [T04-blockpath] both ends of a block name the other in blockpath | walk.span | for-each from the shelf, compiled block
+- [T05-outputidx] an Output SOP or LOP says its number in outputidx | walk.result | subnet with two Output nodes
+- [T06-sop-switch-clamp] a SOP switch past its last input takes the last | walk.chosen_input; checked against the data | set 9 on a two-input switch
+- [T07-layer-identity] a layer keeps its identifier() from one LOP to the next until a node adds a layer above it. If two different layers shared one, a weaker value with the same number could be named | trace_lop._silent | two light LOPs with the same exposure: print spec.layer.identifier after each
+- [T08-active-layer-id] activeLayer().identifier is that of the layer the node edits, as listed in the property stack | trace_lop._elsewhere | print both on an edit node
+- [T09-modified-prims] lastModifiedPrims() lists the prims a node edited, scripts included | trace_lop._targets; missing means a rewrite of the same value goes unmentioned | Python LOP that sets one light
+- [T10-material-library-held] a Material Library always says needsToCook(), and stage() gives the held result when a node below it is cooked | trace_lop.current; if wrong, a trace cooks that one node | cookCount() before and after a trace
+- [T11-usd-parm-names] hou.text.decodeParm() turns a LOP parameter name back into the USD property | trace_lop._setting; else no setting is named | trace exposure on a light and read setting
+- [T12-hard-lock] isHardLocked() is there and True on a locked SOP | trace_sop._frozen; if missing, the nodes above a locked one could be named | lock a color SOP, change its input, trace Cd
+- [T13-packed] containsPrimType accepts the packed types by name | trace_values; else said as not read | pack a box, trace Cd
+- [T14-object-merge-flag] an Object Merge pointed at an object brings its render node's geometry; checked against the data | trace_sop._object_merge | display and render flag on different nodes
+- [T15-chop-override] parm.overrideTrack() is None unless a CHOP drives it | walk.holder | plain parameter and one with a motion effect

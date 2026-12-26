@@ -339,3 +339,55 @@ def test_time_is_said(worlds, g):
     a = ask(s, out(s, move), "P")
     if a.state != facts.NEEDS_COOK:
         assert a.frame == 1.0 and "for this frame" in " ".join(a.notes)
+
+
+def test_a_compiled_block_and_a_loop_inside_an_asset(worlds, g):
+    s = worlds
+    begin = s.node(g, "compile_begin", "first", s.node(g, "box", "box1"))
+    end = s.node(g, "compile_end", "last", s.wrangle(g, "work", begin, run=paint("Cd")))
+    s.set(begin, blockpath="../last")
+    assert told(ask(s, out(s, end), "Cd")) == [("last", "opaque")]
+
+    def build(node):
+        s.display(s.node(node, "null", "RESULT", loop(s, node, node.indirectInputs()[0], paint("Cd"))))
+    asset = s.asset(g, "tool", "studio::tool", build, s.node(g, "box", "box2"))
+    a = ask(s, out(s, asset, name="OUT2"), "Cd")
+    assert [x.path for x in a.steps] == ["/obj/geo1/tool/end"] and told(a) == [("end", "opaque")]
+
+
+def test_a_hard_locked_node_is_where_it_ends(worlds, g):
+    s = worlds
+    late = s.node(g, "color", "late", s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0)),
+                  color=(0, 0, 1))
+    s.display(late)
+    s.cook_all()
+    with s.building():
+        late.setHardLocked(True)
+    a = ask(s, out(s, late), "Cd")
+    assert maker(a) is None and told(a) == [("late", "opaque")]
+
+
+def test_whole_object_values_and_text(worlds, g):
+    s = worlds
+    box = s.node(g, "box", "box1")
+
+    def write(name, cls, value, kind):
+        return lambda geo, _c: geo.set(cls, name, value, kind)
+    top = box
+    for node, count, wood in (("one", 3, "oak"), ("again", 3, "oak"), ("two", 4, "ash")):
+        top = s.wrangle(g, node, top, run=write("count", "detail", (count,), "float"))
+        top = s.wrangle(g, node + "_name", top, run=write("name", "prim", wood, "string"))
+    end = out(s, top)
+    assert told(ask(s, end, "detail count")) == [("one", "created"), ("two", "changed")]
+    assert told(ask(s, end, "name")) == [("one_name", "created"), ("two_name", "changed")]
+
+
+def test_a_script_that_renames_onto_a_name_already_there(worlds, g):
+    s = worlds
+
+    def over(geo, _c):
+        geo.set("point", "Cd", geo.get("point", "mask"), "float")
+        geo.remove("point", "mask")
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    a = ask(s, out(s, s.wrangle(g, "over", s.wrangle(g, "mask", tint, run=paint("mask")), run=over)), "Cd")
+    assert maker(a) == "/obj/geo1/mask" and "tint" not in [n for n, _ in told(a)]

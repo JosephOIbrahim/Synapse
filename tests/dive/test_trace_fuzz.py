@@ -149,10 +149,10 @@ class Net:
         self.rng.shuffle(pair)
         node = self.s.node(parent, "merge", self.name("merge"), *pair)
         told, second = self.of(at), self.of(other)
-        if not other.geometry()._geo.npoints:           # an empty branch brings nothing
-            second = {}
+        if not other.geometry()._geo.npoints:           # an empty branch brings names, no values
+            second = {k: (set(), set()) for k in second}
         elif not at.geometry()._geo.npoints:
-            told = {}
+            told = {k: (set(), set()) for k in told}
         for key, (made, changed) in second.items():
             told.setdefault(key, (set(), set()))
             told[key][0].update(made)
