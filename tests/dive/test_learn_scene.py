@@ -6,8 +6,7 @@ import numpy as np
 import pytest
 
 from test_learn_help import builder  # noqa: F401 -- a fixture
-from synapse.dive import learn
-from synapse.dive.learn import check, fit, job, network, store, vex, worker
+from synapse.dive.learn import fit, job, network, store, vex, worker
 
 G = np.linspace(0.0, 1.0, 9)
 U, V = np.meshgrid(G, G)
