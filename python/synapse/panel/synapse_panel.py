@@ -5658,6 +5658,8 @@ class SynapsePanel(QtWidgets.QWidget):
             pass
 
     def closeEvent(self, event):
+        from synapse.panel import dive_action
+        dive_action.close(self)
         picker = getattr(self, "_model_picker", None)
         if picker is not None:
             try:

@@ -376,6 +376,19 @@ def _cook_plan(values: dict) -> str:
             "It can take as long as cooking them by hand. Nothing in the scene is changed. Cook now?" % (W.count(len(nodes), "node"), named))
 
 
+def close(panel) -> None:
+    """The panel is closing: a measurement still under way would have nobody to report to."""
+    panel._dive_stop = True
+    job, panel._dive_job = getattr(panel, "_dive_job", None), None
+    if job is None:
+        return
+    panel._dive_timer.stop()
+    try:
+        job.discard()
+    except Exception:  # noqa: BLE001 -- closing must go on
+        logger.warning("the measurement was not cleared away", exc_info=True)
+
+
 def stop(panel) -> bool:
     """End the read or the measurement that is under way. False when there is none."""
     if getattr(panel, "_dive_running", False):

@@ -257,6 +257,28 @@ class Job:
             with open(os.path.join(self.folder, "stop"), "w", encoding="utf-8"):
                 pass
 
+    def discard(self, wait: float = 3.0) -> None:
+        """Nobody is left to hear the result: end the run now and take its files away."""
+        self.stop()
+        try:
+            self.process.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            try:
+                self.process.wait(timeout=wait)
+            except subprocess.TimeoutExpired:
+                return                      # still running: leave its files under it
+        result = store.read_json(os.path.join(self.folder, "result.json"))
+        self._clean_up()
+        if result is not None and result.get("state") == "done":
+            return                          # a finished run is the artist's to keep
+        shutil.rmtree(self.folder, ignore_errors=True)
+        for empty in (os.path.dirname(self.folder), os.path.dirname(os.path.dirname(self.folder))):
+            try:
+                os.rmdir(empty)             # ml/synapse and ml, only when nothing else is in them
+            except OSError:
+                break
+
     def _clean_up(self) -> None:
         if os.path.exists(self.scene_copy) and ".synapse_" in os.path.basename(self.scene_copy):
             try:
