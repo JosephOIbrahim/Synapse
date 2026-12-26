@@ -1,0 +1,436 @@
+"""A dive answer in the panel's words. No Qt and no hou.
+
+``story`` turns what ``synapse.dive`` found into one ``View``: the sentence that answers, the
+steps, and what was not read. The card draws the View and ``text`` writes the same View out, so
+what the artist copies, what the model reads next and what is on screen can't differ.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field, replace
+from typing import Any, Optional, Tuple
+
+from synapse.dive import facts as F
+
+SIGNED = "SYNAPSE · no model request"
+NOTE = "(Read from the open scene by the panel, with no model call. Later edits are not in it.)"
+MOST_ROWS = 14
+
+
+@dataclass(frozen=True)
+class Color:
+    low: Tuple[float, float, float]
+    high: Optional[Tuple[float, float, float]] = None
+
+
+@dataclass(frozen=True)
+class Row:
+    path: str
+    name: str
+    kind: str = ""                          # what the artist calls the node
+    did: str = ""                           # "Made here", "Changed here"
+    before: str = ""
+    value: str = ""
+    proof: str = ""
+    setting: str = ""
+    level: int = 0                          # network levels below the shallowest row
+    hop: str = ""                           # how the line gets here from the row above
+    origin: bool = False                    # the row the eye should land on
+    hollow: bool = False                    # it could not be told
+    locked: bool = False
+    colors: Tuple[Optional[Color], Optional[Color]] = (None, None)      # before, after
+
+
+@dataclass(frozen=True)
+class Item:
+    text: str
+    path: str = ""
+
+
+@dataclass(frozen=True)
+class Section:
+    title: str
+    items: Tuple[Item, ...]
+    open: bool = True
+
+
+@dataclass(frozen=True)
+class View:
+    kind: str                               # "trace", "why" or "reach"
+    asked: str
+    headline: str
+    more: str = ""                          # one more sentence, in plain sight
+    move: Optional[Item] = None             # why: the artist's next move
+    rows: Tuple[Row, ...] = ()
+    stop: Optional[int] = None              # why: the line breaks after this row
+    stop_says: str = ""
+    sections: Tuple[Section, ...] = ()
+    foot: str = ""
+    named: Tuple[str, ...] = field(default=())
+
+
+# -- small words ------------------------------------------------------------------------
+
+def name(path: str) -> str:
+    return path.rstrip("/").rpartition("/")[2] or path
+
+
+def _parent(path: str) -> str:
+    return path.rstrip("/").rpartition("/")[0]
+
+
+def _depth(path: str) -> int:
+    return max(path.strip("/").count("/"), 0)
+
+
+def count(n: int, one: str, many: str = "") -> str:
+    return "%s %s" % (format(n, ","), one if n == 1 else many or one + "s")
+
+
+def listed(words) -> str:
+    words = list(words)
+    return words[0] if len(words) == 1 else "%s and %s" % (", ".join(words[:-1]), words[-1]) if words else ""
+
+
+def cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+_NODE_PATH = re.compile(r"(?<![\w/.])/(?:obj|stage|mat|out|tasks|img|shop|ch)(?:/[\w.-]*\w)+")
+
+
+def setting(parm: str) -> str:
+    """"xn__inputsexposure_vya" is how Houdini spells inputs:exposure in a parameter's name."""
+    spelled = re.fullmatch(r"xn__(?:inputs)?([A-Za-z]+?)(?:_control)?_\w{2,4}", parm)
+    return spelled.group(1) if spelled else parm
+
+
+def short(text: str, nodes=()) -> str:
+    """Node paths as names. The whole path is on the row, and in the copied text. ``nodes`` are
+    paths known to be nodes, so that a setting on one reads "input on pick_version"."""
+    def said(found) -> str:
+        path = found.group()
+        home = _parent(path)
+        if path not in nodes and (home in nodes or name(path).startswith("xn__")):
+            return "%s on %s" % (setting(name(path)), name(home))
+        return name(path)
+    return re.sub(r"\binputs:", "", _NODE_PATH.sub(said, text))
+
+
+def _number(text: str) -> Optional[float]:
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def color(what: str, value: str) -> Optional[Color]:
+    """The color, or the two ends of a range of colors, that ``value`` spells out."""
+    last = re.split(r"[\s.:]+", what.lower())[-1] if what else ""
+    if last not in ("cd", "color", "colour", "displaycolor", "diffuse", "tint", "basecolor", "base_color", "cs"):
+        return None
+    low, high = [], []
+    for part in value.replace(" ...", "").split(", ")[:3]:
+        ends = re.fullmatch(r"(?:[rgbxyz] )?(-?[\d.,e+-]+)(?: to (-?[\d.,e+-]+))?", part.strip())
+        first = _number(ends.group(1)) if ends else None
+        if first is None:
+            return None
+        last_one = _number(ends.group(2)) if ends.group(2) else first
+        low.append(first)
+        high.append(first if last_one is None else last_one)
+    if len(low) != 3:
+        return None
+    return Color(tuple(low), None if low == high else tuple(high))
+
+
+# -- trace ------------------------------------------------------------------------------
+
+_DID = {F.CREATED: "Made here", F.CHANGED: "Changed here", F.REBUILT: "Rebuilt here", F.PASSED: "Passed on",
+        F.OPAQUE: "Taken as one step", F.CANNOT_TELL: "Can't tell"}
+
+
+def _what(answer) -> str:
+    """"Cd on /obj/geo1/OUT" and "/lights/key exposure on /stage/OUT" without the node."""
+    tail = " on " + answer.target
+    return answer.asked[:-len(tail)] if answer.asked.endswith(tail) else answer.asked
+
+
+def _inside(path: str, home: str) -> Tuple[str, ...]:
+    """The networks between ``home`` and the node, outermost first."""
+    rest = path[len(home):].strip("/") if home and path.startswith(home.rstrip("/") + "/") else ""
+    return tuple(rest.split("/")[:-1]) if rest else ()
+
+
+def _hop(step, above: str) -> str:
+    """How the line gets from the row above, the later node, to this one."""
+    into = _inside(step.path, _parent(above))
+    how = {F.MERGE_LINK: "brought in by an Object Merge", F.IMPORT: "imported into the stage",
+           F.REFERENCE: "read through a reference", F.FILE: "read from a file"}.get(step.via, "")
+    if into:
+        return "inside " + " \u203a ".join(into)
+    if _parent(step.path) != _parent(above):
+        if _parent(above).startswith(_parent(step.path)):
+            return how or "back up in %s" % _parent(step.path)
+        return "in %s%s" % (_parent(step.path), ", " + how if how else "")
+    return how
+
+
+def _step_row(step, what: str, above: str, base: int, *, origin=False) -> Row:
+    return Row(step.path, name(step.path), step.label, _DID.get(step.did, ""), step.before, step.value, cap(step.proof.replace("inputs:", "")), step.setting,
+               max(step.depth - base, 0), _hop(step, above) if above else "", origin, step.did == F.CANNOT_TELL, step.locked,
+               (color(what, step.before), color(what, step.value)))
+
+
+def _where(path: str, target: str) -> str:
+    """", inside hero_look, 3 levels down"."""
+    into = _inside(path, _parent(target))
+    if not into:
+        return "" if _parent(path) == _parent(target) else ", in %s" % _parent(path)
+    return ", inside %s, %s down" % (into[0], count(len(into), "level"))
+
+
+def trace(answer, stage: bool = False) -> View:
+    what, end = _what(answer), name(answer.target)
+    prim = re.match(r"(/[\w/.-]+)[ .](?:inputs:)?(.+)", what)
+    said = "%s on %s" % (prim.group(2), prim.group(1)) if prim else "%s on %s" % (what, end)
+    steps, notes = list(answer.steps), list(answer.notes)
+    tells = [s for s in steps if s.did in (F.CREATED, F.CHANGED, F.OPAQUE)]
+    # On a stage the last node that writes a value decides it. In geometry the value has one maker,
+    # and what follows changes it.
+    decides = (tells[-1] if stage else answer.origin) if tells and steps[0].did != F.CANNOT_TELL else None
+    more = ""
+    if answer.state == F.NOT_FOUND:
+        headline = "There is no %s." % said
+        more, notes = (short(notes[0]), notes[1:]) if notes else ("", notes)
+    elif answer.state == F.UNKNOWN and not steps:
+        headline = "SYNAPSE can't tell where %s comes from." % said
+    elif decides is None:
+        first = steps[0] if steps else None
+        headline = "Where %s comes from can't be told in full." % said
+        if first is not None:
+            more = "It was followed back to %s%s." % (name(first.path), _where(first.path, answer.target))
+    elif stage:
+        headline = "%s is set by %s%s." % (cap(said), name(decides.path), _where(decides.path, answer.target))
+        earlier = [name(s.path) for s in tells[:-1]]
+        if earlier:
+            more = "%s set it first, and that no longer counts." % listed(dict.fromkeys(earlier))
+    else:
+        headline = "%s comes from %s%s." % (cap(said) if prim else said, name(decides.path), _where(decides.path, answer.target))
+        later = [name(s.path) for s in steps if s.did in (F.CHANGED, F.REBUILT) and s is not decides]
+        if later:
+            more = "%s change%s it after that." % (listed(dict.fromkeys(later)), "s" if len(set(later)) == 1 else "")
+    rows = []
+    if steps:
+        base = min([_depth(answer.target), *(s.depth for s in steps)])
+        above = answer.target
+        if steps[-1].path != answer.target:
+            passed = "%s pass%s it on unchanged." % (count(answer.passed, "node"), "es" if answer.passed == 1 else "") if answer.passed else ""
+            rows.append(Row(answer.target, end, "", "You asked here", proof=passed, level=_depth(answer.target) - base))
+        for step in reversed(steps):
+            rows.append(_step_row(step, what, above, base, origin=step is decides))
+            above = step.path
+    lost = [Item("%s sets %s" % (s.path, s.value) if s.value else s.path, s.path) for s in reversed(answer.loses)
+            if not any(s.path == t.path and s.value == t.value for t in steps)]
+    return View("trace", answer.asked, headline, more, None, tuple(rows), None, "",
+                _sections([Section("Set there too, and does not count", tuple(lost))], answer.unread, notes),
+                _foot(answer.frame, answer.looked), (answer.target,))
+
+
+# -- why --------------------------------------------------------------------------------
+
+def _not_checked(checks) -> Tuple[Item, ...]:
+    """One line for each reason that was not looked at, those with one cause together."""
+    groups: dict = {}
+    for check in checks:
+        thing = re.sub(r"^Not checked:\s*", "", check.says).rstrip(".")
+        if check.proof and thing.endswith(check.proof.rstrip(".")):
+            thing = thing[:-len(check.proof.rstrip("."))].rstrip(" .")
+        groups.setdefault(check.proof, []).append((thing, check.path))
+    out = []
+    for proof, things in groups.items():
+        words = "; ".join(thing for thing, _ in things if thing)
+        out.append(Item(" ".join(p for p in (cap(words) + "." if words else "", proof) if p), things[0][1] if len(things) == 1 else ""))
+    return tuple(out)
+
+
+#: How a check says that it holds for some of what the node writes, and not for all of it.
+_NOT_ALL = "That isn't true of everything the node writes"
+
+
+def why(answer, stage: bool = False) -> View:
+    found, notes = list(answer.found), list(answer.notes)
+    known = {*answer.way, answer.output, *(_parent(p) for p in answer.way[:1])} - {answer.source if _is_setting(answer.source, answer.way) else ""}
+    source, output = short(answer.source, known), name(answer.output) if answer.output else ""
+    move, more, rows, stop = None, "", (), None
+    partly = [c for c in answer.checks if c.state == F.RULED_OUT and _NOT_ALL in c.says]
+    if answer.state == F.NOT_FOUND:
+        headline = notes.pop(0) if notes else "%s isn't there." % answer.source
+    elif found:
+        headline = short(found[0].says, known)
+        if found[0].fix:
+            move = Item(short(found[0].fix, known), found[0].path)
+        if answer.state != F.PROVEN:
+            more = "That is not shown for every way from %s to %s." % (source, output) if output else ""
+    elif answer.state == F.NEEDS_COOK:
+        headline = "This can't be told before Houdini cooks."
+    elif partly:
+        headline = short(partly[0].says.split(_NOT_ALL)[0].strip(), known)
+        more = "That isn't everything %s does, so it may not be the whole reason. Name the setting you changed to be sure." % name(answer.source)
+        notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
+    else:
+        headline = "None of the reasons SYNAPSE looked at stops %s." % name(answer.source)
+        more = "What was not checked is below. The reason may be there."
+        notes = [n for n in notes if not n.startswith("Nothing that was looked at stops")]
+    nodes = [p for p in answer.way if p != answer.source or len(answer.way) == 1 or not _is_setting(p, answer.way)]
+    if nodes:
+        base = min(_depth(p) for p in nodes)
+        rows = tuple(Row(p, name(p), did="You changed this" if i == 0 else "", level=_depth(p) - base,
+                         hop=_way_hop(nodes[i - 1], p) if i else "") for i, p in enumerate(nodes))
+        if found and answer.output:
+            stop = next((i for i, p in enumerate(nodes) if found[0].path == p or found[0].path.startswith(p + "/")
+                         and not any(q != p and found[0].path.startswith(q + "/") and q.startswith(p + "/") for q in nodes)), len(nodes) - 1)
+            rows = tuple(rows[:stop + 1])
+            if nodes[stop] != answer.output:
+                rows += (Row(answer.output, output, did="What you see", level=max(_depth(answer.output) - base, 0)),)
+            rows = tuple(_marked(r, i == stop) for i, r in enumerate(rows))
+        elif answer.output and nodes[-1] == answer.output:
+            rows = (*rows[:-1], Row(answer.output, output, did="What you see", level=rows[-1].level, hop=rows[-1].hop))
+    seen = next((n for n in notes if n.startswith("The output is ")), "")
+    if rows and rows[-1].did == "What you see" and seen:        # said on the step it is about
+        notes.remove(seen)
+        tail = short(seen, known).partition(", ")[2].rstrip(".")
+        rows = (*rows[:-1], replace(rows[-1], proof=cap(tail) + "." if tail else ""))
+    others = tuple(Item(short(c.says, known) + (" " + short(c.fix, known) if c.fix else ""), c.path) for c in found[1:])
+    ruled = tuple(dict.fromkeys(Item(short(c.says, known), "") for c in answer.checks if c.state == F.RULED_OUT and c not in partly[:1]))
+    left = _not_checked(answer.not_checked)
+    sections = _sections([Section("Also in the way", others)], answer.unread, notes)
+    return View("why", answer.asked, headline, more, move, rows, stop, "It stops here" if stop is not None else "",
+                (*sections, *(s for s in (Section("Ruled out", ruled, False), Section("Not checked", left, not found)) if s.items)),
+                _foot(answer.frame), (answer.source,))
+
+
+def _marked(row: Row, stops: bool) -> Row:
+    return replace(row, origin=True) if stops else row
+
+
+def _is_setting(path: str, way) -> bool:
+    return len(way) > 1 and _parent(path) == way[1]
+
+
+def _way_hop(before: str, path: str) -> str:
+    into = _inside(path, _parent(before))
+    if into:
+        return "inside " + " \u203a ".join(into)
+    if _parent(path) != _parent(before) and _parent(before).startswith(_parent(path)):
+        return "back up in %s" % _parent(path)
+    return "" if _parent(path) == _parent(before) else "in %s" % _parent(path)
+
+
+# -- reach ------------------------------------------------------------------------------
+
+def reach(answer, stage: bool = False, setting_of: str = "") -> View:
+    """``setting_of``: the node, when what was asked about is one of its settings."""
+    steps, notes, more = list(answer.steps), list(answer.notes), ""
+    said = "%s on %s" % (setting(name(answer.target)), name(setting_of)) if setting_of else name(answer.target)
+    if not steps:
+        headline = "Nothing that Houdini links to %s was found." % said
+        notes = [n for n in notes if not n.startswith("Nothing that Houdini links")]
+    else:
+        nodes = list(dict.fromkeys(s.path for s in steps))
+        settings = [s for s in steps if s.setting]
+        if len(settings) == len(steps):
+            headline = "%s drives %s on %s." % (said, count(len(settings), "setting"), count(len(nodes), "node"))
+        else:
+            headline = "%s reaches %s." % (said, count(len(nodes), "node"))
+        first = [name(p) for p in nodes if _parent(p) == _parent(answer.target)][:1]
+        more = "It goes into %s first, and on to %s." % (first[0], name(nodes[-1])) if first and len(nodes) > 1 and not settings else ""
+    rows, rest = [], []
+    if steps:
+        base = min([_depth(answer.target), *(s.depth for s in steps)])
+        rows.append(Row(setting_of or answer.target, said, did="You asked here", level=_depth(answer.target) - base, origin=True))
+        before = answer.target
+        for i, step in enumerate(steps):
+            row = Row(step.path, name(step.path), step.label, "", "", step.value, short(step.proof), step.setting,
+                      max(step.depth - base, 0), _reach_hop(step, before), False, step.did == F.CANNOT_TELL, step.locked)
+            if len(rows) <= MOST_ROWS:
+                rows.append(row)
+                before = step.path
+            else:
+                rest.append(Item("%s. %s" % (step.path, step.proof), step.path))
+    return View("reach", answer.asked, headline, more, None, tuple(rows), None, "",
+                _sections([Section("%s more" % format(len(rest), ","), tuple(rest), False)], answer.unread, notes),
+                _foot(answer.frame, answer.looked), (answer.target,))
+
+
+def _reach_hop(step, before: str) -> str:
+    into = _inside(step.path, _parent(before))
+    return "inside " + " \u203a ".join(into) if into else (
+        "in %s" % _parent(step.path) if _parent(step.path) != _parent(before) and not _parent(before).startswith(_parent(step.path)) else "")
+
+
+# -- what every answer ends with ---------------------------------------------------------
+
+def _sections(own, unread, notes) -> Tuple[Section, ...]:
+    out = [s for s in own if s.items]
+    if unread:
+        out.append(Section("Not read", tuple(Item("%s: %s" % (u.path, u.why.rstrip(".")) + ".", u.path) for u in unread)))
+    if notes:
+        out.append(Section("Good to know", tuple(Item(short(n)) for n in notes)))
+    return tuple(out)
+
+
+def _foot(frame, looked: int = 0) -> str:
+    parts = ["Frame %g" % frame] if frame is not None else []
+    if looked:
+        parts.append("%s read" % count(looked, "node"))
+    parts.append("nothing was changed")
+    return " · ".join(parts)
+
+
+_KINDS = {"trace": trace, "why": why}
+
+
+def story(kind: str, answer: Any, stage: bool = False, setting_of: str = "") -> View:
+    return reach(answer, stage, setting_of) if kind == "reach" else _KINDS[kind](answer, stage)
+
+
+# -- the same, written out ----------------------------------------------------------------
+
+def _row_text(row: Row) -> str:
+    head = row.path + (" (%s)" % row.kind if row.kind else "")
+    bits = [row.did.lower() if row.did else "", _value_text(row), "inside a locked asset" if row.locked else "",
+            "setting %s" % row.setting if row.setting else "", row.proof.rstrip(".")]
+    said = "; ".join(b for b in bits if b)
+    return "  " * row.level + "- " + head + (": " + said if said else "")
+
+
+def _value_text(row: Row) -> str:
+    if row.before and row.value and row.before != row.value:
+        return "%s \u2192 %s" % (row.before, row.value)
+    return row.value
+
+
+def text(view: View) -> str:
+    """The card as plain text, with every path whole."""
+    out = [view.headline]
+    if view.more:
+        out.append(view.more)
+    if view.move:
+        out.append("Next: %s%s" % (view.move.text, " (%s)" % view.move.path if view.move.path else ""))
+    if view.rows:
+        out.append("")
+        for i, row in enumerate(view.rows):
+            out.append(_row_text(row))
+            if i == view.stop:
+                out.append("  " * row.level + "  %s." % view.stop_says)
+    for section in view.sections:
+        out += ["", section.title + ":"]
+        out += ["- " + item.text + (" (%s)" % item.path if item.path and item.path not in item.text else "") for item in section.items]
+    return "\n".join([*out, "", view.foot])
+
+
+def row_says(row: Row, stops: str = "") -> str:
+    """One row for a screen reader."""
+    bits = [row.name, row.kind, row.hop, row.did, ("from %s to %s" % (row.before, row.value) if row.before and row.before != row.value else row.value),
+            "inside a locked asset" if row.locked else "", row.proof, stops]
+    return cap(". ".join(b.rstrip(".") for b in bits if b)) + "."
