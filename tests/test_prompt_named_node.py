@@ -107,3 +107,24 @@ def test_a_word_that_describes_is_no_node(line):
 def test_a_prim_keeps_its_material_when_a_node_is_called_like_the_look(line, prim):
     got = reader.read(line, LIKE)
     assert (got.action, got.values.get("target")) == ("material", "/World/" + prim)
+
+
+@pytest.mark.parametrize("line", ["set color on main to red for the table", "make half red like the table", "set hero to red like the table", "make half red on the table",
+                                  "set hero to red", "make metal red"])
+def test_a_node_beside_a_prim_is_still_the_one_that_is_named(line):
+    more = Known("/obj/g/hero", "color", NODE)
+    assert reader.read(line, World(things=(more, *LIKE.things), selection=LIKE.selection, network="/obj/g")).action is None
+
+
+@pytest.mark.parametrize("line", ["what reads lift or drop in rig_a", "what does the lift in rig_a and the lift in rig_b affect",
+                                  "what would break if i deleted the copy of rig_a", "what reads the rest of rig_a",
+                                  "is /obj/rig_a/lift the same as the lift in rig_a and the one in rig_b"])
+def test_a_line_about_more_than_that_one_node_is_read_as_typed(line):
+    more = tuple(Known("/obj/rig_a/" + n, "null", NODE) for n in ("drop", "copy", "rest"))
+    here = World(things=(*world().things, *more), selection=("/obj/g/deep_red",), network="/obj")
+    assert dive_plain.placed(line, here) == line
+
+
+def test_a_path_that_is_typed_already_stops_nothing():
+    line = "is /obj/rig_a/lift the same as the lift in rig_a"
+    dive_pick.reading({"question": "reach", "node": "lift", "what": None}, line, world())

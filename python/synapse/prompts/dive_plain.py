@@ -403,6 +403,9 @@ def part_of(line: str, nodes: list) -> list:
 
 _LIVES = r"(?: (?:that's|thats|that is|that lives|that sits|which is|which lives|which sits|sitting|living|down))?"
 _WHERE = r"(?P<how>inside|within|in|under|of|from)(?: of)?"
+#: "The copy of rig_a" and "the rest of rig_a" aren't nodes in it.
+_NO_CHILD = re.compile(r"(?:cop(?:y|ies)|duplicate|clone|rest|top|bottom|base|end|side|half|parts?|most|front|back|inside|output|result|children|contents|"
+                       r"instances?|versions?|name|type|size|position|scale|rotation|center|centre|parent|owner)\Z", re.I)
 _CAN_HOLD = re.compile(r"\b(?:inside|within|in|under|of|from)\b|\w['\u2019]s\b", re.I)
 
 
@@ -429,14 +432,22 @@ def placed(line: str, world: World) -> str:
             found = re.search(r"%s%s %s (?:the |my )?(?:(?:%s|geo|object) )?%s(?: %s\b)?(?![\w/])" % (name, _LIVES, _WHERE, _KIND, home, _KIND), line, re.I) or \
                 re.search(r"(?:\b(?:the|my) )?(?<![\w/])%s(?: %s)?(?P<how>['\u2019]s) (?:own )?%s(?![\w/])" % (home, _KIND, name), line, re.I)
             if found:
-                if found["how"].lower() in ("of", "from", "'s", "\u2019s") and spelled(word) in world.panes.get(spot, ()):
+                if found["how"].lower() in ("of", "from", "'s", "\u2019s") and (
+                        spelled(word) in world.panes.get(spot, ()) or _NO_CHILD.match(word) and not re.search(r"%s\b" % _KIND, found.group(), re.I)):
                     continue                        # "the scale of rig_a" is its own slider
-                return line[:found.start()] + fits[0] + line[found.end():]
+                return _alone(line[:found.start()] + fits[0] + line[found.end():], line, fits[0], world)
             if any(x <= a < y for x, y, _p in met):
                 first = re.match(r"\W*(?:inside|within|in|under)(?: of)? (?:the |my )?%s(?: %s\b)?,? (?P<rest>.*)" % (home, _KIND), line, re.I)
                 if first and re.search(name, first["rest"], re.I):
-                    return re.sub(name, lambda _m: fits[0], first["rest"], count=1, flags=re.I)
+                    return _alone(re.sub(name, lambda _m: fits[0], first["rest"], count=1, flags=re.I), line, fits[0], world)
     return line
+
+
+def _alone(there: str, line: str, path: str, world: World) -> str:
+    """The rewritten line when it names that one node only. "Lift or drop in rig_a" stays as it was typed."""
+    if re.search(r"\b(?:or|and|nor|than|vs) %s|%s,? (?:or|and|nor|than|vs)\b" % (re.escape(path), re.escape(path)), there):
+        return line
+    return line if any(paths != (path,) for _a, _b, paths in nodes_in(there, world)) else there
 
 
 _AXIS = re.compile(r"[xyzwrgba]\Z")

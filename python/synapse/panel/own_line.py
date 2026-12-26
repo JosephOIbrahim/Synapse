@@ -20,8 +20,8 @@ _STARTS = ("read from the open scene by the panel", "answered by the panel with 
 _WORDS = r"(?:%s)" % "|".join(re.escape(s).replace(r"\ ", r"\s+") for s in _STARTS)
 #: In brackets the whole bracket goes, with a pair inside it. Bare, only the note's own words do: what
 #: a model writes after them ("..., the exposure is 0.5") is its answer.
-_LINE = re.compile(r"[ \t]*(?:\n[ \t]*)*(?:\([*_]*%s(?:[^()\n]|\([^()\n]*\))*(?:\)|(?=\n)|\Z)|"
-                   r"[*_]*%s(?:,? with no model call)?(?:\.(?!\d)(?: Later edits are not in it\.)?|,(?= ))?[*_]*)" % (_WORDS, _WORDS), re.I)
+_LINE = re.compile(r"[ \t]*(?:\n[ \t]*)*(?:\([*_]{0,3}%s(?:[^()\n]|\([^()\n]*\))*(?:\)|(?=\n)|\Z)|"
+                   r"[*_]{0,3}%s(?:,? with no model call)?(?:\.(?!\d)(?: Later edits are not in it\.)?|,(?= ))?[*_]*)" % (_WORDS, _WORDS), re.I)
 _LONGEST = 260
 
 

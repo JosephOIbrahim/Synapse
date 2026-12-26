@@ -1093,8 +1093,8 @@ def _nodes_named(line: str, world: World, about: str = "") -> tuple[str, ...]:
     """The words of the line that name a node of the scene, and no prim. "The table" is the prim /set/table,
     whatever node made it, unless the line says "the table node". Where the line names the prim it is ``about``,
     its other words describe: "make the table top red" means no node called top."""
-    said = {re.sub(r"[\d_]+\Z", "", w.lower()) for w in re.findall(r"\w+", line)}
-    of_a_prim = any(re.sub(r"[\d_]+\Z", "", part.lower()) in said for part in about.split("/") if part)
+    parts = {re.sub(r"[\d_]+\Z", "", part.lower()) for part in about.split("/") if part}
+    prim_at = [(m.start(), m.end()) for m in re.finditer(r"\w+", line) if re.sub(r"[\d_]+\Z", "", m.group().lower()) in parts]
     prims = {part.lower() for k in world.things if k.kind == PRIM for part in k.path.split("/") if part}
     prims |= {part.rstrip("0123456789_") for part in prims}
     names = {k.path.rpartition("/")[2].lower() for k in world.things if k.kind == NODE}
@@ -1104,12 +1104,23 @@ def _nodes_named(line: str, world: World, about: str = "") -> tuple[str, ...]:
         if word not in names or word in words.COLORS or dive_plain.never_a_name(word) and not re.match(r"\s+(?:node|sop|lop)\b", line[found.end():]):
             continue
         as_node = re.match(r"\s+(?:node|sop|lop)\b", line[found.end():])
-        if not as_node and (of_a_prim and not re.search(r"[\d_]", word) or
-                            _LIKE.match(word) and not re.search(r"\b(?:the|my|on)\s+\Z", line[:found.start()], re.I)):
+        if not as_node and _describes(line, found.start(), found.end(), prim_at):
             continue
         if word not in prims or as_node:
             out.append(found.group())
     return tuple(dict.fromkeys(out))
+
+
+def _describes(line: str, start: int, end: int, prim_at: list) -> bool:
+    """Whether the word says what a thing is like, or which part of the prim, and names no node."""
+    word, before, after = line[start:end], line[:start], line[end:]
+    if re.search(r"[\d_]", word):
+        return False
+    if any(re.fullmatch(r" (?:of (?:the |my )?)?", line[end:a]) for a, _b in prim_at):
+        return True                                 # "the rough table", "the base of the table"
+    if re.search(r"\b(?:set|make|turn|change|paint|colou?r|recolou?r|on)\s+\Z", before, re.I) and after.strip():
+        return False                                # "set hero to red like the table"
+    return any(b < start for _a, b in prim_at) or bool(_LIKE.match(word)) and not re.search(r"\b(?:the|my)\s+\Z", before, re.I)
 
 
 def names_a_node(line: str, world: World) -> bool:

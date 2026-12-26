@@ -22,3 +22,16 @@ def test_the_second_key_is_not_worked_out(scene, texts, question):
     with scene.read_only():
         question("/obj/geo1/box1/sizex", hou=scene.hou)
     assert not scene.violations and box.cookCount() == before
+
+
+def test_keys_set_by_hand_are_still_called_keys(scene):
+    """Taken as given, not measured: hou.Parm.expression() says "bezier()" for them."""
+    from synapse.dive import walk
+    box = scene.node(scene.geo(), "box", "box1")
+    with scene.building():
+        for frame in (1, 24):
+            key = Keyframe()
+            key.setFrame(frame)
+            key.setExpression("bezier()", exprLanguage.Hscript)
+            box.parm("sizex").setKeyframe(key)
+    assert not walk.cooked(box) and walk.holder(box.parm("sizex")).driven == "keyframes"

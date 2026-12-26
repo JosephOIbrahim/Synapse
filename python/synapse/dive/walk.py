@@ -213,14 +213,20 @@ class _KeyText:
         return self._language
 
 
+_BY_HAND = re.compile(r"\s*(?:bezier|linear|qlinear|cubic|constant|spline|ease|easein|easeout|easep|easeinp|easeoutp|quintic|vmatch\w*|match\w*)\(\)\s*")
+
+
 def _keys_are_plain(parm: Any) -> bool:
     """Whether keyframes() has nothing to work out that could cook. It evaluates a setting's expression
     (docs/SCENE_RECIPES.md), and Solaris nodes come with expressions that ask the stage."""
     node = ask(parm, "node")
     if node is None or cooked(node) and not _composes(node):
         return True
-    if isinstance(ask(parm, "expression"), str):
-        return False                    # another key can hold another one, and nothing but keyframes() shows it
+    text = ask(parm, "expression")
+    if isinstance(text, str):
+        # Keys set by hand read as "bezier()" and are worth reading whole. With any other text, another key can
+        # hold one that cooks, and nothing but keyframes() shows it.
+        return _BY_HAND.fullmatch(text) is not None
     # Without one there is nothing to work out. But it is refused as well where several keys hold different ones.
     if isinstance(ask(parm, "unexpandedString"), str):
         return True
