@@ -1,0 +1,476 @@
+"""Reads the network above the output into ``Ways``: which hops exist and what stands on them.
+
+It starts at the output and goes up through every wire, named node, parameter reference and
+subnet. A hop is BLOCKED only for something read from the scene that Houdini always honours: a
+bypass flag, locked geometry, a switch's number, a load-from-disk toggle. Anything less certain is
+UNSURE. Code and paths worked out at run time make a place blind, and a blind place can never
+support "this doesn't feed the output".
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from . import walk
+from .facts import NOT_CHECKED, Check
+from .walk import ask
+from .why_checks import found
+from .why_ways import BLOCKED, OPEN, UNSURE, Ways
+
+_VEX_CH = re.compile(r"\bch(?:s|f|i|v|p|u|4|3|2|ramp|dict|sop)?\w*\s*\(\s*([\"'])([^\"']*)\1")
+_VEX_CH_DYNAMIC = re.compile(r"\bch(?:s|f|i|v|p|u|2|3|4|ramp|dict)?\s*\(\s*(?![\"'\s)])")
+_VEX_OP = re.compile(r"[\"']op:([^\"'`$]+)[\"']")
+_PY_NODE = re.compile(r"\.node\s*\(\s*([\"'])([^\"']*)\1\s*\)")
+_PY_HARMLESS = re.compile(r"\bhou\.(?:pwd\s*\(\s*\)|frame\s*\(\s*\)|time\s*\(\s*\)|fps\s*\(\s*\)|intFrame\s*\(\s*\)|"
+                          r"Vector[234]|Matrix[34]|Quaternion|Color|attribType[.\w]*|attribData[.\w]*|primType[.\w]*)")
+_PY_READS = re.compile(r"\bhou\.|\.(?:nodes?|parent|glob|recursiveGlob|children|item|items)\s*\(|"
+                       r"\bimport\s+hou\w+|\bexec\s*\(|\beval\s*\(")
+_ROPS = ("usdrender_rop", "usdrender", "karma", "rop_geometry", "geometry", "usd_rop", "usd", "fetch")
+
+
+def disk_read(node: Any) -> Optional[bool]:
+    """True when the node plays files and leaves its input unread, None when it depends on what
+    is on disk, False otherwise."""
+    kind = (walk.category(node), walk.type_name(node))
+    if kind in (("Sop", "filecache"), ("Lop", "filecache")):
+        gate = node.parm("loadfromdisk")
+        value = ask(gate, "eval")
+        return None if value is None else bool(value)
+    if kind == ("Sop", "file"):
+        mode = str(ask(node.parm("filemode"), "evalAsString", ""))
+        return {"read": True, "write": False, "none": False}.get(mode)
+    return False
+
+
+def shipped(node: Any) -> bool:
+    """A locked asset that came with Houdini: taken whole. Its wires and settings count as read."""
+    from ..sims import smart_cache  # noqa: PLC0415
+
+    definition = ask(ask(node, "type"), "definition")
+    if definition is None or not ask(node, "isLockedHDA", False):
+        return False
+    return smart_cache._under_hfs(str(ask(definition, "libraryFilePath", "") or ""))
+
+
+def flag(node: Any, method: str) -> Optional[bool]:
+    """A node's flag. False when this kind of node has none, None when Houdini wouldn't say."""
+    if not callable(getattr(node, method, None)):
+        return False
+    value = ask(node, method)
+    return None if value is None else bool(value)
+
+
+def standing_on(node: Any) -> Tuple[str, Optional[Check]]:
+    """What the node itself does to everything it makes: ("", None), ("frozen", check),
+    ("bypass", check), or ("maybe", check) when a flag could not be read."""
+    path = node.path()
+    frozen, bypassed = flag(node, "isHardLocked"), flag(node, "isBypassed")
+    for name, value, what in (("frozen", frozen, "locked geometry"), ("bypass", bypassed, "bypass")):
+        if value is None:
+            why = f"The {what} flag of {path} could not be read."
+            return "maybe", Check(name, NOT_CHECKED, why, path, why)
+    if frozen:
+        return "frozen", found(
+            "frozen", f"The geometry of {path} is locked, so it keeps showing what it held when it was locked.",
+            path, f"The lock flag is on at {path}.", f"Unlock {path} to let new results through.")
+    if bypassed:
+        return "bypass", found(
+            "bypass", f"{path} is bypassed, so it does nothing.", path, f"The bypass flag is on at {path}.",
+            f"Turn the bypass flag off on {path}.")
+    return "", None
+
+
+class Reader:
+    """Builds the ways above one output. ``focus`` is the path of the changed node, so the inside
+    of an asset is read when the change is in there."""
+
+    def __init__(self, hou: Any, meter: walk.Meter, focus: str):
+        self.hou, self.meter, self.focus = hou, meter, focus
+        self.ways = Ways()
+        self.nodes: Dict[str, Any] = {}             # visited, by path
+        self.entered: Set[str] = set()              # containers read from inside
+        self.space: Dict[str, Set[str]] = {}        # object -> nodes that take its transform along
+        self._outputs: Set[Tuple[str, int]] = set()
+        self._used: Set[str] = set()                # subnet input items something inside reads
+        self._wired: List[Tuple[str, str, str, int]] = []   # source, container, input item, index
+        self._parms: Set[str] = set()
+
+    # -- the walk ---------------------------------------------------------------------------------
+
+    def read(self, output: Any) -> None:
+        """Every hop above ``output``. Over the limits, ``ways.cut_short`` says which one."""
+        todo = [(output, 0)]
+        try:
+            while todo:
+                node, out = todo.pop()
+                if (node.path(), out) in self._outputs:
+                    continue
+                self._outputs.add((node.path(), out))
+                if node.path() not in self.nodes:
+                    self.meter.look(node)
+                    self.nodes[node.path()] = node
+                    todo += self._around(node)
+                todo += self._inside(node, out)
+        except walk.OverBudget as limit:
+            self.ways.cut_short = str(limit)
+        self._unused_inputs()
+
+    def _blind(self, node: Any, why: str) -> None:
+        self.ways.blind.setdefault(node.path(), why)
+        self.meter.skip(node.path(), why)
+
+    def _around(self, node: Any) -> list:
+        """Wires and names of one node."""
+        path, more = node.path(), []
+        state, stop = self._own(node)
+        feeds = [f for f in walk.inputs(node) if f.node is not None]
+        for feed in walk.inputs(node):
+            self._used.update(feed.through)
+        inner = self._goes_inside(node) and state != "bypass"
+        first = min((f.index for f in feeds), default=0)
+        for feed in feeds:
+            up = feed.node.path()
+            more.append((feed.node, feed.output))
+            if inner:
+                item = self._input_item(node, feed.index)
+                self._wired.append((up, path, item, feed.index))
+                continue
+            self.ways.add(up, path, *self._wire(node, feed.index, first, state, stop))
+        gate = self._gate(state, stop)
+        more += self._names(node, gate)
+        more += self._settings(node, gate if not inner else (OPEN, None))
+        return more
+
+    def _wire(self, node, index, first, state, stop) -> Tuple[str, Optional[Check]]:
+        path = node.path()
+        if state == "frozen":
+            return BLOCKED, stop
+        if state == "bypass":
+            if index == 0:
+                return OPEN, None
+            if first != 0:
+                return UNSURE, None
+            return BLOCKED, found(
+                "bypass", f"{path} is bypassed and passes on its first input only. This comes in on input "
+                f"{index + 1}.", path, f"The bypass flag is on at {path}.", f"Turn the bypass flag off on {path}.")
+        if state == "maybe":
+            return UNSURE, stop
+        reads = disk_read(node)
+        if reads:
+            return BLOCKED, self._from_disk(node)
+        if reads is None:
+            why = f"Whether {path} plays files or the live network could not be read."
+            return UNSURE, Check("disk", NOT_CHECKED, why, path, why)
+        choice = walk.chosen_input(node)
+        if choice is not None:
+            return self._switch(node, index, choice)
+        if walk.type_name(node) == "null" and ask(node.parm("copyinput"), "eval", 1) == 0:
+            return UNSURE, None
+        return OPEN, None
+
+    def _switch(self, node, index, choice) -> Tuple[str, Optional[Check]]:
+        path = node.path()
+        wired = {f.index for f in walk.inputs(node)}
+        if choice.index is None or choice.index not in wired:
+            why = choice.why or "its number points at an input with nothing wired in"
+            return UNSURE, Check("switch", NOT_CHECKED, f"{path} chooses between inputs, but {why}.", path, why)
+        if choice.index == index:
+            return OPEN, None
+        held = walk.holder(node.parm("input"))
+        when = f" on frame {self._frame()}" if held.driven else ""
+        return BLOCKED, found(
+            "switch", f"{path} picks input {choice.index + 1}{when}. This comes in on input {index + 1}.", path,
+            f"{choice.parm} is {choice.index}, and inputs are counted from 0.",
+            f"Set {held.parm.path()} to {index} to see this branch."
+            if not held.driven else f"{held.parm.path()} decides, by {held.driven}.")
+
+    def _from_disk(self, node) -> Check:
+        path = node.path()
+        parm = "loadfromdisk" if node.parm("loadfromdisk") is not None else "filemode"
+        file = str(ask(node.parm("file"), "evalAsString", "") or "")
+        return found(
+            "disk", f"{path} plays files from disk, so nothing changed above it comes through.", path,
+            f"{path}/{parm} is set to read from disk" + (f", from {file}." if file else "."),
+            f"Cache again at {path}, or turn off reading from disk to see the live network.")
+
+    def _gate(self, state, stop) -> Tuple[str, Optional[Check]]:
+        if state in ("frozen", "bypass"):
+            return BLOCKED, stop
+        return (UNSURE, stop) if state == "maybe" else (OPEN, None)
+
+    def _frame(self) -> str:
+        value = ask(self.hou, "frame", 0)
+        return f"{value:g}"
+
+    # -- insides ----------------------------------------------------------------------------------
+
+    def _goes_inside(self, node: Any) -> bool:
+        if not walk.is_container(node, self.hou):
+            return False
+        return not shipped(node) or self.focus.startswith(node.path() + "/")
+
+    def _input_item(self, node: Any, index: int) -> str:
+        items = ask(node, "indirectInputs", ()) or ()
+        return items[index].path() if index < len(items) else ""
+
+    def _inside(self, node: Any, output: int) -> list:
+        path = node.path()
+        if not self._goes_inside(node):
+            if self.focus.startswith(path + "/"):       # in a simulation, a shader, a solver
+                self.ways.add(self.focus, path, UNSURE)
+            return []
+        self.entered.add(path)
+        gate = self._gate(*self._own(node))
+        made = walk.result(node, output, self.hou)
+        if made.node is None:
+            self._blind(node, made.why)
+            return []
+        more = []
+        for inner in (made.node, *made.others):
+            self.ways.add(inner.path(), path, *(gate if not made.others or gate[0] == BLOCKED else (UNSURE, None)))
+            more.append((inner, made.output))
+        return more
+
+    def _own(self, node):
+        state, stop = standing_on(node)
+        if state == "bypass" and walk.category(node) in ("Vop", "Dop", "Object"):
+            return "maybe", None                # what a bypass passes on differs there
+        return state, stop
+
+    def _unused_inputs(self) -> None:
+        if self.ways.cut_short:
+            return
+        for up, box, item, index in self._wired:
+            if item and item in self._used:
+                continue                                # the inner node's own hop leads on
+            blind = any(p == box or p.startswith(box + "/") for p in self.ways.blind)
+            if not item or blind:
+                self.ways.add(up, box, UNSURE)
+                continue
+            self.ways.add(up, box, BLOCKED, found(
+                "unused_input", f"It is wired into input {index + 1} of {box}, but nothing inside that makes the "
+                f"result uses that input.", box, f"No node on the way to the result of {box} is wired to its input "
+                f"{index + 1}.", f"Wire input {index + 1} into the branch that makes the result, inside {box}."))
+
+    # -- nodes named by parameters ------------------------------------------------------------------
+
+    def _names(self, node: Any, gate) -> list:
+        """Data that comes in by name: Object Merge, SOP Import, Fetch and the like."""
+        path, more = node.path(), []
+        named, missing = walk.imports(node)
+        for text in missing:
+            if any(c in text for c in "*?[@^`$"):
+                self._blind(node, f"it names nodes by the pattern {text}")
+        rows = [(link.node, OPEN, None) for link in named]
+        if walk.type_name(node) == "object_merge" and walk.category(node) == "Sop":
+            rows += self._off_rows(node)
+        if walk.type_name(node) in _ROPS:
+            for name in ("loppath", "soppath", "source"):
+                target = self._node_at(node, ask(node.parm(name), "evalAsString", ""))
+                if target is not None:
+                    rows.append((target, OPEN, None))
+        for target, state, check in rows:
+            self.ways.add(target.path(), path, *(gate if gate[0] != OPEN else (state, check)))
+            more.append((target, 0))
+            if walk.category(target) == "Sop" and self._moves(node):
+                home = self._object(target)
+                if home is not None:
+                    self.space.setdefault(home.path(), set()).add(path)
+        return more
+
+    def _off_rows(self, node: Any) -> list:
+        rows = []
+        for i in range(1, int(ask(node.parm("numobj"), "eval", 0) or 0) + 1):
+            on, target = node.parm(f"enable{i}"), node.parm(f"objpath{i}")
+            if on is None or target is None or ask(on, "eval", 1):
+                continue
+            for text in str(ask(target, "evalAsString", "") or "").split():
+                named = self._node_at(node, text)
+                if named is not None:
+                    rows.append((named, BLOCKED, found(
+                        "merge_off", f"{node.path()} has the entry for {named.path()} turned off.", node.path(),
+                        f"{on.path()} is off.", f"Turn on {on.path()}.")))
+        return rows
+
+    def _moves(self, node: Any) -> bool:
+        if walk.type_name(node) == "object_merge":
+            return str(ask(node.parm("xformtype"), "evalAsString", "")) != "none"
+        return True
+
+    @staticmethod
+    def _object(node: Any) -> Any:
+        while node is not None and walk.category(node) != "Object":
+            node = ask(node, "parent")
+        return node
+
+    @staticmethod
+    def _node_at(node: Any, text: Any) -> Any:
+        text = str(text or "").strip()
+        text = text[3:] if text.startswith("op:") else text
+        return ask(node, "node", None, text) if text else None
+
+    # -- parameters that read something ---------------------------------------------------------------
+
+    def _settings(self, node: Any, gate) -> list:
+        more = []
+        for parm in ask(node, "parms", ()) or ():
+            more += self._setting(node, parm, gate)
+        return more
+
+    def _setting(self, node: Any, parm: Any, gate, wanted: bool = False) -> list:
+        """The hops into and out of one parameter. Only parameters that read something, or that
+        something reads, get hops."""
+        from ..sims import smart_cache as S  # noqa: PLC0415
+
+        if S._skip_parm(parm):
+            return []
+        parms, nodes = self._reads(node, parm)
+        if not (parms or nodes or wanted) or parm.path() in self._parms:
+            return []
+        self._parms.add(parm.path())
+        if node.path() not in self.entered and not self._goes_inside(node) or walk.category(node) == "Object":
+            self.ways.add(parm.path(), node.path(), *self.setting_gate(node, parm, gate))
+        more = []
+        for other in parms:
+            self.ways.add(other.path(), parm.path())
+            home = other.node()
+            more += self._setting(home, other, self._gate(*self._own(home)), wanted=True)
+        for other in nodes:
+            self.ways.add(other.path(), parm.path(), UNSURE)
+            more.append((other, 0))
+        return more
+
+    def setting_gate(self, node: Any, parm: Any, gate=None) -> Tuple[str, Optional[Check]]:
+        """Whether a parameter's value gets into its own node."""
+        gate = gate if gate is not None else self._gate(*self._own(node))
+        if gate[0] != OPEN:
+            return gate
+        off = greyed_out(node, parm)
+        return (BLOCKED, off) if off is not None else (OPEN, None)
+
+    def _reads(self, node: Any, parm: Any) -> Tuple[list, list]:
+        """(parameters, nodes) that one parameter reads. What can't be followed makes the node blind."""
+        from ..sims import smart_cache as S  # noqa: PLC0415
+
+        parms: list = []
+        nodes: list = []
+
+        def parm_at(ref: str) -> None:
+            target = ask(node, "parm", None, ref)
+            several = [target] if target is not None else list(ask(node, "parmTuple", None, ref) or ())
+            parms.extend(p for p in several if p is not None)
+
+        def node_at(ref: str) -> None:
+            target = self._node_at(node, ref)
+            if target is not None and target.path() != node.path():
+                nodes.append(target)
+
+        def expression(text: str, python: bool) -> None:
+            finder = S._PY_PARM if python else S._CH_LITERAL
+            for m in finder.finditer(text):
+                parm_at(m.group(2))
+            rest = finder.sub(" ", text)
+            named, dynamic = S._expression_links(rest, python)
+            for ref in named:
+                node_at(ref)
+            if dynamic or (python and _PY_READS.search(_PY_HARMLESS.sub(" ", _PY_NODE.sub(" ", rest)))):
+                self._blind(node, f"its {parm.name()} reads something worked out when it runs")
+
+        keys = ask(parm, "keyframes", ()) or ()
+        for key in keys:
+            if ask(key, "isExpressionSet", False):
+                language = str(ask(key, "expressionLanguage", "") or ask(parm, "expressionLanguage", ""))
+                expression(str(ask(key, "expression", "") or ""), "python" in language.lower())
+        text = ask(parm, "unexpandedString") if not keys else None
+        if not isinstance(text, str) or not text.strip():
+            return parms, nodes
+        if parm.name().lower() in S._CODE_PARMS:
+            self._code(node, parm, S._code_only(text, parm.name()), parm_at, node_at)
+            return parms, nodes
+        for piece in re.findall(r"`([^`]*)`", text):
+            expression(piece, False)
+        kind = S._string_type(parm, self.hou)
+        if "`" not in text and (kind in ("NodeReference", "NodeReferenceList") or text.startswith("op:")
+                                or S._PLAIN_NODE_PATH.fullmatch(text.strip())):
+            for ref in text.split() if kind == "NodeReferenceList" else [text]:
+                target = self._node_at(node, ref)
+                if target is not None and not node.path().startswith(target.path().rstrip("/") + "/") \
+                        and not self._imported(node, parm):
+                    node_at(ref)
+            if kind and any(c in text for c in "*?[@^"):
+                self._blind(node, f"its {parm.name()} names nodes by a pattern")
+        return parms, nodes
+
+    def _imported(self, node: Any, parm: Any) -> bool:
+        """Whether ``_names`` already made the hop this parameter stands for."""
+        name = parm.name()
+        for pattern, _gate, _via in walk._NAMED.get((walk.category(node), walk.type_name(node)), ()):
+            if re.fullmatch(pattern.replace("#", r"\d+"), name):
+                return True
+        return walk.type_name(node) in _ROPS and name in ("loppath", "soppath", "source")
+
+    def _code(self, node, parm, code: str, parm_at, node_at) -> None:
+        from ..sims import smart_cache as S  # noqa: PLC0415
+
+        if parm.name().lower() in S._PYTHON_PARMS:
+            for m in _PY_NODE.finditer(code):
+                node_at(m.group(2))
+            for m in S._PY_PARM.finditer(code):
+                parm_at(m.group(2))
+            rest = _PY_HARMLESS.sub(" ", S._PY_PARM.sub(" ", code))
+            blind = bool(_PY_READS.search(rest))
+        else:
+            for m in _VEX_CH.finditer(code):
+                parm_at(m.group(2))
+            for m in _VEX_OP.finditer(code):
+                node_at(m.group(1))
+            blind = bool(_VEX_CH_DYNAMIC.search(code)) or S._reads_outside(_VEX_OP.sub('""', code), parm.name(), True)
+        if blind:
+            self._blind(node, f"its {parm.name()} code reads data from outside its inputs")
+
+
+# ------------------------------------------------------------------ a setting that isn't used
+
+
+def _condition(parm: Any) -> str:
+    """Houdini's own rule for greying the parameter out, as "{ enable == 0 }", or ""."""
+    for kind, text in (ask(ask(parm, "parmTemplate"), "conditionals", {}) or {}).items():
+        if "DisableWhen" in str(kind):
+            return str(text)
+    return ""
+
+
+def _blamed(node: Any, rule: str) -> list:
+    """The settings a grey-out rule names, that exist on the node."""
+    names = dict.fromkeys(re.findall(r"([A-Za-z_]\w*)\s*(?:==|!=|<|>|=~|!~)", rule))
+    return [p for p in (node.parm(n) for n in names) if p is not None]
+
+
+def _control(node: Any, parm: Any) -> Any:
+    """Solaris nodes put "Set or Create / Do Nothing" in a parameter beside the value:
+    xn__inputsexposure_vya has xn__inputsexposure_control_wcb."""
+    stem = re.match(r"(xn__\w+)_[a-z0-9]+$", ask(ask(parm, "parmTemplate"), "name", "") or parm.name())
+    if stem is None:
+        return None
+    rule = re.compile(re.escape(stem.group(1)) + r"_control_[a-z0-9]+$")
+    return next((p for p in ask(node, "parms", ()) or () if rule.match(p.name())), None)
+
+
+def greyed_out(node: Any, parm: Any) -> Optional[Check]:
+    """The Check when ``parm`` isn't used by its node because another setting turns it off."""
+    path = parm.path()
+    control = _control(node, parm)
+    choice = str(ask(control, "evalAsString", "")) if control is not None else ""
+    if choice in ("none", "block"):
+        does = "leaves the value alone" if choice == "none" else "blocks the value"
+        return found("disabled", f"{path} isn't written: the menu beside it {does}.", control.path(),
+                     f"{control.path()} is \"{choice}\".", f"Set {control.path()} to \"set\".")
+    if not ask(parm, "isDisabled", False):
+        return None
+    blamed = _blamed(node, _condition(parm))
+    by = " and ".join(f"{p.path()} ({ask(p, 'evalAsString', '?')})" for p in blamed)
+    return found("disabled", f"{path} is greyed out" + (f" by {by}." if by else " by another setting on its node."),
+                 blamed[0].path() if blamed else node.path(),
+                 "Houdini reports the setting as disabled" + (f"; it depends on {by}." if by else "."),
+                 f"Change {blamed[0].path()} to bring it back." if blamed else
+                 "Look for a toggle or menu above it that turns it on.")

@@ -1,0 +1,337 @@
+"""What the geometry itself says about a change: measured on results Houdini already has.
+
+Nothing here cooks. A node that isn't up to date is "not checked".
+"""
+from __future__ import annotations
+
+import fnmatch
+import re
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import walk
+from .walk import ask
+from .why_checks import Reasons, found, not_checked, ruled_out
+
+_CLASSES = ("point", "prim", "vertex", "global")
+_TOPOLOGY_LIMIT = 200_000                   # vertices compared one by one when ids can't tell
+# SOPs that only touch the elements their "group" matches, and have no "all but these" toggle on.
+_ONLY_THE_GROUP = {"attribwrangle", "attribvop", "color", "xform", "peak", "smooth", "normal", "attribrandomize",
+                   "attribnoise", "mountain", "softpeak", "bend", "polyextrude", "polybevel", "subdivide", "blast"}
+
+
+def held_geometry(node: Any) -> Any:
+    """The node's geometry when Houdini has it ready, else None."""
+    return ask(node, "geometry") if walk.cooked(node) else None
+
+
+# ------------------------------------------------------------------ comparing two results
+
+
+@dataclass(frozen=True)
+class Difference:
+    """What differs between two results. ``unsure`` names what could not be compared."""
+    changed: Tuple[Tuple[str, str], ...] = ()       # (class, attribute) different, new or gone
+    shape: str = ""                                 # "the number of points" ..., when elements differ
+    unsure: str = ""
+
+    @property
+    def none(self) -> bool:
+        return not (self.changed or self.shape or self.unsure)
+
+
+def _attribs(geo: Any) -> Optional[Dict[Tuple[str, str], Any]]:
+    out = {}
+    for cls in _CLASSES:
+        listed = ask(geo, f"{cls}Attribs")
+        if listed is None:
+            return None
+        out.update({(cls, a.name()): a for a in listed})
+    return out
+
+
+def _count(geo: Any, cls: str) -> Optional[int]:
+    if cls == "global":
+        return 1
+    name = {"point": "pointcount", "prim": "primitivecount", "vertex": "vertexcount"}[cls]
+    value = ask(geo, "intrinsicValue", None, name)
+    if value is None:
+        listed = ask(geo, {"point": "points", "prim": "prims"}.get(cls, ""), None)
+        value = None if listed is None else len(listed)
+    return value
+
+
+def _values(geo: Any, cls: str, attrib: Any, meter: walk.Meter) -> Any:
+    """Something that is equal for equal values, or None."""
+    size, name = ask(attrib, "size", 1) or 1, attrib.name()
+    meter.values((_count(geo, cls) or 0) * size)
+    if cls == "global":
+        return ask(geo, "attribValue", None, name)
+    kind = str(ask(attrib, "dataType", ""))
+    if "Float" in kind:
+        return ask(geo, f"{cls}FloatAttribValuesAsString", None, name)
+    if "Int" in kind:
+        return ask(geo, f"{cls}IntAttribValuesAsString", None, name)
+    if "String" in kind:
+        return ask(geo, f"{cls}StringAttribValues", None, name)
+    return None
+
+
+def _wiring_same(a: Any, b: Any, meter: walk.Meter) -> Optional[bool]:
+    """Whether the polygons use the same points, read vertex by vertex. Data ids aren't trusted."""
+    count = _count(a, "vertex")
+    listed = [ask(g, "prims") for g in (a, b)]
+    if None in listed:
+        return None
+    if count is None:
+        count = sum(ask(p, "numVertices", 0) or 0 for p in listed[0])
+    if count > _TOPOLOGY_LIMIT:
+        return None
+    meter.values(count * 2)
+    try:
+        def points(prims):
+            return [(ask(p, "intrinsicValue", None, "closed"), [v.point().number() for v in p.vertices()]) for p in prims]
+        return points(listed[0]) == points(listed[1])
+    except Exception:  # noqa: BLE001 -- volumes and packed prims have other shapes
+        return None
+
+
+def _only_polygons(geo: Any) -> bool:
+    """Volumes, packed pieces and the like hold data that is on no attribute."""
+    count = getattr(geo, "countPrimType", None)
+    total = _count(geo, "prim")
+    if not callable(count) or not total:
+        return True
+    return ask(geo, "countPrimType", None, "Poly") == total
+
+
+def _groups(geo: Any, cls: str) -> Optional[Dict[str, Any]]:
+    method = f"{cls}Groups"
+    if not callable(getattr(geo, method, None)):
+        return {}
+    listed = ask(geo, method)
+    return None if listed is None else {g.name(): g for g in listed}
+
+
+def _members(group: Any, cls: str) -> Optional[tuple]:
+    listed = ask(group, {"point": "points", "prim": "prims"}.get(cls, ""), None)
+    return None if listed is None else tuple(e.number() for e in listed)
+
+
+def compare(before: Any, after: Any, meter: walk.Meter) -> Difference:
+    """Every attribute, count and group of two results. Never calls two results the same unless all
+    of it was compared."""
+    for cls, word in (("point", "points"), ("prim", "primitives"), ("vertex", "vertices")):
+        a, b = _count(before, cls), _count(after, cls)
+        if a is None or b is None:
+            if cls != "vertex":
+                return Difference(unsure=f"the number of {word}")
+        elif a != b:
+            return Difference(shape=f"the number of {word} goes from {a:,} to {b:,}")
+    one, two = _attribs(before), _attribs(after)
+    if one is None or two is None:
+        return Difference(unsure="the list of attributes")
+    changed, unsure = [k for k in sorted(set(one) ^ set(two))], ""
+    for key in sorted(set(one) & set(two)):
+        cls = key[0]
+        a, b = _values(before, cls, one[key], meter), _values(after, cls, two[key], meter)
+        if a is None or b is None:
+            unsure = unsure or f"the values of {key[1]}"
+        elif a != b:
+            changed.append(key)
+    for cls in ("point", "prim"):
+        a, b = _groups(before, cls), _groups(after, cls)
+        if a is None or b is None:
+            unsure = unsure or "the groups"
+            continue
+        if set(a) != set(b):
+            changed += [(f"{cls} group", n) for n in sorted(set(a) ^ set(b))]
+        for name in sorted(set(a) & set(b)):
+            left, right = _members(a[name], cls), _members(b[name], cls)
+            if left is None or right is None:
+                unsure = unsure or f"the group {name}"
+            elif left != right:
+                changed.append((f"{cls} group", name))
+    if not changed and not unsure and not (_only_polygons(before) and _only_polygons(after)):
+        unsure = "what is inside packed pieces, curves or volumes"
+    if not changed and not unsure:
+        wiring = _wiring_same(before, after, meter)
+        if wiring is None:
+            unsure = "how the polygons connect the points"
+        elif not wiring:
+            return Difference(shape="the polygons connect the points differently")
+    return Difference(tuple(changed), "", unsure)
+
+
+# ------------------------------------------------------------------ groups
+
+
+def matches_nothing(geo: Any, text: str) -> Optional[bool]:
+    """Whether a group field picks no element at all: True only when every word in it is a plain
+    name or number and nothing on the geometry, of any class, answers to it. None: can't tell."""
+    words = text.split()
+    if not words:
+        return False
+    names: List[str] = []
+    for cls in ("point", "prim", "vertex", "edge"):
+        groups = _groups(geo, cls)
+        if groups is None:
+            return None
+        names += [n for n, g in groups.items() if cls not in ("point", "prim") or _members(g, cls) != ()]
+    counts = [_count(geo, c) for c in ("point", "prim")]
+    if None in counts:
+        return None
+    for word in words:
+        if re.fullmatch(r"\d+(?:-\d+)?(?::\d+(?:,\d+)?)?", word):
+            if int(re.match(r"\d+", word).group()) < max(max(counts), _count(geo, "vertex") or 0):
+                return False
+            if _count(geo, "vertex") is None:
+                return None
+            continue
+        if not re.fullmatch(r"[A-Za-z_*?][\w*?.:]*", word):
+            return None
+        if any(fnmatch.fnmatchcase(n, word) for n in names):
+            return False
+    return True
+
+
+def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[Difference]) -> None:
+    parm = node.parm("group")
+    text = str(ask(parm, "evalAsString", "") or "") if parm is not None else ""
+    path = node.path()
+    if parm is None or not text.strip() or ask(parm, "isDisabled", False):
+        reasons.default("pattern", ruled_out("pattern", f"{path} isn't limited to a group."))
+        return
+    feeds = [f for f in walk.inputs(node) if f.index == 0 and f.node is not None]
+    geo = held_geometry(feeds[0].node) if feeds else None
+    if geo is None or feeds[0].output:
+        reasons.add(not_checked("pattern", f"What comes into {path} is not up to date, so the group \"{text}\" "
+                                "was not tried.", path, "Cook the node, then ask again."))
+        return
+    nothing = matches_nothing(geo, text)
+    if nothing is None:
+        reasons.add(not_checked("pattern", f"The group \"{text}\" on {path} is more than a name.", parm.path()))
+    elif not nothing:
+        reasons.add(ruled_out("pattern", f"The group \"{text}\" on {path} matches something.", parm.path(),
+                              "Compared with the groups and counts of its input."))
+    elif (same is not None and same.none) or _limits_itself(node):
+        reasons.add(found("pattern", f"The group \"{text}\" on {path} matches nothing, so the node works on nothing.",
+                          parm.path(), "No group on its input has that name."
+                          if not text[:1].isdigit() else "Its input has fewer elements than that number.",
+                          f"Correct {parm.path()}, or empty it to work on everything."))
+    else:
+        reasons.add(not_checked("pattern", f"The group \"{text}\" on {path} matches nothing, but the node may still "
+                                "do something else.", parm.path()))
+
+
+def _limits_itself(node: Any) -> bool:
+    if walk.category(node) != "Sop" or walk.type_name(node) not in _ONLY_THE_GROUP:
+        return False
+    if ask(node.parm("negate"), "eval", 0):
+        return False
+    over = str(ask(node.parm("class"), "evalAsString", ""))
+    return over not in ("detail", "number", "0", "4") if walk.type_name(node) == "attribwrangle" else True
+
+
+# ------------------------------------------------------------------ the node and what follows it
+
+
+def check_node(node: Any, meter: walk.Meter, reasons: Reasons) -> Optional[Difference]:
+    """Whether the changed node does anything to its input now."""
+    path = node.path()
+    feeds = walk.inputs(node)
+    if not feeds or feeds[0].index != 0 or feeds[0].node is None:
+        reasons.default("no_effect", ruled_out("no_effect", f"{path} makes its own geometry."))
+        return None
+    before = held_geometry(feeds[0].node) if not feeds[0].output else None
+    after = held_geometry(node)
+    if before is None or after is None:
+        reasons.add(not_checked("no_effect", f"{path} or its input is not up to date, so Houdini would have to cook.",
+                                path, "Cook the node, then ask again."))
+        return None
+    difference = compare(before, after, meter)
+    if difference.none:
+        reasons.add(found("no_effect", f"{path} gives out exactly what comes in, on this frame.", path,
+                          "Every attribute, group and count of its result was compared with its input.",
+                          f"Check the settings of {path}: as they are, it changes nothing."))
+    elif difference.changed or difference.shape:
+        what = difference.shape or "it changes " + ", ".join(n for _c, n in difference.changed[:4])
+        reasons.add(ruled_out("no_effect", f"{path} does change its input: {what}.", path, "Compared with its input."))
+    else:
+        reasons.add(not_checked("no_effect", f"{path} could not be compared with its input: {difference.unsure} "
+                                "could not be read.", path))
+    return difference
+
+
+def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
+    """How ``node`` replaces the attribute whatever it was before, or "". Only for nodes whose
+    settings leave no room for the old value."""
+    cls, name = key
+    gone = ask(after, {"point": "findPointAttrib", "prim": "findPrimAttrib", "vertex": "findVertexAttrib",
+                       "global": "findGlobalAttrib"}[cls], None, name) is None
+    kind = walk.type_name(node)
+    if kind == "attribdelete" and gone:
+        return f"deletes {name}"
+    if kind != "color" or name != "Cd" or gone:
+        return ""
+    works_on = {"detail": "global", "primitive": "prim"}.get(str(ask(node.parm("class"), "evalAsString", "")),
+                                                            str(ask(node.parm("class"), "evalAsString", "")))
+    plain = str(ask(node.parm("colortype"), "evalAsString", "")) == "0" and ask(node.parm("enable"), "eval", 0)
+    whole = not str(ask(node.parm("group"), "evalAsString", "x") or "").strip()
+    return "sets every value of Cd to one color" if plain and whole and works_on == cls else ""
+
+
+def check_later(node: Any, way: Tuple[Any, ...], difference: Optional[Difference], only_way: bool,
+                meter: walk.Meter, reasons: Reasons) -> None:
+    """Whether something further down the way replaces all that the node changed. ``way`` holds the
+    nodes after it, in order. Said only when nothing in between made use of the old values."""
+    path = node.path()
+    if difference is None or difference.shape or difference.unsure or not difference.changed:
+        reasons.default("overwritten", not_checked(
+            "overwritten", f"What {path} changes could not be reduced to attributes that can be followed."))
+        return
+    keys = [k for k in difference.changed if k[0] in _CLASSES]
+    if len(keys) != len(difference.changed) or not only_way:
+        reasons.default("overwritten", not_checked(
+            "overwritten", "The change goes on by more than one way." if not only_way else
+            f"{path} changes groups, and those were not followed."))
+        return
+    left, stops, before = set(keys), [], held_geometry(node)
+    for later in way:
+        after = held_geometry(later)
+        if walk.category(later) != "Sop" or before is None or after is None:
+            reasons.default("overwritten", not_checked(
+                "overwritten", f"{later.path()} is not up to date or not geometry, so nothing after it was compared.",
+                later.path()))
+            return
+        step = compare(before, after, meter)
+        if step.shape or step.unsure:
+            return reasons.default("overwritten", not_checked(
+                "overwritten", f"{later.path()} rebuilds the geometry, so values can't be followed past it.",
+                later.path()))
+        used = [k for k in step.changed if k not in left]
+        touched = [k for k in step.changed if k in left]
+        wiped = {k: _replaces(later, k, before, after) for k in left}
+        # A color node may give out the very values that came in: still a full replacement.
+        done = [k for k in left if wiped[k]]
+        if used or [k for k in touched if k not in done]:
+            what = ", ".join(n for _c, n in (used + touched)[:3])
+            return reasons.default("overwritten", not_checked(
+                "overwritten", f"{later.path()} also changes {what}. Whether it uses or replaces the old values "
+                "can't be told by looking.", later.path()))
+        for k in done:
+            left.discard(k)
+            stops.append((later, k[1], wiped[k]))
+        if not left:
+            last, name, how = stops[-1]
+            same = compare(held_geometry(node), after, meter)
+            if not same.changed:
+                return reasons.default("overwritten", ruled_out(
+                    "overwritten", f"{last.path()} {how}, but the values come out the same.", last.path()))
+            reasons.add(found("overwritten", f"{last.path()} comes after {path} and {how}, so the change is gone there.",
+                              last.path(), f"{name} was compared before and after {last.path()}, and nothing between "
+                              "the two uses it.", f"Change {last.path()} instead, or move {path} after it."))
+            return
+        before = after
+    reasons.default("overwritten", ruled_out("overwritten", "What it changes is still there at the output.", path,
+                                             "Followed node by node, values compared."))
