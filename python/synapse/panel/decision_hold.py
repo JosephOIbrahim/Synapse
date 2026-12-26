@@ -46,7 +46,9 @@ def edits(tool: str, given) -> list[dict]:
     parms = given.get("parms") if isinstance(given.get("parms"), dict) else {}
     if isinstance(given.get("parm"), str) and "value" in given:
         parms = {**parms, given["parm"]: given["value"]}
-    return [{"op": "set_parm", "node": node, "parm": name, "value": value} for name, value in parms.items()]
+    more = {"write_source": True} if given.get("mode") == "write_source" else {}
+    return [{"op": "set_parm", "node": node, "parm": name, "value": value, **more}
+            for name, value in parms.items()]
 
 
 def _replaced(given: dict) -> list[dict]:
@@ -83,6 +85,19 @@ def node_of(given) -> str:
     return str(given.get("node") or given.get("target") or "")
 
 
+def _landing(wanted: list[dict]) -> list[dict]:
+    """A write_source edit lands on another node's setting; that one may be decided."""
+    if not any(e.get("write_source") for e in wanted):
+        return []
+    try:
+        import hou
+        from synapse.server.deep_hands import driven_edits
+        return driven_edits(hou, wanted)
+    except Exception:  # noqa: BLE001 -- the node named is still checked
+        logger.warning("the setting write_source would write was not checked", exc_info=True)
+        return []
+
+
 def _check(wanted: list[dict]) -> list[dict]:
     from synapse.server.main_thread import run_on_main
     from synapse.session.tracker import get_bridge
@@ -90,7 +105,7 @@ def _check(wanted: list[dict]) -> list[dict]:
     def look():
         bridge = get_bridge()
         check = getattr(bridge, "handle_decision_check", None)
-        return check({"edits": wanted}) if callable(check) else {}
+        return check({"edits": wanted + _landing(wanted)}) if callable(check) else {}
     return (run_on_main(look, label="memory:decision_check") or {}).get("conflicts") or []
 
 

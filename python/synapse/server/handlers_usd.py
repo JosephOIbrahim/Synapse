@@ -19,6 +19,7 @@ except ImportError:
 from ..core.aliases import resolve_param, resolve_param_with_default, USD_PARM_ALIASES
 from ..core.parm_code import parm_code
 from .node_placement import place_node
+from . import deep_hands
 from .handler_helpers import (
     _HOUDINI_UNAVAILABLE, _safe_node_name, _wire_display, _is_resolver_uri,
     _path_warnings,
@@ -251,12 +252,12 @@ class UsdHandlerMixin:
             raise RuntimeError(_HOUDINI_UNAVAILABLE)
 
         if node_path:
-            node = hou.node(node_path)
+            node, why = deep_hands.lookup(hou, node_path)
             if node is None:
-                raise ValueError(
+                raise ValueError(why or (
                     f"Couldn't find a node at {node_path} -- "
                     "double-check the path exists"
-                )
+                ))
             if not hasattr(node, 'stage'):
                 raise ValueError(
                     f"The node at {node_path} isn't a LOP node -- "
@@ -295,9 +296,7 @@ class UsdHandlerMixin:
 
         def _on_main():
             if node_path:
-                node = hou.node(node_path)
-                if node is None:
-                    raise NodeNotFoundError(node_path)
+                node = deep_hands.need(hou, node_path)
             else:
                 # Try to find the current LOP network
                 node = None

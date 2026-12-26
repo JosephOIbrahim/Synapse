@@ -348,10 +348,9 @@ SMALL_WINDOW_TEXT.update({
          "material_path": "USD material path"},
     ),
     "synapse_inspect_scene": (
-        "Scene overview: node tree, contexts, sticky notes, a material's wiring, and "
-        "problems at every depth.", None,
-        {"root": "Default /", "max_depth": "Levels listed, default 3",
-         "context_filter": "e.g. Sop", "find": "Node name or type, any depth"},
+        "One level of the scene, or a material's wiring, and problems at every depth "
+        "below it. Go down with root.", None,
+        {"root": "Network to read, default /", "find": "Words of a node's name or type, any depth"},
     ),
     "synapse_inspect_node": (
         "One node in depth: parameters with their real names, expressions, code, "

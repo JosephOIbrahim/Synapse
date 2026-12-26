@@ -1589,9 +1589,9 @@ class ClaudeWorker(QThread):
                         "dispatched": "no", "reason": "unconfirmed_solaris_translation"},
                         sort_keys=True)}
 
-        # Small window: ask for the compact inspect (defaults left out) and
-        # the compact knowledge lookup (matching parms only).
-        if (tool_name in ("synapse_inspect_node", "synapse_knowledge_lookup")
+        # Small window: ask for the compact inspect (defaults left out), one
+        # scene level, and the compact knowledge lookup (matching parms only).
+        if (tool_name in ("synapse_inspect_node", "synapse_inspect_scene", "synapse_knowledge_lookup")
                 and isinstance(tool_input, dict)
                 and getattr(self, "_compact_inspect", False)
                 and "compact" not in tool_input):

@@ -4,7 +4,10 @@ Assembles a complete system prompt for the Anthropic API, including
 identity, tone guide, tool usage guidance, and live scene context.
 """
 
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Tone guide loader (cached)
@@ -352,6 +355,67 @@ def _running_build() -> str:
     return "Houdini"
 
 
+_KINDS = {"Sop": "SOPs", "Lop": "LOPs", "Vop": "shader nodes (VOPs)", "Object": "objects",
+          "Driver": "render nodes (ROPs)", "Top": "TOPs", "Dop": "DOPs"}
+_LEVELS_SAID = 4        # nearest levels above; the Network line has the whole path
+
+
+def _network_node(network):
+    """``(node, what kind of nodes it holds)``, or ``(None, "")`` when Houdini can't say."""
+    try:
+        import hou
+        node = hou.node(network)
+        kind = node.childTypeCategory().name()
+    except Exception as exc:  # noqa: BLE001 -- no Houdini, or not a network
+        logger.debug("not a network: %s", exc)
+        return None, ""
+    return (node, kind) if isinstance(kind, str) else (None, "")
+
+
+def _locked(node) -> bool:
+    from synapse.server.locked_hda import is_locked_hda
+    return is_locked_hda(node)
+
+
+def _editable_inside(node, asset) -> bool:
+    from synapse.server.locked_hda import edit_entry_points
+    if node.isEditableInsideLockedHDA() is True:
+        return True
+    return any((node.path() + "/").startswith(path + "/") for path in edit_entry_points(asset))
+
+
+def _level(node) -> str:
+    if not _locked(node):
+        return node.name()
+    return "%s (%s, locked asset)" % (node.name(), node.type().description())
+
+
+def _where_stands(network: str) -> str:
+    """One scene line: what kind of nodes the artist is among, the levels above a deep
+    network, and whether a locked asset lets this network be edited. "" when unknown."""
+    node, kind = _network_node(network)
+    if node is None or kind not in _KINDS:
+        return ""
+    try:
+        from synapse.server.deep_path import above
+        levels = above(node)
+        said = ["- Here: %s." % _KINDS[kind]]
+        over = levels[1:]                               # without /obj, /stage and the like
+        if over:
+            shown = [_level(n) for n in over[-_LEVELS_SAID:]]
+            said.append("Above: %s%s." % ("... > " if len(over) > _LEVELS_SAID else "", " > ".join(shown)))
+        asset = next((n for n in reversed(levels) if _locked(n)), None)
+        if _locked(node):
+            said.append("This network is a locked asset.")
+        elif asset is not None:
+            said.append("This network is %s." % (
+                "editable inside %s" % asset.name() if _editable_inside(node, asset) else "part of a locked asset"))
+        return " ".join(said)
+    except Exception:  # noqa: BLE001 -- the Network line still says where
+        logger.debug("where the artist stands was not read", exc_info=True)
+        return ""
+
+
 def _format_scene_context(context: dict) -> str:
     """Format the live scene context block."""
     network = context.get("network", "/obj")
@@ -361,6 +425,9 @@ def _format_scene_context(context: dict) -> str:
 
     lines = ["## Current Scene Context", ""]
     lines.append(f"- Network: {network}")
+    stands = _where_stands(network) if "network" in context else ""
+    if stands:
+        lines.append(stands)
     also_open = context.get("also_open") or []
     if also_open:
         lines.append(f"- Also open: {', '.join(also_open[:3])}")
@@ -391,6 +458,11 @@ def _solaris_context_block(context: dict) -> str | None:
     network = context.get("network", "/obj")
     network_lower = network.lower()
 
+    # By what the network holds: a SOP or shader network under /stage is not Solaris.
+    kind = _network_node(network)[1] if "network" in context else ""
+    if kind in _KINDS:
+        return {"Lop": _SOLARIS_CONTEXT_GUIDANCE, "Sop": _OBJ_CONTEXT_GUIDANCE,
+                "Object": _OBJ_CONTEXT_GUIDANCE}.get(kind)
     if "/stage" in network_lower or "/lop" in network_lower:
         return _SOLARIS_CONTEXT_GUIDANCE
     if network_lower in ("/", "/obj") or "/obj/" in network_lower:

@@ -24,6 +24,7 @@ from ..core.mtlx_types import (
     MTLX_NORMALMAP,
 )
 from .handlers_usd import _usd_to_json, _coerce_bool
+from . import deep_hands
 from .solaris_graph_plan import observed_inputs
 from .node_placement import arrange_children, place_node
 from .handler_helpers import (
@@ -350,19 +351,28 @@ class MaterialHandlerMixin:
                     parms_missed.append(parm_name)
 
         def _on_main():
-            node = self._resolve_lop_node(node_path_arg)  # type: ignore[attr-defined]
-
-            parent = node.parent()
+            nonlocal name
+            # A library, or anything in one, means: build in that library.
+            library = deep_hands.library_of(hou, node_path_arg)
+            asked = name
+            if library is not None:
+                deep_hands.refuse_build(library)
+                node, matlib = None, library
+                name, prefix = deep_hands.free_name(library, name)
+            else:
+                node = self._resolve_lop_node(node_path_arg)  # type: ignore[attr-defined]
+                deep_hands.refuse_build(node.parent())
 
             with hou.undos.group("SYNAPSE: create_material"):
-                # Create materiallibrary node and wire it after the resolved LOP node
-                matlib = parent.createNode("materiallibrary", name)
-                matlib.setInput(0, node)
-                place_node(matlib)
+                if library is None:
+                    # Create materiallibrary node and wire it after the resolved LOP node
+                    matlib = node.parent().createNode("materiallibrary", name)
+                    matlib.setInput(0, node)
+                    place_node(matlib)
 
                 # Set material path prefix for category-based organization
                 # e.g. category="metal" -> /materials/metal/{name}
-                if category:
+                if category and library is None:
                     prefix_parm = matlib.parm("matpathprefix")
                     if prefix_parm:
                         prefix_parm.set(f"/materials/{category}")
@@ -398,6 +408,9 @@ class MaterialHandlerMixin:
                 _apply_shader_parm(shader, "specular_IOR", ior)
 
                 expected = f"{_MATERIALS_ROOT}/{category}/{name}" if category else None
+                if library is not None:
+                    place_node(shader)
+                    expected = f"{prefix}/{name}"
                 material = _query_material_usd_path(matlib, name, expected)
 
                 result = {
@@ -407,8 +420,11 @@ class MaterialHandlerMixin:
                     "name": name,
                 }
                 result.update(material)
-                result.update(_wire_display(matlib, node, set_display))
-                if category:
+                if library is None:
+                    result.update(_wire_display(matlib, node, set_display))
+                else:
+                    result["note"] = deep_hands.library_note(library, asked, name, category)
+                if category and library is None:
                     result["category"] = category
                 if preset_name:
                     result["preset"] = preset_name
@@ -435,6 +451,7 @@ class MaterialHandlerMixin:
             node = self._resolve_lop_node(node_path_arg)  # type: ignore[attr-defined]
 
             parent = node.parent()
+            deep_hands.refuse_build(parent)
 
             upstream_stage = node.stage()
             is_valid, message = _validate_prim_pattern(upstream_stage, prim_pattern)
