@@ -44,7 +44,7 @@ def components(spec: dict, name: str) -> list:
     if count == 1:
         return [name]
     label, raw = str(spec.get("label", "")).lower(), spec["name"]
-    if raw.endswith("#v") or raw in ("value", "default"):
+    if raw.endswith("#v") or raw in ("value", "default", "divrate"):
         return [f"{name}{i + 1}" for i in range(count)]
     if count <= 4 and ("color" in label or raw.endswith("color")):
         return [name + c for c in "rgba"[:count]]

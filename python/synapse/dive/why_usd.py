@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import walk
+from .measured import READ
 from .walk import ask
 from .why_checks import Lead, Reasons, found, lead, not_checked, ruled_out
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
@@ -174,7 +175,7 @@ def check_pattern(node: Any, meter: walk.Meter, reasons: Reasons) -> None:
     if all(states):
         reasons.add(found("pattern", f"The pattern \"{text}\" on {path} matches no primitive, so the node works on "
                           "nothing.", first.path(), "Tried against every primitive that comes in.",
-                          f"Correct {first.path()}."))
+                          f"Correct {first.path()}.", ground=READ))
     elif None in states and False not in states:
         reasons.add(not_checked("pattern", f"The pattern \"{text}\" on {path} is more than paths and wildcards.",
                                 first.path()))
@@ -406,22 +407,22 @@ def _prim(w: Wrote, state: Prim, leaves: set, node, output, stages: Stages):
             at = f", turned off at {who.path()}" if sure and who is not None else ""
             return found("prim", f"{state.off_at} is inactive on the final stage{at}, so {w.prim} isn't there.",
                          who.path() if at else output.path(), f"Read from the stage of {output.path()}.",
-                         f"Turn {state.off_at} back on" + (f" at {who.path()}." if at else "."))
+                         f"Turn {state.off_at} back on" + (f" at {who.path()}." if at else "."), ground=READ)
         who, sure = stages.author(output.path(), w.prim, "", lambda s: not s.exists)
         at = f". It is gone from {who.path()} on" if sure and who is not None else ""
         return found("prim", f"{w.prim} is not on the final stage{at}.", who.path() if at else output.path(),
                      f"Read from the stage of {output.path()}, and nothing else there has its name.",
-                     f"Look at what {who.path()} removes." if at else "")
+                     f"Look at what {who.path()} removes." if at else "", ground=READ)
     if not state.defined:
         return found("prim", f"{w.prim} is only an edit of a primitive that doesn't exist, so there is nothing to "
                      "see.", node.path(), "The final stage holds overrides for it and no definition.",
-                     f"Point {node.path()} at a primitive that is on the stage.")
+                     f"Point {node.path()} at a primitive that is on the stage.", ground=READ)
     if not state.visible and "visibility" not in w.values:
         who, sure = stages.author(output.path(), w.prim, "", lambda s: s.exists and not s.visible)
         at = f", hidden at {who.path()}" if sure and who is not None else ""
         return found("prim", f"{w.prim} is invisible on the final stage{at}.", who.path() if at else output.path(),
                      f"Visibility was worked out on the stage of {output.path()}.",
-                     f"Make {w.prim} visible" + (f" at {who.path()}." if at else "."))
+                     f"Make {w.prim} visible" + (f" at {who.path()}." if at else "."), ground=READ)
     return None
 
 
@@ -447,13 +448,13 @@ def _opinion(w: Wrote, attr: str, final: Prim, node, output, stages: Stages):
         driven = walk.holder(typed).driven
         by = f" by {driven}, on frame {stages.frame:g}" if driven and stages.frame is not None else ""
         return found("opinion", f"{says}, set later at {who.path()}{by}.", typed.path(), proof,
-                     f"Change {typed.path()}, or remove that edit.")
+                     f"Change {typed.path()}, or remove that edit.", ground=READ)
     if final.files.get(attr):
         return found("opinion", f"{says}, from the file {final.files[attr]}, brought in at {who.path()}.", who.path(),
-                     proof, f"Change it after {who.path()}, or put that file below this edit.")
+                     proof, f"Change it after {who.path()}, or put that file below this edit.", ground=READ)
     if who.path() not in reach:
         return found("opinion", f"{says}, set at {who.path()} on another branch that wins.", who.path(), proof,
-                     f"Change it at {who.path()}, or swap which branch is stronger.")
+                     f"Change it at {who.path()}, or swap which branch is stronger.", ground=READ)
     return lead("opinion", f"{says}. {who.path()} makes that value, and it may be worked out from yours.",
                 who.path(), proof)
 
@@ -482,13 +483,14 @@ def _toggle(w: Wrote, attr: str, final: Prim):
         if not (needs[2] if on is None else on):
             return found("toggle", f"{attr} on {w.prim} isn't used while {needs[1]} is off.", w.prim,
                          f"{needs[0]} is {'not set' if on is None else 'off'} on the final stage.",
-                         f"Turn on {needs[1]} on {w.prim}.")
+                         f"Turn on {needs[1]} on {w.prim}.", ground="W20" if on is None else READ)
     if attr in _FACTORS:
         for other in ("inputs:intensity", "inputs:color"):
             if other != attr and _black(other, final.values.get(other)):
                 name = "intensity is 0" if other == "inputs:intensity" else "color is black"
                 return found("toggle", f"The {name} on {w.prim}, so the light gives nothing whatever else it is "
-                             "set to.", w.prim, f"{other} was read on the final stage.", f"Raise {other} on {w.prim}.")
+                             "set to.", w.prim, f"{other} was read on the final stage.", f"Raise {other} on {w.prim}.",
+                             ground=READ)
     return None
 
 
@@ -523,7 +525,7 @@ def _light(stage: Any, path: str):
     if not alive:
         return found("light", f"{path} is linked to nothing on the final stage, so it lights nothing.", path,
                      "Its light linking leaves out everything" + (", and what it names isn't there." if picked else "."),
-                     f"Link {path} to the objects it should light.")
+                     f"Link {path} to the objects it should light.", ground="W14")
     return ruled_out("light", f"{path} only lights {', '.join(str(t) for t in alive[:3])}.", path,
                      "Read from its light linking on the final stage.")
 
@@ -663,15 +665,16 @@ def check_material(name: str, output: Any, stages: Stages, library: Any, reasons
             reasons.add(lost)
         return
     if lost is not None:
-        reasons.add(lost if named else found("material", lost.says, lost.path, lost.proof, lost.fix))
+        reasons.add(lost if named else found("material", lost.says, lost.path, lost.proof, lost.fix,
+                                              ground=READ))
         return
     if users:
         reasons.add(found("material", f"Only hidden objects use {material}, as {users[0][0]}.", users[0][0],
-                          "Bindings and visibility were worked out on the final stage.", "Make one of them visible."))
+                          "Bindings and visibility were worked out on the final stage.", "Make one of them visible.", ground=READ))
     elif named:
         reasons.add(not_checked("material", f"No object is bound to {material}, but something else on the stage "
                                 "names it.", material))
     else:
         reasons.add(found("material", f"Nothing on the final stage uses {material}.", material,
                           "The material of every object was worked out on the final stage.",
-                          f"Assign {material} to the object you are looking at."))
+                          f"Assign {material} to the object you are looking at.", ground=READ))

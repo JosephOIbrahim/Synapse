@@ -11,7 +11,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
-from .facts import Check
+from .facts import FOUND, Check
 
 OPEN, UNSURE, BLOCKED = "open", "unsure", "blocked"
 
@@ -35,6 +35,8 @@ class Ways:
     _known: Set[Tuple[str, str, str]] = field(default_factory=set, repr=False, compare=False)
 
     def add(self, up: str, down: str, state: str = OPEN, check: Optional[Check] = None) -> None:
+        if state == BLOCKED and check is not None and check.state != FOUND:
+            state = UNSURE              # the rule behind it hasn't been seen to hold in Houdini
         hop, key = Hop(up, down, state, check), (up, down, state)
         into = self.into.setdefault(down, [])
         if up == down or key in self._known and hop in into:    # looked for only where it may be: a merge has thousands

@@ -29,3 +29,14 @@ def scene(make_scene):
 @pytest.fixture(params=WORLDS, ids=lambda w: w.name)
 def worlds(request, make_scene):
     return make_scene(request.param)
+
+
+@pytest.fixture
+def confirm(monkeypatch):
+    """confirm("W19"): as if a Houdini had shown that the rule holds. Until one has, it only gives a lead."""
+    from synapse.dive import measured
+
+    def also(*ids):
+        assert not measured.MEASURED & set(ids), "measured by now: take the call out"
+        monkeypatch.setattr(measured, "MEASURED", measured.MEASURED | set(ids))
+    return also

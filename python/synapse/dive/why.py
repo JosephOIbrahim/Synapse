@@ -23,6 +23,7 @@ from typing import Any, List, Optional, Tuple
 from . import walk, why_data, why_output
 from .facts import (FOUND, NEEDS_COOK, NOT_CHECKED, NOT_FOUND, PARTLY, PROVEN, UNKNOWN, Budget, Check,
                     Why)
+from .measured import MEANS, READ
 from .walk import ask
 from .scene_code import SceneCode
 from .why_checks import ORDER, Lead, Reasons, found, lead, not_checked, ruled_out
@@ -352,7 +353,7 @@ class _Question:
             stops.append((UNSURE, not_checked("locked", f"The lock of {path} could not be read.", path)))
         elif locked:
             stops.append((BLOCKED, found("locked", f"{path} is locked, so typing in it changes nothing.", path,
-                                         "Houdini reports the setting as locked.", f"Unlock {path} first.")))
+                                         "Houdini reports the setting as locked.", f"Unlock {path} first.", ground=MEANS)))
         else:
             self.reasons.add(ruled_out("locked", f"{path} isn't locked.", path))
         driven = self._driven(parm)
@@ -391,10 +392,10 @@ class _Question:
         if held.through:
             return found("driven", f"{path} follows {held.parm.path()}, so a value typed on it isn't used.{now}",
                          held.parm.path(), f"{path} holds a reference that leads to {held.parm.path()}.",
-                         f"Change {held.parm.path()} instead, or delete the reference on {path}.")
+                         f"Change {held.parm.path()} instead, or delete the reference on {path}.", ground=MEANS)
         if held.driven == "a CHOP":
             return found("driven", f"{path} is driven by a CHOP, so a value typed on it isn't used.{now}", path,
-                         "Houdini reports an override on the setting.", "Change the CHOP, or stop its export.")
+                         "Houdini reports an override on the setting.", "Change the CHOP, or stop its export.", ground="T15")
         keys = ask(parm, "keyframes", ()) or ()
         if held.driven == "keyframes":
             return self._keyed(parm, keys, now)
@@ -406,7 +407,8 @@ class _Question:
             return ruled_out("driven", f"{path} is typed text with an expression inside it.{now}", path,
                              "The text was read.")
         return found("driven", f"{path} is driven by an expression, so a value typed on it isn't used.{now}", path,
-                     f"The expression is {text[:120]}", f"Change the expression, or delete it from {path}.")
+                     f"The expression is {text[:120]}", f"Change the expression, or delete it from {path}.",
+                     ground=MEANS)
 
     def _keyed(self, parm: Any, keys: Any, now: str) -> Check:
         path, frame = parm.path(), ask(self.hou, "frame")
@@ -422,7 +424,8 @@ class _Question:
                         f"{frame:g} it is gone when the frame changes, so a render or a playback doesn't have it.", path,
                         f"Houdini calls the value pending. {proof}", f"Set a key on frame {frame:g} to keep it.")
         return found("driven", f"{path} is animated and has no key on frame {frame:g}, so its value comes from the keys "
-                     f"around it. A value typed without setting a key is gone when the frame changes.{now}", path, proof, fix)
+                     f"around it. A value typed without setting a key is gone when the frame changes.{now}", path, proof, fix,
+                     ground=MEANS)
 
     # -- what the ways say ------------------------------------------------------------------------------
 
@@ -512,7 +515,7 @@ class _Question:
         if not reads and not self.users and walk.children(self.node, self.hou):
             says += f" Nothing that makes the result of {path} reads the setting either."
             fix = f"Look inside {path} for the node that should read it."
-        reasons.add(found("upstream", says, path, proof, fix))
+        reasons.add(found("upstream", says, path, proof, fix, ground=READ))
         reasons.add(flag)
 
     def _taken_from(self, ends: List[str]) -> Optional[Tuple[str, str]]:
@@ -528,7 +531,7 @@ class _Question:
         """The changed node is before the output, but nothing on the way takes the setting along."""
         path = self.node.path()
         if not walk.children(self.node, self.hou):
-            return found("upstream", f"Nothing on the way to {self.output} reads {self.name}.", path, proof)
+            return found("upstream", f"Nothing on the way to {self.output} reads {self.name}.", path, proof, ground=READ)
         code = SceneCode(self.hou, self.meter)
         code.read_near(self.node)
         inside = {}
@@ -538,10 +541,11 @@ class _Question:
                     inside[reader.node().path()] = reader
         says = f"Nothing inside {path} that makes the result reads {self.name}."
         if not inside:
-            return found("upstream", says, path, proof, f"Look inside {path} for the node that should read it.")
+            return found("upstream", says, path, proof, f"Look inside {path} for the node that should read it.",
+                         ground=READ)
         first = min(inside)
         return found("upstream", f"{says} {first} reads it, but isn't on the way to the result.", path, proof,
-                     f"Connect {first} to the branch that makes the result of {path}.")
+                     f"Connect {first} to the branch that makes the result of {path}.", ground=READ)
 
     def _flag(self, reader: Reader, seen: why_output.Seen, above: Any) -> Tuple[Check, bool]:
         """(what the display flag has to do with it, whether anything reads the change at all). The flag
@@ -564,7 +568,7 @@ class _Question:
             stop = next((h.check for h in v.stops if h.check is not None), None)
             if stop is not None:
                 fix = f"Put the display flag on {end}. That alone isn't enough: {stop.says}"
-        return found("flag", says, shown.path(), "Read from the flags and wires of the network.", fix), reads
+        return found("flag", says, shown.path(), "Read from the flags and wires of the network.", fix, ground="W25"), reads
 
     def _other_branch(self, seen: why_output.Seen, above: Any) -> Optional[Tuple[Any, Any]]:
         """(the node of the change, the node with the display flag) in the network where the two part.
@@ -802,6 +806,16 @@ class _Question:
                     ask(node, "matchesCurrentDefinition") is False:
                 self.notes.append(f"{path} is an unlocked asset that no longer matches its definition.")
 
+    def _errors(self, reader: Reader) -> None:
+        """Houdini's own message on a node of the way that failed. Such a node goes on saying that it needs
+        to cook (measured, 22.0.508), so "cook it and ask again" alone would send the artist in a circle."""
+        for path in sorted(set(reader.nodes) & reader.ways.up_from(_SEEN, (OPEN, UNSURE))):
+            said = walk.failure(reader.nodes[path])
+            if said:
+                self.notes.append(f"{path} has an error, and while it does nothing comes through it. Houdini's last "
+                                  f"message there: {said}")
+                return
+
     @staticmethod
     def _shown(way: Tuple[str, ...]) -> Tuple[str, ...]:
         return tuple(dict.fromkeys(p.split("#")[0] for p in way if p != _SEEN))
@@ -816,6 +830,7 @@ class _Question:
             else:
                 reasons.default(name, not_checked(name, "Nothing looked at it for this kind of change."))
         checks = reasons.all()
+        self._errors(reader)
         if any(c.state == FOUND for c in checks):
             state = PROVEN
             unseen = sorted(set(reader.ways.blind) & reader.ways.up_from(_SEEN, (OPEN, UNSURE)))

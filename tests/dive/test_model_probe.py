@@ -26,7 +26,7 @@ def test_every_line_has_a_check_and_the_run_ends_clean(scene, tmp_path, monkeypa
     assert probe.main(["--out", str(out)]) == 0
     items = json.loads(out.read_text())["items"]
     ids = {i for item in items for i in item["ids"]}
-    assert ids == set(probe.base.assumption_lines()) and len(ids) == 16
+    assert ids == set(probe.base.assumption_lines()) and len(ids) == 18
     assert not any("no check for this line" in str(i["seen"]) for i in items)
     assert scene.obj.children() == before and not Path(probe.FOLDER[0]).exists()
     # Setting names are the catalogue's: a wrong one is a LookupError here, whatever else the stand-in lacks.
@@ -38,7 +38,7 @@ def test_it_only_names_real_houdini_calls():
     assert not {n for n in names if f"hou.{n}" not in SYMBOLS}
 
 
-@pytest.mark.parametrize("name, shape", [("PLAIN", ("N", 3)), ("FOUR", (4, 3)), ("ROW", (1, 24)), ("NEWEST", ("N", 3)), ("TOO_NEW", ("N", 3)), ("TWO", ("N", 3))])
+@pytest.mark.parametrize("name, shape", [("PLAIN", ("N", 3)), ("FOUR", (4, 3)), ("ROW", (1, 24)), ("ROWS", ("N", 24)), ("PICTURE", (1, 3, 16, 16)), ("NEWEST", ("N", 3)), ("TOO_NEW", ("N", 3)), ("TWO", ("N", 3))])
 def test_its_models_are_what_it_says(tmp_path, monkeypatch, name, shape):
     monkeypatch.setattr(probe, "FOLDER", [str(tmp_path)])
     path = probe.model(name)

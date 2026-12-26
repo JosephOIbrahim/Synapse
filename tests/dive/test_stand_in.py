@@ -264,6 +264,7 @@ def test_a_failed_cook_reaches_everything_below(make_scene):
         scene = make_scene(world)
         g = scene.geo()
         bad = scene.node(g, "object_merge", "bad", objpath1="/obj/nothing")
+        scene.set_error(bad, "invalid source")      # a missing path alone is no error (measured, 22.0.508)
         out = scene.node(g, "null", "OUT", bad)
         if world.error_geometry == "raise":
             with pytest.raises(scene.hou.OperationFailed):
@@ -293,7 +294,9 @@ def test_real_usd_and_the_rewinding_stage(worlds):
             == pytest.approx(0.35)
         assert [str(p) for p in cam.lastModifiedPrims()] == ["/cameras", "/cameras/cam"]
         key.stage()
-        assert bool(held.GetPrimAtPath("/cameras/cam")) is not worlds.world.stage_rewinds
+        # one layer for the whole row of nodes: whoever is asked last fills it, for every stage in hand
+        assert bool(held.GetPrimAtPath("/cameras/cam")) is not (worlds.world.stage_rewinds
+                                                                or worlds.world.active_layer_accumulates)
         own = cam.activeLayer()
         assert bool(own.GetPrimAtPath("/lights/key")) is worlds.world.active_layer_accumulates
 
@@ -325,7 +328,7 @@ def test_merge_order_sublayer_edit_material_and_sop_import(worlds):
         shader = stage.GetPrimAtPath("/materials/red/red")
         assert shader.GetAttribute("inputs:base_color")
         assert not shader.GetAttribute("inputs:metalness")     # left at default: not written
-    assert library.needsToCook()                               # measured: materials always do
+    assert library.needsToCook() is worlds.world.library_always_dirty
 
 
 def test_the_hou_module_is_the_scene(scene):
@@ -336,4 +339,4 @@ def test_the_hou_module_is_the_scene(scene):
 
 
 def test_every_world_is_named_once():
-    assert len({w.name for w in WORLDS}) == len(WORLDS) == 21
+    assert len({w.name for w in WORLDS}) == len(WORLDS) == 24

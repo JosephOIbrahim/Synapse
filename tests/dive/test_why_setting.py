@@ -3,7 +3,7 @@ import pytest
 from stand_in import _strict
 from stand_in.parms import Keyframe, Parm
 from synapse.dive import facts
-from why_help import ask_why, cleared, names, state
+from why_help import ask_why, cleared, names, said_as, state
 
 RED = "/obj/geo1/tint/colorr"
 
@@ -82,7 +82,8 @@ def test_keyframes(scene, tint):
 def test_a_value_typed_over_keys_is_the_value_now_and_no_reason_yet(scene, tint):
     """Houdini uses it until the frame changes, so "it isn't used" would be wrong on this frame."""
     key(scene, tint.parm("colorr"), 0, 9)
-    scene.set(tint, colorr=.4)
+    with scene.building():
+        tint.parm("colorr").setPending(.4)
     scene.cook_all()
     a = ask_why(scene, RED)
     said = next(c for c in a.checks if c.name == "driven")
@@ -93,9 +94,18 @@ def test_a_value_typed_over_keys_is_the_value_now_and_no_reason_yet(scene, tint)
     assert "comes from the keys around it" in cleared(ask_why(scene, RED), "driven").found[0].says
 
 
-def test_a_houdini_that_can_not_say_pending_gets_words_that_hold(scene, tint, monkeypatch):
+def test_a_value_set_by_a_script_on_an_animated_setting_is_a_key(scene, tint):
     key(scene, tint.parm("colorr"), 0, 9)
     scene.set(tint, colorr=.4)
+    scene.cook_all()
+    assert len(tint.parm("colorr").keyframes()) == 3
+    assert "has a key on this frame" in said_as(cleared(ask_why(scene, RED)), "driven", facts.RULED_OUT)
+
+
+def test_a_houdini_that_can_not_say_pending_gets_words_that_hold(scene, tint, monkeypatch):
+    key(scene, tint.parm("colorr"), 0, 9)
+    with scene.building():
+        tint.parm("colorr").setPending(.4)
     scene.cook_all()
     monkeypatch.setattr(Parm, "isPending", lambda self: 1 / 0)
     said = ask_why(scene, RED).found[0].says

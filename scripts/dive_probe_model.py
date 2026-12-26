@@ -2,7 +2,7 @@
 
     hython scripts/dive_probe_model.py --out model_probe.json
 
-No window, no GPU, no network. It runs only in a hython with a new and empty scene, writes eight tiny
+No window, no GPU, no network. It runs only in a hython with a new and empty scene, writes ten tiny
 models to a temporary folder, builds its own small networks around them, and removes both. None of your
 scenes is opened or saved, and it ends by itself at the time limit of ``dive_probe.py``. It answers the
 lines of tests/dive/ASSUMPTIONS.md that begin with M, in the form of ``dive_probe.py``, which has to
@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -25,7 +26,7 @@ base.assumption_lines = lambda path=base.ASSUMPTIONS: {k: v for k, v in _every_l
 check = base.check
 
 #: Models that give what they take, made with the onnx package. PLAIN wants rows of 3, FOUR exactly
-#: 4 x 3, TWO two inputs called a and b, ROW 1 x 24, TILE any x 1 x 8 x 8 x 8, NEWEST and TOO_NEW are
+#: 4 x 3, TWO two inputs called a and b, ROW 1 x 24, ROWS any x 24, PICTURE 1 x 3 x 16 x 16, TILE any x 1 x 8 x 8 x 8, NEWEST and TOO_NEW are
 #: PLAIN with operator set 21 and 22, STRANGE uses an operator nobody defines.
 MODELS = {
     "PLAIN": "CAkSABoAOkMKEAoBeBIBeSIISWRlbnRpdHkSA25ldFoUCgF4Eg8KDQgBEgkKAxIBTgoCCANiFAoBeRIPCg0IARIJCgMSAU4KAggDQgQKABAR",
@@ -34,6 +35,8 @@ MODELS = {
     "NEWEST": "CAoSABoAOkMKEAoBeBIBeSIISWRlbnRpdHkSA25ldFoUCgF4Eg8KDQgBEgkKAxIBTgoCCANiFAoBeRIPCg0IARIJCgMSAU4KAggDQgQKABAV",
     "TOO_NEW": "CAoSABoAOkMKEAoBeBIBeSIISWRlbnRpdHkSA25ldFoUCgF4Eg8KDQgBEgkKAxIBTgoCCANiFAoBeRIPCg0IARIJCgMSAU4KAggDQgQKABAW",
     "ROW": "CAkSABoAOkEKEAoBeBIBeSIISWRlbnRpdHkSA25ldFoTCgF4Eg4KDAgBEggKAggBCgIIGGITCgF5Eg4KDAgBEggKAggBCgIIGEIECgAQEQ==",
+    "ROWS": "CAkSBW1ha2VyGgMxLjI6QwoQCgF4EgF5IghJZGVudGl0eRIDbmV0WhQKAXgSDwoNCAESCQoDEgFOCgIIGGIUCgF5Eg8KDQgBEgkKAxIBTgoCCBhCBAoAEBE=",
+    "PICTURE": "CAkSBW1ha2VyGgMxLjI6UQoQCgF4EgF5IghJZGVudGl0eRIDbmV0WhsKAXgSFgoUCAESEAoCCAEKAggDCgIIEAoCCBBiGwoBeRIWChQIARIQCgIIAQoCCAMKAggQCgIIEEIECgAQEQ==",
     "TILE": "CAkSABoAOlUKEAoBeBIBeSIISWRlbnRpdHkSA25ldFodCgF4EhgKFggBEhIKAAoCCAEKAggICgIICAoCCAhiHQoBeRIYChYIARISCgAKAggBCgIICAoCCAgKAggIQgQKABAR",
     "STRANGE": "CAkSABoAOksKGAoBeBIBeSIER3JvdzoKc3R1ZGlvLm9wcxIDbmV0WhQKAXgSDwoNCAESCQoDEgFOCgIIA2IUCgF5Eg8KDQgBEgkKAxIBTgoCCANCBAoAEBFCDgoKc3R1ZGlvLm9wcxAB",
 }
@@ -137,26 +140,30 @@ def missing(hou, kit):
     return said, bool(said)
 
 
-@check("M10-current", "errors() isn't empty and needsToCook() is False after a failed cook")
+@check("M10-current", "errors() isn't empty after a failed cook, and needsToCook() goes on being True")
 def current(hou, kit):
     node = onnx(kit, "PLAIN", input_shape1=shape(-1, 4))
     said = wrong(hou, node)
-    return {"errors": said, "needsToCook": node.needsToCook()}, bool(said) and node.needsToCook() is False
+    return {"errors": said, "needsToCook": node.needsToCook()}, bool(said) and node.needsToCook() is True
 
 
-@check("M11-regression-row", "8 points of P fit 1 x 24, and 2 points don't")
+def regression(kit, name, points=8, size=3):
+    """An ML Regression Inference that sends P of so many points as one row, and wants ``size`` numbers a point back."""
+    net = kit.geo()
+    source = kit.node(net, "box")
+    if points < 8:
+        source = kit.node(net, "blast", source, group="0-%d" % (7 - points), grouptype="points")
+    node = kit.node(net, "ml_regressioninference", source, modelfile=model(name), batch="single", inputs=1, outputs=1)
+    for key, value in {"inputtype1": "point", "inputpointattribute1": "P", "outputtype1": "point", "outputpointattribute1": "P",
+                       "outputtuplesize1": size}.items():
+        kit.set(node, key, value)
+    return node
+
+
+@check("M11-regression-row", "8 points of P fit any x 24, 2 points don't, and a model fixed to 1 x 24 is refused")
 def regression_row(hou, kit):
-    said = []
-    for keep in (False, True):
-        net = kit.geo()
-        source = kit.node(net, "box")
-        if keep:
-            source = kit.node(net, "blast", source, group="0-5", grouptype="points")
-        node = kit.node(net, "ml_regressioninference", source, modelfile=model("ROW"), batch="single", inputs=1, outputs=1)
-        for key, value in {"inputtype1": "point", "inputpointattribute1": "P", "outputtype1": "point", "outputpointattribute1": "P", "outputtuplesize1": 3}.items():
-            kit.set(node, key, value)
-        said.append(wrong(hou, node))
-    return said, not said[0] and bool(said[1])
+    good, few, fixed = (wrong(hou, regression(kit, *setup)) for setup in (("ROWS",), ("ROWS", 2), ("ROW",)))
+    return {"8 points": good, "2 points": few, "fixed first size": fixed}, not good and bool(few) and bool(fixed)
 
 
 @check("M12-tile", "tile 4 with padding 2 fits a model fixed to 8, and tile 6 doesn't")
@@ -164,14 +171,15 @@ def tile(hou, kit):
     said = []
     for size in (4, 6):
         net = kit.geo()
-        node = kit.node(net, "ml_volumetileinference", kit.node(net, "volume"), modelfile=model("TILE"), tilesize=size, padding=2, inputfields=1)
+        source = kit.node(net, "volume", name="density")
+        node = kit.node(net, "ml_volumetileinference", source, modelfile=model("TILE"), volume="density", tilesize=size, padding=2, inputfields=1)
         said.append(wrong(hou, node))
     return said, not said[0] and bool(said[1])
 
 
-@check("M13-volume", "a type that ends in Volume, a resolution of three numbers, a name attribute")
+@check("M13-volume", "a type that ends in Volume, a resolution of three numbers, and a name attribute when a name is set")
 def volume(hou, kit):
-    node = base.cooked(kit.node(kit.geo(), "volume"))
+    node = base.cooked(kit.node(kit.geo(), "volume", name="density"))
     prim = node.geometry().prims()[0]
     seen = {"type": str(prim.type()), "resolution": tuple(prim.resolution()), "name": node.geometry().findPrimAttrib("name") is not None}
     return seen, seen["type"].endswith(".Volume") and len(seen["resolution"]) == 3 and seen["name"]
@@ -197,6 +205,26 @@ def own_operators(hou, kit):
 @check("M16-epoch-off", "only a real training run can show it")
 def epoch_off(hou, kit):
     return "not measured: train a small model once and read its folder", None
+
+
+@check("M17-picture", "a picture of 8 x 8 gets an error about its size from a model fixed to 16 x 16, and one of 16 x 16 doesn't get that one")
+def picture(hou, kit):
+    said = {}
+    for size in (16, 8):
+        net = kit.node(hou.node("/obj"), "copnet")
+        node = kit.node(net, "ml_computervisioninference", kit.node(net, "constant"), modelfile=model("PICTURE"), resolution=1,
+                        customresolution=(size, size))
+        said[size] = wrong(hou, node)
+    # The model finds nothing in the picture, so the right size may have an error too, about what comes out.
+    if said[16] and said[16] == said[8]:
+        return said, None
+    return said, bool(said[8]) and not re.search("dimension|shape|expected", said[16])
+
+
+@check("M18-outputs", "3 numbers for each of 8 points take the 24 the model gives, and 7 a point have an error")
+def outputs(hou, kit):
+    good, bad = wrong(hou, regression(kit, "ROWS")), wrong(hou, regression(kit, "ROWS", size=7))
+    return {"3 a point": good, "7 a point": bad}, None if good else bool(bad)
 
 
 def main(argv=None) -> int:

@@ -3,7 +3,7 @@ import pytest
 from stand_in import World, _strict
 from stand_in.sops import SopNode
 from synapse.dive import facts
-from why_help import ask_why, cleared, names, state
+from why_help import ask_why, cleared, names, said_as, state
 
 
 def refuse(monkeypatch, cls, method):
@@ -357,8 +357,9 @@ def test_updates_are_set_to_manual(scene, monkeypatch):
     manual(scene, monkeypatch)
     cleared(ask_why(scene, tint))                       # everything is up to date: harmless
     scene.set(tint, colorr=0.1)
-    a = cleared(ask_why(scene, tint), "updates")
-    assert "Manual" in a.found[0].says
+    # Houdini goes on saying "needs to cook" after an update by hand, so the old result is only a maybe.
+    a = cleared(ask_why(scene, tint))
+    assert "may still show the old result" in said_as(a, "updates", facts.NOT_CHECKED)
     refuse(monkeypatch, SopNode, "needsToCook")
     assert state(cleared(ask_why(scene, tint)), "updates") == facts.NOT_CHECKED
 

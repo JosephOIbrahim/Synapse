@@ -22,6 +22,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import model_file, walk
 from .facts import FOUND, NOT_CHECKED, NOT_FOUND, PROVEN, RULED_OUT, UNKNOWN, Budget, Check, Unread
+from .measured import READ, UNSURE, holds
 from .model_file import ModelFile, Tensor
 
 #: ONNX Runtime 1.20.1 is what SideFX's licences page lists for Houdini 22. The operator set and file
@@ -210,7 +211,11 @@ def expects(model: ModelFile) -> str:
 # ------------------------------------------------------------------ the file
 
 
-def _found(name, says, path="", proof="", fix="") -> Check:
+def _found(name, says, path="", proof="", fix="", *, ground: str) -> Check:
+    """``ground``: what the finding rests on, see measured.py. A rule nobody has seen hold in Houdini leaves
+    the question open, and the answer still says what doesn't match."""
+    if not holds(ground):
+        return Check(name, NOT_CHECKED, says, path, ("%s %s" % (proof, UNSURE)).strip(), fix)
     return Check(name, FOUND, says, path, proof, fix)
 
 
@@ -226,34 +231,34 @@ def file_checks(model: ModelFile, node: Any) -> List[Check]:
     """What can keep ONNX Runtime from loading the file, whatever the node is set to."""
     at, short = node.path(), os.path.basename(model.path.replace("\\", "/")) or model.path
     if model.state == model_file.MISSING:
-        return [_found("file", "The model file %s isn't there." % short, at, model.says, "Point Model File on %s to a file that exists." % node.name())]
+        return [_found("file", "The model file %s isn't there." % short, at, model.says, "Point Model File on %s to a file that exists." % node.name(), ground=READ)]
     if not model.ok:
-        return [_found("file", "%s is not a model that can be loaded. %s" % (short, model.says), at, "", "Get the model file again, or export it again.")]
+        return [_found("file", "%s is not a model that can be loaded. %s" % (short, model.says), at, "", "Get the model file again, or export it again.", ground=READ)]
     out = [_fits("file", "%s can be read as an ONNX file." % short, at)]
     ours = "Houdini 22 comes with ONNX Runtime %s, by SideFX's licences page" % RUNTIME
     if not model.ir:
-        out.append(_found("version", "%s doesn't say which file version it is, and ONNX Runtime refuses that." % short, at, "", "Export the model again."))
+        out.append(_found("version", "%s doesn't say which file version it is, and ONNX Runtime refuses that." % short, at, "", "Export the model again.", ground="M06"))
     elif model.ir > MOST_IR:
         out.append(_found("version", "%s is newer than Houdini's ONNX Runtime can load: file version %d, and it takes up to %d." % (short, model.ir, MOST_IR), at,
-                          ours + ".", "Export the model again with IR version %d or lower." % MOST_IR))
+                          ours + ".", "Export the model again with IR version %d or lower." % MOST_IR, ground="M06"))
     if not model.opsets:
-        out.append(_found("opset", "%s doesn't say which set of operators it uses, and ONNX Runtime refuses that." % short, at, "", "Export the model again."))
+        out.append(_found("opset", "%s doesn't say which set of operators it uses, and ONNX Runtime refuses that." % short, at, "", "Export the model again.", ground="M06"))
     elif model.opset > MOST_OPSET:
         out.append(_found("opset", "%s is newer than Houdini's ONNX Runtime can load: operator set %d, and it takes up to %d." % (short, model.opset, MOST_OPSET), at,
-                          ours + ".", "Export the model again with opset_version=%d or lower." % MOST_OPSET))
+                          ours + ".", "Export the model again with opset_version=%d or lower." % MOST_OPSET, ground="M06"))
     if len(out) == 1:
         out.append(_fits("opset", "Operator set %d and file version %d are ones that ONNX Runtime %s takes." % (model.opset, model.ir, RUNTIME), at, ours + "."))
     strange = [o for o in model.foreign if not o.startswith(_BUILT_IN)]
     if strange:
         out.append(_found("operators", "%s uses %s that ONNX Runtime doesn't have: %s." % (short, "an operator" if len(strange) == 1 else "operators", _listed(strange[:4])),
-                          at, "They belong to another library, and the file doesn't define them.", "Export the model again with ONNX's own operators only."))
+                          at, "They belong to another library, and the file doesn't define them.", "Export the model again with ONNX's own operators only.", ground="M15"))
     for away in model.external:
         if away.exists is False:
             out.append(_found("weights", "The model keeps its weights in %s, and that file isn't beside it." % away.location, at, "",
-                              "Copy %s into the folder of %s." % (away.location, short)))
+                              "Copy %s into the folder of %s." % (away.location, short), ground=READ))
         elif away.cut_short:
             out.append(_found("weights", "%s, which holds the model's weights, is cut short." % away.location, at,
-                              "It has %s and the model reads up to %s." % (count(away.size, "byte"), format(away.needs, ",")), "Copy %s again." % away.location))
+                              "It has %s and the model reads up to %s." % (count(away.size, "byte"), format(away.needs, ",")), "Copy %s again." % away.location, ground=READ))
         elif away.exists is None:
             out.append(_open("weights", "Whether the model's weights in %s are there" % (away.location or "another file"), at, "%s." % away.why.capitalize()))
         else:
@@ -354,7 +359,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
                              tuple(dict.fromkeys([*wrong, *bad])))
     if want.kind != "tensor":
         out.append(_found("kind", "%s wants a %s, and the node can only send a tensor." % (who, want.kind if want.kind != "unknown" else "kind of value it doesn't describe"),
-                          at, "", "Export the model again with tensors as inputs."))
+                          at, "", "Export the model again with tensors as inputs.", ground="M01"))
         return out, cell("node")
     if want.type and slot.type:
         if want.type == slot.type:
@@ -364,14 +369,14 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
             can = want.type in _TOKENS
             out.append(_found("type", "%s wants %s. The node sends %s." % (who, want.type, slot.type), at, "ONNX Runtime doesn't convert one into the other.",
                               "Set Input Tensor Element Data Type %d on %s to %s." % (slot.index, node, _TOKENS[want.type]) if can
-                              else "The node can't send %s. Export the model again with float32 inputs." % want.type))
+                              else "The node can't send %s. Export the model again with float32 inputs." % want.type, ground="M04"))
     else:
         out.append(_open("type", "The type of %s" % called, at, "The model doesn't say it." if not want.type else "The node's setting could not be read."))
     if not want.shape:                          # ONNX Runtime can't tell "one value" from "not said"
         if not filled(slot.shape, feed.total)[1]:
             wrong.append("shape")
             out.append(_found("shape", _holds(slot, node), at, feed.says,
-                              "Set Input Tensor Shape %d on %s to %s." % (slot.index, node, "-1, %d" % feed.per if feed.unit and feed.per else "-1")))
+                              "Set Input Tensor Shape %d on %s to %s." % (slot.index, node, "-1, %d" % feed.per if feed.unit and feed.per else "-1"), ground="M03"))
         out.append(_open("shape", "The shape of %s" % called, at,
                          "The model wants one value there, and ONNX Runtime doesn't hold the node to it." if want.shape == () else "The model doesn't say which one it wants."))
         return out, cell(*wrong)
@@ -385,7 +390,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
         if row is not None and feed.per != row:
             wrong += ["arrives"] + (["shape"] if slot.shape is not None and _clash(want.shape, filled(slot.shape, None)[0]) else [])
             fix = " ".join([_drop(feed, row, slot, node), *([set_it] if needs_set else [])])
-            out.append(_found("shape", "%s wants %s per %s. The node sends %d." % (who, count(row, "number"), feed.unit, feed.per), at, _sum(feed), fix))
+            out.append(_found("shape", "%s wants %s per %s. The node sends %d." % (who, count(row, "number"), feed.unit, feed.per), at, _sum(feed), fix, ground="M03"))
         elif suits:
             wrong.append("shape")
             says = "%s wants %s. The node is set to %s." % (who, sizes(want.shape), sizes(slot.shape))
@@ -394,7 +399,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
                 says = "%s wants rows of %s. Input Tensor Shape %d on the node says %s." % (who, format(want.shape[-1], ","), slot.index, format(slot.shape[-1], ","))
             elif not fills:
                 says = _holds(slot, node)
-            out.append(_found("shape", says, at, "What arrives fits the model: %s." % feed.says if feed.total is not None else "", set_it))
+            out.append(_found("shape", says, at, "What arrives fits the model: %s." % feed.says if feed.total is not None else "", set_it, ground="M03"))
         else:
             wrong.append("arrives")
             out.append(_amount(who, want, slot, node, at, set_it if needs_set else ""))
@@ -441,7 +446,7 @@ def _amount(who: str, want: Tensor, slot: Slot, node: str, at: str, set_it: str)
     if feed.unit and feed.parts and not opens and want.shape[-1] == feed.per and fixed % feed.per == 0:
         points = fixed // feed.per
         return _found("amount", "%s wants exactly %s. %s arrive." % (who, count(points, feed.unit), format(feed.rows, ",")), feed.path or at, _sum(feed),
-                      "Give %s %s before %s, or export the model with an open first size." % (where, count(points, feed.unit), node))
+                      "Give %s %s before %s, or export the model with an open first size." % (where, count(points, feed.unit), node), ground="M03")
     says = "%s wants %s, which is %s%s. %s arrive." % (who, sizes(want.shape), "a multiple of " if opens else "", count(fixed, "number"), format(feed.total, ","))
     if len(feed.size) == 2:
         across = _across(want.shape)
@@ -450,7 +455,7 @@ def _amount(who: str, want: Tensor, slot: Slot, node: str, at: str, set_it: str)
         fix = "Change the resolution of the volume on %s, or the tile the model was trained on." % where
     else:
         fix = "Change Data %d on %s, or the %ss that arrive, so the amount matches." % (slot.index, node, feed.unit or "number")
-    return _found("amount", says, feed.path or at, feed.says, " ".join(p for p in (fix, set_it) if p))
+    return _found("amount", says, feed.path or at, feed.says, " ".join(p for p in (fix, set_it) if p), ground="M03")
 
 
 def _across(want: Sequence[Any]) -> Optional[Tuple[int, int]]:
@@ -485,14 +490,14 @@ def compare_output(gives: Tensor, slot: Slot, node: str, at: str = "", only: boo
     wrong, out = [], []
     cell = lambda: Pair("output", slot.index, gives.name, *_shape_type(gives), *_slot_words(slot), "", tuple(wrong))
     if gives.kind != "tensor":
-        out.append(_found("kind", "%s gives a %s, and the node can only take a tensor." % (who, gives.kind if gives.kind != "unknown" else "kind of value it doesn't describe"), at, "", "Export the model again with tensors as outputs."))
+        out.append(_found("kind", "%s gives a %s, and the node can only take a tensor." % (who, gives.kind if gives.kind != "unknown" else "kind of value it doesn't describe"), at, "", "Export the model again with tensors as outputs.", ground="M01"))
         wrong.append("node")
         return out, cell()
     if gives.type and slot.type and gives.type != slot.type:
         wrong.append("type")
         out.append(_found("type", "%s gives %s. The node expects %s." % (who, gives.type, slot.type), at, "",
                           "Set Output Tensor Element Data Type %d on %s to %s." % (slot.index, node, _TOKENS[gives.type]) if gives.type in _TOKENS
-                          else "The node can't take %s. Export the model again with float32 outputs." % gives.type))
+                          else "The node can't take %s. Export the model again with float32 outputs." % gives.type, ground="M04"))
     elif gives.type and slot.type:
         out.append(_fits("type", "%s is %s on both sides." % (called, gives.type), at))
     if gives.shape is None or slot.shape is None:
@@ -505,7 +510,7 @@ def compare_output(gives: Tensor, slot: Slot, node: str, at: str = "", only: boo
     says = "%s gives %s. The node expects %s." % (who, sizes(gives.shape), sizes(slot.shape))
     fix = "Set Output Tensor Shape %d on %s to %s." % (slot.index, node, _typed(gives.shape))
     if _never(gives.shape, slot.shape):
-        out.append(_found("shape", says, at, "No size of the open parts makes the two hold the same amount of numbers.", fix))
+        out.append(_found("shape", says, at, "No size of the open parts makes the two hold the same amount of numbers.", fix, ground="M03"))
     else:
         out.append(_open("rows", says.rstrip("."), at, "Both can hold the same amount of numbers, so it may run and come out in the wrong order. " + fix))
     return out, cell()
@@ -541,7 +546,7 @@ def compare(model: ModelFile, inputs: Sequence[Slot], outputs: Sequence[Slot], n
         verb, title = ("takes", "Inputs") if side == "input" else ("gives", "Outputs")
         if len(wants) != len(slots) and (side == "input" or len(slots) > len(wants)):
             out.append(_found("count", "The model %s %s. The node has %s." % (verb, count(len(wants), side), len(slots)), at, _listed([w.name for w in wants[:6]]),
-                              "Press Set Up Shapes from Model on %s, or set Number of %s to %d. Then fill in Data for each." % (node, title, len(wants))))
+                              "Press Set Up Shapes from Model on %s, or set Number of %s to %d. Then fill in Data for each." % (node, title, len(wants)), ground="M01"))
         elif len(wants) != len(slots):
             out.append(_open("count", "The model gives %s and the node takes the first %d" % (count(len(wants), "output"), len(slots)), at,
                              "The rest is left out."))
@@ -570,7 +575,7 @@ def _order(side: str, wants: Sequence[Tensor], slots: Sequence[Slot], node: str,
             why = "Houdini matches them by their place, never by name."
             fix = "Put them in the model's order on %s: %s." % (node, _listed(names[:6]))
             if refused:
-                return _found("order", says + ".", at, why, fix)
+                return _found("order", says + ".", at, why, fix, ground="M01")
             return _open("order", says, at, "%s The shapes fit, so it runs, with the values going to the wrong %s. %s" % (why, side, fix))
     return None
 
@@ -613,7 +618,7 @@ class _Data:
             return
         if feed is None or feed.node is None:
             self.why = "Nothing is wired into %s" % node.name()
-            self.problems.append(_found("wire", "Nothing is wired into %s." % node.name(), node.path(), "", "Connect the geometry the model should work on."))
+            self.problems.append(_found("wire", "Nothing is wired into %s." % node.name(), node.path(), "", "Connect the geometry the model should work on.", ground=READ))
             return
         self.path = feed.node.path()
         meter.look(feed.node)
@@ -651,10 +656,10 @@ class _Data:
                 self.problems.append(_found(
                     "attribute", "There is no %s attribute called %s on %s." % (word, name, source), self.path,
                     "%s is a %s attribute there." % (name, other[0]) if other else "",
-                    "Promote %s to a %s attribute before %s." % (name, word, self.node.name()) if other else "Make %s before %s, or change %s." % (name, self.node.name(), parm)))
+                    "Promote %s to a %s attribute before %s." % (name, word, self.node.name()) if other else "Make %s before %s, or change %s." % (name, self.node.name(), parm), ground="M09"))
                 why = "%s is missing" % name
             elif str(walk.ask(attrib, "dataType", "")).rpartition(".")[2] in ("String", "Dict"):
-                self.problems.append(_found("attribute", "%s on %s holds text, and a model takes numbers." % (name, source), self.path, "", "Change %s." % parm))
+                self.problems.append(_found("attribute", "%s on %s holds text, and a model takes numbers." % (name, source), self.path, "", "Change %s." % parm, ground="M09"))
                 why = "%s holds text" % name
             elif walk.ask(attrib, "isArrayType", False):
                 many = walk.ask(self._geo, "floatListAttribValue", None, attrib) if unit == "detail" else None
@@ -691,14 +696,14 @@ class _Data:
             if prim is None:
                 there = _listed([n for n in held if n][:6])
                 self.problems.append(_found("volume", "There is no volume called %s on %s." % (name, source), self.path,
-                                            "It has %s." % there if there else "It has no named volume.", "Change %s, or name the volume %s." % (parm, name)))
+                                            "It has %s." % there if there else "It has no named volume.", "Change %s, or name the volume %s." % (parm, name), ground="M13"))
                 return Feed(why="%s is missing" % name, path=self.path, bad=True)
             if str(walk.ask(prim, "type", "")).rpartition(".")[2] != "Volume":
                 return Feed(why="%s is a VDB, which has no fixed box of voxels" % name, path=self.path)
             res = tuple(int(n) for n in prim.resolution())
             if size and res != size:
                 self.problems.append(_found("volume", "The volumes %s don't have the same resolution." % _listed(names), self.path, "%s is %s." % (name, sizes(res)),
-                                            "Resample them to one resolution before %s." % self.node.name()))
+                                            "Resample them to one resolution before %s." % self.node.name(), ground="M13"))
                 return Feed(why="The volumes differ in resolution", path=self.path, bad=True)
             size = res
             total += _product(res) * int(walk.ask(prim, "channelCount", 1) or 1)
@@ -784,7 +789,7 @@ def _cop_feed(data: _Data):
             for name in wanted:
                 if name not in names:
                     data.problems.append(_found("wire", "Data %d on %s names %s, and the node has no input called that." % (n, node.name(), name), node.path(),
-                                                "Its inputs are %s." % (_listed([x for x in names if x]) or "without names"), "Change Data %d, or rename the input." % n))
+                                                "Its inputs are %s." % (_listed([x for x in names if x]) or "without names"), "Change Data %d, or rename the input." % n, ground=READ))
                     return Feed(why="%s is not an input of the node" % name, bad=True)
                 got, why, path = one(name)
                 if got is None:
@@ -823,6 +828,12 @@ def _regression(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], 
         want = model.inputs[0]
         # The first size counts examples, when there is more than one size.
         row = want.shape[1:] if len(want.shape) > 1 else want.shape
+        if len(want.shape) > 1 and not _is_open(want.shape[0]):
+            # "The model expects a fixed batch size of 1, which is not supported" (22.0.508)
+            says = "The first size of the model is fixed at %d, and %s only runs models that leave it open." % (want.shape[0], node.name())
+            fix = "Export the model again with an open first size (dynamic_axes in PyTorch)."
+            out.append(_open("shape", "Whether %s takes a model whose first size is fixed at %d" % (node.name(), want.shape[0]), at, "That was seen in Single mode only. " + fix)
+                       if packed else _found("shape", says, at, "Houdini refuses such a model on this node.", fix, ground="M11"))
         fixed = None if any(map(_is_open, row)) else _product(row)
         total = None if any(f.total is None for f in feeds) else sum(f.total for f in feeds)
         says = " + ".join(f.says for f in feeds if f.says)
@@ -838,7 +849,7 @@ def _regression(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], 
             fit = len(feeds) == len(points) == 1 and not fixed % feeds[0].per
             out.append(_found("amount", "The model wants %s. The node sends %s." % (count(fixed, "number"), format(total, ",")), at, says + ".",
                               "It would fit with %s instead of %s." % (count(fixed // feeds[0].per, "point"), format(feeds[0].rows, ",")) if fit
-                              else "Make Point Attribute, Volume Name and the number of points the same as when the examples were written."))
+                              else "Make Point Attribute, Volume Name and the number of points the same as when the examples were written.", ground="M11"))
         else:
             out.append(_fits("amount", "%s arrive, as the model wants." % count(total, "number"), at, says))
         pairs.append(Pair("input", 1, want.name, *_shape_type(want), "one row", "", says, wrong))
@@ -869,7 +880,7 @@ def _regression_outputs(node: Any, model: ModelFile, at: str) -> Tuple[List[Chec
         pairs[0] = replace(pairs[0], wrong=("shape",))
         said = "%s don't add up to that" % " + ".join(words)
         return [_found("output", "The model gives %s, and %s." % (count(gives, "number"), said), at, "",
-                       "Set Tuple Size and Volume Resolution on %s to what the targets had when the examples were written." % node.name())], pairs
+                       "Set Tuple Size and Volume Resolution on %s to what the targets had when the examples were written." % node.name(), ground="M18")], pairs
     return [_fits("output", "The outputs set on the node can hold the %s the model gives." % count(gives, "number"), at)], pairs
 
 
@@ -893,7 +904,7 @@ def _tiles(node: Any, model: ModelFile, _data: _Data) -> Tuple[List[Check], List
     if cube > 2 * pad and _product(want.shape[1:-3]) == fields:
         fix = "Set Tile Size on %s to %d, with Input Padding at %d." % (node.name(), cube - 2 * pad, pad)
     return [_found("shape", "The model wants tiles of %s. The node cuts %s." % (sizes(want.shape[1:]), words), at,
-                   "That is %s numbers against %s." % (format(wants, ","), format(sends, ",")), fix)], pairs
+                   "That is %s numbers against %s." % (format(wants, ","), format(sends, ",")), fix, ground="M12")], pairs
 
 
 def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List[Pair]]:
@@ -914,7 +925,7 @@ def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List
         return [_open("shape", "Whether width and height are the right way round", at, "The model doesn't say which is which.")], pairs
     pairs[0] = replace(pairs[0], wrong=("shape",))
     return [_found("shape", "The model wants a picture of %d \u00d7 %d. It gets %d \u00d7 %d." % (*want, *size[:2]), at, "",
-                   "Set Inference Resolution on %s to Custom Resolution, %d x %d." % (node.name(), *want))], pairs
+                   "Set Inference Resolution on %s to Custom Resolution, %d x %d." % (node.name(), *want), ground="M17")], pairs
 
 
 # ------------------------------------------------------------------ the answer
@@ -954,10 +965,10 @@ def _check(node: Any, meter: walk.Meter, hou: Any, wants: bool, read: Dict[str, 
     except walk.OverBudget as why:
         meter.skip(at, "stopped at the limit, %s" % why)
         checks.append(_open("limit", "Everything on %s" % node.name(), at, "The question took %s." % why))
-    if walk.cooked(node):                       # otherwise the message is about an older setup
-        said = [str(e).strip() for e in walk.ask(node, "errors", ()) or ()]
-        if said and said[0]:
-            notes.append("Houdini's own message on %s: %s" % (node.name(), " ".join(said[0].split())[:240]))
+    said = walk.failure(node)
+    if said:                                    # a node that failed says needsToCook() too (measured, 22.0.508)
+        notes.append("Houdini's own message on %s, from %s: %s" % (
+            node.name(), "its last cook" if walk.cooked(node) else "the last time it tried", said))
     if walk.bypassed(node):
         notes.append("%s is bypassed, so the model isn't used at all." % node.name())
     if walk.locked(node):
@@ -980,7 +991,7 @@ def _one_file(node, kind, file, meter, hou, read, checks, pairs, files, notes, a
         return
     path = _model_path(node, file)
     if not path:
-        checks.append(_found("file", "%s has no model file." % node.name(), at, "", "Choose an .onnx file in %s." % _label(node, file.parm)))
+        checks.append(_found("file", "%s has no model file." % node.name(), at, "", "Choose an .onnx file in %s." % _label(node, file.parm), ground=READ))
         return
     if re.match(r"\w{2,}:", path):              # shfs: and its like are places inside Houdini
         checks.append(_open("file", "What is in %s" % path, at, "It is a place inside Houdini and not a file on disk."))
@@ -1031,6 +1042,9 @@ def _headline(node: Any, checks: Sequence[Check], files: Sequence[ModelFile], ki
     found = [c for c in checks if c.state == FOUND]
     if found:
         return found[0].says
+    unproven = next((c for c in checks if c.proof.endswith(UNSURE)), None)
+    if unproven:
+        return "%s %s" % (unproven.says, UNSURE)
     if not good:
         return "%s can't be checked. %s" % (node.name(), next((c.proof for c in checks if c.proof), "The model could not be read."))
     doubt = next((c for c in checks if c.name in _DOUBTS), None)
@@ -1192,7 +1206,7 @@ def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool, 
             break
         if "examples" in files:
             there = _when(files["examples"])
-            out.append(_found("examples", "%s has not written its examples: %s isn't there." % (name, files["examples"]), at, "", "Press Save to Disk on %s." % name) if there is None
+            out.append(_found("examples", "%s has not written its examples: %s isn't there." % (name, files["examples"]), at, "", "Press Save to Disk on %s." % name, ground=READ) if there is None
                        else _fits("examples", "%s has written its examples to %s." % (name, files["examples"]), at))
             continue
         if "data" in files:
@@ -1200,7 +1214,7 @@ def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool, 
             there = _when(files["data"])
             if there is None:
                 out.append(_found("data", "%s trains on %s, which isn't there." % (name, files["data"]), at, "",
-                                  "Press Save to Disk on %s." % writer.name() if writer is not None else "Point Data Set Folder and Base Name to the examples."))
+                                  "Press Save to Disk on %s." % writer.name() if writer is not None else "Point Data Set Folder and Base Name to the examples.", ground=READ))
             elif writer is not None:
                 out.append(_fits("data", "%s trains on what %s writes." % (name, writer.name()), at))
         if "model" not in files:
@@ -1210,10 +1224,10 @@ def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool, 
         if used:
             out.append(_fits("feeds", "%s reads the model %s trains." % (_listed([walk_name(u) for u in used[:4]]), name), at, files["model"]))
         elif whole:
-            out.append(_found("feeds", "No node reads the model %s trains, %s." % (name, files["model"]), at, "", ""))
+            out.append(_found("feeds", "No node reads the model %s trains, %s." % (name, files["model"]), at, "", "", ground=READ))
         old, new = _when(files["model"]), _when(files.get("data", ""))
         if old is not None and new is not None and new > old:
-            out.append(_found("older", "%s is older than the examples it is trained on." % files["model"], at, "By the dates of the two files.", "Cook %s to train on them." % name))
+            out.append(_found("older", "%s is older than the examples it is trained on." % files["model"], at, "By the dates of the two files.", "Cook %s to train on them." % name, ground=READ))
     return out
 
 

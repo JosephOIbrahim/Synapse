@@ -241,10 +241,17 @@ def test_code_that_may_have_written_it_again_is_mentioned(worlds):
     def quiet(a, _c):
         a.touch(a.stage.GetPrimAtPath("/lights/key"))
     a = ask(s, end(s, author(s, "code", at, run=quiet)), "/lights/key exposure")
-    # Only where nodes share a layer can the second writing leave no mark.
+    # It touches the light and nothing in its code names the exposure or could write it unnamed.
     assert told(a) == [("key", "created")]
-    assert ("/stage/code also edits" in " ".join(a.notes)) == s.world.active_layer_accumulates
-    assert (a.state == facts.PROVEN) == (not s.world.active_layer_accumulates)
+    listed = s.world.script_lists_prims
+    assert (a.state == facts.PROVEN) == (not listed) and ("/stage/code also edits" in " ".join(a.notes)) == listed
+
+    def again(b, _c):
+        b.touch(b.stage.GetPrimAtPath("/lights/key")).GetAttribute("inputs:exposure").Set(3.0)
+    a = ask(s, end(s, author(s, "again", at, run=again), name="END2"), "/lights/key exposure")
+    # Only where nodes share a layer can the second writing leave no mark.
+    assert ("/stage/again" in " ".join(a.notes)) == s.world.active_layer_accumulates
+    assert a.state == facts.PROVEN or s.world.active_layer_accumulates and setter(a) == "key"
 
 
 def test_a_weaker_opinion_with_the_same_number_is_not_the_one_to_change(worlds):
@@ -258,5 +265,4 @@ def test_a_weaker_opinion_with_the_same_number_is_not_the_one_to_change(worlds):
         a.base.insert(0, layer)
     late = author(s, "late", light(s, "key", **{EXP: 3.0}), run=weak)
     a = ask(s, end(s, late), "/lights/key exposure")
-    assert setter(a) != "late"
-    assert (a.state == facts.PROVEN) == (not s.world.active_layer_accumulates)
+    assert setter(a) != "late" and a.state == facts.PROVEN

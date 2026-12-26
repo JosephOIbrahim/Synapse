@@ -24,6 +24,10 @@ def state(answer, name):
         else facts.RULED_OUT if states else ""
 
 
+def said_as(answer, name, state):
+    return " ".join(c.says for c in answer.checks if (c.name, c.state) == (name, state))
+
+
 def cleared(answer, *found):
     """Nothing is named except ``found``."""
     assert names(answer) == set(found), [c for c in answer.found]

@@ -6,6 +6,7 @@ from typing import Any, Optional, Tuple
 
 from . import walk
 from .facts import Check
+from .measured import MEANS
 from .walk import ask
 from .why_checks import Reasons, found, lead, not_checked, ruled_out
 from .why_ways import BLOCKED, OPEN, UNSURE
@@ -117,8 +118,10 @@ def _updates(output, hou, rop) -> Tuple[Check, str]:
     if waiting is None or walk.time_dependent(output):
         return not_checked("updates", f"Updates are set to Manual, and whether {output.path()} is waiting for "
                            "one can't be told.", output.path(), fix), UNSURE
-    return found("updates", f"Updates are set to Manual, so {output.path()} still shows the old result.",
-                 output.path(), "The update mode is Manual and the node is waiting to cook.", fix), BLOCKED
+    # A node goes on saying that it needs to cook after it was updated by hand (measured, 22.0.508).
+    return lead("updates", f"Updates are set to Manual, so {output.path()} may still show the old result.",
+                output.path(), "The update mode is Manual, and in that mode Houdini says of every changed node that it "
+                "has to cook, updated or not.", fix), UNSURE
 
 
 def _object(seen, rop, meter) -> Tuple[Check, str]:
@@ -164,7 +167,7 @@ def _range(output, hou, rop) -> Tuple[Check, str]:
         return ruled_out("frame_range", f"{output.path()} covers frame {frame:g}."), OPEN
     return found("frame_range", f"{output.path()} renders frames {first:g} to {last:g}. You are on frame {frame:g}.",
                  output.path(), f"The start and end frame of {output.path()} leave this frame out.",
-                 "Move to a frame in the range, or widen it."), BLOCKED
+                 "Move to a frame in the range, or widen it.", ground=MEANS), BLOCKED
 
 
 # ------------------------------------------------------------------ takes
@@ -205,4 +208,4 @@ def take_gate(output: Any, parm: Any, hou: Any) -> Tuple[Check, str]:
     return found("take", f"{output.path()} renders the take {theirs if theirs == name else name}, which has its own "
                  f"value for {parm.path()}. You are in the take {here.name()}.", output.path(),
                  f"The value on screen belongs to the take {mine}, the rendered one to {theirs}.",
-                 f"Switch to the take {theirs} and change it there."), BLOCKED
+                 f"Switch to the take {theirs} and change it there.", ground="W08"), BLOCKED

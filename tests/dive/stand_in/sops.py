@@ -27,7 +27,9 @@ class Cook:
 
     def token(self, name):
         """The menu choice by name, also for parms the catalog types as Int with a menu."""
-        return self.node.parm(name).evalAsString()
+        parm = self.node.parm(name)
+        tokens, value = parm.menuItems(), parm.eval()
+        return tokens[value] if tokens and not isinstance(value, str) else parm.evalAsString()
 
     def vector(self, name):
         return np.array(self.node.parmTuple(name).eval(), np.float32)
@@ -236,12 +238,14 @@ def _object_merge(c):
         enable = c.node.parm(f"enable{number}")
         if path.eval() and (enable is None or enable.eval()):
             target = c.node.node(path.eval())
-            if target is None:
-                raise CookError(f"invalid source {path.eval()}")
+            number += 1
+            if target is None:              # measured in 22.0.508: nothing comes in, and errors() is empty
+                continue
             if target._category == "Object":
-                target = target.renderNode() or target.displayNode()
+                target = target.displayNode() or target.renderNode()
             found.append(c.scene._output(target))
-        number += 1
+        else:
+            number += 1
     return Geo.merge([g for g in found if g is not None])
 
 

@@ -244,7 +244,7 @@ class Parm(S.Strict):
 
     def evalAsString(self):
         state, value = self._state, self.eval()
-        if state.spec.get("menu_tokens") and state.spec["type"] in ("Menu", "Int"):
+        if state.spec.get("menu_tokens") and state.spec["type"] == "Menu":     # an Int with a menu gives its number
             tokens = state.spec.get("menu_tokens", [])
             return tokens[value] if 0 <= value < len(tokens) else str(value)
         return value if isinstance(value, str) else _text(value)
@@ -313,6 +313,12 @@ class Parm(S.Strict):
         """A value typed over an animation and not keyed, on the frame it was typed at."""
         typed = self._state.typed
         return typed is not None and typed[0] == self._node._scene.frame
+
+    def setPending(self, value):
+        """What typing in the pane does to an animated setting while no key is set."""
+        self._writable("setPending")
+        self._state.typed = (self._node._scene.frame, value)
+        self._node._scene._changed(self._node, f"pending {self.path()}")
 
     def isSpare(self):
         return bool(self._state.spec.get("spare"))
@@ -534,8 +540,14 @@ class Parm(S.Strict):
             value = float(value)
         elif kind == "String" and not isinstance(value, str):
             raise S.OperationFailed(f"{self.path()} takes a string")
-        if len(state.keys) > 1:
-            state.typed = (self._node._scene.frame, value)
+        frame = self._node._scene.frame
+        if state.keys and not any(k.isExpressionSet() for k in state.keys):
+            if self._node._scene.world.set_adds_key:
+                key = Keyframe(value)
+                key.setFrame(frame)
+                state.keys = [k for k in state.keys if k.frame() != frame] + [key]
+            else:
+                state.typed = (frame, value)
         else:
             state.value, state.expression, state.keys = value, None, []
         self._node._scene._changed(self._node, f"set {self.path()}")

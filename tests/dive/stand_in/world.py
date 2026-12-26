@@ -1,4 +1,5 @@
-"""The things nobody has measured in Houdini yet, each as a switch with every setting.
+"""What an engine must not bet on, each as a switch with every setting. The defaults are what Houdini 22.0.508
+answered on 2026-12-26 without a window; the other settings stay for what a window or another build may do.
 
 An engine that is right only in one of these worlds is betting on a guess. See ASSUMPTIONS.md.
 """
@@ -18,11 +19,17 @@ class World:
     stage_rewinds: bool = True              # asking an upstream LOP for stage() moves the one in hand
     upstream_recooks: bool = False          # geometry() on a clean upstream node cooks it again
     time_dependent_needs_cook: bool = False  # needsToCook() is always True for time-dependent nodes
-    merge_first_strongest: bool = True      # Merge LOP: the first input wins a clash
-    active_layer_accumulates: bool = False  # activeLayer() also holds the edits of nodes above
+    merge_first_strongest: bool = False     # Merge LOP: the first input wins a clash
+    # LOPs in a row edit one layer, with one identifier: activeLayer() holds the edits of nodes above too
+    active_layer_accumulates: bool = True
     indirect_input_node: str = "outer"      # a wire from a subnet input: inputNode() is "outer"/"none"
     dependents_include_wires: bool = False  # dependents() also lists wired outputs
     error_geometry: str = "none"            # geometry() of a failed node: "none" or "raise"
+    failed_needs_cook: bool = True          # a node that failed to cook still says needsToCook()
+    manual_needs_cook: bool = True          # in Manual update mode needsToCook() stays True after a cook
+    set_adds_key: bool = True               # parm.set() on an animated setting sets a key on this frame
+    library_always_dirty: bool = True       # a Material Library says needsToCook() when it is cooked too
+    script_lists_prims: bool = False        # lastModifiedPrims() of a Python LOP
 
     @property
     def name(self) -> str:
@@ -36,11 +43,14 @@ def _matrix():
     worlds = [World(data_ids=a, stage_rewinds=b, upstream_recooks=c, time_dependent_needs_cook=d)
               for a, b, c, d in four]
     base = World()
-    worlds += [replace(base, merge_first_strongest=False),
-               replace(base, active_layer_accumulates=True),
+    worlds += [replace(base, merge_first_strongest=True),
+               replace(base, active_layer_accumulates=False),
+               replace(base, active_layer_accumulates=False, stage_rewinds=False),
                replace(base, indirect_input_node="none"),
                replace(base, dependents_include_wires=True),
-               replace(base, error_geometry="raise")]
+               replace(base, error_geometry="raise"),
+               replace(base, failed_needs_cook=False, manual_needs_cook=False),
+               replace(base, set_adds_key=False, script_lists_prims=True, library_always_dirty=False)]
     return tuple(worlds)
 
 

@@ -34,7 +34,8 @@ _FRIENDLY = {"cd": "primvars:displayColor", "color": "inputs:color", "temperatur
 # USD's names for what SOPs hold, for the way from a SOP Import into the geometry.
 _TO_SOP = {"points": "P", "normals": "N", "primvars:displayColor": "Cd", "primvars:st": "uv",
            "primvars:displayOpacity": "Alpha", "velocities": "v", "widths": "width"}
-# needsToCook() is always True on a material library, cooked or not (measured, 22.0.508).
+# needsToCook() is True on a cooked and displayed material library, and was False once a node below it had
+# cooked (both measured, 22.0.508). So a clean node that reads it vouches for it.
 _ALWAYS_DIRTY = {"materiallibrary"}
 # What they give at this frame may be what came in at another one.
 _OTHER_TIME = {"timeshift", "cache", "retimeinstances"}
@@ -801,10 +802,12 @@ class LopTrace:
                                     "It writes this value too, and another one wins over it.", value=fresh[0].text,
                                     setting="", locked=walk.locked(node)))
         elif walk.type_name(node) in ("pythonscript", "attribwrangle") and ask.kind in (ATTR, MATERIAL) \
-                and self._targets(node, ask) and not self._elsewhere(node, now, was):
+                and not walk.bypassed(node) and self._may_target(node, ask) and not self._elsewhere(node, now, was):
             trail.whole = False
             self.notes.append(f"{node.path()} also edits {ask.prim} with code. If it writes the same value, "
-                              "that can't be seen.")
+                              "that can't be seen." if self._targets(node, ask) else
+                              f"{node.path()} runs code, and Houdini doesn't list what code edits. If it writes "
+                              "the same value, that can't be seen.")
         return True
 
     def _elsewhere(self, node, now, was) -> bool:
@@ -821,6 +824,16 @@ class LopTrace:
         if str(walk.ask(node.parm("primpath"), "evalAsString", "")) == ask.prim:
             return True
         return any(str(p) == ask.prim for p in walk.ask(node, "lastModifiedPrims", ()) or ())
+
+    def _may_target(self, node, ask) -> bool:
+        """Whether code may edit this prim. Houdini lists no prims for a Python LOP (measured, 22.0.508), so an
+        empty list shows nothing, unless the code calls nothing that could write."""
+        if self._targets(node, ask):
+            return True
+        if walk.ask(node, "lastModifiedPrims", ()) or walk.type_name(node) != "pythonscript":
+            return False
+        text = walk.ask(node.parm("python"), "unexpandedString")
+        return text is None or _may_write(str(text), ask)
 
     # -- several inputs ----------------------------------------------------------------------------------
     def _switch(self, node, here, ask, feeds, trail, via):
@@ -869,7 +882,7 @@ class LopTrace:
         trail.steps += first.steps
         trail.loses += first.loses
         trail.passed += first.passed
-        trail.whole = trail.whole and first.whole
+        trail.whole = trail.whole and all(t.whole for t in found)
         trail.setter = trail.setter or first.setter        # a node further down may have set it over
         return None
 
@@ -942,6 +955,21 @@ class LopTrace:
             if len(now) == len(typed) and all(_close(a, b) for a, b in zip(now, typed)):
                 return _held_by(parms, group)
         return ""
+
+
+# Calls that can write a property without its name standing in the code: by a name worked out, a copy, a loop.
+_UNNAMED = re.compile(r"""(?x) \b(?:Create|Get)(?:Attribute|Property|Primvar)\w*\(\s*[^"')\s] | (?:Attributes|Properties|Primvars)\w*\(
+    | \b(?:exec|eval|getattr|setattr|__import__|open)\s*\( | \b(?:Sdf|Layer|Copy|Transfer|Import|Duplicate|Flatten)\w*
+    | \bAdd(?:Reference|Payload|Inherit|Specialize)\b | SubLayer | VariantEditContext | \bimport\s+(?!hou\b)\w
+    | (?:Create|Get)(?:Attribute|Property|Primvar)\w*\([^)]*[+%{] | \.eval\w*\(""")
+
+
+def _may_write(code: str, ask: Ask) -> bool:
+    """Whether Python code could set the property asked about. Not when nothing in it names the property and
+    nothing in it could write one without naming it."""
+    code = re.sub(r"#.*|\bfrom\s+pxr\s+import\b", "", code)
+    name = "bind" if ask.kind == MATERIAL else ask.name.rsplit(":", 1)[-1]
+    return name.lower() in code.lower() or bool(_UNNAMED.search(code))
 
 
 def _place(spec_path: str) -> str:

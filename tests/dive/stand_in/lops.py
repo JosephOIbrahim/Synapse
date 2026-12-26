@@ -41,7 +41,10 @@ class Author:
         self.layer = Sdf.Layer.CreateAnonymous(f"{cook.node._name}.usda")
         if accumulate and cook.scene.world.active_layer_accumulates and self.base:
             self.layer.TransferContent(self.base[-1])
+            above = self.base[-1].identifier
+            cook.scene._lines[self.layer.identifier] = cook.scene._lines.get(above, above)
             self.base = self.base[:-1]
+        cook.scene._lines.setdefault(self.layer.identifier, self.layer.identifier)
         self.stage = compose(self.base + [self.layer])
         self.stage.SetEditTarget(Usd.EditTarget(self.layer))
         self.touched = []
@@ -326,13 +329,15 @@ def cook(node):
     if base_type == "switch":
         if not wired:
             return []
-        return list(layers(wired[max(0, min(c.parm("input"), len(wired) - 1))]))
+        return list(layers(c.parm("input")))    # past the last one nothing comes out (measured in 22.0.508)
     base = layers(0)
     if base_type in ("null", "output"):
         return list(base)
     author = Author(c, base, accumulate=base_type != "sublayer")
     if node._python is not None:
         node._python(author, c)
+        if base_type == "pythonscript" and not scene.world.script_lists_prims:
+            author.touched.clear()              # measured in 22.0.508
     elif base_type in AUTHORS:
         AUTHORS[base_type](c, author)
     else:
@@ -357,7 +362,7 @@ class LopNode(N.OpNodeBase):
         layers = self._scene._pull(self)
         if not layers:
             return _pxr()[1].Layer.CreateAnonymous()
-        return layers[-1]
+        return self._scene._shared(layers)[-1]
 
     def lastModifiedPrims(self):
         self._scene._pull(self)

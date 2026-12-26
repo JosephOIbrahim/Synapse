@@ -5,7 +5,7 @@ pytest.importorskip("pxr")
 from stand_in.lops import LopNode  # noqa: E402
 from synapse.dive import facts  # noqa: E402
 from test_why_network import refuse  # noqa: E402
-from why_help import ask_why, cleared, state  # noqa: E402
+from why_help import ask_why, cleared, said_as, state  # noqa: E402
 
 EXPOSURE = "xn__inputsexposure_vya"
 
@@ -162,10 +162,12 @@ def link(*targets, root=False):
     return run
 
 
-def test_a_light_linked_to_nothing(worlds):
+def test_a_light_linked_to_nothing(worlds, confirm):
     key = light(worlds, "key", exposure=3.0)
     ways = edit(worlds, "link", key, link("/gone"))
     shown(worlds, ways)
+    assert "hasn't seen that rule hold" in said_as(cleared(ask_why(worlds, key.parm(EXPOSURE))), "light", facts.NOT_CHECKED)
+    confirm("W14")
     cleared(ask_why(worlds, key.parm(EXPOSURE)), "light")
     worlds.set_python(ways, link("/lights"))
     worlds.cook_all()

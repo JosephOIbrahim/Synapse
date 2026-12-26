@@ -365,14 +365,14 @@ def stage_rewinds(hou, kit):
     return seen, before is True and after is False
 
 
-@check("A06-merge-order", "in a Merge LOP the first input wins")
+@check("A06-merge-order", "in a Merge LOP the last input wins")
 def merge_order(hou, kit):
     merge = kit.lop("merge", light(kit, 1.0), light(kit, 2.0))
     value = exposure_of(merge.stage())
-    return {"inputs": [1.0, 2.0], "composed": value}, value == 1.0
+    return {"inputs": [1.0, 2.0], "composed": value}, value == 2.0
 
 
-@check("A07-active-layer", "activeLayer() holds only this node's own edits")
+@check("A07-active-layer", "LOPs in a row edit one layer: activeLayer() holds the edits of the nodes above too, under one name")
 def active_layer(hou, kit):
     key = light(kit, 3.0)
     camera = kit.lop("camera", key, primpath="/cameras/dive")
@@ -381,8 +381,9 @@ def active_layer(hou, kit):
     layer = camera.activeLayer()
     seen = {"has the camera": layer.GetPrimAtPath("/cameras/dive") is not None,
             "has the light from the node above": layer.GetPrimAtPath("/lights/key") is not None,
+            "one name for both nodes": layer.identifier == key.activeLayer().identifier,
             "lastModifiedPrims": [str(p) for p in camera.lastModifiedPrims()]}
-    return seen, seen["has the camera"] and not seen["has the light from the node above"]
+    return seen, all(v for v in seen.values() if isinstance(v, bool))
 
 
 # == wires and links ==============================================================================
@@ -430,12 +431,19 @@ def connection_index(hou, kit):
 
 # == failures =====================================================================================
 def broken(kit):
+    """A wrangle whose code can't be compiled, and a null below it. A missing path on an Object Merge is no error."""
     net = kit.geo()
-    bad = kit.node(net, "object_merge", objpath1="/obj/dive_probe_nothing")
-    return bad, kit.node(net, "null", bad)
+    bad = kit.node(net, "attribwrangle", kit.node(net, "box"), snippet="this is not code;")
+    end = kit.node(net, "null", bad)
+    end.setDisplayFlag(True)
+    try:
+        end.cook(force=True)
+    except Exception:  # noqa: BLE001 -- that is what is being looked at
+        pass
+    return bad, end
 
 
-@check("A10-error-geometry", "geometry() of a node that failed to cook returns None")
+@check("A10-error-geometry", "geometry() of a node that failed to cook returns None, and the node goes on saying that it needs to cook")
 def error_geometry(hou, kit):
     bad, end = broken(kit)
     seen = {}
@@ -445,8 +453,14 @@ def error_geometry(hou, kit):
             seen[label] = "None" if geo is None else f"{len(geo.points())} points"
         except Exception as error:  # noqa: BLE001
             seen[label] = f"raised {type(error).__name__}"
-    seen["errors on the failing node"] = list(bad.errors())
-    return seen, seen["failing"] == "None"
+    seen["errors"], seen["warnings"] = list(bad.errors()), list(bad.warnings())
+    seen["needsToCook after it failed"] = [bad.needsToCook(), end.needsToCook()]
+    before = bad.cookCount()
+    bad.errors(), bad.errors()
+    seen["cooks added by errors()"] = bad.cookCount() - before
+    if not seen["errors"]:
+        return seen, None                   # nothing failed, so nothing was measured
+    return seen, seen["failing"] == "None" and seen["needsToCook after it failed"][0] and not seen["cooks added by errors()"]
 
 
 @check("A18-errors-raise", "cook() below a failed node raises OperationFailed and leaves errors")
@@ -460,6 +474,8 @@ def error_raise(hou, kit):
     except Exception as error:  # noqa: BLE001
         raised = type(error).__name__
     seen = {"raised": raised, "errors below": list(end.errors()), "errors": list(bad.errors())}
+    if not seen["errors"]:
+        return seen, None
     return seen, raised == "OperationFailed" and bool(seen["errors"] or seen["errors below"])
 
 
@@ -468,7 +484,7 @@ def error_raise(hou, kit):
 def vector_names(hou, kit):
     net = kit.geo()
     wanted = (("box", "size", ["sizex", "sizey", "sizez"]),
-              ("box", "divrate", ["divratex", "divratey", "divratez"]),
+              ("box", "divrate", ["divrate1", "divrate2", "divrate3"]),
               ("grid", "size", ["sizex", "sizey"]),
               ("color", "color", ["colorr", "colorg", "colorb"]),
               ("attribcreate", "value1v", [f"value1v{i}" for i in range(1, 5)]),
@@ -505,12 +521,12 @@ def attrib_bytes(hou, kit):
     return seen, seen["type"] == "bytes" and seen["length"] == 12 * seen["points"]
 
 
-@check("A15-menu-int", "a menu's eval() is its index and evalAsString() its token")
+@check("A15-menu-int", "a menu that is kept as a whole number gives that number both ways, and menuItems() names it")
 def menu_values(hou, kit):
     color = kit.node(kit.geo(), "color")
     parm = color.parm("class")
-    seen = {"eval": parm.eval(), "evalAsString": parm.evalAsString()}
-    return seen, seen == {"eval": 2, "evalAsString": "point"}
+    seen = {"eval": parm.eval(), "evalAsString": parm.evalAsString(), "menuItems": list(parm.menuItems())}
+    return seen, seen == {"eval": 2, "evalAsString": "2", "menuItems": ["detail", "primitive", "point", "vertex"]}
 
 
 @check("A16-referenced-parm", "getReferencedParm() on a plain parameter returns that parameter")
@@ -776,42 +792,62 @@ def other_value(hou, parm):
     return None
 
 
-@check("W03-disabled-unused", "changing a greyed out parameter changes nothing the node makes")
-def disabled_unused(hou, kit):
-    net = kit.geo()
-    source = kit.node(net, "color", kit.node(net, "grid"))
-    second = kit.node(net, "box")
-    tried, used, unread, stale = 0, [], [], 0
-    begun = time.monotonic()
-    for kind in GREYED_NODES:
-        if time.monotonic() - begun > 40.0:
-            unread.append(f"{kind} and after: out of time")
-            break
+#: The one greyed out setting that did something in the first run: subdivide goes on using it.
+USED_WHILE_GREY = {"subdivide.outputcrease"}
+
+
+def greyed_out(hou, kit, kinds, make, result, limit):
+    """Change every greyed out setting of a new node of each kind and compare what the node gives."""
+    tried, used, unread, stale, begun = [], [], [], 0, time.monotonic()
+    for kind in kinds:
         try:
-            node = kit.node(net, kind)
-            for index, feed in enumerate((source, second)[:node.type().maxNumInputs()]):
-                node.setInput(index, feed)
-            before = everything(cooked(node).geometry())
+            node = make(kind)
+            before = result(node)
             shown = {p.name() for p in node.parms() if p.isDisabled()}
             node.updateParmStates()             # without a pane nobody has worked them out yet
             greyed = [p for p in node.parms() if p.isDisabled()]
             stale += len(shown ^ {p.name() for p in greyed})
-            greyed = greyed[:8]
             for parm in greyed:
+                if time.monotonic() - begun > limit:
+                    unread.append(f"{kind}.{parm.name()} and after: out of time")
+                    break
                 value = other_value(hou, parm)
                 if value is None:
                     continue
-                old = parm.eval()
-                parm.set(value)
-                if everything(cooked(node).geometry()) != before:
-                    used.append(f"{kind}.{parm.name()}")
-                parm.set(old)
-                tried += 1
+                name, old = f"{kind}.{parm.name()}", parm.eval()
+                try:
+                    parm.set(value)
+                    tried.append(name)
+                    if result(node) != before:
+                        used.append(name)
+                    parm.set(old)
+                except Exception as error:  # noqa: BLE001 -- a locked setting, or a value the node refuses
+                    unread.append(f"{name}: {error}"[:120])
         except Exception as error:  # noqa: BLE001
             unread.append(f"{kind}: {error}"[:120])
-    seen = {"greyed parameters changed": tried, "that changed the result": used, "not read": unread,
-            "isDisabled() answers that updateParmStates() changed": stale}
-    return seen, False if used else (True if tried else None)
+    seen = {"greyed out settings changed": len(tried), "that changed the result": used, "not read": unread,
+            "isDisabled() answers that updateParmStates() changed": stale, "which": tried}
+    return seen, False if set(used) - USED_WHILE_GREY else (True if tried else None)
+
+
+@check("W03-disabled-unused", "changing a greyed out setting of a SOP changes nothing it makes, but for subdivide's outputcrease")
+def disabled_unused(hou, kit):
+    net = kit.geo()
+    source, second = kit.node(net, "color", kit.node(net, "grid")), kit.node(net, "box")
+
+    def make(kind):
+        node = kit.node(net, kind)
+        for index, feed in enumerate((source, second)[:node.type().maxNumInputs()]):
+            node.setInput(index, feed)
+        return node
+    return greyed_out(hou, kit, GREYED_NODES, make, lambda node: everything(cooked(node).geometry()), 25.0)
+
+
+@check("W32-greyed-elsewhere", "changing a greyed out setting of a LOP changes nothing on the stage")
+def greyed_elsewhere(hou, kit):
+    return greyed_out(hou, kit, ("light", "distantlight::2.0", "domelight::3.0", "camera", "karmarendersettings", "xform", "cube", "sphere"),
+                      lambda kind: kit.lop(kind, light(kit, 1.0, path="/lights/other")),
+                      lambda node: cooked(node).stage().Flatten().ExportToString(), 20.0)
 
 
 @check("W04-conditionals", "parmTemplate().conditionals() has a DisableWhen key naming parameters")
@@ -863,7 +899,7 @@ def object_displayed(hou, kit):
     return seen, seen == {"both on": True, "parent off": False, "itself off": False}
 
 
-@check("W07-manual", "in Manual update mode a changed node says needsToCook() until it is updated")
+@check("W07-manual", "in Manual update mode a changed node says needsToCook(), also after it was updated by hand")
 def manual_mode(hou, kit):
     net = kit.geo()
     box = kit.node(net, "box")
@@ -876,10 +912,13 @@ def manual_mode(hou, kit):
         kit.set(box, "sizex", 3.0)
         seen = {"mode": str(hou.updateModeSetting()), "needsToCook after a change": end.needsToCook()}
         cooked(end)
-        seen["needsToCook after an update (cook)"] = end.needsToCook()
+        seen["needsToCook after a cook"] = end.needsToCook()
+        kit.set(box, "sizex", 4.0)
+        xs = end.geometry().pointFloatAttribValues("P")[::3]
+        seen["width that geometry() gives after a change to 4"] = max(xs) - min(xs)
     finally:
         hou.setUpdateMode(before)
-    return seen, seen["needsToCook after a change"] and not seen["needsToCook after an update (cook)"]
+    return seen, seen["needsToCook after a change"] and seen["needsToCook after a cook"]
 
 
 @check("W08-take-parms",
@@ -909,7 +948,7 @@ def take_parms(hou, kit):
 
 
 @check("W09-key-dropped",
-       "a value typed on an animated parameter between keys is gone after a frame change")
+       "a value typed on an animated parameter without a key is gone after a frame change; parm.set() sets a key")
 def key_dropped(hou, kit):
     box = kit.node(kit.geo(), "box")
     parm = box.parm("sizex")
@@ -921,14 +960,19 @@ def key_dropped(hou, kit):
     before = hou.frame()
     try:
         hou.setFrame(5.0)
-        parm.set(7.0)
-        seen = {"typed": parm.eval()}
+        parm.setPending(7.0)
+        seen = {"typed": parm.eval(), "keys then": len(parm.keyframes())}
         hou.setFrame(6.0)
+        seen["on the next frame"] = parm.eval()
         hou.setFrame(5.0)
         seen["after leaving the frame and back"] = parm.eval()
+        parm.set(7.0)
+        seen["keys after parm.set() by a script"] = len(parm.keyframes())
+        seen["frames with a key"] = [k.frame() for k in parm.keyframes()]
     finally:
         hou.setFrame(before)
-    return seen, seen["after leaving the frame and back"] != 7.0
+    return seen, seen["typed"] == 7.0 and seen["keys then"] == 2 and seen["after leaving the frame and back"] != 7.0 \
+        and seen["keys after parm.set() by a script"] == 3
 
 
 @check("W10-empty-group", "a group pattern that matches nothing changes nothing")
@@ -953,7 +997,7 @@ def color_replaces(hou, kit):
     return seen, all(seen.values())
 
 
-@check("W12-switch-clamps T06-sop-switch-clamp", "a switch takes its last input when the number is past it (SOP and LOP)")
+@check("W12-switch-clamps T06-sop-switch-clamp", "past its last input a Switch SOP takes the last one, and a Switch LOP gives nothing")
 def switch_clamps(hou, kit):
     net = kit.geo()
     box, grid = kit.node(net, "box"), kit.node(net, "grid")
@@ -962,12 +1006,15 @@ def switch_clamps(hou, kit):
     seen = {"SOP points": points_of(cooked(switch)), "last input": points_of(grid),
             "SOP errors": list(switch.errors())}
     lop = kit.lop("switch", light(kit, 1.0, path="/lights/one"), light(kit, 2.0, path="/lights/two"))
-    lop.parm("input").set(9)
-    stage = lop.stage()
-    seen["LOP lights"] = None if stage is None else \
-        [bool(stage.GetPrimAtPath(f"/lights/{n}")) for n in ("one", "two")]
+    for number in (0, 1, 9):
+        lop.parm("input").set(number)
+        stage = lop.stage()
+        seen[f"LOP lights at {number}"] = None if stage is None else \
+            [bool(stage.GetPrimAtPath(f"/lights/{n}")) for n in ("one", "two")]
     seen["LOP errors"] = list(lop.errors())
-    return seen, seen["SOP points"] == seen["last input"] and seen["LOP lights"] == [False, True]
+    if (seen["LOP lights at 0"], seen["LOP lights at 1"]) != ([True, False], [False, True]):
+        return seen, None                       # the switch itself wasn't set up right
+    return seen, seen["SOP points"] == seen["last input"] and seen["LOP lights at 9"] == [False, False]
 
 
 @check("W13-last-modified",
@@ -1027,7 +1074,9 @@ def definition(hou, kit):
     try:
         asset = subnet.createDigitalAsset("dp::probe_asset", library, "Probe Asset",
                                           ignore_external_references=True)
-        seen = {"fresh": asset.matchesCurrentDefinition()}
+        seen = {"as it is made": asset.matchesCurrentDefinition()}
+        asset.matchCurrentDefinition()          # a new asset is made unlocked
+        seen["fresh"] = asset.matchesCurrentDefinition()
         asset.allowEditingOfContents()
         seen["unlocked, not changed"] = asset.matchesCurrentDefinition()
         asset.node("dp_box").parm("sizex").set(3.0)
@@ -1072,7 +1121,7 @@ def careful(function):
         try:
             return function(hou, kit)
         except Exception as error:  # noqa: BLE001
-            return {"not measured": f"{type(error).__name__}: {error}"}, None
+            return {"not measured": f"{type(error).__name__}: {error}", "said": errors_of(kit)}, None
     return run
 
 
@@ -1194,7 +1243,7 @@ def active_layer_id(hou, kit):
         bool(stack) and stack[0] == active
 
 
-@check("T09-modified-prims", "lastModifiedPrims() lists the prim a Python LOP edited")
+@check("T09-modified-prims", "lastModifiedPrims() of a Python LOP is empty, whatever it edited")
 @careful
 def modified_prims(hou, kit):
     script = kit.lop("pythonscript", light(kit, 0.0), python=(
@@ -1202,11 +1251,20 @@ def modified_prims(hou, kit):
         "stage.GetPrimAtPath('/lights/key').GetAttribute('inputs:exposure').Set(1.0)\n"))
     cooked(script)
     paths = [str(path) for path in script.lastModifiedPrims()]
-    return {"lastModifiedPrims": paths}, "/lights/key" in paths
+    wrangle = kit.lop("attribwrangle", light(kit, 0.0, path="/lights/two"), primpattern="/lights/two",
+                      snippet="f@inputs:exposure = 1;")
+    seen = {"lastModifiedPrims": paths, "it did write": exposure_of(script.stage())}
+    try:
+        cooked(wrangle)
+        seen["of an Attribute Wrangle LOP"] = [str(path) for path in wrangle.lastModifiedPrims()]
+        seen["the wrangle did write"] = exposure_of(wrangle.stage(), "/lights/two")
+    except Exception as error:  # noqa: BLE001
+        seen["of an Attribute Wrangle LOP"] = f"not measured: {error}"
+    return seen, None if seen["it did write"] != 1.0 else not paths
 
 
 @check("T10-material-library-held",
-       "a clean Material Library still says needsToCook(), and stage() does not cook it again")
+       "stage() of a Material Library below which a node has cooked does not cook it again, whatever needsToCook() says")
 @careful
 def library_held(hou, kit):
     library = kit.lop("materiallibrary", light(kit, 0.0))
@@ -1216,8 +1274,10 @@ def library_held(hou, kit):
     before = library.cookCount()
     library.stage()
     added = library.cookCount() - before
-    return {"needsToCook after cooking below": wants, "cooks added by stage()": added}, \
-        wants and added == 0
+    library.setDisplayFlag(True)
+    cooked(library)
+    return {"needsToCook after cooking below": wants, "cooks added by stage()": added,
+            "needsToCook when it is cooked and displayed": library.needsToCook()}, added == 0
 
 
 @check("T11-usd-parm-names", "hou.text.decodeParm() gives back inputs:exposure")
@@ -1260,7 +1320,7 @@ def packed(hou, kit):
     return seen, accepted and seen["PackedGeometry"]
 
 
-@check("T14-object-merge-flag", "an Object Merge of an object brings its render node's geometry")
+@check("T14-object-merge-flag", "an Object Merge of an object brings its display node's geometry when no window is open")
 @careful
 def object_merge_flag(hou, kit):
     net = kit.geo()
@@ -1271,8 +1331,11 @@ def object_merge_flag(hou, kit):
     seen = {"points from the merge": len(merge.geometry().points()),
             "display node": len(cooked(box).geometry().points()),
             "render node": len(cooked(grid).geometry().points()),
-            "flags moved apart": box.path() != grid.path()}
-    return seen, seen["points from the merge"] == seen["render node"]
+            "display flag on": [box.isDisplayFlagSet(), grid.isDisplayFlagSet()],
+            "render flag on": [box.isRenderFlagSet(), grid.isRenderFlagSet()]}
+    if [box.isDisplayFlagSet(), grid.isRenderFlagSet(), grid.isDisplayFlagSet()] != [True, True, False]:
+        return seen, None                   # the flags were not apart, so nothing was measured
+    return seen, seen["points from the merge"] == seen["display node"]
 
 
 @check("T15-chop-override", "overrideTrack() is None on a parameter no CHOP drives")
@@ -1383,7 +1446,8 @@ def object_merge_turns(hou, kit):
         expected = name in turning._TURNS or kind.lower() in turning._TURNING_KINDS
         seen[name] = {"kind": kind, "changed": changed, "expected to turn": expected}
         good = good and (expected or not changed)
-    return seen, good and seen["P"]["changed"] and not seen["dp_plain"]["expected to turn"]
+    seen["note"] = "a plain vector may turn too when its kind says vector; the code goes by the kind"
+    return seen, good and seen["P"]["changed"]
 
 
 @check("T19-object-color", "use_dcolor and dcolor on an object color its geometry in the viewport")
@@ -1477,7 +1541,9 @@ def shader_places(hou, kit):
     kit.set(look, "base", 0.37)
     look.setMaterialFlag(True)
     if library.parm("matnode1") is not None:
-        kit.set(library, "matnode1", "holder")
+        kit.set(library, "matnode1", "holder/look")
+    else:
+        library.parm("fillmaterials").pressButton()
     paths = [str(p.GetPath()) for p in cooked(library).stage().TraverseAll()]
     seen = {"on the stage": paths}
     return seen, any(p.endswith(("holder/look", "holder_look")) for p in paths) if len(paths) > 1 else None
@@ -1557,7 +1623,7 @@ def named_only(hou, kit):
     return seen, verdict(seen)
 
 
-@check("W22-export-list", "a wrangle writes only the attributes in its Attributes to Create, and * is all of them")
+@check("W22-export-list", "with * in Attributes to Create a wrangle writes every attribute its code sets")
 @careful
 def export_list(hou, kit):
     net = kit.geo()
@@ -1567,9 +1633,13 @@ def export_list(hou, kit):
     seen = {"setting": name, "as it comes": wrangle.parm(name).evalAsString()}
     for text in ("*", "dp_a"):
         kit.set(wrangle, name, text)
-        geo = cooked(wrangle).geometry()
-        seen[text] = [geo.findPointAttrib(n) is not None for n in ("dp_a", "dp_b")]
-    return seen, seen["*"] == [True, True] and seen["dp_a"] == [True, False]
+        try:
+            geo = cooked(wrangle).geometry()
+            seen[text] = [geo.findPointAttrib(n) is not None for n in ("dp_a", "dp_b")]
+        except hou.OperationFailed:             # one left out may be an error and not a silence
+            seen[text] = {"errors": list(wrangle.errors())}
+    # With *, all is written. What a shorter list does with the rest is told, and decides nothing.
+    return seen, seen["*"] == [True, True]
 
 
 @check("W23-assign-prims", "lastModifiedPrims() of an Assign Material holds the primitive it binds")
@@ -1712,6 +1782,7 @@ def states_asked(hou, kit):
             "undo steps added": len(hou.undos.undoLabels()) - len(undos), "cooks of the node": node.cookCount() - cooks[0],
             "cooks of the node a rule's expression asks (allowed for)": far.cookCount() - cooks[1],
             "settings whose answer changed": sum(before[p.name()] != (p.isDisabled(), p.isHidden()) for p in node.parms())}
+    seen["note"] = "a Houdini without a window may say unsaved changes at all times; then only undo and cooks are judged"
     quiet = not seen["undo steps added"] and not seen["cooks of the node"]
     return seen, False if not quiet or (not marked and seen["marked as changed"][1]) else None if marked else True
 
@@ -1745,7 +1816,7 @@ def pending(hou, kit):
     try:
         hou.setFrame(5.0)
         seen["between keys"] = parm.isPending()
-        parm.set(7.0)
+        parm.setPending(7.0)
         seen["typed over it"], seen["the value then"] = parm.isPending(), parm.eval()
         hou.setFrame(6.0)
         seen["after a change of frame"] = parm.isPending()
@@ -1824,9 +1895,16 @@ def backup_unsaved(hou, kit):
 @careful
 def locked_asset(hou, kit):
     asset = kit.node(kit.geo(), "filecache")
+    short, todo = len(asset.allSubChildren()), [asset]
+    while todo:                                 # nested assets are loaded only when somebody asks
+        node = todo.pop()
+        if node.isDelayedDefinition():
+            node.syncDelayedDefinition()
+        todo += node.children()
     inner = next(n for n in asset.allSubChildren() if any(other_value(hou, p) is not None for p in n.parms()))
     parm = next(p for p in inner.parms() if other_value(hou, p) is not None)
-    seen = {"node": inner.path(), "isInsideLockedHDA": inner.isInsideLockedHDA(),
+    seen = {"nodes inside, before and after loading them": [short, len(asset.allSubChildren())],
+            "node": inner.path(), "isInsideLockedHDA": inner.isInsideLockedHDA(),
             "isEditableInsideLockedHDA": inner.isEditableInsideLockedHDA()}
     try:
         parm.set(other_value(hou, parm))
@@ -1848,6 +1926,19 @@ def assumption_lines(path=ASSUMPTIONS):
         key = found.group(1) if found else f"line {number}"
         out[key] = line[found.end():] if found else line[2:]
     return out
+
+
+def errors_of(kit):
+    """What the nodes of this item said, since a failed cook itself says only that it failed."""
+    said = {}
+    for made in kit.made:
+        try:
+            for node in (made, *made.allSubChildren()):
+                if node.errors() and len(said) < 12:
+                    said[node.path()] = " ".join(node.errors())[:400]
+        except Exception:  # noqa: BLE001 -- a node that is already gone
+            continue
+    return said
 
 
 def measure(hou, out: Path, build: str, leave=os._exit):
@@ -1872,7 +1963,8 @@ def _measure(hou, report: Report):
                 seen, matches = function(hou, kit)
                 item.update(seen=seen, matches=None if matches is None else bool(matches))
             except Exception as error:  # noqa: BLE001 -- one item must not stop the rest
-                item.update(seen=f"error: {type(error).__name__}: {error}", traceback=traceback.format_exc(limit=4))
+                item.update(seen=f"error: {type(error).__name__}: {error}", traceback=traceback.format_exc(limit=4),
+                            said=errors_of(kit))
             finally:
                 kit.clean()
             item["seconds"] = round(time.monotonic() - begun, 2)

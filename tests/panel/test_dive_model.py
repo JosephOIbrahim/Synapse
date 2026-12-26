@@ -141,7 +141,7 @@ def test_several_nodes_are_asked_about(panel, tmp_path, monkeypatch):  # noqa: F
     panel._send("why doesn't my onnx node work")
     assert "Which node?" in panel.asked[-1] and "/obj/comp/find_people" in panel.asked[-1] and not _cards(panel)
     panel._send("2")
-    assert _cards(panel)[-1].view.headline == "The model wants a picture of 640 × 640. It gets 1920 × 1080."
+    assert _cards(panel)[-1].view.headline.startswith("The model wants a picture of 640 × 640. It gets 1920 × 1080. SYNAPSE hasn't seen that rule")
 
 
 def test_a_scene_without_a_model_says_so(panel, tmp_path, monkeypatch):  # noqa: F811

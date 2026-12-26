@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from .facts import FOUND, NOT_CHECKED, RULED_OUT, Check
+from .measured import UNSURE, holds
 
 # id: (said when it is ruled out, what it is, for "not checked")
 TABLE: Dict[str, Tuple[str, str]] = {
@@ -41,8 +42,12 @@ TABLE: Dict[str, Tuple[str, str]] = {
 ORDER = tuple(TABLE)
 
 
-def found(name: str, says: str, path: str = "", proof: str = "", fix: str = "") -> Check:
+def found(name: str, says: str, path: str = "", proof: str = "", fix: str = "", *, ground: str) -> Check:
+    """A reason that is really there. ``ground`` says what that rests on, see measured.py; a rule nobody
+    has seen hold in Houdini makes it a lead."""
     assert name in TABLE, name
+    if not holds(ground):
+        return lead(name, f"{says} {UNSURE}", path, proof, fix)
     return Check(name, FOUND, says, path, proof, fix)
 
 

@@ -99,21 +99,31 @@ BROKEN = {
     "output type": (lambda s: _plant(s, m.linear(3, 2), [X()], [dict(Y, dtype="int32")]), "The model gives float32. The node expects int32."),
     "output shape": (lambda s: _plant(s, m.linear(3, 2), [X()], [dict(Y, shape=(1, 3))]), "The model gives any × 2. The node expects 1 × 3."),
     "a list, not a tensor": (lambda s: _plant(s, m.lists(), [X()]), "The model wants a list, and the node can only send a tensor."),
-    "volume missing": (lambda s: _plant(s, m.same([1, 1, 8, 8, 8]), [X("density", (1, 1, 8, 8, 8), "volume")], [dict(Y, shape=(1, 1, 8, 8, 8))], s.volumes(vel=(8, 8, 8))),
+    "volume missing (M13)": (lambda s: _plant(s, m.same([1, 1, 8, 8, 8]), [X("density", (1, 1, 8, 8, 8), "volume")], [dict(Y, shape=(1, 1, 8, 8, 8))], s.volumes(vel=(8, 8, 8))),
                        "There is no volume called density on volumes1."),
     "volume at another resolution": (lambda s: _plant(s, m.same([1, 1, 8, 8, 8]), [X("density", (1, 1, 8, 8, 8), "volume")], [dict(Y, shape=(1, 1, 8, 8, 8))], s.volumes(density=(16, 8, 8))),
                                      "The model wants 1 × 1 × 8 × 8 × 8, which is 512 numbers. 1,024 arrive."),
-    "volumes that differ": (lambda s: _plant(s, m.same([1, 2, 8, 8, 8]), [X("a b", (1, 2, 8, 8, 8), "volume")], [dict(Y, shape=(1, 2, 8, 8, 8))], s.volumes(a=(8, 8, 8), b=(4, 8, 8))),
+    "volumes that differ (M13)": (lambda s: _plant(s, m.same([1, 2, 8, 8, 8]), [X("a b", (1, 2, 8, 8, 8), "volume")], [dict(Y, shape=(1, 2, 8, 8, 8))], s.volumes(a=(8, 8, 8), b=(4, 8, 8))),
                             "The volumes a and b don't have the same resolution."),
 }
 
 
+def unproven(answer, says):
+    """What doesn't match is said, and that no Houdini has shown yet whether it matters."""
+    assert not answer.found and answer.state == UNKNOWN
+    assert answer.headline.startswith(says) and "hasn't seen that rule hold" in answer.headline
+
+
 @pytest.mark.parametrize("name", BROKEN)
-def test_a_broken_setup_is_named(studio, name):
+def test_a_broken_setup_is_named(studio, confirm, name):
     build, says = BROKEN[name]
     node = build(studio)
     studio.cook()
     answer = studio.ask(M.check, node)
+    if name.endswith("(M13)"):
+        unproven(answer, says)
+        confirm("M13")
+        answer = studio.ask(M.check, node)
     assert answer.state == PROVEN, answer.headline
     assert says in answer.headline
     assert answer.found[0].fix, "no next move"
@@ -147,12 +157,13 @@ def test_what_is_missing_is_marked_on_the_side_it_is_missing_from(studio):
     assert (pair.arrives, pair.wrong) == ("rest is missing", ("arrives",))
 
 
-def test_houdinis_own_message_is_passed_on_only_when_it_is_current(studio):
+def test_houdinis_own_message_is_passed_on(studio):
     node = _plant(studio, m.linear(3, 2), [X("P pscale", (-1, 4))])
     studio.scene.set_error(node, "Got invalid dimensions for input: x")
     studio.cook()
-    assert studio.ask(M.check, node).notes == ("Houdini's own message on onnx1: Got invalid dimensions for input: x",)
-    studio.scene.set(node, input_data1="P")
+    assert studio.ask(M.check, node).notes == ("Houdini's own message on onnx1, from the last time it tried: Got invalid dimensions for input: x",)
+    studio.scene.set_error(node, "")
+    studio.cook()
     assert not studio.ask(M.check, node).notes
 
 
@@ -265,11 +276,25 @@ def test_regression_inference_with_another_number_of_points(studio):
     assert answer.found[0].fix == "It would fit with 100 points instead of 120."
 
 
-def test_regression_inference_that_fits_and_one_whose_output_does_not(studio):
+def test_a_regression_model_with_a_fixed_first_size_is_refused(studio):
+    """Houdini 22.0.508: "The model expects a fixed batch size of 1, which is not supported"."""
+    node = _regression(studio, m.same([1, 300]), studio.points(100, P=3))
+    studio.cook()
+    answer = studio.ask(M.check, node)
+    assert answer.headline == "The first size of the model is fixed at 1, and infer only runs models that leave it open."
+    assert answer.state == PROVEN and "open first size" in answer.found[0].fix
+    studio.scene.set(node, batch="multiplepacked")
+    studio.cook()
+    assert not studio.ask(M.check, node).found
+
+
+def test_regression_inference_that_fits_and_one_whose_output_does_not(studio, confirm):
     node = _regression(studio, m.linear(300, 300), studio.points(100, P=3))
     studio.cook()
     assert not studio.ask(M.check, node).found
     studio.scene.set(node, outputtuplesize1=7)
+    unproven(studio.ask(M.check, node), "The model gives 300 numbers, and 7 numbers per point don't add up to that.")
+    confirm("M18")
     assert studio.ask(M.check, node).headline == "The model gives 300 numbers, and 7 numbers per point don't add up to that."
 
 
@@ -280,9 +305,11 @@ def test_packed_regression_is_left_open(studio):
     assert not answer.found and any("300 numbers" in c.says for c in answer.checks if c.state == NOT_CHECKED)
 
 
-def test_tiles(studio):
+def test_tiles(studio, confirm):
     node = studio.scene.node(studio.geo, "ml_volumetileinference", "tiles", studio.volumes(density=(64, 64, 64)))
     studio.scene.set(node, modelfile=studio.save(m.conv([None, 1, 32, 32, 32], 1, dims=3)), tilesize=48, padding=4, inputfields=1)
+    unproven(studio.ask(M.check, node), "The model wants tiles of 1 × 32 × 32 × 32.")
+    confirm("M12")
     answer = studio.ask(M.check, node)
     assert answer.headline == "The model wants tiles of 1 × 32 × 32 × 32. The node cuts 1 field × 56 × 56 × 56 voxels."
     assert answer.found[0].fix == "Set Tile Size on tiles to 24, with Input Padding at 4."
@@ -290,10 +317,12 @@ def test_tiles(studio):
     assert not studio.ask(M.check, node).found
 
 
-def test_vision(studio):
+def test_vision(studio, confirm):
     net = studio.network("Cop", "images")
     node = studio.scene.node(net, "ml_computervisioninference", "detect", studio.image(net, "plate", (1920, 1080), 3))
     studio.scene.set(node, modelfile=studio.save(m.conv([1, 3, 640, 640], 3)), resolution=0)
+    unproven(studio.ask(M.check, node), "The model wants a picture of 640 × 640.")
+    confirm("M17")
     answer = studio.ask(M.check, node)
     assert answer.headline == "The model wants a picture of 640 × 640. It gets 1920 × 1080."
     studio.scene.set(node, resolution=1, customresolution=(640, 640))

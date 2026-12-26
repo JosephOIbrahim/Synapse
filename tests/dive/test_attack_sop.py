@@ -223,7 +223,7 @@ def test_a_file_that_ignores_what_is_wired_in(worlds, g):
 # -- flags and object merges ---------------------------------------------------------------------------
 
 
-def test_an_object_merge_takes_the_render_flag_and_does_not_change_colors(worlds, g):
+def test_an_object_merge_takes_what_came_over_and_does_not_change_colors(worlds, g):
     s = worlds
     src = s.geo("src")
     box = s.node(src, "box", "box1")
@@ -232,7 +232,11 @@ def test_an_object_merge_takes_the_render_flag_and_does_not_change_colors(worlds
     with s.building():
         blue.setDisplayFlag(True)               # the render flag stays on red
     a = ask(s, out(s, s.node(g, "object_merge", "bring", objpath1="/obj/src")), "Cd")
-    assert told(a) == [("red", "created")]
+    assert told(a) == [("blue", "created")] and a.state == facts.PROVEN
+    s.set(red, color=(0, 0, 1))                 # now both nodes hold the same: nothing shows which came over
+    s.cook_all()
+    a = ask(s, s.hou.node(g.path() + "/bring"), "Cd")
+    assert a.state == facts.PARTLY and "which of the two came over can't be told" in " ".join(u.why for u in a.unread)
     a = ask(s, src, "Cd")
     assert maker(a) == "/obj/src/blue" and "render flag" in says(a) and "/obj/src/red" in says(a)
 

@@ -123,8 +123,7 @@ def test_a_solaris_node_that_loads_a_part(worlds):
     key = light(s, "key", **{EXP: 3.0})
     proxy = kind(s, "simulationproxy", "proxy", key, run=lambda a, _c: None, loadfromdisk=1)
     a = ask(s, end(s, proxy), "/lights/key exposure")
-    assert told(a) == [("key", "created")]
-    assert (a.state == facts.PROVEN) == (not s.world.active_layer_accumulates)
+    assert told(a) == [("key", "created")] and a.state == facts.PROVEN     # the very same edits in the same layers
     over = kind(s, "simulationproxy", "proxy2", key, run=put("/lights/key", "inputs:exposure", 5.0), loadfromdisk=1)
     a = ask(s, end(s, over, name="END2"), "/lights/key exposure")
     assert not told(a) and a.state != facts.PROVEN

@@ -625,6 +625,25 @@ def cooked(node: Any) -> bool:
     return ask(node, "needsToCook", True) is False
 
 
+def failure(node: Any) -> str:
+    """Houdini's message from a cook that failed, or "". Asked only where that works out nothing: errors()
+    runs an expression that has changed."""
+    if not all(works_alone(p) for p in ask(node, "parms", ()) or ()):
+        return ""
+    return next((" ".join(str(e).split())[:240] for e in ask(node, "errors", ()) or () if str(e).strip()), "")
+
+
+def token(parm: Any) -> str:
+    """A menu's choice by its name. Some menus are kept as whole numbers, as Class on a Color node, and
+    those read as "2" (measured, 22.0.508); the menu itself says which name that is."""
+    text = str(ask(parm, "evalAsString", "") or "") if parm is not None else ""
+    if text.isdigit():
+        names = ask(parm, "menuItems", ()) or ()
+        if text not in names and int(text) < len(names):
+            return str(names[int(text)])
+    return text
+
+
 def bypassed(node: Any) -> bool:
     return bool(ask(node, "isBypassed", False))
 

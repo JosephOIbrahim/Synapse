@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import contextlib
+import inspect
 import itertools
 import re
 import sys
+import textwrap
 
 from . import _strict as S
 from . import catalog, lops, parms, sops
@@ -58,6 +60,7 @@ class Scene:
         self._cooking = set()
         self._net_stages = {}
         self.update_mode = S.updateMode.AutoUpdate
+        self._lines, self._line_layers = {}, {}
         self.takes = [Take("Main", None, (), self)]
         self.current_take = self.takes[0]
         self.hou = FakeHou(self)
@@ -165,6 +168,8 @@ class Scene:
     def set_python(self, node, run):
         """The cook of a node. SOP: run(geo, cook). LOP: run(author, cook)."""
         node.__dict__["_python"] = run
+        if node.parm("python") is not None:             # the code that a Python LOP shows is the code that runs
+            node.parm("python")._state.value = textwrap.dedent(inspect.getsource(run))
         self._changed(node, f"cook of {node.path()}", record=False)
 
     def add_take(self, name, parent=None, parms=(), current=False):
@@ -238,7 +243,7 @@ class Scene:
             self.hou.setFrame(frame)
 
     def _drop_typed(self):
-        """A value typed over an animation does not survive a change of frame."""
+        """A value typed over an animation and not keyed is gone at another frame."""
         for node in self._all_nodes():
             for state in node._parms.values():
                 state.typed = None
@@ -351,8 +356,11 @@ class Scene:
         return False
 
     def _needs_cook(self, node):
-        if node._category == "Vop" or node._type.startswith("materiallibrary"):
-            return True                      # measured in 22.0.508
+        if node._category == "Vop" or node._type.startswith("materiallibrary") and self.world.library_always_dirty:
+            return True                      # measured in 22.0.508 on a displayed library, and not on another one
+        if self.world.failed_needs_cook and node._errors or \
+                self.world.manual_needs_cook and self.update_mode is S.updateMode.Manual:
+            return True
         if self.world.time_dependent_needs_cook and self._time_dependent(node, set()):
             return True
         if node._category == "Object":
@@ -455,6 +463,7 @@ class Scene:
         layers = self._pull(node)
         if layers is None:
             return self._failed()
+        layers = self._shared(layers)
         # Houdini keeps the stage it hands out. Rewinding: one per network, so asking another
         # node changes the one already in hand. Not rewinding: one per node.
         network = node
@@ -471,6 +480,25 @@ class Scene:
             if list(stage.GetRootLayer().subLayerPaths) != wanted:
                 stage.GetRootLayer().subLayerPaths = wanted
         return stage
+
+    def _shared(self, layers):
+        """LOPs in a row edit one layer: one object with one identifier, filled for whichever node was asked last."""
+        if not self.world.active_layer_accumulates:
+            return layers
+        from pxr import Sdf
+        out, seen = [], {}
+        for layer in layers:
+            if layer.identifier not in self._lines:         # a file, or made by a test
+                out.append(layer)
+                continue
+            line = self._lines[layer.identifier]
+            seen[line] = seen.get(line, 0) + 1
+            key = (line, seen[line])
+            if key not in self._line_layers:
+                self._line_layers[key] = Sdf.Layer.CreateAnonymous("LOP.usda")
+            self._line_layers[key].TransferContent(layer)
+            out.append(self._line_layers[key])
+        return out
 
     def _at_frame(self, frame, call):
         before, self.frame = self.frame, float(frame)

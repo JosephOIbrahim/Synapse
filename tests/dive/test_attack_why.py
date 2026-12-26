@@ -4,7 +4,7 @@ import pytest
 from synapse.dive import facts
 from test_attack_sop import grid
 from test_why_usd import EXPOSURE, edit, light, shown
-from why_help import ask_why, cleared, names, state
+from why_help import ask_why, cleared, names, said_as, state
 
 
 def says(a):
@@ -88,13 +88,15 @@ def test_a_hidden_object_that_another_one_shows(worlds):
     assert "/obj/geo2/take" in says(a)
 
 
-def test_a_color_that_vertices_cover(worlds):
+def test_a_color_that_vertices_cover(worlds, confirm):
     s = worlds
     g = s.geo()
     corners = s.wrangle(g, "corners", grid(s, g), run=lambda geo, _c: geo.set("vertex", "Cd", (0, 0, 1), "float"))
     tint = s.node(g, "color", "tint", corners, color=(1, 0, 0))
     s.display(tint)
     s.cook_all()
+    assert "hasn't seen that rule hold" in said_as(cleared(ask_why(s, tint)), "overwritten", facts.NOT_CHECKED)
+    confirm("W19")
     a = cleared(ask_why(s, tint), "overwritten")
     assert "vertices" in a.found[0].says
 

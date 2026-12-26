@@ -317,7 +317,7 @@ class SopTrace:
     # -- several sources joined --------------------------------------------------------------------
     def _object_merge(self, node, want, here) -> Move:
         links, missing = walk.imports(node)
-        sources, names = [], []
+        sources, names, apart = [], [], False
         for link in links:
             target, out = link.node, 0
             if walk.category(target) == "Object":
@@ -325,7 +325,8 @@ class SopTrace:
                 if inner.node is None:
                     missing.append(target.path())
                     continue
-                target, out = self._shown_or_rendered(inner, want, here), inner.output
+                (target, sure), out = self._shown_or_rendered(inner, want, here), inner.output
+                apart = apart or not sure
             sources.append((target, out))
             names.append(target.path())
         for path in missing:
@@ -333,15 +334,29 @@ class SopTrace:
         if not sources:
             return Move(CANNOT_TELL, "What this Object Merge brings in couldn't be found.", whole=False)
         move = self._merge(node, want, here, sources, names, MERGE_LINK, moved=True)
-        return Move(**{**move.__dict__, "whole": move.whole and not missing})
+        return Move(**{**move.__dict__, "whole": move.whole and not missing and not apart})
 
     def _shown_or_rendered(self, inner: walk.Result, want, here) -> Any:
-        """The object's node whose values came over, when its two flags are on different nodes."""
-        for node in (inner.node,) + inner.others:
-            out = self.reader.out(node, inner.output, want)
-            if out.read and out.carries and tv.same(here.values, out.values):
-                return node
-        return inner.others[0] if inner.others else inner.node
+        """(the object's node whose values came over when its two flags are on different nodes, whether that
+        is sure). By the values asked for, then by how much came over and where it stands. Houdini 22.0.508
+        without a window took the display node, which decides nothing here: with a tie both are named."""
+        if not inner.others:
+            return inner.node, True
+        given = [(node, self.reader.out(node, inner.output, want)) for node in (inner.node,) + inner.others]
+        fits = [(n, o) for n, o in given if o.read and o.carries and tv.same(here.values, o.values)]
+        for part in (lambda o: o.totals, lambda o: self._places(o)):
+            if len(fits) > 1:
+                fits = [(n, o) for n, o in fits if part(o) == part(here)] or fits
+        if len(fits) == 1:
+            return fits[0][0], True
+        for other in inner.others:
+            self.meter.skip(other.path(), f"it has the render flag and {inner.node.path()} the display flag, and which "
+                                          "of the two came over can't be told")
+        return inner.node, False
+
+    @staticmethod
+    def _places(out) -> Any:
+        return walk.ask(out.geo, "pointFloatAttribValuesAsString", None, "P")
 
     @staticmethod
     def _turned_along(node, want, here) -> bool:
@@ -779,7 +794,7 @@ def _with(step: Step, **changes) -> Step:
 
 
 def _token(node, name: str) -> str:
-    return str(walk.ask(node.parm(name), "evalAsString", "") or "")
+    return walk.token(node.parm(name))
 
 
 def _on(node, name: str, default: bool = True) -> bool:

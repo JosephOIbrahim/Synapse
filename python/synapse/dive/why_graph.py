@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from . import code_refs, walk
 from .facts import FOUND, NOT_CHECKED, Check
+from .measured import MEANS, READ
 from .walk import ask
 from .why_checks import found, lead, not_checked
 from .why_data import compare, held_geometry
@@ -58,11 +59,11 @@ def standing_on(node: Any) -> Tuple[str, Optional[Check]]:
     if frozen:
         return "frozen", found(
             "frozen", f"The geometry of {path} is locked, so it keeps showing what it held when it was locked.",
-            path, f"The lock flag is on at {path}.", f"Unlock {path} to let new results through.")
+            path, f"The lock flag is on at {path}.", f"Unlock {path} to let new results through.", ground="W02")
     if bypassed:
         return "bypass", found(
             "bypass", f"{path} is bypassed, so it does nothing.", path, f"The bypass flag is on at {path}.",
-            f"Turn the bypass flag off on {path}.")
+            f"Turn the bypass flag off on {path}.", ground="W01")
     return "", None
 
 
@@ -138,14 +139,16 @@ class Reader:
                 return UNSURE, None
             return BLOCKED, found(
                 "bypass", f"{path} is bypassed and passes on its first input only. This comes in on its "
-                f"{walk.nth(index)} input.", path, f"The bypass flag is on at {path}.", f"Turn the bypass flag off on {path}.")
+                f"{walk.nth(index)} input.", path, f"The bypass flag is on at {path}.", f"Turn the bypass flag off on {path}.",
+                ground="W01")
         if state == "maybe":
             return UNSURE, stop
         if walk.type_name(node) == "stash" and walk.category(node) == "Sop":
             if ask(node.parm("useinputwhenempty"), "eval", 1) == 0:
                 return BLOCKED, found("frozen", f"{path} is a Stash. It gives out its stored copy and not what comes in.",
                                       path, f"{path} only takes what comes in when you press Stash Input.",
-                                      f"Press Stash Input on {path} to store the new result, or bypass it.")
+                                      f"Press Stash Input on {path} to store the new result, or bypass it.",
+                                      ground="T20")
             why = f"{path} is a Stash. It holds a stored copy, and whether that or its input comes out can't be told."
             return UNSURE, Check("frozen", NOT_CHECKED, why, path, why, f"Stash again at {path}, or bypass it.")
         disk = walk.disk(node)
@@ -172,7 +175,7 @@ class Reader:
                     "switch", f"{path} shows its {walk.nth(seen)} input{self._when(True)}. This comes in on its "
                     f"{walk.nth(index)} input.", path, f"What comes out is what comes in on the {walk.nth(seen)} input, "
                     "and not what comes in here.", f"{path} decides which input is used. Change its settings to see "
-                    "this branch.")
+                    "this branch.", ground=READ)
             return UNSURE, Check("switch", NOT_CHECKED, f"{path} chooses between inputs, but {why}.", path, why)
         if choice.index == index:
             return OPEN, None
@@ -182,7 +185,7 @@ class Reader:
             f"{walk.nth(index)} input.", path, f"{choice.parm} is {choice.index}, and 0 is the first input.",
             f"Set {walk.titled(held.parm)} on {held.parm.node().path()} to {index} to see this branch. "
             f"{index} picks the {walk.nth(index)} input."
-            if not held.driven else f"{held.parm.path()} decides, by {held.driven}.")
+            if not held.driven else f"{held.parm.path()} decides, by {held.driven}.", ground=MEANS)
 
     def _when(self, driven: Any) -> str:
         return f" on frame {self._frame()}" if driven else ""
@@ -210,7 +213,7 @@ class Reader:
         return found(
             "disk", f"{path} plays files from disk, so nothing changed above it comes through.", path,
             f"{disk.parm} is set to read from disk" + (f", from {disk.file}." if disk.file else "."),
-            f"Cache again at {path}, or turn off reading from disk to see the live network.")
+            f"Cache again at {path}, or turn off reading from disk to see the live network.", ground="T23")
 
     def _gate(self, state, stop) -> Tuple[str, Optional[Check]]:
         if state in ("frozen", "bypass"):
@@ -268,7 +271,7 @@ class Reader:
                 "unused_input", f"It is wired into the {walk.nth(index)} input of {box}, but nothing inside that makes "
                 "the result uses that input.", box, f"No node on the way to the result of {box} is wired to its "
                 f"{walk.nth(index)} input.", f"Wire the {walk.nth(index)} input into the branch that makes the result, "
-                f"inside {box}."))
+                f"inside {box}.", ground=READ))
 
     # -- nodes named by parameters ------------------------------------------------------------------
 
@@ -310,7 +313,7 @@ class Reader:
                 if named is not None:
                     rows.append((named, BLOCKED, found(
                         "merge_off", f"{node.path()} has the entry for {named.path()} turned off.", node.path(),
-                        f"{on.path()} is off.", f"Turn on {on.path()}.")))
+                        f"{on.path()} is off.", f"Turn on {on.path()}.", ground="R05")))
         return rows
 
     def _moves(self, node: Any) -> bool:
@@ -375,7 +378,8 @@ class Reader:
             return OPEN, None
         says = f"{parm.path()} belongs to an entry that {toggle.path()} turns off"
         if walk.type_name(node) == "object_merge":
-            return BLOCKED, found("merge_off", says + ".", node.path(), f"{toggle.path()} is off.", f"Turn on {toggle.path()}.")
+            return BLOCKED, found("merge_off", says + ".", node.path(), f"{toggle.path()} is off.", f"Turn on {toggle.path()}.",
+                                  ground="R05")
         return UNSURE, lead("disabled", says + ", so it may not be used.", toggle.path(), f"{toggle.path()} is off.",
                             f"Turn on {toggle.path()}.")
 
@@ -494,6 +498,23 @@ def _control(node: Any, parm: Any) -> Any:
     return next((p for p in ask(node, "parms", ()) or () if rule.match(p.name())), None)
 
 
+# Greyed out, and it still changes the result (measured, 22.0.508: the only one among 101 settings).
+_USED_ALL_THE_SAME = {("subdivide", "outputcrease")}
+
+
+def _unused(node: Any, parm: Any) -> str:
+    """The rule by which a greyed out setting does nothing. It was measured on the SOPs that come with
+    Houdini; what an artist's own asset or an added slider does is up to who made it."""
+    from ..sims import smart_cache  # noqa: PLC0415
+
+    definition = ask(ask(node, "type"), "definition")
+    theirs = definition is not None and not smart_cache._under_hfs(str(ask(definition, "libraryFilePath", "") or ""))
+    if walk.category(node) != "Sop" or theirs or ask(parm, "isSpare", False) or \
+            (walk.type_name(node), parm.name()) in _USED_ALL_THE_SAME:
+        return "W32"
+    return "W03"
+
+
 def greyed_out(node: Any, parm: Any, meter: walk.Meter) -> Optional[Check]:
     """The Check when ``parm`` isn't used by its node because another setting turns it off, or when that
     can't be told without cooking."""
@@ -506,7 +527,7 @@ def greyed_out(node: Any, parm: Any, meter: walk.Meter) -> Optional[Check]:
     if choice in ("none", "block"):
         does = "leaves the value alone" if choice == "none" else "blocks the value"
         return found("disabled", f"{path} isn't written: the menu beside it {does}.", control.path(),
-                     f"{control.path()} is \"{choice}\".", f"Set {control.path()} to \"set\".")
+                     f"{control.path()} is \"{choice}\".", f"Set {control.path()} to \"set\".", ground="W05")
     off = walk.greyed(parm, meter.refreshed)
     if off is None:
         return not_checked("disabled", f"Whether {path} is greyed out can't be told before {node.path()} has cooked.",
@@ -519,4 +540,4 @@ def greyed_out(node: Any, parm: Any, meter: walk.Meter) -> Optional[Check]:
                  blamed[0].path() if blamed else node.path(),
                  "Houdini reports the setting as disabled" + (f"; it depends on {by}." if by else "."),
                  f"Change {blamed[0].path()} to bring it back." if blamed else
-                 "Look for a toggle or menu above it that turns it on.")
+                 "Look for a toggle or menu above it that turns it on.", ground=_unused(node, parm))

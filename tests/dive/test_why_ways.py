@@ -1,5 +1,6 @@
 """The rule itself, on bare graphs: a reason counts only when it is on every way."""
 from synapse.dive.why_checks import found
+from synapse.dive.measured import READ
 from synapse.dive.why_ways import BLOCKED, UNSURE, Ways, judge
 
 
@@ -7,7 +8,7 @@ def graph(*hops, blind=()):
     ways = Ways()
     for hop in hops:
         up, down, *state = hop.split() if isinstance(hop, str) else hop
-        check = found("bypass", f"{up} stops", up) if state == [BLOCKED] else None
+        check = found("bypass", f"{up} stops", up, ground=READ) if state == [BLOCKED] else None
         ways.add(up, down, *(state or ["open"]), check)
     ways.blind.update({b: "code" for b in blind})
     return ways
