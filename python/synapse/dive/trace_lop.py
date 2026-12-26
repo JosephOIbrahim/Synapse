@@ -524,6 +524,8 @@ class LopTrace:
         name = walk.type_name(node)
         if walk.bypassed(node):
             feeds = feeds[:1]
+        elif feeds and self._reads_disk(node, here, ask, feeds, trail):
+            return self._from_disk(node, here, ask, feeds, trail, via)
         elif name == "fetch":
             links, missing = walk.imports(node)
             if len(links) == 1 and not missing:
@@ -545,6 +547,33 @@ class LopTrace:
                 "its inner result is not what comes out of it"
             self.notes.append(f"The inside of {node.path()} couldn't be followed: {why}.")
         return self._plain(node, here, ask, feeds, trail, via)
+
+    # -- caches ---------------------------------------------------------------------------------------
+    def _reads_disk(self, node, here: Seen, ask: Ask, feeds, trail) -> bool:
+        """Whether the value may come out of a file this node loads. A node that loads only a part
+        of what it gives lets the rest through, and then the edits behind the value are the same."""
+        disk = walk.disk(node)
+        if disk.on is not None or walk.is_container(node, self.hou):
+            return bool(disk.on)
+        above = self.see(feeds[0].node, feeds[0].output, ask, True)
+        if not (above.read and above.mark == here.mark and here.opinions and here.opinions == above.opinions):
+            return True
+        if [o.layer for o in here.opinions] != [o.layer for o in above.opinions]:
+            trail.whole = False         # the same edits in another layer: copied on, or loaded
+            self.meter.skip(node.path(), f"{disk.why}. The value is the same before and after it")
+        return False
+
+    def _from_disk(self, node, here, ask, feeds, trail, via) -> None:
+        """The file is where the value comes from, whatever is wired in holds."""
+        disk, up = walk.disk(node), feeds[0].node.path()
+        if disk.on is None:
+            return self._stop(trail, node, here, f"{disk.why}. What is wired in wasn't followed", via)
+        self._add(trail, node, here, CREATED, f"It is read from the file {disk.file}." if disk.file else
+                  "It is read from a file on disk.", via, setting=disk.held or disk.parm)
+        self.notes += ["What wrote the value into the file is not in this scene.",
+                       f"{up} is wired into {node.path()}, which doesn't look at it while it reads from disk. The file "
+                       "may have been saved from there, and a change there won't show."]
+        return None
 
     # -- an ordinary node ---------------------------------------------------------------------------
     def _plain(self, node, here: Seen, ask: Ask, feeds, trail: Trail, via):

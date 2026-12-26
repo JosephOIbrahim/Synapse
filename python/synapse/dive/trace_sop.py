@@ -26,12 +26,12 @@ from .trace_values import WORD, Out, Reader, Want
 # so an attribute that only one input has came from that input.
 _CARRIERS = {"attribtransfer", "attribcopy", "copytopoints", "copy", "attribinterpolate"}
 # Nodes whose result is read from disk, with the parameter that holds the path.
-_FILES = {"file": "file", "alembic": "fileName", "usdimport": "filepath1", "filemerge": "file",
+_FILES = {"alembic": "fileName", "usdimport": "filepath1", "filemerge": "file",
           "bgeo": "file", "lidarimport": "filename", "tableimport": "file"}
 _BRANCHES = 12
 _TWINS = 8                              # attributes that go away at one node, compared in full
 # What they give at this frame may be what came in at another one.
-_OTHER_TIME = {"timeshift", "retime", "timeblend", "timewarp", "trail", "cache"}
+_OTHER_TIME = {"timeshift", "retime", "timeblend", "timewarp", "trail", "cache", "cacheif"}
 # Nodes that hand every element on as the one it was, whatever they do to its values. For any other
 # node, as many elements out as in proves nothing: a Scatter can make as many points as came in.
 _SAME_ELEMENTS = {
@@ -157,6 +157,9 @@ class SopTrace:
             return self._frozen(node, want, here, feeds)
         if walk.bypassed(node):         # the first input goes straight through, whatever it is
             return self._plain(node, want, here, feeds[:1] if feeds and feeds[0].index == 0 else [])
+        name, disk = walk.type_name(node), walk.disk(node)
+        if disk.on:                     # before anything that looks inside or above: neither counts
+            return self._from_disk(node, want, disk, feeds)
         kind = walk.block_kind(node)
         if kind:
             block = walk.span(node)
@@ -166,18 +169,15 @@ class SopTrace:
         if kind:
             return self._opaque(node, want, here, tuple(feeds), kind, whole=False)
         if walk.is_container(node, self.hou):
+            if self._held_at_a_frame(node, feeds):
+                return self._other_time(node, want, here, feeds)
             return self._container(node, output, want, here, feeds)
-        name = walk.type_name(node)
         if name == "stash":
-            return self._frozen(node, want, here, feeds)
-        if name in _OTHER_TIME:
+            return self._stash(node, want, here, feeds)
+        if name in _OTHER_TIME or self._held_at_a_frame(node, feeds):
             return self._other_time(node, want, here, feeds)
-        if name == "file" and feeds:
-            mode = _token(node, "filemode")
-            if mode == "read":          # what is wired in is not looked at
-                return self._plain(node, want, here, [])
-            if mode == "auto":
-                return self._maybe_file(node, want, here, feeds)
+        if disk.on is None and feeds:
+            return self._stop(node, f"{disk.why}. Where {want.name} was set above it wasn't followed", CANNOT_TELL)
         if name == "object_merge":
             return self._object_merge(node, want, here)
         if name == "lopimport":
@@ -193,13 +193,33 @@ class SopTrace:
 
     # -- places that are one step ----------------------------------------------------------------
     def _frozen(self, node, want, here, feeds) -> Move:
+        """A stored copy ends the trail even when what comes in is the same: change what comes in and
+        this won't follow."""
+        self._live_branch(node, want, here, feeds)
+        return Move(OPAQUE, "The node holds a stored copy. What comes in now doesn't reach this point.")
+
+    def _live_branch(self, node, want, here, feeds) -> None:
+        """A remark, never a step: the values could have been stored from the branch still wired in."""
         for feed in feeds[:1]:
             above = self.reader.out(feed.node, feed.output, want)
             if above.read and above.carries and tv.same(here.values, above.values):
-                self.notes.append(f"{node.path()} holds a stored copy, the same as what comes in now.")
-                return Move(to=((feed.node, feed.output, want),))
-        return Move(OPAQUE, "The node holds a stored copy, and it isn't what comes in now. Nothing above "
-                            "it reaches this point.")
+                self.notes.append(f"What is wired into {node.path()} has the same {want.name} now, so it may have been "
+                                  f"stored from there. A change at {feed.node.path()} won't show until it is stored again.")
+
+    def _stash(self, node, want, here, feeds) -> Move:
+        if feeds and _on(node, "useinputwhenempty", False):
+            return self._stop(node, "it gives its stored copy, or what comes in while it holds none. Which of the two "
+                                    "this is can't be told", CANNOT_TELL)
+        return self._frozen(node, want, here, feeds)
+
+    def _from_disk(self, node, want, disk: walk.Disk, feeds) -> Move:
+        """The file is where the data comes from. What is wired in isn't looked at, so it isn't asked."""
+        self.notes.append("What made it before the file was saved is not in this scene.")
+        if feeds:
+            self.notes.append(f"{feeds[0].node.path()} is wired into {node.path()}, which doesn't look at it while it "
+                              "reads from disk. The file may have been saved from there, and a change there won't show.")
+        return Move(CREATED, f"It is read from the file {disk.file}." if disk.file else "It is read from a file on disk.",
+                    setting=disk.held or disk.parm)
 
     def _passes(self, feeds, want, here) -> Optional[Move]:
         """The way on when the first input holds the very same elements and values."""
@@ -209,16 +229,16 @@ class SopTrace:
                 return Move(to=((feed.node, feed.output, want),))
         return None
 
+    @staticmethod
+    def _held_at_a_frame(node, feeds) -> bool:
+        """"Freeze" on an Erode or a Vellum Drape: it keeps one frame's result of a branch that moves on."""
+        return _on(node, "dofreeze", False) and any(walk.time_dependent(f.node) for f in feeds)
+
     def _other_time(self, node, want, here, feeds) -> Move:
         """A Time Shift and its kin. Only this frame is read, so a difference proves no change."""
         return self._passes(feeds, want, here) or self._stop(
             node, f"it can give what came in on another frame, and only this frame is read. Where {want.name} was set above it "
                   "wasn't followed", OPAQUE)
-
-    def _maybe_file(self, node, want, here, feeds) -> Move:
-        return self._passes(feeds, want, here) or self._stop(
-            node, f"it is set to Automatic, so it can read {_token(node, 'file') or 'a file'} in place of what "
-                  "comes in. Which of the two this is can't be told", CANNOT_TELL)
 
     def _opaque(self, node, want, here, feeds, kind: str, whole: bool) -> Move:
         """A loop, compiled block, simulation or solver: compared from outside, never entered."""

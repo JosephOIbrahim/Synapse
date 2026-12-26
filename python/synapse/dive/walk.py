@@ -34,6 +34,7 @@ State
     bypassed(node)              its bypass flag
     time_dependent(node)        changes over frames
     chosen_input(node)          Choice: the input a switch's parameter picks. Confirm it with data
+    disk(node)                  Disk: whether it plays a file and leaves what is wired in alone
     holder(parm)                Held: the parameter that really holds the value, through channel
                                 references, and whether an expression, keys or a CHOP drive it
 """
@@ -575,6 +576,63 @@ def chosen_input(node: Any) -> Optional[Choice]:
     if category(node) == "Sop" and wired:   # past the last one, a SOP switch takes the last
         index = min(max(index, 0), max(wired))
     return Choice(index, parm.path())
+
+
+@dataclass(frozen=True)
+class Disk:
+    """Whether a node gives what is in a file. ``on`` True: what is wired into it is not looked at,
+    so nothing above it is part of what comes out. None: that can't be told, and ``why`` says so."""
+    on: Optional[bool] = False
+    parm: str = ""                      # the setting that turns it on, as a path
+    file: str = ""                      # the file, when the node names it
+    held: str = ""                      # the setting that names the file
+    why: str = ""
+
+
+# Caches whose "Load from Disk" replaces everything they give. Other nodes have the same toggle for
+# a part of what they do, and for those it can't be told what still comes from the input.
+_WHOLE_CACHES = {("Sop", n) for n in ("filecache", "dopio", "rbdio", "vellumio", "kinefx::characterio")} | {
+    ("Lop", "filecache")}
+_LOADS = ("loadfromdisk", "fascialoadfromdisk", "loadsampledfromdisk")
+
+
+def _named_file(node: Any, constructed: bool) -> Tuple[str, str]:
+    """(the file a cache plays, the setting that names it)."""
+    names = ("sopoutput", "lopoutput", "basename", "file") if constructed else ("file", "sopoutput", "lopoutput")
+    held = next((p for p in (node.parm(n) for n in (("basename", "file") if constructed else ("file",)))
+                 if p is not None), None)
+    for name in names:
+        text = str(ask(node.parm(name), "evalAsString", "") or "").strip()
+        if text and "`" not in text and "chs(" not in text:     # an expression nobody worked out is no file
+            return text, held.path() if held is not None else ""
+    return "", held.path() if held is not None else ""
+
+
+def disk(node: Any) -> Disk:
+    """Reads the node's own load-from-disk setting. A bypassed node plays nothing: ask that first."""
+    kind = (category(node), type_name(node))
+    if kind == ("Sop", "file"):
+        mode, parm = str(ask(node.parm("filemode"), "evalAsString", "")), node.parm("file")
+        named = (node.parm("filemode").path() if node.parm("filemode") is not None else "",
+                 str(ask(parm, "evalAsString", "") or ""), parm.path() if parm is not None else "")
+        if mode in ("read", "write", "none"):
+            return Disk(mode == "read", *named)
+        return Disk(None, *named, why=f"it is set to Automatic, so it can read {named[1] or 'a file'} in place of what "
+                                      "comes in" if mode == "auto" else "its file mode could not be read")
+    if kind[0] not in ("Sop", "Lop"):
+        return Disk()
+    gate = next((p for p in map(node.parm, _LOADS) if p is not None), None)
+    if gate is None:
+        return Disk()
+    value = ask(gate, "eval")
+    if value is not None and not value:
+        return Disk(False, gate.path())
+    file, held = _named_file(node, str(ask(node.parm("filemethod"), "evalAsString", "")) in ("constructed", "0"))
+    if value is None:
+        return Disk(None, gate.path(), file, held, "whether it loads from disk could not be read")
+    if kind in _WHOLE_CACHES:
+        return Disk(True, gate.path(), file, held)
+    return Disk(None, gate.path(), file, held, "it loads from disk, and whether all it gives is in the file can't be told")
 
 
 @dataclass(frozen=True)

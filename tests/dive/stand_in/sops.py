@@ -378,6 +378,8 @@ def _dopimport(c):
 
 def _file(c):
     path = c.parm("file")
+    if c.token("filemode") in ("write", "none"):
+        return _pass(c)
     if path not in c.scene.disk:
         raise CookError(f"cannot read {path}")
     return c.scene.disk[path].copy()

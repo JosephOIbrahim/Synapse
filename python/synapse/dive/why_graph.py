@@ -31,20 +31,6 @@ _PIECED = re.compile(r"\w\s*\(.*(?:[\"']\s*\+|\+\s*[\"'])", re.S)
 _ROPS = ("usdrender_rop", "usdrender", "karma", "rop_geometry", "geometry", "usd_rop", "usd", "fetch")
 
 
-def disk_read(node: Any) -> Optional[bool]:
-    """True when the node plays files and leaves its input unread, None when it depends on what
-    is on disk, False otherwise."""
-    kind = (walk.category(node), walk.type_name(node))
-    if kind in (("Sop", "filecache"), ("Lop", "filecache")):
-        gate = node.parm("loadfromdisk")
-        value = ask(gate, "eval")
-        return None if value is None else bool(value)
-    if kind == ("Sop", "file"):
-        mode = str(ask(node.parm("filemode"), "evalAsString", ""))
-        return {"read": True, "write": False, "none": False}.get(mode)
-    return False
-
-
 def shipped(node: Any) -> bool:
     """A locked asset that came with Houdini: taken whole. Its wires and settings count as read."""
     from ..sims import smart_cache  # noqa: PLC0415
@@ -161,10 +147,10 @@ class Reader:
         if walk.type_name(node) == "stash" and walk.category(node) == "Sop":
             why = f"{path} is a Stash. It holds a stored copy, and whether that or its input comes out can't be told."
             return UNSURE, Check("frozen", NOT_CHECKED, why, path, why, f"Stash again at {path}, or bypass it.")
-        reads = disk_read(node)
-        if reads:
-            return BLOCKED, self._from_disk(node)
-        if reads is None:
+        disk = walk.disk(node)
+        if disk.on:
+            return BLOCKED, self._from_disk(node, disk)
+        if disk.on is None:
             why = f"Whether {path} plays files or the live network could not be read."
             return UNSURE, Check("disk", NOT_CHECKED, why, path, why)
         choice = walk.chosen_input(node)
@@ -190,13 +176,12 @@ class Reader:
             f"Set {held.parm.path()} to {index} to see this branch."
             if not held.driven else f"{held.parm.path()} decides, by {held.driven}.")
 
-    def _from_disk(self, node) -> Check:
+    @staticmethod
+    def _from_disk(node, disk: walk.Disk) -> Check:
         path = node.path()
-        parm = "loadfromdisk" if node.parm("loadfromdisk") is not None else "filemode"
-        file = str(ask(node.parm("file"), "evalAsString", "") or "")
         return found(
             "disk", f"{path} plays files from disk, so nothing changed above it comes through.", path,
-            f"{path}/{parm} is set to read from disk" + (f", from {file}." if file else "."),
+            f"{disk.parm} is set to read from disk" + (f", from {disk.file}." if disk.file else "."),
             f"Cache again at {path}, or turn off reading from disk to see the live network.")
 
     def _gate(self, state, stop) -> Tuple[str, Optional[Check]]:
