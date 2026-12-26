@@ -2,7 +2,7 @@
 
     trace(node, what, budget=None, hou=None) -> facts.Answer
 
-``node`` is a SOP, an object (its displayed SOP), a LOP or a LOP network (its displayed LOP).
+``node`` can be given as a path too. It is a SOP, an object (its displayed SOP), a LOP or a LOP network (its displayed LOP).
 ``what`` on geometry is an attribute or a group: "Cd", "primitive Cd", "group top". In Solaris it
 is a prim and one of its properties: "/lights/key.inputs:exposure", "/lights/key exposure",
 "/geo/chair material".
@@ -11,6 +11,8 @@ is a prim and one of its properties: "/lights/key.inputs:exposure", "/lights/key
 counted in ``passed``. In Solaris the last step that CREATED or CHANGED the value is the one that
 sets it, and ``loses`` holds opinions that are there and don't win. ``setting`` is the parameter that
 holds the value, when its number is the value and the node is shown to have written it.
+
+A setting, or its path, with no ``what``: where the setting's own value comes from.
 
 Nothing cooks unless ``budget.cook`` is True: a node that would have to cook gives NEEDS_COOK.
 """
@@ -30,10 +32,17 @@ _CLS = {"point": "point", "points": "point", "prim": "prim", "primitive": "prim"
         "vertex": "vertex", "detail": "detail", "global": "detail", "edge": "edge"}
 
 
-def trace(node: Any, what: str, *, budget: Optional[Budget] = None, hou: Any = None) -> Answer:
+def trace(node: Any, what: str = "", *, budget: Optional[Budget] = None, hou: Any = None) -> Answer:
     hou = walk._hou(hou)
     meter = walk.Meter(budget)
-    what = str(what).strip()
+    what, asked = str(what or "").strip(), walk.find(node, hou)
+    if asked.node is None:
+        return _answer(meter, hou, f"{what} on {asked.name}" if what else asked.name, asked.name, NOT_FOUND,
+                       notes=[f"There is no node or setting at {asked.name}."])
+    if asked.parms and what in ("", "value", asked.name, asked.name.rpartition("/")[2]):
+        from . import trace_parm  # noqa: PLC0415 -- it answers with this module's _answer
+        return trace_parm.trace(list(asked.parms), asked.name, meter, hou)
+    node = asked.node
     kind, flags = walk.category(node), []
     if kind in ("Lop",) or _is_lop_network(node):
         from . import trace_lop  # noqa: PLC0415 -- needs pxr, which only Solaris questions do

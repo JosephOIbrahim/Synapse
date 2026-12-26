@@ -11,6 +11,10 @@ Reading within limits
                                 node, ``values(n)`` before comparing n numbers. Both raise OverBudget.
                                 ``skip(path, why)`` writes down a place that was not read.
 
+What was asked about
+    find(thing, hou)            Asked: the node and the settings behind a node, a parameter, a
+                                parameter tuple or the path of any of them
+
 What feeds a node
     inputs(node)                [Feed] one per wire, the real source node and its output, seen
                                 through network dots and through a subnet's own inputs
@@ -35,6 +39,7 @@ State
     time_dependent(node)        changes over frames
     chosen_input(node)          Choice: the input a switch's parameter picks. Confirm it with data
     disk(node)                  Disk: whether it plays a file and leaves what is wired in alone
+    parms_at(node, path)        the setting, or the parts of it, that a path names
     holder(parm)                Held: the parameter that really holds the value, through channel
                                 references, and whether an expression, keys or a CHOP drive it
 """
@@ -114,6 +119,32 @@ def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
     except Exception:  # noqa: BLE001 -- hou raises many kinds; the caller says "not read"
         _log.debug("walk: %s unread", method, exc_info=True)
         return default
+
+
+@dataclass(frozen=True)
+class Asked:
+    name: str                           # the path, as given
+    node: Any = None                    # None: nothing is there
+    parms: Tuple[Any, ...] = ()         # the setting, one entry per component; () for a whole node
+
+
+def find(thing: Any, hou: Any) -> Asked:
+    """What a question is about. Every question of the dive takes a node, a parameter, a parameter
+    tuple, or a path to one."""
+    if isinstance(thing, str):
+        name = thing.strip()
+        name = name.rstrip("/") or name
+        node = ask(hou, "node", None, name) if name else None
+        if node is not None:
+            return Asked(name, node)
+        one = ask(hou, "parm", None, name) if name else None
+        parms = (one,) if one is not None else tuple(ask(hou, "parmTuple", None, name) or ()) if name else ()
+        return Asked(name, parms[0].node() if parms else None, parms)
+    if callable(getattr(thing, "children", None)):
+        return Asked(thing.path(), thing)
+    if callable(getattr(thing, "evalAsString", None)):
+        return Asked(thing.path(), thing.node(), (thing,))
+    return Asked(f"{thing.node().path()}/{thing.name()}", thing.node(), tuple(thing))
 
 
 def same(a: Any, b: Any) -> bool:
@@ -645,6 +676,17 @@ class Held:
 # A whole expression that is one channel read and nothing else, so the value is the other
 # parameter's own: ch("../x"), chs("/obj/a/b"), hou.ch("..."). ch("../x")*2 is not one.
 _PLAIN_CH = re.compile(r"""^\s*(?:hou\.)?ch[sif]?\(\s*(["'])([^"'`$]+)\1\s*\)\s*$""")
+
+
+def parms_at(node: Any, path: str) -> List[Any]:
+    """The setting at ``path`` as seen from ``node``, or all the parts of a whole one: "../tint/color"
+    is colorr, colorg and colorb."""
+    one = ask(node, "parm", None, path)
+    if one is not None:
+        return [one]
+    where, _, name = path.rpartition("/")
+    home = ask(node, "node", None, where or "/") if "/" in path else node
+    return [p for p in ask(home, "parmTuple", None, name) or () if p is not None]
 
 
 def _pointed_at(parm: Any, text: str) -> Any:

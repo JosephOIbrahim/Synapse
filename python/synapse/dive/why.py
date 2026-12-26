@@ -31,7 +31,7 @@ _READ = ("bypass", "frozen", "switch", "merge_off", "unused_input", "disk")   # 
 
 def why(source: Any, *, output: Any = None, budget: Optional[Budget] = None, hou: Any = None) -> Why:
     """What keeps a change on ``source`` (a node, a parameter, or the path of either) from showing
-    at ``output`` (a node or path; left out, the node that is displayed)."""
+    at ``output`` (the same; left out, the node that is displayed)."""
     meter = walk.Meter(budget)
     hou = walk._hou(hou)
     return _Question(hou, meter).answer(source, output)
@@ -48,30 +48,10 @@ class _Question:
 
     # -- the question -------------------------------------------------------------------------------
 
-    def _resolve(self, thing: Any) -> bool:
-        if not isinstance(thing, str):
-            if callable(getattr(thing, "parmTemplate", None)) or callable(getattr(thing, "evalAsString", None)):
-                self.node, self.parms, self.name = thing.node(), [thing], thing.path()
-            elif callable(getattr(thing, "children", None)):
-                self.node, self.name = thing, thing.path()
-            else:                       # a parameter tuple
-                self.parms = list(thing)
-                self.node = thing.node()
-                self.name = f"{self.node.path()}/{thing.name()}"
-            return True
-        text = thing.strip().rstrip("/")
-        self.name = text
-        self.node = ask(self.hou, "node", None, text) if text else None
-        if self.node is not None:
-            return True
-        parm = ask(self.hou, "parm", None, text)
-        self.parms = [parm] if parm is not None else list(ask(self.hou, "parmTuple", None, text) or ())
-        if self.parms:
-            self.node = self.parms[0].node()
-        return bool(self.parms)
-
     def answer(self, source: Any, output: Any) -> Why:
-        if not self._resolve(source):
+        asked = walk.find(source, self.hou)
+        self.name, self.node, self.parms = asked.name, asked.node, list(asked.parms)
+        if self.node is None:
             return self._reply(NOT_FOUND, notes=(f"There is no node or setting at {self.name}.",))
         self.meter.look(self.node)
         try:
@@ -104,7 +84,7 @@ class _Question:
         """The output and the ways above it. A displayed stage that takes in the changed object
         comes before the object's own view."""
         if output is not None:
-            node = ask(self.hou, "node", None, output) if isinstance(output, str) else output
+            node = walk.find(output, self.hou).node
             if node is None:
                 raise LookupError(f"There is no node at {output}.")
             seen = why_output.named(node)

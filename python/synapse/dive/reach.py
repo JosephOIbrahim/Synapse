@@ -2,49 +2,48 @@
 
     reach(node_or_parm, budget=None, hou=None, levels=6) -> facts.Answer
 
-For a node: what it is wired into, what brings it in by name (Object Merge, SOP Import, Fetch), what
+``node_or_parm`` can be a path too. For a node: what it is wired into, what brings it in by name (Object Merge, SOP Import, Fetch), what
 inside a subnet uses it, and the parameters elsewhere that read it. For a setting: every parameter
 that follows it, level by level, down into locked assets too, and code that reads it by name.
 
 Steps are listed nearest first. Nothing cooks and no value is compared, so a step here says "is
-linked", never "changes". The list is always "at least these": a path a script puts together while
+linked", never "changes". Code counts only where it really reads the setting: a comment doesn't, and a reading in a
+branch that may not run is listed as one and leaves the answer partly shown. The list is always "at least these": a path a script puts together while
 it runs leaves no link to read.
 """
 from __future__ import annotations
 
-import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from . import walk
+from . import code_refs, walk
 from .facts import (IMPORT, INSIDE, MERGE_LINK, NOT_FOUND, PARTLY, PASSED, PROVEN, REFERENCE, WIRE,
                     Answer, Budget, Step)
 from .trace import _answer
 
 AT_LEAST = ("At least these. A link that a script or code works out while it runs can't be seen "
             "from here.")
-# Where code sits, and how it reads a parameter of another node or its own.
-_CODE = {"snippet", "vexsnippet", "python", "code", "pythoncode", "vex_code", "script", "kernelcode"}
-_READS = re.compile(r"""\b(?:ch|chs|chf|chi|chv|chp|chu|ch2|ch3|ch4|chramp|chsraw|evalParm|parm|parmTuple)\s*"""
-                    r"""\(\s*(["'])([^"'`$]+)\1""")
 
 
 def reach(thing: Any, *, budget: Optional[Budget] = None, hou: Any = None, levels: int = 6) -> Answer:
     hou = walk._hou(hou)
-    search = _Search(walk.Meter(budget), hou, levels)
-    parm = callable(getattr(thing, "keyframes", None)) or callable(getattr(thing, "parmTemplate", None))
+    search, asked = _Search(walk.Meter(budget), hou, levels), walk.find(thing, hou)
+    said = f"what {asked.name} reaches"
+    if asked.node is None:
+        return _answer(search.meter, hou, said, asked.name, NOT_FOUND,
+                       notes=[f"There is no node or setting at {asked.name}."])
     try:
-        if parm:
-            search.from_parm(thing)
+        if asked.parms:
+            search.from_parms(asked.parms)
         else:
-            search.from_node(thing)
+            search.from_node(asked.node)
     except walk.OverBudget as limit:
-        search.meter.skip(thing.path(), f"stopped at the limit: {limit}")
+        search.meter.skip(asked.name, f"stopped at the limit: {limit}")
         search.cut = True
     notes = [AT_LEAST] + search.notes
-    state = PARTLY if search.cut else PROVEN if search.steps else NOT_FOUND
+    state = PARTLY if search.cut or search.unsure else PROVEN if search.steps else NOT_FOUND
     if not search.steps:
         notes.insert(0, "Nothing that Houdini links to it was found.")
-    return _answer(search.meter, hou, f"what {thing.path()} reaches", thing.path(), state, search.steps,
+    return _answer(search.meter, hou, said, asked.name, state, search.steps,
                    notes=notes)
 
 
@@ -56,19 +55,20 @@ class _Search:
         self.cut = False
         self._readers: Dict[str, List[Tuple[Any, str]]] = {}    # setting -> parms and code that read it
         self._scanned: set = set()
+        self.unsure = False                 # a link is listed that may not count right now
 
     def _add(self, node: Any, via: str, proof: str, setting: str = "", value: str = "") -> None:
         self.steps.append(Step(node.path(), walk.type_name(node), walk.label(node), PASSED, proof, value=value,
                                via=via, setting=setting, locked=walk.locked(node)))
 
     # -- a setting ----------------------------------------------------------------------------------
-    def from_parm(self, parm: Any) -> None:
-        node = parm.node()
+    def from_parms(self, parms: Tuple[Any, ...]) -> None:
+        node = parms[0].node()
         home = node.parent()
         self._scan([node] + self._inside(node))
         if home is not None:
             self._scan(walk.children(home, self.hou))
-        seen, row = {parm.path()}, [parm]
+        seen, row = {p.path() for p in parms}, list(parms)
         for _ in range(self.levels):
             below: List[Any] = []
             for source in row:
@@ -77,7 +77,7 @@ class _Search:
                         continue
                     seen.add(reader.path())
                     self.meter.look()
-                    self._add(reader.node(), REFERENCE, proof, reader.path(), _value(reader))
+                    self._add(reader.node(), REFERENCE, self._now(reader, proof), reader.path(), _value(reader))
                     below.append(reader)
             row = below
             if not row:
@@ -99,9 +99,27 @@ class _Search:
 
     def _followers(self, parm: Any) -> Iterable[Tuple[Any, str]]:
         for reader in walk.ask(parm, "parmsReferencingThis", ()) or ():
-            yield reader, f"It follows {parm.path()}."
+            if not _only_in_a_comment(reader, parm):
+                yield reader, f"It follows {parm.path()}."
         for reader, proof in self._readers.get(parm.path(), ()):
             yield reader, proof
+
+    def _now(self, reader: Any, proof: str) -> str:
+        """The proof, and why the link may not count as the scene stands."""
+        node, idle = reader.node(), ""
+        if walk.ask(node, "isHardLocked", False):
+            idle = f"{node.path()} is locked, so it isn't used now"
+        elif walk.bypassed(node):
+            idle = f"{node.path()} is bypassed, so it isn't used now"
+        elif walk.ask(reader, "isDisabled", False):
+            idle = f"{reader.path()} is greyed out, so it may not be used now"
+        elif code_refs.MAY_NOT_RUN in proof:
+            idle = f"{reader.path()} reads it {code_refs.MAY_NOT_RUN}"
+        if not idle:
+            return proof
+        self.unsure = True
+        self.meter.skip(reader.path(), idle)
+        return proof if code_refs.MAY_NOT_RUN in idle else f"{proof} But {idle}."
 
     def _inside(self, node: Any) -> list:
         """Everything below ``node``, locked assets loaded on the way."""
@@ -123,26 +141,22 @@ class _Search:
             self._scanned.add(node.path())
             self.meter.tick()
             for parm in walk.ask(node, "parms", ()) or ():
-                texts = [str(walk.ask(k, "expression", "") or "") for k in walk.ask(parm, "keyframes", ()) or ()
-                         if walk.ask(k, "isExpressionSet", False)]
-                raw = "" if texts else walk.ask(parm, "unexpandedString", "")
-                code = parm.name().lower() in _CODE
-                if isinstance(raw, str) and raw and (code or "`" in raw):
-                    texts = [raw]
-                for text in texts:
-                    for hit in _READS.finditer(text):
-                        target = walk.ask(node, "parm", None, hit.group(2)) or self._tuple(node, hit.group(2))
-                        if target is None or target.path() == parm.path():
-                            continue
-                        proof = f"Its code names {target.path()}." if code else f"Its expression reads {target.path()}."
-                        known = self._readers.setdefault(target.path(), [])
-                        if all(p.path() != parm.path() for p, _ in known):
-                            known.append((parm, proof))
+                for text in code_refs.written(parm):
+                    for ref in code_refs.read(text.text, text.language).refs:
+                        if not ref.node:
+                            self._note(parm, ref, "code" if text.code else "expression")
 
-    @staticmethod
-    def _tuple(node: Any, path: str) -> Any:
-        group = walk.ask(node, "parmTuple", None, path)
-        return next(iter(group), None) if group is not None else None
+    def _note(self, parm: Any, ref: code_refs.Ref, where: str) -> None:
+        for target in walk.parms_at(parm.node(), ref.path):
+            if target.path() == parm.path():
+                continue
+            proof = f"Its {where} reads {target.path()}" + ("." if ref.runs else f" {code_refs.MAY_NOT_RUN}.")
+            known = self._readers.setdefault(target.path(), [])
+            before = next((i for i, (p, _) in enumerate(known) if p.path() == parm.path()), None)
+            if before is None:
+                known.append((parm, proof))
+            elif ref.runs:                  # read twice, once where it always runs
+                known[before] = (parm, proof)
 
     # -- a node ---------------------------------------------------------------------------------------
     def from_node(self, node: Any) -> None:
@@ -200,3 +214,9 @@ def _value(parm: Any) -> str:
         if text and walk.ask(key, "isExpressionSet", False):
             return str(text).strip().splitlines()[0][:80]
     return ""
+
+
+def _only_in_a_comment(reader: Any, parm: Any) -> bool:
+    """Houdini lists ``reader`` as a follower, but its text names the setting in a comment alone."""
+    texts = [(t.text, code_refs.read(t.text, t.language)) for t in code_refs.written(reader)]
+    return any(parm.name() in raw for raw, _ in texts) and not any(parm.name() in code.plain for _, code in texts)

@@ -70,7 +70,7 @@ def test_a_slider_of_a_locked_asset_drives_settings_levels_down(worlds):
     assert "/obj/geo1/tool/inner/heat" in held
     assert held["/obj/geo1/tool/inner/paint/colorr"].locked
     assert held["/obj/geo1/tool/inner/paint/colorr"].value == 'ch("../heat") * 2'
-    assert "code names" in held["/obj/geo1/tool/inner/code/snippet"].proof
+    assert "code reads" in held["/obj/geo1/tool/inner/code/snippet"].proof
     a = go(s, tool.parm("unused"))
     assert not [x for x in a.steps if x.setting]
 

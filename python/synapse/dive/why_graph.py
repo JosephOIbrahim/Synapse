@@ -11,16 +11,12 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from . import walk
+from . import code_refs, walk
 from .facts import NOT_CHECKED, Check
 from .walk import ask
 from .why_checks import found
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
-_CH = r"\bch(?:s|f|i|v|p|u|2|3|4|ramp|dict|sop)?\s*\(\s*"
-_VEX_CH = re.compile(_CH + r"([\"'])([^\"'\\]*)\1(?=\s*[,)])")       # the whole path, nothing joined to it
-_VEX_CH_ANY = re.compile(_CH + r"(?!\))")
-_VEX_OP = re.compile(r"[\"']op:([\w./\-]+)[\"']")
 _PY_NODE = re.compile(r"\.node\s*\(\s*([\"'])([^\"']*)\1\s*\)")
 _PY_HARMLESS = re.compile(r"\bhou\.(?:pwd\s*\(\s*\)|frame\s*\(\s*\)|time\s*\(\s*\)|fps\s*\(\s*\)|intFrame\s*\(\s*\)|"
                           r"Vector[234]|Matrix[34]|Quaternion|Color|attribType[.\w]*|attribData[.\w]*|primType[.\w]*)")
@@ -347,15 +343,11 @@ class Reader:
         nodes: list = []
 
         def parm_at(ref: str) -> None:
-            target = ask(node, "parm", None, ref)
-            several = [target] if target is not None else list(ask(node, "parmTuple", None, ref) or ())
-            where, _, name = ref.rpartition("/")
-            home = self._node_at(node, where or "/") if "/" in ref else None
-            if not several and home is not None:            # chv("../tint/color") names three settings
-                several = list(ask(home, "parmTuple", None, name) or ())
-                if not several and home.path() != node.path():
-                    self._blind(node, f"its {parm.name()} reads {ref}, and no setting of that name was found")
-            parms.extend(p for p in several if p is not None)
+            several = walk.parms_at(node, ref)
+            home = self._node_at(node, ref.rpartition("/")[0] or "/") if "/" in ref else None
+            if not several and home is not None and home.path() != node.path():
+                self._blind(node, f"its {parm.name()} reads {ref}, and no setting of that name was found")
+            parms.extend(several)
 
         def node_at(ref: str) -> None:
             target = self._node_at(node, ref)
@@ -382,8 +374,9 @@ class Reader:
         text = ask(parm, "unexpandedString") if not keys else None
         if not isinstance(text, str) or not text.strip():
             return parms, nodes
-        if parm.name().lower() in S._CODE_PARMS:
-            self._code(node, parm, S._code_only(text, parm.name()), parm_at, node_at)
+        if parm.name().lower() in code_refs.CODE:
+            for whole in code_refs.written(parm):
+                self._code(node, parm, whole, parm_at, node_at)
             return parms, nodes
         for piece in re.findall(r"`([^`]*)`", text):
             expression(piece, False)
@@ -414,23 +407,17 @@ class Reader:
                 return True
         return walk.type_name(node) in _ROPS and name in ("loppath", "soppath", "source")
 
-    def _code(self, node, parm, code: str, parm_at, node_at) -> None:
+    def _code(self, node, parm, text: code_refs.Text, parm_at, node_at) -> None:
+        """A reading that may not run is a way all the same: that the change gets nowhere by it
+        isn't shown."""
         from ..sims import smart_cache as S  # noqa: PLC0415
 
-        if parm.name().lower() in S._PYTHON_PARMS:
-            for m in _PY_NODE.finditer(code):
-                node_at(m.group(2))
-            for m in S._PY_PARM.finditer(code):
-                parm_at(m.group(2))
-            rest = _PY_HARMLESS.sub(" ", S._PY_PARM.sub(" ", code))
-            blind = bool(_PY_READS.search(rest))
-        else:
-            for m in _VEX_CH.finditer(code):
-                parm_at(m.group(2))
-            for m in _VEX_OP.finditer(code):
-                node_at(m.group(1))
-            rest = _VEX_OP.sub('""', _VEX_CH.sub("(", code))        # what was followed is not unknown
-            blind = bool(_VEX_CH_ANY.search(rest)) or S._reads_outside(rest, parm.name(), True)
+        code = code_refs.read(text.text, text.language)
+        for ref in code.refs:
+            (node_at if ref.node else parm_at)(ref.path)
+        blind = code.worked_out or (
+            bool(_PY_READS.search(_PY_HARMLESS.sub(" ", code.rest))) if text.language == code_refs.PYTHON
+            else S._reads_outside(code.rest, parm.name(), True))
         if blind:
             self._blind(node, f"its {parm.name()} code reads data from outside its inputs")
 
