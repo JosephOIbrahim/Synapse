@@ -41,6 +41,8 @@ ONLY: list = []              # begins of the ids to measure, [] for all
 RUNNING: list = []          # programs this run started and that are still going
 CHECKS: list = []           # (id, expected, function)
 FOLDER = [""]               # the run's own temporary folder, "" outside of a run
+if str(ROOT / "python") not in sys.path:        # the package under measurement, from this checkout, also with --only
+    sys.path.insert(0, str(ROOT / "python"))
 
 
 def check(ids, expected):
@@ -561,9 +563,6 @@ def subnet_output(hou, kit):
 # == learning from a branch (dive/learn) ===========================================================
 def dive_learn():
     """The package under measurement, from this checkout."""
-    path = str(ROOT / "python")
-    if path not in sys.path:
-        sys.path.insert(0, path)
     from synapse.dive.learn import job, network, store, worker, xray  # noqa: PLC0415
     return job, network, store, worker, xray
 
@@ -1910,6 +1909,80 @@ def stage_asked(hou, kit):
             seen[f"{question}, about {label}"] = {"cooks": made, "calls watched": watch.calls, **({"by": watch.found[:6]} if made else {}),
                                                   **({"error": said} if said else {})}
     return seen, quiet
+
+
+@check("W34-hand-keys", "keys set by hand on a box that never cooked are called keys, one or several, alike or not, and nothing cooks")
+@careful
+def hand_keys(hou, kit):
+    from synapse.dive import reach, trace, walk, why  # noqa: PLC0415
+    cases = {"one key": (None,), "two alike": (None, None), "mixed kinds": (None, "linear()", "constant()"),
+             "an expression over all frames": ("$F * 2",)}
+    seen, good, mode = {}, True, hou.updateModeSetting()
+    try:
+        hou.setUpdateMode(hou.updateMode.Manual)
+        for label, texts in cases.items():
+            box = kit.node(kit.geo(), "box")
+            for number, text in enumerate(texts):
+                key = hou.Keyframe()
+                key.setFrame(1 + 9 * number)
+                if text is None:
+                    key.setValue(1.0 + number)
+                else:
+                    key.setExpression(text, hou.exprLanguage.Hscript)
+                box.parm("sizex").setKeyframe(key)
+            box.setDisplayFlag(True)
+            parm, was = box.parm("sizex"), box.cookCount()
+            said = {name: str(ask(parm.path(), hou=hou)) for name, ask in (("why", why.why), ("reach", reach.reach), ("trace", trace.trace))}
+            driven, made = walk.holder(parm).driven, box.cookCount() - was
+            wrong = [w for w in ("driven by an expression", "different expressions", "one of them an expression", "bezier()")
+                     if any(w in text for text in said.values())]
+            seen[label] = {"called": driven, "cooks": made, "never cooked": not was, "raw": parm.rawValue(), "wrong words": wrong}
+            keys = label != "an expression over all frames"
+            good = good and not made and driven == ("keyframes" if keys else "an expression") and not (keys and wrong)
+    finally:
+        hou.setUpdateMode(mode)
+    return seen, good
+
+
+@check("W35-inside-assets", "a node named inside a locked asset is answered about itself, never the asset around it, and nothing cooks")
+@careful
+def inside_assets(hou, kit):
+    from synapse.server import dive_read  # noqa: PLC0415
+    folder, libraries = tempfile.mkdtemp(prefix="dive_probe_"), []
+
+    def asset(subnet, name):
+        libraries.append(os.path.join(folder, name + ".hda").replace(os.sep, "/"))
+        made = subnet.createDigitalAsset("dp::" + name, libraries[-1], name, ignore_external_references=True)
+        made.matchCurrentDefinition()
+        return made
+
+    try:
+        rig = kit.node(kit.geo(), "subnet")
+        core = rig.createNode("subnet", "core")
+        lift = core.createNode("xform", "lift")
+        lift.setInput(0, core.createNode("box", "box1"))
+        end = core.createNode("null", "result")
+        end.setInput(0, lift)
+        end.setDisplayFlag(True)
+        asset(core, "probe_core").setDisplayFlag(True)
+        rig = asset(rig, "probe_rig")
+        seen, good = {"locked": rig.isLockedHDA()}, rig.isLockedHDA()
+        for kind in ("reach", "why"):
+            was = rig.cookCount()
+            reply = dive_read.read(hou, kind, rig.path(), "lift")
+            text = str(reply.answer)
+            about = rig.path() + "/core/lift"
+            seen[kind] = {"about lift": about in text, "says": reply.says, "asked": list(reply.options), "cooks": rig.cookCount() - was}
+            good = good and about in text and not reply.says and rig.cookCount() == was
+        return seen, good
+    finally:
+        kit.clean()
+        for library in libraries:
+            try:
+                hou.hda.uninstallFile(library)
+            except Exception:  # noqa: BLE001 -- never installed, or already gone
+                pass
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @check("W30-asked-again", "on a node that is up to date, an expression that asks another node cooks nothing")
