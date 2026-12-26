@@ -31,7 +31,7 @@ class Reply:
 
 
 class Limit(Budget):
-    """A budget that also looks whether the artist pressed Esc or typed stop.
+    """A budget that also looks whether the artist ended it, with Esc in Houdini.
 
     The engine compares its clock with ``seconds`` at every node it reads, which makes that the
     one place that is asked often enough. After a stop it reads as used up."""

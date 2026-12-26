@@ -20,7 +20,7 @@ from synapse.server import dive_read
 
 logger = logging.getLogger(__name__)
 
-RUNNING = "Still working on the last question. Type stop to end it."
+RUNNING = "Still working on the last question. Press Esc in Houdini to end it."
 BUSY = "A task is still running. Wait for it to finish, or stop it, then ask again."
 STOPPING = "Stopping."
 STOPPED = "Stopped. Nothing was changed."
@@ -309,7 +309,8 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
 
 
 def _read(panel, hou, action, values, cook):
-    """On Houdini's main thread. Esc in Houdini and a typed stop both end it at the next node."""
+    """On Houdini's main thread. Esc in Houdini ends it at the next look. So does a
+    closing panel, or a typed stop where the panel still takes a line: a read keeps Houdini's own thread busy."""
     from synapse.server.long_operation import OperationCancelled, long_operation
     from synapse.server.main_thread import quiet_history
     with long_operation("SYNAPSE: %s" % ACTIONS[action].title.lower()) as op, quiet_history(hou):

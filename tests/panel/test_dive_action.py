@@ -143,6 +143,12 @@ def test_slash_trace_alone_asks_what(panel, monkeypatch):
     assert "comes from tint" in cards(panel)[-1].view.headline
 
 
+def test_a_read_says_esc_and_a_learning_run_says_stop():
+    """A read holds Houdini's own thread, so a typed line waits until it is over. A run in a second Houdini doesn't."""
+    assert "Press Esc in Houdini" in dive_action.RUNNING and "stop" not in dive_action.RUNNING.lower()
+    assert "Type stop" in dive_action.LEARNING and "Type stop" in dive_action.STILL_LEARNING
+
+
 def test_stop_ends_a_read(panel, monkeypatch):
     open_scene(monkeypatch, S.look_asset)
     held = []
