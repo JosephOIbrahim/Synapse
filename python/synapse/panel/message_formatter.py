@@ -291,7 +291,8 @@ def _inline_markdown(text, font_scale):
     def prose(value):
         value = html.escape(value)
         value = re.sub(r"\*\*([^*\n]+)\*\*", r"<strong>\1</strong>", value)
-        value = re.sub(r"(?<!\w)__([^_\n]+)__(?!\w)", r"<strong>\1</strong>", value)
+        # One word between double underscores is a name, as __tmp__ or __init__, and is shown as typed.
+        value = re.sub(r"(?<!\w)__([^_\n]*\s[^_\n]*)__(?!\w)", r"<strong>\1</strong>", value)
         value = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", value)
         # Any ** still standing here is UNPAIRED within this segment, and the usual
         # reason is that whatever it wrapped became an atom: "**/stage/lookdev**"
