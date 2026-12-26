@@ -417,7 +417,8 @@ class _Question:
             if v.stopped or not v.known:
                 self._not_measured("The change already stops before that.")
                 return
-            why_usd.check_material(self._top_shader(material), output, self.meter, reasons)
+            why_usd.check_material(self._top_shader(material), output, ask(self.hou, "frame"), self.meter,
+                                   reasons)
             self._not_measured("The value of a shader setting is not followed onto the stage.")
             return
         reasons.default("material", ruled_out("material", "The change is not on a material."))
@@ -446,6 +447,10 @@ class _Question:
     # -- the answer -----------------------------------------------------------------------------------------
 
     def _assets(self, reader: Reader) -> None:
+        breaks = [p for p, n in reader.nodes.items() if walk.type_name(n) == "layerbreak"]
+        if breaks and why_output.is_rop(self._output_node()):
+            self.notes.append(f"{breaks[0]} is a Layer Break. A USD file written after it leaves out what was edited "
+                              "before it. A render still sees it.")
         for path, node in reader.nodes.items():
             if ask(ask(node, "type"), "definition") is not None and \
                     ask(node, "matchesCurrentDefinition") is False:

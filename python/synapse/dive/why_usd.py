@@ -17,12 +17,12 @@ from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 _PRIMS = 40                         # primitives of one node looked at
 _EVERY = 20_000                     # primitives of a stage looked through for a material or a pattern
 
-# value: (the switch that must be on, what to call it). UsdLux names.
+# value: (the switch that must be on, what to call it, what it is when nobody sets it). UsdLux names.
 _NEEDS = {
-    "inputs:colorTemperature": ("inputs:enableColorTemperature", "Enable Color Temperature"),
-    "inputs:shadow:color": ("inputs:shadow:enable", "Enable Shadows"),
-    "inputs:shadow:distance": ("inputs:shadow:enable", "Enable Shadows"),
-    "inputs:shadow:falloff": ("inputs:shadow:enable", "Enable Shadows"),
+    "inputs:colorTemperature": ("inputs:enableColorTemperature", "Enable Color Temperature", False),
+    "inputs:shadow:color": ("inputs:shadow:enable", "Enable Shadows", True),
+    "inputs:shadow:distance": ("inputs:shadow:enable", "Enable Shadows", True),
+    "inputs:shadow:falloff": ("inputs:shadow:enable", "Enable Shadows", True),
 }
 # a light's output is a product: one factor at zero hides the others
 _FACTORS = ("inputs:intensity", "inputs:exposure", "inputs:color", "inputs:colorTemperature")
@@ -108,9 +108,9 @@ def attribute_of(parm: Any, names: Sequence[str]) -> str:
 
 
 def _words(text: str) -> Optional[List[str]]:
-    """The pattern as plain paths and wildcards, or None when it uses more than that."""
+    """The pattern as plain paths and wildcards, or None when it uses more than that, as a collection."""
     words = text.replace(",", " ").split()
-    return words if words and all(re.fullmatch(r"[\w/*?.:]+", w) for w in words) else None
+    return words if words and all(re.fullmatch(r"[\w/*?]+", w) for w in words) else None
 
 
 def picks_nothing(stage: Any, text: str, meter: walk.Meter) -> Optional[bool]:
@@ -121,15 +121,15 @@ def picks_nothing(stage: Any, text: str, meter: walk.Meter) -> Optional[bool]:
     words = _words(text)
     if words is None:
         return None
-    plain = [w for w in words if w.startswith("/") and not re.search(r"[*?]", w)]
+    plain = [w for w in words if w.startswith("/") and not re.search(r"[*?]|//", w)]
     if any(stage.GetPrimAtPath(w.rstrip("/") or "/") for w in plain):
         return False
     rest = [w for w in words if w not in plain]
     if not rest:
         return True
     wide = [re.compile(("" if w.startswith("/") else r"(?:.*/)?") + re.escape(w).replace(r"\*", ".*")
-                       .replace(r"\?", ".") + r"(?:/.*)?$") for w in rest]
-    for i, prim in enumerate(Usd.PrimRange.Stage(stage, Usd.PrimAllPrimsPredicate)):
+                       .replace(r"\?", ".").replace("//", "/(?:.*/)?") + r"(?:/.*)?$") for w in rest]
+    for i, prim in enumerate(Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies(Usd.PrimAllPrimsPredicate))):
         if i > _EVERY:
             return None
         if not i % 200:
@@ -438,7 +438,7 @@ def _toggle(w: Wrote, attr: str, final: Prim):
     needs = _NEEDS.get(attr)
     if needs is not None:
         on = final.values.get(needs[0])
-        if not on:
+        if not (needs[2] if on is None else on):
             return found("toggle", f"{attr} on {w.prim} isn't used while {needs[1]} is off.", w.prim,
                          f"{needs[0]} is {'not set' if on is None else 'off'} on the final stage.",
                          f"Turn on {needs[1]} on {w.prim}.")
@@ -460,14 +460,16 @@ def _light(stage: Any, path: str):
     try:
         link = UsdLux.LightAPI(prim).GetLightLinkCollectionAPI()
         root = link.GetIncludeRootAttr().Get()
-        picked = link.GetIncludesRel().GetTargets()
+        picked, left_out = link.GetIncludesRel().GetTargets(), link.GetExcludesRel().GetTargets()
         expression = prim.GetAttribute("collection:lightLink:membershipExpression")
         if expression and str(expression.Get() or "").strip():
             return not_checked("light", f"{path} is linked by an expression.", path)
     except Exception:  # noqa: BLE001 -- another USD version: said, not guessed
         return not_checked("light", f"The light linking of {path} could not be read.", path)
     if root or root is None:
-        return None
+        return None if not left_out else ruled_out(
+            "light", f"{path} lights everything but {', '.join(str(t) for t in left_out[:3])}.", path,
+            "Read from its light linking on the final stage.")
     alive = [t for t in picked if stage.GetObjectAtPath(t)]
     if not alive:
         return found("light", f"{path} is linked to nothing on the final stage, so it lights nothing.", path,
@@ -480,7 +482,7 @@ def _light(stage: Any, path: str):
 # ------------------------------------------------------------------ materials
 
 
-def check_material(name: str, output: Any, meter: walk.Meter, reasons: Reasons) -> None:
+def check_material(name: str, output: Any, frame: Any, meter: walk.Meter, reasons: Reasons) -> None:
     """Whether anything visible on the final stage uses the material called ``name``."""
     from pxr import Usd, UsdGeom, UsdShade  # noqa: PLC0415
 
@@ -488,6 +490,7 @@ def check_material(name: str, output: Any, meter: walk.Meter, reasons: Reasons) 
     if stage is None:
         reasons.add(not_checked("material", f"{output.path()} is not up to date.", output.path()))
         return
+    time = Usd.TimeCode(float(frame)) if frame is not None else Usd.TimeCode.Default()
     mine, users, named, count = [], [], False, 0
     for prim in Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies()):
         count += 1
@@ -513,7 +516,7 @@ def check_material(name: str, output: Any, meter: walk.Meter, reasons: Reasons) 
             bound, _rel = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial(purpose)
             if bound and bound.GetPath() == mine[0]:
                 seen = prim if prim.IsA(UsdGeom.Imageable) else prim.GetParent()
-                users.append((str(prim.GetPath()), UsdGeom.Imageable(seen).ComputeVisibility()
+                users.append((str(prim.GetPath()), UsdGeom.Imageable(seen).ComputeVisibility(time)
                               != UsdGeom.Tokens.invisible))
                 break
     if any(shown for _p, shown in users):

@@ -132,6 +132,14 @@ def _object(seen, rop) -> Tuple[Check, str]:
         return not_checked("object_off", f"The display flag of {home.path()} could not be read.", home.path()), OPEN
     if shown:
         return ruled_out("object_off", f"{home.path()} is displayed.", home.path()), OPEN
+    inside = home.path() + "/"
+    for node in (home, *(ask(home, "children", ()) or ())[:500]):
+        user = next((d for d in ask(node, "dependents", ()) or () if d.path() != home.path()
+                     and not d.path().startswith(inside)), None)
+        if user is not None:
+            return not_checked("object_off", f"{home.path()} is not displayed, but {user.path()} reads {node.path()} "
+                               "and may show it.", home.path(), f"Turn on the display flag of {home.path()}, or look "
+                               f"at {user.path()}."), UNSURE
     return found("object_off", f"{home.path()} is not displayed, so nothing inside it is seen.", home.path(),
                  f"Houdini reports {home.path()} as hidden.", f"Turn on the display flag of {home.path()}."), BLOCKED
 

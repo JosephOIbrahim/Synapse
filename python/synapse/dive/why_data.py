@@ -14,6 +14,8 @@ from .walk import ask
 from .why_checks import Reasons, found, not_checked, ruled_out
 
 _CLASSES = ("point", "prim", "vertex", "global")
+# Where several kinds of element hold one of these, the viewport and the renderer take the first of them.
+_SHADED, _STRONGEST = ("Cd", "Alpha", "N", "uv"), ("vertex", "point", "prim", "global")
 _TOPOLOGY_LIMIT = 200_000                   # vertices compared one by one when ids can't tell
 # SOPs that only touch the elements their "group" matches, and have no "all but these" toggle on.
 _ONLY_THE_GROUP = {"attribwrangle", "attribvop", "color", "xform", "peak", "smooth", "normal", "attribrandomize",
@@ -62,9 +64,14 @@ def _count(geo: Any, cls: str) -> Optional[int]:
 
 
 def _values(geo: Any, cls: str, attrib: Any, meter: walk.Meter) -> Any:
-    """Something that is equal for equal values, or None."""
+    """Something that is equal for equal values stored alike, or None."""
     size, name = ask(attrib, "size", 1) or 1, attrib.name()
     meter.values((_count(geo, cls) or 0) * size)
+    held = _held(geo, cls, attrib, name)
+    return None if held is None else (size, str(ask(attrib, "dataType", "")), held)
+
+
+def _held(geo: Any, cls: str, attrib: Any, name: str) -> Any:
     if cls == "global":
         return ask(geo, "attribValue", None, name)
     kind = str(ask(attrib, "dataType", ""))
@@ -114,8 +121,12 @@ def _groups(geo: Any, cls: str) -> Optional[Dict[str, Any]]:
 
 
 def _members(group: Any, cls: str) -> Optional[tuple]:
-    listed = ask(group, {"point": "points", "prim": "prims"}.get(cls, ""), None)
-    return None if listed is None else tuple(e.number() for e in listed)
+    listed = ask(group, {"point": "points", "prim": "prims", "vertex": "vertices", "edge": "edges"}[cls], None)
+    if listed is None:
+        return None
+    if cls == "edge":
+        return tuple(sorted(tuple(sorted(p.number() for p in e.points())) for e in listed))
+    return tuple(e.linearNumber() if cls == "vertex" else e.number() for e in listed)
 
 
 def compare(before: Any, after: Any, meter: walk.Meter) -> Difference:
@@ -139,7 +150,7 @@ def compare(before: Any, after: Any, meter: walk.Meter) -> Difference:
             unsure = unsure or f"the values of {key[1]}"
         elif a != b:
             changed.append(key)
-    for cls in ("point", "prim"):
+    for cls in ("point", "prim", "vertex", "edge"):
         a, b = _groups(before, cls), _groups(after, cls)
         if a is None or b is None:
             unsure = unsure or "the groups"
@@ -177,7 +188,7 @@ def matches_nothing(geo: Any, text: str) -> Optional[bool]:
         groups = _groups(geo, cls)
         if groups is None:
             return None
-        names += [n for n, g in groups.items() if cls not in ("point", "prim") or _members(g, cls) != ()]
+        names += [n for n, g in groups.items() if _members(g, cls) != ()]
     counts = [_count(geo, c) for c in ("point", "prim")]
     if None in counts:
         return None
@@ -250,7 +261,10 @@ def check_node(node: Any, meter: walk.Meter, reasons: Reasons) -> Optional[Diffe
                                 path, "Cook the node, then ask again."))
         return None
     difference = compare(before, after, meter)
-    if difference.none:
+    if difference.none and walk.type_name(node) == "visualize":
+        reasons.add(not_checked("no_effect", f"{path} only changes how the viewport draws the geometry, and that is "
+                                "not read.", path))
+    elif difference.none:
         reasons.add(found("no_effect", f"{path} gives out exactly what comes in, on this frame.", path,
                           "Every attribute, group and count of its result was compared with its input.",
                           f"Check the settings of {path}: as they are, it changes nothing."))
@@ -279,6 +293,20 @@ def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
     plain = str(ask(node.parm("colortype"), "evalAsString", "")) == "0" and ask(node.parm("enable"), "eval", 0)
     whole = not str(ask(node.parm("group"), "evalAsString", "x") or "").strip()
     return "sets every value of Cd to one color" if plain and whole and works_on == cls else ""
+
+
+def _covered(geo: Any, keys: Any) -> Optional[Tuple[str, str]]:
+    """(attribute, elements) when all that changed is shading that a stronger kind of element holds too."""
+    hit = None
+    for cls, name in sorted(keys):
+        if name not in _SHADED or cls not in _STRONGEST:
+            return None
+        over = next((c for c in _STRONGEST[:_STRONGEST.index(cls)] if name in
+                     {a.name() for a in ask(geo, f"{c}Attribs", ()) or ()}), None)
+        if over is None:
+            return None
+        hit = hit or (name, {"vertex": "vertices", "point": "points", "prim": "primitives"}[over])
+    return hit
 
 
 def check_later(node: Any, way: Tuple[Any, ...], difference: Optional[Difference], only_way: bool,
@@ -333,5 +361,13 @@ def check_later(node: Any, way: Tuple[Any, ...], difference: Optional[Difference
                               "the two uses it.", f"Change {last.path()} instead, or move {path} after it."))
             return
         before = after
+    covered = _covered(before, left)
+    if covered:
+        name, cls = covered
+        reasons.default("overwritten", found(
+            "overwritten", f"{path} changes {name}, but the geometry that is shown has {name} on its {cls} too, and "
+            "that one is used.", (way[-1] if way else node).path(), "Read from the attributes of the output.",
+            f"Set {name} on the {cls}, or delete it there."))
+        return
     reasons.default("overwritten", ruled_out("overwritten", "What it changes is still there at the output.", path,
                                              "Followed node by node, values compared."))

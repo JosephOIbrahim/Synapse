@@ -26,6 +26,8 @@ _PY_HARMLESS = re.compile(r"\bhou\.(?:pwd\s*\(\s*\)|frame\s*\(\s*\)|time\s*\(\s*
                           r"Vector[234]|Matrix[34]|Quaternion|Color|attribType[.\w]*|attribData[.\w]*|primType[.\w]*)")
 _PY_READS = re.compile(r"\bhou\.|\.(?:nodes?|parent|glob|recursiveGlob|children|item|items)\s*\(|"
                        r"\bimport\s+hou\w+|\bexec\s*\(|\beval\s*\(")
+# A quoted piece joined to another in an expression that calls something: maybe half a path.
+_PIECED = re.compile(r"\w\s*\(.*(?:[\"']\s*\+|\+\s*[\"'])", re.S)
 _ROPS = ("usdrender_rop", "usdrender", "karma", "rop_geometry", "geometry", "usd_rop", "usd", "fetch")
 
 
@@ -156,6 +158,9 @@ class Reader:
                 f"{index + 1}.", path, f"The bypass flag is on at {path}.", f"Turn the bypass flag off on {path}.")
         if state == "maybe":
             return UNSURE, stop
+        if walk.type_name(node) == "stash" and walk.category(node) == "Sop":
+            why = f"{path} is a Stash. It holds a stored copy, and whether that or its input comes out can't be told."
+            return UNSURE, Check("frozen", NOT_CHECKED, why, path, why, f"Stash again at {path}, or bypass it.")
         reads = disk_read(node)
         if reads:
             return BLOCKED, self._from_disk(node)
@@ -380,7 +385,7 @@ class Reader:
             named, dynamic = S._expression_links(rest, python)
             for ref in named:
                 node_at(ref)
-            if (dynamic or (python and _PY_READS.search(_PY_HARMLESS.sub(" ", _PY_NODE.sub(" ", rest))))) \
+            if (dynamic or (not python and _PIECED.search(text)) or (python and _PY_READS.search(_PY_HARMLESS.sub(" ", _PY_NODE.sub(" ", rest))))) \
                     and not self._as_shipped(node, parm):
                 self._blind(node, f"its {parm.name()} reads something worked out when it runs")
 
