@@ -30,6 +30,7 @@ class PromptedRender(QtCore.QObject):
     def __init__(self, panel):
         super().__init__(panel if isinstance(panel, QtCore.QObject) else None)
         self._panel, self._need, self._then, self._following = panel, set(), None, None
+        self._chat_changed = False
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._look)
@@ -50,12 +51,26 @@ class PromptedRender(QtCore.QObject):
         self._panel._chat.append_system_message(words)
 
     def _ask(self, question, plan):
-        """A question that arrives by itself never lands under a line being typed."""
+        """A question that arrives by itself never lands under a line being typed, nor in
+        another chat than the request: a yes there would start the render."""
         from synapse.panel import prompt_drive
-        if prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+        if self._chat_changed or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
             self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
         else:
             prompt_drive.ask(self._panel, question, plan)
+
+    def chat_changed(self):
+        """Another conversation is on screen now. What is still on its way is told there, not asked."""
+        self._chat_changed = True
+
+    def _unsent(self, what) -> bool:
+        """The Render window refused before anything was sent, so no answer will come."""
+        model = self._window._model
+        if self._then is None or model.pending:
+            return False
+        self._then = None
+        self._say("%s %s" % (what, model.observation_note or "Open the Render window to see why."))
+        return True
 
     def _after(self, kinds, then):
         """Run ``then`` when every named request has been answered."""
@@ -85,6 +100,7 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
+        self._chat_changed = False
         window._new_render() if window._model.job else None
         self._say("Checking the saved scene.")
         self._after(("capabilities", "inspect"), lambda: self._prepare(values))
@@ -105,9 +121,7 @@ class PromptedRender(QtCore.QObject):
             return
         self._after(("prepare",), self._prepared)
         window._primary_action()
-        if not model.pending and self._then is not None:
-            self._then = None
-            self._say("The render was not prepared. %s" % (model.observation_note or "Open the Render window to see why."))
+        self._unsent("The render was not prepared.")
 
     def _prepared(self):
         ready = self.ready_question()
@@ -132,13 +146,29 @@ class PromptedRender(QtCore.QObject):
 
     def start(self, values) -> bool:
         window, job = self._window, self._window._model.job or {}
+        if window._model.pending or self._then is not None:
+            self._say(WAIT)
+            return True
         if not window._model.can_submit or (job.get("request_id"), job.get("digest")) != (
                 values.get("request_id"), values.get("digest")):
             self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
             return True
-        self._after(("submit",), self._started)
-        window._primary_action()
+        if window._model.form["profile_id"] not in window._profiles:
+            # Prepared before this panel was opened: what this PC can render was not read yet.
+            self._after(("capabilities",), lambda: self._submit(values))
+            window._call("capabilities", "synapse_farm_capabilities", {})
+        else:
+            self._submit(values)
         return True
+
+    def _submit(self, values):
+        job = self._window._model.job or {}
+        if (job.get("request_id"), job.get("digest")) != (values.get("request_id"), values.get("digest")):
+            self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
+            return
+        self._after(("submit",), self._started)
+        self._window._primary_action()
+        self._unsent("The render was not started.")
 
     def _started(self):
         self._tell()
@@ -175,6 +205,7 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
+        self._chat_changed = False
         self._after(("jobs",), then)
         window._call("jobs", "synapse_farm_jobs", {"limit": 20})
         return True
@@ -215,6 +246,8 @@ class PromptedRender(QtCore.QObject):
             live = self._live()
             if values.get("job") in live or len(live) == 1:
                 self._select(live.get(values.get("job")) or next(iter(live.values())), self._stop)
+            elif live and self._chat_changed:
+                self._say("More than one render has not ended, so none was cancelled. Ask again to choose one.")
             elif live:
                 prompt_drive.ask(self._panel, Question("render_cancel", {}, "job", tuple(live)))
             else:
@@ -227,3 +260,4 @@ class PromptedRender(QtCore.QObject):
             return
         self._after(("cancel",), self._started)
         self._window._cancel()
+        self._unsent("The render was not cancelled.")
