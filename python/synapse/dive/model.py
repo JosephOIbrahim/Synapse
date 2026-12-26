@@ -108,6 +108,8 @@ KINDS: Dict[Tuple[str, str], _Kind] = {
     ("Sop", "ml_volumetileinference"): _Kind(how="tiles"),
     ("Sop", "ml_volumeupres"): _Kind(),
     ("Sop", "ml_deform"): _Kind(),
+    ("Sop", "agentaddmldeformer"): _Kind(),
+    ("Sop", "apex::addmldeformer"): _Kind(),
     ("Sop", "neuralterraingenerate"): _Kind(own=("models", "custom")),
     ("Sop", "neuralpointsurface"): _Kind(_CUSTOM, own=("model", "custom")),
     ("Sop", "mpmsurface"): _Kind(_CUSTOM, when=(("surfacingmethod", "neuralpointsurfacing"),), own=("model", "custom")),
@@ -135,7 +137,7 @@ def _setting(node: Any, name: str, text: bool = False) -> Any:
     if parm is None:
         raise _Unset("%s has no setting called %s" % (node.name(), name))
     if walk.holder(parm).driven == "an expression" and not walk.cooked(node):
-        raise _Unset("an expression drives %s, and %s has not cooked" % (name, node.name()))
+        raise _Unset("An expression drives %s, and %s has not cooked" % (name, node.name()))
     value = walk.ask(parm, "evalAsString" if text else "eval")
     if value is None:
         raise _Unset("%s could not be read" % name)
@@ -263,6 +265,7 @@ class Feed:
     why: str = ""                       # why it wasn't counted
     path: str = ""                      # the node it comes from
     size: Tuple[int, ...] = ()          # an image's or a volume's resolution
+    bad: bool = False                   # ``why`` is itself what is wrong, as an attribute that isn't there
 
     @property
     def per(self) -> int:
@@ -336,8 +339,9 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
     """One input of the model against the node's settings and what arrives."""
     called = "Input %d%s" % (slot.index, " (%s)" % want.name if want.name else "")
     who = "The model" if only else called
-    feed, wrong, out = slot.feed, [], []
-    cell = lambda *bad: Pair("input", slot.index, want.name, tensor_words(want), _slot_words(slot), feed.says or "", tuple(dict.fromkeys(bad)))
+    feed, wrong, out = slot.feed, ["arrives"] if slot.feed.bad else [], []
+    cell = lambda *bad: Pair("input", slot.index, want.name, tensor_words(want), _slot_words(slot), feed.why if feed.bad else feed.says,
+                             tuple(dict.fromkeys([*wrong, *bad])))
     if want.kind != "tensor":
         out.append(_found("kind", "%s wants a %s, and the node can only send a tensor." % (who, want.kind if want.kind != "unknown" else "kind of value it doesn't describe"),
                           at, "", "Export the model again with tensors as inputs."))
@@ -389,7 +393,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
         out.append(_open("shape", "Whether the shape set for %s fits" % called, at, "The node's setting could not be read."))
     elif feed.total is None or None in have:
         out.append(_open("data", "Whether the right amount arrives for %s" % called, at,
-                         feed.why or "More than one size is open, so ONNX Runtime can only tell when it runs."))
+                         feed.why and feed.why + "." or "More than one size is open, so ONNX Runtime can only tell when it runs."))
     elif row is not None and feed.per != row:
         rows = feed.total // row
         out.append(_open("rows", "%s sends %s per %s and the model takes them %d at a time, so %s become %s that don't line up with the %ss" % (
@@ -400,6 +404,8 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
         wrong.append("arrives")
     else:
         out.append(_fits("shape", "%s fits: %s." % (called, sizes(have)), at, feed.says))
+        if feed.size:
+            out.append(_open("axes", "Whether %s has its axes and channels in the order the model learned" % called, at, "The model file doesn't say it."))
     return out, cell(*wrong)
 
 
@@ -465,7 +471,7 @@ def compare_output(gives: Tensor, slot: Slot, node: str, at: str = "", only: boo
     wrong, out = [], []
     cell = lambda: Pair("output", slot.index, gives.name, tensor_words(gives), _slot_words(slot), "", tuple(wrong))
     if gives.kind != "tensor":
-        out.append(_found("kind", "%s gives a %s, and the node can only take a tensor." % (who, gives.kind), at, "", "Export the model again with tensors as outputs."))
+        out.append(_found("kind", "%s gives a %s, and the node can only take a tensor." % (who, gives.kind if gives.kind != "unknown" else "kind of value it doesn't describe"), at, "", "Export the model again with tensors as outputs."))
         wrong.append("node")
         return out, cell()
     if gives.type and slot.type and gives.type != slot.type:
@@ -592,7 +598,7 @@ class _Data:
         if walk.category(node) != "Sop":
             return
         if feed is None or feed.node is None:
-            self.why = "nothing is wired into %s" % node.name()
+            self.why = "Nothing is wired into %s" % node.name()
             self.problems.append(_found("wire", "Nothing is wired into %s." % node.name(), node.path(), "", "Connect the geometry the model should work on."))
             return
         self.path = feed.node.path()
@@ -645,7 +651,7 @@ class _Data:
             else:
                 parts.append((name, int(attrib.size())))
         if why:
-            return Feed(why=why, path=self.path)
+            return Feed(why=why, path=self.path, bad=not why.endswith("differ"))
         per = sum(n for _, n in parts)
         many = "" if unit == "detail" else "%s \u00d7 " % count(rows, word)
         return Feed(rows * per, rows, "" if unit == "detail" else word, tuple(parts), "%s%d: %s" % (many, per, _listed(names)), "", self.path)
@@ -672,14 +678,14 @@ class _Data:
                 there = _listed([n for n in held if n][:6])
                 self.problems.append(_found("volume", "There is no volume called %s on %s." % (name, source), self.path,
                                             "It has %s." % there if there else "It has no named volume.", "Change %s, or name the volume %s." % (parm, name)))
-                return Feed(why="%s is missing" % name, path=self.path)
+                return Feed(why="%s is missing" % name, path=self.path, bad=True)
             if str(walk.ask(prim, "type", "")).rpartition(".")[2] != "Volume":
                 return Feed(why="%s is a VDB, which has no fixed box of voxels" % name, path=self.path)
             res = tuple(int(n) for n in prim.resolution())
             if size and res != size:
                 self.problems.append(_found("volume", "The volumes %s don't have the same resolution." % _listed(names), self.path, "%s is %s." % (name, sizes(res)),
                                             "Resample them to one resolution before %s." % self.node.name()))
-                return Feed(why="the volumes differ in resolution", path=self.path)
+                return Feed(why="The volumes differ in resolution", path=self.path, bad=True)
             size = res
             total += _product(res) * int(walk.ask(prim, "channelCount", 1) or 1)
         return Feed(total, says="%s voxels: %s" % (sizes(size), _listed(names)), path=self.path, size=size)
@@ -690,7 +696,7 @@ class _Data:
         """((width, height, channels) or None, why not, the node it comes from)."""
         feed = self.feeds.get(wire)
         if feed is None or feed.node is None:
-            return None, "nothing is wired into input %d" % (wire + 1), ""
+            return None, "Nothing is wired into input %d" % (wire + 1), ""
         path = feed.node.path()
         self.meter.look(feed.node)
         if not walk.cooked(feed.node):
@@ -765,7 +771,7 @@ def _cop_feed(data: _Data):
                 if name not in names:
                     data.problems.append(_found("wire", "Data %d on %s names %s, and the node has no input called that." % (n, node.name(), name), node.path(),
                                                 "Its inputs are %s." % (_listed([x for x in names if x]) or "without names"), "Change Data %d, or rename the input." % n))
-                    return Feed(why="%s is not an input of the node" % name)
+                    return Feed(why="%s is not an input of the node" % name, bad=True)
                 got, why, path = one(name)
                 if got is None:
                     return Feed(why=why, path=path)
@@ -811,7 +817,7 @@ def _regression(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], 
             out.append(_open("shape", "Whether each packed piece holds the %s the model wants" % (count(fixed, "number") if fixed else "numbers"), at, "The packed pieces were not opened."))
         elif total is None or fixed is None:
             why = next((f.why for f in feeds if f.why), "The model leaves the length of a row open")
-            out.append(_open("shape", "Whether the right amount arrives", at, why[:1].upper() + why[1:] + "."))
+            out.append(_open("shape", "Whether the right amount arrives", at, why + "."))
         elif total != fixed:
             wrong = ("arrives",)
             points = [f for f in feeds if f.unit]
@@ -887,7 +893,7 @@ def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List
     pairs += [Pair("output", i + 1, t.name, tensor_words(t)) for i, t in enumerate(model.outputs)]
     want = _across(model.inputs[0].shape) if len(model.inputs) == 1 and model.inputs[0].shape else None
     if want is None or size is None:
-        return [_open("shape", "Whether the picture has the size the model wants", at, (why[:1].upper() + why[1:] + ".") if why else "The model leaves it open, or it can be read in two ways.")], pairs
+        return [_open("shape", "Whether the picture has the size the model wants", at, why + "." if why else "The model leaves it open, or it can be read in two ways.")], pairs
     if want == size[:2]:
         return [_fits("shape", "The picture has the size the model wants, %d \u00d7 %d." % want, at)], pairs
     if sorted(want) == sorted(size[:2]):
@@ -900,7 +906,7 @@ def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List
 # ------------------------------------------------------------------ the answer
 
 
-_FIRST = ("file", "version", "opset", "operators", "weights", "count", "wire", "attribute", "volume", "kind", "type", "shape", "amount", "output", "order")
+_FIRST = ("file", "version", "opset", "operators", "weights", "count", "wire", "attribute", "volume", "order", "kind", "type", "shape", "amount", "output")
 _DOUBTS = ("order", "rows", "empty")
 
 
@@ -930,10 +936,14 @@ def _check(node: Any, meter: walk.Meter, hou: Any, wants: bool, read: Dict[str, 
         for file in kind.files:
             _one_file(node, kind, file, meter, hou, read, checks, pairs, files, notes, alone)
     except _Unset as why:
-        checks.append(_open("settings", "The settings of %s" % node.name(), at, "%s." % (str(why)[:1].upper() + str(why)[1:])))
+        checks.append(_open("settings", "The settings of %s" % node.name(), at, "%s." % why))
     except walk.OverBudget as why:
         meter.skip(at, "stopped at the limit, %s" % why)
         checks.append(_open("limit", "Everything on %s" % node.name(), at, "The question took %s." % why))
+    if walk.cooked(node):                       # otherwise the message is about an older setup
+        said = [str(e).strip() for e in walk.ask(node, "errors", ()) or ()]
+        if said and said[0]:
+            notes.append("Houdini's own message on %s: %s" % (node.name(), " ".join(said[0].split())[:240]))
     if walk.bypassed(node):
         notes.append("%s is bypassed, so the model isn't used at all." % node.name())
     if walk.locked(node):
@@ -1005,7 +1015,7 @@ def _headline(node: Any, checks: Sequence[Check], files: Sequence[ModelFile], ki
     if found:
         return found[0].says
     if not good:
-        return "%s can't be checked: %s" % (node.name(), next((c.proof[:1].lower() + c.proof[1:] for c in checks if c.proof), "it could not be read."))
+        return "%s can't be checked. %s" % (node.name(), next((c.proof for c in checks if c.proof), "The model could not be read."))
     doubt = next((c for c in checks if c.name in _DOUBTS), None)
     if doubt:
         return "%s." % doubt.says
@@ -1141,7 +1151,7 @@ def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool) 
         try:
             made[node.path()] = (node, _writes(node))
         except _Unset as why:
-            out.append(_open("training", "What %s writes" % node.name(), node.path(), "%s." % (str(why)[:1].upper() + str(why)[1:])))
+            out.append(_open("training", "What %s writes" % node.name(), node.path(), "%s." % why))
     examples = {_path(files["examples"]): node for node, files in made.values() if files.get("examples")}
     for at, (node, files) in made.items():
         name = node.name()
