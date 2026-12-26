@@ -951,7 +951,9 @@ _DYNAMIC_HSCRIPT = re.compile(
     r"\b(?:" + _CH_FUNCS + r"|point|prim|detail|vertex|npoints|nprims|npointsgroup|"
     r"nprimsgroup|bbox|centroid|origin|optransform|opexist|opflag|pointavg|"
     r"detailattrib\w*|pointattrib\w*|primattrib\w*|vertexattrib\w*)"
-    r"\s*\(\s*(?![\"'\d.\-)]|opinputpath\s*\()")
+    r"\s*\(\s*(?:(?![\"'\d.\-)]|opinputpath\s*\()|"
+    # a path that only starts with quoted text: point("../" + chs("which"), ...)
+    r"(?P<q>[\"'])[^\"']*(?P=q)\s*\+)")
 _PY_NODE = re.compile(r"(?:\bhou|\))\.node\s*\(\s*([\"'])([^\"']*)\1")
 _PY_PARM = re.compile(r"(?:\bhou|\))\.(?:parm|parmTuple|ch|evalParm|evalParmTuple)"
                       r"\s*\(\s*([\"'])([^\"']*)\1")

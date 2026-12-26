@@ -142,6 +142,13 @@ def test_a_lookup_worked_out_when_it_runs_cant_be_followed(g):
     assert any("worked out when it runs" in b["why"] for b in fp(g)["blind"])
 
 
+@pytest.mark.parametrize("text, blind", [
+    ('point("../" + chs("which"), 0, "P", 0)', True), ('ch("../"+opdigits(".")+"/tx")', True),
+    ('point("../src", 0, "P", 0) + 1', False), ('ch("../src/tx")+ch("../src/ty")', False)])
+def test_a_path_that_only_starts_with_quoted_text_cant_be_followed(g, text, blind):
+    assert S._expression_links(text, False)[1] == blind
+
+
 def test_a_python_expression_with_a_literal_path_is_a_link(g):
     g.src.ps["amp"] = Parm("amp", 0.0)
     g.src.ps["amp"].keys = [Key(1, 0.0, 'hou.node("/obj/ctrl/null1").evalParm("scale")',
