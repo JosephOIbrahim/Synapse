@@ -352,7 +352,7 @@ def test_a_compiled_block_and_a_loop_inside_an_asset(worlds, g):
         s.display(s.node(node, "null", "RESULT", loop(s, node, node.indirectInputs()[0], paint("Cd"))))
     asset = s.asset(g, "tool", "studio::tool", build, s.node(g, "box", "box2"))
     a = ask(s, out(s, asset, name="OUT2"), "Cd")
-    assert [x.path for x in a.steps] == ["/obj/geo1/tool/end"] and told(a) == [("end", "opaque")]
+    assert [x.path for x in a.steps] == ["/obj/geo1/tool/end", "/obj/geo1/tool"] and told(a) == [("end", "opaque")]
 
 
 def test_a_hard_locked_node_is_where_it_ends(worlds, g):

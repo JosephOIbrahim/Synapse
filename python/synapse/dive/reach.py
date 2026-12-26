@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from ..server import shader_read
 from . import code_refs, walk
 from .facts import (IMPORT, INSIDE, MERGE_LINK, NOT_FOUND, PARTLY, PASSED, PROVEN, REFERENCE, WIRE,
                     Answer, Budget, Step)
@@ -180,6 +181,21 @@ class _Search:
             self.cut = True
             self.meter.skip(more[0].path(), f"what lies more than {levels} steps away is not listed")
 
+    def _shaders(self, source: Any, home: Any):
+        """Shader subnets hand values in and out through connector nodes, not through their wires."""
+        if walk.category(source) != "Vop" or home is None:
+            return
+        kids = [k for k in walk.children(source, self.hou) if walk.type_name(k) in ("subnetconnector", "subinput")]
+        for kid in kids:
+            if walk.type_name(kid) == "subinput" or shader_read._connector_kind(kid) in ("input", "inputoutput"):
+                yield kid, INSIDE, f"What goes into {source.path()} comes in here.", ""
+        gives = walk.type_name(source) == "suboutput" or walk.type_name(source) == "subnetconnector" and \
+            shader_read._connector_kind(source) in ("output", "inputoutput")
+        if walk.category(home) == "Vop" and gives:
+            yield home, INSIDE, f"{source.path()} hands its result out.", ""
+        elif walk.category(home) == "Lop" and not walk.readers(source):
+            yield home, INSIDE, f"It puts {source.path()} on the stage with its materials.", ""
+
     def _next(self, source: Any):
         """(node, how, proof, parameter) for each thing one step on."""
         for feed in walk.readers(source):
@@ -192,6 +208,7 @@ class _Search:
                 walk.category(source) == "Sop" else None
             if made is not None and any(walk.same(n, source) for n in (made.node,) + made.others):
                 yield home, INSIDE, f"{source.path()} makes its result.", ""
+        yield from self._shaders(source, home)
         parms = list(walk.ask(source, "parmsReferencingThis", ()) or ())
         for parm in parms:
             other = parm.node()

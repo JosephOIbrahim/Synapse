@@ -191,50 +191,97 @@ def _assignmaterial(c, author):
         number += 1
 
 
-def _shader_inputs(c, author, vop, shader):
+def _write(shader, name, spec_type, values):
     Gf, Sdf = _pxr()[:2]
-    seen = set()
+    if spec_type == "Float" and len(values) == 3:
+        kind, value = "Color3f", Gf.Vec3f(*values)
+    elif spec_type == "Float":
+        kind, value = "Float", float(values[0])
+    elif spec_type == "String":
+        kind, value = ("Asset" if name == "file" else "String"), values[0]
+    else:
+        kind, value = "Int", int(values[0])
+    shader.CreateInput(name, getattr(Sdf.ValueTypeNames, kind)).Set(value)
+
+
+def _shader_inputs(vop, shader):
+    seen, wired = set(), {vop._input_name(i) for i, _s, _o in vop._input_entries()}
+    signature = vop.parm("signature").evalAsString() if "signature" in vop._parms else ""
     for state in vop._parms.values():
         template = state.template
         if template in seen or state.spec["type"] not in ("Float", "Int", "Toggle", "String"):
             continue
         seen.add(template)
         group = vop.parmTuple(template)
-        if template == "signature" or group.isAtDefault():
+        name = template.removesuffix("_" + signature) if signature else template
+        if template == "signature" or group.isAtDefault() or name in wired:
             continue                      # measured: a value left at default is not written
-        values = group.eval()
-        if state.spec["type"] == "Float" and len(values) == 3:
-            kind, value = "Color3f", Gf.Vec3f(*values)
-        elif state.spec["type"] == "Float":
-            kind, value = "Float", float(values[0])
-        elif state.spec["type"] == "String":
-            kind, value = ("Asset" if template == "file" else "String"), values[0]
-        else:
-            kind, value = "Int", int(values[0])
-        shader.CreateInput(template, getattr(Sdf.ValueTypeNames, kind)).Set(value)
+        _write(shader, name, state.spec["type"], group.eval())
+
+
+def _feeding(vop, output):
+    """What really makes an output: ("node", vop, output) or ("value", parameter tuple, None)."""
+    def into(node, name):
+        for index, source, out in node._input_entries():
+            if node._input_name(index) == name or name is None:
+                return _feeding(source, source._output_name(out))
+        return "value", node.parmTuple(name), None
+    kind = vop._type.split("::")[0]
+    if kind == "null":
+        return into(vop, None)
+    if kind == "subnetconnector":         # an input of the subnet it sits in
+        return into(vop._parent, vop.parm("parmname").eval())
+    if kind == "subnet":
+        return into(_connector(vop, output), None)
+    return "node", vop, output
+
+
+def _connector(subnet, output):
+    return next(n for n in subnet._children if n._type.startswith("subnetconnector")
+                and n.parm("connectorkind").evalAsString() == "output" and n.parm("parmname").eval() == output)
+
+
+def _author_shader(c, author, vop, place, done):
+    """The shader and all that feeds it. ``place`` turns a node into its path on the stage."""
+    _, Sdf, _, _, _, _, UsdShade = _pxr()[:7]
+    path = place(vop)
+    if path in done:
+        return done[path]
+    shader = done[path] = UsdShade.Shader(author.define(path, "Shader"))
+    shader.CreateIdAttr("ND_" + vop._type.replace("mtlx", "").split("::")[0])
+    _shader_inputs(vop, shader)
+    for index, source, out in vop._input_entries():
+        kind, made, _name = _feeding(source, source._output_name(out))
+        if kind == "value":
+            _write(shader, vop._input_name(index), made[0]._state.spec["type"], made.eval())
+            continue
+        output = _author_shader(c, author, made, place, done).CreateOutput("out", Sdf.ValueTypeNames.Color3f)
+        shader.CreateInput(vop._input_name(index), Sdf.ValueTypeNames.Color3f).ConnectToSource(output)
+    return shader
 
 
 def _materiallibrary(c, author):
+    """Each surface, and each subnet with a surface in it, becomes a material. How Houdini names the
+    shaders of nested subnets isn't measured, so a test can pick: "a/b" or "a_b"."""
     _, Sdf, _, _, _, _, UsdShade = _pxr()[:7]
-    prefix = c.parm("matpathprefix")
-    surfaces = [n for n in c.node._children if n._type.startswith("mtlxstandard_surface")]
-    for vop in surfaces:
-        path = prefix.rstrip("/") + "/" + vop._name
+    prefix = c.parm("matpathprefix").rstrip("/")
+    joint = c.scene.__dict__.get("shader_joint", "/")
+    for top in c.node._children:
+        surface = top
+        if top._type == "subnet":
+            surface = next((s for n in top._children if n._type.startswith("subnetconnector")
+                            for _i, s, _o in n._input_entries()
+                            if n.parm("connectorkind").evalAsString() == "output"), None)
+        if surface is None or not surface._type.startswith("mtlxstandard_surface"):
+            continue
+        path = prefix + "/" + top._name
+
+        def place(vop, top=top, path=path):
+            home = top.path() if top._type == "subnet" else c.node.path()
+            return path + "/" + vop.path()[len(home) + 1:].replace("/", joint)
         material = UsdShade.Material(author.define(path, "Material"))
-        shader = UsdShade.Shader(author.define(f"{path}/{vop._name}", "Shader"))
-        shader.CreateIdAttr("ND_standard_surface_surfaceshader")
-        _shader_inputs(c, author, vop, shader)
-        for index, source, _ in vop._input_entries():
-            if source is None:
-                continue
-            upstream = UsdShade.Shader(author.define(f"{path}/{source._name}", "Shader"))
-            upstream.CreateIdAttr("ND_" + source._type.replace("mtlx", "").split("::")[0])
-            _shader_inputs(c, author, source, upstream)
-            out = upstream.CreateOutput("out", Sdf.ValueTypeNames.Color3f)
-            shader.CreateInput(vop._input_name(index),
-                               Sdf.ValueTypeNames.Color3f).ConnectToSource(out)
-        out = shader.CreateOutput("surface", Sdf.ValueTypeNames.Token)
-        material.CreateSurfaceOutput("mtlx").ConnectToSource(out)
+        shader = _author_shader(c, author, surface, place, {})
+        material.CreateSurfaceOutput("mtlx").ConnectToSource(shader.CreateOutput("surface", Sdf.ValueTypeNames.Token))
 
 
 def _karma(c, author):

@@ -79,6 +79,7 @@ class SopTrace:
     def __init__(self, reader: Reader, meter: walk.Meter, hou: Any):
         self.reader, self.meter, self.hou = reader, meter, hou
         self.notes: List[str] = []
+        self.through: dict = {}         # subnets and assets the way goes into, by path
 
     # -- the way up ----------------------------------------------------------------------------
     def follow(self, node: Any, output: int, want: Want) -> Trail:
@@ -303,6 +304,7 @@ class SopTrace:
             inside = self.reader.out(candidate, inner.output, want)
             if inside.read and inside.carries and inside.totals == here.totals \
                     and tv.same(here.values, inside.values):
+                self.through[node.path()] = node
                 return Move(to=((candidate, inner.output, want),), via=INSIDE)
         why = inside.why if not inside.read else "its inner result is not what comes out of it"
         return self._closed(node, want, here, feeds, why)

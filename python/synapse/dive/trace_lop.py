@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import walk
 from .facts import (CANNOT_TELL, CHANGED, CREATED, IMPORT, INSIDE, NEEDS_COOK, NOT_FOUND, OPAQUE,
                     PARTLY, PASSED, PROVEN, UNKNOWN, WIRE, Answer, Step)
-from .trace import _answer, would_cook
+from .trace import _answer, way_down, would_cook
 
 ATTR, REL, MATERIAL, TRANSFORM, VISIBILITY, PRIM = "attribute", "links", "material", "transform", \
     "visibility", "prim"
@@ -381,6 +381,18 @@ def _remarks(stage: Any, ask: Ask) -> List[str]:
     return found
 
 
+def _of_material(stage: Any, prim: Any, text: str) -> Optional[Tuple[Ask, List[str]]]:
+    """"/chair base color" is about the material /chair wears."""
+    from pxr import UsdShade  # noqa: PLC0415
+
+    material, _rel = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial(UsdShade.Tokens.full)
+    if not material or material.GetPrim() == prim:
+        return None
+    home = str(material.GetPath())
+    ask, notes = settle(stage, f"{home} {text}")
+    return None if ask is None else (ask, [f"{prim.GetPath()} wears the material {home}, so this is about that.", *notes])
+
+
 def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
     """(what to follow, remarks). Without a prim, the one prim on the stage that has it."""
     path, text = parse(what)
@@ -399,6 +411,10 @@ def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
             if len(hits) == 1:
                 return hits[0], [f"{hits[0].name} is on {hits[0].prim}."]
             close = close or [f"{a.prim}.{a.name}" for a in hits]
+        if ask is None and text:
+            found = _of_material(stage, prim, text)
+            if found is not None:
+                return found
         if ask is None:
             return None, [f"{path} has no property {text}." + (f" Close: {', '.join(close)}." if close else "")]
         return ask, []
@@ -434,6 +450,7 @@ class LopTrace:
         self.meter, self.hou = meter, hou
         self.frame = float(walk.ask(hou, "frame", 1.0))
         self.notes: List[str] = []
+        self.through: Dict[str, Any] = {}       # subnets and assets the way goes into
         self._seen: Dict[tuple, Seen] = {}
         self._cooks: Dict[str, tuple] = {}
 
@@ -542,6 +559,7 @@ class LopTrace:
             inner = walk.result(node, output, self.hou)
             inside = self.see(inner.node, inner.output, ask, True) if inner.node is not None else None
             if inside is not None and inside.read and inside.mark == here.mark:
+                self.through[node.path()] = node
                 return inner.node, inner.output, INSIDE
             why = inner.why or (inside.why if inside and not inside.read else "") or \
                 "its inner result is not what comes out of it"
@@ -646,6 +664,8 @@ class LopTrace:
             proof += " This node blocks the value."
         if walk.block_kind(node):
             self._add(trail, node, here, OPAQUE, proof + " It is a loop, taken as one step.", via, before=above.text)
+        elif self._from_shaders(node, here, ask, CREATED if fresh else CHANGED, trail, via):
+            pass
         else:
             self._add(trail, node, here, CREATED if fresh else CHANGED, proof, via,
                       before=above.text if not fresh else "", setting=self._setting(node, here, ask))
@@ -656,6 +676,26 @@ class LopTrace:
         if fresh or feed is None:
             return None
         return feed.node, feed.output, WIRE
+
+    def _from_shaders(self, node, here: Seen, ask: Ask, did: str, trail, via) -> bool:
+        """The library writes what the shader nodes inside it hold, so the answer is one of those."""
+        from . import trace_shader  # noqa: PLC0415
+
+        if ask.kind != ATTR or not here.set or not ask.name.startswith("inputs:") or \
+                not trace_shader.holds_shaders(node):
+            return False
+        made = trace_shader.from_library(node, ask.prim, ask.name[7:], here.key, did, self.meter, self.hou)
+        if isinstance(made, str):
+            self.meter.skip(node.path(), made)
+            trail.whole = False         # the library is right, and it isn't where the number is
+            return False
+        steps, through, whole = made
+        self.through.update(through)
+        self._add(trail, node, here, PASSED, f"It puts its shaders on the stage. {ask.prim} is one of them.", via,
+                  front=True)
+        trail.steps += steps[::-1]
+        trail.whole = trail.whole and whole
+        return True
 
     def _from_another_place(self, node, here, ask, trail, via, feeds) -> bool:
         """The winning opinion stands at another place on the stage, and that place came in on an input:
@@ -835,6 +875,7 @@ class LopTrace:
                 engine = trace_sop.SopTrace(reader, self.meter, self.hou)
                 trail = engine.follow(target, 0, want)
                 self.notes += engine.notes
+                self.through.update(engine.through)
                 steps = trail.steps
                 if steps:
                     steps = steps[:-1] + [trace_sop._with(steps[-1], via=IMPORT)]
@@ -977,7 +1018,7 @@ def trace(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
     again = [] if meter.budget.cook else engine.recooked()
     if again:
         notes.append(f"Houdini worked out {again[0]} again to read it, though it had called it current.")
-    steps = trail.steps[::-1]
+    steps, _more = way_down(trail.steps[::-1], engine.through, node)
     loses = _losing(here, steps, trail)
     told = [s for s in steps if s.did != CANNOT_TELL]
     state = PROVEN if trail.whole and told else PARTLY if any(

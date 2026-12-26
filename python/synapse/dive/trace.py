@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import walk
-from .facts import (CANNOT_TELL, NEEDS_COOK, NOT_FOUND, PARTLY, PROVEN, UNKNOWN, Answer, Budget)
+from .facts import (CANNOT_TELL, CREATED, CHANGED, INSIDE, NEEDS_COOK, NOT_FOUND, PARTLY, PASSED, PROVEN, REBUILT, UNKNOWN,
+                    Answer, Budget, Step)
 
 _FRIENDLY = {"color": "Cd", "colour": "Cd", "normal": "N", "normals": "N", "uvs": "uv",
              "position": "P", "positions": "P", "points": "P", "velocity": "v", "alpha": "Alpha", "material": "shop_materialpath"}
@@ -55,9 +56,11 @@ def trace(node: Any, what: str = "", *, budget: Optional[Budget] = None, hou: An
         flags = [f"This is about {inner.node.path()}, which has the display flag. The render flag is on "
                  f"{other.path()}." for other in inner.others]
         node = inner.node
+    if walk.category(node) == "Vop":
+        return _shader(node, what, meter, hou)
     if walk.category(node) != "Sop":
         return _answer(meter, hou, f"{what} on {node.path()}", node.path(), UNKNOWN,
-                       notes=["Only geometry and Solaris nodes can be traced."])
+                       notes=["Only geometry, Solaris and shader nodes can be traced."])
     answer = _sop(node, what, meter, hou)
     return replace(answer, notes=tuple(flags) + answer.notes) if flags else answer
 
@@ -65,6 +68,24 @@ def trace(node: Any, what: str = "", *, budget: Optional[Budget] = None, hou: An
 def _is_lop_network(node: Any) -> bool:
     kids = walk.ask(node, "childTypeCategory")
     return kids is not None and kids.name() == "Lop" and walk.category(node) in ("Manager", "Object", "Sop")
+
+
+def _shader(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
+    """An input of a shader node, as "base color"."""
+    from . import trace_shader  # noqa: PLC0415
+
+    asked, name = f"{what} on {node.path()}", trace_shader.input_named(node, what)
+    if not name:
+        return _answer(meter, hou, asked, node.path(), NOT_FOUND, notes=[f"{node.path()} has no input called {what}."])
+    engine = trace_shader.ShaderTrace(meter, hou)
+    try:
+        steps = engine.follow(node, name)
+    except walk.OverBudget as limit:
+        meter.skip(node.path(), f"stopped here: {limit}")
+        return _answer(meter, hou, asked, node.path(), UNKNOWN)
+    steps, _more = way_down(steps, engine.through, node)
+    shown = any(s.did in (CREATED, CHANGED, REBUILT) for s in steps)
+    return _answer(meter, hou, asked, node.path(), PROVEN if engine.whole and shown else PARTLY if shown else UNKNOWN, steps)
 
 
 # ------------------------------------------------------------------ geometry
@@ -144,9 +165,10 @@ def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
     if reader.by_id:
         notes.append("Some large attributes were taken as unchanged by Houdini's own data ids, not "
                      "by comparing every number.")
+    steps, more = way_down(trail.steps, engine.through, node)
     told = [s for s in trail.steps if s.did != CANNOT_TELL]
     state = PROVEN if trail.whole and told else PARTLY if told else UNKNOWN
-    return _answer(meter, hou, asked, node.path(), state, trail.steps, trail.passed, notes)
+    return _answer(meter, hou, asked, node.path(), state, steps, trail.passed - more, notes)
 
 
 def _settle(reader, node, name: str, cls: str, group: bool):
@@ -230,6 +252,27 @@ def _lost(reader, node, name, cls, group, here, hou) -> List[str]:
 
 
 # ------------------------------------------------------------------ the answer
+
+
+def way_down(steps: List[Step], through: Dict[str, Any], target: Any) -> Tuple[List[Step], int]:
+    """The steps with the way back up put in, and how many steps that adds. ``through`` holds the
+    subnets and assets whose result was followed inside. A maker three levels down with nothing after it
+    would be a name with no way to it. Where a step further out follows, its path already tells;
+    shader subnets are always told, as a material hides its nodes best."""
+    out: List[Step] = []
+    known = {s.path for s in steps}
+    for i, step in enumerate(steps):
+        out.append(step)
+        after = steps[i + 1].path if i + 1 < len(steps) else target.path()
+        place = step.path.rpartition("/")[0]
+        while place and not (after == place or after.startswith(place + "/")):
+            node = through.get(place)
+            if node is not None and place not in known and (i + 1 == len(steps) or walk.category(node) == "Vop"):
+                known.add(place)
+                out.append(Step(place, walk.type_name(node), walk.label(node), PASSED,
+                                "What comes out of it is made inside.", via=INSIDE, locked=walk.locked(node)))
+            place = place.rpartition("/")[0]
+    return out, len(out) - len(steps)
 
 
 def would_cook(node: Any, meter: walk.Meter, limit: int = 40) -> Tuple[str, ...]:

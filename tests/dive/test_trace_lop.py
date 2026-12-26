@@ -200,7 +200,7 @@ def test_material_transform_and_visibility(worlds):
     a = ask(s, node, "/imp/mesh_0 visibility")
     assert told(a) == [("imp", "created"), ("hide", "changed")] and a.steps[1].value == "hidden by /imp"
     a = ask(s, node, "/materials/red base color")
-    assert told(a) == [("mats", "created")]
+    assert told(a) == [("red", "created")] and a.steps[0].setting == "/stage/mats/red/base_color"
     # from Solaris into the geometry
     a = ask(s, node, "/imp/mesh_0 Cd")
     assert told(a) == [("tint", "created")] and a.steps[0].via == facts.IMPORT
