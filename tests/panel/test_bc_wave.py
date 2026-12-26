@@ -115,10 +115,13 @@ def test_verb_rail_retired_and_verbs_reachable():
             for _label, prompt in _QUICK_ACTIONS:
                 assert prompt in sends, prompt
             pal.close()
-            # BUILD HDA is an overflow action.
-            menu = p._build_overflow_menu()
-            texts = [a.text() for a in menu.actions()]
-            assert any(t.startswith("Build HDA") for t in texts), texts
+            # BUILD HDA is an overflow action where the model may build one (5.111).
+            with pytest.MonkeyPatch.context() as mp:
+                mp.delenv("SYNAPSE_WORKER_PROFILE", raising=False)
+                mp.setenv("SYNAPSE_WORKER_TOOL_MODE", "unrestricted")
+                menu = p._build_overflow_menu()
+                texts = [a.text() for a in menu.actions()]
+                assert any(t.startswith("Build HDA") for t in texts), texts
             # The CHAT face is [converse stack] ... [composer]; no act band, no divider.
             face = _chat_face(p)
             lay = face.layout()
