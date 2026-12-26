@@ -1,6 +1,7 @@
 """Nodes: the tree, wires, parameters, flags, cooking, locked assets."""
 from __future__ import annotations
 
+import posixpath
 import re
 
 from . import _strict as S
@@ -292,6 +293,9 @@ class NodeBase(S.Strict):
                 return None
         return node
 
+    def relativePathTo(self, base_node):
+        return posixpath.relpath(base_node.path(), self.path())
+
     def comment(self):
         return self._comment
 
@@ -445,7 +449,7 @@ class NodeBase(S.Strict):
         self._user.pop(name, None)
 
 
-_BASE = ("name path parent sessionId type children allSubChildren node comment position isSelected "
+_BASE = ("relativePathTo name path parent sessionId type children allSubChildren node comment position isSelected "
          "inputs input inputConnections outputConnections outputs inputNames outputNames "
          "indirectInputs errors warnings userData userDataDict setInput setFirstInput "
          "setNextInput setNamedInput createNode destroy setName setPosition move "
@@ -474,6 +478,11 @@ class OpNodeBase(NodeBase):
 
     def parmTuple(self, name):
         names = tuple(n for n, s in self._parms.items() if s.template == name)
+        if not names:                       # one entry of a multiparm, as "value1v"
+            for spec in self._spec.get("parms", ()):
+                if "#" in spec["name"] and catalog.instance_of(spec["name"], name) is not None:
+                    parts = catalog.components(spec, name)
+                    names = tuple(p for p in parts if self._pstate_or_none(p) is not None)
         return ParmTuple(self, name, names) if names else None
 
     def parmTuples(self):

@@ -211,7 +211,9 @@ class Parm(S.Strict):
     def tuple(self):
         state = self._state
         if "#" in state.template:
-            return ParmTuple(self._node, self._name, (self._name,))
+            number = re.search(r"\d+", self._name).group()
+            whole = state.template.replace("#", number)
+            return self._node.parmTuple(whole)
         names = components(state.spec, state.template)
         return ParmTuple(self._node, state.template, tuple(names))
 
