@@ -38,9 +38,9 @@ except ImportError:  # loaded by file path, outside the package (tests do)
     from synapse.server import locked_hda as _locked_hda
 
 try:
-    from . import deep_look as _deep_look, shader_read as _shader_read
+    from . import deep_look as _deep_look, deep_path as _deep_path, shader_read as _shader_read
 except ImportError:  # loaded by file path, outside the package (tests do)
-    from synapse.server import deep_look as _deep_look, shader_read as _shader_read
+    from synapse.server import deep_look as _deep_look, deep_path as _deep_path, shader_read as _shader_read
 
 
 # C1-F10: a hard ceiling on input-graph traversal depth. The depth argument is
@@ -517,18 +517,15 @@ def _apex_block(node) -> Optional[Dict[str, Any]]:
 
 def _node_issues(node) -> Dict[str, Any]:
     """Warnings, errors, and node state flags from the cook state."""
-    warnings: List[str] = []
-    errors: List[str] = []
-    try:
-        warnings = list(node.warnings())
-    except Exception:
-        pass
-    try:
-        errors = list(node.errors())
-    except Exception:
-        pass
-
-    result: Dict[str, Any] = {"warnings": warnings, "errors": errors}
+    result: Dict[str, Any] = {"warnings": [], "errors": []}
+    for key in ("warnings", "errors"):
+        try:
+            result[key] = list(getattr(node, key)())
+        except AttributeError:
+            pass                        # not a node that has messages
+        except Exception as exc:  # noqa: BLE001 -- a failed read is not "no errors"
+            logger.debug("node %s unavailable: %s", key, exc)
+            result["not_read"] = "%s could not be read" % key
 
     # Node state flags — display, render, bypass, lock.
     # Only set if the method exists and returns a bool (avoids MagicMock leaks
@@ -660,48 +657,81 @@ NAMED_DEFAULTS_CAP = 16
 
 def _holds_shaders(node: Any) -> bool:
     """True for a material, or a network with shader nodes right inside it."""
-    return any(_shader_read.is_vop(kid) and not kid.children() for kid in node.children())
+    return any(_shader_read.is_vop(kid) and _has_inside(kid) is False for kid in node.children())
+
+
+def _has_inside(node: Any) -> Optional[bool]:
+    """Whether ``node`` has nodes inside; None when that was not read."""
+    if _deep_path.is_closed(node):
+        return None
+    try:
+        return bool(node.children())
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("children of a node: %s", exc)
+        return None
 
 
 def _shader_facts(node: Any, info: Dict[str, Any]) -> None:
     """What inspect_scene says about a material, for the same question asked of one node:
     a material gets its wiring and every fault in it, a shader node gets its own faults."""
-    material = _holds_shaders(node)
-    if not material and not _shader_read.is_vop(node):
+    if not _holds_shaders(node):
+        if _shader_read.is_vop(node) and node.parent() is not None:
+            for at, fact in _shader_read.checks(node.parent().children(), _shader_read.Disk()):
+                if at.path() == node.path():
+                    info["issues"]["warnings"].append(_shader_read.CHECK + fact)
         _materials_inside(node, info)
         return
-    network = node if material else node.parent() if _shader_read.is_vop(node) else None
-    if network is None:
-        return
-    inside = []
     disk = _shader_read.Disk()
-    for at, fact in _shader_read.checks(network.children(), disk):
-        if at.path() == node.path():
-            info["issues"]["warnings"].append(_shader_read.CHECK + fact)
-        elif material:
-            inside.append("%s: %s" % (at.name(), fact))
-    if material:
-        info["shader_checks"] = inside
-        info["shader_nodes"] = _shader_read.node_lines(node.children())
-        # With no material output the checks can judge nothing, so nothing is claimed.
-        if not inside and not disk.unchecked and _shader_read.outputs_of(node.children()):
-            info["shader_note"] = _shader_read.SOUND
+    networks, unread = _deep_look.shader_networks(node, _deep_path.Opener(hou))
+    inside, judged = [], True
+    for network, kids in networks:
+        judged = judged and bool(_shader_read.outputs_of(kids))
+        for at, fact in _shader_read.checks(kids, disk):
+            if at.path() == node.path():
+                info["issues"]["warnings"].append(_shader_read.CHECK + fact)
+            else:
+                inside.append("%s: %s" % (_relative(at, node), fact))
+    info["shader_checks"] = inside
+    info["shader_nodes"] = _shader_read.node_lines(node.children())
+    if unread:
+        info["shader_note"] = "Not read: shader networks %s." % ", ".join(unread[:3])
+    # With no material output the checks can judge nothing, so nothing is claimed.
+    elif not inside and not disk.unchecked and judged and networks:
+        info["shader_note"] = _shader_read.SOUND
+
+
+def _relative(node: Any, top: Any) -> str:
+    base = top.path() + "/"
+    return node.path()[len(base):] if node.path().startswith(base) else node.name()
 
 
 def _materials_inside(node: Any, info: Dict[str, Any]) -> None:
     """The faults in the materials a library holds, so that reading the library is enough
     to learn that one of them is broken."""
-    materials = [kid for kid in node.children() if _shader_read.is_vop(kid) and _holds_shaders(kid)]
+    materials = [kid for kid in node.children()
+                 if _shader_read.is_vop(kid) and _has_inside(kid) is not False]
     if not materials:
         return
-    disk = _shader_read.Disk()
-    found = ["%s/%s: %s" % (material.name(), at.name(), fact)
-             for material in materials[:MATERIALS_READ_CAP]
-             for at, fact in _shader_read.checks(material.children(), disk)]
+    disk, opener = _shader_read.Disk(), _deep_path.Opener(hou)
+    found: List[str] = []
+    unread: List[str] = []
+    read = 0
+    for material in materials[:MATERIALS_READ_CAP]:
+        networks, missed = _deep_look.shader_networks(material, opener)
+        unread += missed
+        read += not missed
+        for _network, kids in networks:
+            found += ["%s: %s" % (_relative(at, node), fact)
+                      for at, fact in _shader_read.checks(kids, disk)]
+    unread += [m.path() for m in materials[MATERIALS_READ_CAP:]]
     info["shader_checks"] = found
-    info["shader_note"] = "Read %d of %d materials inside for faults: %d found.%s" % (
-        min(len(materials), MATERIALS_READ_CAP), len(materials), len(found),
+    note = "Read %d of %d materials inside for faults: %d found.%s" % (
+        read, len(materials), len(found),
         " %d texture paths were not checked." % disk.unchecked if disk.unchecked else "")
+    if unread:
+        note = "Not read: %s%s. %s" % (
+            ", ".join(unread[:3]), " and %d more" % (len(unread) - 3) if len(unread) > 3 else "", note)
+    info["shader_note"] = note
 
 
 def _filter_miss(context_filter: Any, seen: Dict[str, int], depth_limited: bool,
@@ -734,6 +764,23 @@ def _filter_miss(context_filter: Any, seen: Dict[str, int], depth_limited: bool,
         miss["categories"] = dict(
             sorted(seen.items(), key=lambda item: (-item[1], item[0])))
     return miss
+
+
+def _find_node(path: str) -> Any:
+    """The node at ``path``, opening the unloaded assets on the way to it."""
+    node = hou.node(path)
+    if node is not None:
+        return node
+    why = "Couldn't find a node at %s" % path
+    try:
+        node, why = _deep_path.node_at(hou, path)
+    except Exception as exc:  # noqa: BLE001 -- keep the plain message
+        logger.debug("walking down to %s: %s", path, exc)
+    if node is not None:
+        return node
+    if why.startswith("Couldn't"):
+        why += " \u2014 double-check the path exists"
+    raise ValueError(why)
 
 
 def inspect_scene(
@@ -789,12 +836,9 @@ def inspect_scene(
     budget = SCENE_TOKEN_BUDGET if token_budget is None else max(0, int(token_budget))
     budget_chars = budget * 4
 
-    root_node = hou.node(root)
-    if root_node is None:
-        raise ValueError(
-            f"Couldn't find a node at {root} \u2014 "
-            "double-check the path exists"
-        )
+    root_node = _find_node(root)
+    if _deep_path.is_closed(root_node):
+        _deep_path.Opener(hou).children(root_node)    # asked for, so opened first
 
     node_count = 0                  # matching nodes observed (counting walk)
     record_count = 0                # dicts materialised into network_tree
@@ -831,7 +875,7 @@ def inspect_scene(
             del issues[spare]
         issues.append({"path": node.path(), **node_issues})
 
-    look = _deep_look.Look(root_node, _node_issues, _report_issue, find)
+    look = _deep_look.Look(root_node, _node_issues, _report_issue, find, hou=hou)
 
     # PROGRESS AND CANCEL for the walk C1 measured at 25,850 nodes.
     #
@@ -912,7 +956,7 @@ def inspect_scene(
                                             if record_count >= node_ceiling
                                             else "token_budget")
             children = []
-            for child, depth in look.children(node, current_depth, troubled):
+            for child, depth in look.children(node, current_depth, troubled, holder):
                 c = _walk(child, depth, materialise and reserved)
                 if c is not None:
                     children.append(c)
@@ -968,7 +1012,7 @@ def inspect_scene(
 
         children = []
         before = look.checked
-        kids = look.children(node, current_depth, troubled)
+        kids = look.children(node, current_depth, troubled, entry)
         if current_depth == max_depth and look.checked > before:
             entry["inside"] = {"nodes": 0, "problems": look.checked - before}
         for child, depth in kids:
@@ -1027,7 +1071,7 @@ def inspect_scene(
         result["shader_nodes"] = shader_nodes
     report = look.report(counts_complete)
     result.update(report)
-    if depth_limited or look.stopped or look.find:
+    if depth_limited or look.stopped or look.find or look.closed or look.unreadable:
         result["complete"] = False
     if wanted and not node_count:
         result["filter_miss"] = _filter_miss(
@@ -1086,14 +1130,18 @@ def inspect_node_detail(
     to make room, and the model asked again: 16 to 21 inspect_node calls in
     one 25-round turn (~/.synapse/usage/turns.jsonl, 2026-12-08).
     """
-    node = hou.node(node_path)
-    if node is None:
-        raise ValueError(
-            f"Couldn't find a node at {node_path} \u2014 "
-            "double-check the path exists"
-        )
+    node = _find_node(node_path)
+    if _deep_path.is_closed(node):
+        _deep_path.Opener(hou).children(node)    # asked about, so opened
 
     info = _node_basic(node)
+    inside = _deep_look.container_facts(node)
+    if inside is not None:
+        info["inside"] = inside
+    parent = getattr(node, "parent", lambda: None)()
+    parent_path = parent.path() if parent is not None else None
+    if isinstance(parent_path, str) and parent_path != "/":
+        info["parent"] = parent_path
     info["connections"] = _connections(node)
     info["issues"] = _node_issues(node)
     try:

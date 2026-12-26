@@ -8,10 +8,12 @@ module reads everything below it: errors, warnings, names, and in a material
 the faults Houdini does not flag (``shader_read``). What it could not read, it
 names.
 
-Locked assets are read too, after everything the artist can edit. Their nodes
-are not listed, and an error inside one is reported only when the asset itself
-reports trouble: SideFX assets carry inner warnings that mean nothing, and
-those are counted instead.
+Locked assets are read too, after everything the artist can edit. Those
+Houdini has not loaded are opened last, through ``deep_path.Opener``, so only so
+many per call; the rest are named. Their nodes are not listed, and an error or
+warning inside one is reported only when the asset itself reports trouble:
+SideFX assets carry inner warnings that mean nothing, and those are counted
+instead.
 
 hou-free: every Houdini call goes through the node the caller hands in.
 """
@@ -22,7 +24,7 @@ import time
 from collections import deque
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from synapse.server import locked_hda, shader_read
+from synapse.server import deep_path, locked_hda, shader_read
 
 _log = logging.getLogger(__name__)
 
@@ -31,6 +33,11 @@ LOOK_SECONDS = 10.0
 #: Matches of ``find`` returned, and unread places named.
 FOUND_CAP = 40
 NAMED_CAP = 5
+#: Nodes counted inside one container, and names listed for it.
+BELOW_CAP = 20_000
+FIRST_CAP = 8
+#: Shader networks one question about a material or a library reads.
+NETWORK_CAP = 400
 
 Issues = Dict[str, Any]
 
@@ -41,23 +48,33 @@ class Look:
     ``node_issues`` is introspection's per-node read; ``report_issue`` receives
     ``(node, issues)`` for each node that has a problem. ``seen`` receives
     ``(node, is it inside a locked asset, has it yet to cook)`` for every node
-    read; ``name_cap`` is how many unread places are named."""
+    read; ``name_cap`` is how many unread places are named. ``hou`` and
+    ``open_limit`` are for opening assets Houdini has not loaded."""
 
     def __init__(self, root: Any, node_issues: Callable[[Any], Issues],
                  report_issue: Callable[[Any, Issues], None], find: Any = None,
                  clock: Callable[[], float] = time.monotonic,
-                 seen: Optional[Callable[[Any, bool, bool], None]] = None, name_cap: int = NAMED_CAP):
+                 seen: Optional[Callable[[Any, bool, bool], None]] = None, name_cap: int = NAMED_CAP,
+                 hou: Any = None, open_limit: Optional[int] = None):
         self._root = root
         self._node_issues = node_issues
         self._report = report_issue
         self._clock = clock
         self._seen = seen
         self._name_cap = name_cap
-        self.find = "" if find is None else str(find).strip().strip("*")
+        self.find = self.find_text(find)
         self._needle = self.find.casefold()
         self._disk = shader_read.Disk(clock)
         self._pending: deque = deque()   # (node, the tree record it is inside)
-        self._locked: deque = deque()    # (node, asset path, does the asset report trouble)
+        self._locked: deque = deque()    # (node, asset path, does the asset report trouble, editable)
+        self._shut: deque = deque()      # (unloaded asset, what it is inside)
+        self._hou = hou
+        self._open_limit = open_limit or (deep_path.OPEN_LIMIT_FIND if self.find_text(find)
+                                          else deep_path.OPEN_LIMIT)
+        self._opener: Optional[deep_path.Opener] = None    # made at the first opening, for its clock
+        self.unreadable: List[str] = []  # nodes Houdini would not let us read
+        self.unjudged = 0                # shader networks read but not checked
+        self.quiet_warnings = 0          # inner warnings their locked asset does not report
         self.nodes = 0                   # nodes read in all
         self.deeper = 0                  # of those, below the printed tree
         self.houdini = 0                 # nodes Houdini reports an error or warning on
@@ -73,12 +90,49 @@ class Look:
         self.found_count = 0
         self.library: Optional[Dict[str, Any]] = None
 
+    @staticmethod
+    def find_text(find: Any) -> str:
+        return "" if find is None else str(find).strip().strip("*")
+
+    @property
+    def closed(self) -> List[Tuple[str, str, str]]:
+        """``(path, asset type, why)`` for each asset whose inside was not read."""
+        out = list(self._opener.closed) if self._opener else []
+        for node, _context in self._shut:
+            entry = (node.path(), str(node.type().name()), deep_path.LIMIT)
+            if entry not in out:
+                out.append(entry)
+        return out
+
+    def _issues(self, node: Any) -> Issues:
+        try:
+            issues = self._node_issues(node)
+        except Exception as exc:  # noqa: BLE001 -- counted below, never "no errors"
+            _log.debug("deep_look: issues: %s", exc)
+            issues = {"warnings": [], "errors": [], "not_read": "errors could not be read"}
+        if issues.get("not_read"):
+            self._cannot_read(node)
+        return issues
+
+    def _cannot_read(self, node: Any) -> None:
+        path = node.path()
+        if path not in self.unreadable:
+            self.unreadable.append(path)
+
+    def _kids(self, node: Any) -> List[Any]:
+        try:
+            return list(node.children())
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("deep_look: children: %s", exc)
+            self._cannot_read(node)
+            return []
+
     # -- one node --------------------------------------------------------------
 
     def read(self, node: Any) -> bool:
         """Read ``node``; True when it has a problem."""
         self.nodes += 1
-        issues = self._node_issues(node)
+        issues = self._issues(node)
         waiting = False
         try:
             # A shader node is read when its library cooks; the library counts for it.
@@ -107,11 +161,16 @@ class Look:
 
     # -- what is inside a node -------------------------------------------------
 
-    def children(self, node: Any, depth: int = 0, troubled: bool = False) -> List[Tuple[Any, int]]:
+    def children(self, node: Any, depth: int = 0, troubled: bool = False,
+                 record: Optional[Dict[str, Any]] = None) -> List[Tuple[Any, int]]:
         """``(child, its depth)`` for each node to list under ``node``. The
         inside of a locked asset is queued, apart from the networks in it the
-        artist can edit. A look that starts at a locked asset lists it."""
-        kids = list(node.children())
+        artist can edit. A look that starts at a locked asset lists it. An
+        unloaded asset is queued to be opened by ``below``, and lists nothing."""
+        if deep_path.is_closed(node):
+            self._shut.append((node, ("own", record, troubled)))
+            return []
+        kids = self._kids(node)
         if node is not self._root and kids and locked_hda.is_locked_hda(node):
             path = node.path()
             out = []
@@ -120,15 +179,23 @@ class Look:
                 out.append((sub, depth + max(steps, 1)))
             editable = {sub.path() for sub, _ in out}
             self._locked.extend((kid, path, troubled, editable) for kid in kids)
+            if _is_material(node):
+                self.unjudged += 1
             return out
         if kids and shader_read.is_vop(kids[0]):
-            self.materials += bool(shader_read.outputs_of(kids))
-            for at, fact in shader_read.checks(kids, self._disk):
-                self.checked += 1
-                if shader_read.repairable(fact) and at.path() not in self.repairable:
-                    self.repairable.append(at.path())
-                self._report(at, {"warnings": [shader_read.CHECK + fact], "errors": []})
+            self._check_shaders(node, kids)
         return [(kid, depth + 1) for kid in kids]
+
+    def _check_shaders(self, network: Any, kids: List[Any]) -> None:
+        if shader_read.outputs_of(kids):
+            self.materials += 1
+        elif shader_read.is_vop(network):
+            self.unjudged += 1       # inside a material, with no output to judge from
+        for at, fact in shader_read.checks(kids, self._disk):
+            self.checked += 1
+            if shader_read.repairable(fact) and at.path() not in self.repairable:
+                self.repairable.append(at.path())
+            self._report(at, {"warnings": [shader_read.CHECK + fact], "errors": []})
 
     def later(self, node: Any, record: Optional[Dict[str, Any]]) -> None:
         """``node`` is below the printed tree, inside ``record``."""
@@ -137,54 +204,82 @@ class Look:
     # -- everything below the printed tree -------------------------------------
 
     def below(self, tick: Callable[[], None], room: int) -> None:
-        """Read all that is left, shallowest first and locked insides last,
-        until done, ``room`` nodes are read, or ``LOOK_SECONDS`` pass."""
+        """Read all that is left: what the artist can edit, then loaded locked
+        insides, then unloaded ones one at a time, until done, ``room`` nodes
+        are read, or ``LOOK_SECONDS`` pass."""
         deadline = self._clock() + LOOK_SECONDS
-
-        def out_of_room(queue: deque) -> bool:
+        while self._pending or self._locked or self._shut:
+            queue = self._pending or self._locked or self._shut
             if self.deeper >= room:
                 self.stopped = "node limit"
             elif self._clock() > deadline:
                 self.stopped = "time limit"
             if self.stopped:
                 self.unread = [entry[0].path() for entry in list(queue)[:self._name_cap]]
-            return bool(self.stopped)
+                return
+            if queue is self._pending:
+                self._read_own(*queue.popleft(), tick)
+            elif queue is self._locked:
+                self._read_locked(*queue.popleft(), tick)
+            else:
+                self._open(*queue.popleft())
 
-        while self._pending:
-            if out_of_room(self._pending):
-                return
-            node, record = self._pending.popleft()
-            tick()
-            self.deeper += 1
-            faults = self.houdini + self.checked
-            troubled = self.read(node)
-            for kid, _depth in self.children(node, troubled=troubled):
-                self._pending.append((kid, record))
-            if record is not None:
-                inside = record.setdefault("inside", {"nodes": 0, "problems": 0})
-                inside["nodes"] += 1
-                inside["problems"] += self.houdini + self.checked - faults
-        while self._locked:
-            if out_of_room(self._locked):
-                return
-            node, asset, troubled, editable = self._locked.popleft()
-            if node.path() in editable:
-                continue             # read already, as the artist's own network
-            tick()
-            self.deeper += 1
-            self.nodes += 1
-            if self._seen is not None:
-                self._seen(node, True, False)
-            self._match(node)
-            issues = self._node_issues(node)
-            if issues["errors"]:
-                if troubled:
-                    self.houdini += 1
-                    self._report(node, {"warnings": [], "errors": issues["errors"],
-                                        "inside_locked_asset": asset})
-                else:
-                    self.quiet_inside += 1
-            self._locked.extend((kid, asset, troubled, editable) for kid in node.children())
+    def _read_own(self, node: Any, record: Optional[Dict[str, Any]], tick: Callable[[], None]) -> None:
+        tick()
+        self.deeper += 1
+        faults = self.houdini + self.checked
+        troubled = self.read(node)
+        for kid, _depth in self.children(node, troubled=troubled, record=record):
+            self._pending.append((kid, record))
+        if record is not None:
+            inside = record.setdefault("inside", {"nodes": 0, "problems": 0})
+            inside["nodes"] += 1
+            inside["problems"] += self.houdini + self.checked - faults
+
+    def _read_locked(self, node: Any, asset: str, troubled: bool, editable: set,
+                     tick: Callable[[], None]) -> None:
+        if node.path() in editable:
+            return               # read already, as the artist's own network
+        tick()
+        self.deeper += 1
+        self.nodes += 1
+        if self._seen is not None:
+            self._seen(node, True, False)
+        self._match(node)
+        issues = self._issues(node)
+        errors, warnings = issues["errors"], issues["warnings"]
+        if troubled and (errors or warnings):
+            self.houdini += 1
+            self._report(node, {"warnings": warnings, "errors": errors, "inside_locked_asset": asset})
+        elif errors:
+            self.quiet_inside += 1
+        elif warnings:
+            self.quiet_warnings += 1
+        if deep_path.is_closed(node):
+            self._shut.append((node, ("locked", asset, troubled, editable)))
+            return
+        self._locked.extend((kid, asset, troubled, editable) for kid in self._kids(node))
+
+    def _open(self, node: Any, context: tuple) -> None:
+        """Open one unloaded asset and queue what is in it; past the limit it
+        stays closed and is named."""
+        if self._opener is None:
+            self._opener = deep_path.Opener(self._hou, limit=self._open_limit)
+        try:
+            kids = self._opener.children(node)
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("deep_look: open: %s", exc)
+            self._cannot_read(node)
+            return
+        if deep_path.is_closed(node):
+            return
+        if context[0] == "own":
+            _kind, record, troubled = context
+            self._pending.extend(
+                (kid, record) for kid, _depth in self.children(node, troubled=troubled, record=record))
+        else:
+            _kind, asset, troubled, editable = context
+            self._locked.extend((kid, asset, troubled, editable) for kid in kids)
 
     # -- what the reply says ---------------------------------------------------
 
@@ -192,24 +287,34 @@ class Look:
         """The reply's keys for this look, {} when the tree already shows all
         there was to read. ``search_note`` is written for the model to pass on;
         panel/model_reply.py never drops a key containing "note"."""
-        if not (self.deeper or self.stopped or self.find or self.checked or self.library or self.materials
-                or self.outside_filter or self._disk.unchecked or not listed_all):
+        closed = self.closed
+        missed = bool(closed or self.unreadable or self.stopped or not listed_all)
+        if not (self.deeper or missed or self.find or self.checked or self.library or self.materials
+                or self.outside_filter or self._disk.unchecked):
             return {}
+        # What was not read goes first, so a cut reply cannot lose it.
+        lines = []
+        if closed:
+            lines.append("Not read: %s. Read one with it as root." % deep_path.closed_line(closed))
+        if self.unreadable:
+            lines.append("Not read: errors on %s." % unreadable_line(self.unreadable))
         if self.stopped or not listed_all:
-            lines = ["Stopped early at the %s after %d nodes." % (
-                self.stopped or "node limit", self.nodes)]
+            lines.append("Stopped early at the %s after %d nodes." % (
+                self.stopped or "node limit", self.nodes))
             if self.unread:
                 lines.append("Not read: %s and what follows; read again with one of these as "
                              "root." % ", ".join(self.unread))
+        elif missed:
+            lines.append("Read %d nodes." % self.nodes)
         else:
-            lines = ["Read all %d nodes, every level." % self.nodes]
+            lines.append("Read all %d nodes, every level." % self.nodes)
         lines.append("Houdini reports a problem on %s." % (
             "%d of them" % self.houdini if self.houdini else "none of them"))
         if self.checked:
             lines.append("SYNAPSE's own shader checks found %d." % self.checked)
         if not self.houdini and not self.checked:
             lines.append("That does not show the values or the look are right.")
-            if self.materials and not self.stopped and listed_all and not self._disk.unchecked:
+            if self.materials and not (missed or self.unjudged or self._disk.unchecked):
                 lines.append(shader_read.SOUND)
         if self.uncooked:
             lines.append("%d have not cooked, so a problem there may not show yet." % self.uncooked)
@@ -218,6 +323,9 @@ class Look:
         if self.quiet_inside:
             lines.append("%d nodes inside locked assets have errors the assets do not report."
                          % self.quiet_inside)
+        if self.quiet_warnings:
+            lines.append("%d nodes inside locked assets have warnings the assets do not report."
+                         % self.quiet_warnings)
         if self.outside_filter:
             lines.append("context_filter hid %d problems; read again without it."
                          % self.outside_filter)
@@ -233,10 +341,86 @@ class Look:
             out["library"] = self.library
         if self.find:
             out["found"] = self.found
-            out["found_note"] = "%d nodes match %r by name or type%s." % (
-                self.found_count, self.find,
+            out["found_note"] = "%d nodes match %r by name or type%s%s." % (
+                self.found_count, self.find, " in what was read" if missed else "",
                 ", first %d listed" % FOUND_CAP if self.found_count > FOUND_CAP else "")
         return out
+
+
+def unreadable_line(paths: List[str], named: int = 3) -> str:
+    left = len(paths) - named
+    return "%d node%s could not be read (%s%s)" % (
+        len(paths), "" if len(paths) == 1 else "s", ", ".join(paths[:named]),
+        " and %d more" % left if left > 0 else "")
+
+
+def _is_material(node: Any) -> bool:
+    try:
+        return shader_read.is_vop(node) and node.isMaterialFlagSet() is True
+    except Exception as exc:  # noqa: BLE001 -- not a node that can be one
+        _log.debug("deep_look: material flag: %s", exc)
+        return False
+
+
+def shader_networks(node: Any, opener: deep_path.Opener) -> Tuple[List[Tuple[Any, List[Any]]], List[str]]:
+    """``([(network, its nodes)], not read)`` for ``node`` and every shader
+    network inside it. A locked asset nested in a material is one shader node,
+    as Houdini shows it, unless it is a material itself."""
+    found: List[Tuple[Any, List[Any]]] = []
+    unread: List[str] = []
+    todo: deque = deque([node])
+    while todo and len(found) < NETWORK_CAP:
+        here = todo.popleft()
+        try:
+            kids = opener.children(here)
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("deep_look: shader network: %s", exc)
+            kids = None
+        if kids is None or deep_path.is_closed(here):
+            unread.append(here.path())
+            continue
+        shaders = [kid for kid in kids if shader_read.is_vop(kid)]
+        if shaders:
+            found.append((here, kids))
+        todo.extend(kid for kid in shaders if not shader_read.is_vop(here) or _is_material(kid)
+                    or not locked_hda.is_locked_hda(kid))
+    unread.extend(here.path() for here in todo)
+    return found, unread
+
+
+def container_facts(node: Any) -> Optional[Dict[str, Any]]:
+    """What is inside ``node``, for the reply about one node; None for a node
+    with nothing inside. Opens nothing: an unloaded asset is counted as closed."""
+    if deep_path.is_closed(node):
+        why = deep_path.closed_line([(node.path(), str(node.type().name()), deep_path.REFUSED)])
+        return {"closed": 1, "note": "Not read: %s." % why}
+    try:
+        kids = list(node.children())
+        if not kids:
+            return None
+        first = ["%s (%s)" % (kid.name(), kid.type().name()) for kid in kids[:FIRST_CAP]]
+    except AttributeError:
+        return None                  # not a node that holds nodes
+    except Exception as exc:  # noqa: BLE001
+        _log.debug("deep_look: inside: %s", exc)
+        return {"note": "Not read: what is inside %s could not be read." % node.path()}
+    below, closed, unread = 0, 0, 0
+    todo: deque = deque(kids)
+    while todo and below < BELOW_CAP:
+        here = todo.popleft()
+        below += 1
+        if deep_path.is_closed(here):
+            closed += 1
+            continue
+        try:
+            todo.extend(here.children())
+        except Exception as exc:  # noqa: BLE001
+            _log.debug("deep_look: inside: %s", exc)
+            unread += 1
+    out: Dict[str, Any] = {"nodes": len(kids), "below": below, "closed": closed, "first": first}
+    if closed or unread or todo:
+        out["note"] = "'below' counts only what is loaded and could be read."
+    return out
 
 
 def rank_issues(issues: Iterable[Issues]) -> List[Issues]:

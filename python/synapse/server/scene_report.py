@@ -16,7 +16,7 @@ import html
 from collections import Counter
 from typing import Any, Callable, Dict, List, Tuple
 
-from synapse.server import deep_look, shader_read
+from synapse.server import deep_look, deep_path, shader_read
 
 NODE_CAP = 100_000
 PROBLEM_CAP = 2_000
@@ -28,7 +28,7 @@ SAFE_WORDS = "No problems found. That does not show the values or the look are r
 
 
 def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[str, Any],
-           tick: Callable[[], None] = lambda: None) -> Dict[str, Any]:
+           tick: Callable[[], None] = lambda: None, hou: Any = None) -> Dict[str, Any]:
     """Read everything under ``root``. ``scene`` is the heading: file, build,
     frame range, whether there are unsaved changes."""
     problems: List[Dict[str, Any]] = []
@@ -64,7 +64,7 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
             return
         problems.append({"path": node.path(), **issues})
 
-    look = deep_look.Look(root, node_issues, problem, seen=seen, name_cap=UNREAD_CAP)
+    look = deep_look.Look(root, node_issues, problem, seen=seen, name_cap=UNREAD_CAP, hou=hou)
     look.later(root, None)
     look.below(tick, NODE_CAP)
     houdini, checks = _split(deep_look.rank_issues(problems))
@@ -85,6 +85,10 @@ def gather(root: Any, node_issues: Callable[[Any], Dict[str, Any]], scene: Dict[
             "uncooked": look.uncooked, "uncooked_paths": waiting,
             "textures": disk.unchecked, "texture_paths": disk.unchecked_paths[:UNREAD_CAP],
             "quiet_inside_assets": look.quiet_inside,
+            "quiet_warnings": look.quiet_warnings,
+            "closed": look.closed,
+            "closed_line": deep_path.closed_line(look.closed),
+            "unreadable": look.unreadable[:UNREAD_CAP],
         },
     }
 
@@ -112,6 +116,10 @@ def limits(report: Dict[str, Any]) -> List[str]:
     """What the reading did not cover, one sentence each. Never empty."""
     unread = report["unread"]
     out = []
+    if unread["closed"]:
+        out.append("Not read: %s." % unread["closed_line"])
+    if unread["unreadable"]:
+        out.append("Not read: errors on %s." % deep_look.unreadable_line(unread["unreadable"]))
     if unread["stopped"]:
         out.append("Reading stopped at the %s after %s. %s and what follows was not read."
                    % (unread["stopped"], _n(report["nodes_read"], "node"),
@@ -125,6 +133,9 @@ def limits(report: Dict[str, Any]) -> List[str]:
     if unread["quiet_inside_assets"]:
         out.append("%s inside locked assets that the assets themselves do not report."
                    % _n(unread["quiet_inside_assets"], "node has an error", "nodes have errors"))
+    if unread["quiet_warnings"]:
+        out.append("%s inside locked assets that the assets themselves do not report."
+                   % _n(unread["quiet_warnings"], "node has a warning", "nodes have warnings"))
     if report["problems_dropped"]:
         out.append("%s left off this list." % _n(report["problems_dropped"], "more problem was",
                                                  "more problems were"))
@@ -137,7 +148,7 @@ def headline(report: Dict[str, Any]) -> str:
     warnings = len({r["path"] for r in report["houdini"] if r["level"] == "warning"})
     checks = len(report["checks"])
     if not (errors or warnings or checks):
-        return SAFE_WORDS
+        return _nothing_found(report["unread"])
     parts = []
     if errors:
         parts.append("Houdini reports errors on %s" % _n(errors, "node"))
@@ -149,9 +160,31 @@ def headline(report: Dict[str, Any]) -> str:
     return "; ".join(parts) + "."
 
 
+def _nothing_found(unread: Dict[str, Any]) -> str:
+    """The headline with no problem to report. It only says so without a
+    reservation when everything was read."""
+    missed = []
+    if unread["closed"]:
+        missed.append(unread["closed_line"])
+    if unread["unreadable"]:
+        missed.append("errors on %s" % deep_look.unreadable_line(unread["unreadable"]))
+    if unread["stopped"]:
+        missed.append("%s and what follows" % (unread["from"][0] if unread["from"] else "the rest"))
+    quiet = unread["quiet_inside_assets"]
+    if not (missed or quiet):
+        return SAFE_WORDS
+    words = "No problems found in what was read."
+    if missed:
+        words += " Not read: %s." % "; ".join(missed)
+    if quiet:
+        words += " %s inside locked assets." % _n(quiet, "node has an error", "nodes have errors")
+    return words
+
+
 def scope(report: Dict[str, Any]) -> str:
     return "Read %s, %s." % (_n(report["nodes_read"], "node"),
-                             "but not all of the scene" if report["unread"]["stopped"]
+                             "but not all of the scene" if any(
+                                 report["unread"][key] for key in ("stopped", "closed", "unreadable"))
                              else "every level")
 
 
@@ -214,7 +247,10 @@ def as_html(report: Dict[str, Any]) -> str:
     out.append("<h2>What was not covered</h2><ul>%s</ul>" % "".join(
         "<li>%s</li>" % esc(line) for line in limits(report)))
     unread = report["unread"]
+    closed = [entry[0] for entry in unread["closed"]]
     for title, total, paths in (
+            ("Assets not opened", len(closed), closed[:UNREAD_CAP]),
+            ("Errors not readable", len(unread["unreadable"]), unread["unreadable"]),
             ("Not read, starting with", len(unread["from"]), unread["from"]),
             ("Not cooked", unread["uncooked"], unread["uncooked_paths"]),
             ("Texture files not looked for", unread["textures"], unread["texture_paths"])):
