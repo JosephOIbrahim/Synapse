@@ -57,6 +57,6 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W13-last-modified] LopNode.lastModifiedPrims() lists the primitives of that node's last cook, without cooking | why opinion, pattern | light LOP and an edit with a pattern that matches nothing
 - [W14-light-off] a light that is invisible, inactive or whose collection:lightLink holds nothing gives no light in Karma | why light | three small renders against one with the light on
 - [W15-material-fallback] only bound materials, on what is visible for render, show in the picture | why material | unbound material on the stage, change it, compare two small renders
-- [W16-poly-order] Geometry.countPrimType(hou.primType.Polygon) answers without cooking; compare falls back to "can't tell" for other kinds | why no_effect | box, volume, packed
+- [W16-poly-order] Geometry.countPrimType("Poly") gives the number of polygons, and answers without cooking; compare falls back to "can't tell" for other kinds | why no_effect | box, volume, packed
 - [W17-definition] matchesCurrentDefinition() is False only for an unlocked asset that was changed | why notes | unlock an asset, ask, edit inside, ask again
 - [W18-shipped-defaults] an expression that is a parameter's default in a shipped node reads only through that node's other settings (such as resolvercontext on USD Render) | why, upstream proof | list the catalog defaults with node() or op
