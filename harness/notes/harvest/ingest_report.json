@@ -885,6 +885,15 @@
    "_unsure": false
   },
   {
+   "token": "pause_top_cook` and `cancel_top_cook` exist; use them",
+   "synapse": "tops_cancel_cook exists; use it",
+   "doc": "cancel a PDG cook",
+   "guide_name": "tops",
+   "section_title": "Order of work",
+   "sentence": "`pause_top_cook` and `cancel_top_cook` exist; use them rather than letting a wrong graph finish.",
+   "_unsure": false
+  },
+  {
    "token": "get_top_scheduler_info",
    "synapse": "tops_pipeline_status",
    "doc": "read the TOP pipeline/scheduler status",
@@ -926,7 +935,7 @@
    "doc": "read PDG work items",
    "guide_name": "tops",
    "section_title": "Order of work",
-   "sentence": "`cook_top_node`, monitoring with `get_work_item_info`. `pause_top_cook` and `cancel_top_cook` exist; use them rather than letting a wrong graph finish.",
+   "sentence": "`cook_top_node`, monitoring with `get_work_item_info`. tops_cancel_cook exists; use it rather than letting a wrong graph finish.",
    "_unsure": false
   },
   {
@@ -939,30 +948,12 @@
    "_unsure": false
   },
   {
-   "token": "cancel_top_cook",
-   "synapse": "tops_cancel_cook",
-   "doc": "cancel an in-flight PDG cook",
-   "guide_name": "tops",
-   "section_title": "Order of work",
-   "sentence": "`pause_top_cook` and `cancel_top_cook` exist; use them rather than letting a wrong graph finish.",
-   "_unsure": false
-  },
-  {
    "token": "get_scene_info",
    "synapse": "houdini_scene_info",
    "doc": "summarise the /obj scene",
    "guide_name": "tops",
    "section_title": "Core TOP vocabulary",
    "sentence": "Check `get_scene_info` before relying on an annotated name.",
-   "_unsure": false
-  },
-  {
-   "token": "pause_top_cook",
-   "synapse": "tops_pause_cook",
-   "doc": "pause a PDG cook",
-   "guide_name": "tops",
-   "section_title": "Order of work",
-   "sentence": "`pause_top_cook` and tops_cancel_cook exist; use them rather than letting a wrong graph finish.",
    "_unsure": false
   },
   {
@@ -1276,7 +1267,7 @@
   "corpus": 26,
   "quarantine": 5,
   "chunks": 115,
-  "tool_rewrites": 113,
+  "tool_rewrites": 112,
   "tool_drops": 25
  }
 }

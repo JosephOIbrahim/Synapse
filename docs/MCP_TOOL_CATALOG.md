@@ -429,8 +429,8 @@ Pipeline orchestration for batch processing, wedging, and distributed rendering.
 | 14 | `tops_diagnose` | RO IDEM | Diagnose failures: inspect failed items, scheduler config, upstream deps, and suggestions. |
 | 15 | `tops_pipeline_status` | RO IDEM | Full health check for a TOP network: per-node status, aggregate stats, issues. |
 | 16 | `tops_monitor_stream` | -- | Start, stop, or check status of event-driven TOPS cook monitoring. Push-based alternative to polling. |
-| 17 | `tops_render_sequence` | MUT | Render a frame sequence via TOPS/PDG. Single-call interface for "render frames 1-48". Idempotent -- reuses existing network. |
-| 18 | `tops_multi_shot` | MUT | Create a TOPS network for multi-shot rendering with per-shot work items and partitioned results. |
+| 17 | `tops_render_sequence` | -- | Not offered in this version: it made a network without starting its cook. Use the panel's Render window. |
+| 18 | `tops_multi_shot` | -- | Not offered in this version: it made a network without starting its cook. |
 
 <details>
 <summary>Parameter details</summary>
@@ -541,33 +541,6 @@ Pipeline orchestration for batch processing, wedging, and distributed rendering.
 | `node` | string | **yes** | TOP node or network path to monitor |
 | `action` | string | no | `start`, `stop`, or `status` (default: start) |
 | `monitor_id` | string | no | Monitor ID (required for stop/status) |
-
-### tops_render_sequence
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `start_frame` | integer | **yes** | First frame to render |
-| `end_frame` | integer | **yes** | Last frame to render (inclusive) |
-| `step` | integer | no | Frame step (default: 1) |
-| `camera` | string | no | Camera USD prim path |
-| `output_dir` | string | no | Output directory |
-| `output_prefix` | string | no | Filename prefix (default: render) |
-| `rop_node` | string | no | ROP node path (auto-discovers if omitted) |
-| `topnet_path` | string | no | Existing TOP network to reuse |
-| `pixel_samples` | integer | no | Override pixel samples |
-| `resolution` | array[integer] | no | Override [width, height] |
-| `blocking` | boolean | no | Wait for cook (default: false) |
-
-### tops_multi_shot
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `shots` | array[object] | **yes** | Shot definitions: {name, frame_start, frame_end, camera, overrides} |
-| `topnet_path` | string | no | Existing TOP network to reuse |
-| `renderer` | string | no | Renderer (default: karma_xpu) |
-| `output_dir` | string | no | Base output directory |
-| `camera_pattern` | string | no | Camera path template |
-| `rop_node` | string | no | ROP node path |
-| `blocking` | boolean | no | Wait for cook (default: false) |
-| `encode_movie` | boolean | no | Add ffmpeg encode per shot (default: false) |
 
 </details>
 

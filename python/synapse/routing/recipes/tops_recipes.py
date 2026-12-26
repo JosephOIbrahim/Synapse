@@ -124,35 +124,3 @@ def register_tops_recipes(registry):
             ),
         ],
     ))
-
-    registry.register(Recipe(
-        name="tops_monitored_render",
-        description="Render a frame sequence via TOPS with live monitoring",
-        triggers=[
-            r"^render\s+(?:frames?\s+)?(?P<frame_start>\d+)\s*[-\u2013to]+\s*(?P<frame_end>\d+)\s+with\s+monitor(?:ing)?$",
-            r"^(?:tops?\s+)?render\s+(?:and\s+)?monitor\s+(?:frames?\s+)?(?P<frame_start>\d+)\s*[-\u2013to]+\s*(?P<frame_end>\d+)$",
-            r"^monitored?\s+render\s+(?P<frame_start>\d+)\s*[-\u2013to]+\s*(?P<frame_end>\d+)$",
-        ],
-        parameters=["frame_start", "frame_end"],
-        gate_level=GateLevel.REVIEW,
-        category="tops",
-        steps=[
-            RecipeStep(
-                action="tops_render_sequence",
-                payload_template={
-                    "frame_range": ["{frame_start}", "{frame_end}"],
-                    "blocking": False,
-                },
-                gate_level=GateLevel.REVIEW,
-                output_var="render",
-            ),
-            RecipeStep(
-                action="tops_monitor_stream",
-                payload_template={
-                    "node": "$render.topnet",
-                },
-                gate_level=GateLevel.INFORM,
-            ),
-        ],
-    ))
-

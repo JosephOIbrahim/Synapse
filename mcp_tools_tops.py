@@ -12,8 +12,6 @@ GROUP_KNOWLEDGE = (
     "then cook (tops_cook_node). Use tops_pipeline_status for health checks, "
     "tops_diagnose for failure analysis. "
     "SELF-HEALING: tops_cook_and_validate auto-retries on failure with dirty+recook. "
-    "RENDERING: tops_render_sequence creates a full frame sequence pipeline. "
-    "tops_multi_shot handles multi-camera/multi-shot renders. "
     "MONITORING: tops_monitor_stream provides push-based event callbacks."
 )
 
@@ -27,8 +25,6 @@ TOOL_NAMES = [
     "tops_generate_items",
     "tops_configure_scheduler",
     "tops_cancel_cook",
-    "tops_pause_cook",
-    "tops_resume_cook",
     "tops_dirty_node",
     "tops_setup_wedge",
     "tops_batch_cook",
@@ -37,8 +33,6 @@ TOOL_NAMES = [
     "tops_diagnose",
     "tops_pipeline_status",
     "tops_monitor_stream",
-    "tops_render_sequence",
-    "tops_multi_shot",
 ]
 
 # Dispatch entries for this group
@@ -51,8 +45,6 @@ DISPATCH_KEYS = {
     "tops_generate_items":        ("tops_generate_items",      "identity"),
     "tops_configure_scheduler":   ("tops_configure_scheduler", "identity"),
     "tops_cancel_cook":           ("tops_cancel_cook",         "identity"),
-    "tops_pause_cook":            ("tops_pause_cook",          "identity"),
-    "tops_resume_cook":           ("tops_resume_cook",         "identity"),
     "tops_dirty_node":            ("tops_dirty_node",          "identity"),
     "tops_setup_wedge":           ("tops_setup_wedge",         "identity"),
     "tops_batch_cook":            ("tops_batch_cook",          "identity"),
@@ -61,6 +53,4 @@ DISPATCH_KEYS = {
     "tops_diagnose":              ("tops_diagnose",            "identity"),
     "tops_pipeline_status":       ("tops_pipeline_status",     "identity"),
     "tops_monitor_stream":        ("tops_monitor_stream",      "identity"),
-    "tops_render_sequence":       ("tops_render_sequence",     "identity"),
-    "tops_multi_shot":            ("tops_multi_shot",          "identity"),
 }

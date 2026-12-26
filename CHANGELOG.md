@@ -2,6 +2,40 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.111.0 - No dead ends
+
+Evidence and limits: [docs/releases/v5.111.0.md](docs/releases/v5.111.0.md).
+
+- **Commands.** 22 rows with no tested setup or no working tool behind them are hidden. "Build HDA…" shows only in
+  unrestricted mode. A row that names a tool reaches a small model with that tool.
+- **New conversation.** In More. The one before is kept for "Restore last session". Its messages aren't sent on.
+- **Renders by typing.** "Start rendering?" is asked only in the chat and scene that asked, and names the scene file.
+  "Render this" always prepares afresh. "Start the render" says when its copy was made. A yes starts only that render.
+- **Panel.** Shift+Tab leaves the prompt, the active footer button has an outline, and Send, Connect models and a footer row
+  stay whole in a narrow panel.
+- **TOP networks.** Found in /stage, /obj, /out and inside a geometry too. `tops_pause_cook`, `tops_resume_cook`,
+  `tops_render_sequence` and `tops_multi_shot` are withheld (142 tools become 138): measured in 22.0.508, they did not do their job.
+- **Render window.** Takes Windows folders, says why a render isn't prepared, and wraps long folders.
+  It follows File > Open, where it kept the scene before (also in 5.110.0 and earlier), and names the scene beside the
+  button. A job folder over 224 characters is refused on Windows, where a render could break or hang.
+- **Documents.** Status, security, egress, deployment and tools pages match the code. `scripts/generate_tools_doc.py`
+  writes the tools page. A cache record no longer holds facts about the computer.
+
+## v5.110.0 - It checks the node, the network and the cache
+
+Evidence and limits: [docs/releases/v5.110.0.md](docs/releases/v5.110.0.md).
+
+- **The node you named.** In a plain request about one node, an edit to another node of the same type isn't sent, and
+  the model gets the right path. If it tries again, the request ends and says so. The model is told that a named node
+  exists. A plain order that changed nothing on its node gets a "Check:" line.
+- **The network.** "How is the network coming along?" reads the Solaris network: nodes not wired into the one on
+  display, the first error or warning above it, and object, light and camera counts that differ from the last look.
+- **Simulation caches.** "Is the cache up to date?" compares each File Cache node with what feeds it now and names what
+  changed. A record of each cache SYNAPSE writes is kept on the node and saved with the scene. A confirmed stop acts at once.
+- **Sight.** One footer button, off at first. The closing viewport picture is also checked for all black, very dark and
+  largely pure white.
+- **Panel.** The footer is in a new order, and Tab moves through its buttons.
+
 ## v5.109.0 - It tells you what it left out
 
 Evidence and limits: [docs/releases/v5.109.0.md](docs/releases/v5.109.0.md).

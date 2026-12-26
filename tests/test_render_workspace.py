@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from test_panel_faces import _HAVE_QT
+
 from synapse.panel.render_presenter import (
     FarmResponseError, RenderWorkspaceModel, decode_response, expected_frames,
     frame_text, inspection_frame_text, job_presentation, perform_farm_call,
@@ -392,3 +394,66 @@ def test_form_and_job_payloads_are_copied_not_shared():
     view.receive_job(job)
     job["plan"]["frames"].clear()
     assert expected_frames(view.job) == [1001, 1003, 1005]
+
+
+def test_a_refused_prepare_leaves_no_render_and_a_lost_answer_does():
+    view = model()
+    view.begin_prepare()
+    view.prepare_refused("Save the scene first.")
+    shown = job_presentation(view.job, observation_note=view.observation_note)
+    assert view.job is None and view.jobs == {} and view.form["output_root"] == "C:/renders"
+    assert shown["note"] == "The render was not prepared. Save the scene first." and not shown["poll"]
+    assert view.begin_prepare()["request_id"] == "second-request"
+
+
+def test_only_an_answered_no_is_read_as_a_refusal():
+    from synapse.panel.render_presenter import FarmNotReached, failure_text, read_failure
+
+    def ended(outcome, words):
+        exc = RuntimeError(words)
+        exc.outcome = {"outcome": outcome}
+        return read_failure(failure_text(exc))
+    assert ended("failed", "failed: Backslash in output_root. Use forward slashes in paths. No command was sent."
+                 " Next: Read the error; it names what failed.") == (
+        "Backslash in the destination folder. Use forward slashes in paths. No command was sent.", True)
+    assert ended("unknown_outcome", "unknown_outcome: It took too long. Next: Look at the scene.") == (
+        "It took too long. Look at the scene.", False)
+    assert read_failure(failure_text(RuntimeError("Something else."))) == ("Something else.", False)
+    with pytest.raises(FarmNotReached) as nobody:
+        perform_farm_call("synapse_farm_prepare", {}, lambda *_: None)
+    assert read_failure(failure_text(nobody.value))[1]
+
+
+@pytest.mark.skipif(not _HAVE_QT, reason="PySide unavailable")
+def test_a_lost_answer_is_not_read_as_a_refusal():
+    from synapse.panel.render_presenter import failure_text, read_failure
+    from synapse.panel.tool_executor import MCPOutcomeUnknown
+    assert read_failure(failure_text(MCPOutcomeUnknown("The reply was lost."))) == ("No answer came back.", False)
+
+
+def test_paths_are_turned_once_more_when_a_prepare_is_sent():
+    view = model()
+    view.form.update(source_hip="E:\\shot\\a.hip", output_root="E:\\shot\\renders")
+    sent = view.begin_prepare()
+    assert (sent["source_hip"], sent["output_root"]) == ("E:/shot/a.hip", "E:/shot/renders")
+
+
+@pytest.mark.parametrize("path,plain", [
+    ("E:\\shows\\my shot\\renders", "E:/shows/my shot/renders"), ("E:/shows/shot\\renders", "E:/shows/shot/renders"),
+    ("\\\\server\\share\\shot", "//server/share/shot"), ("//server/share/shot", "//server/share/shot"),
+    ("/shows/odd\\name", "/shows/odd\\name"), ("", ""), (None, ""),
+])
+def test_only_windows_paths_get_forward_slashes(path, plain):
+    from synapse.panel.render_presenter import forward_slashes
+    assert forward_slashes(path) == plain
+
+
+def test_a_plan_from_before_comes_back_as_a_form_the_guard_accepts():
+    from synapse.panel.render_presenter import form_from_plan
+    from synapse.server.expansion_guard import check_command
+    plan = dict(record()["plan"], source_hip="\\\\server\\share\\shot.hiplc", output_root="E:\\my shot\\renders")
+    with pytest.raises(ValueError, match="Backslash"):
+        check_command("farm_prepare", plan, frozenset())
+    form = form_from_plan(plan)
+    check_command("farm_prepare", form, frozenset())
+    assert (form["source_hip"], form["output_root"]) == ("//server/share/shot.hiplc", "E:/my shot/renders")

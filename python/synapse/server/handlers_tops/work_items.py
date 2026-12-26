@@ -16,8 +16,9 @@ except ImportError:
 
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
+from ...core.top_networks import is_top_network
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
-from ._common import _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS
+from ._common import _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS, _pdg_node
 
 
 class TopsWorkItemsMixin:
@@ -52,7 +53,7 @@ class TopsWorkItemsMixin:
                     "double-check the path exists"
                 )
 
-            pdg_node = node.getPDGNode()
+            pdg_node = _pdg_node(node)
             if pdg_node is None:
                 raise ValueError(
                     f"The node at {node_path} isn't a TOP node or hasn't been "
@@ -138,7 +139,7 @@ class TopsWorkItemsMixin:
 
             # Verify it's a TOP network
             cat = node.type().category().name()
-            if cat not in ("TopNet", "Top"):
+            if cat != "Top" and not is_top_network(node):
                 raise ValueError(
                     f"The node at {topnet_path} is a {cat} node, not a TOP network -- "
                     "point to a topnet node (e.g. '/obj/topnet1')"
@@ -159,7 +160,8 @@ class TopsWorkItemsMixin:
                 pdg_node = child.getPDGNode()
                 if pdg_node is not None:
                     by_state = {}
-                    for wi in pdg_node.workItems:
+                    # a scheduler answers too, and has no work items
+                    for wi in getattr(pdg_node, "workItems", ()):
                         state_name = wi.state.name if hasattr(wi.state, 'name') else str(wi.state)
                         by_state[state_name] = by_state.get(state_name, 0) + 1
                     node_info["work_items"] = dict(sorted(by_state.items()))
@@ -219,7 +221,7 @@ class TopsWorkItemsMixin:
                     return {"name": n.name(), "path": n.path(), "by_state": {}, "total_items": 0, "cook_time": 0.0}
                 by_state = {}
                 cook_times = []
-                for wi in pdg_node.workItems:
+                for wi in getattr(pdg_node, "workItems", ()):
                     state_name = wi.state.name if hasattr(wi.state, 'name') else str(wi.state)
                     by_state[state_name] = by_state.get(state_name, 0) + 1
                     cook_times.append(getattr(wi, 'cookTime', 0.0))
@@ -231,7 +233,7 @@ class TopsWorkItemsMixin:
                     "cook_time": kahan_sum(cook_times),
                 }
 
-            if cat == "TopNet":
+            if is_top_network(node):
                 # Aggregate over children
                 node_stats = []
                 agg_by_state = {}
@@ -299,7 +301,7 @@ class TopsWorkItemsMixin:
                     "double-check the path exists"
                 )
 
-            pdg_node = node.getPDGNode()
+            pdg_node = _pdg_node(node)
             if pdg_node is None:
                 raise ValueError(
                     f"The node at {node_path} isn't a TOP node or hasn't been "

@@ -27,7 +27,7 @@ import os
 import re
 from copy import deepcopy
 
-from synapse.mcp._tool_registry import TOOL_DEFS
+from synapse.mcp._tool_registry import PENDING_TOOL_REASONS, TOOL_DEFS
 from synapse.panel.bridge_adapter import _TOOL_TO_OPERATION
 from synapse.recipes.contracts import RUN_RECIPE_TOOL_NAME
 from synapse.recipes.authority import RUN_RECIPE_INPUT_SCHEMA
@@ -506,7 +506,6 @@ _WORKER_ARTIST_GATED_TOOLS = frozenset({"synapse_sim_cache"})
 PANEL_BLOCKED_TOOLS = {
     "tops_cook_node": _COOK,              # cooks a TOP node
     "tops_generate_items": _COOK,         # runs a TOP node's generate step
-    "tops_resume_cook": _COOK,            # restarts a paused cook
     "tops_batch_cook": _COOK,             # cooks TOP nodes in sequence
     "tops_cook_and_validate": _COOK,      # cooks, dirties and re-cooks
     "cops_batch_cook": _COP_COOK,         # COP cooks
@@ -531,8 +530,6 @@ PANEL_BLOCKED_TOOLS = {
     "synapse_render_progressively": _RENDER,  # renders passes
     "synapse_autonomous_render": _RENDER,  # renders through TOPs
     "houdini_shot_render_ready": _RENDER,  # ends in safe_render
-    "tops_render_sequence": _RENDER,      # renders frames through TOPs
-    "tops_multi_shot": _RENDER,           # builds and renders shots in TOPs
     "synapse_farm_prepare": _FARM,        # writes a saved-scene package
     "synapse_farm_submit": _FARM,         # renders on the farm
     "synapse_write_report": _FILES,       # writes a file to the reports dir
@@ -1019,6 +1016,10 @@ def is_tool_allowed_for_worker(tool_name: str, *, profile: str | None = None,
     if allowlist is not None and tool_name not in allowlist:
         return False, "outside the configured worker tool allowlist"
 
+    # Not offered in this version, in any mode: nothing behind the name works yet.
+    if tool_name in PENDING_TOOL_REASONS:
+        return False, PENDING_TOOL_REASONS[tool_name]
+
     # Cooks, wedges, HDA installs, renders and file writes: the artist's to
     # run, in every mode but unrestricted (PANEL_BLOCKED_TOOLS).
     if tool_name in PANEL_BLOCKED_TOOLS and mode != _MODE_UNRESTRICTED:
@@ -1122,7 +1123,8 @@ def denial_tool_result(tool_use_id: str, tool_name: str, reason: str) -> dict:
             f"Tool '{tool_name}' is not permitted for the panel worker: "
             f"{reason.rstrip('.')}. "
             + ("There is no tool by that name: use one from your tool list."
-               if reason.startswith("unknown tool") else "Choose a different, lower-privilege approach.")
+               if reason.startswith("unknown tool") else "Tell the artist that; no other tool does it."
+               if tool_name in PENDING_TOOL_REASONS else "Choose a different, lower-privilege approach.")
         ),
         "is_error": True,
     }

@@ -20,6 +20,7 @@ import logging
 
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
+from ...core.top_networks import is_top_network
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
 from ..node_placement import place_node
 
@@ -105,6 +106,11 @@ def _run_in_main_thread_pdg(func, timeout=None):
 # TOPS Warm Standby — auto-create local scheduler on first TOPS tool use
 # =========================================================================
 
+def _pdg_node(node):
+    """The node's pdg.Node, or None. A network inside a geometry has no such call."""
+    return getattr(node, "getPDGNode", lambda: None)()
+
+
 _tops_warm_standby_lock = threading.Lock()
 _tops_warm_standby_done: Dict[str, bool] = {}
 
@@ -138,11 +144,10 @@ def _ensure_tops_warm_standby(topnet_path: str) -> Optional[Dict]:
         if node is None:
             return None
 
-        cat = node.type().category().name()
-        if cat != "TopNet":
+        if not is_top_network(node):
             # Not a topnet — try parent
             parent = node.parent()
-            if parent is not None and parent.type().category().name() == "TopNet":
+            if parent is not None and is_top_network(parent):
                 topnet_path = parent.path()
                 node = parent
             else:

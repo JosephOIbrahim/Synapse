@@ -1,6 +1,6 @@
 """Tests for multi-shot render pipeline.
 
-Tests the multi_shot_render recipe and tops_multi_shot handler.
+Tests the tops_multi_shot handler, which is withheld since 5.111 (tests/test_withheld_tools.py).
 Mock-based -- no Houdini or PDG required.
 """
 
@@ -90,62 +90,6 @@ if not hasattr(_handlers_hou, "node"):
 
 RecipeRegistry = recipes_mod.RecipeRegistry
 SynapseHandler = handlers_mod.SynapseHandler
-
-
-# ---------------------------------------------------------------------------
-# Recipe tests
-# ---------------------------------------------------------------------------
-
-class TestMultiShotRecipe:
-    """Tests for the multi_shot_render recipe."""
-
-    def setup_method(self):
-        self.registry = RecipeRegistry()
-
-    def test_multi_shot_recipe_exists(self):
-        """The multi_shot_render recipe should be registered."""
-        names = [r.name for r in self.registry.recipes]
-        assert "multi_shot_render" in names
-
-    def test_multi_shot_recipe_triggers(self):
-        """Recipe should match multi-shot render trigger phrases."""
-        test_phrases = [
-            "render shots sq010_sh010,sq010_sh020",
-            "multi-shot render sq010_sh010,sq010_sh020",
-            "render all shots sq010_sh010,sq010_sh020",
-            "batch render shots sq010_sh010,sq010_sh020,sq010_sh030",
-        ]
-        for phrase in test_phrases:
-            match = self.registry.match(phrase)
-            assert match is not None, f"No match for: {phrase}"
-            recipe, params = match
-            assert recipe.name == "multi_shot_render"
-
-    def test_multi_shot_recipe_parameters(self):
-        """Recipe should extract shots and optional frame range."""
-        match = self.registry.match(
-            "render shots sq010_sh010,sq010_sh020 frames 1001-1048"
-        )
-        assert match is not None
-        recipe, params = match
-        assert "shots" in params
-        assert "sq010_sh010" in params["shots"]
-
-    def test_multi_shot_recipe_steps(self):
-        """Recipe should have 2 steps: parse shots + tops_multi_shot."""
-        match = self.registry.match("render shots sq010_sh010,sq010_sh020")
-        assert match is not None
-        recipe, params = match
-        assert len(recipe.steps) == 2
-        assert recipe.steps[0].action == "execute_python"
-        assert recipe.steps[1].action == "tops_multi_shot"
-
-    def test_multi_shot_recipe_category(self):
-        """Recipe should be in the pipeline category."""
-        match = self.registry.match("render shots sq010_sh010")
-        assert match is not None
-        recipe, _ = match
-        assert recipe.category == "pipeline"
 
 
 # ---------------------------------------------------------------------------

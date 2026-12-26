@@ -53,6 +53,7 @@ CODES: Dict[str, Tuple[Outcome, str, str]] = {
     "policy.rbac": (Outcome.REFUSED, "no", "Ask a studio admin for a role that allows this command."),
     "request.invalid": (Outcome.REFUSED, "no", "Fix the request; the message names what is wrong with it."),
     "request.unknown_method": (Outcome.REFUSED, "no", "Use a method the SYNAPSE MCP server supports."),
+    "tool.withheld": (Outcome.REFUSED, "no", "Do not ask for this tool again; use what the message names."),
     "request.unknown_tool": (Outcome.REFUSED, "no", "Use a tool from the tools/list response."),
     "server.busy": (Outcome.RETRYABLE, "no", "Wait a moment, then send it again."),
     "houdini.busy": (Outcome.RETRYABLE, "no",

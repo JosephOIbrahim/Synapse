@@ -10,6 +10,11 @@ import threading
 from pathlib import Path
 
 from synapse.core.farm_contract import FARM_CONTROL_COMMANDS, FARM_READ_COMMANDS
+# Loaded with the handlers, before any request: the package and its service import each other's
+# parts, and two first requests on two threads could each hold the half the other waited for.
+import synapse.farm.backend  # noqa: F401
+import synapse.farm.service  # noqa: F401
+
 _services = {}
 _services_lock = threading.Lock()
 

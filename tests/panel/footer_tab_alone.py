@@ -68,10 +68,10 @@ def test_tab_walks_the_footer_in_the_order_it_is_drawn(houdini_like):
         assert made == [NONE] * 4                       # the stand-in does what Houdini does
         assert [b.focusPolicy() for b in buttons] == [TAB] * 4 and label.focusPolicy() == NONE
         walked = []
-        for _ in range(len(buttons) + 1):
+        for _ in range(len(buttons)):
             QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Tab)
             walked.append(_APP.focusWidget())
-        assert walked == [footer, *buttons]             # the footer's scroll area is a stop of its own
+        assert walked == buttons and footer.focusPolicy() == NONE
     finally:
         window.close()
 
@@ -96,15 +96,30 @@ def test_a_style_that_gives_buttons_focus_keeps_its_own_policy():
         window.close()
 
 
+class HoudiniWindow(QtWidgets.QMainWindow):
+    """Houdini's main window (RE_Window) answers no to every Tab that reaches it."""
+
+    def focusNextPrevChild(self, _forward):
+        return False
+
+
 @pytest.fixture
 def real(houdini_like, panel):  # noqa: F811  (the panel is made under that style, as in Houdini)
-    panel.resize(1000, 1200)
-    panel.show()
-    panel.activateWindow()
+    window = HoudiniWindow()
+    window.before, window.after = QtWidgets.QLineEdit(), QtWidgets.QLineEdit()
+    middle = QtWidgets.QWidget()
+    row = QtWidgets.QHBoxLayout(middle)
+    for widget in (window.before, panel, window.after):
+        row.addWidget(widget)
+    window.setCentralWidget(middle)
+    window.resize(1200, 1200)
+    window.show()
+    window.activateWindow()
     panel._input.setFocus()
     _APP.processEvents()
     yield panel
-    panel.hide()
+    panel.setParent(None)
+    window.close()
 
 
 def _back():
@@ -121,7 +136,50 @@ def test_shift_tab_goes_from_the_prompt_to_every_footer_button(real):
     reached = [w for w in walked if w in footer]
     assert len(footer) >= 10 and len(reached) == len(set(reached)) == len(footer)
     assert walked.index(reached[0]) <= 3 and _APP.focusWidget() is real._input
+    assert all(real.isAncestorOf(w) for w in walked)    # never one of Houdini's own fields
     assert real._input.toPlainText() == "half a line"
+
+
+def test_tab_goes_through_the_footer_and_the_resize_bar_to_the_prompt(real):
+    grip = real.findChild(QtWidgets.QWidget, "DsGrip")
+    late = c.Button("Made later")               # its place in Qt's order is after all of the window's widgets
+    late.setFocusPolicy(TAB)
+    late.setParent(real)
+    late.show()
+    hidden = QtWidgets.QLineEdit(real)
+    hidden.hide()
+    first = next(b for b in real._inset_footer.controls if b.isEnabled() and b.focusPolicy() != NONE)
+    first.setFocus()
+    walked = [first]
+    while len(walked) < 60 and _APP.focusWidget() is not real._input:
+        QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Tab)
+        walked.append(_APP.focusWidget())
+    footer = [b for b in real.findChildren(QtWidgets.QPushButton, "DsFooterLink") if b.isEnabled()]
+    assert walked[-1] is real._input and set(footer) <= set(walked) and grip in walked
+    assert late in walked and hidden not in walked and all(real.isAncestorOf(w) for w in walked)
+    assert [w for w in walked if w in footer] == [b for b in real._inset_footer.controls if b in footer]
+
+
+def test_hiding_the_panel_or_switching_a_button_off_does_not_hand_space_to_another_button(real):
+    pressed = []
+    buttons = [b for b in real._inset_footer.controls if b.isEnabled() and b.focusPolicy() != NONE]
+    for button in buttons:
+        button.clicked.disconnect()
+        button.clicked.connect(lambda *_: pressed.append(1))
+    real._input.setFocus()
+    real.hide()
+    real.show()
+    assert _APP.focusWidget() not in buttons
+    buttons[0].setFocus()
+    buttons[0].setEnabled(False)
+    assert _APP.focusWidget() not in buttons and pressed == []
+
+
+def test_houdinis_own_fields_keep_houdinis_tab(real):
+    outside = real.window().before
+    outside.setFocus()
+    QTest.keyClick(outside, QtCore.Qt.Key.Key_Tab)
+    assert _APP.focusWidget() is outside
 
 
 def test_tab_still_types_a_tab_in_the_prompt(real):

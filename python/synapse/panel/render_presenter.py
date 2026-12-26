@@ -29,8 +29,59 @@ DEFAULT_FORM = {
 _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
 
 
+_WINDOWS_PATH = re.compile(r"[A-Za-z]:[\\/]|\\\\")
+
+
+_FIELDS = {"output_root": "the destination folder", "source_hip": "the scene's path", "source_node": "the source"}
+
+
 class FarmResponseError(RuntimeError):
     """A missing, failed or unreadable tool response; never a job outcome."""
+
+
+class FarmNotReached(FarmResponseError):
+    """No request was sent, so nothing can have happened."""
+
+    outcome = {"outcome": "failed"}
+
+
+def failure_text(exc):
+    """A failed call as one string: its message, and how it ended where that is known."""
+    from synapse.core.tool_results import failure_receipt
+    outcome = getattr(exc, "outcome", None)
+    ended = outcome.get("outcome") if isinstance(outcome, dict) else None
+    message = str(exc)[:2000] or "The render service could not be reached."
+    if getattr(exc, "outcome_code", None) == "transport.reply_lost":
+        ended, message = "unknown_outcome", "No answer came back."      # its own text is for a model
+    receipt = failure_receipt(exc)                      # of a write that was refused, for whoever reads it
+    if not ended and receipt is None:
+        return message
+    return json.dumps({"error": message, "outcome": ended, "receipt": receipt}, default=str)
+
+
+def read_failure(text):
+    """(the reason in an artist's words, whether the service answered no). A lost, late or
+    unreadable answer isn't a no: the request may have been carried out."""
+    from .error_translator import _OUTCOME_LEAD, _WRAPPING
+    text, refused = str(text or "The render service could not be reached."), False
+    try:
+        told = json.loads(text)
+    except ValueError:
+        told = None
+    if isinstance(told, dict) and told.get("error"):
+        text, ended = str(told["error"]), told.get("outcome")
+        refused = bool(ended) and ended != "unknown_outcome"
+    text = _WRAPPING.sub("", _OUTCOME_LEAD.sub("", text)).replace(" Next: ", " ").strip()
+    for field, plain in _FIELDS.items():
+        text = text.replace(field, plain)
+    return text[:2000], refused
+
+
+def forward_slashes(path):
+    """A Windows path (a drive letter or a share) with forward slashes, as Houdini writes it.
+    Elsewhere a backslash is part of a name, so such a path stays as it is and is refused."""
+    path = str(path or "")
+    return path.replace("\\", "/") if _WINDOWS_PATH.match(path) else path
 
 
 def decode_response(value):
@@ -42,6 +93,8 @@ def decode_response(value):
             except (TypeError, ValueError) as exc:
                 raise FarmResponseError("The render service returned an unreadable response.") from exc
             continue
+        if value is None:
+            raise FarmNotReached("The render service could not be reached. Check that SYNAPSE is connected.")
         if not isinstance(value, dict):
             raise FarmResponseError("The render service could not be reached or did not return a record.")
         if value.get("isError") is True or value.get("success") is False or value.get("status") == "error":
@@ -154,6 +207,8 @@ def form_from_plan(plan):
     if isinstance(plan, dict):
         form.update({key: deepcopy(plan[key]) for key in FORM_KEYS if key in plan})
     form["frames"] = frame_text(form["frames"])
+    for key in ("source_hip", "output_root"):           # plans made before 5.111 hold backslashes
+        form[key] = forward_slashes(form[key])
     return form
 
 
@@ -173,7 +228,7 @@ def prepared_summary(job):
         destination = paths.join(job["job_dir"], "outputs")
     return ("%d frame%s: %s\nSource: %s\nDestination: %s\n%s × %s · %s samples · %s" % (
         len(frames), "" if len(frames) == 1 else "s", frame_text(frames),
-        plan.get("source_node", "Unknown"), destination or plan.get("output_root", "Unknown"),
+        plan.get("source_node", "Unknown"), forward_slashes(destination or plan.get("output_root", "Unknown")),
         plan.get("width", 0), plan.get("height", 0), plan.get("samples", "Unknown"),
         "This computer" if plan.get("profile_id") == "local" else plan.get("profile_id", "Unknown")))
 
@@ -261,6 +316,8 @@ class RenderWorkspaceModel:
         if not all(str(self.form.get(key) or "").strip() for key in ("source_hip", "source_node", "frames", "output_root")):
             raise ValueError("Choose a saved scene, source, frames and destination first.")
         payload = deepcopy(self.form)
+        for key in ("source_hip", "output_root"):
+            payload[key] = forward_slashes(payload[key])
         payload["request_id"] = self._new_id()
         self.pending = "prepare"
         self.observation_note = ""
@@ -365,6 +422,20 @@ class RenderWorkspaceModel:
             # prepared request. Only an explicit user submit can launch it.
         else:
             self.observation_note = note
+
+    def prepare_refused(self, message):
+        """The service answered no before it kept anything: there is no render to check or cancel.
+        The form stays, so the artist can change it and prepare again."""
+        self.forget("The render was not prepared. %s" % message)
+
+    def forget(self, note):
+        """Drop a render that the service has no record of, and say why."""
+        self.pending = None
+        self._binding = None
+        if self.job:
+            self.jobs.pop(self.job.get("request_id"), None)
+        self.job = None
+        self.observation_note = note
 
     def select_job(self, request_id):
         if self.pending:

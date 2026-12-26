@@ -14,6 +14,11 @@ from .package import (QUALIFIED_BUILD, atomic_json, isolated_environment,
 
 
 _WINDOWS = os.name == "nt"
+# Measured on Windows (2026-12-26, one run per length). The job's TEMP folder, where Houdini adds a
+# "houdini_temp" of its own: from 222 to 234 characters renders were good, at 235 husk wrote a broken picture
+# and reported success. The worker's own folder, which is shorter: 246 fails, and from 248 starting the worker
+# never returns. The ten characters of room below 234 are a guess: the temporary file's name may vary in length.
+MAX_JOB_PATH = 224
 
 
 def _file_version(path):
@@ -101,9 +106,26 @@ class NativeTopsBackend:
                         "threads": "all", "concurrent_tasks": 1, "renderer": "Karma XPU"}}],
             "license_entitlement": "checked when a detached process starts; farm concurrency unknown"}
 
+    @staticmethod
+    def folder_refusal(job_dir):
+        """Why this render's own folders are too long for Windows, or None. Measures the real TEMP folder
+        the job would get, so a mapped drive counts with the path behind it."""
+        if not _WINDOWS:
+            return None
+        temp = str(Path(job_dir).resolve() / "native" / ("0" * 32) / "runtime" / "temp")
+        over = len(temp.encode("utf-16-le", "surrogatepass")) // 2 - MAX_JOB_PATH
+        if over <= 0:
+            return None
+        return ("The destination folder's path is too long for Windows once SYNAPSE adds its own folders. "
+                "Choose a destination at least {} character{} shorter. Nothing was started.".format(
+                    over, "" if over == 1 else "s"))
+
     def _launch(self, phase, plan, job_dir, record=None):
         self._reap_children()
         try:
+            too_long = self.folder_refusal(job_dir)
+            if too_long:
+                raise ValueError(too_long)
             validate_local_plan(plan)
             # A profile without an id is the local profile (its historical first position).
             chosen = next((p for p in self.capabilities()["profiles"]

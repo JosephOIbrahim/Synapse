@@ -4,6 +4,36 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.111.0
+
+**No dead ends.** What the panel offers does its job, or it isn't there.
+
+- **Commands:** 22 rows with nothing working behind them are hidden. You can still type those requests.
+- **New conversation:** in More. "Restore last session" brings the one before back.
+- **Renders by typing:** "Start rendering?" comes up only in the chat and scene that asked, and names the scene file. "Render this" always prepares the scene as it was last saved.
+- **The Render window:** it follows the scene you open. In 5.110.0 and earlier it could keep the scene before, and render that one.
+- **The keyboard:** Shift+Tab leaves the prompt, and the active footer button has a clear outline.
+- **TOP networks:** they work wherever they sit. Pause, resume, the frame range tool and the multi-shot tool are taken out, because they didn't work in Houdini 22.
+- **A narrow panel:** Send, Connect models and a row of footer buttons stay whole.
+
+**Limits.** With a local model, most requests still go wrong. Each "render this" leaves a prepared render behind. SYNAPSE keeps one earlier conversation for each scene.
+
+[Full notes and limits](releases/v5.111.0.md).
+
+## 5.110.0
+
+**SYNAPSE checks the node, the network and the cache.** Only Sight has to be turned on.
+
+- **The node you named:** in a plain request about one node, an edit to another node of the same type is stopped. The panel says which node you named. If nothing on it changed, a "Check:" line says so.
+- **The network:** ask "how is the network coming along?". SYNAPSE names nodes that aren't wired in, the first error or warning, and a new count of objects, lights and cameras.
+- **Simulation caches:** ask "is the cache up to date?". It checks each File Cache node and says what changed since. After your yes, "stop the cache" acts at once.
+- **Sight:** one button turns the viewport comparison on or off. With it on, SYNAPSE also says when the picture is all black, very dark or largely pure white.
+- **The footer:** the buttons are in a new order, with Sight and Render first.
+
+**Limits.** Casual wording can still get an edit to the wrong node through. Only caches that SYNAPSE wrote with 5.110.0 or later can be checked. A scene saved after a cache carries a record with full file paths and environment values. A local model can still say a scene has no lights when it has.
+
+[Full notes and limits](releases/v5.110.0.md).
+
 ## 5.109.0
 
 **SYNAPSE says what a reply left out, and what your shot holds.** There is nothing to turn on.

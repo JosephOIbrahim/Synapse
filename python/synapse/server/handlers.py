@@ -77,6 +77,7 @@ from .autonomy_tasks import AutonomyTaskStore, fingerprint as _autonomy_fingerpr
 from .handlers_render import RenderHandlerMixin
 from ..core.created_nodes import failure_text, warn_partial
 from .handlers_tops import TopsHandlerMixin
+from ..core.withheld_tools import WITHHELD, refusal
 from .handlers_farm import FarmHandlerMixin, FARM_CONTROL_COMMANDS, FARM_READ_COMMANDS
 from .handlers_material import MaterialHandlerMixin
 from .handlers_memory import MemoryHandlerMixin
@@ -1350,8 +1351,6 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         # TOPS / PDG (Phase 2)
         reg.register("tops_configure_scheduler", self._handle_tops_configure_scheduler)
         reg.register("tops_cancel_cook", self._handle_tops_cancel_cook)
-        reg.register("tops_pause_cook", self._handle_tops_pause_cook)
-        reg.register("tops_resume_cook", self._handle_tops_resume_cook)
         reg.register("tops_dirty_node", self._handle_tops_dirty_node)
 
         # TOPS / PDG (Phase 3)
@@ -1366,8 +1365,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         # TOPS / PDG (Phase 5: Streaming & Render Integration)
         reg.register("tops_monitor_stream", self._handle_tops_monitor_stream)
-        reg.register("tops_render_sequence", self._handle_tops_render_sequence)
-        reg.register("tops_multi_shot", self._handle_tops_multi_shot)
+
+        # Not offered in this version: every route (chat, batches, /mcp, the WebSocket) gets a
+        # plain answer, and the handler behind it is never reached.
+        for command in WITHHELD:
+            reg.register(command, refusal(command))
 
         # USD scene assembly (reference / sublayer / payload) + prim queries
         reg.register("reference_usd", self._handle_reference_usd)

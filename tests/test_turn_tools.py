@@ -4,6 +4,9 @@ import re
 
 import pytest
 
+from palette_rows import load_rows
+from test_panel_faces import _HAVE_QT
+
 from synapse.panel import turn_tools as tt, worker_policy as wp
 from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
 
@@ -72,6 +75,7 @@ def test_the_switch_and_the_attached_file_note(full, monkeypatch):
     assert "tops_diagnose" not in shown(full, "why did my TOP network fail?")
 
 
+@pytest.mark.skipif(not _HAVE_QT, reason="PySide unavailable")
 def test_large_and_tiny_windows_are_left_alone(full):
     from synapse.panel.claude_worker import ClaudeWorker
 
@@ -85,8 +89,7 @@ def test_large_and_tiny_windows_are_left_alone(full):
 
 
 def _rows():
-    from synapse.panel.tool_palette import _load_entries
-    return [row["send"] for row in _load_entries()]
+    return [row["send"] for row in load_rows()]
 
 
 def test_every_command_row_that_names_a_tool_shows_the_model_that_tool(full):
@@ -130,5 +133,5 @@ def test_a_refused_tool_is_never_shown_by_naming_it(full):
 
 
 def test_a_tool_name_in_a_follow_up_gives_way_to_the_newer_line(full):
-    names = shown(full, "Use the `tops_pause_cook` tool.", "keyframe the lamp at frame 10")
-    assert "houdini_set_keyframe" in names and "tops_pause_cook" not in names
+    names = shown(full, "Use the `tops_dirty_node` tool.", "keyframe the lamp at frame 10")
+    assert "houdini_set_keyframe" in names and "tops_dirty_node" not in names

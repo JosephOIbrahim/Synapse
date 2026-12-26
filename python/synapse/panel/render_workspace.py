@@ -10,6 +10,8 @@ from copy import deepcopy
 import json
 import ntpath
 import os
+import posixpath
+import re
 import weakref
 
 try:
@@ -20,8 +22,8 @@ except ImportError:  # pragma: no cover
 from .designsystem import components as c, qss, rhythm, tokens as t
 from .render_presenter import (
     ACTIVE_STATES, POLL_STATES, FarmResponseError, RenderWorkspaceModel,
-    decode_response, expected_frames, inspection_frame_text, job_presentation,
-    perform_farm_call, prepared_summary, verified_output_paths,
+    decode_response, expected_frames, failure_text, forward_slashes, inspection_frame_text, job_presentation,
+    perform_farm_call, prepared_summary, read_failure, verified_output_paths,
 )
 
 
@@ -62,6 +64,28 @@ class _RenderButton(c.Button):
         self.fit_label()
 
 
+def _breakable(text):
+    """The same words, with invisible places where a long path may go on to the next line."""
+    text = re.sub(r"([/\\_])", "\\1\u200b", str(text))
+    return re.sub(r"[^\s\u200b]{25,}", lambda run: "\u200b".join(re.findall(".{1,8}", run.group())), text)
+
+
+class _WrapLabel(QtWidgets.QLabel):
+    """A label that a long path can't make wider than the window. Qt breaks lines only at spaces,
+    so one long folder set the page's width, and the buttons were cut with it."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.setText(text)
+
+    def setText(self, text):
+        self._words = str(text)
+        super().setText(_breakable(self._words))
+
+    def text(self):
+        return self._words
+
+
 class FarmToolCall(QtCore.QThread):
     """One model-free request off the GUI thread, with neutral failure wording."""
 
@@ -82,12 +106,7 @@ class FarmToolCall(QtCore.QThread):
                 transport = try_mcp_tool_call
             result = perform_farm_call(self.tool_name, self.arguments, transport)
         except Exception as exc:
-            # Keep the message bound, and keep the machine-readable receipt a
-            # refusal may carry (the write receipt) beside it.
-            from synapse.core.tool_results import failure_detail
-            message = (str(exc)[:2000]
-                       or "The render service could not be reached.")
-            self.failed.emit(failure_detail(exc, message))
+            self.failed.emit(failure_text(exc))
         else:
             self.succeeded.emit(result)
 
@@ -114,9 +133,25 @@ def _deliver(reference, envelope):
             pass  # The Qt dialog may already have been destroyed.
 
 
+def _open_scene():
+    """The scene file that is open in Houdini now, or "" where that can't be read."""
+    from . import prompt_drive
+    return prompt_drive._hip()
+
+
+def _same_scene(one, other):
+    one, other = forward_slashes(one), forward_slashes(other)
+    if os.path.normcase(one) == os.path.normcase(other):
+        return True
+    try:
+        return os.path.samefile(one, other)
+    except (OSError, ValueError):
+        return False
+
+
 def _destination_for_scene(path):
-    paths = ntpath if ntpath.splitdrive(path)[0] or "\\" in path else os.path
-    return paths.join(paths.dirname(path), "renders", "synapse") if path else ""
+    folder = posixpath.dirname(forward_slashes(path))
+    return posixpath.join(folder, "renders", "synapse") if path else ""
 
 
 class RenderWorkspaceDialog(QtWidgets.QDialog):
@@ -144,6 +179,10 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._unsaved = True
         self._inspected_hip = None      # the scene file the last inspection read: "" for a scene never saved, None when it failed
         self._inspected_frames = ""     # and its frame range
+        self._scene_seen = None         # the open scene file this window last followed
+        self._reading_scene = False     # another scene was opened and has not been read yet
+        self._refused = None            # (title, why, render on screen) of a press that started nothing, until the artist acts
+        self._opened_as = {}            # a plan's resolved scene path -> the path Houdini had open
         self._inspected_once = False
         self._updating_form = False
         self._opener = QtWidgets.QApplication.focusWidget()
@@ -157,7 +196,9 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._refresh_state()
 
     def _label(self, text, role="body"):
-        label = c.label(text, role=role, scale=self._scale)
+        label = _WrapLabel(text)
+        label.setProperty("role", role)
+        c.apply_font_role(label, role, self._scale)
         label.setWordWrap(True)
         label.setTextFormat(QtCore.Qt.PlainText)
         label.setMinimumWidth(0)
@@ -224,7 +265,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         body.addLayout(form)
         self.profile_note = self._label("")
         body.addWidget(self.profile_note)
-        self.recheck = self._button("Check scene again", "RenderInspect", lambda: self._inspect(force=True), "ghost")
+        self.recheck = self._button("Check scene again", "RenderInspect", self._check_again, "ghost")
         body.addWidget(self.recheck)
 
         self.settings_toggle = self._button("Settings", "RenderSettingsToggle", self._toggle_settings, "ghost")
@@ -269,7 +310,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self.summary.setObjectName("RenderSummary")
         self.summary.setAccessibleName("Exact prepared render")
         body.addWidget(self.summary)
-        self.primary = self._button("Prepare render", "RenderPrepare", self._primary_action, "primary")
+        self.primary = self._button("Prepare render", "RenderPrepare", self._primary_pressed, "primary")
         body.addWidget(self.primary)
         self.open_output = self._button("Open output", "RenderOpen", self._open_output, "primary")
         body.addWidget(self.open_output)
@@ -344,13 +385,14 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         source = (self.source.currentData() if selected >= 0 and text == self.source.itemText(selected)
                   else text)
         return {"source_node": source or text,
-                "frames": self.frames.text().strip(), "output_root": self.destination.text().strip(),
+                "frames": self.frames.text().strip(), "output_root": forward_slashes(self.destination.text().strip().strip('"')),
                 "profile_id": self.profile.currentData() or "", "width": self.image_width.value(),
                 "height": self.image_height.value(), "samples": self.samples.value()}
 
     def _form_changed(self, *_):
         if self._updating_form:
             return
+        self._refused = None
         self._model.edit(self._form_values())
         self._refresh_state()
 
@@ -378,7 +420,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             return False
         self._inflight.add(kind)
         context = {"kind": kind, "request_id": arguments.get("request_id"), "open_after": open_after,
-                   "form_revision": self._model.form_revision}
+                   "form_revision": self._model.form_revision, "scene": _open_scene()}
         reference = weakref.ref(self)
         try:
             worker = self._transport_factory(tool, deepcopy(arguments))
@@ -403,7 +445,49 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             return
         self._call("inspect", "synapse_farm_inspect", {})
 
+    def _follow_scene(self):
+        """After File > Open the form is about the scene that is open now. True when that changed what a
+        button would do. A render that is under way stays on screen; one that is prepared or has ended
+        stays in the list of saved renders."""
+        hip = _open_scene()
+        if not hip or hip == self._scene_seen:
+            return False
+        first, self._scene_seen = self._scene_seen is None, hip
+        model = self._model
+        shown = (model.job.get("plan") or {}).get("source_hip") if model.job else model.form["source_hip"]
+        if shown and self._is_open(shown, hip) or first and not shown:
+            return False
+        if model.pending or model.job and model.job.get("state") in POLL_STATES:
+            self._refresh_state()
+            return False
+        if model.job:
+            model.new_render()
+            self._update_recent()
+        model.observation_note = ""
+        self._refused = None
+        self._reading_scene = self._unsaved = True
+        self._inspect(force=True)
+        self._refresh_state()
+        return True
+
+    def _is_open(self, source, hip=None):
+        """Whether ``source`` is the scene open in Houdini. True when that can't be read."""
+        hip = _open_scene() if hip is None else hip
+        return not hip or not source or self._opened_as.get(source) == hip or _same_scene(source, hip)
+
+    def _check_again(self):
+        self._refused = None
+        self._inspect(force=True)
+        self._refresh_state()
+
+    def _refuse(self, title, why):
+        """Say why a press started nothing. It stays until the artist acts, the scene changes or another
+        render is on screen; the service's answers don't take it away."""
+        self._refused = (title, why, (self._model.job or {}).get("request_id"))
+        self._refresh_state()
+
     def _refresh(self):
+        self._follow_scene()
         self._call("capabilities", "synapse_farm_capabilities", {})
         self._call("jobs", "synapse_farm_jobs", {"limit": 20})
         if self._model.job and not self._model.pending:
@@ -415,6 +499,8 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._inspect()
 
     def _poll(self):
+        if self.isVisible():
+            self._follow_scene()
         if self.isVisible() and self._model.job and not self._model.pending:
             presentation = job_presentation(self._model.job, observation_note=self._model.observation_note)
             if presentation["poll"]:
@@ -459,7 +545,10 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
                 self._history_note = ""
                 self._update_recent()
             else:
+                sent = self._model.form["source_hip"] if kind == "prepare" else ""
                 accepted = self._model.receive_job(data, request_id=context.get("request_id"))
+                if sent and context["form_revision"] == self._model.form_revision:
+                    self._opened_as[str((data.get("plan") or {}).get("source_hip") or "")] = sent
                 if accepted:
                     self._write_form()
                     self.job_changed.emit(deepcopy(data))
@@ -472,7 +561,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._refresh_state()
 
     def _handle_failure(self, kind, error, context):
-        message = str(error or "The render service could not be reached.")[:2000]
+        message, refused = read_failure(error)
         if kind == "capabilities":
             self._profiles = {}
             self._capability_note = message
@@ -483,8 +572,13 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         elif kind == "jobs":
             self._history_note = message
             self.recent.setToolTip("Saved history is unavailable: " + message)
+        elif kind == "job" and not self._model.job:
+            pass                                    # a late check of a render that is no longer shown
         elif not context.get("request_id") or not self._model.job or context["request_id"] == self._model.job.get("request_id"):
-            self._model.transport_failed(kind, message)
+            if kind == "prepare" and refused:
+                self._model.prepare_refused(message)
+            else:
+                self._model.transport_failed(kind, message)
         self._update_recent()
         self._refresh_state()
 
@@ -507,17 +601,23 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
                     self.source.addItem(str(node.get("label") or node["path"]), node["path"])
         finally:
             self._updating_form = False
-        if not self._model.job and context["form_revision"] == self._model.form_revision:
+        if context["scene"] != _open_scene():
+            # Another scene was opened while this answer was on its way: it may be about the one before.
+            self._reading_scene = self._unsaved = True
+            self._inspect(force=True)
+            return
+        if not self._model.job and (self._reading_scene or context["form_revision"] == self._model.form_revision):
             previous_hip = self._model.form["source_hip"]
             hip = str(data.get("source_hip") or "")
             values = {"source_hip": hip, "source_node": str(data.get("source_node") or "")}
-            if not self._inspected_once:
+            if not self._inspected_once or self._reading_scene:
                 values["frames"] = inspection_frame_text(data.get("frames")) or "1"
             if not self._model.form["output_root"] or self._model.form["output_root"] == _destination_for_scene(previous_hip):
-                values["output_root"] = str(data.get("output_root") or _destination_for_scene(hip))
+                values["output_root"] = forward_slashes(data.get("output_root") or _destination_for_scene(hip))
             self._model.edit(values)
         elif selected_source and self.source.findData(selected_source) < 0:
             self.source.addItem(selected_source, selected_source)
+        self._reading_scene = False
         self._inspected_once = True
         self._write_form()
 
@@ -545,7 +645,16 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         finally:
             self._updating_form = False
 
+    def _primary_pressed(self):
+        """The button: another scene opened since it was drawn means a look first, not a render."""
+        if self._follow_scene():
+            self._refuse("Another scene was opened",
+                         "Nothing was started. Check the scene and the settings, then press the button again.")
+        else:
+            self._primary_action()
+
     def _primary_action(self):
+        self._refused = None
         try:
             profile = self._profiles.get(self._model.form["profile_id"], {})
             if profile.get("available") is not True:
@@ -556,6 +665,11 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             else:
                 if self._unsaved:
                     raise ValueError("A saved scene and an available render profile are required.")
+                if not self._is_open(self._model.form["source_hip"]):
+                    self._refuse("Not prepared", "%s is not the scene that is open now. Press %s to read the open scene." % (
+                        posixpath.basename(forward_slashes(self._model.form["source_hip"])),
+                        "New render" if self._model.job else "Check scene again"))
+                    return
                 payload = self._model.begin_prepare()
                 self._call("prepare", "synapse_farm_prepare", payload)
         except (ValueError, FarmResponseError) as exc:
@@ -574,6 +688,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._model.new_render()
         except ValueError:
             return
+        self._refused = None
         self._write_form()
         self._update_recent()
         self._inspect(force=True)
@@ -605,6 +720,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self._model.select_job(request_id)
         except (ValueError, KeyError):
             return
+        self._refused = None
         self._model.observation_note = "Checking the saved render status…"
         self._write_form()
         self._refresh_state()
@@ -625,7 +741,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         elif profile.get("reason"):
             setup = str(profile["reason"]) + "\n" + setup
         self.setup_note.setText(setup)
-        self.scene_label.setText("Saved scene: " + str(model.form["source_hip"]) if model.form["source_hip"] else "Save a scene to prepare a render.")
+        self.scene_label.setText("Reading the scene that is open now…" if self._reading_scene and not job else "Saved scene: " + str(model.form["source_hip"]) if model.form["source_hip"] else "Save a scene to prepare a render.")
         self.profile_note.setText(str(profile.get("reason") or self._capability_note or "This profile is unavailable.")
                                   if profile.get("available") is not True else "")
         self.status.setText(presentation["title"])
@@ -635,11 +751,17 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
                        all(str(model.form.get(key) or "").strip() for key in ("source_hip", "source_node", "frames", "output_root")))
         if model.can_submit:
             total = len(expected_frames(job))
-            self.primary.setText("Render %d frame%s" % (total, "" if total == 1 else "s"))
+            source = (job.get("plan") or {}).get("source_hip")
+            self.primary.setText("Render %d frame%s%s" % (
+                total, "" if total == 1 else "s",
+                "" if self._is_open(source) else " of " + ntpath.basename(str(source))))
         else:
             self.primary.setText("Prepare render")
             if job and state == "prepared" and not model.pending and not model.observation_note:
                 self.status.setText("Settings changed. Prepare this render again.")
+        if self._refused and self._refused[2] == (job or {}).get("request_id"):
+            self.status.setText(self._refused[0])
+            self.note.setText(self._refused[1])
         self.primary.setEnabled(bool(model.can_submit and profile.get("available") is True or can_prepare))
         self.primary.setVisible(state != "complete")
         self.open_output.setVisible(state == "complete")
@@ -667,8 +789,16 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self.progress.setRange(0, 1 if t.reduced_motion() or state not in ACTIVE_STATES else 0)
             self.progress.setValue(0)
             self.progress_label.setText("Verified frame count is not available yet.")
-        self.summary.setText(prepared_summary(job) if job and expected_frames(job) else "")
-        self.summary.setVisible(bool(job) and bool(expected_frames(job)))
+        # Right beside the button: which scene it is about, also while nothing is prepared.
+        source = (job.get("plan") or {}).get("source_hip") if job else "" if self._reading_scene else model.form["source_hip"]
+        lines = []
+        if source:
+            lines.append("Scene: %s%s" % (ntpath.basename(str(source)),
+                                          "" if self._is_open(source) else " (another scene is open now)"))
+        if job and expected_frames(job):
+            lines.append(prepared_summary(job))
+        self.summary.setText("\n".join(lines))
+        self.summary.setVisible(bool(lines))
         self.details.setPlainText(json.dumps(job or {"form": model.form, "profiles": self._profiles}, indent=2, ensure_ascii=False, sort_keys=True))
 
     def _open_output(self):

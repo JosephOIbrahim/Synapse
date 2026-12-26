@@ -6,7 +6,7 @@ This page covers how requests reach Houdini, what CI does and does not prove, an
 
 ## How requests reach Houdini
 
-**143 tools, two paths.** The registry count comes from [`TOOL_DEFS`](../python/synapse/mcp/_tool_registry.py), checked by [tool-count tests](../tests/test_phase0c_doc1_toolcount.py).
+**139 tools, two paths.** The registry count comes from [`TOOL_DEFS`](../python/synapse/mcp/_tool_registry.py), checked by [tool-count tests](../tests/test_phase0c_doc1_toolcount.py).
 
 Panel requests prefer HTTP `/mcp`; its ordinary mutations use the execution bridge. Reads, farm controls and Doctor route separately.
 
@@ -56,7 +56,7 @@ The seat runs do not exercise Moneta, and those counts move between runs. They w
 
 The Moneta step, which runs only when the deploy key is configured, shows that Moneta imports; it does not show that the Rust extension runs.
 
-Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](releases/v5.109.0.md) before relying on it.
+Native Houdini behavior and Windows installer qualification are separate checks. See each [release's evidence](releases/v5.111.0.md) before relying on it.
 
 ## How SYNAPSE remembers
 

@@ -164,6 +164,9 @@ class _NType:
     def category(self):
         return self._cat
 
+    def name(self):
+        return "topnet" if self._cat.name() == "TopNet" else "genericgenerator"
+
 
 class _TopNode:
     def __init__(self, path, pdg_node, category="Top", cook_state="Cooking"):

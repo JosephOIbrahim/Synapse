@@ -1507,11 +1507,36 @@ def _strip_run_on_main_labels(text):
     return t
 
 
+_TOPS_DIR = "python/synapse/server/handlers_tops/"
+
+# The owner allowed one change to handlers_tops/ for v5.111.0 only (2026-12-26): a TOP network is
+# known wherever it sits. File: (sha256 on the promoted line before it, sha256 after it). Any other
+# text on either side is still a breach, so once the change is promoted these rows match nothing.
+_TOPS_ALLOWED_5_111 = {
+    "_common.py": ("6a73f0a3fe75a50f8b1134862922af07755c12437436af047b875a1dd7c64890",
+                  "b85bee9fb0969b565b26861698d2d7c8949560cf046ec01a2db31fb39078f7f3"),
+    "cook.py": ("46e0053f5cd0212ae2c6d70a5c627f9ca2bd09b5e3ecd6c64e136018de38e1ca",
+               "8428de497056beab23f2292a1ecce3f4f48cce2e47bf62355badb8ced81d673e"),
+    "diagnostics.py": ("3b16dee33e30a180e45992206db3a08ebfd4b22df8c4d9b708f7d3610252fe87",
+                      "cc7e3c88da62eb401c7602eed6a98caeb42f37767b580f0039d34b4416d6b943"),
+    "wedge.py": ("201209bdb50278f7ae468e9817a6cd5e12aae9533bafdbb845227976d0a0d48a",
+                "d93426a647a1e301602e62cecfff5ad24e67df14fd8088fdd02b65c80264d182"),
+    "work_items.py": ("a712b907131e3336d9d3fde885cf8ee955d4d0f534eb8e5c16e0a39bf1dfe788",
+                     "f4766c7fd4e942c674ef5ff00616f19da0462eded7688940fe490bc07c403363"),
+}
+
+
+def _tops_change_allowed(path, before, after):
+    import hashlib
+    pair = tuple(hashlib.sha256(t.replace("\r\n", "\n").encode("utf-8")).hexdigest() for t in (before, after))
+    return path.startswith(_TOPS_DIR) and _TOPS_ALLOWED_5_111.get(path[len(_TOPS_DIR):]) == pair
+
+
 def check_tops_path_untouched(ctx):
     # Structural quarantine (spec: the TOPs dirty/cook surface is SHIPPED — D generalizes the
     # pattern WITHOUT touching the path; hou.pdg.* stays dead). Diff guard anchored at
     # merge-base(master, HEAD) — the human-promoted line — plus untracked adds.
-    guard_dir = "python/synapse/server/handlers_tops/"
+    guard_dir = _TOPS_DIR
     mb_rc, mb_out, _ = sh(["git", "merge-base", "master", "HEAD"], cwd=ctx["wt"])
     if mb_rc != 0 or not mb_out.strip():
         # honest red, never a self-tip fallback: a HEAD anchor would blind the quarantine to
@@ -1529,6 +1554,7 @@ def check_tops_path_untouched(ctx):
         # other touch is still a breach. New files (no anchor blob) cannot be
         # label-only, so they stay breaches by construction.
         real_breach = []
+        allowed = []
         for path in touched:
             # bytes-level show: sh() decodes with the system codepage, which
             # mangles this tree's UTF-8 em-dashes on Windows and would report
@@ -1544,11 +1570,17 @@ def check_tops_path_untouched(ctx):
             except Exception:
                 real_breach.append(path)
                 continue
+            if _tops_change_allowed(path, anchor_text, head_text):
+                allowed.append(path)
+                continue
             if _strip_run_on_main_labels(anchor_text) != _strip_run_on_main_labels(head_text):
                 real_breach.append(path)
         if real_breach:
             return {"ok": False, "detail": f"TOPs path touched ({len(real_breach)} file(s)): {', '.join(real_breach[:4])} — "
                                            "the shipped TOPs surface is quarantined; D generalizes the pattern elsewhere"}
+        if allowed:
+            return {"ok": True, "detail": f"handlers_tops/ holds only the change the owner allowed for v5.111.0 "
+                                          f"({len(allowed)} file(s)) — quarantine holds for everything else"}
         return {"ok": True, "detail": f"handlers_tops/ touched only by run_on_main label= kwargs "
                                       f"({len(touched)} file(s)) — behavior unchanged, quarantine holds"}
     return {"ok": True, "detail": "handlers_tops/ untouched vs the promoted line"}

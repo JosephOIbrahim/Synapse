@@ -66,7 +66,7 @@ def wanted(lines, known=()) -> tuple[str, ...]:
     """Tool names the newest topic calls for. An older line counts only if newer ones have none.
 
     A line that spells a tool of ``known`` gets that tool: the Commands list's own rows do
-    ("Use the `tops_pause_cook` tool."), and no topic word would match inside such a name.
+    ("Use the `tops_cancel_cook` tool."), and no topic word would match inside such a name.
     """
     for line in lines:
         names = [n for n in re.findall(r"\w+", line) if n in known]

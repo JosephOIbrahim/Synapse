@@ -6,6 +6,7 @@ history and runtime hooks are isolated; no model or Houdini request is made.
 import os
 from pathlib import Path
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -1017,3 +1018,206 @@ def test_footer_order_follows_a_supervisors_use_and_tab_follows_the_eye(make_pan
         settle()
         walked.append(_APP.focusWidget())
     assert tuple(walked) == controls
+
+
+@pytest.fixture
+def docked(make_panel):
+    """A dock may be lower than the panel asks for; a window of its own may not, so give it a parent."""
+    hosts = []
+
+    def dock(scale, width, height):
+        panel = make_panel(scale, max(width, 800), 1200)
+        host = QtWidgets.QWidget()
+        hosts.append(host)
+        panel.setParent(host)
+        host.resize(width, height)
+        panel.resize(width, height)
+        host.show()
+        panel.show()
+        settle()
+        return panel
+    yield dock
+    for host in hosts:
+        for child in host.findChildren(QtWidgets.QWidget, "DsRoot"):
+            child.setParent(None)
+        host.close()
+
+
+def send_is_whole(panel):
+    sent = box(panel._send_btn, panel)
+    return panel._send_btn.isVisible() and panel.rect().contains(sent) and panel.rect().contains(box(panel._input, panel))
+
+
+@pytest.mark.parametrize("scale,width,height", [
+    (2.25, 862, 371), (2.25, 862, 445), (2.25, 862, 300), (1.0, 383, 320), (1.0, 383, 240), (1.0, 383, 180), (1.25, 480, 360)])
+def test_send_stays_whole_in_a_low_dock_and_the_footer_is_in_the_more_menu(docked, scale, width, height):
+    panel = docked(scale, width, height)
+    panel._input.setPlainText("Keep this draft")
+    settle()
+    assert panel.height() == height and send_is_whole(panel)
+    footer = panel._inset_footer
+    assert footer.clipped()
+    if not footer.isHidden():                       # the chat went before any button, and rows are whole
+        assert panel.rect().contains(box(footer, panel))
+    else:
+        assert panel._converse_stack.isHidden()
+    offered = {act.text(): act for act in panel._build_overflow_menu().actions()}
+    assert all(offered[b.text()].isEnabled() == b.isEnabled() for b in footer.controls)
+    pressed = []
+    panel._render_btn.clicked.disconnect()
+    panel._render_btn.clicked.connect(lambda *_: pressed.append(1))
+    offered["Render"].trigger()
+    assert pressed == [1]
+    panel.parentWidget().resize(width, 1300)
+    panel.resize(width, 1300)
+    settle()
+    assert not panel._no_room_for and send_is_whole(panel) and not footer.clipped()
+    assert all(w.isVisible() for w in (footer, panel._converse_stack, panel._composer_hints, panel._overflow_btn))
+    assert "Render" not in [act.text() for act in panel._build_overflow_menu().actions()]
+    assert panel._input.toPlainText() == "Keep this draft"
+
+
+def test_the_footer_shows_whole_rows_only(docked):
+    for height in range(420, 1000, 37):
+        panel = docked(2.25, 862, height)
+        footer, grid = panel._inset_footer, panel._inset_footer.grid
+        if not footer.isHidden():
+            assert (footer.height() + grid._gap) % (grid._height + grid._gap) == 0, height
+        assert send_is_whole(panel), height
+
+
+def test_space_does_not_press_a_button_that_went_out_of_sight(docked):
+    panel = docked(2.25, 862, 1200)
+    pressed = []
+    panel._render_btn.clicked.disconnect()
+    panel._render_btn.clicked.connect(lambda *_: pressed.append(1))
+    panel.activateWindow()
+    panel._render_btn.setFocus()
+    settle()
+    panel.parentWidget().resize(862, 371)
+    panel.resize(862, 371)
+    settle()
+    focused = QtWidgets.QApplication.focusWidget()
+    assert focused is not panel._render_btn and (focused is None or focused.isVisible())
+    if focused is not None:
+        QtTest.QTest.keyClick(focused, QtCore.Qt.Key.Key_Space)
+    assert not pressed
+
+
+@pytest.mark.parametrize("scale,width,height", [(2.25, 862, 371), (1.0, 383, 320), (1.0, 383, 240)])
+def test_stop_is_whole_in_a_low_dock_while_the_model_answers(docked, scale, width, height):
+    panel = docked(scale, width, height)
+    panel._set_busy(True)
+    settle()
+    assert panel._stop_btn.isVisible() and panel.rect().contains(box(panel._stop_btn, panel)) and send_is_whole(panel)
+    panel._set_busy(False)
+    settle()
+    assert send_is_whole(panel)
+
+
+@pytest.mark.parametrize("scale,width,height", [(1.0, 383, 320), (1.0, 383, 400), (1.25, 480, 360), (2.25, 862, 600)])
+def test_approve_and_reject_are_whole_in_a_low_dock(docked, scale, width, height):
+    panel = docked(scale, width, height)
+    panel._gate._add_proposal_card({"proposal_id": "p1", "level": "critical", "operation": "delete_node",
+                                    "description": "Delete /obj/geo1", "created_at": time.time()})
+    panel._sync_consent_slot()
+    settle()
+    slot = panel._consent_slot
+    buttons = [b for b in slot.findChildren(QtWidgets.QPushButton) if b.isVisible()]
+    assert len(buttons) >= 2 and slot.height() >= slot.minimumSizeHint().height()
+    assert all(panel.rect().contains(box(b, panel)) for b in buttons) and send_is_whole(panel)
+
+
+@pytest.mark.parametrize("scale,width,height", [(2.25, 862, 300), (1.0, 383, 220)])
+def test_the_name_goes_before_the_row_with_the_more_menu_and_the_prompt_says_the_chat_is_hidden(docked, scale, width, height):
+    panel = docked(scale, width, height)
+    assert panel._overflow_btn.isVisible() and panel.rect().contains(box(panel._overflow_btn, panel))
+    assert panel._converse_stack.isHidden() and panel._input.placeholderText().startswith("Chat is hidden")
+    panel.parentWidget().resize(width, 1300)
+    panel.resize(width, 1300)
+    settle()
+    assert panel._wordmark.isVisible() and panel._mark.isVisible() and panel._author_lbl.isVisible()
+    assert panel._input.placeholderText().startswith("Ask")
+
+
+@pytest.fixture
+def tops(monkeypatch):
+    """A stand-in for Houdini's TOP networks: paths, and which are cooking."""
+    cooking = set()
+    made = {"/obj/topnet1/ropfetch1", "/obj/a/x", "/obj/b/x", "/obj", "/obj/synapse_render_seq", "/tasks", "/tasks/multi_shot_render"}
+
+    class Node:
+        def __init__(self, path):
+            self._path = path
+
+        def path(self):
+            return self._path
+
+        def name(self):
+            return self._path.rsplit("/", 1)[-1]
+
+        def children(self):
+            return [Node(p) for p in sorted(made) if p.startswith(self._path + "/")]
+
+        def getPDGGraphContext(self):
+            return SimpleNamespace(cooking=self._path in cooking)
+    monkeypatch.setitem(sys.modules, "hou", SimpleNamespace(node=lambda path: Node(path) if path in made else None))
+    return cooking
+
+
+def cancel(panel):
+    return next(act for act in panel._build_overflow_menu().actions() if act.text().startswith("Cancel cook"))
+
+
+def test_cancel_cook_is_offered_while_a_cook_outlasts_the_answer_and_not_for_the_artists_own(make_panel, monkeypatch, tops):
+    panel = make_panel(1.0, 640, 900)
+    sent = []
+    monkeypatch.setattr(panel, "_run_direct_tool", lambda *given, **_k: sent.append(given[:2]))
+    assert not cancel(panel).isEnabled()
+    tops.add("/obj/topnet1/ropfetch1")
+    panel._on_tool_status("tops_cook_node", "running", '{"node": "/obj/topnet1/ropfetch1"}')
+    panel._on_tool_status("tops_cook_node", "done", '{"node": "/obj/topnet1/ropfetch1"}')
+    panel._on_tool_status("tops_get_work_items", "running", '{"limit": 5}')
+    panel._was_busy = False
+    for _ in range(3):
+        panel._forget_ended_cooks()
+    act = cancel(panel)
+    assert act.isEnabled() and act.text().endswith("/obj/topnet1/ropfetch1")
+    act.trigger()
+    assert sent == [("tops_cancel_cook", {"node": "/obj/topnet1/ropfetch1"})]
+    tops.clear()
+    assert not cancel(panel).isEnabled()
+    for _ in range(2):
+        panel._forget_ended_cooks()
+    assert not panel._cook_timer.isActive()
+    tops.add("/obj/topnet1/ropfetch1")                       # now the artist cooks it by hand
+    assert not cancel(panel).isEnabled()
+
+
+def test_cancel_cook_cancels_the_node_its_menu_named(make_panel, monkeypatch, tops):
+    panel = make_panel(1.0, 640, 900)
+    sent = []
+    monkeypatch.setattr(panel, "_run_direct_tool", lambda *given, **_k: sent.append(given[1]))
+    tops.update(("/obj/a/x", "/obj/b/x"))
+    panel._on_tool_status("tops_batch_cook", "running", '{"node_paths": ["/obj/a/x", "/obj/b/x"]}')
+    act = cancel(panel)
+    tops.discard("/obj/b/x")
+    act.trigger()
+    assert sent == [{"node": "/obj/b/x"}]
+
+
+@pytest.mark.parametrize("tool,given,cooks", [
+    ("tops_render_sequence", '{"topnet_path": "/obj/a/x", "start_frame": 1, "end_frame": 9}', "/obj/a/x"),
+    ("tops_render_sequence", '{"rop_node": "/out/karma1", "start_frame": 1, "end_frame": 9}', "/obj/synapse_render_seq"),
+    ("tops_multi_shot", '{"shots": [{"name": "sh010", "camera": "/obj/cam1", "start_fr', "/tasks/multi_shot_render"),
+    ("tops_batch_cook", '{"node_paths": ["/obj/a/x", "/obj/b/x"]}', "/obj/b/x")])
+def test_cancel_cook_reaches_the_long_render_cooks(make_panel, tops, tool, given, cooks):
+    panel = make_panel(1.0, 640, 900)
+    panel._on_tool_status(tool, "running", given)
+    tops.add(cooks)
+    panel._on_tool_status(tool, "done", given)
+    panel._on_tool_status("tops_generate_items", "running", '{"node": "/obj/topnet1/ropfetch1"}')
+    panel._was_busy = False
+    panel._forget_ended_cooks()
+    act = cancel(panel)
+    assert act.isEnabled() and act.text().endswith(cooks)

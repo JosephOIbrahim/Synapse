@@ -17,8 +17,9 @@ except ImportError:
 
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
+from ...core.top_networks import is_top_network
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
-from ._common import _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS, logger
+from ._common import _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS, logger, _pdg_node
 
 
 class TopsDiagnosticsMixin:
@@ -53,7 +54,7 @@ class TopsDiagnosticsMixin:
                     "double-check the path exists"
                 )
 
-            pdg_node = node.getPDGNode()
+            pdg_node = _pdg_node(node)
             if pdg_node is None:
                 raise ValueError(
                     f"The node at {node_path} isn't a TOP node or hasn't been "
@@ -136,7 +137,7 @@ class TopsDiagnosticsMixin:
                     "double-check the path exists"
                 )
 
-            pdg_node = node.getPDGNode()
+            pdg_node = _pdg_node(node)
             if pdg_node is None:
                 raise ValueError(
                     f"The node at {node_path} isn't a TOP node or hasn't been "
@@ -259,7 +260,7 @@ class TopsDiagnosticsMixin:
                 )
 
             cat = node.type().category().name()
-            if cat not in ("TopNet",):
+            if not is_top_network(node):
                 raise ValueError(
                     f"The node at {topnet_path} is a {cat} node, not a TOP network -- "
                     "point to a topnet node (e.g. '/obj/topnet1')"
@@ -555,7 +556,7 @@ class TopsDiagnosticsMixin:
             # Warm standby: ensure scheduler exists
             parent = node.parent()
             if parent is not None:
-                topnet = parent if parent.type().category().name() == "TopNet" else node
+                topnet = parent if is_top_network(parent) else node
                 _ensure_tops_warm_standby(topnet.path())
 
             import pdg as _pdg

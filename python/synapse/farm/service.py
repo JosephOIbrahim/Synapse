@@ -53,6 +53,9 @@ class FarmService:
         plan = canonical_plan(payload)
         request_id = plan["request_id"]
         job_dir = Path(plan["output_root"]) / "synapse_renders" / request_id
+        refusal = getattr(self.backend, "folder_refusal", lambda _folder: None)(job_dir)
+        if refusal and self.store.get(request_id) is None:      # a known request keeps its record
+            raise FarmError("invalid_path", refusal)
         stamp, token = now(), uuid.uuid4().hex
         record = {"request_id": request_id, "digest": plan["digest"],
                   "plan": plan, "job_dir": str(job_dir), "state": "preparing",

@@ -455,3 +455,39 @@ def test_tops_path_touched_red(tmp_path):
     f.write_text("modified — quarantine breach\n", encoding="utf-8")
     res = _run("tops_path_untouched", _ctx(tmp_path))
     assert res["ok"] is False and "cook.py" in res["detail"]
+
+
+def test_the_change_allowed_for_5_111_passes_and_nothing_beside_it(tmp_path):
+    """Exactly the allowed before and after: one more line, another start or another file is red."""
+    import hashlib
+    from unittest.mock import patch
+    guard = tmp_path / "python" / "synapse" / "server" / "handlers_tops"
+    guard.mkdir(parents=True)
+    f, other = guard / "cook.py", guard / "wedge.py"
+    f.write_text("before\n", encoding="utf-8")
+    other.write_text("before\n", encoding="utf-8")
+    def git(*args):
+        subprocess.run(["git", *args], cwd=str(tmp_path), capture_output=True, text=True, check=True)
+    git("init", "-b", "master")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    git("add", "-A")
+    git("commit", "-m", "base")
+    pair = tuple(hashlib.sha256(t).hexdigest() for t in (b"before\n", b"after\n"))
+    def ok():
+        return _run("tops_path_untouched", _ctx(tmp_path))["ok"]
+    with patch.dict(checks._TOPS_ALLOWED_5_111, {"cook.py": pair}, clear=True):
+        f.write_text("after\n", encoding="utf-8")
+        assert ok()
+        other.write_text("after\n", encoding="utf-8")
+        assert not ok()                         # the same edit in a file that was not named
+        other.write_text("before\n", encoding="utf-8")
+        f.write_text("after\nand more\n", encoding="utf-8")
+        assert not ok()
+        f.write_text("after\n", encoding="utf-8")
+        git("commit", "-am", "promoted")
+        assert ok()
+        f.write_text("after\nlater\n", encoding="utf-8")
+        assert not ok()                         # the guard is whole again afterwards
+        f.write_text("before\n", encoding="utf-8")
+        assert not ok()

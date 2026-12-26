@@ -16,6 +16,7 @@ of the time. ``run_on_main`` detects a main-thread caller and executes
 directly instead. WebSocket I/O runs on the QThread.
 """
 
+import itertools
 import json
 import logging
 import os
@@ -76,7 +77,7 @@ def _gather_context_on_main_thread():
     """Gather Houdini scene context. MUST run on the main thread.
 
     Returns a dict with keys: selected_nodes, current_network,
-    scene_file, frame, undo_labels.
+    scene_file, frame, undo_labels, read_no.
 
     ``undo_labels`` is Houdini's undo history as ``hou.undos.undoLabels()``
     gives it (a tuple, next-to-undo first), or None when undo is disabled or
@@ -118,6 +119,7 @@ def _gather_context_on_main_thread():
         logger.debug("undo labels not read", exc_info=True)
         context["undo_labels"] = None
 
+    context["read_no"] = next(_CONTEXT_READS)
     return context
 
 
@@ -126,6 +128,10 @@ def _gather_context_on_main_thread():
 # load-bearing. A busy main thread (cook/render) is shed within this budget and
 # the stale cache is kept — mirroring live_metrics._SCENE_COLLECT_TIMEOUT.
 _CONTEXT_GATHER_TIMEOUT = 2.0
+
+# Numbers the context reads in the order they run on the main thread. Each read
+# reports from a thread of its own, so an older one can report last.
+_CONTEXT_READS = itertools.count(1)
 
 
 def gather_context_off_main(on_ready, timeout=_CONTEXT_GATHER_TIMEOUT):
@@ -394,8 +400,9 @@ class SynapseWSBridge(QThread):
 
         if context:
             if isinstance(context, dict):
-                # The undo history is the panel's own; it never rides a message.
-                context = {k: v for k, v in context.items() if k != "undo_labels"}
+                # The undo history and the read's number are the panel's own; they
+                # never ride a message.
+                context = {k: v for k, v in context.items() if k not in ("undo_labels", "read_no")}
             payload["context"] = context
 
         msg_json = json.dumps(payload, sort_keys=True)

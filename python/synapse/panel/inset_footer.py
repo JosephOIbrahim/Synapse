@@ -191,6 +191,8 @@ class FooterViewport(QtWidgets.QScrollArea):
         self.setObjectName("DsInsetFooterScroll")
         self.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        # Not a stop of its own: a button scrolls into view when it gets the focus.
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
         self.setWidgetResizable(True)
         self.grid = InsetFooter(controls, scale=scale, tail=tail)
         self.controls = self.grid.controls
@@ -215,7 +217,14 @@ class FooterViewport(QtWidgets.QScrollArea):
 
     def heightForWidth(self, width):
         natural = self.grid.heightForWidth(width)
-        return min(natural, self._cap) if self._cap is not None else natural
+        if self._cap is None or natural <= self._cap:
+            return natural
+        row, gap = self.grid._height, self.grid._gap        # whole rows; the rest scrolls
+        return max(1, (self._cap + gap) // (row + gap)) * (row + gap) - gap
+
+    def clipped(self):
+        """Some buttons are out of sight: the dock is too low for every row."""
+        return self.isHidden() or self.verticalScrollBar().maximum() > 0
 
     def least_width(self):
         """One column with every label whole, beside the scroll bar a short dock brings."""
@@ -246,6 +255,23 @@ class FooterViewport(QtWidgets.QScrollArea):
         if event.type() == QtCore.QEvent.FocusIn and watched in self.controls:
             QtCore.QTimer.singleShot(0, self, self._keep_focus_visible)
         return super().eventFilter(watched, event)
+
+
+def next_stop(root, start, forward):
+    """The widget inside ``root`` that Tab (or Shift+Tab) reaches from ``start``, by Qt's own order and rules.
+
+    The order is one ring for the whole window, and in a docked panel most of that ring is
+    Houdini's. Those widgets are passed over, so Tab goes round inside ``root``. None: no other stop.
+    """
+    step = QtWidgets.QWidget.nextInFocusChain if forward else QtWidgets.QWidget.previousInFocusChain
+    tab = QtCore.Qt.TabFocus
+    widget = step(start)
+    while widget is not None and widget is not start:
+        if (root.isAncestorOf(widget) and widget.focusPolicy() & tab == tab and widget.focusProxy() is None
+                and widget.isEnabled() and widget.isVisibleTo(root)):
+            return widget
+        widget = step(widget)
+    return None
 
 
 def install_footer(panel, column=None):

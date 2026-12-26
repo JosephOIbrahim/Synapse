@@ -44,6 +44,7 @@ except ImportError:
 from ..node_placement import place_node
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
+from ...core.top_networks import is_top_network
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
 from ._common import _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS
 
@@ -290,7 +291,7 @@ def _attribute_name_for_parm(wedge_parm: str) -> str:
 def _resolve_or_create_wedge_node(node, requested_path: str):
     """Return the wedge node for a path, creating one inside a TOP network."""
     category = node.type().category().name()
-    if category == "Top":
+    if category == "Top" and not is_top_network(node):
         type_name = node.type().name().lower()
         if "wedge" not in type_name:
             raise ValueError(
@@ -298,7 +299,7 @@ def _resolve_or_create_wedge_node(node, requested_path: str):
                 "Wedge TOP -- point to a wedge node or to the TOP network that holds one"
             )
         return node
-    if category == "TopNet":
+    if is_top_network(node):
         for child in node.children():
             if "wedge" in child.type().name().lower():
                 return child
@@ -424,10 +425,11 @@ class TopsWedgeMixin:
                 return summary
 
             # No parm/values -- cook an existing wedge node.
-            if node.type().category().name() == "Top":
+            is_network = is_top_network(node)
+            if node.type().category().name() == "Top" and not is_network:
                 node.cookWorkItems(block=True)
                 return {"node": top_path, "status": "cooked"}
-            elif node.type().category().name() == "TopNet":
+            elif is_network:
                 wedge_nodes = [n for n in node.children() if "wedge" in n.type().name().lower()]
                 if wedge_nodes:
                     wedge_nodes[0].cookWorkItems(block=True)
@@ -492,7 +494,7 @@ class TopsWedgeMixin:
                 )
 
             cat = node.type().category().name()
-            if cat not in ("TopNet",):
+            if not is_top_network(node):
                 raise ValueError(
                     f"The node at {topnet_path} is a {cat} node, not a TOP network -- "
                     "point to a topnet node (e.g. '/obj/topnet1')"

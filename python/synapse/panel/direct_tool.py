@@ -46,7 +46,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 from typing import Any, Dict, Optional
+
+from synapse.core.top_networks import graph_context
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +65,7 @@ except ImportError:  # pragma: no cover
 
 # Keys a tool payload may use for "the node this is about", in preference
 # order. `node` is the canonical one _handle_tops_cancel_cook requires.
-_NODE_KEYS = ("node", "node_path", "top_node", "topnet", "parent_path", "path")
+_NODE_KEYS = ("node", "node_path", "top_node", "topnet", "topnet_path", "parent_path", "path")
 
 # Fallback for TRUNCATED detail strings, which are not parseable JSON.
 # Matches  "node": "/tasks/topnet1"  even when the closing brace was cut off.
@@ -117,6 +120,36 @@ def extract_node_path(detail: Optional[str]) -> Optional[str]:
         if not _looks_like_a_file(candidate):
             return candidate
     return None
+
+
+def task_paths(detail: Optional[str]) -> list:
+    """Every node a cook tool's (possibly truncated) input names, without the files."""
+    try:
+        given = json.loads(detail or "{}")
+        values = [given.get(key) for key in _NODE_KEYS] + list(given.get("node_paths") or ())
+    except (ValueError, TypeError, AttributeError):
+        values = _ANY_PATH_RE.findall(detail or "")
+    return list(dict.fromkeys(v for v in values
+                              if isinstance(v, str) and v.startswith("/") and not _looks_like_a_file(v)))
+
+
+def is_cooking(path: Optional[str]) -> bool:
+    """Does Houdini say that the TOP network at, or around, this node is cooking?"""
+    hou = sys.modules.get("hou")
+    try:
+        return bool(graph_context(hou.node(path)).cooking)
+    except (AttributeError, TypeError, getattr(hou, "Error", TypeError)):
+        return False        # no Houdini, a deleted node, or no TOP network
+
+
+def own_networks() -> list:
+    """Cooking TOP networks that SYNAPSE's render tools make when none is named."""
+    node = getattr(sys.modules.get("hou"), "node", lambda path: None)
+    made = []
+    for home in map(node, ("/obj", "/tasks", "/obj/tasks")):
+        made += [n.path() for n in (home.children() if home else ())
+                 if n.name().startswith(("synapse_render_seq", "multi_shot_render"))]
+    return [path for path in made if is_cooking(path)]
 
 
 def is_cookish_tool(name: Optional[str]) -> bool:
