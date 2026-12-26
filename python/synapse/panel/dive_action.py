@@ -15,7 +15,7 @@ from dataclasses import replace
 from synapse.panel import dive_words as W
 from synapse.prompts import dive
 from synapse.prompts.actions import ACTIONS
-from synapse.prompts.conversation import Question
+from synapse.prompts.conversation import Question, bare_answer
 from synapse.server import dive_read
 
 logger = logging.getLogger(__name__)
@@ -25,6 +25,8 @@ BUSY = "A task is still running. Wait for it to finish, or stop it, then ask aga
 STOPPING = "Stopping."
 STOPPED = "Stopped. Nothing was changed."
 NO_HOUDINI = "This needs an open Houdini scene."
+MOVED_UNDER = "The scene file changed while this was being read, so the answer was left out. Ask again."
+UNSHOWN = "The scene was read, but the answer could not be shown. Nothing was changed. %s: %s"
 LEARNING = "Working in a second Houdini. You can carry on here. Type stop to end it."
 STILL_LEARNING = "A node is still being measured in a second Houdini. Type stop to end it first."
 #: A read without a cook ends itself well before this. A cook takes what it takes.
@@ -92,8 +94,21 @@ def question(q: Question, plan: str = "") -> str:
     return "\n\n".join(line for line in lines if line)
 
 
+def _tell_set_aside(panel, q: "Question | None" = None) -> None:
+    """A yes that was waiting and no longer counts is said, never dropped quietly. ``q`` is the
+    question about to take its place."""
+    gone, panel._dive_aside = getattr(panel, "_dive_aside", None), None
+    waiting = _drive().talk(panel).waiting
+    if gone is None and q is not None and waiting is not None and waiting.action != q.action and waiting.consent:
+        gone = waiting
+    if gone is not None:
+        from synapse.panel import prompt_text
+        _drive().say(panel, prompt_text.set_aside(gone))
+
+
 def show(panel, q: Question) -> bool:
     """Put a question on screen. Learning works out its plan first, and may turn out not to be possible."""
+    _tell_set_aside(panel, q)
     hou = _drive()._hou()
     if q.asks == "node" and not q.options and hou is not None:
         q = replace(q, options=_displayed(hou, _network(hou)))
@@ -124,7 +139,8 @@ def answered(panel, line: str) -> "bool | None":
     if q is None or q.action not in dive.ACTIONS:
         return None
     if dive.form(line) is not None:                 # another question of the same kind takes its place
-        talk.drop()
+        gone = talk.drop()
+        panel._dive_aside = gone if gone.asks is None else None     # said once the new one is under way
         return None
     if not q.asks:
         return None
@@ -152,6 +168,9 @@ def answered(panel, line: str) -> "bool | None":
 def _what_was_said(line: str, q: Question) -> "dict | None":
     """The setting out of the list, or the attribute to follow."""
     text = dive.plain(line)
+    # "yes" or "thanks" is no attribute. A capital N is: the normals.
+    if (bare_answer(text) or text.lower() in ("thanks", "thank you", "help")) and text not in dive.ATTRIBUTES:
+        return None
     if q.options:
         near = [o for o in q.options if o.rpartition("/")[2].lower() == text.lower() or o.lower() == text.lower()]
         return {**q.values, "what": near[0]} if len(near) == 1 else None
@@ -172,6 +191,9 @@ def slash(panel, line: str) -> bool:
         return False
     panel._hide_turn_receipt()
     drive._heard(panel, line)
+    waiting = drive.talk(panel).waiting
+    if waiting is not None and waiting.action in dive.ACTIONS and waiting.asks is None:
+        panel._dive_aside = drive.talk(panel).drop()
     if found.asks:
         return show(panel, Question(found.action, dict(found.values), found.asks, found.options, found.left, line))
     return run(panel, found.action, dict(found.values), line)
@@ -183,6 +205,11 @@ def _busy(panel) -> str:
     if getattr(panel, "_dive_running", False):
         return RUNNING
     if any(getattr(panel, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running")):
+        return BUSY
+    # A typed question is refused while a model task runs; a slash command is the same question.
+    from synapse.panel.synapse_panel import _ACTIVE_PANEL_WORKERS
+    worker = getattr(panel, "_worker", None)
+    if _ACTIVE_PANEL_WORKERS or worker is not None and worker.isRunning():
         return BUSY
     return ""
 
@@ -205,6 +232,7 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
         return _learn(panel, values, line)
     if action == dive.BUILD:
         return _build(panel, values, line)
+    _tell_set_aside(panel)
     why_not = _busy(panel)
     if why_not:
         drive.say(panel, why_not)
@@ -214,14 +242,21 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
         drive.say(panel, NO_HOUDINI)
         return True
     launch, on_main = _seams(panel)
-    messages = getattr(panel, "_messages", None)
+    messages, hip = getattr(panel, "_messages", None), drive._hip()
     panel._dive_running, panel._dive_stop = True, False
     if cook:
         drive.say(panel, "Cooking to find out. Press Esc in Houdini to stop.")
 
     def done(reply, stopped, error):
         panel._dive_running = False
-        _finish(panel, action, values, line, reply, stopped, error, cook, messages)
+        if drive._hip() != hip:                     # its paths belong to the other file
+            drive.say(panel, MOVED_UNDER)
+            return
+        try:
+            _finish(panel, action, values, line, reply, stopped, error, cook, messages)
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat, never swallowed
+            logger.exception("the answer for %s could not be shown", action)
+            drive.say(panel, UNSHOWN % (type(exc).__name__, exc))
 
     def work():
         reply, stopped, error = None, False, None

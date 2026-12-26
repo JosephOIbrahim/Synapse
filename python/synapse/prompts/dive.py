@@ -21,7 +21,7 @@ from . import commands
 from .world import World
 
 TRACE, WHY, REACH, LEARN = "dive_trace", "dive_why", "dive_reach", "dive_learn"
-#: A yes to a cook, and a yes to building the learned copy. Asked by the panel, never typed first.
+#: A yes to a cook, and a yes to adding the preview. Asked by the panel, never typed first.
 COOK, BUILD = "dive_cook", "dive_build"
 #: About a .onnx file and the node that uses it: ``what`` is "expects", "scene", or "" for why it fails.
 MODEL = "dive_model"
@@ -87,6 +87,8 @@ _WORDS = {"color": "color", "colour": "color", "point color": "point Cd", "point
           "transform": "transform", "visibility": "visibility", "purpose": "purpose", "focal length": "focalLength", "focus distance": "focusDistance",
           "aperture": "fStop", "f stop": "fStop", "f-stop": "fStop", "fstop": "fStop"}
 _SAID = "|".join(sorted((re.escape(w) for w in _WORDS), key=len, reverse=True))
+#: The attributes by the letters they are written in.
+ATTRIBUTES = frozenset(_KNOWN.values())
 _BARE = "|".join(sorted((re.escape(w) for w in _KNOWN), key=len, reverse=True))
 _TYPED = r"(?:[fuvpi234]|s)?@(?P<at_name>[A-Za-z_]\w*)"
 _KIND = r"(?:(?P<owner>point|prim|primitive|vertex|detail) )?"
@@ -536,5 +538,5 @@ def slash(line: str, world: World) -> Found | None:
     return found
 
 
-__all__ = ["ACTIONS", "BUILD", "COOK", "LEARN", "MIGHT", "MODEL", "QUESTIONS", "REACH", "TRACE", "WHY",
+__all__ = ["ACTIONS", "ATTRIBUTES", "BUILD", "COOK", "LEARN", "MIGHT", "MODEL", "QUESTIONS", "REACH", "TRACE", "WHY",
            "Form", "Found", "answer", "form", "learning", "named", "place", "plain", "read", "slash"]
