@@ -207,14 +207,19 @@ def _job_reply(job: J.CacheJob) -> Dict[str, Any]:
                   version=job.plan.version, forecast=fc, warnings=warned or None)
 
 
-def _frames_on_disk(folder: str, basename: str = "", explicit=None, frames=None) -> Dict[int, str]:
-    """frame -> file path for the cache files in ``folder``."""
+def _frames_on_disk(folder: str, basename: str = "", explicit=None, frames=None,
+                    static: bool = False) -> Dict[int, str]:
+    """frame -> file path for the cache files in ``folder``. ``static``: the node writes one
+    file with no frame number, so numbered files beside it are not its cache."""
     if explicit:
         return {f: p for f, p in zip(frames or (), explicit) if os.path.isfile(p)}
     try:
         names = os.listdir(folder)
     except OSError:
         return {}
+    if static:
+        one = re.compile(re.escape(basename) + r"(_v\d+)?\.[A-Za-z]\w*(\.sc|\.gz|\.lz4)?$")
+        return {frames[0]: os.path.join(folder, n) for n in names if one.match(n)} if frames else {}
     out = {}
     for n in names:
         if basename and not n.startswith(basename):
@@ -222,8 +227,6 @@ def _frames_on_disk(folder: str, basename: str = "", explicit=None, frames=None)
         m = _FRAME_IN_NAME.search(n)
         if m:
             out[int(m.group(1))] = os.path.join(folder, n)
-        elif frames is not None and len(frames) == 1 and basename and n.startswith(basename):
-            out.setdefault(frames[0], os.path.join(folder, n))   # a static cache: no frame number
     return out
 
 
@@ -232,7 +235,7 @@ def _measured_forecast(job: J.CacheJob) -> Optional[Dict[str, Any]]:
     if started is None:
         return None
     p = job.plan
-    files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames)
+    files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames, p.static)
     before = getattr(job, "before_stamps", {})
     mine = {f: path for f, path in files.items() if f in set(p.frames)
             and before.get(f) != S._file_stamp(path)}
@@ -261,7 +264,7 @@ def _finish_record(job: J.CacheJob, state: str, fc: Optional[Dict[str, Any]]) ->
     rec = job.record
     rec["ended"] = state
     p = job.plan
-    files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames)
+    files = _frames_on_disk(p.folder, p.basename, p.explicit, p.frames, p.static)
     want = range(rec["frames"][0], rec["frames"][1] + 1) if rec.get("frames") else ()
     before, ours = getattr(job, "before_stamps", {}), set(p.frames)
     rec["files"] = {str(f): S._file_stamp(files[f]) for f in want if f in files
@@ -326,7 +329,8 @@ def _begin(node, p: J.Plan, hou, kind: str = "cache", full_frames=None,
     if old is not None:
         _settle(old)
     job.before_stamps = {f: S._file_stamp(path) for f, path in
-                         _frames_on_disk(p.folder, p.basename, p.explicit, p.frames).items()}
+                         _frames_on_disk(p.folder, p.basename, p.explicit, p.frames,
+                                         p.static).items()}
     job.start()
     job.started_wall = time.time()
     _JOBS[p.node_path] = job
@@ -613,7 +617,8 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     version = None
     if not explicit and node.parm("enableversion").eval():
         version = int(node.parm("version").eval())
-    if not node.parm("timedependent").eval():
+    static = not node.parm("timedependent").eval()
+    if static:
         # One file for every frame: judge it as the frame it was written at. An explicit path
         # with $F in it still asks for another file on another frame.
         wrote = _written_frame(node, version)
@@ -627,9 +632,9 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
             return _frames_on_disk("", explicit=paths, frames=frames)
     else:
         def files(v):
-            return _frames_on_disk(_version_folder(node, v), basename, frames=frames)
+            return _frames_on_disk(_version_folder(node, v), basename, frames=frames, static=static)
     out = None
-    if not files(version):
+    if not files(version) and not (explicit and not static and _path_still_names_it(node, version)):
         # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
         # (another version, or a $HIPNAME path after Save As), say so first.
         out = _moved_cache(node, version, hou)
@@ -637,6 +642,19 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
+
+
+def _path_still_names_it(node, version: Optional[int]) -> bool:
+    """An explicit path that still gives a file SYNAPSE wrote, on that file's own frame: the node
+    did not move, it only asks for other frames."""
+    for rec in S.read_records(node):
+        if rec.get("version") != version:
+            continue
+        for f, name in S.names_of(rec).items():
+            now = node.parm("file").evalAsStringAtFrame(f)
+            if os.path.basename(now) == name and os.path.isfile(now):
+                return True
+    return False
 
 
 def _written_frame(node, version: Optional[int]) -> Optional[List[int]]:

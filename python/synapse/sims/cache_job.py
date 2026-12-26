@@ -145,6 +145,7 @@ class Plan:
         self.folder = ""                        # absolute
         self.shown_folder = ""                  # $HIP/... when it can be
         self.explicit: List[str] = []           # explicit mode: each frame's path
+        self.static = False                     # one file for every frame
         self.basename = ""
         self.overwrites = 0
         self.kept = 0                           # files already there that this run keeps
@@ -192,6 +193,7 @@ def plan(node, hou) -> Plan:
     if not node.inputs() or node.inputs()[0] is None:
         raise CacheRefusal(f"{p.node_path} has nothing wired into it to cache.")
     p.frames, p.step = _frames(node, hou)
+    p.static = not node.parm("timedependent").eval()
     previous: List[str] = []
 
     if node.parm("filemethod").evalAsString() == "explicit":
