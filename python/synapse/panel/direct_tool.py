@@ -49,6 +49,8 @@ import re
 import sys
 from typing import Any, Dict, Optional
 
+from synapse.core.top_networks import graph_context
+
 logger = logging.getLogger(__name__)
 
 try:  # PySide6 first, PySide2 fallback -- the panel's own idiom
@@ -135,7 +137,7 @@ def is_cooking(path: Optional[str]) -> bool:
     """Does Houdini say that the TOP network at, or around, this node is cooking?"""
     hou = sys.modules.get("hou")
     try:
-        return bool(hou.node(path).getPDGGraphContext().cooking)
+        return bool(graph_context(hou.node(path)).cooking)
     except (AttributeError, TypeError, getattr(hou, "Error", TypeError)):
         return False        # no Houdini, a deleted node, or no TOP network
 

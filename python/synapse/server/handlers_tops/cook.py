@@ -17,8 +17,9 @@ except ImportError:
 
 from ...core.aliases import resolve_param, resolve_param_with_default
 from ...core.determinism import round_float, kahan_sum, deterministic_uuid
+from ...core.top_networks import graph_context, is_top_network
 from ..handler_helpers import _HOUDINI_UNAVAILABLE
-from ._common import logger, _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS
+from ._common import logger, _run_in_main_thread_pdg, _ensure_tops_warm_standby, _MAX_MONITOR_EVENTS, _pdg_node
 
 
 # =========================================================================
@@ -432,7 +433,7 @@ def _read_node_cook_state(node_path: str) -> Dict:
     node = hou.node(node_path)
     if node is None:
         return {"found": False}
-    pdg_node = node.getPDGNode()
+    pdg_node = _pdg_node(node)
     work_items = None
     readback: Dict[str, int] = {}
     if pdg_node is not None:
@@ -510,7 +511,7 @@ def _start_tops_cook(registry: "_CookTaskRegistry", node_path: str,
         )
 
     # Verify it has a PDG node
-    pdg_node = node.getPDGNode()
+    pdg_node = _pdg_node(node)
     if pdg_node is None:
         raise ValueError(
             f"The node at {node_path} isn't a TOP node or hasn't been "
@@ -746,9 +747,8 @@ def _cancel_tops_cook(node_path: str) -> Dict:
             "double-check the path exists"
         )
 
-    cat = node.type().category().name()
-    if cat == "TopNet":
-        ctx = node.getPDGGraphContext()
+    if is_top_network(node):
+        ctx = graph_context(node)
         if ctx is None:
             return {
                 "node": node_path,
@@ -783,7 +783,7 @@ def _cancel_tops_cook(node_path: str) -> Dict:
             ),
         }
 
-    pdg_node = node.getPDGNode()
+    pdg_node = _pdg_node(node)
     if pdg_node is None:
         raise ValueError(
             f"The node at {node_path} isn't a TOP node or hasn't been "
@@ -951,7 +951,7 @@ class TopsCookMixin:
                     "double-check the path exists"
                 )
 
-            pdg_node = node.getPDGNode()
+            pdg_node = _pdg_node(node)
             if pdg_node is None:
                 raise ValueError(
                     f"The node at {node_path} isn't a TOP node or hasn't been "
@@ -1012,7 +1012,7 @@ class TopsCookMixin:
                 )
 
             cat = node.type().category().name()
-            if cat not in ("TopNet",):
+            if not is_top_network(node):
                 raise ValueError(
                     f"The node at {topnet_path} is a {cat} node, not a TOP network -- "
                     "point to a topnet node (e.g. '/obj/topnet1')"
@@ -1142,13 +1142,13 @@ class TopsCookMixin:
                 )
 
             cat = node.type().category().name()
-            if cat != "TopNet":
+            if not is_top_network(node):
                 raise ValueError(
                     f"Pause requires a TOP network, but {node_path} is a {cat} -- "
                     "pass the topnet path instead of a single TOP node"
                 )
 
-            ctx = node.getPDGGraphContext()
+            ctx = graph_context(node)
             if ctx is None:
                 raise ValueError(
                     f"No PDG context found on {node_path} -- "
@@ -1186,13 +1186,13 @@ class TopsCookMixin:
                 )
 
             cat = node.type().category().name()
-            if cat != "TopNet":
+            if not is_top_network(node):
                 raise ValueError(
                     f"Resume requires a TOP network, but {node_path} is a {cat} -- "
                     "pass the topnet path instead of a single TOP node"
                 )
 
-            ctx = node.getPDGGraphContext()
+            ctx = graph_context(node)
             if ctx is None:
                 raise ValueError(
                     f"No PDG context found on {node_path} -- "
@@ -1231,7 +1231,7 @@ class TopsCookMixin:
                     "double-check the path exists"
                 )
 
-            pdg_node = node.getPDGNode()
+            pdg_node = _pdg_node(node)
             if pdg_node is not None:
                 pdg_node.dirty(bool(dirty_upstream))
             else:
@@ -1299,7 +1299,7 @@ class TopsCookMixin:
                     errors.append(node_path)
                     continue
 
-                pdg_node = node.getPDGNode()
+                pdg_node = _pdg_node(node)
                 if pdg_node is None:
                     err = f"The node at {node_path} isn't a TOP node"
                     if stop_on_error:
