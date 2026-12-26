@@ -266,7 +266,7 @@ def _finish_record(job: J.CacheJob, state: str, fc: Optional[Dict[str, Any]]) ->
     before, ours = getattr(job, "before_stamps", {}), set(p.frames)
     rec["files"] = {str(f): S._file_stamp(files[f]) for f in want if f in files
                     and (f not in ours or before.get(f) != S._file_stamp(files[f]))}
-    rec["names"] = {f: os.path.basename(files[int(f)]) for f in rec["files"]}
+    rec["names"] = S.pack_names({int(f): os.path.basename(files[int(f)]) for f in rec["files"]})
     measured = fc["measured"] if fc else []
     rec["ended_frame"] = measured[-1]["frame"] if measured else None
     rec["startup_seconds"] = measured[0]["seconds"] if measured and measured[0].get("startup") else None
@@ -693,7 +693,7 @@ def _own_files(rec) -> list:
     except OSError:
         return []
     written = set(stamps.values())
-    sizes = {(n, stamps[f][1]) for f, n in (rec.get("names") or {}).items() if f in stamps}
+    sizes = {(n, stamps[str(f)][1]) for f, n in S.names_of(rec).items() if str(f) in stamps}
     own = []
     for n in names:
         path = os.path.join(folder, n)

@@ -150,3 +150,72 @@ def test_a_finished_cache_whose_range_was_moved_is_not_offered_for_playback(smar
     cache.tuples["f"].values = [100.0, 104.0, 1.0]
     said = C.status(PATH, hou_module=hou)["says"]
     assert "Load from Disk" not in said and "asks for frames 100 to 104" in said
+
+
+# -- found by the pass's checker: frames that were never cached ----------------------------------
+
+def _shot(hou):
+    return _cache(hou, Path(hou.folder, "geo", "shot.fall_cache", "v1"), "shot.fall_cache_v1")
+
+
+def test_a_longer_range_than_the_cache_is_not_up_to_date(smart):
+    hou, cache, _up = smart
+    _shot(hou)
+    for first, last in ((1, 240), (1, 11), (5, 15), (0, 10)):
+        cache.tuples["f"].values = [float(first), float(last), 1.0]
+        said = _said(hou)
+        assert "Up to date" not in said, said
+        assert "SYNAPSE wrote frames 1 to 10, and the node asks for frames %d to %d" % (first, last) in said
+
+
+def test_a_shorter_range_inside_the_cache_is_up_to_date(smart):
+    hou, cache, _up = smart
+    _shot(hou)
+    cache.tuples["f"].values = [3.0, 8.0, 1.0]
+    assert "Up to date" in _said(hou)
+
+
+def test_a_range_made_longer_while_it_caches_is_told_at_the_end(smart):
+    hou, cache, _up = smart
+    _start(hou)
+    _put(Path(hou.folder, "geo", "shot.fall_cache", "v1"), "shot.fall_cache_v1")
+    cache.tuples["f"].values = [1.0, 20.0, 1.0]
+    _finish(hou)
+    said = C.status(PATH, hou_module=hou)["says"]
+    assert "Load from Disk" not in said and "asks for frames 1 to 20" in said
+
+
+def test_frames_a_step_left_out_are_not_called_gone(smart):
+    hou, cache, _up = smart
+    cache.tuples["f"].values = [1.0, 9.0, 2.0]
+    _start(hou)
+    _put(Path(hou.folder, "geo", "shot.fall_cache", "v1"), "shot.fall_cache_v1", range(1, 10, 2))
+    _finish(hou)
+    C.status(PATH, hou_module=hou)
+    assert "Up to date" in _said(hou)
+    cache.tuples["f"].values = [1.0, 9.0, 1.0]
+    said = _said(hou)
+    assert "4 of 9 frames were not written by it" in said and "not on disk" not in said
+
+
+def test_the_same_names_in_another_folder_are_not_called_replaced(smart):
+    hou, cache, _up = smart
+    _explicit(hou, cache)
+    cache.parms["file"].value = "$HIP/geo/a/chair.$F4.bgeo.sc"
+    _cache(hou, Path(hou.folder, "geo", "a"), "chair")
+    _put(Path(hou.folder, "geo", "b"), "chair", data=b"q" * 9)
+    cache.parms["file"].value = "$HIP/geo/b/chair.$F4.bgeo.sc"
+    said = _said(hou)
+    assert "replaced" not in said and "were not written by it" in said
+
+
+def test_the_record_keeps_the_names_in_little_room():
+    from synapse.sims import smart_cache as S
+    names = {f: "chair_v3.%04d.bgeo.sc" % f for f in range(1, 12001)}
+    kept = S.pack_names(names)
+    assert len(str(kept)) < 100
+    assert S.names_of({"names": kept, "files": {str(f): [1, 1] for f in names}}) == names
+    for odd in ({7: "chair.bgeo.sc"}, {1: "a.1.bgeo", 2: "b.2.bgeo"}, {1: "chair_v1.bgeo.sc"},
+                {f: "c.%05d.bgeo" % f for f in (9, 10, 99999, 100000)}, {}):
+        kept = S.pack_names(odd)
+        assert S.names_of({"names": kept, "files": {str(f): [1, 1] for f in odd}}) == odd

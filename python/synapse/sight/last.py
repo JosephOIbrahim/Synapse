@@ -12,7 +12,7 @@ from .contract import CHANGED, UNCHANGED, SightNote
 
 LEAD = "SYNAPSE measured this in the picture after its last change (%s): "
 LIMIT = 240
-NOTHING = "SYNAPSE has not compared any pictures yet in this session."
+NOTHING = "SYNAPSE has no picture comparison for the last change."
 
 _lock = threading.Lock()
 _note: SightNote | None = None
