@@ -60,6 +60,9 @@ def _spelled(text: str) -> str:
     return re.sub(r"[\s_:-]+", "", text.lower())
 
 
+_CHANNELS = {"red": "r", "green": "g", "blue": "b"}
+
+
 def _part(said: str) -> str:
     """"Size X", "x size" and "size in x" as one word, with the axis or the color channel last."""
     words = [w for w in said.lower().split() if w not in ("in", "the", "axis", "channel")]
@@ -91,6 +94,8 @@ def settings(node: Any, said: str) -> list:
                 last = parm.name()[-1:]
                 if "%s%s" % (label, last) == want or _spelled(parm.name()) == want:
                     near.append(parm)
+            if want in _CHANNELS and len(group) >= 3 and group[0].name()[-1:].lower() == "r":
+                near += [parm for parm in group if parm.name()[-1:].lower() == _CHANNELS[want]]
         if near:
             return near
     if not exact and not near:
@@ -111,6 +116,8 @@ def pane(node: Any) -> frozenset:
         usd = re.fullmatch(r"xn__(?:inputs)?([A-Za-z]+?)_\w{2,4}", name)
         keys.update((_spelled(name), label, _spelled(usd.group(1)) if usd else ""))
         parts = tuple(group)
+        if len(parts) >= 3 and all(p.name()[-1:].lower() == c for p, c in zip(parts, "rgb")):
+            keys.update(_CHANNELS)
         for parm in parts if len(parts) > 1 else ():
             keys.update((_spelled(parm.name()), label + parm.name()[-1:].lower() if label else ""))
     return frozenset(keys - {""})

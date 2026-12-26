@@ -52,3 +52,25 @@ def test_the_rest_goes_to_the_model(panel, monkeypatch, line):   # noqa: F811
     open_scene(monkeypatch, keyed_box, [BOX])
     panel._send(line)
     assert not cards(panel)
+
+
+@pytest.mark.parametrize("line", ["I pull the red down and nothing moves", "why is the geo1 still red??", "I move it and nothing happens",
+                                  "color1 isn't doing anything when I change its color"])
+def test_a_change_that_does_not_show(panel, monkeypatch, line):   # noqa: F811
+    def build(s):
+        driven(s)
+        with s.building():
+            s.hou.node("/obj/geo1/color1").bypass(True)
+        s.cook_all()
+    open_scene(monkeypatch, build, ["/obj/geo1/color1"])
+    panel._send(line)
+    assert TO_MODEL not in panel.said, "went to the chat model"
+    assert "color1 is bypassed" in cards(panel)[-1].view.headline
+
+
+@pytest.mark.parametrize("line", ["I turned the key light up and nothing changed", "I tweaked the lighting and nothing looks right",
+                                  "I changed it to ACES and nothing looks right"])
+def test_a_change_to_something_else_is_not_the_selected_node(panel, monkeypatch, line):   # noqa: F811
+    open_scene(monkeypatch, driven, ["/obj/geo1/color1"])
+    panel._send(line)
+    assert not cards(panel)

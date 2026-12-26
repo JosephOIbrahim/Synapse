@@ -308,6 +308,8 @@ def thing_in(line: str, taken: Iterable[tuple[int, int]], keys: frozenset, carri
             text = " ".join(_clean(w).lstrip("/") for _s, _e, w in run)
             lows = text.lower().split()
             after = line[run[-1][1]:].split()[:1]
+            if size == 1 and lows and lows[0] in ("red", "green", "blue") and not re.search(r"\b(?:the|my|its|this|more|less)\s+$", line[:run[0][0]], re.I):
+                continue                            # "still red" is what it looks like, "the red" is a slider
             if size == 1 and lows and lows[0] in _SMALL and after and re.match(r"(?:attribute|attrib|primvar)\b", after[0], re.I) and lows[0] in carried:
                 return (run[0][0], run[0][1], text, False, text)
             if size == 1 and n > 1 and words[n - 1][2].lower() in ("called", "named") and words[n - 2][2].lower() in ("attribute", "group", "primvar", "attrib"):
@@ -354,6 +356,15 @@ _ELSEWHERE = re.compile(r"%s (?:value )?(?:on|to) (?:the|my|that|our) (?!(?:poin
                         r"selected|selection|node|output|input|left|right|top|bottom|stage|scene|viewport|shader|material|light|camera)\b)\w+" % X)
 
 
+#: The artist's own change, to something the line leaves unnamed. "I turned the key light up" does name something.
+_DID_IT = re.compile(r"^(?:(?:ok|so|hey|and|but|why|when|if|whenever|every time|no matter how|however|hmm|um) )*(?:i|ive|im) (?:(?:keep|just|can|try|tried|have|been|am|to) )*"
+                     r"(?:%s|pull\w*|change|move|turn|set|adjust|play|mess|slide|crank|raise|lower) (?:with |around )?"
+                     r"(?:it|this|that|these|stuff|things|(?:the|this|that|any|these|its) (?:value|slider|setting|number|parameter|parm|knob|control)s?)"
+                     r"(?: to [\d.-]+| up| down| around| about| all the way| a lot| a bit| back)* (?:and|but|yet|then|nothing|theres|no|it|still|here)\b" % _TOUCHED)
+_CAME_OF_IT = re.compile(r"\bnothing (?:\w+ )?(?:chang|happen|mov|updat|differ|react|respond)\w*|\bno (?:\w+ )?(?:change|difference|effect|update|reaction)\b|"
+                         r"\b(?:looks?|stays?|is|its|stayed) (?:\w+ )?(?:the same|identical|unchanged)\b")
+
+
 _HERE = (r"(?:here|this|that|it|where|somewhere|elsewhere|something|which|what|(?:the|my|this|these|our) (?:scene|stage|network|graph|points?|prims?|primitives|"
          r"geo|geometry|mesh|particles|vertices|surface|object|selected|selection|node|output|input|chain|wrangle|shader|material|light|camera|rig|setup|spreadsheet|"
          r"first|last|top|beginning|start)|particles|points|prims|[%s%s%s])" % (N, X, T))
@@ -393,6 +404,9 @@ def read(line: str, world: World, known) -> Plain | None:
     else:
         thing = thing_in(line, taken, world.panes.get(home, frozenset()), world.carries.get(home, ()), known)
     if thing is None and not nodes and not _THIS.search(line):
+        said = flat(line)
+        if len(world.selection) == 1 and _DID_IT.search(said) and _CAME_OF_IT.search(said):
+            return Plain(WHY, home)                 # "I move it and nothing happens"
         return None
     spans = [(a, b, N) for a, b in taken] + ([(thing[0], thing[1], X)] if thing else [])
     if not nodes:
@@ -427,6 +441,8 @@ def read(line: str, world: World, known) -> Plain | None:
         return Plain(action, "", what, setting, tuple(fits)) if world.read or fits else None
     if not nodes and len(world.selection) != 1:
         return Plain(action, "", what, setting, world.selection)
+    if action == WHY and not what and len(world.selection) == 1 and world.selection[0].startswith(node + "/") and node:
+        home = world.selection[0]                   # "why is the cup still red": the change was made inside it
     slider = action == REACH and not what and bool(re.search(r"\bthis (?:slider|parameter|parm|setting|knob|control)\b", line, re.I))
     return Plain(action, home, what, setting, slider=slider)
 
