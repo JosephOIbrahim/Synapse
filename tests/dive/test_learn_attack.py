@@ -4,11 +4,11 @@ Each function is planted, fitted as an artist's branch would be, and then, if ac
 checked against thousands of fresh settings. A wrong accept is one where some fresh
 setting is over the limit.
 
-Measured over 100 seeds each on Dec 26 2026: 1 wrong accept in 1,000 runs of the smooth
-and unlearnable functions, by a tenth over the limit twice (a kink, a late ramp) and a
-fifth once (a step). Events confined to a narrow place are the known hole: 25 wrong accepts
-in 200 runs, every sample having missed the event, all but one inside the share of the
-range that the claim says can be missed.
+Measured on Dec 26 2026 with variants of these, 100 seeds each. Leaving the narrow events
+aside: 3 wrong accepts in 1,600 runs, over the limit by a tenth twice (a kink, a late ramp)
+and by a fifth once (a step). Events confined to a narrow place are the known hole: 25 wrong
+accepts in 200 runs, every sample having missed the event, all but one inside the share of
+the range that the claim says can be missed.
 """
 import numpy as np
 import pytest
