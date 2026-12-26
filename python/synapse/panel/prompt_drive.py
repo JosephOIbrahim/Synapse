@@ -407,6 +407,10 @@ def _stop_idle(panel, line: str) -> bool:
     return True
 
 
+OTHER_RENDER = ("Another render is selected now, so that question is gone and nothing was started. "
+                "Ask for the render again.")
+
+
 def _show(panel, q: Question) -> bool:
     """Show a question. Some know their own plan, and some turn out not to need asking."""
     plan = ""
@@ -453,7 +457,12 @@ def _show(panel, q: Question) -> bool:
             return True
         plan = _render(panel).plan(q.values)
     elif q.action == "render_start":
-        plan = _render(panel).start_plan()
+        ready = _render(panel).ready_question(q.values)
+        if ready is None:                           # the text would be another render's than a yes starts
+            talk(panel).drop()
+            say(panel, OTHER_RENDER)
+            return True
+        plan = ready[1]
     ask(panel, q, plan)
     return True
 
