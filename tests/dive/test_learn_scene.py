@@ -473,3 +473,27 @@ def test_an_unforeseen_error_still_leaves_a_result(scene, tmp_path, monkeypatch)
     with pytest.raises(ZeroDivisionError):
         worker.run_job(str(tmp_path), scene.hou)
     assert store.read_json(str(tmp_path / "result.json"))["state"] == "failed"
+
+
+def test_a_branch_inside_a_locked_asset_is_refused_before_anything_starts(scene, monkeypatch):
+    node = deformer(scene)
+    monkeypatch.setenv("SYNAPSE_LEARN", "1")
+    for name in ("isInsideLockedHDA", "isEditableInsideLockedHDA"):
+        monkeypatch.setattr(type(node), name, lambda self, n=name: n == "isInsideLockedHDA",
+                            raising=False)
+    with pytest.raises(job.PlanRefusal, match="locked asset"):
+        asked(scene, mode="learn")
+
+
+def test_measurements_are_not_reused_for_sliders_in_another_order(scene, monkeypatch, tmp_path):
+    node = deformer(scene)
+    monkeypatch.setenv("SYNAPSE_LEARN", "1")
+    hip = type(scene.hou.hipFile)
+    monkeypatch.setattr(hip, "isNewFile", lambda self: False, raising=False)
+    planned = asked(scene)
+    old = write_job(tmp_path, "xray")
+    old["sliders"].reverse()
+    old["fingerprint"] = network.fingerprint(scene.hou, node, planned["sliders"])
+    store.write_json(str(tmp_path / "job.json"), old)
+    with pytest.raises(job.PlanRefusal, match="can't be reused"):
+        job.start(scene.hou, planned, yes=True, hython="hython", resume=str(tmp_path))
