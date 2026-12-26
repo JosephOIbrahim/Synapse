@@ -468,7 +468,9 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
                 _foot(answer.frame, answer.looked), (answer.target,))
 
 
-_MAY_IT_GO = re.compile(r"\b(?:(?:safe|ok|okay|fine|alright) to|can i (?:safely |just )?)\s*(?:delete|remove|kill|bin|get rid of)\b", re.I)
+#: About one node, named or pointed at, and nothing after it: "everything except OUT" isn't.
+_MAY_IT_GO = re.compile(r"^(?!.*\b(?:which|what|or|and|every\w*|all|any\w*|except|but|inside|in|if|not)\b).*\b(?:safe|ok|okay|fine|alright) to (?:just )?"
+                        r"(?:delete|remove|kill|bin|get rid of) (?:the |this |my |that )?\S+(?: \w+){0,2}\W*$", re.I)
 
 
 def may_it_go(view: View, answer, line: str) -> View:
@@ -482,9 +484,9 @@ def may_it_go(view: View, answer, line: str) -> View:
         others = len(used) - 1
         first = "No, %s %s on it." % (name(near[0]) + (" and %s" % count(others, "other node") if others else ""), "depend" if others else "depends")
     elif answer.steps:
-        first = "Nothing in use was found that depends on it."
+        first = "Not proven safe. What was found doesn't use it now, and may on another frame or setting."
     else:
-        first = "No reason against it was found."
+        first = "Not proven safe."
     return replace(view, headline="%s %s" % (first, view.headline))
 
 

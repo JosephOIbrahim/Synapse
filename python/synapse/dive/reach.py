@@ -34,6 +34,7 @@ AT_LEAST = ("At least these. A link that a script or code works out while it run
 NO_CODE = ("No wrangle, expression or other code in the scene's networks reads it either. Shelf tools, callbacks, "
            "scripts outside the networks and the insides of assets that come with Houdini are not looked at.")
 NOT_NOW = "Some of these are linked and not used as the scene stands. Each of them says why."
+_MOST_INSIDE = 300                      # nodes inside the one asked about whose own links are looked at
 _MOST_MAYBE = 5                         # places named that may read it, before the rest are counted
 
 
@@ -246,6 +247,7 @@ class _Search:
         listed, been, late = {node.path()}, set(), []
         self._spread({0: [(node, None, "")]}, listed, been, late)
         rows: dict = {}
+        self._into(node, listed, rows)
         for depth, source, hop in late:
             if hop.node.path() not in listed:
                 self._off(True)
@@ -253,6 +255,31 @@ class _Search:
                 rows.setdefault(depth + (not _border(hop.node, source)), []).append(
                     (hop.node, hop.output, hop.node.path()))
         self._spread(rows, listed, been, None)
+
+    def _into(self, top: Any, listed: set, rows: dict) -> None:
+        """What outside ``top`` is linked to a node inside it: an Object Merge of /obj/geo1/OUT needs geo1 too."""
+        row, looked = [top], 0
+        while row:
+            at = row.pop(0)
+            if walk.ask(at, "isDelayedDefinition", False):
+                self.cut = True
+                self.meter.skip(at.path(), "it isn't loaded, so what is linked to the nodes inside it wasn't looked at")
+                continue
+            for child in walk.ask(at, "children", ()) or ():
+                looked += 1
+                if looked > _MOST_INSIDE:
+                    self.cut = True
+                    self.meter.skip(top.path(), f"only the first {_MOST_INSIDE} nodes inside it were looked at for links from outside")
+                    return
+                self.meter.look(child)
+                for hop in self._next(child):
+                    path = hop.node.path()
+                    if path in listed or _holds(top, hop.node) or _holds(hop.node, top) or hop.via in (INSIDE, WIRE):
+                        continue
+                    self._off(bool(hop.off))
+                    self._list(0, child, hop, hop.off, listed)
+                    rows.setdefault(1, []).append((hop.node, hop.output, path if hop.off else ""))
+                row.append(child)
 
     def _list(self, depth: int, source: Any, hop: _Hop, but: str, listed: set) -> None:
         listed.add(hop.node.path())
