@@ -449,3 +449,15 @@ def test_a_script_that_renames_onto_a_name_already_there(worlds, g):
     tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
     a = ask(s, out(s, s.wrangle(g, "over", s.wrangle(g, "mask", tint, run=paint("mask")), run=over)), "Cd")
     assert maker(a) == "/obj/geo1/mask" and "tint" not in [n for n, _ in told(a)]
+
+
+def test_a_color_inside_a_loop_that_paints_the_same_red_is_not_passed_over(worlds, g):
+    s = worlds
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+    begin = s.node(g, "block_begin", "begin", tint, method="piece")
+    end = s.node(g, "block_end", "end", s.node(g, "color", "again", begin, color=(1, 0, 0)))
+    with s.building():
+        begin.parm("blockpath").set("../end")
+        end.parm("blockpath").set("../begin")
+    a = ask(s, out(s, end), "Cd")
+    assert a.state != facts.PROVEN or maker(a) == "/obj/geo1/again", (a.state, maker(a))

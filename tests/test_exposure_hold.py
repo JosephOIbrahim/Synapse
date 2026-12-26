@@ -191,3 +191,14 @@ def test_an_order_in_a_why_is_still_held(text):
     class Panel:
         _exposure_deferred = False
     assert hold.refuse_request(Panel(), text)
+
+
+@pytest.mark.parametrize("text", ["why is the exposure on key set to 12", "who set the exposure on key to 3?"])
+def test_a_question_that_quotes_a_value_may_not_write(text):
+    class Worker:
+        pass
+    class Panel:
+        _exposure_deferred = False
+    worker = Worker()
+    hold.bind(worker, text, Panel())
+    assert worker._exposure_read_only and not worker._exposure_value_turn

@@ -26,6 +26,8 @@ _PY_READS = re.compile(r"\bhou\.|\.(?:nodes?|parent|glob|recursiveGlob|children|
                        r"\bimport\s+hou\w+|\bexec\s*\(|\beval\s*\(")
 # A quoted piece joined to another in an expression that calls something: maybe half a path.
 _PIECED = re.compile(r"\w\s*\(.*(?:[\"']\s*\+|\+\s*[\"'])", re.S)
+#: opinputpath("..", 1): what is wired into the subnet, read without a wire. The node's own inputs (".") are followed as wires.
+_BY_INPUT = re.compile(r"\bopinputpath\s*\(\s*(?![\"']\.[\"'])")
 _ROPS = ("usdrender_rop", "usdrender", "karma", "rop_geometry", "geometry", "usd_rop", "usd", "fetch")
 
 
@@ -424,6 +426,8 @@ class Reader:
             if (dynamic or (not python and _PIECED.search(text)) or (python and _PY_READS.search(_PY_HARMLESS.sub(" ", _PY_NODE.sub(" ", rest))))) \
                     and not self._as_shipped(node, parm):
                 self._blind(node, f"its {parm.name()} reads something worked out when it runs")
+            elif not python and _BY_INPUT.search(text):
+                self._blind(node, f"its {parm.name()} looks up what is wired into another node")
 
         keys = ask(parm, "keyframes", ()) or ()
         for key in keys:

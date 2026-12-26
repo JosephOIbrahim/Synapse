@@ -113,7 +113,7 @@ def _asks_about_it(text):
 
 
 def _question(text):
-    return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and not _stated_value(text) or
+    return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_ASKS.match(text) or not _stated_value(text)) or
                 (text.startswith("if ") and text.endswith("?")) or
                 (_READ.match(text) and not _CHANGE.search(text)))
 

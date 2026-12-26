@@ -162,7 +162,7 @@ def test_another_scene_opened_meanwhile_gets_neither_the_answer_nor_the_line(sor
     sorted_by._send(LINE)
     monkeypatch.setattr(prompt_drive, "_hip", lambda: "/shots/b.hip")
     later[0]()
-    assert not cards(sorted_by) and TO_MODEL not in sorted_by.said and dive_ask.MOVED_ON in sorted_by.said
+    assert not cards(sorted_by) and TO_MODEL not in sorted_by.said and dive_ask.MOVED_ON + " It is back in the prompt." in sorted_by.said
     assert sorted_by._input.toPlainText() == LINE and sorted_by._line_shown is None
 
 
@@ -185,3 +185,23 @@ def test_a_pick_that_would_cook_asks_first(sorted_by):
     before = list(sorted_by.scene.cooks)
     sorted_by._send("Cd at OUT, any idea whose business that is")
     assert sorted_by.scene.cooks == before and any("Cook now?" in a for a in sorted_by.asked), sorted_by.asked
+
+
+def test_a_new_draft_is_kept_and_the_unsent_question_is_quoted(sorted_by, monkeypatch):
+    later = []
+    sorted_by._spatial_launch = later.append
+    sorted_by.picks.append({"question": "none"})
+    sorted_by._send(LINE)
+    sorted_by._input.setPlainText("something new")
+    monkeypatch.setattr(prompt_drive, "_hip", lambda: "/shots/b.hip")
+    later[0]()
+    assert sorted_by._input.toPlainText() == "something new" and any(LINE in s for s in sorted_by.said)
+
+
+def test_a_cook_on_the_main_thread_only_delays_the_line(sorted_by, monkeypatch):
+    from synapse.panel import dive_action
+    waits = []
+    monkeypatch.setattr(dive_action, "_seams", lambda _p: (lambda work: work(), lambda fn, timeout=None: (waits.append(timeout), fn())[1]))
+    sorted_by.picks.append({"question": "none"})
+    sorted_by._send(LINE)
+    assert waits and waits[0] >= 600

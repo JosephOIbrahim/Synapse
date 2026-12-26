@@ -25,7 +25,7 @@ _GIVE_UP = 2
 #: A cook can hold Houdini's main thread. The line waits for it, else it would be in neither place.
 _UNTIL_FREE = 3600.0
 #: Said when the scene changed while the line was being sorted.
-MOVED_ON = "Another scene was opened, so your question wasn't sent. It is back in the prompt."
+MOVED_ON = "Another scene was opened, so your question wasn't sent."
 STILL = "Still reading your last question. Wait a moment, or type stop."
 
 
@@ -135,8 +135,7 @@ def _done(panel, line, world, hip, answer, took) -> None:
             _give_back(panel, line)
             return
         if prompt_drive._hip() != hip:              # neither the answer nor the chat of another scene is for this line
-            prompt_drive.say(panel, MOVED_ON)
-            _give_back(panel, line)
+            prompt_drive.say(panel, MOVED_ON + (" It is back in the prompt." if _give_back(panel, line) else " It was: " + line))
             return
         found = dive_pick.reading(answer, line, world)
         logger.info("a question was sorted in %.2f s: %s", took, found.action if found else "for the chat")
@@ -157,11 +156,13 @@ def _done(panel, line, world, hip, answer, took) -> None:
         panel._line_shown = None
 
 
-def _give_back(panel, line: str) -> None:
+def _give_back(panel, line: str) -> bool:
     """The line went nowhere and the prompt was cleared: put the draft back unless something new is there."""
     box = getattr(panel, "_input", None)
-    if box is not None and not box.toPlainText().strip():
-        box.setPlainText(line)
+    if box is None or box.toPlainText().strip():
+        return False
+    box.setPlainText(line)
+    return True
 
 
 __all__ = ["STILL", "WAIT", "ask", "start"]

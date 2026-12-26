@@ -1,6 +1,7 @@
 """A reason is only named when it is true of the scene, and only ruled out when it was looked at."""
 import random
 
+import numpy as np
 import pytest
 from synapse.dive import facts
 from synapse.dive import why as W
@@ -324,3 +325,44 @@ def test_a_group_that_a_later_node_emptied_is_not_blamed_on_its_maker(worlds):
     s.cook_all()
     one = of(ask_why(s, cap), "pattern")
     assert "tops_grp" not in one.fix, one
+
+
+@pytest.mark.parametrize("text", ['bbox(opinputpath("..", 1), D_XSIZE)', 'npoints(opinputpath("..",1))'])
+def test_an_input_that_an_expression_looks_up_is_not_called_unused(worlds, text):
+    s, g = worlds, worlds.geo()
+    extra = s.node(g, "box", "extra")
+    sub = s.node(g, "subnet", "sub", s.node(g, "box", "box1"), extra)
+    with s.building():
+        move = sub.createNode("xform", "move")
+        move.setInput(0, sub.indirectInputs()[0])
+        move.parm("tx").setExpression(text, None)
+    s.display(move)
+    s.display(s.node(g, "null", "OUT", sub))
+    a = ask_why(s, extra)
+    assert not [c for c in a.found if c.name == "unused_input"], [(c.name, c.says) for c in a.found]
+
+
+def test_a_later_color_on_the_same_group_is_not_passed_over(worlds):
+    s, g = worlds, worlds.geo()
+
+    def run(geo, _cook):
+        rows = np.zeros((geo.count("point"), 3))
+        rows[5] = (1, 0, 0)                     # the same red stands somewhere else already
+        geo.set("point", "Cd", rows, "float")
+        geo.set_group("point", "chips", [0, 1])
+    base = s.wrangle(g, "base", s.node(g, "grid", "grid1", rows=3, cols=3), run=run, snippet="// marks the chips")
+    red = s.node(g, "color", "red", base, group="chips", grouptype="points", color=(1, 0, 0))
+    blue = s.node(g, "color", "blue", red, group="chips", grouptype="points", color=(0, 0, 1))
+    s.display(s.node(g, "null", "OUT", blue))
+    s.cook_all()
+    a = ask_why(s, red.parm("colorr"))
+    assert not any(c.state == facts.RULED_OUT and "is there at" in c.says for c in a.checks), [c.says for c in a.checks]
+
+
+def test_an_uncooked_lop_is_not_asked_what_it_greys_out():
+    from types import SimpleNamespace as N
+    from synapse.dive import walk
+    asked = []
+    node = N(path=lambda: "/stage/a", needsToCook=lambda *a: True, cookCount=lambda: 0, parms=lambda: (), updateParmStates=lambda: asked.append(1),
+             type=lambda: N(name=lambda: "light", category=lambda: N(name=lambda: "Lop")))
+    assert walk.refresh(node, set()) is False and not asked

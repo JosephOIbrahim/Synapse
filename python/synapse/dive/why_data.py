@@ -432,8 +432,8 @@ def leaves_alone(node: Any, name: str, meter: walk.Meter) -> bool:
         return True
     if walk.category(node) != "Sop" or name in _USED_UNNAMED:
         return False
-    if walk.is_container(node) or kind not in _READS_WHAT_IT_NAMES | {"attribwrangle"}:
-        return False
+    if walk.is_container(node) or kind not in _READS_WHAT_IT_NAMES | {"attribwrangle"} or kind == "color" and name == "Cd":
+        return False                            # a Color writes Cd, and none of its settings says so
     return all(_silent_on(parm, name, kind, meter) for parm in ask(node, "parms", ()) or ())
 
 
