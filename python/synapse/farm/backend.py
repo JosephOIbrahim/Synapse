@@ -14,10 +14,11 @@ from .package import (QUALIFIED_BUILD, atomic_json, isolated_environment,
 
 
 _WINDOWS = os.name == "nt"
-# Measured on Windows (2026-12-26). The job's TEMP folder: up to 246 characters renders were good, at 248
-# and 250 husk wrote a broken picture and reported success, at 262 it hung. The worker's own folder, which
-# is shorter: 246 fails, and from 248 starting the worker never returns. This leaves eleven of room.
-MAX_JOB_PATH = 235
+# Measured on Windows (2026-12-26, one run per length). The job's TEMP folder, where Houdini adds a
+# "houdini_temp" of its own: from 222 to 234 characters renders were good, at 235 husk wrote a broken picture
+# and reported success. The worker's own folder, which is shorter: 246 fails, and from 248 starting the worker
+# never returns. The ten characters of room below 234 are a guess: the temporary file's name may vary in length.
+MAX_JOB_PATH = 224
 
 
 def _file_version(path):
