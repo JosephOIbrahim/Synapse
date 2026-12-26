@@ -421,3 +421,85 @@ def test_none_of_the_words_reach_the_scene(studio):
     assert standing(studio)
     left = json.dumps([n.data for n in studio.scene.nodes.values()])
     assert "rightwater" not in left and decided_nodes.KEY in left
+
+
+# -- a scene copied for another shot ---------------------------------------------------------
+
+@pytest.fixture
+def copied(studio, monkeypatch):
+    """sh010 with two decisions and one of the project's, and its copy for sh020 just opened."""
+    from types import SimpleNamespace
+    from synapse.host import memory_lifecycle as lifecycle
+    from synapse.memory import store
+    owner, first, second = studio.bridge._synapse, *(studio.folder / s / (s + "_v001.hip") for s in ("sh010", "sh020"))
+
+    def at(path):
+        studio.scene.hipFile.where = str(path)
+        owner._memory_binding = SimpleNamespace(hip_path=str(path), unsaved=False)
+    monkeypatch.setattr(studio.scene.hipFile, "name", studio.scene.hipFile.path, raising=False)
+    monkeypatch.setattr(store, "hou", SimpleNamespace(hipFile=studio.scene.hipFile, frame=lambda: 1), raising=False)
+    monkeypatch.setattr(store, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(store, "_global_synapse", owner)
+    monkeypatch.setattr(store, "_read_on_main", lambda fn, **k: fn())
+    monkeypatch.setattr(lifecycle, "ensure_current_memory", lambda **k: owner)
+    monkeypatch.setattr(lifecycle, "may_have_decisions", lambda hou: True)
+    at(first)
+    for line in ("the key stays at 5.5", "never go above 3 on the fill", "for the whole project, we render at 24 fps"):
+        assert studio._send(line)
+    lifecycle._save_lineage(owner, second, [first])
+    at(second)
+    studio.at, studio.first, studio.second = at, first, second
+    return studio
+
+
+def test_a_copied_scene_names_what_came_along_and_asks_once(copied):
+    decision_action.scene_opened(copied)
+    text = copied.said[-1]
+    assert "2 decisions came along from `sh010/sh010_v001.hip`" in text
+    assert "The key stays at 5.5" in text and "above 3" in text and "24 fps" not in text
+    shown = len(copied.said)
+    decision_action.scene_opened(copied)
+    assert len(copied.said) == shown
+
+
+def test_yes_keeps_them(copied):
+    decision_action.scene_opened(copied)
+    assert copied._send("yes")
+    assert len(standing(copied)) == 3
+
+
+def test_no_drops_them_here_and_not_in_the_other_shot(copied):
+    decision_action.scene_opened(copied)
+    assert copied._send("no")
+    assert [d["scope"] for d in standing(copied)] == ["project"]
+    copied.at(copied.first)
+    assert len(standing(copied)) == 3
+
+
+def test_one_can_be_dropped_and_the_question_stays_true(copied):
+    decision_action.scene_opened(copied)
+    assert copied._send("forget the decision about the key")
+    assert [d["scope"] for d in standing(copied)].count("scene") == 1
+    copied.at(copied.first)
+    assert len(standing(copied)) == 3
+
+
+def test_a_scene_with_nothing_from_another_shot_hears_nothing(copied):
+    copied.at(copied.first)
+    shown = len(copied.said)
+    decision_action.scene_opened(copied)
+    assert len(copied.said) == shown
+
+
+def test_the_panel_asks_after_opening_and_never_during_a_turn(studio, monkeypatch):
+    from types import SimpleNamespace
+    import hou
+    asked = []
+    monkeypatch.setattr(hou, "hipFileEventType", SimpleNamespace(AfterLoad="AfterLoad"), raising=False)
+    monkeypatch.setattr(studio, "_rebind_conversation", lambda: None)
+    monkeypatch.setattr(decision_action, "scene_opened", lambda panel: asked.append(1))
+    studio._on_hip_event("AfterLoad")
+    assert asked == [1]
+    studio._conversation_rebind_pending = True          # a turn is still running in the scene before
+    studio._on_hip_event("AfterLoad")
+    assert asked == [1]

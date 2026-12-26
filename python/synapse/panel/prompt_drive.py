@@ -410,6 +410,9 @@ def take(panel, line: str) -> "bool | None":
         if no is not None and no.action == "decision_save" and step.text == DROPPED:
             from synapse.panel import decision_action
             return decision_action.not_saved(panel, no.line)
+        if no is not None and no.action == "decisions_along" and step.text == DROPPED:
+            from synapse.panel import decision_action
+            return decision_action.dropped_here(panel, no.values["ids"])
         if no is not None and step.text == DROPPED and ACTIONS[no.action].recipe:
             panel._prompt_no_setup = (no.line.strip().lower(), _hip())
         say(panel, step.text)
@@ -485,6 +488,12 @@ def _show(panel, q: Question) -> bool:
     elif q.action == "decision_save":
         from synapse.panel import decision_action
         plan = decision_action.QUESTION % decision_action.spoken(q.line)
+    elif q.action == "decisions_along":
+        from synapse.panel import decision_action
+        plan = decision_action.along(q.values)
+        if not plan:
+            talk(panel).drop()
+            return True
     elif q.action == "render":
         ready = _render(panel).ready_question()
         # What is prepared is a copy of the scene from then, so only its own name offers it.
@@ -769,6 +778,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     if action == "decision_save":
         from synapse.panel import decision_action
         return decision_action.save(panel, values["line"], heard=True)
+    if action == "decisions_along":
+        say(panel, "They stay, and they are this scene's own now.")
+        return True
     if action == "subnet":
         return subnet(panel, values, line)
     if action == "sim_setup":

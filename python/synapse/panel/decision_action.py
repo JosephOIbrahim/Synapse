@@ -353,6 +353,55 @@ def listed(panel, line: str) -> bool:
     return True
 
 
+# -- a scene copied for another shot ---------------------------------------------------------
+
+def scene_opened(panel) -> None:
+    """A file copied for a new shot brings the old shot's decisions. Say so once, name them, and
+    ask. They hold until the artist says no."""
+    from synapse.host.memory_lifecycle import may_have_decisions
+    if not prompt_drive.enabled() or not may_have_decisions(prompt_drive._hou()):
+        return                                      # and no memory folder is made for a scene without any
+    found = _asked(lambda bridge: bridge.handle_decisions_came_along({}))
+    if found.get("decisions"):
+        prompt_drive._show(panel, Question("decisions_along", {
+            "ids": tuple(d["id"] for d in found["decisions"]), "from": tuple(found["from"])}))
+
+
+def along(values) -> str:
+    """The question's words, or "" when none of them stands any more."""
+    rows = _asked(lambda bridge: bridge.handle_decisions_standing({"only": values["ids"]})).get("decisions") or []
+    if not rows:
+        return ""
+    files = ["`%s`" % "/".join(re.split(r"[\\/]+", f)[-2:]) for f in values["from"]]
+    one = len(rows) == 1
+    out = ["This scene seems to be a copy of another one, and %s came along from %s%s:" % (
+        "a decision" if one else "%d decisions" % len(rows), ", ".join(files[:3]),
+        " and %d more" % (len(files) - 3) if len(files) > 3 else "")] + [_row(d) for d in rows[:_SHOWN]]
+    if len(rows) > _SHOWN:
+        out.append("\u201cWhat have we decided so far?\u201d shows the other %d." % (len(rows) - _SHOWN))
+    out.append("Yes keeps %s for this scene. No drops %s here, and the other scene keeps its own.%s" % (
+        *(("it", "it") if one else ("them", "them")),
+        "" if one else " To drop only one, say \u201cforget the decision about\u201d and what it is about."))
+    return "\n\n".join(out)
+
+
+def dropped_here(panel, ids) -> bool:
+    def drop(bridge):
+        left = [d["id"] for d in bridge.handle_decisions_standing({"only": ids})["decisions"]]
+        for one in left:
+            done = bridge.handle_decision_withdraw({"id": one, "said": "It came along with a copied scene and doesn't hold here."})
+            if done.get("recorded") is not True:
+                return {"error": done.get("error") or "no answer"}
+        return {"dropped": len(left)}
+    done = _asked(drop)
+    if done.get("error"):
+        text = "Not every one was dropped: %s. \u201cWhat have we decided so far?\u201d shows what still holds." % done["error"]
+    else:
+        text = "Dropped in this scene: %d decision%s. The other scene keeps its own." % (done["dropped"], "" if done["dropped"] == 1 else "s")
+    prompt_drive.say(panel, text)
+    return True
+
+
 # -- taking one back -----------------------------------------------------------------------
 
 _TAKING = frozenset("""forget scrap drop cancel remove delete strike ignore withdraw lift disregard revoke retract void nix kill ditch undo clear erase reverse rescind release

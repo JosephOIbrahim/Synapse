@@ -983,6 +983,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._register_selection_cb()
         # PUX-01b: the conversation follows File > Open / New / Save As.
         self._register_hip_cb()
+        QTimer.singleShot(0, self._ask_about_copied_decisions)      # the scene was open before the panel
         # Freeze-safety forensic trail: keep the telemetry flush running so a
         # sustained-freeze dump is durable even when no server was started.
         # Idempotent; guarded so a packaging gap can never break construction.
@@ -4879,6 +4880,7 @@ class SynapsePanel(QtWidgets.QWidget):
             elif event == getattr(kinds, "AfterLoad", None):
                 self._hip_loading = False
                 self._rebind_conversation()
+                self._ask_about_copied_decisions()
             elif (event == getattr(kinds, "AfterClear", None)
                   and not getattr(self, "_hip_loading", False)):
                 self._rebind_conversation()
@@ -4889,6 +4891,16 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._follow_save_as()
         except Exception as exc:  # noqa: BLE001 -- a scene event must never break
             logger.warning("Conversation did not follow the scene change: %s", exc)
+
+    def _ask_about_copied_decisions(self):
+        """Not while a turn runs in the scene before: its end comes back here."""
+        if getattr(self, "_conversation_rebind_pending", False):
+            return
+        try:
+            from synapse.panel import decision_action
+            decision_action.scene_opened(self)
+        except Exception as exc:  # noqa: BLE001 -- the decisions still hold, as before
+            logger.warning("Decisions that came along with this scene were not asked about: %s", exc)
 
     def _follow_save_as(self):
         """Save As: move this conversation's files into the new $HIP/claude/,
@@ -5313,6 +5325,7 @@ class SynapsePanel(QtWidgets.QWidget):
             # to its own scene above, so the panel can follow now.
             try:
                 self._rebind_conversation()
+                self._ask_about_copied_decisions()
             except Exception as exc:  # noqa: BLE001 -- completion must not fail
                 logger.warning("Conversation did not follow the scene change: %s", exc)
 
@@ -5466,6 +5479,7 @@ class SynapsePanel(QtWidgets.QWidget):
             # to its own scene above, so the panel can follow now.
             try:
                 self._rebind_conversation()
+                self._ask_about_copied_decisions()
             except Exception as exc:  # noqa: BLE001 -- completion must not fail
                 logger.warning("Conversation did not follow the scene change: %s", exc)
 

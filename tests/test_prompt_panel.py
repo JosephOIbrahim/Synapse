@@ -345,7 +345,7 @@ def test_every_action_is_wired(panel):
                  "cache_start", "cache_stop", "cache_mode", "cache_status", "cache_check",
                  "render", "render_start", "render_cancel", "render_status",
                  "network_find", "network_save", "network_insert", "held_edit", "sight_on", "subnet", "sim_setup",
-                 "dive_trace", "dive_why", "dive_reach", "dive_model", "dive_cook", "dive_learn", "dive_build", "decision_save"}
+                 "dive_trace", "dive_why", "dive_reach", "dive_model", "dive_cook", "dive_learn", "dive_build", "decision_save", "decisions_along"}
     recipes = {a.id for a in ACTIONS.values() if a.recipe}
     assert set(ACTIONS) == elsewhere | recipes | set(prompt_drive._DO)
 
