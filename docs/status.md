@@ -2,25 +2,27 @@
 
 [Back to README](../README.md) · [Architecture](architecture/overview.md) · [Latest release](https://github.com/JosephOIbrahim/Synapse/releases/latest)
 
-**This page describes SYNAPSE v5.109.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.109.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
+**This page describes SYNAPSE v5.111.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.111.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
 
 ## What was tested
 
-These results are from the [v5.109.0 note](releases/v5.109.0.md#evidence), for that release.
+These results are from the [v5.111.0 note](releases/v5.111.0.md#evidence), for that release.
 
 | Where | What ran |
 |---|---|
-| Windows | 20,074 tests passed, none failed, 794 were skipped. |
-| Houdini 22.0.508 and 22.0.429, without a window | Checks of replies, chats, tools, scenes, wires and Flow. The RenderMan material check ran only in 22.0.508. |
-| An open Houdini 22.0.508 window, one local model | 29 of 30 requests changed the scene in a new chat. This is a single run. |
+| Cloud, on stand-ins for Houdini | More than 21,600 tests passed. 18 failed, and the same 18 fail on 5.109.0 there. |
+| Windows | The full test suite ran after this page was written. Its result is in the verification file on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
+| An open Houdini 22.0.508 window | The new parts, clicked and typed by a script, most of them with a stand-in for the model. The faults it found were repaired and checked again, or their tools were taken out. [Details](releases/v5.111.0.md#evidence). |
+| Houdini 22.0.429 | The parts that are new in this version weren't run there. |
 
 Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 
 ## Limits that matter most
 
-- **Read the receipt, not only the reply.** A local model in a long chat can edit the wrong node, and some false replies get no "Check:" line.
-- **An old simulation cache may stay in use without a warning.** If you change a setting after caching, write the cache again yourself.
+- **Read the receipt, not only the reply.** With a local model, most requests still go wrong. An edit to the wrong node is stopped only in a plain request about one node, and some false replies get no "Check:" line.
+- **An old simulation cache gives no warning by itself.** Ask "is the cache up to date?" after you change a setting. SYNAPSE can tell only for caches it wrote with 5.110.0 or later.
 - **SYNAPSE's Undo and Redo tools always refuse.** Use Houdini's own Ctrl+Z. It does not undo files written to disk, and a failed build can leave some nodes behind.
+- **SYNAPSE can cancel a TOP cook, but not pause or resume it,** and it can't set up a frame range or several shots in TOPs from one request. Use the panel's Render window for a frame range.
 - **Stop ends the panel's current turn.** It does not end a cook or render already running. [Three ways to stop](../README.md#three-ways-to-stop).
 
 ## Who can do what

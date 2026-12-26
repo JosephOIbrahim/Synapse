@@ -12,7 +12,9 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.110.0 publishes a Setup and changes no installer code
+v5.111.0 publishes a Setup and changes no installer code
+([5.111.0 notes](../docs/releases/v5.111.0.md)).
+v5.110.0 also published a Setup and changed no installer code
 ([5.110.0 notes](../docs/releases/v5.110.0.md)).
 v5.109.0 also published a Setup. Its payload gained three picture check files
 ([5.109.0 notes](../docs/releases/v5.109.0.md)).

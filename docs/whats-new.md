@@ -4,6 +4,22 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.111.0
+
+**No dead ends.** What the panel offers does its job, or it isn't there.
+
+- **Commands:** 22 rows with nothing working behind them are hidden. You can still type those requests.
+- **New conversation:** in More. "Restore last session" brings the one before back.
+- **Renders by typing:** "Start rendering?" comes up only in the chat and scene that asked, and names the scene file. "Render this" always prepares the scene as it was last saved.
+- **The Render window:** it follows the scene you open. In 5.110.0 and earlier it could keep the scene before, and render that one.
+- **The keyboard:** Shift+Tab leaves the prompt, and the active footer button has a clear outline.
+- **TOP networks:** they work wherever they sit. Pause, resume, the frame range tool and the multi-shot tool are taken out, because they didn't work in Houdini 22.
+- **A narrow panel:** Send, Connect models and a row of footer buttons stay whole.
+
+**Limits.** With a local model, most requests still go wrong. Each "render this" leaves a prepared render behind. SYNAPSE keeps one earlier conversation for each scene.
+
+[Full notes and limits](releases/v5.111.0.md).
+
 ## 5.110.0
 
 **SYNAPSE checks the node, the network and the cache.** Only Sight has to be turned on.

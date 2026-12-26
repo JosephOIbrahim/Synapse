@@ -15,6 +15,7 @@
 | Do it by typing instead | Type it in plain words, such as "scene report", "local only on" or "cache the sim". SYNAPSE reads the line before any model does. An unsure or risky one asks first. [What it understands](releases/v5.107.0.md#ask-for-it-on-by-default). |
 | Put nodes in a subnet | Select them, then type "put these in a subnet called legs". One undo step, no model call. |
 | See how the network is coming along | Type "how is the network coming along?". SYNAPSE reads the Solaris network, with no model: loose wires, the first error or warning, and what the shot holds. |
+| Start over in the same scene | More, then New conversation. "Restore last session" in Commands brings the one before back. |
 | Check a simulation cache | Type "is the cache up to date?". It checks each File Cache node and says what changed since. [What it can tell](releases/v5.110.0.md#simulation-caches). |
 | Compare the viewport before and after a change | Sight at the bottom of the panel. It is off at first and needs a Python with OpenCV. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
