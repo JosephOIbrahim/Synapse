@@ -114,7 +114,7 @@ class Net:
                 geo.remove("prim", "Cd")
         self.s.set_python(node, run)
         told = self.of(at)
-        if ("prim", "Cd") in told:
+        if ("prim", "Cd") in told and len(self.values(at, ("prim", "Cd"))):    # else nothing to promote
             told[("point", "Cd")] = told.pop(("prim", "Cd"))
         return self.tell(node, told)
 
@@ -149,6 +149,10 @@ class Net:
         self.rng.shuffle(pair)
         node = self.s.node(parent, "merge", self.name("merge"), *pair)
         told, second = self.of(at), self.of(other)
+        if not other.geometry()._geo.npoints:           # an empty branch brings nothing
+            second = {}
+        elif not at.geometry()._geo.npoints:
+            told = {}
         for key, (made, changed) in second.items():
             told.setdefault(key, (set(), set()))
             told[key][0].update(made)
