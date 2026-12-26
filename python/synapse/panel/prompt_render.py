@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import ntpath
-import os
+from datetime import datetime
 
 try:
     from PySide6 import QtCore
@@ -25,17 +25,12 @@ NONE = "I don't see a render that is running or prepared."
 _LIVE = POLL_STATES | {"prepared"}
 
 
-def _same(a, b) -> bool:
-    """Whether two paths are one scene file. The service answers with the resolved path, which on a
-    mapped drive or a link is spelled differently from Houdini's."""
-    def spelled(path):
-        return ntpath.normcase(ntpath.normpath(str(path)))
-    if os.path.normcase(os.path.normpath(str(a))) == os.path.normcase(os.path.normpath(str(b))):
-        return True
+def _prepared_at(job) -> str:
+    """When the service made this render's copy of the scene, in this PC's time, or ""."""
     try:
-        return os.path.samefile(a, b)
-    except (OSError, ValueError):
-        return spelled(os.path.realpath(a)) == spelled(os.path.realpath(b))
+        return datetime.fromisoformat(str(job["created_at"]).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+    except (KeyError, ValueError, OSError, OverflowError):
+        return ""
 
 
 class PromptedRender(QtCore.QObject):
@@ -146,6 +141,9 @@ class PromptedRender(QtCore.QObject):
             self._say("The render was not prepared. %s" % (
                 window._inspection_note or "Save the scene first, then ask again."))
             return
+        if asked_in[1] and window._inspected_hip not in (None, asked_in[1]):       # it was open for a moment
+            self._say("The scene file changed, so the render was not prepared. Ask again in the scene to render.")
+            return
         if window._inspected_hip is None or model.form["source_hip"] != window._inspected_hip:
             self._say("The render was not prepared, because the open scene could not be read. Try again in a moment.")
             return
@@ -175,17 +173,13 @@ class PromptedRender(QtCore.QObject):
         job = window._model.job
         return Question("render_start", {"request_id": job["request_id"], "digest": job["digest"]}), self.start_plan()
 
-    def of_another_scene(self) -> bool:
-        """Whether the prepared render is known to be of another scene file than the open one."""
-        job, hip = self._window._model.job or {}, self._here()[1]
-        asked_in = self._asked_in.get(job.get("request_id"))
-        source = asked_in[1] if asked_in else (job.get("plan") or {}).get("source_hip")
-        return bool(source and hip) and not _same(source, hip)
-
     def start_plan(self) -> str:
         job = self._window._model.job or {}
         scene = ntpath.basename(str((job.get("plan") or {}).get("source_hip") or ""))
-        return "%s%s\n\nStart rendering?" % ("Scene: %s\n" % scene if scene else "", prepared_summary(job))
+        lines = ["Scene: %s" % scene if scene else "", prepared_summary(job)]
+        if _prepared_at(job):
+            lines.insert(1, "Prepared: %s, from the scene as it was saved then" % _prepared_at(job))
+        return "%s\n\nStart rendering?" % "\n".join(line for line in lines if line)
 
     def start(self, values) -> bool:
         window, job = self._window, self._window._model.job or {}

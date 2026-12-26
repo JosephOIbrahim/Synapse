@@ -180,7 +180,8 @@ class Farm:
         if kind == "capabilities":
             return {"profiles": [{"id": "local", "available": True}]}
         if kind == "inspect":
-            return {"status": "ready", "source_hip": "C:/shots/scene.hiplc", "source_node": "/stage/OUT", "note": "Save it.",
+            from synapse.panel.prompt_drive import _hip
+            return {"status": "ready", "source_hip": _hip() or "C:/shots/scene.hiplc", "source_node": "/stage/OUT", "note": "Save it.",
                     "source_nodes": [{"path": "/stage/OUT"}], "frames": [1001, 1005, 2], "unsaved": self.unsaved}
         if kind == "jobs":
             return {"jobs": [self.job] if self.job else []}
@@ -731,21 +732,6 @@ def test_the_scenes_own_frames_are_not_those_of_the_render_before(panel, farm):
     assert [a["frames"] for t, a in farm.calls if t.endswith("prepare")][-1] == "1-100"
 
 
-def test_one_scene_file_under_two_spellings_is_one_scene(tmp_path):
-    """The service answers with the resolved path: a mapped drive or a link spells it differently."""
-    from synapse.panel.prompt_render import _same
-    real = tmp_path / "server"
-    real.mkdir()
-    (real / "shot.hiplc").write_bytes(b"x")
-    try:
-        (tmp_path / "drive").symlink_to(real, target_is_directory=True)
-    except OSError:
-        pytest.skip("this account may not make links")
-    assert _same(str(tmp_path / "drive" / "shot.hiplc"), str(real / "shot.hiplc"))
-    assert _same("C:/shots/Shot.hiplc", "c:\\shots\\shot.hiplc")
-    assert not _same("C:/shots/shot_v001.hiplc", "C:/shots/shot_v002.hiplc")
-
-
 def test_a_recipe_the_panel_does_not_list_says_so_to_the_model():
     from synapse.panel.command_palette import DROPPED_RECIPES
     from synapse.server.handlers import SynapseHandler
@@ -769,3 +755,28 @@ def test_a_render_that_is_prepared_after_all_is_asked_about_again(panel, farm):
     model.job = dict(model.job, state="submitting")     # a click in the window whose answer never came
     panel._send("yes")
     assert ran(farm) == ["prepare"] and "Start rendering?" in panel.said[-1]
+
+
+def test_render_this_prepares_afresh_and_start_the_render_says_when_it_was_prepared(panel, farm):
+    from datetime import datetime
+    panel._send("render this")
+    panel._send("yes")
+    panel._new_conversation()
+    job = panel._render_workspace_dialog._model.job
+    job["created_at"] = "2026-12-26T05:00:00+00:00"
+    panel._send("start the render")
+    when = datetime.fromisoformat(job["created_at"]).astimezone().strftime("%Y-%m-%d %H:%M")
+    assert "Prepared: %s, from the scene as it was saved then" % when in panel.said[-1] and "Start rendering?" in panel.said[-1]
+    panel._send("render this")
+    assert "Prepare a render?" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == ["prepare", "prepare"]
+
+
+def test_a_scene_open_only_for_a_moment_is_not_prepared_for_the_one_that_asked(panel, farm):
+    real = farm.answer
+    farm.answer = lambda kind, given: dict(real(kind, given), source_hip="C:/shots/other.hiplc") if (
+        kind == "inspect") else real(kind, given)
+    panel._send("render this")
+    panel._send("yes")
+    assert ran(farm) == [] and panel.said[-1].startswith("The scene file changed, so the render was not prepared.")
