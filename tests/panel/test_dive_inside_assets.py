@@ -206,3 +206,43 @@ def test_a_link_that_is_off_does_not_hide_one_that_counts(panel, monkeypatch):  
     panel._send("is it safe to delete geo1")
     view = cards(panel)[-1].view
     assert view.headline.startswith("No, bring"), (view.headline, str(view))
+
+
+def test_a_slider_of_the_network_wins_over_a_node_in_it(panel, monkeypatch):   # noqa: F811
+    def scene(s):
+        g = s.geo("hero")
+        s.add_spare(g, "height", 1.0)
+        x = s.node(g, "xform", "height1", s.node(g, "box", "box1"))
+        x.parm("ty").setExpression("ch('../height')")
+        s.display(x)
+    open_scene(monkeypatch, scene, [])
+    panel._send("what does hero height affect")
+    assert all("height1" not in " ".join(c.view.named) for c in cards(panel))
+
+
+def test_a_live_link_two_networks_on_is_not_called_off(panel, monkeypatch):   # noqa: F811
+    def scene(s):
+        g, h, k = s.geo("geo1"), s.geo("geo2"), s.geo("geo3")
+        s.display(s.node(g, "null", "B", s.node(g, "box", "A")))
+        s.display(s.node(h, "object_merge", "bring", objpath1="/obj/geo1/A"))
+        third = s.node(k, "object_merge", "third", numobj=2, objpath1="/obj/geo2/bring", objpath2="/obj/geo1/B")
+        third.parm("enable2").set(0)
+        s.display(third)
+    open_scene(monkeypatch, scene, [])
+    panel._send("what uses geo1")
+    view = cards(panel)[-1].view
+    assert "/obj/geo3/third" in str(view) and "off" not in view.headline + view.more and "doesn't use it now" not in str(view), str(view)
+
+
+def test_a_question_about_nodes_in_a_network_gets_no_yes_or_no(panel, monkeypatch):   # noqa: F811
+    view = ask(panel, monkeypatch, "is it safe to delete nodes in geo1")
+    assert view is None or not view.headline.startswith("No, "), view.headline
+
+
+def test_a_closed_part_is_said_beside_a_name_that_only_holds_the_word(monkeypatch):
+    from types import SimpleNamespace as N
+    from synapse.server import dive_read
+    monkeypatch.setattr(dive_read, "settings", lambda node, what: [])
+    monkeypatch.setattr(dive_read, "called", lambda hou, top, name, near: near.append("/obj/rig_a/no_lift") or ((), "/obj/rig_a/core"))
+    reply = dive_read._named("reach", N(path=lambda: "/obj/rig_a", name=lambda: "rig_a"), "lift", hou=N())[2]
+    assert reply.options == ("/obj/rig_a/no_lift",) and "has loaded" in reply.says and "/obj/rig_a/core" in reply.says

@@ -248,6 +248,8 @@ class _Search:
         self._spread({0: [(node, None, "")]}, listed, been, late)
         rows: dict = {}
         self._into(node, listed, rows, late)
+        self._spread(rows, listed, been, late)
+        rows = {}
         for depth, source, hop in late:
             if hop.node.path() not in listed:
                 self._off(True)

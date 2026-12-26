@@ -243,7 +243,7 @@ _WANTS_WORK = re.compile(r"\b(?:can|could|may|should) i (?:\w+ )?(?:delete|remov
 #: "How far does lift move things up": a distance, not what depends on it.
 _A_MEASURE = re.compile(r"\bhow far (?:does|do|did|will|would|is|are)\b.*\b(?:mov\w+|shift\w*|lift\w*|rais\w+|lower\w*|push\w*|pull\w*|slid\w+|offset\w*|travel\w*|"
                         r"rotat\w+|turn\w*|bend\w*|extrud\w+|spread\w*|stretch\w*|up|down|apart|away|off)\b|"
-                        r"\bwhat (?:does|do|is|did)\b.*\b(?:mov|shift|lift|rais|rotat|turn|scal|offset|extrud|push|bend)\w* (?:it |them |things |everything )?by\b", re.I)
+                        r"\bwhat (?:does|do|is|did)\b.*\b(?:mov|shift|lift|rais|rotat|turn|scal|offset|extrud|push|bend)\w* (?:it |them |things |everything )?by(?: now| exactly)?\W*$", re.I)
 
 
 def asks_a_measure(line: str) -> bool:
@@ -453,7 +453,8 @@ def placed(line: str, world: World) -> "str | None":
                 below.setdefault(k.path.rpartition("/")[2].lower(), []).append(k.path)
         beside = re.match(r" ([a-z]\w*)", line[end:], re.I) if below else None
         said = beside.group(1).lower() if beside else ""
-        if said and said not in _SMALL and said not in below:       # "hero sphere" is hero's sphere1
+        if said and not never_a_name(said) and said not in below and not any(       # "hero sphere" is hero's sphere1
+                key.startswith(spelled(said)) for key in world.panes.get(homes[0], ())):    # "hero height" is its own slider
             near = [p for name, paths in below.items() for p in paths if re.sub(r"\d+$", "", name) == said]
             if near:
                 return _alone(line[:start] + near[0] + line[end + beside.end():], near[0], world) if len(near) == 1 else None

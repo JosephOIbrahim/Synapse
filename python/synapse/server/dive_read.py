@@ -314,7 +314,9 @@ def _named(kind: str, node: Any, what: str, hou: Any = None, budget: Optional[Bu
     if inside:
         return None, "", Reply(kind, choose="node", options=inside[:_MOST], says="Not looked into: %s." % closed if closed else "")
     if near:                                        # "the lift" may be no_lift. It's asked, never taken
-        return None, "", Reply(kind, choose="node", options=tuple(near[:_MOST]), says="There is no node called %s in %s." % (what, node.path()))
+        return None, "", Reply(kind, choose="node", options=tuple(near[:_MOST]), says=(
+            "There is no node called %s in %s." % (what, node.path()) if not closed else
+            "There is no node called %s in what Houdini has loaded of %s. Not looked into: %s." % (what, node.path(), closed)))
     if closed:
         return None, "", Reply(kind, says="There is no setting called %s on %s, and no node called that in what Houdini has loaded of it. "
                                           "Not looked into: %s." % (what, node.name(), closed))
