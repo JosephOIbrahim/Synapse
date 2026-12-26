@@ -1144,7 +1144,7 @@ def test_the_name_goes_before_the_row_with_the_more_menu_and_the_prompt_says_the
 def tops(monkeypatch):
     """A stand-in for Houdini's TOP networks: paths, and which are cooking."""
     cooking = set()
-    made = {"/obj/topnet1/ropfetch1", "/obj/a/x", "/obj/b/x", "/obj/synapse_render_seq", "/tasks", "/tasks/multi_shot_render"}
+    made = {"/obj/topnet1/ropfetch1", "/obj/a/x", "/obj/b/x", "/obj", "/obj/synapse_render_seq", "/tasks", "/tasks/multi_shot_render"}
 
     class Node:
         def __init__(self, path):
@@ -1192,6 +1192,18 @@ def test_cancel_cook_is_offered_while_a_cook_outlasts_the_answer_and_not_for_the
     assert not panel._cook_timer.isActive()
     tops.add("/obj/topnet1/ropfetch1")                       # now the artist cooks it by hand
     assert not cancel(panel).isEnabled()
+
+
+def test_cancel_cook_cancels_the_node_its_menu_named(make_panel, monkeypatch, tops):
+    panel = make_panel(1.0, 640, 900)
+    sent = []
+    monkeypatch.setattr(panel, "_run_direct_tool", lambda *given, **_k: sent.append(given[1]))
+    tops.update(("/obj/a/x", "/obj/b/x"))
+    panel._on_tool_status("tops_batch_cook", "running", '{"node_paths": ["/obj/a/x", "/obj/b/x"]}')
+    act = cancel(panel)
+    tops.discard("/obj/b/x")
+    act.trigger()
+    assert sent == [{"node": "/obj/b/x"}]
 
 
 @pytest.mark.parametrize("tool,given,cooks", [

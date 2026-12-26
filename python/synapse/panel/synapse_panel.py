@@ -293,7 +293,6 @@ class _GrowingInput(QtWidgets.QTextEdit):
         # tests/panel/test_bc_wave.py::test_composer_telling_reads_whole_at_340
         # (the no-wrap predicate is unchanged) and by audit_panel.py's
         # "⌘K folded into input" check, which requires the '/' to ride HERE.
-        self.chat_hidden = False        # a dock too low for the chat; the prompt says so
         self.setPlaceholderText("Ask SYNAPSE · / commands")
         # L5-22: no constant first-run height (the v9 132 landed the divider
         # above centre in every tall pane — Joe re-dragged it each session).
@@ -310,6 +309,8 @@ class _GrowingInput(QtWidgets.QTextEdit):
         self.setFixedHeight(self._user_h)
         self.textChanged.connect(self._autosize)
         self.textChanged.connect(self._queue_height_fit)
+
+    chat_hidden = False         # a dock too low for the chat; the prompt says so
 
     def _queue_height_fit(self):
         """Fit after artist edits; internal cap adjustments never requeue."""
@@ -443,6 +444,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
                 QtCore.QEvent.Type.ShowToParent, QtCore.QEvent.Type.HideToParent,
                 QtCore.QEvent.Type.StyleChange, QtCore.QEvent.Type.FontChange):
             self._place_send()
+            self._queue_height_fit()        # Stop makes the field taller, also in a low dock
         return super().eventFilter(watched, event)
 
     def resizeEvent(self, e):
@@ -873,10 +875,6 @@ class SynapsePanel(QtWidgets.QWidget):
         # already carried it and was discarded during "running"; a cook-cancel
         # needs a target, and this is the only place the panel ever sees one.
         self._last_tool_node = None
-        self._cooks = {}        # node or network -> looks in a row that found it not cooking
-        self._cook_timer = QTimer(self)
-        self._cook_timer.setInterval(1000)
-        self._cook_timer.timeout.connect(self._forget_ended_cooks)
         # tool_name -> its live DirectToolCall. Keyed, not a single slot:
         # server/handlers.py excludes emergency_halt from the C5 mutation
         # lock because "a mutating-classified stop or halt would queue
@@ -3662,7 +3660,7 @@ class SynapsePanel(QtWidgets.QWidget):
             cook_act = menu.addAction(
                 "Cancel cook  —  %s" % node if node else "Cancel cook")
             cook_act.setEnabled(bool(node))
-            cook_act.triggered.connect(self._on_cancel_cook)
+            cook_act.triggered.connect(lambda *_a: self._on_cancel_cook(node))     # the one it names
             if not node:
                 cook_act.setToolTip(
                     "No cooking node in flight. SYNAPSE only offers this when "
@@ -3756,10 +3754,15 @@ class SynapsePanel(QtWidgets.QWidget):
             pass
         self._set_header("done", "Not cancelled")
 
-    def _watch_cook(self, name, phase, detail):
+    def _watch_cook(self, phase, detail):
         """Remember where SYNAPSE may have set TOPs cooking: that can outlast the answer."""
-        if not is_cookish_tool(name) or phase not in ("running", "done", "warn", "error"):
+        if phase not in ("running", "done", "warn", "error"):
             return
+        if getattr(self, "_cooks", None) is None:
+            self._cooks = {}        # node or network -> looks in a row that found it not cooking
+            self._cook_timer = QTimer(self)
+            self._cook_timer.setInterval(1000)
+            self._cook_timer.timeout.connect(self._forget_ended_cooks)
         paths = task_paths(detail)
         if phase != "running" and not any(is_cooking(path) for path in paths):
             paths = own_networks()              # no path given: the tool chose or made the network
@@ -3783,13 +3786,13 @@ class SynapsePanel(QtWidgets.QWidget):
     def _node_to_cancel(self):
         """What "Cancel cook" would stop, or None: the last cook SYNAPSE started that Houdini says
         is still going, also after the answer; else the node the request is on."""
-        for path in reversed(list(getattr(self, "_cooks", ()))):
+        for path in reversed(list(getattr(self, "_cooks", None) or ())):
             if is_cooking(path):
                 return path
         return getattr(self, "_last_tool_node", None) if self._was_busy else None
 
-    def _on_cancel_cook(self):
-        node = self._node_to_cancel()
+    def _on_cancel_cook(self, node=None):
+        node = node or self._node_to_cancel()
         if not node:
             # Refuse rather than guess a target. Cancelling the wrong network
             # is worse than not cancelling.
@@ -5402,8 +5405,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 logger.warning("Conversation did not follow the scene change: %s", exc)
 
     def _on_tool_status(self, name, phase, _detail):
-        if is_cookish_tool is not None:
-            self._watch_cook(name, phase, _detail)
+        if is_cookish_tool is not None and is_cookish_tool(name):
+            self._watch_cook(phase, _detail)
         if phase == "running":
             self._last_tool = name          # C8: remember what's in flight for Stop
             # H3b: also remember WHERE. _detail is json.dumps(tool_input)[:120]
@@ -5462,7 +5465,6 @@ class SynapsePanel(QtWidgets.QWidget):
         self._send_btn.setEnabled(not busy)
         self._stop_btn.setEnabled(busy)
         self._stop_btn.setVisible(busy)   # Stop is state-gated to working only
-        QTimer.singleShot(0, self, self._fit_composer_to_pane)      # it makes the prompt taller
         self._connect_btn.setVisible(True)
         self._connect_btn.setEnabled(not busy)
         # state→Work-sub-state edges. Quiet state never moves the visible face

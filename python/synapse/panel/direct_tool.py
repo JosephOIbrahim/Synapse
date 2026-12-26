@@ -46,6 +46,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
@@ -132,24 +133,21 @@ def task_paths(detail: Optional[str]) -> list:
 
 def is_cooking(path: Optional[str]) -> bool:
     """Does Houdini say that the TOP network at, or around, this node is cooking?"""
+    hou = sys.modules.get("hou")
     try:
-        import hou
         return bool(hou.node(path).getPDGGraphContext().cooking)
-    except Exception:       # no Houdini, a deleted node, or no TOP network
-        return False
+    except (AttributeError, TypeError, getattr(hou, "Error", TypeError)):
+        return False        # no Houdini, a deleted node, or no TOP network
 
 
 def own_networks() -> list:
     """Cooking TOP networks that SYNAPSE's render tools make when none is named."""
-    try:
-        import hou
-        made = [hou.node("/obj/synapse_render_seq")]
-        for home in ("/tasks", "/obj/tasks"):
-            parent = hou.node(home)
-            made += [n for n in (parent.children() if parent else ()) if n.name().startswith("multi_shot_render")]
-        return [n.path() for n in made if n is not None and is_cooking(n.path())]
-    except Exception:
-        return []
+    node = getattr(sys.modules.get("hou"), "node", lambda path: None)
+    made = []
+    for home in map(node, ("/obj", "/tasks", "/obj/tasks")):
+        made += [n.path() for n in (home.children() if home else ())
+                 if n.name().startswith(("synapse_render_seq", "multi_shot_render"))]
+    return [path for path in made if is_cooking(path)]
 
 
 def is_cookish_tool(name: Optional[str]) -> bool:
