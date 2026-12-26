@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from . import code_refs, walk
 from .facts import NOT_CHECKED, Check
 from .walk import ask
-from .why_checks import found
+from .why_checks import found, lead
 from .why_data import compare, held_geometry
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
@@ -348,7 +348,8 @@ class Reader:
         if not (parms or nodes or wanted) or parm.path() in self._parms:
             return []
         self._parms.add(parm.path())
-        if node.path() not in self.entered and not self._goes_inside(node) or walk.category(node) == "Object":
+        if node.path() not in self.entered and not self._goes_inside(node) or \
+                walk.category(node) == "Object" and not walk.is_added(parm):     # an added slider: see its readers
             self.ways.add(parm.path(), node.path(), *self.setting_gate(node, parm, gate))
         more = []
         for other in parms:
@@ -366,7 +367,16 @@ class Reader:
         if gate[0] != OPEN:
             return gate
         off = greyed_out(node, parm)
-        return (BLOCKED, off) if off is not None else (OPEN, None)
+        if off is not None:
+            return BLOCKED, off
+        toggle = walk.entry_off(parm)
+        if toggle is None:
+            return OPEN, None
+        says = f"{parm.path()} belongs to an entry that {toggle.path()} turns off"
+        if walk.type_name(node) == "object_merge":
+            return BLOCKED, found("merge_off", says + ".", node.path(), f"{toggle.path()} is off.", f"Turn on {toggle.path()}.")
+        return UNSURE, lead("disabled", says + ", so it may not be used.", toggle.path(), f"{toggle.path()} is off.",
+                            f"Turn on {toggle.path()}.")
 
     def _reads(self, node: Any, parm: Any) -> Tuple[list, list]:
         """(parameters, nodes) that one parameter reads. What can't be followed makes the node blind."""

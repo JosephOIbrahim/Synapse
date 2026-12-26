@@ -146,7 +146,7 @@ def test_wrangle_settings_are_read_by_the_code(scene):
     scene.cook_all()
     a = cleared(ask_why(scene, "/obj/geo1/ctrl/gain"))
     assert a.way == ("/obj/geo1/ctrl/gain", "/obj/geo1/w/snippet", "/obj/geo1/w")
-    assert names(ask_why(scene, "/obj/geo1/ctrl/forgotten")) == {"upstream", "flag"}
+    assert names(ask_why(scene, "/obj/geo1/ctrl/forgotten")) == {"upstream"}   # the display flag wouldn't help
     cleared(ask_why(scene, ctrl))
 
 

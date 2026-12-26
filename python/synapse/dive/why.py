@@ -7,13 +7,17 @@ nothing is edited, nothing cooks, and the fix is always left to the artist.
 A reason is FOUND only when it is proven and holds on every way: a bypassed node beside another
 open way is ruled out, with that said. What could not be read stays in the answer as NOT_CHECKED.
 
-The parts: ``why_graph`` reads the ways, ``why_ways`` judges them, ``why_output`` finds the output
-and what can hide it, ``why_data`` and ``why_usd`` compare results Houdini already has.
+A control, as a null with sliders, shows nothing itself. The question is then asked of the places that
+read it, wherever they are in the scene, and the answer is about their way to what is seen.
+
+The parts: ``why_readers`` finds those places, ``why_graph`` reads the ways, ``why_ways`` judges
+them, ``why_output`` finds the output and what can hide it, ``why_data`` and ``why_usd`` compare results Houdini already has.
 """
 from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from typing import Any, List, Optional, Tuple
 
 from . import walk, why_data, why_output
@@ -23,12 +27,14 @@ from .walk import ask
 from .scene_code import SceneCode
 from .why_checks import ORDER, Lead, Reasons, found, lead, not_checked, ruled_out
 from .why_graph import Reader, greyed_out
+from .why_readers import Readers, User, is_control, readers_of
 from .why_ways import BLOCKED, OPEN, UNSURE, Verdict, judge
 
 _log = logging.getLogger(__name__)
 _WAYS = 12                      # ways followed to see whether a change is replaced on each
 _SEEN = "#seen"                 # the picture itself, below the output node
 _ENDS = 4                       # ends of a branch tried as the displayed node
+_OUTPUTS = 6                    # places that show a control's change, followed for one question
 _PASSES = ("null", "output", "merge")
 MAY_BE = "One thing may be the reason, but it isn't proven: "      # the panel leads with what follows
 _READ = ("bypass", "frozen", "switch", "merge_off", "unused_input", "disk")   # read along the ways
@@ -42,6 +48,14 @@ def why(source: Any, *, output: Any = None, budget: Optional[Budget] = None, hou
     return _Question(hou, meter).answer(source, output)
 
 
+def _listed(paths: List[str]) -> str:
+    """"a", "a and b", "a, b and 3 more"."""
+    paths = list(dict.fromkeys(paths))
+    if len(paths) > 3:
+        return f"{paths[0]}, {paths[1]} and {len(paths) - 2} more"
+    return " and ".join([", ".join(paths[:-1]), paths[-1]] if len(paths) > 1 else paths)
+
+
 class _Question:
     def __init__(self, hou: Any, meter: walk.Meter):
         self.hou, self.meter, self.reasons = hou, meter, Reasons()
@@ -51,19 +65,28 @@ class _Question:
         self.name = ""
         self.output = ""
         self.starts: List[str] = []     # where the change goes into the ways
+        self.at: Any = None             # the node whose place in the network is looked at: ``node``, or what reads it
+        self.users: List[User] = []     # what reads a control, on the way to this output
+        self.alone = ""                 # why a control's change can't be followed anywhere
 
     # -- the question -------------------------------------------------------------------------------
 
     def answer(self, source: Any, output: Any) -> Why:
         asked = walk.find(source, self.hou)
-        self.name, self.node, self.parms = asked.name, asked.node, list(asked.parms)
+        self.name, self.node, self.parms, self.at = asked.name, asked.node, list(asked.parms), asked.node
         if self.node is None:
             return self._reply(NOT_FOUND, notes=(f"There is no node or setting at {self.name}.",))
         self.meter.look(self.node)
+        elsewhere = self._elsewhere() if output is None else None
+        if elsewhere is not None:
+            return elsewhere
         try:
             seen, reader = self._look(output)
         except LookupError as gone:
             return self._reply(NOT_FOUND, notes=(str(gone),))
+        return self._along(seen, reader)
+
+    def _along(self, seen: why_output.Seen, reader: Optional[Reader]) -> Why:
         if seen.node is None:
             self.notes.append(seen.how + " Name the node you are looking at.")
             return self._reply(UNKNOWN)
@@ -84,10 +107,141 @@ class _Question:
         self._assets(reader)
         return self._conclude(verdict, reader)
 
+    # -- a control: asked of what reads it --------------------------------------------------------------
+
+    def _is_control(self) -> bool:
+        """Whether the change shows by itself nowhere, or not where it was made."""
+        if is_control(self.node):
+            return True
+        slider = all(walk.is_added(p) for p in self.parms) if self.parms else False
+        if walk.category(self.node) == "Object":
+            return slider and bool(self.parms)
+        shown = why_output.in_network(self.node).node
+        if shown is None:
+            return True
+        return (slider or walk.type_name(self.node) == "null") and not self._shown_at(shown.path()).known
+
+    def _elsewhere(self) -> Optional[Why]:
+        """The answer for a control, from the way of each of its readers. None when the change is looked
+        at where it was made."""
+        if not self._is_control():
+            return None
+        try:
+            all_ = readers_of(self.node, self.parms, self.hou, self.meter)
+        except walk.OverBudget as limit:
+            all_ = Readers(missed=f"stopped at the limit: {limit}")
+        if all_.missed:
+            self.meter.skip("/", all_.missed)
+        inside = [u for u in all_.users if u.path.startswith(self.node.path() + "/")]
+        users = [u for u in all_.users if u not in inside]
+        if inside and (walk.category(self.node) != "Object" or ask(self.node, "displayNode") is not None) or \
+                not is_control(self.node) and not users and why_output.in_network(self.node).node is not None:
+            return None                                 # looked at where it sits: it shows there or nowhere
+        if not users:
+            users = [User(p.node(), p, why) for p, why in
+                     ((ask(self.hou, "parm", None, path), why) for path, why in all_.maybe) if p is not None]
+        else:
+            for path, why in all_.maybe:
+                self.meter.skip(path, why)
+        if not users:
+            return self._read_by_nothing(all_)
+        places, nowhere = self._places(users)
+        if not places:
+            self.alone = f"{nowhere[0].node.path()} reads it, and which node shows that can't be told."
+            return self._alone(f"Name the node you are looking at, after {nowhere[0].node.path()}.")
+        for user in nowhere:
+            self.meter.skip(user.path, f"it reads {self.name}, and which node shows that can't be told")
+        if len(places) > _OUTPUTS:
+            self.meter.skip("/", f"{len(places) - _OUTPUTS} more places that show what reads it were not followed")
+        answer = self._together([self._for(seen, reader, mine) for seen, reader, mine in places[:_OUTPUTS]])
+        unseen = [p for p, _why in all_.maybe if not any(u.path == p for u in users)] + [u.path for u in nowhere]
+        if answer.state == PROVEN and (unseen or all_.missed or len(places) > _OUTPUTS):
+            more = f"{_listed(unseen)} may use {self.name} too" if unseen else "not every place that may use it was read"
+            answer = replace(answer, state=PARTLY, notes=(*answer.notes, f"This holds for {answer.output}. {more[:1].upper()}"
+                                                          f"{more[1:]}, and that was not followed."))
+        return answer
+
+    def _places(self, users: List[User]) -> Tuple[list, List[User]]:
+        """([(output, the ways above it, the readers it shows)], readers whose output can't be told)"""
+        places: dict = {}
+        nowhere = []
+        for user in users:
+            seen, reader = self._look(None, user.node)
+            if seen.node is None:
+                nowhere.append(user)
+            else:
+                places.setdefault(seen.node.path(), (seen, reader, []))[2].append(user)
+        return list(places.values()), nowhere
+
+    def _for(self, seen: why_output.Seen, reader: Reader, users: List[User]) -> Why:
+        """The answer for one output, about the readers it shows."""
+        one = _Question(self.hou, self.meter)
+        one.name, one.node, one.parms, one.users = self.name, self.node, self.parms, users
+        one.at = next((u.node for u in users if u.node.path() in reader.nodes), users[0].node)
+        some = [u.node.path() for u in users if not u.unsure]
+        if some:
+            one.notes.append(f"{self.name} is used by {_listed(some)}. The answer is about the way from there.")
+        for user in users:
+            if user.unsure:
+                one.notes.append(f"{user.path} may read {self.name}: {user.unsure}.")
+                self.meter.skip(user.path, user.unsure)
+        return one._along(seen, reader)
+
+    def _read_by_nothing(self, all_: Readers) -> Optional[Why]:
+        if not is_control(self.node):
+            return None
+        if all_.ends:
+            self.alone = f"Only {_listed(all_.ends)} reads it, and nothing was found that reads that."
+        else:
+            self.alone = f"No setting, expression or code that was read uses {self.name}."
+        if all_.missed:
+            self.alone += " Not all of the scene was read."
+        return self._alone("Let something read it, or name the node you are looking at.")
+
+    def _alone(self, fix: str) -> Why:
+        """A control nobody can be shown to use. That is a lead: a shelf tool or a callback may use it."""
+        path = self.node.path()
+        typed = [self._typed(parm) for parm in self.parms]
+        stopped = bool(typed) and all(how == BLOCKED for how, _check in typed)     # the typed value isn't used at all
+        for how, check in typed:
+            if check is not None and (stopped or how == UNSURE):
+                self.reasons.add(check)
+        says = f"{path} shows nothing itself. {self.alone}"
+        self.reasons.add(lead("upstream", says, path, "The settings and the code of the scene were read.", fix))
+        self._greyed()
+        for name in ORDER:
+            self.reasons.default(name, not_checked(name, f"There is no way from {self.name} to look along."))
+        if not stopped:
+            self.notes.append(MAY_BE + says)
+        return self._reply(PROVEN if stopped else UNKNOWN, self.reasons.all(), (path,))
+
+    def _together(self, answers: List[Why]) -> Why:
+        """One answer out of those for each output. The change is stopped only when it is on every one."""
+        rank = {UNKNOWN: 0, NEEDS_COOK: 1, PARTLY: 1}
+        answers = sorted(answers, key=lambda a: (rank.get(a.state, 2), a.output))
+        first, others = answers[0], answers[1:]
+        if not others:
+            return first
+        notes = list(first.notes)
+        for other in others:
+            why_there = other.found[0].says if other.found and other.state == PROVEN else \
+                "nothing that was looked at stops it there." if other.state == first.state == UNKNOWN else \
+                "whether it gets there could not be told."
+            notes.append(f"{self.name} also goes to {other.output}: {why_there}")
+        checks = first.checks
+        if first.state == PROVEN:
+            merged = Reasons()
+            for check in sorted((c for a in answers for c in a.checks), key=lambda c: Reasons._RANK[c.state]):
+                if not any(c.name == check.name and c.state != check.state for c in merged.all()):
+                    merged.add(check)
+            checks = merged.all()
+        return replace(first, checks=checks, notes=tuple(dict.fromkeys(notes)), unread=tuple(self.meter.budget.unread),
+                       seconds=round(self.meter.seconds, 3))
+
     # -- the output -----------------------------------------------------------------------------------
 
-    def _look(self, output: Any) -> Tuple[why_output.Seen, Optional[Reader]]:
-        """The output and the ways above it. A displayed stage that takes in the changed object
+    def _look(self, output: Any, about: Any = None) -> Tuple[why_output.Seen, Optional[Reader]]:
+        """The output and the ways above it, for the changed node or for ``about``, which reads it. A displayed stage that takes in the changed object
         comes before the object's own view."""
         if output is not None:
             node = walk.find(output, self.hou).node
@@ -95,22 +249,23 @@ class _Question:
                 raise LookupError(f"There is no node at {output}.")
             seen = why_output.named(node)
             return seen, self._read(seen.node)
-        home = why_output.object_of(self.node)
-        in_stage = why_output.lop_network(self.node) is not None
+        node = about if about is not None else self.node
+        home = why_output.object_of(node)
+        in_stage = why_output.lop_network(node) is not None
         shown = None if in_stage else why_output.stage_display(self.hou)
         if shown is not None:
-            reader = self._read(shown)
-            root = (home if home is not None else self.node).path()
+            reader = self._read(shown, node)
+            root = (home if home is not None else node).path()
             if any(p == root or p.startswith(root + "/") for p in reader.nodes):
                 return why_output.Seen(shown, f"The output is {shown.path()}: the stage it displays takes in "
                                               f"{root}."), reader
             if reader.ways.cut_short:
                 self.notes.append(f"Whether the stage takes in {root} could not be read to the end.")
-        seen = why_output.in_network(self.node)
-        return seen, None if seen.node is None else self._read(seen.node)
+        seen = why_output.in_network(node)
+        return seen, None if seen.node is None else self._read(seen.node, node)
 
-    def _read(self, output: Any) -> Reader:
-        reader = Reader(self.hou, self.meter, self.node.path())
+    def _read(self, output: Any, about: Any = None) -> Reader:
+        reader = Reader(self.hou, self.meter, (about if about is not None else self.at).path())
         reader.read(output)
         return reader
 
@@ -137,13 +292,16 @@ class _Question:
                 typed = parm.path() + "#typed"
                 starts.append(typed)
                 ways.add(typed, parm.path(), *self._typed(parm))
-                if not inside or walk.category(self.node) == "Object":
-                    ways.add(parm.path(), path, *reader.setting_gate(self.node, parm, gate))
+                self._to_users(reader, parm.path())
+                if self._own_use(parm, ways) and (not inside or walk.category(self.node) == "Object"):
+                    ways.add(parm.path(), path, *self._nobody_reads(parm, reader.setting_gate(self.node, parm, gate)))
                     for importer in above:
                         ways.add(parm.path(), importer, UNSURE)
             return starts
         own = path + "#own"
-        ways.add(own, path, *gate)
+        self._to_users(reader, own)
+        if not is_control(self.node) or not self.users:
+            ways.add(own, path, *gate)
         for importer in above:
             ways.add(own, importer, UNSURE)
         starts = [own]
@@ -154,6 +312,31 @@ class _Question:
             if inside or ("/" not in leaf and self.node.parm(leaf) is not None):
                 starts.append(key)
         return starts
+
+    def _own_use(self, parm: Any, ways: Any) -> bool:
+        """Whether the node may use the setting itself. A slider somebody added is there for what reads it,
+        and a null has no use for any of its own."""
+        if not walk.is_added(parm):
+            return not is_control(self.node) or any(u.parm is None for u in self.users) or not self.users
+        return walk.type_name(self.node) != "null" and not ways.out.get(parm.path())
+
+    def _nobody_reads(self, parm: Any, gate: Tuple[str, Optional[Check]]) -> Tuple[str, Optional[Check]]:
+        """An added slider on an object with nothing that reads it. A renderer may, so it isn't a proof."""
+        if gate[0] != OPEN or walk.category(self.node) != "Object" or not walk.is_added(parm):
+            return gate
+        self.alone = (f"{parm.path()} was added to {self.node.path()}, and nothing that makes the result was found "
+                      "to read it.")
+        return UNSURE, lead("upstream", self.alone, parm.path(), "", "Let something read it.")
+
+    def _to_users(self, reader: Reader, start: str) -> None:
+        """The hops to what reads a control, when reading the network didn't show them."""
+        ways, every = reader.ways, (OPEN, UNSURE, BLOCKED)
+        for user in self.users:
+            if user.parm is not None:
+                reader._setting(user.node, user.parm, reader._gate(*reader._own(user.node)), wanted=True)
+        for user in self.users:
+            if user.path not in ways.down_from([start], every):
+                ways.add(start, user.path, UNSURE if user.unsure else OPEN)
 
     def _typed(self, parm: Any) -> Tuple[str, Optional[Check]]:
         """Whether a value typed into the setting is the one Houdini uses."""
@@ -236,7 +419,13 @@ class _Question:
 
     def _from_ways(self, v: Verdict, reader: Reader, seen: why_output.Seen) -> None:
         reasons = self.reasons
-        if v.stops and not v.hidden:
+        doubt = next((u for u in self.users if u.unsure), None) if all(u.unsure for u in self.users) else None
+        if v.stops and doubt is not None:
+            for hop in v.stops:
+                c = hop.check
+                reasons.add(lead(c.name, f"{c.says} That stops the change if {doubt.path} reads {self.name}, and that "
+                                 "can't be told.", c.path, c.proof, c.fix))
+        elif v.stops and not v.hidden:
             for hop in v.stops:
                 reasons.add(hop.check)
         elif v.stops:
@@ -267,7 +456,15 @@ class _Question:
                                                   self.node.path()))
 
     def _connection(self, v: Verdict, reader: Reader, seen: why_output.Seen) -> None:
-        path, reasons = self.node.path(), self.reasons
+        path, reasons = self.at.path(), self.reasons
+        if v.known and self.users and all(u.unsure for u in self.users):
+            user = self.users[0]
+            reasons.add(not_checked("upstream", f"{user.path} may read {self.name}: {user.unsure}.", user.path))
+            reasons.add(not_checked("flag", f"Whether {user.path} reads {self.name} can't be told.", self.output))
+            return
+        if self.alone and not v.open_way:
+            reasons.add(ruled_out("flag"))
+            return
         if v.known:
             reasons.add(ruled_out("upstream", f"{self.name} is on a way to {self.output}.", path,
                                   "Followed wire by wire and name by name."))
@@ -291,16 +488,32 @@ class _Question:
                                   "separates the two.", path))
             return
         flag, reads = self._flag(reader, seen, above)
-        after = self._ends(self.node)
+        after = [end for end in self._ends(self.at) if end != path]
         says = f"{self.name} doesn't feed {self.output}."
-        if after and after[0] != path:
-            says += f" It ends at {after[0]}."
-        fix = f"Connect it to the branch of {self.output}."
-        if not reads:
+        if self.users:
+            says = f"{path} reads {self.name}, but {path} doesn't feed {self.output}."
+        if after:
+            says += f" Its wires end at {_listed(after)}."
+        fix = f"Connect {after[0] if len(after) == 1 else path} to the branch of {self.output}."
+        taken = self._taken_from([*after, path])
+        if taken:
+            says += f" {taken[1]} takes it from {taken[0]} by name, so it may show there."
+        if walk.type_name(self.node) == "null" and self.parms and not reads:
+            fix = f"Let something on the way to {self.output} read it."
+        if not reads and not self.users and walk.children(self.node, self.hou):
             says += f" Nothing that makes the result of {path} reads the setting either."
             fix = f"Look inside {path} for the node that should read it."
         reasons.add(found("upstream", says, path, proof, fix))
         reasons.add(flag)
+
+    def _taken_from(self, ends: List[str]) -> Optional[Tuple[str, str]]:
+        """(the end, the node) when another network takes the end of the branch in by name."""
+        for end in ends:
+            node = ask(self.hou, "node", None, end)
+            for parm in ask(node, "parmsReferencingThis", ()) or ():
+                if any(link.parm == parm.name() and link.node.path() == end for link in walk.imports(parm.node())[0]):
+                    return end, parm.node().path()
+        return None
 
     def _unread_setting(self, proof: str) -> Check:
         """The changed node is before the output, but nothing on the way takes the setting along."""
@@ -325,7 +538,7 @@ class _Question:
         """(what the display flag has to do with it, whether anything reads the change at all). The flag
         is named only where it decides, and "to see it" is said only when moving it would show it."""
         apart = self._other_branch(seen, above)
-        branch = apart[0] if apart else self.node
+        branch = apart[0] if apart else self.at
         # the end of the branch when nothing on the way there could replace the change, else the node itself
         ends = [end for end in self._ends(branch)[:_ENDS] if self._only_passes(branch, end)] or [branch.path()]
         tried = [(end, self._shown_at(end)) for end in ends]
@@ -347,7 +560,7 @@ class _Question:
     def _other_branch(self, seen: why_output.Seen, above: Any) -> Optional[Tuple[Any, Any]]:
         """(the node of the change, the node with the display flag) in the network where the two part.
         None when no display flag decides."""
-        child, home = self.node, ask(self.node, "parent")
+        child, home = self.at, ask(self.at, "parent")
         while home is not None:
             if walk.same(home, ask(seen.node, "parent")):
                 return (child, seen.node) if seen.by_flag and not walk.same(child, seen.node) else None
@@ -362,16 +575,16 @@ class _Question:
 
     def _only_passes(self, node: Any, end: str) -> bool:
         """Whether all that ``node`` is wired into, down to ``end``, hands on what comes in."""
-        todo, seen = [node], set()
+        todo, seen = [(node, None)], set()
         while todo:
-            here = todo.pop()
-            for feed in walk.readers(here):
-                if feed.node.path() in seen:
+            here, output = todo.pop()
+            for down, out, by_wire in self._down(here, output):
+                if down.path() in seen:
                     continue
-                seen.add(feed.node.path())
-                if walk.type_name(feed.node) not in _PASSES:
+                seen.add(down.path())
+                if by_wire and walk.type_name(down) not in _PASSES:
                     return False
-                todo.append(feed.node)
+                todo.append((down, out))
         return end == node.path() or end in seen
 
     def _shown_at(self, end: str) -> Verdict:
@@ -384,18 +597,25 @@ class _Question:
             self.reasons = kept
 
     def _ends(self, node: Any) -> List[str]:
-        """The last nodes of the branch the change is on."""
-        ends, todo, seen = [], [node], set()
+        """The last nodes of the branch the change is on, also when it goes on out of a subnet."""
+        ends, todo, seen = [], [(node, None)], set()
         while todo and len(seen) < 500:
-            here = todo.pop()
-            if here.path() in seen:
+            here, output = todo.pop()
+            if (here.path(), output) in seen:
                 continue
-            seen.add(here.path())
-            down = [f.node for f in walk.readers(here) if f.node is not None]
+            seen.add((here.path(), output))
+            down = [(n, out) for n, out, _by_wire in self._down(here, output)]
             if not down:
                 ends.append(here.path())
             todo += down
-        return sorted(ends)
+        return sorted(set(ends))
+
+    def _down(self, node: Any, output: Optional[int]) -> List[Tuple[Any, Optional[int], bool]]:
+        """[(what is one on, its output or None for any, whether by a wire)]. A node that makes the result of
+        its subnet goes on where the subnet is wired."""
+        out = [(f.node, None, True) for f in walk.readers(node, output) if f.node is not None]
+        return out + [(home, number, False) for home, number in walk.made_result(node, self.hou)
+                      if walk.category(home) != "Object"]
 
     @staticmethod
     def _sentence(place: str, reason: str) -> str:
@@ -447,7 +667,7 @@ class _Question:
                 reasons.default(name, not_checked(name, f"Other nodes read the settings of {node.path()}, so what it "
                                                   "does to its own geometry doesn't decide."))
         elif reader._goes_inside(node):
-            why_data.check_node(node, self.meter, reasons)
+            self._container(node, reader)
         else:
             difference = why_data.check_node(node, self.meter, reasons)
             why_data.check_group(node, self.meter, reasons, difference)
@@ -455,6 +675,28 @@ class _Question:
         for name in ("opinion", "prim", "toggle", "light"):
             reasons.default(name, not_checked(name, "Geometry is not followed by value onto the stage."))
         reasons.default("material", not_checked("material", "Materials on geometry were not looked at."))
+
+    def _container(self, node: Any, reader: Reader) -> None:
+        """A subnet that changes nothing is only a sign while something inside is undecided: what stops the
+        change may be that."""
+        measured, inside = Reasons(), node.path() + "/"
+        why_data.check_node(node, self.meter, measured)
+        open_ = next((h.check for hops in reader.ways.into.values() for h in hops
+                      if h.state == UNSURE and h.check is not None and h.down.startswith(inside)), None)
+        blind = next((f"{p}: {why}." for p, why in reader.ways.blind.items() if p.startswith(inside)), "")
+        for check in measured.all():
+            if check.state == FOUND and (open_ is not None or blind):
+                why = open_.proof if open_ is not None else blind
+                at = open_.path if open_ is not None else node.path()
+                check = lead(check.name, f"{check.says} What inside makes it so can't be told: {at}, {why}." if open_ is not None
+                             else f"{check.says} What inside makes it so can't be told. {blind}", at, check.proof,
+                             f"Look at {at}.")
+            elif check.state == FOUND:
+                shut = next((h.check for hops in reader.ways.into.values() for h in hops if h.state == BLOCKED
+                             and h.check is not None and h.up.startswith(inside)), None)
+                if shut is not None:
+                    check = replace(check, fix=f"Look inside: {shut.says} {shut.fix}")
+            self.reasons.add(check)
 
     def _by_result(self, reader: Reader) -> bool:
         """Whether the change can only get out through the node's own result."""
@@ -558,8 +800,8 @@ class _Question:
         self._greyed()
         for name in ORDER:
             if name in _READ:
-                reasons.default(name, ruled_out(name) if v.known else
-                                not_checked(name, "No way to the output was found, so there was none to look along."))
+                reasons.default(name, not_checked(name, f"There is no way from {self.name} to look along.")
+                                if self.alone else ruled_out(name) if v.known else not_checked(name, "No way to the output was found, so there was none to look along."))
             else:
                 reasons.default(name, not_checked(name, "Nothing looked at it for this kind of change."))
         checks = reasons.all()

@@ -54,7 +54,7 @@ def stage_display(hou: Any) -> Any:
 
 
 def is_rop(node: Any) -> bool:
-    return walk.category(node) == "Driver" or walk.type_name(node) in ("usdrender_rop", "usd_rop")
+    return node is not None and (walk.category(node) == "Driver" or walk.type_name(node) in ("usdrender_rop", "usd_rop"))
 
 
 def named(output: Any) -> Seen:
