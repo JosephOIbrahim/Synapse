@@ -269,9 +269,9 @@ def _stated_value(text):
 
 # "Set fill to 2", "key at 2.5 please", "dome -> 0", "fill 0.75": a light, its number and nothing else.
 _VALUE_WORD = re.compile(
-    r"(?P<light>%s)(?:'s)?(?![\w'])|(?P<number>-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w%%/]|\.\d))|(?P<to>(?:to|at|on|exactly|=|->|:)(?!\w)|(?<=[-=])>)|"
-    r"(?:a|the|my|our|its|please|pls|plz|thanks|thank|you|ta|cheers|just|now|so|ok|okay|hey|yo|lets|let's|can|could|would|we|i|i'd|like|want|needs?|should|must|be|"
-    r"set|put|make|bring|take|get|try|have|go|dial|crank|drop|raise|lower|dim|brighten|bump|push|pull|up|down|light|level|exposure|instead|then|for|me)(?![\w'])|[\s,.;!?=>-]" % _NAMED)
+    r"(?P<light>%s)(?:'s)?(?![\w'])|(?P<number>-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w%%/]|\.\d))|(?P<to>(?:to|at|exactly|=|->|\u2192|:)(?!\w)|(?<=[-=])>)|"
+    r"(?:a|the|my|our|its|please|pls|plz|thanks|thank|you|ta|cheers|just|now|so|ok|okay|hey|yo|lets|let's|can|could|would|we|on|i|i'd|like|want|needs?|should|must|be|"
+    r"set|sett|put|putting|change|gimme|make|bring|take|get|try|have|go|goes|mind|dial|crank|drop|raise|lower|dim|brighten|bump|push|pull|up|down|light|level|exposure|instead|then|for|me)(?![\w'])|[\s,.;!?=>-]" % _NAMED)
 
 
 # "..., it's blowing out": a reason behind the number, unless a word in it can change what is asked.
