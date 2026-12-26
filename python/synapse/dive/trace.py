@@ -18,6 +18,7 @@ Nothing cooks unless ``budget.cook`` is True: a node that would have to cook giv
 """
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import replace
 from typing import Any, Dict, List, Optional, Tuple
@@ -26,6 +27,7 @@ from . import walk
 from .facts import (CANNOT_TELL, CREATED, CHANGED, INSIDE, NEEDS_COOK, NOT_FOUND, PARTLY, PASSED, PROVEN, REBUILT, UNKNOWN,
                     Answer, Budget, Step)
 
+_log = logging.getLogger(__name__)
 _FRIENDLY = {"color": "Cd", "colour": "Cd", "normal": "N", "normals": "N", "uvs": "uv",
              "position": "P", "positions": "P", "points": "P", "velocity": "v", "alpha": "Alpha", "material": "shop_materialpath"}
 _SHADED = ("Cd", "Alpha", "N", "uv", "v")        # where the viewport picks one kind of element over another
@@ -151,6 +153,7 @@ def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
     try:
         block = walk.block_around(node)
     except Exception:  # noqa: BLE001 -- only a remark hangs on it
+        _log.debug("trace: the loop around %s could not be read", node.path(), exc_info=True)
         block = None
     if block is not None:
         notes.append(f"{node.path()} sits inside a {block.kind} that ends at {block.end.path()}. "

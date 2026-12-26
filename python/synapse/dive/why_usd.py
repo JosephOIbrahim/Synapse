@@ -5,6 +5,7 @@ for, because asking one LOP for its stage can move another one's stage underneat
 """
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -14,6 +15,7 @@ from .walk import ask
 from .why_checks import Reasons, found, not_checked, ruled_out
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
+_log = logging.getLogger(__name__)
 _PRIMS = 40                         # primitives of one node looked at
 _EVERY = 20_000                     # primitives of a stage looked through for a material or a pattern
 
@@ -465,6 +467,7 @@ def _light(stage: Any, path: str):
         if expression and str(expression.Get() or "").strip():
             return not_checked("light", f"{path} is linked by an expression.", path)
     except Exception:  # noqa: BLE001 -- another USD version: said, not guessed
+        _log.debug("why: the light linking of %s is unread", path, exc_info=True)
         return not_checked("light", f"The light linking of {path} could not be read.", path)
     if root or root is None:
         return None if not left_out else ruled_out(

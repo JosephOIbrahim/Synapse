@@ -10,6 +10,7 @@ node says is copied into a ``Seen`` before the next node is asked.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,6 +20,7 @@ from .facts import (CANNOT_TELL, CHANGED, CREATED, IMPORT, INSIDE, NEEDS_COOK, N
                     PARTLY, PASSED, PROVEN, UNKNOWN, WIRE, Answer, Step)
 from .trace import _answer, way_down, would_cook
 
+_log = logging.getLogger(__name__)
 ATTR, REL, MATERIAL, TRANSFORM, VISIBILITY, PRIM = "attribute", "links", "material", "transform", \
     "visibility", "prim"
 _KINDS = {"material": MATERIAL, "materials": MATERIAL, "shader": MATERIAL, "binding": MATERIAL,
@@ -114,6 +116,7 @@ def _key(value: Any) -> Tuple[Any, str, Any]:
         try:
             rows = np.array(value)
         except Exception:  # noqa: BLE001 -- text and tokens
+            _log.debug("trace: a value is compared as text", exc_info=True)
             rows = np.array([str(v) for v in value])
         if rows.dtype.kind == "O":
             rows = np.array([str(v) for v in value])
@@ -483,6 +486,7 @@ class LopTrace:
                 except walk.OverBudget:
                     raise
                 except Exception as error:  # noqa: BLE001 -- hou and pxr errors alike
+                    _log.debug("trace: %s could not be read", node.path(), exc_info=True)
                     said = str(error).strip().splitlines() or [type(error).__name__]
                     seen = Seen("failed", f"it has an error: {said[0][:160]}")
                 self._seen[key] = seen
@@ -980,6 +984,7 @@ def trace(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
         if ask is not None:
             notes = notes + _remarks(stage, ask)
     except Exception as error:  # noqa: BLE001
+        _log.debug("trace: no stage from %s", node.path(), exc_info=True)
         meter.skip(node.path(), f"its stage couldn't be read: {error}")
         return _answer(meter, hou, asked, node.path(), UNKNOWN)
     if ask is None:

@@ -162,6 +162,7 @@ chooses.
 | `www.python.org` | The pinned Python that goes into the installer (`installer/toolchain.lock.json`) | Yes, a file download, only when a maintainer builds the installer |
 | `github.com` | Links on the help page; the pinned Moneta package in `pyproject.toml`; the SideFX Labs clone in `synapse_labs_extraction_kit/`; a printed link in a maintainer script; the pinned Inno Setup that builds the installer (`installer/toolchain.lock.json`) | Only when a link is opened, a package is installed, the clone is run or a maintainer builds the installer |
 | `platform.claude.com`, `ai.google.dev` | Where the model price and size notes came from (`panel/providers/model_facts.py`) | No |
+| `git-lfs.github.com` | The first line of a Git LFS placeholder. The model check compares a file's first bytes with it, to say that the real model was never downloaded (`dive/model_file.py`) | No |
 | `www.w3.org` | The SVG name space in `design/generate_icons.py` | No |
 | `your-service` | Example text in the Custom connection box | No |
 

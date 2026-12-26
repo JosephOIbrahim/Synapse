@@ -378,7 +378,7 @@ def _sparse(src: _Bytes, span, weights: _Weights) -> str:
 def _look_alike(start: bytes) -> str:
     """What a file that isn't ONNX is, when its first bytes tell."""
     text = start.lstrip(b"\xef\xbb\xbf \t\r\n").lower()
-    if start.startswith(b"version https://git-lfs"):
+    if start.startswith(b"version https://git-lfs.github.com/spec/"):
         return "It is a Git LFS placeholder, not the model. Fetch the real file with git lfs pull."
     if text.startswith((b"<!doctype", b"<html")):
         return "It is a web page saved under this name, not the model. Download the model file itself."

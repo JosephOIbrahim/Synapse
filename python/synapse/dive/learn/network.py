@@ -217,7 +217,8 @@ def _fill(hou, subnet, target, sliders, folder: str, normals: str) -> None:
 
     out = subnet.createNode("output", OUT)
     out.setInput(0, warn)
-    subnet.layoutChildren()
+    from ...server.node_placement import arrange_children  # noqa: PLC0415
+    arrange_children(subnet)
 
 
 def _note(hou, parent, switch, text: str) -> None:

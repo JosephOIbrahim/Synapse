@@ -5,6 +5,7 @@ node did what; ``trace_sop`` does that.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -12,6 +13,7 @@ import numpy as np
 
 from .walk import Meter, ask, cooked
 
+_log = logging.getLogger(__name__)
 CLASSES = ("vertex", "point", "prim", "detail")     # the order Houdini lets one win over another
 WORD = {"vertex": "vertices", "point": "points", "prim": "primitives", "detail": "the detail",
         "edge": "edges"}
@@ -116,6 +118,7 @@ class Reader:
         try:
             geo = node.geometry(output) if output else node.geometry()
         except Exception as error:  # noqa: BLE001 -- hou.OperationFailed and its kin
+            _log.debug("trace: %s gave no geometry", node.path(), exc_info=True)
             out.state, out.why = "failed", f"it has an error: {_first_line(error)}"
             return out
         if geo is None:

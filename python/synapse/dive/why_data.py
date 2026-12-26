@@ -5,6 +5,7 @@ Nothing here cooks. A node that isn't up to date is "not checked".
 from __future__ import annotations
 
 import fnmatch
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
@@ -14,6 +15,7 @@ from .facts import FOUND, NOT_CHECKED, Check
 from .walk import ask
 from .why_checks import Reasons, found, not_checked, ruled_out
 
+_log = logging.getLogger(__name__)
 _CLASSES = ("point", "prim", "vertex", "global")
 # Where several kinds of element hold one of these, the viewport and the renderer take the first of them.
 _SHADED, _STRONGEST = ("Cd", "Alpha", "N", "uv"), ("vertex", "point", "prim", "global")
@@ -101,6 +103,7 @@ def wiring_same(a: Any, b: Any, meter: walk.Meter) -> Optional[bool]:
             return [(ask(p, "intrinsicValue", None, "closed"), [v.point().number() for v in p.vertices()]) for p in prims]
         return points(listed[0]) == points(listed[1])
     except Exception:  # noqa: BLE001 -- volumes and packed prims have other shapes
+        _log.debug("why: the wiring of the polygons is unread", exc_info=True)
         return None
 
 
