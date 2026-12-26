@@ -2,6 +2,21 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.110.0 - It checks the node, the network and the cache
+
+Evidence and limits: [docs/releases/v5.110.0.md](docs/releases/v5.110.0.md).
+
+- **The node you named.** In a plain request about one node, an edit to another node of the same type isn't sent, and
+  the model gets the right path. If it tries again, the request ends and says so. The model is told that a named node
+  exists. A plain order that changed nothing on its node gets a "Check:" line.
+- **The network.** "How is the network coming along?" reads the Solaris network: nodes not wired into the one on
+  display, the first error or warning above it, and object, light and camera counts that differ from the last look.
+- **Simulation caches.** "Is the cache up to date?" compares each File Cache node with what feeds it now and names what
+  changed. A record of each cache SYNAPSE writes is kept on the node and saved with the scene. A confirmed stop acts at once.
+- **Sight.** One footer button, off at first. The closing viewport picture is also checked for all black, very dark and
+  largely pure white.
+- **Panel.** The footer is in a new order, and Tab moves through its buttons.
+
 ## v5.109.0 - It tells you what it left out
 
 Evidence and limits: [docs/releases/v5.109.0.md](docs/releases/v5.109.0.md).

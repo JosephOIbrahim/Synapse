@@ -4,7 +4,7 @@
 
 These diagrams describe implemented behavior. Each section links to its source. Future modes in `INTENT.md` are not implied by an arrow here.
 
-The current release is **[5.109.0](../releases/v5.109.0.md)**.
+The current release is **[5.110.0](../releases/v5.110.0.md)**.
 [Tag identities](../../TAGS.md) distinguish it from later default-branch edits.
 
 ## Published 5.99.0 installation

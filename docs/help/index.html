@@ -187,7 +187,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="id">
     <span class="ring" aria-hidden="true"></span>
     <span class="word">SYNAPSE</span>
-    <span class="ver"><span>Help</span><span>v5.109.0</span><span>Houdini 22.0.508 and 22.0.429</span></span>
+    <span class="ver"><span>Help</span><span>v5.110.0</span><span>Houdini 22.0.508 and 22.0.429</span></span>
   </div>
   <nav class="doors" id="doors" aria-label="Help sections">
     <a href="#start" aria-current="true">Start</a>
@@ -275,16 +275,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
 
   <div class="row" id="new">
-    <div><h4>New in 5.108 and 5.109</h4><p class="where">If you used an earlier version</p></div>
+    <div><h4>New in 5.109 and 5.110</h4><p class="where">If you used an earlier version</p></div>
     <div><ul class="more">
+      <li><a href="#node">An edit to the wrong node is stopped</a></li>
+      <li><a href="#t-network">How the network is coming along</a></li>
+      <li><a href="#t-cache">Is the cache up to date?</a></li>
+      <li><a href="#c-sight">A button for Sight</a></li>
       <li><a href="#notes">Values that weren't set are named</a></li>
       <li><a href="#shot">What the shot holds, after a Solaris change</a></li>
       <li><a href="#c-flow">Flow with smooth wires and fewer crossings</a></li>
       <li><a href="#two">Two Houdinis on one scene</a></li>
-      <li><a href="#t-setups">Solaris setups, on from the start</a></li>
-      <li><a href="#t-sim">Two small simulations</a></li>
-      <li><a href="#held">Saved decisions are protected</a></li>
-      <li><a href="#type">Type what a button does</a></li>
     </ul></div>
   </div>
 
@@ -368,6 +368,17 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       the check can miss a claim. Values are compared only when you give the exact setting and word the
       request plainly.</p>
       <p class="note">The lines are saved with the chat, so they are there when you open it again.</p>
+    </div>
+  </div>
+
+  <div class="row" id="node">
+    <div><h4>The node you named</h4><p class="where">In a plain request about one node</p></div>
+    <div>
+      <p>Name a node, by its path or its name, and an edit to another node of the same type is stopped.
+      The panel says which node you named. If the model keeps trying, the request ends.</p>
+      <p>If you did mean the other node, name that one in your request.</p>
+      <p class="note">Casual wording can still get past, and so can a request that is about more than one node.
+      Python, new wires and several edits sent as one are not stopped.</p>
     </div>
   </div>
 
@@ -563,6 +574,17 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
 
   <h3 class="group">Change the scene</h3>
 
+  <div class="row" id="t-network">
+    <div><h4>Network progress</h4><p class="where">Solaris &middot; no model</p></div>
+    <div>
+      <span class="well" data-does="network_progress">how is the network coming along?</span>
+      <p>SYNAPSE reads the network and says which nodes are not wired into the one on display, and where
+      the first error or warning is. Then it lists what the shot holds now.</p>
+      <p>If the number of objects, lights or cameras differs from the last look, it gives the earlier
+      numbers too. It does not list nodes you added or removed.</p>
+    </div>
+  </div>
+
   <div class="row" id="t-shader">
     <div><h4>Shader repair</h4><p class="where">No model &middot; one undo step</p></div>
     <div>
@@ -630,6 +652,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p class="note">Every File Cache node starts on manual.</p>
       <p class="note">When a cache has finished, ask how it went, then save the scene. That is when
       SYNAPSE notes what it wrote, so it can answer after you reopen the scene.</p>
+      <p class="note">That note is saved inside the File Cache node, with full file paths, the values of
+      environment variables the simulation uses and some facts about this computer, so it goes along when you
+      send the scene to someone.</p>
       <p class="note">When SYNAPSE checks whether a cache still matches the scene, it opens the
       locked nodes inside the solver, as playing the simulation does. Your next save is then the
       size it would be after playing it once: about 120 KB more for the sand pile.</p>
@@ -1198,7 +1223,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><p>In our test on 5.107.0, a local model claimed an edit it had not made 10 times in 12. That was in
     chats that held only text replies so far.</p>
     <p>SYNAPSE put a <span class="says">Check:</span> line under every one.</p>
-    <p>Asked &ldquo;what's broken?&rdquo;, the same model answered without looking 4 times in 6.</p></div>
+    <p>Asked &ldquo;what's broken?&rdquo;, the same model answered without looking 4 times in 6.</p>
+    <p>In a check of 5.110.0, it looked only in <code>/obj</code> and said a Solaris scene with four lights had
+    none. No line followed.</p></div>
   </div>
   <div class="row">
     <div><h4>Typed requests are not perfect</h4></div>
@@ -1211,7 +1238,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><h4>New parts have had little use</h4></div>
     <div><p>5.107.0 was checked once in an open window, on Houdini 22.0.508 with one local model.
     22.0.429 was checked without a window only.</p>
-    <p>The picture check has been tested on stand-in pictures, not on a real viewport.</p></div>
+    <p>The parts that are new in 5.110.0 were checked on 22.0.508 only, by a script and with one local
+    model.</p></div>
   </div>
   <div class="row">
     <div><h4>Two rare faults to know</h4></div>

@@ -4,6 +4,20 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.110.0
+
+**SYNAPSE checks the node, the network and the cache.** Only Sight has to be turned on.
+
+- **The node you named:** in a plain request about one node, an edit to another node of the same type is stopped. The panel says which node you named. If nothing on it changed, a "Check:" line says so.
+- **The network:** ask "how is the network coming along?". SYNAPSE names nodes that aren't wired in, the first error or warning, and a new count of objects, lights and cameras.
+- **Simulation caches:** ask "is the cache up to date?". It checks each File Cache node and says what changed since. After your yes, "stop the cache" acts at once.
+- **Sight:** one button turns the viewport comparison on or off. With it on, SYNAPSE also says when the picture is all black, very dark or largely pure white.
+- **The footer:** the buttons are in a new order, with Sight and Render first.
+
+**Limits.** Casual wording can still get an edit to the wrong node through. Only caches that SYNAPSE wrote with 5.110.0 or later can be checked. A scene saved after a cache carries a record with full file paths and environment values. A local model can still say a scene has no lights when it has.
+
+[Full notes and limits](releases/v5.110.0.md).
+
 ## 5.109.0
 
 **SYNAPSE says what a reply left out, and what your shot holds.** There is nothing to turn on.

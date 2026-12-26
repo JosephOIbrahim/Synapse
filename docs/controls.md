@@ -14,6 +14,9 @@
 | Find an action | Commands below the input box. |
 | Do it by typing instead | Type it in plain words, such as "scene report", "local only on" or "cache the sim". SYNAPSE reads the line before any model does. An unsure or risky one asks first. [What it understands](releases/v5.107.0.md#ask-for-it-on-by-default). |
 | Put nodes in a subnet | Select them, then type "put these in a subnet called legs". One undo step, no model call. |
+| See how the network is coming along | Type "how is the network coming along?". SYNAPSE reads the Solaris network, with no model: loose wires, the first error or warning, and what the shot holds. |
+| Check a simulation cache | Type "is the cache up to date?". It checks each File Cache node and says what changed since. [What it can tell](releases/v5.110.0.md#simulation-caches). |
+| Compare the viewport before and after a change | Sight at the bottom of the panel. It is off at first and needs a Python with OpenCV. |
 | See what selected nodes do | Identify at the bottom of the panel, or send `/identify`. |
 | Lay out my nodes | Select them, then Flow at the bottom of the panel. The arrow on the button sets top to bottom or left to right. It also draws every wire in the network smooth, unless you turn off Smooth wires in that menu. One undo step. |
 | Tidy each build | On from the start. After a task makes nodes, SYNAPSE lines up those nodes only, as one undo step. It adds notes to your scene, and the model can read them. Turn it off with Organise after each build, in More. |
@@ -21,7 +24,7 @@
 | Read how the shot's camera moves | Send `/spatial`. It draws the path in one undo step, with no model call. |
 | Get a written report on the scene | Send `/report`. It lists what is broken and where, and what was not read, and saves a page you can open or print. No model call; nothing in the scene changes. |
 | Ask what SYNAPSE remembers about this scene | Ask in plain words. It reads this scene's saved notes first, and it says the answer is recalled, not measured again. |
-| Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs beside Cloud relay. [Import flow and limits](architecture/overview.md#world-labs-import). |
+| Import a World Labs Atlas splat scene, or a Gaussian `.spz` / `.ply` | World Labs at the bottom of the panel. [Import flow and limits](architecture/overview.md#world-labs-import). |
 | Connect the SideFX help library | Follow [Build and connect](studio/SIDEFX_LIBRARY.md#build-and-connect); Scout searches the published local index. |
 | Check a connection | Connect, then Doctor. |
 

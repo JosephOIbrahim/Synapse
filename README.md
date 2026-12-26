@@ -11,9 +11,9 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 <br>
 
-<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.109.0/SYNAPSE-5.109.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
+<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.110.0/SYNAPSE-5.110.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
 
-<sub>v5.109.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.109.0 is Latest</sub>
+<sub>v5.110.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.110.0 is Latest</sub>
 
 <br>
 
@@ -44,15 +44,15 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 **1. Download and check**
 
-Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.109.0/SYNAPSE-5.109.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
+Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.110.0/SYNAPSE-5.110.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
 
 ```powershell
-Get-FileHash -LiteralPath ".\SYNAPSE-5.109.0-Setup.exe"
+Get-FileHash -LiteralPath ".\SYNAPSE-5.110.0-Setup.exe"
 ```
 
-If your browser saved it under another name, such as `SYNAPSE-5.109.0-Setup (1).exe`, use that name.
+If your browser saved it under another name, such as `SYNAPSE-5.110.0-Setup (1).exe`, use that name.
 
-Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.109.0/SHA256SUMS.txt). Stop if they don't match.
+Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.110.0/SHA256SUMS.txt). Stop if they don't match.
 
 <br>
 
@@ -94,13 +94,13 @@ Follow [source installation](docs/getting-started/installation.md#source-install
 ```shell
 git clone https://github.com/JosephOIbrahim/Synapse
 cd Synapse
-git checkout v5.109.0
+git checkout v5.110.0
 ```
 
 To see which commit the tag points at:
 
 ```shell
-git rev-parse 'v5.109.0^{commit}'
+git rev-parse 'v5.110.0^{commit}'
 ```
 
 </details>
@@ -110,7 +110,7 @@ git rev-parse 'v5.109.0^{commit}'
 
 <br>
 
-**The panel.** Setup includes the panel as of v5.109.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
+**The panel.** Setup includes the panel as of v5.110.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
 
 **A key.** In the default local mode SYNAPSE listens on this machine only.
 
@@ -134,13 +134,13 @@ git rev-parse 'v5.109.0^{commit}'
 ```mermaid
 flowchart TD
     accTitle: From a prompt to an inspected result
-    accDescr: You type a line. SYNAPSE reads it first. A request it knows, such as a scene report, it does itself, and asks you first when it is unsure or risky. Anything else goes to the model, and SYNAPSE checks each tool the model picks. A permitted tool builds nodes in your scene. A refused tool does not run, and you see the reason. SYNAPSE then reads the scene back and adds a line where a reply and the scene differ. You check and edit the result in Houdini.
+    accDescr: You type a line. SYNAPSE reads it first. A request it knows, such as a scene report, it does itself, and asks you first when it is unsure or risky. Anything else goes to the model, and SYNAPSE checks each tool the model picks, and whether a plain request named another node. A permitted tool builds nodes in your scene. A refused tool does not run, and you see the reason. SYNAPSE then reads the scene back and adds a line where a reply and the scene differ. You check and edit the result in Houdini.
     U["You type"] --> R["SYNAPSE<br/>reads it"]
     R -->|"a request it knows"| T["Done in<br/>your scene"]
     R -->|"unsure or risky"| Q["Asks you<br/>first"]
     Q -->|"your yes"| T
     R -->|"anything else"| M["Model picks<br/>a tool"]
-    M --> P["SYNAPSE<br/>checks"]
+    M --> P["SYNAPSE<br/>checks tool<br/>and node"]
     P -->|"allowed"| T
     P -->|"refused"| X["Reason<br/>shown"]
     T --> C["SYNAPSE reads<br/>the scene back"]
@@ -250,6 +250,7 @@ Each one has a short page with a diagram, something to try, and its limits.
 | See what nodes do | Select them, then **Identify** |
 | Lay out nodes | Select them, then **Flow** |
 | Do any of this by typing | Type it, such as "local only on". [What it understands](docs/releases/v5.107.0.md#ask-for-it-on-by-default) |
+| Compare the viewport after each change | **Sight**, at the bottom. Off at first |
 | Learn what a button does | Press and hold it. Stop is the exception: it always acts |
 | Check a connection | **Connect**, then **Doctor** |
 
@@ -285,21 +286,19 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ## 05 Reference
 
-### New in 5.109.0
+### New in 5.110.0
 
-**It names what was left out.** If you type an exact setting and the scene doesn't have it, a "Check:" line under the reply says so. It names every step that failed, too.
+**It stops an edit to the wrong node.** Name a node in a plain request, and a change to another node of the same type is held back. The panel says which node you named.
 
-**It tells you what the shot holds.** After a change in Solaris, SYNAPSE lists which objects have a material, what the camera sees, where the lights point and what is only a stand-in. It reads the scene, not a picture.
+**It says how the network is coming along.** Ask "how is the network coming along?" and SYNAPSE reads the wires: nodes that aren't connected, the first error or warning, and what the shot holds now.
 
-**Flow draws a cleaner network.** Fewer wires cross, and they are drawn as smooth curves. Type "straight wires" to go back.
+**It checks your simulation caches.** Ask "is the cache up to date?" and it goes through each File Cache, and says what changed since. It knows only caches that SYNAPSE wrote with this version or later.
 
-**Materials in one request.** A Material Library gets the entries you ask for, and wires go to an input by its name.
+**Sight has a button.** With Sight on, SYNAPSE compares the viewport before and after a change. It is off until you turn it on, and it needs a Python with OpenCV.
 
-**Two Houdinis take turns.** With one scene open in both, neither writes over the other's chat or memory. Both need this version.
+**Casual wording can still get past.** Only a plain request about one node is held to that node. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.110.0.md#limits).
 
-**No line is not proof.** Values are compared only when the request is worded plainly, and some false replies still get no line. Look at your scene before you rely on one. [All limits](docs/releases/v5.109.0.md#limits).
-
-[What's new](docs/releases/v5.109.0.md) · [Earlier releases](docs/whats-new.md)
+[What's new](docs/releases/v5.110.0.md) · [Earlier releases](docs/whats-new.md)
 
 <br>
 
@@ -308,7 +307,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 | Page | What it holds |
 |:---|:---|
 | **[Current limits](docs/status.md)** | What works and what needs checking (reviewed for v5.99.0) |
-| **[Latest release notes](docs/releases/v5.109.0.md)** | Every change and limit in this version |
+| **[Latest release notes](docs/releases/v5.110.0.md)** | Every change and limit in this version |
 | **[Versions and tags](TAGS.md)** | Which build is which |
 | **[SideFX help library](docs/studio/SIDEFX_LIBRARY.md)** | Connect Houdini's own help |
 | **[Project memory](docs/architecture/overview.md#project-and-scene-memory)** | What SYNAPSE remembers, and what it doesn't |
@@ -321,7 +320,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **142 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
 
-CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.109.0.md) before relying on it.
+CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.110.0.md) before relying on it.
 
 [Architecture, checks and memory](docs/developers.md) · [MCP setup](docs/mcp/SETUP.md) · [Contributing](CONTRIBUTING.md) · [CI runs](https://github.com/JosephOIbrahim/Synapse/actions/workflows/ci.yml)
 
