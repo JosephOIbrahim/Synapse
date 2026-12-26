@@ -13,7 +13,8 @@ from unittest.mock import MagicMock
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from test_prompt_panel import Worker, panel  # noqa: E402,F401  (panel is a fixture)
+from test_prompt_panel import Worker, farm, panel, ran  # noqa: E402,F401  (farm and panel are fixtures)
+from test_render_workspace import record  # noqa: E402
 
 from synapse.server import session_store as ss  # noqa: E402
 
@@ -155,16 +156,38 @@ def test_restore_waits_for_what_is_running_too(chat, busy):
 
 
 @pytest.mark.parametrize("swap", ["_new_conversation", "_restore_previous_session"])
-def test_a_render_still_being_prepared_keeps_its_chat(chat, swap):
-    """Its question would come up in the other chat, and a yes there would start it."""
-    from synapse.panel.prompt_render import PromptedRender
-    chat._prompt_render = PromptedRender(chat)
-    chat._prompt_render._then = lambda: None
+def test_a_render_prepared_for_another_chat_asks_nothing_here(chat, farm, swap):  # noqa: F811
+    """The service answers "preparing" and is done later. A yes in this chat must not start it."""
+    chat._new_conversation()                        # so there is one to restore
+    chat._messages = [{"role": "user", "content": "render it"}]
+    real = farm.answer
+
+    def answer(kind, given):
+        if kind == "prepare":
+            farm.job = record(given["request_id"], "preparing", 2)
+            return farm.job
+        return real(kind, given)
+    farm.answer = answer
+    chat._send("render this")
+    chat._send("yes")
     getattr(chat, swap)()
-    assert chat._messages == CHAT and chat.said[-1] == RUNNING
-    chat._prompt_render._then = None
+    farm.job = record(farm.job["request_id"], "prepared", 3)
+    chat._prompt_render._look()
+    chat._prompt_render._look()
+    assert "Type \u201cstart the render\u201d when you want it." in chat.said[-1]
+    from synapse.panel import prompt_drive
+    assert prompt_drive.talk(chat).waiting is None and ran(farm) == ["prepare"]
+    chat._send("start the render")                  # asked for in words, it is still there
+    chat._send("yes")
+    assert ran(farm) == ["prepare", "submit"]
+
+
+def test_a_question_of_this_chat_takes_no_yes_after_restore(chat):
     chat._new_conversation()
-    assert chat._messages == []
+    chat._send("turn off local only")
+    chat._restore_previous_session()
+    chat._send("yes")
+    assert chat.local == []
 
 
 @pytest.mark.parametrize("line", ["new thread", "make a new thread", "start a new thread", "create a thread"])
@@ -194,6 +217,7 @@ def test_that_hold_comes_back_with_its_chat(chat):
     chat._exposure_deferred = True
     chat._new_conversation()
     assert chat._exposure_deferred is False
+    chat._new_conversation()                        # nothing to park, so nothing is forgotten
     chat._messages = [{"role": "user", "content": "hello"}]
     chat._restore_previous_session()
     assert chat._messages == CHAT and chat._exposure_deferred is True

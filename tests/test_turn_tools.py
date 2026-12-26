@@ -116,6 +116,14 @@ def test_a_police_cop_is_not_a_copernicus_build(full, line):
     assert "cops_create_network" not in shown(full, line)
 
 
+@pytest.mark.parametrize("line, tool", [
+    ("stylize it in a cop network", "cops_stylize"), ("a toon look in a COP net", "cops_stylize"),
+    ("a wetmap with cop nodes", "cops_wetmap"), ("stamp these in cops", "cops_stamp_scatter"),
+])
+def test_an_artists_words_for_copernicus_still_get_the_build(full, line, tool):
+    assert {tool, "cops_create_network"} <= set(shown(full, line))
+
+
 def test_a_refused_tool_is_never_shown_by_naming_it(full):
     names = shown(full, "Use the `houdini_execute_python` tool and synapse_safe_render")
     assert not {"houdini_execute_python", "synapse_safe_render"} & set(names)

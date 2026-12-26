@@ -237,6 +237,28 @@ def test_a_render_takes_two_yeses(panel, farm):
     assert ran(farm) == ["prepare", "submit"]
 
 
+def test_a_render_prepared_before_the_panel_was_opened_can_be_started(panel, farm):
+    farm.job = record("abc123def", "prepared", 3)
+    for line in ("render status", "start the render", "yes"):
+        panel._send(line)
+    assert ran(farm) == ["submit"]
+
+
+def test_a_start_or_a_stop_that_cannot_be_sent_says_why_and_leaves_the_next_line_free(panel, farm, monkeypatch):
+    real = farm.answer
+    monkeypatch.setattr(farm, "answer", lambda kind, given: {"profiles": [
+        {"id": "local", "available": False, "reason": "No husk here."}]} if kind == "capabilities" else real(kind, given))
+    farm.job = record("abc123def", "prepared", 3)
+    for line in ("render status", "start the render", "yes"):
+        panel._send(line)
+    assert ran(farm) == [] and panel.said[-1] == "The render was not started. No husk here."
+    monkeypatch.setattr(panel._render_workspace_dialog, "_cancel", lambda: None)
+    panel._send("cancel the render")
+    assert panel.said[-1].startswith("The render was not cancelled.")
+    panel._send("render status")
+    assert "still being answered" not in panel.said[-1]
+
+
 def test_no_to_the_second_question_starts_nothing(panel, farm):
     for line in ("render this", "yes", "no", "yes"):
         panel._send(line)

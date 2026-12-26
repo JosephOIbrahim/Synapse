@@ -4607,11 +4607,8 @@ class SynapsePanel(QtWidgets.QWidget):
             logger.debug("reattach notice skipped: %s", exc)
 
     def _answer_on_its_way(self):
-        """Whether something that isn't a model request will still answer in this chat. A
-        prepared render ends in a question, and a yes in another chat would start it."""
-        from synapse.panel import prompt_drive
-        return (any(getattr(self, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running"))
-                or prompt_drive.render_is_answering(self))
+        """Whether something that isn't a model request will still answer in this chat."""
+        return any(getattr(self, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running"))
 
     def _new_conversation(self):
         """Start an empty conversation in this scene. The one on screen is saved, then
@@ -4640,7 +4637,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._messages = []
         self._lines_to_keep, self._last_edits = [], []
         self._render_check_latest = None        # its answer belongs to the conversation before
-        self._parked_exposure_hold = getattr(self, "_exposure_deferred", False) is True
+        if parked:
+            self._parked_exposure_hold = getattr(self, "_exposure_deferred", False) is True
         from synapse.panel import prompt_drive
         prompt_drive.start_over(self)
         self._hide_turn_receipt()
@@ -4683,9 +4681,11 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._messages = restored
                 self._parked_previous = swapped
                 # "State the exposure value" belongs to its conversation, so it swaps along.
-                self._exposure_deferred, self._parked_exposure_hold = (
-                    getattr(self, "_parked_exposure_hold", False) is True,
-                    getattr(self, "_exposure_deferred", False) is True)
+                from synapse.panel import prompt_drive
+                held, parked_hold = (getattr(self, name, False) is True
+                                     for name in ("_exposure_deferred", "_parked_exposure_hold"))
+                prompt_drive.start_over(self)
+                self._exposure_deferred, self._parked_exposure_hold = parked_hold, held
                 self._rest_hints()
                 self._hide_turn_receipt()
                 try:
