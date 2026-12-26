@@ -563,6 +563,30 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="t-dive">
+    <div><h4>Follow the scene</h4><p class="where">No model &middot; changes nothing</p></div>
+    <div>
+      <span class="well" data-does="dive_trace">where does Cd come from on rock</span>
+      <span class="well" data-does="dive_why">why did nothing change on rock</span>
+      <span class="well" data-does="dive_reach">what does rock drive</span>
+      <p>The first names the node that set a value, also inside nested networks. The second looks
+      for what keeps a change from showing. The third lists what a node or a slider feeds.</p>
+      <p>Name a node, or select one and say &ldquo;this&rdquo;. <code>/trace</code>, <code>/why</code>
+      and <code>/reach</code> do the same.</p>
+      <p>The answer is a card. Click a step to go to its node. It says what it did not read.</p>
+      <p>If Houdini would have to cook first, SYNAPSE asks.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-models">
+    <div><h4>ONNX models</h4><p class="where">No model &middot; changes nothing</p></div>
+    <div>
+      <span class="well" data-does="dive_model">what models does this scene use</span>
+      <p>It lists the nodes that use a .onnx file. Ask <code>why doesn't this ONNX node work</code>
+      to see what the file wants beside what the node sends.</p>
+    </div>
+  </div>
+
   <h3 class="group">Change the scene</h3>
 
   <div class="row" id="t-shader">

@@ -163,6 +163,8 @@ flowchart TD
 | `put these in a subnet called legs` | Your selected nodes move into one, in one undo step |
 | `cache the sim` | It shows the frames and the folder, then waits for your yes |
 
+You can also ask about the open scene: `where does Cd come from on OUT`, `why did nothing change on key`, or `what does rock drive`. SYNAPSE reads it with no model, shows each step on a card, and asks before anything cooks.
+
 <br>
 
 <details>
