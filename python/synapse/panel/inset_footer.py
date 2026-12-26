@@ -61,6 +61,11 @@ class InsetFooter(QtWidgets.QWidget):
                 widget.setAlignment(QtCore.Qt.AlignCenter)
                 widget.setWordWrap(False)
                 widget.setMargin(0)
+            elif widget.focusPolicy() == QtCore.Qt.NoFocus:
+                # A button takes its focus policy from the app's style when it is
+                # made, and Houdini's gives none, so Tab passed the footer by. Tab
+                # only: after a click, Space must not press the button again.
+                widget.setFocusPolicy(QtCore.Qt.TabFocus)
             widget.show()
         # Tab follows the eye: the same order the cells are drawn in.
         for first, second in zip(self.controls, self.controls[1:]):
