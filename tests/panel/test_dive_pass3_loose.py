@@ -37,3 +37,10 @@ def test_a_setting_or_node_that_is_there_is_answered(panel, monkeypatch, line, s
     assert cards(panel) and cards(panel)[-1].view.kind == "why", panel.said
     assert "no setting called" not in dive_card.W.text(cards(panel)[-1].view)
 
+
+
+def test_a_primitive_of_that_name_is_not_asked_about_as_a_node():
+    from synapse.prompts.world import World
+    from synapse.scene_recipes.names import PRIM, Known
+    world = World(things=(Known("/world/chair", "Mesh", PRIM),), selection=("/obj/geo1/dim",))
+    assert dive.read("i moved the chair and nothing happened", world) is None

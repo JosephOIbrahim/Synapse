@@ -459,7 +459,7 @@ def place(got: Form, world: World) -> Found | None:
         # "I moved the chair and nothing happened" is about a chair. The selected node answers only
         # when it has such a setting; a node of that name is the thing itself.
         thing = re.sub(r"^(?:this|that|these|those|the|a) ", "", got.what, flags=re.I)
-        fits = any(named(thing, world))
+        fits = bool(named(thing, world)[0])     # a node: a primitive's name isn't one to ask about
         held = any(path in world.holds for path in world.selection)
         if not held and any(path in world.called for path in world.selection):
             got = Form(got.action)                  # "the box" is the selected box itself
