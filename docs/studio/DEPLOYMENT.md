@@ -324,8 +324,8 @@ checks one on every command (`server/rbac.py`):
 | Caller | Role it gets | Result |
 |---|---|---|
 | The panel's own calls to `/mcp`, from this machine | `artist` | Edits, renders and runs code, within the panel's own tool policy |
-| Any other `/mcp` client | none, judged as `viewer` | Reads and stops only |
-| Any `/synapse` client (in Houdini, or the fallback server) | none, judged as `viewer` | Reads and stops only |
+| Any other `/mcp` client | none, judged as `viewer` | Reads, `emergency_halt` and `render_stop` only |
+| Any `/synapse` client (in Houdini, or the fallback server) | none, judged as `viewer` | Reads, `emergency_halt` and `render_stop` only |
 
 `emergency_halt` and `render_stop` are open to every caller, and each one from a
 caller with no role is logged. Artists don't get separate roles: `users.json` is
@@ -438,7 +438,8 @@ and viewport captures) transit through Anthropic's API infrastructure.
 See docs/studio/EGRESS.md for the complete what-leaves-the-building inventory.
 
 For studios with proprietary scenes, consider:
-- Using `studio-lan` mode (data stays on LAN, only tool results go to API)
+- Using `studio-lan` mode (clients stay on your network; with a cloud model, prompts, chat history, scene context
+  and tool results still go to its API)
 - Limiting tools with `SYNAPSE_MCP_READ_ONLY` (every client that reaches `/synapse` or `/mcp`; the
   panel's in-process fallback is not covered) or `SYNAPSE_WORKER_TOOL_ALLOWLIST` (the panel
   worker)

@@ -67,6 +67,8 @@ def start_over(panel) -> None:
     A held change stays on record, so its question waits again once that chat is restored."""
     panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = None
     panel._exposure_deferred = False        # its "state the value" was about a request in that chat
+    from synapse.sight import last
+    last.remember(None)                     # it goes with the next request, and was measured for that chat
     if getattr(panel, "_prompt_render", None) is not None:
         panel._prompt_render.chat_changed()
 

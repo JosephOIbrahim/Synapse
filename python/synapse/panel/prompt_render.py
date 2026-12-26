@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import ntpath
+import os
 
 try:
     from PySide6 import QtCore
@@ -24,8 +25,15 @@ NONE = "I don't see a render that is running or prepared."
 _LIVE = POLL_STATES | {"prepared"}
 
 
-def _same(path) -> str:
-    return ntpath.normcase(ntpath.normpath(str(path)))
+def _same(a, b) -> bool:
+    """Whether two paths are one scene file. The service answers with the resolved path, which on a
+    mapped drive or a link is spelled differently from Houdini's."""
+    try:
+        return os.path.samefile(a, b)
+    except (OSError, ValueError):
+        pass
+    a, b = (ntpath.normcase(ntpath.normpath(os.path.realpath(p) if os.path.isabs(p) else p)) for p in (str(a), str(b)))
+    return a == b
 
 
 class PromptedRender(QtCore.QObject):
@@ -106,8 +114,8 @@ class PromptedRender(QtCore.QObject):
 
     def prepare(self, values) -> bool:
         window = self._window
-        if window._model.pending or self._then is not None:
-            self._say(WAIT)
+        if window._model.pending or self._then is not None or "inspect" in window._inflight:
+            self._say(WAIT)                         # an inspection under way may be of the scene before
             return True
         here = self._here()
         window._new_render() if window._model.job else None
@@ -122,6 +130,9 @@ class PromptedRender(QtCore.QObject):
         if self._here()[1] != asked_in[1]:
             self._say("The scene file changed, so the render was not prepared. Ask again in the scene to render.")
             return
+        if model.job or model.pending:              # the button would start that one
+            self._say("The Render window was used meanwhile, so this render was not prepared. Ask for it again.")
+            return
         given = {k: values[k] for k in ("frames", "samples") if values.get(k)}
         if values.get("resolution"):
             given["width"], given["height"] = values["resolution"]
@@ -130,6 +141,9 @@ class PromptedRender(QtCore.QObject):
         if window._unsaved:
             self._say("The render was not prepared. %s" % (
                 window._inspection_note or "Save the scene first, then ask again."))
+            return
+        if not window._inspected_hip or model.form["source_hip"] != window._inspected_hip:
+            self._say("The render was not prepared, because the open scene could not be read. Try again in a moment.")
             return
 
         def answered():
@@ -162,7 +176,7 @@ class PromptedRender(QtCore.QObject):
         job, hip = self._window._model.job or {}, self._here()[1]
         asked_in = self._asked_in.get(job.get("request_id"))
         source = asked_in[1] if asked_in else (job.get("plan") or {}).get("source_hip")
-        return bool(source and hip) and _same(source) != _same(hip)
+        return bool(source and hip) and not _same(source, hip)
 
     def start_plan(self) -> str:
         job = self._window._model.job or {}
@@ -177,6 +191,9 @@ class PromptedRender(QtCore.QObject):
         if (job.get("request_id"), job.get("digest")) != (values.get("request_id"), values.get("digest")) or (
                 not window._model.can_submit and not window._model.observation_note):
             self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
+            return True
+        if job.get("state") != "prepared":          # started in the Render window, and its status could not be read
+            self._tell()
             return True
         if not window._model.can_submit:
             self._say("The render was not started. %s" % window._model.observation_note)
@@ -277,7 +294,13 @@ class PromptedRender(QtCore.QObject):
         if (window._model.job or {}).get("request_id") != request_id:
             window._model.select_job(request_id)
             window._write_form()
-        self._after(("job",), then)
+
+        def read():
+            if (window._model.job or {}).get("request_id") == request_id:
+                then()
+            else:
+                self._say("Another render was chosen in the Render window meanwhile, so nothing was done. Ask again.")
+        self._after(("job",), read)
         window._call("job", "synapse_farm_job", {"request_id": request_id})
 
     # -- cancel ---------------------------------------------------------------------------
