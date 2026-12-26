@@ -488,7 +488,8 @@ class _Question:
             way = way[:min(ends) + 1]
         if state == UNKNOWN and v.open_way:
             self.notes.append(f"Nothing that was looked at stops {self.name} on its way to {self.output}. "
-                              "The list says what was not checked.")
+                              "The list says what was not checked. What the viewport itself hides or isolates "
+                              "isn't read.")
         return self._reply(state, checks, way)
 
     @staticmethod
