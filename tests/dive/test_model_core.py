@@ -5,13 +5,15 @@ run. Settings are made at random around real models, so both happen a lot."""
 import random
 
 import numpy as np
-import onnxruntime as ort
 import pytest
-from onnx import TensorProto as T
 
-import onnx_models as m
-from synapse.dive import model as M, model_file
-from synapse.dive.facts import FOUND, NOT_CHECKED, RULED_OUT
+pytest.importorskip("onnx")
+ort = pytest.importorskip("onnxruntime")
+from onnx import TensorProto as T  # noqa: E402
+
+import onnx_models as m  # noqa: E402
+from synapse.dive import model as M, model_file  # noqa: E402
+from synapse.dive.facts import FOUND, NOT_CHECKED, RULED_OUT  # noqa: E402
 
 ort.set_default_logger_severity(4)
 KINDS = {"float32": np.float32, "float16": np.float16, "int32": np.int32, "int8": np.int8, "uint8": np.uint8,

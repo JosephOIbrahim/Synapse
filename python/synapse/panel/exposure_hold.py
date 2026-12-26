@@ -103,8 +103,8 @@ _OPENS_ASKING = re.compile(r"(?:(?:so|and|but|hey|hi|hello|yo|dude|hmm+|also|wai
                            r"(?:(?:can|could) you )?(?:please )?explain|let me know|do you know|any idea|(?:(?:can|could) you )?(?:tell|show) me)\W+)*"
                            r"(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come)\b")
 # "Is exposure set to 3": asks how things are. "Is it possible to set it to 3" and "are you able to" ask for the edit.
-_ASKS_HOW_IT_IS = re.compile(r"(?:(?:so|and|but|hey|wait|ok|okay|hmm+)\W+)*(?:(?:is|are|was|were|did)\b(?! (?:it (?:ok|okay|possible|fine)|there|you able|we able|thinking|hoping|going)\b)"
-                              r"|(?:has|have) (?:you|we|i|any\w+|some\w+)\b)")
+_ASKS_HOW_IT_IS = re.compile(r"(?:(?:so|and|but|hey|yo|also|actually|curious|wait|ok|okay|hmm+)\W+)*(?:(?:is|are|was|were|did)\b(?! (?:it (?:ok|okay|possible|fine)|there|you able|we able|thinking|hoping|going)\b)"
+                              r"|(?:has|have) (?:you|we|i|any\w+|some\w+)\b)(?!.*\b(?:set it|to set|me set|i (?:said|meant|need|want)|ok exposure)\b)")
 _AMOUNT = re.compile(r"\bby\b (?!what|which|who|a (?:node|script|light)|some)|\b(?:half|one|two|three|a|\d[\d.]*)(?: a| an)?(?: more| less)? stops?\b|\b(?:a (?:bit|touch|little|lot|tad)|slightly|double|twice|halve|triple)\b"
                      r"|\btoo (?:bright|dark|dim|hot|low|high)\b(?!.*\b(?:who|what|which|where|why)\b)")
 _VERB = (r"(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|reduce|apply|bump|boost|turn|push|pull|reset|write|keyframe|"

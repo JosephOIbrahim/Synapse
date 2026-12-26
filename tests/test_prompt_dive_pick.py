@@ -114,3 +114,9 @@ def test_a_name_that_is_not_here_is_not_answered_for_the_selected_node():
     for line in ("why is pyrosolver1 doing nothing", "why is /obj/a/gone doing nothing"):
         assert P.reading(pick("why"), line, W) is None
     assert P.reading(pick("why"), "why is this doing nothing", W).values["node"] == "/obj/a/OUT"
+
+
+def test_a_name_that_starts_like_an_order_is_still_a_question():
+    for line in ("drop off on light1 does nothing, why", "drop on wall3 does nothing"):
+        assert P.worth(line), line
+    assert not P.worth("pls nuke box1?") and not P.worth("go ahead and remove wall3?")

@@ -257,3 +257,9 @@ def test_a_name_that_is_set_aside_is_not_picked(line):
 def test_a_key_is_not_sent_in_plain_text_to_an_https_address():
     with pytest.raises(ValueError):
         dive_ask.ask("https://127.0.0.1:1/v1", "m", LINE)
+
+
+def test_no_idea_does_not_set_the_name_aside():
+    from types import SimpleNamespace as N
+    from synapse.panel import dive_action
+    assert dive_action._named_already("no idea where the rim exposure comes from", N(choose="node", options=("/s/rim", "/s/key"))) == "/s/rim"

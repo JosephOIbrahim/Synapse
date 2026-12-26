@@ -228,9 +228,14 @@ def hears(line: str) -> bool:
                 or re.search(_I_DID, text) and re.search(r"\b(?:still|stays?|same|but|not|no|off)\b", text) or re.search(r"\bdownstream$|\bfrom which\b", text))
 
 
+#: Asks for work or a piece of advice, whatever else it tells: "I changed the colour but I want it bluer".
+_WANTS_WORK = re.compile(r"\bmake it \S+$|\b(?:but|and|so) i want (?:it|them|that)\b|\b(?:can|could|would|will) you (?:still |then |also |please )*(?:make|set|change|turn|put|give|fix)\b|"
+                         r"^(?:please )?back up\b|\bwhat (?:vex|code|(?:would|could|should) be a good)\b|\bwhat to (?:write|call|name|type)\b")
+
+
 def _asked(text: str) -> str:
     """The question a line with its names marked asks, "" for none of them."""
-    if _ruled_out(text):
+    if _ruled_out(text) or _WANTS_WORK.search(text):
         return ""
     text = _INFORM.sub("", text)
     null = bool(_NULL.search(text))

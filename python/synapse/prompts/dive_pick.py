@@ -47,7 +47,7 @@ _NOT_THE_SCENE = re.compile(r"\b(?:(?:are|were|would|will) you|possible for you|
                             r"traceback|crash\w*|slow|speed|faster|minutes|hours|price|tutorial|docs?|plugin|update available|undo|save)\b")
 
 #: "Kill the noise on box1?", "why dont you delete wall3": an order, however it ends.
-_DO_IT = re.compile(r"(?:(?:please|now|then|ok|okay|and|just|hey|maybe|why (?:dont|not)(?: you| we)?) )*"
+_DO_IT = re.compile(r"(?:(?:please|pls|now|then|ok|okay|alright|actually|and|just|hey|yo|maybe|go ahead and|why (?:dont|not)(?: you| we)?) )*"
                     r"(?:nuke|kill|delete|remove|drop|ditch|lose|clean|wipe|get rid of|dim|brighten|darken|lighten|soften|sharpen|smooth|boost)\b"
                     r"|\S+ \w+er$")
 
@@ -64,7 +64,7 @@ def worth(line: str) -> bool:
     if re.search(r"[{};`]", line) or re.match(r"\s*/\w+(?:\s|$)", line) or dive_plain._two_jobs(line):
         return False
     text = dive_plain.flat(line)
-    if _DO_IT.match(text) and not re.search(r"\b(?:what|whats|who|which|anything|something|break|breaks|safe)\b", text):
+    if _DO_IT.match(text) and not re.search(r"\b(?:what|whats|who|which|anything|something|break|breaks|safe|nothing|not|never|isnt|doesnt|why(?! (?:dont|not)\b))\b", text):
         return False
     if dive_plain._ruled_out(text) or _NOT_THE_SCENE.search(dive_plain._INFORM.sub("", text)):
         return False
@@ -85,7 +85,7 @@ _POINTS = re.compile(r"(?:this|that|it|here|selected|the selected (?:node|one)|t
 
 
 #: A word spelled like a node: a path, or a name that ends in a number.
-_NAMES_ONE = re.compile(r"(?:^|\s)/\w+/\w|\b[A-Za-z][A-Za-z_]{2,}\d+\b")
+_NAMES_ONE = re.compile(r"(?:^|\s)/\w+/\w|\b(?!(?:frame|rgb|take|usd)\d)[A-Za-z][A-Za-z_]{2,}\d+\b", re.I)
 
 
 def _copied(said: Any, line: str) -> "str | None":
@@ -121,7 +121,8 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     fits = _nodes(at, line, world) if at else ()
     if at and not fits:
         return None
-    if not at and _NAMES_ONE.search(line) and not dive_plain.nodes_in(line, world):
+    if not at and not dive_plain.nodes_in(line, world) and any(
+            word.strip() != what and word.lower() not in {c.lower() for p in world.selection for c in world.carries.get(p, ())} for word in _NAMES_ONE.findall(line)):
         return None                                 # "pyrosolver1", which isn't here: the selected node isn't meant
     if not at and any(not set(paths) & set(world.selection) for _a, _b, paths in dive_plain.nodes_in(line, world)):
         return None                                 # the line names another node than the selected one

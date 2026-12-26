@@ -184,3 +184,9 @@ def test_a_job_with_a_wires_words_is_no_question(line):
 def test_a_word_for_the_change_itself_is_no_setting(line):
     got = dive.read(line, RIG)
     assert got and got.action == dive.WHY, got
+
+
+@pytest.mark.parametrize("line", ["i set npts on seeds but the count is off make it 2", "i changed npts on seeds but i want it higher not lower",
+                                  "back up seeds before i change anything", "after i edit seeds can you still make it red"])
+def test_a_line_that_asks_for_work_gets_no_card(line):
+    assert dive.read(line, RIG) is None

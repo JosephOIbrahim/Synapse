@@ -144,6 +144,8 @@ def run(data: dict, ask, next_chat=None, ordinary=()) -> dict:
     waits, more = report["sorted_lines"], report.get("next_chat", {}).get("added")
     report["marks"] = {"half": waits.get("half", 0) <= MARKS["half"], "most": waits.get("most", 0) <= MARKS["most"], "all": waits.get("longest", 0) <= MARKS["all"],
                        **({"next_chat": more <= MARKS["next_chat"]} if more is not None else {})}
+    if len(plain) <= 2 * sum(late.values()):        # no line was sorted, or the server left half of them without an answer
+        report["marks"] = dict.fromkeys(report["marks"], False)
     return report
 
 

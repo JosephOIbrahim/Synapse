@@ -2,12 +2,15 @@
 import os
 
 import pytest
-from onnx import TensorProto as T
 
-import onnx_models as m
-from model_help import Studio, parms_of
-from synapse.dive import model as M
-from synapse.dive.facts import FOUND, NOT_CHECKED, NOT_FOUND, PROVEN, RULED_OUT, UNKNOWN
+pytest.importorskip("onnx")
+pytest.importorskip("onnxruntime")
+from onnx import TensorProto as T  # noqa: E402
+
+import onnx_models as m  # noqa: E402
+from model_help import Studio, parms_of  # noqa: E402
+from synapse.dive import model as M  # noqa: E402
+from synapse.dive.facts import FOUND, NOT_CHECKED, NOT_FOUND, PROVEN, RULED_OUT, UNKNOWN  # noqa: E402
 
 
 @pytest.fixture

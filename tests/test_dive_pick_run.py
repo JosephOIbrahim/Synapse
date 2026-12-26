@@ -48,3 +48,10 @@ def test_a_faulty_file_or_another_machine_ends_it(tmp_path, capsys):
     assert R.main(["--lines", str(tmp_path / "good.json"), "--check"]) == 0
     assert R.main(["--lines", str(tmp_path / "good.json"), "--endpoint", "https://example.com/v1", "--model", "m", "--out", str(tmp_path / "o.json")]) == 2
     assert not (tmp_path / "o.json").exists()
+
+
+def test_a_server_that_only_refuses_passes_no_mark():
+    def refuse(_line):
+        raise OSError("HTTP 400")
+    got = R.run({"scenes": [SCENE]}, refuse)
+    assert got["no_answer"] and not any(got["marks"].values())

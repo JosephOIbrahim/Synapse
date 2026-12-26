@@ -4,12 +4,13 @@ import json
 import re
 from pathlib import Path
 
-import onnxruntime as ort
 import pytest
 
-from model_help import Studio
-from stand_in import SYMBOLS
-from synapse.dive import model_file
+pytest.importorskip("onnx")
+ort = pytest.importorskip("onnxruntime")
+from model_help import Studio  # noqa: E402
+from stand_in import SYMBOLS  # noqa: E402
+from synapse.dive import model_file  # noqa: E402
 
 PATH = Path(__file__).resolve().parents[2] / "scripts/dive_probe_model.py"
 _spec = importlib.util.spec_from_file_location("dive_probe_model", PATH)
