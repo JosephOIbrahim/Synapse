@@ -1,0 +1,708 @@
+"""Where a SOP attribute or group comes from: who made it, and who changed it on the way.
+
+The trace starts at the node asked about and goes up. At each node the values on its output are
+compared with the values on what feeds it, and only that decides what the node did. Names of node
+types are used for two things alone: to know which parameters say where data comes from (an Object
+Merge's path, a rename's two names), and always checked against the values; and to know the places
+that are one step by nature (loops, compiled blocks, simulations).
+
+Where two nodes could both be the answer, it stops and says so. A wrong name is worse than none.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, List, Optional, Tuple
+
+import numpy as np
+
+from . import trace_values as tv
+from . import walk
+from .facts import (CANNOT_TELL, CHANGED, CREATED, IMPORT, INSIDE, MERGE_LINK, OPAQUE, PASSED,
+                    REBUILT, WIRE, Step)
+from .trace_values import WORD, Out, Reader, Want
+
+# Two inputs, and what the second one holds can end up on the first. They never make a value up,
+# so an attribute that only one input has came from that input.
+_CARRIERS = {"attribtransfer", "attribcopy", "copytopoints", "copy", "attribinterpolate"}
+# Nodes whose result is read from disk, with the parameter that holds the path.
+_FILES = {"file": "file", "alembic": "fileName", "usdimport": "filepath1", "filemerge": "file",
+          "bgeo": "file", "lidarimport": "filename", "tableimport": "file"}
+_BRANCHES = 12
+
+
+@dataclass
+class Trail:
+    """What was found from one node upwards, the origin first."""
+    steps: List[Step] = field(default_factory=list)
+    passed: int = 0
+    whole: bool = True                  # the origin was reached and shown
+    notes: List[str] = field(default_factory=list)
+
+
+@dataclass
+class Move:
+    """What one node did, and where the trace goes from it. ``to`` empty: the trail ends here."""
+    did: str = PASSED
+    proof: str = ""
+    before: str = ""
+    to: Tuple[Tuple[Any, int, Want], ...] = ()
+    via: str = WIRE                     # how this node reaches what is above it
+    setting: str = ""
+    whole: bool = True                  # False when the trail ends without the origin
+    show: bool = False                  # show the step even though the data only passed
+
+
+def _input(feed: walk.Feed) -> str:
+    return f"input {feed.index + 1}"
+
+
+class SopTrace:
+    def __init__(self, reader: Reader, meter: walk.Meter, hou: Any):
+        self.reader, self.meter, self.hou = reader, meter, hou
+        self.notes: List[str] = []
+
+    # -- the way up ----------------------------------------------------------------------------
+    def follow(self, node: Any, output: int, want: Want) -> Trail:
+        near_first: List[Step] = []
+        trail = Trail()
+        via, seen = WIRE, set()
+        while True:
+            key = (node.path(), output, want)
+            if key in seen:             # a wire can't loop, a reference can
+                self.meter.skip(node.path(), "the links lead back to it")
+                trail.whole = False
+                break
+            seen.add(key)
+            try:
+                here = self.reader.out(node, output, want)
+                move = self.step(node, output, want, here)
+            except walk.OverBudget as limit:
+                self.meter.skip(node.path(), f"stopped here: {limit}")
+                near_first.append(self._step(node, want, None, Move(
+                    CANNOT_TELL, f"The question reached its limit here: {limit}."), via))
+                trail.whole = False
+                break
+            if move.did == PASSED and not move.show:
+                trail.passed += 1
+            else:
+                near_first.append(self._step(node, want, here, move, via))
+                via = WIRE
+            if move.via != WIRE:
+                via = move.via
+            trail.whole = trail.whole and move.whole
+            if not move.to:
+                break
+            if len(move.to) > 1:
+                above = self._branches(move.to, via, trail)
+                trail.steps = above + near_first[::-1]
+                return trail
+            (node, output, want), = move.to
+        trail.steps = near_first[::-1]
+        return trail
+
+    def _branches(self, ways, via: str, trail: Trail) -> List[Step]:
+        above: List[Step] = []
+        known = set()
+        for i, (node, output, want) in enumerate(ways):
+            if i == _BRANCHES:
+                trail.whole = False
+                for rest in ways[i:]:
+                    self.meter.skip(rest[0].path(), f"only the first {_BRANCHES} branches are followed")
+                break
+            branch = self.follow(node, output, want)
+            trail.passed += branch.passed
+            trail.whole = trail.whole and branch.whole
+            steps = branch.steps
+            if via != WIRE and steps:
+                last = steps[-1]
+                steps = steps[:-1] + [_with(last, via=via if last.via == WIRE else last.via)]
+            for step in steps:          # branches that split from one node share its steps
+                if step.path not in known:
+                    known.add(step.path)
+                    above.append(step)
+        return above
+
+    def _step(self, node, want: Want, here: Optional[Out], move: Move, via: str) -> Step:
+        return Step(path=node.path(), type=walk.type_name(node), label=walk.label(node),
+                    did=move.did, proof=move.proof,
+                    value=tv.show(here.values, want) if here is not None else "",
+                    before=move.before, via=via, setting=move.setting, locked=walk.locked(node))
+
+    # -- one node ------------------------------------------------------------------------------
+    def step(self, node, output: int, want: Want, here: Out) -> Move:
+        if not here.read:
+            self.meter.skip(node.path(), here.why)
+            return Move(CANNOT_TELL, f"It couldn't be read: {here.why}.", whole=False)
+        feeds = [f for f in walk.inputs(node) if f.node is not None]
+        if walk.ask(node, "isHardLocked", False):
+            return self._frozen(node, want, here, feeds)
+        if walk.bypassed(node):         # the first input goes straight through, whatever it is
+            return self._plain(node, want, here, feeds[:1] if feeds and feeds[0].index == 0 else [])
+        kind = walk.block_kind(node)
+        if kind:
+            block = walk.span(node)
+            return self._opaque(node, want, here, block.feeds if block else tuple(feeds), kind,
+                                whole=block is not None and block.whole)
+        kind = walk.simulation(node)
+        if kind:
+            return self._opaque(node, want, here, tuple(feeds), kind, whole=False)
+        if walk.is_container(node, self.hou):
+            return self._container(node, output, want, here, feeds)
+        name = walk.type_name(node)
+        if name == "object_merge":
+            return self._object_merge(node, want, here)
+        if name == "lopimport":
+            return self._from_solaris(node, want)
+        if name == "merge" and len(feeds) > 1:
+            return self._merge(node, want, here, [(f.node, f.output) for f in feeds],
+                               [_input(f) for f in feeds], WIRE)
+        if name in ("switch", "switchif") and feeds:
+            return self._switch(node, want, here, feeds)
+        if name == "block_begin":
+            return self._loop_start(node, want, here, feeds)
+        return self._plain(node, want, here, feeds)
+
+    # -- places that are one step ----------------------------------------------------------------
+    def _frozen(self, node, want, here, feeds) -> Move:
+        for feed in feeds[:1]:
+            above = self.reader.out(feed.node, feed.output, want)
+            if above.read and above.carries and tv.same(here.values, above.values):
+                self.notes.append(f"{node.path()} is locked and holds a stored copy, the same as "
+                                  "what comes in now.")
+                return Move(to=((feed.node, feed.output, want),))
+        return Move(OPAQUE, "The node is locked: it holds a stored copy, so nothing above it "
+                            "reaches this point.")
+
+    def _opaque(self, node, want, here, feeds, kind: str, whole: bool) -> Move:
+        """A loop, compiled block, simulation or solver: compared from outside, never entered."""
+        above, unread = self._above(feeds, want)
+        carry = [(f, o) for f, o in above if o.carries]
+        same_ = [(f, o) for f, o in carry if tv.same(here.values, o.values)]
+        if len(same_) == 1 or (same_ and self._one_source(same_)):
+            feed = same_[0][0]
+            return Move(to=((feed.node, feed.output, want),))
+        if same_:
+            return self._stop(node, f"More than one way into this {_short(kind)} carries {want} "
+                                    "with these values.", OPAQUE)
+        if not carry:
+            other = [f for f, o in above if o.has]
+            if unread or other or not whole or any(o.packed for _, o in above):
+                why = ("part of what goes in couldn't be read" if unread else
+                       "what goes in has it on other elements" if other else
+                       "where it got it isn't followed")
+                self.meter.skip(node.path(), f"the inside of {kind} is taken as one step")
+                return Move(OPAQUE, f"{want} comes out of {kind} here; {why}.", whole=False)
+            return Move(OPAQUE, f"{want} is made inside this {kind}: nothing that goes in has it. "
+                                f"The {_short(kind)} is taken as one step.")
+        proof = (f"{want} goes into this {kind} and comes out different. The inside is taken as "
+                 "one step.") if kind in ("for-each loop", "compiled block") else \
+            f"{want} goes into {kind} and comes out different. The inside is taken as one step."
+        if len(carry) == 1 and not unread:
+            feed, out = carry[0]
+            return Move(OPAQUE, proof, before=tv.show(out.values, want),
+                        to=((feed.node, feed.output, want),))
+        self.meter.skip(node.path(), f"{want} goes in on more than one way" if not unread
+                        else "part of what goes in couldn't be read")
+        return Move(OPAQUE, proof, whole=False)
+
+    def _loop_start(self, node, want, here, feeds) -> Move:
+        """Only met when the question starts inside a loop."""
+        move = self._plain(node, want, here, feeds)
+        method = str(walk.ask(node.parm("method"), "evalAsString", ""))
+        if method in ("feedback", "0") and move.did != PASSED:
+            return Move(OPAQUE, "What starts this pass of the loop is not what came into the loop: "
+                                "earlier passes worked on it.", before=move.before, whole=False)
+        if method in ("piece", "1") and move.did in (CHANGED, CANNOT_TELL) and feeds:
+            return Move(REBUILT, "The loop hands out one piece at a time here.", before=move.before,
+                        to=((feeds[0].node, feeds[0].output, want),)
+                        if self.reader.out(feeds[0].node, feeds[0].output, want).carries else (),
+                        whole=False)
+        return move
+
+    def _from_solaris(self, node, want) -> Move:
+        links, _missing = walk.imports(node)
+        where = links[0].node.path() if links else "Solaris"
+        self.meter.skip(where, "the trace doesn't go from geometry back into Solaris")
+        return Move(OPAQUE, f"{want} comes in from the USD stage at {where}.", via=IMPORT, whole=False)
+
+    # -- subnets and assets ----------------------------------------------------------------------
+    def _container(self, node, output, want, here, feeds) -> Move:
+        inner = walk.result(node, output, self.hou)
+        if inner.node is None:
+            return self._closed(node, want, here, feeds, inner.why)
+        for candidate in (inner.node,) + inner.others:
+            inside = self.reader.out(candidate, inner.output, want)
+            if inside.read and inside.carries and inside.totals == here.totals \
+                    and tv.same(here.values, inside.values):
+                return Move(to=((candidate, inner.output, want),), via=INSIDE)
+        why = inside.why if not inside.read else "its inner result is not what comes out of it"
+        return self._closed(node, want, here, feeds, why)
+
+    def _closed(self, node, want, here, feeds, why) -> Move:
+        """An asset whose inside can't be followed: what it did as a whole is still shown."""
+        self.meter.skip(node.path(), f"its inside couldn't be followed: {why}")
+        move = self._plain(node, want, here, feeds)
+        if move.did == PASSED:
+            return move
+        return Move(OPAQUE, f"It happens inside this node, and the inside couldn't be followed: {why}.",
+                    before=move.before, to=move.to, whole=False)
+
+    # -- several sources joined --------------------------------------------------------------------
+    def _object_merge(self, node, want, here) -> Move:
+        links, missing = walk.imports(node)
+        sources, names = [], []
+        for link in links:
+            target, out = link.node, 0
+            if walk.category(target) == "Object":
+                inner = walk.result(target, 0, self.hou)
+                if inner.node is None:
+                    missing.append(target.path())
+                    continue
+                target, out = inner.node, inner.output
+            sources.append((target, out))
+            names.append(target.path())
+        for path in missing:
+            self.meter.skip(node.path(), f"the object it names, {path}, wasn't found")
+        if not sources:
+            return Move(CANNOT_TELL, "What this Object Merge brings in couldn't be found.", whole=False)
+        move = self._merge(node, want, here, sources, names, MERGE_LINK, moved=True)
+        return Move(**{**move.__dict__, "whole": move.whole and not missing})
+
+    def _merge(self, node, want, here, sources, names, via, moved=False) -> Move:
+        """Inputs laid end to end: each one's slice of the result is held against the input."""
+        outs = [self.reader.out(n, o, want) for n, o in sources]
+        unread = [(name, o) for name, o in zip(names, outs) if not o.read]
+        for name, out in unread:
+            self.meter.skip(out.node.path(), out.why)
+        carry = [i for i, o in enumerate(outs) if o.read and o.carries]
+        if not carry:
+            known = [o for o in outs if o.read]
+            if not unread and moved and not any(o.has or o.packed for o in known):
+                return Move(CREATED, f"{want} is on its output and on nothing it brings in.")
+            return self._stop(node, f"{want} is on its output, and on no {'source' if moved else 'input'}"
+                                    " in the same form.", CANNOT_TELL)
+        ways = tuple((sources[i][0], sources[i][1], want) for i in carry)
+        if want.cls == "detail":
+            hits = [i for i in carry if tv.same(here.values, outs[i].values)]
+            if unread or not hits:
+                return self._stop(node, f"which input's {want} came through can't be told", CANNOT_TELL)
+            return self._joined(node, want, [(sources[i][0], sources[i][1], want) for i in hits],
+                                [names[i] for i in hits], len(outs), via)
+        counts = [o.elements(want.cls) if o.read else None for o in outs]
+        lined_up = None not in counts and sum(counts) == len(here.values)
+        if not lined_up:
+            if len(sources) == 1 and not unread:
+                return self._compare(node, want, here, outs[0], ways[0], via,
+                                     "It takes only part of what it names.")
+            self.meter.skip(node.path(), "its inputs don't add up to its output, so slices "
+                                         "couldn't be compared")
+            return Move(CANNOT_TELL if len(ways) > 1 else REBUILT,
+                        "What it joins doesn't add up to its output, so what came from where "
+                        "couldn't be compared.", to=ways if len(ways) == 1 else (), via=via, whole=False)
+        start, moved_on = 0, []
+        for i, count in enumerate(counts):
+            piece = here.values.rows[start:start + count]
+            start += count
+            if i in carry and not tv.same(tv.Values(piece), outs[i].values):
+                moved_on.append(i)
+        if moved_on:
+            if not moved or len(carry) > 1:
+                if moved and want.name in ("P", "N", "v", "orient", "up"):
+                    return Move(CHANGED, "The values were compared: they are moved into this "
+                                         "object's space.", to=ways, via=via)
+                return self._stop(node, f"the {want} it gives is not what its inputs hold", CANNOT_TELL)
+            return self._compare(node, want, here, outs[carry[0]], ways[0], via, "")
+        return self._joined(node, want, ways, [names[i] for i in carry], len(outs), via)
+
+    def _joined(self, node, want, ways, names, total, via) -> Move:
+        if len(ways) == 1:
+            if total > 1:
+                self.notes.append(f"{node.path()} joins {total} branches; only {names[0]} carries {want}.")
+            return Move(to=tuple(ways), via=via)
+        some = ", ".join(names[:4]) + (" and more" if len(names) > 4 else "")
+        return Move(PASSED, f"{len(ways)} of the {total} branches joined here carry {want}: {some}. "
+                            "Each one's part of the result is the same as the branch.",
+                    to=tuple(ways), via=via, show=True)
+
+    def _switch(self, node, want, here, feeds) -> Move:
+        above, unread = self._above(feeds, want)
+        like = [f for f, o in above if o.carries and self._whole_same(here, o, want)]
+        choice = walk.chosen_input(node)
+        if choice is not None and choice.index is not None:
+            pick = next((f for f in like if f.index == choice.index), None)
+            if pick is None:
+                return self._stop(node, f"its setting picks input {choice.index + 1}, and the "
+                                        "result is not what that input holds", CANNOT_TELL)
+            return Move(to=((pick.node, pick.output, want),))
+        if like and not unread and (len(like) == 1 or self._one_source([(f, None) for f in like])):
+            return Move(to=((like[0].node, like[0].output, want),))
+        return self._stop(node, "more than one input could be the one it takes" if like else
+                          "no input holds what it gives", CANNOT_TELL)
+
+    # -- an ordinary node --------------------------------------------------------------------------
+    def _plain(self, node, want, here, feeds) -> Move:
+        above, unread = self._above(feeds, want)
+        carry = [(f, o) for f, o in above if o.carries]
+        main = next(((f, o) for f, o in above if f.index == 0), None)
+        main_same = main is not None and main[1].carries and tv.same(here.values, main[1].values)
+        if walk.bypassed(node) and main_same:
+            return Move(to=((main[0].node, main[0].output, want),))
+        turned = self._turned(node, want, here, above)
+        if turned is not None:
+            return turned
+        if main_same and here.totals == main[1].totals:
+            self._note_rewrite(node, want, here)
+            return Move(to=((main[0].node, main[0].output, want),))
+        if carry:
+            return self._carried(node, want, here, above, unread, carry, main)
+        return self._appeared(node, want, here, above, unread)
+
+    def _carried(self, node, want, here, above, unread, carry, main) -> Move:
+        first = next(((f, o) for f, o in carry if main is not None and f is main[0]), None)
+        exact = [(f, o) for f, o in carry if tv.same(here.values, o.values)
+                 and not tv.constant(o.values)]
+        others = [f for f, _ in carry if first is None or f is not first[0]]
+        if first is not None:
+            feed, out = first
+            if others and len(exact) == 1 and exact[0][0] is not feed:
+                taken = exact[0][0]     # it now holds, element for element, what another input holds
+                return Move(CHANGED, f"The values were compared: they are now those of {_input(taken)}.",
+                            before=tv.show(out.values, want), to=((taken.node, taken.output, want),))
+            if others and len(here.values) != len(out.values):
+                fit = [(f, o) for f, o in carry if self._drawn_from(here, o)]
+                if len(fit) != 1:
+                    return self._stop(node, f"{want} comes in on {len(carry)} inputs, and which one "
+                                            "these values came from can't be told", REBUILT)
+                feed, out = fit[0]
+            elif others:
+                self.notes.append(f"{node.path()} also takes in {want} from {others[0].node.path()}. "
+                                  "What it did with that is not split out.")
+            if unread and out is first[1] and len(here.values) != len(out.values):
+                return self._stop(node, "one of its inputs couldn't be read", REBUILT)
+            return self._compare(node, want, here, out, (feed.node, feed.output, want), WIRE, "")
+        # Only a side input has it. A node can make its own and never look at that input.
+        feed, out = carry[0]
+        if len(exact) == 1 and not unread:
+            feed, out = exact[0]
+            return Move(REBUILT, f"Only {_input(feed)} has {want}, and the values are the same "
+                                 "element for element.", to=((feed.node, feed.output, want),))
+        if len(carry) == 1 and not unread and (
+                walk.type_name(node) in _CARRIERS
+                or (len(tv.distinct(out.values)) > 2 and self._drawn_from(here, out))):
+            return Move(REBUILT, f"{want} is brought over from {_input(feed)}, the only one that has it.",
+                        before=tv.show(out.values, want), to=((feed.node, feed.output, want),))
+        return self._stop(node, f"its first input has no {want} and {_input(feed)} does. Whether it "
+                                "was made here or taken from there can't be told", CANNOT_TELL)
+
+    def _appeared(self, node, want, here, above, unread) -> Move:
+        """On the output and on no input. It was made here, unless something hides where it was."""
+        setting = self._setting(node, want, here, None)
+        if setting:
+            return Move(CREATED, self._made(want, above) + " This setting holds exactly the value "
+                                 "that comes out.", setting=setting)
+        if unread:
+            feed, out = unread[0]
+            return self._stop(node, f"{want} is on its output, but {_input(feed)} couldn't be read: "
+                                    f"{out.why}", CANNOT_TELL)
+        for feed, out in above:
+            if out.has and not (want.name == "P" and out.elements(want.cls) == 0):
+                kinds = " and ".join(WORD[c] for c in out.has)
+                if want.cls in out.has:
+                    return self._stop(node, f"{_input(feed)} has {want}, on nothing at all", CANNOT_TELL)
+                return self._stop(node, f"{want} is new here, but {_input(feed)} has {want.name} on "
+                                        f"{kinds}. Whether it was made here or converted can't be told",
+                                  CANNOT_TELL)
+            if out.packed:
+                return self._stop(node, f"{want} is new here, but {_input(feed)} holds packed geometry "
+                                        "and what is inside it wasn't read", CANNOT_TELL)
+            if out.packed is None:
+                self.notes.append(f"Whether {out.node.path()} holds packed geometry couldn't be read.")
+        gone = self._vanished_twin(node, want, here, above)
+        if gone is not None:
+            return gone
+        path = _FILES.get(walk.type_name(node))
+        parm = node.parm(path) if path else None
+        if parm is not None and not (walk.type_name(node) == "file" and above):
+            text = str(walk.ask(parm, "evalAsString", "") or "")
+            self.notes.append("What made it before the file was saved is not in this scene.")
+            return Move(CREATED, f"It is read from the file {text}.", setting=parm.path())
+        if want.name == "P" and not above:
+            return Move(CREATED, "It makes these points: nothing goes into it.")
+        return Move(CREATED, self._made(want, above))
+
+    def _made(self, want, above) -> str:
+        if not above:
+            return f"{want} is on its output, and nothing goes into it."
+        return f"{want} is on its output and on none of its {len(above)} inputs." if len(above) > 1 \
+            else f"{want} is on its output and not on its input."
+
+    # -- renamed, promoted, copied to another name ---------------------------------------------------
+    def _turned(self, node, want, here, above) -> Optional[Move]:
+        """``want`` was under another name or on other elements before this node. The node's
+        parameters say from what, and the values have to agree."""
+        for index, source, word in _aliases(node, want):
+            found = next(((f, o) for f, o in above if f.index == index), None)
+            if found is None:
+                continue
+            feed, _ = found
+            before = self.reader.out(feed.node, feed.output, source)
+            if not before.read or not before.carries:
+                continue
+            fits = self._promoted(here, before) if word == "promoted" else \
+                tv.same(here.values, before.values)
+            if not fits:
+                return self._stop(node, f"its settings say {want} was {source} before, and the "
+                                        "values don't agree", CANNOT_TELL)
+            proof = f"It was {source} before and is {word} to {want} here." if word == "promoted" else \
+                f"It was {source} before and is {word} to {want} here, with the same values."
+            return Move(REBUILT, proof, before=tv.show(before.values, source),
+                        to=((feed.node, feed.output, source),))
+        return None
+
+    @staticmethod
+    def _promoted(here: Out, before: Out) -> bool:
+        """A promoted value lies between the lowest and highest it was made from. A sum doesn't,
+        so for numbers outside the range the answer is no and the trace stops there."""
+        a, b = here.values, before.values
+        if a.text != b.text:
+            return False
+        if a.text:
+            return tv.distinct(a) <= tv.distinct(b)
+        if a.rows.dtype.kind == "b" or a.rows.shape[1] != b.rows.shape[1]:
+            return a.rows.shape[1] == b.rows.shape[1]
+        slack = 1e-4 * (1 + np.abs(b.rows).max(axis=0))
+        return bool((a.rows >= b.rows.min(axis=0) - slack).all()
+                    and (a.rows <= b.rows.max(axis=0) + slack).all())
+
+    def _vanished_twin(self, node, want, here, above) -> Optional[Move]:
+        """An attribute that went away at this node and held these very values: a rename by a node
+        whose settings aren't known here, as a script."""
+        if len(above) != 1 or want.group or want.cls not in ("point", "prim", "vertex", "detail"):
+            return None
+        feed, out = above[0]
+        listing = {"detail": "globalAttribs"}.get(want.cls, want.cls + "Attribs")
+        names = [a.name() for a in walk.ask(out.geo, listing, ()) or ()]
+        left = {a.name() for a in walk.ask(here.geo, listing, ()) or ()}
+        for name in sorted(set(names) - left)[:8]:
+            source = Want(name, want.cls)
+            before = self.reader.out(feed.node, feed.output, source)
+            if not (before.read and before.carries and tv.same(here.values, before.values)):
+                continue
+            if tv.constant(here.values):
+                return self._stop(node, f"{source} goes away here and held the same value. Whether it "
+                                        f"was renamed or {want} was made fresh can't be told", CANNOT_TELL)
+            return Move(REBUILT, f"{source} goes away here and {want} has the very same values: "
+                                 "it was renamed.", before=tv.show(before.values, source),
+                        to=((feed.node, feed.output, source),))
+        return None
+
+    # -- comparing -----------------------------------------------------------------------------------
+    def _above(self, feeds, want):
+        """(the feeds that were read, with what they hold; those that couldn't be)"""
+        outs = [(f, self.reader.out(f.node, f.output, want)) for f in feeds]
+        for feed, out in outs:
+            if not out.read:
+                self.meter.skip(feed.node.path(), out.why)
+        return [p for p in outs if p[1].read], [p for p in outs if not p[1].read]
+
+    def _whole_same(self, a: Out, b: Out, want: Want) -> bool:
+        """The same geometry as far as a switch can be told apart: counts, points and values."""
+        if a.totals != b.totals or not tv.same(a.values, b.values):
+            return False
+        one, two = self.reader.positions(a), self.reader.positions(b)
+        return one is None or two is None or bool(tv.equal_rows(one, two).all())
+
+    @staticmethod
+    def _one_source(ways) -> bool:
+        """Whether several wires come from one and the same output."""
+        return len({(f.node.path(), f.output) for f, _ in ways}) == 1
+
+    @staticmethod
+    def _drawn_from(here: Out, out: Out) -> bool:
+        return here.values.text == out.values.text and \
+            tv.distinct(here.values) <= tv.distinct(out.values)
+
+    def _compare(self, node, want, here: Out, out: Out, way, via, extra: str) -> Move:
+        """What the node did to values that came in on one input."""
+        a, b, before = here.values, out.values, tv.show(out.values, want)
+        if tv.same(a, b) and here.totals == out.totals:
+            return Move(to=(way,), via=via)
+        word = WORD[want.cls]
+        if len(a) != len(b):
+            proof = f"{len(b):,} {word} go in and {len(a):,} come out, so the values can't be " \
+                    "compared one to one."
+            return Move(REBUILT, (proof + " " + extra).strip(), before=before, to=(way,), via=via)
+        if tv.same(a, b):
+            return Move(to=(way,), via=via)
+        shape = a.text == b.text and (a.text or a.rows.shape[1] == b.rows.shape[1])
+        flat = shape and tv.constant(a) and tv.constant(b)
+        if shape and not flat:
+            if tv.reordered(a, b):
+                return Move(REBUILT, "The same values come out in another order.", before=before,
+                            to=(way,), via=via)
+            if here.totals != out.totals or self._points_shuffled(here, out, want):
+                return Move(REBUILT, f"The {word} are rebuilt here, so the values can't be compared "
+                                     "one to one.", before=before, to=(way,), via=via)
+        if not shape:
+            return Move(CHANGED, "It comes out with another type or size than it came in with.",
+                        before=before, to=(way,), via=via)
+        differ = int((~tv.equal_rows(a.rows, b.rows)).sum())
+        proof = "The value was compared with the input's and differs." if want.cls == "detail" else \
+            f"The values were compared with the input's: {differ:,} of {len(a):,} {word} differ."
+        return Move(CHANGED, proof, before=before, to=(way,), via=via,
+                    setting=self._setting(node, want, here, out))
+
+    def _points_shuffled(self, here, out, want) -> bool:
+        if want.name == "P":
+            return False
+        one, two = self.reader.positions(here), self.reader.positions(out)
+        return one is not None and two is not None and tv.reordered(tv.Values(one), tv.Values(two))
+
+    # -- which setting holds the value ----------------------------------------------------------------
+    def _setting(self, node, want, here: Out, before: Optional[Out]) -> str:
+        """The parameter whose number is the value that came out, on the few nodes whose job is to
+        write a parameter's value: every element the node changed has to hold it."""
+        if want.group or here.values is None or walk.bypassed(node):
+            return ""
+        for tuple_, count in _writers(node, want):
+            parms = list(tuple_)[:count]
+            typed = [walk.ask(p, "eval") for p in parms]
+            if any(v is None for v in typed):
+                continue
+            rows = here.values.rows
+            if here.values.text:
+                hits = np.array([r == (typed[0] if isinstance(r, str) else tuple(typed)) for r in rows], bool)
+            elif rows.shape[1] != len(typed) or any(isinstance(v, str) for v in typed):
+                continue
+            else:
+                hits = np.isclose(rows, np.asarray(typed, float), rtol=1e-6, atol=1e-7).all(axis=1)
+            if before is None:
+                moved = np.ones(len(hits), bool)
+            else:
+                moved = ~tv.equal_rows(rows, before.values.rows)
+            if len(hits) and moved.any() and hits[moved].all():
+                return _held_by(parms, tuple_)
+        return ""
+
+    def _note_rewrite(self, node, want, here) -> None:
+        """A color node that sets the color it already has: invisible in the values, and it would
+        hide a change made further up."""
+        if self._setting(node, want, here, None):
+            self.notes.append(f"{node.path()} sets {want} too, to the value it already has. While it "
+                              "does, a change further up won't show.")
+
+    def _stop(self, node, why: str, did: str) -> Move:
+        why = why[0].upper() + why[1:]
+        self.meter.skip(node.path(), why)
+        return Move(did, why.rstrip(".") + ".", whole=False)
+
+
+# ------------------------------------------------------------------ what parameters say
+
+
+def _short(kind: str) -> str:
+    return kind.replace("a ", "", 1).replace("for-each ", "").replace("compiled ", "")
+
+
+def _with(step: Step, **changes) -> Step:
+    return Step(**{**step.__dict__, **changes})
+
+
+def _token(node, name: str) -> str:
+    return str(walk.ask(node.parm(name), "evalAsString", "") or "")
+
+
+def _on(node, name: str, default: bool = True) -> bool:
+    parm = node.parm(name)
+    return default if parm is None else bool(walk.ask(parm, "eval", default))
+
+
+def _count(node, name: str) -> int:
+    value = walk.ask(node.parm(name), "eval", 0)
+    return min(int(value), 200) if isinstance(value, (int, float)) else 0
+
+
+_CLASS = {"detail": "detail", "primitive": "prim", "prims": "prim", "prim": "prim", "point": "point",
+          "points": "point", "vertex": "vertex", "vertices": "vertex", "edges": "edge",
+          "0": "detail", "1": "prim", "2": "point", "3": "vertex"}
+
+
+def _aliases(node, want: Want):
+    """(input number, what it was, word) for each setting that says ``want`` had another name or
+    sat on other elements. Read from the parameters of the few nodes made for it."""
+    name = walk.type_name(node)
+    if name == "attribpromote" and not want.group:
+        source, target = _CLASS.get(_token(node, "inclass"), ""), _CLASS.get(_token(node, "outclass"), "")
+        old = _token(node, "inname").strip()
+        new = _token(node, "outname").strip() if _on(node, "useoutname", False) else old
+        if target == want.cls and (new or old) == want.name and old and " " not in old \
+                and (source, old) != (want.cls, want.name):
+            yield 0, Want(old, source), "promoted"
+    elif name == "attribute" and not want.group:
+        old, new, count = {"point": ("frompt", "topt", "ptrenames"), "prim": ("frompr", "topr", "primrenames"),
+                           "vertex": ("fromvtx", "tovtx", "vtxrenames"),
+                           "detail": ("fromdtl", "todtl", "detailrenames")}[want.cls]
+        for i in range(1, _count(node, count) + 1):
+            if _token(node, f"{new}{i}") == want.name and _token(node, f"{old}{i}") not in ("", want.name):
+                yield 0, Want(_token(node, f"{old}{i}"), want.cls), "renamed"
+    elif name == "attribswap" and not want.group:
+        for i in range(1, _count(node, "numswaps") + 1):
+            if not _on(node, f"enable{i}") or _CLASS.get(_token(node, f"class{i}")) != want.cls:
+                continue
+            old, new = _token(node, f"srcattribs{i}"), _token(node, f"dstattribs{i}")
+            method = _token(node, f"method{i}")
+            if new == want.name:
+                yield 0, Want(old, want.cls), {"move": "renamed"}.get(method, "copied")
+            elif old == want.name and method == "swap":
+                yield 0, Want(new, want.cls), "swapped"
+    elif name == "grouprename" and want.group:
+        for i in range(1, _count(node, "renames") + 1):
+            if _on(node, f"enable{i}") and _token(node, f"newname{i}") == want.name:
+                yield 0, Want(_token(node, f"group{i}"), want.cls, True), "renamed"
+    elif name == "grouppromote" and want.group:
+        for i in range(1, _count(node, "promotions") + 1):
+            old = _token(node, f"group{i}")
+            source = _CLASS.get(_token(node, f"fromtype{i}"), "")
+            if _on(node, f"enable{i}") and (_token(node, f"newname{i}") or old) == want.name \
+                    and _CLASS.get(_token(node, f"totype{i}")) == want.cls and source \
+                    and (source, old) != (want.cls, want.name):
+                yield 0, Want(old, source, True), "promoted"
+
+
+def _writers(node, want: Want):
+    """(parameter tuple, components that count) for settings that hold the value being written."""
+    name = walk.type_name(node)
+    if name == "color" and want.name == "Cd" and _token(node, "colortype") in ("0", "Constant") \
+            and _CLASS.get(_token(node, "class")) == want.cls and _on(node, "enable"):
+        yield node.parmTuple("color"), 3
+    elif name == "attribcreate":
+        if node.type().name() == "attribcreate":
+            entries = [("name", "class", "size", "value", "string", None)]
+        else:
+            entries = [(f"name{i}", f"class{i}", f"size{i}", f"value{i}v", f"string{i}", i)
+                       for i in range(1, _count(node, "numattr") + 1)]
+        for attrib, cls, size, value, text, i in entries:
+            if _token(node, attrib) != want.name or _CLASS.get(_token(node, cls)) != want.cls:
+                continue
+            if i is not None and not (_on(node, f"enable{i}") and _on(node, f"writevalues{i}")):
+                continue
+            for parms, count in ((node.parmTuple(value), max(1, min(_count(node, size), 4))),
+                                 (node.parmTuple(text), 1)):
+                if parms is not None:
+                    yield parms, count
+            if i is not None:           # Houdini names value#v as value1v1, value1v2 ...
+                loose = [node.parm(f"{value}{k}") for k in range(1, 5)]
+                if all(loose):
+                    yield loose, max(1, min(_count(node, size), 4))
+
+
+def _held_by(parms, tuple_) -> str:
+    """The path of what really holds the numbers, through channel references."""
+    held = [walk.holder(p).parm for p in parms]
+    if len(held) == 1:
+        return held[0].path()
+    tuples = {(h.node().path(), walk.ask(walk.ask(h, "tuple"), "name") or h.name()) for h in held}
+    if len(tuples) == 1:
+        path, name = tuples.pop()
+        return f"{path}/{name}"
+    return ", ".join(dict.fromkeys(h.path() for h in held))

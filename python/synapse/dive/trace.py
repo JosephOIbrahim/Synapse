@@ -1,0 +1,219 @@
+"""Where does this come from? One question about a node, answered with the chain that made it.
+
+    trace(node, what, budget=None, hou=None) -> facts.Answer
+
+``node`` is a SOP, an object (its displayed SOP), a LOP or a LOP network (its displayed LOP).
+``what`` on geometry is an attribute or a group: "Cd", "primitive Cd", "group top". In Solaris it
+is a prim and one of its properties: "/lights/key.inputs:exposure", "/lights/key exposure",
+"/geo/chair material".
+
+``steps`` run from the origin to the node asked about; nodes the data only passed through are
+counted in ``passed``. In Solaris the last step that CREATED or CHANGED the value is the one that
+sets it, and ``loses`` holds opinions that are there and don't win. ``setting`` is the parameter that
+holds the value, when its number is the value and the node is shown to have written it.
+
+Nothing cooks unless ``budget.cook`` is True: a node that would have to cook gives NEEDS_COOK.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, List, Optional, Tuple
+
+from . import walk
+from .facts import (CANNOT_TELL, NEEDS_COOK, NOT_FOUND, PARTLY, PROVEN, UNKNOWN, Answer, Budget)
+
+_FRIENDLY = {"color": "Cd", "colour": "Cd", "normal": "N", "normals": "N", "uvs": "uv",
+             "position": "P", "positions": "P", "points": "P", "velocity": "v", "alpha": "Alpha"}
+_CLS = {"point": "point", "points": "point", "prim": "prim", "primitive": "prim", "prims": "prim",
+        "vertex": "vertex", "detail": "detail", "global": "detail", "edge": "edge"}
+
+
+def trace(node: Any, what: str, *, budget: Optional[Budget] = None, hou: Any = None) -> Answer:
+    hou = walk._hou(hou)
+    meter = walk.Meter(budget)
+    what = str(what).strip()
+    kind = walk.category(node)
+    if kind in ("Lop",) or _is_lop_network(node):
+        from . import trace_lop  # noqa: PLC0415 -- needs pxr, which only Solaris questions do
+        return trace_lop.trace(node, what, meter, hou)
+    if kind == "Object":
+        inner = walk.result(node, 0, hou)
+        if inner.node is None:
+            return _answer(meter, hou, f"{what} on {node.path()}", node.path(), NOT_FOUND,
+                           notes=[f"{node.path()} shows no geometry: {inner.why}."])
+        node = inner.node
+    if walk.category(node) != "Sop":
+        return _answer(meter, hou, f"{what} on {node.path()}", node.path(), UNKNOWN,
+                       notes=["Only geometry and Solaris nodes can be traced."])
+    return _sop(node, what, meter, hou)
+
+
+def _is_lop_network(node: Any) -> bool:
+    kids = walk.ask(node, "childTypeCategory")
+    return kids is not None and kids.name() == "Lop" and walk.category(node) in ("Manager", "Object", "Sop")
+
+
+# ------------------------------------------------------------------ geometry
+
+
+def wanted(what: str) -> Tuple[str, str, bool, str]:
+    """(name, class or "", is a group, component or "") from "v@Cd", "primitive Cd.r", "point group top"."""
+    words = what.replace("@", " @ ").split()
+    if "@" in words:                    # VEX style: f@mask, v@Cd, @Cd
+        words = words[words.index("@") + 1:]
+    cls, group = "", False
+    while len(words) > 1:
+        word = words[0].lower()
+        if word in _CLS:
+            cls = _CLS[word]
+        elif word == "group":
+            group = True
+        elif word not in ("the", "attribute", "attrib"):
+            break
+        words = words[1:]
+    if len(words) > 1 and words[-1].lower() in ("group", "attribute", "attrib"):
+        group = group or words[-1].lower() == "group"
+        words = words[:-1]
+    name = " ".join(words)
+    part = re.fullmatch(r"(\w+)\.([xyzwrgba])", name)
+    return (part.group(1), cls, group, part.group(2)) if part else (name, cls, group, "")
+
+
+def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
+    from . import trace_sop  # noqa: PLC0415 -- numpy
+    from . import trace_values as tv  # noqa: PLC0415
+
+    name, cls, group, part = wanted(what)
+    asked = f"{what} on {node.path()}"
+    cook = meter.budget.cook
+    if not cook and not walk.cooked(node):
+        return _answer(meter, hou, asked, node.path(), NEEDS_COOK, would_cook=would_cook(node, meter))
+    reader = tv.Reader(meter, hou, cook)
+    engine = trace_sop.SopTrace(reader, meter, hou)
+    try:
+        want, notes = _settle(reader, node, name, cls, group)
+        if want is None:
+            here = reader.out(node, 0, tv.Want(name, cls or "point", group))
+            if not here.read:
+                meter.skip(node.path(), here.why)
+                return _answer(meter, hou, asked, node.path(), UNKNOWN, notes=notes)
+            return _answer(meter, hou, asked, node.path(), NOT_FOUND,
+                           notes=notes + _lost(reader, node, name, cls, group, here, hou))
+    except walk.OverBudget as limit:
+        meter.skip(node.path(), f"stopped here: {limit}")
+        return _answer(meter, hou, asked, node.path(), UNKNOWN)
+    if part:
+        notes.append(f"The whole of {want.name} is followed, not {part} alone.")
+    here = reader.out(node, 0, want)
+    if not here.read:
+        meter.skip(node.path(), here.why)
+        return _answer(meter, hou, asked, node.path(), UNKNOWN, notes=notes)
+    if not here.carries:
+        return _answer(meter, hou, asked, node.path(), NOT_FOUND,
+                       notes=notes + [f"{want} exists there, on nothing: there are no elements."])
+    trail = engine.follow(node, 0, want)
+    notes += engine.notes
+    try:
+        block = walk.block_around(node)
+    except Exception:  # noqa: BLE001 -- only a remark hangs on it
+        block = None
+    if block is not None:
+        notes.append(f"{node.path()} sits inside a {block.kind} that ends at {block.end.path()}. "
+                     "What is read is its last pass.")
+    if walk.time_dependent(node):
+        notes.append("The geometry changes over time. This answer is for this frame.")
+    if not cook:
+        again = reader.recooked()
+        if again:
+            notes.append(f"Houdini worked out {again[0]}" + (f" and {len(again) - 1} more" if
+                         len(again) > 1 else "") + " again to read it, though it had called it current.")
+    if reader.by_id:
+        notes.append("Some large attributes were taken as unchanged by Houdini's own data ids, not "
+                     "by comparing every number.")
+    told = [s for s in trail.steps if s.did != CANNOT_TELL]
+    state = PROVEN if trail.whole and told else PARTLY if told else UNKNOWN
+    return _answer(meter, hou, asked, node.path(), state, trail.steps, trail.passed, notes)
+
+
+def _settle(reader, node, name: str, cls: str, group: bool):
+    """(what exactly to follow, remarks), or (None, remarks) when the node has nothing by that name."""
+    from .trace_values import WORD, Want  # noqa: PLC0415
+
+    tries = [(name, group)] + ([(name, True)] if not group else [])
+    if name.lower() in _FRIENDLY and not group:
+        tries.append((_FRIENDLY[name.lower()], False))
+    for text, as_group in tries:
+        has = reader.out(node, 0, Want(text, cls or "point", as_group)).has
+        if cls and cls not in has:
+            if has:
+                return None, [f"{text} is there on {' and '.join(WORD[c] for c in has)}, not on {WORD[cls]}."]
+            continue
+        if has:
+            pick = cls or next(iter(has))
+            rest = [WORD[c] for c in has if c != pick]
+            notes = [f"{text} is also there on {' and '.join(rest)}. This answer is about "
+                     f"{WORD[pick]}."] if rest else []
+            return Want(text, pick, as_group), notes
+    return None, []
+
+
+def _names(geo: Any) -> List[str]:
+    found: List[str] = []
+    for method in ("pointAttribs", "primAttribs", "vertexAttribs", "globalAttribs", "pointGroups", "primGroups"):
+        found += [a.name() for a in walk.ask(geo, method, ()) or ()]
+    return list(dict.fromkeys(found))
+
+
+def _lost(reader, node, name, cls, group, here, hou) -> List[str]:
+    """Remarks for something that isn't there: what is, and the last node that still had it."""
+    from .trace_values import Want  # noqa: PLC0415
+
+    names = _names(here.geo)
+    notes = [f"It has: {', '.join(names[:12])}." if names else "It has no attributes at all."]
+    close = [n for n in names if n.lower() == name.lower() and n != name]
+    if close:
+        notes.append(f"Names count capitals: did you mean {close[0]}?")
+        return notes
+    if here.packed:
+        notes.append("It holds packed geometry. What is inside the packed pieces was not read.")
+    want, below = Want(name, cls or "point", group), node
+    for _ in range(500):
+        feeds = [f for f in walk.inputs(below) if f.node is not None]
+        had = None
+        for feed in feeds:
+            out = reader.out(feed.node, feed.output, want)
+            if not out.read:
+                return notes
+            if (cls in out.has) if cls else out.has:
+                had = feed
+        if had is not None:
+            notes.append(f"{had.node.path()} still has {want.name}. It is gone after {below.path()}.")
+            return notes
+        if not feeds:
+            return notes
+        below = feeds[0].node
+    return notes
+
+
+# ------------------------------------------------------------------ the answer
+
+
+def would_cook(node: Any, meter: walk.Meter, limit: int = 40) -> Tuple[str, ...]:
+    """The nodes Houdini would work out to read ``node``, nearest first, as far as wires show."""
+    found, todo, seen = [], [node], set()
+    while todo and len(found) < limit:
+        at = todo.pop(0)
+        if at.path() in seen or walk.cooked(at):
+            continue
+        seen.add(at.path())
+        found.append(at.path())
+        todo += [f.node for f in walk.inputs(at) if f.node is not None]
+        todo += [link.node for link in walk.imports(at)[0]]
+    return tuple(found)
+
+
+def _answer(meter, hou, asked, target, state, steps=(), passed=0, notes=(), loses=(), would_cook=()) -> Answer:
+    return Answer(asked=asked, target=target, state=state, steps=tuple(steps), passed=passed,
+                  frame=walk.ask(hou, "frame"), unread=tuple(meter.budget.unread),
+                  loses=tuple(loses), notes=tuple(dict.fromkeys(notes)), looked=meter.budget.used_nodes,
+                  seconds=round(meter.seconds, 3), would_cook=tuple(would_cook))

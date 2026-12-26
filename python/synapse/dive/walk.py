@@ -185,32 +185,38 @@ def _slot(indirect: Any) -> Optional[int]:
     return ask(indirect, "number")
 
 
+def _output_of(wire: Any) -> int:
+    """The output number of whatever the wire leaves."""
+    number = ask(wire, "inputItemOutputIndex")
+    return int((ask(wire, "outputIndex", 0) if number is None else number) or 0)
+
+
 def _source(wire: Any) -> Tuple[Any, int, Tuple[str, ...]]:
     """(real source node or None, its output, what the wire passes)."""
     item = ask(wire, "inputItem")
-    output = ask(wire, "inputItemOutputIndex", None)
+    output = _output_of(wire)
     if item is None:
         item = ask(wire, "inputNode") or ask(wire, "subnetIndirectInput")
     through: List[str] = []
     for _ in range(_HOPS):
         kind = _kind(item)
         if kind == "node":
-            return item, int(output or 0), tuple(through)
+            return item, output, tuple(through)
         if not kind:
             return None, 0, tuple(through)
         through.append(item.path())
         if kind == "dot":
             above = ask(item, "inputConnections", ()) or ()
             if above:
-                item, output = above[0].inputItem(), above[0].inputItemOutputIndex()
+                item, output = above[0].inputItem(), _output_of(above[0])
             else:
-                item, output = ask(item, "inputItem"), ask(item, "inputItemOutputIndex", 0)
+                item, output = ask(item, "inputItem"), int(ask(item, "inputItemOutputIndex", 0) or 0)
             continue
         subnet, slot = item.parent(), _slot(item)
         outer = next((c for c in _wires(subnet) if c.inputIndex() == slot), None)
         if outer is None:
             return None, 0, tuple(through)
-        item, output = outer.inputItem(), outer.inputItemOutputIndex()
+        item, output = outer.inputItem(), _output_of(outer)
     return None, 0, tuple(through)
 
 
@@ -234,7 +240,7 @@ def readers(node: Any, output: Optional[int] = None) -> List[Feed]:
         if hops > _HOPS:
             return
         for wire in ask(item, "outputConnections", ()) or ():
-            if out is not None and _kind(item) == "node" and wire.inputItemOutputIndex() != out:
+            if out is not None and _kind(item) == "node" and _output_of(wire) != out:
                 continue
             target = wire.outputItem()
             kind = _kind(target)
@@ -247,7 +253,7 @@ def readers(node: Any, output: Optional[int] = None) -> List[Feed]:
             if key in seen:
                 continue
             seen.add(key)
-            found.append(Feed(wire.inputIndex(), target, wire.inputItemOutputIndex(), through))
+            found.append(Feed(wire.inputIndex(), target, _output_of(wire), through))
             slots = ask(target, "indirectInputs", ()) or ()
             if wire.inputIndex() < len(slots):
                 follow(slots[wire.inputIndex()], None, through + (target.path(),), hops + 1)
@@ -411,7 +417,7 @@ class Block:
     begins: Tuple[Any, ...]
     inside: Tuple[str, ...]             # paths of the nodes between, ends included
     feeds: Tuple[Feed, ...]             # what comes into the block from outside
-    whole: bool = True                  # False: a way in without a begin node, or one not found
+    whole: bool = True                  # False: too big, or a begin node that names no block
 
 
 _ENDS = {"block_end": ("for-each loop", "block_begin"),
@@ -440,32 +446,48 @@ def _belongs(begin: Any, end: Any) -> Optional[bool]:
 
 
 def span(end: Any, limit: int = 2000) -> Optional[Block]:
-    """The block ``end`` closes, found by following the wires up to its begin nodes."""
+    """The block ``end`` closes, found by following the wires up to its begin nodes. A node wired
+    into the block without a begin node, as a box merged in on every pass, is outside: it doesn't
+    depend on the pass. Its wire counts as one more way in."""
     if category(end) != "Sop" or type_name(end) not in _ENDS:
         return None
     kind, begin_type = _ENDS[type_name(end)]
-    inside, begins, feeds, whole = {end.path()}, [], [], True
-    todo = [f.node for f in inputs(end) if f.node is not None]
+    begins: dict = {}
+    above: dict = {}                    # path -> its feeds, for every node met on the way up
+    nodes = {end.path(): end}
+    whole, todo = True, [end]
     while todo:
         node = todo.pop()
-        if node.path() in inside:
+        path = node.path()
+        if path in above:
             continue
-        if len(inside) >= limit:
+        if len(above) >= limit:
             whole = False
             break
-        inside.add(node.path())
-        mine = type_name(node) == begin_type and _belongs(node, end)
-        if mine is None:                # names no block: the nearest begin node it is
-            mine, whole = True, False
-        above = inputs(node)
-        if mine:
-            begins.append(node)
-            feeds += [f for f in above if f.node is not None]
-            continue
-        if not above and not mine:
-            whole = False               # a way in with no begin node, as a box inside a loop
-        todo += [f.node for f in above if f.node is not None]
-    return Block(kind, end, tuple(begins), tuple(sorted(inside)), tuple(feeds), whole)
+        above[path] = [f for f in inputs(node) if f.node is not None]
+        nodes[path] = node
+        if type_name(node) == begin_type:
+            mine = _belongs(node, end)
+            if mine is None:            # it names no block: count it as this one's and say so
+                mine, whole = True, False
+            if mine:
+                begins[path] = node
+                continue
+        todo += [f.node for f in above[path]]
+    # Inside: what depends on a begin node. Grown until nothing is added.
+    inside = set(begins) | {end.path()}
+    grew = True
+    while grew:
+        grew = False
+        for path, feeds_ in above.items():
+            if path not in inside and any(f.node.path() in inside for f in feeds_):
+                inside.add(path)
+                grew = True
+    feeds = [f for path in begins for f in above[path]]
+    feeds += [f for path in sorted(inside - set(begins)) for f in above.get(path, ())
+              if f.node.path() not in inside]
+    return Block(kind, end, tuple(begins[p] for p in sorted(begins)), tuple(sorted(inside)),
+                 tuple(feeds), whole)
 
 
 def block_around(node: Any, limit: int = 2000) -> Optional[Block]:
