@@ -534,7 +534,7 @@ def _usable_precook(node, hou, frames) -> Optional[Dict[str, Any]]:
         _log.debug("cache_control: skipped at line 414", exc_info=True)
         return None
     pres = [r for r in records if r.get("kind") == "precook"
-            and r.get("ended") == "complete"]
+            and r.get("ended") == "complete" and not _someone_elses(node, r, hou)]
     if not pres or not frames:
         return None
     pre = pres[-1]
@@ -638,6 +638,9 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
         # (another version, or a $HIPNAME path after Save As), say so first.
         out = _moved_cache(node, version, hou)
+        records = S.read_records(node)
+        if out is None and records and all(_someone_elses(node, r, hou) for r in records):
+            out = {"state": "not_cached", "says": "Not cached yet."}    # a copy with a path of its own
     if out is None:
         out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
@@ -721,11 +724,26 @@ def _own_files(rec) -> list:
     return own
 
 
+def _someone_elses(node, rec, hou) -> bool:
+    """``rec`` came along when the node was copied: the node it was written for is still there,
+    with the same record. A renamed node's old path is gone, or holds another node."""
+    path = rec.get("node")
+    if not path or path == node.path() or not rec.get("id"):
+        return False
+    try:
+        first = hou.node(path)
+        return first is not None and any(r.get("id") == rec["id"] for r in S.read_records(first))
+    except Exception:  # noqa: BLE001 -- not sure: the record stays this node's
+        _log.debug("cache_control: the record's own node was not read", exc_info=True)
+        return False
+
+
 def _moved_cache(node, version, hou) -> Optional[Dict[str, Any]]:
     """The node's path finds nothing, but SYNAPSE wrote a cache for it elsewhere: under another
     version, or a path built from $HIPNAME before the scene was saved under a new name."""
     try:
-        recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")]
+        recs = [r for r in S.read_records(node) if r.get("kind") in ("cache", "precook")
+                and not _someone_elses(node, r, hou)]
     except Exception:  # noqa: BLE001
         _log.debug("cache_control: records unread", exc_info=True)
         return None
