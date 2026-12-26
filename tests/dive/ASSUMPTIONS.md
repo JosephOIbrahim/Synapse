@@ -49,6 +49,12 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [L21-flags-stay] creating the preview subnet and switch leaves the network's display and render flags where they were (they are put back if not) | network.build_network | build and look at the flags
 - [L22-check-cooks] cook() on the original and on the preview's output in the artist's session gives current points after a slider moved | check.check_here | move a slider and run the check
 
+## What a node or a setting reaches (dive/reach, dive/scene_code)
+- [R01-code-followers] parmsReferencingThis() may or may not list a wrangle that reads the slider with chf() and a Python expression that reads it with hou.parm(); either way the answer lists the reader once | reach._followers | read a slider from a wrangle, a Python SOP and a Python expression in another object, print the list
+- [R02-relative-ch] a relative path in chf() starts at the node that holds the wrangle's text, and in hou.pwd().parm() at the node itself | scene_code.absolute | a wrangle with chf("../../ctrl/tx") in another object, compare the values
+- [R03-all-parms] reading every parameter of 5,000 real nodes fits in 6 seconds; if not, the answer is partly shown and names what was not read | scene_code.read_all | time reach on a big scene, with and without wrangles
+- [R04-shipped-inside] a locked asset that came with Houdini reads nothing of the artist's by a fixed path inside, so its inside is read only when the question starts there or a link leads in | scene_code.read_all | list the code inside shipped assets that holds an absolute path
+
 ## Why a change doesn't show (dive/why)
 - [W01-bypass-first] a bypassed SOP or LOP passes on input 1 only, unchanged | why bypass | merge of box and sphere, bypass it: point count; same with two lights on a stage
 - [W02-hard-lock] isHardLocked() is True only when geometry() stays as it was after a change above | why frozen | lock a null, change the box above, compare points

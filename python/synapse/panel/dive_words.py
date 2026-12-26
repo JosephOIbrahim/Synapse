@@ -341,7 +341,9 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
     cut = any("limit" in u.why or "not listed" in u.why for u in answer.unread)
     least = "at least " if cut else ""
     if not steps:
-        headline = "Nothing that Houdini links to %s was found%s." % (said, " in the part that was read" if cut else "")
+        # Some code wasn't read, or doesn't say what it reads: "nothing" is only as wide as what was read.
+        partly = cut or answer.state == F.PARTLY
+        headline = "Nothing that Houdini links to %s was found%s." % (said, " in the part that was read" if partly else "")
         notes = [n for n in notes if not n.startswith("Nothing that Houdini links")]
     else:
         nodes = list(dict.fromkeys(s.path for s in steps))
