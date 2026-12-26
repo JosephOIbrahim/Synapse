@@ -5,7 +5,7 @@ None of these lines was checked in Houdini by this work. `hython scripts/deep_pr
 | Line | Assumption | If it is wrong |
 |---|---|---|
 | D1 | After a scene opens, assets inside assets say `isDelayedDefinition()` True, and `syncDelayedDefinition()` loads them | Reads stay blind on them, and say "not read" |
-| D2 | Loading an asset's insides marks nothing as changed and adds no undo step | A question about the scene would leave an unsaved mark |
+| D2 | Loading an asset's insides marks nothing as changed and adds no undo step. The probe measures the undo half; the other needs a window | A question about the scene would leave an unsaved mark |
 | D3 | `hou.node()` inside an unloaded asset gives None, or loads it. Both are handled | None, both ways work |
 | D4 | Walking down one level at a time reaches the deepest node | "Couldn't find" for a node that exists |
 | D5 | An asset may or may not repeat an error from inside it. Both are handled | None, inner errors are read on the node itself |

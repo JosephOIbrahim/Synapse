@@ -99,16 +99,17 @@ def _sync(kit):
     return seen, bool(closed and not seen["inner closed after"] and seen["inner children after"])
 
 
-@check("D2", "loading an asset's insides does not mark the scene as changed and adds nothing to undo")
-def _dirty(kit):
+@check("D2", "loading an asset's insides adds nothing to undo (whether the scene counts as changed "
+             "needs a window: hython always says it is)")
+def _undo(kit):
     kit.reopen()
     hou = kit.hou
-    before = (hou.hipFile.hasUnsavedChanges(), len(hou.undos.undoLabels()))
+    before = len(hou.undos.undoLabels())
     with hou.undos.disabler():
         for node in [hou.node("/obj/many/o%03d" % n) for n in range(5)]:
             node.syncDelayedDefinition()
-    after = (hou.hipFile.hasUnsavedChanges(), len(hou.undos.undoLabels()))
-    return {"before (changed, undos)": before, "after": after}, before == after
+    after = len(hou.undos.undoLabels())
+    return {"undo steps before": before, "after": after}, before == after
 
 
 @check("D3", "hou.node() with a path inside an unloaded asset gives None, or loads it")
@@ -169,8 +170,7 @@ def _time_read(kit):
     took = time.monotonic() - start
     size = len(json.dumps(reply))
     seen = {"seconds": round(took, 3), "characters": size, "note": reply["search_note"],
-            "cooks": kit.outer().cookCount() - cooks,
-            "scene changed": kit.hou.hipFile.hasUnsavedChanges()}
+            "cooks": kit.outer().cookCount() - cooks}
     return seen, took < 1.5 and size <= 1900 and seen["cooks"] == 0
 
 
