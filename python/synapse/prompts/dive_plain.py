@@ -138,7 +138,7 @@ _REACHES = _c(
     r"%s.*\bwhat (?:does|do|will|would) (?:it|that|this|they) (?:\w+ )?(?:control|drive|affect|change|touch|hit|reach|feed|influence|break)" % _ANY,
     r"\b(?:if|before|when|after) i (?:\w+ )?(?:delete|remove|rename|bypass|change|touch|mess with|drag|kill|disable|move|edit|tweak|turn)\w*\b.*%s.*\b(?:what|who|which|anything)\b" % _ANY,
     r"\b(?:what|who|whos|anything)\b.*\b(?:if|when|by) i (?:\w+ )?(?:delete|remove|rename|bypass|change|touch|mess with|drag|kill|disable|move|edit|tweak|turn)\w*\b.*%s" % _ANY,
-    r"\b(?:safe|ok|okay) to (?:delete|remove|bypass|change|rename|kill|disable|move)\b.*%s" % _ANY,
+    r"\b(?:safe|ok|okay) to (?:delete|remove|bypass|change|rename|kill|disable|move|bin|get rid of)\b.*%s" % _ANY,
     r"\bdoes .*%s (?:\w+ ){0,2}?(?:matter|touch|affect|reach|hit|drive|change|influence)\b" % _ANY,
     r"\b(?:impact|consequences?|effects?|fallout) of (?:\w+ing)\b.*%s" % _ANY,
     r"\b(?:dependencies|dependents|dependants|dependency) (?:on|of|for)\b.*%s|%s(?: \w+){0,2} (?:dependencies|dependents|dependants)$" % (_ANY, _ANY),
@@ -380,11 +380,16 @@ _KIND = r"(?:node|sop|lop|dop|vop|null|wrangle|light|subnet|asset|hda|switch|mer
 _HELD_IN = re.compile(r"\b([A-Za-z_]\w*)(?P<kind> %s)?(?: (?:that's|thats|that is|which is|sitting|living|down))? (?:inside|within|in|under)(?: of)? (?:the |my )?$" % _KIND, re.I)
 
 
+_ANYTHING_IN = re.compile(r"\b(?:what|what's|whats|which \w+|who|anything|something|everything|nodes?|things?)(?: else| is)? (?:inside|within|in|under)(?: of)? (?:the |my )?\Z", re.I)
+
+
 def part_of(line: str, nodes: list) -> list:
     """The nodes named, less those that only say where another is: "the lift node inside rig_a" is
     about lift. [] when that other node isn't known, so nobody answers about rig_a in its place."""
     left, dropped = [], False
     for start, end, paths in nodes:
+        if len(nodes) > 1 and _ANYTHING_IN.search(line[:start]):
+            continue                                # "what in rig_a uses noise1" is about noise1
         held = _HELD_IN.search(line[:start])
         if held is None:
             left.append((start, end, paths))
@@ -399,6 +404,21 @@ def part_of(line: str, nodes: list) -> list:
         else:
             left.append((start, end, paths))        # "anything in rig_a", "the color in rig_a"
     return [] if dropped else left
+
+
+_TWO = re.compile(r"\A(?: (?:light|node|sop|lop)s?)?(?:,? (?:and|or|vs|versus|plus|&) |, )(?:the |my )?\Z", re.I)
+
+
+def _held_by(line: str, start: int, end: int) -> str:
+    """"Lift" in "what reads the lift in rig_a": a setting of rig_a, or a node in it that the list of nodes leaves out.
+    The read of the scene tells which, so rig_a itself is never answered about in its place."""
+    before = re.search(r"\b(?:the|my|does|do|did|reads?|uses?|delete|remove|bypass|touch|move|change) (\w+)(?: %s)?%s (?:inside|within|in|under)(?: of)? (?:the |my )?(?:(?:%s|geo|object) )?$" % (
+        _KIND, _LIVES, _KIND), line[:start], re.I)
+    after = re.match(r"(?: %s)?['\u2019]s (?:own )?(\w+)\b" % _KIND, line[end:], re.I)
+    first = re.match(r"\W*(?:inside|within|in|under)(?: of)? (?:the |my )?$", line[:start], re.I) and \
+        re.search(r"\b(?:the|my|does|do|did) (\w+)\b", line[end:], re.I)
+    said = next((m.group(1) for m in (before, after, first) if m), "")
+    return "" if never_a_name(said) or _NO_CHILD.match(said) else said
 
 
 _LIVES = r"(?: (?:that's|thats|that is|that lives|that sits|which is|which lives|which sits|sitting|living|down))?"
@@ -500,6 +520,28 @@ def thing_in(line: str, taken: Iterable[tuple[int, int]], keys: frozenset, carri
         if best:
             return best
     return None
+
+
+_TAIL_LIGHT = re.compile(r" lights?\b", re.I)
+_DOES_IT = re.compile(r"\b(?:does|do|did|will|would|can|could) $", re.I)
+
+
+def _whole_name(line: str, start: int, end: int) -> int:
+    """Where the name ends: in "the exposure on the key light" the node is key, and "light" is no verb."""
+    tail = _TAIL_LIGHT.match(line, end)
+    return end if tail is None or _DOES_IT.search(line[:start]) else tail.end()
+
+
+#: "What is the exposure on the key light": the value is asked for. Nothing is said to be reached, driven or used.
+_A_VALUE = re.compile(r"^(?:(?:and|so|ok|okay|hey|please) )*(?:(?:tell|show|give) me )?(?:whats|what|which) (?:is |are |was |were )?(?:the |its |their |my )?(?P<what>(?:\w+ |%s ){1,5}?)"
+                      r"(?:is |are )?(?:of|on|for|in|at) (?:the |my |this |that )?%s(?P<tail>(?: \w+){0,2})$" % (X, _ANY))
+_LINKS = re.compile(r"\b(?:impact|effects?|consequences?|fallout|blast|reach\w*|depend\w*|downstream|influences?|outputs?|links?|connect\w*|wired|plugged|using|uses?|used|reads?|reading|references?|"
+                    r"follow(?:s|ing)|happens?|breaks?|changes|else|nodes?|things?|stuff|prims?|\w+(?:ing|ed))\b")
+
+
+def _asks_a_value(text: str) -> bool:
+    said = _A_VALUE.match(text)
+    return bool(said) and not _LINKS.search(said["what"] if X in said["what"] else said["what"] + said["tail"]) and not re.search(r"\w+(?:ing|ed|s) *$|\bto$", said["tail"])
 
 
 def _marked(line: str, spans) -> str:
@@ -648,13 +690,15 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
         if len(world.selection) == 1 and _DID_IT.search(said) and _CAME_OF_IT.search(said):
             return Plain(WHY, home)                 # "I move it and nothing happens"
         return None
-    spans = [(a, b, N) for a, b in taken] + ([(thing[0], thing[1], X)] if thing else [])
+    spans = [(a, _whole_name(line, a, b), N) for a, b in taken] + ([(thing[0], thing[1], X)] if thing else [])
     if not nodes:
         spans += [(m.start(), m.end(), T) for m in _THIS.finditer(line) if thing is None or m.end() <= thing[0] or m.start() >= thing[1]]
     text = _marked(line, spans)
     action = _asked(text)
-    if not action:
+    if not action or action == REACH and _asks_a_value(text):
         return None
+    if len(named) > 1 and _TWO.search(line[named[0][1]:named[1][0]]) and set(named[0][2]) != set(named[1][2]):
+        return None                                 # "on the key light and the fill light": one answer would pass over the other
     what, setting = "", False
     if thing:
         _a, _b, words, pane, value = thing
@@ -667,6 +711,8 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
             return None
         elif not nodes:
             return None                             # "changed the density": nothing here has such a setting
+    if not what and nodes and action in (WHY, REACH):
+        what = _held_by(line, *nodes[0][:2])
     if action == TRACE and not what:
         if not _MATERIAL_ON.search(text):
             return None
