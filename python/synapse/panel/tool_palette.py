@@ -97,7 +97,6 @@ _MATERIAL_PRESETS = [
     "glass", "mirror", "rough_metal", "polished_metal", "skin",
     "cloth", "plastic", "ceramic", "wax", "rubber",
 ]
-_RENDER_TIERS = ["draft", "preview", "production"]
 _CATEGORY_DOMAIN = {
     "command": "Commands", "recipe": "Recipes", "apex": "APEX Rigging", "vex": "VEX",
 }
@@ -152,7 +151,7 @@ def _load_entries():
         TOOLS     the registry and the prompt rows, by context
                   SOP / LOP / COP / Karma / USD (destructive keep the warn
                   prefix in _populate)
-        PRESETS   ten materials, three render tiers
+        PRESETS   ten materials
 
     Every name this function needs beyond the module's own constants is
     resolved LOCALLY on purpose: tests/test_panel_finesse.py extracts this
@@ -171,11 +170,14 @@ def _load_entries():
     # a) the registry tools the panel gives a model — classified on both axes (verb × context)
     try:
         from synapse.mcp._tool_registry import TOOL_DEFS
+        from synapse.panel.command_palette import DROPPED_TOOL_ROWS
         from synapse.panel.worker_policy import is_tool_advertised_for_worker
         for d in TOOL_DEFS:
             name, desc, destr = d[0], d[3], bool(d[6])
             if not is_tool_advertised_for_worker(name):
                 continue        # the row asks the model, and the panel refuses it this tool
+            if name in DROPPED_TOOL_ROWS:
+                continue        # the tool has nothing real to do yet
             title = name.replace("houdini_", "").replace("synapse_", "").replace("_", " ").title()
             verb, ctx = _classify(name, title, desc)
             entries.append(dict(domain=_domain(name), title=title, desc=desc,
@@ -218,7 +220,8 @@ def _load_entries():
     except Exception:
         pass
 
-    # c) galleries: material presets (build · Karma) + render tiers (render · Karma)
+    # c) gallery: material presets (build · Karma). The render tiers left in 5.111:
+    #    command_palette.DROPPED_RENDER_TIERS says why.
     for m in _MATERIAL_PRESETS:
         pretty = m.replace("_", " ").title()
         entries.append(dict(domain="Materials", title="Material: %s" % pretty,
@@ -227,13 +230,6 @@ def _load_entries():
                                  "to the selected geometry." % m,
                             destructive=False, verb="build", context="Karma",
                             group="PRESETS", head="Presets", order=0))
-    for tier in _RENDER_TIERS:
-        entries.append(dict(domain="Render", title="Render: %s" % tier.title(),
-                            desc="Render at %s quality" % tier,
-                            send="Render the current scene at %s quality (render_progressively)." % tier,
-                            destructive=False, verb="render", context="Karma",
-                            group="PRESETS", head="Presets", order=0))
-
     # d) the quick actions (bc-wave BC-1): EXPLAIN / FIX / OPTIMIZE left the
     #    retired verb rail and live here as rows. synapse_panel._QUICK_ACTIONS
     #    stays their one source; the palette only reads it (lazy import: the

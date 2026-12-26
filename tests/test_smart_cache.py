@@ -538,6 +538,23 @@ def test_the_previous_versions_curve_shapes_the_forecast(tmp_path):
     assert "previous version" in fc["why"]
 
 
+def test_the_machine_facts_stay_in_the_local_log_and_out_of_the_scene(tmp_path):
+    class Node:
+        text = ""
+        def userData(self, key): return self.text
+        def setUserData(self, key, text): self.text = text
+    node, log = Node(), tmp_path / "log.jsonl"
+    facts = {"machine": {"threads": 48, "free_ram": 1, "model_server_up": True}, "schema": S.RECORD_SCHEMA}
+    node.text = json.dumps([{"id": "old", "scene": "sh010", **facts}])      # as 5.110 wrote it
+    new = {"id": "new", "scene": "sh010", "folder": "/c", "fingerprint": {"nodes": {}}, **facts}
+    S.write_record(node, new, str(log))
+    assert [r["id"] for r in S.read_records(node)] == ["old", "new"]
+    assert "machine" not in node.text and "threads" not in node.text
+    assert S.read_records(node)[1] == {k: v for k, v in new.items() if k != "machine"}
+    assert json.loads(log.read_text())["machine"]["threads"] == 48
+    assert new["machine"]["threads"] == 48                                  # the caller's own is untouched
+
+
 def test_the_machine_facts_are_measured_or_none(g, monkeypatch):
     monkeypatch.setattr(S, "_port_open", lambda port: False)
     g.hipFile = type("H", (), {"path": staticmethod(lambda: "/shots/sh010_sand.hip")})

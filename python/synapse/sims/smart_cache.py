@@ -1523,9 +1523,12 @@ def write_record(node, record: Dict[str, Any], log_path: Optional[str] = None,
                  hou=None) -> None:
     """Keep the record on the node (newest ``KEEP_RECORDS``) and add a slim copy to the log.
     With ``hou`` given, the write stays out of the artist's undo list. It is still saved with
-    the scene, as the File Cache's own version is."""
+    the scene, as the File Cache's own version is. The facts about this machine stay in the
+    local log: a scene goes to other people, and no answer about a cache uses them. Records
+    an older version wrote lose theirs here too."""
     records = [r for r in read_records(node) if r.get("id") != record.get("id")]
     records.append(record)
+    records = [{k: v for k, v in r.items() if k != "machine"} for r in records]
     text = json.dumps(records[-KEEP_RECORDS:], separators=(",", ":"))
     disabler = getattr(getattr(hou, "undos", None), "disabler", None)
     if callable(disabler):
