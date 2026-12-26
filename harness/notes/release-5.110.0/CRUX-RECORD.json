@@ -1,0 +1,26 @@
+{
+  "version": "5.110.0",
+  "review": "The change from 5.109.0 in two reads: the code, on the refined build (tree d2cd6461), and the version commit 7f97475a. Then one line in the release note, up to 968c7a737ddc521e0c04f9209199a2b7cfd88663",
+  "reviewer": "Claude: a Fable reader and the project coordinator (Opus 5.6)",
+  "reviewed_date": "2026-12-26",
+  "verdict": "no blocker. The Fable reader's verdict covers the code only; the coordinator's covers the version commit",
+  "passed": true,
+  "commit_range": "e0212a207a8735a626dc7bcc06b55359f61377b6..968c7a737ddc521e0c04f9209199a2b7cfd88663",
+  "coverage": {
+    "read": "First read, a Fable reader: the change from v5.109.0 to tree d2cd6461, no blocker. Second read, the coordinator, by reading only: the whole version commit 7f97475a against that tree (version numbers and links, docs, the help page, 5.109.0's release record), no blocker. The line about the 40 requests in 968c7a73 was worded by the coordinator, who has not read the commit that adds it.",
+    "not_reviewed": "The Fable reader had no real Houdini, and didn't read the retina card code, sight/words.py, sight/shot.py or the help wording. The coordinator ran no tests and followed no links.",
+    "moved": "After the first read the 40 commits were moved onto master e0212a20 unchanged. Only TAGS.md and 5.109.0's release record differ, and both were on master already",
+    "independence": "Claude did the work and Claude reviewed it, in separate sessions"
+  },
+  "known_items": [
+    "Cache records inside File Cache nodes hold full paths, environment values and machine facts, and travel with the scene. In the known limits",
+    "After another scene is opened, \"how is the cache going?\" can answer about the earlier scene's cache at the same path. The same in 5.109.0, by a test with stand-ins. In the known limits",
+    "In real Houdini no keyboard way from the prompt into the footer was found, and the focus mark is faint. In the known limits",
+    "The 27 of 120 comes from an earlier 5.110 build, tree 6ddef181, in Houdini 22.0.508 without a window, with one local model. It counts the whole product, so requests that SYNAPSE handles without the model are in it. It was not run again on the final code",
+    "One of three cloud runs of the panel tests stopped with a segmentation fault inside Qt, in tests/panel/test_single_window.py. The cause isn't known. It didn't come back in two more full panel runs or 28 runs of that file with its neighbors"
+  ],
+  "evidence_outside_this_review": {
+    "suites": "Cloud, on the version commit's code: Python 3.11 with PySide6 and OpenUSD, 20,381 passed and 16 failed outside the panel tests, none new against 5.109.0; the panel tests, two full runs with 845 passed and the same 3 failures as 5.109.0, and the crash above. GitHub's own commands on Python 3.14.11: 20,030 passed, 0 failed, after a fault in that Python's setup was mended and its six tests ran again. After that run only text changed, and the tests that read those pages passed again",
+    "not_checked_when_this_was_written": "The Windows suite, GitHub's checks and Setup on the final commit. What is new in 5.110.0 has not run on Houdini 22.0.429. Later results go in the release's verification file"
+  }
+}
