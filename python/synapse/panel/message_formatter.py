@@ -91,10 +91,10 @@ _INLINE_CODE_RE = re.compile(r"`([^`]+)`")
 # Node names may hold "." and "-" too, so the pattern takes the whole run and
 # _split_node_path decides what of it is a path. In the middle of a longer path
 # ($HIP/geo/a.bgeo) there is no node.
-_NODE_PATH_RE = re.compile(
-    r"((?<![\w./\-])/(?:obj|out|stage|shop|mat|ch|tasks|vex|"
-    r"materials|Render|World|cameras|lights|geo)/[\w/.\-]+)"
-)
+_ROOTS = r"(?:obj|out|stage|shop|mat|ch|tasks|vex|materials|Render|World|cameras|lights|geo)"
+_NODE_PATH_RE = re.compile(r"((?<![\w./\-])/%s/[\w/.\-]+)" % _ROOTS)
+#: "-" between two paths, as in /obj/a-/obj/b. One run of the pattern holds both.
+_JOINED_RE = re.compile(r"-(?=/%s/)" % _ROOTS)
 
 
 def _split_node_path(run, after=""):
@@ -103,6 +103,8 @@ def _split_node_path(run, after=""):
     No path when it can't be told where the name ends: a link then would lead to another node.
     """
     path = run.rstrip(".")                          # the end of a sentence
+    if path.endswith("-") and after.startswith(">"):    # an arrow, as /obj/a->/obj/b
+        path = path[:-1]
     if re.match(r":\w", after):
         head, _, last = path.rpartition("/")        # a USD setting, as x.inputs:base_color
         name = last.partition(".")[0]
@@ -337,10 +339,13 @@ def _inline_markdown(text, font_scale):
             out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(label))
                        if safe else html.escape(value))
         else:
-            path, rest = _split_node_path(value, text[match.end():])
-            if path:
-                out.append(_format_node_path(path, font_scale))
-            out.append(prose(rest))
+            runs = _JOINED_RE.split(value)
+            for i, run in enumerate(runs):
+                last = i == len(runs) - 1
+                path, rest = _split_node_path(run, text[match.end():] if last else "")
+                if path:
+                    out.append(_format_node_path(path, font_scale))
+                out.append(prose(rest if last else rest + "-"))
         pos = match.end()
     out.append(prose(text[pos:]))
     return "".join(out)

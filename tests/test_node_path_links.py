@@ -42,3 +42,58 @@ def test_a_colon_behind_a_path_is_a_colon():
 def test_nothing_of_the_line_is_lost():
     assert "/stage/key- is bright" in shown("/stage/key- is bright")
     assert re.search(r"/stage/key\W*\.", shown("See /stage/key."))
+
+
+@pytest.mark.parametrize("text", ["/obj/a->/obj/b", "/obj/a -> /obj/b", "/obj/a-/obj/b"])
+def test_both_ends_of_a_wire_are_linked(text):
+    assert links(text) == ["/obj/a", "/obj/b"]
+
+
+def test_a_dotted_run_is_linked_whole():
+    assert links("set /obj/geo1/sphere1.tx to 2") == ["/obj/geo1/sphere1.tx"]
+
+
+class _Node:
+    def __init__(self, path):
+        self.path, self.picked = path, False
+
+    def parent(self):
+        return self.path.rpartition("/")[0]
+
+    def setSelected(self, *_, **__):
+        self.picked = True
+
+
+@pytest.mark.parametrize("asked, there, shown", [
+    ("/obj/geo1/sphere1.tx", "/obj/geo1/sphere1", True),        # a setting written with a dot
+    ("/obj/geo1/sphere1/tx", "/obj/geo1/sphere1", True),
+    ("/obj/geo1/sphere1.v2", "/obj/geo1/sphere1", False),       # no such setting: never a shorter name
+    ("/obj/geo1.a/null1", "/obj/geo1", False),
+])
+def test_a_click_on_a_setting_shows_its_node(monkeypatch, asked, there, shown):
+    import sys
+    import types
+    from synapse.panel import dnd
+    node = _Node(there)
+    editor = types.SimpleNamespace(type=lambda: 1, isCurrentTab=lambda: True, setPwd=lambda p: None,
+                                   homeToSelection=lambda: None)
+    hou = types.SimpleNamespace(
+        node=lambda p: node if p == there else None,
+        parm=lambda p: types.SimpleNamespace(node=lambda: node) if p == there + "/tx" else None,
+        ui=types.SimpleNamespace(paneTabs=lambda: [editor]), paneTabType=types.SimpleNamespace(NetworkEditor=1))
+    monkeypatch.setitem(sys.modules, "hou", hou)
+    assert dnd.show_node(asked) is shown and node.picked is shown
+
+
+def test_a_node_whose_name_holds_a_dot_is_shown_as_it_is(monkeypatch):
+    import sys
+    import types
+    from synapse.panel import dnd
+    node = _Node("/obj/geo1/rock.tx")
+    editor = types.SimpleNamespace(type=lambda: 1, isCurrentTab=lambda: True, setPwd=lambda p: None,
+                                   homeToSelection=lambda: None)
+    hou = types.SimpleNamespace(node=lambda p: node if p == node.path else None, parm=lambda p: None,
+                                ui=types.SimpleNamespace(paneTabs=lambda: [editor]),
+                                paneTabType=types.SimpleNamespace(NetworkEditor=1))
+    monkeypatch.setitem(sys.modules, "hou", hou)
+    assert dnd.show_node(node.path) is True

@@ -83,6 +83,9 @@ def show_node(node_path):
         node = hou.node(node_path)
         if node is None:                    # a line may name a setting: its node is what to show
             parm = hou.parm(node_path)
+            if parm is None:                # or write it with a dot, as sphere1.tx
+                head, dot, tail = node_path.rpartition(".")
+                parm = hou.parm(head + "/" + tail) if dot and "/" not in tail else None
             node = parm.node() if parm is not None else None
         if node is None:
             return False
