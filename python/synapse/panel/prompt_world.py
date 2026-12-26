@@ -13,40 +13,91 @@ from synapse.prompts.saved import MIGHT as saved_words
 from synapse.prompts.world import World
 from synapse.scene_recipes import reader
 from synapse.scene_recipes.names import NODE, PRIM, Known
+from synapse.server import deep_path
+from synapse.server.locked_hda import edit_entry_points
 
 logger = logging.getLogger(__name__)
 
 #: Nodes looked at for names. Past this the list is cut and every setup asks first.
 MAX_NODES = 5000
+_ROOTS = ("/obj", "/stage", "/mat", "/out")
 _FAULT_WORDS = re.compile(r"\b(?:fix|repair|correct|sort|heal|mend|resolve|patch)\b", re.I)
 
 
 def _nodes(hou):
-    """Nodes under /obj and /stage, nearest the top first. Locked assets are not entered."""
-    found, queue, whole = [], deque(n for n in (hou.node("/obj"), hou.node("/stage")) if n is not None), True
+    """``(nodes, whole, unlisted)``: every node an artist can edit, nearest the top first.
+
+    Inside a locked asset only its editable networks are listed, and an asset Houdini has not
+    loaded is not opened. ``unlisted`` says some insides are left out for either reason.
+    ``whole`` False says the list itself was cut."""
+    roots = [n for n in map(hou.node, _ROOTS) if n is not None]
+    found, queue, whole, unlisted = [], deque(roots), True, False
     while queue:
-        for child in queue.popleft().children():
+        network = queue.popleft()
+        if deep_path.is_closed(network):                 # an editable network can be unloaded too
+            unlisted = True
+            continue
+        for child in network.children():
             if len(found) >= MAX_NODES:
-                return found, False
+                return found, False, unlisted
             found.append(child)
             try:
-                if not child.isLockedHDA():
-                    queue.append(child)
+                inside, hidden = _inside(hou, child)
+                queue.extend(inside)
+                unlisted = unlisted or hidden
             except Exception:  # noqa: BLE001 -- a node type without assets
                 logger.debug("node not entered: %s", child.path(), exc_info=True)
                 whole = False
-    return found, whole
+    return found, whole, unlisted
 
 
-def _network(hou) -> str:
-    """The network the artist is looking at, or /stage when that is not known."""
+def _inside(hou, node) -> tuple:
+    """``(networks to list, whether something inside is left out)``."""
+    if deep_path.is_closed(node):                        # asking for a path inside would load it
+        return [], True
+    if not node.isLockedHDA():
+        return [node], False
+    networks = []
+    for path in edit_entry_points(node):
+        entry = hou.node(path)
+        if entry is not None:
+            networks.append(entry)
+    return networks, True
+
+
+def _at_hand(hou, nodes, network) -> list:
+    """The selected nodes and those in the open network. The artist is looking at them, so they
+    are listed even inside a locked asset."""
+    have = {n.path() for n in nodes}
+    extra = list(hou.selectedNodes())
+    try:
+        here = hou.node(network) if network else None
+        if here is not None and not deep_path.is_closed(here):
+            extra += list(here.children())
+    except Exception:  # noqa: BLE001 -- the list is still good without them
+        logger.debug("the open network was not listed: %s", network, exc_info=True)
+    out = []
+    for node in extra:
+        if node.path() not in have:
+            have.add(node.path())
+            out.append(node)
+    return out
+
+
+def _open(hou) -> str:
+    """The network the artist is looking at, or "" when that is not known."""
     try:
         for tab in hou.ui.paneTabs():
             if tab.type() == hou.paneTabType.NetworkEditor and tab.isCurrentTab():
                 return tab.pwd().path()
     except Exception:  # noqa: BLE001 -- no interface, as in hython
         logger.debug("network editor not read", exc_info=True)
-    return "/stage"
+    return ""
+
+
+def _network(hou) -> str:
+    """The network the artist is looking at, or /stage when that is not known."""
+    return _open(hou) or "/stage"
 
 
 def _bound(hou, prims) -> dict:
@@ -136,8 +187,10 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
     if hou is None:
         return World(read=False, recipes=recipes, models=models)
     whole, nodes, prims, selection, bound, faults, caches, running, news = True, [], (), (), {}, {}, (), (), False
+    unlisted, network = False, _open(hou)
     try:
-        nodes, whole = _nodes(hou)
+        nodes, whole, unlisted = _nodes(hou)
+        nodes += _at_hand(hou, nodes, network)
         selection = tuple(n.path() for n in hou.selectedNodes())
     except Exception:  # noqa: BLE001
         logger.warning("nodes not read for a prompt", exc_info=True)
@@ -170,8 +223,9 @@ def gather(hou, line: str, *, stage: bool = True, recipes: bool = True, models=N
     things = (*(Known(p.path, p.type, PRIM) for p in prims),
               *(Known(n.path(), n.type().name(), NODE) for n in nodes))
     return World(
-        things, _network(hou), selection,
+        things, network or "/stage", selection,
         tuple(p.path for p in prims if p.type == "Camera"),
         tuple(p.path for p in prims if p.type.endswith("Light")), bound,
         any(p.type in ("RenderSettings", "KarmaRenderSettings") for p in prims),
-        caches, running, faults, whole, recipes, saved, models, news, *_holds(hou, line, selection))
+        caches, running, faults, whole, recipes, saved, models, news, *_holds(hou, line, selection),
+        unlisted=unlisted, network_known=bool(network))

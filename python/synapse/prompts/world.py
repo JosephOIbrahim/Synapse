@@ -29,6 +29,10 @@ class World:
     #: Selected nodes that have the setting a "why" line names, and those called what it names.
     holds: tuple[str, ...] = ()
     called: tuple[str, ...] = ()
+    #: Some insides of locked or unloaded assets are not in ``things``. The rest is all there.
+    unlisted: bool = False
+    #: False: ``network`` is a stand-by, not where the artist is looking.
+    network_known: bool = True
 
     @property
     def on_stage(self) -> bool:
