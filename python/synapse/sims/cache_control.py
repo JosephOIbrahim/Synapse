@@ -634,17 +634,32 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         def files(v):
             return _frames_on_disk(_version_folder(node, v), basename, frames=frames, static=static)
     out = None
-    if not files(version) and not (explicit and not static and _path_still_names_it(node, version)):
+    here = files(version)
+    # A copy carries the first node's records: they count only for files it still shares.
+    records = [r for r in S.read_records(node)
+               if not _someone_elses(node, r, hou) or _wrote_any(r, here)]
+    if not here and not (explicit and not static and _path_still_names_it(node, version)):
         # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
         # (another version, or a $HIPNAME path after Save As), say so first.
         out = _moved_cache(node, version, hou)
-        records = S.read_records(node)
-        if out is None and records and all(_someone_elses(node, r, hou) for r in records):
-            out = {"state": "not_cached", "says": "Not cached yet."}    # a copy with a path of its own
     if out is None:
-        out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
+        out = S.state(node, hou, frames=frames, current_version=version, folder_files=files,
+                      records=records)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
                   reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
+
+
+def _wrote_any(rec, here) -> bool:
+    """One of the files ``here`` is one that ``rec`` wrote: its name, in the same folder or,
+    once the project has moved, with the same time and size."""
+    def norm(path):
+        return os.path.normcase(os.path.normpath(path))
+    stamps, folder = rec.get("files") or {}, norm(rec.get("folder") or ".")
+    wrote = {(norm(name), tuple(stamps.get(str(f)) or ())) for f, name in S.names_of(rec).items()}
+    names = {name for name, _stamp in wrote}
+    return any(norm(os.path.basename(p)) in names and (
+        norm(os.path.dirname(p)) == folder
+        or (norm(os.path.basename(p)), tuple(S._file_stamp(p) or ())) in wrote) for p in here.values())
 
 
 def _path_still_names_it(node, version: Optional[int]) -> bool:
@@ -686,7 +701,7 @@ def check_each(node_paths, *, hou_module=None, clock=time.monotonic) -> Dict[str
             left.append(path)
             continue
         if path in busy:
-            out = _reply("running", f"{path}: still being written. " + status(path)["says"], node=path)
+            out = _reply("running", f"{status(path)['says']} It is still being written.", node=path)
         else:
             try:
                 out = check(path, hou_module=hou_module)
