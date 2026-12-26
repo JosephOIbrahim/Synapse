@@ -24,6 +24,13 @@ LINES = 2
 _TOPICS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"\btops?\b(?! (?:of|left|right|down|to bottom|view|light|half|edge|part|one|two|three|\d))|\bpdg\b|\bwork ?items?\b|\btopnet\w*\b|\bwedges?\b",
      ("tops_diagnose", "tops_pipeline_status", "tops_get_work_items", "tops_get_cook_stats", "tops_cancel_cook", "tops_dirty_node")),
+    # SYNAPSE's own Copernicus builds: the build and the network it goes in, before the general
+    # tools. Pixel sort and reaction-diffusion aren't here: their tools write a placeholder kernel.
+    *((r"^(?=.*\b(?:cops?|copernicus|copnets?)\b)(?=.*(?:%s))" % words, (tool, "cops_create_network"))
+      for words, tool in (
+          (r"\bgrowth\b|\bdla\b", "cops_growth_propagation"), (r"\bstamps?\b", "cops_stamp_scatter"),
+          (r"\bstyli[sz]|\btoon\b|\bposteri[sz]e|\brisograph\b", "cops_stylize"),
+          (r"\bwet ?maps?\b", "cops_wetmap"), (r"\bnoise\b", "cops_procedural_texture"))),
     (r"\bcops?\b|\bcopernicus\b|\bcopnets?\b",
      ("cops_create_node", "cops_connect", "cops_read_layer_info", "cops_to_materialx", "cops_procedural_texture")),
     (r"\bkey ?fram\w*\b|\bset (?:a )?keys?\b|\banimat(?:e|ed|ing)\b", ("houdini_set_keyframe",)),
@@ -55,10 +62,15 @@ def enabled() -> bool:
     return os.environ.get("SYNAPSE_TURN_TOOLS", "1").strip() != "0"
 
 
-def wanted(lines) -> tuple[str, ...]:
-    """Tool names the newest topic calls for. An older line counts only if newer ones have none."""
+def wanted(lines, known=()) -> tuple[str, ...]:
+    """Tool names the newest topic calls for. An older line counts only if newer ones have none.
+
+    A line that spells a tool of ``known`` gets that tool: the Commands list's own rows do
+    ("Use the `tops_pause_cook` tool."), and no topic word would match inside such a name.
+    """
     for line in lines:
-        names = [n for pattern, tools in _TOPICS if re.search(pattern, line.lower()) for n in tools]
+        names = [n for n in re.findall(r"\w+", line) if n in known]
+        names += [n for pattern, tools in _TOPICS if re.search(pattern, line.lower()) for n in tools]
         if names:
             return tuple(dict.fromkeys(names))
     return ()
@@ -79,8 +91,9 @@ def artist_lines(messages) -> list[str]:
 def fit(full, short, messages) -> list:
     """``short`` with the topic's tools added at the end, inside ``BUDGET``."""
     from synapse.panel.worker_policy import _small_window_text
-    names = wanted(artist_lines(messages)) if enabled() else ()
     have = {t.get("name") for t in short}
+    known = {t.get("name") for t in full} - {None}
+    names = wanted(artist_lines(messages), known) if enabled() else ()
     extra = [t for name in names for t in full if t.get("name") == name and name not in have]
     if not extra:
         return short

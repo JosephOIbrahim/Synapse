@@ -1,5 +1,6 @@
 """Which tools a small local model is shown for a request."""
 import json
+import re
 
 import pytest
 
@@ -81,3 +82,40 @@ def test_large_and_tiny_windows_are_left_alone(full):
         short = wp.fit_roster_to_window(full, window)
         assert pick(Turn(), full, short) is short
     assert "tops_diagnose" in {t["name"] for t in pick(Turn(), full, wp.fit_roster_to_window(full, 16384))}
+
+
+def _rows():
+    from synapse.panel.tool_palette import _load_entries
+    return [row["send"] for row in _load_entries()]
+
+
+def test_every_command_row_that_names_a_tool_shows_the_model_that_tool(full):
+    """5.111: 73 of these rows named a tool that a small model wasn't shown."""
+    named = [(line, re.match(r"Use the `(\w+)` tool", line)) for line in _rows()]
+    named = [(line, found[1]) for line, found in named if found]
+    assert len(named) > 80
+    assert [tool for line, tool in named if tool not in shown(full, line)] == []
+    for line, _tool in named:
+        tools = tt.fit(full, wp.fit_roster_to_window(full, 16384), [{"role": "user", "content": line}])
+        assert len(json.dumps(tools)) <= tt.BUDGET and "synapse_inspect_scene" in {t["name"] for t in tools}
+
+
+@pytest.mark.parametrize("words, tool", [
+    ("growth propagation", "cops_growth_propagation"), ("noise texture", "cops_procedural_texture"),
+    ("stamp images", "cops_stamp_scatter"), ("stylization", "cops_stylize"), ("wetmap", "cops_wetmap"),
+])
+def test_each_copernicus_row_shows_synapses_own_build_and_a_network_for_it(full, words, tool):
+    line = next(line for line in _rows() if words in line and "Copernicus" in line)
+    names = shown(full, line)
+    assert tool in names and "cops_create_node" in names
+    assert "cops_create_network" in names
+
+
+def test_a_refused_tool_is_never_shown_by_naming_it(full):
+    names = shown(full, "Use the `houdini_execute_python` tool and synapse_safe_render")
+    assert not {"houdini_execute_python", "synapse_safe_render"} & set(names)
+
+
+def test_a_tool_name_in_a_follow_up_gives_way_to_the_newer_line(full):
+    names = shown(full, "Use the `tops_pause_cook` tool.", "keyframe the lamp at frame 10")
+    assert "houdini_set_keyframe" in names and "tops_pause_cook" not in names

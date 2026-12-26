@@ -302,8 +302,6 @@ RECIPE_TITLES: dict[str, str] = {
     "edit_transform": "Move a prim",
     "file_cache": "Cache geometry to disk",
     "copernicus_procedural_texture": "Copernicus noise texture",
-    "copernicus_pixel_sort": "Copernicus pixel sort",
-    "copernicus_reaction_diffusion": "Copernicus reaction-diffusion",
     "copernicus_growth": "Copernicus growth",
     "copernicus_stylize": "Copernicus stylized look",
     "copernicus_wetmap": "Copernicus wet map",
@@ -317,6 +315,10 @@ _NO_RUN = "the panel doesn't let a model start a render or a TOP cook; the rende
 _NO_COP_COOK = "the panel doesn't let a model cook Copernicus nodes or write their images"
 # 5.111: a simulation row comes back when it has a tested setup behind it.
 _NO_SIM = "SYNAPSE has no tested setup for this simulation"
+# 5.111's walk through every row. Each comes back when what its reason names exists.
+_NO_KERNEL = "SYNAPSE's tool for it writes a placeholder kernel, which gives no picture"
+_NO_RIG = "nothing in SYNAPSE runs its saved recipe, and no rig setup is tested on Houdini 22.0.508"
+_NO_TIER = "the render card has no quality levels, so all three rows opened the same render"
 #: Not on the list, and why. tests/test_palette_requests.py checks that every
 #: saved recipe is in one table or the other, and that no row left on the list
 #: rests on a node type or parameter 22.0.508 lacks.
@@ -353,6 +355,8 @@ DROPPED_RECIPES: dict[str, str] = {
     "tops_parameter_sweep": _NO_RUN,
     "tops_quick_cook": _NO_RUN,
     "copernicus_bake_textures": _NO_COP_COOK,
+    "copernicus_pixel_sort": _NO_KERNEL,
+    "copernicus_reaction_diffusion": _NO_KERNEL,
     "copernicus_batch_process": _NO_COP_COOK,
     "camera_match_real": "it promises a list of real cameras that the model doesn't have",
     "resume_failed_tops_cook": _NO_RUN,
@@ -363,6 +367,16 @@ DROPPED_RECIPES: dict[str, str] = {
 DROPPED_BOOK_RECIPES: dict[str, str] = {
     "volumes/pyro_basic": _NO_SIM,
 }
+#: The same for panel/apex_recipes.py, by name. The rows that explain or trace APEX stay.
+DROPPED_APEX_RECIPES: dict[str, str] = dict.fromkeys((
+    "fk_chain", "ik_chain", "fk_ik_blend", "autorig_biped", "simple_deformer", "control_shapes",
+    "constraint_setup", "kinefx_to_apex"), _NO_RIG)
+#: Rows panel/tool_palette.py makes itself: tools by name, and the render quality rows.
+DROPPED_TOOL_ROWS: dict[str, str] = {
+    "cops_pixel_sort": _NO_KERNEL,
+    "cops_reaction_diffusion": _NO_KERNEL,
+}
+DROPPED_RENDER_TIERS: dict[str, str] = dict.fromkeys(("draft", "preview", "production"), _NO_TIER)
 _VERBS = frozenset("add apply assign batch-process configure cook create debug diagnose dirty "
                    "generate render scatter set".split())
 
@@ -480,6 +494,8 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
     try:
         from synapse.panel.apex_recipes import APEX_RECIPES
         for recipe_name, recipe_data in sorted(APEX_RECIPES.items()):
+            if recipe_name in DROPPED_APEX_RECIPES:
+                continue
             title = recipe_data.get("title", recipe_name)
             desc = recipe_data.get("description", "")
             if len(desc) > 80:

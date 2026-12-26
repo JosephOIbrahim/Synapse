@@ -97,3 +97,33 @@ def test_basic_pyro_is_left_out_with_a_reason():
     assert palette.DROPPED_BOOK_RECIPES.get("volumes/pyro_basic")
     books = {"%s/%s" % (c, n) for c, rs in RECIPES.items() for n in rs}
     assert set(palette.DROPPED_BOOK_RECIPES) <= books
+
+
+# --------------------------------------------------------------------- the walk
+WALKED = {"Copernicus pixel sort", "Copernicus reaction-diffusion", "Cops Pixel Sort", "Cops Reaction Diffusion",
+          "Render: Draft", "Render: Preview", "Render: Production",
+          "FK Chain", "IK Chain", "FK/IK Blend", "Autorig Biped", "Custom APEX Deformer", "Control Shape Setup",
+          "Constraint Setup", "KineFX to APEX Migration"}
+
+
+def test_the_fifteen_rows_the_walk_found_are_gone_and_their_neighbours_stay():
+    from synapse.panel.tool_palette import _load_entries
+    palette.build_palette_entries(force_rebuild=True)
+    titles = {row["title"] for row in _load_entries()}
+    assert not titles & WALKED
+    assert {"Open the render workspace", "Copernicus growth", "Copernicus noise texture", "Copernicus wet map",
+            "Copernicus stylized look", "Copernicus stamp scatter", "Explain this APEX graph",
+            "Trace APEX evaluation order", "How APEX rigging works", "Move a KineFX rig to APEX",
+            "Find out why a TOP node failed", "Material: Glass"} <= titles
+
+
+def test_every_apex_recipe_is_listed_or_left_out_with_a_reason():
+    from synapse.panel.apex_recipes import APEX_RECIPES
+    assert set(palette.DROPPED_APEX_RECIPES) == set(APEX_RECIPES)      # the recipe data stays
+    assert all(palette.DROPPED_APEX_RECIPES.values())
+
+
+def test_a_tool_left_out_of_commands_is_still_the_models():
+    from synapse.panel.worker_policy import is_tool_advertised_for_worker
+    assert all(palette.DROPPED_TOOL_ROWS.values()) and all(palette.DROPPED_RENDER_TIERS.values())
+    assert all(is_tool_advertised_for_worker(name) for name in palette.DROPPED_TOOL_ROWS)

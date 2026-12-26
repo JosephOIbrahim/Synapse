@@ -43,15 +43,12 @@ def test_every_tool_row_names_a_tool_the_panel_gives_a_model():
 
 
 @pytest.mark.parametrize("prompt,to_model", [
-    ("/updates", False), ("Render the current scene at draft quality (render_progressively).", False),
+    ("/updates", False),
     ("make a sand pile", False), ("Use the `houdini_stage_info` tool.", True)])
-def test_a_render_row_stays_with_the_panel(prompt, to_model):
+def test_a_row_of_the_panels_own_stays_with_the_panel(prompt, to_model):
     need_real_qt()
     from types import SimpleNamespace
-    from synapse.panel import tool_palette
     from synapse.panel.synapse_panel import SynapsePanel
-    if prompt.startswith("Render"):
-        assert prompt in {r["send"] for r in tool_palette._load_entries()}
     sent = []
     SynapsePanel._on_tool_picked(SimpleNamespace(_send=lambda text, to_model: sent.append(to_model)), prompt)
     assert sent == [to_model]

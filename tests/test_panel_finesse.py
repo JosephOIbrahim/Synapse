@@ -31,7 +31,7 @@ def entries(monkeypatch, category, command, description):
     panel_module._QUICK_ACTIONS = []
     monkeypatch.setitem(sys.modules, panel_module.__name__, panel_module)
     ns = functions('tool_palette.py', ['_load_entries'], {
-        '_MATERIAL_PRESETS': [], '_RENDER_TIERS': [], '_ctx_rank': lambda _: 0,
+        '_MATERIAL_PRESETS': [], '_ctx_rank': lambda _: 0,
         '_CATEGORY_DOMAIN': {'command': 'Commands', 'recipe': 'Recipes', 'vex': 'VEX'},
         '_CATEGORY_PREFIX': {'recipe': 'Build this network recipe — ', 'vex': 'Explain this VEX — '},
     })
