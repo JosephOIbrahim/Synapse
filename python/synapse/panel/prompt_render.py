@@ -24,13 +24,17 @@ NONE = "I don't see a render that is running or prepared."
 _LIVE = POLL_STATES | {"prepared"}
 
 
+def _same(path) -> str:
+    return ntpath.normcase(ntpath.normpath(str(path)))
+
+
 class PromptedRender(QtCore.QObject):
     FIRST_MS, LONGEST_MS = 2000, 15000
 
     def __init__(self, panel):
         super().__init__(panel if isinstance(panel, QtCore.QObject) else None)
         self._panel, self._need, self._then, self._following = panel, set(), None, None
-        self._chat, self._asked_in = object(), {}       # the conversation on screen, and each render's by its id
+        self._chat, self._asked_in = object(), {}       # the conversation on screen, and where each render was asked, by its id
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._look)
@@ -52,12 +56,18 @@ class PromptedRender(QtCore.QObject):
 
     def _ask(self, question, plan):
         """A question that arrives by itself never lands under a line being typed, nor in
-        another chat than the request: a yes there would start the render."""
+        another chat or scene than the request: a yes there would start the render."""
         from synapse.panel import prompt_drive
-        if self._asked_in.get((self._window._model.job or {}).get("request_id")) is not self._chat or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+        asked_here = self._asked_in.get((self._window._model.job or {}).get("request_id")) == self._here()
+        if not asked_here or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
             self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
         else:
             prompt_drive.ask(self._panel, question, plan)
+
+    def _here(self):
+        """The conversation on screen and the scene file. Scenes in one folder share a conversation."""
+        from synapse.panel import prompt_drive
+        return self._chat, prompt_drive._hip()
 
     def chat_changed(self):
         """Another conversation is on screen now. What is still on its way is told there, not asked."""
@@ -65,11 +75,10 @@ class PromptedRender(QtCore.QObject):
 
     def _unsent(self, what) -> bool:
         """The Render window refused before anything was sent, so no answer will come."""
-        model = self._window._model
-        if self._then is None or model.pending:
+        if self._then is None or self._need & self._window._inflight:
             return False
         self._then = None
-        self._say("%s %s" % (what, model.observation_note or "Open the Render window to see why."))
+        self._say("%s %s" % (what, self._window._model.observation_note or "Open the Render window to see why."))
         return True
 
     def _after(self, kinds, then):
@@ -100,16 +109,19 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
-        chat = self._chat
+        here = self._here()
         window._new_render() if window._model.job else None
         self._say("Checking the saved scene.")
-        self._after(("capabilities", "inspect"), lambda: self._prepare(values, chat))
+        self._after(("capabilities", "inspect"), lambda: self._prepare(values, here))
         window._call("capabilities", "synapse_farm_capabilities", {})
         window._inspect(force=True)
         return True
 
-    def _prepare(self, values, chat):
+    def _prepare(self, values, asked_in):
         window, model = self._window, self._window._model
+        if self._here()[1] != asked_in[1]:
+            self._say("The scene file changed, so the render was not prepared. Ask again in the scene to render.")
+            return
         given = {k: values[k] for k in ("frames", "samples") if values.get(k)}
         if values.get("resolution"):
             given["width"], given["height"] = values["resolution"]
@@ -121,7 +133,7 @@ class PromptedRender(QtCore.QObject):
             return
 
         def answered():
-            self._asked_in[(model.job or {}).get("request_id")] = chat
+            self._asked_in[(model.job or {}).get("request_id")] = asked_in
             self._prepared()
         self._after(("prepare",), answered)
         window._primary_action()
@@ -145,17 +157,29 @@ class PromptedRender(QtCore.QObject):
         job = window._model.job
         return Question("render_start", {"request_id": job["request_id"], "digest": job["digest"]}), self.start_plan()
 
+    def of_another_scene(self) -> bool:
+        """Whether the prepared render is known to be of another scene file than the open one."""
+        job, hip = self._window._model.job or {}, self._here()[1]
+        asked_in = self._asked_in.get(job.get("request_id"))
+        source = asked_in[1] if asked_in else (job.get("plan") or {}).get("source_hip")
+        return bool(source and hip) and _same(source) != _same(hip)
+
     def start_plan(self) -> str:
-        return prepared_summary(self._window._model.job) + "\n\nStart rendering?"
+        job = self._window._model.job or {}
+        scene = ntpath.basename(str((job.get("plan") or {}).get("source_hip") or ""))
+        return "%s%s\n\nStart rendering?" % ("Scene: %s\n" % scene if scene else "", prepared_summary(job))
 
     def start(self, values) -> bool:
         window, job = self._window, self._window._model.job or {}
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
-        if not window._model.can_submit or (job.get("request_id"), job.get("digest")) != (
-                values.get("request_id"), values.get("digest")):
+        if (job.get("request_id"), job.get("digest")) != (values.get("request_id"), values.get("digest")) or (
+                not window._model.can_submit and not window._model.observation_note):
             self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
+            return True
+        if not window._model.can_submit:
+            self._say("The render was not started. %s" % window._model.observation_note)
             return True
         if window._model.form["profile_id"] not in window._profiles:
             # Prepared before this panel was opened: what this PC can render was not read yet.
@@ -217,6 +241,12 @@ class PromptedRender(QtCore.QObject):
         window._call("jobs", "synapse_farm_jobs", {"limit": 20})
         return True
 
+    def _no_list(self) -> bool:
+        """The list of renders could not be read, so what is running is not known."""
+        if self._window._history_note:
+            self._say("The list of renders could not be read. %s" % self._window._history_note)
+        return bool(self._window._history_note)
+
     def _live(self) -> dict:
         """Renders that have not ended, by a name an artist can tell apart."""
         out = {}
@@ -230,6 +260,8 @@ class PromptedRender(QtCore.QObject):
 
     def status(self, _values) -> bool:
         def told():
+            if self._no_list():
+                return
             live = self._live()
             if not live:
                 self._say(NONE)
@@ -239,6 +271,9 @@ class PromptedRender(QtCore.QObject):
 
     def _select(self, request_id, then):
         window = self._window
+        if window._model.pending:                   # the Render window sent something meanwhile
+            self._say(WAIT)
+            return
         if (window._model.job or {}).get("request_id") != request_id:
             window._model.select_job(request_id)
             window._write_form()
@@ -252,9 +287,16 @@ class PromptedRender(QtCore.QObject):
 
         def chosen():
             from synapse.panel import prompt_drive
-            live = self._live()
-            if values.get("job") in live or len(live) == 1:
-                self._select(live.get(values.get("job")) or next(iter(live.values())), self._stop)
+            if self._no_list():
+                return
+            live, named = self._live(), values.get("job")
+            if named:                               # its state may have changed since, its id has not
+                live = {name: job for name, job in live.items() if name.rpartition(", ")[2] == named.rpartition(", ")[2]}
+                if not live:
+                    self._say("That render has ended, so nothing was cancelled.")
+                    return
+            if len(live) == 1:
+                self._select(next(iter(live.values())), self._stop)
             elif live and self._chat is not chat:
                 self._say("More than one render has not ended, so none was cancelled. Ask again to choose one.")
             elif live:

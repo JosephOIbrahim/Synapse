@@ -137,6 +137,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._model = RenderWorkspaceModel()
         self._transport_factory = transport_factory or FarmToolCall
         self._inflight = set()
+        self._history_note = ""         # why the list of renders was not read, or ""
         self._profiles = {}
         self._capability_note = "Checking available render profiles…"
         self._inspection_note = "Checking the saved scene…"
@@ -453,6 +454,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
                         if (not isinstance(previous.get("revision"), int) or
                                 isinstance(job.get("revision"), int) and job["revision"] >= previous["revision"]):
                             self._model.jobs[job["request_id"]] = deepcopy(job)
+                self._history_note = ""
                 self._update_recent()
             else:
                 accepted = self._model.receive_job(data, request_id=context.get("request_id"))
@@ -477,6 +479,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             if not self._inspected_once:
                 self._unsaved = True
         elif kind == "jobs":
+            self._history_note = message
             self.recent.setToolTip("Saved history is unavailable: " + message)
         elif not context.get("request_id") or not self._model.job or context["request_id"] == self._model.job.get("request_id"):
             self._model.transport_failed(kind, message)

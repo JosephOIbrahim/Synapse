@@ -263,3 +263,86 @@ def test_the_next_request_sends_none_of_the_earlier_messages(chat, monkeypatch):
     (messages, system), = sent
     assert messages == [{"role": "user", "content": "why is it so dark in here?"}]
     assert "red chair" not in system and "/stage/chair" not in system
+
+
+# -- a question stays in its chat, a render in its scene -----------------------------
+
+@pytest.mark.parametrize("line", ["new conversation", "clear the chat", "restore last session"])
+def test_a_waiting_question_is_not_asked_again_in_the_chat_a_typed_line_opens(chat, line):
+    if line.startswith("restore"):
+        chat._new_conversation()
+        chat._messages = [{"role": "user", "content": "b"}]
+    chat._send("turn off local only")
+    del chat.said[:]
+    chat._send(line)
+    assert not any("Turn Local only off?" in said for said in chat.said)
+    chat._send("yes")
+    assert chat.local == []
+
+
+@pytest.fixture
+def scene(monkeypatch):
+    """The open scene file. Two scenes in one folder share one conversation."""
+    from synapse.panel import prompt_drive
+    opened = ["C:/shots/scene.hiplc"]
+    monkeypatch.setattr(prompt_drive, "_hip", lambda: opened[0])
+    return opened
+
+
+def _slowly(farm, monkeypatch):
+    """The service answers "preparing", as the real one does."""
+    real = farm.answer
+
+    def answer(kind, given):
+        if kind == "prepare":
+            farm.job = record(given["request_id"], "preparing", 2)
+            return farm.job
+        return real(kind, given)
+    monkeypatch.setattr(farm, "answer", answer)
+
+
+def test_a_render_asks_nothing_in_the_next_version_of_the_scene(chat, farm, scene, monkeypatch):  # noqa: F811
+    from synapse.panel import prompt_drive
+    _slowly(farm, monkeypatch)
+    chat._send("render this")
+    chat._send("yes")
+    scene[0] = "C:/shots/scene_v002.hiplc"
+    farm.job = record(farm.job["request_id"], "prepared", 3)
+    chat._prompt_render._look()
+    chat._prompt_render._look()
+    assert "Scene: scene.hiplc" in chat.said[-1] and "Type \u201cstart the render\u201d" in chat.said[-1]
+    assert prompt_drive.talk(chat).waiting is None
+    chat._send("yes")
+    assert ran(farm) == ["prepare"]
+
+
+def test_render_this_never_offers_another_scenes_render(chat, farm, scene):  # noqa: F811
+    chat._send("render this")
+    chat._send("yes")
+    assert "Start rendering?" in chat.said[-1]
+    scene[0] = "C:/shots/other.hiplc"
+    chat._send("render this")
+    assert "Prepare a render?" in chat.said[-1]
+    chat._send("no")
+    chat._send("start the render")                  # asked for by name, with its scene in the plan
+    assert "Scene: scene.hiplc" in chat.said[-1] and "Start rendering?" in chat.said[-1]
+
+
+def test_a_scene_opened_before_the_render_is_prepared_is_not_the_one_rendered(chat, farm, scene, monkeypatch):  # noqa: F811
+    real = farm.answer
+
+    def answer(kind, given):
+        if kind == "inspect":
+            scene[0] = "C:/shots/other.hiplc"       # File > Open while the saved scene is checked
+        return real(kind, given)
+    monkeypatch.setattr(farm, "answer", answer)
+    chat._send("render this")
+    chat._send("yes")
+    assert ran(farm) == [] and chat.said[-1].startswith("The scene file changed, so the render was not prepared.")
+
+
+def test_restore_drops_the_render_check_of_the_chat_before(chat):
+    chat._new_conversation()
+    chat._render_check_latest = {"note": "4 frames look black."}
+    chat._restore_previous_session()
+    assert chat._render_check_latest is None
