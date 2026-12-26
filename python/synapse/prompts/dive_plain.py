@@ -409,9 +409,10 @@ _NO_CHILD = re.compile(r"(?:cop(?:y|ies)|duplicate|clone|rest|top|bottom|base|en
 _CAN_HOLD = re.compile(r"\b(?:inside|within|in|under|of|from)\b|\w['\u2019]s\b", re.I)
 
 
-def placed(line: str, world: World) -> str:
+def placed(line: str, world: World) -> "str | None":
     """The line with "the lift in rig_a", "rig_a's lift" and "inside rig_a, what does the lift ..." written as
-    /obj/rig_a/lift. Then no reading can take another lift, or rig_a itself. As it was where that isn't one node."""
+    /obj/rig_a/lift. Then no reading can take another lift, or rig_a itself. As it was where that isn't one node.
+    None: the line is about another node too, and one answer would pass over it."""
     if not _CAN_HOLD.search(line) or "\n" in line:
         return line
     met = nodes_in(line, world)
@@ -435,19 +436,26 @@ def placed(line: str, world: World) -> str:
                 if found["how"].lower() in ("of", "from", "'s", "\u2019s") and (
                         spelled(word) in world.panes.get(spot, ()) or _NO_CHILD.match(word) and not re.search(r"%s\b" % _KIND, found.group(), re.I)):
                     continue                        # "the scale of rig_a" is its own slider
-                return _alone(line[:found.start()] + fits[0] + line[found.end():], line, fits[0], world)
+                return _alone(line[:found.start()] + fits[0] + line[found.end():], fits[0], world)
             if any(x <= a < y for x, y, _p in met):
                 first = re.match(r"\W*(?:inside|within|in|under)(?: of)? (?:the |my )?%s(?: %s\b)?,? (?P<rest>.*)" % (home, _KIND), line, re.I)
                 if first and re.search(name, first["rest"], re.I):
-                    return _alone(re.sub(name, lambda _m: fits[0], first["rest"], count=1, flags=re.I), line, fits[0], world)
+                    return _alone(re.sub(name, lambda _m: fits[0], first["rest"], count=1, flags=re.I), fits[0], world)
     return line
 
 
-def _alone(there: str, line: str, path: str, world: World) -> str:
-    """The rewritten line when it names that one node only. "Lift or drop in rig_a" stays as it was typed."""
-    if re.search(r"\b(?:or|and|nor|than|vs) %s|%s,? (?:or|and|nor|than|vs)\b" % (re.escape(path), re.escape(path)), there):
-        return line
-    return line if any(paths != (path,) for _a, _b, paths in nodes_in(there, world)) else there
+_JOINS = r"(?:or|and|nor|than|vs|versus|plus|&|\+)"
+
+
+def _alone(there: str, path: str, world: World) -> "str | None":
+    """The rewritten line when it names that one node only. "Lift or drop in rig_a" names two."""
+    at = re.escape(path)
+    if re.search(r"(?:^|\s)%s,? %s|%s,? %s(?:\s|$)" % (_JOINS, at, at, _JOINS), there, re.I):
+        return None
+    beside = re.search(r"(\w+), %s" % at, there) or re.search(r"%s, (?:the |my )?(\w+)" % at, there)
+    if beside and any(k.kind == NODE and k.path.rpartition("/")[2].lower() == beside.group(1).lower() for k in world.things):
+        return None
+    return None if any(paths != (path,) for _a, _b, paths in nodes_in(there, world)) else there
 
 
 _AXIS = re.compile(r"[xyzwrgba]\Z")

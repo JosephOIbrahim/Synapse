@@ -142,8 +142,10 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     if at is None or what is None:
         return None                                 # it made a name up, so the pick isn't trusted either
     there = dive_plain.placed(line, world)
+    if there is None:
+        return None
     if there != line:                               # "the lift in rig_a": one node, whichever word was picked
-        spot = next((w for w in there.split() if "/" in w), "").strip("?!.,;:")
+        spot = next((w for w in there.split() if w.startswith("/")), "").strip("?!.,;:")
         at, line = at if at and _copied(at, there) else spot, there
     fits = _nodes(at, line, world) if at else ()
     if at and not fits:

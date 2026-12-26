@@ -1094,7 +1094,8 @@ def _nodes_named(line: str, world: World, about: str = "") -> tuple[str, ...]:
     whatever node made it, unless the line says "the table node". Where the line names the prim it is ``about``,
     its other words describe: "make the table top red" means no node called top."""
     parts = {re.sub(r"[\d_]+\Z", "", part.lower()) for part in about.split("/") if part}
-    prim_at = [(m.start(), m.end()) for m in re.finditer(r"\w+", line) if re.sub(r"[\d_]+\Z", "", m.group().lower()) in parts]
+    prim_at = [(m.start(), m.end()) for m in re.finditer(r"\w+", line) if re.sub(r"[\d_]+\Z", "", m.group().lower()) in parts
+               and not _COMPARED.search(line[:m.start()])]
     prims = {part.lower() for k in world.things if k.kind == PRIM for part in k.path.split("/") if part}
     prims |= {part.rstrip("0123456789_") for part in prims}
     names = {k.path.rpartition("/")[2].lower() for k in world.things if k.kind == NODE}
@@ -1111,6 +1112,10 @@ def _nodes_named(line: str, world: World, about: str = "") -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
+#: "Like the table": the table is what it should match, not what is changed.
+_COMPARED = re.compile(r"\b(?:like|as|than|match|matches|matching)\s+(?:(?:the|my|on)\s+)*\Z", re.I)
+
+
 def _describes(line: str, start: int, end: int, prim_at: list) -> bool:
     """Whether the word says what a thing is like, or which part of the prim, and names no node."""
     word, before, after = line[start:end], line[:start], line[end:]
@@ -1118,7 +1123,10 @@ def _describes(line: str, start: int, end: int, prim_at: list) -> bool:
         return False
     if any(re.fullmatch(r" (?:of (?:the |my )?)?", line[end:a]) for a, _b in prim_at):
         return True                                 # "the rough table", "the base of the table"
-    if re.search(r"\b(?:set|make|turn|change|paint|colou?r|recolou?r|on)\s+\Z", before, re.I) and after.strip():
+    if _LIKE.match(word) and any(b < start for _a, b in prim_at):
+        return True                                 # "the table red on top", "on the table set base color to red"
+    if re.search(r"\b(?:set|make|turn|change|paint|colou?r|recolou?r|give|of|on)\s+\Z", before, re.I) and after.strip() or \
+            re.match(r"\s+(?:should|needs?|must|wants?|gets?|has|is)\b", after, re.I) and not before.strip():
         return False                                # "set hero to red like the table"
     return any(b < start for _a, b in prim_at) or bool(_LIKE.match(word)) and not re.search(r"\b(?:the|my)\s+\Z", before, re.I)
 
