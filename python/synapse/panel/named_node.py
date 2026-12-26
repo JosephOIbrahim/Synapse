@@ -82,7 +82,10 @@ _NOT_A_NAME = frozenset(("a an the this that same new null node every each any o
 # Not an order after all, or one to leave things as they are.
 _NO_ORDER = re.compile(r"\b(?:I|we|you|he|she|they|explain|describe|how|why|what|which|nothing|no|unchanged|untouched|"
                        r"stays?|remains?|still|alone|later|tomorrow|already|as\s+is|next\s+time|"
-                       r"should\s+have|needs?\s+work|right|correct|fine|good|ok|okay)\b", re.I)
+                       r"should\s+have|needs?\s+work|right|correct|fine|good|ok|okay|was|were)\b", re.I)
+# To be told something, also as "can you ...": "give me the values", "put them in a table".
+_TO_BE_TOLD = re.compile(r"\b(?:make\s+sense|add\s+up|(?:give|drop|send|get)\s+me|"
+                         r"(?:in|into|up)\s+a\s+(?:table|list|plan|note|summary|description))\b", re.I)
 _STARTS = re.compile(r"\W*(?:(?:please|pls|now|ok|okay|hey|then|next|and)\W+)*(?:" + _VERB + r"\b|/|"
                      r"(?:on|in|inside)\s+(?:/|the\s+(?:node\s+)?\w+\s+(?:node)?|node\s))", re.I)
 _CONTEXT = re.compile(r"\A\[Context: [^\]\n]*\]\n")
@@ -303,6 +306,8 @@ def _orders_now(request):
     should be. "I set ...", "explain how to set ..." and "nothing ... on X" aren't."""
     said = [s for s in _sentences(request) if not _CLOSER.match(s)]
     for sentence in said:
+        if _TO_BE_TOLD.search(_PIECE.split(_ANY_PATH.sub(" ", sentence))[0]):
+            return False
         if _ASKS_FOR_IT.match(sentence) or sentence.rstrip().endswith("?"):
             continue
         for piece in _PIECE.split(_ANY_PATH.sub(" ", sentence)):
