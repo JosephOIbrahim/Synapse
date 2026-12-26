@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 GO_ON = "go on"                 # the decision is dealt with; the rest of the line is the model's
 TOLD = "SYNAPSE already saved the decision in this line, so don't save it again and only do the work it asks for"
+HINT = ("saved decisions that this line may be about: %s. They say what was decided, not what the scene holds now. "
+        "If the line asks what was decided, answer from them; otherwise leave them out")
 TAKEN = "SYNAPSE already took back the saved decision that this line ends, so only do the work it asks for"
 QUESTION = ("\u201c%s\u201d\n\nThis could be a decision to keep, or something to do now. "
             "Yes saves it. No sends it to the model as a request.")
@@ -67,8 +69,9 @@ def take(panel, line: str):
     said = D.read(line)
     if _answers_a_question(panel, line):
         return None
-    if not said.kind:
-        return about(panel, line)
+    panel._decision_hint = None
+    if not said.kind or (said.kind != D.LIST and (Q.asks(line) or Q.leans(line))):
+        return about(panel, line)       # a question states nothing and takes nothing back, however it is put
     if said.kind == D.LIST:
         return listed(panel, line)
     if said.kind == D.UNDO:
@@ -276,7 +279,10 @@ def context(panel) -> list:
     """What the model is told with a line whose decision is saved already."""
     if getattr(panel, "_decision_taken", False) is True:
         return [TAKEN]
-    return [TOLD] if getattr(panel, "_decision_told", False) is True else []
+    if getattr(panel, "_decision_told", False) is True:
+        return [TOLD]
+    hint, panel._decision_hint = getattr(panel, "_decision_hint", None), None
+    return [HINT % "; ".join("\u201c%s\u201d" % h for h in hint)] if isinstance(hint, list) and hint else []
 
 
 def bind(panel, worker) -> None:
@@ -371,26 +377,30 @@ def denied(reply: str) -> str:
 
 def about(panel, line: str):
     """"What did we decide about the key?" Read from the saved decisions in code. A model that was
-    asked to look didn't always, and then said that there were none. None: not such a question."""
+    asked to look didn't always, and then said that there were none. None: not such a question, or
+    one whose answer may be in the scene. Then the model gets the line, with the decisions it touches."""
     asked = Q.read(line)
     if asked is None:
         return None
-    words, sure = asked
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
-    fits, all_of_it = Q.match(words, [(" ".join([d["decision"], d["decided_by"], *(
+    fit = Q.match(asked.words, [(" ".join([d["decision"], d["decided_by"], *(
         "%s %s" % (node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"]))]), d) for d in rows])
-    if (Q.why(line) or not sure) and not (fits and all_of_it):
-        return None                                 # the scene or a note can hold the answer: the model looks
+    good = fit.share == 1 or (fit.count >= 3 and fit.share >= 0.6)
+    if not (good and asked.how != Q.OPEN) and (asked.how != Q.SURE or Q.why(line)):
+        if not Q.why(line) and (fit.count >= 2 or fit.share >= 0.5):    # a why has its own look (saved_reasons.py)
+            panel._decision_hint = [spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
+                                    + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "") for d in fit.rows[:3]]
+        return None
     if found.get("error"):
         text = "The saved decisions could not be read: %s" % found["error"]
     elif not rows:
         text = NONE_YET
     else:
-        head = ("**%d saved decision%s about that**" % (len(fits), "" if len(fits) == 1 else "s") if fits and all_of_it else
-                "**No saved decision names all of that. The closest:**" if fits else
+        head = ("**%d saved decision%s about that**" % (len(fit.rows), "" if len(fit.rows) == 1 else "s") if good else
+                "**No saved decision names all of that. The closest:**" if fit.rows else
                 "**No saved decision names that. What stands, newest first:**")
-        shown = fits or rows
+        shown = fit.rows or rows
         text = "\n\n".join([head] + [_row(d) for d in shown[:_SHOWN]])
         if len(shown) > _SHOWN:
             text += "\n\n%d older ones are in `%s`, in decisions.md." % (len(shown) - _SHOWN, found.get("storage_dir"))

@@ -553,12 +553,12 @@ def test_the_houdini_check_runs_through_on_the_strict_stand_in(capsys, monkeypat
 
 # -- a question about one decision, also in a new conversation ------------------------------
 
-@pytest.mark.parametrize("line, sure", [
-    ("what did we decide about the key?", True), ("what roughness did we agree on for the hero metal?", True), ("did we decide on a lens?", True),
-    ("is there a decision about the sky?", True), ("when did we decide to go with cpu", True), ("remind me what we settled on for the key exposure", True),
-    ("who decided the key stays at 5.5", True), ("have we locked the camera?", False), ("which lens did we pick", False), ("what's the rule for samples?", False)])
-def test_a_question_about_one_decision_is_known(line, sure):
-    assert D.read(line).kind == "" and Q.read(line)[1] is sure
+@pytest.mark.parametrize("line, how", [
+    ("what did we decide about the key?", Q.SURE), ("what roughness did we agree on for the hero metal?", Q.SURE), ("did we decide on a lens?", Q.SURE),
+    ("is there a decision about the sky?", Q.SURE), ("when did we decide to go with cpu", Q.SURE), ("remind me what we settled on for the key exposure", Q.SURE),
+    ("who decided the key stays at 5.5", Q.SURE), ("have we locked the camera?", Q.MAYBE), ("which lens did we pick", Q.MAYBE), ("what's the rule for samples?", Q.MAYBE)])
+def test_a_question_about_one_decision_is_known(line, how):
+    assert D.read(line).kind == "" and Q.read(line).how == how
 
 
 @pytest.mark.parametrize("line", [
@@ -566,7 +566,8 @@ def test_a_question_about_one_decision_is_known(line, sure):
     "what did we decide for the key, then set it back to that", "which node is locked?", "how do I lock a camera?", "do we have a light for the rim?",
     "why does the camera keep moving?", "why did the sim settle on the ground"])
 def test_other_questions_go_on_to_the_model(line):
-    assert Q.read(line) is None
+    asked = Q.read(line)
+    assert asked is None or asked.how == Q.OPEN
 
 
 @pytest.mark.parametrize("line, shown", [
@@ -587,6 +588,31 @@ def test_a_new_conversation_finds_it_with_no_model(at_work, line, shown):
 def test_the_model_looks_when_the_answer_may_be_elsewhere(at_work, line):
     at_work._send("The key stays at 5.5")
     assert decision_action.about(at_work, line) is None
+
+
+@pytest.mark.parametrize("line", ["exposure we agreed for the key", "shutter angle we agreed", "vellum settings we locked in for the cape", "i forget where we ended up on the key, was it 5.5",
+                                  "render settings and output format - what did we lock in", "any reason on record for the blur being centred"])
+def test_a_question_with_no_question_mark_is_never_saved(at_work, line):
+    at_work._send("The key stays at 5.5")
+    decision_action.take(at_work, line)
+    assert len(standing(at_work)) == 1
+
+
+def test_a_question_the_scene_can_answer_too_goes_to_the_model_with_the_decision(studio):
+    studio._send("The key stays at 5.5 because the client signed it off")
+    assert decision_action.take(studio, "how hot is the key?") is None
+    (told,) = decision_action.context(studio)
+    assert "The key stays at 5.5 (why: the client signed it off)" in told and "not what the scene holds now" in told
+    assert decision_action.context(studio) == []                    # said once
+    decision_action.take(studio, "how hot is the key?")
+    decision_action.take(studio, "make the fill warmer")
+    assert decision_action.context(studio) == []                    # and never with the next line
+
+
+def test_an_order_that_leans_on_a_decision_stays_an_order(studio):
+    studio._send("The key stays at 5.5")
+    assert decision_action.take(studio, "set the key to what we agreed") is None
+    assert "The key stays at 5.5" in decision_action.context(studio)[0]
 
 
 def test_with_nothing_saved_it_says_so(at_work):

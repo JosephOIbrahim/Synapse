@@ -2,90 +2,176 @@
 
 The whole list has its own reader (decisions.py). Words only: no scene, no store, no model.
 ``read``  -> the words that name the thing and how sure it is, or None when the line asks something else.
-``match`` -> the decisions that fit those words, and whether they fit all of them.
+``match`` -> the decisions that fit those words, and how well.
+
+Two things count: how the line asks, and whether a saved decision has its words. A line that is
+surely about a decision is answered from the record. One that may be ("who picked the lens?") is
+answered only when a decision fits it well. Any other question ("how many samples for finals?")
+stays the model's, and it is told what was decided: the answer can also be in the scene.
 """
 from __future__ import annotations
 
 import re
+from typing import NamedTuple, Optional
 
-from synapse.prompts.decisions import _any, fold
+from synapse.prompts.decisions import _ORDER, _any, fold
 
 _LONGEST = 200
-#: "Decided" is only said of a decision. "Picked" and "locked" are said of nodes and cameras as well:
-#: those lines are answered here only when a saved decision has every word of them.
-_CLEAR = r"(?:decided?|agreed?|settled?(?: on)?|sign(?:ed)?(?: \w+)? ?off|land(?:ed)? on)"
-_LOOSE = r"(?:lock(?:ed)?|approved?|commit(?:ted)?|cho(?:ose|se|sen)|pick(?:ed)?|ruled?|say|said|want(?:ed)?)"
-_WE = r"(?:we|they|i|anyone|(?:the )?(?:client|director|sup|supervisor|dp|team|producer|lead))"
-_OPENS = r"^(?:(?:ok|okay|so|hey|hi|and|also|now|wait|sorry|quick question|remind me|can you tell me|could you tell me|tell me|do you (?:know|remember))\b[\s,.:-]*)*"
-_WH = r"(?:what|whats|which|who|when|why|where|how come)\b"
+SURE, MAYBE, OPEN = "sure", "maybe", "open"
 
+_CLEAR = r"(?:decided?|agreed?|settled?|sign(?:ed)?(?: \w+)? ?off|land(?:ed)?(?= on)|end(?:ed)? up|come to an agreement|made (?:the|a|our) (?:call|decision))"
+_LOOSE = (r"(?:lock(?:ed)?(?: in| down)?|approved?|commit(?:ted)? to|cho(?:ose|se|sen)|pick(?:ed)?|ruled?|sa(?:y|id)|told|want(?:ed)?|ask(?:ed)?(?: for)?|insist(?:ed)?(?: on)?|"
+          r"go(?:ne)? (?:with|for)|went (?:with|for)|going (?:with|for)|agree|drop(?:ped)?|set|call|land(?:ed)?|stick(?:ing)? (?:with|to))")
+_TEAM = (r"(?:the )?(?:\w+ )?(?:client|director|sup|supervisor|dp|team|producer|production|lead|editorial|editor|comp|lighting|layout|lookdev|artist|td)")
+_WE = r"(?:we|they|i|anyone|anybody|someone|somebody|%s)" % _TEAM
+_OPENS = (r"^(?:(?:ok|okay|so|hey|hi|and|also|now|wait|sorry|um|quick (?:question|one|check)|just checking|remind me(?: again)?|can you (?:tell|remind) me|could you (?:tell|remind) me|"
+          r"tell me|do you (?:know|remember)|(?:im |i am )?(?:not sure|cant remember|cannot remember|dont remember|forgot|unsure)|i (?:forget|forgot|cant remember|cannot remember|dont remember|dont know)|any idea)\b[\s,.:-]*)*")
+_WH = r"(?:what|whats|which|who|whos|whose|when|why|whys|where|wheres|how|hows)\b"
+_ASKING = _any(_OPENS + _WH, _OPENS + r"(?:did|have|has|had|didnt|havent|are|is|was|were|arent|isnt|wasnt|do|does|any)\b", r"\?\W*$", r"\bremind me\b",
+               r"^(?:i |im |i am )?(?:not sure|cant remember|cannot remember|dont remember|forgot|forget)\b",
+               r"\b(?:right|yeah|yes|no|correct|again|or not)\W*$", r", ?(?:what|which|who|how|where|when)\b")
 
-def _asks(verb: str, noun: str) -> "re.Pattern[str]":
-    return _any(
-        _OPENS + _WH + r".*\b(?:did|have|had|has|was|were) (?:%s )(?:\w+ ){0,3}?%s\b" % (_WE, verb),
-        _OPENS + _WH + r"(?: \w+){0,4} %s (?:\w+ ){0,2}?%s\b" % (_WE, verb),
-        _OPENS + r"(?:who|what (?:was|were|is)) %s\b" % verb,
-        _OPENS + r"(?:did|have|has|had|didnt|havent) %s (?:\w+ ){0,2}?%s\b" % (_WE, verb),
-        _OPENS + r"(?:%s|is there|was there|are there|do we have|have we got|any|show me|give me|read me|find)\b.*\b%s\b.*\b(?:about|on|for|regarding|around)\b" % (_WH, noun))
-
-
-_SURE, _MAYBE = _asks(_CLEAR, r"(?:decisions?|agreements?)"), _asks(_LOOSE, r"(?:rules?|rulings?|calls?)")
-#: Another show, a choice still to make, an order in the same line, or SYNAPSE's own doing: not this.
-_NOT = _any(
-    r"\b(?:last|previous|other|old) (?:show|job|project|film|gig|time)\b",
-    r"\b(?:should|shall|lets|help (?:me|us)|havent (?:we )?decided yet|to decide|going to|gonna)\b",
-    r"\bdid you\b|\bhave you\b|\byou (?:decided|chose|picked|locked)\b",
-    r"\b(?:and|then|so|but|now) (?:then |please |now |also )?(?:set|make|put|change|move|apply|render|add|use|fix|build|match|check|compare|go back|bring|update|create|delete|turn|reset|restore|see|keep)\b",
-    r"\b(?:rule of thirds|override|error|warning|crash\w*|houdini|file lock|locked asset)\b",
+_SURE = _any(
+    _OPENS + _WH + r".*\b(?:did|have|had|has|was|were) (?:%s )(?:\w+ ){0,4}?%s\b" % (_WE, _CLEAR),
+    _OPENS + _WH + r"(?: \w+){0,6} (?:we|they|%s) (?:\w+ ){0,2}?%s\b" % (_TEAM, _CLEAR),
+    _OPENS + r"(?:who|what (?:was|were|is)) %s\b" % _CLEAR,
+    _OPENS + r"(?:did|have|has|had|didnt|havent) %s (?:\w+ ){0,3}?%s\b" % (_WE, _CLEAR),
+    _OPENS + r"(?:%s|is there|was there|are there|do we have|have we got|any|show me|give me|read me|find)\b.*\b(?:decisions?|agreements?)\b.*\b(?:about|on|for|regarding|around)\b" % _WH,
+    r"\bwhat (?:was|were|is|did) (?:the call|we (?:say|agree|decide|settle))\b|\b(?:where|what) did we (?:land|end up|settle|say)\b|\bwhere (?:we|did we) (?:landed|ended up|land|end up)\b|\bwhose? (?:call|decision) (?:was|is)\b|\bwhos call (?:was|is)\b|\bwho made the\b.*\bcall\b",
+    r"\bwhat (?:was|were|is) the (?:calls?|verdict|ruling)\b|\b(?:what|who|when|how|was|were|has|is) (?:\w+ ){0,2}(?:was |were |been |anything |something |that |it |this )(?:ever |already )?(?:agreed|decided|settled|ruled|discussed)\b",
+    r"\b(?:at|to|in|on|by|for) (?:what|which) \w+ (?:did|do|have|had) we (?:\w+ )?(?:say|agree|decide|settle)\b|\bon record\b.*\b(?:for|about|on)\b",
+    r"\b(?:we|that was|was) agreed (?:was|is) (?:what|which|how)\b|, did we (?:agree|decide|settle|say)\b",
 )
-_FILLER = frozenset((
-    "a an the of for on in to at by with about regarding around as and or is are was were be been do does did have has had we they i you our my your us "
-    "it its that this these those there here what whats which who when why where how much many any anything something thing things ok okay so hey hi also now wait sorry "
-    "quick question remind me can could tell know remember show give read find not no yet already again ever exactly actually finally really just please "
-    "decide decided decision decisions agree agreed agreement agreements settle settled lock locked sign signed off approve approved commit committed "
-    "choose chose chosen pick picked rule ruled rules ruling rulings land landed up all everyone anyone team today yesterday earlier before "
-    "value setting supposed scene show shot project job got nothing").split())
-#: Words that artists use for one setting. The first is what they are compared as.
-_SAME = {w: row[0] for row in (("focal", "lens", "lenses", "focallength", "mm"), ("exposure", "brightness", "bright", "stops", "stop", "intensity"),
-                               ("camera", "cam", "shotcam"), ("color", "colour", "colors", "colours", "tint"), ("rough", "roughness"),
-                               ("dome", "sky", "hdri", "env"), ("samples", "sampling", "spp"), ("resolution", "res")) for w in row}
+_MAYBE = _any(
+    _OPENS + _WH + r".*\b(?:did|have|had|has|was|were|are) (?:%s )(?:\w+ ){0,3}?%s\b" % (_WE, _LOOSE),
+    _OPENS + r"(?:who|whos)\b (?:\w+ ){0,2}?%s\b" % _LOOSE,
+    _OPENS + r"(?:did|have|has|had|didnt|havent) %s (?:\w+ ){0,3}?%s\b" % (_WE, _LOOSE),
+    _OPENS + r"(?:%s|is there|do we have|have we got|any)\b.*\b(?:rules?|rulings?|calls?|conventions?|spec|policy)\b" % _WH,
+    r"\b(?:supposed|meant) to\b|\bby agreement\b|\bon this (?:show|job|project|one)\b|\bfor this (?:show|job|project)\b",
+    r"\bare we (?:still |going |doing |using |on |all )|\bwe (?:still )?(?:going with|on)\b",
+    r"\bdid we (?:say|want|go|pick|choose)\b|\bwas (?:chosen|picked|approved)\b|\bwe (?:said|wanted|chose|picked|locked)\b",
+    r"\bwas (?:it )?[\w.]*\d[\w.]*\b.*(?:\?|\bright\b|\byeah\b|\byes\b|\bagain\b|$)|\d[\w.]*,? (?:right|yeah|correct)\b",
+)
+#: "Sample count we agreed for final frames": the thing alone, and no value. It asks.
+_NAMES_IT = re.compile(r"^(?:the )?(?:[a-z][\w./-]* ){1,6}(?:that )?we (?:\w+ )?(?:agreed|settled|decided|locked in|landed|chose|picked|signed off)(?: (?:on|to|upon))?"
+                       r"(?: (?:for|on|in) (?:the |our |this )?(?:[a-z][\w/-]* ?){1,4}|, ?[a-z ]+)?\W*$")
+#: Another show, a choice still to make, work to do, the scene as it is, SYNAPSE's own doing: not this.
+_NOT = _any(
+    r"\b(?:last|previous|other|old|next|another) (?:show|job|project|film|gig|time|season|shot|studio)\b|\bthe sequel\b",
+    r"\b(?:should(?! have| be\b)|shall|lets|help (?:me|us)|havent (?:we )?decided yet|to decide|still deciding|would you|can i|could i|gonna)\b",
+    r"\b(?:did|have|had|do|are|were|would|will|can) you\b(?! (?:know|remember|remind|tell))|\byou (?:\w+ )?(?:decided?|chose|choose|picked?|locked|set|made|named|used|changed)\b",
+    r"\b(?:and|then|so|but|now) (?:then |please |now |also )?(?:set|make|put|change|move|apply|render(?! (?:in|at|on|with))|add|use|fix|build|match|check|compare|go back|bring|update|create|delete|turn|reset|restore|keep)\b",
+    r"\b(?:rule of thumb|rule of thirds|override|error|warning|crash\w*|bug|houdini|file lock|locked asset|hda|license|asset database|plugin)\b",
+    r"\b(?:right now|currently|at the moment|at present|just now|presently|as it is now|so slow|selected|visible|viewport)\b",
+    r"\b(?:yesterday|last night|overnight|this morning|earlier today|so long|how long did|how big|did .* (?:finish|arrive))\b",
+    r"\bhow (?:do|does|can|could|would|to|come my|big|long did)\b(?! we (?:name|call|deliver|version))|\bwhat (?:does|do|happens|is an?)\b(?! we)|\bin general\b|\bwhat should\b",
+    r"\b(?:wont|doesnt|isnt working|not working|looking (?:black|wrong|weird)|exploding|keeps?|broken|missing|washed out|whats wrong)\b",
+    r"^%s(?:is|are|was) (?:the |my |this |that |our )?(?:\w+ ){1,4}(?:locked|selected|connected|loaded|cooked|approved)\b" % r"(?:hey |so |ok )*",
+)
+_WORDY = r"""a an the of for on in to at by with about regarding around as and or if is are was were be been do does did doing done has have had we they i you our my your us
+it its that this these those there here what whats which who whos whose when why whys where wheres how hows much many any anything something thing things ok okay so hey hi also now wait sorry um
+quick question remind me again can could tell know remember show give read find not no yet already ever exactly actually finally really just please sure forget forgot cant cannot dont unsure idea
+decide decided decision decisions agree agreed agreement agreements settle settled lock locked sign signed off approve approved commit committed end ended
+choose chose chosen choice pick picked rule ruled rules ruling rulings land landed up all everyone anyone anybody someone somebody team today yesterday earlier before
+value setting settings setup supposed meant scene job project got nothing said say told want wanted wants ask asked call called go going went gone with use using used still right yeah yes correct
+one ones kept keep stuff handing over us their his her them then than too kind sort like get let see made make come came own should would will may might must shall per each both
+only never always every very bit way size type number amount count be being since from into out onto""".split()
+_FILLER = frozenset(_WORDY) - {"count"}
+#: Words that artists use for one setting or thing. The first is what they are compared as.
+_SAME = {w: row[0] for row in (
+    ("focal", "lens", "lenses", "focallength", "mm"), ("exposure", "brightness", "bright", "stops", "stop", "intensity", "hot", "hotter"),
+    ("camera", "cam", "shotcam"), ("color", "colour", "colors", "colours", "tint"), ("rough", "roughness"),
+    ("dome", "sky", "hdri", "hdr", "env", "environment"), ("sample", "samples", "sampling", "spp"), ("resolution", "res", "rez", "texure", "dimensions"),
+    ("cache", "caches", "caching", "cached", "cashe", "cach"), ("texture", "textures", "maps", "map", "texure"), ("final", "finals"),
+    ("explosion", "boom", "fireball", "blast"), ("render", "renders", "rendering", "renderer", "rendered"), ("background", "bg"),
+    ("deliver", "delivery", "delivering", "delivered", "deliverable", "deliverables", "handoff"), ("name", "naming", "names", "named"),
+    ("cloth", "clothes", "fabric", "vellum"), ("simulation", "sim", "sims", "simulations", "simulated", "simming"), ("gpu", "xpu"), ("fps", "framerate"),
+    ("material", "shader", "finish", "paint"), ("car", "vehicle"), ("aces", "acescg"), ("folder", "directory", "location", "path")) for w in row}
+
+
+class Asked(NamedTuple):
+    words: frozenset
+    how: str            # SURE, MAYBE or OPEN
 
 
 def _words(text: str) -> set:
-    low = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=\d)(?=mm\b)", " ", text or "")
+    low = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=\d)(?=mm\b)|_", " ", text or "")
     out = set()
-    for word in re.findall(r"[^\W_]+", fold(low)):
-        if word not in _FILLER and (len(word) > 1 or word.isdigit()):
-            word = _SAME.get(word, word)
-            out.add(word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") and word != "samples" else word)
+    for word in re.findall(r"\d*\.?\d+[a-z]*|[^\W_]+", fold(low)):
+        word = "0" + word if word.startswith(".") else word
+        if word in _FILLER or (len(word) == 1 and not word.isdigit()):
+            continue
+        same = _SAME.get(word)
+        if same is None and len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+            same = _SAME.get(word[:-1], word[:-1])
+        out.add(same or word)
     return out
 
 
-def read(line: str):
-    """``(the words that name the thing, surely about a decision)``, or None."""
+def asks(line: str) -> bool:
+    """A question in form, also with no question mark. It never states a decision."""
+    low = fold(line).strip()
+    if (_NAMES_IT.match(low) and not _ORDER.match(low)) or re.search(r"\bremind me\W*$", low):
+        return True
+    opens = re.match(_OPENS + r"(?:whats|which|who|whos|whys?|wheres?|how (?:many|much)|(?:did|do|are|have|has|didnt|havent) (?:we|they|anyone)|what (?:did|was|were|is|are|do|have)|when (?:did|was)|(?:is|was|were) (?:it|there|anything)|any (?:reason|word|decision|agreement|idea|record)|"
+                     r"i (?:forget|forgot|cant remember|dont remember)|(?:im |i am )?not sure (?:what|which|who|where|how))\b", low)
+    return bool(opens) or bool(re.search(r"(?:[,.:]| -|\bfor|\bon) (?:what|which|how many|who|where) (?:\w+ ){0,3}?(?:did|was|were|is|are|do) (?:we|it|they|the)\b", low))
+
+
+_AS_BEFORE = re.compile(r"\b(?:what|whatever|where|like|the \w+(?: \w+)?) (?:we|the \w+) (?:\w+ )?(?:agreed|decided|settled|said|signed off|approved|picked|chose)\b(?: (?:on|to|for|earlier|before))*\W*$")
+
+
+def leans(line: str) -> bool:
+    """"Set it to what we agreed": work after an earlier decision, and no new one."""
+    low = fold(line).strip()
+    return bool(_ORDER.match(low) and _AS_BEFORE.search(low))
+
+
+def read(line: str) -> Optional[Asked]:
     low = fold(line).strip()
     if not low or len(low) > _LONGEST or "\n" in (line or "").strip() or _NOT.search(low):
         return None
-    sure = bool(_SURE.search(low))
-    words = _words(low) if sure or _MAYBE.search(low) else None
-    return (words, sure) if words else None
+    if _ORDER.match(low):               # "set it to what we agreed": work, and the model needs the decision for it
+        how = OPEN if leans(line) else None
+    elif _SURE.search(low) or _NAMES_IT.match(low):
+        how = SURE
+    elif _ASKING.search(low) or asks(line):
+        how = MAYBE if _MAYBE.search(low) else OPEN
+    else:
+        how = None
+    if how is None:
+        return None
+    words = _words(low)
+    return Asked(frozenset(words), how) if words else None
 
 
 def why(line: str) -> bool:
     return bool(re.search(r"\b(?:why|how come|reason)\b", fold(line)))
 
 
-def match(words: set, rows: list) -> tuple:
-    """``rows``: (what the artist can call it by, the decision). Those that share the most words,
-    and whether they have every word of the question."""
-    best, fits = 0, []
-    for text, row in rows:
-        got = len(words & _words(text))
-        if got > best:
-            best, fits = got, []
-        if got and got == best:
-            fits.append(row)
-    return fits, best == len(words)
+class Match(NamedTuple):
+    rows: list
+    share: float        # of the question's words, what the decisions have. One is a full match
+    count: int
+
+
+def match(words, rows: list) -> Match:
+    """``rows``: (what the artist can call it by, the decision). The best first. A question about
+    two things ("the key and the dome") gets the best for each."""
+    have = [(_words(text), row) for text, row in rows]
+    left, found, count = set(words), [], 0
+    while left and len(found) < 3:
+        best = max((len(left & w) for w, _ in have), default=0)
+        if not best or (found and best < 2 and len(left) > 1):
+            break
+        level = [(w, row) for w, row in have if len(left & w) == best and row not in found]
+        if len(level) > 3 and best == 1 and len(words) > 1:
+            break                                   # one common word, such as "render": says little
+        found += [row for _, row in level]
+        took = set().union(*(w for w, _ in level)) & left
+        count += len(took)
+        left -= took
+    return Match(found, count / len(words) if words else 0.0, count)
 
 
 # -- a reply that says there are none ------------------------------------------------------
