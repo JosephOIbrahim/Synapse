@@ -635,9 +635,10 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
             return _frames_on_disk(_version_folder(node, v), basename, frames=frames, static=static)
     out = None
     here = files(version)
-    # A copy carries the first node's records: they count only for files it still shares.
-    records = [r for r in S.read_records(node)
-               if not _someone_elses(node, r, hou) or _wrote_any(r, here)]
+    # Copying or renaming a node takes its records along: one written under another path counts
+    # only for files the node still reads, or, with none there, when no other node holds it.
+    records = [r for r in S.read_records(node) if r.get("node") == node.path() or _wrote_any(r, here)
+               or (not here and not _someone_elses(node, r, hou))]
     if not here and not (explicit and not static and _path_still_names_it(node, version)):
         # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
         # (another version, or a $HIPNAME path after Save As), say so first.
@@ -701,7 +702,10 @@ def check_each(node_paths, *, hou_module=None, clock=time.monotonic) -> Dict[str
             left.append(path)
             continue
         if path in busy:
-            out = _reply("running", f"{status(path)['says']} It is still being written.", node=path)
+            now = status(path)
+            running = now.get("state", "running") == "running"      # it can end while this is asked
+            out = _reply("running" if running else now["state"],
+                         now["says"] + (" It is still being written." if running else ""), node=path)
         else:
             try:
                 out = check(path, hou_module=hou_module)
@@ -766,9 +770,13 @@ def _moved_cache(node, version, hou) -> Optional[Dict[str, Any]]:
         found = _own_files(rec)
         if found:
             why, way = _why_moved(node, rec, found, version, hou)
+            wrote_for = "it"
+            if rec.get("node") and rec["node"] != node.path():      # renamed, or a copy whose first node went
+                wrote_for = rec["node"]
+                way = "if this is that node under a new name, " + way
             return {"state": "moved", "reasons": [why], "folder": rec["folder"],
                     "says": f"Nothing at the path it points to now, but a cache SYNAPSE wrote for "
-                            f"it ({_version_said(rec)}{len(found)} file{'' if len(found) == 1 else 's'}) "
+                            f"{wrote_for} ({_version_said(rec)}{len(found)} file{'' if len(found) == 1 else 's'}) "
                             f"is in {rec['folder']}. {why} Nothing was changed; {way}."}
     return None
 

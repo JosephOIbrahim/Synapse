@@ -43,7 +43,9 @@ def test_a_renamed_node_keeps_its_cache(smart):
     _shot(hou)
     _copy(hou, cache)
     del hou.nodes[PATH]
-    assert "a cache SYNAPSE wrote for it" in _says(hou), _says(hou)
+    said = _says(hou)
+    assert f"a cache SYNAPSE wrote for {PATH} (version 1" in said, said
+    assert "if this is that node under a new name, point the node there" in said, said
 
 
 def test_another_node_under_the_old_name_does_not_take_the_cache(smart):
@@ -51,7 +53,9 @@ def test_another_node_under_the_old_name_does_not_take_the_cache(smart):
     _shot(hou)
     _copy(hou, cache)
     cache.data = {}
-    assert "a cache SYNAPSE wrote for it" in _says(hou), _says(hou)
+    said = _says(hou)
+    assert f"a cache SYNAPSE wrote for {PATH} (version 1" in said, said
+    assert "if this is that node under a new name, point the node there" in said, said
 
 
 def test_a_copy_saved_by_hand_is_not_judged_by_the_first_ones_record(smart):
@@ -87,3 +91,21 @@ def test_a_copy_in_a_moved_project_still_shares_the_files(smart):
             rec["folder"] = "/somewhere/else/v1"
         node.data[S.USER_DATA_KEY] = json.dumps(old)
     assert "Up to date" in _says(hou), _says(hou)
+
+
+def test_a_copy_saved_by_hand_after_the_first_node_went(smart):
+    hou, cache, up = smart
+    _shot(hou)
+    _copy(hou, cache)
+    _put(Path(hou.folder, "geo", "shot.fall_cache1", "v1"), "shot.fall_cache1_v1")
+    del hou.nodes[PATH]
+    up["value"] = 2
+    assert "SYNAPSE has no record of how they were made" in _says(hou), _says(hou)
+
+
+def test_a_cache_that_ends_while_it_is_asked_about_is_not_still_being_written(smart, monkeypatch):
+    hou, _cache, _up = smart
+    monkeypatch.setattr(C, "writing", lambda: [PATH])
+    monkeypatch.setattr(C, "status", lambda path: {"state": "complete", "says": f"{path} is cached."})
+    out = C.check_each([PATH], hou_module=hou)
+    assert out["says"] == f"{PATH} is cached.", out
