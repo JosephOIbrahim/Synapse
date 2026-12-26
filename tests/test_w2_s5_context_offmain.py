@@ -108,7 +108,10 @@ def _make_panel():
     if _APP is None:
         _APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     from synapse.panel.synapse_panel import SynapsePanel
-    p = SynapsePanel()
+    # The panel reads the scene once as it opens, on a thread of its own. That reading
+    # could land after a test's own value and overwrite it, so it is not started here.
+    with patch("synapse.panel.ws_bridge.gather_context_off_main"):
+        p = SynapsePanel()
     for _name in ("_ctx_timer", "_health_timer", "_freeze_timer"):
         _t = getattr(p, _name, None)
         if _t is not None:
