@@ -24,7 +24,7 @@ import re
 import stat
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, Union
 
 # -- ModelFile.state ------------------------------------------------------------------------------
 OK = "ok"
@@ -121,8 +121,8 @@ class _Late(Exception):
 class _Bytes:
     """A file read in small pieces, forward and in jumps."""
 
-    def __init__(self, handle: Any, size: int, deadline: float):
-        self._file, self.size, self._deadline = handle, size, deadline
+    def __init__(self, handle: Any, size: int, late: Callable[[], bool]):
+        self._file, self.size, self._late = handle, size, late
         self._at, self._held, self._grab, self._count = 0, b"", 1024, 0
 
     def _need(self, at: int, count: int) -> int:
@@ -138,7 +138,7 @@ class _Bytes:
 
     def tick(self) -> None:
         self._count += 1
-        if self._count & 511 == 0 and time.perf_counter() > self._deadline:
+        if self._count & 511 == 0 and self._late():
             raise _Late
 
     def varint(self, at: int, end: int) -> Tuple[int, int]:
@@ -395,9 +395,12 @@ def _look_alike(start: bytes) -> str:
     return ""
 
 
-def _external(folder: str, files: Dict[str, int]) -> Tuple[External, ...]:
+def _external(folder: str, files: Dict[str, int], late: Callable[[], bool]) -> Tuple[External, ...]:
     found = []
     for where, needs in sorted(files.items()):
+        if late():
+            found.append(External(where, None, needs=needs, why="the time for this model was used up"))
+            continue
         # A path of its own could name a network share, and only looking would log on to it.
         if not where or "\0" in where:
             found.append(External(where, None, why="the model doesn't say which file"))
@@ -414,9 +417,12 @@ def _external(folder: str, files: Dict[str, int]) -> Tuple[External, ...]:
     return tuple(found)
 
 
-def read(path: str, seconds: float = _SECONDS) -> ModelFile:
-    """Never raises for what is in the file or missing from it."""
-    path = str(path)
+def read(path: str, seconds: float = _SECONDS, stop: Optional[Callable[[], bool]] = None) -> ModelFile:
+    """Never raises for what is in the file or missing from it. ``stop``: asked now and then whether to end early."""
+    path, end = str(path), time.perf_counter() + seconds
+
+    def late() -> bool:
+        return time.perf_counter() > end or stop is not None and stop()
     try:
         info = os.stat(path)
         if stat.S_ISDIR(info.st_mode):
@@ -424,14 +430,14 @@ def read(path: str, seconds: float = _SECONDS) -> ModelFile:
         if not stat.S_ISREG(info.st_mode):      # a pipe or a device could be read for ever
             return ModelFile(path, UNREADABLE, "It is not an ordinary file.")
         with open(path, "rb") as handle:
-            return _read(path, handle, info.st_size, info.st_mtime, time.perf_counter() + seconds)
+            return _read(path, handle, info.st_size, info.st_mtime, late)
     except (FileNotFoundError, NotADirectoryError):
         return ModelFile(path, MISSING, "There is no file at %s." % path)
     except (OSError, ValueError) as error:
         return ModelFile(path, UNREADABLE, "It can't be opened: %s." % (getattr(error, "strerror", "") or error))
 
 
-def _read(path: str, handle: Any, size: int, modified: float, deadline: float) -> ModelFile:
+def _read(path: str, handle: Any, size: int, modified: float, late: Callable[[], bool]) -> ModelFile:
     start = handle.read(512)
     more = {"size": size, "modified": modified}
     if not start:
@@ -439,7 +445,7 @@ def _read(path: str, handle: Any, size: int, modified: float, deadline: float) -
     other = _look_alike(start)
     if other:
         return ModelFile(path, NOT_ONNX, other, **more)
-    src = _Bytes(handle, size, deadline)
+    src = _Bytes(handle, size, late)
     top: Dict[str, Any] = {"ir": None, "producer": "", "version": ""}
     graphs: List[Tuple[int, int]] = []
     functions: List[Tuple[int, int]] = []
@@ -512,7 +518,7 @@ def _read(path: str, handle: Any, size: int, modified: float, deadline: float) -
                      producer=" ".join(p for p in (top["producer"], top["version"]) if p), inputs=fed, outputs=tuple(outputs),
                      operators=tuple((label(k), n) for k, n in counts),
                      foreign=tuple(sorted(label(k) for k in operators.counts if k[0] and k not in own)),
-                     parameters=weights.parameters, external=_external(os.path.dirname(path), weights.files),
+                     parameters=weights.parameters, external=_external(os.path.dirname(path), weights.files, late),
                      unread=tuple(unread), **more)
 
 

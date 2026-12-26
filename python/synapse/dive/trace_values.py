@@ -86,6 +86,10 @@ class Out:
 TRUST_IDS_FROM = 2_000_000
 
 
+# A group's members come from Houdini one object each and in one go, with no look at the clock between.
+MOST_MEMBERS = 1_000_000
+
+
 class Unreadable(Exception):
     """The values are there but of a kind that isn't compared, as a dictionary attribute."""
 
@@ -183,17 +187,20 @@ class Reader:
 
     def _members(self, out: Out, want: Want, group: Any, data_id: Any) -> Values:
         _find, listing, count_name = _GROUPS[want.cls]
-        total = out.elements(want.cls)
+        total, held = out.elements(want.cls), int(ask(group, count_name, 0) or 0)
+        if held > MOST_MEMBERS:
+            raise Unreadable(f"the group {want.name} has {held:,} members, too many to compare")
+        each = self.meter.each
         if want.cls == "edge":
-            self.meter.values(2 * int(ask(group, count_name, 0) or 0))
-            edges = sorted(tuple(sorted(p.number() for p in e.points())) for e in group.edges())
+            self.meter.values(2 * held)
+            edges = sorted(tuple(sorted(p.number() for p in e.points())) for e in each(group.edges(), 5000))
             return Values([" ".join(map(str, e)) for e in edges] or ["none"], data_id)
         self.meter.values(total)
         rows = np.zeros((total, 1), bool)
         if want.cls == "vertex":
-            index = [v.linearNumber() for v in group.vertices()]
+            index = [v.linearNumber() for v in each(group.vertices(), 5000)]
         else:
-            index = [e.number() for e in getattr(group, listing)()]
+            index = [e.number() for e in each(getattr(group, listing)(), 5000)]
         rows[index] = True
         return Values(rows, data_id)
 

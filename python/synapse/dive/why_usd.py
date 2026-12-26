@@ -381,11 +381,9 @@ def _leaves(stage, wrote, meter) -> set:
 
     if all(stage.GetPrimAtPath(w.prim) and stage.GetPrimAtPath(w.prim).IsActive() for w in wrote):
         return set()
-    names = set()
-    for i, prim in enumerate(Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies(Usd.PrimAllPrimsPredicate))):
-        if not i % 200:
-            meter.tick()
-        if prim.IsActive() and str(prim.GetPath()) not in {w.prim for w in wrote}:
+    names, mine = set(), {w.prim for w in wrote}
+    for prim in meter.each(Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies(Usd.PrimAllPrimsPredicate))):
+        if prim.IsActive() and str(prim.GetPath()) not in mine:
             names.add(prim.GetName())
     return names
 
@@ -632,7 +630,7 @@ def check_material(name: str, output: Any, stages: Stages, library: Any, reasons
             f"{len(mine)} materials on the final stage are named {name}."
         reasons.add(not_checked("material", why, output.path()))
         return
-    for prim in Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies()):
+    for prim in meter.each(Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies())):
         for rel in prim.GetRelationships():
             if any(t.GetPrimPath() == mine[0] for t in rel.GetTargets()):
                 named = named or not rel.GetName().startswith("material:binding")

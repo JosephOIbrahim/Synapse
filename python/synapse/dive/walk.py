@@ -8,7 +8,8 @@ the inside of a locked asset that Houdini hasn't loaded yet, with undo off.
 
 Reading within limits
     Meter(budget)               clock and counters for one question. ``look(node)`` before reading a
-                                node, ``values(n)`` before comparing n numbers. Both raise OverBudget.
+                                node, ``values(n)`` before comparing n numbers, ``each(items)`` around a
+                                long list. All raise OverBudget.
                                 ``skip(path, why)`` writes down a place that was not read.
 
 What was asked about
@@ -80,6 +81,11 @@ class Meter:
     def seconds(self) -> float:
         return self._clock() - self._start
 
+    @property
+    def late(self) -> bool:
+        """Whether the time is up, or somebody ended the question. For loops that would rather stop than raise."""
+        return self.seconds > self.budget.seconds
+
     def look(self, node: Any = None) -> None:
         self.budget.used_nodes += 1
         if self.budget.used_nodes > self.budget.nodes:
@@ -94,8 +100,17 @@ class Meter:
         self.tick()
 
     def tick(self) -> None:
-        if self.seconds > self.budget.seconds:
-            raise OverBudget(f"longer than {self.budget.seconds:g} seconds")
+        allowed = self.budget.seconds
+        if self.seconds > allowed:          # below 0: somebody ended the question
+            raise OverBudget("it was ended early" if allowed < 0 else f"longer than {allowed:g} seconds")
+
+    def each(self, items: Any, every: int = 200) -> Any:
+        """The same items, with a look at the clock before the first and then every so many. For anything a
+        scene can hold a hundred thousand of."""
+        for count, item in enumerate(items):
+            if not count % every:
+                self.tick()
+            yield item
 
     def skip(self, path: str, why: str) -> None:
         entry = Unread(path, why)
@@ -494,10 +509,10 @@ def _belongs(begin: Any, end: Any) -> Optional[bool]:
     return None if target is None else same(target, end)
 
 
-def span(end: Any, limit: int = 2000) -> Optional[Block]:
+def span(end: Any, limit: int = 2000, meter: Optional[Meter] = None) -> Optional[Block]:
     """The block ``end`` closes, found by following the wires up to its begin nodes. A node wired
     into the block without a begin node, as a box merged in on every pass, is outside: it doesn't
-    depend on the pass. Its wire counts as one more way in."""
+    depend on the pass. Its wire counts as one more way in. Out of time, it isn't whole."""
     if category(end) != "Sop" or type_name(end) not in _ENDS:
         return None
     kind, begin_type = _ENDS[type_name(end)]
@@ -510,7 +525,7 @@ def span(end: Any, limit: int = 2000) -> Optional[Block]:
         path = node.path()
         if path in above:
             continue
-        if len(above) >= limit:
+        if len(above) >= limit or meter is not None and meter.late:
             whole = False
             break
         above[path] = [f for f in inputs(node) if f.node is not None]
@@ -539,9 +554,9 @@ def span(end: Any, limit: int = 2000) -> Optional[Block]:
                  tuple(feeds), whole)
 
 
-def block_around(node: Any, limit: int = 2000) -> Optional[Block]:
+def block_around(node: Any, limit: int = 2000, meter: Optional[Meter] = None) -> Optional[Block]:
     """The innermost loop or compiled block ``node`` sits in, in its own network. The end node
-    is outside: what it gives is the finished result."""
+    is outside: what it gives is the finished result. Raises OverBudget when ``meter`` runs out."""
     if category(node) != "Sop":
         return None
     home = ask(node, "parent")
@@ -557,8 +572,10 @@ def block_around(node: Any, limit: int = 2000) -> Optional[Block]:
         if down is None or down.path() in seen or not same(ask(down, "parent"), home):
             continue
         seen.add(down.path())
+        if meter is not None:
+            meter.tick()
         if type_name(down) in _ENDS:
-            block = span(down, limit)
+            block = span(down, limit, meter)
             if node.path() in block.inside and (best is None or len(block.inside) < len(best.inside)):
                 best = block
         todo += [f.node for f in readers(down)]

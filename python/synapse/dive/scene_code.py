@@ -225,7 +225,7 @@ class SceneCode:
     def _best(self, held: List[_Held], hit, own: str, shown) -> List[Tuple[Any, str, bool]]:
         """One line for each reader: when it reads this twice, the reading that always runs."""
         found: Dict[str, Tuple[Any, str, bool]] = {}
-        for h in held:
+        for h in self.meter.each(held, 20):
             path = h.parm.path()
             if path == own:
                 continue
@@ -244,10 +244,11 @@ class SceneCode:
 
     def may_read(self, names: Iterable[str], listed: Iterable[str], anything: bool) -> List[Tuple[str, str]]:
         """[(setting, why it can't be told)] for code that works a path out when it runs. With
-        ``anything`` all of it counts, else only what has one of ``names`` in it."""
+        ``anything`` all of it counts, else only what has one of ``names`` in it. Raises OverBudget, as every
+        question here does, when the time runs out."""
         names, listed = {n for n in names if n}, set(listed)
         out = []
-        for h in self._dynamic:
+        for h in self.meter.each(self._dynamic, 20):
             path = h.parm.path()
             if path in listed or not h.code(self._parsed).worked_out or self._as_shipped(h.parm):
                 continue
@@ -259,7 +260,7 @@ class SceneCode:
         """The settings whose Python takes hold of ``node`` and names no setting of it: what it goes on
         to read can't be told from the text."""
         own, out = node.path(), []
-        for h in self._reading((node.name(),)):
+        for h in self.meter.each(self._reading((node.name(),)), 20):
             refs = h.refs(self._parsed) if h.text.language == code_refs.PYTHON and h.home != own else []
             if any(ref.node and at == own for at, ref in refs) and \
                     not any(not ref.node and at.rpartition("/")[0] == own for at, ref in refs):

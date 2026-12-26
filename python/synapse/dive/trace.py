@@ -151,7 +151,10 @@ def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
     trail = engine.follow(node, 0, want)
     notes += engine.notes
     try:
-        block = walk.block_around(node)
+        block = walk.block_around(node, meter=meter)
+    except walk.OverBudget as limit:
+        meter.skip(node.path(), f"whether it sits in a loop was not looked at to the end: {limit}")
+        block = None
     except Exception:  # noqa: BLE001 -- only a remark hangs on it
         _log.debug("trace: the loop around %s could not be read", node.path(), exc_info=True)
         block = None
@@ -281,7 +284,7 @@ def way_down(steps: List[Step], through: Dict[str, Any], target: Any) -> Tuple[L
 def would_cook(node: Any, meter: walk.Meter, limit: int = 40) -> Tuple[str, ...]:
     """The nodes Houdini would work out to read ``node``, nearest first, as far as wires show."""
     found, todo, seen = [], [node], set()
-    while todo and len(found) < limit:
+    while todo and len(found) < limit and not meter.late:
         at = todo.pop(0)
         if at.path() in seen or walk.cooked(at):
             continue

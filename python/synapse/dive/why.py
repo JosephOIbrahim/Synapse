@@ -45,7 +45,12 @@ def why(source: Any, *, output: Any = None, budget: Optional[Budget] = None, hou
     at ``output`` (the same; left out, the node that is displayed)."""
     meter = walk.Meter(budget)
     hou = walk._hou(hou)
-    return _Question(hou, meter).answer(source, output)
+    question = _Question(hou, meter)
+    try:
+        return question.answer(source, output)
+    except walk.OverBudget as limit:
+        meter.skip(question.name or "/", f"stopped here: {limit}")
+        return question._reply(UNKNOWN)
 
 
 def _listed(paths: List[str]) -> str:
@@ -93,7 +98,7 @@ class _Question:
         self.output = seen.node.path()
         self.notes += [seen.how, *seen.notes]
         starts = self.starts = self._start(reader)
-        for state, check in why_output.gates(seen, self.parms, self.hou, self.reasons):
+        for state, check in why_output.gates(seen, self.parms, self.hou, self.reasons, self.meter):
             reader.ways.add(self.output, _SEEN, state, check)
         if not reader.ways.into.get(_SEEN):
             reader.ways.add(self.output, _SEEN)
@@ -577,6 +582,8 @@ class _Question:
         """Whether all that ``node`` is wired into, down to ``end``, hands on what comes in."""
         todo, seen = [(node, None)], set()
         while todo:
+            if self.meter.late:
+                return False
             here, output = todo.pop()
             for down, out, by_wire in self._down(here, output):
                 if down.path() in seen:
@@ -599,7 +606,7 @@ class _Question:
     def _ends(self, node: Any) -> List[str]:
         """The last nodes of the branch the change is on, also when it goes on out of a subnet."""
         ends, todo, seen = [], [(node, None)], set()
-        while todo and len(seen) < 500:
+        while todo and len(seen) < 500 and not self.meter.late:
             here, output = todo.pop()
             if (here.path(), output) in seen:
                 continue

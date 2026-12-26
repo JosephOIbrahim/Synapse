@@ -43,16 +43,16 @@ def _network(library: Any) -> Any:
     return walk.ask(library, "node", None, text) if text else library
 
 
-def _materials(library: Any, net: Any) -> List[Tuple[Any, str]]:
+def _materials(library: Any, net: Any, meter: walk.Meter) -> List[Tuple[Any, str]]:
     """(shader node, the path its material gets on the stage)"""
     prefix = str(walk.ask(library.parm("matpathprefix"), "evalAsString", "") or "/materials/")
     named = {}
-    for i in range(1, 1 + int(walk.ask(library.parm("materials"), "eval", 0) or 0)):
+    for i in meter.each(range(1, 1 + int(walk.ask(library.parm("materials"), "eval", 0) or 0)), 20):
         node, path = (str(walk.ask(library.parm(f"{p}{i}"), "evalAsString", "") or "").strip() for p in ("matnode", "matpath"))
         if node and path:
             named[node.rsplit("/", 1)[-1]] = path
     out = []
-    for child in walk.children(net):
+    for child in meter.each(walk.children(net)):
         path = named.get(child.name(), child.name())
         out.append((child, path if path.startswith("/") else prefix.rstrip("/") + "/" + path))
     return out
@@ -86,7 +86,7 @@ def locate(library: Any, prim: str, name: str, key: Any, meter: walk.Meter) -> F
     net = _network(library)
     if net is None:
         return Found(why="the network its materials are in wasn't found")
-    rows = _materials(library, net)
+    rows = _materials(library, net, meter)
     tops = [(n, p) for n, p in rows if prim == p or prim.startswith(p + "/")]
     if len(tops) > 1:                   # /materials/a and /materials/a/b: the longer path is the closer one
         longest = max(len(p) for _, p in tops)

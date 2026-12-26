@@ -20,6 +20,7 @@ _CLASSES = ("point", "prim", "vertex", "global")
 # Where several kinds of element hold one of these, the viewport and the renderer take the first of them.
 _SHADED, _STRONGEST = ("Cd", "Alpha", "N", "uv"), ("vertex", "point", "prim", "global")
 _TOPOLOGY_LIMIT = 200_000                   # vertices compared one by one when ids can't tell
+_MEMBERS_LIMIT = 1_000_000                  # members of a group listed one by one
 # SOPs that only touch the elements their "group" matches, and have no "all but these" toggle on.
 _ONLY_THE_GROUP = {"attribwrangle", "attribvop", "color", "xform", "peak", "smooth", "normal", "attribrandomize",
                    "attribnoise", "mountain", "softpeak", "bend", "polyextrude", "polybevel", "subdivide", "blast"}
@@ -124,10 +125,20 @@ def _groups(geo: Any, cls: str) -> Optional[Dict[str, Any]]:
     return None if listed is None else {g.name(): g for g in listed}
 
 
-def _members(group: Any, cls: str) -> Optional[tuple]:
+def _size(group: Any, cls: str) -> Optional[int]:
+    return ask(group, {"point": "pointCount", "prim": "primCount", "vertex": "vertexCount", "edge": "edgeCount"}[cls])
+
+
+def _members(group: Any, cls: str, meter: walk.Meter) -> Optional[tuple]:
+    """None also for a group too big to list: Houdini hands its members over in one go."""
+    count = _size(group, cls)
+    if (count or 0) > _MEMBERS_LIMIT:
+        return None
+    meter.values(count or 0)
     listed = ask(group, {"point": "points", "prim": "prims", "vertex": "vertices", "edge": "edges"}[cls], None)
     if listed is None:
         return None
+    listed = meter.each(listed, 5000)
     if cls == "edge":
         return tuple(sorted(tuple(sorted(p.number() for p in e.points())) for e in listed))
     return tuple(e.linearNumber() if cls == "vertex" else e.number() for e in listed)
@@ -162,7 +173,11 @@ def compare(before: Any, after: Any, meter: walk.Meter) -> Difference:
         if set(a) != set(b):
             changed += [(f"{cls} group", n) for n in sorted(set(a) ^ set(b))]
         for name in sorted(set(a) & set(b)):
-            left, right = _members(a[name], cls), _members(b[name], cls)
+            sizes = _size(a[name], cls), _size(b[name], cls)
+            if None not in sizes and sizes[0] != sizes[1]:
+                changed.append((f"{cls} group", name))
+                continue
+            left, right = _members(a[name], cls, meter), _members(b[name], cls, meter)
             if left is None or right is None:
                 unsure = unsure or f"the group {name}"
             elif left != right:
@@ -181,7 +196,12 @@ def compare(before: Any, after: Any, meter: walk.Meter) -> Difference:
 # ------------------------------------------------------------------ groups
 
 
-def matches_nothing(geo: Any, text: str) -> Optional[bool]:
+def _filled(group: Any, cls: str, meter: walk.Meter) -> bool:
+    count = _size(group, cls)
+    return bool(count) if count is not None else _members(group, cls, meter) != ()
+
+
+def matches_nothing(geo: Any, text: str, meter: walk.Meter) -> Optional[bool]:
     """Whether a group field picks no element at all: True only when every word in it is a plain
     name or number and nothing on the geometry, of any class, answers to it. None: can't tell."""
     words = text.split()
@@ -192,7 +212,7 @@ def matches_nothing(geo: Any, text: str) -> Optional[bool]:
         groups = _groups(geo, cls)
         if groups is None:
             return None
-        names += [n for n, g in groups.items() if _members(g, cls) != ()]
+        names += [n for n, g in meter.each(groups.items()) if _filled(g, cls, meter)]
     counts = [_count(geo, c) for c in ("point", "prim")]
     if None in counts:
         return None
@@ -223,7 +243,7 @@ def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[D
         reasons.add(not_checked("pattern", f"What comes into {path} is not up to date, so the group \"{text}\" "
                                 "was not tried.", path, "Cook the node, then ask again."))
         return
-    nothing = matches_nothing(geo, text)
+    nothing = matches_nothing(geo, text, meter)
     if nothing is None:
         reasons.add(not_checked("pattern", f"The group \"{text}\" on {path} is more than a name.", parm.path()))
     elif not nothing:

@@ -328,11 +328,34 @@ def _inherited(prim: Any, text: str) -> Tuple[Optional[Ask], List[str]]:
     return None, []
 
 
-def _everything(stage: Any) -> Any:
-    """All prims, the ones inside instances too."""
-    from pxr import Usd  # noqa: PLC0415
+_MOST = 300_000                         # primitives looked through for one name
 
-    return stage.Traverse(Usd.TraverseInstanceProxies())
+
+class TooBig(Exception):
+    """The stage was not looked through to the end. Its text says so, and what to type instead."""
+
+
+def _having(prims: Any, text: str, meter: walk.Meter) -> List[Ask]:
+    """What ``text`` means on each of these prims that has it. A stage has few kinds of prims and many of
+    each, so a list of names is only looked at once."""
+    hits: List[Ask] = []
+    known: Dict[tuple, bool] = {}
+    try:
+        for count, prim in enumerate(meter.each(prims)):
+            if count >= _MOST:
+                raise walk.OverBudget(f"more than {_MOST:,} primitives")
+            kind = (tuple(prim.GetPropertyNames()), _is_light(prim))
+            if known.get(kind) is False:
+                continue
+            ask, _ = _property(prim, text)
+            known[kind] = ask is not None
+            if ask is not None:
+                hits.append(ask)
+    except walk.OverBudget as limit:
+        some = f" {hits[0].prim} has it, and others may too." if hits else ""
+        raise TooBig(f"The stage was not looked through to the end for {text} ({limit}).{some} Name the "
+                     f"primitive, as /lights/key {text}.") from None
+    return hits
 
 
 def _left_out(stage: Any, path: str) -> List[str]:
@@ -353,7 +376,7 @@ def _left_out(stage: Any, path: str) -> List[str]:
     return found
 
 
-def _remarks(stage: Any, ask: Ask) -> List[str]:
+def _remarks(stage: Any, ask: Ask, meter: walk.Meter) -> List[str]:
     """What the finished stage adds to the answer: where a binding stands, and what the prims below have."""
     from pxr import Usd, UsdShade  # noqa: PLC0415
 
@@ -372,19 +395,24 @@ def _remarks(stage: Any, ask: Ask) -> List[str]:
     if home != ask.prim:
         found.append(f"The material is bound on {home}, a parent of {ask.prim}.")
     own = []
-    for below in Usd.PrimRange(prim, Usd.TraverseInstanceProxies()):
-        if below != prim and any(r.GetName().startswith("material:binding") and r.GetTargets()
-                                 for r in below.GetRelationships()):
-            own.append(str(below.GetPath()))
-            if len(own) > 3:
-                break
+    try:
+        for count, below in enumerate(meter.each(Usd.PrimRange(prim, Usd.TraverseInstanceProxies()))):
+            if count >= _MOST:
+                raise walk.OverBudget(f"more than {_MOST:,} primitives")
+            if below != prim and any(r.GetName().startswith("material:binding") and r.GetTargets()
+                                     for r in below.GetRelationships()):
+                own.append(str(below.GetPath()))
+                if len(own) > 3:
+                    break
+    except walk.OverBudget as limit:
+        found.append(f"Not every prim below it was looked at for a material of its own ({limit}).")
     if own:
         found.append(f"Some prims below it have a material bound on themselves: {', '.join(own[:3])}"
                      f"{' ...' if len(own) > 3 else ''}.")
     return found
 
 
-def _of_material(stage: Any, prim: Any, text: str) -> Optional[Tuple[Ask, List[str]]]:
+def _of_material(stage: Any, prim: Any, text: str, meter: walk.Meter) -> Optional[Tuple[Ask, List[str]]]:
     """"/chair base color" is about the material /chair wears."""
     from pxr import UsdShade  # noqa: PLC0415
 
@@ -392,12 +420,15 @@ def _of_material(stage: Any, prim: Any, text: str) -> Optional[Tuple[Ask, List[s
     if not material or material.GetPrim() == prim:
         return None
     home = str(material.GetPath())
-    ask, notes = settle(stage, f"{home} {text}")
+    ask, notes = settle(stage, f"{home} {text}", meter)
     return None if ask is None else (ask, [f"{prim.GetPath()} wears the material {home}, so this is about that.", *notes])
 
 
-def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
-    """(what to follow, remarks). Without a prim, the one prim on the stage that has it."""
+def settle(stage: Any, what: str, meter: walk.Meter) -> Tuple[Optional[Ask], List[str]]:
+    """(what to follow, remarks). Without a prim, the one prim on the stage that has it. Raises ``TooBig``
+    when that takes a look at more prims than one question may."""
+    from pxr import Usd  # noqa: PLC0415
+
     path, text = parse(what)
     if path:
         prim = stage.GetPrimAtPath(path)
@@ -409,13 +440,12 @@ def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
             if above is not None:
                 return above, remark
         if ask is None and prim.GetTypeName() == "Material":    # the value sits on a shader inside
-            hits = [a for a in (_property(p, text)[0] for p in _everything(stage)
-                                if str(p.GetPath()).startswith(path + "/")) if a]
+            hits = _having((p for p in Usd.PrimRange(prim, Usd.TraverseInstanceProxies()) if p != prim), text, meter)
             if len(hits) == 1:
                 return hits[0], [f"{hits[0].name} is on {hits[0].prim}."]
             close = close or [f"{a.prim}.{a.name}" for a in hits]
         if ask is None and text:
-            found = _of_material(stage, prim, text)
+            found = _of_material(stage, prim, text, meter)
             if found is not None:
                 return found
         if ask is None:
@@ -423,11 +453,7 @@ def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
         return ask, []
     if not text or _KINDS.get(text.lower()) is not None:
         return None, ["Which prim? Give its path, as /lights/key."]
-    hits = []
-    for prim in _everything(stage):
-        ask, _ = _property(prim, text)
-        if ask is not None and ask.kind in (ATTR, REL):
-            hits.append(ask)
+    hits = _having(stage.Traverse(Usd.TraverseInstanceProxies()), text, meter)
     if len(hits) == 1:
         return hits[0], [f"Only {hits[0].prim} has {hits[0].name}."]
     if hits:
@@ -979,10 +1005,13 @@ def trace(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
         stage = engine.stage(node, 0)
         if stage is None:
             raise RuntimeError("it gives no stage")
-        ask, notes = settle(stage, what)
+        ask, notes = settle(stage, what, meter)
         left_out = _left_out(stage, parse(what)[0])
         if ask is not None:
-            notes = notes + _remarks(stage, ask)
+            notes = notes + _remarks(stage, ask, meter)
+    except TooBig as says:
+        meter.skip(node.path(), "its stage was not looked through to the end")
+        return _answer(meter, hou, asked, node.path(), UNKNOWN, notes=[str(says)])
     except Exception as error:  # noqa: BLE001
         _log.debug("trace: no stage from %s", node.path(), exc_info=True)
         meter.skip(node.path(), f"its stage couldn't be read: {error}")
@@ -1048,14 +1077,17 @@ def _losing(here: Seen, steps: List[Step], trail: Trail) -> List[Step]:
 def _gone(engine: LopTrace, node: Any, ask: Ask) -> List[str]:
     """Where something that isn't there now was last there."""
     below = node
-    for _ in range(500):
-        feeds = [f for f in walk.inputs(below) if f.node is not None]
-        for feed in feeds:
-            seen = engine.see(feed.node, feed.output, ask, True)
-            if seen.read and seen.there and seen.set:
-                what = ask.prim if ask.kind == PRIM else f"{ask} on {ask.prim}"
-                return [f"{feed.node.path()} still has {what}. It is gone after {below.path()}."]
-        if not feeds:
-            return []
-        below = feeds[0].node
+    try:
+        for _ in range(500):
+            feeds = [f for f in walk.inputs(below) if f.node is not None]
+            for feed in feeds:
+                seen = engine.see(feed.node, feed.output, ask, True)
+                if seen.read and seen.there and seen.set:
+                    what = ask.prim if ask.kind == PRIM else f"{ask} on {ask.prim}"
+                    return [f"{feed.node.path()} still has {what}. It is gone after {below.path()}."]
+            if not feeds:
+                return []
+            below = feeds[0].node
+    except walk.OverBudget as limit:
+        engine.meter.skip(below.path(), f"what is above it was not searched for an earlier {ask}: {limit}")
     return []

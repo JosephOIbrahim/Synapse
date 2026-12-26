@@ -163,7 +163,7 @@ class SopTrace:
             return self._from_disk(node, want, disk, feeds)
         kind = walk.block_kind(node)
         if kind:
-            block = walk.span(node)
+            block = walk.span(node, meter=self.meter)
             return self._opaque(node, want, here, block.feeds if block else tuple(feeds), kind,
                                 whole=block is not None and block.whole)
         kind = walk.simulation(node)

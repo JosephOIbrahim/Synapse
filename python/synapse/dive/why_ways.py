@@ -32,11 +32,14 @@ class Ways:
     out: Dict[str, List[Hop]] = field(default_factory=dict)
     blind: Dict[str, str] = field(default_factory=dict)
     cut_short: str = ""             # the limit that stopped the reading, when one did
+    _known: Set[Tuple[str, str, str]] = field(default_factory=set, repr=False, compare=False)
 
     def add(self, up: str, down: str, state: str = OPEN, check: Optional[Check] = None) -> None:
-        hop = Hop(up, down, state, check)
-        if up == down or hop in self.into.setdefault(down, []):
+        hop, key = Hop(up, down, state, check), (up, down, state)
+        into = self.into.setdefault(down, [])
+        if up == down or key in self._known and hop in into:    # looked for only where it may be: a merge has thousands
             return
+        self._known.add(key)
         self.into[down].append(hop)
         self.out.setdefault(up, []).append(hop)
 

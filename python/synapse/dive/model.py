@@ -978,7 +978,10 @@ def _one_file(node, kind, file, meter, hou, read, checks, pairs, files, notes, a
         checks.append(_open("file", "What is in %s" % path, at, "It is a place inside Houdini and not a file on disk."))
         return
     if path not in read:
-        read[path] = model_file.read(path)
+        meter.tick()
+        model = model_file.read(path, stop=lambda: meter.late)
+        meter.tick()                            # cut off by the question's own time: that says nothing about the file
+        read[path] = model
     model = read[path]
     files.append(model)
     checks += file_checks(model, node)
@@ -1109,6 +1112,23 @@ def _who_writes(path: str, node: Any, meter: walk.Meter, hou: Any, checks: List[
         meter.skip("/", "the search for a node that writes the model stopped at the limit")
 
 
+class _Share(Budget):
+    """For one node of many: the clock of the whole question, stop included, and a count of its own."""
+
+    def __init__(self, whole: walk.Meter):
+        self._whole, self._from = whole, whole.seconds
+        super().__init__(nodes=whole.budget.nodes)
+
+    @property
+    def seconds(self) -> float:
+        left = self._whole.budget.seconds
+        return left if left < 0 else max(left - self._from, 0.05)
+
+    @seconds.setter
+    def seconds(self, _value: float) -> None:
+        """The whole question's clock decides."""
+
+
 def scene(root: Any, budget: Optional[Budget] = None, hou: Any = None) -> SceneAnswer:
     hou = walk._hou(hou)
     meter = walk.Meter(budget)
@@ -1129,13 +1149,11 @@ def scene(root: Any, budget: Optional[Budget] = None, hou: Any = None) -> SceneA
             whole = False
             meter.skip(node.path(), "the question reached its limit before this node was checked")
             continue
-        # Each gets the clock of the whole question and a count of its own.
-        own = Budget(seconds=max(meter.budget.seconds - meter.seconds, 0.05), nodes=meter.budget.nodes)
-        uses.append(_check(node, walk.Meter(own), hou, False, read, alone=False))
+        uses.append(_check(node, walk.Meter(_Share(meter)), hou, False, read, alone=False))
     notes = ["%s more nodes use a model. They are not listed." % (len(nodes) - _SCENE_NODES)] if len(nodes) > _SCENE_NODES else []
     unread = list(meter.budget.unread) + [u for use in uses for u in use.unread]
     return SceneAnswer("Which models does %s use" % ("the scene" if root.path() == "/" else root.path()), root.path(), PROVEN if uses else NOT_FOUND, tuple(uses),
-                       tuple(_training(writers, uses, whole)), whole, walk.ask(hou, "frame"), tuple(dict.fromkeys(unread)), tuple(notes),
+                       tuple(_training(writers, uses, whole, meter)), whole, walk.ask(hou, "frame"), tuple(dict.fromkeys(unread)), tuple(notes),
                        meter.budget.used_nodes, meter.seconds)
 
 
@@ -1146,7 +1164,7 @@ def _when(path: str) -> Optional[float]:
         return None
 
 
-def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool) -> List[Check]:
+def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool, meter: walk.Meter) -> List[Check]:
     """Only what file names and dates show. How good a model is, or what it learned, isn't here."""
     made, out = {}, []
     readers = {}
@@ -1161,6 +1179,9 @@ def _training(writers: Sequence[Any], uses: Sequence[ModelAnswer], whole: bool) 
     examples = {_path(files["examples"]): node for node, files in made.values() if files.get("examples")}
     for at, (node, files) in made.items():
         name = node.name()
+        if meter.late:                          # each looks at files, which may lie on a slow drive
+            out.append(_open("training", "What %s and the ones after it write" % name, at, "The question reached its limit."))
+            break
         if "examples" in files:
             there = _when(files["examples"])
             out.append(_found("examples", "%s has not written its examples: %s isn't there." % (name, files["examples"]), at, "", "Press Save to Disk on %s." % name) if there is None

@@ -97,9 +97,9 @@ class Reader:
                     self.nodes[node.path()] = node
                     todo += self._around(node)
                 todo += self._inside(node, out)
+            self._unused_inputs()
         except walk.OverBudget as limit:
             self.ways.cut_short = str(limit)
-        self._unused_inputs()
 
     def _blind(self, node: Any, why: str) -> None:
         self.ways.blind.setdefault(node.path(), why)
@@ -114,7 +114,7 @@ class Reader:
             self._used.update(feed.through)
         inner = self._goes_inside(node) and state != "bypass"
         first = min((f.index for f in feeds), default=0)
-        for feed in feeds:
+        for feed in self.meter.each(feeds, 20):
             up = feed.node.path()
             more.append((feed.node, feed.output))
             if inner:
@@ -257,9 +257,7 @@ class Reader:
         return state, stop
 
     def _unused_inputs(self) -> None:
-        if self.ways.cut_short:
-            return
-        for up, box, item, index in self._wired:
+        for up, box, item, index in self.meter.each(self._wired):
             if item and item in self._used:
                 continue                                # the inner node's own hop leads on
             blind = any(p == box or p.startswith(box + "/") for p in self.ways.blind)
@@ -289,7 +287,7 @@ class Reader:
                 target = self._node_at(node, ask(node.parm(name), "evalAsString", ""))
                 if target is not None:
                     rows.append((target, OPEN, None))
-        for target, state, check in rows:
+        for target, state, check in self.meter.each(rows):
             self.ways.add(target.path(), path, *(gate if gate[0] != OPEN else (state, check)))
             more.append((target, 0))
             if walk.category(target) == "Sop" and self._moves(node):
@@ -333,7 +331,7 @@ class Reader:
 
     def _settings(self, node: Any, gate) -> list:
         more = []
-        for parm in ask(node, "parms", ()) or ():
+        for parm in self.meter.each(ask(node, "parms", ()) or ()):
             more += self._setting(node, parm, gate)
         return more
 

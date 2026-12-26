@@ -71,10 +71,13 @@ def readers_of(node: Any, parms: List[Any], hou: Any, meter: walk.Meter) -> Read
             else:
                 out.users.append(user)
     names = {node.name()} | {p.name() for p in parms} | {ask(ask(p, "tuple"), "name", "") for p in parms}
-    out.maybe = [row for row in code.may_read(names, seen, False)]
-    if parms:
-        out.maybe += [(path, f"it takes {node.path()}, and which of its settings it reads can't be told")
-                      for path in code.takes(node) if path not in seen]
+    try:
+        out.maybe = [row for row in code.may_read(names, seen, False)]
+        if parms:
+            out.maybe += [(path, f"it takes {node.path()}, and which of its settings it reads can't be told")
+                          for path in code.takes(node) if path not in seen]
+    except walk.OverBudget as limit:
+        out.missed = out.missed or f"stopped at the limit: {limit}. Code that works a path out while it runs was not all read"
     return out
 
 
@@ -84,7 +87,7 @@ def _direct(node: Any, parms: List[Any], code: SceneCode) -> List[User]:
     def add(user: User) -> None:
         if not walk.same(user.node, node) and (user.path not in found or found[user.path].unsure):
             found[user.path] = user
-    for parm in parms or ask(node, "parms", ()) or ():
+    for parm in code.meter.each(parms or ask(node, "parms", ()) or (), 20):
         for reader in ask(parm, "parmsReferencingThis", ()) or ():
             if not only_in_a_comment(reader, parm):
                 add(User(reader.node(), reader))

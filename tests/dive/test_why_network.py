@@ -374,11 +374,15 @@ def test_manual_updates_and_a_node_that_always_asks_to_cook(make_scene, monkeypa
 
 
 def test_an_object_that_is_not_displayed(scene, monkeypatch):
+    """Whoever is inside the object still sees its geometry, so it is a lead with words that hold there too."""
     from stand_in.node import ObjNode
     _g, tint, _m, out = line(scene)
     monkeypatch.setattr(ObjNode, "isObjectDisplayed", lambda self: False, raising=False)
-    a = cleared(ask_why(scene, tint), "object_off")
-    assert a.found[0].path == "/obj/geo1"
+    a = cleared(ask_why(scene, tint))
+    said = next(c for c in a.checks if c.name == "object_off")
+    assert said.path == "/obj/geo1" and said.state == facts.NOT_CHECKED and said.fix.startswith("If you look from object level")
+    assert "hidden at object level" in said.says and "Inside it, the viewport may still show it" in said.says
+    assert any(said.says in n for n in a.notes) and "nothing inside it is seen" not in str(a)
     cleared(ask_why(scene, tint, output=out))           # asked about the node itself
     monkeypatch.setattr(ObjNode, "isObjectDisplayed", lambda self: True, raising=False)
     cleared(ask_why(scene, tint))

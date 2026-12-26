@@ -91,10 +91,10 @@ def in_network(source: Any) -> Seen:
 # ------------------------------------------------------------------ between the output and the eye
 
 
-def gates(seen: Seen, parms: list, hou: Any, reasons: Reasons) -> list:
+def gates(seen: Seen, parms: list, hou: Any, reasons: Reasons, meter: walk.Meter) -> list:
     """[(state, Check or None)] for what stands between the output node and the picture."""
     rop = is_rop(seen.node)
-    out = [_updates(seen.node, hou, rop), _object(seen, rop), _range(seen.node, hou, rop)]
+    out = [_updates(seen.node, hou, rop), _object(seen, rop, meter), _range(seen.node, hou, rop)]
     hops = []
     for check, state in out:
         reasons.add(check) if state == OPEN else hops.append((state, check))
@@ -121,7 +121,9 @@ def _updates(output, hou, rop) -> Tuple[Check, str]:
                  output.path(), "The update mode is Manual and the node is waiting to cook.", fix), BLOCKED
 
 
-def _object(seen, rop) -> Tuple[Check, str]:
+def _object(seen, rop, meter) -> Tuple[Check, str]:
+    """A hidden object is only ever a lead. Its flag counts where objects are shown; an artist who is inside
+    the object may still see its geometry, and where the viewport stands isn't read."""
     home = object_of(seen.node)
     if rop or home is None or walk.category(seen.node) not in ("Sop", "Object"):
         return ruled_out("object_off", "The output doesn't depend on an object's display flag."), OPEN
@@ -134,14 +136,17 @@ def _object(seen, rop) -> Tuple[Check, str]:
         return ruled_out("object_off", f"{home.path()} is displayed.", home.path()), OPEN
     inside = home.path() + "/"
     for node in (home, *(ask(home, "children", ()) or ())[:500]):
+        if meter.late:
+            break
         user = next((d for d in ask(node, "dependents", ()) or () if d.path() != home.path()
                      and not d.path().startswith(inside)), None)
         if user is not None:
             return lead("object_off", f"{home.path()} is not displayed, but {user.path()} reads {node.path()} "
                         "and may show it.", home.path(), fix=f"Turn on the display flag of {home.path()}, or look "
                         f"at {user.path()}."), UNSURE
-    return found("object_off", f"{home.path()} is not displayed, so nothing inside it is seen.", home.path(),
-                 f"Houdini reports {home.path()} as hidden.", f"Turn on the display flag of {home.path()}."), BLOCKED
+    return lead("object_off", f"{home.path()} is hidden at object level, so it isn't seen from there. Inside it, the "
+                "viewport may still show it.", home.path(), f"Houdini reports {home.path()} as not displayed.",
+                f"If you look from object level, turn on the display flag of {home.path()}, or of what it sits in."), UNSURE
 
 
 def _range(output, hou, rop) -> Tuple[Check, str]:

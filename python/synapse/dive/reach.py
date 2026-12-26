@@ -103,11 +103,15 @@ class _Search:
             self.meter.skip("/", self.code.missed)
         names = {asked.node.name()} | {p.name() for p in asked.parms} | \
             {walk.ask(walk.ask(p, "tuple"), "name", "") for p in asked.parms}
-        listed = {s.setting for s in self.steps}
-        maybe = self.code.may_read(names, listed, not self.steps)
-        if asked.parms:
-            maybe += [(path, f"it takes {asked.node.path()}, and which of its settings it reads can't be told")
-                      for path in self.code.takes(asked.node) if path not in listed]
+        listed, maybe = {s.setting for s in self.steps}, []
+        try:
+            maybe = self.code.may_read(names, listed, not self.steps)
+            if asked.parms:
+                maybe += [(path, f"it takes {asked.node.path()}, and which of its settings it reads can't be told")
+                          for path in self.code.takes(asked.node) if path not in listed]
+        except walk.OverBudget as limit:
+            self.cut = True
+            self.meter.skip("/", f"code that works a path out while it runs was not all looked at: {limit}")
         for path, why in maybe[:_MOST_MAYBE]:
             self.meter.skip(path, why)
         if len(maybe) > _MOST_MAYBE:
@@ -156,7 +160,7 @@ class _Search:
             self._add(feed.node, WIRE, _but(f"{node.path()} is wired into its input {feed.index + 1}.", why), node)
 
     def _followers(self, parm: Any) -> Iterable[Tuple[Any, str, bool]]:
-        for reader in walk.ask(parm, "parmsReferencingThis", ()) or ():
+        for reader in self.meter.each(walk.ask(parm, "parmsReferencingThis", ()) or (), 20):
             if not only_in_a_comment(reader, parm):
                 yield reader, f"It follows {parm.path()}.", True
         yield from self.code.of_setting(parm)
@@ -307,7 +311,7 @@ class _Search:
                        f"{home.path()} {idle}, so what is inside isn't used now" if idle else "")
         yield from self._shaders(source, walk.ask(source, "parent"))
         parms = list(walk.ask(source, "parmsReferencingThis", ()) or ())
-        for parm in parms:
+        for parm in self.meter.each(parms, 20):
             other = parm.node()
             if walk.same(other, source):
                 continue
@@ -322,7 +326,7 @@ class _Search:
                        parm.path(), off=off if sure else "")
         # without what depends on the nodes inside it, or all that names one of them would be listed here
         depend = walk.ask(source, "dependents", None, False)
-        for other in depend if depend is not None else walk.ask(source, "dependents", ()) or ():
+        for other in self.meter.each(depend if depend is not None else walk.ask(source, "dependents", ()) or (), 20):
             if other.path() not in given and not other.path().startswith(source.path() + "/"):
                 idle = _idle(other)
                 yield _Hop(other, REFERENCE, f"Houdini lists it as depending on {source.path()}.",

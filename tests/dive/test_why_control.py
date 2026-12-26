@@ -144,7 +144,8 @@ def test_an_object_parented_to_it(rig):
     cleared(ask_why(s, node.parm("sway")), "bypass")        # the slider doesn't go along the wire
     with s.building():
         g.setDisplayFlag(False)
-    assert "object_off" in names(ask_why(s, node.parm("tx")))
+    a = cleared(ask_why(s, node.parm("tx")))
+    assert any(c.name == "object_off" and "hidden at object level" in c.says for c in a.checks)
 
 
 def test_a_light_on_the_stage_reads_it(rig):
