@@ -81,6 +81,9 @@ def show_node(node_path):
     try:
         import hou
         node = hou.node(node_path)
+        if node is None:                    # a line may name a setting: its node is what to show
+            parm = hou.parm(node_path)
+            node = parm.node() if parm is not None else None
         if node is None:
             return False
         editors = [pane for pane in hou.ui.paneTabs() if pane.type() == hou.paneTabType.NetworkEditor]

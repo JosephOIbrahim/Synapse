@@ -266,8 +266,9 @@ def _model(hou: Any, node: Any, path: str, what: str, budget: Budget) -> Reply:
             note = "%s uses no model file." % node.name()
             found, whole = _users(_call(hou, "node", "/"), budget, hou)
         if len(found) != 1:
-            seen = "" if whole else " The search stopped at its limit, so there may be one further down."
-            return Reply("model", says=" ".join(p for p in (note, "" if found else "No node in this scene uses a model file.%s" % seen) if p),
+            none = ("No node in this scene uses a model file." if whole else
+                    "No node that uses a model file was found before the search stopped at its limit, so there may be one further down.")
+            return Reply("model", says=" ".join(p for p in (note, "" if found else none) if p),
                          choose="node" if found else "", options=tuple(n.path() for n in found[:_MOST]))
         node = found[0]
         if not whole:

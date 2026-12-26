@@ -96,6 +96,7 @@ class _Search:
             return
         self.notes.append("It is a setting of this node itself, so what the node is wired into is listed too.")
         for feed in walk.readers(node):
+            self.meter.look(feed.node)
             self._add(feed.node, WIRE, f"{node.path()} is wired into its input {feed.index + 1}.")
 
     def _followers(self, parm: Any) -> Iterable[Tuple[Any, str]]:

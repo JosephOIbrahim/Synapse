@@ -15,6 +15,9 @@ from synapse.dive import facts as F
 SIGNED = "SYNAPSE · no model request"
 NOTE = "(Read from the open scene by the panel, with no model call. Later edits are not in it.)"
 MOST_ROWS = 14
+#: Lines under one heading. A node with thousands of readers would otherwise freeze the panel
+#: drawing them, and fill the model's history with their names.
+MOST_ITEMS = 50
 
 
 @dataclass(frozen=True)
@@ -334,16 +337,19 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
     """``setting_of``: the node, when what was asked about is one of its settings."""
     steps, notes, more = list(answer.steps), list(answer.notes), ""
     said = "%s on %s" % (setting(name(answer.target)), name(setting_of)) if setting_of else name(answer.target)
+    # A limit was reached, so there may be more than what is counted here.
+    cut = any("limit" in u.why or "not listed" in u.why for u in answer.unread)
+    least = "at least " if cut else ""
     if not steps:
-        headline = "Nothing that Houdini links to %s was found." % said
+        headline = "Nothing that Houdini links to %s was found%s." % (said, " in the part that was read" if cut else "")
         notes = [n for n in notes if not n.startswith("Nothing that Houdini links")]
     else:
         nodes = list(dict.fromkeys(s.path for s in steps))
         settings = [s for s in steps if s.setting]
         if len(settings) == len(steps):
-            headline = "%s drives %s on %s." % (said, count(len(settings), "setting"), count(len(nodes), "node"))
+            headline = "%s drives %s%s on %s." % (said, least, count(len(settings), "setting"), count(len(nodes), "node"))
         else:
-            headline = "%s reaches %s." % (said, count(len(nodes), "node"))
+            headline = "%s reaches %s%s." % (said, least, count(len(nodes), "node"))
         first = [name(p) for p in nodes if _parent(p) == _parent(answer.target)][:1]
         more = "It goes into %s first, and on to %s." % (first[0], name(nodes[-1])) if first and len(nodes) > 1 and not settings else ""
     rows, rest = [], []
@@ -360,7 +366,7 @@ def reach(answer, stage: bool = False, setting_of: str = "") -> View:
             else:
                 rest.append(Item("%s. %s" % (step.path, step.proof), step.path))
     return View("reach", answer.asked, headline, more, None, tuple(rows), None, "",
-                _sections([Section("%s more" % format(len(rest), ","), tuple(rest), False)], answer.unread, notes),
+                _sections([Section("More it reaches", tuple(rest), False)], answer.unread, notes),
                 _foot(answer.frame, answer.looked), (answer.target,))
 
 
@@ -372,13 +378,20 @@ def _reach_hop(step, before: str) -> str:
 
 # -- what every answer ends with ---------------------------------------------------------
 
+def _cut(section: Section) -> Section:
+    more = len(section.items) - MOST_ITEMS
+    if more <= 0:
+        return section
+    return replace(section, items=(*section.items[:MOST_ITEMS], Item("%s more are not listed here." % format(more, ","))))
+
+
 def _sections(own, unread, notes) -> Tuple[Section, ...]:
     out = [s for s in own if s.items]
     if unread:
         out.append(Section("Not read", tuple(Item("%s: %s" % (u.path, u.why.rstrip(".")) + ".", u.path) for u in unread)))
     if notes:
         out.append(Section("Good to know", tuple(Item(short(n)) for n in notes)))
-    return tuple(out)
+    return tuple(_cut(s) for s in out)
 
 
 def _foot(frame, looked: int = 0) -> str:

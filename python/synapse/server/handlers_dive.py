@@ -21,6 +21,10 @@ except ImportError:  # pragma: no cover -- the no-hou test environment
     HOU_AVAILABLE = False
 
 
+#: Steps sent back as data. A node with thousands of readers would fill a client's context.
+MOST_STEPS = 200
+
+
 class DiveHandlerMixin:
     def _handle_dive(self, payload: Dict) -> Dict:
         from . import dive_read
@@ -53,7 +57,7 @@ def _plain(reply) -> Dict:
     """``state`` first, so a client can tell an answer from a question without reading the text."""
     if reply.choose and reply.options:
         return {"ask": reply.kind, "state": "choose", "choose": reply.choose, "options": list(reply.options),
-                "text": "Several fit. Ask again with one of these."}
+                "text": " ".join(p for p in (reply.says, "Several fit. Ask again with one of these.") if p)}
     if reply.answer is None:
         return {"ask": reply.kind, "state": "no_answer", "text": reply.says}
     from ..dive.facts import as_dict
@@ -63,6 +67,9 @@ def _plain(reply) -> Dict:
     if reply.note:
         text = reply.note + "\n\n" + text
     out = {"ask": reply.kind, "state": reply.answer.state, "text": text, "answer": as_dict(reply.answer)}
+    steps = out["answer"].get("steps") or ()
+    if len(steps) > MOST_STEPS:
+        out["answer"]["steps"], out["steps_left_out"] = steps[:MOST_STEPS], len(steps) - MOST_STEPS
     if reply.would_cook:
         out["would_cook"] = list(reply.would_cook)
     return out
